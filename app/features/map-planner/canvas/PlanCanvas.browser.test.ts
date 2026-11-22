@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
+import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTools from "../core/PlanTools";
 import * as PlanCanvas from "./PlanCanvas";
@@ -324,6 +325,84 @@ describe("PlanCanvas drawing tools", () => {
 			{ type: "text", text: "push", color: "#3ddc84", position: [400, 300] },
 		]);
 		expect(container.querySelector("textarea")).toBeNull();
+	});
+});
+
+describe("PlanCanvas ink", () => {
+	const INSIDE_MAP: PlanDocument.Point = [960, 540];
+	const OUTSIDE_MAP: PlanDocument.Point = [100, 540];
+	const inkAt = (plan: PlanDocument.PlanDocument, [x, y]: PlanDocument.Point) =>
+		plan.ink[
+			Math.floor(y / PlanDocument.INK_CELL_SIZE) *
+				PlanDocument.INK_GRID.columns +
+				Math.floor(x / PlanDocument.INK_CELL_SIZE)
+		];
+
+	test("the ink tool paints a stroke inside the map's outline, one undo step", async () => {
+		const { editor, tools, drag } = setUp();
+		await PlanMap.loadData("0-SZ");
+		tools.set({ tool: "ink", ink: 2 });
+
+		await drag([OUTSIDE_MAP, [500, 540], INSIDE_MAP]);
+
+		expect(inkAt(editor.getDocument(), INSIDE_MAP)).toBe(2);
+		expect(inkAt(editor.getDocument(), OUTSIDE_MAP)).toBe(0);
+		editor.undo();
+		expect(editor.getDocument().ink.every((cell) => cell === 0)).toBe(true);
+	});
+
+	test("neutral ink erases", async () => {
+		const { editor, tools, drag } = setUp();
+		await PlanMap.loadData("0-SZ");
+		tools.set({ tool: "ink", ink: 1 });
+		await drag([INSIDE_MAP, [1100, 540]]);
+
+		tools.set({ ink: 0 });
+		await drag([INSIDE_MAP, [1100, 540]]);
+
+		expect(editor.getDocument().ink.every((cell) => cell === 0)).toBe(true);
+	});
+
+	test("a cancelled stroke is taken back, leaving no undo step", async () => {
+		const { canvas, editor, tools, fire } = setUp();
+		await PlanMap.loadData("0-SZ");
+		tools.set({ tool: "ink" });
+		await nextFrame();
+
+		fire("pointerdown", INSIDE_MAP);
+		fire("pointermove", [1100, 540]);
+		expect(inkAt(editor.getDocument(), INSIDE_MAP)).toBe(1);
+		canvas.cancelGesture();
+
+		expect(editor.getDocument().ink.every((cell) => cell === 0)).toBe(true);
+		expect(editor.canUndo()).toBe(false);
+	});
+
+	test("is drawn in the team's colour, under the drawings, in the exported image", async () => {
+		const { canvas, editor, tools, drag } = setUp({
+			...PlanDocument.empty({ stageId: 0, mode: "SZ" }),
+			drawings: [{ ...LINE, from: [900, 540], to: [1020, 540] }],
+		});
+		await PlanMap.loadData("0-SZ");
+		tools.set({ tool: "ink", ink: 1 });
+		await drag([INSIDE_MAP]);
+
+		const pixels = await pixelsOf(await canvas.exportImage());
+		const bounds = PlanMap.boundsOf("0-SZ");
+		const inked = pixels.at([1020 - 20 - bounds.x, 560 - bounds.y]);
+		const [red, green, blue] = PlanDocument.DEFAULT_TEAM_COLORS[0]
+			.slice(1)
+			.match(/../g)!
+			.map((hex) => Number.parseInt(hex, 16));
+
+		expect(inked[3]).toBeGreaterThan(0);
+		for (const [channel, value] of [red, green, blue].entries()) {
+			expect(inked[channel]).toBeCloseTo(value, -1);
+		}
+		expect(pixels.at([960 - bounds.x, 540 - bounds.y])).toEqual([
+			255, 77, 77, 255,
+		]);
+		expect(editor.getDocument().ink.some((cell) => cell === 1)).toBe(true);
 	});
 });
 

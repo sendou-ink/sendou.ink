@@ -25,13 +25,35 @@ describe("ToolSidebar", () => {
 		await screen.getByTestId("plan-color-red").click();
 		await screen.getByTestId("plan-size-L").click();
 
-		expect(tools.get()).toEqual({ tool: "arrow", color: "#ff4d4d", size: "L" });
+		expect(tools.get()).toMatchObject({
+			tool: "arrow",
+			color: "#ff4d4d",
+			size: "L",
+		});
 		await expect
 			.element(screen.getByTestId("plan-tool-arrow"))
 			.toHaveAttribute("aria-pressed", "true");
 		await expect
 			.element(screen.getByTestId("plan-color-red"))
 			.toHaveAttribute("aria-pressed", "true");
+	});
+
+	test("with the ink tool, picks the team's ink instead of colour and size", async () => {
+		const { screen, tools } = await renderSidebar();
+
+		await screen.getByTestId("plan-tool-ink").click();
+
+		await expect
+			.element(screen.getByTestId("plan-color-red"))
+			.not.toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("plan-ink-teamA"))
+			.toHaveAttribute("aria-pressed", "true");
+
+		await screen.getByTestId("plan-ink-teamB").click();
+		expect(tools.get().ink).toBe(2);
+		await screen.getByTestId("plan-ink-neutral").click();
+		expect(tools.get().ink).toBe(0);
 	});
 
 	test("shows and restyles the selected drawings, one undo step", async () => {

@@ -1,11 +1,12 @@
 // What a press on the map does with the tool in hand, from pointer down to
 // up: select (click, Shift+click, box) and move drawings, draw with the pen,
-// erase whole drawings, span arrows, lines and shapes, place a text. New
-// drawings are only previewed until the pointer goes up, then added as one
-// operation. Plain Konva and DOM, no React.
+// erase whole drawings, span arrows, lines and shapes, place a text, paint
+// ink. New drawings are only previewed until the pointer goes up, then added
+// as one operation. Plain Konva and DOM, no React.
 
 import * as PlanCommands from "../core/PlanCommands";
 import {
+	type InkCell,
 	newId,
 	type Point,
 	type SpanDrawing,
@@ -13,10 +14,12 @@ import {
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanGeometry from "../core/PlanGeometry";
+import * as PlanInk from "../core/PlanInk";
 import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import type { PlanTools } from "../core/PlanTools";
 import type { DrawingLayer } from "./DrawingLayer";
+import type { InkLayer } from "./InkLayer";
 import type { TextEditor } from "./TextEditor";
 
 /** How far a pointer moves, in screen pixels, before a press becomes a drag. */
@@ -41,6 +44,7 @@ export interface ToolContext {
 	tools: PlanTools;
 	drawings: DrawingLayer;
 	textEditor: TextEditor;
+	ink: InkLayer;
 	toMap: (containerPoint: Point) => Point;
 	/** Screen pixels per map pixel. */
 	zoom: () => number;
@@ -50,7 +54,7 @@ export interface ToolContext {
 export function startGesture(
 	context: ToolContext,
 	containerPoint: Point,
-	{ shiftKey }: { shiftKey: boolean },
+	{ shiftKey, pointerType }: { shiftKey: boolean; pointerType: string },
 ): Gesture {
 	switch (context.tools.get().tool) {
 		case "select":
@@ -66,6 +70,8 @@ export function startGesture(
 		case "rectangle":
 		case "ellipse":
 			return spanGesture(context, containerPoint);
+		case "ink":
+			return inkGesture(context, containerPoint, pointerType);
 	}
 }
 
@@ -228,6 +234,59 @@ function eraserGesture(context: ToolContext, start: Point): Gesture {
 		},
 		end: editor.endGroup,
 		cancel: editor.endGroup,
+	};
+}
+
+/**
+ * Paints the ink in hand along the drag, the whole stroke one undo step. A stroke cancelled
+ * (Escape, a second finger starting a pinch) is taken back.
+ */
+function inkGesture(
+	context: ToolContext,
+	start: Point,
+	pointerType: string,
+): Gesture {
+	const { editor, ink } = context;
+	const value = context.tools.get().ink;
+	const inkBefore = editor.getDocument().ink;
+	let last = context.toMap(start);
+
+	const paintTo = (point: Point) => {
+		ink.showBrush(point, value);
+		const mask = ink.mask();
+		if (mask) {
+			editor.apply(
+				PlanInk.paint(editor.getDocument(), {
+					from: last,
+					to: point,
+					value,
+					mask,
+				}),
+			);
+		}
+		last = point;
+	};
+	const finish = () => {
+		if (pointerType === "touch") ink.showBrush(null);
+		editor.endGroup();
+	};
+
+	editor.beginGroup();
+	paintTo(last);
+
+	return {
+		move: (point) => paintTo(context.toMap(point)),
+		end: finish,
+		cancel: () => {
+			const inkNow = editor.getDocument().ink;
+			const cells = inkBefore.flatMap(
+				(cell, index): Array<[number, InkCell]> =>
+					inkNow[index] === cell ? [] : [[index, cell]],
+			);
+			if (cells.length > 0) editor.apply({ type: "setInk", cells });
+			ink.showBrush(null);
+			editor.endGroup();
+		},
 	};
 }
 

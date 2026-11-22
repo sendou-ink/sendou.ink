@@ -6,6 +6,7 @@ import {
 	Minus,
 	MousePointer2,
 	MoveUpRight,
+	PaintRoller,
 	Pencil,
 	Redo2,
 	Square,
@@ -18,7 +19,11 @@ import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import * as Hotkeys from "../canvas/Hotkeys";
 import * as PlanCommands from "../core/PlanCommands";
-import { DRAWING_SIZES, type DrawingSize } from "../core/PlanDocument";
+import {
+	DRAWING_SIZES,
+	type DrawingSize,
+	type InkCell,
+} from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import * as PlanSelection from "../core/PlanSelection";
@@ -34,6 +39,7 @@ const TOOL_ICONS: Record<PlanTools.Tool, LucideIcon> = {
 	text: Type,
 	rectangle: Square,
 	ellipse: Circle,
+	ink: PaintRoller,
 };
 
 const COLOR_NAMES = {
@@ -45,10 +51,16 @@ const COLOR_NAMES = {
 	"#ff5cd6": "pink",
 } as const satisfies Record<(typeof PlanTools.DRAWING_COLORS)[number], string>;
 
+const INK_CHOICES = [
+	{ value: 1, name: "teamA" },
+	{ value: 2, name: "teamB" },
+	{ value: 0, name: "neutral" },
+] as const satisfies Array<{ value: InkCell; name: string }>;
+
 /**
  * The drawing tools on the left of the map: the tool in hand, the colour and size of what it
- * draws, deleting the selection, undo and redo. With drawings selected the colour and size
- * show and restyle theirs (none pressed when they differ). On narrow screens the tools, colours
+ * draws (with the ink tool, which team's ink), deleting the selection, undo and redo. With
+ * drawings selected the colour and size show and restyle theirs (none pressed when they differ). On narrow screens the tools, colours
  * and sizes fold away behind a button showing the tool in hand.
  */
 export function ToolSidebar({
@@ -124,38 +136,65 @@ export function ToolSidebar({
 					);
 				})}
 			</div>
-			<div className={clsx(styles.group, styles.collapsible)}>
-				{PlanTools.DRAWING_COLORS.map((color) => (
-					<button
-						key={color}
-						type="button"
-						className={styles.swatch}
-						style={{ "--swatch-color": color } as React.CSSProperties}
-						aria-label={t(`common:plans.color.${COLOR_NAMES[color]}`)}
-						title={t(`common:plans.color.${COLOR_NAMES[color]}`)}
-						aria-pressed={shown.color === color}
-						onMouseDown={keepFocus}
-						onClick={() => applyStyle({ color })}
-						data-testid={`plan-color-${COLOR_NAMES[color]}`}
-					/>
-				))}
-			</div>
-			<div className={clsx(styles.group, styles.sizes, styles.collapsible)}>
-				{DRAWING_SIZES.map((size) => (
-					<button
-						key={size}
-						type="button"
-						className={styles.size}
-						data-size={size}
-						aria-label={t(`common:plans.size.${size}`)}
-						title={t(`common:plans.size.${size}`)}
-						aria-pressed={shown.size === size}
-						onMouseDown={keepFocus}
-						onClick={() => applyStyle({ size })}
-						data-testid={`plan-size-${size}`}
-					/>
-				))}
-			</div>
+			{toolState.tool === "ink" ? (
+				<div className={clsx(styles.group, styles.inks, styles.collapsible)}>
+					{INK_CHOICES.map(({ value, name }) => (
+						<button
+							key={name}
+							type="button"
+							className={clsx(styles.swatch, {
+								[styles.neutralSwatch]: value === 0,
+							})}
+							style={
+								{
+									"--swatch-color":
+										value === 0 ? undefined : document.teams[value - 1].color,
+								} as React.CSSProperties
+							}
+							aria-label={t(`common:plans.ink.${name}`)}
+							title={`${t(`common:plans.ink.${name}`)} (${PlanHotkeys.hint({ type: "nextInk" }, { isMac })})`}
+							aria-pressed={toolState.ink === value}
+							onClick={() => tools.set({ ink: value })}
+							data-testid={`plan-ink-${name}`}
+						/>
+					))}
+				</div>
+			) : (
+				<>
+					<div className={clsx(styles.group, styles.collapsible)}>
+						{PlanTools.DRAWING_COLORS.map((color) => (
+							<button
+								key={color}
+								type="button"
+								className={styles.swatch}
+								style={{ "--swatch-color": color } as React.CSSProperties}
+								aria-label={t(`common:plans.color.${COLOR_NAMES[color]}`)}
+								title={t(`common:plans.color.${COLOR_NAMES[color]}`)}
+								aria-pressed={shown.color === color}
+								onMouseDown={keepFocus}
+								onClick={() => applyStyle({ color })}
+								data-testid={`plan-color-${COLOR_NAMES[color]}`}
+							/>
+						))}
+					</div>
+					<div className={clsx(styles.group, styles.sizes, styles.collapsible)}>
+						{DRAWING_SIZES.map((size) => (
+							<button
+								key={size}
+								type="button"
+								className={styles.size}
+								data-size={size}
+								aria-label={t(`common:plans.size.${size}`)}
+								title={t(`common:plans.size.${size}`)}
+								aria-pressed={shown.size === size}
+								onMouseDown={keepFocus}
+								onClick={() => applyStyle({ size })}
+								data-testid={`plan-size-${size}`}
+							/>
+						))}
+					</div>
+				</>
+			)}
 			<div className={styles.group}>
 				<SendouButton
 					variant="minimal"

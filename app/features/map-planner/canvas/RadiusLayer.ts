@@ -13,6 +13,7 @@ import {
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanKit from "../core/PlanKit";
+import * as Color from "./Color";
 
 const FILL_ALPHA = { reach: 0.16, blast: 0.08 };
 const STROKE_ALPHA = 0.85;
@@ -52,7 +53,10 @@ export function create({
 					0,
 					Math.PI * 2,
 				);
-				context.fillStyle = withAlpha(circle.color, FILL_ALPHA[circle.kind]);
+				context.fillStyle = Color.withAlpha(
+					circle.color,
+					FILL_ALPHA[circle.kind],
+				);
 				context.fill();
 				context.setLineDash(
 					circle.kind === "blast"
@@ -60,7 +64,7 @@ export function create({
 						: [],
 				);
 				context.lineWidth = STROKE_WIDTH / scale;
-				context.strokeStyle = withAlpha(circle.color, STROKE_ALPHA);
+				context.strokeStyle = Color.withAlpha(circle.color, STROKE_ALPHA);
 				context.stroke();
 			}
 		},
@@ -120,10 +124,4 @@ function circlesOf(document: PlanDocument): Circle[] {
 	});
 
 	return [...playerCircles, ...markerCircles];
-}
-
-function withAlpha(hexColor: string, alpha: number) {
-	const value = Number.parseInt(hexColor.slice(1), 16);
-
-	return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }

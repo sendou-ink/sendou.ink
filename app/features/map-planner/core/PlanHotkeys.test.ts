@@ -49,6 +49,7 @@ describe("PlanHotkeys.match", () => {
 		},
 		{ why: "Ctrl+Y", press: keyPress("y", { ctrlKey: true }), command: "redo" },
 		{ why: "a tool letter", press: keyPress("p"), command: "tool" },
+		{ why: "X for the next ink", press: keyPress("x"), command: "nextInk" },
 		{
 			why: "a digit typed with Shift on AZERTY",
 			press: keyPress("&", { code: "Digit1", shiftKey: false }),
@@ -305,6 +306,19 @@ describe("PlanHotkeys.runOnPlan", () => {
 
 		expect(editor.getDocument().drawings[0].color).toBe(next);
 		expect(tools.get().color).toBe(next);
+	});
+
+	test("the next ink takes the ink tool and cycles team A, team B and neutral", () => {
+		const { tools, run } = setUp();
+		tools.set({ tool: "pen" });
+
+		const inks = [1, 2, 3, 4].map(() => {
+			run({ type: "nextInk" });
+			return tools.get().ink;
+		});
+
+		expect(tools.get().tool).toBe("ink");
+		expect(inks).toEqual([2, 0, 1, 2]);
 	});
 
 	test("sizes stop at the largest", () => {

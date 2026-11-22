@@ -166,6 +166,18 @@ describe("PlanEditor.create", () => {
 		expect(editor.canUndo()).toBe(false);
 	});
 
+	test("records no step for a group ending where it began", () => {
+		const editor = PlanEditor.create(typicalPlan());
+		const startPosition = editor.getDocument().slots[0]!.position!;
+
+		editor.beginGroup();
+		editor.apply(moveFirstPlayer([5, 5]));
+		editor.apply(moveFirstPlayer(startPosition));
+		editor.endGroup();
+
+		expect(editor.canUndo()).toBe(false);
+	});
+
 	test("updates the history before telling subscribers", () => {
 		const editor = PlanEditor.create(typicalPlan());
 		const seen: Array<{ canUndo: boolean; canRedo: boolean }> = [];
