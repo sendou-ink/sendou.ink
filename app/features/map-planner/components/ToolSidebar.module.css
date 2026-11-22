@@ -20,7 +20,8 @@
 	}
 }
 
-.sizes {
+.sizes,
+.inks {
 	grid-template-columns: repeat(3, auto);
 }
 
@@ -60,6 +61,15 @@
 	height: 1.125rem;
 	background-color: var(--swatch-color);
 	box-shadow: 0 0 0 1px var(--color-border-high);
+}
+
+.neutralSwatch::before {
+	background: linear-gradient(
+		to top right,
+		transparent calc(50% - 1px),
+		var(--color-text-high) calc(50% - 1px) calc(50% + 1px),
+		transparent calc(50% + 1px)
+	);
 }
 
 .size {

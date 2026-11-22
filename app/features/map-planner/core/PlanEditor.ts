@@ -87,9 +87,13 @@ export function create(initial: PlanDocument): PlanEditor {
 		if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
 	};
 
+	/** A group ending where it began, e.g. a stroke cancelled by undoing what it did, leaves no step. */
 	const closeGroup = () => {
 		groupDepth = 0;
-		pushUndoStep(openGroup);
+		const isNoOp = openGroup.every(
+			(inverse) => PlanOperation.apply(document, inverse).inverse === null,
+		);
+		if (!isNoOp) pushUndoStep(openGroup);
 		openGroup = [];
 	};
 

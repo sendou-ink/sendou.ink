@@ -248,8 +248,11 @@ export function apply(
 		}
 		case "setInk": {
 			const cells = operation.cells.filter(
-				([index]) =>
-					Number.isInteger(index) && index >= 0 && index < document.ink.length,
+				([index, value]) =>
+					Number.isInteger(index) &&
+					index >= 0 &&
+					index < document.ink.length &&
+					document.ink[index] !== value,
 			);
 			if (cells.length === 0) return unchanged(document);
 

@@ -13,6 +13,7 @@ const COMMAND_LABEL_KEYS = {
 	escape: "common:plans.hotkeys.escape",
 	cheatSheet: "common:plans.hotkeys.title",
 	pan: "common:plans.hotkeys.pan",
+	nextInk: "common:plans.hotkeys.nextInk",
 	nextColor: "common:plans.hotkeys.nextColor",
 	smaller: "common:plans.hotkeys.smaller",
 	bigger: "common:plans.hotkeys.bigger",

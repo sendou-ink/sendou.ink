@@ -3,7 +3,8 @@
 // plans are drawn on: `../map-cutouts.json`, written by the export script
 // with the images, small enough to be at hand before any image has loaded.
 // Each map's outline, the shape the cutout is cut along, is in `../maps/`,
-// detected from the render by the scripts in scripts/map-planner/.
+// detected from the render by the scripts in scripts/map-planner/ and loaded
+// only for the map shown.
 
 import * as v from "valibot";
 import { modesShort } from "~/modules/in-game-lists/modes";
@@ -46,6 +47,10 @@ export const MAP_DATA_SCHEMA = v.strictObject({
 /** See {@link MAP_DATA_SCHEMA}. */
 export type MapData = v.InferOutput<typeof MAP_DATA_SCHEMA>;
 
+const mapDataFiles = import.meta.glob<unknown>("../maps/*.json", {
+	import: "default",
+});
+
 /** What makes a map, see {@link keyOf}. */
 interface MapOf {
 	stageId: StageId;
@@ -85,6 +90,14 @@ export function allKeys(): MapKey[] {
 /** The layout variants a stage has besides its standard one. */
 export function variantsOfStage(stageId: StageId): MapVariant[] {
 	return stageId === stagesObj.MAHI_MAHI_RESORT ? [...MAP_VARIANTS] : [];
+}
+
+/** The map's data file, loaded only when asked for. `null` for a map without one. */
+export async function loadData(key: MapKey): Promise<MapData | null> {
+	const load = mapDataFiles[`../maps/${key}.json`];
+	if (!load) return null;
+
+	return v.parse(MAP_DATA_SCHEMA, await load());
 }
 
 /** Where the map's cutout image sits in the render, its size being the image's. `null` before one is exported. */

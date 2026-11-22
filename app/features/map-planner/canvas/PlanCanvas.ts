@@ -17,6 +17,7 @@ import {
 	teamOfSlot,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
+import type { Box } from "../core/PlanGeometry";
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
@@ -25,6 +26,7 @@ import { plannerCutoutUrl } from "../plans-urls";
 import * as DrawingLayer from "./DrawingLayer";
 import * as DrawingTools from "./DrawingTools";
 import * as Hotkeys from "./Hotkeys";
+import * as InkLayer from "./InkLayer";
 import * as LongPress from "./LongPress";
 import * as MarkerLayer from "./MarkerLayer";
 import * as RadiusLayer from "./RadiusLayer";
@@ -47,6 +49,7 @@ const TOOL_CURSORS: Record<Tool, string> = {
 	text: "text",
 	rectangle: "crosshair",
 	ellipse: "crosshair",
+	ink: "crosshair",
 };
 
 /** What a context menu opened on the map is about. */
@@ -113,13 +116,19 @@ export function create({
 	const mapLayer = new Konva.Layer({ listening: false });
 	const mapImage = new Konva.Image({ image: undefined });
 	mapLayer.add(mapImage);
+	const inkLayer = new Konva.Layer({ listening: false });
 	const drawingLayer = new Konva.Layer();
 	/** Radii, markers and tokens, in this order. Only markers and tokens listen. */
 	const pieceLayer = new Konva.Layer();
 	/** What the tools show over everything: the selection and its handles. */
 	const overlayLayer = new Konva.Layer();
-	// XXX: ink and objective layers go between the map and the drawings, callouts between the pieces and the overlay
-	stage.add(mapLayer, drawingLayer, pieceLayer, overlayLayer);
+	// XXX: objective layer goes between the ink and the drawings, callouts between the pieces and the overlay
+	stage.add(mapLayer, inkLayer, drawingLayer, pieceLayer, overlayLayer);
+	const ink = InkLayer.create({
+		parent: inkLayer,
+		overlay: overlayLayer,
+		editor,
+	});
 
 	let mapKey = PlanMap.keyOfPlan(editor.getDocument());
 	const viewport = (): PlanCamera.Viewport => ({
@@ -165,9 +174,28 @@ export function create({
 		image.src = url;
 	};
 
+	let outlineKey: PlanMap.MapKey | null = null;
+	/** Settles once the outline of the map shown is set, or failed to load. */
+	let outlineLoaded = Promise.resolve();
+	let isDestroyed = false;
+	/** Until the new map's outline is there, the old one's stays, e.g. for ink kept by a mode change. */
+	const loadOutline = (key: PlanMap.MapKey) => {
+		if (key === outlineKey) return;
+		outlineKey = key;
+
+		outlineLoaded = PlanMap.loadData(key)
+			.catch(() => null)
+			.then((data) => {
+				if (isDestroyed || key !== outlineKey) return;
+
+				ink.setOutline(data?.outline ?? [boxPolygon(PlanMap.boundsOf(key))]);
+			});
+	};
+
 	/** Another stage or layout, or a mode whose cutout has other bounds, shows the whole map again. */
 	const render = (document: PlanDocument, previous?: PlanDocument) => {
 		const key = PlanMap.keyOfPlan(document);
+		loadOutline(key);
 		const shouldRefit =
 			(previous &&
 				(previous.stageId !== document.stageId ||
@@ -219,6 +247,7 @@ export function create({
 		tools,
 		drawings,
 		textEditor,
+		ink,
 		toMap: (point) => PlanCamera.toMap(camera, point),
 		zoom: () => camera.scale,
 	};
@@ -310,8 +339,33 @@ export function create({
 	container.addEventListener("pointerup", onTouchEnd);
 	container.addEventListener("pointercancel", onTouchEnd);
 
+	/** The brush follows a mouse or pen hovering the map while the ink tool is in hand. */
+	let lastHover: { point: Point } | null = null;
+	const showBrushAtHover = () => {
+		const isShown =
+			lastHover && tools.get().tool === "ink" && !pointerInput.isPanning();
+		ink.showBrush(
+			isShown ? PlanCamera.toMap(camera, lastHover!.point) : null,
+			tools.get().ink,
+		);
+	};
+	const onHover = (event: PointerEvent) => {
+		// a finger shows the brush only while painting, see DrawingTools
+		if (event.pointerType === "touch") return;
+
+		lastHover = { point: localPoint(container, event) };
+		showBrushAtHover();
+	};
+	const onHoverEnd = () => {
+		lastHover = null;
+		showBrushAtHover();
+	};
+	container.addEventListener("pointermove", onHover);
+	container.addEventListener("pointerleave", onHoverEnd);
+
 	let toolInHand = tools.get().tool;
 	const unsubscribeTools = tools.subscribe(() => {
+		showBrushAtHover();
 		const { tool } = tools.get();
 		if (tool === toolInHand) return;
 
@@ -468,6 +522,7 @@ export function create({
 		exportImage: async () => {
 			textEditor?.close();
 			await mapImageLoaded;
+			await outlineLoaded;
 
 			const bounds = PlanMap.boundsOf(mapKey);
 			overlayLayer.visible(false);
@@ -497,6 +552,7 @@ export function create({
 			);
 		},
 		destroy: () => {
+			isDestroyed = true;
 			unsubscribe();
 			unsubscribeTools();
 			unsubscribeSelection();
@@ -511,9 +567,12 @@ export function create({
 			);
 			container.removeEventListener("pointerup", onTouchEnd);
 			container.removeEventListener("pointercancel", onTouchEnd);
+			container.removeEventListener("pointermove", onHover);
+			container.removeEventListener("pointerleave", onHoverEnd);
 			drawingLongPress.cancel();
 			textEditor?.destroy();
 			drawings?.destroy();
+			ink.destroy();
 			radiusLayer.destroy();
 			markerLayer.destroy();
 			tokenLayer.destroy();
@@ -746,6 +805,15 @@ function listenToPointerInput({
 			window.removeEventListener("blur", onBlur);
 		},
 	};
+}
+
+function boxPolygon({ x, y, width, height }: Box): Point[] {
+	return [
+		[x, y],
+		[x + width, y],
+		[x + width, y + height],
+		[x, y + height],
+	];
 }
 
 /** A point of the page as a point of the container. */

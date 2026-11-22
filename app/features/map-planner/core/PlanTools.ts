@@ -3,7 +3,7 @@
 // chrome, framework-free.
 
 import * as PlanCommands from "./PlanCommands";
-import type { DrawingSize, PlanDocument } from "./PlanDocument";
+import type { DrawingSize, InkCell, PlanDocument } from "./PlanDocument";
 import type { PlanEditor } from "./PlanEditor";
 import * as PlanSelection from "./PlanSelection";
 
@@ -17,6 +17,7 @@ export const TOOLS = [
 	"text",
 	"rectangle",
 	"ellipse",
+	"ink",
 ] as const;
 
 /** The fixed palette of drawings, none of them close to the default team colours. */
@@ -37,6 +38,8 @@ interface ToolState {
 	tool: Tool;
 	color: string;
 	size: DrawingSize;
+	/** What the ink brush paints, `0` being neutral, i.e. erasing ink. */
+	ink: InkCell;
 }
 
 /** See {@link create}. */
@@ -47,12 +50,13 @@ export interface PlanTools {
 	subscribe: (listener: () => void) => () => void;
 }
 
-/** The select tool in hand, new drawings white and medium sized. */
+/** The select tool in hand, new drawings white and medium sized, the brush painting team A's ink. */
 export function create(): PlanTools {
 	let state: ToolState = {
 		tool: "select",
 		color: DRAWING_COLORS[0],
 		size: "M",
+		ink: 1,
 	};
 	const listeners = new Set<() => void>();
 
@@ -63,7 +67,8 @@ export function create(): PlanTools {
 			if (
 				next.tool === state.tool &&
 				next.color === state.color &&
-				next.size === state.size
+				next.size === state.size &&
+				next.ink === state.ink
 			) {
 				return;
 			}
@@ -76,6 +81,11 @@ export function create(): PlanTools {
 			return () => listeners.delete(listener);
 		},
 	};
+}
+
+/** What the brush paints after `ink`: team A, team B, neutral and round again. */
+export function nextInk(ink: InkCell): InkCell {
+	return ((ink + 1) % 3) as InkCell;
 }
 
 /**

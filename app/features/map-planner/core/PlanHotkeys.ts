@@ -25,6 +25,7 @@ export type HotkeyCommand =
 	| { type: "cheatSheet" }
 	| { type: "pan" }
 	| { type: "tool"; tool: PlanTools.Tool }
+	| { type: "nextInk" }
 	| { type: "nextColor" }
 	| { type: "smaller" }
 	| { type: "bigger" }
@@ -94,6 +95,7 @@ const TOOL_KEYS: Record<PlanTools.Tool, string> = {
 	text: "t",
 	rectangle: "q",
 	ellipse: "o",
+	ink: "i",
 };
 
 const STATUS_KEYS: Record<PlayerStatus, string> = {
@@ -145,6 +147,12 @@ export const HOTKEYS: Hotkey[] = [
 			group: "tools",
 		}),
 	),
+	{
+		command: { type: "nextInk" },
+		keys: ["x"],
+		scope: "always",
+		group: "tools",
+	},
 	{
 		command: { type: "nextColor" },
 		keys: ["c"],
@@ -425,6 +433,9 @@ export function runOnPlan(
 			return true;
 		case "tool":
 			tools.set({ tool: command.tool });
+			return true;
+		case "nextInk":
+			tools.set({ tool: "ink", ink: PlanTools.nextInk(tools.get().ink) });
 			return true;
 		case "nextColor": {
 			const colors: readonly string[] = PlanTools.DRAWING_COLORS;
