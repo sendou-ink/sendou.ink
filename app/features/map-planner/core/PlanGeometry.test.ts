@@ -49,25 +49,33 @@ describe("PlanGeometry.polylineTouchesBox", () => {
 	});
 });
 
-describe("PlanGeometry.deltaKeepingOnMap", () => {
+describe("PlanGeometry.deltaKeepingInBox", () => {
+	const MOVE_BOX = { x: 50, y: 100, width: 1000, height: 900 };
+
 	test.each<{ why: string; delta: Point; expected: Point }>([
-		{ why: "a move within the map", delta: [100, -50], expected: [100, -50] },
-		{ why: "past the left edge", delta: [-500, 0], expected: [-100, 0] },
-		{ why: "past the bottom edge", delta: [0, 2000], expected: [0, 780] },
+		{ why: "a move within the box", delta: [100, -50], expected: [100, -50] },
+		{ why: "past the left edge", delta: [-500, 0], expected: [-50, 0] },
+		{ why: "past the bottom edge", delta: [0, 2000], expected: [0, 700] },
 	])("shortens $why", ({ delta, expected }) => {
 		const points: Point[] = [
 			[100, 200],
 			[400, 300],
 		];
 
-		expect(PlanGeometry.deltaKeepingOnMap(points, delta)).toEqual(expected);
+		expect(PlanGeometry.deltaKeepingInBox(points, delta, MOVE_BOX)).toEqual(
+			expected,
+		);
 	});
 
-	test("lets points already off the map move back but not further away", () => {
-		const points: Point[] = [[-20, 500]];
+	test("lets points already off the box move back but not further away", () => {
+		const points: Point[] = [[30, 500]];
 
-		expect(PlanGeometry.deltaKeepingOnMap(points, [-10, 0])).toEqual([0, 0]);
-		expect(PlanGeometry.deltaKeepingOnMap(points, [30, 0])).toEqual([30, 0]);
+		expect(PlanGeometry.deltaKeepingInBox(points, [-10, 0], MOVE_BOX)).toEqual([
+			0, 0,
+		]);
+		expect(PlanGeometry.deltaKeepingInBox(points, [30, 0], MOVE_BOX)).toEqual([
+			30, 0,
+		]);
 	});
 });
 

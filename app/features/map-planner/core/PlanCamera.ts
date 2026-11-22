@@ -1,8 +1,10 @@
-// What part of the map the viewport shows. Never past the map's edges: at the
-// smallest zoom the whole map fits, an axis shorter than the viewport is
-// centered and a longer one can't scroll past the map. Framework-free.
+// What part of the map the viewport shows. Never past the map's edges (its
+// cutout's box in the render): at the smallest zoom the whole map fits, an
+// axis shorter than the viewport is centered and a longer one can't scroll
+// past the map. Framework-free.
 
-import { MAP_SIZE, type Point } from "./PlanDocument";
+import type { Point } from "./PlanDocument";
+import type { Box } from "./PlanGeometry";
 
 /**
  * How far in the camera zooms, relative to fitting the whole map.
@@ -17,10 +19,12 @@ export interface Camera {
 	y: number;
 }
 
-/** Size of the area the map is drawn in, in screen pixels. */
+/** Size of the area the map is drawn in, in screen pixels, and where the map is in map coordinates. */
 export interface Viewport {
 	width: number;
 	height: number;
+	/** The map's part of the render, see `PlanMap.boundsOf`. */
+	bounds: Box;
 }
 
 /** The whole map centered in the viewport, the smallest zoom there is. */
@@ -32,10 +36,12 @@ export function fit(viewport: Viewport): Camera {
 export function clamp(camera: Camera, viewport: Viewport): Camera {
 	const scale = clampScale(camera.scale, viewport);
 
+	const { bounds } = viewport;
+
 	return {
 		scale,
-		x: clampAxis(camera.x, MAP_SIZE.width * scale, viewport.width),
-		y: clampAxis(camera.y, MAP_SIZE.height * scale, viewport.height),
+		x: clampAxis(camera.x, bounds.x, bounds.width, scale, viewport.width),
+		y: clampAxis(camera.y, bounds.y, bounds.height, scale, viewport.height),
 	};
 }
 
@@ -105,13 +111,27 @@ function clampScale(scale: number, viewport: Viewport) {
 
 function fitScale(viewport: Viewport) {
 	return Math.min(
-		viewport.width / MAP_SIZE.width,
-		viewport.height / MAP_SIZE.height,
+		viewport.width / viewport.bounds.width,
+		viewport.height / viewport.bounds.height,
 	);
 }
 
-function clampAxis(offset: number, mapLength: number, viewportLength: number) {
-	if (mapLength <= viewportLength) return (viewportLength - mapLength) / 2;
+function clampAxis(
+	offset: number,
+	mapStart: number,
+	mapLength: number,
+	scale: number,
+	viewportLength: number,
+) {
+	/** The offset putting the map's start at the viewport's. */
+	const startOffset = 0 - mapStart * scale;
+	const length = mapLength * scale;
+	if (length <= viewportLength) {
+		return startOffset + (viewportLength - length) / 2;
+	}
 
-	return Math.min(0, Math.max(viewportLength - mapLength, offset));
+	return Math.min(
+		startOffset,
+		Math.max(startOffset + viewportLength - length, offset),
+	);
 }

@@ -6,6 +6,12 @@ import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTools from "../core/PlanTools";
 import * as PlanCanvas from "./PlanCanvas";
 
+/** Maps without a cutout fill the render, which the tests' map coordinates rely on. One map has a cutout. */
+vi.mock("../map-cutouts.json", () => ({
+	default: { "5-SZ": [480, 270, 960, 540] },
+}));
+const CUTOUT_STAGE_ID = 5;
+
 /** A fifth of the map's size (to fit the test page), so the fitted map is drawn at a fifth from the container's top left. */
 const MAP_TO_CONTAINER = 5;
 const CONTAINER_SIZE = {
@@ -508,6 +514,27 @@ describe("PlanCanvas select tool", () => {
 		});
 	});
 
+	test.each([
+		RECTANGLE,
+		{ ...RECTANGLE, id: "ellipse", type: "ellipse" } as const,
+	])(
+		"a $type is selected by its line, not by a click in its middle",
+		async (shape) => {
+			const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+			plan.drawings = [shape];
+			const { selection, drag } = setUp(plan);
+
+			await drag([[300, 250]]);
+			expect(selection.get()).toBeNull();
+
+			await drag([[300, 200]]);
+			expect(selection.get()).toEqual({ type: "drawings", ids: [shape.id] });
+
+			await drag([[300, 250]]);
+			expect(selection.get()).toBeNull();
+		},
+	);
+
 	test("a box selects the drawings it touches", async () => {
 		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
 		plan.drawings = [RECTANGLE, LINE];
@@ -666,6 +693,25 @@ describe("PlanCanvas select tool", () => {
 	});
 });
 
+describe("PlanCanvas on a map with a cutout", () => {
+	test("fits the cutout's box to the view", async () => {
+		const { drag, editor, tools } = setUp(
+			PlanDocument.empty({ stageId: CUTOUT_STAGE_ID, mode: "SZ" }),
+		);
+		tools.set({ tool: "rectangle" });
+
+		// the cutout is half the render, so it is drawn at twice the scale of a full render
+		await drag([
+			[240, 135],
+			[480, 270],
+		]);
+
+		expect(editor.getDocument().drawings).toMatchObject([
+			{ from: [600, 338], to: [720, 405] },
+		]);
+	});
+});
+
 describe("PlanCanvas.exportImage", () => {
 	test("is the whole map at the render's size, whatever the zoom", async () => {
 		const { canvas, container } = setUp({
@@ -691,6 +737,18 @@ describe("PlanCanvas.exportImage", () => {
 		]);
 		expect(pixels.at([1200, 600])).toEqual([255, 77, 77, 255]);
 		expect(pixels.at([1200, 640])[3]).toBe(0);
+	});
+
+	test("is the cutout's box of a map with a cutout", async () => {
+		const { canvas } = setUp({
+			...PlanDocument.empty({ stageId: CUTOUT_STAGE_ID, mode: "SZ" }),
+			drawings: [LINE],
+		});
+
+		const pixels = await pixelsOf(await canvas.exportImage());
+
+		expect([pixels.width, pixels.height]).toEqual([960, 540]);
+		expect(pixels.at([1200 - 480, 600 - 270])).toEqual([255, 77, 77, 255]);
 	});
 
 	test("saves a label being typed into it", async () => {

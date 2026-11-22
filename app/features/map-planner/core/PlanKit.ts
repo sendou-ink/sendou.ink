@@ -29,14 +29,13 @@ import {
 	weaponIdToBaseWeaponId,
 	weaponIdToType,
 } from "~/modules/in-game-lists/weapon-ids";
-import type { PlanMarker, PlanPlayer } from "./PlanDocument";
+import { MAP_SIZE, type PlanMarker, type PlanPlayer } from "./PlanDocument";
 
 /**
  * Map coordinates per game distance unit, from map planner v1 drawing the MINI render 1127 px wide
- * at 4.4 px per unit.
+ * at 4.4 px per unit. The same for every map: their renders are drawn at one scale.
  */
-// XXX: take the scale from the map's data once maps have cutouts
-const MAP_UNITS_PER_GAME_UNIT = (4.4 * 1920) / 1127;
+const MAP_UNITS_PER_GAME_UNIT = (4.4 * MAP_SIZE.width) / 1127;
 
 /** Specials that are placed, thrown or aimed somewhere away from the player, see {@link isPlacedSpecial}. */
 const PLACED_SPECIAL_IDS: ReadonlySet<SpecialWeaponId> = new Set([
@@ -52,11 +51,12 @@ const PLACED_SPECIAL_IDS: ReadonlySet<SpecialWeaponId> = new Set([
 	SPLATTERCOLOR_SCREEN_ID,
 ]);
 
-/** Ranges of players by weapon and whether in special, as simulating a main weapon's shot takes a while. */
+/** Ranges of players in game units by weapon and whether in special, as simulating a main weapon's shot takes a while. */
 const playerRangesCache = new Map<string, RangeCircle[]>();
 
-/** A range circle around a token or marker, in map coordinates. */
+/** A range circle around a token or marker. */
 export interface RangeCircle {
+	/** In map coordinates, game units in {@link playerRangesCache}. */
 	radius: number;
 	/** `reach` is how far the weapon gets, `blast` the explosion around where it lands. */
 	kind: "reach" | "blast";
@@ -106,12 +106,16 @@ export function rangesOfPlayer(
 	player: Pick<PlanPlayer, "weaponId" | "specialActive">,
 ): RangeCircle[] {
 	const key = `${player.weaponId}:${player.specialActive}`;
-	const cached = playerRangesCache.get(key);
-	if (cached) return cached;
+	let ranges = playerRangesCache.get(key);
+	if (!ranges) {
+		ranges = uncachedRangesOfPlayer(player);
+		playerRangesCache.set(key, ranges);
+	}
 
-	const ranges = uncachedRangesOfPlayer(player);
-	playerRangesCache.set(key, ranges);
-	return ranges;
+	return ranges.map((range) => ({
+		...range,
+		radius: range.radius * MAP_UNITS_PER_GAME_UNIT,
+	}));
 }
 
 /**
@@ -169,11 +173,11 @@ function uncachedRangesOfPlayer(
 	if (!range || range.range <= 0) return [];
 
 	return [
-		{ radius: range.range * MAP_UNITS_PER_GAME_UNIT, kind: "reach" },
+		{ radius: range.range, kind: "reach" },
 		...(range.blastRadius
 			? [
 					{
-						radius: (range.range + range.blastRadius) * MAP_UNITS_PER_GAME_UNIT,
+						radius: range.range + range.blastRadius,
 						kind: "blast" as const,
 					},
 				]

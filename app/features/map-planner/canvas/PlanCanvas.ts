@@ -5,12 +5,12 @@
 // edges) and hands every other press to the drawing tool in hand.
 
 import Konva from "konva";
+import * as R from "remeda";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { stageMinimapImageUrlWithEnding } from "~/utils/urls";
 import * as PlanCamera from "../core/PlanCamera";
 import * as PlanCommands from "../core/PlanCommands";
 import {
-	MAP_SIZE,
 	type PlanDocument,
 	type Point,
 	type SlotIndex,
@@ -18,8 +18,10 @@ import {
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanHotkeys from "../core/PlanHotkeys";
+import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import type { PlanTools, Tool } from "../core/PlanTools";
+import { plannerCutoutUrl } from "../plans-urls";
 import * as DrawingLayer from "./DrawingLayer";
 import * as DrawingTools from "./DrawingTools";
 import * as Hotkeys from "./Hotkeys";
@@ -76,8 +78,9 @@ export interface PlanCanvas {
 	/** Shows or hides the map image, e.g. hidden until the user picked a map. */
 	setMapShown: (shown: boolean) => void;
 	/**
-	 * The whole map with everything on it as a PNG at the render's size, whatever the zoom. A
-	 * label being typed is saved first, the selection is left out.
+	 * The whole map with everything on it as a PNG of the map's box in the render at its pixels,
+	 * whatever the zoom, transparent outside the cutout. A label being typed is saved first, the
+	 * selection is left out.
 	 */
 	exportImage: () => Promise<Blob>;
 	/** Removes the stage and every listener from the page. */
@@ -108,11 +111,7 @@ export function create({
 		height: container.clientHeight,
 	});
 	const mapLayer = new Konva.Layer({ listening: false });
-	const mapImage = new Konva.Image({
-		image: undefined,
-		width: MAP_SIZE.width,
-		height: MAP_SIZE.height,
-	});
+	const mapImage = new Konva.Image({ image: undefined });
 	mapLayer.add(mapImage);
 	const drawingLayer = new Konva.Layer();
 	/** Radii, markers and tokens, in this order. Only markers and tokens listen. */
@@ -122,9 +121,11 @@ export function create({
 	// XXX: ink and objective layers go between the map and the drawings, callouts between the pieces and the overlay
 	stage.add(mapLayer, drawingLayer, pieceLayer, overlayLayer);
 
+	let mapKey = PlanMap.keyOfPlan(editor.getDocument());
 	const viewport = (): PlanCamera.Viewport => ({
 		width: stage.width(),
 		height: stage.height(),
+		bounds: PlanMap.boundsOf(mapKey),
 	});
 	let camera = PlanCamera.fit(viewport());
 
@@ -145,7 +146,8 @@ export function create({
 	let shownMapUrl: string | null = null;
 	/** Settles once the map image shown has loaded, or failed to. */
 	let mapImageLoaded = Promise.resolve();
-	const showMap = (url: string) => {
+	const showMap = () => {
+		const { url, box } = mapImageOf(editor.getDocument());
 		if (url === shownMapUrl) return;
 		shownMapUrl = url;
 
@@ -153,7 +155,9 @@ export function create({
 		image.crossOrigin = "anonymous";
 		mapImageLoaded = new Promise((resolve) => {
 			image.onload = () => {
-				if (shownMapUrl === url) mapImage.image(image);
+				if (shownMapUrl === url) {
+					mapImage.setAttrs({ image, ...box });
+				}
 				resolve();
 			};
 			image.onerror = () => resolve();
@@ -161,15 +165,17 @@ export function create({
 		image.src = url;
 	};
 
+	/** Another stage or layout, or a mode whose cutout has other bounds, shows the whole map again. */
 	const render = (document: PlanDocument, previous?: PlanDocument) => {
-		if (isMapShown) showMap(mapImageUrl(document));
-		if (
-			previous &&
-			(previous.stageId !== document.stageId ||
-				previous.variant !== document.variant)
-		) {
-			setCamera(PlanCamera.fit(viewport()));
-		}
+		const key = PlanMap.keyOfPlan(document);
+		const shouldRefit =
+			(previous &&
+				(previous.stageId !== document.stageId ||
+					previous.variant !== document.variant)) ||
+			!R.isDeepEqual(PlanMap.boundsOf(key), PlanMap.boundsOf(mapKey));
+		mapKey = key;
+		if (isMapShown) showMap();
+		if (shouldRefit) setCamera(PlanCamera.fit(viewport()));
 	};
 
 	const unsubscribe = editor.subscribe(({ document, previous }) =>
@@ -358,7 +364,13 @@ export function create({
 		}
 
 		const [x, y] = PlanCamera.toMap(camera, containerPoint);
-		if (x < 0 || y < 0 || x > MAP_SIZE.width || y > MAP_SIZE.height) {
+		const bounds = PlanMap.boundsOf(mapKey);
+		if (
+			x < bounds.x ||
+			y < bounds.y ||
+			x > bounds.x + bounds.width ||
+			y > bounds.y + bounds.height
+		) {
 			return null;
 		}
 		return [x, y];
@@ -451,22 +463,23 @@ export function create({
 		setMapShown: (shown) => {
 			isMapShown = shown;
 			mapImage.visible(shown);
-			if (shown) showMap(mapImageUrl(editor.getDocument()));
+			if (shown) showMap();
 		},
 		exportImage: async () => {
 			textEditor?.close();
 			await mapImageLoaded;
 
+			const bounds = PlanMap.boundsOf(mapKey);
 			overlayLayer.visible(false);
 			stage.scale({ x: 1, y: 1 });
-			stage.position({ x: 0, y: 0 });
+			stage.position({ x: -bounds.x, y: -bounds.y });
 			let image: HTMLCanvasElement;
 			try {
 				image = stage.toCanvas({
 					x: 0,
 					y: 0,
-					width: MAP_SIZE.width,
-					height: MAP_SIZE.height,
+					width: bounds.width,
+					height: bounds.height,
 					pixelRatio: 1,
 				});
 			} finally {
@@ -509,14 +522,21 @@ export function create({
 	};
 }
 
-/** Today's minimap render of the plan's map, until maps have cutouts. */
-function mapImageUrl(document: PlanDocument) {
-	return stageMinimapImageUrlWithEnding({
-		stageId: document.stageId,
-		mode: document.objective.mode,
-		style: "MINI",
-		waterLevel: document.variant === "lowTide" ? "down" : "up",
-	});
+/** The map's cutout and where it goes, the whole MINI render for a map without one. */
+function mapImageOf(document: PlanDocument) {
+	const key = PlanMap.keyOfPlan(document);
+	const cutout = PlanMap.cutoutOf(key);
+	if (cutout) return { url: plannerCutoutUrl(key), box: cutout };
+
+	return {
+		url: stageMinimapImageUrlWithEnding({
+			stageId: document.stageId,
+			mode: document.objective.mode,
+			style: "MINI",
+			waterLevel: document.variant === "lowTide" ? "down" : "up",
+		}),
+		box: PlanMap.boundsOf(key),
+	};
 }
 
 /**

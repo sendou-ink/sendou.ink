@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import * as WeaponRange from "~/features/comp-analyzer/core/WeaponRange";
 import type {
 	MainWeaponId,
 	SpecialWeaponId,
@@ -136,6 +137,18 @@ describe("PlanKit.rangesOfPlayer", () => {
 		expect(inSpecial.map((range) => range.kind)).toEqual(["reach", "blast"]);
 		expect(inSpecial[0].radius).not.toBe(outOfSpecial[0].radius);
 		expect(inSpecial[1].radius).toBeGreaterThan(inSpecial[0].radius);
+	});
+
+	test("is as long, against the render, as in map planner v1", () => {
+		// v1 drew the MINI render 1127 px wide at 4.4 px per game unit
+		const [reach] = PlanKit.rangesOfPlayer({
+			weaponId: 40,
+			specialActive: false,
+		});
+
+		expect(reach.radius / 1920).toBeCloseTo(
+			(WeaponRange.ofMainWeapon(40).range * 4.4) / 1127,
+		);
 	});
 
 	test("is empty for a special without a range", () => {

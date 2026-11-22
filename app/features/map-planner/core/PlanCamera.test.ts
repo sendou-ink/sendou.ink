@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import * as PlanCamera from "./PlanCamera";
 
-const WIDE = { width: 1000, height: 400 };
-const TALL = { width: 960, height: 1000 };
+const RENDER = { x: 0, y: 0, width: 1920, height: 1080 };
+const WIDE = { width: 1000, height: 400, bounds: RENDER };
+const TALL = { width: 960, height: 1000, bounds: RENDER };
 
 describe("PlanCamera.fit", () => {
 	test.each([
@@ -169,5 +170,27 @@ describe("PlanCamera.isFitted", () => {
 		{ why: "zoomed in", camera: { scale: 1, x: 0, y: 0 }, expected: false },
 	])("$why", ({ camera, expected }) => {
 		expect(PlanCamera.isFitted(camera, TALL)).toBe(expected);
+	});
+});
+
+describe("PlanCamera with a cutout's bounds", () => {
+	const bounds = { x: 400, y: 100, width: 800, height: 600 };
+	const viewport = { width: 400, height: 400, bounds };
+
+	test("fits the cutout, not the render", () => {
+		const camera = PlanCamera.fit(viewport);
+
+		expect(camera.scale).toBe(0.5);
+		expect(PlanCamera.toMap(camera, [0, 50])).toEqual([400, 100]);
+		expect(PlanCamera.toMap(camera, [400, 350])).toEqual([1200, 700]);
+	});
+
+	test.each([
+		{ why: "left and top edges", x: 100, y: 100, expected: [400, 100] },
+		{ why: "right and bottom edges", x: -5000, y: -5000, expected: [800, 300] },
+	])("stops at the cutout's $why", ({ x, y, expected }) => {
+		const camera = PlanCamera.clamp({ scale: 1, x, y }, viewport);
+
+		expect(PlanCamera.toMap(camera, [0, 0])).toEqual(expected);
 	});
 });
