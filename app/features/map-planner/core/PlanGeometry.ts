@@ -2,7 +2,7 @@
 // map and telling whether a selection box touches them. Framework-free, the
 // sizes the renderer decides (stroke widths, text extents) are left to it.
 
-import { MAP_SIZE, type PlanDrawing, type Point } from "./PlanDocument";
+import type { PlanDrawing, Point } from "./PlanDocument";
 
 /** Corners of the polygon standing in for an ellipse's outline. */
 const ELLIPSE_OUTLINE_POINTS = 32;
@@ -105,26 +105,30 @@ export function polylineTouchesBox(points: Point[], box: Box) {
 	return false;
 }
 
-/** `delta` shortened on each axis so that moving every point by it keeps them all on the map. */
-export function deltaKeepingOnMap(points: Point[], [dx, dy]: Point): Point {
+/** `delta` shortened on each axis so that moving every point by it keeps them all in the box, e.g. the map's. */
+export function deltaKeepingInBox(
+	points: Point[],
+	[dx, dy]: Point,
+	box: Box,
+): Point {
 	if (points.length === 0) return [dx, dy];
 
 	const xs = points.map(([x]) => x);
 	const ys = points.map(([, y]) => y);
 
 	return [
-		clamp(dx, -Math.min(...xs), MAP_SIZE.width - Math.max(...xs)),
-		clamp(dy, -Math.min(...ys), MAP_SIZE.height - Math.max(...ys)),
+		clamp(dx, box.x - Math.min(...xs), box.x + box.width - Math.max(...xs)),
+		clamp(dy, box.y - Math.min(...ys), box.y + box.height - Math.max(...ys)),
 	];
 }
 
 function clamp(value: number, min: number, max: number) {
-	// a point already off the map may stay there, but not get further away
+	// a point already off the box may stay there, but not get further away
 	return Math.min(Math.max(value, Math.min(min, 0)), Math.max(max, 0));
 }
 
 /** Whether the point is inside the box or on its edge. */
-export function isInBox([x, y]: Point, box: Box) {
+function isInBox([x, y]: Point, box: Box) {
 	return (
 		x >= box.x &&
 		x <= box.x + box.width &&

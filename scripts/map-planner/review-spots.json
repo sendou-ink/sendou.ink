@@ -1,0 +1,104 @@
+[
+	{
+		"key": "2-TW",
+		"at": [1035, 250],
+		"expect": "map",
+		"note": "faint rivet wall and its pole along the top edge, cut off twice"
+	},
+	{
+		"key": "2-TW",
+		"at": [1150, 200],
+		"expect": "map",
+		"note": "grate edge against the green backdrop"
+	},
+	{
+		"key": "19-SZ",
+		"at": [1068, 765],
+		"expect": "backdrop",
+		"note": "purple bokeh just outside the bottom wall"
+	},
+	{
+		"key": "19-SZ",
+		"at": [1170, 229],
+		"expect": "backdrop",
+		"note": "blue wedge left of the top spawn (HOLES)"
+	},
+	{
+		"key": "19-SZ",
+		"at": [812, 470],
+		"expect": "map",
+		"note": "lattice block's lit side face at the left edge"
+	},
+	{
+		"key": "17-TC",
+		"at": [958, 292],
+		"expect": "backdrop",
+		"note": "pocket between a grate and a wall (HOLES)"
+	},
+	{
+		"key": "17-RM",
+		"at": [958, 292],
+		"expect": "backdrop",
+		"note": "same pocket, its colour breaks up in RM"
+	},
+	{
+		"key": "3-TC",
+		"at": [713, 453],
+		"expect": "backdrop",
+		"note": "beige beside a cream bokeh blob above the grate"
+	},
+	{
+		"key": "3-TC",
+		"at": [753, 449],
+		"expect": "backdrop",
+		"note": "beige beside the wall"
+	},
+	{
+		"key": "18-TW",
+		"at": [486, 666],
+		"expect": "backdrop",
+		"note": "green blob beside the grate"
+	},
+	{
+		"key": "14-RM",
+		"at": [1115, 150],
+		"expect": "backdrop",
+		"note": "blue above the wall"
+	},
+	{
+		"key": "14-CB",
+		"at": [729, 986],
+		"expect": "open",
+		"note": "cyan band along the wall: rendered water or backdrop?"
+	},
+	{
+		"key": "7-TW",
+		"at": [389, 789],
+		"expect": "open",
+		"note": "light-blue wedge by the spawn: rendered glass/water or backdrop?"
+	},
+	{
+		"key": "10-CB",
+		"at": [1225, 244],
+		"expect": "map",
+		"note": "spawn ring at the edge"
+	},
+	{
+		"key": "20-SZ",
+		"at": [935, 268],
+		"expect": "backdrop",
+		"note": "bokeh ball touching the top left corner (BOUNDED_BY)"
+	},
+	{
+		"key": "24-TC",
+		"at": [1330, 60],
+		"expect": "backdrop",
+		"note": "dotted ball touching the top edge (BOUNDED_BY)"
+	},
+	{
+		"key": "12-RM",
+		"at": [1150, 600],
+		"expect": "map",
+		"note": "wall faces against a pale backdrop"
+	}
+]

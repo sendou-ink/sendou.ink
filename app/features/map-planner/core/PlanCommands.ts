@@ -2,7 +2,6 @@
 // object. Applied together through the editor they are one undo step.
 
 import * as R from "remeda";
-import { stagesObj } from "~/modules/in-game-lists/stage-ids";
 import type {
 	MainWeaponId,
 	ModeShort,
@@ -13,7 +12,6 @@ import {
 	type DrawingSize,
 	emptyObjective,
 	type InkCell,
-	MAP_SIZE,
 	type MapVariant,
 	newId,
 	newPlayer,
@@ -30,21 +28,17 @@ import {
 } from "./PlanDocument";
 import * as PlanGeometry from "./PlanGeometry";
 import * as PlanKit from "./PlanKit";
+import * as PlanMap from "./PlanMap";
 import type { PlanOperation } from "./PlanOperation";
 
-/** Distance from the render's left (team A) or right (team B) edge of tokens placed without a position. */
-const TEAM_SIDE_INSET = 80;
-/** Vertical distance between the tokens of one team placed without a position. */
+/** Distance from the map's left (team A) or right (team B) edge of tokens placed without a position. */
+const TEAM_SIDE_INSET = 60;
+/** Most vertical distance between the tokens of one team placed without a position. */
 const PLACED_TOKEN_SPACING = 140;
 /** How far from its player's token a new marker lands. */
 const MARKER_DISTANCE = 70;
 /** Angle between the markers of one player, so a new one doesn't land on the last. */
 const MARKER_ANGLE_STEP = Math.PI / 5;
-
-/** The layout variants a stage has besides its standard one. */
-export function variantsOfStage(stageId: StageId): MapVariant[] {
-	return stageId === stagesObj.MAHI_MAHI_RESORT ? ["lowTide"] : [];
-}
 
 /**
  * Moves the plan to another map, or another layout of the same stage. The players stay in their
@@ -57,10 +51,19 @@ export function switchMap(
 	{ stageId, variant }: { stageId: StageId; variant?: MapVariant },
 ): PlanOperation[] {
 	const nextVariant =
-		variant && variantsOfStage(stageId).includes(variant) ? variant : undefined;
+		variant && PlanMap.variantsOfStage(stageId).includes(variant)
+			? variant
+			: undefined;
 	if (document.stageId === stageId && document.variant === nextVariant) {
 		return [];
 	}
+	const nextBounds = PlanMap.boundsOf(
+		PlanMap.keyOf({
+			stageId,
+			mode: document.objective.mode,
+			variant: nextVariant,
+		}),
+	);
 
 	return [
 		{ type: "updateBoard", patch: { stageId, variant: nextVariant } },
@@ -72,7 +75,7 @@ export function switchMap(
 				{
 					type: "updatePlayer",
 					slot,
-					patch: { position: teamSidePosition(slot) },
+					patch: { position: teamSidePosition(slot, nextBounds) },
 				},
 			];
 		}),
@@ -174,7 +177,9 @@ export function setWeapon(
 				slot,
 				player: {
 					...newPlayer(weaponId),
-					position: onMap ? teamSidePosition(slot) : null,
+					position: onMap
+						? teamSidePosition(slot, PlanMap.boundsOfPlan(document))
+						: null,
 				},
 			},
 		];
@@ -222,7 +227,7 @@ export function placePlayer(
 			{
 				type: "updatePlayer",
 				slot,
-				patch: { position: clampedToMap(position), hidden: false },
+				patch: { position: clampedToMap(document, position), hidden: false },
 			},
 		];
 	}
@@ -233,7 +238,9 @@ export function placePlayer(
 			type: "updatePlayer",
 			slot,
 			patch: {
-				position: player.position ?? teamSidePosition(slot),
+				position:
+					player.position ??
+					teamSidePosition(slot, PlanMap.boundsOfPlan(document)),
 				hidden: false,
 			},
 		},
@@ -353,7 +360,11 @@ export function moveMarker(
 	if (!document.markers.some((marker) => marker.id === id)) return [];
 
 	return [
-		{ type: "updateMarker", id, patch: { position: clampedToMap(position) } },
+		{
+			type: "updateMarker",
+			id,
+			patch: { position: clampedToMap(document, position) },
+		},
 	];
 }
 
@@ -363,12 +374,14 @@ export function moveMarker(
  * the map.
  */
 export function moveDrawings(
+	document: PlanDocument,
 	originals: PlanDrawing[],
 	delta: Point,
 ): PlanOperation[] {
-	const [dx, dy] = PlanGeometry.deltaKeepingOnMap(
+	const [dx, dy] = PlanGeometry.deltaKeepingInBox(
 		originals.flatMap(PlanGeometry.anchorsOf),
 		delta,
+		PlanMap.boundsOfPlan(document),
 	);
 
 	return originals.map((original): PlanOperation => {
@@ -497,8 +510,8 @@ export function resizeShape(
 			type: "updateDrawing",
 			id,
 			patch: {
-				from: clampedToMap([box.x, box.y]),
-				to: clampedToMap([box.x + box.width, box.y + box.height]),
+				from: clampedToMap(document, [box.x, box.y]),
+				to: clampedToMap(document, [box.x + box.width, box.y + box.height]),
 			},
 		},
 	];
@@ -518,7 +531,7 @@ export function scaleText(
 			type: "updateDrawing",
 			id,
 			patch: {
-				position: clampedToMap(position),
+				position: clampedToMap(document, position),
 				scale: Math.min(
 					Math.max(scale, TEXT_SCALE_LIMITS.min),
 					TEXT_SCALE_LIMITS.max,
@@ -534,24 +547,38 @@ export function isOnMap(document: PlanDocument, slot: SlotIndex) {
 	return Boolean(player?.position && !player.hidden);
 }
 
-/** Down the render's left edge for team A and right edge for team B, in slot order from the top. */
-// XXX: with cutouts the render's edges are the map itself, revisit where unplaced tokens go in the cutouts step
-function teamSidePosition(slot: SlotIndex): Point {
+/**
+ * Down the map's left edge for team A and right edge for team B, in slot order from the top. The
+ * maps run diagonally, so this is mostly beside the map, on the cutout's empty corners.
+ */
+function teamSidePosition(slot: SlotIndex, bounds: PlanGeometry.Box): Point {
 	const indexInTeam = slot % SLOTS_PER_TEAM;
+	const spacing = Math.min(
+		PLACED_TOKEN_SPACING,
+		bounds.height / SLOTS_PER_TEAM,
+	);
+	const inset = Math.min(TEAM_SIDE_INSET, bounds.width / 2);
 
 	return [
-		teamOfSlot(slot) === 0 ? TEAM_SIDE_INSET : MAP_SIZE.width - TEAM_SIDE_INSET,
 		Math.round(
-			MAP_SIZE.height / 2 +
-				(indexInTeam - (SLOTS_PER_TEAM - 1) / 2) * PLACED_TOKEN_SPACING,
+			teamOfSlot(slot) === 0
+				? bounds.x + inset
+				: bounds.x + bounds.width - inset,
+		),
+		Math.round(
+			bounds.y +
+				bounds.height / 2 +
+				(indexInTeam - (SLOTS_PER_TEAM - 1) / 2) * spacing,
 		),
 	];
 }
 
-function clampedToMap([x, y]: Point): Point {
+function clampedToMap(document: PlanDocument, [x, y]: Point): Point {
+	const bounds = PlanMap.boundsOfPlan(document);
+
 	return [
-		Math.round(Math.min(Math.max(x, 0), MAP_SIZE.width)),
-		Math.round(Math.min(Math.max(y, 0), MAP_SIZE.height)),
+		Math.round(Math.min(Math.max(x, bounds.x), bounds.x + bounds.width)),
+		Math.round(Math.min(Math.max(y, bounds.y), bounds.y + bounds.height)),
 	];
 }
 
@@ -590,7 +617,7 @@ function nextMarkerPosition(
 	const towardsEnemy = teamOfSlot(slot) === 0 ? 0 : Math.PI;
 	const angle = towardsEnemy + markerCount * MARKER_ANGLE_STEP;
 
-	return clampedToMap([
+	return clampedToMap(document, [
 		position[0] + Math.cos(angle) * MARKER_DISTANCE,
 		position[1] + Math.sin(angle) * MARKER_DISTANCE,
 	]);

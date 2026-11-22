@@ -37,8 +37,6 @@ export interface DrawingLayer {
 	drawingAt: (containerPoint: Point) => string | null;
 	/** Ids of the drawings whose line (or, for a text, its box) touches the box, in map coordinates. */
 	drawingsInBox: (box: PlanGeometry.Box) => string[];
-	/** The box a drawing covers as drawn, its line width included, in map coordinates. */
-	boundsOf: (id: string) => PlanGeometry.Box | null;
 	/** Whether a point of the stage's container is on a resize handle. */
 	isOnHandle: (containerPoint: Point) => boolean;
 	/** Draws a drawing that isn't part of the plan yet on top of the others, `null` to stop. */
@@ -251,10 +249,6 @@ export function create({
 					return PlanGeometry.polylineTouchesBox(outline, box);
 				})
 				.map((drawing) => drawing.id),
-		boundsOf: (id) => {
-			const node = nodes.get(id);
-			return node ? boundsOfNode(node) : null;
-		},
 		isOnHandle: ([x, y]) => {
 			const shape = overlay.getIntersection({ x, y });
 			return Boolean(shape && shape.getParent() === transformer);

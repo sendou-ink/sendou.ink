@@ -29,10 +29,11 @@ export function createNode(drawing: PlanDrawing): Konva.Shape {
 			return new Konva.Line({ ...common, points: [] });
 		case "arrow":
 			return new Konva.Arrow({ ...common, points: [] });
+		// hollow: without fill disabled Konva's hit test counts the inside too
 		case "rectangle":
-			return new Konva.Rect({ lineJoin: "round" });
+			return new Konva.Rect({ lineJoin: "round", fillEnabled: false });
 		case "ellipse":
-			return new Konva.Ellipse({ radiusX: 0, radiusY: 0 });
+			return new Konva.Ellipse({ radiusX: 0, radiusY: 0, fillEnabled: false });
 		case "text":
 			return new Konva.Text({
 				fontFamily: TEXT_FONT_FAMILY,

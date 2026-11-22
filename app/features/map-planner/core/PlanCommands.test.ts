@@ -1,8 +1,15 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { typicalPlan } from "../tests/fixtures";
 import * as PlanCommands from "./PlanCommands";
 import * as PlanDocument from "./PlanDocument";
 import * as PlanEditor from "./PlanEditor";
+import * as PlanMap from "./PlanMap";
+
+/** Every other map has no cutout, so its bounds are the whole render. RM reaches further left. */
+vi.mock("../map-cutouts.json", () => ({
+	default: { "5-SZ": [400, 100, 800, 600], "5-RM": [300, 100, 700, 600] },
+}));
+const CUTOUT_STAGE_ID = 5;
 
 describe("PlanCommands.switchMap", () => {
 	test("keeps the players in their slots and clears the board", () => {
@@ -528,15 +535,14 @@ describe("PlanCommands.moveMarker", () => {
 
 describe("PlanCommands.moveDrawings", () => {
 	test("moves every drawing by the same delta from where they were", () => {
-		const editor = PlanEditor.create(typicalPlan());
-		const originals = editor
-			.getDocument()
-			.drawings.filter((drawing) =>
-				["rect0001", "text0001"].includes(drawing.id),
-			);
+		const plan = typicalPlan();
+		const editor = PlanEditor.create(plan);
+		const originals = plan.drawings.filter((drawing) =>
+			["rect0001", "text0001"].includes(drawing.id),
+		);
 
-		editor.apply(PlanCommands.moveDrawings(originals, [10.4, -20]));
-		editor.apply(PlanCommands.moveDrawings(originals, [30, 40]));
+		editor.apply(PlanCommands.moveDrawings(plan, originals, [10.4, -20]));
+		editor.apply(PlanCommands.moveDrawings(plan, originals, [30, 40]));
 
 		const moved = editor
 			.getDocument()
@@ -554,7 +560,7 @@ describe("PlanCommands.moveDrawings", () => {
 		const originals = plan.drawings.filter(
 			(drawing) => drawing.id === "rect0001",
 		);
-		editor.apply(PlanCommands.moveDrawings(originals, [0, -1000]));
+		editor.apply(PlanCommands.moveDrawings(plan, originals, [0, -1000]));
 		const atEdge = editor.getDocument();
 		const undoneOnce = () => {
 			editor.undo();
@@ -564,6 +570,7 @@ describe("PlanCommands.moveDrawings", () => {
 		editor.beginGroup();
 		editor.apply(
 			PlanCommands.moveDrawings(
+				atEdge,
 				atEdge.drawings.filter((drawing) => drawing.id === "rect0001"),
 				[0, -50],
 			),
@@ -580,7 +587,7 @@ describe("PlanCommands.moveDrawings", () => {
 			["rect0001", "text0001"].includes(drawing.id),
 		);
 
-		const operations = PlanCommands.moveDrawings(originals, [0, -1000]);
+		const operations = PlanCommands.moveDrawings(plan, originals, [0, -1000]);
 
 		expect(operations).toEqual([
 			{
@@ -766,3 +773,47 @@ describe("PlanCommands.scaleText", () => {
 function distance([ax, ay]: PlanDocument.Point, [bx, by]: PlanDocument.Point) {
 	return Math.hypot(ax - bx, ay - by);
 }
+
+describe("PlanCommands on a map with a cutout", () => {
+	const planOnCutout = () => {
+		const editor = PlanEditor.create(typicalPlan());
+		editor.apply(
+			PlanCommands.switchMap(typicalPlan(), { stageId: CUTOUT_STAGE_ID }),
+		);
+		return editor.getDocument();
+	};
+
+	test("switching to it puts the tokens down the side edges of its modes' cutouts", () => {
+		const document = planOnCutout();
+
+		expect(
+			document.slots.map((player) => player?.position?.[0] ?? null),
+		).toEqual([360, 360, 360, 360, 1140, 1140, 1140, 1140]);
+		for (const player of document.slots) {
+			expect(player?.position?.[1]).toBeGreaterThanOrEqual(100);
+			expect(player?.position?.[1]).toBeLessThanOrEqual(700);
+		}
+	});
+
+	test("keeps a token dropped outside the cutouts on their edge", () => {
+		const editor = PlanEditor.create(planOnCutout());
+
+		editor.apply(
+			PlanCommands.placePlayer(editor.getDocument(), 0, [100, 1000]),
+		);
+
+		expect(editor.getDocument().slots[0]?.position).toEqual([300, 700]);
+	});
+
+	test("a mode change with a smaller cutout keeps the tokens inside the map", () => {
+		const editor = PlanEditor.create(planOnCutout());
+		editor.apply(PlanCommands.switchMode(editor.getDocument(), "RM"));
+		editor.apply(PlanCommands.placePlayer(editor.getDocument(), 0, [0, 400]));
+
+		editor.apply(PlanCommands.switchMode(editor.getDocument(), "SZ"));
+
+		const document = editor.getDocument();
+		const bounds = PlanMap.boundsOfPlan(document);
+		expect(document.slots[0]?.position?.[0]).toBeGreaterThanOrEqual(bounds.x);
+	});
+});

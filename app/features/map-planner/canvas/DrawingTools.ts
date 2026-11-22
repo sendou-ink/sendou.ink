@@ -6,7 +6,6 @@
 
 import * as PlanCommands from "../core/PlanCommands";
 import {
-	MAP_SIZE,
 	newId,
 	type Point,
 	type SpanDrawing,
@@ -14,6 +13,7 @@ import {
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanGeometry from "../core/PlanGeometry";
+import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import type { PlanTools } from "../core/PlanTools";
 import type { DrawingLayer } from "./DrawingLayer";
@@ -81,7 +81,7 @@ function selectGesture(
 ): Gesture {
 	const { selection, drawings, editor } = context;
 	const selectedIds = PlanSelection.selectedDrawingIds(selection.get());
-	const id = drawings.drawingAt(start) ?? selectedDrawingAt(context, start);
+	const id = drawings.drawingAt(start);
 
 	if (id && shiftKey) {
 		selection.set({
@@ -111,7 +111,7 @@ function selectGesture(
 
 				const [x, y] = context.toMap(point);
 				editor.apply(
-					PlanCommands.moveDrawings(originals, [
+					PlanCommands.moveDrawings(editor.getDocument(), originals, [
 						x - startMap[0],
 						y - startMap[1],
 					]),
@@ -160,7 +160,7 @@ function selectGesture(
 
 function penGesture(context: ToolContext, start: Point): Gesture {
 	const { color, size } = context.tools.get();
-	const points: Point[] = [onMap(context.toMap(start))];
+	const points: Point[] = [onMap(context, context.toMap(start))];
 	const stroke = (): StrokeDrawing => ({
 		id: "preview",
 		type: "stroke",
@@ -172,7 +172,7 @@ function penGesture(context: ToolContext, start: Point): Gesture {
 
 	return {
 		move: (point) => {
-			const mapPoint = onMap(context.toMap(point));
+			const mapPoint = onMap(context, context.toMap(point));
 			const last = points[points.length - 1];
 			if (
 				Math.hypot(mapPoint[0] - last[0], mapPoint[1] - last[1]) *
@@ -248,7 +248,7 @@ function textGesture(context: ToolContext, start: Point): Gesture {
 				context.textEditor.openExisting(existing.id);
 				return;
 			}
-			context.textEditor.openNew(rounded(onMap(context.toMap(start))));
+			context.textEditor.openNew(rounded(onMap(context, context.toMap(start))));
 		},
 		cancel: () => {},
 	};
@@ -257,7 +257,7 @@ function textGesture(context: ToolContext, start: Point): Gesture {
 /** Arrows, lines, rectangles and ellipses span from where the press starts to where it ends. */
 function spanGesture(context: ToolContext, start: Point): Gesture {
 	const { tool, color, size } = context.tools.get();
-	const from = onMap(context.toMap(start));
+	const from = onMap(context, context.toMap(start));
 	const drag = dragTracker(start);
 	let to = from;
 	const span = (): SpanDrawing => ({
@@ -273,7 +273,7 @@ function spanGesture(context: ToolContext, start: Point): Gesture {
 		move: (point) => {
 			if (!drag.moved(point)) return;
 
-			to = onMap(context.toMap(point));
+			to = onMap(context, context.toMap(point));
 			context.drawings.showPreview(span());
 		},
 		end: () => {
@@ -292,18 +292,6 @@ function spanGesture(context: ToolContext, start: Point): Gesture {
 		},
 		cancel: () => context.drawings.showPreview(null),
 	};
-}
-
-/** The selected drawing whose outline (as drawn) the point is inside of, so a selection can be dragged by its inside. */
-function selectedDrawingAt(context: ToolContext, containerPoint: Point) {
-	const mapPoint = context.toMap(containerPoint);
-
-	return (
-		PlanSelection.selectedDrawingIds(context.selection.get()).findLast((id) => {
-			const box = context.drawings.boundsOf(id);
-			return box !== null && PlanGeometry.isInBox(mapPoint, box);
-		}) ?? null
-	);
 }
 
 /** Tells a click from a drag: a press becomes a drag once it moved {@link DRAG_THRESHOLD}. */
@@ -332,10 +320,12 @@ function dragTracker(start: Point) {
 	};
 }
 
-function onMap([x, y]: Point): Point {
+function onMap(context: ToolContext, [x, y]: Point): Point {
+	const bounds = PlanMap.boundsOfPlan(context.editor.getDocument());
+
 	return [
-		Math.min(Math.max(x, 0), MAP_SIZE.width),
-		Math.min(Math.max(y, 0), MAP_SIZE.height),
+		Math.min(Math.max(x, bounds.x), bounds.x + bounds.width),
+		Math.min(Math.max(y, bounds.y), bounds.y + bounds.height),
 	];
 }
 

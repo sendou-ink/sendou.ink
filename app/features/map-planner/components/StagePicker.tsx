@@ -8,6 +8,7 @@ import { modeImageUrl } from "~/utils/urls";
 import * as PlanCommands from "../core/PlanCommands";
 import type { MapVariant, PlanDocument } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
+import * as PlanMap from "../core/PlanMap";
 import styles from "./StagePicker.module.css";
 
 const WATER_LEVELS = [
@@ -88,7 +89,7 @@ export function StagePicker({
 						</button>
 					))}
 				</div>
-				{PlanCommands.variantsOfStage(document.stageId).includes("lowTide") ? (
+				{PlanMap.variantsOfStage(document.stageId).includes("lowTide") ? (
 					<div className={styles.segments}>
 						{WATER_LEVELS.map(({ variant, labelKey }) => (
 							<button
