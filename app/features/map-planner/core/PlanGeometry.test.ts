@@ -142,3 +142,40 @@ describe("PlanGeometry.outlineOf", () => {
 		).toBeNull();
 	});
 });
+
+describe("PlanGeometry.isInPolygon", () => {
+	const L_SHAPE: Point[] = [
+		[0, 0],
+		[100, 0],
+		[100, 40],
+		[40, 40],
+		[40, 100],
+		[0, 100],
+	];
+
+	test.each<{ why: string; point: Point; expected: boolean }>([
+		{ why: "inside", point: [20, 20], expected: true },
+		{ why: "in the other arm", point: [20, 80], expected: true },
+		{ why: "in the cut-out corner", point: [80, 80], expected: false },
+		{ why: "outside", point: [120, 20], expected: false },
+	])("$why", ({ point, expected }) => {
+		expect(PlanGeometry.isInPolygon(point, L_SHAPE)).toBe(expected);
+	});
+});
+
+describe("PlanGeometry.distanceToPolygon", () => {
+	const SQUARE: Point[] = [
+		[0, 0],
+		[100, 0],
+		[100, 100],
+		[0, 100],
+	];
+
+	test.each<{ why: string; point: Point; expected: number }>([
+		{ why: "beside a side", point: [50, -10], expected: 10 },
+		{ why: "past a corner", point: [103, 104], expected: 5 },
+		{ why: "inside, to the nearest side", point: [50, 20], expected: 20 },
+	])("$why", ({ point, expected }) => {
+		expect(PlanGeometry.distanceToPolygon(point, SQUARE)).toBeCloseTo(expected);
+	});
+});

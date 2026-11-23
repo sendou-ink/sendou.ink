@@ -2,6 +2,8 @@ import {
 	ArrowLeftRight,
 	BringToFront,
 	ChevronsUp,
+	Circle,
+	CircleOff,
 	Eye,
 	EyeOff,
 	Radius,
@@ -28,6 +30,7 @@ import {
 	type PlayerStatus,
 	type Point,
 	type SlotIndex,
+	type TeamIndex,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanKit from "../core/PlanKit";
@@ -42,7 +45,7 @@ const STATUS_ICONS: Record<PlayerStatus, React.ComponentType> = {
 	dead: X,
 };
 
-/** The menu of a player, a marker or drawings, opened by a right click (or for players and markers a long press) on it or a player's slot. */
+/** The menu of a player, a marker, drawings or a zone, opened by a right click or a long press on it or a player's slot. */
 export function PlanContextMenu({
 	editor,
 	document,
@@ -67,6 +70,18 @@ export function PlanContextMenu({
 				editor={editor}
 				document={document}
 				ids={target.ids}
+				clientPoint={point}
+				onClose={onClose}
+			/>
+		);
+	}
+
+	if (target.type === "zone") {
+		return (
+			<ZoneMenu
+				editor={editor}
+				document={document}
+				id={target.id}
 				clientPoint={point}
 				onClose={onClose}
 			/>
@@ -330,6 +345,66 @@ function DrawingsMenu({
 				>
 					{t("common:actions.delete")}
 				</SendouMenuItem>
+			</SendouMenuSection>
+		</SendouContextMenu>
+	);
+}
+
+function ZoneMenu({
+	editor,
+	document,
+	id,
+	clientPoint,
+	onClose,
+}: {
+	editor: PlanEditor;
+	document: PlanDocument;
+	id: string;
+	clientPoint: { x: number; y: number };
+	onClose: () => void;
+}) {
+	const { t } = useTranslation(["common"]);
+	if (document.objective.mode !== "SZ") return null;
+
+	const owner = document.objective.zones[id] ?? null;
+	const setOwner = (team: TeamIndex | null) =>
+		editor.apply(PlanCommands.setZoneOwner(editor.getDocument(), id, team));
+	const teams = [
+		{ team: 0, name: "teamA" },
+		{ team: 1, name: "teamB" },
+	] as const;
+
+	return (
+		<SendouContextMenu
+			clientPoint={clientPoint}
+			onClose={onClose}
+			aria-label={t("common:plans.zone.title")}
+			data-testid="plan-context-menu"
+		>
+			<SendouMenuSection headerText={t("common:plans.zone.title")}>
+				<SendouMenuItem
+					icon={<CircleOff />}
+					isActive={owner === null}
+					onAction={() => setOwner(null)}
+					data-testid="plan-menu-zone-neutral"
+				>
+					{t("common:plans.zone.neutral")}
+				</SendouMenuItem>
+				{teams.map(({ team, name }) => {
+					const color = document.teams[team].color;
+
+					return (
+						<SendouMenuItem
+							key={team}
+							icon={<Circle fill={color} color={color} />}
+							isActive={owner === team}
+							onAction={() => setOwner(team)}
+							data-testid={`plan-menu-zone-${name}`}
+						>
+							{t(`common:plans.zone.${name}`)}
+						</SendouMenuItem>
+					);
+				})}
 			</SendouMenuSection>
 		</SendouContextMenu>
 	);

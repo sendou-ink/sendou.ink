@@ -20,6 +20,28 @@
 	}
 }
 
+.styleSlot {
+	display: grid;
+	padding-top: var(--s-1);
+	border-top: var(--border-style);
+
+	& + .group {
+		padding-top: var(--s-1);
+		border-top: var(--border-style);
+	}
+}
+
+.styleChoices {
+	display: flex;
+	grid-area: 1 / 1;
+	flex-direction: column;
+	gap: var(--s-1);
+
+	&[inert] {
+		visibility: hidden;
+	}
+}
+
 .sizes,
 .inks {
 	grid-template-columns: repeat(3, auto);

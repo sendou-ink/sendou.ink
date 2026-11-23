@@ -541,6 +541,43 @@ export function scaleText(
 	];
 }
 
+/** Who controls a zone after a click on it: neutral, then team A, then team B, then neutral again. */
+export function cycleZone(
+	document: PlanDocument,
+	zoneId: string,
+): PlanOperation[] {
+	if (document.objective.mode !== "SZ") return [];
+
+	const owner = document.objective.zones[zoneId];
+	return setZoneOwner(
+		document,
+		zoneId,
+		owner === undefined ? 0 : owner === 0 ? 1 : null,
+	);
+}
+
+/** Gives a zone to a team, `null` making it neutral. Nothing outside Splat Zones or when it already is. */
+export function setZoneOwner(
+	document: PlanDocument,
+	zoneId: string,
+	owner: TeamIndex | null,
+): PlanOperation[] {
+	if (document.objective.mode !== "SZ") return [];
+
+	const { [zoneId]: current, ...others } = document.objective.zones;
+	if ((current ?? null) === owner) return [];
+
+	return [
+		{
+			type: "updateObjective",
+			patch: {
+				mode: "SZ",
+				zones: owner === null ? others : { ...others, [zoneId]: owner },
+			},
+		},
+	];
+}
+
 /** Whether the slot's token is on the map: placed and not hidden. */
 export function isOnMap(document: PlanDocument, slot: SlotIndex) {
 	const player = document.slots[slot];

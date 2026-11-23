@@ -99,6 +99,7 @@ export function ToolSidebar({
 	const applyStyle = (style: { color?: string; size?: DrawingSize }) =>
 		PlanTools.applyStyle({ tools, editor, selection }, style);
 	const ToolInHandIcon = TOOL_ICONS[toolState.tool];
+	const isInkTool = toolState.tool === "ink";
 
 	return (
 		<div className={clsx(styles.sidebar, className)} data-expanded={isExpanded}>
@@ -136,32 +137,34 @@ export function ToolSidebar({
 					);
 				})}
 			</div>
-			{toolState.tool === "ink" ? (
-				<div className={clsx(styles.group, styles.inks, styles.collapsible)}>
-					{INK_CHOICES.map(({ value, name }) => (
-						<button
-							key={name}
-							type="button"
-							className={clsx(styles.swatch, {
-								[styles.neutralSwatch]: value === 0,
-							})}
-							style={
-								{
-									"--swatch-color":
-										value === 0 ? undefined : document.teams[value - 1].color,
-								} as React.CSSProperties
-							}
-							aria-label={t(`common:plans.ink.${name}`)}
-							title={`${t(`common:plans.ink.${name}`)} (${PlanHotkeys.hint({ type: "nextInk" }, { isMac })})`}
-							aria-pressed={toolState.ink === value}
-							onClick={() => tools.set({ ink: value })}
-							data-testid={`plan-ink-${name}`}
-						/>
-					))}
+			{/* both stay laid out, so switching to or from the ink tool doesn't resize the sidebar */}
+			<div className={clsx(styles.styleSlot, styles.collapsible)}>
+				<div className={styles.styleChoices} inert={!isInkTool}>
+					<div className={clsx(styles.group, styles.inks)}>
+						{INK_CHOICES.map(({ value, name }) => (
+							<button
+								key={name}
+								type="button"
+								className={clsx(styles.swatch, {
+									[styles.neutralSwatch]: value === 0,
+								})}
+								style={
+									{
+										"--swatch-color":
+											value === 0 ? undefined : document.teams[value - 1].color,
+									} as React.CSSProperties
+								}
+								aria-label={t(`common:plans.ink.${name}`)}
+								title={`${t(`common:plans.ink.${name}`)} (${PlanHotkeys.hint({ type: "nextInk" }, { isMac })})`}
+								aria-pressed={toolState.ink === value}
+								onClick={() => tools.set({ ink: value })}
+								data-testid={`plan-ink-${name}`}
+							/>
+						))}
+					</div>
 				</div>
-			) : (
-				<>
-					<div className={clsx(styles.group, styles.collapsible)}>
+				<div className={styles.styleChoices} inert={isInkTool}>
+					<div className={styles.group}>
 						{PlanTools.DRAWING_COLORS.map((color) => (
 							<button
 								key={color}
@@ -177,7 +180,7 @@ export function ToolSidebar({
 							/>
 						))}
 					</div>
-					<div className={clsx(styles.group, styles.sizes, styles.collapsible)}>
+					<div className={clsx(styles.group, styles.sizes)}>
 						{DRAWING_SIZES.map((size) => (
 							<button
 								key={size}
@@ -193,8 +196,8 @@ export function ToolSidebar({
 							/>
 						))}
 					</div>
-				</>
-			)}
+				</div>
+			</div>
 			<div className={styles.group}>
 				<SendouButton
 					variant="minimal"

@@ -54,6 +54,7 @@
 		"planner:draft-outlines": "vite-node scripts/map-planner/draft-outlines.ts",
 		"planner:export-cutouts": "vite-node scripts/map-planner/export-cutouts.ts",
 		"planner:review-cutouts": "vite-node scripts/map-planner/review-cutouts.ts",
+		"planner:draft-zones": "vite-node scripts/map-planner/draft-zones.ts",
 		"scanner:build-music-index": "vite-node scripts/scanner/build-music-index.ts",
 		"scanner:remove-music": "vite-node scripts/scanner/remove-music.ts",
 		"test:e2e": "playwright test",

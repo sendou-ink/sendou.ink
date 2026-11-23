@@ -7,7 +7,7 @@
  */
 import { existsSync } from "node:fs";
 import * as PlanMap from "../../app/features/map-planner/core/PlanMap";
-import { writeMapData } from "./map-files";
+import { readMapData, writeMapData } from "./map-files";
 import { outlineOf } from "./map-outlines";
 
 const [rendersDir, ...onlyKeys] = process.argv.slice(2);
@@ -28,6 +28,6 @@ for (const key of PlanMap.allKeys()) {
 		continue;
 	}
 
-	writeMapData(key, { outline });
+	writeMapData(key, { ...readMapData(key), outline });
 	console.info(`${key}: ${outline.flat().length} points`);
 }

@@ -1,6 +1,7 @@
 // Geometry of drawings in map coordinates: moving them, keeping them on the
-// map and telling whether a selection box touches them. Framework-free, the
-// sizes the renderer decides (stroke widths, text extents) are left to it.
+// map and telling whether a selection box touches them, or a point is inside
+// an area of the map. Framework-free, the sizes the renderer decides (stroke
+// widths, text extents) are left to it.
 
 import type { PlanDrawing, Point } from "./PlanDocument";
 
@@ -103,6 +104,44 @@ export function polylineTouchesBox(points: Point[], box: Box) {
 		if (segmentCrossesBox(points[index - 1], points[index], box)) return true;
 	}
 	return false;
+}
+
+/** Whether the point is inside the polygon (even-odd). */
+export function isInPolygon([x, y]: Point, polygon: Point[]) {
+	let inside = false;
+	for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+		const [xi, yi] = polygon[i];
+		const [xj, yj] = polygon[j];
+		if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
+			inside = !inside;
+		}
+	}
+	return inside;
+}
+
+/** Distance from the point to the nearest side of the polygon. */
+export function distanceToPolygon([x, y]: Point, polygon: Point[]) {
+	let nearest = Number.POSITIVE_INFINITY;
+	for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+		const [ax, ay] = polygon[j];
+		const [bx, by] = polygon[i];
+		const lengthSquared = (bx - ax) ** 2 + (by - ay) ** 2;
+		const along =
+			lengthSquared === 0
+				? 0
+				: Math.min(
+						Math.max(
+							((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / lengthSquared,
+							0,
+						),
+						1,
+					);
+		nearest = Math.min(
+			nearest,
+			Math.hypot(x - (ax + along * (bx - ax)), y - (ay + along * (by - ay))),
+		);
+	}
+	return nearest;
 }
 
 /** `delta` shortened on each axis so that moving every point by it keeps them all in the box, e.g. the map's. */

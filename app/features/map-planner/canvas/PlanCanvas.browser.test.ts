@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
+import * as PlanGeometry from "../core/PlanGeometry";
 import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTools from "../core/PlanTools";
@@ -404,6 +405,124 @@ describe("PlanCanvas ink", () => {
 		]);
 		expect(editor.getDocument().ink.some((cell) => cell === 1)).toBe(true);
 	});
+});
+
+describe("PlanCanvas zones", () => {
+	const IN_ZONE: PlanDocument.Point = [958, 548];
+	const OUTSIDE_ZONE: PlanDocument.Point = [600, 540];
+	const zonesOf = (plan: PlanDocument.PlanDocument) =>
+		plan.objective.mode === "SZ" ? plan.objective.zones : null;
+
+	test("a click on a zone passes it from neutral to team A to team B and back, an undo step each", async () => {
+		const { editor, drag } = setUp();
+		await PlanMap.loadData("0-SZ");
+
+		const owners: Array<Record<string, PlanDocument.TeamIndex> | null> = [];
+		for (let click = 0; click < 3; click++) {
+			await drag([IN_ZONE]);
+			owners.push(zonesOf(editor.getDocument()));
+		}
+
+		expect(owners).toEqual([{ "0": 0 }, { "0": 1 }, {}]);
+		editor.undo();
+		expect(zonesOf(editor.getDocument())).toEqual({ "0": 1 });
+	});
+
+	test("a click on a zone's anchor icon flips it too, even outside its area", async () => {
+		const plan = PlanDocument.empty({ stageId: 3, mode: "SZ" });
+		const { editor, drag } = setUp(plan);
+		const data = await PlanMap.loadData("3-SZ");
+		const { area, anchor } = data!.zones![1];
+		const onAnchorBelowArea: PlanDocument.Point = [
+			anchor[0],
+			anchor[1] + anchor[2] * 0.3,
+		];
+		expect(PlanGeometry.isInPolygon(onAnchorBelowArea, area)).toBe(false);
+
+		await drag([onAnchorBelowArea]);
+
+		expect(zonesOf(editor.getDocument())).toEqual({ "1": 0 });
+	});
+
+	test("a click beside the zone, a drag over it or another tool leaves it alone", async () => {
+		const { editor, tools, drag } = setUp();
+		await PlanMap.loadData("0-SZ");
+
+		await drag([OUTSIDE_ZONE]);
+		await drag([IN_ZONE, [1000, 600]]);
+		tools.set({ tool: "rectangle" });
+		await drag([IN_ZONE]);
+
+		expect(zonesOf(editor.getDocument())).toEqual({});
+	});
+
+	test("is not there outside Splat Zones", async () => {
+		const { editor, drag } = setUp(
+			PlanDocument.empty({ stageId: 0, mode: "TC" }),
+		);
+		await PlanMap.loadData("0-TC");
+
+		await drag([IN_ZONE]);
+
+		expect(editor.canUndo()).toBe(false);
+	});
+
+	test("a right click on a zone opens its menu", async () => {
+		const { rightClick, onContextMenu } = setUp();
+		await PlanMap.loadData("0-SZ");
+
+		await rightClick(IN_ZONE);
+
+		expect(onContextMenu).toHaveBeenCalledWith(
+			{ type: "zone", id: "0" },
+			expect.anything(),
+		);
+	});
+
+	test.each([
+		{ owner: undefined, color: "#ffffff" },
+		{ owner: 1 as const, color: PlanDocument.DEFAULT_TEAM_COLORS[1] },
+	])(
+		"the zone's anchor is drawn in $color over the ink in the exported image",
+		async ({ owner, color }) => {
+			const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+			plan.objective = {
+				mode: "SZ",
+				zones: owner === undefined ? {} : { "0": owner },
+			};
+			plan.ink = plan.ink.map(() => 1);
+			const { canvas } = setUp(plan);
+			const data = await PlanMap.loadData("0-SZ");
+			await nextFrame();
+
+			const pixels = await pixelsOf(await canvas.exportImage());
+			const bounds = PlanMap.boundsOf("0-SZ");
+			const [anchorX, anchorY, anchorHeight] = data!.zones![0].anchor;
+			const expected = color
+				.slice(1)
+				.match(/../g)!
+				.map((hex) => Number.parseInt(hex, 16));
+			let matching = 0;
+			for (let dy = -anchorHeight / 3; dy <= anchorHeight / 3; dy += 2) {
+				for (let dx = -anchorHeight / 3; dx <= anchorHeight / 3; dx += 2) {
+					const pixel = pixels.at([
+						Math.round(anchorX + dx - bounds.x),
+						Math.round(anchorY + dy - bounds.y),
+					]);
+					if (
+						pixel[3] === 255 &&
+						expected.every(
+							(value, channel) => Math.abs(pixel[channel] - value) < 24,
+						)
+					) {
+						matching++;
+					}
+				}
+			}
+
+			expect(matching).toBeGreaterThan(10);
+		},
+	);
 });
 
 describe("PlanCanvas text labels", () => {
