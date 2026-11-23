@@ -152,4 +152,26 @@ describe("PlanContextMenu", () => {
 				),
 		).toBe(false);
 	});
+
+	test("a zone's menu marks its owner and gives it to another team", async () => {
+		const { screen, editor } = await renderMenu({ type: "zone", id: "0" });
+
+		await expect
+			.element(screen.getByTestId("plan-menu-zone-teamA"))
+			.toHaveClass(/itemActive/);
+		await screen.getByTestId("plan-menu-zone-teamB").click();
+
+		expect(editor.getDocument().objective).toEqual({
+			mode: "SZ",
+			zones: { "0": 1 },
+		});
+	});
+
+	test("a zone's menu makes it neutral", async () => {
+		const { screen, editor } = await renderMenu({ type: "zone", id: "0" });
+
+		await screen.getByTestId("plan-menu-zone-neutral").click();
+
+		expect(editor.getDocument().objective).toEqual({ mode: "SZ", zones: {} });
+	});
 });

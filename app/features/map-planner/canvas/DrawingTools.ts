@@ -45,6 +45,8 @@ export interface ToolContext {
 	drawings: DrawingLayer;
 	textEditor: TextEditor;
 	ink: InkLayer;
+	/** The id of the Splat Zone at a map point, `null` for none. */
+	zoneAt: (mapPoint: Point) => string | null;
 	toMap: (containerPoint: Point) => Point;
 	/** Screen pixels per map pixel. */
 	zoom: () => number;
@@ -78,7 +80,8 @@ export function startGesture(
 /**
  * On a drawing (or inside the outline of a selected one) selects it and drags the selection,
  * Shift adding it to or taking it out of the selection. Anywhere else drags a selection box,
- * Shift adding what it touches to the selection; a click there selects nothing.
+ * Shift adding what it touches to the selection; a click there selects nothing, and on a Splat
+ * Zone passes its control on to the next team.
  */
 function selectGesture(
 	context: ToolContext,
@@ -158,7 +161,13 @@ function selectGesture(
 		},
 		end: () => {
 			drawings.showSelectionBox(null);
-			if (!drag.started() && !shiftKey) selection.set(null);
+			if (drag.started() || shiftKey) return;
+
+			selection.set(null);
+			const zoneId = context.zoneAt(startMap);
+			if (zoneId) {
+				editor.apply(PlanCommands.cycleZone(editor.getDocument(), zoneId));
+			}
 		},
 		cancel: () => drawings.showSelectionBox(null),
 	};

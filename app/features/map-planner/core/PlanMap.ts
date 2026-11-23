@@ -37,15 +37,29 @@ export type MapKey =
 	| `${StageId}-${ModeShort}-${(typeof VARIANT_KEY_SUFFIXES)[MapVariant]}`;
 
 const pointSchema = v.tuple([v.number(), v.number()]);
+const polygonSchema = v.pipe(v.array(pointSchema), v.minLength(3));
 
 /** The JSON file of a map in `../maps/`. Positions are in render pixels. */
 export const MAP_DATA_SCHEMA = v.strictObject({
 	/** The map's area. Polygons drawn even-odd, so one inside another is a hole. */
-	outline: v.array(v.pipe(v.array(pointSchema), v.minLength(3))),
+	outline: v.array(polygonSchema),
+	/** Splat Zones maps only, from left to right. A zone's id is its index. */
+	zones: v.optional(
+		v.array(
+			v.strictObject({
+				area: polygonSchema,
+				/** The render's anchor icon on the zone: its centre and height. */
+				anchor: v.tuple([v.number(), v.number(), v.number()]),
+			}),
+		),
+	),
 });
 
 /** See {@link MAP_DATA_SCHEMA}. */
 export type MapData = v.InferOutput<typeof MAP_DATA_SCHEMA>;
+
+/** A Splat Zone of a map, see {@link MAP_DATA_SCHEMA}. */
+export type MapZone = NonNullable<MapData["zones"]>[number];
 
 const mapDataFiles = import.meta.glob<unknown>("../maps/*.json", {
 	import: "default",

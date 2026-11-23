@@ -57,7 +57,9 @@ export async function outlineOf(
 
 	return detectOutline(render, {
 		holes: variant ? [] : (HOLES[stageId] ?? []),
-		bound: boundRender ? await maskOf(detectOutline(boundRender)) : undefined,
+		bound: boundRender
+			? await outlineMask(detectOutline(boundRender))
+			: undefined,
 		onStage,
 	});
 }
@@ -83,7 +85,7 @@ export async function readRender(
 }
 
 /** The outline filled, 1 inside, over the whole render. */
-async function maskOf(outline: Point[][]) {
+export async function outlineMask(outline: Point[][]) {
 	const path = outline
 		.map((polygon) => `M${polygon.map(([x, y]) => `${x} ${y}`).join(" L")} Z`)
 		.join(" ");

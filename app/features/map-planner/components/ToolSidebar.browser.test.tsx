@@ -45,7 +45,7 @@ describe("ToolSidebar", () => {
 
 		await expect
 			.element(screen.getByTestId("plan-color-red"))
-			.not.toBeInTheDocument();
+			.not.toBeVisible();
 		await expect
 			.element(screen.getByTestId("plan-ink-teamA"))
 			.toHaveAttribute("aria-pressed", "true");
@@ -54,6 +54,22 @@ describe("ToolSidebar", () => {
 		expect(tools.get().ink).toBe(2);
 		await screen.getByTestId("plan-ink-neutral").click();
 		expect(tools.get().ink).toBe(0);
+	});
+
+	test("keeps its size when switching to and from the ink tool", async () => {
+		const { screen } = await renderSidebar();
+		const sidebar = screen.getByTestId("plan-tool-ink").element().parentElement!
+			.parentElement!;
+		const sizeOf = () => {
+			const { width, height } = sidebar.getBoundingClientRect();
+			return { width, height };
+		};
+		const before = sizeOf();
+
+		await screen.getByTestId("plan-tool-ink").click();
+		expect(sizeOf()).toEqual(before);
+		await screen.getByTestId("plan-tool-select").click();
+		expect(sizeOf()).toEqual(before);
 	});
 
 	test("shows and restyles the selected drawings, one undo step", async () => {

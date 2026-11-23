@@ -33,6 +33,7 @@ import * as RadiusLayer from "./RadiusLayer";
 import * as TextEditor from "./TextEditor";
 import * as TokenGhost from "./TokenGhost";
 import * as TokenLayer from "./TokenLayer";
+import * as ZoneLayer from "./ZoneLayer";
 
 const WHEEL_ZOOM_SPEED = 0.002;
 /** Trackpad pinches arrive as wheel events with small deltas and `ctrlKey` set. */
@@ -56,7 +57,8 @@ const TOOL_CURSORS: Record<Tool, string> = {
 export type ContextMenuTarget =
 	| { type: "player"; slot: SlotIndex }
 	| { type: "marker"; id: string }
-	| { type: "drawings"; ids: string[] };
+	| { type: "drawings"; ids: string[] }
+	| { type: "zone"; id: string };
 
 /** See {@link create}. */
 export interface PlanCanvas {
@@ -105,7 +107,7 @@ export function create({
 	tools: PlanTools;
 	/** `false` leaves the map blank (and its image unloaded) until {@link PlanCanvas.setMapShown}. */
 	isMapShown?: boolean;
-	/** A token, marker or drawing was right clicked or long pressed at a point of the page. */
+	/** A token, marker, drawing or zone was right clicked or long pressed at a point of the page. */
 	onContextMenu: (target: ContextMenuTarget, clientPoint: Point) => void;
 }): PlanCanvas {
 	const stage = new Konva.Stage({
@@ -117,13 +119,23 @@ export function create({
 	const mapImage = new Konva.Image({ image: undefined });
 	mapLayer.add(mapImage);
 	const inkLayer = new Konva.Layer({ listening: false });
+	/** Over the ink, so the objective's state always shows. */
+	const objectiveLayer = new Konva.Layer({ listening: false });
 	const drawingLayer = new Konva.Layer();
 	/** Radii, markers and tokens, in this order. Only markers and tokens listen. */
 	const pieceLayer = new Konva.Layer();
 	/** What the tools show over everything: the selection and its handles. */
 	const overlayLayer = new Konva.Layer();
-	// XXX: objective layer goes between the ink and the drawings, callouts between the pieces and the overlay
-	stage.add(mapLayer, inkLayer, drawingLayer, pieceLayer, overlayLayer);
+	// XXX: callouts go between the pieces and the overlay
+	stage.add(
+		mapLayer,
+		inkLayer,
+		objectiveLayer,
+		drawingLayer,
+		pieceLayer,
+		overlayLayer,
+	);
+	const zones = ZoneLayer.create({ parent: objectiveLayer, editor });
 	const ink = InkLayer.create({
 		parent: inkLayer,
 		overlay: overlayLayer,
@@ -156,6 +168,7 @@ export function create({
 	/** Settles once the map image shown has loaded, or failed to. */
 	let mapImageLoaded = Promise.resolve();
 	const showMap = () => {
+		const key = PlanMap.keyOfPlan(editor.getDocument());
 		const { url, box } = mapImageOf(editor.getDocument());
 		if (url === shownMapUrl) return;
 		shownMapUrl = url;
@@ -166,6 +179,7 @@ export function create({
 			image.onload = () => {
 				if (shownMapUrl === url) {
 					mapImage.setAttrs({ image, ...box });
+					zones.setMapImage(key, image, box);
 				}
 				resolve();
 			};
@@ -189,6 +203,7 @@ export function create({
 				if (isDestroyed || key !== outlineKey) return;
 
 				ink.setOutline(data?.outline ?? [boxPolygon(PlanMap.boundsOf(key))]);
+				zones.setZones(key, data?.zones ?? []);
 			});
 	};
 
@@ -248,6 +263,7 @@ export function create({
 		drawings,
 		textEditor,
 		ink,
+		zoneAt: zones.zoneAt,
 		toMap: (point) => PlanCamera.toMap(camera, point),
 		zoom: () => camera.scale,
 	};
@@ -308,16 +324,34 @@ export function create({
 		onContextMenu({ type: "drawings", ids }, clientPoint);
 		return true;
 	};
+	/** Opens the menu of the zone at a point of the page, returning whether there was one. */
+	const openZoneMenu = (clientPoint: Point) => {
+		const point = localPoint(container, {
+			clientX: clientPoint[0],
+			clientY: clientPoint[1],
+		});
+		if (pieceLayer.getIntersection({ x: point[0], y: point[1] })) return false;
+
+		const id = zones.zoneAt(PlanCamera.toMap(camera, point));
+		if (!id) return false;
+
+		onContextMenu({ type: "zone", id }, clientPoint);
+		return true;
+	};
 	const onDrawingContextMenu = (event: MouseEvent) => {
 		if (isOnTextField(event)) return;
-		openDrawingMenu([event.clientX, event.clientY]);
+
+		const clientPoint: Point = [event.clientX, event.clientY];
+		if (!openDrawingMenu(clientPoint)) openZoneMenu(clientPoint);
 	};
 	container.addEventListener("contextmenu", onDrawingContextMenu);
 
-	/** A long press with the select tool opens a drawing's menu like a right click, instead of moving it. */
+	/** A long press with the select tool opens a drawing's or zone's menu like a right click, instead of moving the drawing or flipping the zone. */
 	const drawingLongPress = LongPress.create((clientPoint) => {
 		if (tools.get().tool !== "select" || pointerInput.isPanning()) return;
-		if (openDrawingMenu(clientPoint)) pointerInput.cancelToolGesture();
+		if (openDrawingMenu(clientPoint) || openZoneMenu(clientPoint)) {
+			pointerInput.cancelToolGesture();
+		}
 	});
 	const touchPointers = new Set<number>();
 	const onTouchDown = (event: PointerEvent) => {
@@ -523,6 +557,7 @@ export function create({
 			textEditor?.close();
 			await mapImageLoaded;
 			await outlineLoaded;
+			await zones.ready;
 
 			const bounds = PlanMap.boundsOf(mapKey);
 			overlayLayer.visible(false);
@@ -573,6 +608,7 @@ export function create({
 			textEditor?.destroy();
 			drawings?.destroy();
 			ink.destroy();
+			zones.destroy();
 			radiusLayer.destroy();
 			markerLayer.destroy();
 			tokenLayer.destroy();

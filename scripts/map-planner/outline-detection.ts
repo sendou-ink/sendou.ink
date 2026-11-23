@@ -288,7 +288,7 @@ function tentBlur(values: Float32Array, width: number, height: number) {
  * {@link MIN_LOOP_POINTS} (marching squares between pixel centres,
  * outside the image counting as 0), with sub-pixel corners in render coordinates.
  */
-function isoContours(
+export function isoContours(
 	field: Float32Array,
 	width: number,
 	height: number,
@@ -831,7 +831,7 @@ function withoutColourfulBorder(
 }
 
 /** The pixels of every 4-connected part of the mask. */
-function patches(mask: Uint8Array, width: number, height: number) {
+export function patches(mask: Uint8Array, width: number, height: number) {
 	const seen = new Uint8Array(mask.length);
 	const result: number[][] = [];
 	for (let first = 0; first < mask.length; first++) {
@@ -929,7 +929,7 @@ function greyMask(
 }
 
 /** Square dilation (`value` 1) or erosion (`value` 0) by `radius`, rows then columns. */
-function morph(
+export function morph(
 	mask: Uint8Array,
 	width: number,
 	height: number,
@@ -971,7 +971,7 @@ function morph(
 }
 
 /** Everything the backdrop around the image's border can't reach without crossing the barrier. */
-function fillEnclosed(
+export function fillEnclosed(
 	barrier: Uint8Array,
 	{ width, height }: Pick<RawImage, "width" | "height">,
 ) {
@@ -1039,7 +1039,7 @@ function biggestPart(mask: Uint8Array, width: number, height: number) {
 }
 
 /** Ramer–Douglas–Peucker on a closed polygon, split at its two farthest apart points. */
-function simplifyClosed(points: Point[], tolerance: number): Point[] {
+export function simplifyClosed(points: Point[], tolerance: number): Point[] {
 	if (points.length <= 4) return points;
 
 	const first = 0;

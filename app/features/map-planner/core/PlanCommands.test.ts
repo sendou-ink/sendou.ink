@@ -774,6 +774,63 @@ function distance([ax, ay]: PlanDocument.Point, [bx, by]: PlanDocument.Point) {
 	return Math.hypot(ax - bx, ay - by);
 }
 
+describe("PlanCommands.cycleZone", () => {
+	test("goes from neutral to team A to team B and back to neutral", () => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 3, mode: "SZ" }),
+		);
+		const owners: Array<Record<string, PlanDocument.TeamIndex> | null> = [];
+		for (let click = 0; click < 3; click++) {
+			editor.apply(PlanCommands.cycleZone(editor.getDocument(), "1"));
+			const { objective } = editor.getDocument();
+			owners.push(objective.mode === "SZ" ? objective.zones : null);
+		}
+
+		expect(owners).toEqual([{ "1": 0 }, { "1": 1 }, {}]);
+	});
+
+	test("leaves the other zones as they are", () => {
+		const plan = PlanDocument.empty({ stageId: 3, mode: "SZ" });
+		plan.objective = { mode: "SZ", zones: { "0": 1 } };
+
+		expect(PlanCommands.cycleZone(plan, "1")).toEqual([
+			{
+				type: "updateObjective",
+				patch: { mode: "SZ", zones: { "0": 1, "1": 0 } },
+			},
+		]);
+	});
+
+	test("does nothing outside Splat Zones", () => {
+		expect(
+			PlanCommands.cycleZone(
+				PlanDocument.empty({ stageId: 3, mode: "TC" }),
+				"0",
+			),
+		).toEqual([]);
+	});
+
+	test("is undone in one step", () => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 3, mode: "SZ" }),
+		);
+		editor.apply(PlanCommands.cycleZone(editor.getDocument(), "0"));
+		editor.undo();
+
+		expect(editor.getDocument().objective).toEqual({ mode: "SZ", zones: {} });
+	});
+});
+
+describe("PlanCommands.setZoneOwner", () => {
+	test("does nothing when the zone already has that owner", () => {
+		const plan = PlanDocument.empty({ stageId: 3, mode: "SZ" });
+		plan.objective = { mode: "SZ", zones: { "0": 1 } };
+
+		expect(PlanCommands.setZoneOwner(plan, "0", 1)).toEqual([]);
+		expect(PlanCommands.setZoneOwner(plan, "1", null)).toEqual([]);
+	});
+});
+
 describe("PlanCommands on a map with a cutout", () => {
 	const planOnCutout = () => {
 		const editor = PlanEditor.create(typicalPlan());

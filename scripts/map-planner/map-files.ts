@@ -45,12 +45,24 @@ export function readMapData(key: PlanMap.MapKey): PlanMap.MapData | null {
 	);
 }
 
-/** Writes the map's data file, outline points rounded to tenths of a render pixel. */
+/** Writes the map's data file, points rounded to tenths of a render pixel. */
 export function writeMapData(key: PlanMap.MapKey, data: PlanMap.MapData) {
 	mkdirSync(MAPS_DIR, { recursive: true });
+	const roundedPolygons = (polygons: Point[][]) =>
+		polygons.map((polygon) => polygon.map(roundedPoint));
 	const rounded: PlanMap.MapData = {
-		...data,
-		outline: data.outline.map((polygon) => polygon.map(roundedPoint)),
+		outline: roundedPolygons(data.outline),
+		...(data.zones
+			? {
+					zones: data.zones.map((zone) => ({
+						area: zone.area.map(roundedPoint),
+						anchor: [
+							...roundedPoint([zone.anchor[0], zone.anchor[1]]),
+							Math.round(zone.anchor[2] * 10) / 10,
+						] as PlanMap.MapZone["anchor"],
+					})),
+				}
+			: {}),
 	};
 	writeFileSync(mapDataPath(key), formatJson(rounded));
 }
