@@ -241,6 +241,35 @@ describe("MapPlanner hotkeys", () => {
 
 		expect(requestFullscreen).toHaveBeenCalledTimes(2);
 	});
+
+	test("the callouts button and U show the callouts with their credit, and hide them again", async () => {
+		const screen = await renderWithPlan();
+		const button = screen.getByTestId("plan-callouts-button");
+
+		await button.click();
+		await expect.element(button).toHaveAttribute("aria-pressed", "true");
+		await expect
+			.element(screen.getByRole("link", { name: /Callouts List/ }))
+			.toBeVisible();
+
+		await userEvent.keyboard("u");
+		await expect.element(button).toHaveAttribute("aria-pressed", "false");
+		await expect
+			.element(screen.getByRole("link", { name: /Callouts List/ }))
+			.not.toBeInTheDocument();
+	});
+
+	test("a stage without callouts has the button disabled", async () => {
+		const plan = typicalPlan();
+		plan.stageId = 24;
+		PersistedState.write(autosavedPlanPersisted, PlanEncoding.encode(plan));
+
+		const screen = await renderPlanner();
+
+		await expect
+			.element(screen.getByTestId("plan-callouts-button"))
+			.toBeDisabled();
+	});
 });
 
 describe("MapPlanner on a narrow screen", () => {

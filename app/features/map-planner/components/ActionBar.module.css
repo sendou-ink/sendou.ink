@@ -13,6 +13,11 @@
 	display: contents;
 }
 
+.toggle[aria-pressed="true"] {
+	background-color: var(--color-bg-higher);
+	color: var(--color-accent);
+}
+
 .expandButton {
 	display: none;
 }

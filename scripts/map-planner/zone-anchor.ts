@@ -8,8 +8,7 @@ import sharp from "sharp";
 import type { Point } from "../../app/features/map-planner/core/PlanDocument";
 import { isInPolygon } from "../../app/features/map-planner/core/PlanGeometry";
 import type * as PlanMap from "../../app/features/map-planner/core/PlanMap";
-import { boxBlur } from "./image-ops";
-import { fillEnclosed, patches, type RawImage } from "./outline-detection";
+import { boxBlur, fillEnclosed, patches, type RawImage } from "./image-ops";
 
 /** Where the copy is cut from: an anchor on plain hatching, the box around it in render pixels. */
 const TEMPLATE_SOURCE = {

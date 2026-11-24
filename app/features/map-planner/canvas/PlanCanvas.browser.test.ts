@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import * as PlanCommands from "../core/PlanCommands";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
 import * as PlanGeometry from "../core/PlanGeometry";
@@ -13,6 +14,15 @@ vi.mock("../map-cutouts.json", () => ({
 	default: { "5-SZ": [480, 270, 960, 540] },
 }));
 const CUTOUT_STAGE_ID = 5;
+
+const CALLOUTS = [
+	{ text: "MID", at: [300, 900] },
+	{ text: "SPONGE", at: [400, 300], modes: ["TC"] },
+] as const;
+vi.mock("../core/PlanCallouts", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../core/PlanCallouts")>()),
+	load: async () => CALLOUTS,
+}));
 
 /** A fifth of the map's size (to fit the test page), so the fitted map is drawn at a fifth from the container's top left. */
 const MAP_TO_CONTAINER = 5;
@@ -907,6 +917,53 @@ describe("PlanCanvas on a map with a cutout", () => {
 		expect(editor.getDocument().drawings).toMatchObject([
 			{ from: [600, 338], to: [720, 405] },
 		]);
+	});
+});
+
+describe("PlanCanvas callouts", () => {
+	/** Whether anything is drawn within a label's reach of a map point. */
+	const isDrawnAround = (
+		pixels: Awaited<ReturnType<typeof pixelsOf>>,
+		[x, y]: PlanDocument.Point,
+	) => {
+		for (let dy = -4; dy <= 4; dy++) {
+			for (let dx = -12; dx <= 12; dx++) {
+				if (pixels.at([x + dx, y + dy])[3] > 0) return true;
+			}
+		}
+		return false;
+	};
+
+	test("are hidden until shown, then drawn where they are", async () => {
+		const { canvas } = setUp();
+
+		expect(
+			isDrawnAround(await pixelsOf(await canvas.exportImage()), [300, 900]),
+		).toBe(false);
+
+		canvas.setCalloutsShown(true);
+		expect(
+			isDrawnAround(await pixelsOf(await canvas.exportImage()), [300, 900]),
+		).toBe(true);
+
+		canvas.setCalloutsShown(false);
+		expect(
+			isDrawnAround(await pixelsOf(await canvas.exportImage()), [300, 900]),
+		).toBe(false);
+	});
+
+	test("one limited to other modes shows only in them", async () => {
+		const { canvas, editor } = setUp();
+		canvas.setCalloutsShown(true);
+
+		expect(
+			isDrawnAround(await pixelsOf(await canvas.exportImage()), [400, 300]),
+		).toBe(false);
+
+		editor.apply(PlanCommands.switchMode(editor.getDocument(), "TC"));
+		expect(
+			isDrawnAround(await pixelsOf(await canvas.exportImage()), [400, 300]),
+		).toBe(true);
 	});
 });
 

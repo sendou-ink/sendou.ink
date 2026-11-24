@@ -1,0 +1,60 @@
+[
+	{
+		"text": "DROP",
+		"at": [861, 555]
+	},
+	{
+		"text": "LEFT PIT",
+		"at": [918, 470]
+	},
+	{
+		"text": "PERCH",
+		"at": [721, 747]
+	},
+	{
+		"text": "LEDGE",
+		"at": [781, 702]
+	},
+	{
+		"text": "PLAT",
+		"at": [865, 692]
+	},
+	{
+		"text": "SNIPE",
+		"at": [864, 620]
+	},
+	{
+		"text": "SUMMIT",
+		"at": [735, 824]
+	},
+	{
+		"text": "SPAWN",
+		"at": [645, 917]
+	},
+	{
+		"text": "MID",
+		"at": [993, 550]
+	},
+	{
+		"text": "BOX",
+		"at": [933, 617],
+		"modes": ["TC", "RM", "CB"]
+	},
+	{
+		"text": "SLOPE",
+		"at": [833, 756]
+	},
+	{
+		"text": "RAMP",
+		"at": [962, 666],
+		"modes": ["TC", "RM", "CB"]
+	},
+	{
+		"text": "BATS",
+		"at": [776, 896]
+	},
+	{
+		"text": "RIGHT PIT",
+		"at": [1078, 637]
+	}
+]

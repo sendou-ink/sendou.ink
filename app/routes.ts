@@ -33,6 +33,10 @@ const devOnlyRoutes =
 				),
 				route("/feed-sources", "features/feed/routes/feed-sources.tsx"),
 				route(
+					"/plans/map-tool",
+					"features/map-planner/routes/plans.map-tool.tsx",
+				),
+				route(
 					"/lobbies/weapon-roll-test",
 					"features/lobbies/routes/lobbies.weapon-roll-test.tsx",
 				),

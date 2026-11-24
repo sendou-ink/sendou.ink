@@ -1,8 +1,10 @@
 /** biome-ignore-all lint/suspicious/noConsole: CLI script output */
 /**
- * Writes the cutout of every map with an outline: its MINI render cropped to the outline and
- * transparent outside it, into public/planner-cutouts/, and records where each sits in
- * app/features/map-planner/map-cutouts.json.
+ * Cuts every map out of its MINI render again with its settings in
+ * app/features/map-planner/map-cutout-settings.json: the cutouts into public/planner-cutouts/,
+ * where each sits in app/features/map-planner/map-cutouts.json and the outlines into
+ * app/features/map-planner/maps/. For after a change to the cutting itself; one map's settings
+ * are changed, and its files written, on the map tool's page (/plans/map-tool).
  *
  *   pnpm planner:export-cutouts <assets repo>/assets/planner-maps [map keys...]
  */
@@ -10,11 +12,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import * as PlanMap from "../../app/features/map-planner/core/PlanMap";
 import {
-	CUTOUTS_OUTPUT_DIR,
 	exportCutout,
-	readMapData,
-	renderFileName,
-} from "./map-files";
+	readCutoutSettings,
+} from "../../app/features/map-planner/plans-map-files.server";
+import { renderFileName } from "./render-files";
 
 const [rendersDir, ...onlyKeys] = process.argv.slice(2);
 
@@ -28,25 +29,20 @@ if (!rendersDir || !existsSync(rendersDir)) {
 for (const key of PlanMap.allKeys()) {
 	if (onlyKeys.length > 0 && !onlyKeys.includes(key)) continue;
 
-	const data = readMapData(key);
-	if (!data) continue;
-
 	const renderPath = join(rendersDir, renderFileName(key));
 	if (!existsSync(renderPath)) {
 		console.warn(`${key}: no render at ${renderPath}`);
 		continue;
 	}
 
-	const cutout = await exportCutout({
+	const box = await exportCutout({
 		key,
 		render: renderPath,
-		outline: data.outline,
+		settings: readCutoutSettings(key),
 	});
 	console.info(
-		cutout
-			? `${key}: ${cutout.width}×${cutout.height} at ${cutout.x},${cutout.y}`
-			: `${key}: no outline, no cutout`,
+		box
+			? `${key}: ${box.width}×${box.height} at ${box.x},${box.y}`
+			: `${key}: nothing left of the render, no cutout`,
 	);
 }
-
-console.info(`Cutouts in ${CUTOUTS_OUTPUT_DIR}`);

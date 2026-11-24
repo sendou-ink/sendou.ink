@@ -6,7 +6,7 @@
 
 import type { Point } from "../../app/features/map-planner/core/PlanDocument";
 import type * as PlanMap from "../../app/features/map-planner/core/PlanMap";
-import { outlineMask, readRender } from "./map-outlines";
+import { outlineMask, readRender } from "./render-files";
 import {
 	ANCHOR_TEMPLATE_KEY,
 	type AnchorTemplate,

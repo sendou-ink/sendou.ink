@@ -32,6 +32,7 @@ const COMMAND_LABEL_KEYS = {
 	stagePicker: "common:plans.changeMap",
 	fitView: "common:plans.fitView",
 	fullScreen: "common:plans.fullScreen",
+	callouts: "common:plans.callouts.toggle",
 	copyLink: "common:plans.link.copy",
 	downloadImage: "common:plans.file.downloadImage",
 	downloadFile: "common:plans.file.downloadFile",

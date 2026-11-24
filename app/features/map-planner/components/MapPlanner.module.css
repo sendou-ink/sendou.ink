@@ -49,6 +49,19 @@ body:has(.planner) :is(nav, header, footer) {
 	align-self: start;
 }
 
+.calloutsCredit {
+	z-index: 1;
+	grid-area: map;
+	align-self: end;
+	justify-self: center;
+	margin: 0;
+	padding: var(--s-0-5) var(--s-2);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-higher);
+	font-size: var(--font-2xs);
+	color: var(--color-text-high);
+}
+
 /* the bars float over the map's corners instead of taking columns of their own */
 @container planner (width < 48rem) or (height < 32rem) {
 	.layout {

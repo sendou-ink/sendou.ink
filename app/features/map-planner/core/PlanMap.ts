@@ -2,9 +2,8 @@
 // tide), and where each map's cutout image sits in the 1920×1080 render that
 // plans are drawn on: `../map-cutouts.json`, written by the export script
 // with the images, small enough to be at hand before any image has loaded.
-// Each map's outline, the shape the cutout is cut along, is in `../maps/`,
-// detected from the render by the scripts in scripts/map-planner/ and loaded
-// only for the map shown.
+// Each map's outline, the line around its cutout (see MapCutout.ts), is in
+// `../maps/`, written along with the cutout and loaded only for the map shown.
 
 import * as v from "valibot";
 import { modesShort } from "~/modules/in-game-lists/modes";
