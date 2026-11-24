@@ -1,7 +1,7 @@
 /** biome-ignore-all lint/suspicious/noConsole: CLI script output */
 /**
  * Finds the zones of every Splat Zones map in its MINI render (see map-zones.ts) and writes them
- * into the map's data file, next to its outline (draft the outlines first), and builds the
+ * into the map's data file, next to its outline (the map needs its cutout first), and builds the
  * planner's anchor icon from all their anchors into app/features/map-planner/zone-anchor.png
  * (see zone-anchor.ts), so it always drafts every map. Writes
  * `scripts/output/planner-review/zones.png`, the zones and anchors drawn over each render, for
@@ -14,10 +14,13 @@ import { join, resolve } from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import type { Point } from "../../app/features/map-planner/core/PlanDocument";
 import * as PlanMap from "../../app/features/map-planner/core/PlanMap";
-import { readMapData, writeMapData } from "./map-files";
-import { readRender } from "./map-outlines";
+import {
+	readMapData,
+	writeMapData,
+} from "../../app/features/map-planner/plans-map-files.server";
+import type { RawImage } from "./image-ops";
 import { zonesOf } from "./map-zones";
-import type { RawImage } from "./outline-detection";
+import { readRender } from "./render-files";
 import { anchorIcon } from "./zone-anchor";
 
 const SHEET_PATH = resolve("scripts/output/planner-review/zones.png");
@@ -49,7 +52,7 @@ for (const key of PlanMap.allKeys()) {
 	const data = readMapData(key);
 	const render = await readRender(rendersDir, key);
 	if (!data || !render) {
-		console.warn(`${key}: no outline or no render, draft the outlines first`);
+		console.warn(`${key}: no outline or no render, export the cutouts first`);
 		continue;
 	}
 

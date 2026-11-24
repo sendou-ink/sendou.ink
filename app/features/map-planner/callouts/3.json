@@ -1,0 +1,84 @@
+[
+	{
+		"text": "GRATE",
+		"at": [682, 587]
+	},
+	{
+		"text": "SPAWN",
+		"at": [574, 724]
+	},
+	{
+		"text": "RAMP",
+		"at": [687, 648],
+		"modes": ["TW", "SZ", "RM", "CB"]
+	},
+	{
+		"text": "SNIPE",
+		"at": [826, 520]
+	},
+	{
+		"text": "TUNNEL",
+		"at": [889, 471]
+	},
+	{
+		"text": "COURT",
+		"at": [814, 625]
+	},
+	{
+		"text": "GLASS",
+		"at": [899, 524],
+		"modes": ["TW", "SZ", "CB"]
+	},
+	{
+		"text": "PLAT",
+		"at": [704, 755]
+	},
+	{
+		"text": "SPONGE",
+		"at": [783, 730],
+		"modes": ["TW", "SZ", "RM", "CB"]
+	},
+	{
+		"text": "STEPS",
+		"at": [783, 730],
+		"modes": ["TC"]
+	},
+	{
+		"text": "PERCH",
+		"at": [816, 802]
+	},
+	{
+		"text": "SPINE",
+		"at": [846, 688]
+	},
+	{
+		"text": "MID",
+		"at": [960, 558]
+	},
+	{
+		"text": "BATS",
+		"at": [677, 873]
+	},
+	{
+		"text": "CHOKE",
+		"at": [773, 851],
+		"modes": ["RM"]
+	},
+	{
+		"text": "GRASS",
+		"at": [935, 679]
+	},
+	{
+		"text": "RING",
+		"at": [917, 767]
+	},
+	{
+		"text": "PIT",
+		"at": [1026, 709]
+	},
+	{
+		"text": "LEFT CHECK",
+		"at": [884, 869],
+		"modes": ["RM"]
+	}
+]

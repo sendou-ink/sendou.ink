@@ -46,6 +46,7 @@ export type HotkeyCommand =
 	| { type: "stagePicker" }
 	| { type: "fitView" }
 	| { type: "fullScreen" }
+	| { type: "callouts" }
 	| { type: "copyLink" }
 	| { type: "downloadImage" }
 	| { type: "downloadFile" }
@@ -281,6 +282,12 @@ export const HOTKEYS: Hotkey[] = [
 	{
 		command: { type: "fullScreen" },
 		keys: ["f"],
+		scope: "always",
+		group: "view",
+	},
+	{
+		command: { type: "callouts" },
+		keys: ["u"],
 		scope: "always",
 		group: "view",
 	},

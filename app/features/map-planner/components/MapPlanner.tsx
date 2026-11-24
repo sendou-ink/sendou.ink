@@ -8,6 +8,7 @@ import type { SearchParamsValues } from "~/modules/search-params/search-params";
 import * as Hotkeys from "../canvas/Hotkeys";
 import * as PlanCanvas from "../canvas/PlanCanvas";
 import * as PlanAutosave from "../core/PlanAutosave";
+import * as PlanCallouts from "../core/PlanCallouts";
 import * as PlanCommands from "../core/PlanCommands";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
@@ -49,6 +50,7 @@ export function MapPlanner() {
 		!opened.isMapShown,
 	);
 	const [isHotkeySheetOpen, setIsHotkeySheetOpen] = React.useState(false);
+	const [areCalloutsShown, setAreCalloutsShown] = React.useState(false);
 	const fullScreen = useFullScreen();
 	const [pickerSlot, setPickerSlot] =
 		React.useState<PlanDocument.SlotIndex | null>(null);
@@ -137,6 +139,9 @@ export function MapPlanner() {
 			case "fullScreen":
 				if (fullScreen.isSupported) fullScreen.toggle();
 				return;
+			case "callouts":
+				setAreCalloutsShown(!areCalloutsShown);
+				return;
 			case "copyLink":
 				if (isMapShown) fileActions.copyLink();
 				return;
@@ -176,6 +181,10 @@ export function MapPlanner() {
 	React.useEffect(() => {
 		canvasRef.current?.setMapShown(isMapShown);
 	}, [isMapShown]);
+
+	React.useEffect(() => {
+		canvasRef.current?.setCalloutsShown(areCalloutsShown);
+	}, [areCalloutsShown]);
 
 	React.useEffect(
 		() =>
@@ -239,6 +248,16 @@ export function MapPlanner() {
 					className={styles.canvas}
 					data-testid="plan-canvas"
 				/>
+				{areCalloutsShown &&
+				isMapShown &&
+				PlanCallouts.hasCallouts(document.stageId) ? (
+					<p className={styles.calloutsCredit}>
+						{t("common:plans.callouts.credit")}{" "}
+						<a href={PlanCallouts.CREDIT.url} target="_blank" rel="noreferrer">
+							{PlanCallouts.CREDIT.name}
+						</a>
+					</p>
+				) : null}
 				<ActionBar
 					editor={editor}
 					document={document}
@@ -248,6 +267,8 @@ export function MapPlanner() {
 					onStagePickerOpenChange={setIsStagePickerOpen}
 					onFitView={() => canvasRef.current?.fitView()}
 					fullScreen={fullScreen}
+					areCalloutsShown={areCalloutsShown}
+					onCalloutsShownChange={setAreCalloutsShown}
 					onShowHotkeys={() => setIsHotkeySheetOpen(true)}
 					fileActions={fileActions}
 					className={styles.actionBar}

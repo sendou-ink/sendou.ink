@@ -11,6 +11,7 @@ import {
 	LogOut,
 	Minimize,
 	Scan,
+	Signpost,
 } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +20,7 @@ import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { toastQueue } from "~/components/elements/Toast";
 import { downloadBlob } from "~/utils/download";
 import { logger } from "~/utils/logger";
+import * as PlanCallouts from "../core/PlanCallouts";
 import * as PlanCommands from "../core/PlanCommands";
 import type { PlanDocument } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
@@ -50,6 +52,8 @@ export function ActionBar({
 	onStagePickerOpenChange,
 	onFitView,
 	fullScreen,
+	areCalloutsShown,
+	onCalloutsShownChange,
 	onShowHotkeys,
 	fileActions,
 	className,
@@ -63,6 +67,8 @@ export function ActionBar({
 	onStagePickerOpenChange: (isOpen: boolean) => void;
 	onFitView: () => void;
 	fullScreen: ReturnType<typeof useFullScreen>;
+	areCalloutsShown: boolean;
+	onCalloutsShownChange: (shown: boolean) => void;
 	/** Opens the cheat sheet of the keyboard shortcuts. */
 	onShowHotkeys: () => void;
 	fileActions: PlanFileActions;
@@ -73,6 +79,10 @@ export function ActionBar({
 	const fullScreenLabel = fullScreen.isFullScreen
 		? t("common:plans.exitFullScreen")
 		: t("common:plans.fullScreen");
+	const hasCallouts = PlanCallouts.hasCallouts(document.stageId);
+	const calloutsLabel = hasCallouts
+		? t("common:plans.callouts.toggle")
+		: t("common:plans.callouts.none");
 
 	return (
 		<div
@@ -119,6 +129,18 @@ export function ActionBar({
 						testId="plan-full-screen-button"
 					/>
 				) : null}
+				<SendouButton
+					variant="minimal"
+					shape="square"
+					icon={<Signpost />}
+					aria-label={calloutsLabel}
+					title={calloutsLabel}
+					aria-pressed={areCalloutsShown && hasCallouts}
+					className={styles.toggle}
+					onClick={() => onCalloutsShownChange(!areCalloutsShown)}
+					isDisabled={!isMapShown || !hasCallouts}
+					testId="plan-callouts-button"
+				/>
 				<SendouButton
 					variant="minimal"
 					shape="square"

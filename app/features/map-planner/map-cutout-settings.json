@@ -1,0 +1,455 @@
+{
+	"0-TW": {
+		"edgeThreshold": 28
+	},
+	"0-SZ": {
+		"edgeThreshold": 22
+	},
+	"0-TC": {
+		"edgeThreshold": 22
+	},
+	"0-RM": {
+		"edgeThreshold": 28
+	},
+	"0-CB": {
+		"edgeThreshold": 28
+	},
+	"1-TW": {
+		"edgeThreshold": 28
+	},
+	"1-SZ": {
+		"edgeThreshold": 22
+	},
+	"1-TC": {
+		"edgeThreshold": 34
+	},
+	"1-CB": {
+		"edgeThreshold": 34
+	},
+	"2-TW": {
+		"edgeThreshold": 28
+	},
+	"2-SZ": {
+		"edgeThreshold": 28
+	},
+	"2-TC": {
+		"edgeThreshold": 28
+	},
+	"2-RM": {
+		"edgeThreshold": 28
+	},
+	"2-CB": {
+		"edgeThreshold": 28
+	},
+	"3-TW": {
+		"edgeThreshold": 22
+	},
+	"3-SZ": {
+		"edgeThreshold": 22
+	},
+	"3-TC": {
+		"edgeThreshold": 34,
+		"fixes": [[773, 324, 0], [674, 291, 0]]
+	},
+	"3-RM": {
+		"fixes": [[823, 390, 1]]
+	},
+	"3-CB": {
+		"edgeThreshold": 22,
+		"fixes": [[851, 302, 0]]
+	},
+	"4-TW": {
+		"edgeThreshold": 22
+	},
+	"4-SZ": {
+		"edgeThreshold": 22
+	},
+	"4-TC": {
+		"edgeThreshold": 22
+	},
+	"4-RM": {
+		"edgeThreshold": 22
+	},
+	"4-CB": {
+		"edgeThreshold": 22
+	},
+	"5-TW": {
+		"edgeThreshold": 28
+	},
+	"5-SZ": {
+		"edgeThreshold": 28
+	},
+	"5-TC": {
+		"edgeThreshold": 28
+	},
+	"5-RM": {
+		"edgeThreshold": 28
+	},
+	"5-CB": {
+		"edgeThreshold": 28
+	},
+	"6-TW": {
+		"edgeThreshold": 28
+	},
+	"6-SZ": {
+		"edgeThreshold": 15,
+		"fixes": [
+			[1431, 435, 1],
+			[1427, 447, 1],
+			[1461, 452, 1],
+			[366, 859, 1],
+			[383, 866, 1],
+			[651, 875, 1],
+			[672, 877, 1],
+			[436, 883, 1],
+			[707, 897, 1]
+		]
+	},
+	"6-TC": {
+		"edgeThreshold": 34,
+		"fixes": [
+			[1420, 431, 1],
+			[1448, 441, 1],
+			[1426, 447, 1],
+			[1470, 459, 1],
+			[367, 857, 1],
+			[383, 866, 1],
+			[362, 866, 1],
+			[395, 869, 1],
+			[410, 874, 1],
+			[435, 882, 1],
+			[464, 892, 1]
+		]
+	},
+	"6-RM": {
+		"edgeThreshold": 34,
+		"fixes": [
+			[1420, 431, 1],
+			[1448, 441, 1],
+			[1426, 447, 1],
+			[1470, 459, 1],
+			[367, 857, 1],
+			[383, 866, 1],
+			[362, 866, 1],
+			[395, 869, 1],
+			[410, 874, 1],
+			[435, 882, 1],
+			[464, 892, 1]
+		]
+	},
+	"6-CB": {
+		"edgeThreshold": 28
+	},
+	"7-TW": {
+		"fixes": [[405, 774, 1]]
+	},
+	"7-SZ": {
+		"fixes": [[401, 778, 1]]
+	},
+	"7-TC": {
+		"edgeThreshold": 22
+	},
+	"7-RM": {
+		"edgeThreshold": 22
+	},
+	"7-CB": {
+		"fixes": [[936, 355, 0], [889, 401, 0]]
+	},
+	"7-TW-low-tide": {
+		"edgeThreshold": 22,
+		"fixes": [[403, 776, 1]]
+	},
+	"7-SZ-low-tide": {
+		"edgeThreshold": 22,
+		"fixes": [[401, 778, 1]]
+	},
+	"7-TC-low-tide": {
+		"edgeThreshold": 28
+	},
+	"7-RM-low-tide": {
+		"edgeThreshold": 22
+	},
+	"7-CB-low-tide": {
+		"edgeThreshold": 34
+	},
+	"8-SZ": {
+		"fixes": [[1443, 211, 0]]
+	},
+	"8-TC": {
+		"fixes": [[1443, 210, 0]]
+	},
+	"8-RM": {
+		"edgeThreshold": 34,
+		"fixes": [[1444, 212, 0]]
+	},
+	"8-CB": {
+		"fixes": [[1443, 210, 0]]
+	},
+	"9-TW": {
+		"edgeThreshold": 34
+	},
+	"9-SZ": {
+		"edgeThreshold": 34
+	},
+	"9-TC": {
+		"edgeThreshold": 34
+	},
+	"9-RM": {
+		"edgeThreshold": 34,
+		"fixes": [[1084, 308, 1]]
+	},
+	"9-CB": {
+		"edgeThreshold": 34
+	},
+	"10-TW": {
+		"edgeThreshold": 28,
+		"fixes": [[764, 363, 0], [1155, 628, 0]]
+	},
+	"10-SZ": {
+		"edgeThreshold": 42,
+		"fixes": [[764, 424, 0], [1155, 623, 0]]
+	},
+	"10-RM": {
+		"edgeThreshold": 34,
+		"fixes": [[764, 419, 0], [1155, 630, 0]]
+	},
+	"10-CB": {
+		"fixes": [[1416, 374, 0], [1155, 622, 0]]
+	},
+	"11-TW": {
+		"edgeThreshold": 34
+	},
+	"11-SZ": {
+		"edgeThreshold": 28
+	},
+	"11-TC": {
+		"edgeThreshold": 28,
+		"fixes": [[593, 914, 0]]
+	},
+	"11-RM": {
+		"edgeThreshold": 28,
+		"fixes": [[642, 915, 1]]
+	},
+	"11-CB": {
+		"edgeThreshold": 28
+	},
+	"12-SZ": {
+		"edgeThreshold": 28
+	},
+	"12-TC": {
+		"edgeThreshold": 22
+	},
+	"12-RM": {
+		"edgeThreshold": 28
+	},
+	"13-TW": {
+		"edgeThreshold": 34,
+		"fixes": [[1207, 68, 1]]
+	},
+	"13-SZ": {
+		"fixes": [[1207, 67, 1]]
+	},
+	"13-TC": {
+		"edgeThreshold": 34,
+		"fixes": [[1215, 74, 1]]
+	},
+	"13-RM": {
+		"edgeThreshold": 34,
+		"fixes": [[1215, 74, 1]]
+	},
+	"13-CB": {
+		"edgeThreshold": 34,
+		"fixes": [[1215, 74, 1]]
+	},
+	"14-TW": {
+		"edgeThreshold": 34,
+		"fixes": [[1155, 170, 1]]
+	},
+	"14-SZ": {
+		"edgeThreshold": 34,
+		"fixes": [[1155, 170, 1]]
+	},
+	"14-TC": {
+		"edgeThreshold": 28,
+		"fixes": [[1154, 169, 1]]
+	},
+	"14-RM": {
+		"edgeThreshold": 34,
+		"fixes": [[1155, 170, 1]]
+	},
+	"14-CB": {
+		"fixes": [[1155, 170, 1]]
+	},
+	"15-TW": {
+		"edgeThreshold": 22
+	},
+	"15-SZ": {
+		"edgeThreshold": 22
+	},
+	"15-TC": {
+		"edgeThreshold": 22
+	},
+	"15-RM": {
+		"edgeThreshold": 22
+	},
+	"15-CB": {
+		"edgeThreshold": 22
+	},
+	"16-TW": {
+		"edgeThreshold": 28,
+		"fixes": [[1215, 209, 1]]
+	},
+	"16-SZ": {
+		"edgeThreshold": 29,
+		"removeGaps": false,
+		"shrink": 0,
+		"fixes": [[1219, 214, 1]]
+	},
+	"16-TC": {
+		"edgeThreshold": 34,
+		"fixes": [[1215, 209, 1]]
+	},
+	"16-RM": {
+		"edgeThreshold": 28
+	},
+	"16-CB": {
+		"edgeThreshold": 22,
+		"fixes": [[1150, 119, 0], [674, 926, 1]]
+	},
+	"17-TW": {
+		"edgeThreshold": 28,
+		"fixes": [[969, 808, 1]]
+	},
+	"17-SZ": {
+		"edgeThreshold": 28,
+		"fixes": [[969, 808, 1]]
+	},
+	"17-TC": {
+		"edgeThreshold": 22
+	},
+	"17-RM": {
+		"edgeThreshold": 28
+	},
+	"17-CB": {
+		"edgeThreshold": 28,
+		"fixes": [[952, 296, 1]]
+	},
+	"18-TW": {
+		"edgeThreshold": 22
+	},
+	"18-SZ": {
+		"edgeThreshold": 22
+	},
+	"18-TC": {
+		"edgeThreshold": 28
+	},
+	"18-RM": {
+		"edgeThreshold": 34,
+		"fixes": [[768, 394, 0]]
+	},
+	"18-CB": {
+		"edgeThreshold": 28
+	},
+	"19-TW": {
+		"edgeThreshold": 28,
+		"fixes": [[1166, 232, 0], [716, 529, 1], [799, 552, 0]]
+	},
+	"19-SZ": {
+		"edgeThreshold": 24,
+		"barrierRadius": 5
+	},
+	"19-TC": {
+		"edgeThreshold": 28,
+		"fixes": [[1165, 233, 0]]
+	},
+	"19-RM": {
+		"edgeThreshold": 28,
+		"fixes": [[1165, 233, 0]]
+	},
+	"19-CB": {
+		"edgeThreshold": 28,
+		"fixes": [[1168, 231, 0]]
+	},
+	"20-TW": {
+		"edgeThreshold": 28,
+		"fixes": [[932, 327, 1], [744, 485, 0]]
+	},
+	"20-SZ": {
+		"edgeThreshold": 28,
+		"fixes": [[1054, 500, 1]]
+	},
+	"20-TC": {
+		"edgeThreshold": 34,
+		"fixes": [[932, 327, 1], [749, 481, 0], [932, 733, 1]]
+	},
+	"20-RM": {
+		"edgeThreshold": 28,
+		"fixes": [[1054, 93, 0], [725, 397, 0], [930, 595, 1], [687, 994, 0]]
+	},
+	"20-CB": {
+		"fixes": [
+			[733, 438, 0],
+			[775, 444, 0],
+			[762, 454, 0],
+			[983, 520, 1],
+			[910, 575, 1],
+			[598, 605, 1],
+			[592, 629, 1],
+			[625, 795, 0]
+		]
+	},
+	"21-TW": {
+		"edgeThreshold": 28
+	},
+	"21-SZ": {
+		"edgeThreshold": 28
+	},
+	"21-TC": {
+		"edgeThreshold": 28
+	},
+	"21-RM": {
+		"edgeThreshold": 22
+	},
+	"21-CB": {
+		"edgeThreshold": 22
+	},
+	"22-TW": {
+		"edgeThreshold": 34,
+		"fixes": [[1006, 647, 1], [600, 674, 1], [509, 732, 0]]
+	},
+	"22-SZ": {
+		"fixes": [[599, 674, 1]]
+	},
+	"22-TC": {
+		"fixes": [[1324, 355, 1], [938, 418, 1], [1006, 647, 1], [587, 668, 1]]
+	},
+	"22-RM": {
+		"edgeThreshold": 34,
+		"fixes": [[1006, 647, 1], [599, 674, 1], [509, 733, 0]]
+	},
+	"22-CB": {
+		"edgeThreshold": 34,
+		"fixes": [[1011, 646, 1], [600, 674, 1], [509, 732, 0]]
+	},
+	"23-SZ": {
+		"edgeThreshold": 34
+	},
+	"24-TW": {
+		"edgeThreshold": 28
+	},
+	"24-SZ": {
+		"edgeThreshold": 34
+	},
+	"24-TC": {
+		"edgeThreshold": 22,
+		"fixes": [[1356, 661, 0]]
+	},
+	"24-RM": {
+		"edgeThreshold": 34,
+		"fixes": [[1256, 679, 1]]
+	},
+	"24-CB": {
+		"edgeThreshold": 28,
+		"fixes": [[1450, 545, 0]]
+	}
+}

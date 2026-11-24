@@ -1,0 +1,80 @@
+[
+	{
+		"text": "ALLEY",
+		"at": [609, 681]
+	},
+	{
+		"text": "DROP",
+		"at": [715, 566]
+	},
+	{
+		"text": "GOAL",
+		"at": [696, 711],
+		"modes": ["TC", "RM"]
+	},
+	{
+		"text": "SLICK",
+		"at": [714, 793]
+	},
+	{
+		"text": "SPAWN",
+		"at": [590, 841]
+	},
+	{
+		"text": "ATTIC",
+		"at": [784, 669]
+	},
+	{
+		"text": "LEFT STACK",
+		"at": [873, 531]
+	},
+	{
+		"text": "PLAT",
+		"at": [859, 702]
+	},
+	{
+		"text": "BATS",
+		"at": [809, 808]
+	},
+	{
+		"text": "PERCH",
+		"at": [897, 791]
+	},
+	{
+		"text": "TOP MID",
+		"at": [940, 555],
+		"modes": ["SZ"]
+	},
+	{
+		"text": "SHELL",
+		"at": [901, 731]
+	},
+	{
+		"text": "MID",
+		"at": [977, 598]
+	},
+	{
+		"text": "WALL",
+		"at": [987, 667]
+	},
+	{
+		"text": "RIGHT STACK",
+		"at": [1026, 588]
+	},
+	{
+		"text": "BOOTH",
+		"at": [955, 860]
+	},
+	{
+		"text": "CHOKE",
+		"at": [1010, 703]
+	},
+	{
+		"text": "SNIPE",
+		"at": [1013, 801]
+	},
+	{
+		"text": "TREE",
+		"at": [1153, 662]
+	}
+]

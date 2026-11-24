@@ -273,6 +273,6 @@ test("keeps a map fully painted by both teams small", () => {
 		return index % INK_GRID.columns < INK_GRID.columns / 2 ? 1 : 2;
 	});
 
-	expect(PlanEncoding.encode(plan).length).toBe(359);
-	expect(PlanEncoding.toUrlParam(plan).length).toBe(272);
+	expect(PlanEncoding.encode(plan).length).toBe(372);
+	expect(PlanEncoding.toUrlParam(plan).length).toBe(274);
 });

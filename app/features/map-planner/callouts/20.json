@@ -1,0 +1,66 @@
+[
+	{
+		"text": "LEFT CLOSED",
+		"at": [689, 530]
+	},
+	{
+		"text": "LEFT WALL",
+		"at": [764, 509]
+	},
+	{
+		"text": "SANDBAGS",
+		"at": [714, 619]
+	},
+	{
+		"text": "FLANK DROP",
+		"at": [801, 553]
+	},
+	{
+		"text": "LEFT LIFT",
+		"at": [833, 616]
+	},
+	{
+		"text": "RAMP",
+		"at": [903, 606]
+	},
+	{
+		"text": "ROCK",
+		"at": [732, 708]
+	},
+	{
+		"text": "PLANKS",
+		"at": [799, 661]
+	},
+	{
+		"text": "MID",
+		"at": [962, 557]
+	},
+	{
+		"text": "RIGHT LIFT",
+		"at": [910, 691]
+	},
+	{
+		"text": "MAIN DROP",
+		"at": [975, 695]
+	},
+	{
+		"text": "SPAWN",
+		"at": [739, 906]
+	},
+	{
+		"text": "PLAT",
+		"at": [895, 773]
+	},
+	{
+		"text": "CROSS",
+		"at": [1041, 638]
+	},
+	{
+		"text": "RIGHT WALL",
+		"at": [1027, 755]
+	},
+	{
+		"text": "RIGHT CLOSED",
+		"at": [991, 802]
+	}
+]

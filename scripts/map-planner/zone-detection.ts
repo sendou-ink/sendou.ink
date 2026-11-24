@@ -5,16 +5,18 @@
 // are left out by where they are, nearby pieces are grouped into zones and
 // each zone's pieces are closed over what stands on them and traced.
 
-import type { Point } from "../../app/features/map-planner/core/PlanDocument";
-import { boxBlur } from "./image-ops";
 import {
-	fillEnclosed,
 	isoContours,
+	simplifyClosed,
+} from "../../app/features/map-planner/core/MapContours";
+import type { Point } from "../../app/features/map-planner/core/PlanDocument";
+import {
+	boxBlur,
+	fillEnclosed,
 	morph,
 	patches,
 	type RawImage,
-	simplifyClosed,
-} from "./outline-detection";
+} from "./image-ops";
 
 /** Hue of the zone hatching on most maps, in degrees. */
 const DEFAULT_ZONE_HUE = 306;

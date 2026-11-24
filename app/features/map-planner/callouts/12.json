@@ -1,0 +1,65 @@
+[
+	{
+		"text": "FLANK",
+		"at": [1014, 625]
+	},
+	{
+		"text": "SNIPE",
+		"at": [831, 758]
+	},
+	{
+		"text": "TRENCH",
+		"at": [940, 547]
+	},
+	{
+		"text": "BRIDGE",
+		"at": [960, 494]
+	},
+	{
+		"text": "PIT",
+		"at": [855, 561]
+	},
+	{
+		"text": "RAIL",
+		"at": [801, 666]
+	},
+	{
+		"text": "SPAWN",
+		"at": [574, 841],
+		"modes": ["TW", "SZ", "TC", "CB"]
+	},
+	{
+		"text": "GOAL",
+		"at": [571, 838],
+		"modes": ["RM"]
+	},
+	{
+		"text": "COURT",
+		"at": [654, 691]
+	},
+	{
+		"text": "PLAT",
+		"at": [774, 411]
+	},
+	{
+		"text": "RAMP",
+		"at": [690, 578]
+	},
+	{
+		"text": "ALLEY",
+		"at": [641, 500]
+	},
+	{
+		"text": "MATTRESS",
+		"at": [559, 653]
+	},
+	{
+		"text": "ZONE",
+		"at": [847, 460],
+		"modes": ["TW", "SZ", "TC", "RM", "CB"]
+	},
+	{
+		"text": "STREET",
+		"at": [905, 646]
+	}
+]

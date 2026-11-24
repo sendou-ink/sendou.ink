@@ -23,6 +23,7 @@ import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import type { PlanTools, Tool } from "../core/PlanTools";
 import { plannerCutoutUrl } from "../plans-urls";
+import * as CalloutLayer from "./CalloutLayer";
 import * as DrawingLayer from "./DrawingLayer";
 import * as DrawingTools from "./DrawingTools";
 import * as Hotkeys from "./Hotkeys";
@@ -82,10 +83,12 @@ export interface PlanCanvas {
 	}) => void;
 	/** Shows or hides the map image, e.g. hidden until the user picked a map. */
 	setMapShown: (shown: boolean) => void;
+	/** Shows or hides the stage's callouts, which start hidden. */
+	setCalloutsShown: (shown: boolean) => void;
 	/**
 	 * The whole map with everything on it as a PNG of the map's box in the render at its pixels,
 	 * whatever the zoom, transparent outside the cutout. A label being typed is saved first, the
-	 * selection is left out.
+	 * selection is left out, the callouts are in it when shown.
 	 */
 	exportImage: () => Promise<Blob>;
 	/** Removes the stage and every listener from the page. */
@@ -124,17 +127,19 @@ export function create({
 	const drawingLayer = new Konva.Layer();
 	/** Radii, markers and tokens, in this order. Only markers and tokens listen. */
 	const pieceLayer = new Konva.Layer();
+	const calloutLayer = new Konva.Layer({ listening: false });
 	/** What the tools show over everything: the selection and its handles. */
 	const overlayLayer = new Konva.Layer();
-	// XXX: callouts go between the pieces and the overlay
 	stage.add(
 		mapLayer,
 		inkLayer,
 		objectiveLayer,
 		drawingLayer,
 		pieceLayer,
+		calloutLayer,
 		overlayLayer,
 	);
+	const callouts = CalloutLayer.create({ parent: calloutLayer, editor });
 	const zones = ZoneLayer.create({ parent: objectiveLayer, editor });
 	const ink = InkLayer.create({
 		parent: inkLayer,
@@ -553,11 +558,13 @@ export function create({
 			mapImage.visible(shown);
 			if (shown) showMap();
 		},
+		setCalloutsShown: callouts.setShown,
 		exportImage: async () => {
 			textEditor?.close();
 			await mapImageLoaded;
 			await outlineLoaded;
 			await zones.ready;
+			await callouts.ready();
 
 			const bounds = PlanMap.boundsOf(mapKey);
 			overlayLayer.visible(false);
@@ -609,6 +616,7 @@ export function create({
 			drawings?.destroy();
 			ink.destroy();
 			zones.destroy();
+			callouts.destroy();
 			radiusLayer.destroy();
 			markerLayer.destroy();
 			tokenLayer.destroy();

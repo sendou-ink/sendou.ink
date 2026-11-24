@@ -1,0 +1,71 @@
+[
+	{
+		"text": "BOOTH",
+		"at": [831, 336]
+	},
+	{
+		"text": "ELBOW",
+		"at": [751, 438]
+	},
+	{
+		"text": "PERCH OR\nFOAM PIT",
+		"at": [660, 578]
+	},
+	{
+		"text": "PLAT",
+		"at": [755, 572]
+	},
+	{
+		"text": "WINDOW",
+		"at": [812, 536]
+	},
+	{
+		"text": "WING",
+		"at": [889, 463]
+	},
+	{
+		"text": "TRENCH",
+		"at": [844, 507]
+	},
+	{
+		"text": "SPAWN",
+		"at": [647, 731]
+	},
+	{
+		"text": "SLICK",
+		"at": [691, 665]
+	},
+	{
+		"text": "CUBBY",
+		"at": [888, 592]
+	},
+	{
+		"text": "MID",
+		"at": [960, 533]
+	},
+	{
+		"text": "COURT",
+		"at": [853, 671]
+	},
+	{
+		"text": "GOAL",
+		"at": [796, 731],
+		"modes": ["TC", "RM", "CB"]
+	},
+	{
+		"text": "BUNKER",
+		"at": [930, 677]
+	},
+	{
+		"text": "PIT",
+		"at": [1041, 678]
+	},
+	{
+		"text": "STAIRS",
+		"at": [926, 803]
+	},
+	{
+		"text": "STREET",
+		"at": [1053, 768]
+	}
+]

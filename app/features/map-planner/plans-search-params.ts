@@ -3,6 +3,7 @@ import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { SP } from "~/modules/search-params/search-params";
 import { modeShort, numericEnum } from "~/utils/schema";
+import * as PlanMap from "./core/PlanMap";
 import {
 	PLAN_URL_PARAM_MAX_LENGTH,
 	PLANNER_BACKGROUND_STYLES,
@@ -19,6 +20,18 @@ export const plansSearchParams = SearchParams.define({
 	/** With `mode`, an empty plan on that map */
 	stage: SP.param(v.nullable(numericEnum(stageIds)), { loader: false }),
 	mode: SP.param(v.nullable(modeShort), { loader: false }),
+});
+
+/** What the map tool (a development page) shows. */
+export const mapToolSearchParams = SearchParams.define({
+	map: SP.param(v.picklist(PlanMap.allKeys()), {
+		default: "0-SZ",
+		loader: false,
+	}),
+	layer: SP.param(v.picklist(["cutout", "callouts"]), {
+		default: "cutout",
+		loader: false,
+	}),
 });
 
 // XXX: delete with the tldraw planner
