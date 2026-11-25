@@ -31,6 +31,7 @@ export function GroupTabs({
 					className={clsx(styles.groupTab, styles.groupTabBig, {
 						[styles.groupTabSelected]: selectedGroupId === group.groupId,
 					})}
+					aria-pressed={selectedGroupId === group.groupId}
 					data-testid={`group-${group.letters}-button`}
 				>
 					{group.letters}

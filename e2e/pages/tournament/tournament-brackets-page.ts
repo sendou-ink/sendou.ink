@@ -242,8 +242,11 @@ export class TournamentBracketsPage {
 			.first();
 	}
 
+	/** Waits for the group's matches to be shown: until then the previous group's stay on screen. */
 	async openGroup(letter: string) {
-		await this.page.getByTestId(`group-${letter}-button`).click();
+		const button = this.groupButton(letter);
+		await button.click();
+		await expect(button).toHaveAttribute("aria-pressed", "true");
 	}
 
 	startRound() {
