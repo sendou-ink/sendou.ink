@@ -1,36 +1,46 @@
 import * as React from "react";
 import { describe, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import type { ContextMenuTarget } from "../canvas/PlanCanvas";
+import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
-import { typicalPlan } from "../tests/fixtures";
-import { PlanContextMenu } from "./PlanContextMenu";
+import { planOf, typicalPlan } from "../tests/fixtures";
+import { PlanContextMenu, type PlanContextMenuTarget } from "./PlanContextMenu";
 
-async function renderMenu(target: ContextMenuTarget) {
-	const editor = PlanEditor.create(typicalPlan());
+async function renderMenu(
+	target: PlanContextMenuTarget,
+	plan = planOf(typicalPlan()),
+) {
+	const editor = PlanEditor.create(plan);
 	const onClose = vi.fn();
 	const onSwitchWeapon = vi.fn();
+	const onRenameTab = vi.fn();
 
 	function Harness() {
 		const document = React.useSyncExternalStore(
 			editor.subscribe,
 			editor.getDocument,
 		);
+		const shownPlan = React.useSyncExternalStore(
+			editor.subscribe,
+			editor.getPlan,
+		);
 		return (
 			<PlanContextMenu
 				editor={editor}
+				plan={shownPlan}
 				document={document}
 				target={target}
 				clientPoint={[100, 100]}
 				onClose={onClose}
 				onSwitchWeapon={onSwitchWeapon}
+				onRenameTab={onRenameTab}
 			/>
 		);
 	}
 
 	const screen = await render(<Harness />);
 	await expect.element(screen.getByTestId("plan-context-menu")).toBeVisible();
-	return { screen, editor, onClose, onSwitchWeapon };
+	return { screen, editor, onClose, onSwitchWeapon, onRenameTab };
 }
 
 describe("PlanContextMenu", () => {
@@ -173,5 +183,50 @@ describe("PlanContextMenu", () => {
 		await screen.getByTestId("plan-menu-zone-neutral").click();
 
 		expect(editor.getDocument().objective).toEqual({ mode: "SZ", zones: {} });
+	});
+
+	test("a tab's menu starts naming it", async () => {
+		const { screen, onRenameTab } = await renderMenu({
+			type: "tab",
+			id: "tab00001",
+		});
+
+		await screen.getByTestId("plan-menu-rename-tab").click();
+
+		expect(onRenameTab).toHaveBeenCalledWith("tab00001");
+	});
+
+	test("a tab's menu duplicates the tab right after it", async () => {
+		const { screen, editor } = await renderMenu(
+			{ type: "tab", id: "tab00001" },
+			planOf(typicalPlan(), PlanDocument.empty({ stageId: 3, mode: "TC" })),
+		);
+
+		await screen.getByTestId("plan-menu-duplicate-tab").click();
+
+		expect(editor.getPlan().tabs.map((tab) => tab.board.stageId)).toEqual([
+			typicalPlan().stageId,
+			typicalPlan().stageId,
+			3,
+		]);
+	});
+
+	test("a tab's menu deletes it, also when it isn't the tab shown", async () => {
+		const { screen, editor } = await renderMenu(
+			{ type: "tab", id: "tab00002" },
+			planOf(typicalPlan(), PlanDocument.empty({ stageId: 3, mode: "TC" })),
+		);
+
+		await screen.getByTestId("plan-menu-delete-tab").click();
+
+		expect(editor.getPlan().tabs.map((tab) => tab.id)).toEqual(["tab00001"]);
+	});
+
+	test("a tab's menu can't delete the last tab", async () => {
+		const { screen } = await renderMenu({ type: "tab", id: "tab00001" });
+
+		await expect
+			.element(screen.getByTestId("plan-menu-delete-tab"))
+			.toBeDisabled();
 	});
 });

@@ -14,6 +14,7 @@ import {
 } from "./PlanDocument";
 import type { PlanEditor } from "./PlanEditor";
 import * as PlanSelection from "./PlanSelection";
+import * as PlanTabs from "./PlanTabs";
 import * as PlanTools from "./PlanTools";
 
 /** What a hotkey does. */
@@ -43,6 +44,11 @@ export type HotkeyCommand =
 	| { type: "switchWeapon" }
 	| { type: "editLabel" }
 	| { type: "removePlayer" }
+	| { type: "nextTab" }
+	| { type: "previousTab" }
+	| { type: "addTab" }
+	| { type: "renameTab" }
+	| { type: "removeTab" }
 	| { type: "stagePicker" }
 	| { type: "fitView" }
 	| { type: "fullScreen" }
@@ -65,6 +71,7 @@ export const HOTKEY_GROUPS = [
 	"players",
 	"drawings",
 	"view",
+	"tabs",
 ] as const;
 
 /** See {@link HOTKEY_GROUPS}. */
@@ -315,6 +322,36 @@ export const HOTKEYS: Hotkey[] = [
 		scope: "always",
 		group: "view",
 	},
+	{
+		command: { type: "nextTab" },
+		keys: ["."],
+		scope: "always",
+		group: "tabs",
+	},
+	{
+		command: { type: "previousTab" },
+		keys: [","],
+		scope: "always",
+		group: "tabs",
+	},
+	{
+		command: { type: "addTab" },
+		keys: ["Shift+t"],
+		scope: "always",
+		group: "tabs",
+	},
+	{
+		command: { type: "renameTab" },
+		keys: ["F2"],
+		scope: "always",
+		group: "tabs",
+	},
+	{
+		command: { type: "removeTab" },
+		keys: ["Shift+Delete", "Shift+Backspace"],
+		scope: "always",
+		group: "tabs",
+	},
 ];
 
 /** A key press, e.g. a `KeyboardEvent`. */
@@ -475,6 +512,26 @@ export function runOnPlan(
 					drawingIds,
 					command.type === "bringToFront" ? "front" : "back",
 				),
+			);
+			return true;
+		case "nextTab":
+		case "previousTab":
+			editor.setActiveTab(
+				PlanTabs.adjacentTabId(
+					editor.getPlan(),
+					editor.getActiveTabId(),
+					command.type === "nextTab" ? 1 : -1,
+				),
+			);
+			return true;
+		case "addTab":
+			editor.applyToPlan(
+				PlanTabs.addTab(editor.getPlan(), editor.getActiveTabId()),
+			);
+			return true;
+		case "removeTab":
+			editor.applyToPlan(
+				PlanTabs.removeTab(editor.getPlan(), editor.getActiveTabId()),
 			);
 			return true;
 	}

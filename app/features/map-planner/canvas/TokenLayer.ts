@@ -1,12 +1,20 @@
 // The players' tokens on the map, looking as `TokenLook` draws them. Dragging
 // a token moves the player, one undo step per drag; a right click or a long
-// press opens its context menu. Plain Konva, no React.
+// press opens its context menu. During a tab switch a token only one of the
+// tabs has on the map fades in or out, and at its end a token's new state is
+// slapped on. Plain Konva, no React.
 
 import Konva from "konva";
 import * as PlanCommands from "../core/PlanCommands";
-import { type Point, type SlotIndex, teamOfSlot } from "../core/PlanDocument";
+import {
+	type PlanDocument,
+	type Point,
+	type SlotIndex,
+	teamOfSlot,
+} from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
+import type { BoardView } from "./BoardView";
 import * as LongPress from "./LongPress";
 import * as TokenLook from "./TokenLook";
 
@@ -22,10 +30,11 @@ interface Token {
 	parts: TokenLook.TokenParts;
 }
 
-/** Adds the tokens to `parent`, drawing the editor's players and the selection. */
+/** Adds the tokens to `parent`, drawing the view's players and the selection. */
 export function create({
 	parent,
 	editor,
+	view,
 	selection,
 	isPanning,
 	canGrab,
@@ -33,6 +42,7 @@ export function create({
 }: {
 	parent: Konva.Container;
 	editor: PlanEditor;
+	view: BoardView;
 	selection: PlanSelection.PlanSelection;
 	/** Whether the pointer pans the camera now (e.g. Space held), so tokens don't open their menu. */
 	isPanning: () => boolean;
@@ -113,15 +123,19 @@ export function create({
 		return { group, parts };
 	};
 
-	const render = (document = editor.getDocument()) => {
+	const render = (document = view.getDocument()) => {
 		const selected = PlanSelection.selectedSlot(selection.get());
+		const leaving = view.leaving();
+		const landing = view.landing();
 
-		for (const [index, player] of document.slots.entries()) {
+		for (const index of document.slots.keys()) {
 			const slot = index as SlotIndex;
-			const position = player && !player.hidden ? player.position : null;
+			const arriving = playerOnMap(document, slot);
+			const departing = leaving ? playerOnMap(leaving.document, slot) : null;
+			const player = arriving ?? departing;
 			const existing = tokens.get(slot);
 
-			if (!player || !position) {
+			if (!player) {
 				if (existing) {
 					existing.group.destroy();
 					tokens.delete(slot);
@@ -132,14 +146,25 @@ export function create({
 			const token = existing ?? createToken(slot);
 			tokens.set(slot, token);
 			if (!token.group.isDragging()) {
-				token.group.position({ x: position[0], y: position[1] });
+				token.group.position({ x: player.position[0], y: player.position[1] });
 			}
+			token.group.opacity(
+				!leaving || (arriving && departing)
+					? 1
+					: arriving
+						? leaving.progress
+						: 1 - leaving.progress,
+			);
 			const team = teamOfSlot(slot);
+			const cameFrom = landing ? playerOnMap(landing.document, slot) : null;
 			const loading = TokenLook.update(token.parts, {
 				player,
 				isEnemy: team === 1,
 				isSelected: selected === slot,
 				teamColor: document.teams[team].color,
+				...(landing && cameFrom
+					? { slap: { previous: cameFrom, progress: landing.progress } }
+					: {}),
 			});
 			if (loading && !loadingImages.has(loading)) {
 				loadingImages.add(loading);
@@ -152,18 +177,25 @@ export function create({
 		if (selected !== null) tokens.get(selected)?.group.moveToTop();
 	};
 
-	const unsubscribeEditor = editor.subscribe(({ document }) =>
-		render(document),
-	);
+	const unsubscribeView = view.subscribe(({ document }) => render(document));
 	const unsubscribeSelection = selection.subscribe(() => render());
 	render();
 
 	return {
 		destroy: () => {
 			isDestroyed = true;
-			unsubscribeEditor();
+			unsubscribeView();
 			unsubscribeSelection();
 			root.destroy();
 		},
 	};
+}
+
+/** The slot's player if its token is on the map. */
+function playerOnMap(document: PlanDocument, slot: SlotIndex) {
+	const player = document.slots[slot];
+
+	return player?.position && !player.hidden
+		? { ...player, position: player.position }
+		: null;
 }

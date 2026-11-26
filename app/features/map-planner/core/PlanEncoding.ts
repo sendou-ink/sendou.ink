@@ -1,8 +1,9 @@
 // The plan as stored in files, the browser and the URL: JSON with short keys,
-// defaults left out, coordinates rounded to whole map pixels, strokes
-// simplified and the ink grid run-length encoded. The URL form is the same
-// JSON deflated into base64url. Decoding validates everything and turns away
-// anything that isn't a plan of a version this code knows.
+// a list of tabs each with its board, defaults left out, coordinates rounded
+// to whole map pixels, strokes simplified and the ink grid run-length
+// encoded. The URL form is the same JSON deflated into base64url. Decoding
+// validates everything and turns away anything that isn't a plan of a
+// version this code knows.
 
 import * as R from "remeda";
 import * as v from "valibot";
@@ -17,8 +18,10 @@ import {
 	INK_GRID,
 	type InkCell,
 	MAP_VARIANTS,
+	MAX_TABS,
 	PLAYER_LABEL_MAX_LENGTH,
 	PLAYER_STATUSES,
+	type Plan,
 	type PlanDocument,
 	type PlanDrawing,
 	type PlanObjective,
@@ -27,12 +30,16 @@ import {
 	type RainmakerState,
 	SLOTS_PER_TEAM,
 	type SpanDrawing,
+	TAB_NAME_MAX_LENGTH,
 	TEXT_SCALE_LIMITS,
 	type TeamIndex,
 } from "./PlanDocument";
 
-/** Bumped on every change old code couldn't read; decoding an older version would migrate it. */
-export const PLAN_FORMAT_VERSION = 1;
+/**
+ * Bumped on every change old code couldn't read; decoding an older version would migrate it.
+ * Version 1, a single board, was never released and isn't read.
+ */
+export const PLAN_FORMAT_VERSION = 2;
 
 /** Decompression bomb guard for plans from URLs. */
 const MAX_DECOMPRESSED_BYTES = 2_000_000;
@@ -144,8 +151,7 @@ const storedDrawingSchema = v.variant("t", [
 	}),
 ]);
 
-const storedPlanObjectSchema = v.object({
-	v: v.literal(PLAN_FORMAT_VERSION),
+const storedBoardObjectSchema = v.object({
 	s: numericEnum(stageIds),
 	m: modeShort,
 	/** map variant, left out for the standard layout */
@@ -189,8 +195,8 @@ const storedPlanObjectSchema = v.object({
 	),
 });
 
-const storedPlanSchema = v.pipe(
-	storedPlanObjectSchema,
+const storedBoardSchema = v.pipe(
+	storedBoardObjectSchema,
 	v.check(
 		(stored) => hasUniqueIds(stored.k ?? []) && hasUniqueIds(stored.d ?? []),
 		"Duplicate ids",
@@ -213,7 +219,39 @@ const storedPlanSchema = v.pipe(
 	}),
 );
 
-type StoredPlan = v.InferOutput<typeof storedPlanObjectSchema>;
+const storedPlanObjectSchema = v.object({
+	v: v.literal(PLAN_FORMAT_VERSION),
+	/** tabs */
+	t: v.pipe(
+		v.array(
+			v.object({
+				i: id,
+				/** name, left out when it has none */
+				n: v.optional(v.pipe(v.string(), v.maxLength(TAB_NAME_MAX_LENGTH))),
+				b: storedBoardSchema,
+			}),
+		),
+		v.minLength(1),
+		v.maxLength(MAX_TABS),
+		v.check((tabs) => hasUniqueIds(tabs), "Duplicate ids"),
+	),
+});
+
+const storedPlanSchema = v.pipe(
+	storedPlanObjectSchema,
+	v.transform(
+		(stored): Plan => ({
+			tabs: stored.t.map((tab) => ({
+				id: tab.i,
+				name: tab.n ?? "",
+				board: tab.b,
+			})),
+		}),
+	),
+);
+
+type StoredPlan = v.InferInput<typeof storedPlanObjectSchema>;
+type StoredBoard = v.InferOutput<typeof storedBoardObjectSchema>;
 type StoredPlayer = v.InferOutput<typeof storedPlayerSchema>;
 type StoredDrawing = v.InferOutput<typeof storedDrawingSchema>;
 
@@ -222,7 +260,7 @@ type StoredDrawing = v.InferOutput<typeof storedDrawingSchema>;
  * or a file of the old tldraw planner.
  */
 export type DecodeResult =
-	| { ok: true; document: PlanDocument }
+	| { ok: true; plan: Plan }
 	| { ok: false; error: "invalid" | "unsupportedVersion" | "tldraw" };
 
 /**
@@ -230,8 +268,8 @@ export type DecodeResult =
  * values past the format's limits are cut to them (labels, texts, counts) or left out (empty
  * strokes, malformed ids), so one bad value can't make the whole plan unreadable.
  */
-export function encode(document: PlanDocument) {
-	return JSON.stringify(toStored(document));
+export function encode(plan: Plan) {
+	return JSON.stringify(toStored(plan));
 }
 
 /** Reads a plan from JSON text made by {@link encode}. */
@@ -247,8 +285,8 @@ export function decode(text: string): DecodeResult {
 }
 
 /** The plan compressed into a base64url string to go in a URL. */
-export function toUrlParam(document: PlanDocument) {
-	return compressToBase64(encode(document), { urlSafe: true });
+export function toUrlParam(plan: Plan) {
+	return compressToBase64(encode(plan), { urlSafe: true });
 }
 
 /** Reads a plan from a string made by {@link toUrlParam}. */
@@ -268,7 +306,7 @@ function fromStored(json: unknown): DecodeResult {
 	if (
 		R.isPlainObject(json) &&
 		typeof json.v === "number" &&
-		json.v !== PLAN_FORMAT_VERSION
+		json.v > PLAN_FORMAT_VERSION
 	) {
 		return { ok: false, error: "unsupportedVersion" };
 	}
@@ -276,12 +314,29 @@ function fromStored(json: unknown): DecodeResult {
 	const result = v.safeParse(storedPlanSchema, json);
 	if (!result.success) return { ok: false, error: "invalid" };
 
-	return { ok: true, document: result.output };
+	return { ok: true, plan: result.output };
 }
 
-function toStored(document: PlanDocument): StoredPlan {
-	const stored: StoredPlan = {
+function toStored(plan: Plan): StoredPlan {
+	return {
 		v: PLAN_FORMAT_VERSION,
+		t: plan.tabs
+			.filter((tab) => v.is(id, tab.id))
+			.slice(0, MAX_TABS)
+			.map((tab) => {
+				const name = tab.name.slice(0, TAB_NAME_MAX_LENGTH);
+
+				return {
+					i: tab.id,
+					...(name ? { n: name } : {}),
+					b: toStoredBoard(tab.board),
+				};
+			}),
+	};
+}
+
+function toStoredBoard(document: PlanDocument): StoredBoard {
+	const stored: StoredBoard = {
 		s: document.stageId,
 		m: document.objective.mode,
 		p: document.slots.map((player) => (player ? toStoredPlayer(player) : 0)),
@@ -392,7 +447,7 @@ function toStoredDrawing(drawing: PlanDrawing): StoredDrawing {
 }
 
 function toStoredObjective(objective: PlanObjective) {
-	const stored: NonNullable<StoredPlan["o"]> = {};
+	const stored: NonNullable<StoredBoard["o"]> = {};
 
 	if (objective.mode === "SZ") {
 		const zones = R.pickBy(objective.zones, (_, zoneId) => v.is(id, zoneId));
@@ -423,7 +478,7 @@ function toStoredObjective(objective: PlanObjective) {
 	return stored;
 }
 
-function toDocument(stored: StoredPlan, ink: InkCell[]): PlanDocument {
+function toDocument(stored: StoredBoard, ink: InkCell[]): PlanDocument {
 	return {
 		stageId: stored.s,
 		...(stored.a ? { variant: stored.a } : {}),
@@ -445,8 +500,8 @@ function toDocument(stored: StoredPlan, ink: InkCell[]): PlanDocument {
 }
 
 function toObjective(
-	mode: StoredPlan["m"],
-	stored: NonNullable<StoredPlan["o"]>,
+	mode: StoredBoard["m"],
+	stored: NonNullable<StoredBoard["o"]>,
 ): PlanObjective {
 	switch (mode) {
 		case "TW":
@@ -518,7 +573,7 @@ function toDrawing(stored: StoredDrawing): PlanDrawing {
 }
 
 function toRainmaker(
-	stored: NonNullable<StoredPlan["o"]>["r"],
+	stored: NonNullable<StoredBoard["o"]>["r"],
 ): RainmakerState {
 	if (stored === undefined) return null;
 	if (typeof stored === "number") return { carrier: stored };

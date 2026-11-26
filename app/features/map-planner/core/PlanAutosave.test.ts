@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { typicalPlan } from "../tests/fixtures";
 import * as PlanAutosave from "./PlanAutosave";
 import * as PlanCommands from "./PlanCommands";
-import type { PlanDocument } from "./PlanDocument";
+import type { Plan } from "./PlanDocument";
 import * as PlanEditor from "./PlanEditor";
+import * as PlanTabs from "./PlanTabs";
 
 describe("PlanAutosave.start", () => {
 	beforeEach(() => {
@@ -16,10 +17,10 @@ describe("PlanAutosave.start", () => {
 
 	const setup = () => {
 		const editor = PlanEditor.create(typicalPlan());
-		const saved: PlanDocument[] = [];
+		const saved: Plan[] = [];
 		const autosave = PlanAutosave.start({
 			editor,
-			save: (document) => saved.push(document),
+			save: (plan) => saved.push(plan),
 		});
 
 		return { editor, saved, autosave };
@@ -35,8 +36,8 @@ describe("PlanAutosave.start", () => {
 		expect(saved).toEqual([]);
 
 		vi.advanceTimersByTime(1_000);
-		expect(saved).toEqual([editor.getDocument()]);
-		expect(saved[0].slots[0]?.status).toBe("jumping");
+		expect(saved).toEqual([editor.getPlan()]);
+		expect(saved[0].tabs[0].board.slots[0]?.status).toBe("jumping");
 	});
 
 	test("saves nothing without a change", () => {
@@ -55,7 +56,31 @@ describe("PlanAutosave.start", () => {
 		autosave.flush();
 		vi.advanceTimersByTime(1_000);
 
-		expect(saved).toEqual([editor.getDocument()]);
+		expect(saved).toEqual([editor.getPlan()]);
+	});
+
+	test("saves every tab", () => {
+		const { editor, saved, autosave } = setup();
+
+		editor.applyToPlan(
+			PlanTabs.addTab(editor.getPlan(), editor.getActiveTabId()),
+		);
+		autosave.flush();
+
+		expect(saved[0].tabs).toHaveLength(2);
+	});
+
+	test("saves nothing when only another tab is shown", () => {
+		const { editor, saved, autosave } = setup();
+		editor.applyToPlan(
+			PlanTabs.addTab(editor.getPlan(), editor.getActiveTabId()),
+		);
+		autosave.flush();
+
+		editor.setActiveTab(editor.getPlan().tabs[0].id);
+		vi.advanceTimersByTime(1_000);
+
+		expect(saved).toHaveLength(1);
 	});
 
 	test("stop saves what is pending and then follows the editor no more", () => {
@@ -67,6 +92,6 @@ describe("PlanAutosave.start", () => {
 		vi.advanceTimersByTime(1_000);
 
 		expect(saved).toHaveLength(1);
-		expect(saved[0].slots[1]?.status).toBe("normal");
+		expect(saved[0].tabs[0].board.slots[1]?.status).toBe("normal");
 	});
 });

@@ -1,8 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
-import { typicalPlan } from "../tests/fixtures";
+import { planOf, typicalPlan } from "../tests/fixtures";
 import type { Point } from "./PlanDocument";
+import * as PlanDocument from "./PlanDocument";
 import * as PlanEditor from "./PlanEditor";
 import type { PlanOperation } from "./PlanOperation";
+import * as PlanTabs from "./PlanTabs";
 
 const moveFirstPlayer = (position: Point): PlanOperation => ({
 	type: "updatePlayer",
@@ -211,18 +213,181 @@ describe("PlanEditor.create", () => {
 		editor.redo();
 
 		expect(listener).toHaveBeenCalledTimes(2);
+		const tab = editor.getActiveTabId();
 		expect(listener.mock.calls[0][0].operations).toEqual([
-			moveFirstPlayer([1, 1]),
+			{ type: "editBoard", tab, operation: moveFirstPlayer([1, 1]) },
 		]);
 		expect(listener.mock.calls[1][0].operations).toEqual([
 			{
-				type: "updatePlayer",
-				slot: 0,
-				patch: { position: typicalPlan().slots[0]?.position },
+				type: "editBoard",
+				tab,
+				operation: {
+					type: "updatePlayer",
+					slot: 0,
+					patch: { position: typicalPlan().slots[0]?.position },
+				},
 			},
 		]);
 		expect(listener.mock.calls[1][0].previous.slots[0].position).toEqual([
 			1, 1,
 		]);
 	});
+
+	test("starts on the first tab of a plan, a board being a plan of one tab", () => {
+		const plan = twoTabs();
+
+		expect(PlanEditor.create(plan).getDocument()).toBe(plan.tabs[0].board);
+		expect(PlanEditor.create(typicalPlan()).getPlan().tabs).toHaveLength(1);
+	});
+
+	test("edits only the board of the tab shown", () => {
+		const editor = PlanEditor.create(twoTabs());
+
+		editor.setActiveTab("tab00002");
+		editor.apply({ type: "setInk", cells: [[10, 1]] });
+
+		expect(editor.getDocument().ink[10]).toBe(1);
+		expect(editor.getPlan().tabs[0]).toEqual(twoTabs().tabs[0]);
+	});
+
+	test("tells subscribers of a tab shown, which is no undo step", () => {
+		const editor = PlanEditor.create(twoTabs());
+		const listener = vi.fn();
+		editor.subscribe(listener);
+
+		editor.setActiveTab("tab00002");
+		editor.setActiveTab("tab00002");
+		editor.setActiveTab("gone");
+
+		expect(listener).toHaveBeenCalledTimes(1);
+		expect(listener.mock.calls[0][0]).toEqual({
+			document: twoTabs().tabs[1].board,
+			previous: twoTabs().tabs[0].board,
+			operations: [],
+			switchedTab: true,
+		});
+		expect(editor.canUndo()).toBe(false);
+	});
+
+	test("shows an added tab, and the tab it was added from once undone", () => {
+		const editor = PlanEditor.create(twoTabs());
+
+		editor.applyToPlan(PlanTabs.addTab(editor.getPlan(), "tab00001"));
+
+		expect(editor.getPlan().tabs).toHaveLength(3);
+		expect(editor.getActiveTabId()).toBe(editor.getPlan().tabs[1].id);
+
+		editor.undo();
+
+		expect(editor.getPlan()).toEqual(twoTabs());
+		expect(editor.getActiveTabId()).toBe("tab00001");
+
+		editor.redo();
+
+		expect(editor.getActiveTabId()).toBe(editor.getPlan().tabs[1].id);
+	});
+
+	test.each([
+		{ why: "the next tab", removed: "tab00001", shown: "tab00002" },
+		{
+			why: "the one before the last tab",
+			removed: "tab00003",
+			shown: "tab00002",
+		},
+	])(
+		"shows $why in place of the removed tab that was shown",
+		({ removed, shown }) => {
+			const editor = PlanEditor.create(
+				planOf(typicalPlan(), typicalPlan(), typicalPlan()),
+			);
+			editor.setActiveTab(removed);
+
+			editor.applyToPlan(PlanTabs.removeTab(editor.getPlan(), removed));
+
+			expect(editor.getActiveTabId()).toBe(shown);
+
+			editor.undo();
+
+			expect(editor.getActiveTabId()).toBe(removed);
+			expect(editor.getPlan().tabs).toHaveLength(3);
+		},
+	);
+
+	test("keeps the tab shown when another one is removed", () => {
+		const editor = PlanEditor.create(twoTabs());
+
+		editor.applyToPlan(PlanTabs.removeTab(editor.getPlan(), "tab00002"));
+
+		expect(editor.getActiveTabId()).toBe("tab00001");
+	});
+
+	test("undo and redo show the tab the step was made on", () => {
+		const editor = PlanEditor.create(twoTabs());
+		const listener = vi.fn();
+		editor.apply(moveFirstPlayer([1, 1]));
+		editor.setActiveTab("tab00002");
+		editor.subscribe(listener);
+
+		editor.undo();
+
+		expect(editor.getActiveTabId()).toBe("tab00001");
+		expect(editor.getDocument()).toEqual(typicalPlan());
+		expect(listener.mock.calls[0][0].switchedTab).toBe(true);
+
+		editor.setActiveTab("tab00002");
+		editor.redo();
+
+		expect(editor.getActiveTabId()).toBe("tab00001");
+		expect(editor.getDocument().slots[0]?.position).toEqual([1, 1]);
+	});
+
+	test("undoes a rename", () => {
+		const editor = PlanEditor.create(twoTabs());
+
+		editor.applyToPlan(
+			PlanTabs.renameTab(editor.getPlan(), "tab00002", "Retake"),
+		);
+
+		expect(editor.getPlan().tabs[1].name).toBe("Retake");
+
+		editor.undo();
+
+		expect(editor.getPlan()).toEqual(twoTabs());
+	});
+
+	test("shows the first tab of a plan replacing this one, and the tab from before once undone", () => {
+		const editor = PlanEditor.create(twoTabs());
+		editor.setActiveTab("tab00002");
+		const next: PlanDocument.Plan = {
+			tabs: [{ id: "other", name: "", board: typicalPlan() }],
+		};
+
+		editor.applyToPlan(PlanTabs.replacePlan(editor.getPlan(), next));
+
+		expect(editor.getPlan()).toEqual(next);
+		expect(editor.getActiveTabId()).toBe("other");
+
+		editor.undo();
+
+		expect(editor.getPlan()).toEqual(twoTabs());
+		expect(editor.getActiveTabId()).toBe("tab00002");
+	});
+
+	test("ends the open group when another tab is shown", () => {
+		const editor = PlanEditor.create(twoTabs());
+
+		editor.beginGroup();
+		editor.apply(moveFirstPlayer([1, 1]));
+		editor.setActiveTab("tab00002");
+		editor.apply({ type: "setInk", cells: [[10, 1]] });
+		editor.endGroup();
+		editor.undo();
+
+		expect(editor.getDocument().ink[10]).toBe(0);
+		expect(editor.getPlan().tabs[0].board.slots[0]?.position).toEqual([1, 1]);
+	});
 });
+
+function twoTabs() {
+	return planOf(typicalPlan(), PlanDocument.empty({ stageId: 3, mode: "TC" }));
+}

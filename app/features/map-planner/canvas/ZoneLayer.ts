@@ -1,16 +1,17 @@
 // The Splat Zones, drawn over the ink so they always show: each zone's
 // dotted hatching, taken from the map image, and its anchor icon (a copy of
 // the render's, `../zone-anchor.png`). A neutral zone keeps the render's
-// colours, a zone a team controls takes the team's colour. Plain Konva and
-// DOM, no React.
+// colours, a zone a team controls takes the team's colour. During a tab
+// switch a zone changing hands fades from one look to the other. Plain Konva
+// and DOM, no React.
 
 import Konva from "konva";
 import * as R from "remeda";
-import type { Point } from "../core/PlanDocument";
-import type { PlanEditor } from "../core/PlanEditor";
+import type { PlanDocument, Point } from "../core/PlanDocument";
 import * as PlanGeometry from "../core/PlanGeometry";
 import type * as PlanMap from "../core/PlanMap";
 import anchorUrl from "../zone-anchor.png";
+import type { BoardView } from "./BoardView";
 
 /** Below this colourfulness (max − min of RGB) a pixel is the floor between the hatching's dots, above the second a dot. */
 const HATCHING_CHROMA = { from: 25, to: 60 } as const;
@@ -35,7 +36,9 @@ export interface ZoneLayer {
 	) => void;
 	/** The zones of the map, none outside Splat Zones. */
 	setZones: (key: PlanMap.MapKey, zones: PlanMap.MapZone[]) => void;
-	/** The id of the zone at a map point (on its area or its anchor icon), `null` when there is none or the mode isn't Splat Zones. */
+	/** Shows or hides the zones, e.g. hidden with the map until the user picked one. */
+	setShown: (shown: boolean) => void;
+	/** The id of the zone at a map point (on its area or its anchor icon), `null` when there is none, they are hidden or the mode isn't Splat Zones. */
 	zoneAt: (point: Point) => string | null;
 	/** Settles once the anchor icon has loaded, or failed to. */
 	ready: Promise<void>;
@@ -54,10 +57,10 @@ interface Hatching {
 /** Adds the zones to `parent`, a layer over the ink. */
 export function create({
 	parent,
-	editor,
+	view,
 }: {
 	parent: Konva.Layer;
-	editor: PlanEditor;
+	view: BoardView;
 }): ZoneLayer {
 	let zones: { key: PlanMap.MapKey; zones: PlanMap.MapZone[] } | null = null;
 	let mapImage: {
@@ -66,6 +69,7 @@ export function create({
 		box: { x: number; y: number };
 	} | null = null;
 	let hatchings: Hatching[] | null = null;
+	let isShown = true;
 
 	const anchor = new window.Image();
 	const tintedAnchors = new Map<string, HTMLCanvasElement>();
@@ -79,8 +83,8 @@ export function create({
 	anchor.src = anchorUrl;
 
 	const shownZones = () => {
-		const { objective } = editor.getDocument();
-		if (objective.mode !== "SZ" || !zones) return [];
+		const { objective } = view.getDocument();
+		if (!isShown || objective.mode !== "SZ" || !zones) return [];
 		if (mapImage && mapImage.key !== zones.key) return [];
 
 		return zones.zones;
@@ -95,52 +99,74 @@ export function create({
 		return hatchings;
 	};
 
+	/** The zone in the colour of who controls it, `null` for a neutral one. */
+	const drawZone = (
+		context: Konva.Context,
+		index: number,
+		zone: PlanMap.MapZone,
+		color: string | null,
+		alpha: number,
+	) => {
+		context.save();
+		context.globalAlpha = alpha;
+		const hatching = hatchingsNow()?.[index];
+		if (hatching) {
+			context.drawImage(
+				color
+					? recoloured(hatching.tinted, hatching.canvas, color, "flat")
+					: hatching.canvas,
+				hatching.x,
+				hatching.y,
+			);
+		}
+
+		if (anchor.complete && anchor.naturalHeight > 0) {
+			const [x, y, height] = zone.anchor;
+			const width = (anchor.naturalWidth / anchor.naturalHeight) * height;
+			context.drawImage(
+				color ? recoloured(tintedAnchors, anchor, color, "shaded") : anchor,
+				x - width / 2,
+				y - height / 2,
+				width,
+				height,
+			);
+		}
+		context.restore();
+	};
+
 	const shape = new Konva.Shape({
 		listening: false,
 		sceneFunc: (context) => {
-			const document = editor.getDocument();
-			if (document.objective.mode !== "SZ") return;
+			const document = view.getDocument();
+			const leaving = view.leaving();
 
-			const { zones: owners } = document.objective;
 			for (const [index, zone] of shownZones().entries()) {
-				const owner = owners[String(index)];
-				const color = owner === undefined ? null : document.teams[owner].color;
-
-				const hatching = hatchingsNow()?.[index];
-				if (hatching) {
-					context.drawImage(
-						color
-							? recoloured(hatching.tinted, hatching.canvas, color, "flat")
-							: hatching.canvas,
-						hatching.x,
-						hatching.y,
-					);
+				const color = zoneColor(document, index);
+				const leftColor = leaving ? zoneColor(leaving.document, index) : color;
+				if (!leaving || leftColor === color) {
+					drawZone(context, index, zone, color, 1);
+					continue;
 				}
 
-				if (anchor.complete && anchor.naturalHeight > 0) {
-					const [x, y, height] = zone.anchor;
-					const width = (anchor.naturalWidth / anchor.naturalHeight) * height;
-					context.drawImage(
-						color ? recoloured(tintedAnchors, anchor, color, "shaded") : anchor,
-						x - width / 2,
-						y - height / 2,
-						width,
-						height,
-					);
-				}
+				// the look left stays whole under the new one coming in, so the zone never thins out
+				drawZone(context, index, zone, leftColor, 1);
+				drawZone(context, index, zone, color, leaving.progress);
 			}
 		},
 	});
 	parent.add(shape);
 
-	const unsubscribe = editor.subscribe(({ document, previous }) => {
-		if (
-			document.objective !== previous.objective ||
-			document.teams !== previous.teams
-		) {
-			parent.batchDraw();
-		}
-	});
+	const unsubscribe = view.subscribe(
+		({ document, previous, isTabSwitchFrame }) => {
+			if (
+				isTabSwitchFrame ||
+				document.objective !== previous.objective ||
+				document.teams !== previous.teams
+			) {
+				parent.batchDraw();
+			}
+		},
+	);
 
 	return {
 		setMapImage: (key, image, box) => {
@@ -151,6 +177,10 @@ export function create({
 		setZones: (key, next) => {
 			zones = { key, zones: next };
 			hatchings = null;
+			parent.batchDraw();
+		},
+		setShown: (shown) => {
+			isShown = shown;
 			parent.batchDraw();
 		},
 		zoneAt: (point) => {
@@ -173,6 +203,14 @@ export function create({
 			shape.destroy();
 		},
 	};
+}
+
+/** The colour of the team controlling the zone, `null` for a neutral one or outside Splat Zones. */
+function zoneColor(document: PlanDocument, index: number) {
+	if (document.objective.mode !== "SZ") return null;
+
+	const owner = document.objective.zones[String(index)];
+	return owner === undefined ? null : document.teams[owner].color;
 }
 
 /**

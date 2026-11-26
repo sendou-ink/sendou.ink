@@ -2,7 +2,7 @@
 // last change so a drag or a brush stroke isn't saved a hundred times.
 // Where it is saved to is up to the host (the browser's storage today).
 
-import type { PlanDocument } from "./PlanDocument";
+import type { Plan } from "./PlanDocument";
 import type { PlanEditor } from "./PlanEditor";
 
 /** How long after the last change the plan is saved. */
@@ -22,7 +22,7 @@ export function start({
 	save,
 }: {
 	editor: PlanEditor;
-	save: (document: PlanDocument) => void;
+	save: (plan: Plan) => void;
 }): PlanAutosave {
 	let pending: ReturnType<typeof setTimeout> | null = null;
 
@@ -31,10 +31,12 @@ export function start({
 
 		clearTimeout(pending);
 		pending = null;
-		save(editor.getDocument());
+		save(editor.getPlan());
 	};
 
-	const unsubscribe = editor.subscribe(() => {
+	const unsubscribe = editor.subscribe(({ operations }) => {
+		// only another tab shown, nothing to save
+		if (operations.length === 0) return;
 		if (pending !== null) clearTimeout(pending);
 		pending = setTimeout(flush, SAVE_DELAY_MS);
 	});

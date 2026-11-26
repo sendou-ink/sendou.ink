@@ -8,7 +8,7 @@ import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEncoding from "../core/PlanEncoding";
 import { autosavedPlanPersisted } from "../plans-persisted";
 import { planLinkPath } from "../plans-urls";
-import { typicalPlan } from "../tests/fixtures";
+import { planOf, typicalPlan } from "../tests/fixtures";
 import { MapPlanner } from "./MapPlanner";
 
 afterEach(() => {
@@ -24,12 +24,18 @@ async function renderPlanner(search = "") {
 	return render(<RouterProvider router={router} />);
 }
 
-function autosavedPlan() {
+/** The tabs of the autosaved plan. */
+function autosavedTabs() {
 	const saved = PersistedState.read(autosavedPlanPersisted);
 	if (!saved) return null;
 
 	const decoded = PlanEncoding.decode(saved);
-	return decoded.ok ? decoded.document : null;
+	return decoded.ok ? decoded.plan.tabs : null;
+}
+
+/** The board of the first tab of the autosaved plan. */
+function autosavedPlan() {
+	return autosavedTabs()?.[0].board ?? null;
 }
 
 function linkedPlan() {
@@ -43,7 +49,7 @@ describe("MapPlanner", () => {
 	test("restores the autosaved plan with its map shown", async () => {
 		PersistedState.write(
 			autosavedPlanPersisted,
-			PlanEncoding.encode(typicalPlan()),
+			PlanEncoding.encode(planOf(typicalPlan())),
 		);
 
 		const screen = await renderPlanner();
@@ -72,9 +78,9 @@ describe("MapPlanner", () => {
 	test("opens the plan of a link over the autosaved one, undo bringing that back", async () => {
 		PersistedState.write(
 			autosavedPlanPersisted,
-			PlanEncoding.encode(typicalPlan()),
+			PlanEncoding.encode(planOf(typicalPlan())),
 		);
-		const path = planLinkPath(linkedPlan())!;
+		const path = planLinkPath(planOf(linkedPlan()))!;
 
 		const screen = await renderPlanner(path.slice(path.indexOf("?")));
 
@@ -94,7 +100,7 @@ describe("MapPlanner", () => {
 	test("a stage and mode link opens an empty plan of that map", async () => {
 		PersistedState.write(
 			autosavedPlanPersisted,
-			PlanEncoding.encode(typicalPlan()),
+			PlanEncoding.encode(planOf(typicalPlan())),
 		);
 
 		await renderPlanner("?stage=5&mode=TC");
@@ -121,7 +127,10 @@ describe("MapPlanner", () => {
 
 	test("opens a plan file as one undo step", async () => {
 		const screen = await renderPlanner();
-		const file = new File([PlanEncoding.encode(linkedPlan())], "plan.json");
+		const file = new File(
+			[PlanEncoding.encode(planOf(linkedPlan()))],
+			"plan.json",
+		);
 
 		await userEvent.upload(screen.getByTestId("plan-file-input"), file);
 
@@ -155,7 +164,7 @@ describe("MapPlanner", () => {
 async function renderWithPlan() {
 	PersistedState.write(
 		autosavedPlanPersisted,
-		PlanEncoding.encode(typicalPlan()),
+		PlanEncoding.encode(planOf(typicalPlan())),
 	);
 	return renderPlanner();
 }
@@ -262,13 +271,241 @@ describe("MapPlanner hotkeys", () => {
 	test("a stage without callouts has the button disabled", async () => {
 		const plan = typicalPlan();
 		plan.stageId = 24;
-		PersistedState.write(autosavedPlanPersisted, PlanEncoding.encode(plan));
+		PersistedState.write(
+			autosavedPlanPersisted,
+			PlanEncoding.encode(planOf(plan)),
+		);
 
 		const screen = await renderPlanner();
 
 		await expect
 			.element(screen.getByTestId("plan-callouts-button"))
 			.toBeDisabled();
+	});
+});
+
+describe("MapPlanner tabs", () => {
+	beforeEach(async () => {
+		await page.viewport(1280, 800);
+	});
+
+	const renderWithTwoTabs = () => {
+		const second = typicalPlan();
+		second.slots[0] = null;
+		PersistedState.write(
+			autosavedPlanPersisted,
+			PlanEncoding.encode(planOf(typicalPlan(), second)),
+		);
+		return renderPlanner();
+	};
+
+	test("the add button adds a copy of the tab shown and shows it", async () => {
+		const screen = await renderWithPlan();
+
+		await screen.getByTestId("plan-add-tab-button").click();
+
+		await expect
+			.element(screen.getByTestId("plan-tab-2"))
+			.toHaveAttribute("aria-pressed", "true");
+		await vi.waitFor(() => expect(autosavedTabs()).toHaveLength(2));
+		expect(autosavedTabs()?.[1].board.slots).toEqual(typicalPlan().slots);
+	});
+
+	test("a click on a tab shows its board, an edit changing only that tab", async () => {
+		const screen = await renderWithTwoTabs();
+		await expect
+			.element(screen.getByTestId("plan-slot-0"))
+			.not.toHaveAttribute("aria-label", "Add player");
+
+		await screen.getByTestId("plan-tab-2").click();
+
+		await expect
+			.element(screen.getByTestId("plan-slot-0"))
+			.toHaveAttribute("aria-label", "Add player");
+
+		await screen.getByTestId("plan-slot-1-remove").click();
+
+		await vi.waitFor(() =>
+			expect(autosavedTabs()?.[1].board.slots[1]).toBeNull(),
+		);
+		expect(autosavedTabs()?.[0].board).toEqual(typicalPlan());
+	});
+
+	test("a double click names a tab, undo taking the name back", async () => {
+		const screen = await renderWithTwoTabs();
+
+		await screen.getByTestId("plan-tab-2").dblClick();
+		await userEvent.keyboard("Retake{Enter}");
+
+		await expect
+			.element(screen.getByTestId("plan-tab-2"))
+			.toHaveTextContent("2Retake");
+		await vi.waitFor(() => expect(autosavedTabs()?.[1].name).toBe("Retake"));
+
+		await screen.getByTestId("plan-undo-button").click();
+
+		await expect
+			.element(screen.getByTestId("plan-tab-2"))
+			.toHaveTextContent("2");
+	});
+
+	test("Escape leaves the name of a tab as it was", async () => {
+		const screen = await renderWithTwoTabs();
+
+		await screen.getByTestId("plan-tab-1").dblClick();
+		await userEvent.keyboard("Retake{Escape}");
+
+		await expect
+			.element(screen.getByTestId("plan-tab-1"))
+			.toHaveTextContent("1");
+		expect(autosavedTabs()?.[0].name).toBe("");
+	});
+
+	test("a name typed after an Escape is saved by leaving the field", async () => {
+		const screen = await renderWithTwoTabs();
+		await screen.getByTestId("plan-tab-2").dblClick();
+		await userEvent.keyboard("Nope{Escape}");
+
+		await screen.getByTestId("plan-tab-2").dblClick();
+		await userEvent.keyboard("Retake");
+		await userEvent.tab();
+
+		await expect
+			.element(screen.getByTestId("plan-tab-2"))
+			.toHaveTextContent("2Retake");
+	});
+
+	test("the delete button removes the tab shown, undo bringing it back", async () => {
+		const screen = await renderWithTwoTabs();
+
+		await screen.getByTestId("plan-remove-tab-button").click();
+
+		await expect
+			.element(screen.getByTestId("plan-tab-2"))
+			.not.toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("plan-slot-0"))
+			.toHaveAttribute("aria-label", "Add player");
+		await expect
+			.element(screen.getByTestId("plan-remove-tab-button"))
+			.toBeDisabled();
+
+		await screen.getByTestId("plan-undo-button").click();
+
+		await expect
+			.element(screen.getByTestId("plan-tab-1"))
+			.toHaveAttribute("aria-pressed", "true");
+		await expect.element(screen.getByTestId("plan-tab-2")).toBeVisible();
+	});
+
+	test("a fresh planner gets no tab until its map is picked", async () => {
+		// the planner of the test before saves once more as it is taken down
+		window.localStorage.removeItem(autosavedPlanPersisted.key);
+		const screen = await renderPlanner();
+		const addButton = screen.getByTestId("plan-add-tab-button");
+		await expect.element(addButton).toBeDisabled();
+
+		await userEvent.keyboard("{Shift>}T{/Shift}");
+		await screen.getByTestId("plan-stage-3").click();
+
+		await expect.element(addButton).toBeEnabled();
+		await expect
+			.element(screen.getByTestId("plan-tab-2"))
+			.not.toBeInTheDocument();
+	});
+
+	test("a plan with eight tabs can't get another", async () => {
+		PersistedState.write(
+			autosavedPlanPersisted,
+			PlanEncoding.encode(
+				planOf(
+					...Array.from({ length: PlanDocument.MAX_TABS }, () =>
+						PlanDocument.empty({ stageId: 0, mode: "SZ" }),
+					),
+				),
+			),
+		);
+
+		const screen = await renderPlanner();
+
+		await expect.element(screen.getByTestId("plan-tab-8")).toBeVisible();
+		await expect
+			.element(screen.getByTestId("plan-add-tab-button"))
+			.toBeDisabled();
+	});
+
+	test("a tab's menu renames, duplicates and deletes it", async () => {
+		const screen = await renderWithTwoTabs();
+		const openMenu = () =>
+			screen.getByTestId("plan-tab-2").click({ button: "right" });
+
+		await openMenu();
+		await screen.getByTestId("plan-menu-duplicate-tab").click();
+		await expect.element(screen.getByTestId("plan-tab-3")).toBeVisible();
+
+		await openMenu();
+		await screen.getByTestId("plan-menu-delete-tab").click();
+		await expect
+			.element(screen.getByTestId("plan-tab-3"))
+			.not.toBeInTheDocument();
+
+		await openMenu();
+		await screen.getByTestId("plan-menu-rename-tab").click();
+		await expect
+			.element(screen.getByTestId("plan-tab-name-input"))
+			.toHaveFocus();
+	});
+
+	test("keys show the next and previous tab, add, name and delete one", async () => {
+		const screen = await renderWithTwoTabs();
+		const shownTab = (number: number) =>
+			expect
+				.element(screen.getByTestId(`plan-tab-${number}`))
+				.toHaveAttribute("aria-pressed", "true");
+
+		await userEvent.keyboard(".");
+		await shownTab(2);
+		await userEvent.keyboard(".");
+		await shownTab(1);
+		await userEvent.keyboard(",");
+		await shownTab(2);
+
+		await userEvent.keyboard("{Shift>}T{/Shift}");
+		await shownTab(3);
+
+		await userEvent.keyboard("{F2}");
+		await userEvent.keyboard("Late push{Enter}");
+		await expect
+			.element(screen.getByTestId("plan-tab-3"))
+			.toHaveTextContent("3Late push");
+
+		await userEvent.keyboard("{Shift>}{Delete}{/Shift}");
+		await expect
+			.element(screen.getByTestId("plan-tab-3"))
+			.not.toBeInTheDocument();
+		await shownTab(2);
+	});
+
+	test("a link and a plan file carry every tab", async () => {
+		const plan = planOf(typicalPlan(), linkedPlan());
+		plan.tabs[1].name = "Retake";
+		const path = planLinkPath(plan)!;
+
+		const screen = await renderPlanner(path.slice(path.indexOf("?")));
+
+		await expect
+			.element(screen.getByTestId("plan-tab-2"))
+			.toHaveTextContent("2Retake");
+		await vi.waitFor(() => expect(autosavedTabs()).toEqual(plan.tabs));
+
+		const writeText = vi
+			.spyOn(navigator.clipboard, "writeText")
+			.mockResolvedValue();
+		await screen.getByTestId("plan-copy-link-button").click();
+
+		expect(writeText).toHaveBeenCalledWith(
+			new URL(path, window.location.origin).href,
+		);
 	});
 });
 

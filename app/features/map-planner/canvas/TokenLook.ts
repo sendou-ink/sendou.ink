@@ -1,9 +1,10 @@
 // How a token looks: the weapon (or the special while in special, the weapon
 // small at its bottom right), plain for team A and tinted red for team B, the enemy, with a ▼ above it while
 // selected and its status on top: greyed with a cross when dead, dimmed over
-// an ink ripple when sharking, a badge when jumping. Shared by the token layer
-// and the ghost dragged onto the map, so both draw exactly the same pixels.
-// Plain Konva, no React.
+// an ink ripple when sharking, a badge when jumping. A state the player just
+// got (at the end of a tab switch) is slapped on: its mark comes down onto the
+// token from big to its size. Shared by the token layer and the ghost dragged
+// onto the map, so both draw exactly the same pixels. Plain Konva, no React.
 
 import Konva from "konva";
 import {
@@ -43,6 +44,13 @@ const RIPPLE_CENTER_Y = 18;
 const WEAPON_BADGE = { x: 19, y: 19, size: 29 };
 /** The jumping badge at the token's top right. */
 const JUMP_BADGE = { x: 21, y: -19, radius: 11 };
+/** A mark being slapped on starts this many times its size and see-through. */
+const SLAP_START_SCALE = 1.9;
+/** The share of the slap after which the mark is down, the rest being its squash by {@link SLAP_SQUASH} and back. */
+const SLAP_IMPACT_AT = 0.65;
+const SLAP_SQUASH = 0.12;
+/** The share of the slap after which the mark is fully opaque. */
+const SLAP_OPAQUE_AT = 0.3;
 
 /** Loaded images by url, shared so a token drawn anywhere finds its image already loaded. */
 const images = new Map<string, HTMLImageElement>();
@@ -132,13 +140,14 @@ export function createParts(): TokenParts {
 		visible: false,
 	});
 	const ripple = new Konva.Shape({
+		y: RIPPLE_CENTER_Y,
 		sceneFunc: (context, shape) => {
 			context.beginPath();
 			for (const radius of RIPPLE_RADII) {
-				context.moveTo(radius, RIPPLE_CENTER_Y);
+				context.moveTo(radius, 0);
 				context.ellipse(
 					0,
-					RIPPLE_CENTER_Y,
+					0,
 					radius,
 					radius * RIPPLE_FLATTENING,
 					0,
@@ -153,18 +162,19 @@ export function createParts(): TokenParts {
 		visible: false,
 	});
 	const jumpBadge = new Konva.Shape({
+		x: JUMP_BADGE.x,
+		y: JUMP_BADGE.y,
 		sceneFunc: (context, shape) => {
-			const { x, y, radius } = JUMP_BADGE;
 			context.beginPath();
-			context.arc(x, y, radius, 0, Math.PI * 2);
+			context.arc(0, 0, JUMP_BADGE.radius, 0, Math.PI * 2);
 			context.closePath();
 			context.fillStrokeShape(shape);
 
 			context.beginPath();
-			for (const chevronY of [y - 1, y + 4]) {
-				context.moveTo(x - 4.5, chevronY);
-				context.lineTo(x, chevronY - 4.5);
-				context.lineTo(x + 4.5, chevronY);
+			for (const chevronY of [-1, 4]) {
+				context.moveTo(-4.5, chevronY);
+				context.lineTo(0, chevronY - 4.5);
+				context.lineTo(4.5, chevronY);
 			}
 			context.lineCap = "round";
 			context.lineJoin = "round";
@@ -200,27 +210,49 @@ export function update(
 		isEnemy,
 		isSelected,
 		teamColor,
+		slap,
 	}: {
 		player: PlanPlayer;
 		isEnemy: boolean;
 		isSelected: boolean;
 		/** `#rrggbb` of the player's team, for the ripple and the badge. */
 		teamColor: string;
+		/**
+		 * The player as the token showed them until now and how far (0–1) what they got since is in
+		 * being slapped on: the mark of a new status, the special's icon, another weapon.
+		 */
+		slap?: { previous: PlanPlayer; progress: number };
 	},
 ): HTMLImageElement | null {
 	const isDead = player.status === "dead";
+	const gotStatus = (status: PlanPlayer["status"]) =>
+		player.status === status && slap?.previous.status !== status;
+	const gotImage =
+		slap !== undefined &&
+		(slap.previous.weaponId !== player.weaponId ||
+			(player.specialActive && !slap.previous.specialActive));
+	const land = (node: Konva.Shape, isSlapped: boolean, restingOpacity = 1) => {
+		const look =
+			isSlapped && slap ? slapLook(slap.progress) : { scale: 1, opacity: 1 };
+		node.scale({ x: look.scale, y: look.scale });
+		node.opacity(restingOpacity * look.opacity);
+	};
+
 	parts.pointer.visible(isSelected);
 	parts.cross.visible(isDead);
+	land(parts.cross, gotStatus("dead"));
 	parts.ripple.visible(player.status === "sharking");
 	parts.ripple.stroke(teamColor);
+	land(parts.ripple, gotStatus("sharking"));
 	parts.jumpBadge.visible(player.status === "jumping");
 	parts.jumpBadge.fill(teamColor);
+	land(parts.jumpBadge, gotStatus("jumping"));
 	const opacity = isDead
 		? DEAD_OPACITY
 		: player.status === "sharking"
 			? SHARKING_OPACITY
 			: 1;
-	parts.image.opacity(opacity);
+	land(parts.image, gotImage, opacity);
 	parts.weaponBadge.visible(player.specialActive);
 	parts.weaponBadge.opacity(opacity);
 
@@ -248,6 +280,22 @@ export function loadImage(url: string) {
 	image.src = url;
 	images.set(url, image);
 	return image;
+}
+
+/**
+ * How big and how opaque a mark is `progress` (0–1) into being slapped on: it comes down faster
+ * and faster from {@link SLAP_START_SCALE}, hits, squashes a little and springs back.
+ */
+function slapLook(progress: number) {
+	const opacity = Math.min(progress / SLAP_OPAQUE_AT, 1);
+	if (progress < SLAP_IMPACT_AT) {
+		const fall = (progress / SLAP_IMPACT_AT) ** 3;
+
+		return { scale: SLAP_START_SCALE + (1 - SLAP_START_SCALE) * fall, opacity };
+	}
+
+	const rebound = (progress - SLAP_IMPACT_AT) / (1 - SLAP_IMPACT_AT);
+	return { scale: 1 - SLAP_SQUASH * Math.sin(Math.PI * rebound), opacity };
 }
 
 /** Puts the image on the node, greyed and tinted as asked, unless it already shows that. */

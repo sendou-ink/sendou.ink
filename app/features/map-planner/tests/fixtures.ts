@@ -83,6 +83,19 @@ export function typicalPlan(): PlanDocument.PlanDocument {
 	return plan;
 }
 
+/** A plan of the boards, one unnamed tab each in this order, with ids that stay the same. */
+export function planOf(
+	...boards: PlanDocument.PlanDocument[]
+): PlanDocument.Plan {
+	return {
+		tabs: boards.map((board, index) => ({
+			id: `tab0000${index + 1}`,
+			name: "",
+			board,
+		})),
+	};
+}
+
 /** Ink of the given circles, later circles painted over earlier ones. */
 export function inkWithBlobs(
 	blobs: Array<{

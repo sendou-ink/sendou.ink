@@ -21,10 +21,10 @@ import { toastQueue } from "~/components/elements/Toast";
 import { downloadBlob } from "~/utils/download";
 import { logger } from "~/utils/logger";
 import * as PlanCallouts from "../core/PlanCallouts";
-import * as PlanCommands from "../core/PlanCommands";
 import type { PlanDocument } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanEncoding from "../core/PlanEncoding";
+import * as PlanTabs from "../core/PlanTabs";
 import type { useFullScreen } from "../hooks/useFullScreen";
 import { planLinkPath } from "../plans-urls";
 import { planFileName } from "../plans-utils";
@@ -178,7 +178,8 @@ export type PlanFileActions = ReturnType<typeof usePlanFileActions>;
 
 /**
  * Sharing and files, for the action bar's buttons and the hotkeys alike: copy the link of the
- * plan, download it as an image or a file, open a file (`fileInput` has to be rendered for that).
+ * plan, download it as a file (both with every tab) or the tab shown as an image, open a file
+ * (`fileInput` has to be rendered for that).
  */
 export function usePlanFileActions({
 	editor,
@@ -194,7 +195,7 @@ export function usePlanFileActions({
 	const fileInputRef = React.useRef<HTMLInputElement>(null);
 
 	const copyLink = () => {
-		const path = planLinkPath(editor.getDocument());
+		const path = planLinkPath(editor.getPlan());
 		if (!path) {
 			toastQueue.add({
 				message: t("common:plans.link.tooBig"),
@@ -233,7 +234,7 @@ export function usePlanFileActions({
 	const downloadFile = () =>
 		downloadBlob(
 			`${planFileName(editor.getDocument(), new Date())}.json`,
-			new Blob([PlanEncoding.encode(editor.getDocument())], {
+			new Blob([PlanEncoding.encode(editor.getPlan())], {
 				type: "application/json",
 			}),
 		);
@@ -256,9 +257,7 @@ export function usePlanFileActions({
 			return;
 		}
 
-		editor.apply(
-			PlanCommands.replacePlan(editor.getDocument(), result.document),
-		);
+		editor.applyToPlan(PlanTabs.replacePlan(editor.getPlan(), result.plan));
 		onPlanOpened();
 	};
 

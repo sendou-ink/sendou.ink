@@ -7,6 +7,7 @@ import * as PlanGeometry from "../core/PlanGeometry";
 import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTools from "../core/PlanTools";
+import { planOf } from "../tests/fixtures";
 import * as PlanCanvas from "./PlanCanvas";
 
 /** Maps without a cutout fill the render, which the tests' map coordinates rely on. One map has a cutout. */
@@ -65,9 +66,15 @@ let cleanup: (() => void) | null = null;
 afterEach(() => {
 	cleanup?.();
 	cleanup = null;
+	vi.restoreAllMocks();
 });
 
-function setUp(plan = PlanDocument.empty({ stageId: 0, mode: "SZ" })) {
+function setUp(
+	plan: PlanDocument.Plan | PlanDocument.PlanDocument = PlanDocument.empty({
+		stageId: 0,
+		mode: "SZ",
+	}),
+) {
 	const container = document.createElement("div");
 	Object.assign(container.style, {
 		position: "relative",
@@ -422,9 +429,42 @@ describe("PlanCanvas zones", () => {
 	const OUTSIDE_ZONE: PlanDocument.Point = [600, 540];
 	const zonesOf = (plan: PlanDocument.PlanDocument) =>
 		plan.objective.mode === "SZ" ? plan.objective.zones : null;
+	/** Zones only show, and take clicks, on a map that is shown. */
+	const setUpWithMap = (
+		plan?: PlanDocument.Plan | PlanDocument.PlanDocument,
+	) => {
+		const context = setUp(plan);
+		context.canvas.setMapShown(true);
+		return context;
+	};
+
+	test("is gone again, and takes no clicks, once the map is hidden", async () => {
+		const { canvas, editor, drag } = setUpWithMap();
+		await PlanMap.loadData("0-SZ");
+
+		canvas.setMapShown(false);
+		await drag([IN_ZONE]);
+		const pixels = await pixelsOf(await canvas.exportImage());
+
+		expect(zonesOf(editor.getDocument())).toEqual({});
+		expect(pixels.at(IN_ZONE)[3]).toBe(0);
+	});
+
+	test("is not there until the map is shown", async () => {
+		const { canvas, editor, drag, rightClick, onContextMenu } = setUp();
+		await PlanMap.loadData("0-SZ");
+
+		await drag([IN_ZONE]);
+		await rightClick(IN_ZONE);
+		const pixels = await pixelsOf(await canvas.exportImage());
+
+		expect(editor.canUndo()).toBe(false);
+		expect(onContextMenu).not.toHaveBeenCalled();
+		expect(pixels.at(IN_ZONE)[3]).toBe(0);
+	});
 
 	test("a click on a zone passes it from neutral to team A to team B and back, an undo step each", async () => {
-		const { editor, drag } = setUp();
+		const { editor, drag } = setUpWithMap();
 		await PlanMap.loadData("0-SZ");
 
 		const owners: Array<Record<string, PlanDocument.TeamIndex> | null> = [];
@@ -440,7 +480,7 @@ describe("PlanCanvas zones", () => {
 
 	test("a click on a zone's anchor icon flips it too, even outside its area", async () => {
 		const plan = PlanDocument.empty({ stageId: 3, mode: "SZ" });
-		const { editor, drag } = setUp(plan);
+		const { editor, drag } = setUpWithMap(plan);
 		const data = await PlanMap.loadData("3-SZ");
 		const { area, anchor } = data!.zones![1];
 		const onAnchorBelowArea: PlanDocument.Point = [
@@ -455,7 +495,7 @@ describe("PlanCanvas zones", () => {
 	});
 
 	test("a click beside the zone, a drag over it or another tool leaves it alone", async () => {
-		const { editor, tools, drag } = setUp();
+		const { editor, tools, drag } = setUpWithMap();
 		await PlanMap.loadData("0-SZ");
 
 		await drag([OUTSIDE_ZONE]);
@@ -467,7 +507,7 @@ describe("PlanCanvas zones", () => {
 	});
 
 	test("is not there outside Splat Zones", async () => {
-		const { editor, drag } = setUp(
+		const { editor, drag } = setUpWithMap(
 			PlanDocument.empty({ stageId: 0, mode: "TC" }),
 		);
 		await PlanMap.loadData("0-TC");
@@ -478,7 +518,7 @@ describe("PlanCanvas zones", () => {
 	});
 
 	test("a right click on a zone opens its menu", async () => {
-		const { rightClick, onContextMenu } = setUp();
+		const { rightClick, onContextMenu } = setUpWithMap();
 		await PlanMap.loadData("0-SZ");
 
 		await rightClick(IN_ZONE);
@@ -501,7 +541,7 @@ describe("PlanCanvas zones", () => {
 				zones: owner === undefined ? {} : { "0": owner },
 			};
 			plan.ink = plan.ink.map(() => 1);
-			const { canvas } = setUp(plan);
+			const { canvas } = setUpWithMap(plan);
 			const data = await PlanMap.loadData("0-SZ");
 			await nextFrame();
 
@@ -964,6 +1004,141 @@ describe("PlanCanvas callouts", () => {
 		expect(
 			isDrawnAround(await pixelsOf(await canvas.exportImage()), [400, 300]),
 		).toBe(true);
+	});
+});
+
+describe("PlanCanvas tabs", () => {
+	/** In the middle of Sturgeon Shipyard, inside its outline. Turf War, so no zone is drawn there. */
+	const INKED_POINT: PlanDocument.Point = [960, 540];
+
+	const inkedThenBlank = () => {
+		const inked = PlanDocument.empty({ stageId: 0, mode: "TW" });
+		inked.ink = inked.ink.map(() => 1);
+		return planOf(inked, PlanDocument.empty({ stageId: 0, mode: "TW" }));
+	};
+
+	/** How opaque the ink layer is on screen at a map point, 0–255. */
+	const inkAlphaAt = (container: HTMLElement, [x, y]: PlanDocument.Point) => {
+		const inkCanvas = container.querySelectorAll("canvas")[1];
+		const scale = inkCanvas.width / CONTAINER_SIZE.width;
+
+		return inkCanvas
+			.getContext("2d")!
+			.getImageData(
+				Math.round((x / MAP_TO_CONTAINER) * scale),
+				Math.round((y / MAP_TO_CONTAINER) * scale),
+				1,
+				1,
+			).data[3];
+	};
+
+	test("the ink of the tab left is gone once the switch has ended", async () => {
+		const { canvas, container, editor } = setUp(inkedThenBlank());
+		await canvas.exportImage();
+		await vi.waitFor(() =>
+			expect(inkAlphaAt(container, INKED_POINT)).toBeGreaterThan(0),
+		);
+
+		editor.setActiveTab("tab00002");
+
+		await vi.waitFor(() => expect(inkAlphaAt(container, INKED_POINT)).toBe(0));
+	});
+
+	test("a turn of the wheel ends the switch", async () => {
+		const { canvas, container, editor } = setUp(inkedThenBlank());
+		await canvas.exportImage();
+		await vi.waitFor(() =>
+			expect(inkAlphaAt(container, INKED_POINT)).toBeGreaterThan(0),
+		);
+
+		editor.setActiveTab("tab00002");
+		container.dispatchEvent(
+			new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaY: 0 }),
+		);
+		await nextFrame();
+		await nextFrame();
+
+		// the ink left would still be crawling off the middle of the map
+		expect(inkAlphaAt(container, INKED_POINT)).toBe(0);
+	});
+
+	test("shows the tab at once for a user who asked for reduced motion", async () => {
+		vi.spyOn(window, "matchMedia").mockImplementation(
+			(query) =>
+				({
+					matches: query === "(prefers-reduced-motion: reduce)",
+				}) as MediaQueryList,
+		);
+		const { canvas, container, editor } = setUp(inkedThenBlank());
+		await canvas.exportImage();
+		await vi.waitFor(() =>
+			expect(inkAlphaAt(container, INKED_POINT)).toBeGreaterThan(0),
+		);
+
+		editor.setActiveTab("tab00002");
+		await nextFrame();
+		await nextFrame();
+
+		expect(inkAlphaAt(container, INKED_POINT)).toBe(0);
+	});
+
+	test("the exported image is of the tab shown, also during the switch to it", async () => {
+		const { canvas, editor } = setUp(inkedThenBlank());
+		const inked = await pixelsOf(await canvas.exportImage());
+		expect(inked.at(INKED_POINT)[3]).toBeGreaterThan(0);
+
+		editor.setActiveTab("tab00002");
+		const blank = await pixelsOf(await canvas.exportImage());
+
+		expect(blank.at(INKED_POINT)[3]).toBe(0);
+	});
+
+	test("a press ends the switch, the tool working on the tab shown", async () => {
+		const { editor, tools, drag } = setUp(inkedThenBlank());
+		tools.set({ tool: "line" });
+
+		editor.setActiveTab("tab00002");
+		await drag([
+			[100, 100],
+			[300, 100],
+		]);
+
+		expect(editor.getDocument().drawings).toMatchObject([{ type: "line" }]);
+		expect(editor.getPlan().tabs[0].board.drawings).toEqual([]);
+	});
+
+	test.each<{
+		why: string;
+		selected: PlanSelection.Selection;
+		kept: boolean;
+	}>([
+		{
+			why: "keeps a selected player the tab shown has too",
+			selected: { type: "player", slot: 0 },
+			kept: true,
+		},
+		{
+			why: "clears a selected player the tab shown doesn't have",
+			selected: { type: "player", slot: 1 },
+			kept: false,
+		},
+		{
+			why: "clears selected drawings",
+			selected: { type: "drawings", ids: ["rect"] },
+			kept: false,
+		},
+	])("a switch $why", ({ selected, kept }) => {
+		const first = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		first.slots[0] = { ...PlanDocument.newPlayer(40), position: [300, 300] };
+		first.slots[1] = { ...PlanDocument.newPlayer(50), position: [300, 500] };
+		first.drawings = [RECTANGLE];
+		const second = { ...first, slots: first.slots.with(1, null), drawings: [] };
+		const { editor, selection } = setUp(planOf(first, second));
+		selection.set(selected);
+
+		editor.setActiveTab("tab00002");
+
+		expect(selection.get()).toEqual(kept ? selected : null);
 	});
 });
 
