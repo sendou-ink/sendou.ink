@@ -37,6 +37,11 @@ const COMMAND_LABEL_KEYS = {
 	downloadImage: "common:plans.file.downloadImage",
 	downloadFile: "common:plans.file.downloadFile",
 	openFile: "common:plans.file.open",
+	nextTab: "common:plans.tabs.next",
+	previousTab: "common:plans.tabs.previous",
+	addTab: "common:plans.tabs.add",
+	renameTab: "common:plans.tabs.rename",
+	removeTab: "common:plans.tabs.delete",
 } as const satisfies Record<
 	Exclude<PlanHotkeys.HotkeyCommand["type"], "tool" | "status" | "slot">,
 	string

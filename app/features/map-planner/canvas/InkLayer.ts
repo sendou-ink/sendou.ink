@@ -1,11 +1,13 @@
 // The plan's map control ink in the team colours, as smooth blobs clipped to
 // the map's outline, and the brush's outline under the pointer while the ink
-// tool is in hand. Plain Konva, no React.
+// tool is in hand. During a tab switch the view hands it the ink on its way
+// from one tab's to the other's. Plain Konva, no React.
 
 import Konva from "konva";
 import type { InkCell, PlanDocument, Point } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanInk from "../core/PlanInk";
+import type { BoardView } from "./BoardView";
 import * as Color from "./Color";
 
 const FILL_ALPHA = 0.5;
@@ -26,26 +28,28 @@ export interface InkLayer {
 	destroy: () => void;
 }
 
-/** Adds the ink to `parent` and the brush to `overlay`, following the editor's plan. */
+/** Adds the ink to `parent` and the brush to `overlay`, following the view's board. */
 export function create({
 	parent,
 	overlay,
 	editor,
+	view,
 }: {
 	parent: Konva.Layer;
 	overlay: Konva.Layer;
 	editor: PlanEditor;
+	view: BoardView;
 }): InkLayer {
 	let outline: Point[][] | null = null;
 	let mask: PlanInk.InkMask | null = null;
 	let traced: {
 		ink: PlanDocument["ink"];
-		mask: PlanInk.InkMask | null;
 		outlines: [Point[][], Point[][]];
 	} | null = null;
+	/** Traced again only when the ink or the mask changed. */
 	const outlinesOf = (ink: PlanDocument["ink"]) => {
-		if (traced?.ink !== ink || traced.mask !== mask) {
-			traced = { ink, mask, outlines: PlanInk.outlinesOf(ink, mask) };
+		if (traced?.ink !== ink) {
+			traced = { ink, outlines: PlanInk.outlinesOf(ink, mask) };
 		}
 		return traced.outlines;
 	};
@@ -53,7 +57,7 @@ export function create({
 	const shape = new Konva.Shape({
 		listening: false,
 		sceneFunc: (context) => {
-			const document = editor.getDocument();
+			const document = view.getDocument();
 			const teamOutlines = outlinesOf(document.ink);
 			if (teamOutlines.every((polygons) => polygons.length === 0)) return;
 
@@ -101,7 +105,7 @@ export function create({
 	});
 	overlay.add(brush);
 
-	const unsubscribe = editor.subscribe(({ document, previous }) => {
+	const unsubscribe = view.subscribe(({ document, previous }) => {
 		if (document.ink !== previous.ink || document.teams !== previous.teams) {
 			parent.batchDraw();
 		}
@@ -111,6 +115,7 @@ export function create({
 		setOutline: (next) => {
 			outline = next;
 			mask = PlanInk.maskOf(next);
+			traced = null;
 			parent.batchDraw();
 		},
 		mask: () => mask,

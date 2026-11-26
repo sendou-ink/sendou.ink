@@ -8,7 +8,7 @@ import {
 	autosavedPlanPersisted,
 	importedPlansPersisted,
 } from "./plans-persisted";
-import { typicalPlan } from "./tests/fixtures";
+import { planOf, typicalPlan } from "./tests/fixtures";
 
 describe("importedPlansPersisted", () => {
 	test("round-trips", () => {
@@ -34,7 +34,7 @@ describe("autosavedPlanPersisted", () => {
 	test("round-trips", () => {
 		assertRoundTrips(autosavedPlanPersisted, [
 			null,
-			PlanEncoding.encode(typicalPlan()),
+			PlanEncoding.encode(planOf(typicalPlan())),
 		]);
 	});
 

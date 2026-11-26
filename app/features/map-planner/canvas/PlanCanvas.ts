@@ -2,7 +2,8 @@
 // on every change of the editor's document. Plain Konva and DOM, no React,
 // so any UI framework can host it. Owns the camera (wheel and pinch zoom,
 // pans with Space, the middle button or two fingers, never past the map's
-// edges) and hands every other press to the drawing tool in hand.
+// edges) and hands every other press to the drawing tool in hand. A switch
+// between tabs on the same map is animated (see `BoardView`).
 
 import Konva from "konva";
 import * as R from "remeda";
@@ -23,6 +24,7 @@ import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import type { PlanTools, Tool } from "../core/PlanTools";
 import { plannerCutoutUrl } from "../plans-urls";
+import * as BoardView from "./BoardView";
 import * as CalloutLayer from "./CalloutLayer";
 import * as DrawingLayer from "./DrawingLayer";
 import * as DrawingTools from "./DrawingTools";
@@ -88,7 +90,8 @@ export interface PlanCanvas {
 	/**
 	 * The whole map with everything on it as a PNG of the map's box in the render at its pixels,
 	 * whatever the zoom, transparent outside the cutout. A label being typed is saved first, the
-	 * selection is left out, the callouts are in it when shown.
+	 * selection is left out, the callouts are in it when shown. Only the tab shown, as it is once
+	 * a tab switch under way has ended.
 	 */
 	exportImage: () => Promise<Blob>;
 	/** Removes the stage and every listener from the page. */
@@ -123,6 +126,7 @@ export function create({
 	mapLayer.add(mapImage);
 	const inkLayer = new Konva.Layer({ listening: false });
 	/** Over the ink, so the objective's state always shows. */
+	// XXX: what the objective step adds here (checkpoints, baskets, tower, rainmaker) changes with the tab switch like the zones do: fading by `view.leaving()`, the tower and a dropped rainmaker gliding like tokens (`BoardView`'s in-between board)
 	const objectiveLayer = new Konva.Layer({ listening: false });
 	const drawingLayer = new Konva.Layer();
 	/** Radii, markers and tokens, in this order. Only markers and tokens listen. */
@@ -139,12 +143,18 @@ export function create({
 		calloutLayer,
 		overlayLayer,
 	);
+	const view = BoardView.create({
+		editor,
+		isAnimated: () =>
+			!window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+	});
 	const callouts = CalloutLayer.create({ parent: calloutLayer, editor });
-	const zones = ZoneLayer.create({ parent: objectiveLayer, editor });
+	const zones = ZoneLayer.create({ parent: objectiveLayer, view });
 	const ink = InkLayer.create({
 		parent: inkLayer,
 		overlay: overlayLayer,
 		editor,
+		view,
 	});
 
 	let mapKey = PlanMap.keyOfPlan(editor.getDocument());
@@ -168,6 +178,7 @@ export function create({
 
 	let isMapShown = initialIsMapShown;
 	mapImage.visible(isMapShown);
+	zones.setShown(isMapShown);
 
 	let shownMapUrl: string | null = null;
 	/** Settles once the map image shown has loaded, or failed to. */
@@ -226,8 +237,11 @@ export function create({
 		if (shouldRefit) setCamera(PlanCamera.fit(viewport()));
 	};
 
-	const unsubscribe = editor.subscribe(({ document, previous }) =>
-		render(document, previous),
+	const unsubscribe = editor.subscribe(
+		({ document, previous, switchedTab }) => {
+			if (switchedTab) leaveTab(document);
+			render(document, previous);
+		},
 	);
 	render(editor.getDocument());
 	setCamera(camera);
@@ -247,6 +261,13 @@ export function create({
 	resizeObserver.observe(container);
 
 	const fitView = () => setCamera(PlanCamera.fit(viewport()));
+	/** Going on working ends a tab switch still under way, before the press or the wheel is handled. */
+	const settleView = () => view.settle();
+	container.addEventListener("pointerdown", settleView, { capture: true });
+	container.addEventListener("wheel", settleView, {
+		capture: true,
+		passive: true,
+	});
 	drawings = DrawingLayer.create({
 		parent: drawingLayer,
 		overlay: overlayLayer,
@@ -291,6 +312,14 @@ export function create({
 			return DrawingTools.startGesture(toolContext, point, event);
 		},
 	});
+	/** What was under way or selected on the tab left doesn't carry over, but for a player the new tab has too. */
+	const leaveTab = (document: PlanDocument) => {
+		pointerInput.cancelToolGesture();
+		const selectedSlot = PlanSelection.selectedSlot(selection.get());
+		if (selectedSlot === null || !document.slots[selectedSlot]) {
+			selection.set(null);
+		}
+	};
 	/** Tokens and markers are dragged with the select tool, every other tool draws over them. */
 	const canGrabPieces = () =>
 		!pointerInput.isPanning() && tools.get().tool === "select";
@@ -421,10 +450,7 @@ export function create({
 		}
 	});
 
-	const radiusLayer = RadiusLayer.create({
-		parent: pieceLayer,
-		editor,
-	});
+	const radiusLayer = RadiusLayer.create({ parent: pieceLayer, view });
 	const markerLayer = MarkerLayer.create({
 		parent: pieceLayer,
 		editor,
@@ -436,6 +462,7 @@ export function create({
 	const tokenLayer = TokenLayer.create({
 		parent: pieceLayer,
 		editor,
+		view,
 		selection,
 		isPanning: pointerInput.isPanning,
 		canGrab: canGrabPieces,
@@ -556,11 +583,13 @@ export function create({
 		setMapShown: (shown) => {
 			isMapShown = shown;
 			mapImage.visible(shown);
+			zones.setShown(shown);
 			if (shown) showMap();
 		},
 		setCalloutsShown: callouts.setShown,
 		exportImage: async () => {
 			textEditor?.close();
+			view.settle();
 			await mapImageLoaded;
 			await outlineLoaded;
 			await zones.ready;
@@ -600,6 +629,10 @@ export function create({
 			unsubscribeSelection();
 			resizeObserver.disconnect();
 			pointerInput.remove();
+			container.removeEventListener("pointerdown", settleView, {
+				capture: true,
+			});
+			container.removeEventListener("wheel", settleView, { capture: true });
 			container.removeEventListener("dblclick", onDoubleClick);
 			container.removeEventListener("contextmenu", onDrawingContextMenu);
 			container.removeEventListener("pointerdown", onTouchDown);
@@ -620,6 +653,7 @@ export function create({
 			radiusLayer.destroy();
 			markerLayer.destroy();
 			tokenLayer.destroy();
+			view.destroy();
 			stage.destroy();
 		},
 	};

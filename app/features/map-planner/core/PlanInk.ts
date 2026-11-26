@@ -1,7 +1,8 @@
 /**
  * Map control ink: the plan's coarse grid of cells (see {@link INK_GRID}), each neutral or
  * owned by a team, painted with one big round brush and only where the map's outline is.
- * Also turns the grid into smooth outlines, so it is drawn as ink rather than as squares.
+ * Also turns the grid into smooth outlines, so it is drawn as ink rather than as squares, and
+ * gives the grids between two, so a change of the ink is shown crawling over the map.
  * Framework-free.
  */
 
@@ -160,6 +161,52 @@ export function outlinesOf(
 	};
 
 	return [outlinesOfTeam(0), outlinesOfTeam(1)];
+}
+
+/**
+ * The ink on its way from one grid to another, to show the change instead of jumping to it: the
+ * grid `progress` (0–1) into it. Ink crawls forward from where its team already has ink, the
+ * nearest cells first, and ink that goes away recedes the same way towards what stays neutral.
+ * Ink of a team that had none spreads from the middle of where it will be. Whatever the distances,
+ * every colour starts moving at 0 and is in place at 1.
+ */
+export function crawl(
+	from: InkCell[],
+	to: InkCell[],
+): (progress: number) => InkCell[] {
+	const turnsAt = new Float32Array(to.length);
+	let isChanging = false;
+
+	for (const value of [0, 1, 2] as const) {
+		const turning: number[] = [];
+		for (const [index, cell] of to.entries()) {
+			if (cell === value && from[index] !== value) turning.push(index);
+		}
+		if (turning.length === 0) continue;
+		isChanging = true;
+
+		const hasInkAlready = from.includes(value);
+		const middle = middleOf(turning);
+		const distances = distancesFrom((index) =>
+			hasInkAlready ? from[index] === value : index === middle,
+		);
+		const farthest = turning.reduce(
+			(max, index) => Math.max(max, distances[index]),
+			0,
+		);
+		for (const index of turning) {
+			turnsAt[index] = farthest === 0 ? 1 : distances[index] / farthest;
+		}
+	}
+	if (!isChanging) return () => to;
+
+	return (progress) => {
+		if (progress >= 1) return to;
+
+		return to.map((cell, index) =>
+			cell === from[index] || turnsAt[index] < progress ? cell : from[index],
+		);
+	};
 }
 
 /** Indexes of the cells whose centre the brush passes over, swept along the line. */
@@ -360,4 +407,73 @@ function traceOutlines(field: Float32Array, width: number, height: number) {
 		if (polygon.length >= 3) outlines.push(polygon);
 	}
 	return outlines;
+}
+
+/** The cell of `cells` nearest to the middle of them all. */
+function middleOf(cells: number[]) {
+	const columnOf = (index: number) => index % INK_GRID.columns;
+	const rowOf = (index: number) => Math.floor(index / INK_GRID.columns);
+	const column =
+		cells.reduce((sum, index) => sum + columnOf(index), 0) / cells.length;
+	const row =
+		cells.reduce((sum, index) => sum + rowOf(index), 0) / cells.length;
+
+	let nearest = cells[0];
+	let nearestDistance = Number.POSITIVE_INFINITY;
+	for (const index of cells) {
+		const distance = Math.hypot(columnOf(index) - column, rowOf(index) - row);
+		if (distance < nearestDistance) {
+			nearest = index;
+			nearestDistance = distance;
+		}
+	}
+	return nearest;
+}
+
+/**
+ * How far in cells every cell of the grid is from the nearest source cell, straight and diagonal
+ * steps counted by their length (a two pass chamfer distance).
+ */
+function distancesFrom(isSource: (index: number) => boolean) {
+	const { columns, rows } = INK_GRID;
+	const distances = Float32Array.from({ length: columns * rows }, (_, index) =>
+		isSource(index) ? 0 : Number.POSITIVE_INFINITY,
+	);
+	const relax = (index: number, column: number, row: number, step: 1 | -1) => {
+		const neighbours = [
+			[step, 0, 1],
+			[0, step, 1],
+			[step, step, Math.SQRT2],
+			[-step, step, Math.SQRT2],
+		] as const;
+		for (const [columnStep, rowStep, length] of neighbours) {
+			const neighbourColumn = column - columnStep;
+			const neighbourRow = row - rowStep;
+			if (
+				neighbourColumn < 0 ||
+				neighbourColumn >= columns ||
+				neighbourRow < 0 ||
+				neighbourRow >= rows
+			) {
+				continue;
+			}
+
+			distances[index] = Math.min(
+				distances[index],
+				distances[neighbourRow * columns + neighbourColumn] + length,
+			);
+		}
+	};
+
+	for (let row = 0; row < rows; row++) {
+		for (let column = 0; column < columns; column++) {
+			relax(row * columns + column, column, row, 1);
+		}
+	}
+	for (let row = rows - 1; row >= 0; row--) {
+		for (let column = columns - 1; column >= 0; column--) {
+			relax(row * columns + column, column, row, -1);
+		}
+	}
+	return distances;
 }

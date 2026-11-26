@@ -80,6 +80,26 @@ describe("PlanHotkeys.match", () => {
 			press: keyPress("з", { code: "KeyP" }),
 			command: "tool",
 		},
+		{
+			why: "a full stop",
+			press: keyPress(".", { code: "Period" }),
+			command: "nextTab",
+		},
+		{
+			why: "a comma",
+			press: keyPress(",", { code: "Comma" }),
+			command: "previousTab",
+		},
+		{
+			why: "Shift+T",
+			press: keyPress("T", { shiftKey: true }),
+			command: "addTab",
+		},
+		{
+			why: "F2",
+			press: keyPress("F2", { code: "F2" }),
+			command: "renameTab",
+		},
 	])("$why runs $command", ({ press, command }) => {
 		expect(PlanHotkeys.match(press, null)?.type).toBe(command);
 	});
@@ -167,6 +187,19 @@ describe("PlanHotkeys.match", () => {
 			PlanHotkeys.match(keyPress("Delete", { code: "Delete" }), selected)
 				?.type ?? null,
 		).toBe(command);
+	});
+
+	test.each([
+		{ why: "nothing", selected: null },
+		{ why: "a player", selected: PLAYER },
+		{ why: "drawings", selected: DRAWINGS },
+	])("Shift+Delete with $why selected removes the tab", ({ selected }) => {
+		expect(
+			PlanHotkeys.match(
+				keyPress("Delete", { code: "Delete", shiftKey: true }),
+				selected,
+			),
+		).toEqual({ type: "removeTab" });
 	});
 
 	test("state letters only apply with a player selected", () => {
@@ -330,10 +363,54 @@ describe("PlanHotkeys.runOnPlan", () => {
 		expect(tools.get().size).toBe(PlanDocument.DRAWING_SIZES.at(-1));
 	});
 
+	test("adds a tab as a copy of the one shown and shows it", () => {
+		const { editor, run } = setUp();
+		const firstTabId = editor.getActiveTabId();
+
+		run({ type: "addTab" });
+
+		expect(editor.getPlan().tabs).toHaveLength(2);
+		expect(editor.getActiveTabId()).not.toBe(firstTabId);
+		expect(editor.getDocument().slots).toEqual(typicalPlan().slots);
+	});
+
+	test("the next and previous tab go around at the ends", () => {
+		const { editor, run } = setUp();
+		run({ type: "addTab" });
+		run({ type: "addTab" });
+		const ids = editor.getPlan().tabs.map((tab) => tab.id);
+
+		const shown = (
+			[
+				"nextTab",
+				"nextTab",
+				"previousTab",
+				"previousTab",
+				"previousTab",
+			] as const
+		).map((type) => {
+			run({ type });
+			return ids.indexOf(editor.getActiveTabId());
+		});
+
+		expect(shown).toEqual([0, 1, 0, 2, 1]);
+	});
+
+	test("removes the tab shown, but never the last one", () => {
+		const { editor, run } = setUp();
+		run({ type: "addTab" });
+
+		run({ type: "removeTab" });
+		run({ type: "removeTab" });
+
+		expect(editor.getPlan().tabs).toHaveLength(1);
+	});
+
 	test("leaves the host's commands to it", () => {
 		const { run } = setUp(PLAYER);
 
 		expect(run({ type: "fitView" })).toBe(false);
 		expect(run({ type: "switchWeapon" })).toBe(false);
+		expect(run({ type: "renameTab" })).toBe(false);
 	});
 });

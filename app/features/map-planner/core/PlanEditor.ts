@@ -1,9 +1,10 @@
 // The live plan being edited: applies operations, keeps the undo and redo
-// history and tells subscribers (the canvas, the chrome) about every change.
-// Framework-free, the UI subscribes to it.
+// history, knows which tab is shown and tells subscribers (the canvas, the
+// chrome) about every change. Framework-free, the UI subscribes to it.
 
-import type { PlanDocument } from "./PlanDocument";
-import * as PlanOperation from "./PlanOperation";
+import type { Plan, PlanDocument } from "./PlanDocument";
+import type * as PlanOperation from "./PlanOperation";
+import * as PlanTabs from "./PlanTabs";
 
 /**
  * Undo steps kept, the oldest dropped first.
@@ -13,75 +14,118 @@ export const HISTORY_LIMIT = 200;
 
 /** What subscribers of an editor are told after every change. */
 export interface PlanChange {
+	/** The board of the tab shown. */
 	document: PlanDocument;
+	/** The board shown before, of another tab when {@link PlanChange.switchedTab}. */
 	previous: PlanDocument;
 	/** What was applied, undo and redo included, in order. What multiplayer would send. */
-	operations: PlanOperation.PlanOperation[];
+	operations: PlanTabs.PlanTabsOperation[];
+	/** Whether another tab is shown than before: picked, added, or brought back by undo or redo. */
+	switchedTab: boolean;
 }
 
 /** See {@link create}. */
 export interface PlanEditor {
+	/** The board of the tab shown, which {@link PlanEditor.apply} edits. */
 	getDocument: () => PlanDocument;
-	/** Calls `listener` after every change, history included, returns the unsubscribe function. */
+	/** The whole plan, every tab of it. */
+	getPlan: () => Plan;
+	getActiveTabId: () => string;
+	/** Shows another tab. View state: not an undo step, but it ends the open group. */
+	setActiveTab: (id: string) => void;
+	/** Calls `listener` after every change, history and tab switches included, returns the unsubscribe function. */
 	subscribe: (listener: (change: PlanChange) => void) => () => void;
-	/** Applies the operations in order as one undo step, or as part of the open group. */
+	/** Applies the operations to the board of the tab shown, in order, as one undo step or as part of the open group. */
 	apply: (
 		operations: PlanOperation.PlanOperation | PlanOperation.PlanOperation[],
 	) => void;
+	/**
+	 * Applies operations on the plan's tabs as one undo step. An added tab is shown, and so is
+	 * the neighbour of a removed one that was shown.
+	 */
+	applyToPlan: (operations: PlanTabs.PlanTabsOperation[]) => void;
 	/**
 	 * Starts collecting everything applied until the matching {@link PlanEditor.endGroup} into
 	 * one undo step, e.g. for a drag or a brush stroke. Groups nest, the outermost one counts.
 	 */
 	beginGroup: () => void;
 	endGroup: () => void;
+	/** Undo and redo show the tab the step was made on. */
 	undo: () => void;
 	redo: () => void;
 	canUndo: () => boolean;
 	canRedo: () => boolean;
 }
 
-/** One undo step: the inverse operations in the order they were recorded, undone last first. */
-type HistoryStep = PlanOperation.PlanOperation[];
+/** One undo step: the inverse operations in the order they were recorded (undone last first) and the tab shown before and after it. */
+interface HistoryStep {
+	inverses: PlanTabs.PlanTabsOperation[];
+	tabBefore: string;
+	tabAfter: string;
+}
 
-/** An editor starting from `initial` with an empty history. */
-export function create(initial: PlanDocument): PlanEditor {
-	let document = initial;
+/** An editor starting from `initial` (a board standing for a plan of that one tab), its first tab shown, with an empty history. */
+export function create(initial: Plan | PlanDocument): PlanEditor {
+	let plan = "tabs" in initial ? initial : PlanTabs.single(initial);
+	let activeTabId = plan.tabs[0].id;
 	const undoStack: HistoryStep[] = [];
 	const redoStack: HistoryStep[] = [];
 	let groupDepth = 0;
-	let openGroup: HistoryStep = [];
+	let openGroup: HistoryStep | null = null;
 	const listeners = new Set<(change: PlanChange) => void>();
 
-	const run = (operations: PlanOperation.PlanOperation[]) => {
-		const previous = document;
-		const inverses: HistoryStep = [];
-		const applied: PlanOperation.PlanOperation[] = [];
+	const getDocument = () =>
+		(PlanTabs.tabOf(plan, activeTabId) ?? plan.tabs[0]).board;
+
+	/** Applies the operations and shows the tab they leave the user on: a tab they added, or the one taking a removed tab's place. */
+	const run = (operations: PlanTabs.PlanTabsOperation[]) => {
+		const inverses: PlanTabs.PlanTabsOperation[] = [];
+		const applied: PlanTabs.PlanTabsOperation[] = [];
 
 		for (const operation of operations) {
-			const result = PlanOperation.apply(document, operation);
+			const activeIndex = plan.tabs.findIndex((tab) => tab.id === activeTabId);
+			const result = PlanTabs.apply(plan, operation);
 			if (!result.inverse) continue;
 
-			document = result.document;
+			plan = result.plan;
 			inverses.push(result.inverse);
 			applied.push(operation);
+
+			if (operation.type === "addTab") {
+				activeTabId = operation.tab.id;
+			} else if (!PlanTabs.tabOf(plan, activeTabId)) {
+				activeTabId =
+					plan.tabs[
+						operation.type === "removeTab"
+							? Math.min(activeIndex, plan.tabs.length - 1)
+							: 0
+					].id;
+			}
 		}
 
-		return { inverses, notify: () => notifyListeners(previous, applied) };
+		return { inverses, applied };
 	};
 
-	const notifyListeners = (
-		previous: PlanDocument,
-		operations: PlanOperation.PlanOperation[],
+	const notify = (
+		before: { document: PlanDocument; tabId: string },
+		operations: PlanTabs.PlanTabsOperation[],
 	) => {
-		if (operations.length === 0) return;
+		const switchedTab = before.tabId !== activeTabId;
+		if (operations.length === 0 && !switchedTab) return;
 
-		for (const listener of listeners) {
-			listener({ document, previous, operations });
-		}
+		const change: PlanChange = {
+			document: getDocument(),
+			previous: before.document,
+			operations,
+			switchedTab,
+		};
+		for (const listener of listeners) listener(change);
 	};
+
+	const shown = () => ({ document: getDocument(), tabId: activeTabId });
 
 	const pushUndoStep = (step: HistoryStep) => {
-		if (step.length === 0) return;
+		if (step.inverses.length === 0) return;
 
 		undoStack.push(step);
 		if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
@@ -90,46 +134,82 @@ export function create(initial: PlanDocument): PlanEditor {
 	/** A group ending where it began, e.g. a stroke cancelled by undoing what it did, leaves no step. */
 	const closeGroup = () => {
 		groupDepth = 0;
-		const isNoOp = openGroup.every(
-			(inverse) => PlanOperation.apply(document, inverse).inverse === null,
+		if (!openGroup) return;
+
+		const isNoOp = openGroup.inverses.every(
+			(inverse) => PlanTabs.apply(plan, inverse).inverse === null,
 		);
-		if (!isNoOp) pushUndoStep(openGroup);
-		openGroup = [];
+		if (!isNoOp) pushUndoStep({ ...openGroup, tabAfter: activeTabId });
+		openGroup = null;
 	};
 
-	const travel = (from: HistoryStep[], to: HistoryStep[]) => {
+	const travel = (direction: "undo" | "redo") => {
 		if (groupDepth > 0) closeGroup();
 
+		const [from, to] =
+			direction === "undo" ? [undoStack, redoStack] : [redoStack, undoStack];
 		const step = from.pop();
 		if (!step) return;
 
-		const { inverses, notify } = run(step.toReversed());
-		if (inverses.length > 0) to.push(inverses);
-		notify();
+		const before = shown();
+		const { inverses, applied } = run(step.inverses.toReversed());
+		if (inverses.length > 0) to.push({ ...step, inverses });
+
+		const tabId = direction === "undo" ? step.tabBefore : step.tabAfter;
+		if (PlanTabs.tabOf(plan, tabId)) activeTabId = tabId;
+		notify(before, applied);
+	};
+
+	const applyToPlan = (operations: PlanTabs.PlanTabsOperation[]) => {
+		const before = shown();
+		const { inverses, applied } = run(operations);
+		if (inverses.length === 0) return;
+
+		redoStack.length = 0;
+		if (groupDepth > 0) {
+			openGroup ??= {
+				inverses: [],
+				tabBefore: before.tabId,
+				tabAfter: activeTabId,
+			};
+			openGroup.inverses = inverses.reduce(withRecorded, openGroup.inverses);
+		} else {
+			pushUndoStep({
+				inverses: inverses.reduce(withRecorded, []),
+				tabBefore: before.tabId,
+				tabAfter: activeTabId,
+			});
+		}
+		notify(before, applied);
 	};
 
 	return {
-		getDocument: () => document,
+		getDocument,
+		getPlan: () => plan,
+		getActiveTabId: () => activeTabId,
+		setActiveTab: (id) => {
+			if (id === activeTabId || !PlanTabs.tabOf(plan, id)) return;
+			if (groupDepth > 0) closeGroup();
+
+			const before = shown();
+			activeTabId = id;
+			notify(before, []);
+		},
 		subscribe: (listener) => {
 			listeners.add(listener);
 			return () => listeners.delete(listener);
 		},
-		apply: (operations) => {
-			const { inverses, notify } = run(
-				Array.isArray(operations) ? operations : [operations],
-			);
-			if (inverses.length === 0) return;
-
-			redoStack.length = 0;
-			if (groupDepth > 0) {
-				for (const inverse of inverses) {
-					openGroup = withRecorded(openGroup, inverse);
-				}
-			} else {
-				pushUndoStep(inverses.reduce(withRecorded, []));
-			}
-			notify();
-		},
+		apply: (operations) =>
+			applyToPlan(
+				(Array.isArray(operations) ? operations : [operations]).map(
+					(operation): PlanTabs.PlanTabsOperation => ({
+						type: "editBoard",
+						tab: activeTabId,
+						operation,
+					}),
+				),
+			),
+		applyToPlan,
 		beginGroup: () => {
 			groupDepth++;
 		},
@@ -139,9 +219,9 @@ export function create(initial: PlanDocument): PlanEditor {
 			groupDepth--;
 			if (groupDepth === 0) closeGroup();
 		},
-		undo: () => travel(undoStack, redoStack),
-		redo: () => travel(redoStack, undoStack),
-		canUndo: () => undoStack.length > 0 || openGroup.length > 0,
+		undo: () => travel("undo"),
+		redo: () => travel("redo"),
+		canUndo: () => undoStack.length > 0 || openGroup !== null,
 		canRedo: () => redoStack.length > 0,
 	};
 }
@@ -153,19 +233,22 @@ export function create(initial: PlanDocument): PlanEditor {
  * anything that matters.
  */
 function withRecorded(
-	step: HistoryStep,
-	inverse: PlanOperation.PlanOperation,
-): HistoryStep {
-	const target = PlanOperation.targetOf(inverse);
-	const earlierIndex = step.findLastIndex(
-		(recorded) => PlanOperation.targetOf(recorded) === target,
+	inverses: PlanTabs.PlanTabsOperation[],
+	inverse: PlanTabs.PlanTabsOperation,
+): PlanTabs.PlanTabsOperation[] {
+	const target = PlanTabs.targetOf(inverse);
+	const earlierIndex = inverses.findLastIndex(
+		(recorded) => PlanTabs.targetOf(recorded) === target,
 	);
-	if (earlierIndex === -1) return [...step, inverse];
+	const earlier = inverses[earlierIndex];
+	if (earlier?.type !== "editBoard" || inverse.type !== "editBoard") {
+		return [...inverses, inverse];
+	}
 
-	const folded = fold(step[earlierIndex], inverse);
-	if (!folded) return [...step, inverse];
+	const folded = fold(earlier.operation, inverse.operation);
+	if (!folded) return [...inverses, inverse];
 
-	return step.with(earlierIndex, folded);
+	return inverses.with(earlierIndex, { ...earlier, operation: folded });
 }
 
 /** One operation doing what applying `later` and then `earlier` does, if they can be folded. */

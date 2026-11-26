@@ -11,8 +11,8 @@ import {
 	type SlotIndex,
 	teamOfSlot,
 } from "../core/PlanDocument";
-import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanKit from "../core/PlanKit";
+import type { BoardView } from "./BoardView";
 import * as Color from "./Color";
 
 const FILL_ALPHA = { reach: 0.16, blast: 0.08 };
@@ -31,13 +31,13 @@ interface Circle extends PlanKit.RangeCircle {
 	color: string;
 }
 
-/** Adds the range circles to `parent`, following the editor's plan. */
+/** Adds the range circles to `parent`, following the view's board. */
 export function create({
 	parent,
-	editor,
+	view,
 }: {
 	parent: Konva.Container;
-	editor: PlanEditor;
+	view: BoardView;
 }): RadiusLayer {
 	let circles: Circle[] = [];
 	const shape = new Konva.Shape({
@@ -72,11 +72,11 @@ export function create({
 	parent.add(shape);
 
 	const render = () => {
-		circles = circlesOf(editor.getDocument());
+		circles = circlesOf(view.getDocument());
 		shape.getLayer()?.batchDraw();
 	};
 
-	const unsubscribe = editor.subscribe(render);
+	const unsubscribe = view.subscribe(render);
 	render();
 
 	return {

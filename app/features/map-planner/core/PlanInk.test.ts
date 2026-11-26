@@ -1,7 +1,13 @@
 import { describe, expect, test } from "vitest";
 import outlineOfZonesOfSturgeonShipyard from "../maps/0-SZ.json";
+import { planOf } from "../tests/fixtures";
 import * as PlanDocument from "./PlanDocument";
-import { INK_CELL_SIZE, INK_GRID, type Point } from "./PlanDocument";
+import {
+	INK_CELL_SIZE,
+	INK_GRID,
+	type InkCell,
+	type Point,
+} from "./PlanDocument";
 import * as PlanEncoding from "./PlanEncoding";
 import * as PlanInk from "./PlanInk";
 import * as PlanOperation from "./PlanOperation";
@@ -263,6 +269,135 @@ describe("PlanInk.outlinesOf", () => {
 	});
 });
 
+describe("PlanInk.crawl", () => {
+	const blank = () => PlanDocument.empty({ stageId: 0, mode: "SZ" }).ink;
+	const at = (column: number, row: number) => row * INK_GRID.columns + column;
+	/** A grid with the cells of the columns and rows given (both ends included) set to `value`. */
+	const withBlock = (
+		ink: InkCell[],
+		[fromColumn, toColumn]: [number, number],
+		[fromRow, toRow]: [number, number],
+		value: InkCell,
+	) =>
+		ink.map((cell, index) => {
+			const column = index % INK_GRID.columns;
+			const row = Math.floor(index / INK_GRID.columns);
+			return column >= fromColumn &&
+				column <= toColumn &&
+				row >= fromRow &&
+				row <= toRow
+				? value
+				: cell;
+		});
+
+	test("is the grid left at the start and the grid shown at the end", () => {
+		const from = withBlock(blank(), [10, 20], [10, 20], 1);
+		const to = withBlock(blank(), [30, 50], [10, 30], 2);
+		const inkAt = PlanInk.crawl(from, to);
+
+		expect(inkAt(0)).toEqual(from);
+		expect(inkAt(1)).toBe(to);
+	});
+
+	test("is the grid itself all along when nothing changes", () => {
+		const ink = withBlock(blank(), [10, 20], [10, 20], 1);
+
+		expect(PlanInk.crawl(ink, [...ink])(0.4)).toEqual(ink);
+	});
+
+	test("ink crawls forward from where its team has ink, the nearest cells first", () => {
+		const from = withBlock(blank(), [10, 10], [10, 30], 1);
+		const to = withBlock(blank(), [10, 30], [10, 30], 1);
+
+		const halfway = PlanInk.crawl(from, to)(0.5);
+
+		expect(halfway[at(15, 20)]).toBe(1);
+		expect(halfway[at(19, 20)]).toBe(1);
+		expect(halfway[at(21, 20)]).toBe(0);
+		expect(halfway[at(30, 20)]).toBe(0);
+	});
+
+	test("ink that goes away recedes from its edge inwards", () => {
+		const from = withBlock(blank(), [10, 30], [10, 30], 1);
+
+		const halfway = PlanInk.crawl(from, blank())(0.5);
+
+		expect(halfway[at(10, 20)]).toBe(0);
+		expect(halfway[at(13, 20)]).toBe(0);
+		expect(halfway[at(20, 20)]).toBe(1);
+	});
+
+	test("ink of a team that had none spreads from the middle of where it will be", () => {
+		const to = withBlock(blank(), [10, 30], [10, 30], 2);
+
+		const early = PlanInk.crawl(blank(), to)(0.3);
+
+		expect(early[at(20, 20)]).toBe(2);
+		expect(early[at(22, 21)]).toBe(2);
+		expect(early[at(10, 10)]).toBe(0);
+		expect(early[at(30, 20)]).toBe(0);
+	});
+
+	test("one team's ink crawls over the other's, a cell being of one of the two grids all along", () => {
+		const from = withBlock(
+			withBlock(blank(), [10, 20], [10, 30], 1),
+			[21, 40],
+			[10, 30],
+			2,
+		);
+		const to = withBlock(blank(), [10, 40], [10, 30], 1);
+		const inkAt = PlanInk.crawl(from, to);
+
+		const halfway = inkAt(0.5);
+
+		expect(halfway[at(25, 20)]).toBe(1);
+		expect(halfway[at(38, 20)]).toBe(2);
+		for (const progress of [0.1, 0.5, 0.9]) {
+			const ink = inkAt(progress);
+			expect(
+				ink.every((cell, index) => cell === from[index] || cell === to[index]),
+			).toBe(true);
+		}
+	});
+
+	test("never turns a cell back on the way", () => {
+		const from = withBlock(blank(), [10, 30], [10, 30], 1);
+		const to = withBlock(blank(), [25, 60], [20, 45], 1);
+		const inkAt = PlanInk.crawl(from, to);
+		const turned = (progress: number) =>
+			inkAt(progress).map((cell, index) => cell === to[index]);
+
+		const steps = [0, 0.2, 0.4, 0.6, 0.8, 1].map(turned);
+
+		for (const [step, cells] of steps.entries()) {
+			if (step === 0) continue;
+			expect(
+				cells.every((isTurned, index) => isTurned || !steps[step - 1][index]),
+			).toBe(true);
+		}
+		expect(steps[2].filter(Boolean).length).toBeGreaterThan(
+			steps[1].filter(Boolean).length,
+		);
+	});
+
+	test("every colour is under way from the start and in place only at the end", () => {
+		const from = withBlock(blank(), [10, 60], [10, 40], 1);
+		const to = withBlock(
+			withBlock(blank(), [10, 57], [10, 40], 1),
+			[70, 72],
+			[20, 22],
+			2,
+		);
+		const inkAt = PlanInk.crawl(from, to);
+
+		const almostThere = inkAt(0.9);
+
+		expect(almostThere[at(58, 25)]).toBe(1);
+		expect(almostThere[at(70, 20)]).toBe(0);
+		expect(inkAt(0.5)[at(71, 21)]).toBe(2);
+	});
+});
+
 test("keeps a map fully painted by both teams small", () => {
 	const mask = PlanInk.maskOf(
 		outlineOfZonesOfSturgeonShipyard.outline as Point[][],
@@ -273,6 +408,6 @@ test("keeps a map fully painted by both teams small", () => {
 		return index % INK_GRID.columns < INK_GRID.columns / 2 ? 1 : 2;
 	});
 
-	expect(PlanEncoding.encode(plan).length).toBe(372);
-	expect(PlanEncoding.toUrlParam(plan).length).toBe(274);
+	expect(PlanEncoding.encode(planOf(plan)).length).toBe(401);
+	expect(PlanEncoding.toUrlParam(planOf(plan)).length).toBe(296);
 });

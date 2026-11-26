@@ -4,8 +4,10 @@ import {
 	ChevronsUp,
 	Circle,
 	CircleOff,
+	Copy,
 	Eye,
 	EyeOff,
+	Pencil,
 	Radius,
 	Repeat,
 	SendToBack,
@@ -25,7 +27,9 @@ import { SpecialWeaponImage, SubWeaponImage } from "~/components/Image";
 import type { ContextMenuTarget } from "../canvas/PlanCanvas";
 import * as PlanCommands from "../core/PlanCommands";
 import {
+	MAX_TABS,
 	PLAYER_STATUSES,
+	type Plan,
 	type PlanDocument,
 	type PlayerStatus,
 	type Point,
@@ -35,6 +39,7 @@ import {
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanKit from "../core/PlanKit";
 import type { PlanOperation } from "../core/PlanOperation";
+import * as PlanTabs from "../core/PlanTabs";
 
 const ITEM_IMAGE_SIZE = 18;
 
@@ -45,24 +50,47 @@ const STATUS_ICONS: Record<PlayerStatus, React.ComponentType> = {
 	dead: X,
 };
 
-/** The menu of a player, a marker, drawings or a zone, opened by a right click or a long press on it or a player's slot. */
+/** What a context menu of the planner is about: something on the map, or a tab of the tab bar. */
+export type PlanContextMenuTarget =
+	| ContextMenuTarget
+	| { type: "tab"; id: string };
+
+/** The menu of a player, a marker, drawings, a zone or a tab, opened by a right click or a long press on it or a player's slot. */
 export function PlanContextMenu({
 	editor,
+	plan,
 	document,
 	target,
 	clientPoint,
 	onClose,
 	onSwitchWeapon,
+	onRenameTab,
 }: {
 	editor: PlanEditor;
+	plan: Plan;
 	document: PlanDocument;
-	target: ContextMenuTarget;
+	target: PlanContextMenuTarget;
 	clientPoint: Point;
 	onClose: () => void;
 	/** Opens the weapon picker of the slot. */
 	onSwitchWeapon: (slot: SlotIndex) => void;
+	/** Starts typing the name of the tab. */
+	onRenameTab: (id: string) => void;
 }) {
 	const point = { x: clientPoint[0], y: clientPoint[1] };
+
+	if (target.type === "tab") {
+		return (
+			<TabMenu
+				editor={editor}
+				plan={plan}
+				id={target.id}
+				clientPoint={point}
+				onClose={onClose}
+				onRename={() => onRenameTab(target.id)}
+			/>
+		);
+	}
 
 	if (target.type === "drawings") {
 		return (
@@ -344,6 +372,64 @@ function DrawingsMenu({
 					data-testid="plan-menu-delete-drawings"
 				>
 					{t("common:actions.delete")}
+				</SendouMenuItem>
+			</SendouMenuSection>
+		</SendouContextMenu>
+	);
+}
+
+function TabMenu({
+	editor,
+	plan,
+	id,
+	clientPoint,
+	onClose,
+	onRename,
+}: {
+	editor: PlanEditor;
+	plan: Plan;
+	id: string;
+	clientPoint: { x: number; y: number };
+	onClose: () => void;
+	onRename: () => void;
+}) {
+	const { t } = useTranslation(["common"]);
+
+	return (
+		<SendouContextMenu
+			clientPoint={clientPoint}
+			onClose={onClose}
+			aria-label={t("common:plans.tabs.menu")}
+			data-testid="plan-context-menu"
+		>
+			<SendouMenuSection>
+				<SendouMenuItem
+					icon={<Pencil />}
+					onAction={onRename}
+					data-testid="plan-menu-rename-tab"
+				>
+					{t("common:plans.tabs.rename")}
+				</SendouMenuItem>
+				<SendouMenuItem
+					icon={<Copy />}
+					isDisabled={plan.tabs.length >= MAX_TABS}
+					onAction={() =>
+						editor.applyToPlan(PlanTabs.addTab(editor.getPlan(), id))
+					}
+					data-testid="plan-menu-duplicate-tab"
+				>
+					{t("common:plans.tabs.duplicate")}
+				</SendouMenuItem>
+				<SendouMenuItem
+					icon={<Trash2 />}
+					isDestructive
+					isDisabled={plan.tabs.length <= 1}
+					onAction={() =>
+						editor.applyToPlan(PlanTabs.removeTab(editor.getPlan(), id))
+					}
+					data-testid="plan-menu-delete-tab"
+				>
+					{t("common:plans.tabs.delete")}
 				</SendouMenuItem>
 			</SendouMenuSection>
 		</SendouContextMenu>

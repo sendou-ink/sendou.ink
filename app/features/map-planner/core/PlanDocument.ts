@@ -1,7 +1,8 @@
-// A plan: one board of a 4v4 game on one map. Positions are in map coordinates,
-// i.e. pixels of the 1920×1080 map render, never screen pixels. Only what the
-// user decided is stored: a weapon is its id, ranges, images and map data are
-// derived when drawing.
+// A plan: up to eight tabs, each the board of a 4v4 game on one map (the
+// `PlanDocument`). Positions are in map coordinates, i.e. pixels of the
+// 1920×1080 map render, never screen pixels. Only what the user decided is
+// stored: a weapon is its id, ranges, images and map data are derived when
+// drawing.
 
 import { nanoid } from "nanoid";
 import type {
@@ -35,6 +36,12 @@ export const PLAYER_STATUSES = [
 
 /** Longest label shown under a token and in its slot. */
 export const PLAYER_LABEL_MAX_LENGTH = 16;
+
+/** Most tabs a plan holds. */
+export const MAX_TABS = 8;
+
+/** Longest name of a tab. */
+export const TAB_NAME_MAX_LENGTH = 24;
 
 /** Longest text label drawn on the map. */
 export const DRAWING_TEXT_MAX_LENGTH = 200;
@@ -170,7 +177,7 @@ export const MAP_VARIANTS = ["lowTide"] as const;
 /** See {@link MAP_VARIANTS}. */
 export type MapVariant = (typeof MAP_VARIANTS)[number];
 
-/** A whole plan, see the top of this file. */
+/** The board of one tab, see the top of this file. */
 export interface PlanDocument {
 	stageId: StageId;
 	/** Left out for the stage's standard layout, e.g. Mahi-Mahi Resort at high tide. */
@@ -187,7 +194,20 @@ export interface PlanDocument {
 	objective: PlanObjective;
 }
 
-/** An empty plan of the given map: no players, drawings or ink. */
+/** One tab of a plan. */
+export interface PlanTab {
+	id: string;
+	/** Empty for a tab known by its number. */
+	name: string;
+	board: PlanDocument;
+}
+
+/** A whole plan: one to {@link MAX_TABS} tabs, in the order of the tab bar. */
+export interface Plan {
+	tabs: PlanTab[];
+}
+
+/** An empty board of the given map: no players, drawings or ink. */
 export function empty({
 	stageId,
 	mode,
@@ -238,7 +258,7 @@ export function newPlayer(weaponId: MainWeaponId): PlanPlayer {
 	};
 }
 
-/** A new id for a marker or a drawing. */
+/** A new id for a tab, a marker or a drawing. */
 export function newId() {
 	return nanoid(8);
 }

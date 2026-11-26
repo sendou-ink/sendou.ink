@@ -1,15 +1,17 @@
 import { describe, expect, test } from "vitest";
-import { inkWithBlobs, typicalPlan } from "../tests/fixtures";
+import { inkWithBlobs, planOf, typicalPlan } from "../tests/fixtures";
 import * as PlanDocument from "./PlanDocument";
 import * as PlanEncoding from "./PlanEncoding";
+
+const OTHER_MAP = { stageId: 3, mode: "TC" } as const;
 
 describe("PlanEncoding.encode", () => {
 	test("round trips a plan through decode", () => {
 		const plan = typicalPlan();
 
-		expect(PlanEncoding.decode(PlanEncoding.encode(plan))).toEqual({
+		expect(PlanEncoding.decode(encodedBoard(plan))).toEqual({
 			ok: true,
-			document: plan,
+			plan: planOf(plan),
 		});
 	});
 
@@ -18,9 +20,9 @@ describe("PlanEncoding.encode", () => {
 		plan.variant = "lowTide";
 		plan.teams = [{ color: "#123456" }, { color: "#abcdef" }];
 
-		expect(PlanEncoding.decode(PlanEncoding.encode(plan))).toEqual({
+		expect(PlanEncoding.decode(encodedBoard(plan))).toEqual({
 			ok: true,
-			document: plan,
+			plan: planOf(plan),
 		});
 	});
 
@@ -40,9 +42,23 @@ describe("PlanEncoding.encode", () => {
 			objective,
 		};
 
+		expect(PlanEncoding.decode(encodedBoard(plan))).toEqual({
+			ok: true,
+			plan: planOf(plan),
+		});
+	});
+
+	test("round trips every tab with its name, in order", () => {
+		const plan = planOf(
+			typicalPlan(),
+			PlanDocument.empty(OTHER_MAP),
+			typicalPlan(),
+		);
+		plan.tabs[1].name = "Retake";
+
 		expect(PlanEncoding.decode(PlanEncoding.encode(plan))).toEqual({
 			ok: true,
-			document: plan,
+			plan,
 		});
 	});
 
@@ -60,7 +76,7 @@ describe("PlanEncoding.encode", () => {
 			},
 		];
 
-		expect(decoded(PlanEncoding.encode(plan)).drawings[0]).toEqual({
+		expect(decoded(encodedBoard(plan)).drawings[0]).toEqual({
 			...plan.drawings[0],
 			scale: 1.5,
 		});
@@ -73,9 +89,7 @@ describe("PlanEncoding.encode", () => {
 			position: [100.4, 200.6],
 		};
 
-		expect(decoded(PlanEncoding.encode(plan)).slots[0]?.position).toEqual([
-			100, 201,
-		]);
+		expect(decoded(encodedBoard(plan)).slots[0]?.position).toEqual([100, 201]);
 	});
 
 	test("simplifies strokes, keeping their shape", () => {
@@ -98,7 +112,7 @@ describe("PlanEncoding.encode", () => {
 			},
 		];
 
-		const stroke = decoded(PlanEncoding.encode(plan)).drawings[0];
+		const stroke = decoded(encodedBoard(plan)).drawings[0];
 
 		expect(stroke.type === "stroke" ? stroke.points : null).toEqual([
 			[0, 0],
@@ -119,9 +133,9 @@ describe("PlanEncoding.encode", () => {
 				Math.sin(index / 10) * 80 + 500.2,
 			]),
 		});
-		const once = PlanEncoding.encode(plan);
+		const once = encodedBoard(plan);
 
-		expect(PlanEncoding.encode(decoded(once))).toBe(once);
+		expect(encodedBoard(decoded(once))).toBe(once);
 	});
 
 	test("cuts values past the format's limits so the plan still decodes", () => {
@@ -157,8 +171,13 @@ describe("PlanEncoding.encode", () => {
 			},
 		];
 
-		const document = decoded(PlanEncoding.encode(plan));
+		const tabbed = planOf(plan);
+		tabbed.tabs[0].name = "n".repeat(60);
+		const result = PlanEncoding.decode(PlanEncoding.encode(tabbed));
+		if (!result.ok) throw new Error(`Could not decode: ${result.error}`);
+		const [{ name, board: document }] = result.plan.tabs;
 
+		expect(name).toHaveLength(PlanDocument.TAB_NAME_MAX_LENGTH);
 		expect(document.slots[0]?.label).toHaveLength(
 			PlanDocument.PLAYER_LABEL_MAX_LENGTH,
 		);
@@ -190,8 +209,17 @@ describe("PlanEncoding.encode", () => {
 	test("keeps a typical plan small", () => {
 		const plan = typicalPlan();
 
-		expect(PlanEncoding.encode(plan).length).toBe(2610);
-		expect(PlanEncoding.toUrlParam(plan).length).toBe(1580);
+		expect(encodedBoard(plan).length).toBe(2639);
+		expect(PlanEncoding.toUrlParam(planOf(plan)).length).toBe(1595);
+	});
+
+	test("keeps a plan of eight tabs alike small in a link", () => {
+		const plan = planOf(
+			...Array.from({ length: PlanDocument.MAX_TABS }, () => typicalPlan()),
+		);
+
+		expect(PlanEncoding.encode(plan).length).toBe(21021);
+		expect(PlanEncoding.toUrlParam(plan).length).toBe(1872);
 	});
 
 	test("keeps a map fully painted in blobs small", () => {
@@ -202,19 +230,27 @@ describe("PlanEncoding.encode", () => {
 			{ center: [600, 300], radius: 150, value: 0 },
 		]);
 
-		expect(PlanEncoding.encode(plan).length).toBe(330);
+		expect(encodedBoard(plan).length).toBe(359);
 	});
 });
 
 describe("PlanEncoding.decode", () => {
 	test("rejects a plan of an unknown version", () => {
-		const stored = JSON.parse(PlanEncoding.encode(typicalPlan()));
+		const stored = JSON.parse(encodedBoard(typicalPlan()));
 		stored.v = PlanEncoding.PLAN_FORMAT_VERSION + 1;
 
 		expect(PlanEncoding.decode(JSON.stringify(stored))).toEqual({
 			ok: false,
 			error: "unsupportedVersion",
 		});
+	});
+
+	test("rejects a plan of the unreleased first version, a single board", () => {
+		const stored = JSON.parse(encodedBoard(typicalPlan()));
+
+		expect(
+			PlanEncoding.decode(JSON.stringify({ ...stored.t[0].b, v: 1 })),
+		).toEqual({ ok: false, error: "invalid" });
 	});
 
 	test("tells an old tldraw planner file apart", () => {
@@ -269,6 +305,33 @@ describe("PlanEncoding.decode", () => {
 			why: "a stroke with half a point",
 			text: withStored((stored) => stored.d[0].p.push(5)),
 		},
+		{
+			why: "no tabs",
+			text: withStoredPlan((stored) => {
+				stored.t = [];
+			}),
+		},
+		{
+			why: "nine tabs",
+			text: withStoredPlan((stored) => {
+				stored.t = Array.from({ length: 9 }, (_, index) => ({
+					...stored.t[0],
+					i: `tab${index}`,
+				}));
+			}),
+		},
+		{
+			why: "duplicate tab ids",
+			text: withStoredPlan((stored) => {
+				stored.t[1].i = stored.t[0].i;
+			}),
+		},
+		{
+			why: "a tab without a board",
+			text: withStoredPlan((stored) => {
+				delete stored.t[1].b;
+			}),
+		},
 	])("rejects $why", ({ text }) => {
 		expect(PlanEncoding.decode(text)).toEqual({ ok: false, error: "invalid" });
 	});
@@ -276,14 +339,11 @@ describe("PlanEncoding.decode", () => {
 
 describe("PlanEncoding.toUrlParam", () => {
 	test("round trips a plan through fromUrlParam in URL-safe characters", () => {
-		const plan = typicalPlan();
+		const plan = planOf(typicalPlan(), PlanDocument.empty(OTHER_MAP));
 		const param = PlanEncoding.toUrlParam(plan);
 
 		expect(param).toMatch(/^[A-Za-z0-9_-]+$/);
-		expect(PlanEncoding.fromUrlParam(param)).toEqual({
-			ok: true,
-			document: plan,
-		});
+		expect(PlanEncoding.fromUrlParam(param)).toEqual({ ok: true, plan });
 	});
 });
 
@@ -291,7 +351,7 @@ describe("PlanEncoding.fromUrlParam", () => {
 	test.each([
 		"",
 		"not-a-plan",
-		PlanEncoding.toUrlParam(typicalPlan()).slice(0, 50),
+		PlanEncoding.toUrlParam(planOf(typicalPlan())).slice(0, 50),
 	])("rejects a corrupt parameter: %s", (param) => {
 		expect(PlanEncoding.fromUrlParam(param)).toEqual({
 			ok: false,
@@ -300,15 +360,29 @@ describe("PlanEncoding.fromUrlParam", () => {
 	});
 });
 
+/** A plan whose only tab has the board, encoded. */
+function encodedBoard(board: PlanDocument.PlanDocument) {
+	return PlanEncoding.encode(planOf(board));
+}
+
+/** The board of the first tab of an encoded plan. */
 function decoded(text: string) {
 	const result = PlanEncoding.decode(text);
 	if (!result.ok) throw new Error(`Could not decode: ${result.error}`);
 
-	return result.document;
+	return result.plan.tabs[0].board;
 }
 
+/** The typical plan encoded after `edit` changed the stored form of its board. */
 function withStored(edit: (stored: any) => void) {
-	const stored = JSON.parse(PlanEncoding.encode(typicalPlan()));
+	return withStoredPlan((stored) => edit(stored.t[0].b));
+}
+
+/** A plan of two tabs encoded after `edit` changed its stored form. */
+function withStoredPlan(edit: (stored: any) => void) {
+	const stored = JSON.parse(
+		PlanEncoding.encode(planOf(typicalPlan(), PlanDocument.empty(OTHER_MAP))),
+	);
 	edit(stored);
 
 	return JSON.stringify(stored);

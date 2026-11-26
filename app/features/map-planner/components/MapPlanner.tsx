@@ -15,6 +15,7 @@ import * as PlanEditor from "../core/PlanEditor";
 import * as PlanEncoding from "../core/PlanEncoding";
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import * as PlanSelection from "../core/PlanSelection";
+import * as PlanTabs from "../core/PlanTabs";
 import * as PlanTools from "../core/PlanTools";
 import { useFullScreen } from "../hooks/useFullScreen";
 import { autosavedPlanPersisted } from "../plans-persisted";
@@ -22,8 +23,9 @@ import { plansSearchParams } from "../plans-search-params";
 import { ActionBar, usePlanFileActions } from "./ActionBar";
 import { HotkeySheet } from "./HotkeySheet";
 import styles from "./MapPlanner.module.css";
-import { PlanContextMenu } from "./PlanContextMenu";
+import { PlanContextMenu, type PlanContextMenuTarget } from "./PlanContextMenu";
 import { SlotBar } from "./SlotBar";
+import { TabBar } from "./TabBar";
 import { ToolSidebar } from "./ToolSidebar";
 
 const INITIAL_MAP = { stageId: 0, mode: "SZ" } as const;
@@ -45,6 +47,12 @@ export function MapPlanner() {
 		editor.subscribe,
 		editor.getDocument,
 	);
+	const plan = React.useSyncExternalStore(editor.subscribe, editor.getPlan);
+	const activeTabId = React.useSyncExternalStore(
+		editor.subscribe,
+		editor.getActiveTabId,
+	);
+	const [renamingTabId, setRenamingTabId] = React.useState<string | null>(null);
 	const [isMapShown, setIsMapShown] = React.useState(opened.isMapShown);
 	const [isStagePickerOpen, setIsStagePickerOpen] = React.useState(
 		!opened.isMapShown,
@@ -55,7 +63,7 @@ export function MapPlanner() {
 	const [pickerSlot, setPickerSlot] =
 		React.useState<PlanDocument.SlotIndex | null>(null);
 	const [contextMenu, setContextMenu] = React.useState<{
-		target: PlanCanvas.ContextMenuTarget;
+		target: PlanContextMenuTarget;
 		clientPoint: PlanDocument.Point;
 	} | null>(null);
 	const canvasRef = React.useRef<PlanCanvas.PlanCanvas | null>(null);
@@ -87,6 +95,7 @@ export function MapPlanner() {
 	};
 
 	const runHotkey = (command: PlanHotkeys.HotkeyCommand) => {
+		if (command.type === "addTab" && !isMapShown) return;
 		if (PlanHotkeys.runOnPlan(command, { editor, selection, tools })) return;
 
 		const canvas = canvasRef.current;
@@ -130,6 +139,9 @@ export function MapPlanner() {
 				}
 				return;
 			}
+			case "renameTab":
+				setRenamingTabId(editor.getActiveTabId());
+				return;
 			case "stagePicker":
 				setIsStagePickerOpen(!isStagePickerOpen);
 				return;
@@ -273,6 +285,18 @@ export function MapPlanner() {
 					fileActions={fileActions}
 					className={styles.actionBar}
 				/>
+				<TabBar
+					editor={editor}
+					plan={plan}
+					activeTabId={activeTabId}
+					isMapShown={isMapShown}
+					renamingTabId={renamingTabId}
+					onRenamingTabIdChange={setRenamingTabId}
+					onTabContextMenu={(id, clientPoint) =>
+						setContextMenu({ target: { type: "tab", id }, clientPoint })
+					}
+					className={styles.tabBar}
+				/>
 				{isHotkeySheetOpen ? (
 					<HotkeySheet onClose={() => setIsHotkeySheetOpen(false)} />
 				) : null}
@@ -280,11 +304,13 @@ export function MapPlanner() {
 			{contextMenu ? (
 				<PlanContextMenu
 					editor={editor}
+					plan={plan}
 					document={document}
 					target={contextMenu.target}
 					clientPoint={contextMenu.clientPoint}
 					onClose={() => setContextMenu(null)}
 					onSwitchWeapon={setPickerSlot}
+					onRenameTab={setRenamingTabId}
 				/>
 			) : null}
 		</div>
@@ -300,14 +326,12 @@ function openPlan(link: SearchParamsValues<typeof plansSearchParams.shape>) {
 	const autosaved = PersistedState.read(autosavedPlanPersisted);
 	const restored = autosaved ? PlanEncoding.decode(autosaved) : null;
 	const editor = PlanEditor.create(
-		restored?.ok ? restored.document : PlanDocument.empty(INITIAL_MAP),
+		restored?.ok ? restored.plan : PlanDocument.empty(INITIAL_MAP),
 	);
 
 	const linked = planOfLink(link, editor.getDocument());
 	if (linked?.ok) {
-		editor.apply(
-			PlanCommands.replacePlan(editor.getDocument(), linked.document),
-		);
+		editor.applyToPlan(PlanTabs.replacePlan(editor.getPlan(), linked.plan));
 	}
 
 	return {
@@ -320,7 +344,7 @@ function openPlan(link: SearchParamsValues<typeof plansSearchParams.shape>) {
 	};
 }
 
-/** The plan of a link: a whole plan, or an empty one of its stage and mode. */
+/** The plan of a link: a whole plan, or one empty tab of its stage and mode. */
 function planOfLink(
 	{ plan, stage, mode }: SearchParamsValues<typeof plansSearchParams.shape>,
 	current: PlanDocument.PlanDocument,
@@ -330,18 +354,20 @@ function planOfLink(
 
 	return {
 		ok: true,
-		document: PlanDocument.empty({
-			stageId: stage ?? current.stageId,
-			mode: mode ?? current.objective.mode,
-		}),
+		plan: PlanTabs.single(
+			PlanDocument.empty({
+				stageId: stage ?? current.stageId,
+				mode: mode ?? current.objective.mode,
+			}),
+		),
 	};
 }
 
 /** Saves the plan in the browser after every change, and right away when the page is left. */
 function startAutosave(editor: PlanEditor.PlanEditor) {
-	const save = (document: PlanDocument.PlanDocument) =>
-		PersistedState.write(autosavedPlanPersisted, PlanEncoding.encode(document));
-	save(editor.getDocument());
+	const save = (plan: PlanDocument.Plan) =>
+		PersistedState.write(autosavedPlanPersisted, PlanEncoding.encode(plan));
+	save(editor.getPlan());
 
 	const autosave = PlanAutosave.start({ editor, save });
 	const onVisibilityChange = () => {

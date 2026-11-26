@@ -12,6 +12,7 @@
 	grid-template:
 		"slots slots slots" auto
 		"tools map actions" minmax(0, 1fr)
+		"tabs tabs tabs" auto
 		/ auto minmax(0, 1fr) auto;
 	gap: var(--s-2);
 	padding: var(--s-2);
@@ -49,6 +50,11 @@ body:has(.planner) :is(nav, header, footer) {
 	align-self: start;
 }
 
+.tabBar {
+	grid-area: tabs;
+	justify-self: center;
+}
+
 .calloutsCredit {
 	z-index: 1;
 	grid-area: map;
@@ -68,6 +74,7 @@ body:has(.planner) :is(nav, header, footer) {
 		grid-template:
 			"slots" auto
 			"map" minmax(0, 1fr)
+			"tabs" auto
 			/ minmax(0, 1fr);
 		gap: var(--s-1);
 	}
