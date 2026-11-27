@@ -173,6 +173,15 @@ export class TierListMakerPage {
 		});
 	}
 
+	/** Drops a pool item into the empty space a few slots right of the tier's last item. */
+	async dragItemPastLastItemOf(itemId: string, tierId: string) {
+		await dragAndDrop(this.page, {
+			from: this.poolItem(itemId),
+			to: this.tierItems(tierId).last(),
+			at: (box) => ({ x: box.width * 4, y: box.height / 2 }),
+		});
+	}
+
 	/** In click to place mode, clicks an item of the pool to add it to the selected tier. */
 	async clickItem(itemId: string) {
 		await this.poolItem(itemId).click();

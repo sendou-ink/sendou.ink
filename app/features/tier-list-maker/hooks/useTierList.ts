@@ -1,4 +1,5 @@
 import type {
+	ClientRect,
 	DragEndEvent,
 	DragOverEvent,
 	DragStartEvent,
@@ -120,6 +121,10 @@ export function useTierList() {
 				item: draggedItem,
 				toTierId: overTierId,
 				overItem,
+				insertAfterOverItem: isPastRightEdgeOf(
+					active.rect.current.translated,
+					over.rect,
+				),
 			}),
 		);
 	};
@@ -256,4 +261,11 @@ function useSearchParamTiersState() {
 		setTiers,
 		persistTiersStateToParams: setStateParam,
 	};
+}
+
+/** Past the over item's right edge the dragged item belongs after it: inserting before would make the sortable strategy slide it past straight away. */
+function isPastRightEdgeOf(dragged: ClientRect | null, over: ClientRect) {
+	if (!dragged) return false;
+
+	return dragged.left + dragged.width / 2 > over.right;
 }

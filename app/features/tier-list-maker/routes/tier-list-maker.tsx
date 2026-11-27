@@ -1,4 +1,9 @@
-import type { ClientRect, CollisionDetection, Modifier } from "@dnd-kit/core";
+import type {
+	ClientRect,
+	CollisionDetection,
+	DroppableContainer,
+	Modifier,
+} from "@dnd-kit/core";
 import {
 	closestCenter,
 	DndContext,
@@ -21,6 +26,7 @@ import { HardDriveDownload, Plus, RefreshCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
+import * as R from "remeda";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -93,7 +99,37 @@ const tierAwareCollisionDetection: CollisionDetection = (args) => {
 	});
 	if (itemsInTierZone.length === 0) return [tierZoneCollision];
 
-	return closestCenter({ ...args, droppableContainers: itemsInTierZone });
+	const pointer = args.pointerCoordinates;
+	if (!pointer) {
+		return closestCenter({ ...args, droppableContainers: itemsInTierZone });
+	}
+
+	// closest center alone would pick an item of the line above when the pointer is on the last line's empty end
+	const rectOf = (container: DroppableContainer) =>
+		args.droppableRects.get(container.id)!;
+	const itemsOnPointerLine = itemsOnLineNearestTo(
+		pointer.y,
+		itemsInTierZone,
+		rectOf,
+	);
+	const lastItem = R.firstBy(
+		itemsInTierZone,
+		[(container) => rectOf(container).top, "desc"],
+		[(container) => rectOf(container).left, "desc"],
+	)!;
+	const isPastLastItem =
+		itemsOnPointerLine.includes(lastItem) && pointer.x > rectOf(lastItem).right;
+
+	if (isPastLastItem) {
+		const isActiveInTierZone = itemsInTierZone.some(
+			(container) => container.id === args.active.id,
+		);
+		return isActiveInTierZone
+			? [{ id: lastItem.id, data: { droppableContainer: lastItem, value: 0 } }]
+			: [tierZoneCollision];
+	}
+
+	return closestCenter({ ...args, droppableContainers: itemsOnPointerLine });
 };
 
 const restrictTierDragToVerticalAxis: Modifier = (args) =>
@@ -442,4 +478,22 @@ function isRectCenterWithin(rect: ClientRect, container: ClientRect) {
 		centerY >= container.top &&
 		centerY <= container.bottom
 	);
+}
+
+function itemsOnLineNearestTo(
+	y: number,
+	items: DroppableContainer[],
+	rectOf: (container: DroppableContainer) => ClientRect,
+) {
+	const verticalDistance = (container: DroppableContainer) => {
+		const rect = rectOf(container);
+		return Math.max(rect.top - y, y - rect.bottom, 0);
+	};
+	const nearestRect = rectOf(R.firstBy(items, verticalDistance)!);
+	const nearestLineCenterY = nearestRect.top + nearestRect.height / 2;
+
+	return items.filter((container) => {
+		const rect = rectOf(container);
+		return rect.top <= nearestLineCenterY && nearestLineCenterY <= rect.bottom;
+	});
 }

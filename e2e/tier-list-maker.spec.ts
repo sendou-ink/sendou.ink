@@ -1,5 +1,6 @@
 import * as DragIds from "~/features/tier-list-maker/core/DragIds";
 import * as TierList from "~/features/tier-list-maker/core/TierList";
+import { mainWeaponIds } from "~/modules/in-game-lists/weapon-ids";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import { TierListMakerPage } from "./pages/tier-list-maker/tier-list-maker-page";
 
@@ -57,6 +58,37 @@ test.describe("Tier list maker", () => {
 			await expect
 				.poll(() => tierList.tierItemIds("tier-x"))
 				.toEqual([SPLAT_ROLLER, SPLATTERSHOT]);
+		});
+
+		test("an item dropped well after the last item of a tier wrapping onto two lines is appended to it", async ({
+			page,
+		}) => {
+			// the tier has to stay in view while dragging from the pool
+			await page.setViewportSize({ width: 1280, height: 1100 });
+			// a short second line leaves first line items right above the empty space after the last item
+			const placedIds = mainWeaponIds
+				.slice(0, 22)
+				.map((id) => `main-weapon:${id}`);
+			const draggedId = `main-weapon:${mainWeaponIds[22]}`;
+			const tierList = new TierListMakerPage(page);
+			await tierList.openLinkTo(withItems({ "tier-x": placedIds }));
+
+			const firstItemBox = await tierList
+				.tierItems("tier-x")
+				.first()
+				.boundingBox();
+			const lastItemBox = await tierList
+				.tierItems("tier-x")
+				.last()
+				.boundingBox();
+			expect(lastItemBox!.y).toBeGreaterThan(firstItemBox!.y);
+
+			await tierList.dragItemPastLastItemOf(draggedId, "tier-x");
+
+			expect(await tierList.tierItemIds("tier-x")).toEqual([
+				...placedIds,
+				draggedId,
+			]);
 		});
 
 		test("clicking items in click to place mode adds them to the selected tier", async ({

@@ -51,8 +51,8 @@ export function addItem(
 }
 
 /**
- * The item moved into a tier, in the place of `overItem` (which moves one step on) or at the end
- * when there is none. Taken from the pool or out of the tier it was in.
+ * The item moved into a tier, in the place of `overItem` (which moves one step on), right after it
+ * with `insertAfterOverItem`, or at the end when there is none. Taken from the pool or out of the tier it was in.
  */
 export function moveItem(
 	state: TierListState,
@@ -60,7 +60,13 @@ export function moveItem(
 		item,
 		toTierId,
 		overItem,
-	}: { item: TierListItem; toTierId: string; overItem: TierListItem | null },
+		insertAfterOverItem = false,
+	}: {
+		item: TierListItem;
+		toTierId: string;
+		overItem: TierListItem | null;
+		insertAfterOverItem?: boolean;
+	},
 ): TierListState {
 	const tierItems = withoutItem(state.tierItems, item);
 	const targetItems = [...(tierItems.get(toTierId) ?? [])];
@@ -69,7 +75,9 @@ export function moveItem(
 		: -1;
 
 	targetItems.splice(
-		overIndex === -1 ? targetItems.length : overIndex,
+		overIndex === -1
+			? targetItems.length
+			: overIndex + (insertAfterOverItem ? 1 : 0),
 		0,
 		item,
 	);

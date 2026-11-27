@@ -100,6 +100,23 @@ describe("TierList.moveItem", () => {
 		]);
 	});
 
+	test("puts the item right after the item it is over with insertAfterOverItem", () => {
+		const state = makeState({ "tier-a": [splatRoller, splatCharger] });
+
+		const result = TierList.moveItem(state, {
+			item: splattershot,
+			toTierId: "tier-a",
+			overItem: splatRoller,
+			insertAfterOverItem: true,
+		});
+
+		expect(result.tierItems.get("tier-a")).toEqual([
+			splatRoller,
+			splattershot,
+			splatCharger,
+		]);
+	});
+
 	test("takes the item out of the tier it was in", () => {
 		const state = makeState({ "tier-a": [splattershot, splatRoller] });
 
