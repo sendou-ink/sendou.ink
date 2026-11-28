@@ -25,7 +25,7 @@
 	}
 
 	&[data-status="connected"] .status {
-		color: var(--color-success);
+		color: var(--color-fg-success);
 	}
 }
 

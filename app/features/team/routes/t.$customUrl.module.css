@@ -20,6 +20,10 @@
 .bannerPlaceholder {
 	height: 6rem;
 	background-color: var(--color-bg-accent);
+
+	& .bannerName {
+		color: var(--color-text);
+	}
 }
 
 .bannerFlags {

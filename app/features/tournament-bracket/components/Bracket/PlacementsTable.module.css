@@ -92,7 +92,7 @@
 	}
 
 	& .standingsDividerText {
-		color: var(--color-success);
+		color: var(--color-fg-success);
 	}
 }
 

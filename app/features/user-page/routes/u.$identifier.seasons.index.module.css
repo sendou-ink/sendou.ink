@@ -66,7 +66,7 @@
 
 	&[data-outcome="W"] {
 		background-color: var(--color-success-low);
-		color: var(--color-success);
+		color: var(--color-fg-success);
 	}
 
 	&[data-outcome="L"] {

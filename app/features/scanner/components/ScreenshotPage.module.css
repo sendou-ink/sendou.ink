@@ -213,7 +213,7 @@
 }
 
 .weaponCandidates .candidate:first-child {
-	color: var(--color-success);
+	color: var(--color-fg-success);
 }
 
 .weaponIcon {

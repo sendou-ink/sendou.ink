@@ -45,7 +45,8 @@ describe("ThemePalette.build", () => {
 			}
 		}
 		for (const [index, color] of base.entries()) {
-			if (index < 5) {
+			// dark base-3 has a lightness of its own, checked above as dark textHigh
+			if (index < 5 && index !== 3) {
 				expectColor(
 					`dark base-${index}`,
 					css.resolve(`--color-base-${index}`, "dark"),

@@ -45,7 +45,7 @@
 }
 
 .verbPick {
-	color: var(--color-success);
+	color: var(--color-fg-success);
 	font-weight: var(--weight-semi);
 }
 

@@ -30,7 +30,7 @@
 	flex-shrink: 0;
 	font-size: var(--font-2xs);
 	font-variant-numeric: tabular-nums;
-	color: var(--color-success);
+	color: var(--color-fg-success);
 }
 
 .spinner {

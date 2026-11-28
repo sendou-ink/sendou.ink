@@ -78,7 +78,7 @@
 	}
 
 	&[data-imminent] {
-		color: var(--color-warning);
+		color: var(--color-fg-warning);
 		animation: imminent 1s ease-in-out infinite alternate;
 	}
 }
@@ -158,7 +158,7 @@
 }
 
 .autoTakeCountdown {
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 	font-size: var(--font-xs);
 	font-weight: var(--weight-bold);
 	font-variant-numeric: tabular-nums;
@@ -166,7 +166,7 @@
 
 .autoTakeBlocked {
 	max-width: 8rem;
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 	font-size: var(--font-xs);
 	text-align: center;
 }

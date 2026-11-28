@@ -40,7 +40,7 @@
 	}
 
 	.text-success {
-		color: var(--color-success);
+		color: var(--color-fg-success);
 	}
 
 	.text-accent {
@@ -48,7 +48,7 @@
 	}
 
 	.text-warning {
-		color: var(--color-warning);
+		color: var(--color-fg-warning);
 	}
 
 	.text-theme {

@@ -293,7 +293,7 @@
 .confirmationMessage {
 	font-weight: var(--weight-semi);
 	text-align: center;
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 	margin-block-end: var(--s-4);
 }
 

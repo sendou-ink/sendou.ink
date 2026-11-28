@@ -228,6 +228,12 @@ const PAIRINGS = [
 		why: "Badge label",
 	},
 	{
+		fg: "--color-fg-success",
+		bg: "--color-bg-high",
+		verdict: "do",
+		why: "Status text in a card, same for --color-fg-warning and --color-error",
+	},
+	{
 		fg: "--color-fg-on-accent",
 		bg: "--color-bg",
 		verdict: "dont",
@@ -250,6 +256,12 @@ const PAIRINGS = [
 		bg: "--color-bg",
 		verdict: "dont",
 		why: "Fills are not text colors, a bright light mode fill can vanish on the page. Use --color-fg-accent.",
+	},
+	{
+		fg: "--color-success",
+		bg: "--color-bg",
+		verdict: "dont",
+		why: "The plain success and warning colors are too bright for text in light mode. Use --color-fg-success or --color-fg-warning.",
 	},
 ] as const;
 
@@ -333,6 +345,10 @@ const REFERENCE = [
 			"--color-error-high",
 		],
 		use: "Text on the matching -low surface",
+	},
+	{
+		tokens: ["--color-fg-success", "--color-fg-warning"],
+		use: "Success and warning text on the page surfaces (error text uses --color-error)",
 	},
 	{
 		tokens: ["--color-bg-badge", "--color-bg-ability"],

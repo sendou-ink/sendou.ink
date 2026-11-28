@@ -338,7 +338,7 @@
 }
 
 .subLabelIn {
-	color: var(--color-success);
+	color: var(--color-fg-success);
 	font-weight: var(--weight-bold);
 	font-size: var(--font-3xs);
 	text-transform: uppercase;

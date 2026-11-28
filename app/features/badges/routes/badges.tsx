@@ -55,7 +55,7 @@ export default function BadgesPageLayout() {
 
 	return (
 		<Main>
-			<div className={styles.container}>
+			<div className={styles.container} data-theme="dark">
 				<Outlet />
 				<Input
 					type="search"

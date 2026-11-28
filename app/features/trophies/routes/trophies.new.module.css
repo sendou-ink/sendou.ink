@@ -132,7 +132,7 @@
 }
 
 .pendingSpecsWarn {
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 	font-weight: var(--weight-semi);
 }
 

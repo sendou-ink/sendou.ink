@@ -90,7 +90,7 @@
 
 .matchTimerError {
 	background-color: var(--color-error);
-	color: inherit;
+	color: var(--color-text-inverse);
 }
 
 .match {

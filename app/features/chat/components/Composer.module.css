@@ -58,7 +58,7 @@
 }
 
 .composerStatusWarning {
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 }
 
 .composerRow {

@@ -95,7 +95,7 @@
 
 .leavingBadge {
 	background-color: var(--color-warning-low);
-	color: var(--color-warning);
+	color: var(--color-fg-warning);
 }
 
 .leavingPopover {

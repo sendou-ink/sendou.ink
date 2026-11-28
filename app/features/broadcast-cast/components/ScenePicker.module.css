@@ -92,7 +92,7 @@
 	padding: 0 var(--s-1-5);
 	border-radius: var(--radius-field);
 	background-color: var(--color-error);
-	color: var(--color-text-on-dark);
+	color: var(--color-text-inverse);
 	font-size: var(--font-2xs);
 	text-transform: uppercase;
 }
