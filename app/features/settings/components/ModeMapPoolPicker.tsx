@@ -26,6 +26,7 @@ export function ModeMapPoolPicker({
 	onChange: (stages: StageId[]) => void;
 	disabled?: boolean;
 }) {
+	const { t } = useTranslation(["game-misc"]);
 	const [wigglingStageId, setWigglingStageId] = React.useState<StageId | null>(
 		null,
 	);
@@ -53,7 +54,12 @@ export function ModeMapPoolPicker({
 	};
 
 	return (
-		<div className={clsx(styles.container, "stack sm")}>
+		// biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the picker and need the mode image divider as its legend
+		<div
+			className={clsx(styles.container, "stack sm")}
+			role="group"
+			aria-label={t(`game-misc:MODE_LONG_${mode}`)}
+		>
 			<div className="stack sm horizontal justify-center">
 				{R.times(amountToPick, (index) => {
 					return (
@@ -84,6 +90,7 @@ export function ModeMapPoolPicker({
 						<MapButton
 							key={stageId}
 							stageId={stageId}
+							mode={mode}
 							onClick={onClick}
 							selected={selected}
 							wiggle={wigglingStageId === stageId}
@@ -112,6 +119,7 @@ function MapSlot({ number, picked }: { number: number; picked: boolean }) {
 
 function MapButton({
 	stageId,
+	mode,
 	onClick,
 	selected,
 	wiggle,
@@ -120,6 +128,7 @@ function MapButton({
 	testId,
 }: {
 	stageId: StageId;
+	mode: ModeShort;
 	onClick: () => void;
 	selected?: boolean;
 	wiggle?: boolean;
@@ -143,7 +152,8 @@ function MapButton({
 				onAnimationEnd={wiggle ? onWiggleEnd : undefined}
 				disabled={disabled}
 				type="button"
-				aria-label={t(`game-misc:STAGE_${stageId}`)}
+				aria-pressed={Boolean(selected)}
+				aria-label={`${t(`game-misc:STAGE_${stageId}`)} (${t(`game-misc:MODE_LONG_${mode}`)})`}
 				data-testid={testId}
 			/>
 			{selected ? (

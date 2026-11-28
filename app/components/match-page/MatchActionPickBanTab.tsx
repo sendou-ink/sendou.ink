@@ -179,6 +179,7 @@ function StageByModeGrid({
 	onSelect: (option: PickBanMapOption) => void;
 	disabled?: boolean;
 }) {
+	const { t } = useTranslation(["game-misc"]);
 	const modesInOrder: ModeShort[] = [];
 	const byMode = new Map<ModeShort, PickBanMapOption[]>();
 	for (const option of options) {
@@ -193,9 +194,12 @@ function StageByModeGrid({
 	return (
 		<>
 			{modesInOrder.map((mode) => (
+				// biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the group and carry form semantics this grid does not have
 				<div
 					key={mode}
 					className={styles.modeGroup}
+					role="group"
+					aria-label={t(`game-misc:MODE_LONG_${mode}`)}
 					data-testid="pick-ban-mode-group"
 				>
 					<Divider className={styles.divider}>
@@ -292,6 +296,15 @@ function StageTile({
 }) {
 	const { t } = useTranslation(["q", "game-misc"]);
 
+	const stageName = shortStageName(t(`game-misc:STAGE_${option.stageId!}`));
+	const accessibleName = [
+		`${type === "PICK" ? "Pick" : "Ban"} ${stageName}`,
+		option.mode ? `(${t(`game-misc:MODE_LONG_${option.mode}`)})` : null,
+		option.nth ? `#${option.nth}` : null,
+	]
+		.filter(Boolean)
+		.join(" ");
+
 	return (
 		<div className={styles.tileContainer}>
 			<div className={styles.tileWrapper}>
@@ -306,9 +319,8 @@ function StageTile({
 					onClick={onSelect}
 					disabled={disabled}
 					data-testid="pick-ban-button"
-					aria-label={`${type === "PICK" ? "Pick" : "Ban"} ${shortStageName(
-						t(`game-misc:STAGE_${option.stageId!}`),
-					)}`}
+					aria-pressed={isSelected}
+					aria-label={accessibleName}
 				/>
 				{isSelected ? (
 					type === "PICK" ? (
@@ -321,9 +333,7 @@ function StageTile({
 					<span className={styles.tileNumber}>{option.nth}</span>
 				) : null}
 			</div>
-			<div className={styles.tileLabel}>
-				{shortStageName(t(`game-misc:STAGE_${option.stageId!}`))}
-			</div>
+			<div className={styles.tileLabel}>{stageName}</div>
 			{option.picker ? (
 				<span
 					className={clsx(styles.tileFrom, {
@@ -369,6 +379,7 @@ function ModeTile({
 					onClick={onSelect}
 					disabled={disabled}
 					data-testid="pick-ban-button"
+					aria-pressed={isSelected}
 				>
 					<ModeImage mode={option.mode!} size={48} />
 				</button>
