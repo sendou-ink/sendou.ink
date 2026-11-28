@@ -1,6 +1,8 @@
-import type { Browser } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { broadcastDashboardPage } from "~/features/broadcast/broadcast-urls";
+import { BROADCAST_SCENE_GROUPS } from "~/features/broadcast-cast/broadcast-cast-constants";
+import type { CastScene } from "~/features/broadcast-cast/broadcast-cast-types";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, test } from "./helpers/playwright";
 import { ROSTER_SIZE, startedTournamentTimes } from "./helpers/tournament";
@@ -13,6 +15,13 @@ import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 const CAST_ACCOUNT = "broadcast_cast";
 const OTHER_CAST_ACCOUNT = "broadcast_other";
 const TEAM_COUNT = 2;
+const STREAM_DECK_KEY_COUNT = 15;
+const STREAM_DECK_SCENES: CastScene[] = BROADCAST_SCENE_GROUPS.flatMap(
+	(group) => group.scenes,
+);
+// the queue item, advance and Take keys follow the scene keys
+const STREAM_DECK_QUEUE_ITEM_KEY = STREAM_DECK_SCENES.length;
+const STREAM_DECK_TAKE_KEY = STREAM_DECK_SCENES.length + 2;
 
 test.describe("Broadcast", () => {
 	test("casts a match, takes scenes, edits the queue and holds next", async ({
@@ -504,6 +513,38 @@ test.describe("Broadcast", () => {
 			"Elgato HD60",
 		);
 	});
+
+	test("runs the broadcast from a Stream Deck", async ({ page, factories }) => {
+		const tournament = await createBroadcasting(factories, {
+			authorId: NZAP_TEST_ID,
+		});
+
+		await impersonate(page, NZAP_TEST_ID);
+		await page.addInitScript(installFakeStreamDeck);
+		const dashboard = new BroadcastDashboardPage(page, pageArgs(tournament.id));
+		await dashboard.goto();
+		await expect(dashboard.viewHeading("next", "game")).toBeVisible();
+		await expect
+			.poll(() => page.evaluate(() => window.fakeStreamDeck.drawnKeyCount()))
+			.toBe(STREAM_DECK_KEY_COUNT);
+		// left dark by the app that used it before, the keys would show nothing
+		expect(
+			await page.evaluate(() => window.fakeStreamDeck.brightness()),
+		).toBeGreaterThan(0);
+
+		await pressStreamDeckKey(page, STREAM_DECK_SCENES.indexOf("casters"));
+		await expect(dashboard.viewHeading("next", "casters")).toBeVisible();
+
+		// the Take key does nothing until Take can be pressed, the same as the button
+		await expect(dashboard.locators.takeButton).toBeEnabled();
+		await pressStreamDeckKey(page, STREAM_DECK_TAKE_KEY);
+		await expect(dashboard.viewHeading("live", "casters")).toBeVisible();
+
+		await pressStreamDeckKey(page, STREAM_DECK_QUEUE_ITEM_KEY);
+		await expect(dashboard.queueItem(1)).toBeVisible();
+		await pressStreamDeckKey(page, STREAM_DECK_SCENES.indexOf("bracket"));
+		await expect(dashboard.queueItem(1)).toContainText("Bracket");
+	});
 });
 
 function pageArgs(tournamentId: number) {
@@ -561,4 +602,83 @@ async function openObsSource({
 	await program.goto(programKey);
 
 	return { program, close: () => context.close() };
+}
+
+function pressStreamDeckKey(page: Page, keyIndex: number) {
+	return page.evaluate((key) => window.fakeStreamDeck.press(key), keyIndex);
+}
+
+declare global {
+	interface Window {
+		fakeStreamDeck: {
+			drawnKeyCount: () => number;
+			brightness: () => number;
+			press: (keyIndex: number) => void;
+		};
+	}
+}
+
+/**
+ * A Stream Deck MK.2 the browser was allowed to use before, on `navigator.hid` (runs in the page), its brightness
+ * turned down to 0 by the app that used it last.
+ */
+function installFakeStreamDeck() {
+	const KEY_INPUT_OFFSET = 3;
+	const IMAGE_REPORT_ID = 0x02;
+	const BRIGHTNESS_REPORT_ID = 0x03;
+	const BRIGHTNESS_COMMAND = 0x08;
+	let brightness = 0;
+	const drawnKeys = new Set<number>();
+	const device = Object.assign(new EventTarget(), {
+		vendorId: 0x0fd9,
+		productId: 0x80,
+		productName: "Stream Deck MK.2",
+		opened: false,
+		collections: [],
+		async open() {
+			device.opened = true;
+		},
+		async close() {
+			device.opened = false;
+		},
+		async forget() {
+			device.opened = false;
+		},
+		async sendReport(reportId: number, data: Uint8Array) {
+			if (reportId === IMAGE_REPORT_ID) drawnKeys.add(data[1]);
+		},
+		async sendFeatureReport(reportId: number, data: Uint8Array) {
+			if (reportId === BRIGHTNESS_REPORT_ID && data[0] === BRIGHTNESS_COMMAND) {
+				brightness = data[1];
+			}
+		},
+		async receiveFeatureReport() {
+			return new DataView(new ArrayBuffer(32));
+		},
+	});
+	const inputReport = (data: Uint8Array) =>
+		device.dispatchEvent(
+			Object.assign(new Event("inputreport"), {
+				reportId: 0x01,
+				data: new DataView(data.buffer),
+			}),
+		);
+
+	Object.defineProperty(navigator, "hid", {
+		configurable: true,
+		value: Object.assign(new EventTarget(), {
+			getDevices: async () => [device],
+			requestDevice: async () => [device],
+		}),
+	});
+	window.fakeStreamDeck = {
+		drawnKeyCount: () => drawnKeys.size,
+		brightness: () => brightness,
+		press: (keyIndex) => {
+			const down = new Uint8Array(32);
+			down[KEY_INPUT_OFFSET + keyIndex] = 1;
+			inputReport(down);
+			inputReport(new Uint8Array(32));
+		},
+	};
 }

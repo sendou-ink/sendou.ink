@@ -7,7 +7,7 @@ import { DEFAULT_CAST_BROADCAST_SETTINGS } from "../broadcast-cast-constants";
 import { broadcastDesignSearchParams } from "../broadcast-cast-search-params";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 import * as DesignScenario from "../core/DesignScenario";
-import { TakeButton } from "./TakeButton";
+import { TakeButton, useTakePress } from "./TakeButton";
 
 type StatePatch = Partial<
 	Pick<CastBroadcastState, "takenAt" | "takenBy" | "takeId">
@@ -128,7 +128,9 @@ function Harness({ initialState }: { initialState: CastBroadcastState }) {
 	const [state, setState] = React.useState(initialState);
 	pushState = (patch) => setState((current) => ({ ...current, ...patch }));
 
-	return <TakeButton state={state} canTake clockOffsetMs={0} />;
+	const onPress = useTakePress({ state, clockOffsetMs: 0 });
+
+	return <TakeButton state={state} canTake onPress={onPress} />;
 }
 
 function stateOf(patch: StatePatch = {}): CastBroadcastState {

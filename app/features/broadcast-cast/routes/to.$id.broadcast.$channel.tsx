@@ -115,6 +115,9 @@ import { SendouForm } from "~/form/SendouForm";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import { StreamDeckKeys } from "~/modules/stream-deck/components/StreamDeckKeys";
+import { StreamDeckSetup } from "~/modules/stream-deck/components/StreamDeckSetup";
+import type * as StreamDeck from "~/modules/stream-deck/stream-deck";
 import type { SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -134,6 +137,7 @@ import {
 	BROADCAST_SCENE_DURATIONS_MS,
 	CAST_PRODUCER_RULES,
 } from "../broadcast-cast-constants";
+import { useStreamDeckFaces } from "../broadcast-cast-hooks";
 import { ADVANCE_ICONS, SCENE_ICONS } from "../broadcast-cast-icons";
 import {
 	broadcastActionSchema,
@@ -156,9 +160,10 @@ import { ClipPicker } from "../components/ClipPicker";
 import { MusicControls, MusicLibraryPanel } from "../components/MusicDashboard";
 import { ObsCaptureCardField } from "../components/ObsCaptureCardField";
 import { ScenePicker, useSceneHotkeys } from "../components/ScenePicker";
-import { TakeButton } from "../components/TakeButton";
+import { TakeButton, takeFields, useTakePress } from "../components/TakeButton";
 import * as BracketFocus from "../core/BracketFocus";
 import * as CastChannel from "../core/CastChannel";
+import * as CastStreamDeck from "../core/CastStreamDeck";
 import * as CastTake from "../core/CastTake";
 import { loader } from "../loaders/to.$id.broadcast.$channel.server";
 import type { Route } from "./+types/to.$id.broadcast.$channel";
@@ -267,6 +272,39 @@ function BroadcastDashboard() {
 		onSelect: (scene) =>
 			submitScene("SET_SCENE", { itemId: selected.id, scene }),
 	});
+	const pressTake = useTakePress({ state, clockOffsetMs });
+	const streamDeckKeys = CastStreamDeck.keys({ state, selected, now });
+	const streamDeckFaces = useStreamDeckFaces(streamDeckKeys);
+
+	const pressStreamDeckKey = (key: CastStreamDeck.Key) => {
+		if (key.isDisabled) return;
+
+		switch (key.type) {
+			case "scene":
+				if (key.scene !== selected.scene) {
+					submitScene("SET_SCENE", { itemId: selected.id, scene: key.scene });
+				}
+				return;
+			case "take":
+				if (canControl && pressTake()) submitScene("TAKE", takeFields(state));
+				return;
+			case "queueItem":
+				if (key.nextItemId === null) {
+					submitScene("ADD_TO_QUEUE");
+					// the item queued gets the id after the last one given
+					setSelectedItemId(state.lastItemId + 1);
+				} else {
+					setSelectedItemId(key.nextItemId);
+				}
+				return;
+			case "advance":
+				submitScene("SET_ADVANCE", {
+					itemId: key.itemId,
+					advance: key.nextAdvance,
+				});
+				return;
+		}
+	};
 
 	const rehearse = () =>
 		nextPreviewRef.current?.contentWindow?.postMessage(
@@ -282,6 +320,10 @@ function BroadcastDashboard() {
 
 	return (
 		<div className={clsx("stack lg", styles.dashboard)}>
+			<StreamDeckKeys
+				faces={streamDeckFaces}
+				onPress={(keyIndex) => pressStreamDeckKey(streamDeckKeys[keyIndex])}
+			/>
 			<ConnectionBanner connection={connection} isOutdated={isOutdated} />
 			<header className="stack sm">
 				<div className="stack horizontal sm items-center justify-between flex-wrap">
@@ -367,7 +409,7 @@ function BroadcastDashboard() {
 					<TakeButton
 						state={state}
 						canTake={take.canTake && canControl}
-						clockOffsetMs={clockOffsetMs}
+						onPress={pressTake}
 						className={styles.take}
 						formClassName={styles.takeForm}
 					/>
@@ -437,6 +479,7 @@ function BroadcastDashboard() {
 							state={state}
 							program={data.program}
 							statuses={clipSender.statuses}
+							streamDeckFaces={streamDeckFaces}
 						/>
 					</SendouTabPanel>
 					<SendouTabPanel id="music">
@@ -1787,11 +1830,13 @@ function Setup({
 	state,
 	program,
 	statuses,
+	streamDeckFaces,
 }: {
 	state: CastBroadcastState;
 	/** The user's OBS URL for the channel, `null` until generated. */
 	program: SerializeFrom<typeof loader>["program"];
 	statuses: ClipTransfer.ClipPeerStatus[];
+	streamDeckFaces: StreamDeck.KeyFace[];
 }) {
 	const { t } = useTranslation(["broadcast", "common"]);
 	const sourceCount = state.health.sources;
@@ -1951,6 +1996,12 @@ function Setup({
 							: t("broadcast:dashboard.health.noScanner")}
 					</SetupCheck>
 				</ul>
+			</section>
+			<section className="stack md">
+				<h2 className={styles.panelHeader}>{t("common:streamDeck.header")}</h2>
+				<StreamDeckSetup faces={streamDeckFaces}>
+					{t("broadcast:dashboard.streamDeck.explanation")}
+				</StreamDeckSetup>
 			</section>
 		</div>
 	);
