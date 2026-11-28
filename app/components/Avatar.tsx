@@ -18,6 +18,9 @@ const dimensions = {
 	lg: 125,
 } as const;
 
+/** The small copy is 80px, sharp up to about 2x pixel density at this size. */
+const SMALL_COPY_MAX_DISPLAY_PX = dimensions.sm;
+
 export function Avatar({
 	user,
 	url,
@@ -47,7 +50,7 @@ export function Avatar({
 	const identiconSource =
 		identiconInput ?? (user ? String(user.id) : "unknown");
 
-	const isLarge = size === "lg" || size === "xmd";
+	const isLarge = dimensions[size] > SMALL_COPY_MAX_DISPLAY_PX;
 
 	const userAvatarUrl = user?.avatar
 		? avatarUrl(user.avatar, isLarge ? "lg" : "sm")
