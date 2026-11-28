@@ -6,6 +6,7 @@ import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as LobbyActivity from "~/features/lobbies/core/LobbyActivity.server";
+import { FRIEND_UPCOMING_LOBBY_WINDOW_HOURS } from "~/features/lobbies/lobbies-constants";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import { runningTournamentWithMatch } from "~/features/tournament-bracket/core/tests/test-utils";
@@ -98,33 +99,74 @@ describe("friendActivityResolver", () => {
 	});
 });
 
-describe("friendActivityResolver isInJoinableLobby", () => {
+describe("friendActivityResolver lobbies", () => {
 	beforeEach(async () => {
 		await users.create(9);
+		await FriendshipFactory.create({
+			userOneId: viewerId(),
+			userTwoId: friendId(),
+		});
 		RunningTournaments.clear();
 		await refreshSendouQInstance();
 	});
 
-	test("a lobby with a free spot is joinable", async () => {
-		await friendInStartedLobby();
+	test("a lobby with a free spot shows with its player count", async () => {
+		await friendInStartedLobby(null, { signedUpUserIds: [outsiderId()] });
 
-		expect(await isFriendLobbyJoinable()).toBe(true);
+		const activity = await activityOfFriend();
+
+		expect(activity.type).toBe("LOBBY");
+		expect(activity.badge).toBe("2/8");
 	});
 
-	test("a full lobby is not joinable", async () => {
-		await friendInStartedLobby(null, {
-			signedUpUserIds: users.ids(9).slice(2),
-		});
+	test("a full lobby is not shown", async () => {
+		await friendInStartedLobby(null, { signedUpUserIds: fullRoomOthers() });
 
-		expect(await isFriendLobbyJoinable()).toBe(false);
+		expect((await activityOfFriend()).type).toBeNull();
 	});
 
-	test("a lobby the viewer is already in is not joinable", async () => {
+	test("a lobby the viewer is already in is not shown", async () => {
 		await friendInStartedLobby(null, { signedUpUserIds: [viewerId()] });
 
-		expect(await isFriendLobbyJoinable()).toBe(false);
+		expect((await activityOfFriend()).type).toBeNull();
+	});
+
+	test("a full lobby falls through to the next activity", async () => {
+		await friendInStartedLobby(null, { signedUpUserIds: fullRoomOthers() });
+		await friendInUpcomingLobby();
+
+		expect((await activityOfFriend()).type).toBe("LOBBY_UPCOMING");
+	});
+
+	test("a full upcoming lobby is not shown", async () => {
+		await friendInUpcomingLobby({ signedUpUserIds: fullRoomOthers() });
+
+		expect((await activityOfFriend()).type).toBeNull();
+	});
+
+	test("a full upcoming lobby doesn't hide a later one with a free spot", async () => {
+		await friendInUpcomingLobby({
+			startsInHours: 1,
+			signedUpUserIds: fullRoomOthers(),
+		});
+		const later = await friendInUpcomingLobby({ startsInHours: 3 });
+
+		expect((await activityOfFriend()).lobbyId).toBe(later.id);
+	});
+
+	test("an upcoming lobby starting after the window is not shown", async () => {
+		await friendInUpcomingLobby({
+			startsInHours: FRIEND_UPCOMING_LOBBY_WINDOW_HOURS + 1,
+		});
+
+		expect((await activityOfFriend()).type).toBeNull();
 	});
 });
+
+/** Everyone but the viewer and the friend, filling an 8 player room with the friend hosting */
+function fullRoomOthers() {
+	return users.ids(9).slice(2);
+}
 
 async function friendInStartedLobby(
 	visibility: { forAssociation: number } | null = null,
@@ -176,8 +218,4 @@ async function activityOfFriend({
 		teamMemberCount: null,
 		tournamentMinTeamSize: null,
 	});
-}
-
-async function isFriendLobbyJoinable() {
-	return (await activityOfFriend()).isInJoinableLobby;
 }

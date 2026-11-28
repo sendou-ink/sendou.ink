@@ -1,4 +1,4 @@
-import { subMinutes } from "date-fns";
+import { addHours, subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
@@ -13,6 +13,7 @@ import * as LobbySet from "./core/LobbySet";
 import "./core/LobbyProgression.server";
 import * as LobbyMatchRepository from "./LobbyMatchRepository.server";
 import * as LobbyRepository from "./LobbyRepository.server";
+import { FRIEND_UPCOMING_LOBBY_WINDOW_HOURS } from "./lobbies-constants";
 import { editArgs } from "./tests/fixtures";
 
 const users = UserFactory.pool();
@@ -547,22 +548,105 @@ describe("LobbyRepository.end", () => {
 
 describe("LobbyRepository.findAllUpcomingOfFriendsByUserId", () => {
 	beforeEach(async () => {
-		await users.create(3);
-	});
-
-	test("lists a friend's upcoming lobby the viewer isn't in", async () => {
+		await users.create(10);
 		await FriendshipFactory.create({
 			userOneId: Math.min(hostId(), memberId()),
 			userTwoId: Math.max(hostId(), memberId()),
 		});
+	});
+
+	test("lists a friend's upcoming lobby the viewer isn't in", async () => {
 		const lobby = await LobbyFactory.create({ hostUserId: hostId() });
 
-		const rows = await LobbyRepository.findAllUpcomingOfFriendsByUserId(
-			memberId(),
+		expect(await upcomingOfFriendsOfMember()).toEqual([[hostId(), lobby.id]]);
+	});
+
+	test("leaves out a lobby the viewer signed up for", async () => {
+		await LobbyFactory.create(
+			{ hostUserId: hostId() },
+			{ signedUpUserIds: [memberId()] },
 		);
 
-		expect(rows.map((row) => [row.friendId, row.lobbyId])).toEqual([
-			[hostId(), lobby.id],
-		]);
+		expect(await upcomingOfFriendsOfMember()).toEqual([]);
+	});
+
+	test("leaves out a lobby with no spot free, the waitlist not counting as players", async () => {
+		await LobbyFactory.create(
+			{ hostUserId: hostId() },
+			{ signedUpUserIds: users.ids(10).slice(2) },
+		);
+
+		expect(await upcomingOfFriendsOfMember()).toEqual([]);
+	});
+
+	test.each([
+		{
+			why: "lists one starting within the window",
+			startsInHours: FRIEND_UPCOMING_LOBBY_WINDOW_HOURS - 1,
+			isListed: true,
+		},
+		{
+			why: "leaves out one starting after the window",
+			startsInHours: FRIEND_UPCOMING_LOBBY_WINDOW_HOURS + 1,
+			isListed: false,
+		},
+	])("$why", async ({ startsInHours, isListed }) => {
+		await LobbyFactory.create({
+			hostUserId: hostId(),
+			startsAt: dateToDatabaseTimestamp(addHours(new Date(), startsInHours)),
+		});
+
+		expect(await upcomingOfFriendsOfMember()).toHaveLength(isListed ? 1 : 0);
+	});
+});
+
+async function upcomingOfFriendsOfMember() {
+	const rows = await LobbyRepository.findAllUpcomingOfFriendsByUserId(
+		memberId(),
+	);
+
+	return rows.map((row) => [row.friendId, row.lobbyId]);
+}
+
+describe("LobbyRepository.findAllVisible", () => {
+	beforeEach(async () => {
+		await users.create(10);
+	});
+
+	test("counts the players in the room, the waitlist left out", async () => {
+		const lobby = await LobbyFactory.create(
+			{ hostUserId: hostId() },
+			{ signedUpUserIds: [...users.ids(10).slice(3), memberId()] },
+		);
+
+		const [visible] = await LobbyRepository.findAllVisible({
+			userId: outsiderId(),
+			lobbyIds: [lobby.id],
+		});
+
+		expect(visible).toMatchObject({
+			playerCount: 8,
+			roomSize: 8,
+			hasOpenSlot: false,
+			isUserParticipant: false,
+		});
+	});
+
+	test("a lobby with a spot free has an open slot", async () => {
+		const lobby = await LobbyFactory.create(
+			{ hostUserId: hostId() },
+			{ signedUpUserIds: [memberId()] },
+		);
+
+		const [visible] = await LobbyRepository.findAllVisible({
+			userId: memberId(),
+			lobbyIds: [lobby.id],
+		});
+
+		expect(visible).toMatchObject({
+			playerCount: 2,
+			hasOpenSlot: true,
+			isUserParticipant: true,
+		});
 	});
 });

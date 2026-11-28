@@ -25,11 +25,6 @@ export interface FriendActivity {
 	stream: FriendActivityStream | null;
 }
 
-export interface ResolvedFriendActivity extends FriendActivity {
-	/** Present in a lobby with a free spot the viewer isn't in */
-	isInJoinableLobby: boolean;
-}
-
 interface FriendActivityStream {
 	url: string;
 	platform: StreamPlatform;
@@ -45,7 +40,7 @@ interface FriendActivityRow {
 
 /**
  * Fetches once per request what resolving the activity of the viewer's friends (and team members) needs and returns
- * the resolver of a single friend's row: their activity and whether the viewer could join them in their lobby.
+ * the resolver of a single friend's row.
  */
 export async function friendActivityResolver({
 	viewerId,
@@ -61,7 +56,7 @@ export async function friendActivityResolver({
 		friendIds,
 	});
 
-	return (row: FriendActivityRow): ResolvedFriendActivity => {
+	return (row: FriendActivityRow): FriendActivity => {
 		const activity = resolveFriendActivity({
 			friendId: row.id,
 			tournamentId: row.tournamentId,
@@ -76,12 +71,11 @@ export async function friendActivityResolver({
 		return {
 			...activity,
 			tournamentId: activity.tournamentId ?? row.tournamentId,
-			isInJoinableLobby: isJoinableFriendLobby({ activity, visibleLobbies }),
 		};
 	};
 }
 
-/** The soonest upcoming lobby each friend of the viewer signed up for that the viewer may see and join, keyed by friend id. */
+/** The soonest upcoming lobby each friend of the viewer signed up for that the viewer may see and join, keyed by friend id. See `LobbyRepository.findAllUpcomingOfFriendsByUserId` for which lobbies count. */
 async function resolveUpcomingLobbiesOfFriends(viewerId: number) {
 	const rows = await LobbyRepository.findAllUpcomingOfFriendsByUserId(viewerId);
 
@@ -121,21 +115,6 @@ type VisibleLobby = Awaited<
 	ReturnType<typeof LobbyRepository.findAllVisible>
 >[number];
 
-/** Whether the viewer could join the friend in the lobby they're present in: a spot is free and the viewer isn't in it already. */
-function isJoinableFriendLobby({
-	activity,
-	visibleLobbies,
-}: {
-	activity: FriendActivity;
-	visibleLobbies: ReadonlyMap<number, VisibleLobby>;
-}) {
-	if (activity.type !== "LOBBY" || activity.lobbyId === null) return false;
-
-	const lobby = visibleLobbies.get(activity.lobbyId);
-
-	return Boolean(lobby?.hasOpenSlot && !lobby.isUserParticipant);
-}
-
 /** Stream of each ongoing SendouQ match, keyed by match id. */
 async function resolveSendouQMatchStreams() {
 	const streams = await cachedStreams();
@@ -151,8 +130,8 @@ async function resolveSendouQMatchStreams() {
 }
 
 /**
- * What a friend is currently doing: an ongoing SendouQ or tournament match first, then being in a lobby, then
- * looking for members and last an upcoming lobby the viewer could join.
+ * What a friend is currently doing: an ongoing SendouQ or tournament match first, then being in a lobby the viewer
+ * could join them in, then looking for members and last an upcoming lobby the viewer could join.
  */
 function resolveFriendActivity({
 	friendId,
@@ -198,11 +177,18 @@ function resolveFriendActivity({
 	const tournamentActivity = resolveTournamentActivity(activity, friendId);
 	if (tournamentActivity) return tournamentActivity;
 
-	if (activity.lobby && visibleLobbies.has(activity.lobby.lobbyId)) {
+	const presentLobby = activity.lobby
+		? visibleLobbies.get(activity.lobby.lobbyId)
+		: undefined;
+	if (
+		activity.lobby &&
+		presentLobby?.hasOpenSlot &&
+		!presentLobby.isUserParticipant
+	) {
 		return {
 			type: "LOBBY",
 			subtitle: activity.lobby.lobbyName,
-			badge: null,
+			badge: `${presentLobby.playerCount}/${presentLobby.roomSize}`,
 			matchId: null,
 			tournamentId: null,
 			lobbyId: activity.lobby.lobbyId,

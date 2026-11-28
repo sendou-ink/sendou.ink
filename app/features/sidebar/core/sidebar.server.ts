@@ -25,7 +25,6 @@ import {
 import {
 	type FriendActivity,
 	friendActivityResolver,
-	type ResolvedFriendActivity,
 } from "~/features/friends/friends-utils.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
@@ -82,8 +81,6 @@ type SidebarFriend = {
 	matchId: number | null;
 	tournamentId: number | null;
 	lobbyId: number | null;
-	/** Present in a lobby with a free spot the viewer isn't in */
-	isInJoinableLobby: boolean;
 	stream: FriendActivity["stream"];
 };
 
@@ -444,7 +441,7 @@ function rowToSidebarFriend({
 	activity,
 }: {
 	row: FriendWithActivity;
-	activity: ResolvedFriendActivity;
+	activity: FriendActivity;
 }): SidebarFriend {
 	return {
 		id: row.id,
@@ -457,7 +454,6 @@ function rowToSidebarFriend({
 		matchId: activity.matchId,
 		tournamentId: activity.tournamentId,
 		lobbyId: activity.lobbyId,
-		isInJoinableLobby: activity.isInJoinableLobby,
 		stream: activity.stream,
 	};
 }

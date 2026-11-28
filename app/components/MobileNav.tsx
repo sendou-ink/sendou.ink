@@ -133,7 +133,7 @@ export function MobileNav({ sidebarData }: { sidebarData: SidebarData }) {
 
 	const hasFriendToJoin =
 		sidebarData?.friends.some(
-			(f) => f.activityType === "SENDOUQ" || f.isInJoinableLobby,
+			(f) => f.activityType === "SENDOUQ" || f.activityType === "LOBBY",
 		) ?? false;
 	const unseenFriendRequests = useUnseenFriendRequests(
 		sidebarData?.incomingFriendRequestIds ?? [],

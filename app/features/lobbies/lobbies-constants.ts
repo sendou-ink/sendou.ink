@@ -36,6 +36,9 @@ export const PLAYERS_PER_TEAM = 4;
 export const LOBBY_NAME_MAX_LENGTH = 50;
 export const LOBBY_DESCRIPTION_MAX_LENGTH = 500;
 
+/** How far ahead an upcoming lobby a friend signed up for is shown as one to join them in */
+export const FRIEND_UPCOMING_LOBBY_WINDOW_HOURS = 48;
+
 /** How long before the start check-in opens */
 export const CHECK_IN_LEAD_MINUTES = 10;
 

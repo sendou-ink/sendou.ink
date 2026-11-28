@@ -11,9 +11,9 @@ export type FriendActivityType =
 	| "TOURNAMENT_WAITING"
 	| "SENDOUQ"
 	| "TOURNAMENT_SUB"
-	/** Present in a lobby, i.e. checked in or playing */
+	/** Present in a lobby, i.e. checked in or playing, with a spot free and the viewer not in it */
 	| "LOBBY"
-	/** Signed up for an upcoming lobby the viewer could join too */
+	/** Signed up for a lobby starting soon that the viewer could join too */
 	| "LOBBY_UPCOMING";
 
 export type FriendActivityBadge = "MATCH" | "NEXT";

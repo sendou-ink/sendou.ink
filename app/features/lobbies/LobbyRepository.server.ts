@@ -21,6 +21,7 @@ import * as Leaderboard from "./core/Leaderboard";
 import * as LobbyMatchRepository from "./LobbyMatchRepository.server";
 import {
 	CHECK_IN_LEAD_MINUTES,
+	FRIEND_UPCOMING_LOBBY_WINDOW_HOURS,
 	type LobbyApplicationState,
 	type LobbyParticipantStatus,
 } from "./lobbies-constants";
@@ -234,7 +235,7 @@ export async function isLinkOnlyById(id: number) {
 	return Boolean(row);
 }
 
-/** Which of the lobbies the user may see, by visibility or as a participant, and whether a spot in them is free. */
+/** Which of the lobbies the user may see, by visibility or as a participant, how many players they have and whether a spot in them is free. */
 export async function findAllVisible({
 	userId,
 	lobbyIds,
@@ -250,12 +251,7 @@ export async function findAllVisible({
 		.select((eb) => [
 			"Lobby.id",
 			"Lobby.roomSize",
-			eb
-				.selectFrom("LobbyParticipant")
-				.select((innerEb) => innerEb.fn.countAll<number>().as("count"))
-				.whereRef("LobbyParticipant.lobbyId", "=", "Lobby.id")
-				.where("LobbyParticipant.status", "!=", "WAITLISTED")
-				.as("playerCount"),
+			playerCount(eb).as("playerCount"),
 			isParticipant(eb, userId).as("isUserParticipant"),
 		])
 		.where("Lobby.id", "in", lobbyIds)
@@ -269,9 +265,20 @@ export async function findAllVisible({
 
 	return rows.map((row) => ({
 		id: row.id,
+		playerCount: row.playerCount ?? 0,
+		roomSize: row.roomSize,
 		hasOpenSlot: (row.playerCount ?? 0) < row.roomSize,
 		isUserParticipant: Boolean(row.isUserParticipant),
 	}));
+}
+
+/** Participants holding a spot in the lobby's room, the waitlist left out. */
+function playerCount(eb: ExpressionBuilder<DB, "Lobby">) {
+	return eb
+		.selectFrom("LobbyParticipant as Player")
+		.select((innerEb) => innerEb.fn.countAll<number>().as("count"))
+		.whereRef("Player.lobbyId", "=", "Lobby.id")
+		.where("Player.status", "!=", "WAITLISTED");
 }
 
 function isParticipant(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
@@ -403,12 +410,7 @@ function listQuery({
 			mapsTournamentName(eb).as("mapsTournamentName"),
 			...commonUserSelect(eb, { prefix: "host" }),
 			eb.not(isPublicNow({ entity: "Lobby", now })).as("isPrivate"),
-			eb
-				.selectFrom("LobbyParticipant")
-				.select((innerEb) => innerEb.fn.countAll<number>().as("count"))
-				.whereRef("LobbyParticipant.lobbyId", "=", "Lobby.id")
-				.where("LobbyParticipant.status", "!=", "WAITLISTED")
-				.as("playerCount"),
+			playerCount(eb).as("playerCount"),
 			viewerId === null
 				? sql<LobbyParticipantStatus | null>`null`.as("viewerStatus")
 				: eb
@@ -649,8 +651,8 @@ export function findAllUnconfirmedReadyCheckUsers() {
 }
 
 /**
- * Upcoming lobbies the viewer's friends signed up for that the viewer may see and hasn't signed up for, as
- * invitations to join. One row per friend per lobby.
+ * Upcoming lobbies the viewer's friends signed up for, starting within `FRIEND_UPCOMING_LOBBY_WINDOW_HOURS` with a
+ * spot free, that the viewer may see and hasn't signed up for, as invitations to join. One row per friend per lobby.
  */
 export function findAllUpcomingOfFriendsByUserId(viewerId: number) {
 	const now = databaseTimestampNow();
@@ -678,13 +680,7 @@ export function findAllUpcomingOfFriendsByUserId(viewerId: number) {
 			"Lobby.name as lobbyName",
 			"Lobby.startsAt",
 			"Lobby.roomSize",
-			(eb) =>
-				eb
-					.selectFrom("LobbyParticipant as Spot")
-					.select((innerEb) => innerEb.fn.countAll<number>().as("count"))
-					.whereRef("Spot.lobbyId", "=", "Lobby.id")
-					.where("Spot.status", "!=", "WAITLISTED")
-					.as("participantCount"),
+			(eb) => playerCount(eb).as("participantCount"),
 		])
 		.where((eb) =>
 			eb.or([
@@ -694,6 +690,12 @@ export function findAllUpcomingOfFriendsByUserId(viewerId: number) {
 		)
 		.where("Lobby.endedAt", "is", null)
 		.where("Lobby.startsAt", ">", now)
+		.where(
+			"Lobby.startsAt",
+			"<=",
+			now + FRIEND_UPCOMING_LOBBY_WINDOW_HOURS * 60 * 60,
+		)
+		.where((eb) => eb(playerCount(eb), "<", eb.ref("Lobby.roomSize")))
 		.where(visibleTo({ entity: "Lobby", viewerId, now }))
 		.where((eb) =>
 			eb.not(
