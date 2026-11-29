@@ -15,7 +15,6 @@ import {
 	everyHourAt00,
 	everyHourAt30,
 	everyTwoMinutes,
-	weekly,
 } from "~/routines/list.server";
 import { assertUnreachable } from "~/utils/types";
 import { RESEEDABLE_DATABASE_FILE } from "../dev-tools-constants";
@@ -27,7 +26,6 @@ const ROUTINE_SCHEDULES = [
 	{ schedule: "Hourly at :00", routines: everyHourAt00 },
 	{ schedule: "Hourly at :30", routines: everyHourAt30 },
 	{ schedule: "Daily", routines: daily },
-	{ schedule: "Weekly", routines: weekly },
 ];
 
 export type DevServerLoaderData = ReturnType<typeof loader>;

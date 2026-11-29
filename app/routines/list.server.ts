@@ -32,7 +32,6 @@ import { SyncLiveStreamsRoutine } from "./syncLiveStreams";
 import { SyncSplatoonRotationsRoutine } from "./syncSplatoonRotations";
 import { SyncTournamentVodsRoutine } from "./syncTournamentVods";
 import { UpdatePatreonDataRoutine } from "./updatePatreonData";
-import { VacuumDatabaseRoutine } from "./vacuumDatabase";
 
 /** hourly at XX:00 */
 export const everyHourAt00 = [
@@ -74,8 +73,6 @@ export const daily = [
 	OptimizeDatabaseRoutine,
 	SyncDiscordLinkedRolesRoutine,
 ];
-
-export const weekly = [VacuumDatabaseRoutine];
 
 export const everyTwoMinutes = [
 	SyncLiveStreamsRoutine,

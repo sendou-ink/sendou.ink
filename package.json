@@ -13,7 +13,7 @@
 		"dev:docs": "astro dev --root docs/site",
 		"dev:tools": "node --env-file-if-exists=.env scripts/dev-tools.ts",
 		"dev:sandbox": "cross-env DB_PATH=db-sandbox.sqlite3 VITE_PROD_MODE=true react-router dev --host",
-		"start": "pnpm run migrate up && NODE_ENV=production react-router-serve ./build/server/index.js",
+		"start": "pnpm run migrate up && node scripts/vacuum-db.ts && NODE_ENV=production react-router-serve ./build/server/index.js",
 		"migrate": "node scripts/migrate.ts",
 		"migrate:new": "node scripts/create-migration.ts",
 		"migrate:sandbox": "cross-env DB_PATH=db-sandbox.sqlite3 pnpm run migrate up",
