@@ -436,7 +436,7 @@
 	display: grid;
 	grid-template: "avatar name" "avatar weapons" / auto minmax(0, 1fr);
 	align-content: center;
-	gap: 6px 24px;
+	gap: 13px 24px;
 	padding-inline: 58px;
 	border: 0;
 

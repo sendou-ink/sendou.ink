@@ -180,6 +180,13 @@
 	white-space: nowrap;
 }
 
+.playerReading {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	line-height: 1.2;
+}
+
 .abilities {
 	display: flex;
 	flex-shrink: 0;

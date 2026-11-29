@@ -188,7 +188,7 @@ export const BROADCAST_SCENE_GROUPS = [
 /**
  * Stable `data-part` hooks of each design for custom CSS, e.g. `[data-scene="game"] [data-part="team-name"]`.
  * `hold` is the design of {@link BROADCAST_HOLD_SCENES}, `matchup` the featured match line some scenes show,
- * `ticker` the other matches' scores along the bottom of the game and hold scenes, `now-playing` the producer's music
+ * `player-reading` the romanized reading above a player's name written in Japanese kana, `ticker` the other matches' scores along the bottom of the game and hold scenes, `now-playing` the producer's music
  * (`[data-source="track"]`) or their text in its place (`[data-source="text"]`) on the hold and casters scenes, `cameras` what the casters scene's frames show from under every scene (a caster's VDO.ninja camera, or their avatar as `caster-audio` with `[data-speaking]` while they speak) and `stinger` the transition over every scene. Every scene has a `backdrop` except game and replays, maps' with a `backdrop-video` of the next map under a `backdrop-vignette` darkening its edges.
  * Renaming one breaks users' themes.
  */
@@ -218,6 +218,7 @@ export const BROADCAST_SCENE_PARTS = {
 		"roster",
 		"player",
 		"player-name",
+		"player-reading",
 	],
 	rosters: [
 		"header",
@@ -237,6 +238,7 @@ export const BROADCAST_SCENE_PARTS = {
 		"player",
 		"player-avatar",
 		"player-name",
+		"player-reading",
 		"player-weapons",
 	],
 	maps: [
@@ -272,6 +274,7 @@ export const BROADCAST_SCENE_PARTS = {
 		"player",
 		"player-weapon",
 		"player-name",
+		"player-reading",
 		"player-abilities",
 		"objective",
 		"control",
@@ -325,6 +328,7 @@ export const BROADCAST_SCENE_PARTS = {
 		"player",
 		"player-avatar",
 		"player-name",
+		"player-reading",
 		"player-weapons",
 		"mode-record",
 		"map-pool",

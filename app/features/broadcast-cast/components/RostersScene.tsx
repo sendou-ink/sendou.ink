@@ -17,6 +17,7 @@ import { SetLength } from "~/features/broadcast/components/SetLength";
 import { TeamLogo } from "~/features/broadcast/components/TeamLogo";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 import { scenePart } from "../broadcast-cast-utils";
+import { PlayerReading } from "./PlayerReading";
 import layout from "./RostersScene.layout.module.css";
 import look from "./RostersScene.module.css";
 import { SceneBackdrop } from "./SceneBackdrop";
@@ -157,6 +158,11 @@ function Player({
 				<div className={styles.avatar} {...part("player-avatar")} />
 			)}
 			<span className={styles.playerName} {...part("player-name")}>
+				<PlayerReading
+					name={player.name}
+					className={styles.playerReading}
+					{...part("player-reading")}
+				/>
 				{player.name}
 			</span>
 			<span className={styles.weapons} {...part("player-weapons")}>

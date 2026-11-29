@@ -188,3 +188,8 @@
 	font-weight: var(--bc-weight-semibold);
 	line-height: 1.4;
 }
+
+.playerReading {
+	color: var(--bc-text-muted);
+	font-size: 0.75em;
+}

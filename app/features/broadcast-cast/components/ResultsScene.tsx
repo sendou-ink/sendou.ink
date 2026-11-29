@@ -33,6 +33,7 @@ import {
 } from "../broadcast-cast-utils";
 import * as GameResult from "../core/GameResult";
 import { HoldScene } from "./HoldScene";
+import { PlayerReading } from "./PlayerReading";
 import layout from "./ResultsScene.layout.module.css";
 import look from "./ResultsScene.module.css";
 import { SceneBackdrop } from "./SceneBackdrop";
@@ -273,6 +274,13 @@ function ResultTeam({
 							) : null}
 						</span>
 						<span className={styles.playerName} {...part("player-name")}>
+							{player.name ? (
+								<PlayerReading
+									name={player.name}
+									className={styles.playerReading}
+									{...part("player-reading")}
+								/>
+							) : null}
 							{player.name}
 						</span>
 						{player.abilities.length > 0 ? (

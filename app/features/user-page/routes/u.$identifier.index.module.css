@@ -21,6 +21,13 @@
 	gap: var(--s-2);
 }
 
+.reading {
+	font-size: var(--font-xs);
+	color: var(--color-text-high);
+	overflow-wrap: anywhere;
+	text-align: center;
+}
+
 .username {
 	font-size: var(--font-xl);
 	font-weight: var(--weight-bold);
@@ -104,7 +111,8 @@
 		align-items: flex-start;
 	}
 
-	.username {
+	.username,
+	.reading {
 		text-align: start;
 	}
 

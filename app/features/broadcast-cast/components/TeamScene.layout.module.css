@@ -154,6 +154,7 @@
 }
 
 .playerName {
+	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -167,6 +168,17 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+/* in the gap above the name, so the card's height stays the same */
+.playerReading {
+	position: absolute;
+	/* into the top of the name's line box, clear of the avatar */
+	bottom: calc(100% - 5px);
+	left: 50%;
+	transform: translateX(-50%);
+	white-space: nowrap;
+	line-height: 1;
 }
 
 .weapons {

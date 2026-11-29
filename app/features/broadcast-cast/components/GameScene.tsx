@@ -20,6 +20,7 @@ import type { CastBroadcastState } from "../broadcast-cast-types";
 import { pronounsLabel, scenePart } from "../broadcast-cast-utils";
 import layout from "./GameScene.layout.module.css";
 import look from "./GameScene.module.css";
+import { PlayerReading } from "./PlayerReading";
 import { Ticker } from "./Ticker";
 
 const styles = combineStyles(look, layout);
@@ -201,6 +202,11 @@ function TeamPanel({ side }: { side: MatchSide }) {
 							{...part("player")}
 						>
 							<span {...part("player-name")}>{player.name}</span>
+							<PlayerReading
+								name={player.name}
+								className={styles.playerReading}
+								{...part("player-reading")}
+							/>
 						</li>
 					))}
 				</ul>

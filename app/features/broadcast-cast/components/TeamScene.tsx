@@ -20,6 +20,7 @@ import type {
 } from "../broadcast-cast-types";
 import { scenePart } from "../broadcast-cast-utils";
 import { HoldScene } from "./HoldScene";
+import { PlayerReading } from "./PlayerReading";
 import { SceneBackdrop } from "./SceneBackdrop";
 import layout from "./TeamScene.layout.module.css";
 import look from "./TeamScene.module.css";
@@ -187,6 +188,11 @@ function Player({
 				<div className={styles.avatar} {...part("player-avatar")} />
 			)}
 			<span className={styles.playerName} {...part("player-name")}>
+				<PlayerReading
+					name={player.name}
+					className={styles.playerReading}
+					{...part("player-reading")}
+				/>
 				{player.country ? <Flag countryCode={player.country} tiny /> : null}
 				<span ref={nameRef} className={styles.playerNameText}>
 					{player.name}

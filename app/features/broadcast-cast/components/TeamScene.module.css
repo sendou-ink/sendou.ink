@@ -107,6 +107,12 @@
 	font-weight: var(--bc-weight-bold);
 }
 
+.playerReading {
+	color: var(--bc-text-muted);
+	font-size: calc(var(--team-scene-player-name-size) * 0.55);
+	font-weight: var(--bc-weight-semibold);
+}
+
 .weapons {
 	border-radius: var(--bc-radius-small);
 	background: var(--bc-surface-high);

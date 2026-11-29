@@ -139,6 +139,12 @@
 	line-height: 1.15;
 }
 
+.playerReading {
+	color: var(--bc-text-muted);
+	font-size: 0.6em;
+	font-weight: var(--bc-weight-semibold);
+}
+
 .objective {
 	border: var(--bc-border-width) solid var(--bc-border);
 	border-radius: var(--bc-radius);

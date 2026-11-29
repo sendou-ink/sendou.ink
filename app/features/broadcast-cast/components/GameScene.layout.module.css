@@ -344,3 +344,7 @@
 		--bc-enter-x: calc(var(--bc-enter-distance) * 0.5);
 	}
 }
+
+.playerReading {
+	margin-inline-start: 0.4em;
+}

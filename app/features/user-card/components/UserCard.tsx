@@ -35,6 +35,7 @@ import { userCardEditPage } from "~/features/user-card/user-card-urls";
 import { MutualFriends } from "~/features/user-page/components/MutualFriends";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
+import { useRomanizedName } from "~/hooks/useRomanizedName";
 import type { BrandId } from "~/modules/in-game-lists/types";
 import { assertUnreachable } from "~/utils/types";
 import {
@@ -309,6 +310,8 @@ function CardContent({
 		(a, b) => STAT_ORDER[a.type] - STAT_ORDER[b.type],
 	);
 
+	const romanizedUsername = useRomanizedName(data.username);
+
 	const editPageUrl = userCardEditPage({
 		returnTo: `${location.pathname}${location.search}`,
 	});
@@ -387,7 +390,9 @@ function CardContent({
 					<Avatar user={data} size="md" className={styles.avatar} />
 				</NoteAvatar>
 				<div className={styles.nameGroup}>
-					<h2 className={clsx(styles.username, "truncate")}>{data.username}</h2>
+					<h2 className={clsx(styles.username, "truncate")}>
+						{romanizedUsername ?? data.username}
+					</h2>
 					{data.customUrl ? (
 						<div className={clsx(styles.subtitle, "truncate")}>
 							{data.customUrl}

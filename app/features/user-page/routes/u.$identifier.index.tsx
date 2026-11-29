@@ -6,6 +6,7 @@ import { LinkButton } from "~/components/elements/Button";
 import { Flag } from "~/components/Flag";
 import { useUser } from "~/features/auth/core/user";
 import { UserCard } from "~/features/user-card/components/UserCard";
+import { useRomanizedName } from "~/hooks/useRomanizedName";
 import { countryCodeToTranslatedName } from "~/utils/i18n";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { MutualFriends } from "../components/MutualFriends";
@@ -45,6 +46,7 @@ export default function UserInfoPage() {
 	const sideWidgets = data.widgets.filter((w) => w.slot === "side");
 
 	const isOwnPage = layoutData.user.id === user?.id;
+	const romanizedUsername = useRomanizedName(layoutData.user.username);
 
 	return (
 		<div className={styles.container}>
@@ -55,6 +57,9 @@ export default function UserInfoPage() {
 					</UserCard>
 					<div className={styles.userInfo}>
 						<div className={styles.nameGroup}>
+							{romanizedUsername ? (
+								<div className={styles.reading}>{romanizedUsername}</div>
+							) : null}
 							<h1 className={styles.username}>
 								<UserCard userId={layoutData.user.id}>
 									{layoutData.user.username}
