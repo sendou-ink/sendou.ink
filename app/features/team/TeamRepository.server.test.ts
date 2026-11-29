@@ -78,6 +78,54 @@ describe("findResultsById", () => {
 		expect(results[0].subs).toHaveLength(0);
 	});
 
+	test("participant who was on the roster at the result's time, then left, rejoined and left again is not a sub", async () => {
+		const { team, tournament, formerMember } = await seedTeamResult({
+			div: null,
+		});
+
+		const { startsAt } = await db
+			.selectFrom("CalendarEventDate")
+			.select("startsAt")
+			.where("eventId", "=", tournament.eventId)
+			.executeTakeFirstOrThrow();
+
+		const setMembershipSpan = (createdAt: number, leftAt: number) =>
+			// biome-ignore lint/plugin: membership spans around a past event start only arise with the passage of time; `backdate` can't address AllTeamMember as it has no id column
+			db
+				.updateTable("AllTeamMember")
+				.set({ createdAt, leftAt })
+				.where("teamId", "=", team.id)
+				.where("userId", "=", formerMember.id)
+				.execute();
+
+		await TeamRepository.handleMemberLeaving({
+			userId: formerMember.id,
+			teamId: team.id,
+		});
+		await setMembershipSpan(startsAt - 1000, startsAt + 1000);
+
+		await actAs(formerMember.id, () =>
+			TeamRepository.insertOwnMembership({
+				teamId: team.id,
+				maxTeamsAllowed: TEAM.MAX_TEAM_COUNT_NON_PATRON,
+			}),
+		);
+		await TeamRepository.handleMemberLeaving({
+			userId: formerMember.id,
+			teamId: team.id,
+		});
+		const secondStintJoinedAt = Math.max(
+			databaseTimestampNow(),
+			startsAt + 2000,
+		);
+		await setMembershipSpan(secondStintJoinedAt, secondStintJoinedAt + 1000);
+
+		const results = await TeamRepository.findResultsById(team.id);
+
+		expect(results).toHaveLength(1);
+		expect(results[0].subs).toHaveLength(0);
+	});
+
 	test("returns the division the team placed in", async () => {
 		const { team } = await seedTeamResult({ div: "D2" });
 

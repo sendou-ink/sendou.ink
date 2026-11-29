@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import { actAs } from "~/db/seed/core/actAs";
 import * as ApiTokenFactory from "~/db/seed/factories/ApiTokenFactory";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
@@ -6,6 +7,7 @@ import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactor
 import * as PlusVoteFactory from "~/db/seed/factories/PlusVoteFactory";
 import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
+import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as TournamentStreamerFactory from "~/db/seed/factories/TournamentStreamerFactory";
@@ -21,6 +23,8 @@ import {
 	PLUS_UPVOTE,
 } from "~/features/plus-voting/plus-voting-constants";
 import { pinClockInsideSeason } from "~/features/sendouq/tests/season-clock";
+import * as TeamRepository from "~/features/team/TeamRepository.server";
+import { TEAM } from "~/features/team/team-constants";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import * as AdminRepository from "./AdminRepository.server";
@@ -76,6 +80,36 @@ describe("migrate", () => {
 			{ approverUserIds: args.approverUserIds },
 		);
 	};
+
+	test("moves the new account's earlier team memberships to the remaining user", async () => {
+		const owner = await UserFactory.create();
+		const team = await TeamFactory.create({
+			memberUserIds: [owner.id, newUserId],
+		});
+		await TeamRepository.handleMemberLeaving({
+			userId: newUserId,
+			teamId: team.id,
+		});
+		await actAs(newUserId, () =>
+			TeamRepository.insertOwnMembership({
+				teamId: team.id,
+				maxTeamsAllowed: TEAM.MAX_TEAM_COUNT_NON_PATRON,
+			}),
+		);
+		await TeamRepository.handleMemberLeaving({
+			userId: newUserId,
+			teamId: team.id,
+		});
+
+		expect(await AdminRepository.migrate({ newUserId, oldUserId })).toBe(null);
+
+		const stints = await db
+			.selectFrom("TeamMemberStint")
+			.select("userId")
+			.where("teamId", "=", team.id)
+			.execute();
+		expect(stints).toEqual([{ userId: oldUserId }]);
+	});
 
 	test("re-points trophy data to the remaining user", async () => {
 		const trophy = await TrophyFactory.create({

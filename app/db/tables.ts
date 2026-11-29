@@ -154,6 +154,15 @@ interface TeamMember {
 	isMainTeam: Generated<DBBoolean>;
 }
 
+/** An earlier membership of a user who left the team and later rejoined it, archived when they rejoin. Their latest membership is the `AllTeamMember` row. */
+interface TeamMemberStint {
+	id: GeneratedAlways<number>;
+	teamId: number;
+	userId: number;
+	joinedAt: number;
+	leftAt: number;
+}
+
 interface Art {
 	authorId: number;
 	createdAt: Generated<number>;
@@ -1887,6 +1896,7 @@ export interface DB {
 	TeamMember: TeamMember;
 	/** VIEW over `AllTeamMember`, same as `TeamMember` but also includes rows where this is the member's secondary (i.e. non-main) team. Insert/update via `AllTeamMember`. */
 	TeamMemberWithSecondary: TeamMember;
+	TeamMemberStint: TeamMemberStint;
 	Tournament: Tournament;
 	TournamentDivisionTier: TournamentDivisionTier;
 	TournamentStaff: TournamentStaff;

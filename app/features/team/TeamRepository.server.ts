@@ -380,6 +380,16 @@ function allMembersById(teamId: number) {
 			"AllTeamMember.createdAt",
 		])
 		.where("AllTeamMember.teamId", "=", teamId)
+		.unionAll((eb) =>
+			eb
+				.selectFrom("TeamMemberStint")
+				.select([
+					"TeamMemberStint.userId",
+					"TeamMemberStint.leftAt",
+					"TeamMemberStint.joinedAt as createdAt",
+				])
+				.where("TeamMemberStint.teamId", "=", teamId),
+		)
 		.execute();
 }
 
@@ -637,6 +647,24 @@ export function insertOwnMembership({
 			.where("leftAt", "is", null)
 			.executeTakeFirst();
 		const order = (maxOrder?.maxOrder ?? -1) + 1;
+
+		await trx
+			.insertInto("TeamMemberStint")
+			.columns(["teamId", "userId", "joinedAt", "leftAt"])
+			.expression((eb) =>
+				eb
+					.selectFrom("AllTeamMember")
+					.select([
+						"AllTeamMember.teamId",
+						"AllTeamMember.userId",
+						"AllTeamMember.createdAt",
+						"AllTeamMember.leftAt",
+					])
+					.where("AllTeamMember.teamId", "=", teamId)
+					.where("AllTeamMember.userId", "=", userId)
+					.where("AllTeamMember.leftAt", "is not", null),
+			)
+			.execute();
 
 		await trx
 			.insertInto("AllTeamMember")

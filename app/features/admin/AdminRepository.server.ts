@@ -170,6 +170,11 @@ async function mergeAccountRows(
 		.where("userId", "=", args.newUserId)
 		.set({ userId: args.oldUserId })
 		.execute();
+	await trx
+		.updateTable("TeamMemberStint")
+		.where("userId", "=", args.newUserId)
+		.set({ userId: args.oldUserId })
+		.execute();
 
 	// if both accounts own the same trophy, drop the migrated account's duplicate rows
 	await trx
