@@ -117,7 +117,10 @@ export interface VoiceClient {
 	start: () => () => void;
 	loadRoom: (roomId: number) => Promise<void>;
 	join: (roomId: number) => Promise<void>;
-	/** Moves a call in one of `roomIds` to `targetRoomId`, e.g. when the user's team changes. Starts no call. */
+	/**
+	 * Moves a call in one of `roomIds` to `targetRoomId`, e.g. when the user's team changes, and so does a later rejoin
+	 * after a reload. Starts no call.
+	 */
 	follow: (args: { roomIds: number[]; targetRoomId: number }) => Promise<void>;
 	/** Rejoins the call the previous page of this tab was in, or offers to when it was lost long ago. */
 	rejoinAfterReload: () => Promise<void>;
@@ -165,6 +168,7 @@ export function createVoiceClient(deps: VoiceClientDeps): VoiceClient {
 	let isPageHidden = false;
 	let joinAttempt = 0;
 	let latestJoinRequest: Promise<unknown> = Promise.resolve();
+	let latestFollow: { roomIds: number[]; targetRoomId: number } | null = null;
 	let reconnection: {
 		lostAt: number;
 		retries: number;
@@ -361,6 +365,23 @@ export function createVoiceClient(deps: VoiceClientDeps): VoiceClient {
 		return isJoinResult(result) ? result : null;
 	};
 
+	const followedRoomId = (roomId: number) =>
+		latestFollow?.roomIds.includes(roomId) ? latestFollow.targetRoomId : roomId;
+
+	const offerRejoin = async (roomId: number): Promise<void> => {
+		const room = await deps.fetchRoom(roomId);
+		// the page's own follow can arrive while the room loads
+		if (followedRoomId(roomId) !== roomId) {
+			return offerRejoin(followedRoomId(roomId));
+		}
+		if (!room?.available || !room.canJoin || snapshot.call) return;
+
+		setRoom(roomId, room);
+		update({
+			call: { ...newCall(roomId, snapshot.inputMode), status: "DISCONNECTED" },
+		});
+	};
+
 	const leaveLostSessions = (roomId: number) => {
 		if (!reconnection) return;
 
@@ -456,6 +477,7 @@ export function createVoiceClient(deps: VoiceClientDeps): VoiceClient {
 		loadRoom: (roomId) => loadRoom(roomId),
 		join: (roomId) => join(roomId),
 		follow: async ({ roomIds, targetRoomId }) => {
+			latestFollow = { roomIds, targetRoomId };
 			const call = snapshot.call;
 			if (!call || call.roomId === targetRoomId) return;
 			if (!roomIds.includes(call.roomId)) return;
@@ -476,20 +498,12 @@ export function createVoiceClient(deps: VoiceClientDeps): VoiceClient {
 					? deps.isPageReload() && elapsedMs < REJOIN_AFTER_RELOAD_WINDOW_MS
 					: elapsedMs < REJOIN_AFTER_BACKGROUND_DROP_WINDOW_MS;
 			if (isAutomatic) {
-				await join(remembered.roomId, { isAutomatic: true });
+				await join(followedRoomId(remembered.roomId), { isAutomatic: true });
 				return;
 			}
 			if (remembered.kind === "CLOSED") return;
 
-			const room = await deps.fetchRoom(remembered.roomId);
-			if (!room?.available || !room.canJoin || snapshot.call) return;
-			setRoom(remembered.roomId, room);
-			update({
-				call: {
-					...newCall(remembered.roomId, snapshot.inputMode),
-					status: "DISCONNECTED",
-				},
-			});
+			await offerRejoin(followedRoomId(remembered.roomId));
 		},
 		leave,
 		leaveOnPageClose: () => {

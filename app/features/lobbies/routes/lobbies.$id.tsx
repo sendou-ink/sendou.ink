@@ -56,7 +56,14 @@ export default function LobbyPage() {
 	const isEnded = data.lobby.endedAt !== null;
 
 	useTopicRevalidation(lobbyChannel(data.lobby.id), !isEnded);
-	useVoiceFollow(data.teamChatRoomId);
+	useVoiceFollow({
+		roomIds: data.sets.flatMap((set) =>
+			[set.alphaChatRoomId, set.bravoChatRoomId].filter(
+				(roomId) => roomId !== null,
+			),
+		),
+		targetRoomId: data.teamChatRoomId,
+	});
 	useRevalidateOnStatusChange();
 
 	return (

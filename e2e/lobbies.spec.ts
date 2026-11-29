@@ -33,6 +33,7 @@ import { voiceRoomUserIds } from "./helpers/voice";
 import { ChatSidebar } from "./pages/layout/chat-sidebar";
 import { ErrorPage } from "./pages/layout/error-page";
 import { NotificationPopover } from "./pages/layout/notification-popover";
+import { SideNav } from "./pages/layout/side-nav";
 import { VoicePanel } from "./pages/layout/voice-panel";
 import { LobbiesPage } from "./pages/lobbies/lobbies-page";
 import { LobbyPage } from "./pages/lobbies/lobby-page";
@@ -2194,6 +2195,66 @@ test.describe("Lobbies", () => {
 					await expect(callerVoice.locators.callSection).toContainText(
 						TEAM_VOICE_TITLE,
 					);
+				});
+			} finally {
+				await callerSession.close();
+			}
+		});
+
+		test("a call in the team's chat moves to the next set's team when the player comes back to the lobby", async ({
+			page,
+			factories,
+			browser,
+			workerBaseURL,
+		}) => {
+			const { lobby, alphaPlayers, bravoPlayers } = await startedLobby(
+				page,
+				factories,
+			);
+			const caller = alphaPlayers[1];
+			const callerSession = await openSecondUser(
+				browser,
+				workerBaseURL,
+				caller.id,
+			);
+			try {
+				const callerPage = callerSession.page;
+				let firstTeamRoomId = 0;
+
+				await test.step("A player joins their team chat's call and browses away from the lobby", async () => {
+					await new LobbyPage(callerPage).goto(lobby.id);
+					firstTeamRoomId = await teamChatRoomId(callerPage);
+					await new VoicePanel(callerPage).joinVoice(TEAM_VOICE_TITLE);
+					await expect
+						.poll(() => voiceRoomUserIds(callerPage, firstTeamRoomId))
+						.toEqual([caller.id]);
+
+					await new SideNav(callerPage).goHome();
+					await expect(callerPage).toHaveURL("/");
+				});
+
+				await playSet(page, {
+					lobbyId: lobby.id,
+					alphaPlayer: alphaPlayers[0],
+					bravoPlayer: bravoPlayers[0],
+				});
+
+				await test.step("Coming back moves their call to the new team's chat", async () => {
+					await callerPage.goBack();
+					// the router keeps the previous page's data until the lobby's loader is done
+					await expect
+						.poll(async () => {
+							const roomIds = await lobbyChatRoomIds(callerPage).catch(
+								() => null,
+							);
+							return roomIds?.teamRoomId ?? 0;
+						})
+						.toBeGreaterThan(firstTeamRoomId);
+					const nextTeamRoomId = await teamChatRoomId(callerPage);
+
+					await expect
+						.poll(() => voiceRoomUserIds(callerPage, nextTeamRoomId))
+						.toEqual([caller.id]);
 				});
 			} finally {
 				await callerSession.close();

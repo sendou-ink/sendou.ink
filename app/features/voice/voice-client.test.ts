@@ -508,6 +508,47 @@ describe("createVoiceClient", () => {
 		expect(joinRequestCount(deps.postRoomAction)).toBe(0);
 	});
 
+	test("a reload rejoins the room its remembered call was followed to", async () => {
+		const { client, deps } = setup();
+		deps.takeRememberedCall.mockReturnValue({
+			roomId: ROOM_ID,
+			at: 0,
+			kind: "CLOSED",
+		});
+		await client.follow({ roomIds: [ROOM_ID], targetRoomId: OTHER_ROOM_ID });
+
+		await client.rejoinAfterReload();
+
+		expect(client.getSnapshot().call?.roomId).toBe(OTHER_ROOM_ID);
+		expect(deps.postRoomAction).not.toHaveBeenCalledWith(
+			ROOM_ID,
+			expect.objectContaining({ _action: "JOIN" }),
+		);
+	});
+
+	test("a follow arriving while an offered rejoin loads offers the followed room", async () => {
+		const { client, deps } = setup();
+		deps.fetchRoom
+			.mockResolvedValueOnce(roomState({ canJoin: false }))
+			.mockResolvedValueOnce(roomState());
+		deps.takeRememberedCall.mockReturnValue({
+			roomId: ROOM_ID,
+			at: 0,
+			kind: "HIDDEN",
+		});
+		deps.now.mockReturnValue(60 * MINUTE_MS);
+
+		const rejoining = client.rejoinAfterReload();
+		await client.follow({ roomIds: [ROOM_ID], targetRoomId: OTHER_ROOM_ID });
+		await rejoining;
+
+		expect(client.getSnapshot().call).toMatchObject({
+			roomId: OTHER_ROOM_ID,
+			status: "DISCONNECTED",
+		});
+		expect(joinRequestCount(deps.postRoomAction)).toBe(0);
+	});
+
 	test("leaving reports the leave even when the call object never finishes leaving", async () => {
 		const { client, deps } = setup();
 		await client.join(ROOM_ID);

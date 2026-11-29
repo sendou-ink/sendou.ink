@@ -58,19 +58,26 @@ export function useVoiceRooms(
 }
 
 /**
- * Moves the user's call along when `targetRoomId` changes from one room to another, like their team's chat
- * from one set of a lobby to the next. Only a call in the previous target moves, and `null` (e.g. between
- * sets) leaves the call where it is, so joining a room or switching to another stays the user's choice.
+ * Moves the user's call into `targetRoomId`, like their team's chat in the current set of a lobby, when it is in one
+ * of `roomIds`, like their team chats of the earlier sets. A call in any other room stays put and `null` (e.g. between
+ * sets) moves nothing, so joining a room or switching to another stays the user's choice.
  */
-export function useVoiceFollow(targetRoomId: number | null) {
-	const [followedRoomId, setFollowedRoomId] = React.useState(targetRoomId);
+export function useVoiceFollow({
+	roomIds,
+	targetRoomId,
+}: {
+	roomIds: number[];
+	targetRoomId: number | null;
+}) {
+	const roomIdsKey = roomIds.join(",");
 
 	// syncs the external call with the room the loader says the user belongs in
 	React.useEffect(() => {
-		if (targetRoomId === null || targetRoomId === followedRoomId) return;
-		setFollowedRoomId(targetRoomId);
-		if (followedRoomId === null) return;
+		if (targetRoomId === null || !roomIdsKey) return;
 
-		void voiceClient.follow({ roomIds: [followedRoomId], targetRoomId });
-	}, [targetRoomId, followedRoomId]);
+		void voiceClient.follow({
+			roomIds: roomIdsKey.split(",").map(Number),
+			targetRoomId,
+		});
+	}, [roomIdsKey, targetRoomId]);
 }
