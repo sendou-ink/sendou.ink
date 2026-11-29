@@ -14,6 +14,7 @@ import { Placement } from "~/components/Placement";
 import { Table } from "~/components/Table";
 import { UserLink } from "~/components/UserLink";
 import { VenueLocaleTime } from "~/components/VenueLocaleTime";
+import { BadgeDisplay } from "~/features/badges/components/BadgeDisplay";
 import { calendarEditPage } from "~/features/calendar/calendar-urls";
 import { VenueInfo } from "~/features/calendar/components/VenueInfo";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
@@ -55,7 +56,7 @@ export const meta: MetaFunction = (args) => {
 };
 
 export const handle: SendouRouteHandle = {
-	i18n: ["calendar", "game-misc"],
+	i18n: ["badges", "calendar", "game-misc"],
 	breadcrumb: ({ match }) => {
 		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
 
@@ -158,6 +159,7 @@ export default function CalendarEventPage() {
 				</div>
 			</section>
 			<Results />
+			<BadgePrizes />
 			<MapPoolInfo />
 			<div className="stack md">
 				<Description />
@@ -243,6 +245,23 @@ function Results() {
 						))}
 					</tbody>
 				</Table>
+			</div>
+		</SendouSection>
+	);
+}
+
+function BadgePrizes() {
+	const { t } = useTranslation(["calendar"]);
+	const data = useLoaderData<typeof loader>();
+
+	if (!data.event.badgePrizes || data.event.badgePrizes.length === 0) {
+		return null;
+	}
+
+	return (
+		<SendouSection title={t("calendar:badgePrizes")}>
+			<div className={styles.badgePrizesSection}>
+				<BadgeDisplay badges={data.event.badgePrizes} compact />
 			</div>
 		</SendouSection>
 	);

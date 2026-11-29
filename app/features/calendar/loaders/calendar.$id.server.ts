@@ -13,6 +13,7 @@ export const loader = async (args: LoaderFunctionArgs) => {
 	const event = notFoundIfNullish(
 		await CalendarRepository.findById(params.id, {
 			includeMapPool: true,
+			includeBadgePrizes: true,
 		}),
 	);
 

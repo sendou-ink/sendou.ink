@@ -22,6 +22,11 @@
 	gap: var(--s-4);
 }
 
+.badgePrizesSection {
+	display: flex;
+	justify-content: center;
+}
+
 .createMapListLink {
 	display: flex;
 	width: max-content;
