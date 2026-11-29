@@ -980,20 +980,9 @@ export function checkOut({
 	});
 }
 
-export function dropOut({
-	tournamentTeamId,
-	previewBracketIdxs,
-}: {
-	tournamentTeamId: number;
-	previewBracketIdxs: number[];
-}) {
+/** Check-ins are kept so {@link undoDropOut} restores them, the brackets leave dropped teams out on their own. */
+export function dropOut(tournamentTeamId: number) {
 	return db.transaction().execute(async (trx) => {
-		await trx
-			.deleteFrom("TournamentTeamCheckIn")
-			.where("tournamentTeamId", "=", tournamentTeamId)
-			.where("TournamentTeamCheckIn.bracketIdx", "in", previewBracketIdxs)
-			.execute();
-
 		await trx
 			.updateTable("TournamentTeam")
 			.set({

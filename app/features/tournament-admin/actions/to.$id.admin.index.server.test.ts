@@ -82,6 +82,53 @@ describe("Admin teams action UNDO_DROP_TEAM_OUT", () => {
 			(await tournamentFromDB(other.id)).teamById(droppedTeamId)?.droppedOut,
 		).toBeTruthy();
 	});
+
+	test("the team is back in the follow-up bracket it had checked in to", async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			minMembersPerTeam: 1,
+			bracketProgression: [
+				{
+					type: "round_robin",
+					name: "Groups",
+					requiresCheckIn: false,
+					settings: {},
+				},
+				{
+					type: "single_elimination",
+					name: "Finals",
+					requiresCheckIn: true,
+					settings: {},
+					sources: [{ bracketIdx: 0, placements: [1, 2, 3, 4] }],
+				},
+			],
+		});
+		const teamIds: number[] = [];
+		for (const userId of users.ids(TEAM_COUNT)) {
+			const team = await TournamentTeamFactory.create(
+				{ tournamentId: tournament.id, memberUserIds: [userId] },
+				{ isCheckedIn: true, checkedInToBracketIdxs: [1] },
+			);
+			teamIds.push(team.id);
+		}
+		await TournamentFactory.playOut(tournament.id, 0);
+		const droppedTeamId = teamIds[0];
+		const finalsTeamIds = async () =>
+			(await tournamentFromDB(tournament.id)).bracketByIdx(1)
+				?.participantTournamentTeamIds;
+
+		await adminTeamsAction(
+			{ _action: "DROP_TEAM_OUT", teamId: droppedTeamId },
+			{ user: organizerId(), params: { id: String(tournament.id) } },
+		);
+		expect(await finalsTeamIds()).not.toContain(droppedTeamId);
+
+		await adminTeamsAction(
+			{ _action: "UNDO_DROP_TEAM_OUT", teamId: droppedTeamId },
+			{ user: organizerId(), params: { id: String(tournament.id) } },
+		);
+		expect(await finalsTeamIds()).toContain(droppedTeamId);
+	});
 });
 
 describe("Admin teams action CHECK_IN and CHECK_OUT", () => {

@@ -321,7 +321,9 @@ export class Tournament {
 			]);
 		}
 
-		return this.teamsOfStartingBracket(bracketIdx).map((team) => team.id);
+		return this.teamsOfStartingBracket(bracketIdx)
+			.filter((team) => !bracket.preview || !team.droppedOut)
+			.map((team) => team.id);
 	}
 
 	/** Count of {@link eligibleTeamIdsOfBracket}. */
@@ -618,7 +620,9 @@ export class Tournament {
 
 	private resolveTeamsFromSignups(bracketIdx: number) {
 		return {
-			teams: this.teamsOfStartingBracket(bracketIdx).map((team) => team.id),
+			teams: this.teamsOfStartingBracket(bracketIdx)
+				.filter((team) => !team.droppedOut)
+				.map((team) => team.id),
 			relevantMatchesFinished: true,
 		};
 	}

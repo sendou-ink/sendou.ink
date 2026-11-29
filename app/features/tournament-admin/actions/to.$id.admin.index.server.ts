@@ -296,12 +296,7 @@ async function dropTeamOut({
 	// after the commit so the refetch it prompts can not read the pre-commit state
 	ChatSystemMessage.notifyRoomsChangedByRoomIds(changedChatRoomIds);
 
-	await TournamentTeamRepository.dropOut({
-		tournamentTeamId: teamId,
-		previewBracketIdxs: tournament.brackets.flatMap((b, idx) =>
-			b.preview ? idx : [],
-		),
-	});
+	await TournamentTeamRepository.dropOut(teamId);
 
 	return { endedMatchIds, statusChangedTeamIds };
 }

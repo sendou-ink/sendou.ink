@@ -473,6 +473,25 @@ describe("Adjusting team starting bracket", () => {
 		expect(tournament.brackets[1].participantTournamentTeamIds).toHaveLength(2);
 	});
 
+	test("leaves dropped out teams out of an unstarted starting bracket", () => {
+		const tournament = testTournament({
+			ctx: {
+				teams: [0, 0, 1, 1, 1].map((startingBracketIdx, i) =>
+					tournamentCtxTeam(i + 1, {
+						startingBracketIdx,
+						droppedOut: toDBBoolean(i + 1 === 5),
+					}),
+				),
+				settings: {
+					bracketProgression: progressions.manyStartBrackets,
+				},
+			},
+		});
+
+		expect(tournament.brackets[1].participantTournamentTeamIds).toEqual([3, 4]);
+		expect(tournament.eligibleTeamsCountOfBracket(1)).toBe(2);
+	});
+
 	test("handles too high bracket idx gracefully", () => {
 		const tournament = createTournament([0, 0, 0, 10]);
 

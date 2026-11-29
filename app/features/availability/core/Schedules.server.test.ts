@@ -356,10 +356,7 @@ describe("Schedules.busyBlocksByUserIds", () => {
 			memberUserIds: [memberId()],
 		});
 		await withUserId(memberId(), () =>
-			TournamentTeamRepository.dropOut({
-				tournamentTeamId: tournamentTeam.id,
-				previewBracketIdxs: [],
-			}),
+			TournamentTeamRepository.dropOut(tournamentTeam.id),
 		);
 
 		expect(await blocksOf(memberId())).toBeUndefined();

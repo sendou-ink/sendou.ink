@@ -68,10 +68,7 @@ async function addRunningTournament({
 
 		if (droppedOut) {
 			await withUserId(users.id(1), () =>
-				TournamentTeamRepository.dropOut({
-					tournamentTeamId: team.id,
-					previewBracketIdxs: [],
-				}),
+				TournamentTeamRepository.dropOut(team.id),
 			);
 		}
 	}
