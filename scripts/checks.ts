@@ -8,7 +8,11 @@ import { styleText } from "node:util";
 
 /** Run in order before the checks, they rewrite files the checks read. */
 const WRITING_STEPS: Check[] = [
-	{ name: "biome", command: "pnpm run biome:fix" },
+	// the GritQL plugins fix nothing and take most of the lint time, they run with the checks
+	{
+		name: "biome",
+		command: "biome check --error-on-warnings --write --skip=plugin .",
+	},
 	{ name: "translation jsons", command: "pnpm run check-translation-jsons" },
 	{ name: "route types", command: "react-router typegen" },
 ];
@@ -23,6 +27,10 @@ const CHECKS: Check[] = [
 		command: "pnpm run docs:build && tsc --noEmit -p docs/site",
 	},
 	{ name: "knip", command: "pnpm run knip" },
+	{
+		name: "biome plugins",
+		command: "biome lint --error-on-warnings --only=plugin .",
+	},
 	{
 		name: "translations & css vars",
 		command: [

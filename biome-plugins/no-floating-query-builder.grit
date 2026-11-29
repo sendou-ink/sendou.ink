@@ -2,28 +2,28 @@ language js
 
 // Kysely query builders are not promises: `await db.deleteFrom(...).where(...)`
 // without `.execute()` type checks and silently runs nothing.
-JsExpressionStatement() as $statement where {
-	$statement <: contains `$executor.$verb($_)` where {
-		$executor <: or {
-			`db`,
-			`trx`,
-			`executor`
+`$executor.$verb($_)` as $query where {
+	$verb <: or {
+		`selectFrom`,
+		`insertInto`,
+		`replaceInto`,
+		`updateTable`,
+		`deleteFrom`
+	},
+	$executor <: or {
+		`db`,
+		`trx`,
+		`executor`
+	},
+	$query <: within JsExpressionStatement() as $statement where {
+		$statement <: not contains or {
+			`execute`,
+			`executeTakeFirst`,
+			`executeTakeFirstOrThrow`,
+			`stream`,
+			`compile`
 		},
-		$verb <: or {
-			`selectFrom`,
-			`insertInto`,
-			`replaceInto`,
-			`updateTable`,
-			`deleteFrom`
-		}
+		$statement <: not contains JsAssignmentExpression()
 	},
-	$statement <: not contains or {
-		`execute`,
-		`executeTakeFirst`,
-		`executeTakeFirstOrThrow`,
-		`stream`,
-		`compile`
-	},
-	$statement <: not contains JsAssignmentExpression(),
 	register_diagnostic(span=$statement, message="This query is built but never run. Call `.execute()`, `.executeTakeFirst()` or `.executeTakeFirstOrThrow()` on it.", severity="error")
 }

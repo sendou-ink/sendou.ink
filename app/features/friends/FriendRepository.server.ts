@@ -73,7 +73,14 @@ export async function findByUserIdWithActivity(userId: number) {
 function withLfgJoins<QB extends SelectQueryBuilder<any, any, any>>(qb: QB) {
 	const nowTimestamp = databaseTimestampNow();
 
-	return (qb as SelectQueryBuilder<DB, keyof DB, Record<string, never>>)
+	// only the tables the callers select from: with `keyof DB` type checking the joins took ~5s
+	const baseQuery = qb as SelectQueryBuilder<
+		DB,
+		"User" | "Friendship",
+		Record<string, never>
+	>;
+
+	return baseQuery
 		.leftJoin("TournamentTeamMember", (join) =>
 			join
 				.onRef("TournamentTeamMember.userId", "=", "User.id")
