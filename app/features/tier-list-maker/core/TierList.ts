@@ -13,7 +13,7 @@ import type {
 const NEW_TIER_NAME = "New";
 const NEW_TIER_COLOR = "#888888";
 
-/** The default tiers (X, S, A, B and C) with nothing placed in them. */
+/** The default tiers (S, A, B, C, D, E and F) with nothing placed in them. */
 export function empty(): TierListState {
 	return { tiers: DEFAULT_TIERS, tierItems: new Map() };
 }

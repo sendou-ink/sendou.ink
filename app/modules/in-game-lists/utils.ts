@@ -7,13 +7,14 @@ export function isAbility(value: string): value is Ability {
 	return Boolean(abilities.some((a) => a.name === value));
 }
 
-const normalizeTerm = (term: string): string => {
+/** The term as searches compare it: lower case, without accents, spaces or punctuation. */
+export function normalizeTerm(term: string): string {
 	return term
 		.normalize("NFD")
 		.replace(/\p{M}/gu, "")
 		.replace(/[^\p{L}\p{N}]/gu, "")
 		.toLocaleLowerCase();
-};
+}
 
 export function filterWeapon({
 	weapon,

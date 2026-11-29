@@ -28,7 +28,7 @@ describe("ItemPool.items", () => {
 	});
 
 	test("leaves out a placed item", () => {
-		const state = TierList.addItem(TierList.empty(), "tier-x", splattershot);
+		const state = TierList.addItem(TierList.empty(), "tier-s", splattershot);
 
 		const items = ItemPool.items({ ...DEFAULTS, state });
 
@@ -36,7 +36,7 @@ describe("ItemPool.items", () => {
 	});
 
 	test("offers a placed item again as a new copy when duplicates are allowed", () => {
-		const state = TierList.addItem(TierList.empty(), "tier-x", splattershot);
+		const state = TierList.addItem(TierList.empty(), "tier-s", splattershot);
 
 		const items = ItemPool.items({
 			...DEFAULTS,
@@ -48,7 +48,7 @@ describe("ItemPool.items", () => {
 	});
 
 	test("numbers a new copy after the highest copy in any tier", () => {
-		let state = TierList.addItem(TierList.empty(), "tier-x", splattershot);
+		let state = TierList.addItem(TierList.empty(), "tier-s", splattershot);
 		state = TierList.addItem(state, "tier-s", { ...splattershot, nth: 2 });
 
 		const items = ItemPool.items({
@@ -86,7 +86,7 @@ describe("ItemPool.items", () => {
 			type: "main-weapon",
 			id: TENTATEK_SPLATTERSHOT_ID,
 		};
-		const state = TierList.addItem(TierList.empty(), "tier-x", tentatek);
+		const state = TierList.addItem(TierList.empty(), "tier-s", tentatek);
 
 		const items = ItemPool.items({
 			...DEFAULTS,
@@ -108,6 +108,61 @@ describe("ItemPool.items", () => {
 		expect(items).toHaveLength(stageIds.length * 2);
 		expect(items[0]).toEqual({ type: "stage-mode", id: `${stageIds[0]}-TW` });
 		expect(items[1]).toEqual({ type: "stage-mode", id: `${stageIds[0]}-SZ` });
+	});
+});
+
+describe("ItemPool.matchesSearch", () => {
+	test.each([
+		{
+			why: "part of the name",
+			item: splattershot,
+			name: "Splattershot",
+			searchText: "tersh",
+			expected: true,
+		},
+		{
+			why: "case, spaces and punctuation ignored",
+			item: { type: "stage", id: 0 },
+			name: "Scorch Gorge",
+			searchText: "scorch-GORGE ",
+			expected: true,
+		},
+		{
+			why: "accents ignored",
+			item: { type: "sub-weapon", id: 0 },
+			name: "Bombe splash",
+			searchText: "bômbe",
+			expected: true,
+		},
+		{
+			why: "nickname of a main weapon",
+			item: { type: "main-weapon", id: TENTATEK_SPLATTERSHOT_ID },
+			name: "Tentatek Splattershot",
+			searchText: "ttek",
+			expected: true,
+		},
+		{
+			why: "text not in the name",
+			item: splattershot,
+			name: "Splattershot",
+			searchText: "roller",
+			expected: false,
+		},
+		{
+			why: "nicknames are of main weapons only",
+			item: { type: "stage", id: 0 },
+			name: "Scorch Gorge",
+			searchText: "ttek",
+			expected: false,
+		},
+	] satisfies Array<{
+		why: string;
+		item: TierListItem;
+		name: string;
+		searchText: string;
+		expected: boolean;
+	}>)("$why", ({ item, name, searchText, expected }) => {
+		expect(ItemPool.matchesSearch({ item, name, searchText })).toBe(expected);
 	});
 });
 

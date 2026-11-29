@@ -1,4 +1,5 @@
 import type {
+	AutoScrollOptions,
 	ClientRect,
 	CollisionDetection,
 	DroppableContainer,
@@ -9,9 +10,8 @@ import {
 	DndContext,
 	DragOverlay,
 	KeyboardSensor,
-	PointerSensor,
+	MouseSensor,
 	pointerWithin,
-	TouchSensor,
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
@@ -21,37 +21,24 @@ import {
 	sortableKeyboardCoordinates,
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import clsx from "clsx";
 import { HardDriveDownload, Plus, RefreshCcw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
 import * as R from "remeda";
 import { SendouButton } from "~/components/elements/Button";
-import {
-	SendouChipRadio,
-	SendouChipRadioGroup,
-} from "~/components/elements/ChipRadio";
 import { SendouPopover } from "~/components/elements/Popover";
 import { SendouSwitch } from "~/components/elements/Switch";
-import {
-	SendouTab,
-	SendouTabList,
-	SendouTabPanel,
-	SendouTabs,
-} from "~/components/elements/Tabs";
-import { ModeImage } from "~/components/Image";
 import { Main } from "~/components/Main";
 import { Placeholder } from "~/components/Placeholder";
 import { useUser } from "~/features/auth/core/user";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
 import { useHydrated } from "~/hooks/useHydrated";
-import { modesShort } from "~/modules/in-game-lists/modes";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, TIER_LIST_MAKER_URL } from "~/utils/urls";
 import { ItemDragPreview } from "../components/ItemDragPreview";
-import { ItemPool } from "../components/ItemPool";
+import { PoolPane } from "../components/PoolPane";
 import { TierListGraphic } from "../components/TierListGraphic";
 import { TierRow } from "../components/TierRow";
 import {
@@ -59,78 +46,106 @@ import {
 	useTierListState,
 } from "../contexts/TierListContext";
 import * as DragIds from "../core/DragIds";
-import type { TierListPlacementMode } from "../hooks/useTierList";
-import type { TierListItem } from "../tier-list-maker-schemas";
+import * as TierList from "../core/TierList";
 import { tierListMakerSearchParams } from "../tier-list-maker-search-params";
+import { DirectionalTouchSensor } from "../tier-list-maker-touch-sensor";
 import styles from "./tier-list-maker.module.css";
 
-const PLACEMENT_MODES: TierListPlacementMode[] = ["track", "click"];
+const PICK_UP_VIBRATION_MS = 10;
+
+/** Only the page scrolls along with a drag: the pool's own scroll area would run away from under an item picked up near its edge. */
+const PAGE_ONLY_AUTO_SCROLL: AutoScrollOptions = {
+	canScroll: (element) => element === document.scrollingElement,
+};
+
+/** How far a pool item has to be moved before a tier takes it: let go sooner it stays in the pool, as the docked pool has slid away by then and the tier uncovered under the finger is not where the item was headed. */
+const POOL_ITEM_MIN_TRAVEL_PX = 48;
 
 /** Tier rows and items share one context, so each drag only collides with its own kind of target. */
-const tierAwareCollisionDetection: CollisionDetection = (args) => {
-	const isTierDrag =
-		DragIds.tierIdFromSortableId(String(args.active.id)) !== null;
-	const droppableContainers = args.droppableContainers.filter(
-		(container) =>
-			(DragIds.tierIdFromSortableId(String(container.id)) !== null) ===
-			isTierDrag,
-	);
-
-	if (isTierDrag) return closestCenter({ ...args, droppableContainers });
-
-	const pointerCollisions = pointerWithin({ ...args, droppableContainers });
-
-	// gaps between items would otherwise resolve to the tier itself, snapping the sort preview back
-	const tierZoneCollision = pointerCollisions.find((collision) =>
-		String(collision.id).startsWith("tier-"),
-	);
-	const tierZoneRect = tierZoneCollision
-		? args.droppableRects.get(tierZoneCollision.id)
-		: undefined;
-	if (!tierZoneCollision || !tierZoneRect) return pointerCollisions;
-
-	const itemsInTierZone = droppableContainers.filter((container) => {
-		const rect = args.droppableRects.get(container.id);
-		return (
-			container.id !== tierZoneCollision.id &&
-			rect !== undefined &&
-			isRectCenterWithin(rect, tierZoneRect)
+const tierAwareCollisionDetection =
+	({
+		isUnplacedPoolItem,
+	}: {
+		isUnplacedPoolItem: boolean;
+	}): CollisionDetection =>
+	(args) => {
+		const isTierDrag =
+			DragIds.tierIdFromSortableId(String(args.active.id)) !== null;
+		const droppableContainers = args.droppableContainers.filter(
+			(container) =>
+				container.id !== DragIds.POOL_ID &&
+				(DragIds.tierIdFromSortableId(String(container.id)) !== null) ===
+					isTierDrag,
 		);
-	});
-	if (itemsInTierZone.length === 0) return [tierZoneCollision];
 
-	const pointer = args.pointerCoordinates;
-	if (!pointer) {
-		return closestCenter({ ...args, droppableContainers: itemsInTierZone });
-	}
+		if (isTierDrag) return closestCenter({ ...args, droppableContainers });
 
-	// closest center alone would pick an item of the line above when the pointer is on the last line's empty end
-	const rectOf = (container: DroppableContainer) =>
-		args.droppableRects.get(container.id)!;
-	const itemsOnPointerLine = itemsOnLineNearestTo(
-		pointer.y,
-		itemsInTierZone,
-		rectOf,
-	);
-	const lastItem = R.firstBy(
-		itemsInTierZone,
-		[(container) => rectOf(container).top, "desc"],
-		[(container) => rectOf(container).left, "desc"],
-	)!;
-	const isPastLastItem =
-		itemsOnPointerLine.includes(lastItem) && pointer.x > rectOf(lastItem).right;
+		if (
+			isPointerOverPool(args) ||
+			(isUnplacedPoolItem && travelledPx(args) < POOL_ITEM_MIN_TRAVEL_PX)
+		) {
+			return [{ id: DragIds.POOL_ID }];
+		}
 
-	if (isPastLastItem) {
-		const isActiveInTierZone = itemsInTierZone.some(
-			(container) => container.id === args.active.id,
+		const pointerCollisions = pointerWithin({ ...args, droppableContainers });
+
+		// gaps between items would otherwise resolve to the tier itself, snapping the sort preview back
+		const tierZoneCollision = pointerCollisions.find((collision) =>
+			String(collision.id).startsWith("tier-"),
 		);
-		return isActiveInTierZone
-			? [{ id: lastItem.id, data: { droppableContainer: lastItem, value: 0 } }]
-			: [tierZoneCollision];
-	}
+		const tierZoneRect = tierZoneCollision
+			? args.droppableRects.get(tierZoneCollision.id)
+			: undefined;
+		if (!tierZoneCollision || !tierZoneRect) return pointerCollisions;
 
-	return closestCenter({ ...args, droppableContainers: itemsOnPointerLine });
-};
+		const itemsInTierZone = droppableContainers.filter((container) => {
+			const rect = args.droppableRects.get(container.id);
+			return (
+				container.id !== tierZoneCollision.id &&
+				rect !== undefined &&
+				isRectCenterWithin(rect, tierZoneRect)
+			);
+		});
+		if (itemsInTierZone.length === 0) return [tierZoneCollision];
+
+		const pointer = args.pointerCoordinates;
+		if (!pointer) {
+			return closestCenter({ ...args, droppableContainers: itemsInTierZone });
+		}
+
+		// closest center alone would pick an item of the line above when the pointer is on the last line's empty end
+		const rectOf = (container: DroppableContainer) =>
+			args.droppableRects.get(container.id)!;
+		const itemsOnPointerLine = itemsOnLineNearestTo(
+			pointer.y,
+			itemsInTierZone,
+			rectOf,
+		);
+		const lastItem = R.firstBy(
+			itemsInTierZone,
+			[(container) => rectOf(container).top, "desc"],
+			[(container) => rectOf(container).left, "desc"],
+		)!;
+		const isPastLastItem =
+			itemsOnPointerLine.includes(lastItem) &&
+			pointer.x > rectOf(lastItem).right;
+
+		if (isPastLastItem) {
+			const isActiveInTierZone = itemsInTierZone.some(
+				(container) => container.id === args.active.id,
+			);
+			return isActiveInTierZone
+				? [
+						{
+							id: lastItem.id,
+							data: { droppableContainer: lastItem, value: 0 },
+						},
+					]
+				: [tierZoneCollision];
+		}
+
+		return closestCenter({ ...args, droppableContainers: itemsOnPointerLine });
+	};
 
 const restrictTierDragToVerticalAxis: Modifier = (args) =>
 	args.active && DragIds.tierIdFromSortableId(String(args.active.id)) !== null
@@ -175,41 +190,33 @@ export default function TierListMakerPage() {
 }
 
 function TierListMakerContent() {
-	const { t } = useTranslation(["tier-list-maker"]);
-
 	const {
-		itemType,
-		setItemType,
 		state,
 		activeItem,
 		isReorderingTiers,
+		isPlacingFromPool,
+		isOverPool,
 		handleDragStart,
 		handleDragOver,
 		handleDragEnd,
 		handleDragCancel,
-		handleAddTier,
-		handleReset,
-		hideAltKits,
-		setHideAltKits,
-		hideAltSkins,
-		setHideAltSkins,
-		canAddDuplicates,
-		setCanAddDuplicates,
-		showTierHeaders,
-		setShowTierHeaders,
-		selectedModes,
-		setSelectedModes,
-		placementMode,
-		setPlacementMode,
 	} = useTierListState();
 
+	const [isDropAnimationSkipped, setIsDropAnimationSkipped] = useState(false);
+
+	const isUnplacedPoolItem =
+		isPlacingFromPool &&
+		activeItem !== null &&
+		TierList.tierOf(state, activeItem) === null;
+
 	const sensors = useSensors(
-		useSensor(PointerSensor),
-		useSensor(TouchSensor, {
+		useSensor(MouseSensor, {
 			activationConstraint: {
-				delay: 200,
-				tolerance: 5,
+				distance: 4,
 			},
+		}),
+		useSensor(DirectionalTouchSensor, {
+			onActivation: () => navigator.vibrate?.(PICK_UP_VIBRATION_MS),
 		}),
 		useSensor(KeyboardSensor, {
 			coordinateGetter: sortableKeyboardCoordinates,
@@ -217,170 +224,87 @@ function TierListMakerContent() {
 	);
 
 	return (
-		<Main bigger className={clsx(styles.container, "stack lg")}>
-			<div className={styles.header}>
-				<div className="stack horizontal md">
-					<SendouButton onClick={handleAddTier} size="small" icon={<Plus />}>
-						{t("tier-list-maker:addTier")}
-					</SendouButton>
-					<TierListExportDialog />
-				</div>
-				<ResetPopover key={state.tierItems.size} handleReset={handleReset} />
-			</div>
-
+		<Main bigger className={styles.container}>
 			<DndContext
 				sensors={sensors}
-				collisionDetection={tierAwareCollisionDetection}
+				collisionDetection={tierAwareCollisionDetection({ isUnplacedPoolItem })}
 				modifiers={[restrictTierDragToVerticalAxis]}
+				// the docked pool sits where the page scrolls from: an item picked up there or brought back to it would run the page down
+				autoScroll={
+					isUnplacedPoolItem || isOverPool ? false : PAGE_ONLY_AUTO_SCROLL
+				}
 				onDragStart={handleDragStart}
 				onDragOver={handleDragOver}
-				onDragEnd={handleDragEnd}
+				onDragEnd={(event) => {
+					// the drop animation scrolls the page to an item's place when that is off screen, as is one let go back into the pool that slid away
+					setIsDropAnimationSkipped(isItemOffScreen(String(event.active.id)));
+					handleDragEnd(event);
+				}}
 				onDragCancel={handleDragCancel}
 			>
-				<div className="stack">
-					<div className={styles.tierList}>
-						<SortableContext
-							items={state.tiers.map((tier) => DragIds.tierSortableId(tier.id))}
-							strategy={verticalListSortingStrategy}
-						>
-							{state.tiers.map((tier) => (
-								<TierRow key={tier.id} tier={tier} />
-							))}
-						</SortableContext>
-					</div>
-
-					<div className="stack horizontal md flex-wrap items-center">
-						<SendouChipRadioGroup>
-							{PLACEMENT_MODES.map((mode) => (
-								<SendouChipRadio
-									key={mode}
-									name="tier-list-placement-mode"
-									value={mode}
-									checked={placementMode === mode}
-									onChange={(value) =>
-										setPlacementMode(value as TierListPlacementMode)
-									}
-								>
-									{t(
-										`tier-list-maker:placementMode${mode === "track" ? "Track" : "Click"}`,
-									)}
-								</SendouChipRadio>
-							))}
-						</SendouChipRadioGroup>
-						<SendouSwitch
-							isSelected={!canAddDuplicates}
-							onChange={(value) => setCanAddDuplicates(!value)}
-						>
-							{t("tier-list-maker:noDuplicates")}
-						</SendouSwitch>
-						<SendouSwitch
-							isSelected={showTierHeaders}
-							onChange={setShowTierHeaders}
-						>
-							{t("tier-list-maker:showTierHeaders")}
-						</SendouSwitch>
-					</div>
+				<div className={styles.workspace}>
+					<ListPane />
+					<PoolPane />
 				</div>
-
-				<SendouTabs
-					selectedKey={itemType}
-					onSelectionChange={(key) => setItemType(key as TierListItem["type"])}
-				>
-					<SendouTabList>
-						<SendouTab id="main-weapon">
-							{t("tier-list-maker:mainWeapons")}
-						</SendouTab>
-						<SendouTab id="sub-weapon">
-							{t("tier-list-maker:subWeapons")}
-						</SendouTab>
-						<SendouTab id="special-weapon">
-							{t("tier-list-maker:specialWeapons")}
-						</SendouTab>
-						<SendouTab id="stage">{t("tier-list-maker:stages")}</SendouTab>
-						<SendouTab id="mode">{t("tier-list-maker:modes")}</SendouTab>
-						<SendouTab id="stage-mode">
-							{t("tier-list-maker:stageModes")}
-						</SendouTab>
-						<SendouTab id="ability">{t("tier-list-maker:abilities")}</SendouTab>
-					</SendouTabList>
-
-					<SendouTabPanel id="main-weapon">
-						<div className="stack md">
-							<ItemPool />
-							<div className={styles.filters}>
-								<SendouSwitch
-									isSelected={hideAltKits}
-									onChange={setHideAltKits}
-								>
-									{t("tier-list-maker:hideAltKits")}
-								</SendouSwitch>
-								<SendouSwitch
-									isSelected={hideAltSkins}
-									onChange={setHideAltSkins}
-								>
-									{t("tier-list-maker:hideAltSkins")}
-								</SendouSwitch>
-							</div>
-						</div>
-					</SendouTabPanel>
-
-					<SendouTabPanel id="sub-weapon">
-						<ItemPool />
-					</SendouTabPanel>
-
-					<SendouTabPanel id="special-weapon">
-						<ItemPool />
-					</SendouTabPanel>
-
-					<SendouTabPanel id="stage">
-						<ItemPool />
-					</SendouTabPanel>
-
-					<SendouTabPanel id="mode">
-						<ItemPool />
-					</SendouTabPanel>
-
-					<SendouTabPanel id="stage-mode">
-						<div className="stack md">
-							<ItemPool />
-							<div className={clsx(styles.filters, styles.modeFilters)}>
-								{modesShort.map((mode) => {
-									const isSelected = selectedModes.includes(mode);
-									return (
-										<SendouSwitch
-											key={mode}
-											isSelected={isSelected}
-											onChange={(selected) => {
-												if (selected) {
-													setSelectedModes([...selectedModes, mode]);
-												} else {
-													setSelectedModes(
-														selectedModes.filter((m) => m !== mode),
-													);
-												}
-											}}
-										>
-											<ModeImage mode={mode} size={32} />
-										</SendouSwitch>
-									);
-								})}
-							</div>
-						</div>
-					</SendouTabPanel>
-
-					<SendouTabPanel id="ability">
-						<ItemPool />
-					</SendouTabPanel>
-				</SendouTabs>
 
 				{/* an empty overlay would hide the dropped tier row during its drop animation */}
 				{isReorderingTiers ? null : (
-					<DragOverlay>
+					<DragOverlay
+						dropAnimation={isDropAnimationSkipped ? null : undefined}
+					>
 						{activeItem ? <ItemDragPreview item={activeItem} /> : null}
 					</DragOverlay>
 				)}
 			</DndContext>
 		</Main>
+	);
+}
+
+/** Everything about the picture: the tiers and what the export shows. */
+function ListPane() {
+	const { t } = useTranslation(["tier-list-maker"]);
+	const {
+		state,
+		handleAddTier,
+		handleReset,
+		showTierHeaders,
+		setShowTierHeaders,
+	} = useTierListState();
+
+	return (
+		<section className={styles.listPane}>
+			<div className={styles.toolbar}>
+				<TierListExportDialog />
+				<SendouSwitch
+					isSelected={showTierHeaders}
+					onChange={setShowTierHeaders}
+				>
+					{t("tier-list-maker:showTierHeaders")}
+				</SendouSwitch>
+				<div className={styles.reset}>
+					<ResetPopover key={state.tierItems.size} handleReset={handleReset} />
+				</div>
+			</div>
+
+			<div className={styles.tierList}>
+				<SortableContext
+					items={state.tiers.map((tier) => DragIds.tierSortableId(tier.id))}
+					strategy={verticalListSortingStrategy}
+				>
+					{state.tiers.map((tier) => (
+						<TierRow key={tier.id} tier={tier} />
+					))}
+				</SortableContext>
+				<button
+					type="button"
+					className={styles.addTier}
+					onClick={handleAddTier}
+				>
+					<Plus className={styles.addTierIcon} />
+					{t("tier-list-maker:addTier")}
+				</button>
+			</div>
+		</section>
 	);
 }
 
@@ -446,7 +370,7 @@ function ResetPopover({ handleReset }: { handleReset: () => void }) {
 					icon={<RefreshCcw />}
 					variant="minimal-destructive"
 				>
-					{t("common:actions.reset")}
+					<span className={styles.resetText}>{t("common:actions.reset")}</span>
 				</SendouButton>
 			}
 		>
@@ -496,4 +420,44 @@ function itemsOnLineNearestTo(
 		const rect = rectOf(container);
 		return rect.top <= nearestLineCenterY && nearestLineCenterY <= rect.bottom;
 	});
+}
+
+/** Read live: the pool pane is sticky, so the rect measured when the drag started is off once the page scrolls. Docked over the tiers on a narrow screen it is also what the pointer is on, not the tier behind it. */
+function isPointerOverPool({
+	droppableContainers,
+	pointerCoordinates,
+}: Parameters<CollisionDetection>[0]) {
+	const pool = droppableContainers.find(
+		(container) => container.id === DragIds.POOL_ID,
+	);
+	const rect = pool?.node.current?.getBoundingClientRect();
+	if (!rect || !pointerCoordinates) return false;
+
+	return (
+		pointerCoordinates.x >= rect.left &&
+		pointerCoordinates.x <= rect.right &&
+		pointerCoordinates.y >= rect.top &&
+		pointerCoordinates.y <= rect.bottom
+	);
+}
+
+function travelledPx({
+	active,
+	collisionRect,
+}: Parameters<CollisionDetection>[0]) {
+	const initial = active.rect.current.initial;
+	if (!initial) return 0;
+
+	return Math.hypot(
+		collisionRect.left - initial.left,
+		collisionRect.top - initial.top,
+	);
+}
+
+function isItemOffScreen(itemId: string) {
+	const rect = document
+		.querySelector(`[data-item-id="${CSS.escape(itemId)}"]`)
+		?.getBoundingClientRect();
+
+	return !rect || rect.top >= window.innerHeight || rect.bottom <= 0;
 }

@@ -17,9 +17,11 @@ export const PRESET_COLORS = [
 ];
 
 export const DEFAULT_TIERS: TierListMakerTier[] = [
-	{ id: "tier-x", name: "X", color: "#ff5c66" },
-	{ id: "tier-s", name: "S", color: "#ff8c42" },
-	{ id: "tier-a", name: "A", color: "#ffd23f" },
-	{ id: "tier-b", name: "B", color: "#bfe84d" },
+	{ id: "tier-s", name: "S", color: "#ff5c66" },
+	{ id: "tier-a", name: "A", color: "#ff8c42" },
+	{ id: "tier-b", name: "B", color: "#ffd23f" },
 	{ id: "tier-c", name: "C", color: "#5dbb63" },
+	{ id: "tier-d", name: "D", color: "#20b2aa" },
+	{ id: "tier-e", name: "E", color: "#5aa9f5" },
+	{ id: "tier-f", name: "F", color: "#e56fb0" },
 ];

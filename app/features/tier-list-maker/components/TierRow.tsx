@@ -6,8 +6,8 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { GripVertical, Plus, Trash } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import { GripVertical, Pencil, Plus, Trash } from "lucide-react";
+import type { KeyboardEvent, ReactElement } from "react";
 import { useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
@@ -31,9 +31,6 @@ export function TierRow({ tier }: TierRowProps) {
 	const {
 		activeItem,
 		getItemsInTier,
-		handleRemoveTier,
-		handleRenameTier,
-		handleChangeTierColor,
 		showTierHeaders,
 		placementMode,
 		selectedTierId,
@@ -67,8 +64,6 @@ export function TierRow({ tier }: TierRowProps) {
 	const isClickMode = placementMode === "click";
 	const isSelected = isClickMode && selectedTierId === tier.id;
 
-	const hasCustomColor = !PRESET_COLORS.includes(tier.color);
-
 	const selectTierProps = isClickMode
 		? {
 				role: "button",
@@ -93,7 +88,8 @@ export function TierRow({ tier }: TierRowProps) {
 			style={{ transform: CSS.Translate.toString(transform), transition }}
 		>
 			{showTierHeaders ? (
-				<SendouPopover
+				<TierEditorPopover
+					tier={tier}
 					trigger={
 						<button
 							type="button"
@@ -113,66 +109,7 @@ export function TierRow({ tier }: TierRowProps) {
 							</span>
 						</button>
 					}
-				>
-					<div className={styles.popupContent}>
-						<div className="stack horizontal justify-between items-center">
-							<span className="font-bold text-md">
-								{t("tier-list-maker:editingTier")}
-							</span>
-							<SendouButton
-								onClick={() => handleRemoveTier(tier.id)}
-								variant="minimal-destructive"
-								className={styles.deleteButton}
-								icon={<Trash />}
-								aria-label={t("common:actions.delete")}
-							/>
-						</div>
-						<input
-							type="text"
-							value={tier.name}
-							onChange={(e) => handleRenameTier(tier.id, e.target.value)}
-							className={styles.nameInput}
-							maxLength={TIER_NAME_MAX_LENGTH}
-						/>
-						<div className={styles.colorGrid}>
-							{PRESET_COLORS.map((color) => (
-								<button
-									key={color}
-									type="button"
-									className={clsx(styles.colorButton, {
-										[styles.colorButtonSelected]: tier.color === color,
-									})}
-									style={{ backgroundColor: color }}
-									onClick={() => handleChangeTierColor(tier.id, color)}
-									aria-label={color}
-								/>
-							))}
-							<label
-								className={clsx(styles.colorButton, styles.customColorButton, {
-									[styles.colorButtonSelected]: hasCustomColor,
-									[styles.customColorButtonOnLight]:
-										hasCustomColor && TierLabel.isLightColor(tier.color),
-									[styles.customColorButtonOnDark]:
-										hasCustomColor && !TierLabel.isLightColor(tier.color),
-								})}
-								style={
-									hasCustomColor ? { backgroundColor: tier.color } : undefined
-								}
-							>
-								<Plus className={styles.customColorIcon} />
-								<input
-									type="color"
-									className={styles.customColorInput}
-									value={tier.color}
-									aria-label={t("tier-list-maker:custom")}
-									onChange={(e) =>
-										handleChangeTierColor(tier.id, e.target.value)
-									}
-								/>
-							</label>
-						</div>
-					</div>
-				</SendouPopover>
+				/>
 			) : null}
 
 			<div
@@ -199,17 +136,109 @@ export function TierRow({ tier }: TierRowProps) {
 				) : null}
 			</div>
 
-			<button
-				ref={setActivatorNodeRef}
-				className={styles.dragHandle}
-				type="button"
-				aria-label="Reorder tier"
-				{...attributes}
-				{...listeners}
-			>
-				<GripVertical className={styles.dragHandleIcon} />
-			</button>
+			<div className={styles.rowActions}>
+				{showTierHeaders ? null : (
+					<TierEditorPopover
+						tier={tier}
+						trigger={
+							<button
+								type="button"
+								className={styles.rowAction}
+								aria-label={t("common:actions.edit")}
+							>
+								<Pencil className={styles.editIcon} />
+							</button>
+						}
+					/>
+				)}
+				<button
+					ref={setActivatorNodeRef}
+					className={clsx(styles.rowAction, styles.dragHandle)}
+					type="button"
+					aria-label="Reorder tier"
+					{...attributes}
+					{...listeners}
+				>
+					<GripVertical className={styles.dragHandleIcon} />
+				</button>
+			</div>
 		</div>
+	);
+}
+
+/** The tier's name, color and delete button, opened from the tier's label or, with the labels hidden, from its edit button. */
+function TierEditorPopover({
+	tier,
+	trigger,
+}: {
+	tier: TierListMakerTier;
+	trigger: ReactElement<Record<string, unknown>>;
+}) {
+	const { t } = useTranslation(["tier-list-maker", "common"]);
+	const { handleRemoveTier, handleRenameTier, handleChangeTierColor } =
+		useTierListState();
+
+	const hasCustomColor = !PRESET_COLORS.includes(tier.color);
+
+	return (
+		<SendouPopover trigger={trigger}>
+			<div className={styles.popupContent}>
+				<div className="stack horizontal justify-between items-center">
+					<span className="font-bold text-md">
+						{t("tier-list-maker:editingTier")}
+					</span>
+					<SendouButton
+						onClick={() => handleRemoveTier(tier.id)}
+						variant="minimal-destructive"
+						className={styles.deleteButton}
+						icon={<Trash />}
+						aria-label={t("common:actions.delete")}
+					/>
+				</div>
+				<input
+					type="text"
+					value={tier.name}
+					onChange={(e) => handleRenameTier(tier.id, e.target.value)}
+					className={styles.nameInput}
+					maxLength={TIER_NAME_MAX_LENGTH}
+					aria-label={t("tier-list-maker:tierName")}
+					data-autofocus
+				/>
+				<div className={styles.colorGrid}>
+					{PRESET_COLORS.map((color) => (
+						<button
+							key={color}
+							type="button"
+							className={clsx(styles.colorButton, {
+								[styles.colorButtonSelected]: tier.color === color,
+							})}
+							style={{ backgroundColor: color }}
+							onClick={() => handleChangeTierColor(tier.id, color)}
+							aria-label={color}
+						/>
+					))}
+					<label
+						className={clsx(styles.colorButton, styles.customColorButton, {
+							[styles.colorButtonSelected]: hasCustomColor,
+							[styles.customColorButtonOnLight]:
+								hasCustomColor && TierLabel.isLightColor(tier.color),
+							[styles.customColorButtonOnDark]:
+								hasCustomColor && !TierLabel.isLightColor(tier.color),
+						})}
+						style={hasCustomColor ? { backgroundColor: tier.color } : undefined}
+					>
+						<Plus className={styles.customColorIcon} />
+						<input
+							type="color"
+							className={styles.customColorInput}
+							value={tier.color}
+							aria-label={t("tier-list-maker:custom")}
+							onChange={(e) => handleChangeTierColor(tier.id, e.target.value)}
+						/>
+					</label>
+				</div>
+			</div>
+		</SendouPopover>
 	);
 }
 

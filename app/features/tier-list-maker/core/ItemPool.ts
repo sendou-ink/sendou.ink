@@ -1,5 +1,5 @@
 /**
- * The pool under the tiers: the items of the chosen type (main weapons, stages…) that can still
+ * The pool next to the tiers: the items of the chosen type (main weapons, stages…) that can still
  * be placed, after the filters of the pool are applied.
  */
 
@@ -7,6 +7,7 @@ import { abilitiesShort } from "~/modules/in-game-lists/abilities";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort } from "~/modules/in-game-lists/types";
+import { filterWeapon, normalizeTerm } from "~/modules/in-game-lists/utils";
 import {
 	mainWeaponIds,
 	specialWeaponIds,
@@ -57,6 +58,30 @@ export function items({
 
 			return { ...item, nth: nextNth(item, state) };
 		});
+}
+
+/**
+ * Whether the pool's search finds the item: its name contains the search text, ignoring case,
+ * accents, spaces and punctuation. A main weapon is also found by its nicknames ("ttek").
+ */
+export function matchesSearch({
+	item,
+	name,
+	searchText,
+}: {
+	item: TierListItem;
+	name: string;
+	searchText: string;
+}) {
+	if (item.type === "main-weapon") {
+		return filterWeapon({
+			weapon: { type: "MAIN", id: item.id },
+			weaponName: name,
+			searchTerm: searchText,
+		});
+	}
+
+	return normalizeTerm(name).includes(normalizeTerm(searchText));
 }
 
 function allItemIdsOfType(

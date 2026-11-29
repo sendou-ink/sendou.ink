@@ -1,0 +1,169 @@
+/* docked to the bottom of the viewport, over the tiers scrolling behind it */
+.pane {
+	--pool-pane-tab-bar-height: 0px;
+	--pool-pane-ad-height: 0px;
+	--pool-pane-bottom-chrome: calc(
+		var(--pool-pane-tab-bar-height) +
+		var(--pool-pane-ad-height)
+	);
+	--pool-pane-collapsible-display: flex;
+	--pool-pane-collapse-button-display: grid;
+
+	position: sticky;
+	z-index: 2;
+	bottom: var(--pool-pane-bottom-chrome);
+	display: flex;
+	flex-direction: column;
+	margin-inline: calc(-1 * var(--layout-main-padding));
+	background-color: var(--color-bg);
+	border-top: var(--border-style);
+	border-radius: var(--radius-box) var(--radius-box) 0 0;
+	box-shadow: 0 -8px 16px -8px rgb(0 0 0 / 0.35);
+	transition: transform 200ms ease-out;
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+
+	@media screen and (max-width: 599px) {
+		--pool-pane-tab-bar-height: var(--mobile-nav-height);
+	}
+
+	:global(html[data-fuse="true"]) & {
+		--pool-pane-ad-height: var(--layout-fuse-bottom-height);
+	}
+}
+
+.collapsed {
+	--pool-pane-collapsible-display: none;
+}
+
+/* under the bottom edge of the viewport, past the tab bar and the ad it is docked above */
+.outOfTheWay {
+	transform: translateY(calc(100% + var(--pool-pane-bottom-chrome)));
+	pointer-events: none;
+}
+
+/* a side panel as tall as the list next to it, sticky once that is more than the viewport; same width as in `tier-list-maker.module.css` */
+@container (width >= 700px) {
+	.pane {
+		--pool-pane-collapsible-display: flex;
+		--pool-pane-collapse-button-display: none;
+
+		/* sized by the row the list makes, not by its own items */
+		contain: size;
+		align-self: stretch;
+		top: var(--layout-sticky-top);
+		bottom: auto;
+		height: auto;
+		min-height: 22rem;
+		max-height: calc(
+			100dvh -
+			var(--layout-sticky-top) -
+			var(--layout-main-padding) -
+			var(--pool-pane-bottom-chrome)
+		);
+		margin-inline: 0;
+		border: var(--border-style);
+		border-radius: var(--radius-box);
+		box-shadow: none;
+	}
+
+	.outOfTheWay {
+		transform: none;
+		pointer-events: auto;
+	}
+}
+
+.header {
+	container: pool-pane-header / inline-size;
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	padding: var(--s-2) var(--s-3);
+}
+
+.headerRow {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+}
+
+.collapsible {
+	display: var(--pool-pane-collapsible-display);
+	flex-direction: column;
+	gap: var(--s-2);
+}
+
+.typeSelect {
+	flex: 1;
+	min-width: 0;
+}
+
+.placementIcon {
+	width: 14px;
+	height: 14px;
+}
+
+.placementText {
+	margin-inline-start: var(--s-1);
+}
+
+@container pool-pane-header (width < 26rem) {
+	.placementText {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+}
+
+.collapseButton {
+	display: var(--pool-pane-collapse-button-display);
+	place-items: center;
+	flex: none;
+	width: var(--field-size-sm);
+	height: var(--field-size-sm);
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-field);
+	background: transparent;
+	color: var(--color-text-high);
+	cursor: pointer;
+
+	&:hover {
+		background-color: var(--color-bg-higher);
+		color: var(--color-text);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+
+	& svg {
+		width: 18px;
+		height: 18px;
+	}
+}
+
+.filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--s-1);
+}
+
+.modeFilters {
+	display: flex;
+	gap: var(--s-1);
+	margin-inline-start: var(--s-2);
+}
+
+.items {
+	flex: 1;
+	min-height: 0;
+	border-top: var(--border-style);
+}

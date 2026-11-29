@@ -235,14 +235,16 @@ describe("TierList.moveTier", () => {
 	test("moves the tier to the place of the other, shifting the ones in between", () => {
 		const state = TierList.empty();
 
-		const result = TierList.moveTier(state, "tier-x", "tier-a");
+		const result = TierList.moveTier(state, "tier-s", "tier-b");
 
 		expect(result.tiers.map((tier) => tier.id)).toEqual([
-			"tier-s",
 			"tier-a",
-			"tier-x",
 			"tier-b",
+			"tier-s",
 			"tier-c",
+			"tier-d",
+			"tier-e",
+			"tier-f",
 		]);
 	});
 

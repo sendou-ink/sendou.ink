@@ -17,9 +17,11 @@ const animateLayoutChanges: AnimateLayoutChanges = (args) =>
 
 interface DraggableItemProps {
 	item: TierListItem;
+	/** An item of the pool is not a drop target of its own: the pool as a whole is. */
+	isInPool?: boolean;
 }
 
-export function DraggableItem({ item }: DraggableItemProps) {
+export function DraggableItem({ item, isInPool = false }: DraggableItemProps) {
 	const uniqueId = DragIds.itemId(item);
 
 	const {
@@ -32,6 +34,7 @@ export function DraggableItem({ item }: DraggableItemProps) {
 	} = useSortable({
 		id: uniqueId,
 		animateLayoutChanges,
+		disabled: { droppable: isInPool },
 	});
 
 	const style = {

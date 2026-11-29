@@ -19,12 +19,12 @@ type ItemType =
 	| "ability";
 
 type Toggle =
-	| "noDuplicates"
+	| "allowDuplicates"
 	| "showTierHeaders"
 	| "hideAltKits"
 	| "hideAltSkins";
 
-const TAB_NAMES: Record<ItemType, string> = {
+const ITEM_TYPE_NAMES: Record<ItemType, string> = {
 	"main-weapon": "Main Weapons",
 	"sub-weapon": "Sub Weapons",
 	"special-weapon": "Special Weapons",
@@ -35,13 +35,13 @@ const TAB_NAMES: Record<ItemType, string> = {
 };
 
 const TOGGLE_NAMES: Record<Toggle, string> = {
-	noDuplicates: "No duplicates",
+	allowDuplicates: "Allow duplicates",
 	showTierHeaders: "Show tier headers",
 	hideAltKits: "Hide alt kits",
 	hideAltSkins: "Hide alt skins",
 };
 
-/** The tier list maker page `/tier-list-maker`. Items are addressed by their drag id (`main-weapon:40`), tiers by their id (`tier-x`). */
+/** The tier list maker page `/tier-list-maker`. Items are addressed by their drag id (`main-weapon:40`), tiers by their id (`tier-s`). */
 export class TierListMakerPage {
 	private readonly page: Page;
 	readonly locators;
@@ -49,11 +49,15 @@ export class TierListMakerPage {
 	constructor(page: Page) {
 		this.page = page;
 		this.locators = {
+			pool: page.getByTestId("item-pool"),
+			poolPane: page.getByRole("region", { name: "Items" }),
+			itemTypeSelect: page.getByRole("button", { name: "Item type" }),
 			emptyTiersDragMode: page.getByText("Drop items here"),
 			emptyTiersClickMode: page.getByText("Click items to add here"),
 			tierDragHandles: page.getByRole("button", { name: "Reorder tier" }),
 			addTierButton: page.getByRole("button", { name: "Add tier" }),
 			tierEditor: page.getByRole("dialog").filter({ hasText: "Editing tier" }),
+			tierName: page.getByRole("textbox", { name: "Tier name" }),
 			exportDialog: page.getByRole("dialog").filter({
 				has: page.getByRole("button", { name: "Download" }),
 			}),
@@ -79,9 +83,7 @@ export class TierListMakerPage {
 	}
 
 	poolItem(itemId: string) {
-		return this.page
-			.getByRole("tabpanel")
-			.locator(`[data-item-id="${itemId}"]`);
+		return this.locators.pool.locator(`[data-item-id="${itemId}"]`);
 	}
 
 	/** Items placed in the tier, left to right. */
@@ -112,15 +114,22 @@ export class TierListMakerPage {
 			);
 	}
 
-	async openTab(type: ItemType) {
-		const tab = this.page.getByRole("tab", { name: TAB_NAMES[type] });
-		await tab.click();
-		await expect(tab).toHaveAttribute("aria-selected", "true");
+	/** Picks the type of items the pool offers. */
+	async showItemType(type: ItemType) {
+		await this.locators.itemTypeSelect.click();
+		await this.page
+			.getByRole("option", { name: ITEM_TYPE_NAMES[type], exact: true })
+			.click();
+		await expect(this.locators.itemTypeSelect).toContainText(
+			ITEM_TYPE_NAMES[type],
+		);
 	}
 
+	/** The chips of the pool pane show only their icon when the pane is narrow, the name staying in the label. */
 	async setPlacementMode(mode: "drag" | "click") {
-		await this.page
-			.getByText(mode === "drag" ? "Drag & drop" : "Click to place")
+		await this.locators.poolPane
+			.locator("label")
+			.filter({ hasText: mode === "drag" ? "Drag & drop" : "Click to place" })
 			.click();
 	}
 
@@ -128,13 +137,16 @@ export class TierListMakerPage {
 		await this.page.getByText(TOGGLE_NAMES[name]).click();
 	}
 
-	/** Toggles a mode of the Stage + Modes pool, its switch labelled by the mode's image (e.g. "Turf War"). */
+	/** Toggles a mode of the Stage + Modes pool, its chip showing the short name ("TW") and named by the full one ("Turf War"). */
 	async toggleMode(modeName: string) {
-		await this.page
-			.getByRole("tabpanel")
-			.locator("label")
-			.filter({ has: this.page.getByRole("switch", { name: modeName }) })
+		await this.locators.poolPane
+			.getByRole("button", { name: modeName, exact: true })
 			.click();
+	}
+
+	/** Types into the search of the pool, which narrows the items down by name. */
+	async searchPool(text: string) {
+		await this.locators.poolPane.getByRole("searchbox").fill(text);
 	}
 
 	/** Drags an item of the pool into the tier. */
@@ -160,7 +172,7 @@ export class TierListMakerPage {
 	async dragItemToPool(itemId: string) {
 		await dragAndDrop(this.page, {
 			from: this.page.locator(`[data-tier-id] [data-item-id="${itemId}"]`),
-			to: this.page.getByRole("tabpanel"),
+			to: this.locators.pool,
 		});
 	}
 
@@ -196,6 +208,12 @@ export class TierListMakerPage {
 		await this.locators.addTierButton.click();
 	}
 
+	/** With the tier headers hidden, opens the editor of the tier from the edit button of its row. */
+	async editTierWithoutHeader(tierId: string) {
+		await this.tier(tierId).getByRole("button", { name: "Edit" }).click();
+		await expect(this.locators.tierEditor).toBeVisible();
+	}
+
 	/** Opens the editor of the tier with the given name by clicking its label. */
 	async editTier(name: string) {
 		await this.tierLabel(name).click();
@@ -204,7 +222,7 @@ export class TierListMakerPage {
 
 	/** In the open tier editor, types a new name for the tier. */
 	async renameTier(name: string) {
-		await this.locators.tierEditor.locator('input[type="text"]').fill(name);
+		await this.locators.tierName.fill(name);
 	}
 
 	/** In the open tier editor, picks one of the preset colors. */

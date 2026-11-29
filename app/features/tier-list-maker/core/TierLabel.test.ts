@@ -15,6 +15,36 @@ describe("TierLabel.fontSize", () => {
 	])("$name -> $expected", ({ name, expected }) => {
 		expect(TierLabel.fontSize(name)).toBe(expected);
 	});
+
+	test.each([
+		{
+			why: "a word too wide for the line at the size of its length",
+			name: "Counterpick",
+			expected: "var(--font-xs)",
+		},
+		{
+			why: "the widest word of several",
+			name: "ok Counterpick",
+			expected: "var(--font-xs)",
+		},
+		{
+			why: "wide capital letters",
+			name: "MAXIMUM",
+			expected: "var(--font-sm)",
+		},
+		{
+			why: "a word too wide for any size gets the smallest",
+			name: "Supercalifragilistic",
+			expected: "var(--font-2xs)",
+		},
+		{
+			why: "Japanese wraps anywhere, so only its length counts",
+			name: "かなり強いブキ",
+			expected: "var(--font-lg)",
+		},
+	])("$why: $name -> $expected", ({ name, expected }) => {
+		expect(TierLabel.fontSize(name)).toBe(expected);
+	});
 });
 
 describe("TierLabel.isLightColor", () => {

@@ -17,6 +17,7 @@
 	align-items: center;
 	justify-content: center;
 	min-width: 68px;
+	margin-inline-end: var(--s-1);
 	padding: var(--s-2);
 	font-size: var(--font-lg);
 	font-weight: var(--weight-bold);
@@ -55,6 +56,7 @@
 
 .targetZone {
 	--tier-list-item-gap: var(--s-1-5);
+	--tier-list-item-touch-action: pan-y;
 	grid-column: 2;
 	display: flex;
 	flex-wrap: wrap;
@@ -99,8 +101,14 @@
 	justify-content: center;
 }
 
-.dragHandle {
+.rowActions {
 	grid-column: 3;
+	display: flex;
+	gap: var(--s-1);
+	margin-inline-start: var(--s-1);
+}
+
+.rowAction {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -109,19 +117,36 @@
 	padding: var(--s-1);
 	background: var(--color-bg-high);
 	border: none;
-	border-radius: 0 var(--radius-field) var(--radius-field) 0;
 	color: var(--color-text-high);
-	cursor: grab;
-	touch-action: none;
+	cursor: pointer;
 	transition: color 0.2s;
 
 	&:hover {
 		color: var(--color-text);
 	}
 
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+
+	&:last-child {
+		border-radius: 0 var(--radius-field) var(--radius-field) 0;
+	}
+}
+
+.dragHandle {
+	cursor: grab;
+	touch-action: none;
+
 	&:active {
 		cursor: grabbing;
 	}
+}
+
+.editIcon {
+	width: 16px;
+	height: 16px;
 }
 
 .dragHandleIcon {

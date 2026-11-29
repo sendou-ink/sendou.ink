@@ -2,26 +2,87 @@
 	user-select: none;
 }
 
-.header {
+.workspace {
 	display: flex;
-	justify-content: space-between;
+	flex-direction: column;
+	gap: var(--s-6);
+}
+
+/* two panes side by side, same width as in `PoolPane.module.css` */
+@container (width >= 700px) {
+	.workspace {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) clamp(20rem, 38%, 27rem);
+		align-items: start;
+	}
+}
+
+.listPane {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-3);
+	min-width: 0;
+}
+
+.toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--s-2) var(--s-4);
+}
+
+.reset {
+	margin-inline-start: auto;
+}
+
+/* the toolbar stays on one row on a phone */
+@container (width < 26rem) {
+	.resetText {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
 }
 
 .tierList {
 	display: grid;
 	grid-template-columns: auto 1fr auto;
 	row-gap: var(--s-2);
-	column-gap: var(--s-1);
-	margin-bottom: var(--s-6);
 }
 
-.filters {
+.addTier {
+	grid-column: 1 / -1;
 	display: flex;
-	gap: var(--s-4);
+	align-items: center;
+	justify-content: center;
+	gap: var(--s-1-5);
+	min-height: var(--field-size-lg);
+	border: var(--border-width) dashed var(--color-border-high);
+	border-radius: var(--radius-field);
+	background-color: transparent;
+	color: var(--color-text-high);
+	font-size: var(--font-sm);
+	font-weight: var(--weight-semi);
+	cursor: pointer;
+	transition:
+		background-color 0.15s,
+		color 0.15s;
+
+	&:hover {
+		background-color: var(--color-bg-high);
+		color: var(--color-text);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 1px;
+	}
 }
 
-.modeFilters {
-	column-gap: var(--s-8);
-	row-gap: var(--s-2);
-	flex-wrap: wrap;
+.addTierIcon {
+	width: 16px;
+	height: 16px;
 }

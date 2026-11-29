@@ -34,6 +34,8 @@ export function useTierList() {
 		useSearchParamTiersState();
 	const [activeItem, setActiveItem] = React.useState<TierListItem | null>(null);
 	const [isReorderingTiers, setIsReorderingTiers] = React.useState(false);
+	const [isPlacingFromPool, setIsPlacingFromPool] = React.useState(false);
+	const [isOverPool, setIsOverPool] = React.useState(false);
 
 	const [placementMode, setPlacementMode] = usePersistedState(
 		placementModePersisted,
@@ -90,11 +92,13 @@ export function useTierList() {
 		const item = DragIds.parseItemId(String(event.active.id));
 		if (item) {
 			setActiveItem(item);
+			setIsPlacingFromPool(TierList.tierOf(tiers, item) === null);
 		}
 	};
 
 	const handleDragOver = (event: DragOverEvent) => {
 		const { active, over } = event;
+		setIsOverPool(over?.id === DragIds.POOL_ID);
 
 		if (!over || DragIds.tierIdFromSortableId(String(active.id))) {
 			return;
@@ -133,6 +137,8 @@ export function useTierList() {
 		const { active, over } = event;
 		setActiveItem(null);
 		setIsReorderingTiers(false);
+		setIsPlacingFromPool(false);
+		setIsOverPool(false);
 
 		const draggedTierId = DragIds.tierIdFromSortableId(String(active.id));
 		if (draggedTierId) {
@@ -170,6 +176,8 @@ export function useTierList() {
 	const handleDragCancel = () => {
 		setActiveItem(null);
 		setIsReorderingTiers(false);
+		setIsPlacingFromPool(false);
+		setIsOverPool(false);
 	};
 
 	const handleAddItemToTier = (item: TierListItem, tierId: string) => {
@@ -210,6 +218,8 @@ export function useTierList() {
 		state: tiers,
 		activeItem,
 		isReorderingTiers,
+		isPlacingFromPool,
+		isOverPool,
 		handleDragStart,
 		handleDragOver,
 		handleDragEnd,

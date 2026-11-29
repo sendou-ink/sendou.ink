@@ -21,6 +21,8 @@ interface SendouChipRadioProps {
 	value: string;
 	checked: boolean;
 	onChange: (value: string) => void;
+	/** Tooltip of the chip, for one showing only an icon. */
+	title?: string;
 	children: React.ReactNode;
 }
 
@@ -49,6 +51,7 @@ export function SendouChipRadio({
 	value,
 	checked,
 	onChange,
+	title,
 	children,
 }: SendouChipRadioProps) {
 	const id = `chip-radio-${name}-${value}`;
@@ -64,7 +67,7 @@ export function SendouChipRadio({
 				onChange={() => onChange(value)}
 				className={styles.radio}
 			/>
-			<label htmlFor={id} className={styles.label}>
+			<label htmlFor={id} className={styles.label} title={title}>
 				{children}
 			</label>
 		</>

@@ -15,7 +15,7 @@ const SCORCH_GORGE_TURF_WAR = "stage-mode:0-TW";
 
 test.describe("Tier list maker", () => {
 	/**
-	 * Items are dragged from the pool under the tiers into a tier, within it and back to the pool.
+	 * Items are dragged from the pool next to the tiers into a tier, within it and back to the pool.
 	 * In click to place mode clicking an item of the pool instead adds it to the end of the selected
 	 * tier, the top one to begin with. Items of every type (main weapons, stages…) can share one list.
 	 */
@@ -24,9 +24,9 @@ test.describe("Tier list maker", () => {
 			const tierList = new TierListMakerPage(page);
 			await tierList.goto();
 
-			await tierList.dragItemToTier(SPLATTERSHOT, "tier-s");
+			await tierList.dragItemToTier(SPLATTERSHOT, "tier-a");
 
-			expect(await tierList.tierItemIds("tier-s")).toEqual([SPLATTERSHOT]);
+			expect(await tierList.tierItemIds("tier-a")).toEqual([SPLATTERSHOT]);
 			await isNotVisible(tierList.poolItem(SPLATTERSHOT));
 		});
 
@@ -34,11 +34,11 @@ test.describe("Tier list maker", () => {
 			page,
 		}) => {
 			const tierList = new TierListMakerPage(page);
-			await tierList.openLinkTo(withItems({ "tier-x": [SPLATTERSHOT] }));
+			await tierList.openLinkTo(withItems({ "tier-s": [SPLATTERSHOT] }));
 
 			await tierList.dragItemToPool(SPLATTERSHOT);
 
-			await expect(tierList.tierItems("tier-x")).toHaveCount(0);
+			await expect(tierList.tierItems("tier-s")).toHaveCount(0);
 			await expect(tierList.poolItem(SPLATTERSHOT)).toBeVisible();
 		});
 
@@ -47,16 +47,16 @@ test.describe("Tier list maker", () => {
 		}) => {
 			const tierList = new TierListMakerPage(page);
 			await tierList.openLinkTo(
-				withItems({ "tier-x": [SPLATTERSHOT, SPLAT_ROLLER] }),
+				withItems({ "tier-s": [SPLATTERSHOT, SPLAT_ROLLER] }),
 			);
 
 			await tierList.dragItemOnto(SPLATTERSHOT, {
-				tierId: "tier-x",
+				tierId: "tier-s",
 				onto: SPLAT_ROLLER,
 			});
 
 			await expect
-				.poll(() => tierList.tierItemIds("tier-x"))
+				.poll(() => tierList.tierItemIds("tier-s"))
 				.toEqual([SPLAT_ROLLER, SPLATTERSHOT]);
 		});
 
@@ -71,21 +71,21 @@ test.describe("Tier list maker", () => {
 				.map((id) => `main-weapon:${id}`);
 			const draggedId = `main-weapon:${mainWeaponIds[22]}`;
 			const tierList = new TierListMakerPage(page);
-			await tierList.openLinkTo(withItems({ "tier-x": placedIds }));
+			await tierList.openLinkTo(withItems({ "tier-s": placedIds }));
 
 			const firstItemBox = await tierList
-				.tierItems("tier-x")
+				.tierItems("tier-s")
 				.first()
 				.boundingBox();
 			const lastItemBox = await tierList
-				.tierItems("tier-x")
+				.tierItems("tier-s")
 				.last()
 				.boundingBox();
 			expect(lastItemBox!.y).toBeGreaterThan(firstItemBox!.y);
 
-			await tierList.dragItemPastLastItemOf(draggedId, "tier-x");
+			await tierList.dragItemPastLastItemOf(draggedId, "tier-s");
 
-			expect(await tierList.tierItemIds("tier-x")).toEqual([
+			expect(await tierList.tierItemIds("tier-s")).toEqual([
 				...placedIds,
 				draggedId,
 			]);
@@ -97,51 +97,52 @@ test.describe("Tier list maker", () => {
 			const tierList = new TierListMakerPage(page);
 			await tierList.goto();
 			await tierList.setPlacementMode("click");
-			await expect(tierList.locators.emptyTiersClickMode).toHaveCount(5);
+			await expect(tierList.locators.emptyTiersClickMode).toHaveCount(7);
 
 			// the top tier is selected to begin with
 			await tierList.clickItem(SPLATTERSHOT);
 
-			expect(await tierList.tierItemIds("tier-x")).toEqual([SPLATTERSHOT]);
+			expect(await tierList.tierItemIds("tier-s")).toEqual([SPLATTERSHOT]);
 
-			await tierList.selectTier("tier-a");
+			await tierList.selectTier("tier-b");
 			await tierList.clickItem(SPLAT_ROLLER);
 
-			expect(await tierList.tierItemIds("tier-a")).toEqual([SPLAT_ROLLER]);
+			expect(await tierList.tierItemIds("tier-b")).toEqual([SPLAT_ROLLER]);
 		});
 
 		test("items of different types can be placed in the same list", async ({
 			page,
 		}) => {
 			const tierList = new TierListMakerPage(page);
-			await tierList.openLinkTo(withItems({ "tier-x": [SPLATTERSHOT] }));
+			await tierList.openLinkTo(withItems({ "tier-s": [SPLATTERSHOT] }));
 
-			await tierList.openTab("stage");
-			await tierList.dragItemToTier(SCORCH_GORGE, "tier-s");
+			await tierList.showItemType("stage");
+			await tierList.dragItemToTier(SCORCH_GORGE, "tier-a");
 
-			expect(await tierList.tierItemIds("tier-x")).toEqual([SPLATTERSHOT]);
-			expect(await tierList.tierItemIds("tier-s")).toEqual([SCORCH_GORGE]);
+			expect(await tierList.tierItemIds("tier-s")).toEqual([SPLATTERSHOT]);
+			expect(await tierList.tierItemIds("tier-a")).toEqual([SCORCH_GORGE]);
 		});
 	});
 
 	/**
-	 * The pool leaves out the items already placed, unless "No duplicates" is turned off: then a
+	 * The pool leaves out the items already placed, unless "Allow duplicates" is turned on: then a
 	 * placed item is offered again as a new copy. Alt kits and alt skins can be hidden from the main
-	 * weapons, and the Stage + Modes pool only offers the modes switched on, the ranked modes to begin with.
+	 * weapons, and the Stage + Modes pool only offers the modes switched on, the ranked modes to begin
+	 * with. Searching narrows the pool down to the items whose name has the text.
 	 */
 	test.describe("Item pool", () => {
 		test("with duplicates allowed a placed item is offered again as a copy", async ({
 			page,
 		}) => {
 			const tierList = new TierListMakerPage(page);
-			await tierList.openLinkTo(withItems({ "tier-x": [SPLATTERSHOT] }));
+			await tierList.openLinkTo(withItems({ "tier-s": [SPLATTERSHOT] }));
 			await isNotVisible(tierList.poolItem(SPLATTERSHOT));
 
-			await tierList.toggle("noDuplicates");
-			await tierList.dragItemToTier(SPLATTERSHOT_COPY, "tier-s");
+			await tierList.toggle("allowDuplicates");
+			await tierList.dragItemToTier(SPLATTERSHOT_COPY, "tier-a");
 
-			expect(await tierList.tierItemIds("tier-x")).toEqual([SPLATTERSHOT]);
-			expect(await tierList.tierItemIds("tier-s")).toEqual([SPLATTERSHOT_COPY]);
+			expect(await tierList.tierItemIds("tier-s")).toEqual([SPLATTERSHOT]);
+			expect(await tierList.tierItemIds("tier-a")).toEqual([SPLATTERSHOT_COPY]);
 		});
 
 		test("alt kits and alt skins can be hidden from the main weapons", async ({
@@ -166,7 +167,7 @@ test.describe("Tier list maker", () => {
 		}) => {
 			const tierList = new TierListMakerPage(page);
 			await tierList.goto();
-			await tierList.openTab("stage-mode");
+			await tierList.showItemType("stage-mode");
 
 			await expect(tierList.poolItem(SCORCH_GORGE_SPLAT_ZONES)).toBeVisible();
 			await isNotVisible(tierList.poolItem(SCORCH_GORGE_TURF_WAR));
@@ -175,12 +176,23 @@ test.describe("Tier list maker", () => {
 
 			await expect(tierList.poolItem(SCORCH_GORGE_TURF_WAR)).toBeVisible();
 		});
+
+		test("searching narrows the pool down by item name", async ({ page }) => {
+			const tierList = new TierListMakerPage(page);
+			await tierList.goto();
+
+			await tierList.searchPool("tentatek");
+
+			await expect(tierList.poolItem(TENTATEK_SPLATTERSHOT)).toBeVisible();
+			await isNotVisible(tierList.poolItem(SPLAT_ROLLER));
+		});
 	});
 
 	/**
-	 * A tier list starts with the tiers X, S, A, B and C. Tiers are added to the bottom, renamed,
-	 * recolored and deleted from the editor their label opens, a deleted tier's items going back to
-	 * the pool, and reordered by dragging their handle. The labels can be hidden, leaving only the items.
+	 * A tier list starts with the tiers S, A, B, C, D, E and F. Tiers are added to the bottom, renamed,
+	 * recolored and deleted from the editor their label opens, its name field ready to type in, a
+	 * deleted tier's items going back to the pool, and reordered by dragging their handle. The labels
+	 * can be hidden, leaving only the items: the editor then opens from an edit button on the tier's row.
 	 */
 	test.describe("Tiers", () => {
 		test("a new tier is added to the bottom", async ({ page }) => {
@@ -190,14 +202,16 @@ test.describe("Tier list maker", () => {
 			await tierList.addTier();
 
 			const tierIds = await tierList.tierIds();
-			expect(tierIds).toHaveLength(6);
+			expect(tierIds).toHaveLength(8);
 			await expect(tierList.tierLabel("New")).toBeVisible();
-			expect(tierIds.slice(0, 5)).toEqual([
-				"tier-x",
+			expect(tierIds.slice(0, 7)).toEqual([
 				"tier-s",
 				"tier-a",
 				"tier-b",
 				"tier-c",
+				"tier-d",
+				"tier-e",
+				"tier-f",
 			]);
 		});
 
@@ -205,7 +219,8 @@ test.describe("Tier list maker", () => {
 			const tierList = new TierListMakerPage(page);
 			await tierList.goto();
 
-			await tierList.editTier("S");
+			await tierList.editTier("A");
+			await expect(tierList.locators.tierName).toBeFocused();
 			await tierList.renameTier("Great");
 			await tierList.pickTierColor("#4169e1");
 			await page.keyboard.press("Escape");
@@ -214,23 +229,25 @@ test.describe("Tier list maker", () => {
 				"background-color",
 				"rgb(65, 105, 225)",
 			);
-			await isNotVisible(tierList.tierLabel("S"));
+			await isNotVisible(tierList.tierLabel("A"));
 		});
 
 		test("deleting a tier puts its items back in the pool", async ({
 			page,
 		}) => {
 			const tierList = new TierListMakerPage(page);
-			await tierList.openLinkTo(withItems({ "tier-x": [SPLATTERSHOT] }));
+			await tierList.openLinkTo(withItems({ "tier-s": [SPLATTERSHOT] }));
 
-			await tierList.editTier("X");
+			await tierList.editTier("S");
 			await tierList.deleteTier();
 
 			expect(await tierList.tierIds()).toEqual([
-				"tier-s",
 				"tier-a",
 				"tier-b",
 				"tier-c",
+				"tier-d",
+				"tier-e",
+				"tier-f",
 			]);
 			await expect(tierList.poolItem(SPLATTERSHOT)).toBeVisible();
 		});
@@ -242,22 +259,39 @@ test.describe("Tier list maker", () => {
 			await tierList.dragTier({ from: 0, to: 2 });
 
 			expect(await tierList.tierIds()).toEqual([
-				"tier-s",
 				"tier-a",
-				"tier-x",
 				"tier-b",
+				"tier-s",
 				"tier-c",
+				"tier-d",
+				"tier-e",
+				"tier-f",
 			]);
 		});
 
 		test("hiding the tier headers leaves only the items", async ({ page }) => {
 			const tierList = new TierListMakerPage(page);
-			await tierList.openLinkTo(withItems({ "tier-x": [SPLATTERSHOT] }));
+			await tierList.openLinkTo(withItems({ "tier-s": [SPLATTERSHOT] }));
 
 			await tierList.toggle("showTierHeaders");
 
-			await isNotVisible(tierList.tierLabel("X"));
-			expect(await tierList.tierItemIds("tier-x")).toEqual([SPLATTERSHOT]);
+			await isNotVisible(tierList.tierLabel("S"));
+			expect(await tierList.tierItemIds("tier-s")).toEqual([SPLATTERSHOT]);
+		});
+
+		test("a tier can still be edited with the tier headers hidden", async ({
+			page,
+		}) => {
+			const tierList = new TierListMakerPage(page);
+			await tierList.goto();
+			await tierList.toggle("showTierHeaders");
+
+			await tierList.editTierWithoutHeader("tier-a");
+			await tierList.renameTier("Great");
+			await page.keyboard.press("Escape");
+			await tierList.toggle("showTierHeaders");
+
+			await expect(tierList.tierLabel("Great")).toBeVisible();
 		});
 	});
 
@@ -271,19 +305,21 @@ test.describe("Tier list maker", () => {
 		test("the tier list is restored after a reload", async ({ page }) => {
 			const tierList = new TierListMakerPage(page);
 			await tierList.goto();
-			await tierList.dragItemToTier(SPLATTERSHOT, "tier-s");
+			await tierList.dragItemToTier(SPLATTERSHOT, "tier-a");
 			await tierList.dragTier({ from: 0, to: 2 });
 
 			await tierList.reload();
 
 			expect(await tierList.tierIds()).toEqual([
-				"tier-s",
 				"tier-a",
-				"tier-x",
 				"tier-b",
+				"tier-s",
 				"tier-c",
+				"tier-d",
+				"tier-e",
+				"tier-f",
 			]);
-			expect(await tierList.tierItemIds("tier-s")).toEqual([SPLATTERSHOT]);
+			expect(await tierList.tierItemIds("tier-a")).toEqual([SPLATTERSHOT]);
 		});
 
 		test("the placement mode is remembered across visits", async ({ page }) => {
@@ -293,7 +329,7 @@ test.describe("Tier list maker", () => {
 
 			await tierList.goto();
 
-			await expect(tierList.locators.emptyTiersClickMode).toHaveCount(5);
+			await expect(tierList.locators.emptyTiersClickMode).toHaveCount(7);
 		});
 
 		test("resetting brings back the default tiers with nothing placed", async ({
@@ -308,13 +344,15 @@ test.describe("Tier list maker", () => {
 			await tierList.reset();
 
 			expect(await tierList.tierIds()).toEqual([
-				"tier-x",
 				"tier-s",
 				"tier-a",
 				"tier-b",
 				"tier-c",
+				"tier-d",
+				"tier-e",
+				"tier-f",
 			]);
-			await expect(tierList.locators.emptyTiersDragMode).toHaveCount(5);
+			await expect(tierList.locators.emptyTiersDragMode).toHaveCount(7);
 		});
 
 		test("the exported image shows the title and who made it", async ({
@@ -322,7 +360,7 @@ test.describe("Tier list maker", () => {
 		}) => {
 			await impersonate(page);
 			const tierList = new TierListMakerPage(page);
-			await tierList.openLinkTo(withItems({ "tier-x": [SPLATTERSHOT] }));
+			await tierList.openLinkTo(withItems({ "tier-s": [SPLATTERSHOT] }));
 
 			await tierList.openExportDialog();
 			await tierList.setExportTitle("Shooters ranked");

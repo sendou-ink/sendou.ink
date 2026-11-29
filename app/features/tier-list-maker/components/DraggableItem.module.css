@@ -2,7 +2,8 @@
 	display: grid;
 	min-height: 50px;
 	cursor: move;
-	touch-action: none;
+	/* the way its surroundings scroll, which `DirectionalTouchSensor` tells a scroll from a drag by */
+	touch-action: var(--tier-list-item-touch-action);
 	user-select: none;
 	-webkit-user-select: none;
 }

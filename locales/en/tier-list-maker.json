@@ -12,13 +12,19 @@
 	"placementModeTrack": "Drag & drop",
 	"placementModeClick": "Click to place",
 	"editingTier": "Editing tier",
+	"tierName": "Tier name",
 	"hideAltKits": "Hide alt kits",
 	"hideAltSkins": "Hide alt skins",
 	"resetConfirmation": "Are you sure you want to reset the tier list? This will remove all items and restore default tiers.",
-	"noDuplicates": "No duplicates",
+	"allowDuplicates": "Allow duplicates",
 	"showTierHeaders": "Show tier headers",
 	"title": "Title",
 	"showUsername": "Show username",
 	"by": "Made by",
-	"custom": "Custom"
+	"custom": "Custom",
+	"pool": "Items",
+	"itemType": "Item type",
+	"placementMode": "Placement mode",
+	"hidePool": "Hide items",
+	"showPool": "Show items"
 }
