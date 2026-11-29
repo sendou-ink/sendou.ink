@@ -5,7 +5,6 @@
 	align-items: center;
 	gap: var(--s-2);
 	padding: var(--s-1) var(--s-4);
-	margin-block-start: auto;
 	border-block-start: var(--border-style);
 	border-radius: 0;
 	font-size: var(--font-2xs);

@@ -1,4 +1,4 @@
-import { addHours, subMinutes } from "date-fns";
+import { addHours, addMinutes, subMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
@@ -301,6 +301,74 @@ describe("LobbyRepository.findVisibilityRowsById", () => {
 			["Night owls", 0, expect.any(Number)],
 			[null, 1, widensAt],
 		]);
+	});
+});
+
+describe("LobbyRepository.findAllJoinableStartingBefore", () => {
+	beforeEach(async () => {
+		await users.create(10);
+	});
+
+	const joinableIds = async () =>
+		(
+			await LobbyRepository.findAllJoinableStartingBefore({
+				userId: outsiderId(),
+				startsBefore: dateToDatabaseTimestamp(addHours(new Date(), 1)),
+				limit: 10,
+			})
+		).map((lobby) => lobby.id);
+
+	test("lists running and soon starting lobbies with a free spot, soonest first", async () => {
+		const soon = await LobbyFactory.create({
+			hostUserId: hostId(),
+			startsAt: dateToDatabaseTimestamp(addMinutes(new Date(), 30)),
+		});
+		const running = await LobbyFactory.create({
+			hostUserId: hostId(),
+			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+		});
+		await LobbyFactory.create({
+			hostUserId: hostId(),
+			startsAt: dateToDatabaseTimestamp(addHours(new Date(), 2)),
+		});
+
+		expect(await joinableIds()).toEqual([running.id, soon.id]);
+	});
+
+	test("leaves out full, ended and invisible lobbies and ones the user is in", async () => {
+		await LobbyFactory.create(
+			{ hostUserId: hostId() },
+			{ signedUpUserIds: users.ids(10).slice(3) },
+		);
+		await LobbyFactory.create({ hostUserId: hostId() }, { isEnded: true });
+		await LobbyFactory.create(
+			{ hostUserId: hostId() },
+			{ signedUpUserIds: [outsiderId()] },
+		);
+		await associationLobby();
+
+		expect(await joinableIds()).toEqual([]);
+	});
+
+	test("leaves out a lobby the user was kicked from", async () => {
+		await LobbyFactory.create(
+			{ hostUserId: hostId() },
+			{ kickedUserIds: [outsiderId()] },
+		);
+
+		expect(await joinableIds()).toEqual([]);
+	});
+
+	test("a waitlist doesn't take spots", async () => {
+		const lobby = await LobbyFactory.create(
+			{
+				hostUserId: hostId(),
+				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
+			},
+			{ lateWaitlistedUserIds: users.ids(10).slice(3) },
+		);
+
+		expect(await joinableIds()).toEqual([lobby.id]);
 	});
 });
 

@@ -146,14 +146,19 @@ export function ScrimPostCard({
 				<ExpandableText text={post.text} className={styles.textContent} />
 			) : null}
 
-			{action === "REQUEST" || action === "VIEW_REQUEST" ? (
-				<ScrimFitStripe post={post} />
-			) : null}
+			<div className={styles.bottom}>
+				{action === "REQUEST" || action === "VIEW_REQUEST" ? (
+					<ScrimFitStripe post={post} />
+				) : null}
 
-			<div
-				className={clsx(styles.footer, isFilteredOut && styles.filteredFooter)}
-			>
-				<ScrimActionButtons action={action} post={post} key={action} />
+				<div
+					className={clsx(
+						styles.footer,
+						isFilteredOut && styles.filteredFooter,
+					)}
+				>
+					<ScrimActionButtons action={action} post={post} key={action} />
+				</div>
 			</div>
 		</div>
 	);

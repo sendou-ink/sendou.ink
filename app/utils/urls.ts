@@ -446,6 +446,8 @@ export const articlePreviewUrl = (slug: string) =>
 
 export const navIconUrl = (navItem: string) =>
 	`${STATIC_ASSETS_URL}/img/layout/${navItem}`;
+export const LOBBIES_ICON_URL = `${navIconUrl("lobbies")}.avif`;
+export const SCRIMS_ICON_URL = `${navIconUrl("scrims")}.avif`;
 export const gearImageUrl = (gearType: GearType, gearSplId: number) =>
 	`${STATIC_ASSETS_URL}/img/gear/${gearType.toLowerCase()}/${gearSplId}`;
 export const weaponCategoryUrl = (

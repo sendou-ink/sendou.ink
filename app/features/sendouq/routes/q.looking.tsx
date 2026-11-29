@@ -31,6 +31,10 @@ import { GroupCard, type GroupCardTrail } from "../components/GroupCard";
 import { GroupLeaver } from "../components/GroupLeaver";
 import { LookingColumns, SortedCard } from "../components/LookingColumns";
 import { MemberAdder } from "../components/MemberAdder";
+import {
+	OtherActivities,
+	useOtherActivitiesVisibility,
+} from "../components/OtherActivities";
 import { canSuggest, groupExpiryStatus } from "../core/groups";
 import { loader } from "../loaders/q.looking.server";
 import { lookingSchema } from "../q-action-schemas";
@@ -232,6 +236,9 @@ function Groups() {
 	const sortIndexes = new Map(groups.map((group, index) => [group.id, index]));
 
 	const isSoloGroup = data.ownGroup?.members.length === 1;
+	const otherActivitiesVisibility = useOtherActivitiesVisibility(
+		data.otherActivities,
+	);
 
 	const trailOf = (groupId: number): GroupCardTrail | undefined => {
 		if (isSoloGroup) return undefined;
@@ -335,6 +342,15 @@ function Groups() {
 			}
 			available={neutralGroups.map((group) => sortedGroupCard(group, "LIKE"))}
 			availableCount={neutralGroups.length}
+			pinned={
+				otherActivitiesVisibility.isShown ? (
+					<OtherActivities
+						activities={data.otherActivities}
+						now={Math.floor(data.lastUpdated / 1000)}
+						onDismiss={otherActivitiesVisibility.dismiss}
+					/>
+				) : null
+			}
 			received={
 				<>
 					{!data.ownGroup ? <JoinQueuePrompt /> : null}

@@ -589,6 +589,52 @@ export function findAllUpcomingByUserId({
 }
 
 /**
+ * Unended lobbies the user may see and could still join: running or starting by `startsBefore`, with a spot free,
+ * the user neither in it nor kicked from it. Soonest start first.
+ */
+export async function findAllJoinableStartingBefore({
+	userId,
+	startsBefore,
+	limit,
+}: {
+	userId: number;
+	startsBefore: number;
+	limit: number;
+}) {
+	const now = databaseTimestampNow();
+	return db
+		.selectFrom("Lobby")
+		.select((eb) => [
+			"Lobby.id",
+			"Lobby.name",
+			"Lobby.startsAt",
+			"Lobby.roomSize",
+			playerCount(eb).$asScalar().$notNull().as("playerCount"),
+		])
+		.where("Lobby.endedAt", "is", null)
+		.where("Lobby.startsAt", "<=", startsBefore)
+		.where(visibleTo({ entity: "Lobby", viewerId: userId, now }))
+		.where((eb) => eb(playerCount(eb), "<", eb.ref("Lobby.roomSize")))
+		.where((eb) =>
+			eb.not(
+				eb.or([
+					isParticipant(eb, userId),
+					eb.exists(
+						eb
+							.selectFrom("LobbyKickedUser")
+							.select("LobbyKickedUser.userId")
+							.whereRef("LobbyKickedUser.lobbyId", "=", "Lobby.id")
+							.where("LobbyKickedUser.userId", "=", userId),
+					),
+				]),
+			),
+		)
+		.orderBy("Lobby.startsAt", "asc")
+		.limit(limit)
+		.execute();
+}
+
+/**
  * Who is active in a lobby (present: checked in or in the room, not dropping) and in which, across unended
  * lobbies. `isPlayingSet` is whether they play a side of the lobby's unfinished set.
  */

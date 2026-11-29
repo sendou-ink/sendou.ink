@@ -1,9 +1,11 @@
+import { addMinutes } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeamFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import * as TournamentLFGRepository from "./TournamentLFGRepository.server";
 
@@ -683,6 +685,124 @@ describe("findSubGroups", () => {
 		expect(subGroups).toHaveLength(1);
 		expect(subGroups[0].id).toBe(subPost.id);
 		expect(subGroups[0].message).toBe("Free all day");
+	});
+});
+
+describe("findAllOpenLfgStartingBetween", () => {
+	beforeEach(async () => {
+		await users.create(5);
+	});
+
+	const viewerId = () => users.id(3);
+	const inMinutes = (minutes: number) =>
+		dateToDatabaseTimestamp(addMinutes(new Date(), minutes));
+
+	const tournamentWithLookingGroup = async (
+		overrides: Partial<Parameters<typeof TournamentFactory.create>[0]> = {},
+	) => {
+		const tournament = await TournamentFactory.create({
+			authorId: users.id(1),
+			startTimes: [inMinutes(30)],
+			...overrides,
+		});
+		await createPlaceholder(tournament.id, users.id(2));
+
+		return tournament;
+	};
+
+	const openIds = async () =>
+		(
+			await TournamentLFGRepository.findAllOpenLfgStartingBetween({
+				userId: viewerId(),
+				startsAfter: inMinutes(0),
+				startsBefore: inMinutes(60),
+				limit: 10,
+			})
+		).map((tournament) => tournament.id);
+
+	test("lists a tournament starting in the window with a group looking, with the count", async () => {
+		const tournament = await tournamentWithLookingGroup();
+
+		const [listed] =
+			await TournamentLFGRepository.findAllOpenLfgStartingBetween({
+				userId: viewerId(),
+				startsAfter: inMinutes(0),
+				startsBefore: inMinutes(60),
+				limit: 10,
+			});
+
+		expect(listed.id).toBe(tournament.id);
+		expect(listed.lookingCount).toBe(1);
+	});
+
+	test("lists a tournament whose registration closes exactly at the start", async () => {
+		const startsAt = inMinutes(30);
+		const tournament = await tournamentWithLookingGroup({
+			startTimes: [startsAt],
+			regClosesAt: startsAt,
+		});
+
+		expect(await openIds()).toEqual([tournament.id]);
+	});
+
+	test.each([
+		{ why: "starts later", overrides: { startTimes: [inMinutes(120)] } },
+		{
+			why: "registration closes early",
+			overrides: { regClosesAt: inMinutes(10) },
+		},
+		{ why: "LFG disabled", overrides: { enableSubs: false } },
+		{ why: "invitational", overrides: { isInvitational: true } },
+		{ why: "test tournament", overrides: { isTest: true } },
+		{ why: "draft", overrides: { isDraft: true } },
+		{ why: "already started", overrides: { startTimes: [inMinutes(-10)] } },
+	])("leaves out a tournament that $why", async ({ overrides }) => {
+		await tournamentWithLookingGroup(overrides);
+
+		expect(await openIds()).toEqual([]);
+	});
+
+	test("leaves out a league", async () => {
+		const tournament = await TournamentFactory.create(
+			{ authorId: users.id(1), startTimes: [inMinutes(30)] },
+			{ isLeague: true },
+		);
+		await createPlaceholder(tournament.id, users.id(2));
+
+		expect(await openIds()).toEqual([]);
+	});
+
+	test("leaves out a finalized tournament", async () => {
+		const tournament = await TournamentFactory.createPlayed(
+			{
+				authorId: users.id(1),
+				startTimes: [inMinutes(30)],
+				minMembersPerTeam: 1,
+			},
+			{ teamRosters: [[users.id(4)], [users.id(5)]], playedOut: "all" },
+		);
+		await createPlaceholder(tournament.id, users.id(2));
+
+		expect(await openIds()).toEqual([]);
+	});
+
+	test("leaves out a tournament nobody is looking in", async () => {
+		await TournamentFactory.create({
+			authorId: users.id(1),
+			startTimes: [inMinutes(30)],
+		});
+
+		expect(await openIds()).toEqual([]);
+	});
+
+	test("leaves out a tournament the user is registered to", async () => {
+		const tournament = await tournamentWithLookingGroup();
+		await TournamentTeamFactory.create({
+			tournamentId: tournament.id,
+			memberUserIds: [viewerId()],
+		});
+
+		expect(await openIds()).toEqual([]);
 	});
 });
 

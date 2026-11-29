@@ -2,13 +2,21 @@ import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
+import * as LobbyRepository from "~/features/lobbies/LobbyRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import * as ScrimPostRepository from "~/features/scrims/ScrimPostRepository.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import { cachedStreams } from "~/features/sendouq-streams/core/streams.server";
+import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import { databaseTimestampNow } from "~/utils/dates";
 import { groupExpiryStatus } from "../core/groups";
 import { SendouQ, sqRedirectIfNeeded } from "../core/SendouQ.server";
+import { FULL_GROUP_SIZE } from "../q-constants";
 import { qLookingSearchParams } from "../q-search-params";
+
+const OTHER_ACTIVITIES_WINDOW_SECONDS = 60 * 60;
+const OTHER_ACTIVITIES_LIMIT_PER_KIND = 3;
 
 export const loader = async ({ url }: LoaderFunctionArgs) => {
 	const user = requireUser();
@@ -68,6 +76,10 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 					ownGroup.id,
 				)
 			: [],
+		otherActivities: await otherActivities({
+			userId: user.id,
+			isFullGroup: ownGroup?.members.length === FULL_GROUP_SIZE,
+		}),
 		lastUpdated: Date.now(),
 		streamsCount: (await cachedStreams()).length,
 		chatRooms: await RouteChatRooms.resolve(
@@ -78,6 +90,39 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 		),
 	};
 };
+
+/** Lobbies, scrims and tournament LFGs the user could play in now or within the hour instead, scrims only for a full group. */
+async function otherActivities({
+	userId,
+	isFullGroup,
+}: {
+	userId: number;
+	isFullGroup: boolean;
+}) {
+	const now = databaseTimestampNow();
+	const startsBefore = now + OTHER_ACTIVITIES_WINDOW_SECONDS;
+
+	return {
+		lobbies: await LobbyRepository.findAllJoinableStartingBefore({
+			userId,
+			startsBefore,
+			limit: OTHER_ACTIVITIES_LIMIT_PER_KIND,
+		}),
+		scrims: isFullGroup
+			? await ScrimPostRepository.findAllOpenStartingBefore({
+					userId,
+					startsBefore,
+					limit: OTHER_ACTIVITIES_LIMIT_PER_KIND,
+				})
+			: [],
+		tournaments: await TournamentLFGRepository.findAllOpenLfgStartingBetween({
+			userId,
+			startsAfter: now,
+			startsBefore,
+			limit: OTHER_ACTIVITIES_LIMIT_PER_KIND,
+		}),
+	};
+}
 
 /** Leaves out likes from groups the looking pool hides (e.g. gone stale), matching the header's count. */
 async function likesWithVisibleReceived(

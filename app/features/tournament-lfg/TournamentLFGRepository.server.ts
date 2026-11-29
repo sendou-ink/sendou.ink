@@ -1,4 +1,4 @@
-import type { ExpressionBuilder, Transaction } from "kysely";
+import { type ExpressionBuilder, sql, type Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
@@ -7,9 +7,11 @@ import { databaseTimestampNow } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import { invariant } from "~/utils/invariant";
 import {
+	calendarEventStartTime,
 	commonUserMembersAgg,
 	concatUserSubmittedImagePrefix,
 	matchProfileWeapons,
+	tournamentLogoWithDefault,
 } from "~/utils/kysely.server";
 import {
 	errorIsSqliteForeignKeyConstraintFailure,
@@ -478,4 +480,85 @@ async function findMemberUserIds(
 		.execute();
 
 	return members.map((member) => member.userId);
+}
+
+/**
+ * Tournaments whose first day starts in the window that take players through their LFG until the start: registration
+ * open until then, LFG enabled, not invitational, with at least one group looking (`lookingCount`). Hidden, test,
+ * draft and league tournaments and ones the user is registered to are left out. Soonest start first.
+ */
+export function findAllOpenLfgStartingBetween({
+	userId,
+	startsAfter,
+	startsBefore,
+	limit,
+}: {
+	userId: number;
+	startsAfter: number;
+	startsBefore: number;
+	limit: number;
+}) {
+	const setting = (key: string) =>
+		sql<number | null>`json_extract("Tournament"."settings", ${`$.${key}`})`;
+	const lookingCount = (eb: ExpressionBuilder<DB, "Tournament">) =>
+		eb
+			.selectFrom("TournamentTeam")
+			.select((innerEb) => innerEb.fn.countAll<number>().as("count"))
+			.whereRef("TournamentTeam.tournamentId", "=", "Tournament.id")
+			.where("TournamentTeam.isLooking", "=", 1);
+
+	return db
+		.selectFrom("Tournament")
+		.innerJoin("CalendarEvent", "CalendarEvent.tournamentId", "Tournament.id")
+		.innerJoin(
+			"CalendarEventDate",
+			"CalendarEventDate.eventId",
+			"CalendarEvent.id",
+		)
+		.select((eb) => [
+			"Tournament.id",
+			"CalendarEvent.name",
+			"CalendarEventDate.startsAt",
+			tournamentLogoWithDefault(eb).as("logoUrl"),
+			lookingCount(eb).$asScalar().$notNull().as("lookingCount"),
+		])
+		.where("CalendarEventDate.startsAt", ">", startsAfter)
+		.where("CalendarEventDate.startsAt", "<=", startsBefore)
+		.where("CalendarEventDate.startsAt", "=", (eb) =>
+			calendarEventStartTime(eb),
+		)
+		.where("CalendarEvent.hidden", "=", 0)
+		.where("Tournament.isFinalized", "=", 0)
+		.where(setting("isTest"), "is not", 1)
+		.where(setting("isDraft"), "is not", 1)
+		.where(setting("isLeague"), "is not", 1)
+		.where(setting("isInvitational"), "is not", 1)
+		.where(setting("enableSubs"), "is not", 0)
+		.where((eb) =>
+			eb.or([
+				eb(setting("regClosesAt"), "is", null),
+				eb(setting("regClosesAt"), "=", eb.ref("CalendarEventDate.startsAt")),
+			]),
+		)
+		.where((eb) => eb(lookingCount(eb), ">", 0))
+		.where((eb) =>
+			eb.not(
+				eb.exists(
+					eb
+						.selectFrom("TournamentTeamMember")
+						.innerJoin(
+							"TournamentTeam",
+							"TournamentTeam.id",
+							"TournamentTeamMember.tournamentTeamId",
+						)
+						.select("TournamentTeamMember.userId")
+						.whereRef("TournamentTeam.tournamentId", "=", "Tournament.id")
+						.where("TournamentTeam.isPlaceholder", "=", 0)
+						.where("TournamentTeamMember.userId", "=", userId),
+				),
+			),
+		)
+		.orderBy("CalendarEventDate.startsAt", "asc")
+		.limit(limit)
+		.execute();
 }

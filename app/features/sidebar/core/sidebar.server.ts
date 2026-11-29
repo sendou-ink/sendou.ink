@@ -48,8 +48,10 @@ import type { CommonUser } from "~/utils/kysely.server";
 import {
 	avatarUrl,
 	BLANK_IMAGE_URL,
+	LOBBIES_ICON_URL,
 	lobbyPage,
 	navIconUrl,
+	SCRIMS_ICON_URL,
 	teamSchedulePage,
 	tournamentMatchPage,
 	userPage,
@@ -553,7 +555,6 @@ export function findUpcomingLobbies(userId: number) {
 	});
 }
 
-const LOBBIES_ICON_URL = `${navIconUrl("lobbies")}.avif`;
 export function lobbyToSidebarEvent(lobby: {
 	id: number;
 	name: string;
@@ -569,8 +570,6 @@ export function lobbyToSidebarEvent(lobby: {
 		type: "lobby" as const,
 	};
 }
-
-const SCRIMS_ICON_URL = `${navIconUrl("scrims")}.avif`;
 
 export function scrimToSidebarEvent(s: SidebarScrim): SidebarEvent {
 	return {

@@ -862,3 +862,98 @@ describe("findAllRelevant", () => {
 		expect(await listedIds()).not.toContain(id);
 	});
 });
+
+describe("findAllOpenStartingBefore", () => {
+	beforeEach(async () => {
+		await users.create(3);
+	});
+
+	const ownerId = () => users.id(1);
+	const viewerId = () => users.id(2);
+
+	const postStartingIn = (
+		minutes: number,
+		overrides: Partial<Parameters<typeof ScrimPostFactory.create>[0]> = {},
+	) =>
+		ScrimPostFactory.create({
+			startsAt: dbTs(add(new Date(), { minutes })),
+			users: [{ userId: ownerId(), isOwner: 1 }],
+			...overrides,
+		});
+
+	const openIds = async () =>
+		(
+			await ScrimPostRepository.findAllOpenStartingBefore({
+				userId: viewerId(),
+				startsBefore: dbTs(add(new Date(), { hours: 1 })),
+				limit: 10,
+			})
+		).map((post) => post.id);
+
+	test("lists looking now posts and ones starting within the window, soonest first", async () => {
+		const soon = await postStartingIn(30, { isScheduledForFuture: true });
+		const lookingNow = await postStartingIn(-60);
+		await postStartingIn(120, { isScheduledForFuture: true });
+
+		expect(await openIds()).toEqual([lookingNow.id, soon.id]);
+	});
+
+	test("lists a scheduled post that started only while its time range is open", async () => {
+		const rangeOpen = await postStartingIn(-30, {
+			isScheduledForFuture: true,
+			rangeEndsAt: dbTs(add(new Date(), { minutes: 30 })),
+		});
+		await postStartingIn(-30, { isScheduledForFuture: true });
+
+		expect(await openIds()).toEqual([rangeOpen.id]);
+	});
+
+	test("leaves out booked posts and the user's own", async () => {
+		await ScrimPostFactory.create(
+			{
+				startsAt: dbTs(new Date()),
+				users: [{ userId: ownerId(), isOwner: 1 }],
+			},
+			{
+				requests: [
+					{ users: [{ userId: users.id(3), isOwner: 1 }], isAccepted: true },
+				],
+			},
+		);
+		await ScrimPostFactory.create({
+			startsAt: dbTs(new Date()),
+			users: [{ userId: viewerId(), isOwner: 1 }],
+		});
+
+		expect(await openIds()).toEqual([]);
+	});
+
+	test("leaves out canceled posts and ones the user may not see", async () => {
+		await ScrimPostFactory.create(
+			{
+				startsAt: dbTs(new Date()),
+				users: [{ userId: ownerId(), isOwner: 1 }],
+			},
+			{ canceledByUserId: ownerId() },
+		);
+		const association = await AssociationFactory.create({ userId: ownerId() });
+		await postStartingIn(0, {
+			visibility: { forAssociation: association.id },
+		});
+
+		expect(await openIds()).toEqual([]);
+	});
+
+	test("stands the owner in for a pickup without a team", async () => {
+		await postStartingIn(0);
+
+		const [post] = await ScrimPostRepository.findAllOpenStartingBefore({
+			userId: viewerId(),
+			startsBefore: dbTs(add(new Date(), { hours: 1 })),
+			limit: 10,
+		});
+
+		expect(post.team).toBeNull();
+		expect(post.owner.id).toBe(ownerId());
+	});
+});

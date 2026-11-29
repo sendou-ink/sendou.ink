@@ -19,6 +19,7 @@ import {
 	isPublicNow,
 	jsonArrayFrom,
 	jsonBuildObject,
+	jsonObjectFrom,
 	mentionsAssociation,
 	tournamentLogoWithDefault,
 	visibleTo,
@@ -525,6 +526,89 @@ export async function findAllRelevant(
 	if (!userId) return mapped.map((post) => ({ ...post, requests: [] }));
 
 	return mapped.map(getPostRequestCensor(userId));
+}
+
+/**
+ * Open posts (not canceled, nothing accepted) of others the user may see that are playable now or by `startsBefore`:
+ * starting by then and their start or time range not over, "looking now" posts for as long as the scrims page lists
+ * them. Soonest start first. `owner` is the post's owner, standing in for a pickup without a team.
+ */
+export async function findAllOpenStartingBefore({
+	userId,
+	startsBefore,
+	limit,
+}: {
+	userId: number;
+	startsBefore: number;
+	limit: number;
+}) {
+	const now = databaseTimestampNow();
+	const listedFrom = listedPostsCutoff();
+
+	const rows = await db
+		.selectFrom("ScrimPost")
+		.leftJoin("Team", "ScrimPost.teamId", "Team.id")
+		.leftJoin("UserSubmittedImage", "Team.avatarImgId", "UserSubmittedImage.id")
+		.select((eb) => [
+			"ScrimPost.id",
+			"ScrimPost.startsAt",
+			"Team.name as teamName",
+			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
+				"teamAvatarUrl",
+			),
+			jsonObjectFrom(
+				eb
+					.selectFrom("ScrimPostUser")
+					.innerJoin("User", "ScrimPostUser.userId", "User.id")
+					.select((userEb) => commonUserSelect(userEb))
+					.whereRef("ScrimPostUser.scrimPostId", "=", "ScrimPost.id")
+					.orderBy("ScrimPostUser.isOwner", "desc")
+					.limit(1),
+			).as("owner"),
+		])
+		.where("ScrimPost.canceledAt", "is", null)
+		.where("ScrimPost.startsAt", ">=", listedFrom)
+		.where("ScrimPost.startsAt", "<=", startsBefore)
+		.where((eb) =>
+			eb.or([
+				eb(
+					eb.fn.coalesce("ScrimPost.rangeEndsAt", "ScrimPost.startsAt"),
+					">",
+					now,
+				),
+				eb("ScrimPost.isScheduledForFuture", "=", 0),
+			]),
+		)
+		.where(visibleTo({ entity: "ScrimPost", viewerId: userId, now }))
+		.where((eb) =>
+			eb.not(
+				eb.or([
+					eb.exists(
+						eb
+							.selectFrom("ScrimPostRequest")
+							.select("ScrimPostRequest.id")
+							.whereRef("ScrimPostRequest.scrimPostId", "=", "ScrimPost.id")
+							.where("ScrimPostRequest.isAccepted", "=", 1),
+					),
+					eb.exists(
+						eb
+							.selectFrom("ScrimPostUser")
+							.select("ScrimPostUser.scrimPostId")
+							.whereRef("ScrimPostUser.scrimPostId", "=", "ScrimPost.id")
+							.where("ScrimPostUser.userId", "=", userId),
+					),
+				]),
+			),
+		)
+		.orderBy("ScrimPost.startsAt", "asc")
+		.limit(limit)
+		.$narrowType<{ owner: NotNull }>()
+		.execute();
+
+	return rows.map(({ teamName, teamAvatarUrl, ...row }) => ({
+		...row,
+		team: teamName ? { name: teamName, avatarUrl: teamAvatarUrl } : null,
+	}));
 }
 
 export function acceptRequest(scrimPostRequestId: number) {

@@ -1,0 +1,34 @@
+.container {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	padding: var(--s-1);
+	border: var(--border-style);
+	border-radius: var(--radius-box);
+}
+
+.time {
+	margin-left: auto;
+	flex-shrink: 0;
+	font-size: var(--font-2xs);
+	color: var(--color-text-high);
+}
+
+.now {
+	font-weight: var(--weight-semi);
+	color: var(--color-fg-accent);
+}
+
+/* sits on the top border so the rows keep their full width */
+.closeButton {
+	position: absolute;
+	top: 0;
+	right: var(--s-3);
+	translate: 0 -50%;
+	background-color: var(--color-bg);
+	border: var(--border-style);
+
+	&:hover {
+		background-color: var(--color-bg-high);
+	}
+}

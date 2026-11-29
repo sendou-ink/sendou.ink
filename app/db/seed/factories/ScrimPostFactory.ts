@@ -1,6 +1,7 @@
 import * as ScrimMapListRepository from "~/features/scrims/ScrimMapListRepository.server";
 import * as ScrimPostRepository from "~/features/scrims/ScrimPostRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import { actAs } from "../core/actAs";
 import { defineFactory } from "../core/defineFactory";
 
 type InsertRequestArgs = Parameters<
@@ -25,6 +26,8 @@ type Options = {
 			"scrimPostId"
 		>
 	>;
+	/** Cancels the post as this user, after the requests and map lists. */
+	canceledByUserId?: number;
 };
 
 /** `users` is the side offering the scrim, one of them its owner. Requests to the post are `options`. */
@@ -45,7 +48,10 @@ export const { create } = defineFactory({
 	insert: async (args: Parameters<typeof ScrimPostRepository.insert>[0]) => ({
 		id: await ScrimPostRepository.insert(args),
 	}),
-	applyOptions: async (post, { requests, mapLists }: Options) => {
+	applyOptions: async (
+		post,
+		{ requests, mapLists, canceledByUserId }: Options,
+	) => {
 		for (const request of requests ?? []) {
 			const requestId = await ScrimPostRepository.insertRequest({
 				scrimPostId: post.id,
@@ -65,6 +71,12 @@ export const { create } = defineFactory({
 				...mapList,
 				scrimPostId: post.id,
 			});
+		}
+
+		if (canceledByUserId) {
+			await actAs(canceledByUserId, () =>
+				ScrimPostRepository.cancelScrim(post.id, "Can't make it"),
+			);
 		}
 	},
 });

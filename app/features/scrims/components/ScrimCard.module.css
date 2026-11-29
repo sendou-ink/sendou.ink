@@ -87,6 +87,10 @@
 	padding-bottom: var(--s-3);
 }
 
+.bottom {
+	margin-block-start: auto;
+}
+
 .footer {
 	background-color: var(--color-bg-high);
 	padding: var(--s-2) var(--s-4);

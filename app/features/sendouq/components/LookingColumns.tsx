@@ -22,6 +22,7 @@ export function LookingColumns({
 	invited,
 	available,
 	availableCount,
+	pinned,
 	received,
 	receivedCount,
 }: {
@@ -34,6 +35,8 @@ export function LookingColumns({
 	invited: React.ReactNode | null;
 	available: React.ReactNode;
 	availableCount: number;
+	/** Shown above the available groups, first in the merged list on narrow screens. */
+	pinned?: React.ReactNode;
 	received: React.ReactNode;
 	receivedCount: number;
 }) {
@@ -94,6 +97,7 @@ export function LookingColumns({
 						) : null}
 						<div className={styles.available}>
 							<ColumnHeader>{t("q:looking.columns.available")}</ColumnHeader>
+							{pinned ? <div className={styles.pinned}>{pinned}</div> : null}
 							{available}
 						</div>
 					</div>

@@ -110,4 +110,10 @@
 	.header {
 		display: none;
 	}
+
+	/* room for a close button sitting on the pinned content's top border, the strip clips what sticks out */
+	.pinned {
+		order: -1;
+		margin-block-start: calc(var(--field-size-xs) / 2);
+	}
 }

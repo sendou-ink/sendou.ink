@@ -1300,6 +1300,13 @@ export function buildCases(fx: Fixtures): {
 			startsBefore: Number.MAX_SAFE_INTEGER,
 		}),
 	);
+	add("LobbyRepository.findAllJoinableStartingBefore", fx.heavyUser, (user) =>
+		LobbyRepository.findAllJoinableStartingBefore({
+			userId: user.id,
+			startsBefore: Number.MAX_SAFE_INTEGER,
+			limit: 3,
+		}),
+	);
 	addStatic("LobbyRepository.findAllActiveParticipants", () =>
 		LobbyRepository.findAllActiveParticipants(),
 	);
@@ -1614,6 +1621,13 @@ export function buildCases(fx: Fixtures): {
 		"ScrimPostRepository.findAllRelevant.byAssociation",
 		fx.heavyAssociation,
 		(association) => ScrimPostRepository.findAllRelevant(association.id),
+	);
+	add("ScrimPostRepository.findAllOpenStartingBefore", fx.heavyUser, (user) =>
+		ScrimPostRepository.findAllOpenStartingBefore({
+			userId: user.id,
+			startsBefore: Number.MAX_SAFE_INTEGER,
+			limit: 3,
+		}),
 	);
 	add(
 		"ScrimPostRepository.findAcceptedScrimsBetweenTwoTimestamps",
@@ -1948,6 +1962,17 @@ export function buildCases(fx: Fixtures): {
 	);
 	add("TournamentLFGRepository.findAllLikesByTeamId", fx.lfgTournament, (lfg) =>
 		TournamentLFGRepository.findAllLikesByTeamId(lfg.teamId),
+	);
+	add(
+		"TournamentLFGRepository.findAllOpenLfgStartingBetween",
+		fx.heavyUser,
+		(user) =>
+			TournamentLFGRepository.findAllOpenLfgStartingBetween({
+				userId: user.id,
+				startsAfter: 0,
+				startsBefore: Number.MAX_SAFE_INTEGER,
+				limit: 3,
+			}),
 	);
 
 	add(

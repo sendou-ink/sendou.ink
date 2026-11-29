@@ -28,6 +28,8 @@ type Options = {
 	isDisputed?: boolean;
 	/** Asked by an open ready check to take a vacant spot in the room, not confirmed yet */
 	readyCheckUserIds?: number[];
+	/** Signed up, then kicked by the host before anything was played */
+	kickedUserIds?: number[];
 	isEnded?: boolean;
 };
 
@@ -60,6 +62,7 @@ export const { create } = defineFactory({
 			reportedMapCount = 0,
 			isDisputed,
 			readyCheckUserIds,
+			kickedUserIds,
 			isEnded,
 		}: Options,
 	) => {
@@ -69,6 +72,19 @@ export const { create } = defineFactory({
 				userId,
 				// the host is the first participant
 				status: i + 1 < lobby.roomSize ? "REGISTERED" : "WAITLISTED",
+			});
+		}
+
+		for (const userId of kickedUserIds ?? []) {
+			await LobbyRepository.insertParticipant({
+				lobbyId: lobby.id,
+				userId,
+				status: "REGISTERED",
+			});
+			await LobbyRepository.kickParticipant({
+				lobbyId: lobby.id,
+				userId,
+				unfinishedSetId: null,
 			});
 		}
 
