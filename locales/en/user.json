@@ -312,6 +312,7 @@
 	"card.friendRequestAccepted": "Friend request accepted",
 	"card.editPrivateNote": "Edit private note",
 	"card.report.header": "Report {{name}}",
+	"card.report.sent": "Report sent to the staff",
 	"card.report.falseReportsWarning": "Abuse of the reporting system including making false reports can lead to the suspension of your account.",
 	"card.report.nickname.explanation": "Please report them on the corresponding platform:",
 	"card.report.nickname.inGame": "Splatoon 3 in-game name: report the player using Splatoon 3's own reporting feature (Battle Logs).",

@@ -44,7 +44,7 @@ export function ReportUserDialog({
 				}
 				onSuccess={() => {
 					toastQueue.add(
-						{ message: "Report sent to the staff", variant: "success" },
+						{ message: t("user:card.report.sent"), variant: "success" },
 						{ timeout: 5000 },
 					);
 					onClose();
