@@ -15,6 +15,7 @@ import {
 	recordByTeamId,
 	reNumberPlacements,
 	sprByTeamId,
+	standingsFromPersistedResults,
 	tournamentStandings,
 	winners,
 } from "./Standings";
@@ -206,6 +207,41 @@ describe("tournamentStandings", () => {
 		expect(placementOf(1)).toBe(1);
 		expect(placementOf(2)).toBe(2);
 		expect([5, 6, 7, 8].map(placementOf)).toEqual([5, 5, 5, 5]);
+	});
+
+	test("splits a round robin only tournament into one div per group, placements counted within it", () => {
+		const result = tournamentStandings(roundRobinOnlyTournament());
+
+		invariant(result.type === "groups");
+		expect(result.standings.map((group) => group.div)).toEqual([
+			"Group A",
+			"Group B",
+		]);
+		for (const group of result.standings) {
+			expect(group.standings.map((s) => s.placement)).toEqual([1, 2, 3, 4]);
+		}
+		expect(
+			result.standings
+				.flatMap((group) => group.standings)
+				.map((s) => s.team.id),
+		).toEqual(expect.arrayContaining([1, 2, 3, 4, 5, 6, 7, 8]));
+	});
+
+	test("leaves a group without standings until its every match is played", () => {
+		const result = tournamentStandings(
+			roundRobinOnlyTournament({ maxMatches: 1 }),
+		);
+
+		invariant(result.type === "groups");
+		expect(result.standings.map((group) => group.standings)).toEqual([[], []]);
+	});
+
+	test("returns single standings for a round robin only tournament of one group", () => {
+		const result = tournamentStandings(
+			roundRobinOnlyTournament({ groupCount: 1 }),
+		);
+
+		expect(result.type).toBe("single");
 	});
 
 	test("lists the semifinal losers while the third place match is still pending", () => {
@@ -404,8 +440,77 @@ describe("winners", () => {
 		).toEqual([1]);
 	});
 
+	test("returns the 1st place team of every group", () => {
+		expect(
+			winnerIds({
+				type: "groups",
+				standings: [
+					{
+						div: "Group A",
+						standings: standings([
+							{ id: 1, seed: 1, placement: 1 },
+							{ id: 2, seed: 2, placement: 2 },
+						]),
+					},
+					{
+						div: "Group B",
+						standings: standings([
+							{ id: 3, seed: 3, placement: 1 },
+							{ id: 4, seed: 4, placement: 2 },
+						]),
+					},
+				],
+			}),
+		).toEqual([1, 3]);
+	});
+
 	test("returns nothing without standings", () => {
 		expect(winnerIds({ type: "single", standings: [] })).toEqual([]);
+	});
+});
+
+describe("standingsFromPersistedResults", () => {
+	const row = (
+		tournamentTeamId: number,
+		placement: number,
+		div: string | null,
+	) => ({
+		tournamentTeamId,
+		userId: tournamentTeamId * 10,
+		placement,
+		div,
+	});
+
+	test("reads group divs of a round robin only tournament back as groups", () => {
+		const result = standingsFromPersistedResults({
+			tournament: roundRobinOnlyTournament(),
+			results: [
+				row(1, 1, "Group A"),
+				row(2, 1, "Group B"),
+				row(3, 2, "Group B"),
+				row(4, 2, "Group A"),
+			],
+		});
+
+		invariant(result?.type === "groups");
+		expect(
+			result.standings.map((group) => ({
+				div: group.div,
+				teamIds: group.standings.map((s) => s.team.id),
+			})),
+		).toEqual([
+			{ div: "Group A", teamIds: [1, 4] },
+			{ div: "Group B", teamIds: [2, 3] },
+		]);
+	});
+
+	test("reads results stored before groups were divisions as single standings", () => {
+		const result = standingsFromPersistedResults({
+			tournament: roundRobinOnlyTournament(),
+			results: [row(1, 1, null), row(2, 1, null)],
+		});
+
+		expect(result?.type).toBe("single");
 	});
 });
 
@@ -501,6 +606,42 @@ function roundRobinToSingleEliminationTournament() {
 				tournamentCtxTeam(3, { startingBracketIdx: 0, seed: 3 }),
 				tournamentCtxTeam(4, { startingBracketIdx: 0, seed: 4 }),
 			],
+		},
+		data,
+	});
+}
+
+function roundRobinOnlyTournament({
+	groupCount = 2,
+	maxMatches,
+}: {
+	groupCount?: number;
+	maxMatches?: number;
+} = {}) {
+	const teamIds = [1, 2, 3, 4, 5, 6, 7, 8];
+	const data = playOut(
+		createResolved({
+			type: "round_robin",
+			seeding: teamIds,
+			settings: { groupCount },
+		}),
+		(one, two) => one < two,
+		maxMatches,
+	);
+
+	return testTournament({
+		ctx: {
+			settings: {
+				bracketProgression: [
+					{
+						type: "round_robin",
+						name: "Groups",
+						requiresCheckIn: false,
+						settings: {},
+					},
+				],
+			},
+			teams: teamIds.map((id) => tournamentCtxTeam(id, { seed: id })),
 		},
 		data,
 	});

@@ -335,11 +335,11 @@ async function resultFindings(tournament: Tournament): Promise<Finding[]> {
 
 	let summary: ReturnType<typeof tournamentSummary>;
 	try {
+		const standingsResult = Standings.tournamentStandings(tournament);
 		summary = tournamentSummary({
 			teams: tournament.ctx.teams,
-			finalStandings: Standings.flattenStandings(
-				Standings.tournamentStandings(tournament),
-			),
+			finalStandings: Standings.flattenStandings(standingsResult),
+			groupDivisions: Standings.groupDivisions(standingsResult),
 			results: await TournamentMatchRepository.findAllResultsByTournamentId(
 				tournament.ctx.id,
 			),

@@ -1091,6 +1091,33 @@ describe("validatedSources - other rules", () => {
 	});
 });
 
+describe("Progression.isRoundRobinOnly", () => {
+	test.each([
+		{
+			why: "a lone round robin",
+			brackets: [roundRobin({})],
+			expected: true,
+		},
+		{
+			why: "a lone A/B divisions round robin",
+			brackets: [roundRobin({ hasAbDivisions: true })],
+			expected: false,
+		},
+		{
+			why: "a round robin followed by another bracket",
+			brackets: progressions.roundRobinToSingleElimination,
+			expected: false,
+		},
+		{
+			why: "a lone single elimination",
+			brackets: progressions.singleElimination,
+			expected: false,
+		},
+	])("$why: $expected", ({ brackets, expected }) => {
+		expect(Progression.isRoundRobinOnly(brackets)).toBe(expected);
+	});
+});
+
 describe("isFinals", () => {
 	test("handles SE", () => {
 		expect(Progression.isFinals(0, progressions.singleElimination)).toBe(true);
@@ -2173,3 +2200,14 @@ describe("sortedSourcesForSeeding", () => {
 		expect(sorted.map((source) => source.bracketIdx)).toEqual([1, 0]);
 	});
 });
+
+function roundRobin(
+	settings: Progression.ParsedBracket["settings"],
+): Progression.ParsedBracket {
+	return {
+		name: "Groups",
+		type: "round_robin",
+		settings,
+		requiresCheckIn: false,
+	};
+}

@@ -123,6 +123,7 @@ describe("tournamentSummary()", () => {
 		teamsWithAbDivisions,
 		progression,
 		finalStandings,
+		groupDivisions,
 	}: {
 		results?: AllMatchResult[];
 		seedingSkillCountsFor?: Tables["SeedingSkill"]["type"];
@@ -140,6 +141,7 @@ describe("tournamentSummary()", () => {
 			placement: number;
 			team: TournamentDataTeam;
 		}>;
+		groupDivisions?: Array<{ div: string; teamIds: number[] }>;
 	} = {}) {
 		const defaultTeams = [
 			{ id: 1, memberUserIds: [1, 2, 3, 4, 20] },
@@ -233,6 +235,7 @@ describe("tournamentSummary()", () => {
 			queryTeamPlayerRatingAverage: () => rating(),
 			queryCurrentSeedingRating: () => rating(),
 			seedingSkillCountsFor: seedingSkillCountsFor ?? null,
+			groupDivisions,
 			progression: progression ?? [
 				{
 					name: "Main Bracket",
@@ -962,6 +965,32 @@ describe("tournamentSummary()", () => {
 		for (const result of summary.tournamentResults) {
 			expect(result.participantCount).toBe(2);
 		}
+	});
+
+	test("div and participantCount come from the team's group in a round robin only tournament", () => {
+		const summary = summarize({
+			progression: [
+				{
+					name: "Groups stage",
+					type: "round_robin",
+					settings: { teamsPerGroup: 4 },
+					requiresCheckIn: false,
+				},
+			],
+			groupDivisions: [
+				{ div: "Group A", teamIds: [1, 3, 4] },
+				{ div: "Group B", teamIds: [2] },
+			],
+		});
+
+		const byTeamId = new Map(
+			summary.tournamentResults.map((result) => [
+				result.tournamentTeamId,
+				{ div: result.div, participantCount: result.participantCount },
+			]),
+		);
+		expect(byTeamId.get(1)).toEqual({ div: "Group A", participantCount: 3 });
+		expect(byTeamId.get(2)).toEqual({ div: "Group B", participantCount: 1 });
 	});
 
 	test("excludes matches ended early by organizer from calculations", () => {

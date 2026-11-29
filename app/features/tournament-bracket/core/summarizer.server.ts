@@ -102,6 +102,7 @@ export function tournamentSummary({
 	seedingSkillCountsFor,
 	calculateSeasonalStats = true,
 	progression,
+	groupDivisions,
 }: {
 	results: AllMatchResult[];
 	teams: TeamsArg;
@@ -113,6 +114,8 @@ export function tournamentSummary({
 	seedingSkillCountsFor: Tables["SeedingSkill"]["type"] | null;
 	calculateSeasonalStats?: boolean;
 	progression: ParsedBracket[];
+	/** Groups of a round robin only tournament, each its own division. */
+	groupDivisions?: Array<{ div: string; teamIds: number[] }>;
 }): TournamentSummary {
 	const resultsWithoutEarlyEndedSets = results.filter((match) => {
 		const endedEarly = matchEndedEarly({
@@ -161,6 +164,7 @@ export function tournamentSummary({
 			finalStandings: ensureOneStandingPerUser(finalStandings),
 			teams,
 			progression,
+			groupDivisions,
 		}),
 		setResults: setParticipationByUserId({ results, teams }),
 	};
@@ -586,11 +590,13 @@ function tournamentResults({
 	finalStandings,
 	teams,
 	progression,
+	groupDivisions,
 }: {
 	participantCount: number;
 	finalStandings: Standing[];
 	teams: TeamsArg;
 	progression: ParsedBracket[];
+	groupDivisions?: Array<{ div: string; teamIds: number[] }>;
 }) {
 	const result: TournamentSummary["tournamentResults"] = [];
 
@@ -605,7 +611,14 @@ function tournamentResults({
 		let div: string | null = null;
 		let divisionParticipantCount = participantCount;
 
-		if (isAbDivisionsFinals && typeof team.abDivision === "number") {
+		const group = groupDivisions?.find((candidate) =>
+			candidate.teamIds.includes(team.id),
+		);
+
+		if (group) {
+			div = group.div;
+			divisionParticipantCount = group.teamIds.length;
+		} else if (isAbDivisionsFinals && typeof team.abDivision === "number") {
 			div = team.abDivision === 0 ? "A" : "B";
 			divisionParticipantCount = teams.filter(
 				(t) => t.abDivision === team.abDivision,

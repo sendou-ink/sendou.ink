@@ -69,6 +69,7 @@ export async function finalizeTournament({
 		queryCurrentSeedingRating: (userId) => seedingRating!(userId),
 		seedingSkillCountsFor,
 		progression: tournament.ctx.settings.bracketProgression,
+		groupDivisions: Standings.groupDivisions(standingsResult),
 	});
 
 	const tournamentSummaryString = `Tournament id: ${tournamentId}, mapResultDeltas.lenght: ${summary.mapResultDeltas.length}, playerResultDeltas.length ${summary.playerResultDeltas.length}, tournamentResults.length ${summary.tournamentResults.length}, skills.length ${summary.skills.length}, seedingSkills.length ${summary.seedingSkills.length}`;

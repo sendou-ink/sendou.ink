@@ -4,6 +4,7 @@ import * as CalendarEventResultFactory from "~/db/seed/factories/CalendarEventRe
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import type { TournamentSettings } from "~/db/tables-json";
 import * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
 import { eventLeaderboards } from "./leaderboards.server";
 
@@ -44,13 +45,17 @@ describe("eventLeaderboards", () => {
 		});
 	};
 
-	const seedTournament = async (teamRosters: Array<Array<number>>) => {
+	const seedTournament = async (
+		teamRosters: Array<Array<number>>,
+		bracketProgression?: TournamentSettings["bracketProgression"],
+	) => {
 		await TournamentFactory.createPlayed(
 			{
 				authorId: authorId(),
 				organizationId,
 				name: `${SERIES_SUBSTRING} tournament`,
 				minMembersPerTeam: 1,
+				...(bracketProgression ? { bracketProgression } : {}),
 			},
 			{ teamRosters, playedOut: "all" },
 		);
@@ -176,6 +181,25 @@ describe("eventLeaderboards", () => {
 			users.id(2),
 		]);
 		expect(result.map((entry) => entry.points)).toEqual(["4.00", "2.00"]);
+	});
+
+	test("scores only the group winners of a round robin only tournament", async () => {
+		await seedTournament(
+			[1, 2, 3, 4, 5, 6, 7, 8].map((idx) => [users.id(idx)]),
+			[
+				{
+					name: "Groups",
+					type: "round_robin",
+					requiresCheckIn: false,
+					settings: { teamsPerGroup: 4 },
+				},
+			],
+		);
+
+		const result = await leaderboard();
+
+		expect(result).toHaveLength(2);
+		expect(result.map((entry) => entry.points)).toEqual(["4.00", "4.00"]);
 	});
 
 	test("sums points and placements across tournaments and reported events", async () => {

@@ -2,20 +2,25 @@ import * as R from "remeda";
 import type { Standing } from "~/features/tournament-bracket/core/Bracket";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
+import { groupNumberToLetters } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { invariant } from "~/utils/invariant";
 import { getBracketProgressionLabel } from "../tournament-utils";
 
 const MATCH_SIDES = ["opponent1", "opponent2"] as const;
 
+type DivisionStandings = {
+	div: string;
+	standings: Standing[];
+};
+
+/**
+ * `multi`: divisions ranked from the top one down (starting brackets or A/B divisions).
+ * `groups`: the groups of a round robin only tournament, side by side, every group's winner a winner.
+ */
 export type TournamentStandingsResult =
 	| { type: "single"; standings: Standing[] }
-	| {
-			type: "multi";
-			standings: Array<{
-				div: string;
-				standings: Standing[];
-			}>;
-	  };
+	| { type: "multi"; standings: DivisionStandings[] }
+	| { type: "groups"; standings: DivisionStandings[] };
 
 /** Converts tournament standings from single or multi-division format into a flat array */
 export function flattenStandings(
@@ -28,17 +33,31 @@ export function flattenStandings(
 
 /**
  * Teams sharing 1st place of the top division (the only one when the tournament isn't split into
- * divisions). Several when the tournament ends with co-winners.
+ * divisions), or of every group of a round robin only tournament. Several when the tournament ends with co-winners.
  */
 export function winners(
 	standingsResult: TournamentStandingsResult,
 ): Standing[] {
-	const topDivisionStandings =
+	const winningStandings =
 		standingsResult.type === "single"
 			? standingsResult.standings
-			: (standingsResult.standings[0]?.standings ?? []);
+			: standingsResult.type === "groups"
+				? flattenStandings(standingsResult)
+				: (standingsResult.standings[0]?.standings ?? []);
 
-	return topDivisionStandings.filter((standing) => standing.placement === 1);
+	return winningStandings.filter((standing) => standing.placement === 1);
+}
+
+/** The groups of a round robin only tournament with the teams in each, undefined for any other standings. */
+export function groupDivisions(
+	standingsResult: TournamentStandingsResult,
+): Array<{ div: string; teamIds: number[] }> | undefined {
+	if (standingsResult.type !== "groups") return undefined;
+
+	return standingsResult.standings.map(({ div, standings }) => ({
+		div,
+		teamIds: standings.map((standing) => standing.team.id),
+	}));
 }
 
 /**
@@ -255,18 +274,22 @@ export function standingsFromPersistedResults({
 	}
 
 	const progression = tournament.ctx.settings.bracketProgression;
-	const divs = Progression.hasAbDivisionsFinals(progression)
-		? ["A", "B"]
-		: Progression.startingBrackets(progression).map((bracketIdx) =>
-				getBracketProgressionLabel(bracketIdx, progression),
-			);
+	const groupDivs =
+		roundRobinOnlyGroups(tournament)?.map((group) => group.div) ?? null;
+	const divs =
+		groupDivs ??
+		(Progression.hasAbDivisionsFinals(progression)
+			? ["A", "B"]
+			: Progression.startingBrackets(progression).map((bracketIdx) =>
+					getBracketProgressionLabel(bracketIdx, progression),
+				));
 	const hasUnknownDiv = sorted.some(
 		(standing) => standing.div === null || !divs.includes(standing.div),
 	);
 	if (hasUnknownDiv) return null;
 
 	return {
-		type: "multi",
+		type: groupDivs ? "groups" : "multi",
 		standings: divs.map((div) => ({
 			div,
 			standings: sorted.filter((standing) => standing.div === div),
@@ -277,7 +300,8 @@ export function standingsFromPersistedResults({
 /**
  * Standings aggregated across brackets: e.g. in RR → SE the top teams come from the SE bracket and
  * the teams that missed it are ordered by their group performance. Type `single` with overall
- * standings for one starting bracket, `multi` with standings per division for several.
+ * standings for one starting bracket, `multi` with standings per division for several and
+ * `groups` with standings per group for a round robin only tournament of several groups.
  */
 export function tournamentStandings(
 	tournament: Tournament,
@@ -287,6 +311,19 @@ export function tournamentStandings(
 
 	if (startingBracketIdxs.length <= 1) {
 		const standings = tournamentStandingsForBracket(tournament, undefined);
+
+		const groups = roundRobinOnlyGroups(tournament);
+		if (groups) {
+			return {
+				type: "groups",
+				standings: groups.map((group) => ({
+					div: group.div,
+					standings: reNumberPlacements(
+						standings.filter((standing) => standing.groupId === group.id),
+					),
+				})),
+			};
+		}
 
 		if (Progression.hasAbDivisionsFinals(progression)) {
 			return {
@@ -321,6 +358,27 @@ export function tournamentStandings(
 			standings: tournamentStandingsForBracket(tournament, bracketIdx),
 		})),
 	};
+}
+
+/** The groups of a started round robin only tournament, null when it isn't one or has only one group. */
+function roundRobinOnlyGroups(
+	tournament: Tournament,
+): Array<{ id: number; div: string }> | null {
+	if (
+		!Progression.isRoundRobinOnly(tournament.ctx.settings.bracketProgression)
+	) {
+		return null;
+	}
+
+	const bracket = tournament.bracketByIdx(0);
+	if (!bracket || bracket.preview || bracket.data.group.length <= 1) {
+		return null;
+	}
+
+	return bracket.data.group.map((group) => ({
+		id: group.id,
+		div: `Group ${groupNumberToLetters(group.number)}`,
+	}));
 }
 
 /** Standings over the brackets reachable from `bracketIdx`, or the whole tournament when undefined. */

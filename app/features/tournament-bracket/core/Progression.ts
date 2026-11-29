@@ -972,6 +972,15 @@ export function hasAbDivisionsFinals(brackets: ParsedBracket[]): boolean {
 	);
 }
 
+/** Whether the tournament is one round robin bracket and nothing else (A/B divisions round robins excluded), so its groups end the tournament side by side. */
+export function isRoundRobinOnly(brackets: ParsedBracket[]): boolean {
+	return (
+		brackets.length === 1 &&
+		brackets[0].type === "round_robin" &&
+		!brackets[0].settings?.hasAbDivisions
+	);
+}
+
 /** Underground bracket = not part of the main progression, e.g. an optional bracket for early losers. */
 export function isUnderground(idx: number, brackets: ParsedBracket[]) {
 	invariant(idx < brackets.length, "Bracket index out of bounds");

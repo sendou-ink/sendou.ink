@@ -43,6 +43,15 @@ const AB_DIVISIONS_FINALS: Progression.ParsedBracket[] = [
 	},
 ];
 
+const ROUND_ROBIN_ONLY: Progression.ParsedBracket[] = [
+	{
+		name: "Groups",
+		type: "round_robin",
+		settings: { teamsPerGroup: 4 },
+		requiresCheckIn: false,
+	},
+];
+
 const placer = (
 	userId: number,
 	div: string | null,
@@ -68,6 +77,12 @@ describe("TrophyBackfill.eligibleWinners", () => {
 			bracketProgression: AB_DIVISIONS_FINALS,
 			firstPlacers: [placer(1, "B"), placer(2, "A")],
 			expected: [2],
+		},
+		{
+			why: "every group winner of a round robin only tournament",
+			bracketProgression: ROUND_ROBIN_ONLY,
+			firstPlacers: [placer(1, "Group A"), placer(2, "Group B")],
+			expected: [1, 2],
 		},
 		{
 			why: "no one when the top division has no winners",

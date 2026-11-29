@@ -359,8 +359,13 @@ function resolveFirstPlacers(
 		return [];
 	}
 
+	const { bracketProgression } = tournament.settings;
+	const hasGroupDivisions =
+		Progression.isRoundRobinOnly(bracketProgression) &&
+		tournament.firstPlacers.some((placer) => placer.div !== null);
 	if (
-		Progression.hasAbDivisionsFinals(tournament.settings.bracketProgression)
+		Progression.hasAbDivisionsFinals(bracketProgression) ||
+		hasGroupDivisions
 	) {
 		return rowsByTeam(tournament.firstPlacers)
 			.map((rows) => buildFirstPlacerEntry(rows, { withMembers: false }))

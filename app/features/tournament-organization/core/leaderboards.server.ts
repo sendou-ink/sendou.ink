@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
+import * as Progression from "~/features/tournament-bracket/core/Progression";
 import type { CommonUser } from "~/utils/kysely.server";
 import type { Unpacked } from "~/utils/types";
 import type * as TournamentOrganizationRepository from "../TournamentOrganizationRepository.server";
@@ -85,15 +86,30 @@ function addTournamentPoints(
 	acc: Map<number, LeaderboardInfo>,
 	results: TournamentResult[],
 ) {
-	const teamSizes = R.countBy(results, (result) => result.tournamentTeamId);
+	const podiumResults = results.filter(
+		(result) => !isRunnerUpOfRoundRobinGroup(result),
+	);
+	const teamSizes = R.countBy(
+		podiumResults,
+		(result) => result.tournamentTeamId,
+	);
 
-	for (const result of results) {
+	for (const result of podiumResults) {
 		addPlacement(acc, {
 			user: R.pick(result, USER_KEYS),
 			placement: result.placement,
 			teamSize: teamSizes[result.tournamentTeamId],
 		});
 	}
+}
+
+/** A round robin only tournament's groups are its divisions, but only their winners make its podium. */
+function isRunnerUpOfRoundRobinGroup(result: TournamentResult) {
+	return (
+		result.placement > 1 &&
+		result.div !== null &&
+		Progression.isRoundRobinOnly(result.settings.bracketProgression)
+	);
 }
 
 type CalendarEventResult = Unpacked<

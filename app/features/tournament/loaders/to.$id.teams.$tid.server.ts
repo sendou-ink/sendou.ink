@@ -93,7 +93,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 			Standings.recordByTeamId(fullTournament).get(tournamentTeamId) ?? null,
 		participatedUsersCount: fullTournament.participatedUserIds?.size ?? 0,
 		division:
-			standingsResult.type === "multi"
+			standingsResult.type !== "single"
 				? (standingsResult.standings.find((div) =>
 						div.standings.some(
 							(standing) => standing.team.id === tournamentTeamId,

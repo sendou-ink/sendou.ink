@@ -163,11 +163,18 @@ function videoUrl({
 function resolveTopStandings() {
 	const standings = Standings.tournamentStandings(tournament);
 
-	return (
+	const rankedStandings =
 		standings.type === "single"
 			? standings.standings
-			: (standings.standings[0]?.standings ?? [])
-	).slice(0, MONTAGE_TOP_TEAMS_COUNT);
+			: standings.type === "groups"
+				? R.sortBy(
+						Standings.flattenStandings(standings),
+						(standing) => standing.placement,
+						(standing) => standing.team.seed ?? Number.POSITIVE_INFINITY,
+					)
+				: (standings.standings[0]?.standings ?? []);
+
+	return rankedStandings.slice(0, MONTAGE_TOP_TEAMS_COUNT);
 }
 
 function isTopTeamVod(vod: { matchId: number; povTeamId: number | null }) {

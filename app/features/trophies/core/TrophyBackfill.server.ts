@@ -61,12 +61,16 @@ export function eligibleWinners<
 	bracketProgression: Progression.ParsedBracket[];
 }) {
 	const hasDivisions = firstPlacers.some((placer) => placer.div !== null);
-	const topDivision = hasDivisions
-		? topDivisionLabel(bracketProgression)
-		: null;
+	const everyDivisionWins =
+		!hasDivisions || Progression.isRoundRobinOnly(bracketProgression);
+	const topDivision = everyDivisionWins
+		? null
+		: topDivisionLabel(bracketProgression);
 
 	return firstPlacers.filter(
-		(placer) => placer.div === topDivision && placer.setResults.some(Boolean),
+		(placer) =>
+			(everyDivisionWins || placer.div === topDivision) &&
+			placer.setResults.some(Boolean),
 	);
 }
 

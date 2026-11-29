@@ -1135,9 +1135,12 @@ export async function findTopThreeResultsByTournamentIds(
 	return db
 		.selectFrom("TournamentResult")
 		.innerJoin("User", "User.id", "TournamentResult.userId")
+		.innerJoin("Tournament", "Tournament.id", "TournamentResult.tournamentId")
 		.select((eb) => [
 			"TournamentResult.placement",
 			"TournamentResult.tournamentTeamId",
+			"TournamentResult.div",
+			"Tournament.settings",
 			...commonUserSelect(eb),
 		])
 		.where("TournamentResult.tournamentId", "in", tournamentIds)
