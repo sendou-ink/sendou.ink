@@ -165,14 +165,12 @@ describe("generateTimeOptions", () => {
 	});
 
 	describe("across timezones", () => {
-		const originalTimezone = process.env.TZ;
+		// deleting TZ again leaves Node on UTC instead of the system zone on Windows
+		const originalTimezone =
+			process.env.TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 		afterEach(() => {
-			if (originalTimezone === undefined) {
-				delete process.env.TZ;
-			} else {
-				process.env.TZ = originalTimezone;
-			}
+			process.env.TZ = originalTimezone;
 		});
 
 		// the request dialog generates the options in the browser, the action re-generates them on the server to validate the pick

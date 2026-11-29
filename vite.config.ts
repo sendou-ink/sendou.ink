@@ -41,7 +41,7 @@ export default defineConfig((config) => {
 				},
 			},
 			cssModulesLayer(),
-			reactRouter(),
+			...(process.env.VITEST ? [] : [reactRouter()]),
 			eagerlyCompileSharedChunks(),
 			// React Compiler is skipped in dev, its transform cost outweighs its value there
 			...(isBuild

@@ -14,6 +14,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { JUDD_FLAG_EVENT_TYPE } from "../../core/detectors/judd/index";
 import { MAP_START_EVENT_TYPE } from "../../core/detectors/map-start/index";
@@ -22,7 +23,9 @@ import { PLAYER_STATUS_EVENT_TYPE } from "../../core/detectors/objective/player-
 import type { DetectedEvent } from "../../core/events";
 import * as GameCues from "../../core/GameCues";
 
-const FIXTURES_DIR = new URL("../fixtures/game-cues", import.meta.url).pathname;
+const FIXTURES_DIR = fileURLToPath(
+	new URL("../fixtures/game-cues", import.meta.url),
+);
 /** Seconds the cut point may sit off the label: reads come a quarter to a whole second apart. */
 const CUT_TOLERANCE_SECONDS = 1;
 /** Seconds after the flag's label its end fires at the latest: the flag is read off one frame, a quarter second apart at most. */

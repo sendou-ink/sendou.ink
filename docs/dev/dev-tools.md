@@ -4,7 +4,7 @@ A toolbar along the bottom of every page on the dev server, plus a CLI talking t
 
 ## Toolbar
 
-Hide it with the `–` button or `Alt+Shift+D` (it remembers), `Esc` closes the open window. The apps, left to right:
+Hide it with the `–` button or `Alt+Shift+D` (it remembers), `Esc` closes the open window. The sun/moon button next to it cycles the site's theme between Auto, Light and Dark (saved like the choice in settings). The apps, left to right:
 
 | App | What for |
 | --- | --- |

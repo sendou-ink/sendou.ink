@@ -21,6 +21,7 @@ export const MODULE_MOCKING_TEST_FILES = fs
 		exclude: (file) =>
 			file === "node_modules" || file === ".git" || file === "build",
 	})
+	.map((file) => file.replaceAll("\\", "/"))
 	.filter((file) => !file.includes(".browser.test."))
 	.filter((file) =>
 		/\bvi\.(mock|doMock)\(/.test(fs.readFileSync(file, "utf8")),

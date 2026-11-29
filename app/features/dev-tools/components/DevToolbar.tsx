@@ -1,7 +1,8 @@
 import clsx from "clsx";
-import { WandSparkles, X } from "lucide-react";
+import { Moon, Sun, SunMoon, WandSparkles, X } from "lucide-react";
 import * as React from "react";
 import { SendouButton } from "~/components/elements/Button";
+import { Theme, useTheme } from "~/features/theme/core/provider";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import { devToolbarPersisted } from "../dev-tools-persisted";
 import type { DevApp } from "../dev-tools-types";
@@ -24,6 +25,12 @@ const APP_GROUPS: DevApp[][] = [
 ];
 
 const APPS = APP_GROUPS.flat();
+
+const THEME_CYCLE = [
+	{ theme: "auto", label: "Auto", icon: <SunMoon /> },
+	{ theme: Theme.LIGHT, label: "Light", icon: <Sun /> },
+	{ theme: Theme.DARK, label: "Dark", icon: <Moon /> },
+] as const;
 
 /** The site's own dark theme with the hue drained from its surfaces, so the toolbar reads as tooling and not as part of the page. */
 const DEV_TOOLS_THEME = Object.fromEntries(
@@ -133,6 +140,7 @@ export function DevToolbar() {
 					</React.Fragment>
 				))}
 				<span className={styles.divider} aria-hidden />
+				<ThemeCycleButton />
 				<button
 					type="button"
 					className={styles.appButton}
@@ -144,6 +152,29 @@ export function DevToolbar() {
 				</button>
 			</nav>
 		</ThemedRoot>
+	);
+}
+
+/** Cycles the site's theme Auto → Light → Dark, saved like the choice in settings. */
+function ThemeCycleButton() {
+	const { userTheme, setUserTheme } = useTheme();
+	const currentIndex = Math.max(
+		0,
+		THEME_CYCLE.findIndex((option) => option.theme === (userTheme ?? "auto")),
+	);
+	const current = THEME_CYCLE[currentIndex];
+	const next = THEME_CYCLE[(currentIndex + 1) % THEME_CYCLE.length];
+
+	return (
+		<button
+			type="button"
+			className={styles.appButton}
+			onClick={() => setUserTheme(next.theme)}
+			aria-label={`Theme: ${current.label}, switch to ${next.label}`}
+			data-tooltip={`Theme: ${current.label} · click for ${next.label}`}
+		>
+			{current.icon}
+		</button>
 	);
 }
 
