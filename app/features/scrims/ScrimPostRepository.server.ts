@@ -30,6 +30,7 @@ import type { Unwrapped } from "../../utils/types";
 import type { AssociationVisibility } from "../associations/associations-types";
 import * as Visibility from "../associations/core/Visibility";
 import * as Scrim from "./core/Scrim";
+import { SCRIM } from "./scrims-constants";
 import type { ScrimPost, ScrimPostUser } from "./scrims-types";
 import {
 	getPostRequestCensor,
@@ -263,13 +264,16 @@ function findMany({
 	associationId: number | null;
 }) {
 	const now = databaseTimestampNow();
+	const listedSince = listedPostsCutoff();
+	const earliestListedWindowOpen = listedSince - SCRIM.MAX_TIME_RANGE_MS / 1000;
 
 	return baseFindQuery
 		.select((eb) =>
 			eb.not(isPublicNow({ entity: "ScrimPost", now })).as("isPrivate"),
 		)
 		.orderBy("startsAt", "asc")
-		.where("ScrimPost.startsAt", ">=", listedPostsCutoff())
+		.where("ScrimPost.startsAt", ">=", earliestListedWindowOpen)
+		.where(bookedStartsAt, ">=", listedSince)
 		.where((eb) => {
 			const visible = visibleTo({ entity: "ScrimPost", viewerId, now });
 			if (viewerId === null) {

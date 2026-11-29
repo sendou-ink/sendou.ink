@@ -796,3 +796,69 @@ describe("findAllRelevant visibility", () => {
 		},
 	);
 });
+
+describe("findAllRelevant", () => {
+	const ownerId = () => users.id(1);
+
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	const listedIds = async () =>
+		(
+			await withUserId(ownerId(), () => ScrimPostRepository.findAllRelevant())
+		).map((post) => post.id);
+
+	test.each([
+		{
+			why: "booked inside the listed hours, window opened before them",
+			windowOpensInMinutes: -200,
+			bookedInMinutes: -80,
+			expected: true,
+		},
+		{
+			why: "booked before the listed hours",
+			windowOpensInMinutes: -250,
+			bookedInMinutes: -190,
+			expected: false,
+		},
+	])(
+		"lists a booked range scrim by its booked start: $why",
+		async ({ windowOpensInMinutes, bookedInMinutes, expected }) => {
+			const { id } = await createBookedRangeScrim({
+				windowOpensInMinutes,
+				bookedInMinutes,
+			});
+
+			expect((await listedIds()).includes(id)).toBe(expected);
+		},
+	);
+
+	test("lists a plain booked scrim that started inside the listed hours", async () => {
+		const { id } = await ScrimPostFactory.create(
+			{
+				startsAt: dbTs(sub(new Date(), { minutes: 10 })),
+				users: [{ userId: ownerId(), isOwner: 1 }],
+			},
+			{
+				requests: [
+					{ users: [{ userId: users.id(2), isOwner: 1 }], isAccepted: true },
+				],
+			},
+		);
+
+		expect(await listedIds()).toContain(id);
+	});
+
+	test("drops an unbooked range post once its window opened before the listed hours", async () => {
+		const { id } = await ScrimPostFactory.create({
+			startsAt: dbTs(
+				sub(new Date(), { hours: SCRIM.LISTED_HOURS_AFTER_START, minutes: 10 }),
+			),
+			rangeEndsAt: dbTs(add(new Date(), { minutes: 30 })),
+			users: [{ userId: ownerId(), isOwner: 1 }],
+		});
+
+		expect(await listedIds()).not.toContain(id);
+	});
+});
