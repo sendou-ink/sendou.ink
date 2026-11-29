@@ -2,6 +2,7 @@ import * as R from "remeda";
 import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
 import type {
 	BroadcastMatch,
+	BroadcastTeam,
 	BroadcastView,
 } from "~/features/broadcast/broadcast-types";
 import { matchSides, roundLabel } from "~/features/broadcast/broadcast-utils";
@@ -36,13 +37,17 @@ import type {
 	BroadcastCaster,
 	BroadcastCasterSetting,
 	BroadcastOtherMatch,
+	BroadcastTeamShowcase,
+	BroadcastTeamShowcaseType,
 	BroadcastTeamSpotlight,
 	CastBroadcastState,
 	CastProducerState,
 } from "../broadcast-cast-types";
+import { teamShowcases } from "../broadcast-cast-utils.server";
 import * as BracketFocus from "./BracketFocus";
 import * as CastChannel from "./CastChannel";
 import * as GroupFocus from "./GroupFocus";
+import * as TeamShowcase from "./TeamShowcase";
 import * as TeamSpotlight from "./TeamSpotlight";
 
 /**
@@ -111,6 +116,7 @@ export async function build({
 		return teamSpotlight({
 			tournament,
 			teamId,
+			showcase: producer.teamShowcase,
 			featured: match ? { id: match.id, progress: match.progress[view] } : null,
 		});
 	};
@@ -422,10 +428,12 @@ async function casters(
 async function teamSpotlight({
 	tournament,
 	teamId,
+	showcase,
 	featured,
 }: {
 	tournament: Tournament;
 	teamId: number;
+	showcase: BroadcastTeamShowcaseType;
 	featured: BracketFocus.FeaturedMatch | null;
 }): Promise<BroadcastTeamSpotlight | null> {
 	const tournamentTeam = tournament.teamById(teamId);
@@ -449,11 +457,6 @@ async function teamSpotlight({
 	const players = await BroadcastRepository.findAllPlayersByTournamentTeamIds([
 		teamId,
 	]);
-	// map pools are revealed once the tournament starts
-	const mapPool =
-		tournament.teamsPrePickMaps && tournament.hasStarted
-			? await BroadcastCastRepository.findMapPoolByTournamentTeamId(teamId)
-			: [];
 	const hasManyBrackets = tournament.ctx.settings.bracketProgression.length > 1;
 	const spotlight = TeamSpotlight.build({
 		teamId,
@@ -471,19 +474,85 @@ async function teamSpotlight({
 		},
 	});
 
+	const team = BroadcastSnapshot.toBroadcastTeam({
+		tournament,
+		tournamentTeam,
+		players,
+	});
+
 	return {
 		...spotlight,
-		team: BroadcastSnapshot.toBroadcastTeam({
-			tournament,
-			tournamentTeam,
-			players,
-		}),
+		team,
 		modes: tournament.modesIncluded.length > 1 ? spotlight.modes : [],
-		mapPool: R.sortBy(
-			mapPool,
-			(map) => modesShort.indexOf(map.mode),
-			(map) => map.stageId,
-		),
+		showcase: await teamShowcase({
+			tournament,
+			team,
+			picked: showcase,
+		}),
+	};
+}
+
+async function teamShowcase({
+	tournament,
+	team,
+	picked,
+}: {
+	tournament: Tournament;
+	team: BroadcastTeam;
+	picked: BroadcastTeamShowcaseType;
+}): Promise<BroadcastTeamShowcase> {
+	const { available, series } = await teamShowcases(tournament);
+	const type = TeamShowcase.resolve({ picked, availableTypes: available });
+	const userIds = team.players.map((player) => player.userId);
+	const excludeTournamentId = tournament.ctx.id;
+
+	if (type === "seriesResults" && series) {
+		return {
+			type,
+			seriesName: series.name,
+			results: TeamShowcase.bestResults({
+				userIds,
+				now: new Date(),
+				weighsTier: false,
+				results: await BroadcastCastRepository.findAllSeriesResultsByUserIds({
+					userIds,
+					organizationId: series.organizationId,
+					substringMatches: series.substringMatches,
+					excludeTournamentId,
+				}),
+			}),
+		};
+	}
+
+	if (type === "mapPool") {
+		// map pools are revealed once the tournament starts
+		const maps = tournament.hasStarted
+			? await BroadcastCastRepository.findMapPoolByTournamentTeamId(team.id)
+			: [];
+
+		return {
+			type,
+			maps: R.sortBy(
+				maps,
+				(map) => modesShort.indexOf(map.mode),
+				(map) => map.stageId,
+			),
+		};
+	}
+
+	return {
+		type: "highlightedResults",
+		results: TeamShowcase.bestResults({
+			userIds,
+			now: new Date(),
+			weighsTier: true,
+			results: await BroadcastCastRepository.findAllHighlightedResultsByUserIds(
+				{
+					userIds,
+					excludeTournamentId,
+				},
+			),
+		}),
 	};
 }
 

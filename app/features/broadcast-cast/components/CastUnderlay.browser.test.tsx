@@ -176,6 +176,7 @@ function layer(
 			otherMatches: 0,
 			headline: false,
 			nowPlaying: "none",
+			teamShowcase: "mapPool",
 			bracket: "double_elimination",
 			bracketFocus: "remaining",
 		},

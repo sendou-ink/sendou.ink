@@ -257,6 +257,65 @@
 	margin: 0;
 }
 
+.results {
+	--bc-enter-x: var(--bc-enter-distance);
+
+	display: flex;
+	flex-direction: column;
+	gap: var(--team-scene-set-gap);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.result {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 20px;
+	height: var(--team-scene-result-height);
+	padding-inline: 14px 24px;
+	overflow: hidden;
+	animation: var(--bc-anim-enter) var(--bc-enter-duration) var(--bc-ease)
+		calc(var(--scene-enter-delay) + (var(--i) + 3) * var(--bc-stagger)) both;
+}
+
+.resultLogo {
+	flex-shrink: 0;
+	width: var(--team-scene-result-logo-size);
+}
+
+.resultInfo {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.resultEvent,
+.resultMeta {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.resultMeta {
+	display: flex;
+	gap: 12px;
+}
+
+.resultPlayers {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.resultPlacement {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+}
+
 .sets {
 	--bc-enter-x: var(--bc-enter-distance);
 

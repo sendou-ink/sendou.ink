@@ -106,6 +106,18 @@ const EVERY_ACTION: {
 		body: { _action: "SET_TEAM", itemId: 2, teamPick: "right" },
 		stale: { _action: "SET_TEAM", itemId: 2, teamPick: "right" },
 	},
+	SET_TEAM_SHOWCASE: {
+		body: {
+			_action: "SET_TEAM_SHOWCASE",
+			itemId: 2,
+			teamShowcase: "highlightedResults",
+		},
+		stale: {
+			_action: "SET_TEAM_SHOWCASE",
+			itemId: 2,
+			teamShowcase: "highlightedResults",
+		},
+	},
 	SET_CLIP: {
 		body: { _action: "SET_CLIP", itemId: 2 },
 		stale: { _action: "SET_CLIP", itemId: 2 },

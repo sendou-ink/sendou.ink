@@ -359,6 +359,26 @@ export function buildCases(fx: Fixtures): {
 		(tournamentTeamId) =>
 			BroadcastCastRepository.findMapPoolByTournamentTeamId(tournamentTeamId),
 	);
+	add(
+		"BroadcastCastRepository.findAllSeriesResultsByUserIds",
+		both(fx.manyUserIds, fx.heavySeries),
+		([userIds, series]) =>
+			BroadcastCastRepository.findAllSeriesResultsByUserIds({
+				userIds,
+				organizationId: series.organizationId,
+				substringMatches: series.substringMatches,
+				excludeTournamentId: 0,
+			}),
+	);
+	add(
+		"BroadcastCastRepository.findAllHighlightedResultsByUserIds",
+		fx.manyUserIds,
+		(userIds) =>
+			BroadcastCastRepository.findAllHighlightedResultsByUserIds({
+				userIds,
+				excludeTournamentId: 0,
+			}),
+	);
 
 	add("BuildRepository.findAllByUserId", fx.heavyBuildUserId, (userId) =>
 		BuildRepository.findAllByUserId(userId, {

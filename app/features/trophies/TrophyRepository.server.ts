@@ -1,11 +1,5 @@
 import { sub } from "date-fns";
-import {
-	type ExpressionBuilder,
-	type NotNull,
-	type SqlBool,
-	sql,
-	type Transaction,
-} from "kysely";
+import type { ExpressionBuilder, NotNull, Transaction } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
@@ -17,6 +11,7 @@ import {
 	calendarEventNameMatchesSeries,
 	calendarEventStartTime,
 	commonUserSelect,
+	isStartingDivisionTier,
 	jsonArrayFrom,
 	jsonObjectFrom,
 	tournamentLogoWithDefault,
@@ -1095,9 +1090,7 @@ async function trophyTier(
 				)
 				.select("TournamentDivisionTier.tier")
 				.where("TournamentTeam.id", "=", tournamentTeamId)
-				.where(
-					sql<SqlBool>`"TournamentDivisionTier"."bracketIdx" = coalesce("TournamentTeam"."startingBracketIdx", 0)`,
-				)
+				.where(isStartingDivisionTier("TournamentTeam.startingBracketIdx"))
 				.executeTakeFirst()
 		: undefined;
 

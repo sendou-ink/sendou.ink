@@ -2,8 +2,11 @@ import type * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Flag } from "~/components/Flag";
 import { ModeImage, StageImage, WeaponImage } from "~/components/Image";
+import { LocaleTime } from "~/components/LocaleTime";
+import { Placement } from "~/components/Placement";
 import { useFitText } from "~/features/broadcast/broadcast-hooks";
 import type {
+	BroadcastMap,
 	BroadcastPlayer,
 	BroadcastView,
 	BroadcastWeaponImages,
@@ -12,9 +15,11 @@ import {
 	combineStyles,
 	matchSides,
 } from "~/features/broadcast/broadcast-utils";
-import { TeamLogo } from "~/features/broadcast/components/TeamLogo";
+import { Logo } from "~/features/broadcast/components/Logo";
 import type {
+	BroadcastPlayerResult,
 	BroadcastTeamSet,
+	BroadcastTeamShowcase,
 	BroadcastTeamSpotlight,
 	CastBroadcastState,
 } from "../broadcast-cast-types";
@@ -34,7 +39,8 @@ const MAX_SETS_SHOWN = 4;
 
 /**
  * Full screen of one team, any team of the tournament: who they are, their record and run through the tournament so
- * far, and how they did per mode with the maps they picked. A team of the featured match is in its side's color.
+ * far, how they did per mode and the showcase the producer picked (the maps they picked or the members' best
+ * results). A team of the featured match is in its side's color.
  */
 export function TeamScene({
 	state,
@@ -59,14 +65,15 @@ export function TeamScene({
 				(candidate) => candidate.team?.id === team.id,
 			)?.side
 		: undefined;
-	const hasMapInfo = spotlight.modes.length > 0 || spotlight.mapPool.length > 0;
+	const hasShowcase = showcaseItemCount(spotlight.showcase) > 0;
+	const hasSideInfo = spotlight.modes.length > 0 || hasShowcase;
 	const run = <Run sets={spotlight.sets} maxShown={MAX_SETS_SHOWN} />;
 
 	return (
 		<div className={styles.teamScene} data-team={side}>
 			<SceneBackdrop />
 			<header className={styles.header} {...part("header")}>
-				<TeamLogo team={team} className={styles.logo} {...part("team-logo")} />
+				<Logo of={team} className={styles.logo} {...part("team-logo")} />
 				<div className={styles.identity}>
 					<div className={styles.eyebrow}>
 						<span {...part("tournament-name")}>{state.tournament.name}</span>
@@ -108,16 +115,19 @@ export function TeamScene({
 							))}
 						</ul>
 					</section>
-					{hasMapInfo ? run : null}
+					{hasSideInfo ? run : null}
 				</div>
 				<div className={styles.column}>
-					{hasMapInfo ? (
+					{hasSideInfo ? (
 						<>
 							{spotlight.modes.length > 0 ? (
 								<Modes modes={spotlight.modes} />
 							) : null}
-							{spotlight.mapPool.length > 0 ? (
-								<MapPool mapPool={spotlight.mapPool} />
+							{hasShowcase ? (
+								<Showcase
+									showcase={spotlight.showcase}
+									players={team.players}
+								/>
 							) : null}
 						</>
 					) : (
@@ -275,7 +285,7 @@ function SetRow({
 				</span>
 				<span className={styles.setOpponent} {...part("set-opponent")}>
 					<span className={styles.versus}>{t("broadcast:overlay.vs")}</span>
-					<TeamLogo team={set.opponent} className={styles.opponentLogo} />
+					<Logo of={set.opponent} className={styles.opponentLogo} />
 					{typeof set.opponent?.seed === "number" ? (
 						<span
 							className={styles.opponentSeed}
@@ -329,7 +339,119 @@ function Modes({ modes }: { modes: BroadcastTeamSpotlight["modes"] }) {
 	);
 }
 
-function MapPool({ mapPool }: { mapPool: BroadcastTeamSpotlight["mapPool"] }) {
+function showcaseItemCount(showcase: BroadcastTeamShowcase) {
+	return showcase.type === "mapPool"
+		? showcase.maps.length
+		: showcase.results.length;
+}
+
+function Showcase({
+	showcase,
+	players,
+}: {
+	showcase: BroadcastTeamShowcase;
+	players: BroadcastPlayer[];
+}) {
+	const { t } = useTranslation(["broadcast"]);
+
+	switch (showcase.type) {
+		case "mapPool":
+			return <MapPool mapPool={showcase.maps} />;
+		case "seriesResults":
+			return (
+				<Results
+					title={t("broadcast:overlay.seriesResults", {
+						series: showcase.seriesName,
+					})}
+					results={showcase.results}
+					players={players}
+				/>
+			);
+		case "highlightedResults":
+			return (
+				<Results
+					title={t("broadcast:overlay.highlightedResults")}
+					results={showcase.results}
+					players={players}
+				/>
+			);
+	}
+}
+
+/** The members' best results, a row per event with who of the members got it. */
+function Results({
+	title,
+	results,
+	players,
+}: {
+	title: string;
+	results: BroadcastPlayerResult[];
+	players: BroadcastPlayer[];
+}) {
+	const { t } = useTranslation(["broadcast"]);
+
+	return (
+		<section className={styles.section}>
+			<SectionTitle>{title}</SectionTitle>
+			<ol className={styles.results} {...part("results")}>
+				{results.map((result, i) => (
+					<li
+						key={`${result.eventName}-${result.userIds.join(",")}`}
+						className={styles.result}
+						data-podium={result.placement <= 3 ? result.placement : undefined}
+						style={{ "--i": i } as React.CSSProperties}
+						{...part("result")}
+					>
+						<Logo
+							of={{ name: result.eventName, logoUrl: result.logoUrl }}
+							className={styles.resultLogo}
+							{...part("result-logo")}
+						/>
+						<div className={styles.resultInfo}>
+							<span className={styles.resultEvent} {...part("result-event")}>
+								{result.eventName}
+							</span>
+							<span className={styles.resultMeta} {...part("result-meta")}>
+								<LocaleTime
+									date={new Date(result.startTime)}
+									options={{ month: "short", year: "numeric" }}
+									inline
+								/>
+								<span className={styles.resultPlayers}>
+									{result.userIds
+										.map(
+											(userId) =>
+												players.find((player) => player.userId === userId)
+													?.name,
+										)
+										.filter(Boolean)
+										.join(", ")}
+								</span>
+							</span>
+						</div>
+						<span
+							className={styles.resultPlacement}
+							{...part("result-placement")}
+						>
+							<span className={styles.resultPlace}>
+								<Placement placement={result.placement} textOnly />
+							</span>
+							{result.participantCount ? (
+								<span className={styles.resultOf}>
+									{t("broadcast:overlay.ofTeams", {
+										count: result.participantCount,
+									})}
+								</span>
+							) : null}
+						</span>
+					</li>
+				))}
+			</ol>
+		</section>
+	);
+}
+
+function MapPool({ mapPool }: { mapPool: BroadcastMap[] }) {
 	const { t } = useTranslation(["broadcast", "game-misc", "common"]);
 
 	return (

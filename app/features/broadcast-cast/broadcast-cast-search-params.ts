@@ -16,6 +16,7 @@ import {
 	BROADCAST_DESIGN_TRANSITIONS,
 	BROADCAST_MAX_CASTERS,
 	BROADCAST_SCENES,
+	BROADCAST_TEAM_SHOWCASES,
 } from "./broadcast-cast-constants";
 
 export const broadcastDashboardSearchParams = SearchParams.define({
@@ -87,6 +88,11 @@ export const broadcastDesignSearchParams = SearchParams.define({
 	/** What the now playing line of the hold and casters scenes shows. */
 	nowPlaying: SP.param(v.picklist(BROADCAST_DESIGN_NOW_PLAYING), {
 		default: "track",
+		loader: false,
+	}),
+	/** What the team scene shows next to the mode record. */
+	teamShowcase: SP.param(v.picklist(BROADCAST_TEAM_SHOWCASES), {
+		default: "mapPool",
 		loader: false,
 	}),
 	bracket: SP.param(v.picklist(BROADCAST_DESIGN_BRACKETS), {

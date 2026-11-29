@@ -14,8 +14,8 @@ import {
 	matchSides,
 	roundLabel,
 } from "~/features/broadcast/broadcast-utils";
+import { Logo } from "~/features/broadcast/components/Logo";
 import { SetLength } from "~/features/broadcast/components/SetLength";
-import { TeamLogo } from "~/features/broadcast/components/TeamLogo";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 import { pronounsLabel, scenePart } from "../broadcast-cast-utils";
 import layout from "./GameScene.layout.module.css";
@@ -213,8 +213,8 @@ function TeamPanel({ side }: { side: MatchSide }) {
 			) : null}
 			<div className={styles.nameplate} {...part("nameplate")}>
 				<div className={styles.logoCell}>
-					<TeamLogo
-						team={side.team}
+					<Logo
+						of={side.team}
 						className={styles.teamLogo}
 						{...part("team-logo")}
 					/>

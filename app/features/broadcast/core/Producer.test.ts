@@ -43,6 +43,7 @@ const item = (
 	bracketSides: { winners: "remaining", losers: "remaining" },
 	clip: null,
 	teamPick: "left",
+	teamShowcase: "mapPool",
 	durationMs: null,
 	advance: "timer",
 	isAdvancePicked: false,

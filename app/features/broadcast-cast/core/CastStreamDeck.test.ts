@@ -260,6 +260,7 @@ function item(patch: Partial<CastProducerState> = {}): CastProducerState {
 		bracketSides: { winners: "remaining", losers: "remaining" },
 		clip: null,
 		teamPick: "left",
+		teamShowcase: "mapPool",
 		durationMs: null,
 		advance: "take",
 		isAdvancePicked: false,

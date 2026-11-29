@@ -8,8 +8,8 @@ import {
 	matchSides,
 	roundLabel,
 } from "~/features/broadcast/broadcast-utils";
+import { Logo } from "~/features/broadcast/components/Logo";
 import { SetLength } from "~/features/broadcast/components/SetLength";
-import { TeamLogo } from "~/features/broadcast/components/TeamLogo";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 import { scenePart } from "../broadcast-cast-utils";
 import layout from "./Matchup.layout.module.css";
@@ -46,8 +46,8 @@ export function Matchup({
 						data-loser={side.isLoser || undefined}
 						{...part("team")}
 					>
-						<TeamLogo
-							team={side.team}
+						<Logo
+							of={side.team}
 							className={styles.logo}
 							{...part("team-logo")}
 						/>

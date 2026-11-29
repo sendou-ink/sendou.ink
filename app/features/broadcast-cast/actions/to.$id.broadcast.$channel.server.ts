@@ -174,6 +174,10 @@ export const action = defineAction(
 				await editItem(body.itemId, { teamPick: body.teamPick });
 				break;
 			}
+			case "SET_TEAM_SHOWCASE": {
+				await editItem(body.itemId, { teamShowcase: body.teamShowcase });
+				break;
+			}
 			case "SET_CLIP": {
 				await editItem(body.itemId, { clip: body.clip ?? null });
 				break;

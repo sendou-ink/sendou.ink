@@ -39,6 +39,7 @@ describe("broadcastDesignSearchParams", () => {
 			players: [4, 1, 3],
 			casters: [2, 0, 3],
 			nowPlaying: ["track", "text", "none"],
+			teamShowcase: ["mapPool", "seriesResults", "highlightedResults"],
 			otherMatches: [4, 0, 8],
 			headline: [true, false],
 			bracket: ["double_elimination", "swiss"],

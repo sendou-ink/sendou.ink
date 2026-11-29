@@ -15,6 +15,7 @@ import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 import { presetKeyOf } from "../broadcast-cast-theme-presets";
 import type { BroadcastBracketSide } from "../broadcast-cast-types";
+import { teamShowcases } from "../broadcast-cast-utils.server";
 import * as BracketFocus from "../core/BracketFocus";
 import * as CastChannel from "../core/CastChannel";
 
@@ -54,6 +55,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		featuredMatchBracketIdx: featuredMatchId
 			? tournament.matchIdToBracketIdx(featuredMatchId)
 			: null,
+		teamShowcases: (await teamShowcases(tournament)).available,
 		eliminationRoundNames: eliminationRoundNames({
 			tournament,
 			featuredMatchId,

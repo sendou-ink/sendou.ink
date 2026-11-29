@@ -15,7 +15,10 @@ import type {
 	MainWeaponId,
 	ModeShort,
 } from "~/modules/in-game-lists/types";
-import type { BROADCAST_SCENES } from "./broadcast-cast-constants";
+import type {
+	BROADCAST_SCENES,
+	BROADCAST_TEAM_SHOWCASES,
+} from "./broadcast-cast-constants";
 
 export type CastScene = (typeof BROADCAST_SCENES)[number];
 
@@ -33,6 +36,9 @@ export type BroadcastBracketSidesFocus = Record<
 
 type BroadcastTeamPick = "left" | "right" | number;
 
+export type BroadcastTeamShowcaseType =
+	(typeof BROADCAST_TEAM_SHOWCASES)[number];
+
 /** What the producer controls of one cast scene, see `ProducerState`. */
 export interface CastProducerState extends ProducerState<CastScene> {
 	/** Bracket of the bracket scene, `null` follows the featured match's. */
@@ -42,6 +48,8 @@ export interface CastProducerState extends ProducerState<CastScene> {
 	clip: BroadcastClip | null;
 	/** Team of the team scene: one of the featured match's by its side (following the match cast), or any by its id. */
 	teamPick: BroadcastTeamPick;
+	/** What the team scene shows next to the mode record, the first available one in its place when not available. */
+	teamShowcase: BroadcastTeamShowcaseType;
 }
 
 /** A clip the scanner cut, as the dashboard in its browser picked it for the replays scene. */
@@ -236,10 +244,38 @@ export interface BroadcastTeamSpotlight {
 	record: BroadcastTeamRecord;
 	/** Games won and lost per mode, in the modes' usual order. Modes not played are left out, all of them in a one mode tournament. */
 	modes: Array<{ mode: ModeShort; wins: number; losses: number }>;
-	/** Maps the team picked for the tournament's map lists, empty when teams don't pick maps. */
-	mapPool: BroadcastMap[];
+	showcase: BroadcastTeamShowcase;
 	/** In the order the team played them, ending with the set being played or the next one when known. */
 	sets: BroadcastTeamSet[];
+}
+
+/** What the team scene shows next to the mode record, see `BROADCAST_TEAM_SHOWCASES`. */
+export type BroadcastTeamShowcase =
+	| {
+			type: "mapPool";
+			/** Maps the team picked for the tournament's map lists, empty before the tournament starts. */
+			maps: BroadcastMap[];
+	  }
+	| {
+			type: "seriesResults";
+			/** E.g. "In The Zone". */
+			seriesName: string;
+			/** Of the members' earlier events of the series. */
+			results: BroadcastPlayerResult[];
+	  }
+	| { type: "highlightedResults"; results: BroadcastPlayerResult[] };
+
+/** A result of one or more members of the team, see `TeamShowcase.bestResults`. */
+export interface BroadcastPlayerResult {
+	eventName: string;
+	logoUrl: string | null;
+	/** Timestamp (ms) of the event's start. */
+	startTime: number;
+	placement: number;
+	/** Teams of the event, `null` when not known. */
+	participantCount: number | null;
+	/** Members of the team who got the result, in the roster's order. */
+	userIds: number[];
 }
 
 export interface BroadcastTeamRecord {

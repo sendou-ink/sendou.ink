@@ -198,7 +198,8 @@
 		[data-part="objective"]
 	),
 [data-scene="maps"] [data-part="game"],
-[data-scene="team"] :is([data-part="stat"], [data-part="set"]) {
+[data-scene="team"]
+	:is([data-part="stat"], [data-part="set"], [data-part="result"]) {
 	border-radius: 0;
 	clip-path: polygon(
 		var(--matchday-lean) 0,

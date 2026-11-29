@@ -19,7 +19,7 @@ import {
 	matchSides,
 	roundLabel,
 } from "~/features/broadcast/broadcast-utils";
-import { TeamLogo } from "~/features/broadcast/components/TeamLogo";
+import { Logo } from "~/features/broadcast/components/Logo";
 import * as SetProgress from "~/features/broadcast/core/SetProgress";
 import { stageVideoUrl } from "~/utils/urls";
 import type {
@@ -234,8 +234,8 @@ function ResultTeam({
 			{...part("team")}
 		>
 			<header className={styles.teamHeader} {...part("team-header")}>
-				<TeamLogo
-					team={side.team}
+				<Logo
+					of={side.team}
 					className={styles.teamLogo}
 					{...part("team-logo")}
 				/>

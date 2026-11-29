@@ -34,6 +34,7 @@ import {
 	BROADCAST_OBS_PASSWORD_MAX_LENGTH,
 	BROADCAST_SCENE_DURATIONS_MS,
 	BROADCAST_SCENES,
+	BROADCAST_TEAM_SHOWCASES,
 	BROADCAST_VDO_NINJA_URL_MAX_LENGTH,
 } from "./broadcast-cast-constants";
 import { isVdoNinjaViewUrl } from "./broadcast-cast-utils";
@@ -205,6 +206,11 @@ export const broadcastActionSchema = v.union([
 		_action: _action("SET_TEAM"),
 		itemId: id,
 		teamPick: v.union([v.picklist(["left", "right"]), id]),
+	}),
+	v.object({
+		_action: _action("SET_TEAM_SHOWCASE"),
+		itemId: id,
+		teamShowcase: v.picklist(BROADCAST_TEAM_SHOWCASES),
 	}),
 	v.object({
 		_action: _action("SET_CLIP"),

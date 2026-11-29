@@ -1,8 +1,8 @@
 import { combineStyles } from "./broadcast-utils";
 import broadcastOverlayLayout from "./components/BroadcastOverlay.layout.module.css";
 import broadcastOverlay from "./components/BroadcastOverlay.module.css";
-import teamLogoLayout from "./components/TeamLogo.layout.module.css";
-import teamLogo from "./components/TeamLogo.module.css";
+import logoLayout from "./components/Logo.layout.module.css";
+import logo from "./components/Logo.module.css";
 
 /** A scene set's theme stylesheets' classes by stylesheet, each class name both modules' (look and layout) classes of it. */
 export type BroadcastThemeClasses = Record<string, Record<string, string>>;
@@ -10,7 +10,8 @@ export type BroadcastThemeClasses = Record<string, Record<string, string>>;
 /** Classes of the stylesheets every scene set's overlay is drawn with, part of each scene set's {@link BroadcastThemeClasses}. */
 export const BROADCAST_THEME_CLASSES = {
 	BroadcastOverlay: combineStyles(broadcastOverlay, broadcastOverlayLayout),
-	TeamLogo: combineStyles(teamLogo, teamLogoLayout),
+	// the `Logo` component, by the name custom themes know it by
+	TeamLogo: combineStyles(logo, logoLayout),
 } satisfies BroadcastThemeClasses;
 
 /**

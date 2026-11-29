@@ -27,7 +27,11 @@ import {
 	DEFAULT_CAST_BROADCAST_SETTINGS,
 } from "../broadcast-cast-constants";
 import { BROADCAST_THEME_PRESETS } from "../broadcast-cast-theme-presets";
-import type { CastBroadcastState, CastScene } from "../broadcast-cast-types";
+import type {
+	BroadcastTeamSpotlight,
+	CastBroadcastState,
+	CastScene,
+} from "../broadcast-cast-types";
 import * as DesignScenario from "../core/DesignScenario";
 import { CAST_SCENE_SET } from "./CastScene";
 
@@ -49,6 +53,7 @@ const SCENARIO: DesignScenario.Scenario = {
 	otherMatches: 8,
 	headline: true,
 	nowPlaying: "track",
+	teamShowcase: "mapPool",
 	bracket: "double_elimination",
 	bracketFocus: "remaining",
 };
@@ -415,6 +420,64 @@ describe("CastScene", () => {
 		);
 
 		expect(nowPlayingLine()).toBeNull();
+	});
+
+	test.each(
+		(
+			[
+				"default",
+				...BROADCAST_THEME_PRESETS.map((preset) => preset.key),
+			] as const
+		).flatMap((preset) =>
+			(["seriesResults", "highlightedResults"] as const).map(
+				(teamShowcase) => ({ preset, teamShowcase }),
+			),
+		),
+	)(
+		"fits the team scene's $teamShowcase with the longest names in the $preset theme",
+		async ({ preset, teamShowcase }) => {
+			const state = withLongestTexts(
+				stateOf({ ...SCENARIO, scene: "team", teamShowcase }),
+			);
+
+			expect(
+				await overflowsOnAir(
+					preset === "default" ? state : withPreset(state, preset),
+				),
+			).toEqual([]);
+		},
+	);
+
+	test("shows the members' latest series results with who of them got each", async () => {
+		await render(
+			<BroadcastOverlay
+				sceneSet={CAST_SCENE_SET}
+				state={stateOf({
+					...SCENARIO,
+					names: "typical",
+					scene: "team",
+					teamShowcase: "seriesResults",
+				})}
+				view="live"
+			/>,
+		);
+
+		const results = Array.from(
+			canvas().querySelectorAll('[data-scene="team"] [data-part="result"]'),
+		);
+
+		expect(
+			canvas().querySelector('[data-scene="team"] [data-part="map-pool"]'),
+		).toBeNull();
+		expect(
+			results.map(
+				(result) =>
+					result.querySelector('[data-part="result-event"]')?.textContent,
+			),
+		).toEqual(["In The Zone 52", "In The Zone 49"]);
+		expect(
+			results[0].querySelector('[data-part="result-meta"]')?.textContent,
+		).toContain("shadowind, Basil, Omeg");
 	});
 
 	test("shows VS between the rosters before the set started", async () => {
@@ -891,6 +954,10 @@ function withLongestTexts(state: CastBroadcastState): CastBroadcastState {
 					bracketName: "W".repeat(TOURNAMENT.BRACKET_NAME_MAX_LENGTH),
 				}
 			: null,
+		team: {
+			live: withLongestResults(longest.team.live),
+			next: withLongestResults(longest.team.next),
+		},
 		music: longest.music
 			? {
 					...longest.music,
@@ -901,6 +968,25 @@ function withLongestTexts(state: CastBroadcastState): CastBroadcastState {
 					})),
 				}
 			: null,
+	};
+}
+
+function withLongestResults(
+	spotlight: BroadcastTeamSpotlight | null,
+): BroadcastTeamSpotlight | null {
+	if (!spotlight || spotlight.showcase.type === "mapPool") return spotlight;
+
+	return {
+		...spotlight,
+		showcase: {
+			...spotlight.showcase,
+			results: spotlight.showcase.results.map((result) => ({
+				...result,
+				eventName: wordsOfLength(CALENDAR_EVENT.NAME_MAX_LENGTH),
+				placement: 1023,
+				participantCount: 1024,
+			})),
+		},
 	};
 }
 

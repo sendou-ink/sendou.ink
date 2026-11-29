@@ -13,6 +13,9 @@
 	--team-scene-avatar-size: 112px;
 	--team-scene-set-height: 72px;
 	--team-scene-set-gap: 10px;
+	--team-scene-result-height: 96px;
+	--team-scene-result-logo-size: 64px;
+	--team-scene-result-place-size: 40px;
 }
 
 .teamScene {
@@ -156,6 +159,44 @@
 .empty {
 	color: var(--bc-text-muted);
 	font-size: 28px;
+	font-weight: var(--bc-weight-semibold);
+}
+
+.result {
+	border: var(--bc-border-width) solid var(--bc-border);
+	border-radius: var(--bc-radius);
+	background: var(--bc-surface);
+}
+
+.resultInfo {
+	line-height: 1.25;
+}
+
+.resultEvent {
+	font-size: 26px;
+	font-weight: var(--bc-weight-bold);
+}
+
+.resultMeta {
+	color: var(--bc-text-muted);
+	font-size: 18px;
+	font-weight: var(--bc-weight-semibold);
+}
+
+.resultPlace {
+	font-size: var(--team-scene-result-place-size);
+	font-weight: var(--bc-weight-bold);
+	line-height: 1;
+
+	/* a podium finish in the team's color */
+	[data-podium] & {
+		color: var(--spotlight);
+	}
+}
+
+.resultOf {
+	color: var(--bc-text-muted);
+	font-size: 16px;
 	font-weight: var(--bc-weight-semibold);
 }
 

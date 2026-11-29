@@ -16,8 +16,11 @@ import {
 	tournamentFromParams,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
+import * as Series from "~/features/tournament-organization/core/Series";
+import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { CAST_PRODUCER_RULES } from "./broadcast-cast-constants";
 import * as CastChannel from "./core/CastChannel";
+import * as TeamShowcase from "./core/TeamShowcase";
 
 /**
  * The cast broadcast a user's OBS URL shows and how it mutes the capture card, by the URL's key (see `findProgram`),
@@ -99,4 +102,29 @@ function castBroadcastOf(shows: ProgramShows) {
 	if (!channel) return null;
 
 	return { tournamentId: shows.tournament.ctx.id, slug: channel.slug };
+}
+
+/**
+ * What the tournament's team scene can show next to a team's mode record (see `TeamShowcase.available`), along with
+ * the series of its organization the tournament is an event of, `null` when none.
+ */
+export async function teamShowcases(tournament: Tournament) {
+	const organizationId = tournament.ctx.organization?.id;
+	const series = organizationId
+		? (Series.findByEventName({
+				series:
+					await TournamentOrganizationRepository.findAllSeriesByOrganizationIds(
+						[organizationId],
+					),
+				eventName: tournament.ctx.name,
+			}) ?? null)
+		: null;
+
+	return {
+		available: TeamShowcase.available({
+			hasTeamMapPools: tournament.teamsPrePickMaps,
+			hasSeries: series !== null,
+		}),
+		series,
+	};
 }

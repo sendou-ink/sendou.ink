@@ -40,6 +40,7 @@ After that, OBS needs no touching:
 - The browser source switches scenes itself and mutes the source you named on every scene but Game. Nothing else in your audio is touched. Clear the name to stop this (the source is unmuted). Switch scenes and watch OBS's audio mixer to check it works.
 - **Next** is what you have staged, **Take** puts it on air (Live) with the picked transition. Scenes can be queued to go on air on a timer or as games start and end.
 - The stinger shows the teams facing off going into or out of a game, the tournament's logo and name otherwise.
+- The Team scene shows any team. Next to its mode record, pick under **Showcase**: the maps it picked (if teams pick maps), the members' results at earlier events of the series (if the tournament is part of one), or their highlighted results. Each member gets one result, ranked by how many of the roster got it together, how recent it is and, for highlights, the tier. Shared results share a row, newest on top.
 - The game and break scenes scroll the scores of sets no channel is casting: those in progress and those finished in the last 10 minutes. With fewer than 5 of those, the latest finished sets fill in.
 - Your URL shows one broadcast: the last one you pressed **Show this broadcast** on (**Setup** tab). Press it on another channel's or tournament's dashboard and every OBS source switches over.
 - A channel's new broadcast starts with the theme and show info of its last broadcast in the same organization.
@@ -115,7 +116,7 @@ The overlay is a 1920×1080 canvas, `[data-broadcast]`, styled with:
 
 - **Variables**: colors, fonts, corners, sizes, spots and animation timing, e.g. `--bc-accent` or `--game-bar-height`. Most themes are mostly this, and the designer's settings cover the most used ones. In Custom CSS, set them on `[data-broadcast]`.
 - **Scenes and parts**: `[data-scene="game"]` on each scene, `[data-part="team-name"]` on the things in it. A part alone matches it in every scene.
-- **State attributes** on the parts: `data-team` (`a` left, `b` right), `data-winner`, `data-loser`, `data-status` (e.g. a map's `played`, `current`, `upcoming`, `skipped`), `data-result` (`win`, `loss`), `data-featured`, `data-tbd`, and the stinger's `data-variant` (`teams`, `tournament`).
+- **State attributes** on the parts: `data-team` (`a` left, `b` right), `data-winner`, `data-loser`, `data-status` (e.g. a map's `played`, `current`, `upcoming`, `skipped`), `data-result` (`win`, `loss`), `data-podium` (a team scene result's placement, `1` to `3`), `data-featured`, `data-tbd`, and the stinger's `data-variant` (`teams`, `tournament`).
 - **Keyframes**: `bc-enter`, `bc-reveal`, … Redefine one to change everything using it, or point a `--bc-anim-*` variable at your own.
 
 Custom CSS beats the default styles without `!important` or specificity tricks. The settings are saved as a `[data-broadcast] { … }` block after it, so a setting wins over the same variable on `[data-broadcast]` in Custom CSS (one set on a part or scene still applies there). For the few elements without a part, use the default styles' classes as `.Stylesheet-class`, e.g. `.GameScene-infoCard`.

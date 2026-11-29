@@ -13,8 +13,8 @@ import {
 	matchSides,
 	roundLabel,
 } from "~/features/broadcast/broadcast-utils";
+import { Logo } from "~/features/broadcast/components/Logo";
 import { SetLength } from "~/features/broadcast/components/SetLength";
-import { TeamLogo } from "~/features/broadcast/components/TeamLogo";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 import { scenePart } from "../broadcast-cast-utils";
 import { PlayerReading } from "./PlayerReading";
@@ -105,8 +105,8 @@ function RosterTeam({
 	return (
 		<section className={styles.team} data-team={side.side} {...part("team")}>
 			<div className={styles.teamHeader} {...part("team-header")}>
-				<TeamLogo
-					team={side.team}
+				<Logo
+					of={side.team}
 					className={styles.teamLogo}
 					{...part("team-logo")}
 				/>

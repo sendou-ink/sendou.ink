@@ -1,7 +1,7 @@
 import broadcastOverlayLayout from "./components/BroadcastOverlay.layout.module.css?raw";
 import broadcastOverlay from "./components/BroadcastOverlay.module.css?raw";
-import teamLogoLayout from "./components/TeamLogo.layout.module.css?raw";
-import teamLogo from "./components/TeamLogo.module.css?raw";
+import logoLayout from "./components/Logo.layout.module.css?raw";
+import logo from "./components/Logo.module.css?raw";
 import * as ThemeCss from "./core/ThemeCss";
 import * as ThemeSettings from "./core/ThemeSettings";
 
@@ -22,7 +22,8 @@ type StylesheetSources<Stylesheet extends string> = Record<
 /** Sources of the stylesheets every scene set's overlay is drawn with, part of each scene set's {@link themeDefaults}. */
 export const BROADCAST_THEME_SOURCES = {
 	BroadcastOverlay: { look: broadcastOverlay, layout: broadcastOverlayLayout },
-	TeamLogo: { look: teamLogo, layout: teamLogoLayout },
+	// the `Logo` component, by the name custom themes know it by
+	TeamLogo: { look: logo, layout: logoLayout },
 } satisfies StylesheetSources<string>;
 
 /** The `--bc-*` variables the designer's form sets for every scene, by group in its order. */

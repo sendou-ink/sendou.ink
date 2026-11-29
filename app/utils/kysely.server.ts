@@ -263,6 +263,19 @@ export function calendarEventStartTime(
 		.whereRef("CalendarEventDate.eventId", "=", "CalendarEvent.id");
 }
 
+/**
+ * Matches the `TournamentDivisionTier` row of the division a team started in (its starting bracket, the first one when
+ * `null`). The column is the team's `startingBracketIdx`, e.g. `"TournamentTeam.startingBracketIdx"`.
+ */
+export function isStartingDivisionTier(startingBracketIdxColumn: string) {
+	return sql<SqlBool>`"TournamentDivisionTier"."bracketIdx" = coalesce(${sql.ref(startingBracketIdxColumn)}, 0)`;
+}
+
+/** Tier of a result: its division's (see {@link isStartingDivisionTier}), else the tournament's. */
+export const RESULT_TIER = sql<
+	Tables["Tournament"]["tier"]
+>`coalesce("TournamentDivisionTier"."tier", "Tournament"."tier")`;
+
 /** SQL counterpart of `Series.matchesEventName`: the event's name contains one of the substrings, ignoring case. */
 export function calendarEventNameMatchesSeries(substringMatches: string[]) {
 	return (eb: ExpressionBuilder<Tables, "CalendarEvent">) =>

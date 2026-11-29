@@ -2,29 +2,29 @@ import clsx from "clsx";
 import type * as React from "react";
 import type { BroadcastTeam } from "../broadcast-types";
 import { combineStyles } from "../broadcast-utils";
-import layout from "./TeamLogo.layout.module.css";
-import look from "./TeamLogo.module.css";
+import layout from "./Logo.layout.module.css";
+import look from "./Logo.module.css";
 
 const styles = combineStyles(look, layout);
 
 /**
- * The team's logo, or for a team without one its initial on the color of its side, or off a side on a color of
- * its own picked from its name.
+ * The logo of a team (or e.g. a tournament), or without one its initial on the color of its side, or off a side on a
+ * color of its own picked from its name. Themed as the `TeamLogo` stylesheet, the name custom themes know it by.
  */
-export function TeamLogo({
-	team,
+export function Logo({
+	of,
 	className,
 	"data-part": dataPart,
 }: {
-	team: Pick<BroadcastTeam, "name" | "logoUrl"> | null;
+	of: Pick<BroadcastTeam, "name" | "logoUrl"> | null;
 	className?: string;
 	"data-part"?: string;
 }) {
-	if (team?.logoUrl) {
+	if (of?.logoUrl) {
 		return (
 			<img
 				className={clsx(styles.logo, className)}
-				src={team.logoUrl}
+				src={of.logoUrl}
 				alt=""
 				data-part={dataPart}
 			/>
@@ -35,13 +35,13 @@ export function TeamLogo({
 		<div
 			className={clsx(styles.logo, styles.monogram, className)}
 			style={
-				team
-					? ({ "--monogram-hue": hueOf(team.name) } as React.CSSProperties)
+				of
+					? ({ "--monogram-hue": hueOf(of.name) } as React.CSSProperties)
 					: undefined
 			}
 			data-part={dataPart}
 		>
-			<span>{team ? Array.from(team.name.trim())[0]?.toUpperCase() : "?"}</span>
+			<span>{of ? Array.from(of.name.trim())[0]?.toUpperCase() : "?"}</span>
 		</div>
 	);
 }

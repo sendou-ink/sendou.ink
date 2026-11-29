@@ -1,4 +1,4 @@
-import { type Insertable, type SqlBool, sql, type Transaction } from "kysely";
+import { type Insertable, sql, type Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import type { CustomTheme, UserMapModePreferences } from "~/db/tables-json";
@@ -14,8 +14,10 @@ import {
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
 	containsIgnoringCase,
+	isStartingDivisionTier,
 	jsonArrayFrom,
 	matchProfileWeapons,
+	RESULT_TIER,
 	tournamentLogoOrNull,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
@@ -316,9 +318,7 @@ export async function findResultsById(teamId: number) {
 					"=",
 					"results.tournamentId",
 				)
-				.on(
-					sql<SqlBool>`"TournamentDivisionTier"."bracketIdx" = coalesce("results"."startingBracketIdx", 0)`,
-				),
+				.on(isStartingDivisionTier("results.startingBracketIdx")),
 		)
 		.select((eb) => [
 			"results.placement",
@@ -328,11 +328,7 @@ export async function findResultsById(teamId: number) {
 			"results.div",
 			"CalendarEvent.name as tournamentName",
 			"CalendarEventDate.startsAt",
-			sql<
-				Tables["Tournament"]["tier"]
-			>`coalesce("TournamentDivisionTier"."tier", "Tournament"."tier")`.as(
-				"tier",
-			),
+			RESULT_TIER.as("tier"),
 			tournamentLogoOrNull(eb).as("logoUrl"),
 			jsonArrayFrom(
 				eb

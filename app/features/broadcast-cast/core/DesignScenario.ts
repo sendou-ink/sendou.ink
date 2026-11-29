@@ -30,6 +30,8 @@ import type {
 	BroadcastBracketTeam,
 	BroadcastCaster,
 	BroadcastOtherMatch,
+	BroadcastPlayerResult,
+	BroadcastTeamShowcase,
 	BroadcastTeamSpotlight,
 	CastBroadcastSettings,
 	CastBroadcastState,
@@ -537,12 +539,13 @@ export function build({
 		bracketSides: BRACKET_SIDES[scenario.bracketFocus],
 		clip: null,
 		teamPick: "left",
+		teamShowcase: scenario.teamShowcase,
 		durationMs: scenario.scene === "starting" ? 5 * 60_000 : null,
 		advance: "take",
 		isAdvancePicked: false,
 	};
 	const bracket = mockBracket({ scenario, teams, match });
-	const spotlight = mockSpotlight({ scenario, teams, match });
+	const spotlight = mockSpotlight({ scenario, teams, match, tournament });
 
 	return {
 		v: 1,
@@ -1000,10 +1003,12 @@ function mockSpotlight({
 	scenario,
 	teams,
 	match,
+	tournament,
 }: {
 	scenario: Scenario;
 	teams: BroadcastTeam[];
 	match: BroadcastMatch;
+	tournament: CastBroadcastState["tournament"];
 }): BroadcastTeamSpotlight {
 	const featuredIdx = scenario.swapSides ? 1 : 0;
 	const team = teams[FEATURED[featuredIdx]];
@@ -1032,7 +1037,7 @@ function mockSpotlight({
 			{ mode: "RM", wins: 2, losses: 1 },
 			{ mode: "CB", wins: 1, losses: 0 },
 		],
-		mapPool: Array.from({ length: 8 }, (_, i) => mapAt(i)),
+		showcase: mockShowcase({ scenario, team, tournament }),
 		sets: [
 			pastSet(7, "WB Round 1", 0),
 			pastSet(3, "WB Semis", winsNeeded - 1),
@@ -1054,6 +1059,96 @@ function mockSpotlight({
 			},
 		],
 	};
+}
+
+/**
+ * The team scene's showcase of the scenario. Results: three of the members on the team's previous run and the fourth
+ * with another team, highlights each of a different event.
+ */
+function mockShowcase({
+	scenario,
+	team,
+	tournament,
+}: {
+	scenario: Scenario;
+	team: BroadcastTeam;
+	tournament: CastBroadcastState["tournament"];
+}): BroadcastTeamShowcase {
+	const userIdsOf = (playerIdxs: number[]) =>
+		playerIdxs.flatMap((idx) => {
+			const player = team.players[idx];
+			return player ? [player.userId] : [];
+		});
+	const results = (
+		mocks: Array<
+			Omit<BroadcastPlayerResult, "userIds"> & { playerIdxs: number[] }
+		>,
+	) =>
+		mocks.flatMap(({ playerIdxs, ...result }) => {
+			const userIds = userIdsOf(playerIdxs);
+			return userIds.length > 0 ? [{ ...result, userIds }] : [];
+		});
+
+	switch (scenario.teamShowcase) {
+		case "mapPool":
+			return {
+				type: "mapPool",
+				maps: Array.from({ length: 8 }, (_, i) => mapAt(i)),
+			};
+		case "seriesResults":
+			return {
+				type: "seriesResults",
+				seriesName: "In The Zone",
+				results: results([
+					{
+						eventName: "In The Zone 52",
+						logoUrl: tournament.logoUrl,
+						startTime: Date.UTC(2026, 9, 18),
+						placement: 2,
+						participantCount: 64,
+						playerIdxs: [0, 1, 2],
+					},
+					{
+						eventName: "In The Zone 49",
+						logoUrl: tournament.logoUrl,
+						startTime: Date.UTC(2026, 6, 12),
+						placement: 7,
+						participantCount: 48,
+						playerIdxs: [3],
+					},
+				]),
+			};
+		case "highlightedResults":
+			return {
+				type: "highlightedResults",
+				results: results([
+					{
+						eventName: "Splatoon 3 World Championship",
+						logoUrl: null,
+						startTime: Date.UTC(2026, 7, 2),
+						placement: 1,
+						participantCount: 24,
+						playerIdxs: [0, 1],
+					},
+					{
+						eventName: "Swim or Sink 104",
+						logoUrl: null,
+						startTime: Date.UTC(2026, 5, 20),
+						placement: 3,
+						participantCount: 112,
+						playerIdxs: [2],
+					},
+					{
+						eventName: "Paddling Pool Weekly 233",
+						logoUrl: null,
+						startTime: Date.UTC(2025, 11, 7),
+						placement: 5,
+						participantCount: 36,
+						playerIdxs: [3],
+					},
+				]),
+			};
+	}
 }
 
 function mockOtherMatches({

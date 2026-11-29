@@ -165,6 +165,7 @@ import * as BracketFocus from "../core/BracketFocus";
 import * as CastChannel from "../core/CastChannel";
 import * as CastStreamDeck from "../core/CastStreamDeck";
 import * as CastTake from "../core/CastTake";
+import * as TeamShowcase from "../core/TeamShowcase";
 import { loader } from "../loaders/to.$id.broadcast.$channel.server";
 import type { Route } from "./+types/to.$id.broadcast.$channel";
 import styles from "./to.$id.broadcast.$channel.module.css";
@@ -1409,7 +1410,10 @@ function SceneEditor({
 					<ClipProperty selected={selected} scannerClips={scannerClips} />
 				) : null}
 				{selected.scene === "team" ? (
-					<TeamProperty state={state} selected={selected} />
+					<>
+						<TeamProperty state={state} selected={selected} />
+						<TeamShowcaseProperty selected={selected} />
+					</>
 				) : null}
 				<DurationProperty selected={selected} />
 			</div>
@@ -1724,6 +1728,41 @@ function TeamProperty({
 			<span className="text-xs text-lighter">
 				{t("broadcast:dashboard.team.explanation")}
 			</span>
+		</Property>
+	);
+}
+
+function TeamShowcaseProperty({ selected }: { selected: CastProducerState }) {
+	const { t } = useTranslation(["broadcast"]);
+	const data = useLoaderData<typeof loader>();
+	const { submit } = useActionSubmit(broadcastActionSchema);
+	const shown = TeamShowcase.resolve({
+		picked: selected.teamShowcase,
+		availableTypes: data.teamShowcases,
+	});
+
+	if (data.teamShowcases.length < 2) return null;
+
+	return (
+		<Property label={t("broadcast:dashboard.teamShowcase")}>
+			<SendouChipRadioGroup aria-label={t("broadcast:dashboard.teamShowcase")}>
+				{data.teamShowcases.map((teamShowcase) => (
+					<SendouChipRadio
+						key={teamShowcase}
+						name="broadcast-team-showcase"
+						value={teamShowcase}
+						checked={shown === teamShowcase}
+						onChange={() =>
+							submit("SET_TEAM_SHOWCASE", {
+								itemId: selected.id,
+								teamShowcase,
+							})
+						}
+					>
+						{t(`broadcast:teamShowcase.${teamShowcase}`)}
+					</SendouChipRadio>
+				))}
+			</SendouChipRadioGroup>
 		</Property>
 	);
 }

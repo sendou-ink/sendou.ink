@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useCamera } from "~/features/broadcast/broadcast-hooks";
 import type { BroadcastView } from "~/features/broadcast/broadcast-types";
 import { combineStyles } from "~/features/broadcast/broadcast-utils";
-import { TeamLogo } from "~/features/broadcast/components/TeamLogo";
+import { Logo } from "~/features/broadcast/components/Logo";
 import { groupNumberToLetters } from "~/features/tournament-bracket/tournament-bracket-utils";
 import type {
 	BroadcastBracket,
@@ -214,8 +214,8 @@ function Group({
 									>
 										{standing.placement}
 									</span>
-									<TeamLogo
-										team={standing.team}
+									<Logo
+										of={standing.team}
 										className={styles.standingLogo}
 										{...part("team-logo")}
 									/>
@@ -363,11 +363,7 @@ function Match({
 						{...part("team")}
 					>
 						{team ? (
-							<TeamLogo
-								team={team}
-								className={styles.logo}
-								{...part("team-logo")}
-							/>
+							<Logo of={team} className={styles.logo} {...part("team-logo")} />
 						) : (
 							<span className={styles.logo} />
 						)}

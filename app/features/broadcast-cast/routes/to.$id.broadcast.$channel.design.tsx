@@ -45,6 +45,7 @@ import {
 	BROADCAST_DESIGN_SET_STAGES,
 	BROADCAST_DESIGN_TRANSITIONS,
 	BROADCAST_MAX_CASTERS,
+	BROADCAST_TEAM_SHOWCASES,
 	BROADCAST_THEME_FONTS,
 	type BROADCAST_THEME_STYLESHEETS,
 } from "../broadcast-cast-constants";
@@ -481,6 +482,15 @@ function ScenarioControls({
 						label: t(`broadcast:design.nowPlaying.${nowPlaying}`),
 					}))}
 					onChange={(nowPlaying) => setScenario({ nowPlaying })}
+				/>
+				<Choice
+					label={t("broadcast:design.teamShowcase")}
+					value={scenario.teamShowcase}
+					options={BROADCAST_TEAM_SHOWCASES.map((teamShowcase) => ({
+						value: teamShowcase,
+						label: t(`broadcast:teamShowcase.${teamShowcase}`),
+					}))}
+					onChange={(teamShowcase) => setScenario({ teamShowcase })}
 				/>
 				<Choice
 					label={t("broadcast:design.bracket")}

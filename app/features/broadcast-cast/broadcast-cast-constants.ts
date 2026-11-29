@@ -113,6 +113,20 @@ export const BROADCAST_DESIGN_FOOTAGE = {
 	none: null,
 } as const;
 
+/**
+ * What the team scene shows next to the team's mode record: the maps it picked (tournaments with team picked maps),
+ * its members' best results in the tournament's series, or their best highlighted results. In order of preference
+ * when the one picked isn't available.
+ */
+export const BROADCAST_TEAM_SHOWCASES = [
+	"mapPool",
+	"seriesResults",
+	"highlightedResults",
+] as const;
+
+/** Results of the team scene's showcase, one per member at most, members who played together sharing one. */
+export const BROADCAST_TEAM_SHOWCASE_MAX_RESULTS = 4;
+
 /** How long the designer's mock team and player names are, `mixed` being long and typical ones by turns. */
 export const BROADCAST_DESIGN_NAME_LENGTHS = [
 	"short",
@@ -335,6 +349,12 @@ export const BROADCAST_SCENE_PARTS = {
 		"map",
 		"map-mode",
 		"map-name",
+		"results",
+		"result",
+		"result-logo",
+		"result-event",
+		"result-meta",
+		"result-placement",
 		"set",
 		"set-score",
 		"set-round",
@@ -449,6 +469,7 @@ const DEFAULT_CAST_ITEM: Omit<CastProducerState, "id"> = {
 	bracketSides: { winners: "remaining", losers: "remaining" },
 	clip: null,
 	teamPick: "left",
+	teamShowcase: "mapPool",
 	durationMs: null,
 	advance: "timer",
 	isAdvancePicked: false,

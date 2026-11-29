@@ -12,8 +12,8 @@ import {
 	matchSides,
 	roundLabel,
 } from "~/features/broadcast/broadcast-utils";
+import { Logo } from "~/features/broadcast/components/Logo";
 import { SetLength } from "~/features/broadcast/components/SetLength";
-import { TeamLogo } from "~/features/broadcast/components/TeamLogo";
 import { UNKNOWN_STAGE_IMAGE_URL } from "~/utils/urls";
 import type { CastBroadcastState } from "../broadcast-cast-types";
 import { scenePart } from "../broadcast-cast-utils";
@@ -92,8 +92,8 @@ function HeaderTeam({ side }: { side: MatchSide }) {
 
 	return (
 		<div className={styles.headerTeam} data-team={side.side} {...part("team")}>
-			<TeamLogo
-				team={side.team}
+			<Logo
+				of={side.team}
 				className={styles.headerLogo}
 				{...part("team-logo")}
 			/>
@@ -189,7 +189,7 @@ function GameCard({
 			</div>
 			{winner ? (
 				<div className={styles.winner} {...part("winner")}>
-					<TeamLogo team={winner.team} className={styles.winnerLogo} />
+					<Logo of={winner.team} className={styles.winnerLogo} />
 					<span className={styles.winnerName}>
 						{winner.team?.name ?? t("broadcast:overlay.tbd")}
 					</span>

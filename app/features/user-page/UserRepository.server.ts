@@ -1,4 +1,4 @@
-import type { ExpressionBuilder, NotNull, SqlBool } from "kysely";
+import type { ExpressionBuilder, NotNull } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -29,8 +29,10 @@ import {
 	concatUserSubmittedImagePrefix,
 	containsIgnoringCase,
 	equalsIgnoringCase,
+	isStartingDivisionTier,
 	jsonArrayFrom,
 	jsonObjectFrom,
+	RESULT_TIER,
 	supporterCustomTheme,
 	tournamentLogoOrNull,
 	userByIdentifierQuery,
@@ -665,10 +667,6 @@ const baseCalendarEventResultsQuery = (
 };
 
 /** Tier of the division the result was placed in, falling back to the tournament's own tier. */
-const RESULT_TIER = sql<
-	Tables["Tournament"]["tier"]
->`coalesce("TournamentDivisionTier"."tier", "Tournament"."tier")`;
-
 const baseTournamentResultsQuery = (
 	userId: number,
 	filters: ResultsFilters,
@@ -693,9 +691,7 @@ const baseTournamentResultsQuery = (
 					"=",
 					"TournamentResult.tournamentId",
 				)
-				.on(
-					sql<SqlBool>`"TournamentDivisionTier"."bracketIdx" = coalesce("TournamentTeam"."startingBracketIdx", 0)`,
-				),
+				.on(isStartingDivisionTier("TournamentTeam.startingBracketIdx")),
 		)
 		.where("TournamentResult.userId", "=", userId);
 

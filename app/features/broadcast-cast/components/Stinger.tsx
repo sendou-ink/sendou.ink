@@ -12,8 +12,8 @@ import {
 	matchSides,
 	roundLabel,
 } from "~/features/broadcast/broadcast-utils";
+import { Logo } from "~/features/broadcast/components/Logo";
 import { SetLength } from "~/features/broadcast/components/SetLength";
-import { TeamLogo } from "~/features/broadcast/components/TeamLogo";
 import { CAST_PRODUCER_RULES } from "../broadcast-cast-constants";
 import type { CastBroadcastState, CastScene } from "../broadcast-cast-types";
 import { scenePart } from "../broadcast-cast-utils";
@@ -256,8 +256,8 @@ function StingerTeam({
 			data-team={side.side}
 			{...part("stinger-team")}
 		>
-			<TeamLogo
-				team={side.team}
+			<Logo
+				of={side.team}
 				className={styles.teamLogo}
 				{...part("stinger-team-logo")}
 			/>
