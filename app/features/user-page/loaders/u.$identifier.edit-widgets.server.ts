@@ -1,5 +1,6 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
+import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 
 export const loader = async () => {
@@ -15,5 +16,15 @@ export const loader = async () => {
 		badgesOwnedWidget?.settings.favoriteBadgeIds ?? [],
 	);
 
-	return { currentWidgets, ownedBadges };
+	const ownedTrophies = (
+		await TrophyRepository.findByOwnerUserIdIncludingHidden(user.id)
+	).map((trophy) => ({
+		id: trophy.id,
+		name: trophy.name,
+		model: trophy.model,
+		tier: trophy.tier,
+		code: trophy.code,
+	}));
+
+	return { currentWidgets, ownedBadges, ownedTrophies };
 };

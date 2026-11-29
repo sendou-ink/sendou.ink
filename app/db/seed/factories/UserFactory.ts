@@ -197,8 +197,6 @@ async function currentProfile(userId: number): Promise<ProfileArgs> {
 			"inGameName",
 			"commissionText",
 			"commissionsOpen",
-			"favoriteTrophyIds",
-			"hiddenTrophyIds",
 			"customAvatarImgId",
 		])
 		.where("id", "=", userId)

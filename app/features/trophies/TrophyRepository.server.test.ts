@@ -680,7 +680,10 @@ describe("X Power trophies", () => {
 			});
 			await TrophyRepository.syncSpecialTrophies();
 
-			const trophies = await TrophyRepository.findByOwnerUserId(playerId());
+			const trophies = await TrophyRepository.findByOwnerUserId(playerId(), {
+				favoriteTrophyIds: [],
+				hiddenTrophyIds: [],
+			});
 
 			expect(
 				trophies
@@ -700,10 +703,19 @@ describe("X Power trophies", () => {
 		const rollersId = () => trophyIdByCode.get("xp-rollers-3000")!;
 		const chargersId = () => trophyIdByCode.get("xp-chargers-3000")!;
 
-		const ownedIds = async () =>
-			(await TrophyRepository.findByOwnerUserId(playerId())).map(
-				(trophy) => trophy.id,
-			);
+		const ownedIds = async ({
+			favoriteTrophyIds = [],
+			hiddenTrophyIds = [],
+		}: {
+			favoriteTrophyIds?: number[];
+			hiddenTrophyIds?: number[];
+		}) =>
+			(
+				await TrophyRepository.findByOwnerUserId(playerId(), {
+					favoriteTrophyIds,
+					hiddenTrophyIds,
+				})
+			).map((trophy) => trophy.id);
 
 		beforeEach(async () => {
 			for (const weaponSplId of [
@@ -717,11 +729,9 @@ describe("X Power trophies", () => {
 		});
 
 		test("leaves out hidden trophies, which the including hidden variant still returns", async () => {
-			await UserFactory.updateProfile(playerId(), {
-				hiddenTrophyIds: [rollersId()],
-			});
-
-			expect(await ownedIds()).not.toContain(rollersId());
+			expect(await ownedIds({ hiddenTrophyIds: [rollersId()] })).not.toContain(
+				rollersId(),
+			);
 			expect(
 				(
 					await TrophyRepository.findByOwnerUserIdIncludingHidden(playerId())
@@ -733,26 +743,20 @@ describe("X Power trophies", () => {
 			await UserFactory.grant(playerId(), {
 				patronTier: SUPPORTER_MIN_PATRON_TIER,
 			});
-			await UserFactory.updateProfile(playerId(), {
-				favoriteTrophyIds: [shootersId(), chargersId()],
-			});
 
-			expect(await ownedIds()).toEqual([
-				shootersId(),
-				chargersId(),
-				rollersId(),
-			]);
+			expect(
+				await ownedIds({ favoriteTrophyIds: [shootersId(), chargersId()] }),
+			).toEqual([shootersId(), chargersId(), rollersId()]);
 		});
 
 		test("gives a non-supporter's favorites no boost", async () => {
 			const newestFirst = [shootersId(), rollersId(), chargersId()].toSorted(
 				(a, b) => b - a,
 			);
-			await UserFactory.updateProfile(playerId(), {
-				favoriteTrophyIds: [newestFirst[2]],
-			});
 
-			expect(await ownedIds()).toEqual(newestFirst);
+			expect(await ownedIds({ favoriteTrophyIds: [newestFirst[2]] })).toEqual(
+				newestFirst,
+			);
 		});
 	});
 

@@ -249,8 +249,6 @@ export function findEditableProfileById(userId: number) {
 			"User.inGameName",
 			"User.customName",
 			"User.pronouns",
-			"User.favoriteTrophyIds",
-			"User.hiddenTrophyIds",
 			"User.customAvatarImgId",
 			concatUserSubmittedImagePrefix(
 				eb
@@ -1340,8 +1338,6 @@ type UpdateProfileArgs = Pick<
 	| "commissionText"
 	| "commissionsOpen"
 > & {
-	favoriteTrophyIds?: number[] | null;
-	hiddenTrophyIds?: number[] | null;
 	customAvatarImgId?: number | null;
 };
 export function updateOwnProfile(args: UpdateProfileArgs) {
@@ -1372,12 +1368,6 @@ export function updateOwnProfile(args: UpdateProfileArgs) {
 				customName: args.customName,
 				pronouns: args.pronouns,
 				inGameName: args.inGameName,
-				favoriteTrophyIds: args.favoriteTrophyIds
-					? JSON.stringify(args.favoriteTrophyIds)
-					: null,
-				hiddenTrophyIds: args.hiddenTrophyIds
-					? JSON.stringify(args.hiddenTrophyIds)
-					: null,
 				commissionText: args.commissionText,
 				commissionsOpen: args.commissionsOpen,
 				commissionsOpenedAt:

@@ -248,17 +248,24 @@ async function findOwnedTrophies(userId: number) {
 	];
 }
 
-export async function findByOwnerUserId(userId: number) {
+/** The trophies the user owns as shown on their profile: hidden ones left out, favorites first for supporters. */
+export async function findByOwnerUserId(
+	userId: number,
+	{
+		favoriteTrophyIds,
+		hiddenTrophyIds,
+	}: { favoriteTrophyIds: number[]; hiddenTrophyIds: number[] },
+) {
 	const rows = await findOwnedTrophies(userId);
 
 	if (rows.length === 0) return [];
 
-	const { favoriteTrophyIds, hiddenTrophyIds, patronTier } = await db
+	const { patronTier } = await db
 		.selectFrom("User")
-		.select(["favoriteTrophyIds", "hiddenTrophyIds", "patronTier"])
+		.select("patronTier")
 		.where("id", "=", userId)
 		.executeTakeFirstOrThrow();
-	const hiddenSet = new Set(hiddenTrophyIds ?? []);
+	const hiddenSet = new Set(hiddenTrophyIds);
 
 	return sortTrophiesByFavorites({
 		favoriteTrophyIds,

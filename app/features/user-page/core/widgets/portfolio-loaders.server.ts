@@ -25,8 +25,11 @@ import type { ExtractWidgetSettings } from "./types";
 import { cachedUserSQLeaderboardTopData } from "./utils.server";
 
 export const WIDGET_LOADERS = {
-	"trophies-owned": async (userId: number) => {
-		return TrophyRepository.findByOwnerUserId(userId);
+	"trophies-owned": async (
+		userId: number,
+		settings: ExtractWidgetSettings<"trophies-owned">,
+	) => {
+		return TrophyRepository.findByOwnerUserId(userId, settings);
 	},
 	"badges-owned": async (
 		userId: number,

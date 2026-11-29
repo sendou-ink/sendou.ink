@@ -22,6 +22,7 @@ import {
 	sensSchema,
 	tierListSchema,
 	timezoneSchema,
+	trophiesOwnedSchema,
 	weaponPoolWidgetSchema,
 	xRankPeaksSchema,
 } from "./widget-form-schemas";
@@ -116,7 +117,13 @@ export const ALL_WIDGETS = {
 		}),
 	],
 	trophies: [
-		defineWidget({ id: "trophies-owned", slot: "main", navItem: "trophies" }),
+		defineWidget({
+			id: "trophies-owned",
+			slot: "main",
+			navItem: "trophies",
+			schema: trophiesOwnedSchema,
+			defaultSettings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+		}),
 	],
 	badges: [
 		defineWidget({
@@ -271,7 +278,10 @@ export const ALL_WIDGETS = {
 export const DEFAULT_WIDGETS: StoredWidget[] = [
 	{ id: "weapon-pool", settings: { weaponPool: [] } },
 	{ id: "x-rank-peaks", settings: { division: "both" } },
-	{ id: "trophies-owned" },
+	{
+		id: "trophies-owned",
+		settings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+	},
 	{ id: "bio", settings: { bio: null } },
 	{ id: "teams" },
 	{

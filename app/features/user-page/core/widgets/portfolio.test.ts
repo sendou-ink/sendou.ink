@@ -4,7 +4,10 @@ import type { StoredWidget } from "./types";
 
 const MAIN_WIDGETS: StoredWidget[] = [
 	{ id: "weapon-pool", settings: { weaponPool: [] } },
-	{ id: "trophies-owned" },
+	{
+		id: "trophies-owned",
+		settings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+	},
 	{ id: "badges-owned", settings: { favoriteBadgeIds: [] } },
 	{ id: "badges-authored" },
 	{ id: "badges-managed" },

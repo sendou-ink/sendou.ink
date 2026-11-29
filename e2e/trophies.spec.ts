@@ -37,7 +37,12 @@ test.describe("Trophies", () => {
 			trophyId: trophy.id,
 		});
 		await factories.UserFactory.grant(ADMIN_ID, {
-			widgets: [{ id: "trophies-owned" }],
+			widgets: [
+				{
+					id: "trophies-owned",
+					settings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+				},
+			],
 		});
 
 		await impersonate(page, NZAP_TEST_ID);
@@ -328,7 +333,12 @@ test.describe("Trophies", () => {
 		}
 		await factories.TrophyFactory.createXpTrophies();
 		await factories.UserFactory.grant(NZAP_TEST_ID, {
-			widgets: [{ id: "trophies-owned" }],
+			widgets: [
+				{
+					id: "trophies-owned",
+					settings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+				},
+			],
 		});
 
 		await impersonate(page, NZAP_TEST_ID);

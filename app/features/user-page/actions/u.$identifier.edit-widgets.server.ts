@@ -12,8 +12,34 @@ export const action = defineAction(
 	async ({ body }) => {
 		const user = requireUser();
 
-		await UserRepository.upsertWidgets(user.id, body.widgets as StoredWidget[]);
+		const widgets = (body.widgets as StoredWidget[]).map((widget) =>
+			widget.id === "trophies-owned"
+				? withAllowedFavoriteTrophies(widget, isSupporter(user))
+				: widget,
+		);
+
+		await UserRepository.upsertWidgets(user.id, widgets);
 
 		return redirect(userPage(user));
 	},
 );
+
+/** Favorite trophies are a supporter perk, and a hidden trophy can't be a favorite. */
+function withAllowedFavoriteTrophies(
+	widget: Extract<StoredWidget, { id: "trophies-owned" }>,
+	userIsSupporter: boolean,
+): StoredWidget {
+	const hiddenTrophyIds = new Set(widget.settings.hiddenTrophyIds);
+
+	return {
+		...widget,
+		settings: {
+			...widget.settings,
+			favoriteTrophyIds: userIsSupporter
+				? widget.settings.favoriteTrophyIds.filter(
+						(trophyId) => !hiddenTrophyIds.has(trophyId),
+					)
+				: [],
+		},
+	};
+}

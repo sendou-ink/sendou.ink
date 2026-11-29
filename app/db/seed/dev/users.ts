@@ -283,7 +283,10 @@ export function nzapWidgets(): StoredWidget[] {
 		{ id: "weapon-pool", settings: { weaponPool: [] } },
 		{ id: "map-mode-preferences" },
 		{ id: "badges-owned", settings: { favoriteBadgeIds: [] } },
-		{ id: "trophies-owned" },
+		{
+			id: "trophies-owned",
+			settings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+		},
 		{ id: "art", settings: { source: "ALL" } },
 		{ id: "x-rank-peaks", settings: { division: "both" } },
 	];
