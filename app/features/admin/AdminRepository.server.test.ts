@@ -3,6 +3,7 @@ import { actAs } from "~/db/seed/core/actAs";
 import * as ApiTokenFactory from "~/db/seed/factories/ApiTokenFactory";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
+import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactory";
 import * as PlusVoteFactory from "~/db/seed/factories/PlusVoteFactory";
 import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
@@ -15,6 +16,7 @@ import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as ApiRepository from "~/features/api/ApiRepository.server";
+import * as HelpdeskRepository from "~/features/helpdesk/HelpdeskRepository.server";
 import { userIdsToIdentifier } from "~/features/mmr/mmr-utils";
 import { lastCompletedVoting } from "~/features/plus-voting/core/voting-time";
 import * as PlusVotingRepository from "~/features/plus-voting/PlusVotingRepository.server";
@@ -225,6 +227,20 @@ describe("migrate", () => {
 		expect(
 			await db.selectFrom("TournamentStreamer").select("userId").execute(),
 		).toEqual([{ userId: oldUserId }]);
+	});
+
+	test("keeps the helpdesk posts of the merged account, the merge request among them", async () => {
+		const { id: postId } = await HelpdeskPostFactory.create({
+			authorId: newUserId,
+			category: "MERGE_ACCOUNTS",
+			fields: { oldUser: oldUserId },
+		});
+
+		expect(await AdminRepository.migrate({ newUserId, oldUserId })).toBe(null);
+
+		expect((await HelpdeskRepository.findById(postId))?.authorId).toBe(
+			oldUserId,
+		);
 	});
 
 	test("merges badge grants and drops duplicate manager rows when both accounts have the same badge", async () => {

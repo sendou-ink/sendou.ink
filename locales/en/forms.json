@@ -575,5 +575,21 @@
 	"bottomTexts.broadcastObsPort": "Tools → WebSocket Server Settings in OBS, 4455 unless you changed it.",
 	"labels.broadcastObsPassword": "WebSocket server password",
 	"bottomTexts.broadcastObsPassword": "Show Connect Info in the same settings. Leave empty if authentication is off.",
-	"labels.fakeTeamCount": "Add fake teams"
+	"labels.fakeTeamCount": "Add fake teams",
+	"labels.helpdeskMessage": "Message",
+	"labels.helpdeskRole": "Which role?",
+	"options.helpdeskRole.ARTIST": "Artist",
+	"options.helpdeskRole.VIDEO_ADDER": "Video adder",
+	"labels.helpdeskWorkUrl": "Link to your work",
+	"labels.helpdeskRoleReason": "What are you planning to post?",
+	"labels.helpdeskOldAccount": "Old account",
+	"bottomTexts.helpdeskOldAccount": "The account you used before. The account you are logged in with now is merged into it, and from then on you log in to it with your current Discord account.",
+	"labels.helpdeskBugPageUrl": "Link to the page",
+	"labels.helpdeskBugDescription": "What happened?",
+	"bottomTexts.helpdeskBugDescription": "Tell us what you did, what you expected and what happened instead.",
+	"labels.helpdeskXRankPlayerId": "Your player page",
+	"bottomTexts.helpdeskXRankPlayerId": "Find yourself on Top Search, open your player page and paste its link here.",
+	"errors.helpdeskXRankPlayerId": "Paste the link of your player page",
+	"labels.helpdeskQuestion": "Your question",
+	"labels.helpdeskFeedback": "Your feedback"
 }

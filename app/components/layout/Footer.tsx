@@ -6,6 +6,7 @@ import {
 	Hand,
 	Heart,
 	HeartHandshake,
+	LifeBuoy,
 } from "lucide-react";
 import {
 	type ReactNode,
@@ -35,6 +36,7 @@ import {
 	DOCS_SITE_URL,
 	EVENTS_PAGE,
 	FAQ_PAGE,
+	HELPDESK_PAGE,
 	LFG_PAGE,
 	LINKS_PAGE,
 	LUTI_PAGE,
@@ -175,6 +177,12 @@ export function Footer() {
 					title={t("common:pages.faq")}
 					subtitle={t("common:footer.faq.subtitle")}
 					to={FAQ_PAGE}
+				/>
+				<FooterCard
+					icon={<LifeBuoy className={styles.cardIcon} />}
+					title={t("common:pages.helpdesk")}
+					subtitle={t("common:footer.helpdesk.subtitle")}
+					to={HELPDESK_PAGE}
 				/>
 				<FooterCard
 					icon={<BookOpen className={styles.cardIcon} />}

@@ -112,6 +112,12 @@ export default [
 
 	route("/suspended", "features/ban/routes/suspended.tsx"),
 
+	...prefix("/helpdesk", [
+		index("features/helpdesk/routes/helpdesk.tsx"),
+		route("new", "features/helpdesk/routes/helpdesk.new.tsx"),
+		route(":id", "features/helpdesk/routes/helpdesk.$id.tsx"),
+	]),
+
 	route("/search", "features/search/routes/search.ts"),
 
 	route("/u/:identifier", "features/user-page/routes/u.$identifier.tsx", [

@@ -30,6 +30,7 @@ import {
 	FEED_SCRIM_LOOKING_NOW_HOURS,
 } from "~/features/feed/feed-constants";
 import * as FriendRepository from "~/features/friends/FriendRepository.server";
+import * as HelpdeskRepository from "~/features/helpdesk/HelpdeskRepository.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
 import * as LFGRepository from "~/features/lfg/LFGRepository.server";
@@ -1131,6 +1132,24 @@ export function buildCases(fx: Fixtures): {
 			FeedReactionRepository.findByItemIds({ itemIds, userId: user.id }),
 	);
 
+	// HelpdeskRepository
+	add("HelpdeskRepository.findById", fx.helpdeskPostId, (postId) =>
+		HelpdeskRepository.findById(postId),
+	);
+	add("HelpdeskRepository.findAllByAuthorId", fx.heavyUser, (user) =>
+		HelpdeskRepository.findAllByAuthorId(user.id),
+	);
+	add("HelpdeskRepository.countOpenByAuthorId", fx.heavyUser, (user) =>
+		HelpdeskRepository.countOpenByAuthorId({
+			authorId: user.id,
+			tournamentId: null,
+		}),
+	);
+	add("HelpdeskRepository.findAllUsersByIds", fx.manyUserIds, (userIds) =>
+		HelpdeskRepository.findAllUsersByIds(userIds),
+	);
+
+	// FriendRepository
 	add("FriendRepository.findByUserIdWithActivity", fx.heavyFriendPair, (pair) =>
 		FriendRepository.findByUserIdWithActivity(pair.userId),
 	);

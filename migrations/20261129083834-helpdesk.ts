@@ -1,0 +1,55 @@
+import { type Kysely, sql } from "kysely";
+
+export async function up(db: Kysely<any>): Promise<void> {
+	await db.transaction().execute(async (trx) => {
+		await trx.schema
+			.createTable("HelpdeskPost")
+			.addColumn("id", "integer", (col) => col.primaryKey().autoIncrement())
+			.addColumn("authorId", "integer", (col) =>
+				col.notNull().references("User.id").onDelete("cascade"),
+			)
+			.addColumn("tournamentId", "integer", (col) =>
+				col.references("Tournament.id").onDelete("cascade"),
+			)
+			.addColumn("tournamentTeamId", "integer", (col) =>
+				col.references("TournamentTeam.id").onDelete("set null"),
+			)
+			.addColumn("category", "text", (col) => col.notNull())
+			.addColumn("fields", "text", (col) => col.notNull())
+			.addColumn("message", "text")
+			.addColumn("assignedUserId", "integer", (col) =>
+				col.references("User.id").onDelete("set null"),
+			)
+			.addColumn("resolvedAt", "integer")
+			.addColumn("resolvedByUserId", "integer", (col) =>
+				col.references("User.id").onDelete("set null"),
+			)
+			.addColumn("outcome", "text")
+			.addColumn("isEscalated", "integer", (col) => col.notNull().defaultTo(0))
+			.addColumn("createdAt", "integer", (col) =>
+				col.notNull().defaultTo(sql`(strftime('%s', 'now'))`),
+			)
+			.modifyEnd(sql`strict`)
+			.execute();
+
+		await trx.schema
+			.createIndex("helpdesk_post_author_id")
+			.on("HelpdeskPost")
+			.columns(["authorId", "resolvedAt"])
+			.execute();
+
+		await trx.schema
+			.createIndex("helpdesk_post_tournament_id")
+			.on("HelpdeskPost")
+			.column("tournamentId")
+			.where(sql.ref("tournamentId"), "is not", null)
+			.execute();
+
+		await trx.schema
+			.createIndex("helpdesk_post_tournament_team_id")
+			.on("HelpdeskPost")
+			.column("tournamentTeamId")
+			.where(sql.ref("tournamentTeamId"), "is not", null)
+			.execute();
+	});
+}
