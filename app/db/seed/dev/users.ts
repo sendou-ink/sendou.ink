@@ -233,7 +233,7 @@ async function seedShowcaseUsers() {
 function migratedWidgets(): NonNullable<
 	Parameters<typeof UserFactory.create>[1]
 >["widgets"] {
-	return DEFAULT_WIDGETS.map((widget) => {
+	return defaultWidgetsWithBadges().map((widget) => {
 		if (widget.id === "bio") {
 			return { ...widget, settings: { bio: showcaseNames.maxLengthBio() } };
 		}
@@ -246,6 +246,15 @@ function migratedWidgets(): NonNullable<
 
 		return widget;
 	});
+}
+
+/** The default layout with badges in place of trophies, as written out for users who own badges. */
+export function defaultWidgetsWithBadges(): StoredWidget[] {
+	return DEFAULT_WIDGETS.map((widget) =>
+		widget.id === "trophies-owned"
+			? { id: "badges-owned", settings: { favoriteBadgeIds: [] } }
+			: widget,
+	);
 }
 
 /** The one seeded supporter's widgets: both slots filled to the supporter limits. */

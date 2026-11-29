@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { widgetsAvailableTo } from "./portfolio";
+import { DEFAULT_WIDGETS, widgetsAvailableTo } from "./portfolio";
 import type { StoredWidget } from "./types";
 
 const MAIN_WIDGETS: StoredWidget[] = [
@@ -85,6 +85,10 @@ describe("widgetsAvailableTo", () => {
 		expect(idsOf(widgetsAvailableTo(widgets, false))).toEqual(
 			idsOf(SIDE_WIDGETS.slice(0, 5)),
 		);
+	});
+
+	test("keeps the whole default layout for a non supporter", () => {
+		expect(widgetsAvailableTo(DEFAULT_WIDGETS, false)).toEqual(DEFAULT_WIDGETS);
 	});
 
 	test("keeps widgets of an unknown id", () => {

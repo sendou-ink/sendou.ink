@@ -1,11 +1,14 @@
 import { BADGE } from "~/features/badges/badges-constants";
-import { DEFAULT_WIDGETS } from "~/features/user-page/core/widgets/portfolio";
 import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import { faker } from "../core/faker";
 import badges from "../data/badges.json";
 import * as BadgeFactory from "../factories/BadgeFactory";
 import * as UserFactory from "../factories/UserFactory";
-import { nzapWidgets, type SeededUsers } from "./users";
+import {
+	defaultWidgetsWithBadges,
+	nzapWidgets,
+	type SeededUsers,
+} from "./users";
 
 const HOMEMADE_BADGE_COUNT = 5;
 const NZAP_BADGE_COUNT = 20;
@@ -98,9 +101,15 @@ function fakeOwnerIds({
 async function seedFavoriteBadges(users: SeededUsers, badgeIds: number[]) {
 	for (const [i, userId] of users.favoriteBadgeUserIds.entries()) {
 		await UserFactory.grant(userId, {
-			widgets: withFavoriteBadges(DEFAULT_WIDGETS, [badgeIds[i % 3]]),
+			widgets: withFavoriteBadges(defaultWidgetsWithBadges(), [
+				badgeIds[i % 3],
+			]),
 		});
 	}
+
+	await UserFactory.grant(users.adminId, {
+		widgets: defaultWidgetsWithBadges(),
+	});
 
 	// a supporter picks a whole row of small badges alongside the big one
 	await UserFactory.grant(users.nzapId, {

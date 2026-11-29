@@ -271,7 +271,7 @@ export const ALL_WIDGETS = {
 export const DEFAULT_WIDGETS: StoredWidget[] = [
 	{ id: "weapon-pool", settings: { weaponPool: [] } },
 	{ id: "x-rank-peaks", settings: { division: "both" } },
-	{ id: "badges-owned", settings: { favoriteBadgeIds: [] } },
+	{ id: "trophies-owned" },
 	{ id: "bio", settings: { bio: null } },
 	{ id: "teams" },
 	{
