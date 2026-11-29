@@ -6,6 +6,7 @@ import type {
 } from "~/features/broadcast/broadcast-types";
 import { matchSides, roundLabel } from "~/features/broadcast/broadcast-utils";
 import * as BroadcastSnapshot from "~/features/broadcast/core/BroadcastSnapshot.server";
+import * as Producer from "~/features/broadcast/core/Producer";
 import {
 	type Bracket,
 	createBracket,
@@ -77,6 +78,8 @@ export async function build({
 			})
 		: null;
 
+	const swapSides = Producer.swapSidesOf(state, match?.id ?? null);
+
 	const shownBrackets = {
 		live: shownBracket({ tournament, producer: state.live, match }),
 		next: shownBracket({ tournament, producer: state.next, match }),
@@ -101,7 +104,7 @@ export async function build({
 			match,
 			view,
 			producer,
-			swapSides: state.swapSides,
+			swapSides,
 		});
 		if (typeof teamId !== "number") return null;
 
@@ -122,6 +125,7 @@ export async function build({
 		snapshot: {
 			v: 1,
 			...state,
+			swapSides,
 			settings,
 			casters: await casters(settings.casters),
 			tournament: {

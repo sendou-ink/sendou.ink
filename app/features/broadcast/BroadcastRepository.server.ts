@@ -119,7 +119,10 @@ export async function updateState({
 	...key
 }: WriteArgs & {
 	patch: Partial<
-		Pick<BroadcastStoredState, "liveResults" | "ink" | "swapSides" | "music">
+		Pick<
+			BroadcastStoredState,
+			"liveResults" | "ink" | "swapSides" | "swapSidesMatchId" | "music"
+		>
 	>;
 }) {
 	const entries = Object.entries(patch);

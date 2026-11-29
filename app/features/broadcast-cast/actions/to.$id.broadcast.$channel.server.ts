@@ -146,7 +146,10 @@ export const action = defineAction(
 			case "SET_SWAP_SIDES": {
 				await BroadcastRepository.updateState({
 					...key,
-					patch: { swapSides: body.swapSides },
+					patch: {
+						swapSides: body.swapSides,
+						swapSidesMatchId: body.matchId,
+					},
 				});
 				break;
 			}

@@ -1,4 +1,6 @@
 import type { TournamentRoundMaps } from "~/db/tables-json";
+import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
+import * as PickBan from "~/features/tournament-bracket/core/PickBan";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
@@ -91,12 +93,17 @@ export async function featuredMatch({
 	const results = await TournamentMatchRepository.findResultsByMatchId(matchId);
 	const isOver = Boolean(match.winnerSide);
 
+	const pickBanEvents =
+		!isOver && match.roundMaps.pickBan
+			? await TournamentRepository.findPickBanEventsByMatchId(matchId)
+			: [];
 	const mapList = isOver
 		? null
-		: await resolveMatchMapList({ match, tournament });
-	const plannedMaps = (mapList ?? [])
-		.filter((map) => !map.bannedByTournamentTeamId)
-		.map((map) => ({ mode: map.mode, stageId: map.stageId }));
+		: await resolveMatchMapList({ match, tournament, pickBanEvents });
+	const plannedMaps = SetProgress.mapsToPlay({
+		mapList,
+		turn: pickBanTurn({ match, tournament, results, mapList, pickBanEvents }),
+	});
 	const progressAt = (resultCount: number) =>
 		SetProgress.atResultCount({
 			results,
@@ -107,6 +114,12 @@ export async function featuredMatch({
 				match.opponentTwo?.score ?? 0,
 			],
 			isSetOver: isOver,
+			bracketWinner:
+				match.winnerSide === "opponent1"
+					? 0
+					: match.winnerSide === "opponent2"
+						? 1
+						: null,
 			plannedMaps,
 			gameCount: match.roundMaps.count,
 		});
@@ -152,6 +165,40 @@ export async function featuredMatch({
 	};
 }
 
+function pickBanTurn({
+	match,
+	tournament,
+	results,
+	mapList,
+	pickBanEvents,
+}: {
+	match: TournamentMatchRepository.FindMatchById;
+	tournament: Tournament;
+	results: Array<{ winnerTeamId: number }>;
+	mapList: Awaited<ReturnType<typeof resolveMatchMapList>>;
+	pickBanEvents: unknown[];
+}) {
+	const teamOne = match.opponentOne?.id
+		? tournament.teamById(match.opponentOne.id)
+		: null;
+	const teamTwo = match.opponentTwo?.id
+		? tournament.teamById(match.opponentTwo.id)
+		: null;
+	if (!teamOne || !teamTwo || !mapList) return null;
+
+	return PickBan.turnOf({
+		results,
+		maps: match.roundMaps,
+		teams: [
+			{ id: teamOne.id, seed: teamOne.seed },
+			{ id: teamTwo.id, seed: teamTwo.seed },
+		],
+		mapList,
+		pickBanEventCount: pickBanEvents.length,
+		matchId: match.id,
+	});
+}
+
 function hasCounterpicks(maps: TournamentRoundMaps) {
 	switch (maps.pickBan) {
 		case "COUNTERPICK":
@@ -167,7 +214,7 @@ function hasCounterpicks(maps: TournamentRoundMaps) {
 	}
 }
 
-/** The tournament team as the overlays show it, with its active roster. */
+/** The tournament team as the overlays show it, with its active roster (its first members when it has not picked one). */
 export function toBroadcastTeam({
 	tournament,
 	tournamentTeam,
@@ -177,40 +224,25 @@ export function toBroadcastTeam({
 	tournamentTeam: Tournament["ctx"]["teams"][number];
 	players: PlayerRow[];
 }): BroadcastTeam {
+	const activeRosterUserIds = tournamentTeamToActiveRosterUserIds(
+		tournamentTeam,
+		tournament.minMembersPerTeam,
+	);
+	const members = players.filter(
+		(player) => player.tournamentTeamId === tournamentTeam.id,
+	);
+
 	return {
 		id: tournamentTeam.id,
 		name: tournamentTeam.name,
 		logoUrl: tournamentTeam.logoUrl,
 		seed: tournamentTeam.seed,
-		players: rosterPlayers({
-			players: players.filter(
-				(player) => player.tournamentTeamId === tournamentTeam.id,
-			),
-			tournament,
-			tournamentTeam,
-		}).map(toBroadcastPlayer),
+		players: (activeRosterUserIds
+			? members.filter((player) => activeRosterUserIds.includes(player.id))
+			: members.slice(0, tournament.minMembersPerTeam)
+		).map(toBroadcastPlayer),
+		hasPickedRoster: activeRosterUserIds !== null,
 	};
-}
-
-/** The team's active roster, or its first members when it has not picked one. */
-function rosterPlayers({
-	players,
-	tournament,
-	tournamentTeam,
-}: {
-	players: PlayerRow[];
-	tournament: Tournament;
-	tournamentTeam: Tournament["ctx"]["teams"][number];
-}) {
-	const activeRosterUserIds = tournamentTeamToActiveRosterUserIds(
-		tournamentTeam,
-		tournament.minMembersPerTeam,
-	);
-	if (!activeRosterUserIds) {
-		return players.slice(0, tournament.minMembersPerTeam);
-	}
-
-	return players.filter((player) => activeRosterUserIds.includes(player.id));
 }
 
 function toBroadcastPlayer(player: PlayerRow): BroadcastPlayer {

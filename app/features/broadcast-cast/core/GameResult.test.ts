@@ -146,6 +146,149 @@ describe("GameResult.resolve", () => {
 		]);
 	});
 
+	test("fills the last name not read with the last roster player left", () => {
+		const result = resolve({
+			scannedGame: scanned({
+				teams: [
+					{
+						players: [
+							player({ name: "Noodle" }),
+							player({ name: "InkJet" }),
+							player({ name: "Squidly" }),
+							player({ name: null, weaponSplId: 40 }),
+						],
+					},
+					named(BRAVO),
+				],
+			}),
+		});
+
+		expect(result?.teams[0].players.at(-1)?.name).toBe("Marina");
+	});
+
+	test("leaves names not read empty when nothing tells which roster player is which", () => {
+		const result = resolve({
+			scannedGame: scanned({
+				teams: [
+					{
+						players: [
+							player({ name: "Noodle" }),
+							player({ name: null, weaponSplId: 5000 }),
+							player({ name: null, weaponSplId: 5000 }),
+							player({ name: null, weaponSplId: 6000 }),
+						],
+					},
+					named(BRAVO),
+				],
+			}),
+		});
+
+		expect(result?.teams[0].players.map((p) => p.name)).toEqual([
+			"Noodle",
+			null,
+			null,
+			null,
+		]);
+	});
+
+	test("leaves names not read empty when two players play the weapon of one roster player", () => {
+		const result = resolve({
+			scannedGame: scanned({
+				teams: [
+					{
+						players: [
+							player({ name: "Noodle" }),
+							player({ name: "InkJet" }),
+							player({ name: null, weaponSplId: 4010 }),
+							player({ name: null, weaponSplId: 4010 }),
+						],
+					},
+					named(BRAVO),
+				],
+			}),
+		});
+
+		expect(result?.teams[0].players.slice(2).map((p) => p.name)).toEqual([
+			null,
+			null,
+		]);
+	});
+
+	test("leaves names not read empty when the one roster player playing their weapons plays both", () => {
+		const alpha = {
+			...ALPHA,
+			players: ALPHA.players.map((rosterPlayer, i) =>
+				i === 3
+					? { ...rosterPlayer, weapons: [4010, 5000] as MainWeaponId[] }
+					: rosterPlayer,
+			),
+		};
+		const result = resolve({
+			teams: [alpha, BRAVO],
+			scannedGame: scanned({
+				teams: [
+					{
+						players: [
+							player({ name: "Noodle" }),
+							player({ name: "InkJet" }),
+							player({ name: null, weaponSplId: 4010 }),
+							player({ name: null, weaponSplId: 5000 }),
+						],
+					},
+					named(BRAVO),
+				],
+			}),
+		});
+
+		expect(result?.teams[0].players.slice(2).map((p) => p.name)).toEqual([
+			null,
+			null,
+		]);
+	});
+
+	test("leaves names not read empty when more are not read than roster players are left", () => {
+		const result = resolve({
+			scannedGame: scanned({
+				teams: [
+					{
+						players: [
+							player({ name: "Noodle" }),
+							player({ name: "InkJet" }),
+							player({ name: "Squidly" }),
+							player({ name: null, weaponSplId: 6000 }),
+							player({ name: null, weaponSplId: 6010 }),
+						],
+					},
+					named(BRAVO),
+				],
+			}),
+		});
+
+		expect(result?.teams[0].players.slice(3).map((p) => p.name)).toEqual([
+			null,
+			null,
+		]);
+	});
+
+	test("leaves the last name not read empty when two roster players are left for it", () => {
+		const result = resolve({
+			scannedGame: scanned({
+				teams: [
+					{
+						players: [
+							player({ name: "Noodle" }),
+							player({ name: "InkJet" }),
+							player({ name: null, weaponSplId: 6000 }),
+						],
+					},
+					named(BRAVO),
+				],
+			}),
+		});
+
+		expect(result?.teams[0].players.at(-1)?.name).toBeNull();
+	});
+
 	test("leaves a name not read empty once the roster runs out", () => {
 		const result = resolve({
 			scannedGame: scanned({
@@ -186,21 +329,42 @@ describe("GameResult.resolve", () => {
 
 	test.each([
 		{
-			why: "the scanner's results screen read",
+			why: "the first team by the scanner's results screen read",
+			scannedWinner: 0,
+			counts: [40, 10],
+			reportedWinner: 1,
+			expected: 0,
+		},
+		{
+			why: "the second team by the scanner's results screen read",
 			scannedWinner: 1,
 			counts: [10, 40],
 			reportedWinner: 0,
 			expected: 1,
 		},
 		{
-			why: "the team that took more of the counter",
+			why: "the first team for taking more of the counter",
+			scannedWinner: null,
+			counts: [10, 40],
+			reportedWinner: 1,
+			expected: 0,
+		},
+		{
+			why: "the second team for taking more of the counter",
 			scannedWinner: null,
 			counts: [40, 10],
 			reportedWinner: 0,
 			expected: 1,
 		},
 		{
-			why: "the reported one of the set's game on a tied counter",
+			why: "the first team as reported on a tied counter",
+			scannedWinner: null,
+			counts: [40, 40],
+			reportedWinner: 0,
+			expected: 0,
+		},
+		{
+			why: "the second team as reported on a tied counter",
 			scannedWinner: null,
 			counts: [40, 40],
 			reportedWinner: 1,
@@ -224,6 +388,23 @@ describe("GameResult.resolve", () => {
 					objective: counts
 						? [{ t: 0, score: [counts[0], counts[1]], control: null }]
 						: [],
+				}),
+			});
+
+			expect(result?.winner).toBe(expected);
+		},
+	);
+
+	test.each([
+		{ scannedWinner: 0, expected: 1 },
+		{ scannedWinner: 1, expected: 0 },
+	] as const)(
+		"gives the scanner's team $scannedWinner win to the team its names say it is",
+		({ scannedWinner, expected }) => {
+			const result = resolve({
+				scannedGame: scanned({
+					teams: [named(BRAVO), named(ALPHA)],
+					winner: scannedWinner,
 				}),
 			});
 
@@ -269,17 +450,19 @@ describe("GameResult.resolve", () => {
 				game({ map: ZONES_SCORCH }),
 			],
 			resultCount: 2,
+			scannedAfter: 2,
 			expected: 3,
 		},
 		{
-			why: "its map's even after later games were reported",
+			why: "its map's after the game was reported",
 			games: [
-				game({ map: ZONES_SCORCH, winner: 0 }),
-				game({ map: TOWER_EELTAIL, winner: 1 }),
+				game({ map: TOWER_EELTAIL, winner: 0 }),
+				game({ map: ZONES_SCORCH, winner: 1 }),
 				game({ map: RAINMAKER_HAGGLEFISH }),
 			],
 			resultCount: 2,
-			expected: 1,
+			scannedAfter: 1,
+			expected: 2,
 		},
 		{
 			why: "not known when no game of the set has its map",
@@ -287,15 +470,18 @@ describe("GameResult.resolve", () => {
 			resultCount: 0,
 			expected: null,
 		},
-	])("the game number is $why", ({ games, resultCount, expected }) => {
-		const result = resolve({
-			games,
-			resultCount,
-			scannedGame: scanned(ZONES_SCORCH),
-		});
+	])(
+		"the game number is $why",
+		({ games, resultCount, scannedAfter = 0, expected }) => {
+			const result = resolve({
+				games,
+				resultCount,
+				scannedGame: scanned({ ...ZONES_SCORCH, resultCount: scannedAfter }),
+			});
 
-		expect(result?.gameNumber).toBe(expected);
-	});
+			expect(result?.gameNumber).toBe(expected);
+		},
+	);
 
 	test("leaves the map and game number out when the map wasn't read", () => {
 		const result = resolve({
@@ -335,6 +521,48 @@ describe("GameResult.resolve", () => {
 		});
 	});
 
+	test("shows the last game reported over a scanned game from before it", () => {
+		const result = resolve({
+			games: [
+				game({ winner: 0, map: ZONES_SCORCH }),
+				game({ winner: 1, map: TOWER_EELTAIL }),
+				game({ winner: 1, map: RAINMAKER_HAGGLEFISH }),
+			],
+			resultCount: 3,
+			scannedGame: scanned({ ...ZONES_SCORCH, resultCount: 0, winner: 0 }),
+		});
+
+		expect(result).toMatchObject({
+			gameNumber: 3,
+			map: RAINMAKER_HAGGLEFISH,
+			winner: 1,
+			teams: [rosterOnly(ALPHA), rosterOnly(BRAVO)],
+		});
+	});
+
+	test("shows the last game reported over a scanned game from two games before", () => {
+		const result = resolve({
+			games: [
+				game({ winner: 0, map: ZONES_SCORCH }),
+				game({ winner: 1, map: TOWER_EELTAIL }),
+			],
+			resultCount: 2,
+			scannedGame: scanned({ ...ZONES_SCORCH, resultCount: 0 }),
+		});
+
+		expect(result).toMatchObject({ gameNumber: 2, map: TOWER_EELTAIL });
+	});
+
+	test("shows a scanned game once its result is reported", () => {
+		const result = resolve({
+			games: [game({ winner: 0, map: ZONES_SCORCH })],
+			resultCount: 1,
+			scannedGame: scanned({ ...ZONES_SCORCH, resultCount: 0 }),
+		});
+
+		expect(playerNames(result)).toEqual([ALPHA_NAMES, BRAVO_NAMES]);
+	});
+
 	test("shows nothing of a match without a scanned or reported game", () => {
 		const result = resolve({ scannedGame: scanned({ matchId: 99 }) });
 
@@ -343,12 +571,14 @@ describe("GameResult.resolve", () => {
 });
 
 function resolve({
+	teams = [ALPHA, BRAVO],
 	games = [],
 	resultCount = 0,
 	scannedGame,
 	ink = null,
 	swapSides = false,
 }: {
+	teams?: [BroadcastTeam, BroadcastTeam];
 	games?: BroadcastGame[];
 	resultCount?: number;
 	scannedGame: BroadcastScannedGame | null;
@@ -359,6 +589,7 @@ function resolve({
 		resultCount,
 		scores: [0, 0],
 		isOver: false,
+		winner: null,
 		gameNumber: resultCount + 1,
 		currentMap: null,
 		games,
@@ -370,7 +601,7 @@ function resolve({
 		countType: "BEST_OF",
 		count: 5,
 		hasCounterpicks: false,
-		teams: [ALPHA, BRAVO],
+		teams,
 		progress: { live: progress, next: progress },
 	};
 
@@ -451,6 +682,7 @@ function mockTeam(id: number, names: string[]): BroadcastTeam {
 		name: `Team ${id}`,
 		logoUrl: null,
 		seed: id,
+		hasPickedRoster: true,
 		players: names.map((name, i) => ({
 			userId: id * 10 + i,
 			name,

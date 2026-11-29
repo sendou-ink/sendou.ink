@@ -7,7 +7,6 @@ import type {
 	BroadcastTeam,
 	BroadcastView,
 } from "./broadcast-types";
-import * as SetProgress from "./core/SetProgress";
 
 /**
  * Classes of a component's look and layout stylesheets (`X.module.css` and `X.layout.module.css`) together, each
@@ -47,7 +46,7 @@ export function matchSides(
 	state: Pick<BroadcastStoredState, "swapSides">,
 ): [MatchSide, MatchSide] {
 	const progress = match.progress[view];
-	const winner = SetProgress.winner(progress);
+	const { winner } = progress;
 
 	const side = (index: 0 | 1): MatchSide => ({
 		side: sideOf(index, state),

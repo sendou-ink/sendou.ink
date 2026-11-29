@@ -26,13 +26,14 @@ const MIN_NAMES_LIKENESS_MARGIN = 1.5;
 const FULL_COUNT = 100;
 
 /**
- * The game the results scene shows in the view: the featured match's last game the scanner read (`scannedGame`),
- * whichever of the set's games it was, else the last one reported with the teams' rosters. A scanned game is the
+ * The game the results scene shows in the view: the featured match's last game the scanner read (`scannedGame`) when
+ * it is the view's latest game (the one being played or the last one reported), else the last one reported with the
+ * teams' rosters. A scanned game is the
  * set's game with its map and mode, the one played last when several have them. Its teams are put in bracket order by
  * the names read matching the rosters when they clearly tell, else by the game's ink colors (the pair's first color,
  * Alpha's, going to the team on the left, see `BroadcastStoredState.swapSides`). Its ink colors are the ones
  * picked for the game now, as the producer may pick them after it ended. Names not read are filled in from the roster
- * players no read name matched. Its winner is the scanner's, from a results screen or the counter, else the reported
+ * players no read name matched when it is clear whose they are. Its winner is the scanner's, from a results screen or the counter, else the reported
  * one of the set's game it was. `null` when the match has no game to show.
  */
 export function resolve({
@@ -51,7 +52,10 @@ export function resolve({
 }): BroadcastGameResult | null {
 	const progress = match.progress[view];
 
-	if (scannedGame?.matchId === match.id) {
+	if (
+		scannedGame?.matchId === match.id &&
+		scannedGame.resultCount >= progress.resultCount - 1
+	) {
 		const isScannedGameInk =
 			ink?.matchId === match.id && ink.resultCount === scannedGame.resultCount;
 
@@ -225,8 +229,8 @@ function namesLikeness(
 }
 
 /**
- * The players with the names not read taken from the roster players no read name matched: one who plays the
- * player's weapon if any, else in roster order.
+ * The players with the names not read taken from the roster players no read name matched, only where it is clear
+ * whose they are: the only one of them playing the player's weapon, or the last one left for the last player.
  */
 function withRosterNames(
 	players: BroadcastGameSummaryPlayer[],
@@ -240,20 +244,42 @@ function withRosterNames(
 					nameSimilarity(player.name, rosterPlayer.name) >= MIN_NAME_SIMILARITY,
 			),
 	);
+	const unread = players.filter((player) => player.name === null);
+	const playersOfWeapon = (player: BroadcastGameSummaryPlayer) =>
+		unclaimed.filter(
+			(rosterPlayer) =>
+				player.weaponSplId !== null &&
+				rosterPlayer.weapons.includes(player.weaponSplId),
+		);
+	const weaponMatches = unread.map((player) => {
+		const candidates = playersOfWeapon(player);
+		return {
+			player,
+			rosterPlayer: candidates.length === 1 ? candidates[0]! : null,
+		};
+	});
+	const fills = new Map<BroadcastGameSummaryPlayer, BroadcastPlayer>();
+	for (const { player, rosterPlayer } of weaponMatches) {
+		const isClaimedTwice =
+			weaponMatches.filter((match) => match.rosterPlayer === rosterPlayer)
+				.length > 1;
+		if (!rosterPlayer || isClaimedTwice) continue;
+
+		fills.set(player, rosterPlayer);
+	}
+
+	const unfilled = unread.filter((player) => !fills.has(player));
+	const left = unclaimed.filter(
+		(rosterPlayer) => ![...fills.values()].includes(rosterPlayer),
+	);
+	if (unfilled.length === 1 && left.length === 1) {
+		fills.set(unfilled[0]!, left[0]!);
+	}
 
 	return players.map((player) => {
-		if (player.name !== null) return player;
+		const fill = fills.get(player);
 
-		const fill =
-			unclaimed.find(
-				(rosterPlayer) =>
-					player.weaponSplId !== null &&
-					rosterPlayer.weapons.includes(player.weaponSplId),
-			) ?? unclaimed[0];
-		if (!fill) return player;
-
-		unclaimed.splice(unclaimed.indexOf(fill), 1);
-		return { ...player, name: fill.name };
+		return fill ? { ...player, name: fill.name } : player;
 	});
 }
 

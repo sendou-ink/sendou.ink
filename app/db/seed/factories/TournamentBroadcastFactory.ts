@@ -89,15 +89,16 @@ export function setNextAdvance({
 	});
 }
 
-/** Swaps which team is Alpha on every scene like the dashboard's Swap button. */
+/** Swaps which team of the match is Alpha on every scene like the dashboard's Swap button. */
 export function setSides({
 	swapSides,
+	matchId,
 	...key
-}: BroadcastKey & { swapSides: boolean }) {
+}: BroadcastKey & { swapSides: boolean; matchId: number }) {
 	return BroadcastRepository.updateState({
 		...key,
 		rules: CAST_PRODUCER_RULES,
-		patch: { swapSides },
+		patch: { swapSides, swapSidesMatchId: matchId },
 	});
 }
 

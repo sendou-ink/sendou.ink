@@ -64,6 +64,7 @@ export function initialState<Item extends ProducerState>(
 		liveResults: null,
 		ink: null,
 		swapSides: false,
+		swapSidesMatchId: null,
 		scannedGame: null,
 		music: null,
 	};
@@ -92,6 +93,17 @@ export function withDefaults<Item extends ProducerState>(
 		next: { ...initial.next, ...stored.next },
 		queue: (stored.queue ?? []).map((item) => ({ ...initial.next, ...item })),
 	};
+}
+
+/** Whether the match's sides are swapped: only when the producer swapped them for it. */
+export function swapSidesOf(
+	state: Pick<BroadcastStoredState, "swapSides" | "swapSidesMatchId">,
+	matchId: number | null,
+) {
+	return (
+		state.swapSides &&
+		(state.swapSidesMatchId === null || state.swapSidesMatchId === matchId)
+	);
 }
 
 /**
@@ -305,7 +317,7 @@ export function advanceOptions<Item extends ProducerState>(
  * the staged item waits for puts it on air right away, not when the item can't go on air (see {@link canTake}). The
  * scanner reports a game's end once per moment of it (`trigger`), the cut away from the game belonging at Judd
  * raising the flag for the winner, the moment viewers wait for. What was read of the game, sent with each, is kept as
- * `scannedGame` with the game's ink colors. `null` when nothing changes.
+ * `scannedGame` with the game's ink colors, unless nothing was read of it. `null` when nothing changes.
  */
 export function applyGameSignal<Item extends ProducerState>(
 	rules: Rules<Item>,
@@ -356,7 +368,8 @@ function withGameReads<Item extends ProducerState>(
 		liveResults: LiveResults | null;
 	},
 ): BroadcastStoredState<Item> {
-	if (!liveResults || (!inkKey && !summary)) return state;
+	const read = summary && !isNothingRead(summary) ? summary : null;
+	if (!liveResults || (!inkKey && !read)) return state;
 
 	const { matchId, count: resultCount } = liveResults;
 	const gameInk =
@@ -375,10 +388,19 @@ function withGameReads<Item extends ProducerState>(
 					},
 				}
 			: {}),
-		...(summary
-			? { scannedGame: { ...summary, matchId, resultCount, ink: gameInk } }
+		...(read
+			? { scannedGame: { ...read, matchId, resultCount, ink: gameInk } }
 			: {}),
 	};
+}
+
+/** A game the scanner read neither the map nor any player of, e.g. its scan started late: nothing to show of it. */
+function isNothingRead(summary: BroadcastGameSummary) {
+	return (
+		summary.mode === null &&
+		summary.stageId === null &&
+		summary.teams.every((team) => team.players.length === 0)
+	);
 }
 
 /** The staged items in the order they go on air: `next` then the queue. */

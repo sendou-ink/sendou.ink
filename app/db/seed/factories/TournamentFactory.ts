@@ -323,11 +323,35 @@ export async function lockMatch({
 	clearTournamentDataCache(tournamentId);
 }
 
+/** Bans a map of a "ban 2" set's map list (`mapListIndex` its index) like the match page's ban button, the first ban being the lower seed's. */
+export async function banMap({
+	matchId,
+	mapListIndex,
+	authorId,
+}: {
+	matchId: number;
+	mapListIndex: number;
+	authorId: number;
+}) {
+	const events = await TournamentRepository.findPickBanEventsByMatchId(matchId);
+
+	await TournamentRepository.insertPickBanEvent({
+		authorId,
+		matchId,
+		stageId: null,
+		mode: null,
+		mapListIndex,
+		number: events.length + 1,
+		type: "BAN",
+	});
+}
+
 /**
  * A tournament with its first bracket started, `roundsPlayed` rounds of it played, and its first playable match cast
  * on a Twitch account whose broadcast `programUserId`'s OBS URL shows (the author's by default): a broadcast ready to
  * produce. Teams are named "Team 1", "Team 2", ... by `teamRosters` order. `isMatchCast: false` adds the cast account
- * but leaves the match to be cast. Returns the match and the OBS URL's key.
+ * but leaves the match to be cast, `maps` are the bracket's round maps (see {@link startBracket}). Returns the match and
+ * the OBS URL's key.
  */
 export async function createBroadcasting(
 	overrides: Parameters<typeof create>[0],
@@ -337,12 +361,14 @@ export async function createBroadcasting(
 		roundsPlayed = 0,
 		isMatchCast = true,
 		programUserId = overrides.authorId,
+		maps,
 	}: {
 		teamRosters: number[][];
 		twitchAccount: string;
 		roundsPlayed?: number;
 		isMatchCast?: boolean;
 		programUserId?: number;
+		maps?: RoundMaps;
 	},
 ) {
 	const tournament = await create(overrides);
@@ -356,7 +382,7 @@ export async function createBroadcasting(
 			{ isCheckedIn: true },
 		);
 	}
-	await startBracket(tournament.id);
+	await startBracket(tournament.id, { maps });
 	for (let round = 0; round < roundsPlayed; round++) {
 		await playMatches(tournament.id);
 	}

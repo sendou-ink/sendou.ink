@@ -184,6 +184,41 @@ describe("BracketFocus.layout", () => {
 		expect(teamIdsShown(over, featuredMatchId)).toContain(winnerId);
 	});
 
+	test("takes only the featured match's teams out of the matches they advanced to while its result is not on air", () => {
+		const data = doubleElimination(4);
+		const [featuredMatchId, otherMatchId] = firstRoundIds(data);
+
+		const live = layout({
+			data: report(data, featuredMatchId),
+			featured: {
+				id: featuredMatchId,
+				progress: { resultCount: 1, scores: [1, 0], isOver: false },
+			},
+		});
+
+		expect(teamIdsShown(live, featuredMatchId)).toEqual(
+			expect.arrayContaining(teamIdsOf(data, otherMatchId)),
+		);
+	});
+
+	test("shows a featured set won by its second team with both teams' scores", () => {
+		const data = doubleElimination(4);
+		const featuredMatchId = firstRoundIds(data)[0];
+
+		const over = layout({
+			data: report(data, featuredMatchId, "opponent2"),
+			featured: {
+				id: featuredMatchId,
+				progress: { resultCount: 2, scores: [0, 2], isOver: true },
+			},
+		});
+
+		expect(matchOf(over, featuredMatchId)).toMatchObject({
+			scores: [0, 2],
+			winner: 1,
+		});
+	});
+
 	test("shows no scores for a featured match not started on air", () => {
 		const data = doubleElimination(4);
 		const featuredMatchId = firstRoundIds(data)[0];
@@ -212,6 +247,54 @@ describe("BracketFocus.sideRoundNames", () => {
 				groupId: data.group[0]?.id,
 			}),
 		).toEqual(["LB Round 1", "LB Round 2", "LB Semis", "LB Finals"]);
+	});
+});
+
+describe("BracketFocus.showableBracketIdxs", () => {
+	test("gives the started brackets of the types the scene shows", () => {
+		expect(
+			BracketFocus.showableBracketIdxs({
+				bracketsMeta: [
+					{ idx: 0, type: "round_robin", preview: false },
+					{ idx: 1, type: "swiss", preview: false },
+					{ idx: 2, type: "single_elimination", preview: true },
+					{ idx: 3, type: "double_elimination", preview: false },
+				],
+			} as unknown as Parameters<typeof BracketFocus.showableBracketIdxs>[0]),
+		).toEqual([0, 1, 3]);
+	});
+});
+
+describe("BracketFocus.resolveGroupId", () => {
+	const data = Engine.create({
+		type: "round_robin",
+		seeding: R.range(1, 9),
+		settings: { teamsPerGroup: 4 },
+	});
+	const secondGroupMatchId = data.match.find(
+		(match) => match.groupId === data.group[1]!.id,
+	)!.id;
+
+	test.each([
+		{
+			why: "the featured match's",
+			featuredMatchId: secondGroupMatchId,
+			groupIdx: 1,
+		},
+		{
+			why: "the first without a featured match",
+			featuredMatchId: null,
+			groupIdx: 0,
+		},
+		{
+			why: "the first when the featured match is of another bracket",
+			featuredMatchId: 9999,
+			groupIdx: 0,
+		},
+	])("resolves to $why group", ({ featuredMatchId, groupIdx }) => {
+		expect(BracketFocus.resolveGroupId({ data, featuredMatchId })).toBe(
+			data.group[groupIdx]!.id,
+		);
 	});
 });
 
@@ -308,11 +391,15 @@ function secondRoundIds(data: BracketData) {
 		.map((match) => match.id);
 }
 
-function report(data: BracketData, matchId: number) {
+function report(
+	data: BracketData,
+	matchId: number,
+	winnerSide: "opponent1" | "opponent2" = "opponent1",
+) {
 	return Engine.reportResult(data, {
 		matchId,
-		scores: [2, 0],
-		winnerSide: "opponent1",
+		scores: winnerSide === "opponent1" ? [2, 0] : [0, 2],
+		winnerSide,
 	}).data;
 }
 
@@ -320,7 +407,10 @@ function reportAll(
 	data: BracketData,
 	matchIds: (data: BracketData) => number[],
 ) {
-	return matchIds(data).reduce(report, data);
+	return matchIds(data).reduce(
+		(reported, matchId) => report(reported, matchId),
+		data,
+	);
 }
 
 function teamIdsOf(data: BracketData, matchId: number) {

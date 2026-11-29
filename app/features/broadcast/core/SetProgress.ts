@@ -1,5 +1,7 @@
 import * as Engine from "~/features/tournament-bracket/core/engine";
+import type { TurnOfResult } from "~/features/tournament-bracket/core/PickBan";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
+import type { TournamentMapListMap } from "~/modules/tournament-map-list-generator/types";
 import type {
 	BroadcastGame,
 	BroadcastMap,
@@ -24,6 +26,7 @@ export function atResultCount({
 	teamIds,
 	bracketScores,
 	isSetOver,
+	bracketWinner,
 	plannedMaps,
 	gameCount,
 }: {
@@ -35,6 +38,11 @@ export function atResultCount({
 	/** As the bracket has them, used once every result is counted (an admin can end a set with a score of their own). */
 	bracketScores: [number, number];
 	isSetOver: boolean;
+	/**
+	 * Index of the team the bracket advanced as the set's winner, which a forfeit, a drop-out or an organizer ending
+	 * the set can give to a team not ahead on maps. `null` while the set is going.
+	 */
+	bracketWinner: 0 | 1 | null;
 	/** The set's map list without the banned maps, in playing order, as far as it is known. */
 	plannedMaps: BroadcastMap[];
 	/** How many games the set can have at most, e.g. 5 for a Bo5. */
@@ -65,13 +73,16 @@ export function atResultCount({
 		},
 	);
 
+	const scores: [number, number] =
+		count === results.length
+			? bracketScores
+			: [score(counted, teamIds[0]), score(counted, teamIds[1])];
+
 	return {
 		resultCount: count,
-		scores:
-			count === results.length
-				? bracketScores
-				: [score(counted, teamIds[0]), score(counted, teamIds[1])],
+		scores,
 		isOver,
+		winner: isOver ? (bracketWinner ?? scoreWinner(scores)) : null,
 		gameNumber: isOver ? Math.max(count, 1) : count + 1,
 		currentMap: isOver
 			? null
@@ -135,17 +146,33 @@ export function liveResultCount({
 	return Math.min(liveResults.count, resultCount);
 }
 
-/** Index of the team (in bracket order) that won the set, `null` while it is going. */
-export function winner(progress: Pick<MatchProgress, "scores" | "isOver">) {
-	if (!progress.isOver || progress.scores[0] === progress.scores[1]) {
-		return null;
-	}
+/**
+ * The set's maps still to be played as far as they are known: the map list without the banned maps, none while a
+ * team is still to ban one, as which of the maps get played is only known after the bans.
+ */
+export function mapsToPlay({
+	mapList,
+	turn,
+}: {
+	mapList: TournamentMapListMap[] | null;
+	/** Whose turn it is to pick or ban, see `PickBan.turnOf`. */
+	turn: Pick<TurnOfResult, "action"> | null;
+}): BroadcastMap[] {
+	if (turn?.action === "BAN") return [];
 
-	return progress.scores[0] > progress.scores[1] ? 0 : 1;
+	return (mapList ?? [])
+		.filter((map) => !map.bannedByTournamentTeamId)
+		.map((map) => ({ mode: map.mode, stageId: map.stageId }));
 }
 
 function score(results: Result[], teamId: number | null) {
 	if (teamId === null) return 0;
 
 	return results.filter((result) => result.winnerTeamId === teamId).length;
+}
+
+function scoreWinner([first, second]: [number, number]) {
+	if (first === second) return null;
+
+	return first > second ? 0 : 1;
 }

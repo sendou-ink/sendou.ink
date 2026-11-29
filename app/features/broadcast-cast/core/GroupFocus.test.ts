@@ -142,7 +142,7 @@ describe("GroupFocus.swiss", () => {
 	});
 
 	test("counts a bye as a win", () => {
-		const data = swissAfterFirstRound({ teamCount: 7 });
+		const data = swissAfterFirstRound({ teamCount: 7, byeTeamPlays: "loser" });
 		const byeTeamId = data.match.find((match) => match.opponent2 === null)
 			?.opponent1?.id;
 
@@ -175,8 +175,17 @@ function roundRobin({ teamCount }: { teamCount: number }) {
 	});
 }
 
-/** Round 1 won by the higher seeds, round 2 paired winners against winners and losers against losers. */
-function swissAfterFirstRound({ teamCount }: { teamCount: number }) {
+/**
+ * Round 1 won by the higher seeds, round 2 paired winners against winners and losers against losers, the team with a
+ * bye counting as a winner unless it is paired with a loser.
+ */
+function swissAfterFirstRound({
+	teamCount,
+	byeTeamPlays = "winner",
+}: {
+	teamCount: number;
+	byeTeamPlays?: "winner" | "loser";
+}) {
 	let data = Engine.create({
 		type: "swiss",
 		seeding: R.range(1, teamCount + 1),
@@ -190,10 +199,18 @@ function swissAfterFirstRound({ teamCount }: { teamCount: number }) {
 		}).data;
 	}
 
-	const winnerIds = data.match.map((match) => match.opponent1?.id);
-	const loserIds = data.match.flatMap((match) =>
-		match.opponent2 ? [match.opponent2.id] : [],
+	const byeTeamIds = data.match.flatMap((match) =>
+		match.opponent2 ? [] : [match.opponent1?.id],
 	);
+	const winnerIds = data.match.flatMap((match) =>
+		match.opponent2 || byeTeamPlays === "winner" ? [match.opponent1?.id] : [],
+	);
+	const loserIds = [
+		...(byeTeamPlays === "loser" ? byeTeamIds : []),
+		...data.match.flatMap((match) =>
+			match.opponent2 ? [match.opponent2.id] : [],
+		),
+	];
 	const secondRound = data.round.find((round) => round.number === 2)!;
 	const pairs = [...R.chunk(winnerIds, 2), ...R.chunk(loserIds, 2)].filter(
 		(pair) => pair.length === 2,

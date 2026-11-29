@@ -727,12 +727,18 @@ describe("CastScene", () => {
 	});
 
 	test("reports no casters outside OBS", async () => {
-		const reportFeeds = vi.fn();
-		await renderCasterCameras({ isMuted: true, reportFeeds });
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+		try {
+			const reportFeeds = vi.fn();
+			const [first] = await renderCasterCameras({ isMuted: true, reportFeeds });
+			postFromIframe(first.iframe, { action: "view-connection", value: true });
 
-		await new Promise((resolve) => setTimeout(resolve, 400));
+			vi.advanceTimersByTime(10_000);
 
-		expect(reportFeeds).not.toHaveBeenCalled();
+			expect(reportFeeds).not.toHaveBeenCalled();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	test("reports a name cut off without an ellipsis", async () => {

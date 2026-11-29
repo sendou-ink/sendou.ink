@@ -13,17 +13,22 @@ import type {
 } from "../broadcast-cast-types";
 import * as BracketFocus from "./BracketFocus";
 
+const SECTION_ORDER = ["winners", "losers", "finals"] as const;
+
 interface GameResult {
 	matchId: number;
 	mode: ModeShort;
 	stageId: StageId;
 	winnerTeamId: number;
+	/** When it was reported, in any unit as long as it is the same for every game. */
+	createdAt: number;
 }
 
 /**
- * The team's tournament so far for the team scene: its sets in the order it played them up to the one being played
- * (or the next one once its opponent or round is known), its record and how it did per mode. The featured match is
- * shown as far as the view shows it, so a result not on air yet doesn't spoil it, neither does its winner advancing.
+ * The team's tournament so far for the team scene: its finished sets in the order it played them, the ones being
+ * played, then the next one (once its opponent or round is known), its record and how it did per mode. The featured
+ * match is shown as far as the view shows it, so a result not on air yet doesn't spoil it, neither does its winner
+ * advancing.
  */
 export function build({
 	teamId,
@@ -42,39 +47,63 @@ export function build({
 	teamById: (id: number) => BroadcastBracketTeam | null;
 	roundLabelOf: (matchId: number) => string;
 }): Pick<BroadcastTeamSpotlight, "sets" | "record" | "modes"> {
-	const sets: BroadcastTeamSet[] = [];
+	const allSets = brackets.flatMap(({ data }) =>
+		inPlayingOrder(
+			teamMatchesInBracketOrder(
+				BracketFocus.asOnAir(data, featured),
+				teamId,
+			).map((match) => {
+				const matchGames = games.filter((game) => game.matchId === match.id);
 
-	for (const match of brackets.flatMap(({ data }) =>
-		teamMatchesInPlayingOrder(BracketFocus.asOnAir(data, featured), teamId),
-	)) {
-		const set = toSet({
-			match,
-			teamId,
-			isFeatured: match.id === featured?.id,
-			games: games
-				.filter((game) => game.matchId === match.id)
-				.slice(
-					0,
-					match.id === featured?.id ? featured.progress.resultCount : undefined,
-				),
-			teamById,
-			roundLabelOf,
-		});
-		sets.push(set);
-
-		if (set.status === "upcoming") break;
-	}
+				return {
+					set: toSet({
+						match,
+						teamId,
+						isFeatured: match.id === featured?.id,
+						games: matchGames.slice(
+							0,
+							match.id === featured?.id
+								? featured.progress.resultCount
+								: undefined,
+						),
+						teamById,
+						roundLabelOf,
+					}),
+					playedAt:
+						matchGames.length > 0
+							? Math.max(...matchGames.map((game) => game.createdAt))
+							: null,
+				};
+			}),
+		),
+	);
+	const nextSet = allSets.find((set) => set.status === "upcoming");
+	const sets = [
+		...allSets.filter((set) => set.status === "win" || set.status === "loss"),
+		...allSets.filter((set) => set.status === "live"),
+		...(nextSet ? [nextSet] : []),
+	];
 
 	return { sets, record: record(sets), modes: modeRecords(sets) };
 }
 
-function teamMatchesInPlayingOrder(data: BracketData, teamId: number) {
+/** The sets with the finished ones put in the order they were played in place of each other, those without games (e.g. a walkover) staying where they are. */
+function inPlayingOrder(
+	sets: Array<{ set: BroadcastTeamSet; playedAt: number | null }>,
+) {
+	const isTimed = (entry: (typeof sets)[number]) =>
+		entry.playedAt !== null &&
+		(entry.set.status === "win" || entry.set.status === "loss");
+	const timed = R.sortBy(sets.filter(isTimed), (entry) => entry.playedAt!);
+
+	return sets.map((entry) => (isTimed(entry) ? timed.shift()! : entry).set);
+}
+
+function teamMatchesInBracketOrder(data: BracketData, teamId: number) {
 	const groupNumberById = new Map(
 		data.group.map((group) => [group.id, group.number]),
 	);
-	const roundNumberById = new Map(
-		data.round.map((round) => [round.id, round.number]),
-	);
+	const roundById = new Map(data.round.map((round) => [round.id, round]));
 
 	return R.sortBy(
 		data.match.filter(
@@ -83,9 +112,13 @@ function teamMatchesInPlayingOrder(data: BracketData, teamId: number) {
 				match.opponent2 &&
 				(match.opponent1.id === teamId || match.opponent2.id === teamId),
 		),
-		// a team plays a double elimination bracket's winners group first, then losers, then the finals
 		(match) => groupNumberById.get(match.groupId) ?? 0,
-		(match) => roundNumberById.get(match.roundId) ?? 0,
+		// a team plays a double elimination bracket's winners rounds first, then losers, then the finals
+		(match) => {
+			const section = roundById.get(match.roundId)?.section;
+			return section ? SECTION_ORDER.indexOf(section) : 0;
+		},
+		(match) => roundById.get(match.roundId)?.number ?? 0,
 		(match) => match.number,
 	);
 }

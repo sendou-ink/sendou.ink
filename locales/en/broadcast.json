@@ -74,6 +74,7 @@
 	"dashboard.matchScenesOff": "Rosters, maps and results need a match cast on this channel.",
 	"dashboard.noFeaturedMatch": "No match is cast on this channel. Mark one as casted (or lock one for it) from the match page.",
 	"dashboard.setFinished": "Set finished",
+	"dashboard.rosterNotPicked": "{{team}} has not picked who plays yet, so the scenes show its first {{memberCount}} members. Check its roster before showing it.",
 	"dashboard.resultsNotOnAir_one": "{{count}} result not on air yet: live shows {{live}}, the set is at {{next}}. The next Take puts it on air.",
 	"dashboard.resultsNotOnAir_other": "{{count}} results not on air yet: live shows {{live}}, the set is at {{next}}. The next Take puts them on air.",
 	"dashboard.showResults": "Show now",

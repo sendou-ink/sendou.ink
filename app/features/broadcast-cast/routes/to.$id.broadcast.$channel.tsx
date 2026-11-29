@@ -695,38 +695,53 @@ function FeaturedMatch({ state }: { state: CastBroadcastState }) {
 	const progress = state.match.progress.next;
 	const joinInfo =
 		data.featuredMatchId === state.match.id ? data.joinInfo : null;
+	const teamsWithoutRoster = progress.isOver
+		? []
+		: state.match.teams.flatMap((team) =>
+				team && !team.hasPickedRoster ? [team] : [],
+			);
 
 	return (
-		<div className="text-sm">
-			<span className="text-lighter">
-				{t("broadcast:dashboard.featuredMatch")}:
-			</span>{" "}
-			<Link
-				to={tournamentMatchPage({
-					tournamentId: tournament.ctx.id,
-					matchId: state.match.id,
-				})}
-				className="font-semi-bold"
-			>
-				{teamOne?.name ?? t("broadcast:overlay.tbd")} {progress.scores[0]}–
-				{progress.scores[1]} {teamTwo?.name ?? t("broadcast:overlay.tbd")}
-			</Link>{" "}
-			<span className="text-lighter">{roundLabel(state.match)}</span>
-			{progress.isOver ? (
-				<span className="text-warning">
-					{" "}
-					· {t("broadcast:dashboard.setFinished")}
-				</span>
-			) : joinInfo ? (
-				<span>
-					{" "}
-					<span className="text-lighter">· {t("q:match.pool")}</span>{" "}
-					<span className="font-semi-bold">{joinInfo.pool}</span>{" "}
-					<span className="text-lighter">{t("q:match.password.short")}</span>{" "}
-					<span className="font-semi-bold">{joinInfo.pass}</span>
-				</span>
-			) : null}
-		</div>
+		<>
+			<div className="text-sm">
+				<span className="text-lighter">
+					{t("broadcast:dashboard.featuredMatch")}:
+				</span>{" "}
+				<Link
+					to={tournamentMatchPage({
+						tournamentId: tournament.ctx.id,
+						matchId: state.match.id,
+					})}
+					className="font-semi-bold"
+				>
+					{teamOne?.name ?? t("broadcast:overlay.tbd")} {progress.scores[0]}–
+					{progress.scores[1]} {teamTwo?.name ?? t("broadcast:overlay.tbd")}
+				</Link>{" "}
+				<span className="text-lighter">{roundLabel(state.match)}</span>
+				{progress.isOver ? (
+					<span className="text-warning">
+						{" "}
+						· {t("broadcast:dashboard.setFinished")}
+					</span>
+				) : joinInfo ? (
+					<span>
+						{" "}
+						<span className="text-lighter">· {t("q:match.pool")}</span>{" "}
+						<span className="font-semi-bold">{joinInfo.pool}</span>{" "}
+						<span className="text-lighter">{t("q:match.password.short")}</span>{" "}
+						<span className="font-semi-bold">{joinInfo.pass}</span>
+					</span>
+				) : null}
+			</div>
+			{teamsWithoutRoster.map((team) => (
+				<Alert key={team.id} variation="WARNING" alertClassName={styles.alert}>
+					{t("broadcast:dashboard.rosterNotPicked", {
+						team: team.name,
+						memberCount: team.players.length,
+					})}
+				</Alert>
+			))}
+		</>
 	);
 }
 
@@ -805,7 +820,7 @@ function InkColors({
 				<ActionButton
 					schema={broadcastActionSchema}
 					action="SET_SWAP_SIDES"
-					fields={{ swapSides: !state.swapSides }}
+					fields={{ swapSides: !state.swapSides, matchId: match.id }}
 					variant="outlined"
 					size="miniscule"
 					icon={<ArrowLeftRight />}

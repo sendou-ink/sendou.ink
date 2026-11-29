@@ -81,7 +81,9 @@ const EVERY_ACTION: {
 			resultCount: 0,
 		},
 	},
-	SET_SWAP_SIDES: { body: { _action: "SET_SWAP_SIDES", swapSides: true } },
+	SET_SWAP_SIDES: {
+		body: { _action: "SET_SWAP_SIDES", swapSides: true, matchId: 1 },
+	},
 	SET_BRACKET: {
 		body: { _action: "SET_BRACKET", itemId: 2, bracketIdx: 0 },
 		stale: { _action: "SET_BRACKET", itemId: 2, bracketIdx: 0 },

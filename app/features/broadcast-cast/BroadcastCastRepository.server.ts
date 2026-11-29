@@ -29,6 +29,7 @@ export function findAllGameResultsByMatchIds(matchIds: number[]) {
 			"TournamentMatchGameResult.mode",
 			"TournamentMatchGameResult.stageId",
 			"TournamentMatchGameResult.winnerTeamId",
+			"TournamentMatchGameResult.createdAt",
 		])
 		.where("TournamentMatchGameResult.matchId", "in", matchIds)
 		.orderBy("TournamentMatchGameResult.matchId", "asc")

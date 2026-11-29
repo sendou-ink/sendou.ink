@@ -562,6 +562,7 @@ export function build({
 				}
 			: null,
 		swapSides: scenario.swapSides,
+		swapSidesMatchId: match.id,
 		scannedGame: mockScannedGame({ match, ink: scenario.ink }),
 		music:
 			scenario.nowPlaying === "track"
@@ -624,6 +625,7 @@ function mockTeams({
 					country: real ? real.country : COUNTRIES[userId % COUNTRIES.length],
 				};
 			}),
+			hasPickedRoster: true,
 		};
 	});
 }
@@ -725,6 +727,7 @@ function mockMatch({
 			winners.filter((winner) => winner === 1).length,
 		],
 		isSetOver: scenario.set === "over",
+		bracketWinner: null,
 		plannedMaps: Array.from({ length: scenario.bestOf }, (_, i) => mapAt(i)),
 		gameCount: scenario.bestOf,
 	});
@@ -959,7 +962,7 @@ function mockBracketMatch({
 			id: 1,
 			teams: matchTeams,
 			scores: progress.resultCount > 0 ? progress.scores : null,
-			winner: SetProgress.winner(progress),
+			winner: progress.winner,
 			isFeatured: true,
 			isFed,
 		};
@@ -1006,7 +1009,7 @@ function mockSpotlight({
 	const team = teams[FEATURED[featuredIdx]];
 	const opponent = teams[FEATURED[1 - featuredIdx]];
 	const progress = match.progress.live;
-	const winner = SetProgress.winner(progress);
+	const { winner } = progress;
 	const winsNeeded = Math.ceil(scenario.bestOf / 2);
 	const pastSet = (opponentIdx: number, roundName: string, losses: number) => ({
 		matchId: 100 + opponentIdx,

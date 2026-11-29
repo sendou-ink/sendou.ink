@@ -149,7 +149,11 @@ describe("CastSnapshot.build", () => {
 				...key,
 				next: { scene: "team", teamPick: "left" },
 			});
-			await TournamentBroadcastFactory.setSides({ ...key, swapSides });
+			await TournamentBroadcastFactory.setSides({
+				...key,
+				swapSides,
+				matchId: tournament.matchId,
+			});
 
 			const built = await CastSnapshot.build({
 				tournamentId: tournament.id,
@@ -160,6 +164,126 @@ describe("CastSnapshot.build", () => {
 				built?.snapshot.match?.teams[teamIdx]?.id,
 			);
 			expect(built?.snapshot.team.live?.team.id).toEqual(expect.any(Number));
+		},
+	);
+
+	test("gives the featured set ended by the organizer at a tied score to the team the bracket advanced", async () => {
+		const tournament = await TournamentFactory.createBroadcasting(
+			{ authorId: organizerId() },
+			{ teamRosters: teamRosters(), twitchAccount: CAST_ACCOUNT.account },
+		);
+		const ended = await TournamentFactory.endSets(tournament.id);
+		const featuredWinnerId = ended.find(
+			(endedSet) => endedSet.id === tournament.matchId,
+		)?.winnerTeamId;
+
+		const built = await CastSnapshot.build({
+			tournamentId: tournament.id,
+			slug: CastChannel.list([CAST_ACCOUNT])[0].slug,
+		});
+		const progress = built?.snapshot.match?.progress.live;
+		const winnerIdx = progress?.winner;
+
+		expect(progress).toMatchObject({ isOver: true, scores: [0, 0] });
+		expect(
+			typeof winnerIdx === "number"
+				? built?.snapshot.match?.teams[winnerIdx]?.id
+				: null,
+		).toBe(featuredWinnerId);
+	});
+
+	test.each([
+		{ banCount: 0, expectedStageIds: [null, null, null] },
+		{ banCount: 1, expectedStageIds: [null, null, null] },
+		{ banCount: 2, expectedStageIds: [3, 4, 5] },
+	])(
+		"shows the maps of a ban 2 set only once both teams have banned ($banCount bans)",
+		async ({ banCount, expectedStageIds }) => {
+			const tournament = await TournamentFactory.createBroadcasting(
+				{ authorId: organizerId() },
+				{
+					teamRosters: teamRosters(),
+					twitchAccount: CAST_ACCOUNT.account,
+					maps: {
+						count: 3,
+						type: "BEST_OF",
+						pickBan: "BAN_2",
+						list: ([1, 2, 3, 4, 5] as const).map((stageId) => ({
+							mode: "SZ" as const,
+							stageId,
+						})),
+					},
+				},
+			);
+			for (const mapListIndex of R.range(0, banCount)) {
+				await TournamentFactory.banMap({
+					matchId: tournament.matchId,
+					mapListIndex,
+					authorId: organizerId(),
+				});
+			}
+
+			const built = await CastSnapshot.build({
+				tournamentId: tournament.id,
+				slug: CastChannel.list([CAST_ACCOUNT])[0].slug,
+			});
+			const progress = built?.snapshot.match?.progress.next;
+
+			expect(progress?.games.map((game) => game.map?.stageId ?? null)).toEqual(
+				expectedStageIds,
+			);
+			expect(progress?.currentMap?.stageId ?? null).toBe(expectedStageIds[0]);
+		},
+	);
+
+	test("shows the featured match unswapped when the sides were swapped for another match", async () => {
+		const tournament = await TournamentFactory.createBroadcasting(
+			{ authorId: organizerId() },
+			{ teamRosters: teamRosters(), twitchAccount: CAST_ACCOUNT.account },
+		);
+		await TournamentBroadcastFactory.setSides({
+			tournamentId: tournament.id,
+			channel: CAST_ACCOUNT,
+			swapSides: true,
+			matchId: tournament.matchId + 1,
+		});
+
+		const built = await CastSnapshot.build({
+			tournamentId: tournament.id,
+			slug: CastChannel.list([CAST_ACCOUNT])[0].slug,
+		});
+
+		expect(built?.snapshot.match?.id).toBe(tournament.matchId);
+		expect(built?.snapshot.swapSides).toBe(false);
+	});
+
+	test.each([
+		{ teamSize: TEAM_SIZE, hasPickedRoster: true },
+		{ teamSize: TEAM_SIZE + 1, hasPickedRoster: false },
+	])(
+		"tells whether the featured match's teams of $teamSize members picked their rosters, showing their first members until they do",
+		async ({ teamSize, hasPickedRoster }) => {
+			const tournament = await TournamentFactory.createBroadcasting(
+				{ authorId: organizerId() },
+				{
+					teamRosters: R.chunk(
+						users.ids().slice(2, 2 + TEAM_COUNT * teamSize),
+						teamSize,
+					),
+					twitchAccount: CAST_ACCOUNT.account,
+				},
+			);
+
+			const built = await CastSnapshot.build({
+				tournamentId: tournament.id,
+				slug: CastChannel.list([CAST_ACCOUNT])[0].slug,
+			});
+
+			for (const team of built?.snapshot.match?.teams ?? []) {
+				expect(team?.hasPickedRoster).toBe(hasPickedRoster);
+				expect(team?.players).toHaveLength(TEAM_SIZE);
+			}
+			expect(built?.snapshot.match?.teams).toHaveLength(2);
 		},
 	);
 

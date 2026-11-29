@@ -185,6 +185,8 @@ export const broadcastActionSchema = v.union([
 	v.object({
 		_action: _action("SET_SWAP_SIDES"),
 		swapSides: booleanString,
+		/** The featured match, the sides being swapped for it only. */
+		matchId: id,
 	}),
 	v.object({
 		_action: _action("SET_BRACKET"),

@@ -8,6 +8,7 @@ import type {
 import { seededRandom } from "~/utils/random";
 import type {
 	BroadcastGameSummary,
+	BroadcastGameSummaryPlayer,
 	BroadcastInkRgb,
 	BroadcastStoredState,
 } from "../broadcast-types";
@@ -71,6 +72,7 @@ const stateWith = ({
 	liveResults: null,
 	ink,
 	swapSides,
+	swapSidesMatchId: null,
 	scannedGame: null,
 	music: null,
 });
@@ -118,6 +120,7 @@ describe("Producer.take", () => {
 			liveResults: { matchId: 1, count: 2 },
 			ink,
 			swapSides: true,
+			swapSidesMatchId: null,
 			scannedGame: null,
 			music: null,
 		});
@@ -727,6 +730,56 @@ describe("Producer.applyGameSignal", () => {
 		expect(applied?.scannedGame).toEqual(scannedGame);
 	});
 
+	test("keeps the last game read when nothing was read of the one that ended", () => {
+		const scannedGame = { ...summary, matchId: 1, resultCount: 1, ink: null };
+		const applied = Producer.applyGameSignal(
+			rules,
+			{ ...stateWith({ live: item(1, { scene: "game" }) }), scannedGame },
+			{
+				signal: {
+					type: "end",
+					trigger: "hudGone",
+					summary: {
+						...summary,
+						mode: null,
+						stageId: null,
+						teams: [{ players: [] }, { players: [] }],
+					},
+				},
+				liveResults,
+				now: 5,
+			},
+		);
+
+		expect(applied).toBeNull();
+	});
+
+	test("keeps what was read of a game whose map wasn't read", () => {
+		const players: BroadcastGameSummaryPlayer[] = [
+			{ name: null, weaponSplId: 40, abilities: [] },
+		];
+		const applied = Producer.applyGameSignal(
+			rules,
+			stateWith({ live: item(1, { scene: "game" }) }),
+			{
+				signal: {
+					type: "end",
+					trigger: "hudGone",
+					summary: {
+						...summary,
+						mode: null,
+						stageId: null,
+						teams: [{ players }, { players: [] }],
+					},
+				},
+				liveResults,
+				now: 5,
+			},
+		);
+
+		expect(applied?.scannedGame?.teams[0].players).toEqual(players);
+	});
+
 	test("cuts on the flag without what was read of the game", () => {
 		const applied = Producer.applyGameSignal(
 			rules,
@@ -953,6 +1006,35 @@ describe("Producer.moveItem", () => {
 		expect(stagedIds(Producer.moveItem(state, itemId, toIndex))).toEqual(
 			expected,
 		);
+	});
+});
+
+describe("Producer.swapSidesOf", () => {
+	test.each([
+		{ why: "swapped for the match", swapSidesMatchId: 1, expected: true },
+		{
+			why: "swapped for the match before it",
+			swapSidesMatchId: 2,
+			expected: false,
+		},
+		{
+			why: "swapped before the sides were kept per match",
+			swapSidesMatchId: null,
+			expected: true,
+		},
+	])(
+		"swaps match 1 ($expected) when $why",
+		({ swapSidesMatchId, expected }) => {
+			expect(
+				Producer.swapSidesOf({ swapSides: true, swapSidesMatchId }, 1),
+			).toBe(expected);
+		},
+	);
+
+	test("is unswapped once the producer swaps the sides back", () => {
+		expect(
+			Producer.swapSidesOf({ swapSides: false, swapSidesMatchId: 1 }, 1),
+		).toBe(false);
 	});
 });
 

@@ -21,4 +21,10 @@ export const RECOMMENDED_TARGETS = [
 	"app/features/lobbies/core/TeamShuffle.ts",
 	"app/features/lobbies/core/WeaponRoll.ts",
 	"app/features/scrims/core",
+	"app/features/broadcast/core/Producer.ts",
+	"app/features/broadcast/core/SetProgress.ts",
+	"app/features/broadcast-cast/core/BracketFocus.ts",
+	"app/features/broadcast-cast/core/GroupFocus.ts",
+	"app/features/broadcast-cast/core/TeamSpotlight.ts",
+	"app/features/broadcast-cast/core/GameResult.ts",
 ];

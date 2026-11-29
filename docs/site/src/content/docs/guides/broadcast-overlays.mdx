@@ -13,6 +13,13 @@ sendou.ink draws a tournament cast's overlays: rosters, map list, scoreboard, re
 
 One broadcast per cast channel. A match marked as casted on a channel (on the match page) shows on that channel's overlays, with scores, teams, rosters, maps and bracket filled in from the tournament.
 
+What isn't known yet shows as best it can:
+
+- A team with subs that hasn't picked who plays shows its first members. The dashboard warns under the featured match.
+- A ban 2 set's maps are "To be decided" until both teams have banned.
+- A set won by forfeit, drop-out or the organizer ending it shows the team that advanced as the winner, even if it wasn't ahead on maps.
+- Results shows the scanned game only while it's the latest game, else the last reported one. Unread names are filled from the roster only when it's clear whose they are.
+
 ## Setting up OBS
 
 Needs OBS 31 or newer. An older OBS shows a card asking you to update.
@@ -71,7 +78,7 @@ The scanner watches the game feed and tells the broadcast when games start and e
 
 - Nothing to link: it follows the broadcast your URL shows.
 - The dashboard shows "Scanner connected" once it's there. Games still upload to sendou.ink as usual.
-- Alpha is the left team on the overlays, as on the game's HUD. **Swap** between the team names under the live preview flips it on every scene right away.
+- Alpha is the left team on the overlays, as on the game's HUD. **Swap** between the team names under the live preview flips it on every scene right away, for that match only: the next match starts unswapped.
 - The scanner reads each game's ink colors. If it isn't connected or misses them, pick the pair in the dashboard. The pair's first color goes to Alpha.
 - The [scanner guide](/guides/scanner/) has the rest: what it needs, picking the capture source and what it reads.
 

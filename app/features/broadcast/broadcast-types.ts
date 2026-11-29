@@ -93,9 +93,13 @@ export interface BroadcastStoredState<
 	ink: BroadcastGameInk | null;
 	/**
 	 * Shows the featured match's second team on the left, on air and staged alike. The left team is Alpha (the game's
-	 * HUD has it on the left, in the ink pair's first color), so it also says which team has which ink color.
+	 * HUD has it on the left, in the ink pair's first color), so it also says which team has which ink color. Stored for
+	 * the match `swapSidesMatchId`, the broadcast's state having it only for the featured match (see
+	 * `Producer.swapSidesOf`), so the next match starts unswapped.
 	 */
 	swapSides: boolean;
+	/** The match `swapSides` was set for, `null` when it was set before the sides were kept per match (any match). */
+	swapSidesMatchId: number | null;
 	/** The last game the scanner read to its end, what the scenes after a game show of it. */
 	scannedGame: BroadcastScannedGame | null;
 	/** Music the producer plays from their dashboard, not staged. `null` while none is. */
@@ -359,6 +363,11 @@ export interface MatchProgress {
 	/** In bracket order. */
 	scores: [number, number];
 	isOver: boolean;
+	/**
+	 * Index of the team that won the set, in bracket order: the one the bracket advanced, not always the one ahead on
+	 * maps (a forfeit or an organizer ending the set). `null` while the set is going or when it ended without a winner.
+	 */
+	winner: 0 | 1 | null;
 	/** Game being played or about to be, the last one once the set is over. */
 	gameNumber: number;
 	/** `null` when not picked yet or the set is over. */
@@ -385,6 +394,8 @@ export interface BroadcastTeam {
 	logoUrl: string | null;
 	seed: number | null;
 	players: BroadcastPlayer[];
+	/** `false` while the team has subs and has not picked who plays, `players` being its first members until it does. */
+	hasPickedRoster: boolean;
 }
 
 export interface BroadcastPlayer {
