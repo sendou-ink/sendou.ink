@@ -24,6 +24,7 @@ import {
 } from "~/utils/schema";
 import {
 	baseVisibilityWithLinkOnlyField,
+	editedNotFoundVisibilityField,
 	notFoundVisibilityField,
 } from "../associations/associations-schemas";
 import * as Visibility from "../associations/core/Visibility";
@@ -182,7 +183,7 @@ export const editLobbySchema = v.pipe(
 		weaponRandomizer: weaponRandomizerField,
 		isApplicationRequired: isApplicationRequiredField,
 		baseVisibility: baseVisibilityWithLinkOnlyField,
-		notFoundVisibility: notFoundVisibilityField,
+		notFoundVisibility: editedNotFoundVisibilityField,
 	}),
 	superRefine((values, ctx) => mapsIssues(values, ctx)),
 );

@@ -81,18 +81,29 @@ export const baseVisibilityWithLinkOnlyField = customField(
 	v.union([associationIdentifierSchema, v.literal("LINK_ONLY")]),
 );
 
+const notFoundAtSchema = v.nullish(preprocess(date, v.date()));
+
 /** Who sees the content in addition from a later time on ("if not found by then"), see `NotFoundVisibilityFormField`. */
 export const notFoundVisibilityField = customField(
 	{ initialValue: { at: null, forAssociation: "PUBLIC" } },
 	v.object({
 		at: v.pipe(
-			v.nullish(preprocess(date, v.date())),
+			notFoundAtSchema,
 			v.check((at) => {
 				if (!at) return true;
 				if (at < sub(new Date(), { days: 1 })) return false;
 				return true;
 			}, "forms:errors.dateInPast"),
 		),
+		forAssociation: associationIdentifierSchema,
+	}),
+);
+
+/** `notFoundVisibilityField` for content being edited, its time may be long past as the audience can already be in effect. */
+export const editedNotFoundVisibilityField = customField(
+	{ initialValue: { at: null, forAssociation: "PUBLIC" } },
+	v.object({
+		at: notFoundAtSchema,
 		forAssociation: associationIdentifierSchema,
 	}),
 );

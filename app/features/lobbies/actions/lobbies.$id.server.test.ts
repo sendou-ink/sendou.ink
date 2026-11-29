@@ -1,4 +1,4 @@
-import { addHours, subMinutes } from "date-fns";
+import { addDays, addHours, subDays, subMinutes } from "date-fns";
 import type * as v from "valibot";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
@@ -655,6 +655,36 @@ describe("lobby action", () => {
 		expect(result).toEqual({
 			fieldErrors: { notFoundVisibility: "forms:errors.dateAfterLobbyStart" },
 		});
+	});
+
+	test("the host edits a lobby whose staged audience came into effect over a day ago", async () => {
+		const association = await AssociationFactory.create({ userId: hostId() });
+		const stagedAt = subDays(new Date(), 2);
+		const lobby = await LobbyFactory.create({
+			hostUserId: hostId(),
+			startsAt: dateToDatabaseTimestamp(addDays(new Date(), 7)),
+			visibility: {
+				forAssociation: association.id,
+				notFoundInstructions: [
+					{ at: dateToDatabaseTimestamp(stagedAt), forAssociation: null },
+				],
+			},
+		});
+
+		const result = await lobbyFormAction(
+			editBody({
+				description: "Bring snacks",
+				baseVisibility: association.id,
+				notFoundVisibility: { at: stagedAt, forAssociation: "PUBLIC" },
+			}),
+			{ user: hostId(), params: { id: String(lobby.id) } },
+		).catch((error) => error);
+
+		expect(result).not.toHaveProperty("fieldErrors");
+		expect(
+			(await withUserId(hostId(), () => LobbyRepository.findById(lobby.id)))
+				?.description,
+		).toBe("Bring snacks");
 	});
 
 	test("only the host can reset the invite link", async () => {
