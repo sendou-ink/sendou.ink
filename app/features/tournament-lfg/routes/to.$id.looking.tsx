@@ -28,6 +28,7 @@ import {
 } from "~/features/user-card/components/UserCard";
 import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils";
 import { SendouForm } from "~/form/SendouForm";
+import { useHasPermission } from "~/modules/permissions/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { LFGGroupCard } from "../components/LFGGroupCard";
 import * as TournamentLFG from "../core/TournamentLFG";
@@ -75,6 +76,7 @@ function GroupsView({
 	data: Extract<LookingLoaderData, { mode: "looking" }>;
 }) {
 	const tournament = useTournament();
+	const canStopLooking = useHasPermission(data.ownGroup, "STOP_LOOKING");
 
 	// group-specific updates (e.g. a received invitation)
 	useTopicRevalidation(
@@ -140,7 +142,7 @@ function GroupsView({
 				content: data.ownGroup ? (
 					<div className="stack md">
 						<LFGGroupCard group={data.ownGroup} ownGroup={data.ownGroup} />
-						<LFGGroupLeaver />
+						{canStopLooking ? <LFGGroupLeaver /> : null}
 					</div>
 				) : data.ownTeam ? (
 					<TeamQueueSection />

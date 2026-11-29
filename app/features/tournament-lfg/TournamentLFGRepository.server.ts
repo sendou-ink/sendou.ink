@@ -70,7 +70,8 @@ export function insertSubPost(
 
 /**
  * Groups in the tournament's queue, placeholders and registered teams looking for more members alike. The owner and
- * managers of a group handle its invitations, only the owner its members' roles and its note.
+ * managers of a group handle its invitations and take it out of the queue, only the owner its members' roles and its
+ * note.
  */
 export async function findLookingTeamsByTournamentId(tournamentId: number) {
 	const rows = await db
@@ -116,6 +117,7 @@ export async function findLookingTeamsByTournamentId(tournamentId: number) {
 				MANAGE_INVITATIONS: managerIds,
 				MANAGE_ROLES: ownerIds,
 				EDIT_NOTE: ownerIds,
+				STOP_LOOKING: managerIds,
 			},
 		};
 	});

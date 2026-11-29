@@ -59,6 +59,7 @@ export type LFGGroup = {
 		MANAGE_INVITATIONS: number[];
 		MANAGE_ROLES: number[];
 		EDIT_NOTE: number[];
+		STOP_LOOKING: number[];
 	};
 };
 

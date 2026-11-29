@@ -428,6 +428,63 @@ describe("Tournament LFG group permissions", () => {
 		).toEqual([{ teamId: target.id }]);
 	});
 
+	test("a regular member can't take the team out of the queue", async () => {
+		const { tournament, group, target } = await createGroups();
+		await act(
+			{ _action: "LIKE", targetTeamId: target.id },
+			{ tournamentId: tournament.id, userId: ownerId() },
+		);
+
+		await expect(
+			act(
+				{ _action: "LEAVE_GROUP" },
+				{ tournamentId: tournament.id, userId: memberId() },
+			),
+		).rejects.toThrow("403");
+
+		const groups = await TournamentLFGRepository.findLookingTeamsByTournamentId(
+			tournament.id,
+		);
+		expect(groups.map((g) => g.id)).toContain(group.id);
+		expect(
+			(await TournamentLFGRepository.findAllLikesByTeamId(group.id)).given,
+		).toEqual([{ teamId: target.id }]);
+	});
+
+	test("a regular member can't take the team out of the queue by deleting their sub post", async () => {
+		const { tournament, group } = await createGroups();
+
+		assertResponseErrored(
+			await act(
+				{ _action: "DELETE_SUB", userId: memberId() },
+				{ tournamentId: tournament.id, userId: memberId() },
+			),
+		);
+
+		const groups = await TournamentLFGRepository.findLookingTeamsByTournamentId(
+			tournament.id,
+		);
+		expect(groups.map((g) => g.id)).toContain(group.id);
+	});
+
+	test("a manager takes the team out of the queue", async () => {
+		const { tournament, group } = await createGroups();
+
+		await act(
+			{ _action: "GIVE_MANAGER", userId: memberId() },
+			{ tournamentId: tournament.id, userId: ownerId() },
+		);
+		await act(
+			{ _action: "LEAVE_GROUP" },
+			{ tournamentId: tournament.id, userId: memberId() },
+		);
+
+		const groups = await TournamentLFGRepository.findLookingTeamsByTournamentId(
+			tournament.id,
+		);
+		expect(groups.map((g) => g.id)).not.toContain(group.id);
+	});
+
 	test("only the owner edits the group's note", async () => {
 		const { tournament } = await createGroups();
 
