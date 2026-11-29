@@ -358,13 +358,17 @@ const MAX_OVERVIEW_SCALE = 1.5;
 const ZOOM_FACTOR = 1.4;
 // the zoom goes at least this far in, so an overview shrunk to fit a lot gets readable
 const MIN_ZOOM_SCALE = 1.35;
+// how far the zoom target's center may sit from the middle of the frame, as a share of the frame's length
+const MAX_ZOOM_TARGET_OFF_CENTER = 0.1;
 
 /**
  * Frames the element in its parent like a camera: an overview scaled to fill the parent within its padding, then
  * zoomed in on the `zoomTarget` elements inside it (as far in as they all still fit within the padding), centering
  * them in the parent's whole box as far as the `zoomedOut` element stays above the view and no empty space shows
- * past the element's edges (an element smaller than the box is centered as a whole). Without a target the overview stays put. Sets the `--camera-overview` and `--camera-zoom`
- * transforms on the element for its animation between them. Framed again whenever `content` changes.
+ * past the element's edges (an element smaller than the box is centered as a whole). A target near the element's
+ * edge still stays close to the middle and within the padding, showing some empty space past that edge instead.
+ * Without a target the overview stays put. Sets the `--camera-overview` and `--camera-zoom` transforms on the element
+ * for its animation between them. Framed again whenever `content` changes.
  */
 export function useCamera<T extends HTMLElement>({
 	content,
@@ -444,6 +448,7 @@ export function useCamera<T extends HTMLElement>({
 							y: targetBounds.y + targetBounds.height / 2,
 						},
 						hiddenAbove: hidden ? hidden.offsetTop + hidden.offsetHeight : 0,
+						target: { bounds: targetBounds, padding },
 					})
 				: overview;
 
@@ -465,10 +470,13 @@ export function useCamera<T extends HTMLElement>({
 	return ref;
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+
 /**
  * Transform (origin top left) showing the element at the scale with its point `center` in the middle of the box,
  * its part above `hiddenAbove` kept out of the box. Along an axis the rest of the element fits in, it is centered
- * instead, along one it doesn't, moved no further than its edge reaches the box's.
+ * instead, along one it doesn't, moved no further than its edge reaches the box's. With a `target`, moved back
+ * towards it so far as it ends up near the box's middle and within the padding.
  */
 function cameraTransform({
 	box,
@@ -476,12 +484,17 @@ function cameraTransform({
 	scale,
 	center,
 	hiddenAbove = 0,
+	target,
 }: {
-	box: { x: number; y: number; width: number; height: number };
+	box: Box;
 	size: { width: number; height: number };
 	scale: number;
 	center: { x: number; y: number };
 	hiddenAbove?: number;
+	target?: {
+		bounds: Box;
+		padding: { top: number; right: number; bottom: number; left: number };
+	};
 }) {
 	const x = cameraOffset({
 		boxStart: box.x,
@@ -490,6 +503,14 @@ function cameraTransform({
 		shownEnd: size.width,
 		center: center.x,
 		scale,
+		target: target
+			? {
+					start: target.bounds.x,
+					end: target.bounds.x + target.bounds.width,
+					paddingStart: target.padding.left,
+					paddingEnd: target.padding.right,
+				}
+			: undefined,
 	});
 	const y = cameraOffset({
 		boxStart: box.y,
@@ -498,6 +519,14 @@ function cameraTransform({
 		shownEnd: size.height,
 		center: center.y,
 		scale,
+		target: target
+			? {
+					start: target.bounds.y,
+					end: target.bounds.y + target.bounds.height,
+					paddingStart: target.padding.top,
+					paddingEnd: target.padding.bottom,
+				}
+			: undefined,
 	});
 
 	return `translate(${x}px, ${y}px) scale(${scale})`;
@@ -505,6 +534,52 @@ function cameraTransform({
 
 /** Offset along one axis of the element's part from `shownStart` to `shownEnd`, see {@link cameraTransform}. */
 function cameraOffset({
+	boxStart,
+	boxLength,
+	shownStart,
+	shownEnd,
+	center,
+	scale,
+	target,
+}: {
+	boxStart: number;
+	boxLength: number;
+	shownStart: number;
+	shownEnd: number;
+	center: number;
+	scale: number;
+	target?: {
+		start: number;
+		end: number;
+		paddingStart: number;
+		paddingEnd: number;
+	};
+}) {
+	const offset = edgeKeepingOffset({
+		boxStart,
+		boxLength,
+		shownStart,
+		shownEnd,
+		center,
+		scale,
+	});
+	if (!target) return offset;
+
+	const boxEnd = boxStart + boxLength;
+	const targetCenter = ((target.start + target.end) / 2) * scale;
+	const maxOffCenter = boxLength * MAX_ZOOM_TARGET_OFF_CENTER;
+	const nearMiddle = R.clamp(offset, {
+		min: boxStart + boxLength / 2 - maxOffCenter - targetCenter,
+		max: boxStart + boxLength / 2 + maxOffCenter - targetCenter,
+	});
+
+	return R.clamp(nearMiddle, {
+		min: boxStart + target.paddingStart - target.start * scale,
+		max: boxEnd - target.paddingEnd - target.end * scale,
+	});
+}
+
+function edgeKeepingOffset({
 	boxStart,
 	boxLength,
 	shownStart,

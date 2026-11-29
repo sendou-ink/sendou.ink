@@ -47,6 +47,7 @@
 	--maps-stage-size: 21px;
 	--stinger-team-logo-size: 210px;
 	--results-map-width: 500px;
+	--bracket-score-divider-color: #141414;
 
 	/* the headline font has one weight, no faking a bolder one */
 	font-synthesis: none;

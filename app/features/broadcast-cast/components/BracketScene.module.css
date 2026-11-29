@@ -13,6 +13,8 @@
 	--bracket-team-name-size: 21px;
 	--bracket-score-size: 22px;
 	--bracket-standing-name-size: 26px;
+	/* the line between an unfinished match's scores, crossing the darker score column */
+	--bracket-score-divider-color: #48577c;
 }
 
 .bracket {
@@ -130,6 +132,11 @@
 	background: var(--bc-surface-high);
 	font-size: var(--bracket-score-size);
 	font-weight: var(--bc-weight-bold);
+}
+
+.match:not([data-status="over"]) .team + .team .score {
+	box-shadow: 0 calc(var(--bc-border-width) * -1) 0
+		var(--bracket-score-divider-color);
 }
 
 .standingsHeader {

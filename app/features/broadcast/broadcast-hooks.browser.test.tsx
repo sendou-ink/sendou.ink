@@ -6,7 +6,7 @@ import {
 	BROADCAST_STATE_VERSION,
 	DEFAULT_BROADCAST_SETTINGS,
 } from "./broadcast-constants";
-import { useBroadcastStream } from "./broadcast-hooks";
+import { useBroadcastStream, useCamera } from "./broadcast-hooks";
 import type { BroadcastState, BroadcastStreamMessage } from "./broadcast-types";
 import * as Producer from "./core/Producer";
 
@@ -65,6 +65,49 @@ beforeEach(() => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.unstubAllGlobals();
+});
+
+describe("useCamera", () => {
+	test("zooms a target at the element's edge to near the middle of the frame, within its padding", async () => {
+		const { frame, target } = await renderCamera({
+			left: 0,
+			top: 100,
+			width: 200,
+			height: 100,
+		});
+
+		const offCenter = Math.abs(centerX(target) - centerX(frame));
+		expect(offCenter).toBeLessThanOrEqual(frame.width * 0.1 + 1);
+		expect(target.top).toBeGreaterThanOrEqual(frame.top + CAMERA_PADDING);
+	});
+
+	test("centers a target in the middle of the element as before", async () => {
+		const { frame, target } = await renderCamera({
+			left: 900,
+			top: 450,
+			width: 200,
+			height: 100,
+		});
+
+		expect(centerX(target)).toBeCloseTo(centerX(frame), 0);
+		expect(centerY(target)).toBeCloseTo(centerY(frame), 0);
+	});
+
+	test("keeps a big target at the element's far corner within the padding", async () => {
+		const { frame, target } = await renderCamera({
+			left: 1400,
+			top: 700,
+			width: 600,
+			height: 300,
+		});
+
+		expect(target.right).toBeLessThanOrEqual(
+			frame.right - CAMERA_PADDING + 0.5,
+		);
+		expect(target.bottom).toBeLessThanOrEqual(
+			frame.bottom - CAMERA_PADDING + 0.5,
+		);
+	});
 });
 
 describe("useBroadcastStream", () => {
@@ -238,4 +281,73 @@ function stateWith(takeId: number): BroadcastState {
 		match: null,
 		health: { sources: 1, scanners: 0 },
 	};
+}
+
+const CAMERA_PADDING = 50;
+
+type CameraTarget = {
+	left: number;
+	top: number;
+	width: number;
+	height: number;
+};
+
+async function renderCamera(target: CameraTarget) {
+	const screen = await render(<CameraFrame target={target} />);
+
+	return {
+		frame: screen.getByTestId("frame").element().getBoundingClientRect(),
+		target: screen.getByTestId("target").element().getBoundingClientRect(),
+	};
+}
+
+function centerX(rect: DOMRect) {
+	return rect.left + rect.width / 2;
+}
+
+function centerY(rect: DOMRect) {
+	return rect.top + rect.height / 2;
+}
+
+/** A 2000x1000 element under a header in a 1000x500 frame, shown zoomed in on the target. */
+function CameraFrame({ target }: { target: CameraTarget }) {
+	const ref = useCamera<HTMLDivElement>({
+		content: null,
+		zoomTarget: "[data-target]",
+		zoomedOut: "header",
+	});
+
+	return (
+		<div
+			data-testid="frame"
+			style={{
+				position: "relative",
+				width: 1000,
+				height: 500,
+				padding: CAMERA_PADDING,
+				boxSizing: "border-box",
+				overflow: "hidden",
+			}}
+		>
+			<div
+				ref={ref}
+				style={{
+					position: "absolute",
+					top: 0,
+					left: 0,
+					width: 2000,
+					height: 1000,
+					transform: "var(--camera-zoom)",
+					transformOrigin: "0 0",
+				}}
+			>
+				<header style={{ height: 100 }} />
+				<div
+					data-testid="target"
+					data-target
+					style={{ position: "absolute", ...target }}
+				/>
+			</div>
+		</div>
+	);
 }
