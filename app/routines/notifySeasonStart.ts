@@ -1,6 +1,6 @@
 import { add } from "date-fns";
 import * as Seasons from "../features/mmr/core/Seasons";
-import { userSkills } from "../features/mmr/tiered.server";
+import * as SkillRepository from "../features/mmr/SkillRepository.server";
 import { notify } from "../features/notifications/core/notify.server";
 import * as NotificationRepository from "../features/notifications/NotificationRepository.server";
 import { Routine } from "./routine.server";
@@ -26,7 +26,11 @@ export const NotifySeasonStartRoutine = new Routine({
 			return;
 		}
 
-		const lastSeasonsUsers = (await userSkills(season.nth - 1)).userSkills;
+		const lastSeasonsPlayerIds = (
+			await SkillRepository.findLatestUserSkillsBySeason(season.nth - 1)
+		)
+			.filter((skill) => skill.matchesCount > 0)
+			.map((skill) => skill.userId as number);
 
 		await notify({
 			notification: {
@@ -35,7 +39,7 @@ export const NotifySeasonStartRoutine = new Routine({
 					seasonNth: season.nth,
 				},
 			},
-			userIds: Object.keys(lastSeasonsUsers).map(Number),
+			userIds: lastSeasonsPlayerIds,
 		});
 	},
 });

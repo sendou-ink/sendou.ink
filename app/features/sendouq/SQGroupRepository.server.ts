@@ -793,7 +793,9 @@ export async function findAllMapModePreferencesBySeasonNth(seasonNth: number) {
 					.selectFrom("Skill")
 					.select("Skill.id")
 					.whereRef("Skill.userId", "=", "User.id")
-					.where("Skill.season", "=", seasonNth),
+					.where("Skill.season", "=", seasonNth)
+					// a seeded skill alone doesn't make the user active
+					.where("Skill.matchesCount", ">", 0),
 			),
 		)
 		.$narrowType<{ mapModePreferences: UserMapModePreferences }>()

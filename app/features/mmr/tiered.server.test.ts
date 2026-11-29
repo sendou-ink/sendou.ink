@@ -138,6 +138,29 @@ describe("freshUserSkills", () => {
 		},
 	);
 
+	test("before Leviathan the tiers come from the players ranked last season", async () => {
+		const RETURNING_COUNT = 20;
+		const OTHERS_COUNT = 80;
+		await users.create(RETURNING_COUNT + OTHERS_COUNT);
+		await SkillFactory.createMany(
+			RETURNING_COUNT,
+			(i) => ({ userId: users.id(i + 1), season: SEASON - 1 }),
+			{ matchesCount: RANKED },
+		);
+		await createSkills(RETURNING_COUNT, { matchesCount: 0 });
+		// seeded from older seasons, below every returning player
+		await SkillFactory.createMany(OTHERS_COUNT, (i) => ({
+			userId: users.id(RETURNING_COUNT + i + 1),
+			season: SEASON,
+			mu: 30 - i * 0.1,
+		}));
+
+		const skills = await freshUserSkills(SEASON);
+
+		expect(tierOf(skills, 1)).toBe("DIAMOND+");
+		expect(tierOf(skills, RETURNING_COUNT)).toBe("IRON");
+	});
+
 	test.each([
 		{
 			why: "enough ranked players",

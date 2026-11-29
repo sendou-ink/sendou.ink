@@ -188,6 +188,24 @@ describe("getDefaultMapWeights()", () => {
 		}
 	});
 
+	test("does not count users with only a seeded skill of the season", async () => {
+		mockSeasonCurrent.mockReturnValue({
+			nth: 1,
+			starts: new Date("2023-01-01"),
+			ends: new Date("2023-12-31"),
+		});
+
+		await createUsersWithPreferences({
+			seasonNth: 1,
+			preferences: [{ modes: [], pool: [{ mode: "SZ", stages: [0] }] }],
+			matchesCount: 0,
+		});
+
+		const result = await getDefaultMapWeights();
+
+		expect(result.size).toBe(0);
+	});
+
 	test("does not count preferences for avoided modes", async () => {
 		mockSeasonCurrent.mockReturnValue({
 			nth: 1,
@@ -407,20 +425,25 @@ describe("getDefaultMapWeights()", () => {
 	});
 });
 
-/** One user per given preferences, each of them ranked in the given season. */
+/** One user per given preferences, each of them with a set played in the given season. */
 async function createUsersWithPreferences({
 	seasonNth,
 	preferences,
+	matchesCount = 1,
 }: {
 	seasonNth: number;
 	preferences: Array<UserMapModePreferences>;
+	matchesCount?: number;
 }) {
 	for (const mapModePreferences of preferences) {
 		const user = await UserFactory.create(null, {
 			matchProfile: { mapModePreferences },
 		});
 
-		await SkillFactory.create({ userId: user.id, season: seasonNth });
+		await SkillFactory.create(
+			{ userId: user.id, season: seasonNth },
+			{ matchesCount },
+		);
 	}
 }
 
@@ -436,5 +459,8 @@ async function createUserWithPoollessPreferences(seasonNth: number) {
 		.where("id", "=", user.id)
 		.execute();
 
-	await SkillFactory.create({ userId: user.id, season: seasonNth });
+	await SkillFactory.create(
+		{ userId: user.id, season: seasonNth },
+		{ matchesCount: 1 },
+	);
 }

@@ -1,8 +1,6 @@
-import { ordinal } from "openskill";
 import * as R from "remeda";
 import { db } from "~/db/sql";
-import type { Tables } from "~/db/tables";
-import { TIERS, type TierName } from "~/features/mmr/mmr-constants";
+import * as SeasonSeeding from "~/features/mmr/core/SeasonSeeding";
 import * as SkillRepository from "~/features/mmr/SkillRepository.server";
 import { freshUserSkills } from "~/features/mmr/tiered.server";
 import { invariant } from "~/utils/invariant";
@@ -38,114 +36,29 @@ invariant(
 	`There are active matches: (ids: ${idsOfActiveMatches.join(", ")})`,
 );
 
-// from prod database:
-// sqlite> select avg(sigma) from skill where matchesCount > 10 and matchesCount < 20;
-// 6.63571559436444
-// sqlite> select avg(sigma) from skill where matchesCount > 15 and matchesCount < 25;
-// 6.4242759350389
-const DEFAULT_NEW_SIGMA = 6.5;
+const seasons: Record<number, SeasonSeeding.SeasonPlayer[]> = {};
+for (let season = nth - 1; season >= 0; season--) {
+	const { userSkills } = await freshUserSkills(season);
+	const skills = await SkillRepository.findLatestUserSkillsBySeason(season);
 
-const TIER_TO_NEW_TIER: Record<TierName, TierName> = {
-	IRON: "BRONZE",
-	BRONZE: "BRONZE",
-	SILVER: "SILVER",
-	GOLD: "GOLD",
-	PLATINUM: "PLATINUM",
-	DIAMOND: "DIAMOND",
-	LEVIATHAN: "DIAMOND",
-};
-
-// - For +1 & +2 members, consider the last 3 seasons
-// - For +3 members, consider the last 2 seasons
-// - For non-plus members, consider the last season only
-const getAllSkills = async () => {
-	const skills = (
-		await Promise.all([
-			freshUserSkills(nth - 1),
-			freshUserSkills(nth - 2),
-			freshUserSkills(nth - 3),
-		])
-	).map((seasonSkills) => seasonSkills.userSkills);
-
-	const plusServerMembers = await db
-		.selectFrom("PlusTier")
-		.select(["PlusTier.userId", "PlusTier.tier as plusTier"])
-		.execute();
-
-	const result: (typeof skills)[number] = {};
-
-	for (const member of plusServerMembers) {
-		const toConsider =
-			member.plusTier === 1 || member.plusTier === 2
-				? skills
-				: skills.slice(0, 2);
-
-		const bestTier = toConsider.reduce<null | { name: TierName; idx: number }>(
-			(acc, cur, idx) => {
-				const seasonsSkill = cur[member.userId!];
-				if (!seasonsSkill || seasonsSkill.approximate) {
-					return acc;
-				}
-
-				const newIdx = TIERS.findIndex(
-					(t) => t.name === seasonsSkill.tier.name,
-				);
-				const oldIdx = TIERS.findIndex((t) => t.name === acc?.name);
-
-				return oldIdx === -1 || newIdx < oldIdx
-					? { name: seasonsSkill.tier.name, idx }
-					: acc;
-			},
-			null,
-		);
-
-		if (bestTier) {
-			result[member.userId] = toConsider[bestTier.idx][member.userId!];
-		}
-	}
-
-	return Object.entries({ ...skills[0], ...result })
-		.map(([userId, skill]) => ({ userId: Number(userId), ...skill }))
-		.filter((s) => !s.approximate)
-		.sort((a, b) => b.ordinal - a.ordinal);
-};
-const allSkills = await getAllSkills();
-
-const skillsToConsider = allSkills.filter((s) =>
-	Object.values(TIER_TO_NEW_TIER).includes(s.tier.name),
-);
-
-const groupedSkills = R.groupBy(skillsToConsider, (skill) => skill.tier.name);
-
-const midPoints = {} as Record<TierName, Tables["Skill"]>;
-for (const [tier, skills] of Object.entries(groupedSkills)) {
-	invariant(skills, "skills not found");
-
-	const midPoint = skills[Math.floor(skills.length / 2)];
-	const midPointSkill = await db
-		.selectFrom("Skill")
-		.selectAll()
-		.where("userId", "=", midPoint.userId)
-		.where("ordinal", "=", midPoint.ordinal)
-		.executeTakeFirst();
-	invariant(midPointSkill, "midPointSkill not found");
-
-	midPoints[tier as TierName] = midPointSkill;
+	seasons[season] = skills.map((skill) => ({
+		userId: skill.userId as number,
+		mu: skill.mu,
+		matchesCount: skill.matchesCount,
+		tier: userSkills[skill.userId as number].tier,
+	}));
 }
 
-const newSkills = allSkills.map((s) => {
-	const newTier = TIER_TO_NEW_TIER[s.tier.name];
-	const mu = midPoints[newTier].mu;
-	const sigma = DEFAULT_NEW_SIGMA;
+const plusMembers = await db
+	.selectFrom("PlusTier")
+	.select(["PlusTier.userId", "PlusTier.tier as plusTier"])
+	.execute();
 
-	return {
-		userId: s.userId,
-		sigma,
-		mu,
-		ordinal: ordinal({ sigma, mu }),
-		season: nth,
-	};
-});
+const newSkills = SeasonSeeding.initialSkills({
+	nth,
+	seasons,
+	plusMembers,
+}).map((skill) => ({ ...skill, season: nth }));
 
 await db.transaction().execute(async (trx) => {
 	for (const skill of newSkills) {
@@ -158,3 +71,8 @@ await db.transaction().execute(async (trx) => {
 logger.info(
 	`Done adding new skills for season ${nth} (${newSkills.length} added)`,
 );
+for (const [mu, count] of Object.entries(
+	R.countBy(newSkills, (skill) => skill.mu.toFixed(2)),
+).sort(([a], [b]) => Number(b) - Number(a))) {
+	logger.info(`mu ${mu}: ${count}`);
+}

@@ -31,7 +31,15 @@ export async function freshUserSkills(season: number): Promise<{
 }> {
 	const points = await SkillRepository.findOrderedUserOrdinalsBySeason(season);
 
-	const { intervals, isAccurateTiers } = skillTierIntervals(points);
+	const rankedPoints = points.filter(isRanked);
+	const hasLeviathan =
+		rankedPoints.length >= USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN;
+	const { intervals, isAccurateTiers } = skillTierIntervals(
+		hasLeviathan
+			? rankedPoints
+			: await earlySeasonTierShapingPoints(season, points),
+		{ hasLeviathan },
+	);
 
 	return {
 		intervals,
@@ -43,7 +51,7 @@ export async function freshUserSkills(season: number): Promise<{
 					{
 						ordinal: p.ordinal,
 						tier: tierOfOrdinal(intervals, p.ordinal),
-						approximate: p.matchesCount < MATCHES_COUNT_NEEDED_FOR_LEADERBOARD,
+						approximate: !isRanked(p),
 					},
 				];
 			}),
@@ -98,19 +106,32 @@ export type SkillTierInterval = ReturnType<
 	typeof skillTierIntervals
 >["intervals"][number];
 
-function skillTierIntervals(
-	orderedPoints: Array<Pick<Tables["Skill"], "ordinal" | "matchesCount">>,
-) {
-	let points = orderedPoints.filter(
-		(p) => p.matchesCount >= MATCHES_COUNT_NEEDED_FOR_LEADERBOARD,
-	);
-	const hasLeviathan =
-		points.length >= USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN;
-	if (!hasLeviathan) {
-		// tiers from all entries, whether or not they have enough to be on the leaderboard
-		points = orderedPoints;
-	}
+function isRanked(point: Pick<Tables["Skill"], "matchesCount">) {
+	return point.matchesCount >= MATCHES_COUNT_NEEDED_FOR_LEADERBOARD;
+}
 
+/** Before enough players are ranked, tiers come from those ranked last season so seeded skills map back to their own half tiers (players seeded from older seasons would push the cut-offs down). */
+async function earlySeasonTierShapingPoints<
+	T extends Pick<Tables["Skill"], "userId">,
+>(season: number, points: T[]) {
+	if (season === 0) return points;
+
+	const rankedLastSeasonUserIds = new Set(
+		(await SkillRepository.findOrderedUserOrdinalsBySeason(season - 1))
+			.filter(isRanked)
+			.map((point) => point.userId),
+	);
+	const returningPoints = points.filter((point) =>
+		rankedLastSeasonUserIds.has(point.userId),
+	);
+
+	return returningPoints.length > 0 ? returningPoints : points;
+}
+
+function skillTierIntervals(
+	points: Array<Pick<Tables["Skill"], "ordinal">>,
+	{ hasLeviathan }: { hasLeviathan: boolean },
+) {
 	const totalPlayers = points.length;
 
 	const tiersToUse = hasLeviathan ? TIERS : TIERS_BEFORE_LEVIATHAN;

@@ -1355,6 +1355,12 @@ export function buildCases(fx: Fixtures): {
 		(skillBatch) =>
 			SkillRepository.findOrderedUserOrdinalsBySeason(skillBatch.season),
 	);
+	add(
+		"SkillRepository.findLatestUserSkillsBySeason",
+		fx.skillBatch,
+		(skillBatch) =>
+			SkillRepository.findLatestUserSkillsBySeason(skillBatch.season),
+	);
 	add("SkillRepository.existsBySeason", fx.skillBatch, (skillBatch) =>
 		SkillRepository.existsBySeason(skillBatch.season),
 	);

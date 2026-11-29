@@ -1,6 +1,7 @@
 import { rating } from "openskill";
 import type { Tables } from "~/db/tables";
 import { invariant } from "~/utils/invariant";
+import { NEW_PLAYER_RATING } from "./mmr-constants";
 import { identifierToUserIds, type SkillTeamIdentifier } from "./mmr-utils";
 import * as SkillRepository from "./SkillRepository.server";
 
@@ -9,8 +10,9 @@ type RatingWithMatchesCount = { rating: Rating; matchesCount: number };
 
 /**
  * Loads the season's current ratings of the users and teams in two queries as synchronous lookups
- * so rating math stays pure. Missing skill rows resolve to the default rating; asking for anything
- * outside `userIds`/`identifiers` throws, as a silent default would pass for a real one.
+ * so rating math stays pure. Missing skill rows resolve to the new player rating (users) or the default
+ * rating (teams); asking for anything outside `userIds`/`identifiers` throws, as a silent default
+ * would pass for a real one.
  * `teamPlayerAverage` reads the members' ratings, so those users must be in `userIds`.
  */
 export async function seasonRatings({
@@ -41,7 +43,7 @@ export async function seasonRatings({
 		);
 
 		const skill = userSkills.get(userId);
-		if (!skill) return { rating: rating(), matchesCount: 0 };
+		if (!skill) return { rating: { ...NEW_PLAYER_RATING }, matchesCount: 0 };
 
 		return { rating: rating(skill), matchesCount: skill.matchesCount };
 	};

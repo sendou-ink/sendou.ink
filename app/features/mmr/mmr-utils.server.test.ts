@@ -4,6 +4,7 @@ import * as SkillFactory from "~/db/seed/factories/SkillFactory";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Seasons from "./core/Seasons";
+import { NEW_PLAYER_RATING } from "./mmr-constants";
 import { userIdsToIdentifier } from "./mmr-utils";
 import { seasonRatings } from "./mmr-utils.server";
 
@@ -36,7 +37,7 @@ describe("seasonRatings", () => {
 		});
 	});
 
-	test("a user without a rating this season starts from the default with no matches", async () => {
+	test("a user without a rating this season starts from the new player rating with no matches", async () => {
 		const ratings = await seasonRatings({
 			season: SEASON,
 			userIds: [users.id(1)],
@@ -44,7 +45,7 @@ describe("seasonRatings", () => {
 		});
 
 		expect(ratings.user(users.id(1))).toEqual({
-			rating: rating(),
+			rating: NEW_PLAYER_RATING,
 			matchesCount: 0,
 		});
 	});

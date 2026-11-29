@@ -2,12 +2,17 @@ import {
 	rate as openskillRate,
 	ordinal,
 	type Rating,
-	rating,
 	type Team,
 } from "openskill";
 import { invariant } from "~/utils/invariant";
 import type { TierName } from "./mmr-constants";
-import { LOWEST_TIER, SP_BASE, SP_PER_ORDINAL, TIERS } from "./mmr-constants";
+import {
+	LOWEST_TIER,
+	NEW_PLAYER_RATING,
+	SP_BASE,
+	SP_PER_ORDINAL,
+	TIERS,
+} from "./mmr-constants";
 import type { SkillTierInterval, TieredSkill } from "./tiered.server";
 
 const TAU = 0.3;
@@ -86,8 +91,9 @@ export function identifierToUserIds(identifier: SkillTeamIdentifier) {
 	return identifier.split("-").map(Number);
 }
 
+/** Ordinal of a player without a skill of the season. */
 export function defaultOrdinal() {
-	return ordinal(rating());
+	return ordinal(NEW_PLAYER_RATING);
 }
 
 export function compareTwoTiers(tier1: TierName, tier2: TierName) {

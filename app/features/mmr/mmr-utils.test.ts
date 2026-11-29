@@ -1,6 +1,7 @@
 import { type Rating, rating, ordinal as toOrdinal } from "openskill";
 import { describe, expect, test } from "vitest";
-import { ordinalToSp, rate, tierOfOrdinal } from "./mmr-utils";
+import { NEW_PLAYER_RATING } from "./mmr-constants";
+import { defaultOrdinal, ordinalToSp, rate, tierOfOrdinal } from "./mmr-utils";
 import type { SkillTierInterval } from "./tiered.server";
 
 const INTERVALS: SkillTierInterval[] = [
@@ -19,6 +20,13 @@ describe("tierOfOrdinal", () => {
 		const tier = tierOfOrdinal(INTERVALS, ordinal);
 
 		expect(`${tier.name}${tier.isPlus ? "+" : ""}`).toBe(expected);
+	});
+});
+
+describe("defaultOrdinal", () => {
+	test("is the new player rating's ordinal, below openskill's default", () => {
+		expect(defaultOrdinal()).toBe(toOrdinal(NEW_PLAYER_RATING));
+		expect(defaultOrdinal()).toBeLessThan(toOrdinal(rating()));
 	});
 });
 

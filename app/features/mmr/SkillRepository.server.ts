@@ -69,6 +69,17 @@ export async function findOrderedUserOrdinalsBySeason(season: number) {
 		.execute();
 }
 
+/** Final mu, sigma and sets played of the season's latest skill of every user who has one. Placeholder players are left out. */
+export async function findLatestUserSkillsBySeason(season: number) {
+	return db
+		.selectFrom(latestSkillPerSeason({ season, by: "userId" }).as("latest"))
+		.innerJoin("Skill", "Skill.id", "latest.latestId")
+		.innerJoin("User", "User.id", "latest.userId")
+		.select(["latest.userId", "Skill.mu", "Skill.sigma", "latest.matchesCount"])
+		.where("User.isPlaceholder", "=", 0)
+		.execute();
+}
+
 /** Whether the season has any Skill rows. */
 export async function existsBySeason(season: number) {
 	const row = await db

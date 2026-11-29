@@ -525,7 +525,9 @@ async function buildSqStreak(ctx: FeedContext) {
 		ctx.season !== null ? (await userSkills(ctx.season)).userSkills : {};
 
 	return streaks.map((streak) => {
-		const skill = skills[streak.userId];
+		const skill = skills[streak.userId]?.approximate
+			? undefined
+			: skills[streak.userId];
 
 		return {
 			at: streak.at,
@@ -773,6 +775,7 @@ async function seasonStanding({
 				userIds: [userId],
 			})
 		).get(userId)?.matchesCount ?? 0;
+	if (setCount === 0) return null;
 
 	return {
 		setCount,

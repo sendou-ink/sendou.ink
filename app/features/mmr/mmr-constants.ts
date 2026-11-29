@@ -1,8 +1,11 @@
 /** Multiplier turning an openskill ordinal into SP. */
 export const SP_PER_ORDINAL = 15;
 
-/** SP of an ordinal of 0, i.e. the SP a fresh rating starts at. */
+/** SP of an ordinal of 0. */
 export const SP_BASE = 1000;
+
+/** SendouQ rating of a player without a skill of the season, below openskill's default (mu 25) as brand-new players are overrated there. */
+export const NEW_PLAYER_RATING = { mu: 20, sigma: 25 / 3 } as const;
 
 export const TIERS = [
 	{
