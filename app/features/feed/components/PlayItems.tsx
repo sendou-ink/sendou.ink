@@ -424,7 +424,7 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 							<Image
 								path={sqHeaderGuyImageUrl(data.nth)}
 								alt=""
-								width={96}
+								height={110}
 								containerClassName={partsStyles.noShrink}
 							/>
 						</div>

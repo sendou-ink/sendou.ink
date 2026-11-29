@@ -101,6 +101,11 @@ export const list =
 					starts: new Date("2026-09-01T17:00:00.000Z"),
 					ends: new Date("2026-11-22T22:00:00.000Z"),
 				},
+				{
+					nth: 14,
+					starts: new Date("2026-12-01T17:00:00.000Z"),
+					ends: new Date("2027-02-21T22:00:00.000Z"),
+				},
 			] as const);
 
 /** An item of `Seasons.list`. */

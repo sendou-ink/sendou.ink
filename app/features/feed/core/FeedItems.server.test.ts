@@ -9,7 +9,8 @@ import { cache } from "~/utils/cache.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import * as FeedItems from "./FeedItems.server";
 
-const SEASON = Seasons.list.at(-1)!;
+const LATEST_SEASON = Seasons.list.at(-1)!;
+const CURRENT_OR_PREVIOUS_SEASON = Seasons.currentOrPrevious()!;
 
 const users = UserFactory.pool();
 const viewerId = () => users.id(1);
@@ -59,7 +60,7 @@ describe("FeedItems.buildAll", () => {
 			"shows the streaker's SP and tier only when they are ranked ($why)",
 			async ({ matchesCount, isShown }) => {
 				await SkillFactory.create(
-					{ userId: friendId(), season: SEASON.nth },
+					{ userId: friendId(), season: CURRENT_OR_PREVIOUS_SEASON.nth },
 					{ matchesCount },
 				);
 
@@ -75,7 +76,7 @@ describe("FeedItems.buildAll", () => {
 	describe("SQ_SEASON_ENDING", () => {
 		beforeEach(() => {
 			vi.useFakeTimers({ toFake: ["Date"] });
-			vi.setSystemTime(new Date(SEASON.ends.getTime() - 60 * 60 * 1000));
+			vi.setSystemTime(new Date(LATEST_SEASON.ends.getTime() - 60 * 60 * 1000));
 		});
 
 		test.each([
@@ -85,7 +86,7 @@ describe("FeedItems.buildAll", () => {
 			"shows the season ending card only once the viewer has played a set ($why)",
 			async ({ matchesCount, isShown }) => {
 				await SkillFactory.create(
-					{ userId: viewerId(), season: SEASON.nth },
+					{ userId: viewerId(), season: LATEST_SEASON.nth },
 					{ matchesCount },
 				);
 
