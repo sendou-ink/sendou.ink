@@ -9,16 +9,16 @@
 /* xxx: maybe some sort of grid system in the theming so people can also move elements around */
 .canvas {
 	/* colors */
-	--bc-bg: #090f1e;
-	--bc-surface: #141f40;
-	--bc-surface-high: #243155;
-	--bc-border: #243155;
+	--bc-bg: #05050d;
+	--bc-surface: #141327;
+	--bc-surface-high: #24243a;
+	--bc-border: #24243a;
 	--bc-text: #ffffff;
-	--bc-text-muted: #b4bed8;
-	--bc-accent: #a2cbfc;
-	--bc-accent-text: #090f1e;
-	--bc-alert: #ff1c6c;
-	--bc-team-a: #da5b76;
+	--bc-text-muted: #bbbccc;
+	--bc-accent: #ffabc4;
+	--bc-accent-text: #05050d;
+	--bc-alert: #f54842;
+	--bc-team-a: #dc5e55;
 	--bc-team-b: #6572e4;
 	--bc-team-a-text: #ffffff;
 	--bc-team-b-text: #ffffff;
