@@ -1,0 +1,134 @@
+import { sub } from "date-fns";
+import { beforeEach, describe, expect, test } from "vitest";
+import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
+import * as UserFactory from "~/db/seed/factories/UserFactory";
+import { ADMIN_ID, STAFF_IDS } from "~/features/admin/admin-constants";
+import { withUserId } from "~/utils/Test";
+import * as HelpdeskRepository from "./HelpdeskRepository.server";
+
+const users = UserFactory.pool();
+const authorId = () => users.id(1);
+const otherUserId = () => users.id(2);
+
+beforeEach(async () => {
+	await users.create(2);
+});
+
+describe("HelpdeskRepository.countOpenByAuthorId", () => {
+	test("counts the author's unresolved posts of one helpdesk only", async () => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: otherUserId(),
+		});
+		await HelpdeskPostFactory.createMany(2, { authorId: authorId() });
+		await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ resolved: { outcome: "CANCELED" } },
+		);
+		await HelpdeskPostFactory.create({ authorId: authorId(), tournamentId });
+		await HelpdeskPostFactory.create({ authorId: otherUserId() });
+
+		expect(
+			await HelpdeskRepository.countOpenByAuthorId({
+				authorId: authorId(),
+				tournamentId: null,
+			}),
+		).toBe(2);
+		expect(
+			await HelpdeskRepository.countOpenByAuthorId({
+				authorId: authorId(),
+				tournamentId,
+			}),
+		).toBe(1);
+	});
+});
+
+describe("HelpdeskRepository.findAllByAuthorId", () => {
+	test("lists the author's unresolved posts first, newest first within both", async () => {
+		const daysAgo = (days: number) => sub(new Date(), { days });
+
+		const oldOpen = await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ createdAt: daysAgo(3) },
+		);
+		const newResolved = await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ createdAt: daysAgo(1), resolved: { outcome: "CANCELED" } },
+		);
+		const newOpen = await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ createdAt: daysAgo(2) },
+		);
+		const oldResolved = await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ createdAt: daysAgo(4), resolved: { outcome: "CANCELED" } },
+		);
+		await HelpdeskPostFactory.create({ authorId: otherUserId() });
+
+		const posts = await HelpdeskRepository.findAllByAuthorId(authorId());
+
+		expect(posts.map((post) => post.id)).toEqual([
+			newOpen.id,
+			oldOpen.id,
+			newResolved.id,
+			oldResolved.id,
+		]);
+	});
+});
+
+describe("HelpdeskRepository.findById", () => {
+	test("lets the author and the site staff view a site post and only the author cancel it", async () => {
+		const { id } = await HelpdeskPostFactory.create({ authorId: authorId() });
+
+		const post = await HelpdeskRepository.findById(id);
+
+		expect(post?.permissions.VIEW).toEqual([
+			authorId(),
+			ADMIN_ID,
+			...STAFF_IDS,
+		]);
+		expect(post?.permissions.CANCEL).toEqual([authorId()]);
+	});
+
+	test("nobody can cancel a resolved post", async () => {
+		const { id } = await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ resolved: { outcome: "RESOLVED", resolvedByUserId: otherUserId() } },
+		);
+
+		const post = await HelpdeskRepository.findById(id);
+
+		expect(post?.permissions.CANCEL).toEqual([]);
+	});
+
+	test("returns nothing for a post that doesn't exist", async () => {
+		expect(await HelpdeskRepository.findById(9999)).toBeUndefined();
+	});
+});
+
+describe("HelpdeskRepository.resolve", () => {
+	test("records the outcome and who resolved it", async () => {
+		const { id } = await HelpdeskPostFactory.create({ authorId: authorId() });
+
+		await withUserId(authorId(), () =>
+			HelpdeskRepository.resolve({ id, outcome: "CANCELED" }),
+		);
+
+		const post = await HelpdeskRepository.findById(id);
+		expect(post?.outcome).toBe("CANCELED");
+		expect(post?.resolvedAt).not.toBeNull();
+	});
+
+	test("leaves an already resolved post as it was", async () => {
+		const { id } = await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ resolved: { outcome: "DECLINED", resolvedByUserId: otherUserId() } },
+		);
+
+		await withUserId(authorId(), () =>
+			HelpdeskRepository.resolve({ id, outcome: "CANCELED" }),
+		);
+
+		expect((await HelpdeskRepository.findById(id))?.outcome).toBe("DECLINED");
+	});
+});

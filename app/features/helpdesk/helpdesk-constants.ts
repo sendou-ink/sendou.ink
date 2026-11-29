@@ -1,0 +1,40 @@
+export const HELPDESK_POST = {
+	MAX_OPEN_POSTS_PER_SCOPE: 3,
+	MESSAGE_MAX_LENGTH: 2000,
+	URL_MAX_LENGTH: 500,
+};
+
+/** Categories of the site helpdesk, in the order they are offered in the category picker. */
+export const SITE_HELPDESK_CATEGORIES = [
+	"REQUEST_ROLE",
+	"CHANGE_FRIEND_CODE",
+	"LINK_X_RANK",
+	"MERGE_ACCOUNTS",
+	"BUG_REPORT",
+	"QUESTION",
+	"FEEDBACK",
+	"OTHER",
+] as const;
+
+export type HelpdeskCategory = (typeof SITE_HELPDESK_CATEGORIES)[number];
+
+/** How a resolved post ended. */
+const HELPDESK_OUTCOMES = [
+	"RESOLVED",
+	"DECLINED",
+	"CANCELED",
+	"AUTO_GRANTED",
+] as const;
+
+export type HelpdeskOutcome = (typeof HELPDESK_OUTCOMES)[number];
+
+export type HelpdeskPostStatus = "OPEN" | "ASSIGNED" | "RESOLVED";
+
+/** Values of a post's category specific fields, keyed by field name. */
+export type HelpdeskPostFields = Record<string, string | number | null>;
+
+/** What a helpdesk asks its users to read before they open a request, `from` naming who wrote it. */
+export interface ReadBeforeAskingNote {
+	from: string;
+	text: string;
+}

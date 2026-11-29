@@ -1,0 +1,47 @@
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--s-3);
+	width: 100%;
+	padding: var(--s-3);
+	border: var(--border-style);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-high);
+	color: var(--color-text);
+	text-decoration: none;
+
+	&:hover {
+		background-color: var(--color-bg-higher);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+	}
+}
+
+.texts {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--s-0-5);
+	min-width: 0;
+}
+
+.title {
+	font-weight: var(--weight-semi);
+}
+
+.subtitle {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	overflow-wrap: anywhere;
+}
+
+.chevron {
+	flex-shrink: 0;
+	color: var(--color-text-high);
+}

@@ -44,6 +44,11 @@ import type {
 	FeedItemType,
 } from "~/features/feed/feed-constants";
 import type { FeedEventData, FeedEventType } from "~/features/feed/feed-types";
+import type {
+	HelpdeskCategory,
+	HelpdeskOutcome,
+	HelpdeskPostFields,
+} from "~/features/helpdesk/helpdesk-constants";
 import type { LFGType } from "~/features/lfg/lfg-constants";
 import type {
 	StreamAccount,
@@ -601,6 +606,33 @@ interface LogInLink {
 	code: string;
 	expiresAt: number;
 	userId: number;
+}
+
+/**
+ * A request for help, filed on the site helpdesk (handled by site staff) or a tournament's helpdesk (handled by its organizers).
+ * Its status is derived: resolved when `resolvedAt` is set, else assigned when `assignedUserId` is set, else open.
+ */
+interface HelpdeskPost {
+	id: GeneratedAlways<number>;
+	authorId: number;
+	/** `null` for a post on the site helpdesk. */
+	tournamentId: number | null;
+	/** The requester's team when the post is about it. */
+	tournamentTeamId: number | null;
+	category: HelpdeskCategory;
+	/** The category's own fields, see the category registry (`helpdesk/core/HelpdeskCategory.ts`). */
+	fields: JSONColumnType<HelpdeskPostFields>;
+	message: string | null;
+	/** Handler who has the post, `null` while it is waiting for one. */
+	assignedUserId: number | null;
+	resolvedAt: number | null;
+	/** Who resolved it: a handler, or the requester for a canceled post. */
+	resolvedByUserId: number | null;
+	/** How it ended, set together with `resolvedAt`. */
+	outcome: HelpdeskOutcome | null;
+	/** Handed over to the admin by a staff member. */
+	isEscalated: Generated<DBBoolean>;
+	createdAt: Generated<number>;
 }
 
 interface LFGPost {
@@ -1966,6 +1998,7 @@ export interface DB {
 	MapNote: MapNote;
 	MapNoteTab: MapNoteTab;
 	LogInLink: LogInLink;
+	HelpdeskPost: HelpdeskPost;
 	LFGPost: LFGPost;
 	MapPoolMap: MapPoolMap;
 	MapResult: MapResult;
