@@ -21,6 +21,7 @@ import {
 	useIsAttending,
 	useServerRevalidationEvents,
 } from "./chat-hooks";
+import { pendingAuthor } from "./chat-pending-message";
 import { chatSearchParams } from "./chat-search-params";
 import type {
 	ChatRoomListItem,
@@ -175,6 +176,10 @@ function ChatProviderInner({
 		.filter((room) => room.autoOpen)
 		.map((room) => room.room.id)
 		.join(",");
+	const embeddedRoomIdsKey = routeRooms
+		.filter((room) => room.embedded)
+		.map((room) => room.room.id)
+		.join(",");
 	// null until the route sync has settled it
 	const [chatOpenState, setChatOpenState] = React.useState<boolean | null>(
 		null,
@@ -192,17 +197,23 @@ function ChatProviderInner({
 		chatOpenState ??
 		(autoOpenRoomIdsKey.length > 0 && layoutSize === "desktop");
 
-	// messages arriving to a room on screen are read immediately instead of
-	// counting unread, but only while the user pays attention to the tab (it is
-	// visible, focused and not idle). This also reads the rooms as they open or
-	// as the user comes back, minus the ones a view mounting in the same commit
-	// has hidden (a background tab)
+	// messages arriving to a room on screen (open in the chat or embedded in the
+	// page) are read immediately instead of counting unread, but only while the
+	// user pays attention to the tab (it is visible, focused and not idle). This
+	// also reads the rooms as they open or as the user comes back, minus the ones
+	// a view mounting in the same commit has hidden (a background tab)
 	const attending = useIsAttending();
 	React.useEffect(() => {
-		chatClient.setViewedRoomIds(
-			chatOpenState && attending ? activeRoomIds : [],
-		);
-	}, [chatOpenState, attending, activeRoomIds]);
+		if (!attending) {
+			chatClient.setViewedRoomIds([]);
+			return;
+		}
+
+		chatClient.setViewedRoomIds([
+			...(chatOpenState ? activeRoomIds : []),
+			...roomIdsFromKey(embeddedRoomIdsKey),
+		]);
+	}, [chatOpenState, attending, activeRoomIds, embeddedRoomIdsKey]);
 
 	const rooms = snapshot.rooms;
 
@@ -268,17 +279,7 @@ function ChatProviderInner({
 		roomId: number,
 		message: { publicId: string; contents: string },
 	) => {
-		chatClient.send(roomId, {
-			...message,
-			author: {
-				id: user.id,
-				username: user.username,
-				customUrl: user.customUrl ?? null,
-				avatar: user.avatar ?? null,
-				pronouns: null,
-				chatNameHue: null,
-			},
-		});
+		chatClient.send(roomId, { ...message, author: pendingAuthor(user) });
 	};
 
 	const contextValue: ChatContextValue = {
@@ -466,9 +467,14 @@ function useChatRouteSync({
 		previousPathnameRef.current = pathname;
 		if (!pathnameChanged) return;
 
+		// a room the page embeds is already on screen
 		const matchedRoom = rooms.find(
 			(room) =>
-				room.url === pathname && room.participantUserIds.includes(userId),
+				room.url === pathname &&
+				room.participantUserIds.includes(userId) &&
+				!routeRoomsRef.current.some(
+					(entry) => entry.embedded && entry.room.id === room.id,
+				),
 		);
 		if (!matchedRoom) return;
 

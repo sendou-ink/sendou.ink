@@ -3,10 +3,13 @@ import { useLoaderData, useLocation, useNavigate } from "react-router";
 import { BackLink } from "~/components/BackLink";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
+import {
+	pendingAuthor,
+	pendingMessage,
+} from "~/features/chat/chat-pending-message";
 import type { ClientChatMessage } from "~/features/chat/chat-types";
 import { Chat } from "~/features/chat/components/Chat";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
-import { databaseTimestampNow } from "~/utils/dates";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { action } from "../actions/feed.$id.server";
 import { FeedItemCard } from "../components/FeedItemCard";
@@ -53,23 +56,7 @@ export default function FeedItemPage() {
 
 		setSent((previous) => [
 			...previous,
-			{
-				...comment,
-				id: 0,
-				roomId: 0,
-				authorUserId: user.id,
-				type: null,
-				createdAt: databaseTimestampNow(),
-				author: {
-					id: user.id,
-					username: user.username,
-					customUrl: user.customUrl ?? null,
-					avatar: user.avatar ?? null,
-					pronouns: null,
-					chatNameHue: null,
-				},
-				pending: true,
-			},
+			pendingMessage({ ...comment, roomId: 0, author: pendingAuthor(user) }),
 		]);
 		submit("COMMENT", comment);
 	};

@@ -1,5 +1,6 @@
 import { addHours, subHours } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
+import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
@@ -624,6 +625,95 @@ describe("ChatRoomResolver.resolve permissions", () => {
 		expect(hasPermission(room, "VIEW", { id: authorId })).toBe(true);
 		expect(hasPermission(room, "VIEW", { id: adminId() })).toBe(true);
 	});
+});
+
+describe("ChatRoomResolver helpdesk rooms", () => {
+	const requesterId = () => users.id(2);
+
+	const setupPost = async (options?: { resolvedHoursAgo?: number }) => {
+		const post = await HelpdeskPostFactory.create(
+			{ authorId: requesterId() },
+			{
+				notes: true,
+				resolved:
+					options?.resolvedHoursAgo !== undefined
+						? {
+								outcome: "RESOLVED",
+								resolvedByUserId: adminId(),
+								at: subHours(new Date(), options.resolvedHoursAgo),
+							}
+						: undefined,
+			},
+		);
+		invariant(post.internalChatRoomId, "notes room not created");
+
+		return { ...post, notesRoomId: post.internalChatRoomId };
+	};
+
+	test("the requester takes part in the thread, staff observe it and may post", async () => {
+		const post = await setupPost();
+
+		const room = await ChatRoomResolver.resolve(post.chatRoomId);
+		invariant(room, "thread not resolved");
+
+		expect(room.type).toBe("HELPDESK_POST");
+		expect(room.participantUserIds).toEqual([requesterId()]);
+		expect(room.labelByUserId[adminId()]).toBe("Staff");
+		expect(hasPermission(room, "POST", { id: requesterId() })).toBe(true);
+		expect(hasPermission(room, "POST", { id: adminId() })).toBe(true);
+		expect(hasPermission(room, "VIEW", { id: outsiderId() })).toBe(false);
+	});
+
+	test("the requester can't read the notes room, staff can and may post", async () => {
+		const post = await setupPost();
+
+		const room = await ChatRoomResolver.resolve(post.notesRoomId);
+		invariant(room, "notes room not resolved");
+
+		expect(room.type).toBe("HELPDESK_NOTES");
+		expect(hasPermission(room, "VIEW", { id: requesterId() })).toBe(false);
+		expect(hasPermission(room, "VIEW", { id: adminId() })).toBe(true);
+		expect(hasPermission(room, "POST", { id: adminId() })).toBe(true);
+	});
+
+	test("a resolved post's rooms stay readable but take no messages", async () => {
+		const post = await setupPost({ resolvedHoursAgo: 1 });
+
+		const thread = await ChatRoomResolver.resolve(post.chatRoomId);
+		const notes = await ChatRoomResolver.resolve(post.notesRoomId);
+		invariant(thread && notes, "rooms not resolved");
+
+		expect(thread.inactive).toBe(true);
+		expect(hasPermission(thread, "VIEW", { id: requesterId() })).toBe(true);
+		expect(thread.permissions.POST).toEqual([]);
+		expect(notes.permissions.POST).toEqual([]);
+	});
+
+	test("are never closed for being expired", async () => {
+		const post = await setupPost();
+
+		await ChatRepository.closeExpiredRooms(addHours(new Date(), 100_000));
+
+		const thread = await ChatRoomResolver.resolve(post.chatRoomId);
+		expect(thread?.closedAt).toBeNull();
+	});
+
+	test.each([
+		{ why: "open", resolvedHoursAgo: undefined, listed: true },
+		{ why: "resolved within 48 hours", resolvedHoursAgo: 47, listed: true },
+		{ why: "resolved over 48 hours ago", resolvedHoursAgo: 49, listed: false },
+	])(
+		"lists the thread to its requester when $why",
+		async ({ resolvedHoursAgo, listed }) => {
+			const post = await setupPost({ resolvedHoursAgo });
+
+			const rooms = await ChatRoomResolver.findAllByUserId(requesterId());
+
+			expect(rooms.map((room) => room.roomId)).toEqual(
+				listed ? [post.chatRoomId] : [],
+			);
+		},
+	);
 });
 
 describe("ChatRoomResolver.permissionsOf", () => {

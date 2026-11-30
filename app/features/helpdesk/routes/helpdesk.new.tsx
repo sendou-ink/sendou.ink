@@ -1,7 +1,7 @@
-import { ChevronLeft } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { type MetaFunction, useLoaderData, useNavigate } from "react-router";
+import { BackLink } from "~/components/BackLink";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { FormMessage } from "~/components/FormMessage";
@@ -56,9 +56,21 @@ export default function HelpdeskNewPage() {
 	const data = useLoaderData<typeof loader>();
 	const [{ step, category }] = useSearchParamsTyped(helpdeskNewSearchParams);
 
+	const backTo =
+		data.blockReason !== null
+			? HELPDESK_PAGE
+			: category !== null || step === "REPORT_USER"
+				? helpdeskNewPage({ step: "CATEGORY" })
+				: step === "CATEGORY" && data.note
+					? helpdeskNewPage()
+					: HELPDESK_PAGE;
+
 	return (
 		<Main halfWidth className="stack lg">
-			<PageHeader title={t("helpdesk:title")} />
+			<PageHeader
+				title={t("helpdesk:title")}
+				back={<BackLink to={backTo} data-testid="helpdesk-back-link" />}
+			/>
 			{data.blockReason ? (
 				<Blocked reason={data.blockReason} />
 			) : category ? (
@@ -68,7 +80,7 @@ export default function HelpdeskNewPage() {
 			) : step === "READ" && data.note ? (
 				<ReadBeforeAsking note={data.note} />
 			) : (
-				<CategoryPicker hasNote={data.note !== null} />
+				<CategoryPicker />
 			)}
 		</Main>
 	);
@@ -124,7 +136,7 @@ function ReadBeforeAsking({ note }: { note: ReadBeforeAskingNote }) {
 	);
 }
 
-function CategoryPicker({ hasNote }: { hasNote: boolean }) {
+function CategoryPicker() {
 	const { t } = useTranslation(["helpdesk"]);
 
 	const entries: HelpdeskPickerEntry[] = [
@@ -133,12 +145,10 @@ function CategoryPicker({ hasNote }: { hasNote: boolean }) {
 		...SITE_HELPDESK_CATEGORIES.slice(1),
 	];
 
+	// XXX: tell users somewhere that supporters' requests automatically get priority (here, the "Request sent" view and/or the support page's priority support perk)
 	return (
 		<section className="stack md">
-			<StepHeading
-				title={t("helpdesk:categoryPicker.title")}
-				backTo={hasNote ? helpdeskNewPage() : undefined}
-			/>
+			<StepHeading title={t("helpdesk:categoryPicker.title")} />
 			<ul className={styles.categories}>
 				{entries.map((entry) => (
 					<li key={entry}>
@@ -178,7 +188,6 @@ function ReportUserStep() {
 			<StepHeading
 				title={t("helpdesk:categories.REPORT_USER.name")}
 				icon={<HelpdeskCategoryIcon category="REPORT_USER" />}
-				backTo={helpdeskNewPage({ step: "CATEGORY" })}
 			/>
 			<UserSearch
 				key={searchKey}
@@ -212,7 +221,6 @@ function CategoryForm({ category }: { category: HelpdeskCategoryName }) {
 			<StepHeading
 				title={t(`helpdesk:categories.${category}.name`)}
 				icon={<HelpdeskCategoryIcon category={category} />}
-				backTo={helpdeskNewPage({ step: "CATEGORY" })}
 			/>
 			{category === "LINK_X_RANK" ? <XRankHowTo /> : null}
 			<SendouForm
@@ -250,27 +258,13 @@ function StepHeading({
 	title,
 	subtitle,
 	icon,
-	backTo,
 }: {
 	title: string;
 	subtitle?: string;
 	icon?: React.ReactNode;
-	backTo?: string;
 }) {
-	const { t } = useTranslation(["common"]);
-
 	return (
 		<div className={styles.stepHeading}>
-			{backTo ? (
-				<LinkButton
-					to={backTo}
-					variant="minimal"
-					size="small"
-					shape="square"
-					icon={<ChevronLeft />}
-					aria-label={t("common:actions.back")}
-				/>
-			) : null}
 			{icon}
 			<div>
 				<h2 className={styles.stepTitle}>{title}</h2>

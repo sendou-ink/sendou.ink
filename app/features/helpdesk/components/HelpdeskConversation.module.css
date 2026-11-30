@@ -1,0 +1,41 @@
+.conversation {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+}
+
+.title {
+	font-size: var(--font-md);
+	font-weight: var(--weight-bold);
+}
+
+.panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	padding-block-start: var(--s-2);
+}
+
+.notesHint {
+	margin: 0;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+}
+
+.chat {
+	padding-block-end: var(--s-1);
+	border: var(--border-style);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-high);
+}
+
+.log {
+	height: auto;
+	max-height: min(60dvh, 520px);
+	padding: var(--s-3) var(--s-2) var(--s-2);
+}
+
+.logEmpty {
+	height: 0;
+	padding: 0;
+}

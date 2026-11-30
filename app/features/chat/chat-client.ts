@@ -1,6 +1,5 @@
 import * as R from "remeda";
 import type { ServerEvent } from "~/features/events/events-types";
-import { databaseTimestampNow } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import {
 	CHAT_ROOMS_DATA_ROUTE,
@@ -11,6 +10,7 @@ import {
 } from "~/utils/urls";
 import { eventsClient } from "../events/events-client";
 import { CHAT_MENTION_SOUND } from "./chat-constants";
+import { pendingMessage } from "./chat-pending-message";
 import type {
 	ChatMessageAuthor,
 	ChatMessageWithAuthor,
@@ -637,17 +637,7 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 			const existing = messagesByRoomId.get(roomId) ?? [];
 			setMessages(roomId, [
 				...existing,
-				{
-					id: 0,
-					roomId,
-					authorUserId: author.id,
-					type: null,
-					contents,
-					publicId,
-					createdAt: databaseTimestampNow(),
-					author,
-					pending: true,
-				},
+				pendingMessage({ roomId, publicId, contents, author }),
 			]);
 			notify();
 
