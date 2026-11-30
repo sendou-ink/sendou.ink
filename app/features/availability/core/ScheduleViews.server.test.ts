@@ -342,9 +342,6 @@ describe("ScheduleViews.friendWeeks", () => {
 });
 
 describe("ScheduleViews.registrationAvailability", () => {
-	const weekStartsAtIn = (weeksFromNow: number) =>
-		Availability.weekStartsAt(addWeeks(new Date(), weeksFromNow), TIMEZONE);
-
 	const tournamentStartingAt = (startsAt: number) => ({
 		id: 1,
 		name: "In The Zone",
@@ -438,6 +435,26 @@ describe("ScheduleViews.registrationAvailability", () => {
 		const result = await availabilityFor(startsAt);
 
 		expect(result.entries?.[0].notes).toEqual(["Have to leave by 21"]);
+	});
+
+	describe("with Sunday night painted on this week's Sunday track until Monday 06:00", () => {
+		beforeEach(async () => {
+			await createSundayNightIntoMondayWeeks(playerId());
+		});
+
+		test.each([
+			{ why: "starting Monday 00:30", hoursIntoMonday: 0.5 },
+			{ why: "starting Monday 02:00", hoursIntoMonday: 2 },
+		])(
+			"counts the player available for a tournament $why",
+			async ({ hoursIntoMonday }) => {
+				const result = await availabilityFor(
+					weekStartsAtIn(1) + hoursIntoMonday * HOUR,
+				);
+
+				expect(result.entries?.[0].availability.status).toBe("available");
+			},
+		);
 	});
 });
 
@@ -658,12 +675,63 @@ describe("ScheduleViews.windowSchedules", () => {
 		expect(schedules.members[0].reported).toBe(false);
 	});
 
+	test("includes the previous week's Sunday night running past Monday 01:00", async () => {
+		await createSundayNightIntoMondayWeeks(memberId());
+		const mondayWindow = {
+			id: 1,
+			startsAt: weekStartsAtIn(1) + 2 * HOUR,
+			endsAt: weekStartsAtIn(1) + 3.5 * HOUR,
+		};
+
+		const [schedules] = await schedulesOf([mondayWindow]);
+
+		expect(schedules.members[0].ranges).toEqual([
+			{ startsAt: mondayWindow.startsAt, endsAt: mondayWindow.endsAt },
+		]);
+	});
+
 	test("leaves out a window past the reportable horizon", async () => {
 		const beyond = 24 * 7 * (AVAILABILITY.WEEK_HORIZON + 1);
 
 		expect(await schedulesOf([window(1, beyond, beyond + 2)])).toEqual([]);
 	});
 });
+
+function weekStartsAtIn(weeksFromNow: number) {
+	return Availability.weekStartsAt(
+		addWeeks(new Date(), weeksFromNow),
+		TIMEZONE,
+	);
+}
+
+/** This week's Sunday 22:00 → Monday 06:00 painted on Sunday's track, and a Tuesday evening next week. */
+async function createSundayNightIntoMondayWeeks(userId: number) {
+	const thisWeek = weekStartsAtIn(0);
+	const nextWeek = weekStartsAtIn(1);
+
+	await AvailabilityWeekFactory.create({
+		userId,
+		weekStartsAt: thisWeek,
+		timezone: TIMEZONE,
+		slots: [
+			{
+				startsAt: thisWeek + 6 * DAY + 22 * HOUR,
+				endsAt: nextWeek + 6 * HOUR,
+			},
+		],
+	});
+	await AvailabilityWeekFactory.create({
+		userId,
+		weekStartsAt: nextWeek,
+		timezone: TIMEZONE,
+		slots: [
+			{
+				startsAt: nextWeek + DAY + 18 * HOUR,
+				endsAt: nextWeek + DAY + 22 * HOUR,
+			},
+		],
+	});
+}
 
 function daysOfWeekStarting(weekStartsAt: number, timezone: string) {
 	return R.range(0, 7).map((dayIndex) => ({

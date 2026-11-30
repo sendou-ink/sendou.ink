@@ -15,8 +15,12 @@ import { AVAILABILITY } from "./availability-constants";
 import type { TimeRange } from "./availability-types";
 import * as ScheduleVisibility from "./core/ScheduleVisibility";
 
-/** Longest week (DST included). Weeks are indexed by start, so overlapping a window means looking this far back. */
-const WEEK_MAX_SECONDS = 169 * 60 * 60;
+/**
+ * How far past its start a week's slots can reach: the longest week (DST included) plus a day, as a
+ * range of the week's last day may run up to a day past its start. Weeks are indexed by start, so
+ * overlapping a window means looking this far back.
+ */
+const WEEK_SLOTS_MAX_REACH_SECONDS = (169 + 24) * 60 * 60;
 
 /**
  * Of `userIds`, those whose schedule the viewer may see, in the order given. Without the
@@ -90,9 +94,10 @@ export async function findScheduleVisibleUserIds({
 }
 
 /**
- * Reported weeks of the given users overlapping the window, with slots and day notes. A week
- * without slots means "unavailable all week"; no week at all means nothing was reported. Callers
- * pass only ids {@link findScheduleVisibleUserIds} handed back.
+ * Reported weeks of the given users whose slots may overlap the window (a week's last day can run
+ * into the next week), with slots and day notes. A week without slots means "unavailable all
+ * week"; no week at all means nothing was reported. Callers pass only ids
+ * {@link findScheduleVisibleUserIds} handed back.
  */
 export function findAllWeeksByUserIds({
 	userIds,
@@ -138,7 +143,11 @@ export function findAllWeeksByUserIds({
 		])
 		.where("AvailabilityWeek.userId", "in", userIds)
 		.where("AvailabilityWeek.weekStartsAt", "<", endsAt)
-		.where("AvailabilityWeek.weekStartsAt", ">", startsAt - WEEK_MAX_SECONDS)
+		.where(
+			"AvailabilityWeek.weekStartsAt",
+			">",
+			startsAt - WEEK_SLOTS_MAX_REACH_SECONDS,
+		)
 		.execute();
 }
 
