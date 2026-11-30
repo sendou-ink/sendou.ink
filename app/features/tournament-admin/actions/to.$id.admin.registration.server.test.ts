@@ -1,4 +1,5 @@
 import { addDays } from "date-fns";
+import sharp from "sharp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as CalendarEventVenueFactory from "~/db/seed/factories/CalendarEventVenueFactory";
 import * as SavedCalendarEventFactory from "~/db/seed/factories/SavedCalendarEventFactory";
@@ -22,6 +23,13 @@ vi.mock("~/features/chat/ChatSystemMessage.server", async (importOriginal) => ({
 	...(await importOriginal()),
 	send: vi.fn(),
 	notifyRoomsChanged: vi.fn(),
+}));
+
+vi.mock("~/features/img-upload/s3.server", () => ({
+	uploadStreamToS3: vi.fn(
+		async (_data: unknown, filename: string) =>
+			`https://storage.example.com/${filename}`,
+	),
 }));
 
 const registrationAction = wrappedAction<typeof adminRegistrationFormSchema>({
@@ -428,4 +436,48 @@ describe("Admin registration action", () => {
 			}),
 		).toBe(false);
 	});
+
+	test("shows a pickup team logo the organizer uploads", async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+		});
+		const team = await TournamentTeamFactory.create({
+			tournamentId: tournament.id,
+			memberUserIds: [teamOwnerId(), teamMemberId()],
+			team: { name: "Pickup Squad", prefersNotToHost: 0, teamId: null },
+		});
+
+		const response = await registrationAction(
+			{
+				_action: "UPSERT_REGISTRATION",
+				tournamentTeamId: team.id,
+				linkedTeam: false,
+				pickUpName: "Pickup Squad",
+				logo: { type: "NEW", dataUrl: await pngDataUrl() },
+				teamId: null,
+				ownerId: String(teamOwnerId()),
+				members: [teamOwnerId(), teamMemberId()].map(userMember),
+				mapPool: [],
+			} as any,
+			{ user: organizerId(), params: { id: String(tournament.id) } },
+		);
+		expect(response.headers.get("Location")).not.toContain("__error");
+
+		const saved = (
+			await TournamentRepository.findTeamsFullByTournamentId(tournament.id)
+		).find((candidate) => candidate.id === team.id);
+		expect(saved?.avatarImgId).toEqual(expect.any(Number));
+		expect(saved?.pickupAvatarUrl).toEqual(expect.any(String));
+	});
 });
+
+async function pngDataUrl() {
+	const png = await sharp({
+		create: { width: 8, height: 8, channels: 3, background: "#ff0000" },
+	})
+		.png()
+		.toBuffer();
+
+	return `data:image/png;base64,${png.toString("base64")}`;
+}
