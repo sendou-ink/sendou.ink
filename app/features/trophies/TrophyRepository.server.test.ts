@@ -6,6 +6,8 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
 import { db } from "~/db/sql";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
+import type { StoredWidget } from "~/features/user-page/core/widgets/types";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
@@ -545,6 +547,126 @@ describe("backfill", () => {
 	});
 });
 
+const WEAPON_POOL_WIDGET: StoredWidget = {
+	id: "weapon-pool",
+	settings: { weaponPool: [] },
+};
+const BADGES_WIDGET: StoredWidget = {
+	id: "badges-owned",
+	settings: { favoriteBadgeIds: [] },
+};
+const BIO_WIDGET: StoredWidget = { id: "bio", settings: { bio: null } };
+const LAYOUT_WITH_BADGES = [
+	WEAPON_POOL_WIDGET,
+	BADGES_WIDGET,
+	BIO_WIDGET,
+	{ id: "teams" },
+] satisfies StoredWidget[];
+const FULL_LAYOUT = [
+	WEAPON_POOL_WIDGET,
+	BADGES_WIDGET,
+	BIO_WIDGET,
+	{ id: "builds" },
+	{ id: "teams" },
+] satisfies StoredWidget[];
+
+const storedWidgetIds = async (userId: number) =>
+	(await UserRepository.findStoredWidgetsByUserId(userId)).map(
+		(widget) => widget.id,
+	);
+
+const hasStoredWidgets = async (userId: number) =>
+	Boolean(
+		await db
+			.selectFrom("UserWidget")
+			.select("userId")
+			.where("userId", "=", userId)
+			.executeTakeFirst(),
+	);
+
+describe("trophy widget of a first tournament trophy", () => {
+	const users = UserFactory.pool();
+	const winnerId = () => users.id(1);
+
+	beforeEach(async () => {
+		await users.create(8);
+	});
+
+	const awardTrophy = async () => {
+		const trophy = await TrophyFactory.create();
+		const tournament = await TournamentFactory.createPlayed(
+			{ authorId: users.id(8) },
+			{
+				teamRosters: [users.ids(4), users.ids(8).slice(4)],
+				playedOut: "all",
+			},
+		);
+
+		await TrophyRepository.backfill({
+			trophyId: trophy.id,
+			awards: [
+				{
+					tournamentId: tournament.id,
+					tournamentTeamId: tournament.teams[0].id,
+					userIds: [winnerId()],
+				},
+			],
+		});
+	};
+
+	test("adds the trophy widget right above the badge widget", async () => {
+		await UserFactory.grant(winnerId(), { widgets: LAYOUT_WITH_BADGES });
+
+		await awardTrophy();
+
+		expect(await storedWidgetIds(winnerId())).toEqual([
+			"weapon-pool",
+			"trophies-owned",
+			"badges-owned",
+			"bio",
+			"teams",
+		]);
+	});
+
+	test("a later trophy does not bring back a trophy widget the user removed", async () => {
+		await awardTrophy();
+		await UserFactory.grant(winnerId(), { widgets: LAYOUT_WITH_BADGES });
+
+		await awardTrophy();
+
+		expect(await storedWidgetIds(winnerId())).toEqual(
+			LAYOUT_WITH_BADGES.map((widget) => widget.id),
+		);
+	});
+
+	test("adds nothing when the main slot is full", async () => {
+		await UserFactory.grant(winnerId(), { widgets: FULL_LAYOUT });
+
+		await awardTrophy();
+
+		expect(await storedWidgetIds(winnerId())).toEqual(
+			FULL_LAYOUT.map((widget) => widget.id),
+		);
+	});
+
+	test("adds it to a supporter's layout that would be full for others", async () => {
+		await UserFactory.grant(winnerId(), {
+			widgets: FULL_LAYOUT,
+			patronTier: SUPPORTER_MIN_PATRON_TIER,
+		});
+
+		await awardTrophy();
+
+		expect(await storedWidgetIds(winnerId())).toContain("trophies-owned");
+	});
+
+	test("leaves a user on the default layout without saved widgets", async () => {
+		await awardTrophy();
+
+		expect(await hasStoredWidgets(winnerId())).toBe(false);
+	});
+});
+
 describe("X Power trophies", () => {
 	const SPLATTERSHOT = 40;
 	const SPLASH_O_MATIC = 20;
@@ -795,6 +917,48 @@ describe("X Power trophies", () => {
 				{ weaponSplId: SPLATTERSHOT, ownerCount: 2 },
 				{ weaponSplId: SPLASH_O_MATIC, ownerCount: 1 },
 			]);
+		});
+	});
+
+	describe("trophy widget of a first X Power trophy", () => {
+		test("adds the trophy widget right above the badge widget", async () => {
+			await UserFactory.grant(playerId(), { widgets: LAYOUT_WITH_BADGES });
+			await place({
+				userId: playerId(),
+				weaponSplId: SPLATTERSHOT,
+				power: 3100,
+			});
+
+			await TrophyRepository.syncSpecialTrophies();
+
+			expect(await storedWidgetIds(playerId())).toEqual([
+				"weapon-pool",
+				"trophies-owned",
+				"badges-owned",
+				"bio",
+				"teams",
+			]);
+		});
+
+		test("moving up a milestone does not bring back a trophy widget the user removed", async () => {
+			await place({
+				userId: playerId(),
+				weaponSplId: SPLATTERSHOT,
+				power: 3100,
+			});
+			await TrophyRepository.syncSpecialTrophies();
+			await UserFactory.grant(playerId(), { widgets: LAYOUT_WITH_BADGES });
+
+			await place({
+				userId: playerId(),
+				weaponSplId: SPLATTERSHOT,
+				power: 3300,
+			});
+			await TrophyRepository.syncSpecialTrophies();
+
+			expect(await storedWidgetIds(playerId())).toEqual(
+				LAYOUT_WITH_BADGES.map((widget) => widget.id),
+			);
 		});
 	});
 });

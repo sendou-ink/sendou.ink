@@ -1,3 +1,4 @@
+import * as R from "remeda";
 import type * as v from "valibot";
 import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { USER } from "~/features/user-page/user-page-constants";
@@ -338,6 +339,35 @@ export function widgetsAvailableTo(
 	}
 
 	return result;
+}
+
+/**
+ * A saved layout with the trophy widget added for a new trophy winner: right above the badge widget,
+ * else after the last main slot widget. `null` when it's already there or the main slot is full.
+ * Mirrors the placement of the `20261129204500-trophy-profile-widget` migration.
+ */
+export function withTrophyWidget(
+	widgets: StoredWidget[],
+	isSupporter: boolean,
+): StoredWidget[] | null {
+	if (widgets.some((widget) => widget.id === "trophies-owned")) return null;
+
+	const mainIndexes = widgets.flatMap((widget, index) =>
+		findWidgetById(widget.id)?.slot === "main" ? [index] : [],
+	);
+	if (mainIndexes.length >= maxWidgetsPerSlot(isSupporter).main) return null;
+
+	const badgesIndex = widgets.findIndex(
+		(widget) => widget.id === "badges-owned",
+	);
+	const insertAt =
+		badgesIndex !== -1 ? badgesIndex : (R.last(mainIndexes) ?? -1) + 1;
+
+	return [
+		...widgets.slice(0, insertAt),
+		defaultStoredWidget("trophies-owned"),
+		...widgets.slice(insertAt),
+	];
 }
 
 function defineWidget<

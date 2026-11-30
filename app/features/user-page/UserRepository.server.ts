@@ -1,4 +1,4 @@
-import type { ExpressionBuilder, NotNull } from "kysely";
+import type { ExpressionBuilder, NotNull, Transaction } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -44,6 +44,7 @@ import {
 	DEFAULT_WIDGETS,
 	findWidgetById,
 	widgetsAvailableTo,
+	withTrophyWidget,
 } from "./core/widgets/portfolio";
 import { WIDGET_LOADERS } from "./core/widgets/portfolio-loaders.server";
 import type { LoadedWidget } from "./core/widgets/types";
@@ -265,20 +266,40 @@ export async function upsertWidgets(
 	userId: number,
 	widgets: Array<Tables["UserWidget"]["widget"]>,
 ) {
-	return db.transaction().execute(async (trx) => {
-		await trx.deleteFrom("UserWidget").where("userId", "=", userId).execute();
+	return db
+		.transaction()
+		.execute((trx) => replaceWidgets(trx, userId, widgets));
+}
 
-		await trx
-			.insertInto("UserWidget")
-			.values(
-				widgets.map((widget, index) => ({
-					userId,
-					index,
-					widget: JSON.stringify(widget),
-				})),
-			)
-			.execute();
-	});
+/**
+ * Adds the trophy widget to the saved layouts of the given users where it fits (see {@link withTrophyWidget}).
+ * Users on the default layout have nothing saved and are left alone, the default already has it.
+ */
+export async function addTrophyWidgetIfRoom(
+	userIds: number[],
+	trx: Transaction<DB>,
+) {
+	if (userIds.length === 0) return;
+
+	const rows = await trx
+		.selectFrom("UserWidget")
+		.innerJoin("User", "User.id", "UserWidget.userId")
+		.select(["UserWidget.userId", "UserWidget.widget", "User.patronTier"])
+		.where("UserWidget.userId", "in", userIds)
+		.orderBy("UserWidget.userId", "asc")
+		.orderBy("UserWidget.index", "asc")
+		.execute();
+
+	for (const userRows of Object.values(R.groupBy(rows, (row) => row.userId))) {
+		const { userId, patronTier } = userRows[0];
+		const widgets = withTrophyWidget(
+			userRows.map((row) => row.widget),
+			isSupporter({ patronTier }),
+		);
+		if (!widgets) continue;
+
+		await replaceWidgets(trx, userId, widgets);
+	}
 }
 
 export async function findStoredWidgetsByUserId(
@@ -1644,6 +1665,25 @@ export function findIdsByStreamAccounts({
 					? [eb("User.youtubeId", "in", youtubeIds)]
 					: []),
 			]),
+		)
+		.execute();
+}
+
+async function replaceWidgets(
+	trx: Transaction<DB>,
+	userId: number,
+	widgets: Array<Tables["UserWidget"]["widget"]>,
+) {
+	await trx.deleteFrom("UserWidget").where("userId", "=", userId).execute();
+
+	await trx
+		.insertInto("UserWidget")
+		.values(
+			widgets.map((widget, index) => ({
+				userId,
+				index,
+				widget: JSON.stringify(widget),
+			})),
 		)
 		.execute();
 }

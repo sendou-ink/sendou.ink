@@ -2,4 +2,4 @@
 navItem: [u, trophies]
 type: feature
 ---
-Customized profiles of trophy winners now show the trophies widget if there's room for it
+Customized profiles now get the trophies widget when there's room for it, for past trophy winners and when you win your first trophy

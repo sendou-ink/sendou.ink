@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_WIDGETS, widgetsAvailableTo } from "./portfolio";
+import {
+	DEFAULT_WIDGETS,
+	widgetsAvailableTo,
+	withTrophyWidget,
+} from "./portfolio";
 import type { StoredWidget } from "./types";
 
 const MAIN_WIDGETS: StoredWidget[] = [
@@ -98,5 +102,74 @@ describe("widgetsAvailableTo", () => {
 		const widgets = [{ id: "removed-widget" } as unknown as StoredWidget];
 
 		expect(widgetsAvailableTo(widgets, false)).toEqual(widgets);
+	});
+});
+
+describe("withTrophyWidget", () => {
+	const BIO: StoredWidget = { id: "bio", settings: { bio: null } };
+	const BADGES: StoredWidget = {
+		id: "badges-owned",
+		settings: { favoriteBadgeIds: [] },
+	};
+	const FULL_MAIN_SLOT: StoredWidget[] = [
+		BIO,
+		BADGES,
+		{ id: "builds" },
+		{ id: "videos" },
+	];
+
+	test.each([
+		{
+			why: "right above the badge widget",
+			widgets: [MAIN_WIDGETS[0], { id: "teams" }, BADGES, BIO],
+			expected: [
+				"weapon-pool",
+				"teams",
+				"trophies-owned",
+				"badges-owned",
+				"bio",
+			],
+		},
+		{
+			why: "after the last main widget without a badge widget",
+			widgets: [MAIN_WIDGETS[0], BIO, { id: "teams" }, { id: "join-date" }],
+			expected: ["weapon-pool", "bio", "trophies-owned", "teams", "join-date"],
+		},
+		{
+			why: "first in a layout of side widgets only",
+			widgets: [{ id: "teams" }, { id: "join-date" }],
+			expected: ["trophies-owned", "teams", "join-date"],
+		},
+	] satisfies Array<{
+		why: string;
+		widgets: StoredWidget[];
+		expected: string[];
+	}>)("adds the trophy widget $why", ({ widgets, expected }) => {
+		expect(idsOf(withTrophyWidget(widgets, false)!)).toEqual(expected);
+	});
+
+	test("adds it with empty settings", () => {
+		expect(withTrophyWidget([BIO], false)?.[1]).toEqual({
+			id: "trophies-owned",
+			settings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+		});
+	});
+
+	test("adds nothing when the trophy widget is already there", () => {
+		expect(withTrophyWidget(MAIN_WIDGETS.slice(0, 3), false)).toBe(null);
+	});
+
+	test("adds nothing when the main slot is full", () => {
+		expect(withTrophyWidget(FULL_MAIN_SLOT, false)).toBe(null);
+	});
+
+	test("counts a supporter's larger main slot", () => {
+		expect(idsOf(withTrophyWidget(FULL_MAIN_SLOT, true)!)).toEqual([
+			"bio",
+			"trophies-owned",
+			"badges-owned",
+			"builds",
+			"videos",
+		]);
 	});
 });

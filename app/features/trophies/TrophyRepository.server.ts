@@ -19,6 +19,7 @@ import {
 } from "~/utils/kysely.server";
 import { getTentativeTier } from "../tournament-organization/core/tentativeTiers.server";
 import { sortTrophiesByFavorites } from "../user-page/core/trophy-sorting.server";
+import * as UserRepository from "../user-page/UserRepository.server";
 import * as XpTrophy from "./core/XpTrophy";
 import { TROPHY_APPROVALS_REQUIRED } from "./trophies-constants";
 import { hasUpcomingTournamentSoon } from "./trophies-utils";
@@ -669,6 +670,11 @@ export async function insertTournamentOwners(
 	);
 	if (rows.length === 0) return;
 
+	const firstTrophyWinnerIds = await userIdsWithoutTrophies(
+		trx,
+		rows.map((row) => row.userId),
+	);
+
 	await trx
 		.insertInto("TrophyOwner")
 		.values(rows)
@@ -676,6 +682,8 @@ export async function insertTournamentOwners(
 			oc.columns(["tournamentId", "userId", "trophyId"]).doNothing(),
 		)
 		.execute();
+
+	await UserRepository.addTrophyWidgetIfRoom(firstTrophyWinnerIds, trx);
 }
 
 export function backfill({
@@ -738,9 +746,14 @@ export function syncSpecialTrophies() {
 			.$narrowType<{ userId: NotNull }>()
 			.execute();
 
+		const awards = XpTrophy.awards(placements);
 		const ownerIdsByCode = R.mapValues(
-			R.groupBy(XpTrophy.awards(placements), (award) => award.code),
-			(awards) => awards.map((award) => award.userId),
+			R.groupBy(awards, (award) => award.code),
+			(codeAwards) => codeAwards.map((award) => award.userId),
+		);
+		const firstTrophyWinnerIds = await userIdsWithoutTrophies(
+			trx,
+			awards.map((award) => award.userId),
 		);
 
 		for (const trophy of trophies) {
@@ -750,7 +763,32 @@ export function syncSpecialTrophies() {
 				userIds: (trophy.code ? ownerIdsByCode[trophy.code] : undefined) ?? [],
 			});
 		}
+
+		await UserRepository.addTrophyWidgetIfRoom(firstTrophyWinnerIds, trx);
 	});
+}
+
+async function userIdsWithoutTrophies(trx: Transaction<DB>, userIds: number[]) {
+	const uniqueUserIds = R.unique(userIds);
+	if (uniqueUserIds.length === 0) return [];
+
+	const ownerIds = new Set(
+		(
+			await trx
+				.selectFrom("TrophyOwner")
+				.select("userId")
+				.where("userId", "in", uniqueUserIds)
+				.union(
+					trx
+						.selectFrom("SpecialTrophyOwner")
+						.select("userId")
+						.where("userId", "in", uniqueUserIds),
+				)
+				.execute()
+		).map((row) => row.userId),
+	);
+
+	return uniqueUserIds.filter((userId) => !ownerIds.has(userId));
 }
 
 async function replaceSpecialTrophyOwners({
