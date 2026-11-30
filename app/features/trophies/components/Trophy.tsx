@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { Ban, Trophy as TrophyIcon } from "lucide-react";
+import { Ban, Rotate3d, Trophy as TrophyIcon } from "lucide-react";
 import {
 	type ColorScheme,
 	PicoCAD2Context,
@@ -15,9 +15,11 @@ import {
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { SendouButton } from "~/components/elements/Button";
 import { TierPill } from "~/components/TierPill";
 import { useTheme } from "~/features/theme/core/provider";
 import { useLatestRef } from "~/hooks/useLatestRef";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import * as XpTrophy from "../core/XpTrophy";
@@ -158,6 +160,22 @@ export function Trophy({
 	const reportsRenderStats = Boolean(onRenderStats);
 	const pausedRef = useLatestRef(paused);
 
+	// on touch screens the canvas would swallow the swipes that scroll the page, so rotating is opt-in
+	const isCoarsePointer = useMediaQuery("(pointer: coarse)");
+	const [touchRotateOn, setTouchRotateOn] = useState(false);
+	const hasCameraControls = !preview && !disableCameraControls;
+	const cameraControlsOn =
+		hasCameraControls && (!isCoarsePointer || touchRotateOn);
+	const cameraControlsOnRef = useLatestRef(cameraControlsOn);
+
+	useEffect(() => {
+		const viewer = viewerRef.current;
+		if (!viewer) return;
+
+		if (cameraControlsOn) enableCameraControls(viewer);
+		else viewer.disableCameraControls();
+	}, [cameraControlsOn]);
+
 	useEffect(() => {
 		const viewer = viewerRef.current;
 		if (!viewer || !drawn) return;
@@ -266,32 +284,20 @@ export function Trophy({
 				markDrawn();
 			});
 
-			if (disableCameraControls) return;
-
-			viewer.enableCameraControls({
-				spinInertiaFactor: 0.95,
-				pan: false,
-				rotate: true,
-				zoom: true,
-				useFixedOnInteract: {
-					enabled: true,
-					delayBeforeRestore: 1000,
-					restoreTime: 1000,
-				},
-			});
+			if (cameraControlsOnRef.current) enableCameraControls(viewer);
 		},
 		[
 			modelState,
 			context,
 			preview,
 			staticOnSoftwareRendering,
-			disableCameraControls,
 			colorScheme,
 			fps,
 			showAnimationProgress,
 			reportsRenderStats,
 			onRenderStatsRef,
 			pausedRef,
+			cameraControlsOnRef,
 		],
 	);
 
@@ -372,7 +378,7 @@ export function Trophy({
 					ref={canvasRef}
 					className={clsx(style.trophy, {
 						[style.visible]: drawn,
-						[style.interactive]: !preview && !disableCameraControls,
+						[style.interactive]: cameraControlsOn,
 					})}
 					onTransitionEnd={() => {
 						if (swapping) setActive({ model, code });
@@ -391,6 +397,18 @@ export function Trophy({
 					<div className={style.spinner} />
 				</div>
 			)}
+			{hasCameraControls && isCoarsePointer && everDrawn ? (
+				<SendouButton
+					className={style.rotateToggle}
+					variant={touchRotateOn ? "primary" : "outlined"}
+					size="small"
+					shape="circle"
+					icon={<Rotate3d />}
+					aria-label={t("common:trophies.rotate")}
+					aria-pressed={touchRotateOn}
+					onClick={() => setTouchRotateOn(!touchRotateOn)}
+				/>
+			) : null}
 			{tierPill}
 			{cornerPill}
 		</div>
@@ -423,6 +441,20 @@ function createViewerOrNull({
 	} catch {
 		return null;
 	}
+}
+
+function enableCameraControls(viewer: PicoCAD2Viewer) {
+	viewer.enableCameraControls({
+		spinInertiaFactor: 0.95,
+		pan: false,
+		rotate: true,
+		zoom: true,
+		useFixedOnInteract: {
+			enabled: true,
+			delayBeforeRestore: 1000,
+			restoreTime: 1000,
+		},
+	});
 }
 
 function configureViewer(viewer: PicoCAD2Viewer, fps: number) {

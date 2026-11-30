@@ -584,6 +584,7 @@
 	"trophies.selector.none": "No trophies selected",
 	"trophies.selector.select": "Select trophy to add",
 	"trophies.selector.noneAvailable": "No trophies available.",
+	"trophies.rotate": "Rotate trophy",
 	"trophies.unsupported": "Your browser can't display trophies. Check that hardware acceleration and WebGL are turned on.",
 	"api.title": "API Access",
 	"api.description": "Generate an API token to access the sendou.ink API. See the <1>API documentation</1> for available endpoints, usage examples and guidelines to follow.",
