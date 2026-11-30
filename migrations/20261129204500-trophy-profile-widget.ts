@@ -36,6 +36,8 @@ export async function up(db: Kysely<any>): Promise<void> {
 		from "eligible", "presetWidget"
 	`.execute(db);
 
+	await addTrophyWidgetToTrophyWinners(db);
+
 	await sql`
 		update "UserWidget"
 		set "widget" = json_object(
@@ -59,4 +61,96 @@ export async function up(db: Kysely<any>): Promise<void> {
 	for (const column of ["favoriteTrophyIds", "hiddenTrophyIds"]) {
 		await db.schema.alterTable("User").dropColumn(column).execute();
 	}
+}
+
+const MAIN_SLOT_WIDGET_IDS = [
+	"bio",
+	"bio-md",
+	"weapon-pool",
+	"lfg-posts",
+	"map-mode-preferences",
+	"trophies-owned",
+	"badges-owned",
+	"badges-authored",
+	"badges-managed",
+	"x-rank-peaks",
+	"videos",
+	"builds",
+	"art",
+	"game-badges",
+];
+
+async function addTrophyWidgetToTrophyWinners(db: Kysely<any>) {
+	const mainSlotWidgetIds = sql.join(MAIN_SLOT_WIDGET_IDS);
+
+	await sql`
+		create temp table "TrophyWidgetPlacement" as
+		with "mainWidget" as (
+			select
+				"UserWidget"."userId",
+				"UserWidget"."index",
+				json_extract("UserWidget"."widget", '$.id') as "widgetId"
+			from "UserWidget"
+			where json_extract("UserWidget"."widget", '$.id') in (${mainSlotWidgetIds})
+		)
+		select
+			"User"."id" as "userId",
+			coalesce(
+				(
+					select min("mainWidget"."index") from "mainWidget"
+					where "mainWidget"."userId" = "User"."id"
+						and "mainWidget"."widgetId" = 'badges-owned'
+				),
+				(
+					select max("mainWidget"."index") + 1 from "mainWidget"
+					where "mainWidget"."userId" = "User"."id"
+				),
+				0
+			) as "index"
+		from "User"
+		where exists (
+				select 1 from "UserWidget" where "UserWidget"."userId" = "User"."id"
+			)
+			and (
+				exists (
+					select 1 from "TrophyOwner" where "TrophyOwner"."userId" = "User"."id"
+				)
+				or exists (
+					select 1 from "SpecialTrophyOwner"
+					where "SpecialTrophyOwner"."userId" = "User"."id"
+				)
+			)
+			and not exists (
+				select 1 from "mainWidget"
+				where "mainWidget"."userId" = "User"."id"
+					and "mainWidget"."widgetId" = 'trophies-owned'
+			)
+			and (
+				select count(*) from "mainWidget"
+				where "mainWidget"."userId" = "User"."id"
+			) < case when coalesce("User"."patronTier", 0) >= 2 then 6 else 4 end
+	`.execute(db);
+
+	// via negative indexes so the shift never collides with a ("userId", "index") key
+	await sql`
+		update "UserWidget"
+		set "index" = -("index" + 1)
+		where exists (
+			select 1 from "TrophyWidgetPlacement"
+			where "TrophyWidgetPlacement"."userId" = "UserWidget"."userId"
+				and "UserWidget"."index" >= "TrophyWidgetPlacement"."index"
+		)
+	`.execute(db);
+
+	await sql`
+		update "UserWidget" set "index" = -"index" where "index" < 0
+	`.execute(db);
+
+	await sql`
+		insert into "UserWidget" ("userId", "index", "widget")
+		select "userId", "index", json_object('id', 'trophies-owned')
+		from "TrophyWidgetPlacement"
+	`.execute(db);
+
+	await sql`drop table "TrophyWidgetPlacement"`.execute(db);
 }
