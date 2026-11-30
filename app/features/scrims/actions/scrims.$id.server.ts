@@ -95,6 +95,7 @@ export const action = defineAction(
 			}
 			case "SUBMIT_MAP_LIST": {
 				const { viewerSide } = await loadMapByMapContext({ post, user });
+				errorToastIfFalsy(viewerSide, "Not a participant of this scrim");
 
 				if (body.source === "FROM_POST") {
 					errorToastIfFalsy(
@@ -132,6 +133,7 @@ export const action = defineAction(
 			}
 			case "REMOVE_MAP_LIST": {
 				const { viewerSide } = await loadMapByMapContext({ post, user });
+				errorToastIfFalsy(viewerSide, "Not a participant of this scrim");
 
 				await ScrimMapListRepository.deleteMapList(post.id, viewerSide);
 
@@ -234,7 +236,7 @@ async function loadMapByMapContext({
 		errorToast("Tracking is locked");
 	}
 
-	return { viewerSide: viewerSide!, maps, mapLists };
+	return { viewerSide, maps, mapLists };
 }
 
 function broadcastRevalidate(
