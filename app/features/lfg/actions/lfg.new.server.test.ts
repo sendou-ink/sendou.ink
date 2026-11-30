@@ -1,0 +1,146 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import * as LFGPostFactory from "~/db/seed/factories/LFGPostFactory";
+import * as UserFactory from "~/db/seed/factories/UserFactory";
+import type { Tables } from "~/db/tables";
+import { assertResponseErrored, withUserId, wrappedAction } from "~/utils/Test";
+import * as LFGRepository from "../LFGRepository.server";
+import type { lfgNewSchema } from "../lfg-schemas";
+import { action } from "./lfg.new.server";
+
+const lfgNewAction = wrappedAction<typeof lfgNewSchema>({
+	action,
+	isJsonSubmission: true,
+});
+
+const users = UserFactory.pool();
+
+const authorId = () => users.id(1);
+
+const submitPost = ({
+	type = "PLAYER_FOR_TEAM",
+	plusTierVisibility = null,
+	postId,
+}: {
+	type?: Tables["LFGPost"]["type"];
+	plusTierVisibility?: string | null;
+	postId?: number;
+}) =>
+	lfgNewAction(
+		{
+			postId,
+			type,
+			timezone: "Europe/Helsinki",
+			postText: "Looking for a team",
+			plusTierVisibility,
+			languages: [],
+		},
+		{ user: authorId() },
+	);
+
+const ownPosts = () => withUserId(authorId(), LFGRepository.findAllOwn);
+
+const storedVisibility = async () => {
+	const [post] = await ownPosts();
+
+	return post.plusTierVisibility;
+};
+
+describe("lfg new action: plus tier visibility", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test("a plus member can restrict their post to their own tier", async () => {
+		await UserFactory.grant(authorId(), { plusTier: 1 });
+
+		await submitPost({ plusTierVisibility: "1" });
+
+		expect(await storedVisibility()).toBe(1);
+	});
+
+	test("a plus member can restrict their post to a lower tier", async () => {
+		await UserFactory.grant(authorId(), { plusTier: 1 });
+
+		await submitPost({ plusTierVisibility: "3" });
+
+		expect(await storedVisibility()).toBe(3);
+	});
+
+	test("a better tier than the member's own is lowered to their own", async () => {
+		await UserFactory.grant(authorId(), { plusTier: 2 });
+
+		await submitPost({ plusTierVisibility: "1" });
+
+		expect(await storedVisibility()).toBe(2);
+	});
+
+	test("a non-plus user's post is never restricted", async () => {
+		await submitPost({ plusTierVisibility: "1" });
+
+		expect(await storedVisibility()).toBeNull();
+	});
+
+	test("a coach post is never restricted", async () => {
+		await UserFactory.grant(authorId(), { plusTier: 1 });
+
+		await submitPost({ type: "COACH_FOR_TEAM", plusTierVisibility: "1" });
+
+		expect(await storedVisibility()).toBeNull();
+	});
+
+	test.each(["0", "4", "1.5", "abc"])(
+		"rejects the malformed visibility %s",
+		async (plusTierVisibility) => {
+			await UserFactory.grant(authorId(), { plusTier: 1 });
+
+			const res = await submitPost({ plusTierVisibility });
+
+			expect(res.fieldErrors.plusTierVisibility).toBeDefined();
+			expect(await ownPosts()).toEqual([]);
+		},
+	);
+});
+
+describe("lfg new action: post type", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test("a second post of the same type is refused with an error toast", async () => {
+		await submitPost({ type: "PLAYER_FOR_TEAM" });
+
+		const res = await submitPost({ type: "PLAYER_FOR_TEAM" });
+
+		assertResponseErrored(res, "already have a post of this type");
+		expect(await ownPosts()).toHaveLength(1);
+	});
+
+	test("a post of another type can be added next to an existing one", async () => {
+		await submitPost({ type: "PLAYER_FOR_TEAM" });
+
+		await submitPost({ type: "PLAYER_FOR_COACH" });
+
+		expect(
+			(await ownPosts())
+				.map((post) => post.type)
+				.sort((a, b) => a.localeCompare(b)),
+		).toEqual(["PLAYER_FOR_COACH", "PLAYER_FOR_TEAM"]);
+	});
+
+	test("editing a post keeps its type whatever type is submitted", async () => {
+		const { id: postId } = await LFGPostFactory.create({
+			type: "PLAYER_FOR_TEAM",
+			authorId: authorId(),
+		});
+		await LFGPostFactory.create({
+			type: "PLAYER_FOR_COACH",
+			authorId: authorId(),
+		});
+
+		await submitPost({ postId, type: "PLAYER_FOR_COACH" });
+
+		const editedPost = (await ownPosts()).find((post) => post.id === postId);
+		expect(editedPost?.type).toBe("PLAYER_FOR_TEAM");
+		expect(editedPost?.text).toBe("Looking for a team");
+	});
+});

@@ -7,6 +7,7 @@ import { Main } from "~/components/Main";
 import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
 import { MatchProfileSummary } from "~/features/match-profile/components/MatchProfileSummary";
+import { PLUS_TIERS } from "~/features/plus-suggestions/plus-suggestions-constants";
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
 import type { SelectOption } from "~/form/types";
@@ -77,12 +78,12 @@ export default function LFGNewPostPage() {
 		label: tz,
 	}));
 
-	const plusTierOptions: SelectOption[] = [1, 2, 3]
-		.filter((tier) => user?.plusTier && tier >= user.plusTier)
-		.map((tier) => ({
-			value: String(tier),
-			label: `+${tier} ${tier > 1 ? t("lfg:filters.orAbove") : ""}`.trim(),
-		}));
+	const plusTierOptions: SelectOption[] = PLUS_TIERS.filter(
+		(tier) => user?.plusTier && tier >= user.plusTier,
+	).map((tier) => ({
+		value: String(tier),
+		label: `+${tier} ${tier > 1 ? t("lfg:filters.orAbove") : ""}`.trim(),
+	}));
 
 	return (
 		<Main halfWidth>

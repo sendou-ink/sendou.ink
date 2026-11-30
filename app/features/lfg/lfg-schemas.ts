@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { PLUS_TIERS } from "~/features/plus-suggestions/plus-suggestions-constants";
 import { LANGUAGE_OPTIONS } from "~/features/settings/match-profile-schemas";
 import {
 	checkboxGroup,
@@ -9,6 +10,8 @@ import {
 } from "~/form/fields";
 import { _action, id, superRefine } from "~/utils/schema";
 import { LFG, TIMEZONES } from "./lfg-constants";
+
+const PLUS_TIER_VISIBILITY_OPTIONS = PLUS_TIERS.map(String);
 
 export const lfgNewSchema = v.pipe(
 	v.object({
@@ -32,6 +35,16 @@ export const lfgNewSchema = v.pipe(
 			ctx.addIssue({
 				message: "Invalid LFG type",
 				path: ["type"],
+			});
+		}
+
+		if (
+			data.plusTierVisibility &&
+			!PLUS_TIER_VISIBILITY_OPTIONS.includes(data.plusTierVisibility)
+		) {
+			ctx.addIssue({
+				message: "Invalid plus tier visibility",
+				path: ["plusTierVisibility"],
 			});
 		}
 

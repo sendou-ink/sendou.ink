@@ -12,7 +12,11 @@ import { lfgNewSchema } from "../lfg-schemas";
 
 export const action = defineAction({ body: lfgNewSchema }, async ({ body }) => {
 	const user = requireUser();
-	const type = body.type as Tables["LFGPost"]["type"];
+
+	const postToEdit = body.postId
+		? await findPostToEdit(body.postId)
+		: undefined;
+	const type = postToEdit?.type ?? (body.type as Tables["LFGPost"]["type"]);
 
 	const team = await TeamRepository.findMainTeamByUserId(user.id);
 
@@ -23,14 +27,14 @@ export const action = defineAction({ body: lfgNewSchema }, async ({ body }) => {
 		"Team needs to be set for this type of post",
 	);
 
-	const plusTierVisibility = body.plusTierVisibility
-		? Number(body.plusTierVisibility)
-		: null;
+	const plusTierVisibility = resolvePlusTierVisibility({
+		requested: body.plusTierVisibility,
+		userPlusTier: user.plusTier,
+		type,
+	});
 
-	if (body.postId) {
-		await validateCanUpdatePost(body.postId);
-
-		await LFGRepository.updatePost(body.postId, {
+	if (postToEdit) {
+		await LFGRepository.updatePost(postToEdit.id, {
 			text: body.postText,
 			timezone: body.timezone,
 			type,
@@ -40,6 +44,12 @@ export const action = defineAction({ body: lfgNewSchema }, async ({ body }) => {
 				body.languages.length > 0 ? JSON.stringify(body.languages) : null,
 		});
 	} else {
+		const ownPosts = await LFGRepository.findByAuthorUserId(user.id);
+		errorToastIfFalsy(
+			ownPosts.every((post) => post.type !== type),
+			"You already have a post of this type",
+		);
+
 		await LFGRepository.insertPost({
 			text: body.postText,
 			timezone: body.timezone,
@@ -55,8 +65,25 @@ export const action = defineAction({ body: lfgNewSchema }, async ({ body }) => {
 	return redirect(LFG_PAGE);
 });
 
-const validateCanUpdatePost = async (postId: number) => {
+const findPostToEdit = async (postId: number) => {
 	const post = await LFGRepository.findVisibleById(postId);
 	errorToastIfFalsy(post, "Post to update not found");
 	requirePermission(post, "EDIT");
+
+	return post;
+};
+
+/** Only plus members can restrict a post, to their own tier at most. A tier dropped since the post was made is clamped to the current one. */
+const resolvePlusTierVisibility = ({
+	requested,
+	userPlusTier,
+	type,
+}: {
+	requested: string | null | undefined;
+	userPlusTier: number | null;
+	type: Tables["LFGPost"]["type"];
+}) => {
+	if (!requested || !userPlusTier || type === "COACH_FOR_TEAM") return null;
+
+	return Math.max(Number(requested), userPlusTier);
 };
