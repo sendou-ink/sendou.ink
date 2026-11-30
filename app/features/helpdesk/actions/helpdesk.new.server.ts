@@ -28,7 +28,7 @@ export const action = defineAction(
 			"Pick the account you used before, not the one you are logged in with",
 		);
 
-		const postId = await HelpdeskRepository.insert({
+		const { id: postId } = await HelpdeskRepository.insert({
 			...HelpdeskCategory.splitRequest(body),
 			authorId: user.id,
 			tournamentId: null,

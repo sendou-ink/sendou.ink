@@ -132,3 +132,43 @@ describe("HelpdeskRepository.resolve", () => {
 		expect((await HelpdeskRepository.findById(id))?.outcome).toBe("DECLINED");
 	});
 });
+
+describe("HelpdeskRepository.insertInternalChatRoom", () => {
+	test("gives the post one notes room however many times it is called", async () => {
+		const { id } = await HelpdeskPostFactory.create({ authorId: authorId() });
+
+		const first = await HelpdeskRepository.insertInternalChatRoom(id);
+		const second = await HelpdeskRepository.insertInternalChatRoom(id);
+
+		expect(second).toBe(first);
+		expect((await HelpdeskRepository.findById(id))?.internalChatRoomId).toBe(
+			first,
+		);
+	});
+});
+
+describe("HelpdeskRepository.findAllByChatRoomIds", () => {
+	test("finds the posts by their thread or their notes room", async () => {
+		const post = await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ notes: true },
+		);
+		const notesRoomId = post.internalChatRoomId!;
+
+		const byThread = await HelpdeskRepository.findAllByChatRoomIds(
+			[post.chatRoomId, notesRoomId],
+			"chatRoomId",
+		);
+		const byNotes = await HelpdeskRepository.findAllByChatRoomIds(
+			[post.chatRoomId, notesRoomId],
+			"internalChatRoomId",
+		);
+
+		expect(byThread.map((row) => [row.id, row.chatRoomId])).toEqual([
+			[post.id, post.chatRoomId],
+		]);
+		expect(byNotes.map((row) => [row.id, row.chatRoomId])).toEqual([
+			[post.id, notesRoomId],
+		]);
+	});
+});

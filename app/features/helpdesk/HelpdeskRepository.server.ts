@@ -1,18 +1,20 @@
 import { db } from "~/db/sql";
 import type { Tables, TablesInsertable } from "~/db/tables";
-import { ADMIN_ID, STAFF_IDS } from "~/features/admin/admin-constants";
+import { SITE_STAFF_IDS } from "~/features/admin/admin-constants";
 import { actorId } from "~/features/auth/core/user.server";
+import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
-import type { HelpdeskOutcome } from "./helpdesk-constants";
-
-const SITE_HANDLER_IDS = [ADMIN_ID, ...STAFF_IDS];
+import {
+	HELPDESK_CHAT_ROOM_EXPIRES_AT,
+	type HelpdeskOutcome,
+} from "./helpdesk-constants";
 
 const AUTHOR_POSTS_LIMIT = 100;
 
 /**
- * The post with its requester and assignee. Its requester and the site staff may view it and the
- * requester may cancel it while it is unresolved.
+ * The post with its requester and assignee. Its requester and the site staff may view it, the
+ * site staff handle it and the requester may cancel it while it is unresolved.
  */
 export async function findById(id: number) {
 	const row = await db
@@ -28,6 +30,8 @@ export async function findById(id: number) {
 			"HelpdeskPost.resolvedAt",
 			"HelpdeskPost.outcome",
 			"HelpdeskPost.createdAt",
+			"HelpdeskPost.chatRoomId",
+			"HelpdeskPost.internalChatRoomId",
 			jsonObjectFrom(
 				eb
 					.selectFrom("User")
@@ -50,7 +54,8 @@ export async function findById(id: number) {
 		...row,
 		author: row.author,
 		permissions: {
-			VIEW: [row.authorId, ...SITE_HANDLER_IDS],
+			VIEW: [row.authorId, ...SITE_STAFF_IDS],
+			HANDLE: SITE_STAFF_IDS,
 			CANCEL: row.resolvedAt === null ? [row.authorId] : [],
 		},
 	};
@@ -108,22 +113,101 @@ export function findAllUsersByIds(userIds: number[]) {
 		.execute();
 }
 
-/** Files a new post. */
+/**
+ * The posts owning the chat rooms, for resolving the rooms: `chatRoomId` names the thread rooms
+ * and `internalChatRoomId` the notes rooms. Each row's `chatRoomId` is the room it owns of the two.
+ */
+export async function findAllByChatRoomIds(
+	roomIds: number[],
+	column: "chatRoomId" | "internalChatRoomId",
+) {
+	if (roomIds.length === 0) return [];
+
+	const rows = await db
+		.selectFrom("HelpdeskPost")
+		.select([
+			"HelpdeskPost.id",
+			"HelpdeskPost.authorId",
+			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.resolvedAt",
+			`HelpdeskPost.${column} as roomId`,
+		])
+		.where(`HelpdeskPost.${column}`, "in", roomIds)
+		.execute();
+
+	return rows.flatMap(({ roomId, ...row }) =>
+		roomId === null ? [] : [{ ...row, chatRoomId: roomId }],
+	);
+}
+
+/** Files a new post together with its thread, which opens with a "created" line. */
 export async function insert(
-	args: Omit<TablesInsertable["HelpdeskPost"], "fields"> & {
+	args: Omit<TablesInsertable["HelpdeskPost"], "fields" | "chatRoomId"> & {
 		fields: Tables["HelpdeskPost"]["fields"];
 	},
 ) {
-	const row = await db
-		.insertInto("HelpdeskPost")
-		.values({ ...args, fields: JSON.stringify(args.fields) })
-		.returning("id")
-		.executeTakeFirstOrThrow();
+	const inserted = await db.transaction().execute(async (trx) => {
+		const room = await ChatRepository.insertRoom(
+			{ type: "HELPDESK_POST", expiresAt: HELPDESK_CHAT_ROOM_EXPIRES_AT },
+			trx,
+		);
+		const post = await trx
+			.insertInto("HelpdeskPost")
+			.values({
+				...args,
+				fields: JSON.stringify(args.fields),
+				chatRoomId: room.id,
+			})
+			.returning(["id", "chatRoomId"])
+			.executeTakeFirstOrThrow();
+		const message = await ChatRepository.insertSystemMessage(
+			{
+				roomId: room.id,
+				type: "HELPDESK_CREATED",
+				authorUserId: args.authorId,
+			},
+			trx,
+		);
 
-	return row.id;
+		return { id: post.id, chatRoomId: room.id, messageId: message.id };
+	});
+
+	await ChatRepository.upsertReadIndicator({
+		userId: args.authorId,
+		roomId: inserted.chatRoomId,
+		lastSeenMessageId: inserted.messageId,
+	});
+
+	return { id: inserted.id, chatRoomId: inserted.chatRoomId };
 }
 
-/** Resolves an unresolved post with the outcome, recording the actor in `resolvedByUserId`. Resolved posts are left as they are. */
+/** Gives the post its internal notes room unless it has one, returning the post's notes room id. */
+export async function insertInternalChatRoom(postId: number) {
+	return db.transaction().execute(async (trx) => {
+		const existing = await trx
+			.selectFrom("HelpdeskPost")
+			.select("HelpdeskPost.internalChatRoomId")
+			.where("HelpdeskPost.id", "=", postId)
+			.executeTakeFirstOrThrow();
+		if (existing.internalChatRoomId !== null) {
+			return existing.internalChatRoomId;
+		}
+
+		const room = await ChatRepository.insertRoom(
+			{ type: "HELPDESK_NOTES", expiresAt: HELPDESK_CHAT_ROOM_EXPIRES_AT },
+			trx,
+		);
+		await trx
+			.updateTable("HelpdeskPost")
+			.set({ internalChatRoomId: room.id })
+			.where("HelpdeskPost.id", "=", postId)
+			.execute();
+
+		return room.id;
+	});
+}
+
+/** Resolves an unresolved post with the outcome, recording the actor in `resolvedByUserId`. Resolved posts are left as they are, returning `false`. */
 export async function resolve({
 	id,
 	outcome,
@@ -131,7 +215,7 @@ export async function resolve({
 	id: number;
 	outcome: HelpdeskOutcome;
 }) {
-	await db
+	const result = await db
 		.updateTable("HelpdeskPost")
 		.set({
 			resolvedAt: databaseTimestampNow(),
@@ -140,5 +224,7 @@ export async function resolve({
 		})
 		.where("HelpdeskPost.id", "=", id)
 		.where("HelpdeskPost.resolvedAt", "is", null)
-		.execute();
+		.executeTakeFirst();
+
+	return result.numUpdatedRows > 0n;
 }

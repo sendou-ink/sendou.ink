@@ -13,6 +13,7 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HELPDESK_PAGE } from "~/utils/urls";
 import { action } from "../actions/helpdesk.$id.server";
 import { HelpdeskCategoryIcon } from "../components/HelpdeskCategoryIcon";
+import { HelpdeskConversation } from "../components/HelpdeskConversation";
 import { HelpdeskPostStatusBadge } from "../components/HelpdeskPostStatusBadge";
 import type { HelpdeskPostFact } from "../core/HelpdeskCategory";
 import { helpdeskPostActionSchema } from "../helpdesk-schemas";
@@ -34,6 +35,7 @@ export default function HelpdeskPostPage() {
 	const data = useLoaderData<typeof loader>();
 	const user = useUser();
 	const canCancel = useHasPermission(data.post, "CANCEL");
+	const canHandle = useHasPermission(data.post, "HANDLE");
 	const { post } = data;
 
 	return (
@@ -89,6 +91,14 @@ export default function HelpdeskPostPage() {
 					</Fact>
 				</dl>
 			</article>
+			{data.threadRoomId !== null ? (
+				<HelpdeskConversation
+					threadRoomId={data.threadRoomId}
+					notesRoomId={data.notesRoomId}
+					canHandle={canHandle}
+					isResolved={post.status === "RESOLVED"}
+				/>
+			) : null}
 			{canCancel ? (
 				<ActionButton
 					schema={helpdeskPostActionSchema}

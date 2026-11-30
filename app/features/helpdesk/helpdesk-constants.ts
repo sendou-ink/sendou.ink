@@ -2,7 +2,12 @@ export const HELPDESK_POST = {
 	MAX_OPEN_POSTS_PER_SCOPE: 3,
 	MESSAGE_MAX_LENGTH: 2000,
 	URL_MAX_LENGTH: 500,
+	/** How long a resolved post's thread stays in its requester's chat sidebar. */
+	SIDEBAR_HOURS_AFTER_RESOLVE: 48,
 };
+
+/** A post's rooms are kept forever and never expire: whether they take messages follows the post's status instead. */
+export const HELPDESK_CHAT_ROOM_EXPIRES_AT = new Date("9999-12-31T00:00:00Z");
 
 /** Categories of the site helpdesk, in the order they are offered in the category picker. */
 export const SITE_HELPDESK_CATEGORIES = [

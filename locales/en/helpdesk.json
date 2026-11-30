@@ -43,5 +43,10 @@
 	"post.cancel": "Cancel request",
 	"post.cancel.confirm": "Cancel this request?",
 	"post.handledBy": "{{user}} is handling this",
-	"post.cancel.description": "The staff won't look into it anymore."
+	"post.cancel.description": "The staff won't look into it anymore.",
+	"thread.title": "Conversation",
+	"thread.reply": "Reply to requester",
+	"thread.note": "Internal note",
+	"thread.notesHint": "Notes are hidden from the requester.",
+	"thread.resolved": "The request is resolved, so the conversation is closed."
 }

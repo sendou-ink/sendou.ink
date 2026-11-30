@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { sendChatMessageSchema } from "~/features/chat/chat-schemas";
 import { friendCodeField } from "~/features/sendouq/q-schemas";
 import {
 	radioGroup,
@@ -9,6 +10,7 @@ import {
 	textFieldOptional,
 	userSearch,
 } from "~/form/fields";
+import { _action } from "~/utils/schema";
 import { HELPDESK_POST, type HelpdeskCategory } from "./helpdesk-constants";
 
 const X_RANK_PLAYER_PAGE_URL = "https://sendou.ink/xsearch/player/";
@@ -139,9 +141,13 @@ export const newSitePostSchema = v.variant("category", [
 
 export type NewSitePost = v.InferOutput<typeof newSitePostSchema>;
 
-export const helpdeskPostActionSchema = v.object({
-	_action: stringConstant("CANCEL"),
-});
+export const helpdeskPostActionSchema = v.union([
+	v.object({ _action: _action("CANCEL") }),
+	v.object({
+		_action: _action("ADD_FIRST_NOTE"),
+		...sendChatMessageSchema.entries,
+	}),
+]);
 
 /** Reduces a pasted link of a player page to the player's id, keeping anything else as typed. */
 function pastedXRankPlayerUrlToId(value: string) {
