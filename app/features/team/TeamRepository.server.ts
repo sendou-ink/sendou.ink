@@ -820,6 +820,12 @@ async function memberLeave(
 		.where("userId", "=", userId)
 		.where("teamId", "=", teamId)
 		.execute();
+
+	await LFGRepository.deleteTeamPostsByAuthorId(
+		{ teamId, authorId: userId },
+		trx,
+	);
+
 	if (newOwnerUserId) {
 		await trx
 			.updateTable("AllTeamMember")

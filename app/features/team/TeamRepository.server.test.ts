@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { actAs } from "~/db/seed/core/actAs";
+import * as LFGPostFactory from "~/db/seed/factories/LFGPostFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as FeedRepository from "~/features/feed/FeedRepository.server";
+import * as LFGRepository from "~/features/lfg/LFGRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
+import { withUserId } from "~/utils/Test";
 import * as TeamRepository from "./TeamRepository.server";
 import { TEAM } from "./team-constants";
 import { resolveNewOwner } from "./team-utils";
@@ -417,5 +420,79 @@ describe("transferOwnership", () => {
 		const successor = resolveNewOwner(await membersOf(team.customUrl));
 
 		expect(successor?.id).toBe(ownerId());
+	});
+});
+
+describe("LFG posts of a member who is no longer on the team", () => {
+	const users = UserFactory.pool();
+	const ownerId = () => users.id(1);
+	const posterId = () => users.id(2);
+
+	let teamId: number;
+
+	const ownPostIds = async (userId: number) =>
+		(await withUserId(userId, () => LFGRepository.findAllOwn())).map(
+			(post) => post.id,
+		);
+
+	beforeEach(async () => {
+		await users.create(2);
+
+		const team = await TeamFactory.create({
+			memberUserIds: [ownerId(), posterId()],
+		});
+		teamId = team.id;
+
+		await LFGPostFactory.create({
+			type: "TEAM_FOR_PLAYER",
+			authorId: posterId(),
+			teamId,
+		});
+	});
+
+	test("handleMemberLeaving deletes the leaver's posts for the team", async () => {
+		await TeamRepository.handleMemberLeaving({ teamId, userId: posterId() });
+
+		expect(await ownPostIds(posterId())).toEqual([]);
+	});
+
+	test("updateRoster deletes a kicked member's posts for the team", async () => {
+		await TeamRepository.updateRoster({
+			teamId,
+			members: [],
+			kickedUserIds: [posterId()],
+		});
+
+		expect(await ownPostIds(posterId())).toEqual([]);
+	});
+
+	test("keeps the leaver's other posts and other members' posts for the team", async () => {
+		const otherTeam = await TeamFactory.create({
+			name: "Other team",
+			isMainTeam: false,
+			memberUserIds: [posterId()],
+		});
+		const { id: otherTeamPostId } = await LFGPostFactory.create({
+			type: "TEAM_FOR_SCRIM",
+			authorId: posterId(),
+			teamId: otherTeam.id,
+		});
+		const { id: playerPostId } = await LFGPostFactory.create({
+			type: "PLAYER_FOR_TEAM",
+			authorId: posterId(),
+		});
+		const { id: ownerPostId } = await LFGPostFactory.create({
+			type: "TEAM_FOR_COACH",
+			authorId: ownerId(),
+			teamId,
+		});
+
+		await TeamRepository.handleMemberLeaving({ teamId, userId: posterId() });
+
+		expect(await ownPostIds(posterId())).toHaveLength(2);
+		expect(await ownPostIds(posterId())).toEqual(
+			expect.arrayContaining([otherTeamPostId, playerPostId]),
+		);
+		expect(await ownPostIds(ownerId())).toEqual([ownerPostId]);
 	});
 });

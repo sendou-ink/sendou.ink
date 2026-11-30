@@ -200,6 +200,18 @@ export function deletePostsByTeamId(teamId: number, trx?: Transaction<DB>) {
 		.execute();
 }
 
+/** Deletes the posts `authorId` made for the team `teamId`, e.g. when they are no longer on it. */
+export function deleteTeamPostsByAuthorId(
+	{ teamId, authorId }: { teamId: number; authorId: number },
+	trx?: Transaction<DB>,
+) {
+	return (trx ?? db)
+		.deleteFrom("LFGPost")
+		.where("teamId", "=", teamId)
+		.where("authorId", "=", authorId)
+		.execute();
+}
+
 function postsQuery() {
 	return db
 		.selectFrom("LFGPost")
