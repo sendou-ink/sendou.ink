@@ -302,7 +302,7 @@ export const scrimsNewFormSchema = v.pipe(
 		at: datetime({
 			label: "labels.start",
 			bottomText: "bottomTexts.scrimStart",
-			min: () => sub(new Date(), { days: 1 }),
+			min: () => sub(new Date(), { hours: SCRIM.LISTED_HOURS_AFTER_START }),
 			max: () => add(new Date(), { days: 15 }),
 			minMessage: "errors.dateInPast",
 			maxMessage: "errors.dateTooFarInFuture",

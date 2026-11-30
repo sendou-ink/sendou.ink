@@ -1,4 +1,4 @@
-import { add } from "date-fns";
+import { add, sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { SerializeFrom } from "~/utils/remix";
@@ -85,6 +85,26 @@ describe("New scrim post action", () => {
 
 		expect(posts.neutral).toHaveLength(1);
 		expect(posts.neutral[0]!.isScheduledForFuture).toBe(true);
+	});
+
+	test("scrim post starting too long ago to be listed is refused", async () => {
+		const response = await newScrimAction(
+			{
+				...defaultNewScrimPostArgs(),
+				at: sub(new Date(), { hours: 7 }),
+			},
+			{
+				user: "regular",
+			},
+		);
+
+		expect(response).toMatchObject({
+			fieldErrors: { at: "forms:errors.dateInPast" },
+		});
+
+		const { posts } = await scrimPostsLoader({ user: "regular" });
+
+		expect(posts.owned).toHaveLength(0);
 	});
 
 	test("scrim post made as a pick-up saves the roster for reuse", async () => {
