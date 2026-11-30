@@ -7,7 +7,8 @@ export const UNIT_TEST_EXCLUDE = [
 	...configDefaults.exclude,
 	"e2e/**",
 	"**/*.browser.test.{ts,tsx}",
-	// golden-file suites live in vitest.scanner.config.ts; tests/logic/ needs no fixtures so stays here
+	"**/*.heavy.test.{ts,tsx}",
+	// golden-file suites live in vitest.heavy.config.ts; tests/logic/ needs no fixtures so stays here
 	"app/features/scanner/tests/*.test.{ts,tsx}",
 ];
 
@@ -22,7 +23,7 @@ export const MODULE_MOCKING_TEST_FILES = fs
 			file === "node_modules" || file === ".git" || file === "build",
 	})
 	.map((file) => file.replaceAll("\\", "/"))
-	.filter((file) => !file.includes(".browser.test."))
+	.filter((file) => !/\.(browser|heavy)\.test\./.test(file))
 	.filter((file) =>
 		/\bvi\.(mock|doMock)\(/.test(fs.readFileSync(file, "utf8")),
 	);

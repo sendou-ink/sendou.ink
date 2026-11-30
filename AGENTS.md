@@ -4,6 +4,7 @@
 - if you encounter an existing TODO or xxx comment assume it is there for a reason and do not remove it unless you specifically addressed what the comment is about
 - when a comment is needed, brevity is the key, less is more
 - task is not considered completely until `pnpm run checks` passes
+- the browser tests and the docs site build are left out of `checks` and run before a push (`pnpm run checks:push`): when a change touches a component with a `*.browser.test.tsx` run that file (`pnpm run test:browser <file>`), and when it touches the docs site or what the living docs read from the code run `pnpm run checks:push`
 - normal file structure has constants at the top immediately followed by the main function body of the file. Helpers are used to structure the code and they are at the bottom of the file (main implementation first, at the top of the file)
 - note: any formatting issue (such as tabs vs. spaces) can be resolved by running the `pnpm run biome:fix` command
 - typical way to structure pure logic is into Modules divided by logical domains which are imported with the "* as Module" import and then used like so "Module.foo()". A module file starts with a JSDoc block above its imports explaining what the module is about as a whole (see `app/features/scrims/core/Scrim.ts`), and its exported functions always need JSDoc.
@@ -12,11 +13,12 @@
 
 ## Commands
 
-- `pnpm run checks` ([scripts/checks.ts](./scripts/checks.ts)) first runs the steps that write files (biome:fix without the GritQL plugins, translation json format, route typegen), then in parallel: unit/browser tests, typecheck (app and scripts), the docs site build (with its internal link check) and type check, knip, the Biome GritQL plugins and the translation (plural collapse, sync with English, unused keys) and CSS custom property checks. Only a failing check's output is printed — knip means unused exports fail checks, so remove exports nothing imports. It also runs in production mode (`knip --production`, test code left out): an export only tests use is reported too, so delete it if production code doesn't need it, or tag it `@internal` in its JSDoc if it is a helper exported for testing (on a line of its own: `/** @internal */`, or ` * @internal` as the last line of a multi-line block)
+- `pnpm run checks` ([scripts/checks.ts](./scripts/checks.ts)) first runs the steps that write files (biome:fix without the GritQL plugins, translation json format, route typegen), then in parallel: unit tests, typecheck (app and scripts, started already next to the writing steps), knip, the Biome GritQL plugins (only over the files that changed since they last passed, [scripts/check-biome-plugins.ts](./scripts/check-biome-plugins.ts)) and the translation (plural collapse, sync with English, unused keys) and CSS custom property checks. `pnpm run checks:push` runs the slow ones it leaves out, the browser tests and the docs site build (with its internal link check) and type check, and writes no tracked file; `pnpm run checks:all` runs both sets, which is what CI covers. Only a failing check's output is printed — knip means unused exports fail checks, so remove exports nothing imports. It also runs in production mode (`knip --production`, test code left out): an export only tests use is reported too, so delete it if production code doesn't need it, or tag it `@internal` in its JSDoc if it is a helper exported for testing (on a line of its own: `/** @internal */`, or ` * @internal` as the last line of a multi-line block)
 - `pnpm run dev:docs` serves the docs site (`docs/site/`, Astro Starlight, live at https://docs.sendou.ink): the MDX docs of `docs/site/src/content/docs/` plus the living docs generated from the core modules, e2e specs and routes; `pnpm run docs:capture` refreshes its route coverage and screenshots from an e2e run, see [living-docs.mdx](./docs/site/src/content/docs/dev/living-docs.mdx)
 - `pnpm run typecheck` runs TypeScript type checking
 - `pnpm run biome:fix` runs Biome code formatter and linter
-- `pnpm run test:unit:browser` runs all unit tests and browser tests
+- `pnpm run test:unit:browser` runs all unit tests and browser tests, `pnpm run test:unit` and `pnpm run test:browser` one of the two (a file path after either runs just that file)
+- `pnpm run test:heavy` runs what is too slow for `checks` and CI and is only run by hand: the scanner's fixture suite and every `*.heavy.test.ts` file
 - `pnpm mutate <source file> [test files...]` is on-demand mutation testing for the pure rule modules (`pnpm mutate --list`): it breaks the source one small step at a time and lists the breakages no unit test notices, see [mutation-testing.mdx](./docs/site/src/content/docs/dev/mutation-testing.mdx). Not part of `checks`
 - `pnpm run test:e2e` runs all e2e tests
 - `pnpm run test:e2e:flaky-detect` runs all e2e tests and repeats each 10 times
@@ -104,6 +106,7 @@
 - when a test is `input -> expected output` with no setup, make it a `test.each` table rather than a run of near-identical `test` blocks; give every row a short label (`$why`, `%s`) so a failure names the case
 - test and dev-seed setup writes go through factories, never raw repository/db calls (enforced by the `no-raw-db-writes-in-tests` and `no-raw-db-writes-in-dev-seed` Biome plugins). Factories are setup only: the operation under test is called through its repository directly, never through a factory
 - users come from `UserFactory.pool()` declared at module scope and filled in `beforeEach` — never a module-level `let` reassigned per test. Where positions carry meaning, name them with accessors next to the pool (`const actorId = () => users.id(1)`)
+- a test file that needs seconds of real computation is named `*.heavy.test.ts`, which moves it from the unit project to `pnpm run test:heavy`
 - fixture builders shared by more than one test file live in a `tests/` folder of the feature they belong to (`app/features/<feature>/**/tests/fixtures.ts`); don't copy a builder into a second file
 
 ## i18n
@@ -141,5 +144,5 @@ Map planner improvements
 - computer-vision match-event detection; full docs in `docs/site/src/content/feature-readmes/scanner.mdx` — read it before touching detector/recognition code
 - images are plain typed arrays (`core/image.ts`, no OpenCV): image operations reproduce OpenCV's 8-bit output bit for bit, so fixtures and thresholds stay valid — a new one gets a case pinned to OpenCV's output in `tests/image-kernel-cases.ts`
 - fixture workflow: every live misread becomes a fixture under `app/features/scanner/tests/fixtures/`; ground-truth labels are hand-corrected by the maintainer and definitive over any matcher output
-- test with `pnpm test:scanner`; accuracy report with `pnpm scanner:report`; atlas regen commands and the assets-repo/CDN flow are in the README
+- test with `pnpm test:heavy`; accuracy report with `pnpm scanner:report`; atlas regen commands and the assets-repo/CDN flow are in the README
 - events, snap tables, and fixtures speak sendou ids (`ModeShort`/`StageId`/weapon ids/`Ability`) — never reintroduce English game-name literals outside the generated localized snap tables

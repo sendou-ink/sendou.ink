@@ -45,7 +45,7 @@ After updating, re-run `pnpm why -r <pkg>` for every alerted package and confirm
 
 ## 3. Verify
 
-`pnpm run checks` must pass. Dependency bumps are internal, so no changelog entry.
+`pnpm run checks:all` must pass: a bump can break the browser tests or the docs site build, which plain `checks` leaves out. Dependency bumps are internal, so no changelog entry.
 
 ## 4. When an upgrade isn't feasible: analyze exploitability
 

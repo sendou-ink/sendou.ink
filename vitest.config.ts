@@ -9,7 +9,7 @@ export default defineConfig({
 			"./vitest.unit.config.ts",
 			"./vitest.unit-isolated.config.ts",
 			"./vitest.browser.config.ts",
-			"./vitest.scanner.config.ts",
+			"./vitest.heavy.config.ts",
 		],
 	},
 });

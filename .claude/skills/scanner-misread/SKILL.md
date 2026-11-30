@@ -104,7 +104,7 @@ same trait.
      in `options.misreadFields` (reason in `options.notes`): it must keep
      failing, and the test goes red once it reads correctly so the entry
      gets removed.
-4. Confirm it is red: `pnpm test:scanner -t "<case-name>"` must fail, on the
+4. Confirm it is red: `pnpm test:heavy -t "<case-name>"` must fail, on the
    misread field(s) only. If it passes it does not reproduce the report;
    look again.
 
@@ -112,7 +112,7 @@ same trait.
 
 - Read `docs/site/src/content/feature-readmes/scanner.mdx` before touching detector or
   recognition code, including its section on the detector involved.
-- Baseline first: `pnpm test:scanner` (green apart from the new cases; note any
+- Baseline first: `pnpm test:heavy` (green apart from the new cases; note any
   failure that was already there) and
   `pnpm scanner:report > <scratchpad>/report-before.txt`.
 - Fix the cause in general terms, and be able to say what in the image the
@@ -129,7 +129,7 @@ same trait.
 
 ## 6. Done when
 
-- the new cases pass and `pnpm test:scanner` is fully green
+- the new cases pass and `pnpm test:heavy` is fully green
 - `pnpm scanner:report` is no worse than `report-before.txt` (accuracy, name
   character error rate)
 - `pnpm run checks` passes

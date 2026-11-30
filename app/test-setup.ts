@@ -8,17 +8,11 @@ import {
 // wipes the database after any test that wrote to it and drops the in-process state read from it;
 // the dynamic imports keep tests that never touch the database from opening the connection
 afterEach(async () => {
-	if (isDatabaseDirty()) {
-		const { dbReset } = await import("~/db/reset");
-		await dbReset();
-	}
+	if (!isDatabaseDirty() && !isDatabaseQueried()) return;
 
-	if (!isDatabaseQueried()) return;
+	const { dbReset, refreshCaches, cache } = await databaseTeardown();
 
-	const { refreshCaches } = await import(
-		"~/features/api-private/core/refresh-caches.server"
-	);
-	const { cache } = await import("~/utils/cache.server");
+	if (isDatabaseDirty()) await dbReset();
 
 	await refreshCaches();
 	// refreshing warms lazy caches from the wiped database, the next test's writes would find them stale
@@ -42,3 +36,22 @@ vi.mock("@aws-sdk/lib-storage", () => ({
 		done: vi.fn(() => Promise.resolve({})),
 	})),
 }));
+
+let teardownModules: ReturnType<typeof importTeardownModules> | undefined;
+
+// an `import()` asks Vitest's main process about the module every time, loaded or not
+function databaseTeardown() {
+	teardownModules ??= importTeardownModules();
+
+	return teardownModules;
+}
+
+async function importTeardownModules() {
+	const { dbReset } = await import("~/db/reset");
+	const { refreshCaches } = await import(
+		"~/features/api-private/core/refresh-caches.server"
+	);
+	const { cache } = await import("~/utils/cache.server");
+
+	return { dbReset, refreshCaches, cache };
+}

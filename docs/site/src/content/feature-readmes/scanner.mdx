@@ -375,7 +375,7 @@ is built in memory and downloaded.
 ## Commands
 
 ```sh
-pnpm test:scanner                       # golden-file suite over tests/fixtures/ (Vitest, Node)
+pnpm test:heavy                         # golden-file suite over tests/fixtures/ and the *.heavy.test.ts files (Vitest, Node)
 pnpm test:unit:browser                  # includes tests/logic/ — the fixture-free half, see below
 pnpm scanner:report                     # accuracy table + name character error rate across fixtures, then the threshold margins (--margins = those alone)
 pnpm scanner:fixtures [name-substring]  # run detectors over matching fixtures, verbose
@@ -1345,13 +1345,15 @@ time, so each match tracks its own reads again.
 
 `tests/*.test.ts` are the golden-file suites: they read frames from
 `tests/fixtures/` and need game icons from a sibling `sendou-ink/assets`
-checkout, so they run in their own Vitest project (`vitest.scanner.config.ts`)
-and stay out of CI.
+checkout, so they run in the `heavy` Vitest project (`vitest.heavy.config.ts`,
+`pnpm test:heavy`) and stay out of `checks` and CI.
 
 `tests/logic/*.test.ts` are pure logic over synthetic events and generated
 images (the image operations, see "Images") — no fixtures, no assets
 checkout — so they belong to the `unit` project and do run in CI. Put new
-tests there whenever they can be written without a frame.
+tests there whenever they can be written without a frame. One that takes
+seconds of real computation is named `*.heavy.test.ts` instead and joins the
+`heavy` project (`music-removal.heavy.test.ts`: real DSP over many seconds of audio).
 
 ## Threshold margins
 
