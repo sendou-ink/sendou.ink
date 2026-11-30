@@ -91,9 +91,9 @@ function EventCalendarCell({
 				[styles.calendarDayPrevious]: !date,
 				[styles.calendarDayToday]:
 					isHydrated &&
-					date?.getDate() === new Date().getDate() &&
-					date?.getMonth() === new Date().getMonth() &&
-					date?.getFullYear() === new Date().getFullYear(),
+					date?.getUTCDate() === new Date().getDate() &&
+					date?.getUTCMonth() === new Date().getMonth() &&
+					date?.getUTCFullYear() === new Date().getFullYear(),
 			})}
 		>
 			<div className={styles.calendarDayDate}>{date?.getUTCDate()}</div>
