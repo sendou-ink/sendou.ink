@@ -26,6 +26,12 @@ export async function up(db: Kysely<any>): Promise<void> {
 			)
 			.addColumn("outcome", "text")
 			.addColumn("isEscalated", "integer", (col) => col.notNull().defaultTo(0))
+			.addColumn("chatRoomId", "integer", (col) =>
+				col.references("ChatRoom.id").onDelete("set null"),
+			)
+			.addColumn("internalChatRoomId", "integer", (col) =>
+				col.references("ChatRoom.id").onDelete("set null"),
+			)
 			.addColumn("createdAt", "integer", (col) =>
 				col.notNull().defaultTo(sql`(strftime('%s', 'now'))`),
 			)
@@ -37,6 +43,38 @@ export async function up(db: Kysely<any>): Promise<void> {
 			.on("HelpdeskPost")
 			.columns(["authorId", "resolvedAt"])
 			.execute();
+
+		await trx.schema
+			.createIndex("helpdesk_post_chat_room_id")
+			.on("HelpdeskPost")
+			.column("chatRoomId")
+			.unique()
+			.where(sql.ref("chatRoomId"), "is not", null)
+			.execute();
+
+		await trx.schema
+			.createIndex("helpdesk_post_internal_chat_room_id")
+			.on("HelpdeskPost")
+			.column("internalChatRoomId")
+			.unique()
+			.where(sql.ref("internalChatRoomId"), "is not", null)
+			.execute();
+
+		for (const [column, triggerName] of [
+			["chatRoomId", "helpdesk_post_chat_room_id_deletes_chat_room"],
+			[
+				"internalChatRoomId",
+				"helpdesk_post_internal_chat_room_id_deletes_chat_room",
+			],
+		]) {
+			await sql
+				.raw(
+					`create trigger "${triggerName}" after delete on "HelpdeskPost"
+					when old."${column}" is not null
+					begin delete from "ChatRoom" where "id" = old."${column}"; end`,
+				)
+				.execute(trx);
+		}
 
 		await trx.schema
 			.createIndex("helpdesk_post_tournament_id")

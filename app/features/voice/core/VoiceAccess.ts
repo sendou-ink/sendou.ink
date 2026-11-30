@@ -29,6 +29,8 @@ export function featureOf(
 			return room.isLookingForMembers ? "LFG" : "TOURNAMENTS";
 		case "SCRIM":
 		case "TOURNAMENT_BROADCAST":
+		case "HELPDESK_POST":
+		case "HELPDESK_NOTES":
 			return null;
 	}
 }

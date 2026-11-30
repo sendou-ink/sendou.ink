@@ -25,7 +25,7 @@ import { Chat } from "~/features/chat/components/Chat";
 import * as LogLayout from "~/features/chat/core/LogLayout";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
-import { navIconUrl } from "~/utils/urls";
+import { APP_ICON_URL, navIconUrl } from "~/utils/urls";
 import {
 	ListItemButton,
 	ListItemImage,
@@ -141,6 +141,16 @@ function useRoomDisplay() {
 					imageUrl: `${navIconUrl("lobbies")}.avif`,
 				};
 			}
+			case "HELPDESK_POST":
+			case "HELPDESK_NOTES": {
+				return {
+					title: t("common:chat.room.helpdesk", {
+						id: room.titleParams.postId,
+					}),
+					subtitle: t("common:pages.helpdesk"),
+					imageUrl: room.imageUrl ?? APP_ICON_URL,
+				};
+			}
 		}
 	};
 }
@@ -157,6 +167,9 @@ function roomShortLabel(room: ChatRoomListItem, t: TFunction<["common"]>) {
 			return t("common:chat.room.lobby");
 		case "TOURNAMENT_BROADCAST":
 			return t("common:chat.room.broadcastShort");
+		case "HELPDESK_POST":
+		case "HELPDESK_NOTES":
+			return t("common:pages.helpdesk");
 		default:
 			return t("common:chat.room.matchShort");
 	}
@@ -221,9 +234,11 @@ function RoomList({
 	const combinedRoomIds = new Set(combinedRooms.map((entry) => entry.room.id));
 
 	// route rooms outside the user's own list (an observer's match chat, the
-	// group chats a staff member may read) are surfaced on top of it
+	// group chats a staff member may read) are surfaced on top of it, unless the
+	// page shows them itself
 	const pinnedRooms = routeRooms.filter(
 		(entry) =>
+			!entry.embedded &&
 			!combinedRoomIds.has(entry.room.id) &&
 			chatContext.rooms.every((own) => own.id !== entry.room.id),
 	);
@@ -646,6 +661,7 @@ function SplitPanel({
 }
 
 function RoomChat({ room }: { room: ChatRoomListItem }) {
+	const { t } = useTranslation(["common"]);
 	const chatContext = useChatContext()!;
 	const user = useUser();
 
@@ -666,6 +682,11 @@ function RoomChat({ room }: { room: ChatRoomListItem }) {
 			mentionableUsers={room.participants}
 			disabled={expired}
 			readOnly={!expired && !room.canPost}
+			readOnlyNote={
+				room.type === "HELPDESK_POST" && room.inactive
+					? t("common:chat.helpdeskResolved")
+					: undefined
+			}
 		/>
 	);
 }

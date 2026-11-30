@@ -1148,6 +1148,17 @@ export function buildCases(fx: Fixtures): {
 	add("HelpdeskRepository.findAllUsersByIds", fx.manyUserIds, (userIds) =>
 		HelpdeskRepository.findAllUsersByIds(userIds),
 	);
+	add(
+		"HelpdeskRepository.findAllByChatRoomIds",
+		fx.openChatRoomIdsByType?.HELPDESK_POST ?? null,
+		(roomIds) => HelpdeskRepository.findAllByChatRoomIds(roomIds, "chatRoomId"),
+	);
+	add(
+		"HelpdeskRepository.findAllByChatRoomIds (notes)",
+		fx.openChatRoomIdsByType?.HELPDESK_NOTES ?? null,
+		(roomIds) =>
+			HelpdeskRepository.findAllByChatRoomIds(roomIds, "internalChatRoomId"),
+	);
 
 	// FriendRepository
 	add("FriendRepository.findByUserIdWithActivity", fx.heavyFriendPair, (pair) =>

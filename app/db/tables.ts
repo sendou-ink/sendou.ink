@@ -577,6 +577,10 @@ interface HelpdeskPost {
 	outcome: HelpdeskOutcome | null;
 	/** Handed over to the admin by a staff member. */
 	isEscalated: Generated<DBBoolean>;
+	/** The thread where the requester talks with the handlers, created with the post. */
+	chatRoomId: number | null;
+	/** The handlers' own notes on the post, hidden from the requester. Created on the first note. */
+	internalChatRoomId: number | null;
 	createdAt: Generated<number>;
 }
 
