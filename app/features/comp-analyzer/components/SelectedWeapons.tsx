@@ -164,6 +164,7 @@ function SortableWeaponRow({
 		attributes,
 		listeners,
 		setNodeRef,
+		setActivatorNodeRef,
 		transform,
 		transition,
 		isDragging,
@@ -184,7 +185,6 @@ function SortableWeaponRow({
 				[styles.isDragging]: isDragging,
 			})}
 			data-testid={`selected-weapon-${index}`}
-			{...attributes}
 		>
 			<WeaponImage weaponSplId={weaponId} variant="build" size={40} />
 			<span className={clsx(styles.weaponName, "truncate")}>
@@ -206,10 +206,12 @@ function SortableWeaponRow({
 				&times;
 			</button>
 			<button
+				ref={setActivatorNodeRef}
 				type="button"
 				className={styles.dragHandle}
 				aria-label={t("analyzer:comp.reorderWeapon")}
 				disabled={!canReorder}
+				{...attributes}
 				{...listeners}
 			>
 				<span className={styles.dragIcon}>☰</span>
