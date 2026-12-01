@@ -216,6 +216,15 @@ describe("ComboSearch.suggestions", () => {
 		}
 	});
 
+	test.each(["MAIN", "SUB", "SPECIAL"] as const)(
+		"%s search leaves out the lowest damage types",
+		(weaponType) => {
+			for (const result of ComboSearch.search(DAMAGE_TAKEN, weaponType)) {
+				expect(result.damageType).not.toMatch(/_MIN$/);
+			}
+		},
+	);
+
 	test("lists a horizontal damage before an equal vertical one", () => {
 		for (const weaponId of allWeaponIds) {
 			const main = ComboSearch.suggestions([weaponId]).filter(

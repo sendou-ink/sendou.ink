@@ -28,10 +28,6 @@ const NOT_COMBO_DAMAGE_TYPES: DamageType[] = [
 	"SPECIAL_INHALE",
 	"ROLL_OVER",
 	"MAX_CHARGE",
-];
-
-/** Left out of the suggestions (Torpedo's splash too) but still found by the search */
-const NOT_SUGGESTED_DAMAGE_TYPES: DamageType[] = [
 	"NORMAL_MIN",
 	"SECONDARY_MODE_MIN",
 	"TURRET_MIN",
@@ -40,7 +36,12 @@ const NOT_SUGGESTED_DAMAGE_TYPES: DamageType[] = [
 	"SPLASH_MIN",
 	"SPECIAL_SPLASH_MIN",
 	"SPECIAL_BULLET_MIN",
+];
+
+/** Left out of the suggestions (Torpedo's splash too) but still found by the search */
+const NOT_SUGGESTED_DAMAGE_TYPES: DamageType[] = [
 	"SPLATANA_HORIZONTAL_DIRECT",
+	"SPECIAL_BUMP",
 ];
 
 /** Types shown as "Splash", the damage of which falls off with the distance inside the radius */
