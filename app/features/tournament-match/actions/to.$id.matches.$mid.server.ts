@@ -3,8 +3,6 @@ import { db } from "~/db/sql";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import type { SystemMessageType } from "~/features/chat/chat-types";
-import * as LiveStream from "~/features/live-streams/core/LiveStream";
-import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { linkStoredMatches } from "~/features/scanner-ingest/core/relink.server";
@@ -568,87 +566,6 @@ export const action = defineAction(
 
 				break;
 			}
-			case "SET_AS_CASTED": {
-				errorToastIfFalsy(
-					tournament.isOrganizerOrStreamer(user),
-					"Not an organizer or streamer",
-				);
-				errorToastIfFalsy(
-					body.castAccount === null ||
-						isCastAccountOf(tournament, body.castAccount),
-					"Invalid cast account",
-				);
-				// casting it on another channel would take it off that channel's broadcast without telling anyone there
-				const castElsewhere = body.castAccount
-					? castAccountElsewhere({
-							tournament,
-							matchId: match.id,
-							castAccount: body.castAccount,
-						})
-					: null;
-				errorToastIfFalsy(
-					!castElsewhere,
-					`This match is already cast on ${castElsewhere?.name}. Set it as not casted first to cast it on another channel.`,
-				);
-
-				await TournamentRepository.setMatchAsCasted({
-					matchId: match.id,
-					tournamentId: tournament.ctx.id,
-					castAccount: body.castAccount,
-				});
-
-				emitTournamentUpdate = true;
-
-				break;
-			}
-			case "LOCK": {
-				errorToastIfFalsy(
-					tournament.isOrganizerOrStreamer(user),
-					"Not an organizer or streamer",
-				);
-				errorToastIfFalsy(
-					!tournament.isLan,
-					"LAN matches can't be locked to be casted",
-				);
-				errorToastIfFalsy(
-					isCastAccountOf(tournament, body.castAccount),
-					"Invalid cast account",
-				);
-
-				// can't lock if the match can already be played, let's update their view to reflect that
-				if (tournament.matchStatusById(match.id) !== "PENDING") {
-					return null;
-				}
-
-				await TournamentRepository.lockMatch({
-					matchId: match.id,
-					tournamentId: tournament.ctx.id,
-					castAccount: body.castAccount,
-				});
-
-				emitMatchUpdate = true;
-				emitStatusUpdate = true;
-				emitTournamentUpdate = true;
-
-				break;
-			}
-			case "UNLOCK": {
-				errorToastIfFalsy(
-					tournament.isOrganizerOrStreamer(user),
-					"Not an organizer or streamer",
-				);
-
-				await TournamentRepository.unlockMatch({
-					matchId: match.id,
-					tournamentId: tournament.ctx.id,
-				});
-
-				emitMatchUpdate = true;
-				emitStatusUpdate = true;
-				emitTournamentUpdate = true;
-
-				break;
-			}
 			case "END_SET": {
 				requireTournamentOrganizer(tournament, user);
 				errorToastIfFalsy(
@@ -1142,39 +1059,4 @@ function pickBanChatMessageType(
 		default:
 			assertUnreachable(actionType);
 	}
-}
-
-/** The other cast account the match is cast on (or held back for), `null` when none. */
-function castAccountElsewhere({
-	tournament,
-	matchId,
-	castAccount,
-}: {
-	tournament: Tournament;
-	matchId: number;
-	castAccount: StreamAccount;
-}) {
-	const info = tournament.ctx.castedMatchesInfo;
-	const other = [
-		...(info?.castedMatches ?? []),
-		...(info?.lockedMatches ?? []),
-	].find(
-		(entry) =>
-			entry.matchId === matchId &&
-			!LiveStream.isSameAccount(entry, castAccount),
-	);
-	if (!other) return null;
-
-	return {
-		name:
-			(tournament.ctx.castAccounts ?? []).find((account) =>
-				LiveStream.isSameAccount(account, other),
-			)?.name ?? other.account,
-	};
-}
-
-function isCastAccountOf(tournament: Tournament, account: StreamAccount) {
-	return (tournament.ctx.castAccounts ?? []).some((castAccount) =>
-		LiveStream.isSameAccount(castAccount, account),
-	);
 }

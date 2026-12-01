@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CastAccount } from "~/db/tables-json";
+import type { StreamQueueEntryWithStatus } from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as CastChannel from "./CastChannel";
 
 const twitch: CastAccount = {
@@ -90,51 +91,70 @@ describe("CastChannel.featuredMatchId", () => {
 
 	test.each([
 		{
-			why: "the match cast on the channel over a locked one",
-			castedMatches: [
-				{ ...otherChannel, matchId: 1 },
-				{ ...channel, matchId: 2 },
+			why: "the match on stream on the channel over a queued one",
+			streamQueue: [
+				entry({ ...otherChannel, matchId: 1, isOnStream: true }),
+				entry({ ...channel, matchId: 3 }),
+				entry({ ...channel, matchId: 2, isOnStream: true }),
 			],
-			lockedMatches: [{ ...channel, matchId: 3 }],
 			expected: 2,
 		},
 		{
-			why: "the first locked match when nothing is cast",
-			castedMatches: [{ ...otherChannel, matchId: 1 }],
-			lockedMatches: [
-				{ ...channel, matchId: 3 },
-				{ ...channel, matchId: 4 },
+			why: "the first queued match when nothing is on stream",
+			streamQueue: [
+				entry({ ...otherChannel, matchId: 1, isOnStream: true }),
+				entry({ ...channel, matchId: 3 }),
+				entry({ ...channel, matchId: 4 }),
 			],
 			expected: 3,
 		},
 		{
-			why: "a twitch login differing only in case",
-			castedMatches: [
-				{ platform: "TWITCH" as const, account: "SendouInk", matchId: 5 },
+			why: "the first queued match skipping flagged ones",
+			streamQueue: [
+				entry({ ...channel, matchId: 3, status: "FLAGGED" }),
+				entry({ ...channel, matchId: null }),
+				entry({ ...channel, matchId: 4 }),
 			],
-			lockedMatches: [],
+			expected: 4,
+		},
+		{
+			why: "a twitch login differing only in case",
+			streamQueue: [
+				entry({ platform: "TWITCH", account: "SendouInk", matchId: 5 }),
+			],
 			expected: 5,
 		},
 		{
 			why: "none for the same account name on another platform",
-			castedMatches: [
-				{ platform: "YOUTUBE" as const, account: "sendouink", matchId: 6 },
+			streamQueue: [
+				entry({ platform: "YOUTUBE", account: "sendouink", matchId: 6 }),
 			],
-			lockedMatches: [],
 			expected: null,
 		},
 		{
 			why: "none for the channel",
-			castedMatches: [{ ...otherChannel, matchId: 1 }],
-			lockedMatches: [],
+			streamQueue: [entry({ ...otherChannel, matchId: 1, isOnStream: true })],
 			expected: null,
 		},
-	])("$why", ({ castedMatches, lockedMatches, expected }) => {
-		expect(
-			CastChannel.featuredMatchId({
-				castedMatchesInfo: { castedMatches, lockedMatches },
-				channel,
-			}),
-		).toBe(expected);
+	])("$why", ({ streamQueue, expected }) => {
+		expect(CastChannel.featuredMatchId({ streamQueue, channel })).toBe(
+			expected,
+		);
 	});
 });
+
+function entry(
+	args: Pick<StreamQueueEntryWithStatus, "platform" | "account" | "matchId"> &
+		Partial<StreamQueueEntryWithStatus>,
+): StreamQueueEntryWithStatus {
+	return {
+		id: args.matchId ?? 0,
+		bracketIdx: null,
+		teamOneId: null,
+		teamTwoId: null,
+		isHeld: false,
+		isOnStream: false,
+		status: "PLAYABLE",
+		...args,
+	};
+}

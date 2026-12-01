@@ -8,6 +8,7 @@ import {
 	upcomingTournamentTimes,
 } from "./helpers/tournament";
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
+import { TournamentAdminStreamPage } from "./pages/tournament/tournament-admin-stream-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 import { TournamentStreamsPage } from "./pages/tournament/tournament-streams-page";
@@ -112,7 +113,7 @@ test.describe("Tournament streams", () => {
 		await expect(streams.locators.screenBannedMarks).toBeVisible();
 	});
 
-	test("a cast stream tells a viewer avoiding Splattercolor Screen whether it is banned in the casted match", async ({
+	test("a cast stream tells a viewer avoiding Splattercolor Screen whether it is banned in the match on stream", async ({
 		page,
 		factories,
 	}) => {
@@ -143,7 +144,10 @@ test.describe("Tournament streams", () => {
 		const matchPage = new TournamentMatchPage(page);
 		await matchPage.goto({ tournamentId: tournament.id, matchId: match.id });
 		await matchPage.openTab("admin");
-		await matchPage.setCastedBy(CAST_ACCOUNT);
+		await matchPage.addToStreamQueue(CAST_ACCOUNT);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+		await stream.nextMatch(CAST_ACCOUNT);
 
 		await streams.goto(tournament.id);
 
@@ -191,7 +195,7 @@ test.describe("Tournament streams", () => {
 		await expect(streams.locators.helpDialog).toBeVisible();
 	});
 
-	test("cast stream is listed in the bracket's stream popover once the match is set as casted", async ({
+	test("cast stream is listed in the bracket's stream popover once the match is on stream", async ({
 		page,
 		factories,
 	}) => {
@@ -217,12 +221,45 @@ test.describe("Tournament streams", () => {
 		const matchPage = new TournamentMatchPage(page);
 		await matchPage.goto({ tournamentId: tournament.id, matchId: match.id });
 		await matchPage.openTab("admin");
-		await matchPage.setCastedBy(CAST_ACCOUNT);
-		await matchPage.backToBracket();
+		await matchPage.addToStreamQueue(CAST_ACCOUNT);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+		await stream.nextMatch(CAST_ACCOUNT);
 
+		await brackets.goto(tournament.id);
 		await brackets.openMatchStreams();
 
 		await expect(brackets.matchStream(CAST_ACCOUNT)).toBeVisible();
+	});
+
+	test("a streamer queues a match and puts it on stream from the Stream tab", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories);
+		await factories.TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await factories.TournamentFactory.startBracket(tournament.id);
+		const streamer = await factories.UserFactory.create();
+		await factories.TournamentStaffFactory.create({
+			tournamentId: tournament.id,
+			userId: streamer.id,
+			role: "STREAMER",
+		});
+
+		await impersonate(page, streamer.id);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+
+		// the channels are the organizers' to edit
+		await expect(stream.locators.accountInputs).toHaveCount(0);
+
+		await stream.addUpcoming(0, CAST_ACCOUNT);
+		await stream.nextMatch(CAST_ACCOUNT);
+
+		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toBeVisible();
 	});
 });
 

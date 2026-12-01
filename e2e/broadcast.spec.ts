@@ -52,7 +52,7 @@ test.describe("Broadcast", () => {
 			matchId: tournament.matchId,
 		});
 		await match.openTab("admin");
-		await match.setCastedBy(CAST_ACCOUNT);
+		await match.addToStreamQueue(CAST_ACCOUNT);
 
 		await dashboard.goto();
 		await expect(dashboard.locators.featuredMatch).toContainText("Team 1");
@@ -107,7 +107,7 @@ test.describe("Broadcast", () => {
 		await expect(dashboard.viewHeading("live", "game")).toBeVisible();
 	});
 
-	test("keeps the match on air once it is set as not casted, until a Take, and keeps the broadcast tab after the last match", async ({
+	test("keeps the match on air once it is taken out of the stream queue, until a Take, and keeps the broadcast tab after the last match", async ({
 		page,
 		openContext,
 		factories,
@@ -123,7 +123,7 @@ test.describe("Broadcast", () => {
 			matchId: tournament.matchId,
 		});
 		await match.openTab("admin");
-		await match.setNotCasted();
+		await match.removeFromStreamQueue();
 		await match.endSetWithRandomWinner();
 
 		await match.nav.openBroadcast();

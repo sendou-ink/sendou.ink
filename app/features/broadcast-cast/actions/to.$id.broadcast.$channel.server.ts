@@ -75,7 +75,7 @@ export const action = defineAction(
 			rules: CAST_PRODUCER_RULES,
 		};
 		const featuredMatchId = CastChannel.featuredMatchId({
-			castedMatchesInfo: tournament.ctx.castedMatchesInfo,
+			streamQueue: tournament.ctx.streamQueue,
 			channel,
 		});
 		const hasMatch = featuredMatchId !== null;

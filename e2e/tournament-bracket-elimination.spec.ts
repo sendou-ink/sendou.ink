@@ -11,6 +11,7 @@ import {
 } from "./helpers/tournament";
 import { NotificationsPage } from "./pages/notifications/notifications-page";
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
+import { TournamentAdminStreamPage } from "./pages/tournament/tournament-admin-stream-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 import { UserResultsPage } from "./pages/user/user-results-page";
@@ -174,7 +175,7 @@ test.describe("Tournament bracket elimination", () => {
 		).toBeVisible();
 	});
 
-	test("locks a match for a cast, shows it as casted and live once unlocked", async ({
+	test("holds a match queued for the stream until it goes on stream", async ({
 		page,
 		factories,
 	}) => {
@@ -200,12 +201,10 @@ test.describe("Tournament bracket elimination", () => {
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
 
-		// the winners final, one of its teams still playing
+		// the winners final, one of its teams still playing: queued before it is playable, so held
 		let match = await brackets.openMatch(wbFinal.id);
 		await match.openTab("admin");
-		// picking a chip auto-submits the cast channel
-		await match.setCastedBy(CAST_ACCOUNT);
-		await match.submitCastInfo();
+		await match.addToStreamQueue(CAST_ACCOUNT);
 
 		await factories.TournamentFactory.playMatches(tournament.id, {
 			matchIds: [wbSemiTwo.id],
@@ -216,19 +215,22 @@ test.describe("Tournament bracket elimination", () => {
 		await isNotVisible(brackets.locators.liveBadges);
 		match = await brackets.openMatch(wbFinal.id);
 		await match.openTab("admin");
-		// the toggle reading "Unlock" is what signals the locked state
-		await expect(match.locators.unlockButton).toBeVisible();
-		// a locked match still shows the pool & room pass so players can join
+		await expect(match.locators.releaseMatchButton).toBeVisible();
+		// a held match still shows the pool & room pass so players can join
 		await expect(match.locators.poolLabel).toBeVisible();
 		await expect(match.locators.roomPass).toBeVisible();
-		await isNotVisible(match.locators.stageBanner);
-		await match.submitCastInfo();
-		await expect(match.locators.stageBanner).toBeVisible();
 
-		// the cast channel persists across unlock; the bracket badge flips from CAST to LIVE
-		await match.backToBracket();
+		// going on stream releases it; the bracket badge flips from CAST to LIVE
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+		await stream.nextMatch(CAST_ACCOUNT);
+		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toBeVisible();
+
+		await brackets.goto(tournament.id);
 		await expect(brackets.locators.liveBadges).toHaveCount(1);
 		await isNotVisible(brackets.locators.castBadges);
+		match = await brackets.openMatch(wbFinal.id);
+		await expect(match.locators.stageBanner).toBeVisible();
 	});
 
 	test("resets bracket", async ({ page, factories }) => {

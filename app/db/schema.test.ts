@@ -40,6 +40,12 @@ const RARELY_DELETED_TABLES: Record<string, string> = {
 	Trophy: "never deleted",
 };
 
+/** Unique `set null` foreign keys whose row doesn't own the target, so deleting the row leaves the target be. */
+const NOT_OWNING_UNIQUE_FOREIGN_KEYS: Record<string, string> = {
+	"TournamentStreamQueueEntry.matchId":
+		"a match is in at most one stream queue, the queue entry doesn't own it",
+};
+
 /** Foreign keys whose column no index leads with, but whose parent's delete is still served by an index. */
 const UNINDEXED_FOREIGN_KEYS: Record<string, string> = {
 	"BuildWeaponAbility.buildId":
@@ -170,7 +176,9 @@ describe("database schema", () => {
 		for (const table of await tables()) {
 			for (const fk of table.foreignKeys) {
 				const isOwner =
-					fk.on_delete === "SET NULL" && table.uniqueColumns.includes(fk.from);
+					fk.on_delete === "SET NULL" &&
+					table.uniqueColumns.includes(fk.from) &&
+					!NOT_OWNING_UNIQUE_FOREIGN_KEYS[`${table.name}.${fk.from}`];
 				const deletesTarget = table.triggers.some(
 					(trigger) =>
 						/\bafter delete\b/i.test(trigger) &&

@@ -972,6 +972,30 @@ interface TournamentMatchStation {
 	isAutoAssigned: Generated<DBBoolean>;
 }
 
+/**
+ * A match in the stream queue of one of the tournament's cast channels, a match being in at most one queue. Ordered by
+ * `position` within its channel. A pair not played yet (bracket not started) has no `matchId` but the bracket and the
+ * two teams it resolves by.
+ */
+interface TournamentStreamQueueEntry {
+	id: GeneratedAlways<number>;
+	tournamentId: number;
+	platform: StreamPlatform;
+	account: string;
+	/** Order in the channel's queue, lowest first. */
+	position: number;
+	/** `null` until the pair is resolved to a match, or once its match was deleted. */
+	matchId: number | null;
+	bracketIdx: number | null;
+	teamOneId: number | null;
+	teamTwoId: number | null;
+	/** Teams can't start the match until it is released: queued before it was playable. */
+	isHeld: Generated<DBBoolean>;
+	/** The match the channel is casting now, at most one per channel. */
+	isOnStream: Generated<DBBoolean>;
+	createdAt: Generated<number>;
+}
+
 /** The station a match's teams were last notified of. */
 interface TournamentMatchStationNotification {
 	matchId: number;
@@ -1961,6 +1985,7 @@ export interface DB {
 	TournamentStation: TournamentStation;
 	TournamentMatchStation: TournamentMatchStation;
 	TournamentMatchStationNotification: TournamentMatchStationNotification;
+	TournamentStreamQueueEntry: TournamentStreamQueueEntry;
 	TournamentGroup: TournamentGroup;
 	TournamentLFGLike: TournamentLFGLike;
 	TournamentMatch: TournamentMatch;

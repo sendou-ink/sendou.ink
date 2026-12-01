@@ -71,24 +71,22 @@ async function withScreenLegality(
 	return result;
 }
 
-/** The match in progress a stream shows: the one its team plays, or for a cast the one it casts. */
+/** The match in progress a stream shows: the one its team plays, or for a cast the one on stream on it. */
 function streamedMatch(stream: TournamentStream, tournament: Tournament) {
 	if (stream.teamId !== null) {
 		return tournament.startedMatchByTeamId(stream.teamId);
 	}
 
-	const castedMatch = tournament.ctx.castedMatchesInfo?.castedMatches.find(
-		(candidate) => LiveStream.isSameAccount(candidate, stream),
-	);
-	if (!castedMatch) return null;
+	const castedMatchId = tournament.ctx.streamQueue.find(
+		(entry) => entry.isOnStream && LiveStream.isSameAccount(entry, stream),
+	)?.matchId;
+	if (!castedMatchId) return null;
 
-	const bracketIdx = tournament.matchIdToBracketIdx(castedMatch.matchId);
+	const bracketIdx = tournament.matchIdToBracketIdx(castedMatchId);
 	if (bracketIdx === null) return null;
 
 	const bracket = tournament.bracketByIdx(bracketIdx);
-	if (bracket?.matchStatus(castedMatch.matchId) !== "STARTED") return null;
+	if (bracket?.matchStatus(castedMatchId) !== "STARTED") return null;
 
-	return (
-		bracket.data.match.find((match) => match.id === castedMatch.matchId) ?? null
-	);
+	return bracket.data.match.find((match) => match.id === castedMatchId) ?? null;
 }

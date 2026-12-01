@@ -13,6 +13,7 @@ import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import * as BracketRepository from "~/features/tournament-bracket/BracketRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { LRUCache } from "~/modules/cache";
 import { hasPermission } from "~/modules/permissions/utils";
 import {
@@ -29,6 +30,8 @@ import { idObject } from "~/utils/schema";
 import type { Unwrapped } from "~/utils/types";
 import { tournamentPage } from "~/utils/urls";
 import type { Bracket } from "./Bracket";
+import * as Engine from "./engine";
+import type { BracketData } from "./engine/types";
 import { RunningTournaments } from "./RunningTournaments.server";
 import {
 	type BracketDerivedMeta,
@@ -61,6 +64,11 @@ export async function tournamentData(tournamentId: number) {
 		ctx: {
 			...ctx,
 			tentativeTier,
+			streamQueue: streamQueueWithStatuses({
+				entries: ctx.streamQueue,
+				data,
+				isLan: ctx.venue !== null,
+			}),
 			teams: ctx.teams.map(
 				({
 					teamLogoUrl,
@@ -75,6 +83,45 @@ export async function tournamentData(tournamentId: number) {
 			),
 		},
 	};
+}
+
+function streamQueueWithStatuses({
+	entries,
+	data,
+	isLan,
+}: {
+	entries: StreamQueue.StreamQueueEntry[];
+	data: BracketData;
+	isLan: boolean;
+}): StreamQueue.StreamQueueEntryWithStatus[] {
+	if (entries.length === 0) return [];
+
+	const statuses = Engine.matchStatuses(data);
+	const matchesById = new Map(data.match.map((match) => [match.id, match]));
+
+	return entries.map((entry) => {
+		const match =
+			entry.matchId !== null ? matchesById.get(entry.matchId) : undefined;
+		const status = match ? statuses.get(match.id) : undefined;
+
+		return {
+			...entry,
+			status: StreamQueue.entryStatus({
+				entry,
+				match:
+					match && status
+						? {
+								status,
+								hasScore:
+									(match.opponent1?.score ?? 0) +
+										(match.opponent2?.score ?? 0) >
+									0,
+							}
+						: null,
+				isLan,
+			}),
+		};
+	});
 }
 
 /** Read fresh, bypassing the cache whose copy (read once per fill) only serves server-side consumers. */
