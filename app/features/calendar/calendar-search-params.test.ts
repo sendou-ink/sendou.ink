@@ -29,6 +29,7 @@ describe("calendarSearchParams", () => {
 			tagsExcluded: [[], ["MONEY"]],
 			isSendou: [false, true],
 			isRanked: [false, true],
+			hasTrophy: [false, true],
 			minTeamCount: [0, 16],
 			minTier: [1, 3, 9],
 			maxTier: [1, 5, 9],
