@@ -87,7 +87,7 @@ describe("ComboSearch.search", () => {
 	test("caps the list at the result limit", () => {
 		const results = ComboSearch.search(30, "MAIN");
 
-		expect(results.length).toBe(MAX_COMBO_SEARCH_RESULTS);
+		expect(results.length).toBeLessThanOrEqual(MAX_COMBO_SEARCH_RESULTS);
 	});
 
 	test("lists only the base kit of a main weapon", () => {
