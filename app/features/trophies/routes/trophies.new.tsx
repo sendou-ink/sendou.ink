@@ -35,7 +35,11 @@ import {
 	userPage,
 } from "~/utils/urls";
 import { action } from "../actions/trophies.new.server";
-import { Trophy, TrophyContextProvider } from "../components/Trophy";
+import {
+	Trophy,
+	TrophyContextProvider,
+	useTrophiesUnsupported,
+} from "../components/Trophy";
 import { TrophyBackfill } from "../components/TrophyBackfill";
 import {
 	analyzeTrophyModel,
@@ -469,6 +473,15 @@ function TrophyThemePreviews({
 	onRenderStats: (stats: RenderStats) => void;
 }) {
 	const { t } = useTranslation(["trophies"]);
+	const isUnsupported = useTrophiesUnsupported();
+
+	if (isUnsupported) {
+		return (
+			<Alert variation="WARNING">
+				{t("trophies:new.form.preview.unsupported")}
+			</Alert>
+		);
+	}
 
 	return (
 		<div className={styles.previewThemes}>

@@ -867,7 +867,9 @@ function TrophyField({
 					</div>
 					{selectedTrophy ? (
 						<div className="stack md items-center">
-							<Trophy model={selectedTrophy.model} />
+							<div className={styles.trophyPreview}>
+								<Trophy model={selectedTrophy.model} />
+							</div>
 							<div className="stack horizontal md items-center">
 								<span>{selectedTrophy.name}</span>
 								<SendouButton
