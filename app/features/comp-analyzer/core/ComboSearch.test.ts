@@ -220,7 +220,16 @@ describe("ComboSearch.suggestions", () => {
 		"%s search leaves out the lowest damage types",
 		(weaponType) => {
 			for (const result of ComboSearch.search(DAMAGE_TAKEN, weaponType)) {
-				expect(result.damageType).not.toMatch(/_MIN$/);
+				expect([
+					"NORMAL_MIN",
+					"SECONDARY_MODE_MIN",
+					"TURRET_MIN",
+					"DIRECT_MIN",
+					"DIRECT_SECONDARY_MIN",
+					"SPLASH_MIN",
+					"SPECIAL_SPLASH_MIN",
+					"SPECIAL_BULLET_MIN",
+				]).not.toContain(result.damageType);
 			}
 		},
 	);
