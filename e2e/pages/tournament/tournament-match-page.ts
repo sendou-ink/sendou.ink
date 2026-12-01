@@ -50,7 +50,7 @@ export class TournamentMatchPage {
 			previewedMode: page.locator("[data-previewed]"),
 			screenBanned: page.getByTestId("screen-banned"),
 			screenAllowed: page.getByTestId("screen-allowed"),
-			unlockButton: page.getByRole("button", { name: "Unlock" }),
+			releaseMatchButton: page.getByTestId("release-match-button"),
 			poolLabel: page.getByText("Pool", { exact: true }),
 			koCheckbox: page.getByLabel("KO"),
 			koResultText: page.getByText(/\(KO\)/).first(),
@@ -300,26 +300,19 @@ export class TournamentMatchPage {
 		return submit(this.page, `save-result-${nth}-button`);
 	}
 
-	/** Assigns a cast Twitch account to the match via the admin tab's chip radio,
-	 * which auto-submits the cast channel on pick. */
-	setCastedBy(twitchAccount: string) {
-		return waitForPOSTResponse(this.page, async () => {
-			await this.page.locator(`label[for$="-TWITCH:${twitchAccount}"]`).click();
-		});
+	/** Adds the match to the stream queue of a Twitch channel via the admin tab. */
+	addToStreamQueue(twitchAccount: string) {
+		return submit(this.page, `add-to-queue-${twitchAccount}-button`);
 	}
 
-	/** Picks "Not casted" in the admin tab's cast channel chip radio, which auto-submits. */
-	setNotCasted() {
-		return waitForPOSTResponse(this.page, async () => {
-			await this.page
-				.locator('label[for^="chip-radio-cast-channel-"][for$="-null"]')
-				.click();
-		});
+	/** Takes the match out of its stream queue (and off stream) via the admin tab. */
+	removeFromStreamQueue() {
+		return submit(this.page, "remove-from-queue-button");
 	}
 
-	/** Toggles the match's lock state via the admin tab's cast info form. */
-	submitCastInfo() {
-		return submit(this.page, "cast-info-submit-button");
+	/** Lets the teams of the held match play it via the admin tab. */
+	releaseMatch() {
+		return submit(this.page, "release-match-button");
 	}
 
 	async endSetWithRandomWinner() {

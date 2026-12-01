@@ -130,9 +130,7 @@ export interface CastAccount extends StreamAccount {
 type CastedMatch = StreamAccount & { matchId: number };
 
 export interface CastedMatchesInfo {
-	/** Matches locked because they are pending to be casted */
-	lockedMatches: CastedMatch[];
-	castedMatches: CastedMatch[];
+	/** Every match that went on stream, on which channel and when. One entry per match, the latest. */
 	castedMatchHistory?: Array<CastedMatch & { timestamp: number }>;
 }
 

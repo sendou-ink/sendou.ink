@@ -66,24 +66,21 @@ export function gamesPlayedByUserSince(params: {
 	return tournamentGames(params);
 }
 
-/** Games of a tournament's casted sets (streamed now plus cast history), chronological — candidates for cast footage, whose submitter is staff. */
+/** Games of a tournament's casted sets (the cast history, on-stream ones included), chronological — candidates for cast footage, whose submitter is staff. */
 export async function castedGamesInTournament(tournamentId: number) {
 	const tournament = await db
 		.selectFrom("Tournament")
 		.select("castedMatchesInfo")
 		.where("Tournament.id", "=", tournamentId)
 		.executeTakeFirst();
-	const castedMatchesInfo = tournament?.castedMatchesInfo;
 
+	// a match going on stream is appended to the history, so it has the on-stream ones too
 	const tournamentMatchIds = [
-		...new Set([
-			...(castedMatchesInfo?.castedMatches ?? []).map(
+		...new Set(
+			(tournament?.castedMatchesInfo?.castedMatchHistory ?? []).map(
 				(casted) => casted.matchId,
 			),
-			...(castedMatchesInfo?.castedMatchHistory ?? []).map(
-				(casted) => casted.matchId,
-			),
-		]),
+		),
 	];
 	if (tournamentMatchIds.length === 0) return [];
 

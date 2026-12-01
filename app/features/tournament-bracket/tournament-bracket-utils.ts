@@ -7,6 +7,7 @@ import type {
 } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import type { TournamentLoaderData } from "../tournament/loaders/to.$id.server";
 import type { Standing } from "./core/Bracket";
+import type { Tournament } from "./core/Tournament";
 
 export const tournamentChannel = (tournamentId: number) =>
 	`${CHANNEL_PREFIX.tournament}${tournamentId}`;
@@ -45,6 +46,30 @@ export const showsOneGroupAtATime = (bracket: {
 }) =>
 	bracket.type === "swiss" ||
 	(isEliminationType(bracket.type) && (bracket.settings?.groupCount ?? 1) > 1);
+
+/** Event channels of the started brackets' matches, one per group where the brackets page shows one group at a time. */
+export function startedBracketChannels(tournament: Tournament) {
+	const tournamentId = tournament.ctx.id;
+
+	return tournament.brackets
+		.filter((bracket) => !bracket.preview)
+		.flatMap((bracket) => {
+			const progression =
+				tournament.ctx.settings.bracketProgression[bracket.idx];
+
+			const groupIds = showsOneGroupAtATime(progression)
+				? bracket.data.group.map((group) => group.id)
+				: [null];
+
+			return groupIds.map((groupId) =>
+				tournamentBracketChannel({
+					tournamentId,
+					bracketIdx: bracket.idx,
+					groupId,
+				}),
+			);
+		});
+}
 
 /** Single or double elimination. */
 export const isEliminationType = (

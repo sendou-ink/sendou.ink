@@ -14,7 +14,7 @@ const mockTournament = {
 		id: 1,
 		name: "Test Tournament",
 		isFinalized: 0,
-		castedMatchesInfo: null,
+		castAccounts: null,
 		teams: [
 			{
 				id: 1,
@@ -95,7 +95,9 @@ const mockTournament = {
 		mockTournament.ctx.teams.find((t) => t.id === id) ?? null,
 	teamMemberOfByUser: () => null,
 	isOrganizer: () => false,
-	isMatchLockedForCast: () => false,
+	isMatchHeldForCast: () => false,
+	castChannelOfMatch: () => null,
+	publicStreamQueueEntryByMatchId: () => undefined,
 };
 
 vi.mock("~/features/auth/core/user", () => ({

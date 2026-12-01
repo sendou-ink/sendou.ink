@@ -18,6 +18,7 @@ import {
 } from "~/features/tournament/tournament-utils";
 import type { MatchData } from "~/features/tournament-bracket/core/engine/types";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { hasPermission } from "~/modules/permissions/utils";
@@ -994,15 +995,30 @@ export class Tournament {
 		throw new Error("Match not found");
 	}
 
-	/** Whether the match is held back from starting until a cast picks it up. Never in a LAN. */
-	isMatchLockedForCast(matchId: number) {
+	/** The stream queue entry the match is in, if any (flagged ones included). */
+	streamQueueEntryByMatchId(matchId: number) {
+		return this.ctx.streamQueue.find((entry) => entry.matchId === matchId);
+	}
+
+	/** The stream queue entry the match is publicly shown as "to be cast" (or being cast) by, if any. */
+	publicStreamQueueEntryByMatchId(matchId: number) {
+		const entry = this.streamQueueEntryByMatchId(matchId);
+
+		return entry && StreamQueue.isPublic(entry) ? entry : undefined;
+	}
+
+	/** The channel casting the match right now, if any. */
+	castChannelOfMatch(matchId: number): StreamAccount | null {
+		const entry = this.streamQueueEntryByMatchId(matchId);
+
+		return entry?.isOnStream ? entry : null;
+	}
+
+	/** Whether the match is held back from starting until it goes on stream or is released. Never in a LAN. */
+	isMatchHeldForCast(matchId: number) {
 		if (this.isLan) return false;
 
-		return (
-			this.ctx.castedMatchesInfo?.lockedMatches.some(
-				(lm) => lm.matchId === matchId,
-			) ?? false
-		);
+		return this.streamQueueEntryByMatchId(matchId)?.isHeld ?? false;
 	}
 
 	matchIdToBracketIdx(matchId: number) {
@@ -1378,7 +1394,7 @@ export class Tournament {
 		);
 	}
 
-	/** Null if not participating. e.g. "WAITING_FOR_MATCH", or "WAITING_FOR_CAST" when ready but locked for the cast. */
+	/** Null if not participating. e.g. "WAITING_FOR_MATCH", or "WAITING_FOR_CAST" when ready but held for the cast. */
 	teamMemberOfProgressStatus(user: OptionalIdObject) {
 		const team = this.teamMemberOfByUser(user);
 		if (!team) return null;
@@ -1424,7 +1440,7 @@ export class Tournament {
 						return { type: "WAITING_FOR_MATCH", ...matchLocation } as const;
 					}
 
-					if (this.isMatchLockedForCast(match.id)) {
+					if (this.isMatchHeldForCast(match.id)) {
 						return { type: "WAITING_FOR_CAST", ...matchLocation } as const;
 					}
 

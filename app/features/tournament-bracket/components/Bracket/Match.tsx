@@ -184,6 +184,7 @@ export function matchExitLabel(bracketName: string, type: "winner" | "loser") {
 }
 
 function MatchHeader({ match, type, roundNumber, group }: MatchProps) {
+	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const vods = useTournamentVods();
 	const streamingParticipants = tournament.streamingParticipantIds;
@@ -200,13 +201,7 @@ function MatchHeader({ match, type, roundNumber, group }: MatchProps) {
 	const matchVods = isOver ? vods.filter((v) => v.matchId === match.id) : [];
 	const hasStreams = () => {
 		if (isOver || !match.opponent1?.id || !match.opponent2?.id) return false;
-		if (
-			tournament.ctx.castedMatchesInfo?.castedMatches.some(
-				(cm) => cm.matchId === match.id,
-			)
-		) {
-			return true;
-		}
+		if (tournament.castChannelOfMatch(match.id)) return true;
 
 		const matchParticipants = [match.opponent1.id, match.opponent2.id].flatMap(
 			(teamId) => tournament.teamById(teamId)?.memberUserIds ?? [],
@@ -214,7 +209,13 @@ function MatchHeader({ match, type, roundNumber, group }: MatchProps) {
 
 		return streamingParticipants.some((p) => matchParticipants.includes(p));
 	};
-	const toBeCasted = !isOver && tournament.isMatchLockedForCast(match.id);
+	const queueEntry = tournament.publicStreamQueueEntryByMatchId(match.id);
+	const toBeCastOn =
+		!isOver && queueEntry && !queueEntry.isOnStream
+			? (tournament.ctx.castAccounts ?? []).find((castAccount) =>
+					LiveStream.isSameAccount(castAccount, queueEntry),
+				)
+			: undefined;
 	const station = useMatchStation(match.id);
 
 	return (
@@ -247,7 +248,7 @@ function MatchHeader({ match, type, roundNumber, group }: MatchProps) {
 						) : null}
 					</div>
 				</SendouPopover>
-			) : toBeCasted ? (
+			) : toBeCastOn ? (
 				<SendouPopover
 					trigger={
 						<SendouButton
@@ -256,11 +257,11 @@ function MatchHeader({ match, type, roundNumber, group }: MatchProps) {
 								styles.matchHeaderBoxButton,
 							)}
 						>
-							🔒 CAST
+							{queueEntry?.isHeld ? "🔒" : "📺"} CAST
 						</SendouButton>
 					}
 				>
-					Match is scheduled to be casted
+					{t("tournament:bracket.toBeCast", { channel: toBeCastOn.name })}
 				</SendouPopover>
 			) : hasStreams() && match.startedAt ? (
 				<SendouPopover
@@ -447,9 +448,7 @@ function MatchStreams({ match }: Pick<MatchProps, "match">) {
 		return null;
 	}
 
-	const castingAccount = tournament.ctx.castedMatchesInfo?.castedMatches.find(
-		(cm) => cm.matchId === match.id,
-	);
+	const castingAccount = tournament.castChannelOfMatch(match.id);
 
 	const matchParticipants = [match.opponent1.id, match.opponent2.id].flatMap(
 		(teamId) => tournament.teamById(teamId)?.memberUserIds ?? [],
@@ -543,7 +542,7 @@ function MatchTimer({ match, bracket }: Pick<MatchProps, "match" | "bracket">) {
 	const isOver = Boolean(match.winnerSide);
 	if (isOver) return null;
 
-	if (tournament.isMatchLockedForCast(match.id)) return null;
+	if (tournament.isMatchHeldForCast(match.id)) return null;
 
 	const round = bracket.data.round.find((r) => r.id === match.roundId);
 	const bestOf = round?.maps?.count;

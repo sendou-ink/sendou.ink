@@ -215,6 +215,10 @@ export default [
 		"/to/:id/stations/display/stream",
 		"features/tournament-stations/routes/to.$id.stations.display.stream.ts",
 	),
+	route(
+		"/to/:id/stream-queue",
+		"features/tournament-stream-queue/routes/to.$id.stream-queue.ts",
+	),
 	route("/to/:id", "features/tournament/routes/to.$id.tsx", [
 		index("features/tournament/routes/to.$id.index.ts"),
 		route("info", "features/tournament/routes/to.$id.info.tsx"),

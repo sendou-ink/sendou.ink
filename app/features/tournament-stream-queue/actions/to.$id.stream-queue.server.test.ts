@@ -1,0 +1,270 @@
+import * as R from "remeda";
+import { beforeEach, describe, expect, test } from "vitest";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
+import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFactory";
+import * as UserFactory from "~/db/seed/factories/UserFactory";
+import {
+	clearTournamentDataCache,
+	tournamentFromDB,
+} from "~/features/tournament-bracket/core/Tournament.server";
+import { assertResponseErrored, wrappedAction } from "~/utils/Test";
+import {
+	CAST_ACCOUNT,
+	createStartedTournament,
+	OTHER_CAST_ACCOUNT,
+} from "../tests/fixtures";
+import type { streamQueueActionSchema } from "../tournament-stream-queue-schemas";
+import { action } from "./to.$id.stream-queue.server";
+
+const streamQueueAction = wrappedAction<typeof streamQueueActionSchema>({
+	action,
+	isJsonSubmission: true,
+});
+
+const users = UserFactory.pool();
+const organizerId = () => users.id(1);
+const otherUserId = () => users.id(18);
+
+const channel = { platform: "TWITCH" as const, account: CAST_ACCOUNT };
+const otherChannel = {
+	platform: "TWITCH" as const,
+	account: OTHER_CAST_ACCOUNT,
+};
+
+const createTournament = async ({ isLan = false } = {}) => {
+	const tournament = await createStartedTournament({
+		authorId: organizerId(),
+		teamRosters: R.chunk(users.ids(17).slice(1), 4),
+		isLan,
+	});
+
+	return { ...tournament, params: { id: String(tournament.tournamentId) } };
+};
+
+const queueOf = async (tournamentId: number) =>
+	(await tournamentFromDB(tournamentId)).ctx.streamQueue;
+
+const add = (
+	params: { id: string },
+	matchId: number,
+	addedChannel: { platform: "TWITCH"; account: string } = channel,
+	user = organizerId(),
+) =>
+	streamQueueAction(
+		{ _action: "ADD_TO_QUEUE", matchId, channel: addedChannel },
+		{ user, params },
+	);
+
+describe("Stream queue action ADD_TO_QUEUE", () => {
+	beforeEach(async () => {
+		await users.create(18);
+	});
+
+	test("holds a match queued before it is playable", async () => {
+		const { tournamentId, finalId, params } = await createTournament();
+
+		await add(params, finalId);
+
+		expect(await queueOf(tournamentId)).toMatchObject([
+			{ matchId: finalId, isHeld: true, status: "WAITING_FOR_TEAMS" },
+		]);
+	});
+
+	test("doesn't hold a match queued while playable", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [semifinalId],
+			params,
+		} = await createTournament();
+
+		await add(params, semifinalId);
+
+		expect(await queueOf(tournamentId)).toMatchObject([
+			{ matchId: semifinalId, isHeld: false, status: "PLAYABLE" },
+		]);
+	});
+
+	test("never holds in a LAN", async () => {
+		const { tournamentId, finalId, params } = await createTournament({
+			isLan: true,
+		});
+
+		await add(params, finalId);
+
+		expect(await queueOf(tournamentId)).toMatchObject([
+			{ matchId: finalId, isHeld: false },
+		]);
+	});
+
+	test("rejects a match already in another channel's queue", async () => {
+		const { finalId, params } = await createTournament();
+		await add(params, finalId);
+
+		const response = await add(params, finalId, otherChannel);
+
+		assertResponseErrored(response, "already in a stream queue");
+	});
+
+	test("rejects users who are neither organizers nor streamers", async () => {
+		const { finalId, params } = await createTournament();
+
+		const response = await add(params, finalId, channel, otherUserId());
+
+		assertResponseErrored(response, "Not an organizer or streamer");
+	});
+
+	test("lets a streamer queue", async () => {
+		const { tournamentId, finalId, params } = await createTournament();
+		await TournamentStaffFactory.create({
+			tournamentId,
+			userId: otherUserId(),
+			role: "STREAMER",
+		});
+		clearTournamentDataCache(tournamentId);
+
+		await add(params, finalId, channel, otherUserId());
+
+		expect(await queueOf(tournamentId)).toHaveLength(1);
+	});
+});
+
+describe("Stream queue actions moving the on-stream match", () => {
+	beforeEach(async () => {
+		await users.create(18);
+	});
+
+	test("Next match puts the first queued match on stream, releases it and records it in the cast history", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId, secondId],
+			finalId,
+			params,
+		} = await createTournament();
+		await add(params, finalId);
+		await add(params, firstId);
+		await add(params, secondId);
+
+		await streamQueueAction(
+			{ _action: "NEXT_MATCH", channel },
+			{ user: organizerId(), params },
+		);
+		await streamQueueAction(
+			{ _action: "NEXT_MATCH", channel },
+			{ user: organizerId(), params },
+		);
+
+		const tournament = await tournamentFromDB(tournamentId);
+		expect(tournament.ctx.streamQueue).toMatchObject([
+			{ matchId: firstId, isOnStream: true, isHeld: false },
+			{ matchId: secondId, isOnStream: false },
+		]);
+		expect(tournament.castChannelOfMatch(firstId)).toMatchObject(channel);
+	});
+
+	test("Next match skips the matches played off stream, which stay flagged", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId, secondId],
+			params,
+		} = await createTournament();
+		await add(params, firstId);
+		await add(params, secondId);
+		await TournamentFactory.playMatches(tournamentId, { matchIds: [firstId] });
+
+		await streamQueueAction(
+			{ _action: "NEXT_MATCH", channel },
+			{ user: organizerId(), params },
+		);
+
+		expect(await queueOf(tournamentId)).toMatchObject([
+			{ matchId: firstId, isOnStream: false, status: "FLAGGED" },
+			{ matchId: secondId, isOnStream: true },
+		]);
+	});
+
+	test("Next match with nothing left in the queue takes the on-stream match off", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+			params,
+		} = await createTournament();
+		await add(params, firstId);
+		for (let i = 0; i < 2; i++) {
+			await streamQueueAction(
+				{ _action: "NEXT_MATCH", channel },
+				{ user: organizerId(), params },
+			);
+		}
+
+		expect(await queueOf(tournamentId)).toEqual([]);
+	});
+
+	test("Next match errors with nothing on stream or queued", async () => {
+		const { params } = await createTournament();
+
+		const response = await streamQueueAction(
+			{ _action: "NEXT_MATCH", channel },
+			{ user: organizerId(), params },
+		);
+
+		assertResponseErrored(response, "Nothing on stream or in the queue");
+	});
+});
+
+describe("Stream queue actions on an entry", () => {
+	beforeEach(async () => {
+		await users.create(18);
+	});
+
+	test("moves an entry down the queue", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId, secondId],
+			finalId,
+			params,
+		} = await createTournament();
+		for (const matchId of [firstId, secondId, finalId]) {
+			await add(params, matchId);
+		}
+		const [first] = await queueOf(tournamentId);
+
+		await streamQueueAction(
+			{ _action: "MOVE_IN_QUEUE", entryId: first.id, direction: "DOWN" },
+			{ user: organizerId(), params },
+		);
+
+		expect((await queueOf(tournamentId)).map((entry) => entry.matchId)).toEqual(
+			[secondId, firstId, finalId],
+		);
+	});
+
+	test("Let them play releases a held entry, keeping it in the queue", async () => {
+		const { tournamentId, finalId, params } = await createTournament();
+		await add(params, finalId);
+		const [entry] = await queueOf(tournamentId);
+
+		await streamQueueAction(
+			{ _action: "RELEASE", entryId: entry.id },
+			{ user: organizerId(), params },
+		);
+
+		expect(await queueOf(tournamentId)).toMatchObject([
+			{ matchId: finalId, isHeld: false },
+		]);
+	});
+
+	test("removing an entry of another tournament errors", async () => {
+		const first = await createTournament();
+		await add(first.params, first.finalId);
+		const [entry] = await queueOf(first.tournamentId);
+		const second = await createTournament();
+
+		const response = await streamQueueAction(
+			{ _action: "REMOVE_FROM_QUEUE", entryId: entry.id },
+			{ user: organizerId(), params: second.params },
+		);
+
+		assertResponseErrored(response, "Not in the stream queue");
+		expect(await queueOf(first.tournamentId)).toHaveLength(1);
+	});
+});

@@ -15,10 +15,6 @@ import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import { action } from "./to.$id.matches.$mid.server";
 
 const matchAction = wrappedAction<typeof matchSchema>({ action });
-const jsonMatchAction = wrappedAction<typeof matchSchema>({
-	action,
-	isJsonSubmission: true,
-});
 
 const users = UserFactory.pool();
 const organizerId = () => users.id(1);
@@ -205,97 +201,6 @@ describe("Match action REOPEN_MATCH", () => {
 		).toEqual([
 			{ matchId: second, stationId, isAutoAssigned: 0 },
 			{ matchId: first, stationId, isAutoAssigned: 0 },
-		]);
-	});
-});
-
-describe("Match action LOCK", () => {
-	beforeEach(async () => {
-		await users.create(17);
-	});
-
-	test("rejects locking a LAN match to be casted", async () => {
-		const { tournamentId, finalId } = await createStartedLanTournament({
-			authorId: organizerId(),
-			teamRosters: R.chunk(users.ids().slice(1), 4),
-		});
-
-		const response = await jsonMatchAction(
-			{
-				_action: "LOCK",
-				castAccount: { platform: "TWITCH", account: "lan_stream" },
-			},
-			{
-				user: organizerId(),
-				params: { id: String(tournamentId), mid: String(finalId) },
-			},
-		);
-
-		assertResponseErrored(response, "LAN matches can't be locked");
-		expect(
-			(await tournamentFromDB(tournamentId)).ctx.castedMatchesInfo
-				?.lockedMatches ?? [],
-		).toEqual([]);
-	});
-});
-
-describe("Match action SET_AS_CASTED", () => {
-	beforeEach(async () => {
-		await users.create(17);
-	});
-
-	const broadcasting = () =>
-		TournamentFactory.createBroadcasting(
-			{ authorId: organizerId() },
-			{
-				teamRosters: R.chunk(users.ids().slice(1), 4),
-				twitchAccount: "first_channel",
-			},
-		);
-	const castedMatches = async (tournamentId: number) =>
-		(await tournamentFromDB(tournamentId)).ctx.castedMatchesInfo
-			?.castedMatches ?? [];
-
-	test("uncasts the match from the match page, which sends no cast account for none", async () => {
-		const tournament = await broadcasting();
-
-		const response = await matchAction(
-			{ _action: "SET_AS_CASTED" } as Parameters<typeof matchAction>[0],
-			{
-				user: organizerId(),
-				params: { id: String(tournament.id), mid: String(tournament.matchId) },
-			},
-		);
-
-		expect(response).toBeNull();
-		expect(await castedMatches(tournament.id)).toEqual([]);
-	});
-
-	test("refuses casting a match another channel is casting, naming it", async () => {
-		const tournament = await broadcasting();
-		await TournamentFactory.addCastAccount({
-			tournamentId: tournament.id,
-			twitchAccount: "second_channel",
-		});
-
-		const response = await jsonMatchAction(
-			{
-				_action: "SET_AS_CASTED",
-				castAccount: { platform: "TWITCH", account: "second_channel" },
-			},
-			{
-				user: organizerId(),
-				params: { id: String(tournament.id), mid: String(tournament.matchId) },
-			},
-		);
-
-		assertResponseErrored(response, "first_channel");
-		expect(await castedMatches(tournament.id)).toEqual([
-			{
-				platform: "TWITCH",
-				account: "first_channel",
-				matchId: tournament.matchId,
-			},
 		]);
 	});
 });

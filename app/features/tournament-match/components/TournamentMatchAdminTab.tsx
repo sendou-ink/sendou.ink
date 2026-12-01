@@ -1,38 +1,29 @@
 import { roundToNearestHours } from "date-fns";
-import { Ban, Lock, LockOpen, RotateCcw, SquarePen } from "lucide-react";
+import { Ban, ListPlus, LockOpen, RotateCcw, SquarePen, X } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Form, useFetcher } from "react-router";
 import { ActionButton } from "~/components/ActionButton";
 import { SendouButton } from "~/components/elements/Button";
-import {
-	SendouChipRadio,
-	SendouChipRadioGroup,
-} from "~/components/elements/ChipRadio";
 import { SendouPopover } from "~/components/elements/Popover";
 import { SendouTabPanel } from "~/components/elements/Tabs";
-import { toastQueue } from "~/components/elements/Toast";
 import { InfoPopover } from "~/components/InfoPopover";
 import { Label } from "~/components/Label";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
 import { SubmitButton } from "~/components/SubmitButton";
-import type { CastAccount } from "~/db/tables-json";
 import { useUser } from "~/features/auth/core/user";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
-import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import { useTournament } from "~/features/tournament/tournament-context";
-import type { MatchStatus } from "~/features/tournament-bracket/core/engine";
 import { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
+import { streamQueueActionSchema } from "~/features/tournament-stream-queue/tournament-stream-queue-schemas";
+import { tournamentStreamQueueRoute } from "~/features/tournament-stream-queue/tournament-stream-queue-urls";
 import { SendouForm } from "~/form/SendouForm";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { databaseTimestampToDate } from "~/utils/dates";
 import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
 import { type MatchPageTeam, useMatch } from "../match-page-context";
 import { organizerSetLeagueTimeSchema } from "../tournament-match-schemas";
 import { OrganizerMatchMapListDialog } from "./OrganizerMatchMapListDialog";
 import styles from "./TournamentMatchAdminTab.module.css";
-
-const NOT_CASTED_VALUE = "null";
 
 export function TournamentMatchAdminTab({
 	data,
@@ -74,10 +65,7 @@ export function TournamentMatchAdminTab({
 					<AdminScheduleSection schedule={data.schedule} />
 				) : null}
 				{castSectionVisible ? (
-					<AdminCastSection
-						matchId={data.match.id}
-						matchStatus={data.match.status}
-					/>
+					<AdminCastSection matchId={data.match.id} />
 				) : null}
 				{editScoresVisible ? (
 					<EditReportedScoresSection data={data} teams={[teamOne!, teamTwo!]} />
@@ -121,176 +109,107 @@ function AdminScheduleSection({
 	);
 }
 
-function AdminCastSection({
-	matchId,
-	matchStatus,
-}: {
-	matchId: number;
-	matchStatus: MatchStatus;
-}) {
+function AdminCastSection({ matchId }: { matchId: number }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
-	const { scoreSum } = useMatch();
-
-	const isMatchStarted = scoreSum > 0;
 
 	const castAccounts = tournament.ctx.castAccounts ?? [];
-	const castedMatchesInfo = tournament.ctx.castedMatchesInfo;
-	const currentlyCastedOn =
-		castedMatchesInfo?.castedMatches.find((cm) => cm.matchId === matchId) ??
-		null;
-	const isLocked = tournament.isMatchLockedForCast(matchId);
-
-	const canLock = !tournament.isLan && matchStatus === "PENDING" && !isLocked;
-	const canUnlock = !isMatchStarted && isLocked;
+	const entry = tournament.streamQueueEntryByMatchId(matchId);
+	const entryChannel = entry
+		? castAccounts.find((castAccount) =>
+				LiveStream.isSameAccount(castAccount, entry),
+			)
+		: undefined;
+	const streamQueueRoute = tournamentStreamQueueRoute(tournament.ctx.id);
 
 	return (
 		<section className={styles.castSection}>
 			<div className={styles.castLabelRow}>
 				<Label spaced={false}>{t("tournament:match.admin.cast")}</Label>
-				<InfoPopover tiny>{t("tournament:match.admin.castInfo")}</InfoPopover>
+				<InfoPopover tiny>
+					{tournament.isLan
+						? t("tournament:match.admin.castInfoLan")
+						: t("tournament:match.admin.castInfo")}
+				</InfoPopover>
 			</div>
 			{castAccounts.length === 0 ? (
 				<p className={styles.castEmptyHint}>
 					{t("tournament:match.admin.castConfigureHint")}
 				</p>
-			) : (
+			) : entry ? (
 				<>
-					<CastChannelChipRadio
-						matchId={matchId}
-						accounts={castAccounts}
-						currentlyCastedOn={currentlyCastedOn}
-					/>
-					{canLock || canUnlock ? (
-						<LockToggleButton
-							isLocked={isLocked}
-							castAccount={currentlyCastedOn}
-						/>
-					) : null}
+					<p className={styles.castStatus} data-testid="stream-queue-status">
+						{entry.isOnStream
+							? t("tournament:match.admin.onStream", {
+									channel: entryChannel?.name ?? entry.account,
+								})
+							: t("tournament:match.admin.inQueue", {
+									channel: entryChannel?.name ?? entry.account,
+								})}
+						{tournament.isMatchHeldForCast(matchId) ? (
+							<span className={styles.castEmptyHint}>
+								{t("tournament:match.admin.held")}
+							</span>
+						) : null}
+					</p>
+					<div className={styles.lockRow}>
+						{tournament.isMatchHeldForCast(matchId) ? (
+							<ActionButton
+								schema={streamQueueActionSchema}
+								action="RELEASE"
+								fields={{ entryId: entry.id }}
+								formAction={streamQueueRoute}
+								size="small"
+								icon={<LockOpen size={16} />}
+								testId="release-match-button"
+							>
+								{t("tournament:streamQueue.letThemPlay")}
+							</ActionButton>
+						) : null}
+						<ActionButton
+							schema={streamQueueActionSchema}
+							action="REMOVE_FROM_QUEUE"
+							fields={{ entryId: entry.id }}
+							formAction={streamQueueRoute}
+							size="small"
+							variant="minimal-destructive"
+							icon={<X size={16} />}
+							testId="remove-from-queue-button"
+						>
+							{t("tournament:streamQueue.remove")}
+						</ActionButton>
+					</div>
 				</>
+			) : (
+				<div className={styles.lockRow}>
+					{castAccounts.map((castAccount) => (
+						<ActionButton
+							key={LiveStream.key(castAccount)}
+							schema={streamQueueActionSchema}
+							action="ADD_TO_QUEUE"
+							fields={{
+								matchId,
+								channel: {
+									platform: castAccount.platform,
+									account: castAccount.account,
+								},
+							}}
+							formAction={streamQueueRoute}
+							size="small"
+							variant="outlined"
+							icon={<ListPlus size={16} />}
+							testId={`add-to-queue-${castAccount.account}-button`}
+						>
+							{castAccounts.length === 1
+								? t("tournament:match.admin.addToStreamQueue")
+								: t("tournament:match.admin.addToChannelQueue", {
+										channel: castAccount.name,
+									})}
+						</ActionButton>
+					))}
+				</div>
 			)}
 		</section>
-	);
-}
-
-function CastChannelChipRadio({
-	matchId,
-	accounts,
-	currentlyCastedOn,
-}: {
-	matchId: number;
-	accounts: CastAccount[];
-	currentlyCastedOn: StreamAccount | null;
-}) {
-	const { t } = useTranslation(["tournament"]);
-	const { submit, fetcher } = useActionSubmit(matchSchema);
-	const previousStateRef = React.useRef(fetcher.state);
-
-	// the action can still reject (e.g. "Not an organizer or streamer"), so the success toast waits
-	// for the round trip; on failure its data stays unset and only the error toast shows
-	React.useEffect(() => {
-		if (
-			previousStateRef.current !== "idle" &&
-			fetcher.state === "idle" &&
-			fetcher.data === null
-		) {
-			toastQueue.add(
-				{
-					message: t("tournament:match.admin.castChannelUpdated"),
-					variant: "success",
-				},
-				{ timeout: 5000 },
-			);
-		}
-		previousStateRef.current = fetcher.state;
-	}, [fetcher.state, fetcher.data, t]);
-
-	const selectedValue = currentlyCastedOn
-		? LiveStream.key(currentlyCastedOn)
-		: NOT_CASTED_VALUE;
-
-	const handleChange = (value: string) => {
-		if (value === selectedValue) return;
-
-		const castAccount = accounts.find(
-			(account) => LiveStream.key(account) === value,
-		);
-		submit("SET_AS_CASTED", {
-			castAccount: castAccount
-				? { platform: castAccount.platform, account: castAccount.account }
-				: null,
-		});
-	};
-
-	return (
-		<SendouChipRadioGroup wrap>
-			<SendouChipRadio
-				name={`cast-channel-${matchId}`}
-				value={NOT_CASTED_VALUE}
-				checked={selectedValue === NOT_CASTED_VALUE}
-				onChange={handleChange}
-			>
-				{t("tournament:match.admin.notCasted")}
-			</SendouChipRadio>
-			{accounts.map((account) => {
-				const value = LiveStream.key(account);
-
-				return (
-					<SendouChipRadio
-						key={value}
-						name={`cast-channel-${matchId}`}
-						value={value}
-						checked={selectedValue === value}
-						onChange={handleChange}
-					>
-						{account.name}
-					</SendouChipRadio>
-				);
-			})}
-		</SendouChipRadioGroup>
-	);
-}
-
-function LockToggleButton({
-	isLocked,
-	castAccount,
-}: {
-	isLocked: boolean;
-	castAccount: StreamAccount | null;
-}) {
-	const { t } = useTranslation(["tournament"]);
-
-	return (
-		<div className={styles.lockRow}>
-			{isLocked ? (
-				<ActionButton
-					schema={matchSchema}
-					action="UNLOCK"
-					size="small"
-					icon={<LockOpen size={16} />}
-					testId="cast-info-submit-button"
-				>
-					{t("tournament:match.admin.unlock")}
-				</ActionButton>
-			) : (
-				<ActionButton
-					schema={matchSchema}
-					action="LOCK"
-					fields={{
-						castAccount: castAccount
-							? { platform: castAccount.platform, account: castAccount.account }
-							: { platform: "TWITCH", account: "" },
-					}}
-					size="small"
-					icon={<Lock size={16} />}
-					isDisabled={!castAccount}
-					testId="cast-info-submit-button"
-				>
-					{t("tournament:match.admin.lockToBeCasted")}
-				</ActionButton>
-			)}
-			<InfoPopover>{t("tournament:match.admin.lockingInfo")}</InfoPopover>
-		</div>
 	);
 }
 

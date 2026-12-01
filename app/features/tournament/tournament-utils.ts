@@ -1,7 +1,5 @@
 import * as R from "remeda";
-import type { CastedMatchesInfo, TeamPickSettings } from "~/db/tables-json";
-import * as LiveStream from "~/features/live-streams/core/LiveStream";
-import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
+import type { TeamPickSettings } from "~/db/tables-json";
 import { modesShort, rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { SHORT_NANOID_LENGTH } from "~/utils/id";
@@ -460,49 +458,4 @@ function labeledBracketIdxs(progression: ParsedBracket[]) {
 	return labels.every((label) => label === labels[0])
 		? branches[0]
 		: everyBracketIdx;
-}
-
-/**
- * New `CastedMatchesInfo` with the cast assignment applied. History is deduplicated by `matchId`
- * so correcting a wrong channel replaces the previous entry.
- */
-export function updatedCastedMatchesInfo(
-	current: CastedMatchesInfo,
-	args: {
-		matchId: number;
-		castAccount: StreamAccount | null;
-		timestamp: number;
-	},
-): CastedMatchesInfo {
-	const { matchId, castAccount, timestamp } = args;
-
-	if (castAccount === null) {
-		return {
-			...current,
-			castedMatches: current.castedMatches.filter(
-				(cm) => cm.matchId !== matchId,
-			),
-			lockedMatches: current.lockedMatches.filter(
-				(lm) => lm.matchId !== matchId,
-			),
-		};
-	}
-
-	const existingHistory = current.castedMatchHistory ?? [];
-	const { platform, account } = castAccount;
-
-	return {
-		...current,
-		castedMatches: current.castedMatches
-			.filter(
-				(cm) =>
-					// for now one account per match and one match per account at a time
-					cm.matchId !== matchId && !LiveStream.isSameAccount(cm, castAccount),
-			)
-			.concat([{ platform, account, matchId }]),
-		lockedMatches: current.lockedMatches.filter((lm) => lm.matchId !== matchId),
-		castedMatchHistory: existingHistory
-			.filter((entry) => entry.matchId !== matchId)
-			.concat([{ platform, account, matchId, timestamp }]),
-	};
 }

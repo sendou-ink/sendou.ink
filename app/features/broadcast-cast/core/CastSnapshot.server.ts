@@ -72,7 +72,7 @@ export async function build({
 		defaultSettings: DEFAULT_CAST_BROADCAST_SETTINGS,
 	});
 	const featuredMatchId = CastChannel.featuredMatchId({
-		castedMatchesInfo: tournament.ctx.castedMatchesInfo,
+		streamQueue: tournament.ctx.streamQueue,
 		channel,
 	});
 	const match = featuredMatchId
@@ -324,12 +324,9 @@ async function otherMatches({
 }): Promise<{ matches: BroadcastOtherMatch[]; staleAt: number | null }> {
 	const castMatchIds = new Set([
 		...shownMatchIds,
-		...(tournament.ctx.castedMatchesInfo?.castedMatches ?? []).map(
-			(match) => match.matchId,
-		),
-		...(tournament.ctx.castedMatchesInfo?.lockedMatches ?? []).map(
-			(match) => match.matchId,
-		),
+		...tournament.ctx.streamQueue
+			.filter((entry) => entry.isOnStream || entry.isHeld)
+			.map((entry) => entry.matchId),
 	]);
 
 	const candidatesByBracket = tournament.brackets.flatMap((bracket) => {

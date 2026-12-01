@@ -543,10 +543,11 @@ describe("CastSnapshot.build", () => {
 
 		test("leaves out sets held back for a cast", async () => {
 			const { tournamentId, otherMatchIds } = await broadcasting();
-			await TournamentFactory.lockMatch({
+			await TournamentFactory.queueMatch({
 				tournamentId,
 				matchId: otherMatchIds[1],
 				twitchAccount: "othercaster",
+				isHeld: true,
 			});
 
 			const otherMatches = await buildOtherMatches(tournamentId);
