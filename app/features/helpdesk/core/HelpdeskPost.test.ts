@@ -46,3 +46,109 @@ describe("HelpdeskPost.newPostBlockReason", () => {
 		expect(HelpdeskPost.newPostBlockReason({ openPostCount })).toBe(expected);
 	});
 });
+
+describe("HelpdeskPost.handlerActionsOf", () => {
+	const handlerId = 5;
+	const otherHandlerId = 6;
+
+	test.each([
+		{
+			why: "unassigned",
+			post: { resolvedAt: null, assignedUserId: null, isEscalated: 0 },
+			isAdmin: false,
+			expected: ["ASSIGN_TO_ME", "RESOLVE", "DECLINE", "ESCALATE"],
+		},
+		{
+			why: "assigned to the handler",
+			post: { resolvedAt: null, assignedUserId: handlerId, isEscalated: 0 },
+			isAdmin: false,
+			expected: ["UNASSIGN", "RESOLVE", "DECLINE", "ESCALATE"],
+		},
+		{
+			why: "assigned to another handler, taken over",
+			post: {
+				resolvedAt: null,
+				assignedUserId: otherHandlerId,
+				isEscalated: 0,
+			},
+			isAdmin: false,
+			expected: ["ASSIGN_TO_ME", "UNASSIGN", "RESOLVE", "DECLINE", "ESCALATE"],
+		},
+		{
+			why: "escalated",
+			post: { resolvedAt: null, assignedUserId: null, isEscalated: 1 },
+			isAdmin: false,
+			expected: ["ASSIGN_TO_ME", "RESOLVE", "DECLINE", "DEESCALATE"],
+		},
+		{
+			why: "the admin doesn't escalate to themselves",
+			post: { resolvedAt: null, assignedUserId: null, isEscalated: 0 },
+			isAdmin: true,
+			expected: ["ASSIGN_TO_ME", "RESOLVE", "DECLINE"],
+		},
+		{
+			why: "the admin can take an escalation off",
+			post: { resolvedAt: null, assignedUserId: null, isEscalated: 1 },
+			isAdmin: true,
+			expected: ["ASSIGN_TO_ME", "RESOLVE", "DECLINE", "DEESCALATE"],
+		},
+		{
+			why: "resolved",
+			post: { resolvedAt: 100, assignedUserId: handlerId, isEscalated: 1 },
+			isAdmin: false,
+			expected: ["REOPEN"],
+		},
+	])("$why", ({ post, isAdmin, expected }) => {
+		expect(
+			HelpdeskPost.handlerActionsOf(post, { id: handlerId, isAdmin }),
+		).toEqual(expected);
+	});
+});
+
+describe("HelpdeskPost.sortUnresolvedForViewer", () => {
+	const post = (
+		id: number,
+		{
+			createdAt = id,
+			isEscalated = 0,
+			authorPatronTier = null,
+		}: {
+			createdAt?: number;
+			isEscalated?: number;
+			authorPatronTier?: number | null;
+		} = {},
+	) => ({ id, createdAt, isEscalated, authorPatronTier });
+
+	const posts = [
+		post(1, { createdAt: 300 }),
+		post(2, { createdAt: 400, authorPatronTier: 2 }),
+		post(3, { createdAt: 500, isEscalated: 1 }),
+		post(4, { createdAt: 100, authorPatronTier: 1 }),
+		post(5, { createdAt: 200 }),
+	];
+
+	test("staff get the oldest first", () => {
+		expect(
+			HelpdeskPost.sortUnresolvedForViewer(posts, { isAdmin: false }).map(
+				(p) => p.id,
+			),
+		).toEqual([4, 5, 1, 2, 3]);
+	});
+
+	test("the admin gets escalated posts first, then supporters' posts, then the oldest", () => {
+		expect(
+			HelpdeskPost.sortUnresolvedForViewer(posts, { isAdmin: true }).map(
+				(p) => p.id,
+			),
+		).toEqual([3, 2, 4, 5, 1]);
+	});
+
+	test("posts filed in the same second keep the order they were filed in", () => {
+		expect(
+			HelpdeskPost.sortUnresolvedForViewer(
+				[post(9, { createdAt: 100 }), post(8, { createdAt: 100 })],
+				{ isAdmin: false },
+			).map((p) => p.id),
+		).toEqual([8, 9]);
+	});
+});

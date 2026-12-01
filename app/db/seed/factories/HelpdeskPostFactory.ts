@@ -16,6 +16,10 @@ type Options = {
 	};
 	/** Gives the post its internal notes room, as a handler's first note does. */
 	notes?: boolean;
+	/** Assigns the post to this handler. */
+	assignedUserId?: number;
+	/** Marks the post as escalated to the admin. */
+	escalated?: boolean;
 };
 
 /** Creates helpdesk posts, on the site helpdesk unless given a `tournamentId`. Defaults to a "Something else" post. */
@@ -33,8 +37,22 @@ export const { create, createMany } = defineFactory({
 		/** Set by the `notes` option. */
 		internalChatRoomId: null as number | null,
 	}),
-	applyOptions: async (post, { createdAt, resolved, notes }: Options) => {
+	applyOptions: async (
+		post,
+		{ createdAt, resolved, notes, assignedUserId, escalated }: Options,
+	) => {
 		await backdate("HelpdeskPost", post.id, { createdAt });
+
+		if (assignedUserId !== undefined) {
+			await HelpdeskRepository.assign({ id: post.id, userId: assignedUserId });
+		}
+
+		if (escalated) {
+			await HelpdeskRepository.updateIsEscalated({
+				id: post.id,
+				isEscalated: true,
+			});
+		}
 
 		if (notes) {
 			post.internalChatRoomId = await HelpdeskRepository.insertInternalChatRoom(

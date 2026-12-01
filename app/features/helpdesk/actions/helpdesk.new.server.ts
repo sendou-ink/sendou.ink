@@ -4,6 +4,7 @@ import { defineAction } from "~/form/define-action.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import * as HelpdeskCategory from "../core/HelpdeskCategory";
 import * as HelpdeskPost from "../core/HelpdeskPost";
+import * as HelpdeskInbox from "../HelpdeskInbox.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import { newSitePostSchema } from "../helpdesk-schemas";
 import { helpdeskPostPage } from "../helpdesk-urls";
@@ -34,6 +35,7 @@ export const action = defineAction(
 			tournamentId: null,
 			tournamentTeamId: null,
 		});
+		HelpdeskInbox.notifyChanged({ tournamentId: null });
 
 		return redirect(helpdeskPostPage(postId));
 	},

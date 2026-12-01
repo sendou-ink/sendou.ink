@@ -1,9 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 import {
 	getRealUserId,
+	getUser,
 	isImpersonating,
 	requireUser,
 } from "~/features/auth/core/user.server";
+import * as HelpdeskInbox from "~/features/helpdesk/HelpdeskInbox.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
 import { forbidden } from "~/utils/remix.server";
@@ -24,8 +26,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 	}
 
 	const { friendCode } = adminSearchParams.parse(request);
+	const user = getUser();
+	const inbox = user?.roles.includes("STAFF")
+		? await HelpdeskInbox.load({ request, user })
+		: null;
 
 	return {
+		inbox,
+		chatRooms: inbox?.chatRooms ?? [],
 		isImpersonating: await isImpersonating(request),
 		friendCodeSearchUsers: friendCode
 			? await UserRepository.findByFriendCode(normalizeFriendCode(friendCode))

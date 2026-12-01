@@ -76,11 +76,11 @@ export async function up(db: Kysely<any>): Promise<void> {
 				.execute(trx);
 		}
 
+		// "is null" matches through the index too, so it serves the site's inbox as well
 		await trx.schema
-			.createIndex("helpdesk_post_tournament_id")
+			.createIndex("helpdesk_post_tournament_id_resolved_at")
 			.on("HelpdeskPost")
-			.column("tournamentId")
-			.where(sql.ref("tournamentId"), "is not", null)
+			.columns(["tournamentId", "resolvedAt"])
 			.execute();
 
 		await trx.schema
