@@ -6,6 +6,7 @@ import {
 	requireUser,
 } from "~/features/auth/core/user.server";
 import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
+import * as HelpdeskInbox from "~/features/helpdesk/HelpdeskInbox.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
 import { forbidden } from "~/utils/remix.server";
@@ -26,14 +27,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 	}
 
 	const { friendCode, chatCustomImage } = adminSearchParams.parse(request);
+	const user = getUser();
+	const inbox = user?.roles.includes("STAFF")
+		? await HelpdeskInbox.load({ request, user })
+		: null;
 
 	return {
+		inbox,
+		chatRooms: inbox?.chatRooms ?? [],
 		isImpersonating: await isImpersonating(request),
 		friendCodeSearchUsers: friendCode
 			? await UserRepository.findByFriendCode(normalizeFriendCode(friendCode))
 			: [],
 		chatCustomImage:
-			chatCustomImage !== null && getUser()?.roles.includes("STAFF")
+			chatCustomImage !== null && user?.roles.includes("STAFF")
 				? ((await ChatCustomImageRepository.findByIdWithOwner(
 						chatCustomImage,
 					)) ?? null)

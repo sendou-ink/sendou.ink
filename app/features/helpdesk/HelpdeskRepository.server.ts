@@ -7,10 +7,13 @@ import { databaseTimestampNow } from "~/utils/dates";
 import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
 import {
 	HELPDESK_CHAT_ROOM_EXPIRES_AT,
+	type HelpdeskCategory,
 	type HelpdeskOutcome,
+	type HelpdeskPostStatus,
 } from "./helpdesk-constants";
 
 const AUTHOR_POSTS_LIMIT = 100;
+const INBOX_RESOLVED_LIMIT = 50;
 
 /**
  * The post with its requester and assignee. Its requester and the site staff may view it, the
@@ -29,6 +32,7 @@ export async function findById(id: number) {
 			"HelpdeskPost.assignedUserId",
 			"HelpdeskPost.resolvedAt",
 			"HelpdeskPost.outcome",
+			"HelpdeskPost.isEscalated",
 			"HelpdeskPost.createdAt",
 			"HelpdeskPost.chatRoomId",
 			"HelpdeskPost.internalChatRoomId",
@@ -58,6 +62,150 @@ export async function findById(id: number) {
 			HANDLE: SITE_STAFF_IDS,
 			CANCEL: row.resolvedAt === null ? [row.authorId] : [],
 		},
+	};
+}
+
+/**
+ * A helpdesk's posts in one status for its inbox, of one category when `category` is given: the site's
+ * helpdesk when `tournamentId` is `null`. Open and assigned posts come all of them oldest first, resolved
+ * ones the latest resolved first, up to a limit.
+ */
+export async function findAllForInbox({
+	tournamentId,
+	status,
+	category,
+}: {
+	tournamentId: number | null;
+	status: HelpdeskPostStatus;
+	category: HelpdeskCategory | null;
+}) {
+	let query = db
+		.selectFrom("HelpdeskPost")
+		.innerJoin("User", "User.id", "HelpdeskPost.authorId")
+		.select((eb) => [
+			"HelpdeskPost.id",
+			"HelpdeskPost.category",
+			"HelpdeskPost.message",
+			"HelpdeskPost.isEscalated",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.outcome",
+			"HelpdeskPost.createdAt",
+			"HelpdeskPost.resolvedAt",
+			"HelpdeskPost.chatRoomId",
+			"HelpdeskPost.internalChatRoomId",
+			"User.patronTier as authorPatronTier",
+			jsonObjectFrom(
+				eb
+					.selectFrom("User as Author")
+					.select((userEb) => commonUserSelect(userEb, { alias: "Author" }))
+					.whereRef("Author.id", "=", "HelpdeskPost.authorId"),
+			).as("author"),
+			jsonObjectFrom(
+				eb
+					.selectFrom("User as Assignee")
+					.select((userEb) => commonUserSelect(userEb, { alias: "Assignee" }))
+					.whereRef("Assignee.id", "=", "HelpdeskPost.assignedUserId"),
+			).as("assignedUser"),
+		])
+		.where("HelpdeskPost.tournamentId", "is", tournamentId);
+
+	if (category) {
+		query = query.where("HelpdeskPost.category", "=", category);
+	}
+
+	switch (status) {
+		case "OPEN":
+			query = query
+				.where("HelpdeskPost.resolvedAt", "is", null)
+				.where("HelpdeskPost.assignedUserId", "is", null)
+				.orderBy("HelpdeskPost.createdAt", "asc");
+			break;
+		case "ASSIGNED":
+			query = query
+				.where("HelpdeskPost.resolvedAt", "is", null)
+				.where("HelpdeskPost.assignedUserId", "is not", null)
+				.orderBy("HelpdeskPost.createdAt", "asc");
+			break;
+		case "RESOLVED":
+			// XXX: limit how far back resolved posts are loaded (e.g. the last 30 days), here and in the Resolved count
+			query = query
+				.where("HelpdeskPost.resolvedAt", "is not", null)
+				.orderBy("HelpdeskPost.resolvedAt", "desc")
+				.limit(INBOX_RESOLVED_LIMIT);
+			break;
+	}
+
+	const rows = await query.orderBy("HelpdeskPost.id", "asc").execute();
+
+	return rows.flatMap((row) =>
+		row.author ? [{ ...row, author: row.author }] : [],
+	);
+}
+
+/** How many posts a helpdesk's inbox has in each status, of one category when `category` is given. */
+export async function countAllForInboxByStatus({
+	tournamentId,
+	category,
+}: {
+	tournamentId: number | null;
+	category: HelpdeskCategory | null;
+}): Promise<Record<HelpdeskPostStatus, number>> {
+	let query = db
+		.selectFrom("HelpdeskPost")
+		.select((eb) => [
+			eb.fn
+				.sum<number>(
+					eb
+						.case()
+						.when(
+							eb.and([
+								eb("HelpdeskPost.resolvedAt", "is", null),
+								eb("HelpdeskPost.assignedUserId", "is", null),
+							]),
+						)
+						.then(1)
+						.else(0)
+						.end(),
+				)
+				.as("open"),
+			eb.fn
+				.sum<number>(
+					eb
+						.case()
+						.when(
+							eb.and([
+								eb("HelpdeskPost.resolvedAt", "is", null),
+								eb("HelpdeskPost.assignedUserId", "is not", null),
+							]),
+						)
+						.then(1)
+						.else(0)
+						.end(),
+				)
+				.as("assigned"),
+			eb.fn
+				.sum<number>(
+					eb
+						.case()
+						.when("HelpdeskPost.resolvedAt", "is not", null)
+						.then(1)
+						.else(0)
+						.end(),
+				)
+				.as("resolved"),
+		])
+		.where("HelpdeskPost.tournamentId", "is", tournamentId);
+
+	if (category) {
+		query = query.where("HelpdeskPost.category", "=", category);
+	}
+
+	const row = await query.executeTakeFirstOrThrow();
+
+	return {
+		OPEN: row.open ?? 0,
+		ASSIGNED: row.assigned ?? 0,
+		RESOLVED: row.resolved ?? 0,
 	};
 }
 
@@ -227,4 +375,77 @@ export async function resolve({
 		.executeTakeFirst();
 
 	return result.numUpdatedRows > 0n;
+}
+
+/**
+ * Assigns the unresolved post to the user, taking it over from its assignee unless `onlyIfUnassigned`.
+ * Returns whether the assignee changed.
+ */
+export async function assign({
+	id,
+	userId,
+	onlyIfUnassigned = false,
+}: {
+	id: number;
+	userId: number;
+	onlyIfUnassigned?: boolean;
+}) {
+	let query = db
+		.updateTable("HelpdeskPost")
+		.set({ assignedUserId: userId })
+		.where("HelpdeskPost.id", "=", id)
+		.where("HelpdeskPost.resolvedAt", "is", null);
+
+	query = onlyIfUnassigned
+		? query.where("HelpdeskPost.assignedUserId", "is", null)
+		: query.where((eb) =>
+				eb.or([
+					eb("HelpdeskPost.assignedUserId", "is", null),
+					eb("HelpdeskPost.assignedUserId", "!=", userId),
+				]),
+			);
+
+	const result = await query.executeTakeFirst();
+
+	return result.numUpdatedRows > 0n;
+}
+
+/** Puts an assigned unresolved post back to waiting for a handler. Returns whether it was assigned. */
+export async function unassign(id: number) {
+	const result = await db
+		.updateTable("HelpdeskPost")
+		.set({ assignedUserId: null })
+		.where("HelpdeskPost.id", "=", id)
+		.where("HelpdeskPost.resolvedAt", "is", null)
+		.where("HelpdeskPost.assignedUserId", "is not", null)
+		.executeTakeFirst();
+
+	return result.numUpdatedRows > 0n;
+}
+
+/** Takes a resolved post back to unresolved, keeping its assignee. Returns whether it was resolved. */
+export async function reopen(id: number) {
+	const result = await db
+		.updateTable("HelpdeskPost")
+		.set({ resolvedAt: null, resolvedByUserId: null, outcome: null })
+		.where("HelpdeskPost.id", "=", id)
+		.where("HelpdeskPost.resolvedAt", "is not", null)
+		.executeTakeFirst();
+
+	return result.numUpdatedRows > 0n;
+}
+
+/** Marks the post as escalated to the admin, or takes the mark off. */
+export async function updateIsEscalated({
+	id,
+	isEscalated,
+}: {
+	id: number;
+	isEscalated: boolean;
+}) {
+	await db
+		.updateTable("HelpdeskPost")
+		.set({ isEscalated: isEscalated ? 1 : 0 })
+		.where("HelpdeskPost.id", "=", id)
+		.execute();
 }

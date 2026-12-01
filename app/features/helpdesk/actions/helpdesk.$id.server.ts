@@ -1,8 +1,10 @@
+import { requireUser } from "~/features/auth/core/user.server";
 import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { assertUnreachable } from "~/utils/types";
+import * as HelpdeskInbox from "../HelpdeskInbox.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import * as HelpdeskThread from "../HelpdeskThread.server";
 import { helpdeskPostActionSchema } from "../helpdesk-schemas";
@@ -36,6 +38,60 @@ export const action = defineAction(
 					contents: body.contents,
 					publicId: body.publicId,
 				});
+				break;
+			}
+			case "ASSIGN_TO_ME": {
+				requirePermission(post, "HANDLE");
+				const assigned = await HelpdeskRepository.assign({
+					id: post.id,
+					userId: requireUser().id,
+				});
+				if (assigned) {
+					await HelpdeskThread.announceStatusChange(post, "HELPDESK_ASSIGNED");
+				}
+				break;
+			}
+			case "UNASSIGN": {
+				requirePermission(post, "HANDLE");
+				if (await HelpdeskRepository.unassign(post.id)) {
+					await HelpdeskThread.announceStatusChange(
+						post,
+						"HELPDESK_UNASSIGNED",
+					);
+				}
+				break;
+			}
+			case "RESOLVE":
+			case "DECLINE": {
+				requirePermission(post, "HANDLE");
+				const isResolve = body._action === "RESOLVE";
+				const resolved = await HelpdeskRepository.resolve({
+					id: post.id,
+					outcome: isResolve ? "RESOLVED" : "DECLINED",
+				});
+				if (resolved) {
+					await HelpdeskThread.announceStatusChange(
+						post,
+						isResolve ? "HELPDESK_RESOLVED" : "HELPDESK_DECLINED",
+					);
+				}
+				break;
+			}
+			case "REOPEN": {
+				requirePermission(post, "HANDLE");
+				if (await HelpdeskRepository.reopen(post.id)) {
+					await HelpdeskThread.announceStatusChange(post, "HELPDESK_REOPENED");
+				}
+				break;
+			}
+			case "ESCALATE":
+			case "DEESCALATE": {
+				requirePermission(post, "HANDLE");
+				await HelpdeskRepository.updateIsEscalated({
+					id: post.id,
+					isEscalated: body._action === "ESCALATE",
+				});
+				HelpdeskInbox.notifyChanged(post);
 				break;
 			}
 			default: {

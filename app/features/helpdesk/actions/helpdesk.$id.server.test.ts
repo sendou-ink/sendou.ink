@@ -249,6 +249,234 @@ describe("helpdesk post internal notes", () => {
 	});
 });
 
+describe("handling a helpdesk post", () => {
+	const adminId = () => users.id(1);
+	const act = (
+		_action:
+			| "ASSIGN_TO_ME"
+			| "UNASSIGN"
+			| "RESOLVE"
+			| "DECLINE"
+			| "REOPEN"
+			| "ESCALATE"
+			| "DEESCALATE",
+		userId: number,
+	) =>
+		postAction({ _action }, { user: userId, params: { id: String(postId) } });
+	const findPost = async () => (await HelpdeskRepository.findById(postId))!;
+	const threadLines = async () =>
+		(await ChatRepository.findAllMessagesByRoomId(threadRoomId))
+			.filter((message) => message.type !== null)
+			.map((message) => [message.type, message.authorUserId]);
+	const reply = (userId: number, publicId: string) =>
+		sendChatMessage(
+			{ publicId, contents: "hello" },
+			{ user: userId, params: { id: String(threadRoomId) } },
+		);
+
+	test("a handler assigns the post to themselves, writing a line", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await act("ASSIGN_TO_ME", staff.id);
+
+		expect((await findPost()).assignedUserId).toBe(staff.id);
+		expect((await threadLines()).at(-1)).toEqual([
+			"HELPDESK_ASSIGNED",
+			staff.id,
+		]);
+	});
+
+	test("another handler takes the post over", async () => {
+		const staff = await UserFactory.createStaff();
+		await act("ASSIGN_TO_ME", staff.id);
+
+		await act("ASSIGN_TO_ME", adminId());
+
+		expect((await findPost()).assignedUserId).toBe(adminId());
+	});
+
+	test("assigning a post one already has writes no second line", async () => {
+		const staff = await UserFactory.createStaff();
+		await act("ASSIGN_TO_ME", staff.id);
+		await act("ASSIGN_TO_ME", staff.id);
+
+		expect(
+			(await threadLines()).filter(([type]) => type === "HELPDESK_ASSIGNED"),
+		).toHaveLength(1);
+	});
+
+	test("a handler unassigns the post back to open", async () => {
+		const staff = await UserFactory.createStaff();
+		await act("ASSIGN_TO_ME", staff.id);
+
+		await act("UNASSIGN", staff.id);
+
+		expect((await findPost()).assignedUserId).toBeNull();
+		expect((await threadLines()).at(-1)?.[0]).toBe("HELPDESK_UNASSIGNED");
+	});
+
+	test.each([
+		{
+			handlerAction: "RESOLVE",
+			outcome: "RESOLVED",
+			line: "HELPDESK_RESOLVED",
+		},
+		{
+			handlerAction: "DECLINE",
+			outcome: "DECLINED",
+			line: "HELPDESK_DECLINED",
+		},
+	] as const)(
+		"$handlerAction resolves the post as $outcome",
+		async ({ handlerAction, outcome, line }) => {
+			const staff = await UserFactory.createStaff();
+
+			await act(handlerAction, staff.id);
+
+			const post = await findPost();
+			expect(post.outcome).toBe(outcome);
+			expect(post.resolvedAt).not.toBeNull();
+			expect((await threadLines()).at(-1)).toEqual([line, staff.id]);
+		},
+	);
+
+	test("a handler reopens a resolved post, keeping its assignee, and the thread takes messages again", async () => {
+		const staff = await UserFactory.createStaff();
+		await act("ASSIGN_TO_ME", staff.id);
+		await act("RESOLVE", staff.id);
+
+		await act("REOPEN", staff.id);
+
+		const post = await findPost();
+		expect(post.resolvedAt).toBeNull();
+		expect(post.outcome).toBeNull();
+		expect(post.assignedUserId).toBe(staff.id);
+		expect((await threadLines()).at(-1)?.[0]).toBe("HELPDESK_REOPENED");
+		await reply(requesterId(), "rrrrrrrrrr");
+	});
+
+	test("a handler escalates the post and takes the escalation off", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await act("ESCALATE", staff.id);
+		expect((await findPost()).isEscalated).toBe(1);
+
+		await act("DEESCALATE", adminId());
+		expect((await findPost()).isEscalated).toBe(0);
+	});
+
+	test.each([
+		"ASSIGN_TO_ME",
+		"UNASSIGN",
+		"RESOLVE",
+		"DECLINE",
+		"REOPEN",
+		"ESCALATE",
+		"DEESCALATE",
+	] as const)("the requester can't %s", async (handlerAction) => {
+		await expect(act(handlerAction, requesterId())).rejects.toThrow("403");
+	});
+
+	test("a handler's first reply assigns the unassigned post to them", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await reply(staff.id, "ssssssssss");
+
+		expect((await findPost()).assignedUserId).toBe(staff.id);
+		expect((await threadLines()).at(-1)).toEqual([
+			"HELPDESK_ASSIGNED",
+			staff.id,
+		]);
+	});
+
+	test("a reply never changes an existing assignee", async () => {
+		const staff = await UserFactory.createStaff();
+		await act("ASSIGN_TO_ME", staff.id);
+
+		await reply(adminId(), "tttttttttt");
+
+		expect((await findPost()).assignedUserId).toBe(staff.id);
+	});
+
+	test("the requester's reply assigns nobody", async () => {
+		await reply(requesterId(), "uuuuuuuuuu");
+
+		expect((await findPost()).assignedUserId).toBeNull();
+	});
+
+	test("an internal note assigns nobody", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await postAction(
+			{ _action: "ADD_FIRST_NOTE", publicId: "vvvvvvvvvv", contents: "note" },
+			{ user: staff.id, params: { id: String(postId) } },
+		);
+
+		expect((await findPost()).assignedUserId).toBeNull();
+	});
+
+	test("later internal notes, sent through the chat, assign nobody either", async () => {
+		const staff = await UserFactory.createStaff();
+		await postAction(
+			{ _action: "ADD_FIRST_NOTE", publicId: "wwwwwwwwww", contents: "note" },
+			{ user: staff.id, params: { id: String(postId) } },
+		);
+		const linesBefore = await threadLines();
+
+		await sendChatMessage(
+			{ publicId: "xxxxxxxxxx", contents: "another note" },
+			{
+				user: staff.id,
+				params: { id: String((await findPost()).internalChatRoomId) },
+			},
+		);
+
+		expect((await findPost()).assignedUserId).toBeNull();
+		expect(await threadLines()).toEqual(linesBefore);
+	});
+
+	test.each([
+		{ why: "resolving a resolved post", setup: ["RESOLVE"], action: "RESOLVE" },
+		{ why: "declining a resolved post", setup: ["RESOLVE"], action: "DECLINE" },
+		{ why: "unassigning an open post", setup: [], action: "UNASSIGN" },
+		{ why: "reopening an unresolved post", setup: [], action: "REOPEN" },
+	] as const)(
+		"$why writes no line",
+		async ({ setup, action: handlerAction }) => {
+			const staff = await UserFactory.createStaff();
+			for (const step of setup) {
+				await act(step, staff.id);
+			}
+			const linesBefore = await threadLines();
+
+			await act(handlerAction, adminId());
+
+			expect(await threadLines()).toEqual(linesBefore);
+		},
+	);
+
+	test("the page offers the handler what they can do to the post, the requester nothing", async () => {
+		const staff = await UserFactory.createStaff();
+
+		const asStaff = await loadPost({
+			user: staff.id,
+			params: { id: String(postId) },
+		});
+		const asRequester = await loadPost({
+			user: requesterId(),
+			params: { id: String(postId) },
+		});
+
+		expect(asStaff.handlerActions).toEqual([
+			"ASSIGN_TO_ME",
+			"RESOLVE",
+			"DECLINE",
+			"ESCALATE",
+		]);
+		expect(asRequester.handlerActions).toEqual([]);
+	});
+});
+
 function errorToastOf(response: unknown) {
 	if (!(response instanceof Response)) return null;
 

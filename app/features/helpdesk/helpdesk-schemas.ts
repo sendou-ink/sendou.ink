@@ -143,6 +143,13 @@ export type NewSitePost = v.InferOutput<typeof newSitePostSchema>;
 
 export const helpdeskPostActionSchema = v.union([
 	v.object({ _action: _action("CANCEL") }),
+	v.object({ _action: _action("ASSIGN_TO_ME") }),
+	v.object({ _action: _action("UNASSIGN") }),
+	v.object({ _action: _action("RESOLVE") }),
+	v.object({ _action: _action("DECLINE") }),
+	v.object({ _action: _action("REOPEN") }),
+	v.object({ _action: _action("ESCALATE") }),
+	v.object({ _action: _action("DEESCALATE") }),
 	v.object({
 		_action: _action("ADD_FIRST_NOTE"),
 		...sendChatMessageSchema.entries,

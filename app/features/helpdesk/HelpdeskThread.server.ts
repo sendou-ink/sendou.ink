@@ -8,6 +8,8 @@ import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import type { SystemMessageType } from "~/features/chat/chat-types";
 import { chatRoomChannel } from "~/features/events/events-types";
+import { hasPermission } from "~/modules/permissions/utils";
+import * as HelpdeskInbox from "./HelpdeskInbox.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
 
 type HelpdeskSystemMessageType = Extract<
@@ -17,13 +19,14 @@ type HelpdeskSystemMessageType = Extract<
 
 /**
  * Writes a change of the post's status into its thread as a system line by the current user, and
- * has its requester's chat list refetched: whether the thread is listed, inactive or takes messages
- * follows the status.
+ * has its requester's chat list and its inbox refetched: whether the thread is listed, inactive or
+ * takes messages follows the status.
  */
 export async function announceStatusChange(
-	post: { chatRoomId: number | null },
+	post: { chatRoomId: number | null; tournamentId: number | null },
 	type: HelpdeskSystemMessageType,
 ) {
+	HelpdeskInbox.notifyChanged(post);
 	if (post.chatRoomId === null) return;
 
 	await ChatSystemMessage.sendPersisted({
@@ -35,6 +38,36 @@ export async function announceStatusChange(
 }
 
 /**
+ * Follows up a message the user sent in a helpdesk room: the inbox refetches, and a handler's first
+ * reply in an unassigned post's thread assigns the post to them.
+ */
+export async function afterMessage(
+	room: ChatRoomResolver.ResolvedRoom,
+	userId: number,
+) {
+	if (room.type !== "HELPDESK_POST" && room.type !== "HELPDESK_NOTES") return;
+
+	const [owner] = await HelpdeskRepository.findAllByChatRoomIds(
+		[room.roomId],
+		room.type === "HELPDESK_POST" ? "chatRoomId" : "internalChatRoomId",
+	);
+	if (!owner) return;
+
+	HelpdeskInbox.notifyChanged(owner);
+	if (room.type !== "HELPDESK_POST") return;
+
+	const post = await HelpdeskRepository.findById(owner.id);
+	if (!post || !hasPermission(post, "HANDLE", { id: userId })) return;
+
+	const assigned = await HelpdeskRepository.assign({
+		id: post.id,
+		userId,
+		onlyIfUnassigned: true,
+	});
+	if (assigned) await announceStatusChange(post, "HELPDESK_ASSIGNED");
+}
+
+/**
  * Opens the post's internal notes with the current user's first note, creating its notes room, and
  * has the post's page refetched for the other handlers so the notes room reaches them.
  */
@@ -43,7 +76,7 @@ export async function addFirstNote({
 	contents,
 	publicId,
 }: {
-	post: { id: number; chatRoomId: number | null };
+	post: { id: number; chatRoomId: number | null; tournamentId: number | null };
 	contents: string;
 	publicId: string;
 }) {
@@ -58,4 +91,5 @@ export async function addFirstNote({
 	if (post.chatRoomId !== null) {
 		ChatSystemMessage.send({ channel: chatRoomChannel(post.chatRoomId) });
 	}
+	HelpdeskInbox.notifyChanged(post);
 }

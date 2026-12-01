@@ -28,6 +28,18 @@ describe("TopicAccess.canSubscribeToAll", () => {
 		expect(await TopicAccess.canSubscribeToAll(1, [topic])).toBe(allowed);
 	});
 
+	test.each([
+		{ why: "the admin", userId: 1, allowed: true },
+		{ why: "a user who isn't site staff", userId: 99_999, allowed: false },
+	])(
+		"the helpdesk inbox is for site staff: $why",
+		async ({ userId, allowed }) => {
+			expect(
+				await TopicAccess.canSubscribeToAll(userId, ["helpdesk-inbox"]),
+			).toBe(allowed);
+		},
+	);
+
 	describe("chat room topics", () => {
 		beforeEach(async () => {
 			await users.create(4);

@@ -35,6 +35,22 @@ export type HelpdeskOutcome = (typeof HELPDESK_OUTCOMES)[number];
 
 export type HelpdeskPostStatus = "OPEN" | "ASSIGNED" | "RESOLVED";
 
+/** The lifecycle actions a handler takes on a post, see `HelpdeskPost.handlerActionsOf`. */
+const HELPDESK_HANDLER_ACTIONS = [
+	"ASSIGN_TO_ME",
+	"UNASSIGN",
+	"RESOLVE",
+	"DECLINE",
+	"REOPEN",
+	"ESCALATE",
+	"DEESCALATE",
+] as const;
+
+export type HelpdeskHandlerAction = (typeof HELPDESK_HANDLER_ACTIONS)[number];
+
+/** Channel of the site helpdesk's inbox: it refetches on new posts, messages and status changes. Site staff only. */
+export const SITE_HELPDESK_INBOX_CHANNEL = "helpdesk-inbox";
+
 /** Values of a post's category specific fields, keyed by field name. */
 export type HelpdeskPostFields = Record<string, string | number | null>;
 
