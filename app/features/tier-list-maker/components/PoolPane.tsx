@@ -56,7 +56,7 @@ const PLACEMENT_MODES = [
  * Everything about the items: which type the pool offers, how they are placed, the filters and
  * the items themselves. A side panel next to the tiers, docked to the bottom of a narrow screen.
  * The whole pane takes a drop, returning the item to the pool. Docked, it slides out of the way
- * while an item of the pool is being placed, uncovering the tiers behind it.
+ * while an item of the pool is being placed or a tier is being moved, uncovering the tiers behind it.
  */
 export function PoolPane() {
 	const { t } = useTranslation(["tier-list-maker", "common"]);
@@ -67,6 +67,7 @@ export function PoolPane() {
 		placementMode,
 		setPlacementMode,
 		isPlacingFromPool,
+		isReorderingTiers,
 	} = useTierListState();
 	const { setNodeRef } = useDroppable({ id: DragIds.POOL_ID });
 	const [searchText, setSearchText] = useState("");
@@ -89,7 +90,7 @@ export function PoolPane() {
 			ref={setNodeRef}
 			className={clsx(styles.pane, {
 				[styles.collapsed]: isCollapsed,
-				[styles.outOfTheWay]: isPlacingFromPool,
+				[styles.outOfTheWay]: isPlacingFromPool || isReorderingTiers,
 			})}
 			aria-label={t("tier-list-maker:pool")}
 		>
