@@ -25,6 +25,11 @@ import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import * as XpTrophy from "../core/XpTrophy";
 import { decompressTrophyModel, useXpTrophyState } from "../trophies-utils";
+import {
+	storeTrophyPreview,
+	trophyPreviewKey,
+	useTrophyPreviewImage,
+} from "../trophy-preview-cache";
 import style from "./Trophy.module.css";
 
 type TrophyCtxValue =
@@ -258,12 +263,27 @@ export function Trophy({
 	}
 
 	const swapping = active.model !== model || active.code !== code;
-	const xpVariant = XpTrophy.parseCode(active.code);
-	const xpState = useXpTrophyState(xpVariant);
-	const isLoadingXpState = xpVariant !== null && xpState === null;
-	const modelState = xpVariant ? xpState : decompressTrophyModel(active.model);
 	const siteColorScheme = useTrophyColorScheme();
 	const colorScheme = forcedColorScheme ?? siteColorScheme;
+	const previewKey = RENDERS_MODELS
+		? trophyPreviewKey({ ...active, colorScheme })
+		: null;
+	const previewImage = useTrophyPreviewImage(previewKey);
+	const isCheckingPreviewImage = previewImage === undefined;
+	const showsPreviewImageOnly = Boolean(
+		previewImage &&
+			(preview || (staticOnSoftwareRendering && isSoftwareRendering())),
+	);
+	const xpVariant = showsPreviewImageOnly
+		? null
+		: XpTrophy.parseCode(active.code);
+	const xpState = useXpTrophyState(xpVariant);
+	const isLoadingXpState = xpVariant !== null && xpState === null;
+	const modelState = showsPreviewImageOnly
+		? null
+		: xpVariant
+			? xpState
+			: decompressTrophyModel(active.model);
 
 	// stable ref callback identity, else React re-attaches and rebuilds the viewer every render
 	const canvasRef = useCallback(
@@ -310,6 +330,7 @@ export function Trophy({
 			if (preview || (staticOnSoftwareRendering && isSoftwareRendering())) {
 				viewer.whenReady().then(() =>
 					presentFrame(() => {
+						storeTrophyPreview(previewKey, canvas);
 						viewer.dispose();
 						viewerRef.current = null;
 						setDrawn(true);
@@ -339,20 +360,19 @@ export function Trophy({
 				setDrawn(true);
 				setEverDrawn(true);
 			};
-			viewer.whenReady().then(() => {
-				if (viewerRef.current !== viewer) return;
-				if (pausedRef.current) {
-					presentFrame(markDrawn);
-					return;
-				}
-				viewer.startRenderLoop(false);
-				markDrawn();
-			});
+			viewer.whenReady().then(() =>
+				presentFrame(() => {
+					storeTrophyPreview(previewKey, canvas);
+					if (!pausedRef.current) viewer.startRenderLoop(false);
+					markDrawn();
+				}),
+			);
 
 			if (cameraControlsOnRef.current) enableCameraControls(viewer);
 		},
 		[
 			modelState,
+			previewKey,
 			context,
 			preview,
 			staticOnSoftwareRendering,
@@ -389,6 +409,36 @@ export function Trophy({
 			{pill}
 		</div>
 	) : null;
+
+	const markDrawn = () => {
+		setDrawn(true);
+		setEverDrawn(true);
+	};
+	const finishSwap = () => {
+		if (swapping) setActive({ model, code });
+	};
+
+	if (previewImage && showsPreviewImageOnly) {
+		return (
+			<div
+				className={style.container}
+				style={containerStyle}
+				aria-busy={!drawn}
+			>
+				<img
+					key={contextGeneration}
+					src={previewImage}
+					alt=""
+					draggable={false}
+					className={clsx(style.trophy, { [style.visible]: drawn })}
+					onLoad={markDrawn}
+					onTransitionEnd={finishSwap}
+				/>
+				{tierPill}
+				{cornerPill}
+			</div>
+		);
+	}
 
 	if (isUnsupported) {
 		return (
@@ -431,11 +481,14 @@ export function Trophy({
 		);
 	}
 
+	const showsPlaceholderImage = Boolean(previewImage && !drawn && !swapping);
+
 	return (
 		<div className={style.container} style={containerStyle} aria-busy={!drawn}>
 			{deferred ||
 			isLoadingSharedContext ||
 			isLoadingXpState ||
+			isCheckingPreviewImage ||
 			!RENDERS_MODELS ? (
 				<div className={style.trophy} />
 			) : (
@@ -444,13 +497,20 @@ export function Trophy({
 					ref={canvasRef}
 					className={clsx(style.trophy, {
 						[style.visible]: drawn,
+						[style.instant]: previewImage && !swapping,
 						[style.interactive]: cameraControlsOn,
 					})}
-					onTransitionEnd={() => {
-						if (swapping) setActive({ model, code });
-					}}
+					onTransitionEnd={finishSwap}
 				/>
 			)}
+			{previewImage && showsPlaceholderImage ? (
+				<img
+					src={previewImage}
+					alt=""
+					draggable={false}
+					className={style.placeholderImage}
+				/>
+			) : null}
 			{hasAnimation ? (
 				<div
 					ref={animationProgressRef}
@@ -458,7 +518,7 @@ export function Trophy({
 					data-testid="trophy-animation-progress"
 				/>
 			) : null}
-			{everDrawn || swapping ? null : (
+			{everDrawn || swapping || showsPlaceholderImage ? null : (
 				<div className={style.loading}>
 					<div className={style.spinner} />
 				</div>
