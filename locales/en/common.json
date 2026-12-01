@@ -609,6 +609,8 @@
 	"search.hint": "Start typing to search",
 	"search.searching": "Searching...",
 	"tier.tentative": "Tentative {{tierName}}-tier (based on series history)",
+	"rankedSeason.short": "S{{season}}",
+	"rankedSeason.title": "Ranked, counts towards Season {{season}}",
 	"tier.confirmed": "{{tierName}}-tier tournament",
 	"spoilerFree.showResults": "Show results",
 	"spoilerFree.hideResults": "Hide results",

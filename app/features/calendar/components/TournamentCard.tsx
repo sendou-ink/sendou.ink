@@ -10,6 +10,7 @@ import { Image, ModeImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
 import { TierPill } from "~/components/TierPill";
 import { BadgeDisplay } from "~/features/badges/components/BadgeDisplay";
+import * as Seasons from "~/features/mmr/core/Seasons";
 import type { TrophyModelLoaderData } from "~/features/trophies/routes/trophies.$id.model";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useHydrated } from "~/hooks/useHydrated";
@@ -51,6 +52,13 @@ export function TournamentCard({
 	const startDate = isShowcase
 		? databaseTimestampToDate(tournament.startsAt)
 		: null;
+	const rankedSeason = tournament.isRanked
+		? Seasons.current(
+				tournament.type === "showcase"
+					? databaseTimestampToDate(tournament.startsAt)
+					: new Date(tournament.at),
+			)
+		: null;
 
 	return (
 		<div
@@ -63,7 +71,7 @@ export function TournamentCard({
 			<Link
 				to={tournament.url}
 				className={clsx(styles.card, {
-					[styles.cardRanked]: tournament.isRanked === true,
+					[styles.cardRanked]: rankedSeason !== null,
 				})}
 			>
 				<div className="stack horizontal justify-between">
@@ -84,6 +92,7 @@ export function TournamentCard({
 							<span>{tournament.organization.name}</span>
 						</div>
 					) : null}
+					{rankedSeason ? <RankedSeasonCorner nth={rankedSeason.nth} /> : null}
 				</div>
 				<div
 					className={clsx(styles.nameRow, {
@@ -171,6 +180,18 @@ export function TournamentCard({
 					) : null}
 				</div>
 			</div>
+		</div>
+	);
+}
+
+function RankedSeasonCorner({ nth }: { nth: number }) {
+	const { t } = useTranslation(["common"]);
+	const title = t("common:rankedSeason.title", { season: nth });
+
+	return (
+		<div className={styles.rankedSeasonCorner} title={title}>
+			<span aria-hidden>{t("common:rankedSeason.short", { season: nth })}</span>
+			<span className={styles.visuallyHidden}>{title}</span>
 		</div>
 	);
 }

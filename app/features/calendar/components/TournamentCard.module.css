@@ -31,7 +31,45 @@
 }
 
 .cardRanked {
-	box-shadow: inset 0 -3px 0 var(--color-fg-accent);
+	& .org {
+		margin-inline-start: auto;
+	}
+
+	& .org span {
+		max-width: 120px;
+	}
+}
+
+.rankedSeasonCorner {
+	flex: none;
+	align-self: flex-start;
+	margin-block-start: calc(-1 * var(--s-1));
+	margin-inline: var(--s-1-5) calc(-1 * var(--s-2));
+	padding: 3px var(--s-3) 4px;
+	background-color: color-mix(
+		in oklab,
+		var(--color-fg-accent) 25%,
+		transparent
+	);
+	color: var(--color-fg-accent);
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-extra);
+	line-height: 1.3;
+	border-radius: 0 var(--radius-box) 0 10px;
+
+	&:first-child,
+	.imgContainer + & {
+		margin-inline-start: auto;
+	}
+}
+
+.visuallyHidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 .imgContainer {
