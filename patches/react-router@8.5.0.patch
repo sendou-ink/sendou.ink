@@ -525,7 +525,7 @@ index 87bf19e2b18307702e293369c5d0a86a39b1f0e0..2ea2c5b59809c87a1a3b97a0b22cc3e4
  //#endregion
  export { SERVER_NO_BODY_STATUS_CODES, encodeViaTurboStream, generateSingleFetchRedirectResponse, singleFetchAction, singleFetchLoaders };
 diff --git a/dist/development/lib/types/route-data.d.ts b/dist/development/lib/types/route-data.d.ts
-index aa9953fd326fcddd44c071ad627113f5d4c4590e..6a0b542087104a3618f2f0cfec9de5fb63cff7da 100644
+index aa9953fd326fcddd44c071ad627113f5d4c4590e..c76e5563e13f1f2c0385f8e7052e7749c356edb2 100644
 --- a/dist/development/lib/types/route-data.d.ts
 +++ b/dist/development/lib/types/route-data.d.ts
 @@ -7,7 +7,8 @@ import { RouteModule } from "./route-module.js";
@@ -538,6 +538,16 @@ index aa9953fd326fcddd44c071ad627113f5d4c4590e..6a0b542087104a3618f2f0cfec9de5fb
  type VoidToUndefined<T> = Equal<T, void> extends true ? undefined : T;
  type DataFrom<T> = IsAny<T> extends true ? undefined : T extends Func ? VoidToUndefined<Awaited<ReturnType<T>>> : undefined;
  type ClientData<T> = T extends Response ? never : T extends DataWithResponseInit<infer U> ? U : T;
+@@ -96,7 +97,8 @@ type ServerDataFunctionArgs<Params> = {
+    */
+   context: Readonly<RouterContextProvider>;
+ };
+-type SerializeFrom<T> = T extends ((...args: infer Args) => unknown) ? Args extends [ClientLoaderFunctionArgs | ClientActionFunctionArgs | ClientDataFunctionArgs<unknown>] ? ClientDataFrom<T> : ServerDataFrom<T> : T;
++// patched: ClientDataFunctionArgs also matched server loaders typed `(args: LoaderFunctionArgs)`, leaving their data unserialized
++type SerializeFrom<T> = T extends ((...args: infer Args) => unknown) ? Args extends [ClientLoaderFunctionArgs | ClientActionFunctionArgs] ? ClientDataFrom<T> : ServerDataFrom<T> : T;
+ type IsDefined<T> = Equal<T, undefined> extends true ? false : true;
+ type IsHydrate<ClientLoader> = ClientLoader extends {
+   hydrate: true;
 diff --git a/dist/development/vendor/turbo-stream-v2/flatten.js b/dist/development/vendor/turbo-stream-v2/flatten.js
 index 3466186decd73dac3b1705b213594bb63548293d..56b8c9bdb147cc277e3363af93ca159cf5dd4088 100644
 --- a/dist/development/vendor/turbo-stream-v2/flatten.js
@@ -1089,7 +1099,7 @@ index 87bf19e2b18307702e293369c5d0a86a39b1f0e0..2ea2c5b59809c87a1a3b97a0b22cc3e4
  //#endregion
  export { SERVER_NO_BODY_STATUS_CODES, encodeViaTurboStream, generateSingleFetchRedirectResponse, singleFetchAction, singleFetchLoaders };
 diff --git a/dist/production/lib/types/route-data.d.ts b/dist/production/lib/types/route-data.d.ts
-index aa9953fd326fcddd44c071ad627113f5d4c4590e..6a0b542087104a3618f2f0cfec9de5fb63cff7da 100644
+index aa9953fd326fcddd44c071ad627113f5d4c4590e..c76e5563e13f1f2c0385f8e7052e7749c356edb2 100644
 --- a/dist/production/lib/types/route-data.d.ts
 +++ b/dist/production/lib/types/route-data.d.ts
 @@ -7,7 +7,8 @@ import { RouteModule } from "./route-module.js";
@@ -1102,6 +1112,16 @@ index aa9953fd326fcddd44c071ad627113f5d4c4590e..6a0b542087104a3618f2f0cfec9de5fb
  type VoidToUndefined<T> = Equal<T, void> extends true ? undefined : T;
  type DataFrom<T> = IsAny<T> extends true ? undefined : T extends Func ? VoidToUndefined<Awaited<ReturnType<T>>> : undefined;
  type ClientData<T> = T extends Response ? never : T extends DataWithResponseInit<infer U> ? U : T;
+@@ -96,7 +97,8 @@ type ServerDataFunctionArgs<Params> = {
+    */
+   context: Readonly<RouterContextProvider>;
+ };
+-type SerializeFrom<T> = T extends ((...args: infer Args) => unknown) ? Args extends [ClientLoaderFunctionArgs | ClientActionFunctionArgs | ClientDataFunctionArgs<unknown>] ? ClientDataFrom<T> : ServerDataFrom<T> : T;
++// patched: ClientDataFunctionArgs also matched server loaders typed `(args: LoaderFunctionArgs)`, leaving their data unserialized
++type SerializeFrom<T> = T extends ((...args: infer Args) => unknown) ? Args extends [ClientLoaderFunctionArgs | ClientActionFunctionArgs] ? ClientDataFrom<T> : ServerDataFrom<T> : T;
+ type IsDefined<T> = Equal<T, undefined> extends true ? false : true;
+ type IsHydrate<ClientLoader> = ClientLoader extends {
+   hydrate: true;
 diff --git a/dist/production/vendor/turbo-stream-v2/flatten.js b/dist/production/vendor/turbo-stream-v2/flatten.js
 index 3466186decd73dac3b1705b213594bb63548293d..56b8c9bdb147cc277e3363af93ca159cf5dd4088 100644
 --- a/dist/production/vendor/turbo-stream-v2/flatten.js

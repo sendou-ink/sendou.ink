@@ -5,10 +5,7 @@ import * as CalendarEventResultFactory from "~/db/seed/factories/CalendarEventRe
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import {
-	databaseTimestampToDate,
-	dateToDatabaseTimestamp,
-} from "~/utils/dates";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as TournamentOrganizationRepository from "./TournamentOrganizationRepository.server";
 import { seedOrgEventWithParticipants } from "./test-utils";
 import { TOURNAMENT_SERIES_EVENTS_PER_PAGE } from "./tournament-organization-constants";
@@ -455,9 +452,7 @@ describe("findAllSeriesWinsByUserId", () => {
 			"Low Ink January",
 			"Low Ink February",
 		]);
-		expect(wins[0].startTime).toEqual(
-			databaseTimestampToDate(FIRST_EVENT_STARTED_AT),
-		);
+		expect(wins[0].startTime).toBe(FIRST_EVENT_STARTED_AT);
 	});
 
 	const seedReportedEvent = async ({

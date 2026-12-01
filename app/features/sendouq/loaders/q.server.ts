@@ -36,9 +36,18 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 		groupInvitedTo,
 		friendCode,
 		queueJoinStatus:
-			user && friendCode ? userCanJoinQueueAt(user, friendCode) : null,
+			user && friendCode ? queueJoinStatusOf(user, friendCode) : null,
 	};
 };
+
+/** "NOW" or the timestamp (ms) a fresh account can join at. */
+function queueJoinStatusOf(
+	...args: Parameters<typeof userCanJoinQueueAt>
+): "NOW" | number {
+	const canJoinQueueAt = userCanJoinQueueAt(...args);
+
+	return canJoinQueueAt === "NOW" ? "NOW" : canJoinQueueAt.getTime();
+}
 
 function seasonWithTimestamps(season: Seasons.ListItem) {
 	return {

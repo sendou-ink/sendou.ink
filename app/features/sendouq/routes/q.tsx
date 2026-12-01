@@ -129,7 +129,7 @@ export default function QPage() {
 									{t("q:front.actions.joinSolo")}
 								</ActionButton>
 							</div>
-							{queueJoinStatus instanceof Date ? (
+							{typeof queueJoinStatus === "number" ? (
 								<div className="text-lighter text-xs text-center text-warning">
 									{t("q:front.freshAccountWait", {
 										time: joinTimeFormatter.format(queueJoinStatus) ?? "",

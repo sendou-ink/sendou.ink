@@ -522,6 +522,7 @@ export async function findAllSeriesByOrganizationIds(
 /**
  * Events of the series the user won, oldest first, hosted tournaments and hand-reported results
  * alike. Only finalized tournaments have results, so ongoing events are never included.
+ * `startTime` is a database timestamp.
  */
 export async function findAllSeriesWinsByUserId({
 	organizationId,
@@ -595,9 +596,9 @@ export async function findAllSeriesWinsByUserId({
 	return R.sortBy(
 		[...tournamentWins, ...reportedWins].map((win) => ({
 			name: win.name,
-			startTime: databaseTimestampToDate(win.startsAt),
+			startTime: win.startsAt,
 		})),
-		(win) => win.startTime.getTime(),
+		(win) => win.startTime,
 	);
 }
 
