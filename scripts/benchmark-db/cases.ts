@@ -1137,6 +1137,28 @@ export function buildCases(fx: Fixtures): {
 	add("HelpdeskRepository.findById", fx.helpdeskPostId, (postId) =>
 		HelpdeskRepository.findById(postId),
 	);
+	for (const status of ["OPEN", "ASSIGNED", "RESOLVED"] as const) {
+		addStatic(`HelpdeskRepository.findAllForInbox (${status})`, () =>
+			HelpdeskRepository.findAllForInbox({
+				tournamentId: null,
+				status,
+				category: null,
+			}),
+		);
+	}
+	addStatic("HelpdeskRepository.findAllForInbox (category)", () =>
+		HelpdeskRepository.findAllForInbox({
+			tournamentId: null,
+			status: "OPEN",
+			category: "BUG_REPORT",
+		}),
+	);
+	addStatic("HelpdeskRepository.countAllForInboxByStatus", () =>
+		HelpdeskRepository.countAllForInboxByStatus({
+			tournamentId: null,
+			category: null,
+		}),
+	);
 	add("HelpdeskRepository.findAllByAuthorId", fx.heavyUser, (user) =>
 		HelpdeskRepository.findAllByAuthorId(user.id),
 	);

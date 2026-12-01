@@ -1,5 +1,6 @@
-import { Trash } from "lucide-react";
+import { LifeBuoy, Search, Sticker, Trash, Wrench } from "lucide-react";
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
 import { Form, useLoaderData } from "react-router";
 import type * as v from "valibot";
@@ -17,10 +18,16 @@ import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
 import { CustomImageTile } from "~/features/chat/components/CustomImageTile";
+import { HelpdeskInbox } from "~/features/helpdesk/components/HelpdeskInbox";
+import {
+	SITE_HELPDESK_CATEGORIES,
+	SITE_HELPDESK_INBOX_CHANNEL,
+} from "~/features/helpdesk/helpdesk-constants";
 import { SendouForm } from "~/form/SendouForm";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { metaTags } from "~/utils/remix";
+import type { SendouRouteHandle } from "~/utils/remix.server";
 import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
 import { action } from "../actions/admin.server";
 import {
@@ -48,6 +55,10 @@ import styles from "./admin.module.css";
 
 export { action, loader };
 
+export const handle: SendouRouteHandle = {
+	i18n: ["helpdesk"],
+};
+
 export const meta: MetaFunction = (args) => {
 	return metaTags({
 		title: "Admin Panel",
@@ -68,24 +79,69 @@ export default function AdminPage() {
 	}
 
 	return (
-		<Main halfWidth>
-			<SendouTabs>
-				<SendouTabList>
-					<SendouTab id="actions">Actions</SendouTab>
-					<SendouTab id="friend-code-look-up">Friend code look-up</SendouTab>
-					<SendouTab id="chat-custom-images">Stickers & emotes</SendouTab>
-				</SendouTabList>
-				<SendouTabPanel id="actions">
-					<AdminActions />
-				</SendouTabPanel>
-				<SendouTabPanel id="friend-code-look-up">
-					<FriendCodeLookUp />
-				</SendouTabPanel>
-				<SendouTabPanel id="chat-custom-images">
-					<ChatCustomImageLookUp />
-				</SendouTabPanel>
-			</SendouTabs>
+		<Main bigger>
+			<AdminTabs />
 		</Main>
+	);
+}
+
+const ADMIN_TABS = [
+	"HELPDESK",
+	"ACTIONS",
+	"FRIEND_CODE",
+	"CHAT_CUSTOM_IMAGES",
+] as const;
+
+function AdminTabs() {
+	const { t } = useTranslation(["helpdesk"]);
+	const data = useLoaderData<typeof loader>();
+	const [tab, setTab] = useSearchParam(adminSearchParams, "tab");
+
+	return (
+		<SendouTabs
+			selectedKey={tab}
+			onSelectionChange={(key) =>
+				setTab(ADMIN_TABS.find((candidate) => candidate === key) ?? "HELPDESK")
+			}
+		>
+			<SendouTabList>
+				<SendouTab
+					id="HELPDESK"
+					icon={<LifeBuoy />}
+					number={data.inbox?.openCount}
+					data-testid="admin-helpdesk-tab"
+				>
+					{t("helpdesk:title")}
+				</SendouTab>
+				<SendouTab id="ACTIONS" icon={<Wrench />}>
+					Actions
+				</SendouTab>
+				<SendouTab id="FRIEND_CODE" icon={<Search />}>
+					Friend code look-up
+				</SendouTab>
+				<SendouTab id="CHAT_CUSTOM_IMAGES" icon={<Sticker />}>
+					Stickers & emotes
+				</SendouTab>
+			</SendouTabList>
+			<SendouTabPanel id="HELPDESK">
+				{data.inbox ? (
+					<HelpdeskInbox
+						inbox={data.inbox}
+						categories={SITE_HELPDESK_CATEGORIES}
+						channel={SITE_HELPDESK_INBOX_CHANNEL}
+					/>
+				) : null}
+			</SendouTabPanel>
+			<SendouTabPanel id="ACTIONS" className={styles.tools}>
+				<AdminActions />
+			</SendouTabPanel>
+			<SendouTabPanel id="FRIEND_CODE" className={styles.tools}>
+				<FriendCodeLookUp />
+			</SendouTabPanel>
+			<SendouTabPanel id="CHAT_CUSTOM_IMAGES" className={styles.tools}>
+				<ChatCustomImageLookUp />
+			</SendouTabPanel>
+		</SendouTabs>
 	);
 }
 

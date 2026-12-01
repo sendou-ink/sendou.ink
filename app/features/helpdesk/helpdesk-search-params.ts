@@ -14,3 +14,20 @@ export const helpdeskNewSearchParams = SearchParams.define({
 		loader: true,
 	}),
 });
+
+/** A helpdesk inbox: the status tab, the category filter and the post shown beside the list. */
+export const helpdeskInboxSearchParams = SearchParams.define({
+	// a new list shows its own first post rather than keeping one it may not have
+	status: SP.param(v.picklist(["OPEN", "ASSIGNED", "RESOLVED"]), {
+		default: "OPEN",
+		resets: ["post"],
+		loader: true,
+	}),
+	category: SP.param(v.nullable(v.picklist(SITE_HELPDESK_CATEGORIES)), {
+		resets: ["post"],
+		loader: true,
+	}),
+	post: SP.param(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1))), {
+		loader: true,
+	}),
+});
