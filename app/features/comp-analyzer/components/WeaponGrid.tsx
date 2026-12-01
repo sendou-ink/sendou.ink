@@ -2,6 +2,7 @@ import { SearchIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { EmptyState } from "~/components/EmptyState";
+import { SendouSwitch } from "~/components/elements/Switch";
 import {
 	OutlinedImage,
 	SpecialWeaponImage,
@@ -22,17 +23,23 @@ import {
 	specialWeaponIds,
 	subWeaponIds,
 	weaponCategories,
+	weaponIdToType,
 } from "~/modules/in-game-lists/weapon-ids";
 import { weaponCategoryUrl } from "~/utils/urls";
 import { MAX_WEAPONS } from "../comp-analyzer-constants";
 import type { CategorizationType } from "../comp-analyzer-types";
 import styles from "./WeaponGrid.module.css";
 
+const WEAPON_ICON_SIZE = 36;
+const LOADOUT_ICON_SIZE = 20;
+
 interface WeaponGridProps {
 	selectedWeaponIds: MainWeaponId[];
 	onWeaponClick: (weaponId: MainWeaponId) => void;
 	categorization: CategorizationType;
 	onCategorizationChange: (categorization: CategorizationType) => void;
+	hideAltSkins: boolean;
+	onHideAltSkinsChange: (hideAltSkins: boolean) => void;
 	isCollapsed: boolean;
 	onToggleCollapse: () => void;
 	/** Shown in the top row, before the search */
@@ -44,6 +51,8 @@ export function WeaponGrid({
 	onWeaponClick,
 	categorization,
 	onCategorizationChange,
+	hideAltSkins,
+	onHideAltSkinsChange,
 	isCollapsed,
 	onToggleCollapse,
 	actions,
@@ -65,15 +74,24 @@ export function WeaponGrid({
 		onWeaponClick(weaponId);
 		setSearchTerm("");
 	};
+	const hasAltSkinSelected = selectedWeaponIds.some(
+		(weaponId) => weaponIdToType(weaponId) === "ALT_SKIN",
+	);
 	const groupedWeapons = groupWeaponsByType(categorization)
 		.map((group) => ({
 			...group,
-			weaponIds: group.weaponIds.filter((weaponId) =>
-				filterWeapon({
-					weapon: { type: "MAIN", id: weaponId },
-					weaponName: t(`weapons:MAIN_${weaponId}`),
-					searchTerm: trimmedSearchTerm,
-				}),
+			weaponIds: group.weaponIds.filter(
+				(weaponId) =>
+					!(
+						hideAltSkins &&
+						!hasAltSkinSelected &&
+						weaponIdToType(weaponId) === "ALT_SKIN"
+					) &&
+					filterWeapon({
+						weapon: { type: "MAIN", id: weaponId },
+						weaponName: t(`weapons:MAIN_${weaponId}`),
+						searchTerm: trimmedSearchTerm,
+					}),
 			),
 		}))
 		.filter((group) => group.weaponIds.length > 0);
@@ -81,24 +99,6 @@ export function WeaponGrid({
 	return (
 		<div className={styles.container} data-testid="weapon-grid">
 			<div className={styles.toolbar}>
-				<button
-					type="button"
-					className={styles.collapseToggle}
-					onClick={onToggleCollapse}
-					data-testid="weapon-grid-toggle"
-				>
-					<span
-						className={`${styles.collapseArrow} ${isCollapsed ? styles.collapseArrowCollapsed : ""}`}
-					>
-						▼
-					</span>
-					<span>
-						{isCollapsed
-							? t("analyzer:comp.showWeaponGrid")
-							: t("analyzer:comp.hideWeaponGrid")}
-					</span>
-				</button>
-				<div className={styles.actions}>{actions}</div>
 				<Input
 					type="search"
 					className={styles.search}
@@ -109,98 +109,144 @@ export function WeaponGrid({
 					aria-label={t("common:forms.weaponSearch.search.placeholder")}
 					testId="weapon-search"
 				/>
+				{actions}
 			</div>
+			<div className={styles.module}>
+				<button
+					type="button"
+					className={styles.header}
+					onClick={onToggleCollapse}
+					data-testid="weapon-grid-toggle"
+				>
+					<span className={styles.headerTitle}>
+						{t("analyzer:comp.weaponSelector")}
+					</span>
+					<span className={styles.collapseIcon}>{isCollapsed ? "+" : "-"}</span>
+				</button>
+				{!isCollapsed ? (
+					<div className={styles.content}>
+						<div className="stack sm my-2">
+							<Label>{t("analyzer:comp.groupBy")}</Label>
+							<div className={styles.groupByRow}>
+								<div
+									className={styles.categorizationToggle}
+									data-testid="categorization-toggle"
+								>
+									<label className="stack horizontal sm items-center">
+										<input
+											type="radio"
+											name="categorization"
+											value="category"
+											checked={categorization === "category"}
+											onChange={() => onCategorizationChange("category")}
+											data-testid="categorization-category"
+										/>
+										<span>{t("analyzer:comp.groupBy.category")}</span>
+									</label>
+									<label className="stack horizontal sm items-center">
+										<input
+											type="radio"
+											name="categorization"
+											value="sub"
+											checked={categorization === "sub"}
+											onChange={() => onCategorizationChange("sub")}
+											data-testid="categorization-sub"
+										/>
+										<span>{t("analyzer:comp.groupBy.sub")}</span>
+									</label>
+									<label className="stack horizontal sm items-center">
+										<input
+											type="radio"
+											name="categorization"
+											value="special"
+											checked={categorization === "special"}
+											onChange={() => onCategorizationChange("special")}
+											data-testid="categorization-special"
+										/>
+										<span>{t("analyzer:comp.groupBy.special")}</span>
+									</label>
+								</div>
+								<SendouSwitch
+									isSelected={hideAltSkins}
+									isDisabled={hasAltSkinSelected}
+									onChange={onHideAltSkinsChange}
+									data-testid="hide-alt-skins-switch"
+								>
+									{t("analyzer:comp.hideAltSkins")}
+								</SendouSwitch>
+							</div>
+						</div>
 
-			{!isCollapsed ? (
-				<>
-					<div>
-						<Label>{t("analyzer:comp.groupBy")}</Label>
-						<div
-							className={styles.categorizationToggle}
-							data-testid="categorization-toggle"
-						>
-							<label className="stack horizontal sm items-center">
-								<input
-									type="radio"
-									name="categorization"
-									value="category"
-									checked={categorization === "category"}
-									onChange={() => onCategorizationChange("category")}
-									data-testid="categorization-category"
-								/>
-								<span>{t("analyzer:comp.groupBy.category")}</span>
-							</label>
-							<label className="stack horizontal sm items-center">
-								<input
-									type="radio"
-									name="categorization"
-									value="sub"
-									checked={categorization === "sub"}
-									onChange={() => onCategorizationChange("sub")}
-									data-testid="categorization-sub"
-								/>
-								<span>{t("analyzer:comp.groupBy.sub")}</span>
-							</label>
-							<label className="stack horizontal sm items-center">
-								<input
-									type="radio"
-									name="categorization"
-									value="special"
-									checked={categorization === "special"}
-									onChange={() => onCategorizationChange("special")}
-									data-testid="categorization-special"
-								/>
-								<span>{t("analyzer:comp.groupBy.special")}</span>
-							</label>
+						{groupedWeapons.length === 0 ? (
+							<EmptyState navItem="comp-analyzer">
+								{t("common:noResults")}
+							</EmptyState>
+						) : null}
+						<div className={styles.weaponGrid}>
+							{groupedWeapons.map((group) => (
+								<div key={group.key} className={styles.categorySection}>
+									<div className={styles.categoryHeader}>
+										<WeaponGroupIcon icon={group.icon} />
+										<span className={styles.categoryName}>
+											{group.name.startsWith("SUB_") ||
+											group.name.startsWith("SPECIAL_")
+												? t(`weapons:${group.name}` as "weapons:SUB_0")
+												: group.name}
+										</span>
+									</div>
+									<div className={styles.categoryWeapons}>
+										{group.weaponIds.map((weaponId) => {
+											const copyCount = selectedWeaponIds.filter(
+												(id) => id === weaponId,
+											).length;
+											const { subWeaponId, specialWeaponId } =
+												mainWeaponParams(weaponId);
+
+											return (
+												<div key={weaponId} className={styles.weaponCell}>
+													<button
+														type="button"
+														className={`${styles.weaponButton} ${copyCount > 0 ? styles.weaponButtonSelected : ""}`}
+														onClick={() => handleWeaponClick(weaponId)}
+														disabled={isMaxSelected}
+														title={t(`weapons:MAIN_${weaponId}`)}
+														data-testid={`weapon-button-${weaponId}`}
+													>
+														<WeaponImage
+															weaponSplId={weaponId}
+															variant="build"
+															size={WEAPON_ICON_SIZE}
+															containerClassName={styles.weaponImageContainer}
+															className={styles.weaponImage}
+														/>
+														{copyCount > 0 ? (
+															<span className={styles.copyCount}>
+																{copyCount}
+															</span>
+														) : null}
+													</button>
+													<span className={styles.loadout}>
+														<SubWeaponImage
+															subWeaponId={subWeaponId}
+															size={LOADOUT_ICON_SIZE}
+															testId={`weapon-sub-${weaponId}`}
+														/>
+														<SpecialWeaponImage
+															specialWeaponId={specialWeaponId}
+															size={LOADOUT_ICON_SIZE}
+															testId={`weapon-special-${weaponId}`}
+														/>
+													</span>
+												</div>
+											);
+										})}
+									</div>
+								</div>
+							))}
 						</div>
 					</div>
-
-					{groupedWeapons.length === 0 ? (
-						<EmptyState navItem="comp-analyzer">
-							{t("common:noResults")}
-						</EmptyState>
-					) : null}
-					<div className={styles.weaponGrid}>
-						{groupedWeapons.map((group) => (
-							<div key={group.key} className={styles.categorySection}>
-								<div className={styles.categoryHeader}>
-									<WeaponGroupIcon icon={group.icon} />
-									<span className={styles.categoryName}>
-										{group.name.startsWith("SUB_") ||
-										group.name.startsWith("SPECIAL_")
-											? t(`weapons:${group.name}` as "SUB_0")
-											: group.name}
-									</span>
-								</div>
-								<div className={styles.categoryWeapons}>
-									{group.weaponIds.map((weaponId) => {
-										const isSelected = selectedWeaponIds.includes(weaponId);
-										const isDisabled = !isSelected && isMaxSelected;
-
-										return (
-											<button
-												key={weaponId}
-												type="button"
-												className={`${styles.weaponButton} ${isSelected ? styles.weaponButtonSelected : ""}`}
-												onClick={() => handleWeaponClick(weaponId)}
-												disabled={isDisabled}
-												title={t(`weapons:MAIN_${weaponId}`)}
-												data-testid={`weapon-button-${weaponId}`}
-											>
-												<WeaponImage
-													weaponSplId={weaponId}
-													variant="badge"
-													size={36}
-												/>
-											</button>
-										);
-									})}
-								</div>
-							</div>
-						))}
-					</div>
-				</>
-			) : null}
+				) : null}
+			</div>
 		</div>
 	);
 }

@@ -6,48 +6,73 @@
 
 .toolbar {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--s-2) var(--s-4);
+	gap: var(--s-4);
 }
 
 .search {
-	flex: 0 1 20rem;
+	flex: 1;
 }
 
-.actions {
-	margin-inline-start: auto;
+.module {
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--color-border);
+	border-radius: var(--radius-field);
+	background: var(--color-bg);
 }
 
-@container (width < 560px) {
-	.search {
-		order: 1;
-		flex-basis: 100%;
+.header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--s-2) var(--s-3);
+	background: var(--color-bg-higher);
+	border: none;
+	border-radius: var(--radius-field);
+	cursor: pointer;
+	font-size: var(--font-sm);
+	font-weight: var(--weight-semi);
+	color: var(--color-text);
+	width: 100%;
+	text-align: left;
+
+	&:hover {
+		background: var(--color-bg-high);
 	}
 }
 
-.collapseToggle {
+.headerTitle {
+	flex: 1;
+}
+
+.collapseIcon {
+	font-size: var(--font-lg);
+	font-weight: var(--weight-bold);
+	color: var(--color-text-high);
+	width: 20px;
+	text-align: center;
+}
+
+.content {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-3);
+	padding: var(--s-3);
+}
+
+.groupByRow {
 	display: flex;
 	align-items: center;
-	gap: var(--s-2);
-	background-color: transparent;
-	border: none;
-	cursor: pointer;
-	font-weight: var(--weight-semi);
-	color: var(--color-text);
-}
-
-.collapseArrow {
-	transition: transform 0.2s;
-}
-
-.collapseArrowCollapsed {
-	transform: rotate(-90deg);
+	justify-content: space-between;
+	gap: var(--s-4);
+	flex-wrap: wrap;
+	padding-inline-end: var(--s-2);
 }
 
 .categorizationToggle {
 	display: flex;
-	gap: var(--s-2);
+	gap: var(--s-4);
 	flex-wrap: wrap;
 }
 
@@ -90,38 +115,129 @@
 }
 
 .categoryWeapons {
-	display: flex;
-	flex-wrap: wrap;
+	display: grid;
+	grid-template-columns: repeat(
+			auto-fill,
+			minmax(calc(36px + 2 * var(--s-1)), 1fr)
+		);
 	gap: var(--s-1);
 }
 
+.weaponCell {
+	position: relative;
+	isolation: isolate;
+}
+
 .weaponButton {
+	--weapon-bg: var(--color-bg-high);
+
+	position: relative;
+	z-index: 1;
+	width: 100%;
+	isolation: isolate;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	aspect-ratio: 1;
 	padding: var(--s-0-5);
-	background-color: var(--color-bg-higher);
-	border: 2px solid transparent;
-	border-radius: var(--radius-box);
+	background-color: var(--weapon-bg);
+	border: none;
+	border-radius: var(--radius-field);
+	overflow: hidden;
 	cursor: pointer;
-	transition: border-color 0.1s;
 
-	&:hover {
-		border-color: var(--color-fg-accent);
+	&::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		box-shadow: inset 0 0 0 var(--border-width) transparent;
+		transition: box-shadow 0.1s;
+		pointer-events: none;
+		z-index: -2;
+	}
+
+	&:hover::after {
+		box-shadow: inset 0 0 0 var(--border-width) var(--color-fg-accent);
 	}
 
 	&:disabled {
 		opacity: 0.6;
 		cursor: not-allowed;
 
-		&:hover {
-			border-color: transparent;
+		&:hover::after {
+			box-shadow: inset 0 0 0 var(--border-width) transparent;
 		}
 	}
 }
 
+.weaponImageContainer {
+	width: 100%;
+}
+
+.weaponImage {
+	width: 100%;
+	height: auto;
+}
+
 .weaponButtonSelected {
-	background-color: var(--color-bg-high);
-	border: 2px solid var(--color-border);
+	--weapon-bg: var(--color-bg-higher);
+}
+
+.loadout {
+	position: absolute;
+	inset-block-start: calc(100% - var(--radius-field));
+	inset-inline: 0;
+	display: flex;
+	justify-content: space-evenly;
+	padding-block: calc(var(--radius-field) + var(--s-1)) var(--s-1);
+	background-color: var(--color-bg);
+	border: var(--border-style);
+	border-block-start: none;
+	border-end-start-radius: var(--radius-field);
+	border-end-end-radius: var(--radius-field);
+	translate: 0 -100%;
+	visibility: hidden;
+	transition:
+		translate 0.1s,
+		visibility 0.1s;
+	pointer-events: none;
+}
+
+.weaponButton:hover:not(:disabled) + .loadout,
+.weaponButton:focus-visible + .loadout {
+	translate: 0;
+	visibility: visible;
+}
+
+.weaponCell:has(
+	.weaponButton:hover:not(:disabled),
+	.weaponButton:focus-visible
+) {
+	z-index: 1;
+}
+
+.copyCount {
+	position: absolute;
+	inset-block-end: 0;
+	inset-inline-end: 0;
+	display: grid;
+	place-items: center;
+	min-width: var(--s-4);
+	height: var(--s-4);
+	background-color: var(--color-fill-accent);
+	border-radius: var(--radius-field) 0 0 0;
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-bold);
+	color: var(--color-fg-on-accent);
+	pointer-events: none;
+
+	&::before {
+		content: "";
+		position: absolute;
+		inset: calc(-1 * var(--border-width));
+		z-index: -1;
+		background-color: var(--weapon-bg);
+		border-radius: calc(var(--radius-field) + var(--border-width)) 0 0 0;
+	}
 }

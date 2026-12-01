@@ -206,8 +206,6 @@
 	"comp.removeWeapon": "Eliminar arma",
 	"comp.reorderWeapon": "Arrastra para reordenar el arma",
 	"comp.pickWeapon": "Elige un arma",
-	"comp.showWeaponGrid": "Mostrar selector de armas",
-	"comp.hideWeaponGrid": "Ocultar selector de armas",
 	"comp.hits_one": "{{count}} golpe",
 	"comp.hits_many": "{{count}} golpes",
 	"comp.hits_other": "{{count}} golpes",

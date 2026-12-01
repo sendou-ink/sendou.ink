@@ -21,8 +21,13 @@
 	width: 100%;
 	text-align: left;
 
-	&:hover {
+	&:hover:not(:disabled) {
 		background: var(--color-bg-high);
+	}
+
+	&:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
 	}
 }
 
@@ -77,7 +82,7 @@
 .chartContainer {
 	display: flex;
 	flex-direction: column;
-	gap: var(--s-2);
+	gap: var(--s-3);
 }
 
 .weaponLegend {
@@ -147,54 +152,146 @@
 	white-space: nowrap;
 }
 
-.specialRangesToggleRow {
-	display: flex;
-	padding-block-start: var(--s-2);
-	border-block-start: 1px solid var(--color-border);
-}
-
 .specialRanges {
 	display: flex;
 	flex-direction: column;
 	gap: var(--s-1);
 }
 
-.specialRangeRow {
+.specialRangeBars {
 	position: relative;
 	display: flex;
+	flex-direction: column;
+	gap: var(--s-1);
+}
+
+/* Before the rows in the DOM, so their positioned fills and labels paint over the lines */
+.specialRangeGridlines {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	pointer-events: none;
+}
+
+.specialRangeTickTrack {
+	grid-column: 2;
+	position: relative;
+}
+
+.specialRangeGridline {
+	position: absolute;
+	inset-block: 0;
+	width: 1px;
+	background: var(--color-border);
+}
+
+.specialRangeAxis {
+	display: grid;
+	block-size: 1lh;
+	font-size: var(--font-2xs);
+	color: var(--color-text-high);
+}
+
+.specialRangeAxisLabel {
+	position: absolute;
+	/* zero width + centering keeps the label centered on its line in both directions */
+	inline-size: 0;
+	display: flex;
+	justify-content: center;
+}
+
+.specialRangeRow {
+	display: grid;
+	/* the label line, then the bar, which the icon is centered on, then labels that sit below it */
+	grid-template-rows: auto 18px auto;
 	align-items: center;
 	min-height: 24px;
 }
 
 .specialRangeIcon {
-	position: absolute;
-	inset-inline-start: 0;
+	grid-column: 1;
+	grid-row: 2;
+	justify-self: end;
+	margin-inline-end: var(--s-1-5);
 }
 
-.specialRangeTrack {
+.specialRangeLabels {
+	grid-column: 2;
+	grid-row: 1;
 	position: relative;
-	height: 18px;
+	/* keeps the label line's height when a row has no labels */
+	min-block-size: 1lh;
+	font-size: var(--font-xs);
+	color: var(--color-text-high);
 }
 
-.specialRangeBar {
-	position: absolute;
-	inset-block: 0;
-	inset-inline-start: 0;
-	display: flex;
-	align-items: center;
+.specialRangeChip {
+	position: relative;
+	display: inline-block;
 	padding-inline: var(--s-1);
-	border-radius: var(--radius-field);
-	font-size: var(--font-xs);
-	font-weight: var(--weight-semi);
-	color: black;
+	background: var(--color-bg);
 	white-space: nowrap;
 }
 
-.specialRangeBlast {
+.specialRangeTick {
+	/* positioned like the chips, so it paints over the one that starts on it */
+	position: relative;
+	grid-column: 2;
+	grid-row: 1;
+	justify-self: start;
+	align-self: stretch;
+	width: 1px;
+	background: var(--color-text-high);
+
+	@container (width < 640px) {
+		grid-row: 3;
+	}
+}
+
+.specialRangeSideLabel {
+	grid-column: 2;
+	grid-row: 1;
+	justify-self: start;
+	padding-inline: var(--s-2);
+	font-size: var(--font-xs);
+	color: var(--color-text-high);
+
+	/* below the bar when the row is too narrow for the labels to sit side by side */
+	@container (width < 640px) {
+		grid-row: 3;
+	}
+}
+
+.specialRangeTrack {
+	grid-column: 2;
+	grid-row: 2;
+	align-self: stretch;
+	display: flex;
+	flex-direction: column;
+	border-radius: var(--radius-field);
+	background: var(--color-bg-high);
+	overflow: hidden;
+}
+
+.specialRangeTrackUnavailable {
+	background: repeating-linear-gradient(
+		-45deg,
+		var(--color-bg-higher) 0,
+		var(--color-bg-higher) 4px,
+		var(--color-bg-high) 4px,
+		var(--color-bg-high) 8px
+	);
+}
+
+.specialRangeHalf {
+	position: relative;
+	flex: 1;
+}
+
+.specialRangeFill {
 	position: absolute;
 	inset-block: 0;
-	border-radius: var(--radius-field);
-	opacity: 0.35;
+	inset-inline-start: 0;
 }
 
 .weaponLegendItemHidden > :not(.visibilityToggle) {

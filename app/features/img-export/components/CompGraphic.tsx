@@ -141,13 +141,17 @@ function WeaponRow({
 	return (
 		<div className={clsx(styles.weaponRow, styles.slot)} data-slot={slot}>
 			<div className={styles.weaponBadge}>
-				<WeaponImage weaponSplId={weaponId} variant="badge" size={44} />
+				<WeaponImage weaponSplId={weaponId} variant="build" size={44} />
 			</div>
 			<div className={styles.weaponInfo}>
 				<div className={clsx(styles.weaponName, "truncate")}>
 					{t(`weapons:MAIN_${weaponId}`)}
 				</div>
 				<div className={styles.kit}>
+					<span className={styles.specialPoints}>
+						{params.SpecialPoint}
+						{t("analyzer:suffix.specialPointsShort")}
+					</span>
 					<KitRole
 						image={
 							<SubWeaponImage subWeaponId={params.subWeaponId} size={20} />
@@ -230,7 +234,11 @@ function RangeChart({
 					<RangeTrack
 						slot={special.slot}
 						range={special.range}
-						blastRadius={special.blastRadius}
+						blastRadius={
+							special.outerRadius
+								? special.outerRadius - special.range
+								: special.blastRadius
+						}
 					/>
 					<div className={styles.rangeValue}>{special.range.toFixed(1)}</div>
 				</div>
@@ -352,17 +360,32 @@ function SegmentIcon({ segment }: { segment: DamageSegment }) {
 	const params = mainWeaponParams(segment.weaponId);
 
 	if (segment.isSubWeapon) {
-		return <SubWeaponImage subWeaponId={params.subWeaponId} size={18} />;
+		return (
+			<SubWeaponImage
+				subWeaponId={params.subWeaponId}
+				size={18}
+				containerClassName={styles.segmentIconBackground}
+			/>
+		);
 	}
 
 	if (segment.isSpecialWeapon) {
 		return (
-			<SpecialWeaponImage specialWeaponId={params.specialWeaponId} size={18} />
+			<SpecialWeaponImage
+				specialWeaponId={params.specialWeaponId}
+				size={18}
+				containerClassName={styles.segmentIconBackground}
+			/>
 		);
 	}
 
 	return (
-		<WeaponImage weaponSplId={segment.weaponId} variant="build" size={22} />
+		<WeaponImage
+			weaponSplId={segment.weaponId}
+			variant="build"
+			size={22}
+			containerClassName={styles.segmentIconBackground}
+		/>
 	);
 }
 

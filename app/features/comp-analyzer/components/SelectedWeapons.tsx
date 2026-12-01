@@ -75,7 +75,7 @@ export function SelectedWeapons({
 	};
 
 	const emptySlotCount = MAX_WEAPONS - selectedWeaponIds.length;
-	const showDragHandle = selectedWeaponIds.length > 1;
+	const canReorder = selectedWeaponIds.length > 1;
 
 	return (
 		<div className={styles.selectedWeapons} data-testid="selected-weapons">
@@ -95,7 +95,7 @@ export function SelectedWeapons({
 							weaponId={row.weaponId}
 							index={index}
 							onRemove={onRemove}
-							showDragHandle={showDragHandle}
+							canReorder={canReorder}
 						/>
 					))}
 				</SortableContext>
@@ -107,11 +107,9 @@ export function SelectedWeapons({
 					data-testid="empty-weapon-slot"
 				>
 					<OutlinedImage path={abilityImageUrl("UNKNOWN")} alt="" size={40} />
-					{i === 0 ? (
-						<span className={styles.weaponNameEmpty}>
-							{t("analyzer:comp.pickWeapon")}
-						</span>
-					) : null}
+					<span className={styles.weaponNameEmpty}>
+						{t("analyzer:comp.pickWeapon")}
+					</span>
 				</div>
 			))}
 		</div>
@@ -151,7 +149,7 @@ interface SortableWeaponRowProps {
 	weaponId: MainWeaponId;
 	index: number;
 	onRemove: (index: number) => void;
-	showDragHandle: boolean;
+	canReorder: boolean;
 }
 
 function SortableWeaponRow({
@@ -159,7 +157,7 @@ function SortableWeaponRow({
 	weaponId,
 	index,
 	onRemove,
-	showDragHandle,
+	canReorder,
 }: SortableWeaponRowProps) {
 	const { t } = useTranslation(["weapons", "analyzer"]);
 	const {
@@ -169,7 +167,7 @@ function SortableWeaponRow({
 		transform,
 		transition,
 		isDragging,
-	} = useSortable({ id: rowId });
+	} = useSortable({ id: rowId, disabled: !canReorder });
 
 	const style = {
 		transform: CSS.Transform.toString(transform),
@@ -194,27 +192,28 @@ function SortableWeaponRow({
 			</span>
 			<SubWeaponImage subWeaponId={params.subWeaponId} size={24} />
 			<SpecialWeaponImage specialWeaponId={params.specialWeaponId} size={24} />
-			<div className={styles.rowActions}>
-				{showDragHandle ? (
-					<button
-						type="button"
-						className={styles.dragHandle}
-						aria-label={t("analyzer:comp.reorderWeapon")}
-						{...listeners}
-					>
-						☰
-					</button>
-				) : null}
-				<button
-					type="button"
-					className={styles.removeButton}
-					onClick={() => onRemove(index)}
-					aria-label={t("analyzer:comp.removeWeapon")}
-					data-testid={`remove-weapon-${index}`}
-				>
-					&times;
-				</button>
-			</div>
+			<span className="text-xs text-lighter whitespace-nowrap mx-1">
+				{params.SpecialPoint}
+				{t("analyzer:suffix.specialPointsShort")}
+			</span>
+			<button
+				type="button"
+				className={styles.removeButton}
+				onClick={() => onRemove(index)}
+				aria-label={t("analyzer:comp.removeWeapon")}
+				data-testid={`remove-weapon-${index}`}
+			>
+				&times;
+			</button>
+			<button
+				type="button"
+				className={styles.dragHandle}
+				aria-label={t("analyzer:comp.reorderWeapon")}
+				disabled={!canReorder}
+				{...listeners}
+			>
+				<span className={styles.dragIcon}>☰</span>
+			</button>
 		</div>
 	);
 }

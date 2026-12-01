@@ -91,7 +91,7 @@ describe("SelectedWeapons", () => {
 			expect(emptySlots.length).toBe(MAX_WEAPONS - 2);
 		});
 
-		test("prompts to pick a weapon only in the next empty slot", async () => {
+		test("prompts to pick a weapon in every empty slot", async () => {
 			const screen = await renderSelectedWeapons({
 				selectedWeaponIds: [0],
 			});
@@ -99,9 +99,9 @@ describe("SelectedWeapons", () => {
 			const emptySlots = screen.container.querySelectorAll(
 				'[data-testid="empty-weapon-slot"]',
 			);
-			expect(emptySlots[0]).toHaveTextContent("Pick a weapon");
-			expect(emptySlots[1]).not.toHaveTextContent("Pick a weapon");
-			expect(emptySlots[2]).not.toHaveTextContent("Pick a weapon");
+			for (const emptySlot of Array.from(emptySlots)) {
+				expect(emptySlot).toHaveTextContent("Pick a weapon");
+			}
 		});
 
 		test("shows empty slots for remaining positions", async () => {

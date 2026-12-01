@@ -26,6 +26,7 @@ export const compAnalyzerSearchParams = SearchParams.define({
 		default: "category",
 		loader: false,
 	}),
+	hideAltSkins: SP.param(v.boolean(), { default: false, loader: false }),
 	weapons: SP.param(
 		v.pipe(v.array(numericEnum(mainWeaponIds)), v.maxLength(MAX_WEAPONS)),
 		{
@@ -38,7 +39,6 @@ export const compAnalyzerSearchParams = SearchParams.define({
 		v.array(v.pipe(v.string(), v.regex(RANGE_VARIANT_ENTRY_REGEX))),
 		{ default: [], loader: false },
 	),
-	specialRanges: SP.param(v.boolean(), { default: false, loader: false }),
 	hiddenRanges: SP.param(
 		v.pipe(v.array(numericEnum(mainWeaponIds)), v.maxLength(MAX_WEAPONS)),
 		{ default: [], loader: false },

@@ -21,12 +21,13 @@ import { MAX_WEAPONS } from "../comp-analyzer-constants";
 import {
 	useCategorization,
 	useHiddenRanges,
+	useHideAltSkins,
 	useRangeVariants,
 	useSelectedWeapons,
 	useSingleWeaponCombos,
-	useSpecialRanges,
 	useTargetSubDefenseAp,
 } from "../comp-analyzer-hooks";
+import { ComboSearchModule } from "../components/ComboSearchModule";
 import { DamageComboList } from "../components/DamageComboBar";
 import { RangeVisualization } from "../components/RangeVisualization";
 import { SelectedWeapons } from "../components/SelectedWeapons";
@@ -71,6 +72,7 @@ function CompAnalyzerPage() {
 	const { t } = useTranslation(["common", "analyzer"]);
 	const [selectedWeaponIds, setSelectedWeaponIds] = useSelectedWeapons();
 	const [categorization, setCategorization] = useCategorization();
+	const [hideAltSkins, setHideAltSkins] = useHideAltSkins();
 	const [isGridCollapsed, setIsGridCollapsed] = useState(
 		selectedWeaponIds.length >= MAX_WEAPONS,
 	);
@@ -110,7 +112,7 @@ function CompAnalyzerPage() {
 		);
 
 	return (
-		<Main bigger className="stack lg">
+		<Main bigger className="stack md">
 			<div className={styles.selectedWeaponsColumn}>
 				<SelectedWeapons
 					selectedWeaponIds={selectedWeaponIds}
@@ -119,15 +121,16 @@ function CompAnalyzerPage() {
 				/>
 			</div>
 			<WeaponCategories selectedWeaponIds={selectedWeaponIds} />
-			<div className={styles.narrowOnly}>{exportAction}</div>
 			<WeaponGrid
 				selectedWeaponIds={selectedWeaponIds}
 				onWeaponClick={handleWeaponClick}
 				categorization={categorization}
 				onCategorizationChange={setCategorization}
+				hideAltSkins={hideAltSkins}
+				onHideAltSkinsChange={setHideAltSkins}
 				isCollapsed={isGridCollapsed}
 				onToggleCollapse={() => setIsGridCollapsed(!isGridCollapsed)}
-				actions={<div className={styles.wideOnly}>{exportAction}</div>}
+				actions={exportAction}
 			/>
 			<RangeVisualization weaponIds={selectedWeaponIds} />
 			<DamageComboList
@@ -135,6 +138,7 @@ function CompAnalyzerPage() {
 				excludedKeys={excludedDamageKeys}
 				onExcludedKeysChange={setExcludedDamageKeys}
 			/>
+			<ComboSearchModule />
 		</Main>
 	);
 }
@@ -225,7 +229,6 @@ function CompGraphicWithCombos({
 	const [targetSubDefenseAp] = useTargetSubDefenseAp();
 	const { enabledVariantKeys } = useRangeVariants();
 	const { hiddenWeaponIds } = useHiddenRanges();
-	const [showSpecialRanges] = useSpecialRanges();
 
 	const combos = DamageCombos.calculate(
 		weaponIds,
@@ -244,7 +247,7 @@ function CompGraphicWithCombos({
 			showCombos={showCombos}
 			enabledVariantKeys={enabledVariantKeys}
 			hiddenRangeWeaponIds={hiddenWeaponIds}
-			showSpecialRanges={showSpecialRanges}
+			showSpecialRanges
 		/>
 	);
 }

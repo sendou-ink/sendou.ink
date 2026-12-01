@@ -44,7 +44,8 @@
 	flex-direction: column;
 	align-items: center;
 	gap: var(--s-1);
-	padding: var(--s-1) var(--s-4);
+	width: var(--s-24);
+	padding: var(--s-1) var(--s-2);
 	border-left: 1.5px solid var(--color-border);
 	flex-shrink: 0;
 
@@ -75,6 +76,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--s-1);
+	width: var(--s-24);
 	padding-block: var(--s-1);
 	visibility: hidden;
 }
@@ -84,7 +86,6 @@
 }
 
 .emptyPillText {
-	padding-inline: var(--s-6);
 	font-size: var(--font-xs);
 	font-weight: var(--weight-semi);
 	color: var(--color-text-high);

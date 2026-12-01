@@ -193,8 +193,6 @@
 	"comp.removeWeapon": "Retirer l'arme",
 	"comp.reorderWeapon": "Faire glisser pour réarranger les armes",
 	"comp.pickWeapon": "Choisir une arme",
-	"comp.showWeaponGrid": "Afficher le sélecteur d'armes",
-	"comp.hideWeaponGrid": "Cacher le sélecteur d'armes",
 	"comp.hits_one": "{{count}} coup",
 	"comp.hits_other": "{{count}} coups",
 	"comp.enemyRes": "Pieds au sec ennemi",
