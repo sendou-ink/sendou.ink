@@ -24,8 +24,16 @@ export function sendSQCancelDiscordWebhook(embed: ModWebhookEmbed) {
 	sendDiscordWebhook("SQ_CANCEL_DISCORD_WEBHOOK_URL", embed);
 }
 
+/** Embed to the site staff's helpdesk channel (the daily recap), fire-and-forget like {@link sendModDiscordWebhook}. */
+export function sendHelpdeskDiscordWebhook(embed: ModWebhookEmbed) {
+	sendDiscordWebhook("HELPDESK_DISCORD_WEBHOOK_URL", embed);
+}
+
 function sendDiscordWebhook(
-	envVarName: "MOD_DISCORD_WEBHOOK_URL" | "SQ_CANCEL_DISCORD_WEBHOOK_URL",
+	envVarName:
+		| "MOD_DISCORD_WEBHOOK_URL"
+		| "SQ_CANCEL_DISCORD_WEBHOOK_URL"
+		| "HELPDESK_DISCORD_WEBHOOK_URL",
 	embed: ModWebhookEmbed,
 ) {
 	const webhookUrl = process.env[envVarName];

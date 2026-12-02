@@ -168,6 +168,18 @@ export type Notification =
 				mentionerUsername: string;
 				roomUrl: string;
 			}
+	  >
+	| NotificationItem<
+			"HELPDESK_REPLY",
+			{ postId: number; replierUsername: string }
+	  >
+	| NotificationItem<
+			"HELPDESK_RESOLVED",
+			{ postId: number; resolverUsername: string }
+	  >
+	| NotificationItem<
+			"HELPDESK_REQUESTER_REPLY",
+			{ postId: number; requesterUsername: string }
 	  >;
 
 type StationNotificationMeta = {

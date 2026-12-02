@@ -37,7 +37,7 @@ export const action = defineAction(
 			contents: body.contents,
 			publicId: body.publicId,
 		});
-		await HelpdeskThread.afterMessage(room, user.id);
+		await HelpdeskThread.afterMessage(room, user);
 
 		return { message };
 	},

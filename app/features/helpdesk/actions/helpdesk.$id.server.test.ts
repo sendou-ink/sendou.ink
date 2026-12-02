@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -7,6 +8,10 @@ import {
 	loader as chatMessagesLoader,
 	action as sendChatMessageAction,
 } from "~/features/chat/routes/api.chat.rooms.$id.messages";
+import { action as readRoomAction } from "~/features/chat/routes/api.chat.rooms.$id.read";
+import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
+import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
+import { id as idSchema } from "~/utils/schema";
 import { wrappedAction, wrappedLoader } from "~/utils/Test";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import type { helpdeskPostActionSchema } from "../helpdesk-schemas";
@@ -17,6 +22,11 @@ const postAction = wrappedAction<typeof helpdeskPostActionSchema>({ action });
 const loadPost = wrappedLoader<Awaited<ReturnType<typeof loader>>>({ loader });
 const sendChatMessage = wrappedAction<typeof sendChatMessageSchema>({
 	action: sendChatMessageAction,
+	isJsonSubmission: true,
+});
+const readRoomBodySchema = v.object({ lastSeenMessageId: idSchema });
+const markRoomRead = wrappedAction<typeof readRoomBodySchema>({
+	action: readRoomAction,
 	isJsonSubmission: true,
 });
 const loadChatMessages = wrappedLoader<
@@ -479,6 +489,145 @@ describe("handling a helpdesk post", () => {
 			"ESCALATE",
 		]);
 		expect(asRequester.handlerActions).toEqual([]);
+	});
+});
+
+describe("helpdesk post notifications", () => {
+	const adminId = () => users.id(1);
+	const act = (
+		_action: "ASSIGN_TO_ME" | "RESOLVE" | "ESCALATE" | "CANCEL",
+		userId: number,
+	) =>
+		postAction({ _action }, { user: userId, params: { id: String(postId) } });
+	const reply = (userId: number, publicId: string) =>
+		sendChatMessage(
+			{ publicId, contents: "hello" },
+			{ user: userId, params: { id: String(threadRoomId) } },
+		);
+	const readRoom = async (userId: number, roomId: number) => {
+		const lastMessage = (
+			await ChatRepository.findAllMessagesByRoomId(roomId)
+		).at(-1)!;
+		await markRoomRead(
+			{ lastSeenMessageId: lastMessage.id },
+			{ user: userId, params: { id: String(roomId) } },
+		);
+	};
+	const unseenTypesOf = async (userId: number) =>
+		(await NotificationRepository.findByUserId(userId))
+			.filter((notification) => !notification.seen)
+			.map((notification) => notification.type);
+
+	beforeEach(() => {
+		clearSentNotificationsForTesting();
+	});
+
+	test("a handler's replies notify the requester once while they haven't seen it", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await reply(staff.id, "aaaaaaaaaa");
+		await reply(adminId(), "bbbbbbbbbb");
+
+		expect(await unseenTypesOf(requesterId())).toEqual(["HELPDESK_REPLY"]);
+	});
+
+	test("reading the thread marks its notifications seen, so the next reply notifies again", async () => {
+		const staff = await UserFactory.createStaff();
+		await reply(staff.id, "cccccccccc");
+
+		await readRoom(requesterId(), threadRoomId);
+		expect(await unseenTypesOf(requesterId())).toEqual([]);
+
+		await reply(staff.id, "dddddddddd");
+		expect(await unseenTypesOf(requesterId())).toEqual(["HELPDESK_REPLY"]);
+	});
+
+	test("loading the post's page leaves its notifications unseen, as a refetch in a background tab does it too", async () => {
+		const staff = await UserFactory.createStaff();
+		await reply(staff.id, "hhhhhhhhhh");
+
+		await loadPost({ user: requesterId(), params: { id: String(postId) } });
+
+		expect(await unseenTypesOf(requesterId())).toEqual(["HELPDESK_REPLY"]);
+	});
+
+	test("the assignee reading the notes leaves the requester's reply unseen, reading the thread doesn't", async () => {
+		const staff = await UserFactory.createStaff();
+		await act("ASSIGN_TO_ME", staff.id);
+		await postAction(
+			{ _action: "ADD_FIRST_NOTE", publicId: "iiiiiiiiii", contents: "note" },
+			{ user: staff.id, params: { id: String(postId) } },
+		);
+		await reply(requesterId(), "jjjjjjjjjj");
+
+		const notesRoomId = (await HelpdeskRepository.findById(postId))!
+			.internalChatRoomId!;
+		await readRoom(staff.id, notesRoomId);
+		expect(await unseenTypesOf(staff.id)).toEqual(["HELPDESK_REQUESTER_REPLY"]);
+
+		await readRoom(staff.id, threadRoomId);
+		expect(await unseenTypesOf(staff.id)).toEqual([]);
+	});
+
+	test("the requester's reply notifies the assignee", async () => {
+		const staff = await UserFactory.createStaff();
+		await act("ASSIGN_TO_ME", staff.id);
+
+		await reply(requesterId(), "eeeeeeeeee");
+
+		expect(await unseenTypesOf(staff.id)).toEqual(["HELPDESK_REQUESTER_REPLY"]);
+	});
+
+	test("the requester's reply on an unassigned post notifies nobody", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await reply(requesterId(), "ffffffffff");
+
+		expect(await unseenTypesOf(staff.id)).toEqual([]);
+		expect(await unseenTypesOf(adminId())).toEqual([]);
+	});
+
+	test("resolving notifies the requester", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await act("RESOLVE", staff.id);
+
+		expect(await unseenTypesOf(requesterId())).toEqual(["HELPDESK_RESOLVED"]);
+	});
+
+	test("resolving right after a reply leaves the requester only the resolved notification", async () => {
+		const staff = await UserFactory.createStaff();
+		await reply(staff.id, "gggggggggg");
+
+		await act("RESOLVE", staff.id);
+
+		expect(await unseenTypesOf(requesterId())).toEqual(["HELPDESK_RESOLVED"]);
+	});
+
+	test("the requester canceling notifies nobody", async () => {
+		const staff = await UserFactory.createStaff();
+		await act("ASSIGN_TO_ME", staff.id);
+
+		await act("CANCEL", requesterId());
+
+		expect(await unseenTypesOf(requesterId())).toEqual([]);
+		expect(await unseenTypesOf(staff.id)).toEqual([]);
+	});
+
+	test("escalating notifies nobody", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await act("ESCALATE", staff.id);
+
+		expect(await unseenTypesOf(adminId())).toEqual([]);
+	});
+
+	test("assigning notifies nobody", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await act("ASSIGN_TO_ME", staff.id);
+
+		expect(await unseenTypesOf(requesterId())).toEqual([]);
 	});
 });
 
