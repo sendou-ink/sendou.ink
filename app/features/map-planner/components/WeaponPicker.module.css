@@ -72,7 +72,7 @@
 
 	&:hover,
 	&:focus-visible {
-		border-color: var(--color-fill-accent);
+		border-color: var(--color-fg-accent);
 		outline: none;
 	}
 

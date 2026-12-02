@@ -53,7 +53,7 @@ async function setUp(document: PlanDocument.PlanDocument) {
 	};
 	const zones = ZoneLayer.create({ parent: layer, view });
 	zones.setZones("0-SZ", [ZONE]);
-	await zones.ready;
+	await zones.ready();
 
 	/** How solid and how blue the zone's anchor is drawn: the sums of its pixels' alpha and blue. */
 	const anchor = () => {
@@ -107,6 +107,14 @@ describe("ZoneLayer.create", () => {
 		shown.leaving = { document: board(0), progress: 0.5 };
 
 		expect(anchor()).toEqual(start);
+	});
+
+	test("a zone is at its anchor icon too, even where the icon is outside its area", async () => {
+		const { zones } = await setUp(board());
+		zones.setZones("0-SZ", [{ ...ZONE, anchor: [100, 170, 60] }]);
+
+		expect(zones.zoneAt([100, 185])).toBe("0");
+		expect(zones.zoneAt([100, 200])).toBeNull();
 	});
 
 	test("hidden zones aren't drawn and aren't at any point, until they are shown again", async () => {

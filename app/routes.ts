@@ -37,6 +37,10 @@ const devOnlyRoutes =
 					"features/map-planner/routes/plans.map-tool.tsx",
 				),
 				route(
+					"/plans/map-gallery",
+					"features/map-planner/routes/plans.map-gallery.tsx",
+				),
+				route(
 					"/lobbies/weapon-roll-test",
 					"features/lobbies/routes/lobbies.weapon-roll-test.tsx",
 				),

@@ -46,7 +46,7 @@
 
 	& input[type="range"] {
 		width: 100%;
-		accent-color: var(--color-accent);
+		accent-color: var(--color-fg-accent);
 	}
 }
 
@@ -99,7 +99,7 @@
 
 		&[aria-pressed="true"] {
 			background-color: var(--color-bg-higher);
-			color: var(--color-accent);
+			color: var(--color-fg-accent);
 		}
 	}
 }

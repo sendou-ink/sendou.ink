@@ -284,6 +284,101 @@ describe("MapPlanner hotkeys", () => {
 	});
 });
 
+describe("MapPlanner stage picker", () => {
+	test("every stage's picture says its size, in the shape the pictures have, so nothing moves as they load", async () => {
+		const screen = await renderPlanner();
+		await expect.element(screen.getByTestId("plan-stage-0")).toBeVisible();
+
+		const pictures = [
+			...window.document.querySelectorAll<HTMLImageElement>(
+				'[data-testid^="plan-stage-"]:not([data-testid="plan-stage-picker-button"]) img',
+			),
+		];
+		expect(pictures.length).toBeGreaterThan(20);
+		for (const picture of pictures) {
+			// the stage pictures are 640×360
+			expect(Number(picture.getAttribute("width"))).toBeGreaterThan(0);
+			expect(
+				Number(picture.getAttribute("height")) /
+					Number(picture.getAttribute("width")),
+			).toBeCloseTo(360 / 640, 3);
+		}
+	});
+});
+
+describe("MapPlanner stage and mode controls", () => {
+	beforeEach(async () => {
+		await page.viewport(1280, 800);
+	});
+
+	test("the next phase button goes through the layouts of a stage that changes during a game", async () => {
+		const screen = await renderPlanner("?stage=7&mode=SZ");
+		const button = screen.getByTestId("plan-next-phase-button");
+
+		await button.click();
+		await vi.waitFor(() => expect(autosavedPlan()?.variant).toBe("lowTide"));
+
+		await button.click();
+		await vi.waitFor(() => expect(autosavedPlan()?.variant).toBeUndefined());
+	});
+
+	test("a stage that stays as it is has no next phase button", async () => {
+		const screen = await renderPlanner("?stage=0&mode=SZ");
+
+		await expect
+			.element(screen.getByTestId("plan-stage-picker-button"))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("plan-next-phase-button"))
+			.not.toBeInTheDocument();
+	});
+
+	test("the Rainmaker count button shows team A's count, then team B's, then none", async () => {
+		const screen = await renderPlanner("?stage=0&mode=RM");
+		const button = screen.getByTestId("plan-rainmaker-count-button");
+		await expect.element(button).toHaveAttribute("aria-pressed", "false");
+
+		await button.click();
+		await expect
+			.element(button)
+			.toHaveAttribute("aria-label", expect.stringContaining("team A"));
+		await expect.element(button).toHaveAttribute("aria-pressed", "true");
+
+		await button.click();
+		await expect
+			.element(button)
+			.toHaveAttribute("aria-label", expect.stringContaining("team B"));
+
+		await button.click();
+		await expect.element(button).toHaveAttribute("aria-pressed", "false");
+	});
+
+	test("the clam button shows where clams appear, and hides them again", async () => {
+		const screen = await renderPlanner("?stage=0&mode=CB");
+		const button = screen.getByTestId("plan-clam-spawns-button");
+
+		await button.click();
+		await expect.element(button).toHaveAttribute("aria-pressed", "true");
+
+		await button.click();
+		await expect.element(button).toHaveAttribute("aria-pressed", "false");
+	});
+
+	test("the Rainmaker and clam buttons are only there in their mode", async () => {
+		const screen = await renderPlanner("?stage=0&mode=TC");
+
+		await expect
+			.element(screen.getByTestId("plan-stage-picker-button"))
+			.toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("plan-rainmaker-count-button"))
+			.not.toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("plan-clam-spawns-button"))
+			.not.toBeInTheDocument();
+	});
+});
+
 describe("MapPlanner tabs", () => {
 	beforeEach(async () => {
 		await page.viewport(1280, 800);

@@ -1,6 +1,6 @@
 // Reads and writes the map planner's map files in the checkout: each map's
 // data and cutout image, the cutouts manifest, the cutout settings and the
-// callouts. Development only, for the map tool's page and the map scripts;
+// callouts. Development only, for the map tool's page and the cutout script;
 // paths are relative to the checkout, where both run.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -37,7 +37,7 @@ const cutoutSettingsFileSchema = v.record(
 );
 
 /** The map's data file, `null` when it has none yet. */
-export function readMapData(key: PlanMap.MapKey): PlanMap.MapData | null {
+function readMapData(key: PlanMap.MapKey): PlanMap.MapData | null {
 	const path = join(MAPS_DIR, `${key}.json`);
 	if (!existsSync(path)) return null;
 
@@ -47,14 +47,16 @@ export function readMapData(key: PlanMap.MapKey): PlanMap.MapData | null {
 	);
 }
 
-/** Writes the map's data file, points rounded to tenths of a render pixel. */
-export function writeMapData(key: PlanMap.MapKey, data: PlanMap.MapData) {
+/** Writes the map's data file, points rounded to tenths of a render pixel. World positions are kept as given. */
+function writeMapData(key: PlanMap.MapKey, data: PlanMap.MapData) {
 	mkdirSync(MAPS_DIR, { recursive: true });
 	const rounded: PlanMap.MapData = {
+		...data,
 		outline: data.outline.map((polygon) => polygon.map(roundedPoint)),
 		...(data.zones
 			? {
 					zones: data.zones.map((zone) => ({
+						...zone,
 						area: zone.area.map(roundedPoint),
 						anchor: [
 							...roundedPoint([zone.anchor[0], zone.anchor[1]]),
@@ -184,6 +186,7 @@ function writeCutoutSettings(
 	writeFileSync(CUTOUT_SETTINGS_PATH, formatJson(inMapOrder(file)));
 }
 
+/** Sets where the map's image sits in the render, `null` for a map without one. */
 function writeCutoutEntry(key: PlanMap.MapKey, box: Box | null) {
 	const manifest: Partial<Record<string, CutoutEntry>> = existsSync(
 		CUTOUTS_MANIFEST_PATH,

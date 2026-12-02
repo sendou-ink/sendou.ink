@@ -11,6 +11,7 @@ import {
 	type Point,
 	type SpanDrawing,
 	type StrokeDrawing,
+	type TeamIndex,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanGeometry from "../core/PlanGeometry";
@@ -47,6 +48,12 @@ export interface ToolContext {
 	ink: InkLayer;
 	/** The id of the Splat Zone at a map point, `null` for none. */
 	zoneAt: (mapPoint: Point) => string | null;
+	/** The areas of the Splat Zones shown by id, see `PlanCommands.takeInkedZones`. */
+	zoneAreas: () => Point[][];
+	/** The id of the Tower Control or Rainmaker checkpoint at a map point, `null` for none. */
+	checkpointAt: (mapPoint: Point) => string | null;
+	/** The team whose Clam Blitz basket is at a map point, `null` for none. */
+	basketAt: (mapPoint: Point) => TeamIndex | null;
 	toMap: (containerPoint: Point) => Point;
 	/** Screen pixels per map pixel. */
 	zoom: () => number;
@@ -167,6 +174,22 @@ function selectGesture(
 			const zoneId = context.zoneAt(startMap);
 			if (zoneId) {
 				editor.apply(PlanCommands.cycleZone(editor.getDocument(), zoneId));
+				return;
+			}
+
+			const checkpointId = context.checkpointAt(startMap);
+			if (checkpointId) {
+				editor.apply(
+					PlanCommands.toggleCheckpoint(editor.getDocument(), checkpointId),
+				);
+				return;
+			}
+
+			const basketTeam = context.basketAt(startMap);
+			if (basketTeam !== null) {
+				editor.apply(
+					PlanCommands.toggleBasket(editor.getDocument(), basketTeam),
+				);
 			}
 		},
 		cancel: () => drawings.showSelectionBox(null),
@@ -247,8 +270,9 @@ function eraserGesture(context: ToolContext, start: Point): Gesture {
 }
 
 /**
- * Paints the ink in hand along the drag, the whole stroke one undo step. A stroke cancelled
- * (Escape, a second finger starting a pinch) is taken back.
+ * Paints the ink in hand along the drag, the whole stroke one undo step, a Splat Zone painted
+ * over going to the ink's team with it. A stroke cancelled (Escape, a second finger starting a
+ * pinch) is taken back.
  */
 function inkGesture(
 	context: ToolContext,
@@ -257,7 +281,7 @@ function inkGesture(
 ): Gesture {
 	const { editor, ink } = context;
 	const value = context.tools.get().ink;
-	const inkBefore = editor.getDocument().ink;
+	const { ink: inkBefore, objective: objectiveBefore } = editor.getDocument();
 	let last = context.toMap(start);
 
 	const paintTo = (point: Point) => {
@@ -272,6 +296,15 @@ function inkGesture(
 					mask,
 				}),
 			);
+			if (value !== 0) {
+				editor.apply(
+					PlanCommands.takeInkedZones(editor.getDocument(), {
+						areas: context.zoneAreas(),
+						team: value === 1 ? 0 : 1,
+						inkBefore,
+					}),
+				);
+			}
 		}
 		last = point;
 	};
@@ -293,6 +326,12 @@ function inkGesture(
 					inkNow[index] === cell ? [] : [[index, cell]],
 			);
 			if (cells.length > 0) editor.apply({ type: "setInk", cells });
+			if (objectiveBefore.mode === "SZ") {
+				editor.apply({
+					type: "updateObjective",
+					patch: { mode: "SZ", zones: objectiveBefore.zones },
+				});
+			}
 			ink.showBrush(null);
 			editor.endGroup();
 		},

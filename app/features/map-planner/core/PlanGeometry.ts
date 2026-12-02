@@ -119,31 +119,6 @@ export function isInPolygon([x, y]: Point, polygon: Point[]) {
 	return inside;
 }
 
-/** Distance from the point to the nearest side of the polygon. */
-export function distanceToPolygon([x, y]: Point, polygon: Point[]) {
-	let nearest = Number.POSITIVE_INFINITY;
-	for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-		const [ax, ay] = polygon[j];
-		const [bx, by] = polygon[i];
-		const lengthSquared = (bx - ax) ** 2 + (by - ay) ** 2;
-		const along =
-			lengthSquared === 0
-				? 0
-				: Math.min(
-						Math.max(
-							((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / lengthSquared,
-							0,
-						),
-						1,
-					);
-		nearest = Math.min(
-			nearest,
-			Math.hypot(x - (ax + along * (bx - ax)), y - (ay + along * (by - ay))),
-		);
-	}
-	return nearest;
-}
-
 /** `delta` shortened on each axis so that moving every point by it keeps them all in the box, e.g. the map's. */
 export function deltaKeepingInBox(
 	points: Point[],

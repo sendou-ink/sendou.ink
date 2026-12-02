@@ -174,6 +174,69 @@ describe("PlanInk.paint", () => {
 	});
 });
 
+describe("PlanInk.shareIn", () => {
+	/** Cells 2–5 of rows 2–5: 16 cells. */
+	const AREA = SQUARE_WITH_HOLE[0];
+	const inked = (cells: Array<[number, number]>, value: InkCell) => {
+		const ink = PlanDocument.empty({ stageId: 0, mode: "SZ" }).ink;
+		for (const [column, row] of cells) ink[cellIndex(column, row)] = value;
+		return ink;
+	};
+
+	test.each([
+		{ why: "none of it", cells: [], share: 0 },
+		{
+			why: "a quarter of its cells",
+			cells: [
+				[2, 2],
+				[3, 2],
+				[2, 3],
+				[3, 3],
+			],
+			share: 0.25,
+		},
+		{
+			why: "cells outside it too",
+			cells: [
+				[2, 2],
+				[0, 0],
+				[6, 6],
+			],
+			share: 1 / 16,
+		},
+	] as Array<{ why: string; cells: Array<[number, number]>; share: number }>)(
+		"is the share of the area's cells the ink covers: $why",
+		({ cells, share }) => {
+			expect(PlanInk.shareIn(inked(cells, 1), AREA, 1)).toBeCloseTo(share);
+		},
+	);
+
+	test("counts one value's ink only", () => {
+		const ink = inked(
+			[
+				[2, 2],
+				[3, 2],
+			],
+			2,
+		);
+
+		expect(PlanInk.shareIn(ink, AREA, 1)).toBe(0);
+		expect(PlanInk.shareIn(ink, AREA, 2)).toBeCloseTo(2 / 16);
+	});
+
+	test("goes by the cell around its middle for an area too small to hold a cell's middle", () => {
+		const sliver: Point[] = [
+			[42, 42],
+			[47, 42],
+			[47, 47],
+			[42, 47],
+		];
+
+		expect(PlanInk.shareIn(inked([[2, 2]], 1), sliver, 1)).toBe(1);
+		expect(PlanInk.shareIn(inked([[3, 2]], 1), sliver, 1)).toBe(0);
+	});
+});
+
 describe("PlanInk.outlinesOf", () => {
 	const inkWith = (
 		cells: Array<[column: number, row: number, value: 1 | 2]>,
@@ -408,6 +471,6 @@ test("keeps a map fully painted by both teams small", () => {
 		return index % INK_GRID.columns < INK_GRID.columns / 2 ? 1 : 2;
 	});
 
-	expect(PlanEncoding.encode(planOf(plan)).length).toBe(401);
-	expect(PlanEncoding.toUrlParam(planOf(plan)).length).toBe(296);
+	expect(PlanEncoding.encode(planOf(plan)).length).toBe(396);
+	expect(PlanEncoding.toUrlParam(planOf(plan)).length).toBe(292);
 });

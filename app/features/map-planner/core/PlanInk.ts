@@ -13,6 +13,7 @@ import {
 	type PlanDocument,
 	type Point,
 } from "./PlanDocument";
+import * as PlanGeometry from "./PlanGeometry";
 import type { PlanOperation } from "./PlanOperation";
 
 /** Radius of the ink brush in map coordinates. */
@@ -84,6 +85,50 @@ export function paint(
 	}
 
 	return cells.length > 0 ? [{ type: "setInk", cells }] : [];
+}
+
+/**
+ * The share of an area the ink of one value covers: of the cells with their middle inside the
+ * polygon, or of the one cell around its middle when it is too small to hold any.
+ */
+export function shareIn(
+	ink: readonly InkCell[],
+	polygon: Point[],
+	value: InkCell,
+) {
+	const xs = polygon.map(([x]) => x);
+	const ys = polygon.map(([, y]) => y);
+	const cellOf = (coordinate: number, cells: number) =>
+		Math.min(Math.max(Math.floor(coordinate / INK_CELL_SIZE), 0), cells - 1);
+	const [firstColumn, lastColumn] = [Math.min(...xs), Math.max(...xs)].map(
+		(x) => cellOf(x, INK_GRID.columns),
+	);
+	const [firstRow, lastRow] = [Math.min(...ys), Math.max(...ys)].map((y) =>
+		cellOf(y, INK_GRID.rows),
+	);
+
+	let inside = 0;
+	let covered = 0;
+	for (let row = firstRow; row <= lastRow; row++) {
+		for (let column = firstColumn; column <= lastColumn; column++) {
+			const middle: Point = [
+				(column + 0.5) * INK_CELL_SIZE,
+				(row + 0.5) * INK_CELL_SIZE,
+			];
+			if (!PlanGeometry.isInPolygon(middle, polygon)) continue;
+
+			inside++;
+			if (ink[row * INK_GRID.columns + column] === value) covered++;
+		}
+	}
+	if (inside > 0) return covered / inside;
+
+	const column = cellOf(
+		(Math.min(...xs) + Math.max(...xs)) / 2,
+		INK_GRID.columns,
+	);
+	const row = cellOf((Math.min(...ys) + Math.max(...ys)) / 2, INK_GRID.rows);
+	return ink[row * INK_GRID.columns + column] === value ? 1 : 0;
 }
 
 /**

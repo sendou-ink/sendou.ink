@@ -20,3 +20,18 @@ export function planLinkPath(plan: Plan) {
 export function plannerCutoutUrl(key: MapKey) {
 	return `/planner-cutouts/${key}.avif`;
 }
+
+/** The image of what ink can colour on a map: opaque there, see-through on floor ink doesn't stick to. */
+export function plannerInkMaskUrl(key: MapKey) {
+	return `/planner-ink-masks/${key}.webp`;
+}
+
+/** The hatching of a map's Splat Zone, white on see-through, the zone being its index in the map's data. */
+export function plannerZoneHatchingUrl(key: MapKey, zone: number) {
+	return `/planner-zones/${key}-${zone}.webp`;
+}
+
+/** A Rainmaker map's count image, see `MapRainmaker`. */
+export function plannerRainmakerCountsUrl(key: MapKey) {
+	return `/planner-rainmaker-counts/${key}.webp`;
+}

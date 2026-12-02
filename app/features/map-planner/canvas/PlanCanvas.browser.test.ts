@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import * as MapMarks from "../core/MapMarks";
+import * as MapProjection from "../core/MapProjection";
+import * as MapTower from "../core/MapTower";
 import * as PlanCommands from "../core/PlanCommands";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
-import * as PlanGeometry from "../core/PlanGeometry";
 import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTools from "../core/PlanTools";
@@ -15,6 +17,13 @@ vi.mock("../map-cutouts.json", () => ({
 	default: { "5-SZ": [480, 270, 960, 540] },
 }));
 const CUTOUT_STAGE_ID = 5;
+
+/** A map without a cutout shows its MINI render, which the tests don't fetch. */
+vi.mock("~/utils/urls", async (importOriginal) => ({
+	...(await importOriginal<typeof import("~/utils/urls")>()),
+	stageMinimapImageUrlWithEnding: () =>
+		"data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==",
+}));
 
 const CALLOUTS = [
 	{ text: "MID", at: [300, 900] },
@@ -62,6 +71,8 @@ const LABEL: PlanDocument.PlanDrawing = {
 const HANDLE_OFFSET = 6;
 
 let cleanup: (() => void) | null = null;
+/** Settles once the map of the canvas set up last is on its board. */
+let mapLoaded: () => Promise<void> = async () => {};
 
 afterEach(() => {
 	cleanup?.();
@@ -99,6 +110,7 @@ function setUp(
 		canvas.destroy();
 		container.remove();
 	};
+	mapLoaded = () => canvas.whenMapLoaded();
 
 	const fire = (
 		type: string,
@@ -358,7 +370,7 @@ describe("PlanCanvas ink", () => {
 
 	test("the ink tool paints a stroke inside the map's outline, one undo step", async () => {
 		const { editor, tools, drag } = setUp();
-		await PlanMap.loadData("0-SZ");
+		await mapLoaded();
 		tools.set({ tool: "ink", ink: 2 });
 
 		await drag([OUTSIDE_MAP, [500, 540], INSIDE_MAP]);
@@ -371,7 +383,7 @@ describe("PlanCanvas ink", () => {
 
 	test("neutral ink erases", async () => {
 		const { editor, tools, drag } = setUp();
-		await PlanMap.loadData("0-SZ");
+		await mapLoaded();
 		tools.set({ tool: "ink", ink: 1 });
 		await drag([INSIDE_MAP, [1100, 540]]);
 
@@ -383,7 +395,7 @@ describe("PlanCanvas ink", () => {
 
 	test("a cancelled stroke is taken back, leaving no undo step", async () => {
 		const { canvas, editor, tools, fire } = setUp();
-		await PlanMap.loadData("0-SZ");
+		await mapLoaded();
 		tools.set({ tool: "ink" });
 		await nextFrame();
 
@@ -401,7 +413,7 @@ describe("PlanCanvas ink", () => {
 			...PlanDocument.empty({ stageId: 0, mode: "SZ" }),
 			drawings: [{ ...LINE, from: [900, 540], to: [1020, 540] }],
 		});
-		await PlanMap.loadData("0-SZ");
+		await mapLoaded();
 		tools.set({ tool: "ink", ink: 1 });
 		await drag([INSIDE_MAP]);
 
@@ -424,6 +436,192 @@ describe("PlanCanvas ink", () => {
 	});
 });
 
+describe("PlanCanvas objectives", () => {
+	const setUpWithMap = async (mode: "TC" | "RM" | "CB") => {
+		const context = setUp(PlanDocument.empty({ stageId: 0, mode }));
+		context.canvas.setMapShown(true);
+		await mapLoaded();
+		const data = (await PlanMap.loadData(`0-${mode}`))!;
+		const toRender = (point: MapProjection.WorldPoint) =>
+			MapProjection.toRender(data.projection!, point);
+		const objective = () => {
+			const current = context.editor.getDocument().objective;
+			return current.mode === "TC" || current.mode === "RM" ? current : null;
+		};
+		const whole = () => context.editor.getDocument().objective;
+
+		return { ...context, data, toRender, objective, whole };
+	};
+
+	test("a click on a Tower Control checkpoint clears it, another brings it back", async () => {
+		const { data, toRender, objective, drag } = await setUpWithMap("TC");
+		const track = MapTower.trackOf(data.tower!);
+		const checkpoint = track.checkpoints.find(({ id }) => id === "0-1")!;
+		const at = toRender(MapTower.positionAt(track, checkpoint.fraction));
+
+		await drag([at]);
+		expect(objective()?.clearedCheckpoints).toEqual(["0-1"]);
+
+		await drag([at]);
+		expect(objective()?.clearedCheckpoints).toEqual([]);
+	});
+
+	test("a drag takes the tower from where it starts along its track, one undo step", async () => {
+		const { data, toRender, objective, editor } = await setUpWithMap("TC");
+		const track = MapTower.trackOf(data.tower!);
+		const start = toRender(MapTower.positionAt(track, track.startFraction));
+		const firstCheckpoint = track.checkpoints.find(({ id }) => id === "0-0")!;
+		const to = toRender(MapTower.positionAt(track, firstCheckpoint.fraction));
+
+		await dragWithMouse(start, to);
+
+		expect(objective()).toMatchObject({ tower: firstCheckpoint.fraction });
+		editor.undo();
+		expect(objective()).toMatchObject({ tower: null });
+		expect(editor.canUndo()).toBe(false);
+	});
+
+	test("a click inside a Rainmaker checkpoint's ring clears it", async () => {
+		const { data, toRender, objective, drag } = await setUpWithMap("RM");
+		const marks = data.marks!;
+		const ids = MapMarks.checkpointIds(marks);
+		const index = ids.indexOf("1-0");
+		const [x, y] = toRender(marks[index].at);
+
+		await drag([[x + 12, y]]);
+
+		expect(objective()?.clearedCheckpoints).toEqual(["1-0"]);
+	});
+
+	test("a skip to the stage's next phase keeps the map's marks until the next map has loaded", async () => {
+		const { canvas, editor, fire } = setUp(
+			PlanDocument.empty({ stageId: 7, mode: "RM" }),
+		);
+		canvas.setMapShown(true);
+		await mapLoaded();
+		const data = (await PlanMap.loadData("7-RM"))!;
+		const index = MapMarks.checkpointIds(data.marks!).indexOf("1-0");
+		const [x, y] = MapProjection.toRender(
+			data.projection!,
+			data.marks![index].at,
+		);
+		const click = () => {
+			fire("pointerdown", [x + 12, y]);
+			fire("pointerup", [x + 12, y]);
+		};
+		const cleared = () => {
+			const { objective } = editor.getDocument();
+			return objective.mode === "RM" ? objective.clearedCheckpoints : null;
+		};
+
+		// right after the skip, before anything of the next map can have loaded
+		editor.apply(PlanCommands.switchPhase(editor.getDocument()));
+		click();
+		expect(cleared()).toEqual(["1-0"]);
+
+		await mapLoaded();
+		click();
+		expect(editor.getDocument().variant).toBe("lowTide");
+		expect(cleared()).toEqual([]);
+	});
+
+	test("a click beside the checkpoints, or with another tool in hand, clears nothing", async () => {
+		const { data, toRender, objective, tools, drag } = await setUpWithMap("RM");
+		const marks = data.marks!;
+		const index = MapMarks.checkpointIds(marks).indexOf("1-0");
+		const [x, y] = toRender(marks[index].at);
+
+		await drag([[x + 120, y]]);
+		tools.set({ tool: "ink" });
+		await drag([[x + 12, y]]);
+
+		expect(objective()?.clearedCheckpoints).toEqual([]);
+	});
+
+	test("a click on either of a team's Rainmaker checkpoints takes the clearing of both back", async () => {
+		const { data, toRender, objective, editor, drag } =
+			await setUpWithMap("RM");
+		const marks = data.marks!;
+		const ids = MapMarks.checkpointIds(marks);
+		const ofTeam = marks.filter((_, index) => ids[index]?.startsWith("1-"));
+		editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "1-0"));
+
+		const [x, y] = toRender(ofTeam.at(-1)!.at);
+		await drag([[x + 12, y]]);
+
+		expect(objective()?.clearedCheckpoints).toEqual([]);
+	});
+
+	test("a drag drops the Rainmaker on the map, one undo step", async () => {
+		const { data, toRender, whole, editor } = await setUpWithMap("RM");
+		const start = toRender(data.rainmaker!.start);
+		const to: PlanDocument.Point = [start[0] + 150, start[1] - 60];
+
+		await dragWithMouse(start, to);
+
+		expect(whole()).toMatchObject({
+			rainmaker: { position: [Math.round(to[0]), Math.round(to[1])] },
+		});
+		editor.undo();
+		expect(whole()).toMatchObject({ rainmaker: null });
+		expect(editor.canUndo()).toBe(false);
+	});
+
+	test("a click inside a basket's ring opens it, a click on the other team's opens that one instead", async () => {
+		const { data, whole, drag } = await setUpWithMap("CB");
+		const baskets = data.marks!.filter((mark) => mark.kind === "basket");
+		const ringOf = (team: PlanDocument.TeamIndex) =>
+			MapMarks.reachOf(
+				baskets.find((mark) => mark.team === team)!,
+				data.projection!,
+			).centre;
+
+		await drag([ringOf(0)]);
+		expect(whole()).toEqual({ mode: "CB", openBasket: 0 });
+
+		await drag([ringOf(1)]);
+		expect(whole()).toEqual({ mode: "CB", openBasket: 1 });
+
+		await drag([ringOf(1)]);
+		expect(whole()).toEqual({ mode: "CB", openBasket: null });
+	});
+
+	/** Konva's own drags follow mouse events on the window. */
+	async function dragWithMouse(
+		from: PlanDocument.Point,
+		to: PlanDocument.Point,
+	) {
+		await nextFrame();
+		const container =
+			document.querySelector<HTMLElement>(".konvajs-content")!.parentElement!;
+		const rect = container.getBoundingClientRect();
+		const at = ([mapX, mapY]: PlanDocument.Point, buttons = 1) => ({
+			bubbles: true,
+			cancelable: true,
+			button: 0,
+			buttons,
+			clientX: rect.left + mapX / MAP_TO_CONTAINER,
+			clientY: rect.top + mapY / MAP_TO_CONTAINER,
+		});
+		konvaContent(container).dispatchEvent(
+			new MouseEvent("mousedown", at(from)),
+		);
+		for (const share of [0.25, 0.5, 0.75, 1]) {
+			window.dispatchEvent(
+				new MouseEvent(
+					"mousemove",
+					at([
+						from[0] + (to[0] - from[0]) * share,
+						from[1] + (to[1] - from[1]) * share,
+					]),
+				),
+			);
+		}
+		window.dispatchEvent(new MouseEvent("mouseup", at(to, 0)));
+		await nextFrame();
+	}
+});
+
 describe("PlanCanvas zones", () => {
 	const IN_ZONE: PlanDocument.Point = [958, 548];
 	const OUTSIDE_ZONE: PlanDocument.Point = [600, 540];
@@ -440,7 +638,7 @@ describe("PlanCanvas zones", () => {
 
 	test("is gone again, and takes no clicks, once the map is hidden", async () => {
 		const { canvas, editor, drag } = setUpWithMap();
-		await PlanMap.loadData("0-SZ");
+		await mapLoaded();
 
 		canvas.setMapShown(false);
 		await drag([IN_ZONE]);
@@ -452,7 +650,7 @@ describe("PlanCanvas zones", () => {
 
 	test("is not there until the map is shown", async () => {
 		const { canvas, editor, drag, rightClick, onContextMenu } = setUp();
-		await PlanMap.loadData("0-SZ");
+		await mapLoaded();
 
 		await drag([IN_ZONE]);
 		await rightClick(IN_ZONE);
@@ -465,7 +663,7 @@ describe("PlanCanvas zones", () => {
 
 	test("a click on a zone passes it from neutral to team A to team B and back, an undo step each", async () => {
 		const { editor, drag } = setUpWithMap();
-		await PlanMap.loadData("0-SZ");
+		await mapLoaded();
 
 		const owners: Array<Record<string, PlanDocument.TeamIndex> | null> = [];
 		for (let click = 0; click < 3; click++) {
@@ -478,25 +676,9 @@ describe("PlanCanvas zones", () => {
 		expect(zonesOf(editor.getDocument())).toEqual({ "0": 1 });
 	});
 
-	test("a click on a zone's anchor icon flips it too, even outside its area", async () => {
-		const plan = PlanDocument.empty({ stageId: 3, mode: "SZ" });
-		const { editor, drag } = setUpWithMap(plan);
-		const data = await PlanMap.loadData("3-SZ");
-		const { area, anchor } = data!.zones![1];
-		const onAnchorBelowArea: PlanDocument.Point = [
-			anchor[0],
-			anchor[1] + anchor[2] * 0.3,
-		];
-		expect(PlanGeometry.isInPolygon(onAnchorBelowArea, area)).toBe(false);
-
-		await drag([onAnchorBelowArea]);
-
-		expect(zonesOf(editor.getDocument())).toEqual({ "1": 0 });
-	});
-
 	test("a click beside the zone, a drag over it or another tool leaves it alone", async () => {
 		const { editor, tools, drag } = setUpWithMap();
-		await PlanMap.loadData("0-SZ");
+		await mapLoaded();
 
 		await drag([OUTSIDE_ZONE]);
 		await drag([IN_ZONE, [1000, 600]]);
@@ -506,11 +688,60 @@ describe("PlanCanvas zones", () => {
 		expect(zonesOf(editor.getDocument())).toEqual({});
 	});
 
+	test("ink painted over a zone gives it to the ink's team, in the stroke's undo step", async () => {
+		const { editor, tools, drag } = setUpWithMap();
+		await mapLoaded();
+		tools.set({ tool: "ink", ink: 2 });
+
+		await drag([IN_ZONE]);
+		expect(zonesOf(editor.getDocument())).toEqual({ "0": 1 });
+
+		tools.set({ ink: 1 });
+		await drag([IN_ZONE]);
+		expect(zonesOf(editor.getDocument())).toEqual({ "0": 0 });
+
+		editor.undo();
+		expect(zonesOf(editor.getDocument())).toEqual({ "0": 1 });
+		editor.undo();
+		expect(zonesOf(editor.getDocument())).toEqual({});
+		expect(editor.getDocument().ink.every((cell) => cell === 0)).toBe(true);
+		expect(editor.canUndo()).toBe(false);
+	});
+
+	test("ink painted beside a zone, and neutral ink over it, leave it as it is", async () => {
+		const { editor, tools, drag } = setUpWithMap({
+			...PlanDocument.empty({ stageId: 0, mode: "SZ" }),
+			objective: { mode: "SZ", zones: { "0": 1 } },
+		});
+		await mapLoaded();
+		tools.set({ tool: "ink", ink: 1 });
+
+		await drag([[IN_ZONE[0] + 250, IN_ZONE[1] + 250]]);
+		tools.set({ ink: 0 });
+		await drag([IN_ZONE]);
+
+		expect(zonesOf(editor.getDocument())).toEqual({ "0": 1 });
+	});
+
+	test("a cancelled stroke gives the zone it took back, leaving no undo step", async () => {
+		const { canvas, editor, tools, fire } = setUpWithMap();
+		await mapLoaded();
+		tools.set({ tool: "ink", ink: 1 });
+		await nextFrame();
+
+		fire("pointerdown", IN_ZONE);
+		expect(zonesOf(editor.getDocument())).toEqual({ "0": 0 });
+		canvas.cancelGesture();
+
+		expect(zonesOf(editor.getDocument())).toEqual({});
+		expect(editor.canUndo()).toBe(false);
+	});
+
 	test("is not there outside Splat Zones", async () => {
 		const { editor, drag } = setUpWithMap(
 			PlanDocument.empty({ stageId: 0, mode: "TC" }),
 		);
-		await PlanMap.loadData("0-TC");
+		await mapLoaded();
 
 		await drag([IN_ZONE]);
 
@@ -519,7 +750,7 @@ describe("PlanCanvas zones", () => {
 
 	test("a right click on a zone opens its menu", async () => {
 		const { rightClick, onContextMenu } = setUpWithMap();
-		await PlanMap.loadData("0-SZ");
+		await mapLoaded();
 
 		await rightClick(IN_ZONE);
 

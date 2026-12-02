@@ -1,56 +1,49 @@
 // The Splat Zones, drawn over the ink so they always show: each zone's
-// dotted hatching, taken from the map image, and its anchor icon (a copy of
-// the render's, `../zone-anchor.png`). A neutral zone keeps the render's
-// colours, a zone a team controls takes the team's colour. During a tab
-// switch a zone changing hands fades from one look to the other. Plain Konva
-// and DOM, no React.
+// dotted hatching (an image of its own per zone, made with the map's) and its
+// anchor icon (`../zone-anchor.png`, the game's). A neutral zone is hatched
+// in the game's neutral colour, a zone a team controls in the team's colour
+// with its anchor shaded in it. During a tab switch a zone changing hands
+// fades from one look to the other. Plain Konva and DOM, no React.
 
 import Konva from "konva";
-import * as R from "remeda";
 import type { PlanDocument, Point } from "../core/PlanDocument";
 import * as PlanGeometry from "../core/PlanGeometry";
 import type * as PlanMap from "../core/PlanMap";
+import { plannerZoneHatchingUrl } from "../plans-urls";
 import anchorUrl from "../zone-anchor.png";
 import type { BoardView } from "./BoardView";
 
-/** Below this colourfulness (max − min of RGB) a pixel is the floor between the hatching's dots, above the second a dot. */
-const HATCHING_CHROMA = { from: 25, to: 60 } as const;
-/** Radius in render pixels over which a dot's surroundings are averaged, about the dots' spacing. */
-const DOT_SURROUNDINGS = 3;
-/** A pixel this much lighter than its surroundings is wholly a dot; one as light as them counts {@link DOT_LIGHTNESS_BIAS}. */
-const DOT_LIGHTNESS_STEP = 20;
-const DOT_LIGHTNESS_BIAS = 0.7;
-/** The hatching reaches a little past the zone's traced area, in render pixels. */
-const HATCHING_MARGIN = 4;
+/** The hatching of a zone nobody controls: the neutral colour of the game's captures. */
+const NEUTRAL_COLOR = "#c44abe";
 
 /** A click this close to a zone's anchor icon, as a share of the icon's height, is on the zone, for zones that barely show. */
 const ANCHOR_HIT_RADIUS = 0.4;
 
 /** See {@link create}. */
 export interface ZoneLayer {
-	/** The map image and where it sits in the render, once loaded. */
-	setMapImage: (
+	/**
+	 * The zones of the map, none outside Splat Zones. With `loadedHatchings`, each zone's hatching
+	 * image already loaded (`null` for none), the zones are there at once instead of once theirs load.
+	 */
+	setZones: (
 		key: PlanMap.MapKey,
-		image: HTMLImageElement,
-		box: { x: number; y: number },
+		zones: PlanMap.MapZone[],
+		loadedHatchings?: Array<HTMLImageElement | null>,
 	) => void;
-	/** The zones of the map, none outside Splat Zones. */
-	setZones: (key: PlanMap.MapKey, zones: PlanMap.MapZone[]) => void;
 	/** Shows or hides the zones, e.g. hidden with the map until the user picked one. */
 	setShown: (shown: boolean) => void;
 	/** The id of the zone at a map point (on its area or its anchor icon), `null` when there is none, they are hidden or the mode isn't Splat Zones. */
 	zoneAt: (point: Point) => string | null;
-	/** Settles once the anchor icon has loaded, or failed to. */
-	ready: Promise<void>;
+	/** The areas of the zones by id, none while they are hidden or the mode isn't Splat Zones. */
+	areas: () => Point[][];
+	/** Settles once the anchor icon and the hatching of the zones set have loaded, or failed to. */
+	ready: () => Promise<void>;
 	destroy: () => void;
 }
 
-/** A zone's hatching cut out of the map image, transparent elsewhere, and where it goes. */
+/** A zone's hatching image, white where the hatching is, and the same in one colour, by colour. */
 interface Hatching {
-	canvas: HTMLCanvasElement;
-	x: number;
-	y: number;
-	/** The same in one colour, by colour. */
+	image: HTMLImageElement;
 	tinted: Map<string, HTMLCanvasElement>;
 }
 
@@ -62,41 +55,19 @@ export function create({
 	parent: Konva.Layer;
 	view: BoardView;
 }): ZoneLayer {
-	let zones: { key: PlanMap.MapKey; zones: PlanMap.MapZone[] } | null = null;
-	let mapImage: {
-		key: PlanMap.MapKey;
-		image: HTMLImageElement;
-		box: { x: number; y: number };
-	} | null = null;
-	let hatchings: Hatching[] | null = null;
+	let zones: PlanMap.MapZone[] = [];
+	/** Per zone, `null` for one that shows no hatching. */
+	let hatchings: Array<Hatching | null> = [];
+	let hatchingsLoaded = Promise.resolve();
 	let isShown = true;
 
 	const anchor = new window.Image();
 	const tintedAnchors = new Map<string, HTMLCanvasElement>();
-	const ready = new Promise<void>((resolve) => {
-		anchor.onload = () => {
-			parent.batchDraw();
-			resolve();
-		};
-		anchor.onerror = () => resolve();
-	});
-	anchor.src = anchorUrl;
+	const anchorLoaded = loaded(anchor, anchorUrl, () => parent.batchDraw());
 
 	const shownZones = () => {
 		const { objective } = view.getDocument();
-		if (!isShown || objective.mode !== "SZ" || !zones) return [];
-		if (mapImage && mapImage.key !== zones.key) return [];
-
-		return zones.zones;
-	};
-
-	const hatchingsNow = () => {
-		if (!hatchings && zones && mapImage?.key === zones.key) {
-			hatchings = zones.zones.map((zone) =>
-				hatchingOf(zone.area, mapImage!.image, mapImage!.box),
-			);
-		}
-		return hatchings;
+		return isShown && objective.mode === "SZ" ? zones : [];
 	};
 
 	/** The zone in the colour of who controls it, `null` for a neutral one. */
@@ -109,18 +80,24 @@ export function create({
 	) => {
 		context.save();
 		context.globalAlpha = alpha;
-		const hatching = hatchingsNow()?.[index];
-		if (hatching) {
+		const hatching = hatchings[index];
+		if (hatching && zone.hatching && isDrawable(hatching.image)) {
+			const [x, y, width, height] = zone.hatching;
 			context.drawImage(
-				color
-					? recoloured(hatching.tinted, hatching.canvas, color, "flat")
-					: hatching.canvas,
-				hatching.x,
-				hatching.y,
+				recoloured(
+					hatching.tinted,
+					hatching.image,
+					color ?? NEUTRAL_COLOR,
+					"flat",
+				),
+				x,
+				y,
+				width,
+				height,
 			);
 		}
 
-		if (anchor.complete && anchor.naturalHeight > 0) {
+		if (isDrawable(anchor)) {
 			const [x, y, height] = zone.anchor;
 			const width = (anchor.naturalWidth / anchor.naturalHeight) * height;
 			context.drawImage(
@@ -169,14 +146,25 @@ export function create({
 	);
 
 	return {
-		setMapImage: (key, image, box) => {
-			mapImage = { key, image, box };
-			hatchings = null;
-			parent.batchDraw();
-		},
-		setZones: (key, next) => {
-			zones = { key, zones: next };
-			hatchings = null;
+		setZones: (key, next, loadedHatchings) => {
+			zones = next;
+			const loading: Array<Promise<void>> = [];
+			hatchings = next.map((zone, index) => {
+				if (!zone.hatching) return null;
+
+				const ready = loadedHatchings?.[index];
+				if (ready) return { image: ready, tinted: new Map() };
+
+				const image = new window.Image();
+				image.crossOrigin = "anonymous";
+				loading.push(
+					loaded(image, plannerZoneHatchingUrl(key, index), () =>
+						parent.batchDraw(),
+					),
+				);
+				return { image, tinted: new Map() };
+			});
+			hatchingsLoaded = Promise.all(loading).then(() => {});
 			parent.batchDraw();
 		},
 		setShown: (shown) => {
@@ -197,12 +185,32 @@ export function create({
 						);
 			return index === -1 ? null : String(index);
 		},
-		ready,
+		areas: () => shownZones().map((zone) => zone.area),
+		ready: async () => {
+			await anchorLoaded;
+			await hatchingsLoaded;
+		},
 		destroy: () => {
 			unsubscribe();
 			shape.destroy();
 		},
 	};
+}
+
+/** Loads the image, settling once it has loaded (after `onLoad`) or failed to. */
+function loaded(image: HTMLImageElement, url: string, onLoad: () => void) {
+	return new Promise<void>((resolve) => {
+		image.onload = () => {
+			onLoad();
+			resolve();
+		};
+		image.onerror = () => resolve();
+		image.src = url;
+	});
+}
+
+function isDrawable(image: HTMLImageElement) {
+	return image.complete && image.naturalHeight > 0;
 }
 
 /** The colour of the team controlling the zone, `null` for a neutral one or outside Splat Zones. */
@@ -211,66 +219,6 @@ function zoneColor(document: PlanDocument, index: number) {
 
 	const owner = document.objective.zones[String(index)];
 	return owner === undefined ? null : document.teams[owner].color;
-}
-
-/**
- * The zone's hatching: the map image's dots in the zone (or just outside), colourful pixels
- * lighter than their surroundings. Colour alone isn't enough: on Mahi-Mahi Resort at low tide
- * the gaps between the dots are dark blue, not grey.
- */
-function hatchingOf(
-	area: Point[],
-	image: HTMLImageElement,
-	imageBox: { x: number; y: number },
-): Hatching {
-	const xs = area.map(([pointX]) => pointX);
-	const ys = area.map(([, pointY]) => pointY);
-	const x = Math.floor(Math.min(...xs)) - HATCHING_MARGIN;
-	const y = Math.floor(Math.min(...ys)) - HATCHING_MARGIN;
-	const width = Math.ceil(Math.max(...xs)) + HATCHING_MARGIN - x;
-	const height = Math.ceil(Math.max(...ys)) + HATCHING_MARGIN - y;
-
-	const canvas = document.createElement("canvas");
-	canvas.width = width;
-	canvas.height = height;
-	const context = canvas.getContext("2d", { willReadFrequently: true })!;
-	context.drawImage(image, imageBox.x - x, imageBox.y - y);
-
-	const pixels = context.getImageData(0, 0, width, height);
-	const { data } = pixels;
-	const lightness = Float32Array.from(
-		{ length: width * height },
-		(_, i) => (data[i * 4] + data[i * 4 + 1] + data[i * 4 + 2]) / 3,
-	);
-	const surroundings = boxBlurred(lightness, width, height, DOT_SURROUNDINGS);
-	for (let row = 0; row < height; row++) {
-		for (let column = 0; column < width; column++) {
-			const o = (row * width + column) * 4;
-			const chroma =
-				Math.max(data[o], data[o + 1], data[o + 2]) -
-				Math.min(data[o], data[o + 1], data[o + 2]);
-			const point: Point = [x + column + 0.5, y + row + 0.5];
-			const i = row * width + column;
-			const strength =
-				PlanGeometry.isInPolygon(point, area) ||
-				PlanGeometry.distanceToPolygon(point, area) <= HATCHING_MARGIN
-					? R.clamp(
-							(chroma - HATCHING_CHROMA.from) /
-								(HATCHING_CHROMA.to - HATCHING_CHROMA.from),
-							{ min: 0, max: 1 },
-						) *
-						R.clamp(
-							(lightness[i] - surroundings[i]) / DOT_LIGHTNESS_STEP +
-								DOT_LIGHTNESS_BIAS,
-							{ min: 0, max: 1 },
-						)
-					: 0;
-			data[o + 3] = Math.round(data[o + 3] * strength);
-		}
-	}
-	context.putImageData(pixels, 0, 0);
-
-	return { canvas, x, y, tinted: new Map() };
 }
 
 /**
@@ -302,41 +250,4 @@ function recoloured(
 
 	cache.set(color, canvas);
 	return canvas;
-}
-
-/** The values averaged over a square of `radius` around each, rows then columns, edges clamped. */
-function boxBlurred(
-	values: Float32Array,
-	width: number,
-	height: number,
-	radius: number,
-) {
-	const average = (
-		source: Float32Array,
-		length: number,
-		lines: number,
-		lineStride: number,
-		alongStride: number,
-	) => {
-		const result = new Float32Array(source.length);
-		for (let line = 0; line < lines; line++) {
-			for (let along = 0; along < length; along++) {
-				let sum = 0;
-				for (let offset = -radius; offset <= radius; offset++) {
-					const at = Math.min(Math.max(along + offset, 0), length - 1);
-					sum += source[line * lineStride + at * alongStride];
-				}
-				result[line * lineStride + along * alongStride] =
-					sum / (2 * radius + 1);
-			}
-		}
-		return result;
-	};
-	return average(
-		average(values, width, height, width, 1),
-		height,
-		width,
-		1,
-		width,
-	);
 }

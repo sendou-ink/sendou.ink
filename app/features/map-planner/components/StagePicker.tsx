@@ -89,7 +89,9 @@ export function StagePicker({
 						</button>
 					))}
 				</div>
-				{PlanMap.variantsOfStage(document.stageId).includes("lowTide") ? (
+				{PlanMap.variantsOf(document.stageId, document.objective.mode).includes(
+					"lowTide",
+				) ? (
 					<div className={styles.segments}>
 						{WATER_LEVELS.map(({ variant, labelKey }) => (
 							<button

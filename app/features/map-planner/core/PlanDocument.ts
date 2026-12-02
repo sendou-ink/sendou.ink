@@ -156,12 +156,14 @@ export type PlanObjective =
 	  }
 	| {
 			mode: "TC";
+			/** Ids of the track's checkpoints (see `MapTower`), in no order. */
 			clearedCheckpoints: string[];
-			/** Tower's place along the rail as a fraction from team A's end, `null` at its start. */
+			/** The tower's place on its track as a fraction, from the goal in team A's base (0) to the one in team B's (1), `null` where it starts. */
 			tower: number | null;
 	  }
 	| {
 			mode: "RM";
+			/** Ids of the map's checkpoints (see `MapMarks.checkpointIds`), in no order. One of a team's stands for all of them, see `MapMarks.hasClearedCheckpoint`. */
 			clearedCheckpoints: string[];
 			rainmaker: RainmakerState;
 	  }
@@ -171,8 +173,22 @@ export type PlanObjective =
 			openBasket: TeamIndex | null;
 	  };
 
-/** Variants of a stage with a layout of their own, the standard layout having none. */
-export const MAP_VARIANTS = ["lowTide"] as const;
+/**
+ * Variants of a stage with a layout of their own, the standard layout having none: what a stage
+ * that changes during a game looks like later on. Mahi-Mahi Resort once the water has gone down,
+ * Wahoo World with its bridges at the other end of their way, Museum d'Alfonsino with its doors
+ * halfway through a turn and after it, Marlin Airport with its propeller lifts at the far end of
+ * their way, and Bluefin Depot's Splat Zones with the middle, zone and all, moved to either side.
+ */
+export const MAP_VARIANTS = [
+	"lowTide",
+	"bridgesMoved",
+	"midTurn",
+	"turned",
+	"propellersMoved",
+	"centreLeft",
+	"centreRight",
+] as const;
 
 /** See {@link MAP_VARIANTS}. */
 export type MapVariant = (typeof MAP_VARIANTS)[number];
