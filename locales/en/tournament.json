@@ -386,5 +386,18 @@
 	"streamQueue.versus": "vs",
 	"streamQueue.moreActions": "More actions",
 	"streamQueue.matchGone": "The match no longer exists",
-	"streamQueue.heldInfo": "The teams can't start this match until it goes on stream."
+	"streamQueue.heldInfo": "The teams can't start this match until it goes on stream.",
+	"streamQueue.estimatedTeam": "Not known yet: the team expected to get here, going by seeding and the results so far",
+	"streamQueue.closeness": "Closeness {{rating}}/5: {{team}} is expected to win {{winrate}}% of the time, going by seeding skill",
+	"streamQueue.closenessUnknown": "Closeness unknown: a team has no seeding skill",
+	"streamQueue.seedQuality": "Seed quality {{rating}}/5: how high the two teams are seeded",
+	"streamQueue.searchTeams": "Search teams",
+	"streamQueue.noFilteredUpcoming": "No matches match the filters.",
+	"streamQueue.sort.label": "Sort by",
+	"streamQueue.sort.playOrder": "Play order",
+	"streamQueue.sort.closeness": "Closeness",
+	"streamQueue.sort.seedQuality": "Seed quality",
+	"streamQueue.filter.round": "Round",
+	"streamQueue.filter.allRounds": "All rounds",
+	"streamQueue.filter.wholeBracket": "All of {{bracket}}"
 }

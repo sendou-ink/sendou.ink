@@ -94,6 +94,8 @@ type PlayMatchesFilter = {
 	matchIds?: number[];
 	/** Stop after this many maps, leaving unfinished sets in progress. */
 	mapCount?: number;
+	/** Side that wins every set, `opponent1` unless given. */
+	winner?: "opponent1" | "opponent2";
 };
 
 /** Bracket idx(s) in the progression, or `"all"` = every bracket then finalize. */
@@ -667,20 +669,25 @@ function playableMatches(
 					!filter.roundNumbers ||
 					filter.roundNumbers.includes(roundNumbers.get(match.roundId)!),
 			)
-			.flatMap((match) =>
-				match.opponent1?.id && match.opponent2?.id
-					? [
-							{
-								id: match.id,
-								bracketIdx,
-								roundNumber: roundNumbers.get(match.roundId)!,
-								groupNumber: groupNumbers.get(match.groupId)!,
-								winnerTeamId: match.opponent1.id,
-								loserTeamId: match.opponent2.id,
-							},
-						]
-					: [],
-			);
+			.flatMap((match) => {
+				if (!match.opponent1?.id || !match.opponent2?.id) return [];
+
+				const [winnerTeamId, loserTeamId] =
+					filter.winner === "opponent2"
+						? [match.opponent2.id, match.opponent1.id]
+						: [match.opponent1.id, match.opponent2.id];
+
+				return [
+					{
+						id: match.id,
+						bracketIdx,
+						roundNumber: roundNumbers.get(match.roundId)!,
+						groupNumber: groupNumbers.get(match.groupId)!,
+						winnerTeamId,
+						loserTeamId,
+					},
+				];
+			});
 	});
 }
 

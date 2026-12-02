@@ -206,23 +206,67 @@ test.describe("Tournament streams", () => {
 
 		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toBeVisible();
 	});
+
+	test("upcoming matches show their estimated teams and filter by team and round", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories, [
+			"Team Alpha",
+			"Team Bravo",
+			"Team Charlie",
+			"Team Delta",
+		]);
+		await factories.TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await factories.TournamentFactory.startBracket(tournament.id);
+
+		await impersonate(page, NZAP_TEST_ID);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+
+		await expect(stream.locators.upcomingMatches).toHaveCount(3);
+		// the final's teams aren't known yet, the top seeds are expected to get there
+		await expect(stream.locators.estimatedTeams).toHaveText([
+			"Team Alpha",
+			"Team Bravo",
+		]);
+
+		await stream.locators.teamSearch.fill("charlie");
+		await expect(stream.locators.upcomingMatches).toHaveCount(1);
+		await expect(stream.locators.upcomingMatches).toContainText("Team Charlie");
+
+		await stream.locators.teamSearch.fill("");
+		await stream.filterRound("Finals");
+		await expect(stream.locators.upcomingMatches).toHaveCount(1);
+		await expect(stream.locators.estimatedTeams).toHaveCount(2);
+	});
 });
 
-/** A started-but-bracketless tournament with two checked-in full rosters. */
-async function createStartableTournament(factories: Factories) {
+/** A started-but-bracketless tournament with a checked-in full roster per team name (two unnamed teams by default). */
+async function createStartableTournament(
+	factories: Factories,
+	teamNames: Array<string | undefined> = [undefined, undefined],
+) {
 	const tournament = await factories.TournamentFactory.create({
 		authorId: NZAP_TEST_ID,
 		startTimes: [dateToDatabaseTimestamp(subMinutes(new Date(), 30))],
 	});
-	const players = await factories.UserFactory.createMany(ROSTER_SIZE * 2);
-	for (const roster of [
-		players.slice(0, ROSTER_SIZE),
-		players.slice(ROSTER_SIZE),
-	]) {
+	const players = await factories.UserFactory.createMany(
+		ROSTER_SIZE * teamNames.length,
+	);
+	for (const [idx, name] of teamNames.entries()) {
 		await factories.TournamentTeamFactory.create(
 			{
 				tournamentId: tournament.id,
-				memberUserIds: roster.map((user) => user.id),
+				memberUserIds: players
+					.slice(idx * ROSTER_SIZE, (idx + 1) * ROSTER_SIZE)
+					.map((user) => user.id),
+				...(name
+					? { team: { name, prefersNotToHost: 0 as const, teamId: null } }
+					: {}),
 			},
 			{ isCheckedIn: true },
 		);

@@ -4,6 +4,8 @@
  * swiss round across the bracket's groups, an elimination round of one side): the ongoing and upcoming matches of the
  * started brackets that are in no queue, in play order, then the pairs of matches not created yet whose teams are known
  * (preview brackets with their teams settled, the next round of a swiss group whose current round is over).
+ * A team not known yet of an elimination match is the bracket's estimate, see {@link Bracket.simulatedMatch}. Every
+ * match with both teams (estimated or not) is rated, see {@link MatchRating}.
  */
 import * as R from "remeda";
 import type { Bracket } from "~/features/tournament-bracket/core/Bracket";
@@ -14,6 +16,7 @@ import { getRounds } from "~/features/tournament-bracket/core/rounds";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { isEliminationType } from "~/features/tournament-bracket/tournament-bracket-utils";
 import * as PlayOrder from "~/features/tournament-stations/core/PlayOrder";
+import * as MatchRating from "./MatchRating";
 import * as StreamQueue from "./StreamQueue";
 
 /** A match as shown on the stream page. */
@@ -22,15 +25,25 @@ export interface StreamQueueMatch {
 	id: number | null;
 	/** E.g. "Winners Round 2.3", prefixed by the bracket name when the tournament has several brackets. */
 	name: string;
-	/** `null` while the team is not known yet. */
+	/** `null` while the team is not known yet and can't be estimated. */
 	teams: [StreamQueueTeam | null, StreamQueueTeam | null];
 	/** Games won by each team so far. */
 	score: [number, number];
+	/** `null` while a team is not known or estimated. */
+	ratings: StreamQueueMatchRatings | null;
 }
 
 interface StreamQueueTeam {
 	id: number;
 	name: string;
+	/** The team is the bracket's estimate of who plays the match, not known yet. */
+	isEstimate: boolean;
+}
+
+interface StreamQueueMatchRatings {
+	/** `null` when a team has no seeding skill. */
+	closeness: MatchRating.Closeness | null;
+	seedQuality: MatchRating.Rating;
 }
 
 export interface StreamQueueBoardEntry {
@@ -66,6 +79,7 @@ export type StreamQueueUpcomingMatch = StreamQueueMatch & {
 /** Matches of the upcoming list played at the same time. */
 export interface StreamQueueUpcomingRound {
 	key: string;
+	bracketIdx: number;
 	/** E.g. "Round 2" or "LB Round 1", prefixed by the bracket name when the tournament has several brackets. */
 	name: string;
 	/** Matches of the round queued or on stream already (flagged ones left out). */
@@ -76,6 +90,7 @@ export interface StreamQueueUpcomingRound {
 /** The round a match belongs to in the upcoming list. */
 interface MatchRound {
 	key: string;
+	bracketIdx: number;
 	name: string;
 }
 
@@ -159,7 +174,7 @@ export function build(tournament: Tournament): {
 	);
 	const queuedCountByTeamId = queuedCountsOf(channels);
 	const queuedCountOf = (team: StreamQueueTeam | null) =>
-		team ? (queuedCountByTeamId.get(team.id) ?? 0) : 0;
+		team && !team.isEstimate ? (queuedCountByTeamId.get(team.id) ?? 0) : 0;
 	const withQueuedCounts = <T extends StreamQueueMatch>(
 		match: T,
 	): T & { queuedCounts: [number, number] } => ({
@@ -231,6 +246,7 @@ export function build(tournament: Tournament): {
 	for (const { round, match } of upcoming) {
 		const upcomingRound = rounds.get(round.key) ?? {
 			key: round.key,
+			bracketIdx: round.bracketIdx,
 			name: round.name,
 			pickedMatchCount: pickedCountByRoundKey[round.key] ?? 0,
 			matches: [],
@@ -346,15 +362,11 @@ function queueablePairOf(
 		{
 			pair: { bracketIdx: bracket.idx, roundNumber, teamOneId, teamTwoId },
 			round: roundOf(tournament, bracket, match),
-			match: {
+			match: toQueueMatch(tournament, {
 				id: null,
 				name: matchName(tournament, bracket, match),
-				teams: [
-					queueTeam(tournament, teamOneId),
-					queueTeam(tournament, teamTwoId),
-				],
-				score: [0, 0],
-			},
+				teamIds: [teamOneId, teamTwoId],
+			}),
 		},
 	];
 }
@@ -367,7 +379,9 @@ function queuedCountsOf(channels: StreamQueueBoardChannel[]) {
 		if (entry.status === "FLAGGED") continue;
 
 		for (const team of entry.match?.teams ?? []) {
-			if (team) result.set(team.id, (result.get(team.id) ?? 0) + 1);
+			if (team && !team.isEstimate) {
+				result.set(team.id, (result.get(team.id) ?? 0) + 1);
+			}
 		}
 	}
 
@@ -379,16 +393,12 @@ function goneMatch(
 	tournament: Tournament,
 	pair: StreamQueue.StreamQueuePair,
 ): StreamQueueMatch {
-	return {
+	return toQueueMatch(tournament, {
 		id: null,
 		name:
 			tournament.ctx.settings.bracketProgression[pair.bracketIdx]?.name ?? "",
-		teams: [
-			queueTeam(tournament, pair.teamOneId),
-			queueTeam(tournament, pair.teamTwoId),
-		],
-		score: [0, 0],
-	};
+		teamIds: [pair.teamOneId, pair.teamTwoId],
+	});
 }
 
 function roundNumberOf(bracket: Bracket, match: Pick<MatchData, "roundId">) {
@@ -414,19 +424,26 @@ function matchesById(tournament: Tournament) {
 			const status = statuses.get(match.id);
 			if (!status) continue;
 
+			const simulatedMatch =
+				typeof match.opponent1?.id === "number" &&
+				typeof match.opponent2?.id === "number"
+					? undefined
+					: bracket.simulatedMatch(match.id);
+
 			result.set(match.id, {
 				status,
 				match,
 				round: roundOf(tournament, bracket, match),
-				queueMatch: {
+				queueMatch: toQueueMatch(tournament, {
 					id: match.id,
 					name: matchName(tournament, bracket, match),
-					teams: [
-						queueTeam(tournament, match.opponent1?.id),
-						queueTeam(tournament, match.opponent2?.id),
+					teamIds: [match.opponent1?.id, match.opponent2?.id],
+					estimatedTeamIds: [
+						simulatedMatch?.opponent1?.id,
+						simulatedMatch?.opponent2?.id,
 					],
 					score: [match.opponent1?.score ?? 0, match.opponent2?.score ?? 0],
-				},
+				}),
 			});
 		}
 	}
@@ -457,12 +474,17 @@ function roundOf(
 			.join(" · ");
 
 	if (!round) {
-		return { key: `${bracket.idx}`, name: withBracketName(bracket.name) };
+		return {
+			key: `${bracket.idx}`,
+			bracketIdx: bracket.idx,
+			name: withBracketName(bracket.name),
+		};
 	}
 
 	if (!isEliminationType(bracket.type)) {
 		return {
 			key: `${bracket.idx}:${round.number}`,
+			bracketIdx: bracket.idx,
 			name: withBracketName(`Round ${round.number}`),
 		};
 	}
@@ -481,6 +503,7 @@ function roundOf(
 
 	return {
 		key: `${bracket.idx}:${round.section}:${round.number}`,
+		bracketIdx: bracket.idx,
 		name: withBracketName(roundName ?? `Round ${round.number}`),
 	};
 }
@@ -500,14 +523,79 @@ function matchName(
 		.join(" · ");
 }
 
+/** A match as shown on the stream page, a team not known yet filled in by its estimate when there is one. */
+function toQueueMatch<Id extends number | null>(
+	tournament: Tournament,
+	{
+		id,
+		name,
+		teamIds,
+		estimatedTeamIds = [undefined, undefined],
+		score = [0, 0],
+	}: {
+		id: Id;
+		name: string;
+		teamIds: [number | null | undefined, number | null | undefined];
+		estimatedTeamIds?: [number | null | undefined, number | null | undefined];
+		score?: [number, number];
+	},
+): StreamQueueMatch & { id: Id } {
+	const teams = [0, 1].map(
+		(idx) =>
+			queueTeam(tournament, teamIds[idx], false) ??
+			queueTeam(tournament, estimatedTeamIds[idx], true),
+	) as StreamQueueMatch["teams"];
+
+	return {
+		id,
+		name,
+		teams,
+		score,
+		ratings: ratingsOf(tournament, teams),
+	};
+}
+
+function ratingsOf(
+	tournament: Tournament,
+	teams: StreamQueueMatch["teams"],
+): StreamQueueMatchRatings | null {
+	const [teamOne, teamTwo] = teams.map((team) =>
+		team ? tournament.teamById(team.id) : undefined,
+	);
+	if (!teamOne || !teamTwo) return null;
+
+	const fieldSizeOf = (startingBracketIdx: number | null) =>
+		tournament.ctx.teams.filter(
+			(team) => (team.startingBracketIdx ?? 0) === (startingBracketIdx ?? 0),
+		).length;
+
+	return {
+		closeness: MatchRating.closeness([
+			teamOne.avgSeedingSkillOrdinal,
+			teamTwo.avgSeedingSkillOrdinal,
+		]),
+		seedQuality: MatchRating.seedQuality([
+			{
+				seed: teamOne.seed,
+				fieldSize: fieldSizeOf(teamOne.startingBracketIdx),
+			},
+			{
+				seed: teamTwo.seed,
+				fieldSize: fieldSizeOf(teamTwo.startingBracketIdx),
+			},
+		]),
+	};
+}
+
 function queueTeam(
 	tournament: Tournament,
 	teamId: number | null | undefined,
+	isEstimate: boolean,
 ): StreamQueueTeam | null {
 	if (typeof teamId !== "number") return null;
 
 	const team = tournament.teamById(teamId);
 	if (!team) return null;
 
-	return { id: team.id, name: team.name };
+	return { id: team.id, name: team.name, isEstimate };
 }

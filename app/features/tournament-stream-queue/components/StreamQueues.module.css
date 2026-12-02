@@ -266,6 +266,7 @@
 }
 
 .upcoming {
+	container-type: inline-size;
 	display: flex;
 	max-width: 62rem;
 	flex-direction: column;
@@ -365,10 +366,105 @@
 	display: grid;
 	align-items: center;
 	padding: var(--s-1-5) 0;
-	gap: var(--s-3);
-	grid-template-columns: minmax(0, 1fr) auto;
+	gap: var(--s-1) var(--s-3);
+	grid-template-areas: "match ratings add";
+	grid-template-columns: minmax(0, 1fr) auto auto;
 
 	& + & {
 		border-block-start: 1px solid var(--color-border);
 	}
+
+	& > :first-child {
+		grid-area: match;
+	}
+
+	& > :last-child {
+		grid-area: add;
+	}
+
+	@container (width < 34rem) {
+		grid-template-areas:
+			"match add"
+			"ratings add";
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+}
+
+.upcomingTools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--s-2);
+}
+
+.teamSearch {
+	flex: 1 1 12rem;
+}
+
+.toolSelect {
+	width: auto;
+	max-width: 14rem;
+	flex: 1 1 9rem;
+}
+
+.upcomingRatings {
+	flex-direction: column;
+	align-items: flex-start;
+	grid-area: ratings;
+	min-width: 6.5rem;
+	gap: var(--s-1);
+
+	@container (width < 34rem) {
+		flex-direction: row;
+		min-width: 0;
+		gap: var(--s-3);
+	}
+}
+
+.entryRatings {
+	gap: var(--s-3);
+}
+
+.ratings {
+	display: flex;
+}
+
+.rating {
+	display: inline-flex;
+	align-items: center;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-variant-numeric: tabular-nums;
+	gap: var(--s-1);
+}
+
+.ratingIcon {
+	width: 0.875rem;
+	height: 0.875rem;
+	flex-shrink: 0;
+}
+
+.meter {
+	display: inline-flex;
+	gap: 2px;
+}
+
+.pip {
+	width: 0.4375rem;
+	height: 0.4375rem;
+	border-radius: var(--radius-full);
+	background-color: var(--color-bg-higher);
+}
+
+.pipFilled {
+	background-color: var(--color-fg-accent);
+}
+
+.winrate {
+	min-width: 2.25em;
+}
+
+.estimatedTeam {
+	color: var(--color-text-high);
+	font-style: italic;
 }
