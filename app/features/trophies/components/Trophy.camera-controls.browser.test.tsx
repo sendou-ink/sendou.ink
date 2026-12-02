@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { compressTrophyModel } from "../trophies-utils";
+import { clearTrophyPreviews } from "../trophy-preview-cache";
 import { Trophy } from "./Trophy";
 
 const viewers = vi.hoisted(() => [] as FakeViewer[]);
@@ -12,7 +13,12 @@ interface FakeViewer {
 }
 
 vi.mock("picocad2-web", () => ({
-	PicoCAD2Context: class {},
+	PicoCAD2Context: class {
+		canvas = new EventTarget();
+		gl = { isContextLost: () => false };
+		stats = {};
+		dispose() {}
+	},
 	PicoCAD2Viewer: class {
 		animation = { loop: false, speed: 1, time: 0, setTime: () => {} };
 		modelInfo = null;
@@ -49,7 +55,8 @@ const ROTATE_LABEL = "Rotate trophy";
 
 let isCoarsePointer = false;
 
-beforeEach(() => {
+beforeEach(async () => {
+	await clearTrophyPreviews();
 	viewers.length = 0;
 	vi.spyOn(window, "matchMedia").mockImplementation(
 		(query) =>
@@ -104,7 +111,9 @@ describe("Trophy", () => {
 
 		await screen.rerender(<Trophy model={MODEL} colorScheme="light" />);
 
-		await expect.poll(() => liveViewer()).not.toBe(firstViewer);
+		await expect
+			.poll(() => liveViewer())
+			.toSatisfy((viewer) => viewer !== undefined && viewer !== firstViewer);
 		expect(liveViewer()?.enableCameraControls).toBeCalled();
 	});
 
