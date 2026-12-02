@@ -1044,7 +1044,9 @@ export class Tournament {
 	isMatchHeldForCast(matchId: number) {
 		if (this.isLan) return false;
 
-		return this.streamQueueEntryByMatchId(matchId)?.isHeld ?? false;
+		const entry = this.streamQueueEntryByMatchId(matchId);
+
+		return entry ? StreamQueue.holdsMatch(entry) : false;
 	}
 
 	/** The match the team can play right now: both teams known and no winner yet. */
@@ -1284,6 +1286,94 @@ export class Tournament {
 		return bracket.teamsPendingCheckIn.includes(team.id);
 	}
 
+	/** E.g. "Round 1.1" for a match of the bracket, also one of a preview bracket or of a swiss round not generated yet. */
+	roundNameOfMatch(
+		bracket: Bracket,
+		match: Pick<MatchData, "groupId" | "roundId" | "number">,
+	): string | undefined {
+		if (bracket.type === "round_robin") {
+			const group = bracket.data.group.find(
+				(candidate) => candidate.id === match.groupId,
+			);
+			const round = bracket.data.round.find(
+				(candidate) => candidate.id === match.roundId,
+			);
+
+			return `Groups ${group?.number ? groupNumberToLetters(group.number) : ""}${round?.number ?? ""}.${match.number}`;
+		}
+		if (bracket.type === "swiss") {
+			const group = bracket.data.group.find(
+				(candidate) => candidate.id === match.groupId,
+			);
+			const round = bracket.data.round.find(
+				(candidate) => candidate.id === match.roundId,
+			);
+
+			const oneGroupOnly = bracket.data.group.length === 1;
+			const groupPrefix = oneGroupOnly
+				? ""
+				: `Group ${group?.number ? groupNumberToLetters(group.number) : ""} `;
+
+			return `Swiss ${groupPrefix}${round?.number ?? ""}.${match.number}`;
+		}
+		if (isEliminationType(bracket.type)) {
+			const roundsArgs = {
+				bracketData: bracket.data,
+				groupId: match.groupId,
+			};
+			const rounds =
+				bracket.type === "single_elimination"
+					? getRounds({ type: "single", ...roundsArgs })
+					: [
+							...getRounds({ type: "winners", ...roundsArgs }),
+							...getRounds({ type: "losers", ...roundsArgs }),
+						];
+
+			const round = rounds.find((candidate) => candidate.id === match.roundId);
+
+			if (round) {
+				const specifier = () => {
+					if (
+						[
+							TOURNAMENT.ROUND_NAMES.WB_FINALS,
+							TOURNAMENT.ROUND_NAMES.GRAND_FINALS,
+							TOURNAMENT.ROUND_NAMES.BRACKET_RESET,
+							TOURNAMENT.ROUND_NAMES.FINALS,
+							TOURNAMENT.ROUND_NAMES.LB_FINALS,
+							TOURNAMENT.ROUND_NAMES.LB_SEMIS,
+							TOURNAMENT.ROUND_NAMES.THIRD_PLACE_MATCH,
+						].includes(round.name as any)
+					) {
+						return "";
+					}
+
+					const roundNameEndsInDigit = /\d$/.test(round.name);
+
+					if (!roundNameEndsInDigit) {
+						return ` ${match.number}`;
+					}
+
+					return `.${match.number}`;
+				};
+				const group =
+					bracket.data.group.length > 1
+						? bracket.data.group.find(
+								(candidate) => candidate.id === match.groupId,
+							)
+						: undefined;
+				const groupPrefix = group
+					? `Group ${groupNumberToLetters(group.number)} `
+					: "";
+
+				return `${groupPrefix}${round.name}${specifier()}`;
+			}
+		} else {
+			assertUnreachable(bracket.type);
+		}
+
+		return undefined;
+	}
+
 	/** @example matchContextNamesById(123) // { bracketName: "Groups Stage", roundName: "Round 1.1", roundNameWithoutMatchIdentifier: "Round 1" } */
 	matchContextNamesById(matchId: number) {
 		let bracketName: string | undefined;
@@ -1293,86 +1383,7 @@ export class Tournament {
 			for (const match of bracket.data.match) {
 				if (match.id === matchId) {
 					bracketName = bracket.name;
-
-					if (bracket.type === "round_robin") {
-						const group = bracket.data.group.find(
-							(candidate) => candidate.id === match.groupId,
-						);
-						const round = bracket.data.round.find(
-							(candidate) => candidate.id === match.roundId,
-						);
-
-						roundName = `Groups ${group?.number ? groupNumberToLetters(group.number) : ""}${round?.number ?? ""}.${match.number}`;
-					} else if (bracket.type === "swiss") {
-						const group = bracket.data.group.find(
-							(candidate) => candidate.id === match.groupId,
-						);
-						const round = bracket.data.round.find(
-							(candidate) => candidate.id === match.roundId,
-						);
-
-						const oneGroupOnly = bracket.data.group.length === 1;
-						const groupPrefix = oneGroupOnly
-							? ""
-							: `Group ${group?.number ? groupNumberToLetters(group.number) : ""} `;
-
-						roundName = `Swiss ${groupPrefix}${round?.number ?? ""}.${match.number}`;
-					} else if (isEliminationType(bracket.type)) {
-						const roundsArgs = {
-							bracketData: bracket.data,
-							groupId: match.groupId,
-						};
-						const rounds =
-							bracket.type === "single_elimination"
-								? getRounds({ type: "single", ...roundsArgs })
-								: [
-										...getRounds({ type: "winners", ...roundsArgs }),
-										...getRounds({ type: "losers", ...roundsArgs }),
-									];
-
-						const round = rounds.find(
-							(candidate) => candidate.id === match.roundId,
-						);
-
-						if (round) {
-							const specifier = () => {
-								if (
-									[
-										TOURNAMENT.ROUND_NAMES.WB_FINALS,
-										TOURNAMENT.ROUND_NAMES.GRAND_FINALS,
-										TOURNAMENT.ROUND_NAMES.BRACKET_RESET,
-										TOURNAMENT.ROUND_NAMES.FINALS,
-										TOURNAMENT.ROUND_NAMES.LB_FINALS,
-										TOURNAMENT.ROUND_NAMES.LB_SEMIS,
-										TOURNAMENT.ROUND_NAMES.THIRD_PLACE_MATCH,
-									].includes(round.name as any)
-								) {
-									return "";
-								}
-
-								const roundNameEndsInDigit = /\d$/.test(round.name);
-
-								if (!roundNameEndsInDigit) {
-									return ` ${match.number}`;
-								}
-
-								return `.${match.number}`;
-							};
-							const group =
-								bracket.data.group.length > 1
-									? bracket.data.group.find(
-											(candidate) => candidate.id === match.groupId,
-										)
-									: undefined;
-							const groupPrefix = group
-								? `Group ${groupNumberToLetters(group.number)} `
-								: "";
-
-							roundName = `${groupPrefix}${round.name}${specifier()}`;
-						}
-					} else {
-						assertUnreachable(bracket.type);
-					}
+					roundName = this.roundNameOfMatch(bracket, match);
 
 					break search;
 				}

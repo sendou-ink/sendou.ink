@@ -10,6 +10,10 @@ import type { matchSchema } from "~/features/tournament-bracket/tournament-brack
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
+import {
+	CAST_ACCOUNT,
+	createStartedTournament,
+} from "~/features/tournament-stream-queue/tests/fixtures";
 import { databaseTimestampNow } from "~/utils/dates";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import { action } from "./to.$id.matches.$mid.server";
@@ -202,5 +206,54 @@ describe("Match action REOPEN_MATCH", () => {
 			{ matchId: second, stationId, isAutoAssigned: 0 },
 			{ matchId: first, stationId, isAutoAssigned: 0 },
 		]);
+	});
+
+	test("a held stream queue entry doesn't hold its match once the match has other teams", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [first],
+			finalId,
+		} = await createStartedTournament({
+			authorId: organizerId(),
+			teamRosters: R.chunk(users.ids().slice(1), 4),
+		});
+		const firstSemifinal = () =>
+			tournamentFromDB(tournamentId).then(
+				(tournament) =>
+					tournament.brackets[0].data.match.find(
+						(match) => match.id === first,
+					)!,
+			);
+		await TournamentFactory.playMatches(tournamentId);
+		const { opponent1, opponent2, winnerSide } = await firstSemifinal();
+		const loserTeamId =
+			winnerSide === "opponent1" ? opponent2?.id : opponent1?.id;
+		if (!loserTeamId) throw new Error("Semifinal has no loser");
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: finalId,
+			twitchAccount: CAST_ACCOUNT,
+			isHeld: true,
+		});
+		const firstParams = { id: String(tournamentId), mid: String(first) };
+
+		await matchAction(
+			{ _action: "REOPEN_MATCH" },
+			{ user: organizerId(), params: firstParams },
+		);
+		for (const position of [1, 2]) {
+			await matchAction(
+				{ _action: "REPORT_SCORE", winnerTeamId: loserTeamId, position },
+				{ user: organizerId(), params: firstParams },
+			);
+		}
+
+		const after = await tournamentFromDB(tournamentId);
+		expect(after.streamQueueEntryByMatchId(finalId)).toMatchObject({
+			isHeld: true,
+			status: "FLAGGED",
+		});
+		expect(after.matchStatusById(finalId)).toBe("STARTED");
+		expect(after.isMatchHeldForCast(finalId)).toBe(false);
 	});
 });

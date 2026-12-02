@@ -1,69 +1,157 @@
 import { describe, expect, test } from "vitest";
+import type { MatchStatus } from "~/features/tournament-bracket/core/engine/status";
 import * as StreamQueue from "./StreamQueue";
 
 const channel = { platform: "TWITCH" as const, account: "sendouink" };
+
+const PAIR = { bracketIdx: 0, roundNumber: 1, teamOneId: 1, teamTwoId: 2 };
+
+const entryOf = (
+	overrides: Partial<Parameters<typeof StreamQueue.entryStatus>[0]["entry"]>,
+) => ({
+	isHeld: false,
+	isOnStream: false,
+	bracketIdx: null,
+	roundNumber: null,
+	teamOneId: null,
+	teamTwoId: null,
+	...overrides,
+});
+
+const matchOf = (
+	status: MatchStatus,
+	{
+		hasScore = false,
+		teamIds = [1, 2],
+	}: { hasScore?: boolean; teamIds?: [number | null, number | null] },
+) => ({ status, hasScore, teamIds });
 
 describe("StreamQueue.entryStatus", () => {
 	test.each([
 		{
 			why: "no match",
-			entry: { isHeld: false, isOnStream: false },
+			entry: entryOf({}),
 			match: null,
 			isLan: false,
 			expected: "FLAGGED",
 		},
 		{
 			why: "finished off stream",
-			entry: { isHeld: false, isOnStream: false },
-			match: { status: "COMPLETED", hasScore: true },
+			entry: entryOf({}),
+			match: matchOf("COMPLETED", { hasScore: true }),
 			isLan: false,
 			expected: "FLAGGED",
 		},
 		{
 			why: "finished on stream",
-			entry: { isHeld: false, isOnStream: true },
-			match: { status: "COMPLETED", hasScore: true },
+			entry: entryOf({ isOnStream: true }),
+			match: matchOf("COMPLETED", { hasScore: true }),
 			isLan: false,
 			expected: "FINISHED",
 		},
 		{
 			why: "teams not known, held",
-			entry: { isHeld: true, isOnStream: false },
-			match: { status: "PENDING", hasScore: false },
+			entry: entryOf({ isHeld: true }),
+			match: matchOf("PENDING", { hasScore: false }),
 			isLan: false,
 			expected: "WAITING_FOR_TEAMS",
 		},
 		{
 			why: "playable and held",
-			entry: { isHeld: true, isOnStream: false },
-			match: { status: "STARTED", hasScore: false },
+			entry: entryOf({ isHeld: true }),
+			match: matchOf("STARTED", { hasScore: false }),
 			isLan: false,
 			expected: "HELD",
 		},
 		{
 			why: "playable and held in a LAN",
-			entry: { isHeld: true, isOnStream: false },
-			match: { status: "STARTED", hasScore: false },
+			entry: entryOf({ isHeld: true }),
+			match: matchOf("STARTED", { hasScore: false }),
 			isLan: true,
 			expected: "PLAYABLE",
 		},
 		{
 			why: "playable",
-			entry: { isHeld: false, isOnStream: false },
-			match: { status: "STARTED", hasScore: false },
+			entry: entryOf({}),
+			match: matchOf("STARTED", { hasScore: false }),
 			isLan: false,
 			expected: "PLAYABLE",
 		},
 		{
 			why: "a game reported while held",
-			entry: { isHeld: true, isOnStream: false },
-			match: { status: "STARTED", hasScore: true },
+			entry: entryOf({ isHeld: true }),
+			match: matchOf("STARTED", { hasScore: true }),
 			isLan: false,
 			expected: "IN_PROGRESS",
+		},
+		{
+			why: "a pair not created yet",
+			entry: entryOf({ ...PAIR }),
+			match: null,
+			isLan: false,
+			expected: "NOT_STARTED",
+		},
+		{
+			why: "a pair's match with its teams in the other order",
+			entry: entryOf({ ...PAIR }),
+			match: matchOf("STARTED", { teamIds: [2, 1] }),
+			isLan: false,
+			expected: "PLAYABLE",
+		},
+		{
+			why: "a pair's match that lost a team",
+			entry: entryOf({ ...PAIR, isHeld: true }),
+			match: matchOf("PENDING", { teamIds: [1, null] }),
+			isLan: false,
+			expected: "FLAGGED",
+		},
+		{
+			why: "a pair's match with another team",
+			entry: entryOf({ ...PAIR }),
+			match: matchOf("STARTED", { teamIds: [1, 3] }),
+			isLan: false,
+			expected: "FLAGGED",
+		},
+		{
+			why: "teams of a match queued without a pair change",
+			entry: entryOf({}),
+			match: matchOf("STARTED", { teamIds: [1, 3] }),
+			isLan: false,
+			expected: "PLAYABLE",
 		},
 	] as const)("$why: $expected", ({ entry, match, isLan, expected }) => {
 		expect(StreamQueue.entryStatus({ entry, match, isLan })).toBe(expected);
 	});
+});
+
+describe("StreamQueue.pairKey", () => {
+	test("is the same for the teams in either order", () => {
+		expect(StreamQueue.pairKey({ ...PAIR, teamOneId: 2, teamTwoId: 1 })).toBe(
+			StreamQueue.pairKey(PAIR),
+		);
+	});
+
+	test("differs for the same teams in another round", () => {
+		expect(StreamQueue.pairKey({ ...PAIR, roundNumber: 2 })).not.toBe(
+			StreamQueue.pairKey(PAIR),
+		);
+	});
+});
+
+describe("StreamQueue.holdsMatch", () => {
+	test.each([
+		{ isHeld: true, status: "HELD", expected: true },
+		{ isHeld: true, status: "WAITING_FOR_TEAMS", expected: true },
+		{ isHeld: true, status: "FLAGGED", expected: false },
+		{ isHeld: false, status: "PLAYABLE", expected: false },
+	] as const)(
+		"held $isHeld, $status: $expected",
+		({ isHeld, status, expected }) => {
+			expect(
+				StreamQueue.holdsMatch(queueEntry({ id: 1, isHeld, status })),
+			).toBe(expected);
+		},
+	);
 });
 
 describe("StreamQueue.isHeldWhenQueued", () => {
@@ -141,6 +229,7 @@ function queueEntry(
 		...channel,
 		matchId: args.id,
 		bracketIdx: null,
+		roundNumber: null,
 		teamOneId: null,
 		teamTwoId: null,
 		isHeld: false,

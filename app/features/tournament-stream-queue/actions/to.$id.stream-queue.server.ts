@@ -13,6 +13,7 @@ import { defineAction } from "~/form/define-action.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { assertUnreachable } from "~/utils/types";
 import * as StreamQueue from "../core/StreamQueue";
+import * as StreamQueueBoard from "../core/StreamQueueBoard";
 import * as TournamentStreamQueueRepository from "../TournamentStreamQueueRepository.server";
 import { streamQueueActionSchema } from "../tournament-stream-queue-schemas";
 
@@ -74,10 +75,12 @@ export const action = defineAction(
 					matchStatus,
 					isLan: tournament.isLan,
 				});
+				const pair = StreamQueueBoard.pairOfMatch(tournament, body.matchId);
 				const entryId = await TournamentStreamQueueRepository.insert({
 					tournamentId,
 					channel,
 					matchId: body.matchId,
+					pair,
 					isHeld,
 				});
 				if (isHeld) {
@@ -86,14 +89,51 @@ export const action = defineAction(
 							...channel,
 							id: entryId,
 							matchId: body.matchId,
-							bracketIdx: null,
-							teamOneId: null,
-							teamTwoId: null,
+							bracketIdx: pair?.bracketIdx ?? null,
+							roundNumber: pair?.roundNumber ?? null,
+							teamOneId: pair?.teamOneId ?? null,
+							teamTwoId: pair?.teamTwoId ?? null,
 							isHeld,
 							isOnStream: false,
 						},
 					];
 				}
+				break;
+			}
+			case "ADD_PAIR_TO_QUEUE": {
+				const channel = requireChannel(body.channel);
+				const pair = {
+					bracketIdx: body.bracketIdx,
+					roundNumber: body.roundNumber,
+					teamOneId: body.teamOneId,
+					teamTwoId: body.teamTwoId,
+				};
+				const key = StreamQueue.pairKey(pair);
+				errorToastIfFalsy(
+					StreamQueueBoard.queueablePairs(tournament).some(
+						(queueable) => StreamQueue.pairKey(queueable.pair) === key,
+					),
+					"The match can't be queued",
+				);
+				errorToastIfFalsy(
+					!tournament.ctx.streamQueue.some((entry) => {
+						const entryPair = StreamQueue.pairOf(entry);
+						return (
+							entry.matchId === null &&
+							entryPair !== null &&
+							StreamQueue.pairKey(entryPair) === key
+						);
+					}),
+					"The match is already in a stream queue",
+				);
+
+				await TournamentStreamQueueRepository.insert({
+					tournamentId,
+					channel,
+					matchId: null,
+					pair,
+					isHeld: false,
+				});
 				break;
 			}
 			case "REMOVE_FROM_QUEUE": {

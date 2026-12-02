@@ -27,6 +27,7 @@ export async function up(db: Kysely<any>): Promise<void> {
 				col.references("TournamentMatch.id").onDelete("set null"),
 			)
 			.addColumn("bracketIdx", "integer")
+			.addColumn("roundNumber", "integer")
 			.addColumn("teamOneId", "integer", (col) =>
 				col.references("TournamentTeam.id").onDelete("set null"),
 			)
