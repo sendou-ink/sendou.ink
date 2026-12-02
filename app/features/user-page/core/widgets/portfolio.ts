@@ -23,6 +23,7 @@ import {
 	sensSchema,
 	tierListSchema,
 	timezoneSchema,
+	trophiesAuthoredSchema,
 	trophiesOwnedSchema,
 	weaponPoolWidgetSchema,
 	xRankPeaksSchema,
@@ -124,6 +125,13 @@ export const ALL_WIDGETS = {
 			navItem: "trophies",
 			schema: trophiesOwnedSchema,
 			defaultSettings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+		}),
+		defineWidget({
+			id: "trophies-authored",
+			slot: "main",
+			navItem: "trophies",
+			schema: trophiesAuthoredSchema,
+			defaultSettings: { favoriteTrophyIds: [] },
 		}),
 	],
 	badges: [

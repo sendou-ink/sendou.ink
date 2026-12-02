@@ -28,6 +28,7 @@ type TrophyItem = {
 	name: string;
 	model: string;
 	tier?: number | null;
+	tentativeTier?: number | null;
 	code?: string | null;
 	count?: number | null;
 	/** Division an X Power trophy was won in. */
@@ -36,13 +37,14 @@ type TrophyItem = {
 
 export interface TrophyDisplayProps {
 	trophies: Array<TrophyItem>;
-	userId: number;
+	/** Whose wins the trophy modal lists, left out for trophies that aren't owned (e.g. the ones the user created). */
+	ownerUserId?: number;
 	className?: string;
 }
 
 export function TrophyDisplay({
 	trophies,
-	userId,
+	ownerUserId,
 	className,
 }: TrophyDisplayProps) {
 	const { t } = useTranslation(["common"]);
@@ -85,6 +87,7 @@ export function TrophyDisplay({
 								model={trophy.model}
 								code={trophy.code}
 								tier={trophy.tier ?? null}
+								tentativeTier={trophy.tentativeTier}
 								paused={!!openTrophy}
 								staticOnSoftwareRendering
 								disableCameraControls
@@ -118,7 +121,7 @@ export function TrophyDisplay({
 			{openTrophy ? (
 				<TrophyModal
 					trophy={openTrophy}
-					userId={userId}
+					ownerUserId={ownerUserId}
 					onClose={() => setOpenTrophy(null)}
 				/>
 			) : null}
@@ -128,11 +131,11 @@ export function TrophyDisplay({
 
 function TrophyModal({
 	trophy,
-	userId,
+	ownerUserId,
 	onClose,
 }: {
 	trophy: TrophyItem;
-	userId: number;
+	ownerUserId?: number;
 	onClose: () => void;
 }) {
 	const { t } = useTranslation(["trophies", "common"]);
@@ -145,17 +148,25 @@ function TrophyModal({
 
 	const loadedRef = React.useRef(false);
 	React.useEffect(() => {
-		if (loadedRef.current) return;
+		if (loadedRef.current || ownerUserId === undefined) return;
 		loadedRef.current = true;
 
 		if (XpTrophy.parseCode(trophy.code)) {
 			placementsFetcher.load(
-				trophyPlacementsPage({ trophyId: trophy.id, userId }),
+				trophyPlacementsPage({ trophyId: trophy.id, userId: ownerUserId }),
 			);
 		} else {
-			fetcher.load(trophyWinsPage({ trophyId: trophy.id, userId }));
+			fetcher.load(
+				trophyWinsPage({ trophyId: trophy.id, userId: ownerUserId }),
+			);
 		}
-	}, [fetcher.load, placementsFetcher.load, trophy.id, trophy.code, userId]);
+	}, [
+		fetcher.load,
+		placementsFetcher.load,
+		trophy.id,
+		trophy.code,
+		ownerUserId,
+	]);
 
 	return (
 		<TrophyShowcaseModal trophy={trophy} onClose={onClose}>

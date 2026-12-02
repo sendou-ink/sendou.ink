@@ -322,6 +322,130 @@ describe("findModelById", () => {
 	});
 });
 
+describe("findByCreatorUserId", () => {
+	const users = UserFactory.pool();
+	const creatorId = () => users.id(1);
+	const otherCreatorId = () => users.id(2);
+
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	test("returns only the trophies the user created", async () => {
+		await TrophyFactory.create({ name: "Mine", creatorId: creatorId() });
+		await TrophyFactory.create({ name: "Theirs", creatorId: otherCreatorId() });
+		await TrophyFactory.create({ name: "Nobody's" });
+
+		const trophies = await TrophyRepository.findByCreatorUserId(creatorId());
+
+		expect(trophies.map((trophy) => trophy.name)).toEqual(["Mine"]);
+	});
+
+	test("returns an empty list for a user who created no trophies", async () => {
+		expect(await TrophyRepository.findByCreatorUserId(creatorId())).toEqual([]);
+	});
+
+	test("lists the highest tier first and X Power trophies last", async () => {
+		const xp = await TrophyFactory.create({
+			name: "X Power",
+			code: XpTrophy.code({ category: "shooters", milestone: 3000 }),
+			creatorId: creatorId(),
+		});
+		const untiered = await TrophyFactory.create({
+			name: "Untiered",
+			creatorId: creatorId(),
+		});
+		const lowTier = await TrophyFactory.create({
+			name: "Low tier",
+			creatorId: creatorId(),
+		});
+		const highTier = await TrophyFactory.create({
+			name: "High tier",
+			creatorId: creatorId(),
+		});
+		await createTrophyTournament(lowTier.id, 5);
+		await createTrophyTournament(highTier.id, 2);
+
+		const trophies = await TrophyRepository.findByCreatorUserId(creatorId());
+
+		expect(
+			trophies.map((trophy) => [trophy.id, trophy.tier, trophy.code]),
+		).toEqual([
+			[highTier.id, 2, null],
+			[lowTier.id, 5, null],
+			[untiered.id, null, null],
+			[xp.id, null, XpTrophy.code({ category: "shooters", milestone: 3000 })],
+		]);
+	});
+
+	describe("favorites", () => {
+		const createdIds = async (favoriteTrophyIds: number[]) =>
+			(
+				await TrophyRepository.findByCreatorUserId(
+					creatorId(),
+					favoriteTrophyIds,
+				)
+			).map((trophy) => trophy.id);
+
+		let trophyIds: number[];
+		let othersTrophyId: number;
+
+		beforeEach(async () => {
+			trophyIds = [];
+			for (let i = 0; i < 3; i++) {
+				trophyIds.push(
+					(await TrophyFactory.create({ creatorId: creatorId() })).id,
+				);
+			}
+			othersTrophyId = (
+				await TrophyFactory.create({ creatorId: otherCreatorId() })
+			).id;
+		});
+
+		test("puts a supporter's favorites first in the order they picked", async () => {
+			await UserFactory.grant(creatorId(), {
+				patronTier: SUPPORTER_MIN_PATRON_TIER,
+			});
+
+			expect(await createdIds([trophyIds[2], trophyIds[1]])).toEqual([
+				trophyIds[2],
+				trophyIds[1],
+				trophyIds[0],
+			]);
+		});
+
+		test("ignores favorites the user didn't create", async () => {
+			await UserFactory.grant(creatorId(), {
+				patronTier: SUPPORTER_MIN_PATRON_TIER,
+			});
+
+			expect(await createdIds([othersTrophyId, trophyIds[2]])).toEqual([
+				trophyIds[2],
+				trophyIds[0],
+				trophyIds[1],
+			]);
+		});
+
+		test("gives a non-supporter's favorites no boost", async () => {
+			expect(await createdIds([trophyIds[2]])).toEqual(trophyIds);
+		});
+	});
+
+	function createTrophyTournament(
+		trophyId: number,
+		tier: TournamentTierNumber,
+	) {
+		return TournamentFactory.create(
+			{
+				authorId: otherCreatorId(),
+				startTimes: [dateToDatabaseTimestamp(daysFromNow(-7))],
+				trophyId,
+			},
+			{ tier },
+		);
+	}
+});
+
 describe("existsByName", () => {
 	let ownerId: number;
 	let approverIds: number[];

@@ -119,6 +119,8 @@ function WidgetFormFields({ widgetId }: { widgetId: string }) {
 			return <FormField name="showTotal" />;
 		case "trophies-owned":
 			return <TrophySettingsFields />;
+		case "trophies-authored":
+			return <FavoriteAuthoredTrophiesField />;
 		case "badges-owned":
 			return <FavoriteBadgesField />;
 		case "game-badges":
@@ -176,6 +178,28 @@ function TrophySettingsFields() {
 			) : null}
 			<FormField name="hiddenTrophyIds" options={data.ownedTrophies} />
 		</div>
+	);
+}
+
+function FavoriteAuthoredTrophiesField() {
+	const { t } = useTranslation(["user"]);
+	const data = useLoaderData<typeof loader>();
+	const isSupporter = useHasRole("SUPPORTER");
+
+	if (!isSupporter) {
+		return (
+			<p className="text-sm text-lighter">
+				{t("user:widgets.favoriteTrophiesSupporterOnly")}
+			</p>
+		);
+	}
+
+	return (
+		<FormField
+			name="favoriteTrophyIds"
+			options={data.authoredTrophies}
+			maxCount={SMALL_TROPHIES_PER_DISPLAY_PAGE}
+		/>
 	);
 }
 

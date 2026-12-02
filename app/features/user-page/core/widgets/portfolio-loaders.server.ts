@@ -31,6 +31,15 @@ export const WIDGET_LOADERS = {
 	) => {
 		return TrophyRepository.findByOwnerUserId(userId, settings);
 	},
+	"trophies-authored": async (
+		userId: number,
+		settings: ExtractWidgetSettings<"trophies-authored">,
+	) => {
+		return TrophyRepository.findByCreatorUserId(
+			userId,
+			settings.favoriteTrophyIds,
+		);
+	},
 	"badges-owned": async (
 		userId: number,
 		settings: ExtractWidgetSettings<"badges-owned">,

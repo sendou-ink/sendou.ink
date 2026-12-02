@@ -5,6 +5,7 @@ import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import { DEV_IDS } from "~/features/admin/admin-constants";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { isSupporter } from "~/modules/permissions/utils";
 import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
 import { ConcurrentModificationError } from "~/utils/errors";
 import {
@@ -273,6 +274,51 @@ export async function findByOwnerUserId(
 		patronTier,
 		trophies: rows.filter((row) => !hiddenSet.has(row.id)),
 	});
+}
+
+/**
+ * The trophies the user created: favorites first in the order picked (supporters only), the rest
+ * by the highest tier like on the trophies page and X Power trophies last.
+ */
+export async function findByCreatorUserId(
+	userId: number,
+	favoriteTrophyIds: number[] = [],
+) {
+	const rows = await db
+		.selectFrom("Trophy")
+		.select((eb) => [
+			"Trophy.id",
+			"Trophy.name",
+			"Trophy.model",
+			"Trophy.code",
+			withRecentTournaments(eb),
+		])
+		.where("Trophy.creatorId", "=", userId)
+		.execute();
+
+	const trophies = sortByEffectiveTier(rows.map(addEffectiveTier)).map(
+		({ upcomingTournamentAt: _, ...trophy }) => trophy,
+	);
+
+	const sorted = R.sortBy(trophies, (trophy) => (trophy.code === null ? 0 : 1));
+
+	if (favoriteTrophyIds.length === 0 || sorted.length === 0) return sorted;
+
+	const { patronTier } = await db
+		.selectFrom("User")
+		.select("patronTier")
+		.where("id", "=", userId)
+		.executeTakeFirstOrThrow();
+	if (!isSupporter({ patronTier })) return sorted;
+
+	const favorites = favoriteTrophyIds.flatMap(
+		(trophyId) => sorted.find((trophy) => trophy.id === trophyId) ?? [],
+	);
+
+	return [
+		...favorites,
+		...sorted.filter((trophy) => !favorites.includes(trophy)),
+	];
 }
 
 export function findByOwnerUserIdIncludingHidden(userId: number) {

@@ -12,11 +12,16 @@ export const action = defineAction(
 	async ({ body }) => {
 		const user = requireUser();
 
-		const widgets = (body.widgets as StoredWidget[]).map((widget) =>
-			widget.id === "trophies-owned"
-				? withAllowedFavoriteTrophies(widget, isSupporter(user))
-				: widget,
-		);
+		const widgets = (body.widgets as StoredWidget[]).map((widget) => {
+			if (widget.id === "trophies-owned") {
+				return withAllowedFavoriteTrophies(widget, isSupporter(user));
+			}
+			if (widget.id === "trophies-authored" && !isSupporter(user)) {
+				return { ...widget, settings: { favoriteTrophyIds: [] } };
+			}
+
+			return widget;
+		});
 
 		await UserRepository.upsertWidgets(user.id, widgets);
 

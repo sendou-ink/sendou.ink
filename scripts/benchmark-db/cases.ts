@@ -2424,6 +2424,9 @@ export function buildCases(fx: Fixtures): {
 			hiddenTrophyIds: [],
 		}),
 	);
+	add("TrophyRepository.findByCreatorUserId", fx.trophyCreatorId, (userId) =>
+		TrophyRepository.findByCreatorUserId(userId),
+	);
 	add("TrophyRepository.findTournamentsByTrophyId", fx.trophy, (trophy) =>
 		TrophyRepository.findTournamentsByTrophyId(trophy.heavyTrophyId),
 	);

@@ -213,6 +213,13 @@ export const trophiesOwnedSchema = v.object({
 	}),
 });
 
+export const trophiesAuthoredSchema = v.object({
+	favoriteTrophyIds: trophies({
+		label: "labels.profileFavoriteTrophies",
+		maxCount: SMALL_TROPHIES_PER_DISPLAY_PAGE,
+	}),
+});
+
 const gameBadgeId = v.pipe(
 	v.string(),
 	v.check((val) => (GAME_BADGE_IDS as readonly string[]).includes(val)),
@@ -276,6 +283,7 @@ const WIDGET_FORM_SCHEMAS: Record<string, FormObjectSchema> = {
 	links: linksSchema,
 	"tier-list": tierListSchema,
 	"trophies-owned": trophiesOwnedSchema,
+	"trophies-authored": trophiesAuthoredSchema,
 	"badges-owned": badgesOwnedSchema,
 	"game-badges": gameBadgesSchema,
 	"game-badges-small": gameBadgesSmallSchema,

@@ -26,5 +26,15 @@ export const loader = async () => {
 		code: trophy.code,
 	}));
 
-	return { currentWidgets, ownedBadges, ownedTrophies };
+	const authoredTrophies = (
+		await TrophyRepository.findByCreatorUserId(user.id)
+	).map((trophy) => ({
+		id: trophy.id,
+		name: trophy.name,
+		model: trophy.model,
+		tier: trophy.tier,
+		code: trophy.code,
+	}));
+
+	return { currentWidgets, ownedBadges, ownedTrophies, authoredTrophies };
 };
