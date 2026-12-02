@@ -144,7 +144,7 @@
 	"dashboard.setup.regenerateKeyDescription": "The current URL stops working and the OBS sources using it go blank. Paste the new URL into OBS afterwards.",
 	"dashboard.setup.scannerHeader": "Scanner",
 	"dashboard.setup.openScanner": "Open scanner",
-	"dashboard.setup.obsAudioHeader": "Capture card audio",
+	"dashboard.setup.obsAudioHeader": "Auto-mute capture card",
 	"dashboard.setup.obsAudio": "Your browser source mutes the capture card in OBS on every scene but Game, and unmutes it when the game is back on. In OBS, turn on Enable WebSocket server (Tools → WebSocket Server Settings) and fill in its port and password here. Saved with your browser source URL, so they stay the same for every channel and tournament.",
 	"dashboard.setup.obsSources.unreachable": "Couldn't reach OBS to list its sources. Open this page on the computer OBS runs on and check its WebSocket server is on and the port is right, or type the source's name.",
 	"dashboard.setup.obsSources.wrongPassword": "OBS didn't accept the password.",
