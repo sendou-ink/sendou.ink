@@ -6,11 +6,15 @@ import * as HelpdeskCategory from "../core/HelpdeskCategory";
 import * as HelpdeskPost from "../core/HelpdeskPost";
 import * as HelpdeskInbox from "../HelpdeskInbox.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
-import { newSitePostSchema } from "../helpdesk-schemas";
+import { uploadPostImages } from "../helpdesk-images.server";
+import {
+	NEW_POST_MAX_BODY_BYTES,
+	newSitePostSchema,
+} from "../helpdesk-schemas";
 import { helpdeskPostPage } from "../helpdesk-urls";
 
 export const action = defineAction(
-	{ body: newSitePostSchema },
+	{ body: newSitePostSchema, maxBodyBytes: NEW_POST_MAX_BODY_BYTES },
 	async ({ body }) => {
 		const user = requireUser();
 
@@ -29,8 +33,10 @@ export const action = defineAction(
 			"Pick the account you used before, not the one you are logged in with",
 		);
 
+		const { images, ...request } = HelpdeskCategory.splitRequest(body);
 		const { id: postId } = await HelpdeskRepository.insert({
-			...HelpdeskCategory.splitRequest(body),
+			...request,
+			imageUrls: await uploadPostImages(images),
 			authorId: user.id,
 			tournamentId: null,
 			tournamentTeamId: null,

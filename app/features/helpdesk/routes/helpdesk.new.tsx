@@ -9,7 +9,7 @@ import { Main } from "~/components/Main";
 import { PageHeader } from "~/components/PageHeader";
 import { FormField } from "~/form/FormField";
 import { SendouForm } from "~/form/SendouForm";
-import type { FormObjectSchema } from "~/form/types";
+import type { CustomFieldRenderProps, FormObjectSchema } from "~/form/types";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -19,6 +19,7 @@ import {
 	HelpdeskCategoryIcon,
 	type HelpdeskPickerEntry,
 } from "../components/HelpdeskCategoryIcon";
+import { HelpdeskImagesFormField } from "../components/HelpdeskImagesFormField";
 import { HelpdeskListLink } from "../components/HelpdeskListLink";
 import * as HelpdeskCategory from "../core/HelpdeskCategory";
 import type * as HelpdeskPost from "../core/HelpdeskPost";
@@ -213,7 +214,7 @@ function CategoryForm({ category }: { category: HelpdeskCategoryName }) {
 	const { t } = useTranslation(["helpdesk", "common"]);
 	const schema: FormObjectSchema = HelpdeskCategory.schemaOf(category);
 	const fieldNames = Object.keys(schema.entries).filter(
-		(name) => name !== "category",
+		(name) => name !== "category" && name !== "images",
 	);
 
 	return (
@@ -232,6 +233,13 @@ function CategoryForm({ category }: { category: HelpdeskCategoryName }) {
 				{fieldNames.map((name) => (
 					<FormField key={name} name={name} />
 				))}
+				<FormField name="images">
+					{(props: CustomFieldRenderProps) => (
+						<HelpdeskImagesFormField
+							{...(props as CustomFieldRenderProps<string[]>)}
+						/>
+					)}
+				</FormField>
 			</SendouForm>
 		</section>
 	);

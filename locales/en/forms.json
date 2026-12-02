@@ -607,5 +607,7 @@
 	"labels.helpdeskXRankPlayerId": "Your player page",
 	"bottomTexts.helpdeskXRankPlayerId": "Find yourself on Top Search, open your player page and paste its link here.",
 	"errors.helpdeskXRankPlayerId": "Paste the link of your player page",
-	"labels.helpdeskQuestion": "Your question"
+	"labels.helpdeskQuestion": "Your question",
+	"labels.helpdeskImages": "Images",
+	"bottomTexts.helpdeskImages": "Up to {{count}} images, such as screenshots. They are only shown on this request."
 }
