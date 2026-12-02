@@ -1,5 +1,6 @@
 import { userArtPage } from "~/features/art/art-urls";
 import { chatOpenedPage } from "~/features/chat/chat-urls";
+import { helpdeskPostPage } from "~/features/helpdesk/helpdesk-urls";
 import { plusSuggestionPage } from "~/features/plus-suggestions/plus-suggestions-urls";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
@@ -96,6 +97,11 @@ export const notificationNavIcon = (type: Notification["type"]) => {
 			return "calendar";
 		case "CHAT_MENTION":
 			return "u";
+		case "HELPDESK_REPLY":
+		case "HELPDESK_RESOLVED":
+			return "u";
+		case "HELPDESK_REQUESTER_REPLY":
+			return "settings";
 		case "LOBBY_CHECK_IN_OPENED":
 		case "LOBBY_STARTED":
 		case "LOBBY_PROMOTED":
@@ -210,6 +216,11 @@ export const notificationLink = (
 				pageUrl: notification.meta.roomUrl,
 				roomId: notification.meta.roomId,
 			});
+		}
+		case "HELPDESK_REPLY":
+		case "HELPDESK_RESOLVED":
+		case "HELPDESK_REQUESTER_REPLY": {
+			return helpdeskPostPage(notification.meta.postId);
 		}
 		default:
 			assertUnreachable(notification);

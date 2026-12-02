@@ -5,6 +5,7 @@ import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { assertUnreachable } from "~/utils/types";
 import * as HelpdeskInbox from "../HelpdeskInbox.server";
+import * as HelpdeskNotifications from "../HelpdeskNotifications.server";
 import * as HelpdeskOneClick from "../HelpdeskOneClick.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import * as HelpdeskThread from "../HelpdeskThread.server";
@@ -68,9 +69,7 @@ export const action = defineAction(
 					id: post.id,
 					outcome: "RESOLVED",
 				});
-				if (resolved) {
-					await HelpdeskThread.announceStatusChange(post, "HELPDESK_RESOLVED");
-				}
+				if (resolved) await announceResolved(post);
 				break;
 			}
 			case "RUN_ONE_CLICK": {
@@ -87,7 +86,7 @@ export const action = defineAction(
 						outcome: "RESOLVED",
 					})
 				) {
-					await HelpdeskThread.announceStatusChange(post, "HELPDESK_RESOLVED");
+					await announceResolved(post);
 				}
 				break;
 			}
@@ -116,3 +115,15 @@ export const action = defineAction(
 		return null;
 	},
 );
+
+async function announceResolved(post: {
+	id: number;
+	chatRoomId: number | null;
+	tournamentId: number | null;
+}) {
+	await HelpdeskThread.announceStatusChange(post, "HELPDESK_RESOLVED");
+	await HelpdeskNotifications.notifyResolved({
+		post,
+		resolver: requireUser(),
+	});
+}

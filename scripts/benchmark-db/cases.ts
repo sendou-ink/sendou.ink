@@ -1158,6 +1158,9 @@ export function buildCases(fx: Fixtures): {
 			category: null,
 		}),
 	);
+	addStatic("HelpdeskRepository.findAllUnresolvedSiteForRecap", () =>
+		HelpdeskRepository.findAllUnresolvedSiteForRecap(),
+	);
 	add("HelpdeskRepository.findAllByAuthorId", fx.heavyUser, (user) =>
 		HelpdeskRepository.findAllByAuthorId(user.id),
 	);

@@ -29,6 +29,8 @@
 	"form.xRankHowTo": "Find your player on the Top Search page and paste the link of their page below.",
 	"blocked.TOO_MANY_OPEN": "You already have {{count}} open requests. Cancel one or wait for the staff to handle them before opening a new one.",
 	"blocked.toList": "See your requests",
+	"notificationsPrompt.text": "Turn on notifications to know when your request gets an answer.",
+	"notificationsPrompt.enable": "Enable notifications",
 	"post.requestedBy": "Requested by",
 	"post.message": "Message",
 	"post.opened": "Opened",

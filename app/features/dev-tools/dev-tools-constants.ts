@@ -184,6 +184,18 @@ export const SAMPLE_NOTIFICATIONS: {
 			roomUrl: "/",
 		},
 	},
+	HELPDESK_REPLY: {
+		type: "HELPDESK_REPLY",
+		meta: { postId: 1, replierUsername: "Sendou" },
+	},
+	HELPDESK_RESOLVED: {
+		type: "HELPDESK_RESOLVED",
+		meta: { postId: 1, resolverUsername: "Sendou" },
+	},
+	HELPDESK_REQUESTER_REPLY: {
+		type: "HELPDESK_REQUESTER_REPLY",
+		meta: { postId: 1, requesterUsername: "Sendou" },
+	},
 };
 
 export const SAMPLE_NOTIFICATION_TYPES = Object.keys(

@@ -1,5 +1,6 @@
 import { sub } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
+import * as ChatMessageFactory from "~/db/seed/factories/ChatMessageFactory";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -40,6 +41,38 @@ describe("HelpdeskRepository.countOpenByAuthorId", () => {
 				tournamentId,
 			}),
 		).toBe(1);
+	});
+});
+
+describe("HelpdeskRepository.findAllUnresolvedSiteForRecap", () => {
+	test("returns the site's unresolved posts oldest first with the latest user message of each thread", async () => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: otherUserId(),
+		});
+		const newer = await HelpdeskPostFactory.create({ authorId: authorId() });
+		const older = await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ createdAt: sub(new Date(), { days: 1 }) },
+		);
+		await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ resolved: { outcome: "CANCELED" } },
+		);
+		await HelpdeskPostFactory.create({ authorId: authorId(), tournamentId });
+		await ChatMessageFactory.create({
+			roomId: newer.chatRoomId,
+			authorUserId: otherUserId(),
+		});
+		await ChatMessageFactory.create({
+			roomId: newer.chatRoomId,
+			authorUserId: authorId(),
+		});
+
+		const posts = await HelpdeskRepository.findAllUnresolvedSiteForRecap();
+
+		expect(posts.map((post) => post.id)).toEqual([older.id, newer.id]);
+		expect(posts[0].lastMessage).toBeNull();
+		expect(posts[1].lastMessage?.authorUserId).toBe(authorId());
 	});
 });
 
