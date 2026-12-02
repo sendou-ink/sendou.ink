@@ -737,6 +737,8 @@ function DescriptionField({ isTournament }: { isTournament: boolean }) {
 			{isTournament ? (
 				<FormMessage type="info">
 					{t("forms:bottomTexts.bioMarkdown")}
+					<br />
+					{t("forms:bottomTexts.trophyMacro")}
 				</FormMessage>
 			) : null}
 		</div>

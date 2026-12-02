@@ -13,6 +13,7 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import { removeMarkdown } from "~/utils/strings";
 import { tournamentPage } from "~/utils/urls";
 import { action } from "../actions/to.$id.info.server";
+import { DescriptionTrophy } from "../components/DescriptionTrophy";
 import { FactCardGrid, type FactCardItem } from "../components/FactCard";
 import { MarkdownSection } from "../components/MarkdownSection";
 import { RegistrationActions } from "../components/RegistrationActions";
@@ -20,6 +21,7 @@ import {
 	TournamentHeader,
 	TournamentHeaderActions,
 } from "../components/TournamentHeader";
+import * as TrophyMacro from "../core/TrophyMacro";
 import { loader } from "../loaders/to.$id.info.server";
 import type { TournamentLoaderData } from "../loaders/to.$id.server";
 import { bracketProgressionLabel } from "../tournament-utils";
@@ -47,6 +49,8 @@ export const meta: MetaFunction<typeof loader> = (args) => {
 	});
 };
 
+const DESCRIPTION_OVERRIDES = { trophy: { component: TrophyMacroTrophy } };
+
 export const handle: SendouRouteHandle = {
 	i18n: ["tournament"],
 };
@@ -71,7 +75,9 @@ export default function TournamentInfoPage() {
 			</div>
 			<RegistrationActions tournament={tournament} />
 			{data.description ? (
-				<MarkdownSection>{data.description}</MarkdownSection>
+				<MarkdownSection overrides={DESCRIPTION_OVERRIDES}>
+					{TrophyMacro.asBlocks(data.description)}
+				</MarkdownSection>
 			) : null}
 		</div>
 	);
@@ -151,4 +157,21 @@ function useFacts(
 			value: teamSizeValue,
 		},
 	];
+}
+
+function TrophyMacroTrophy() {
+	const data = useLoaderData<typeof loader>();
+	const tournament = useTournament();
+
+	if (!data.trophyModel) return null;
+
+	const showsEstimatedTier = !tournament.ctx.tier && !tournament.hasStarted;
+
+	return (
+		<DescriptionTrophy
+			model={data.trophyModel}
+			tier={tournament.ctx.tier}
+			tentativeTier={showsEstimatedTier ? tournament.ctx.tentativeTier : null}
+		/>
+	);
 }

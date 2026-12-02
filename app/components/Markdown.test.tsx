@@ -126,4 +126,24 @@ describe("Markdown", () => {
 
 		expect(html).toContain(`<img alt="alt" src="https://x/a.png"`);
 	});
+
+	test("renders an overridden tag with the caller's component", () => {
+		const html = renderToStaticMarkup(
+			<Markdown overrides={{ trophy: { component: TrophyStub } }}>
+				{"# Prize\n\n<trophy />\n\n<b>bold</b> <object>x</object>"}
+			</Markdown>,
+		);
+
+		expect(html).toBe(
+			`<h1 id="prize">Prize</h1><div data-testid="trophy"></div><p><b>bold</b> x</p>`,
+		);
+	});
+
+	test("does not render a tag without an override", () => {
+		expect(render("# Prize\n\n<trophy />")).toBe(`<h1 id="prize">Prize</h1>`);
+	});
 });
+
+function TrophyStub() {
+	return <div data-testid="trophy" />;
+}
