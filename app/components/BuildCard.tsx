@@ -12,7 +12,7 @@ import { Link } from "react-router";
 import type { Tables } from "~/db/tables";
 import { analyzerPage } from "~/features/build-analyzer/analyzer-urls";
 import type { BuildWeaponWithTop500Info } from "~/features/builds/builds-types";
-import * as Patches from "~/features/builds/core/patches";
+import * as Patches from "~/features/builds/core/Patches";
 import {
 	BuildGraphic,
 	type BuildGraphicOwner,

@@ -1,3 +1,9 @@
+/**
+ * A build's abilities: three gear pieces (head, clothes, shoes) of a main ability slot and three sub slots each,
+ * stored as `Build.abilities` in the order the author picked them. The display order sorts them so builds
+ * with the same abilities look the same, and the AP sums and signature are what the builds' stats and the
+ * popular builds are counted from.
+ */
 import * as R from "remeda";
 import {
 	abilities,
@@ -7,6 +13,11 @@ import type {
 	Ability,
 	BuildAbilitiesTuple,
 } from "~/modules/in-game-lists/types";
+import { MAIN_SLOT_AP } from "../../build-analyzer/analyzer-constants";
+import {
+	buildToAbilityPoints,
+	isStackableAbility,
+} from "../../build-analyzer/core/ability-points";
 
 const abilityToIndex = R.mapToObj(abilities, (ability, index) => [
 	ability.name,
@@ -18,9 +29,13 @@ const mainOnlyAbilitiesSet = new Set(mainOnlyAbilitiesShort);
 const abilitySorter = (a: Ability, b: Ability) =>
 	abilityToIndex[a] - abilityToIndex[b];
 
-export function sortAbilities(
-	buildAbilities: BuildAbilitiesTuple,
-): BuildAbilitiesTuple {
+/**
+ * The abilities in display order. Stackable main abilities are reordered in reverse of the game's ability order
+ * (main-only ones keep their gear) and the subs grouped by how often they appear, ties in the game's order, a
+ * three of a kind filling a gear of its own. Then two gears swap their subs when that puts each one's main
+ * ability on its own subs. Subs of an Ability Doubler gear stay on it, as only its own subs are doubled.
+ */
+export function sort(buildAbilities: BuildAbilitiesTuple): BuildAbilitiesTuple {
 	const m1 = buildAbilities[0][0];
 	const m2 = buildAbilities[1][0];
 	const m3 = buildAbilities[2][0];
@@ -54,6 +69,36 @@ export function sortAbilities(
 			...subRows[i],
 		]) as BuildAbilitiesTuple,
 	);
+}
+
+/**
+ * AP of each ability in the build, counted like the analyzer does (Ability Doubler included), plus 10 AP for each
+ * main-only ability (which the analyzer leaves out) so that builds differing only by them tell apart.
+ */
+export function pointSums(
+	buildAbilities: BuildAbilitiesTuple,
+): Array<[Ability, number]> {
+	const sums = buildToAbilityPoints(buildAbilities);
+
+	for (const row of buildAbilities) {
+		const mainAbility = row[0];
+		if (isStackableAbility(mainAbility)) continue;
+
+		sums.set(mainAbility, (sums.get(mainAbility) ?? 0) + MAIN_SLOT_AP);
+	}
+
+	return [...sums.entries()] as Array<[Ability, number]>;
+}
+
+/**
+ * The {@link pointSums} as a string, e.g. `ISM_38,ISS_19`, the same for every build with the same AP whatever
+ * slots it reaches them with. Popular builds are counted by it.
+ */
+export function signature(buildAbilities: BuildAbilitiesTuple): string {
+	return pointSums(buildAbilities)
+		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+		.map(([ability, ap]) => `${ability}_${ap}`)
+		.join(",");
 }
 
 /** Ability Doubler only doubles the subs of its own row so they can't be moved elsewhere */

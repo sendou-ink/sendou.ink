@@ -10,7 +10,7 @@ import { buildToAbilityPoints } from "~/features/build-analyzer/core/ability-poi
 import { getAbilityChunksMapAsArray } from "~/features/build-analyzer/core/abilityChunksCalc";
 import { apFromMap } from "~/features/build-analyzer/core/utils";
 import type { BuildWeaponWithTop500Info } from "~/features/builds/builds-types";
-import * as Patches from "~/features/builds/core/patches";
+import * as Patches from "~/features/builds/core/Patches";
 import type {
 	Ability as AbilityType,
 	AbilityWithUnknown,

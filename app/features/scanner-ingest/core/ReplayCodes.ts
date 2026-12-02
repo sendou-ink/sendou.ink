@@ -4,7 +4,7 @@
  * worth showing only while it still opens.
  */
 import { differenceInDays } from "date-fns";
-import * as Patches from "~/features/builds/core/patches";
+import * as Patches from "~/features/builds/core/Patches";
 import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,

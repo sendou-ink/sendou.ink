@@ -1,3 +1,9 @@
+/**
+ * Builds (`Build`) and the rows derived from them on every write, which the lists and stats read instead of the
+ * build itself: a `BuildWeapon` per weapon listed (its canonical id folding alt skins, and the
+ * `BuildRanking.sortValue` the weapon pages list by) and, for public builds only, the AP of each ability
+ * (`BuildAbilitySum`, and `BuildWeaponAbility` once per weapon). An edit rewrites them all.
+ */
 import {
 	type Expression,
 	type NotNull,
@@ -35,14 +41,12 @@ import {
 	MAIN_SLOT_AP,
 	SUB_SLOT_AP,
 } from "../build-analyzer/analyzer-constants";
-import {
-	buildToAbilityPoints,
-	isStackableAbility,
-} from "../build-analyzer/core/ability-points";
 import { BUILD, BUILDS_PAGE_SIZE } from "./builds-constants";
 import type { AbilityFilter } from "./builds-types";
-import { sortAbilities } from "./core/ability-sorting.server";
+import * as BuildAbilities from "./core/BuildAbilities";
+import * as BuildRanking from "./core/BuildRanking";
 
+/** Every build of the user, newest first, with the owner granted `EDIT`. Private ones only when `showPrivate` is set. */
 export async function findAllByUserId(
 	userId: number,
 	options: {
@@ -105,6 +109,7 @@ interface CreateArgs {
 	isPrivate: TablesInsertable["Build"]["isPrivate"];
 }
 
+/** Inserts a build with its derived rows. Throws `LimitReachedError` when the owner already has `BUILD.MAX_COUNT` builds. */
 export async function insert(args: CreateArgs) {
 	return db.transaction().execute(async (trx) => {
 		const computed = await computeBuildData(args, trx);
@@ -144,6 +149,7 @@ export async function insert(args: CreateArgs) {
 	});
 }
 
+/** Replaces every field of the build and rewrites its derived rows, bumping `updatedAt`. */
 export async function update(args: CreateArgs & { id: number }) {
 	return db.transaction().execute(async (trx) => {
 		const computed = await computeBuildData(args, trx);
@@ -186,10 +192,12 @@ export async function update(args: CreateArgs & { id: number }) {
 	});
 }
 
+/** Deletes the build, its derived rows going with it. */
 export function deleteById(id: number) {
 	return db.deleteFrom("Build").where("id", "=", id).execute();
 }
 
+/** The id of the user owning the build, null if there is no such build. */
 export async function findOwnerIdById(buildId: number) {
 	const result = await db
 		.selectFrom("Build")
@@ -334,7 +342,7 @@ export async function findNewestBuildPerOwnerByWeaponId({
 
 		return {
 			abilitiesSignature: row.abilitiesSignature,
-			abilities: sortAbilities(row.abilities),
+			abilities: BuildAbilities.sort(row.abilities),
 			modes: row.modes,
 		};
 	});
@@ -582,7 +590,7 @@ export async function countAllPublicByWeaponId() {
 	return new Map(rows.map((row) => [row.weaponSplId, row.count]));
 }
 
-/** Recomputes `BuildWeapon.sortValue` (plus tier + per-weapon top500), for one user's builds if given. */
+/** Recomputes `BuildWeapon.sortValue` (`BuildRanking.sortValue`) after plus tiers or X Rank placements change, for one user's builds if given. */
 export async function recalculateAllSortValues(
 	userId?: number,
 	trx?: Transaction<DB>,
@@ -607,7 +615,7 @@ async function recalculateSortValues(trx: Transaction<DB>, userId?: number) {
 					when "b"."isPrivate" = 1 then null
 					else coalesce(
 						(select "tier" from "PlusTier" where "userId" = "b"."ownerId"),
-						4
+						${BuildRanking.NO_PLUS_TIER}
 					) * 2 + 1
 				end
 				from "Build" as "b"
@@ -869,10 +877,6 @@ function buildRowsByIds(ids: number[]) {
 		.where("Build.id", "in", ids);
 }
 
-function weaponIsTop500(sortValue: number | null): boolean {
-	return sortValue !== null && sortValue % 2 === 0;
-}
-
 interface BuildRowToResultInput {
 	abilities: BuildAbilitiesTuple | null;
 	weapons: Array<{ weaponSplId: MainWeaponId; sortValue: number | null }>;
@@ -895,11 +899,11 @@ function buildRowToResult<T extends BuildRowToResultInput>(
 	return {
 		...row,
 		abilities: shouldSortAbilities
-			? sortAbilities(row.abilities)
+			? BuildAbilities.sort(row.abilities)
 			: row.abilities,
 		weapons: row.weapons.map((w) => ({
 			weaponSplId: w.weaponSplId,
-			isTop500: toDBBoolean(weaponIsTop500(w.sortValue)),
+			isTop500: toDBBoolean(BuildRanking.isTop500(w.sortValue)),
 		})),
 	};
 }
@@ -922,16 +926,14 @@ async function computeBuildData(
 	args: CreateArgs,
 	trx: Transaction<DB>,
 ): Promise<ComputedBuildData> {
-	const abilitySums = computeAbilitySums(args.abilities);
-
-	const tier =
+	const plusTier =
 		(
 			await trx
 				.selectFrom("PlusTier")
 				.select("tier")
 				.where("userId", "=", args.ownerId)
 				.executeTakeFirst()
-		)?.tier ?? 4;
+		)?.tier ?? null;
 
 	const top500Weapons = new Set<MainWeaponId>();
 	if (args.weaponSplIds.length > 0) {
@@ -954,42 +956,19 @@ async function computeBuildData(
 	for (const weaponSplId of args.weaponSplIds) {
 		sortValueByWeaponSplId.set(
 			weaponSplId,
-			args.isPrivate
-				? null
-				: tier * 2 + (top500Weapons.has(weaponSplId) ? 0 : 1),
+			BuildRanking.sortValue({
+				plusTier,
+				isTop500: top500Weapons.has(weaponSplId),
+				isPrivate: Boolean(args.isPrivate),
+			}),
 		);
 	}
 
 	return {
-		abilitySums,
-		abilitiesSignature: serializeSignature(abilitySums),
+		abilitySums: BuildAbilities.pointSums(args.abilities),
+		abilitiesSignature: BuildAbilities.signature(args.abilities),
 		sortValueByWeaponSplId,
 	};
-}
-
-function computeAbilitySums(
-	abilities: BuildAbilitiesTuple,
-): Array<[Ability, number]> {
-	const sums = buildToAbilityPoints(abilities);
-
-	// unlike the analyzer, the sums also track main-only abilities so that
-	// builds differing only by them get distinct signatures
-	for (const row of abilities) {
-		const mainAbility = row[0];
-		if (isStackableAbility(mainAbility)) continue;
-
-		sums.set(mainAbility, (sums.get(mainAbility) ?? 0) + MAIN_SLOT_AP);
-	}
-
-	return [...sums.entries()] as Array<[Ability, number]>;
-}
-
-function serializeSignature(sums: Array<[Ability, number]>): string {
-	return sums
-		.slice()
-		.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-		.map(([ability, ap]) => `${ability}_${ap}`)
-		.join(",");
 }
 
 async function insertBuildChildren(

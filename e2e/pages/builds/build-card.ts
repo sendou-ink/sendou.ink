@@ -11,8 +11,19 @@ export class BuildCard {
 		return this.root.getByTestId("build-title");
 	}
 
+	/** Marks a private build, which only its author sees. */
 	get privateIndicator() {
 		return this.root.getByTestId("build-private");
+	}
+
+	/** Shown on a weapon its author has reached the top 500 of X Rank with. */
+	get top500Crown() {
+		return this.root.getByTestId("top500-crown");
+	}
+
+	/** The twelve ability slots in the order shown, head gear's main ability first. */
+	get abilities() {
+		return this.root.getByTestId(/-ability$/);
 	}
 
 	weaponImage(weaponName: string) {

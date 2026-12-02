@@ -1,3 +1,8 @@
+/**
+ * Splatoon 3 game versions (patches), `PATCHES` of `builds-constants.ts` listing the ones that changed weapon
+ * parameters with their release dates. A build card shows the patch it was last updated in, as abilities that
+ * worked then may not after a balance change.
+ */
 import { formatISO } from "date-fns";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { PATCHES } from "../builds-constants";

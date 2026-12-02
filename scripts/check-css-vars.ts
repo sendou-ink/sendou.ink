@@ -78,7 +78,7 @@ function trackedFiles() {
 		{ cwd: ROOT_DIR, encoding: "utf8" },
 	)
 		.split("\n")
-		.filter(Boolean);
+		.filter((file) => file && fs.existsSync(path.join(ROOT_DIR, file)));
 }
 
 /** Blanks out comments, keeping newlines so line numbers still match the file. */

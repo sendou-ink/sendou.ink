@@ -1,0 +1,42 @@
+import Mermaid from "../../components/Mermaid.astro";
+
+Players share the gear builds they run: which abilities on which gear, for which weapons and modes. `/builds` lists every weapon and a weapon's page (`/builds/:slug`) shows its builds, ranked so that the builds of the strongest players come first. The weapon page's other two tabs, ability stats and popular builds, are the `build-stats` feature, counted from the same builds.
+
+Builds are made, edited and deleted on their author's user page (`/u/:identifier/builds`, the `user-page` feature), which also lists all of the user's builds.
+
+## Vocabulary
+
+- **Build** (`Build`): a title, the **abilities** (three gear pieces, head, clothes and shoes, each with a main ability slot and three sub slots, stored in the order the author put them) and the **weapons** it is for (the first one is its main weapon). Optionally the gear itself, the modes it is meant for and a description.
+- **Private build**: one only its author sees. It is left out of the weapon pages, their counts and the stats.
+- **Alt skin**: a weapon that only looks different from another one, like Hero Shot Replica of Splattershot. A build for an alt skin is listed on the page of the weapon it is a skin of, through the **canonical weapon id** stored next to each weapon of a build.
+- **Sort value** (`BuildWeapon.sortValue`, `core/BuildRanking.ts`): the order a weapon's builds are listed in. Built from the author's plus server tier and whether they reached the top 500 of X Rank with that weapon (a crown on the build card), it is stored per weapon of a build and recomputed when either changes.
+- **Stack**: on a weapon's page an author's builds are grouped behind their best ranked one, expanding to show the rest.
+- **Ability sorting** (`core/BuildAbilities.ts`): builds are shown with their abilities rearranged into a common order, so two builds with the same abilities look alike however their authors put them in. Users can turn it off in their settings, and authors always see their own builds as they made them on their own page.
+- **Ability points** (AP): 10 for a main slot and 3 for a sub, counted the way the build analyzer does (Ability Doubler doubling its gear's subs). The ability filters and the stats work in AP.
+- **Patch** (`core/Patches.ts`): the game version a build was last updated in, shown on its card and the base of the "updated since" filter (`PATCHES` in `builds-constants.ts`).
+
+The rules (who sees what, the ranking, the filters) are listed under Behaviour below, each with the tests that establish it.
+
+## What a build is stored as
+
+The lists and stats never read builds whole. Saving a build writes rows they read off an index instead, and an edit deletes and rewrites them all:
+
+<Mermaid code={`flowchart LR
+	save["Build saved"] --> weapon["BuildWeapon per weapon: canonical id, sort value"]
+	save -- "public only" --> sums["BuildAbilitySum: AP per ability"]
+	save -- "public only" --> weaponSums["BuildWeaponAbility: AP per ability, per weapon"]
+	save --> signature["Build.abilitiesSignature"]
+	weapon --> pages["Weapon pages and their counts"]
+	weaponSums --> pages
+	sums --> stats["Ability stats (all weapons)"]
+	weaponSums --> weaponStats["Ability stats (the weapon)"]
+	signature --> popular["Popular builds"]
+	tiers["Plus tiers recounted, X Rank placements imported, a player linked"] -- "recalculateAllSortValues" --> weapon`} />
+
+The signature (`BuildAbilities.signature`) lists the build's AP per ability, so builds reaching the same AP through different slots count as the same popular build.
+
+The weapon counts of `/builds` and the weapon page's header are cached in memory without an expiry, so a new or deleted build shows in them only after the server restarts.
+
+## Where to start reading
+
+`BuildRepository.server.ts` reads and writes builds, deriving the rows above. The weapon page's loader is `loaders/builds.$slug.server.ts`, its filters `components/BuildFilters.tsx` (shared with the user's builds page) and `builds-search-params.ts`, and the card every list shows is `app/components/BuildCard.tsx`. Adding and editing is the `user-page` feature's `components/NewBuildForm.tsx` and `actions/u.$identifier.builds.new.server.ts`, deleting and the order of a user's builds `actions/u.$identifier.builds.server.ts`.

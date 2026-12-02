@@ -1,3 +1,4 @@
+import { subDays } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -211,7 +212,7 @@ const userBuilds = ({
 const idsOf = (result: { builds: Array<{ id: number }> }) =>
 	result.builds.map((build) => build.id);
 
-describe("BuildRepository.insert — computeBuildData", () => {
+describe("BuildRepository.insert", () => {
 	beforeEach(async () => {
 		await users.create(2);
 	});
@@ -378,45 +379,6 @@ describe("BuildRepository.insert — computeBuildData", () => {
 			const [weapon] = await buildWeaponsByBuildId(id);
 			expect(weapon.sortValue).toBe(2);
 		});
-	});
-
-	test("findPageByWeaponId.weapons[].isTop500 matches the sortValue formula", async () => {
-		await makeTop500(users.id(1), SPLATTERSHOT);
-
-		await createBuild({
-			ownerId: users.id(1),
-			weaponSplIds: [SPLATTERSHOT, SPLATTERSHOT_NOUVEAU],
-		});
-
-		const {
-			builds: [build],
-		} = await weaponBuilds(SPLATTERSHOT);
-
-		const splattershot = build.weapons.find(
-			(w) => w.weaponSplId === SPLATTERSHOT,
-		);
-		const nouveau = build.weapons.find(
-			(w) => w.weaponSplId === SPLATTERSHOT_NOUVEAU,
-		);
-
-		expect(splattershot?.isTop500).toBe(1);
-		expect(nouveau?.isTop500).toBe(0);
-	});
-
-	test("a multi-weapon build is returned by findPageByWeaponId for each of its weapons", async () => {
-		await createBuild({
-			ownerId: users.id(1),
-			title: "Multi-weapon Build",
-			weaponSplIds: [SPLATTERSHOT, SPLATTERSHOT_NOUVEAU],
-		});
-
-		const { builds: splattershotBuilds } = await weaponBuilds(SPLATTERSHOT);
-		const { builds: nouveauBuilds } = await weaponBuilds(SPLATTERSHOT_NOUVEAU);
-
-		expect(splattershotBuilds).toHaveLength(1);
-		expect(splattershotBuilds[0].title).toBe("Multi-weapon Build");
-		expect(nouveauBuilds).toHaveLength(1);
-		expect(nouveauBuilds[0].id).toBe(splattershotBuilds[0].id);
 	});
 });
 
@@ -612,6 +574,45 @@ describe("BuildRepository.countAllPublicByWeaponId", () => {
 describe("BuildRepository.findPageByWeaponId", () => {
 	beforeEach(async () => {
 		await users.create(2);
+	});
+
+	test("marks the weapons the author is top 500 with", async () => {
+		await makeTop500(users.id(1), SPLATTERSHOT);
+
+		await createBuild({
+			ownerId: users.id(1),
+			weaponSplIds: [SPLATTERSHOT, SPLATTERSHOT_NOUVEAU],
+		});
+
+		const {
+			builds: [build],
+		} = await weaponBuilds(SPLATTERSHOT);
+
+		const splattershot = build.weapons.find(
+			(w) => w.weaponSplId === SPLATTERSHOT,
+		);
+		const nouveau = build.weapons.find(
+			(w) => w.weaponSplId === SPLATTERSHOT_NOUVEAU,
+		);
+
+		expect(splattershot?.isTop500).toBe(1);
+		expect(nouveau?.isTop500).toBe(0);
+	});
+
+	test("lists a multi-weapon build on the page of each of its weapons", async () => {
+		await createBuild({
+			ownerId: users.id(1),
+			title: "Multi-weapon Build",
+			weaponSplIds: [SPLATTERSHOT, SPLATTERSHOT_NOUVEAU],
+		});
+
+		const { builds: splattershotBuilds } = await weaponBuilds(SPLATTERSHOT);
+		const { builds: nouveauBuilds } = await weaponBuilds(SPLATTERSHOT_NOUVEAU);
+
+		expect(splattershotBuilds).toHaveLength(1);
+		expect(splattershotBuilds[0].title).toBe("Multi-weapon Build");
+		expect(nouveauBuilds).toHaveLength(1);
+		expect(nouveauBuilds[0].id).toBe(splattershotBuilds[0].id);
 	});
 
 	test("pages by author with all of their builds, counting the authors", async () => {
@@ -1018,5 +1019,164 @@ describe("BuildRepository.countsByUserId", () => {
 			private: 0,
 			byWeaponId: { [SPLATTERSHOT]: 1 },
 		});
+	});
+});
+
+describe("BuildRepository.findAllByUserId", () => {
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	test("returns the user's builds, newest first", async () => {
+		const older = await createBuild({ ownerId: users.id(1) });
+		const newer = await createBuild({ ownerId: users.id(1) });
+		await createBuild({ ownerId: users.id(2) });
+		await BuildFactory.backdate(older.id, subDays(new Date(), 1));
+
+		const builds = await BuildRepository.findAllByUserId(users.id(1));
+
+		expect(builds.map((build) => build.id)).toEqual([newer.id, older.id]);
+	});
+
+	test("hides private builds unless asked to show them", async () => {
+		const publicBuild = await createBuild({ ownerId: users.id(1) });
+		const privateBuild = await createBuild({
+			ownerId: users.id(1),
+			isPrivate: 1,
+		});
+
+		const hidden = await BuildRepository.findAllByUserId(users.id(1));
+		const shown = await BuildRepository.findAllByUserId(users.id(1), {
+			showPrivate: true,
+		});
+
+		expect(hidden.map((build) => build.id)).toEqual([publicBuild.id]);
+		expect(shown.map((build) => build.id).sort((a, b) => a - b)).toEqual(
+			[publicBuild.id, privateBuild.id].sort((a, b) => a - b),
+		);
+	});
+
+	test("grants the owner edit permission", async () => {
+		await createBuild({ ownerId: users.id(1) });
+
+		const [build] = await BuildRepository.findAllByUserId(users.id(1));
+
+		expect(build.permissions).toEqual({ EDIT: [users.id(1)] });
+	});
+});
+
+describe("BuildRepository.update", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test("replaces the build's fields and weapons", async () => {
+		const { id } = await BuildRepository.insert(baseArgs());
+
+		await BuildRepository.update({
+			...baseArgs({
+				title: "Edited",
+				weaponSplIds: [SPLATTERSHOT_NOUVEAU],
+				abilities: SS_ABILITIES,
+			}),
+			id,
+		});
+
+		const [build] = await BuildRepository.findAllByUserId(users.id(1));
+		expect(build.title).toBe("Edited");
+		expect(build.abilities).toEqual(SS_ABILITIES);
+		expect(build.weapons.map((weapon) => weapon.weaponSplId)).toEqual([
+			SPLATTERSHOT_NOUVEAU,
+		]);
+		expect(await buildAbilitySumsByBuildId(id)).toEqual([
+			{ ability: "SS", abilityPoints: 57 },
+		]);
+	});
+
+	test("drops the ability rows and sort value when the build turns private", async () => {
+		const { id } = await BuildRepository.insert(baseArgs());
+
+		await BuildRepository.update({ ...baseArgs({ isPrivate: 1 }), id });
+
+		expect(await buildAbilitySumsByBuildId(id)).toEqual([]);
+		expect(await buildWeaponAbilitiesByBuildId(id)).toEqual([]);
+		const [weapon] = await buildWeaponsByBuildId(id);
+		expect(weapon.sortValue).toBeNull();
+	});
+});
+
+describe("BuildRepository.deleteById", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test("deletes the build and the rows derived from it", async () => {
+		const { id } = await BuildRepository.insert(baseArgs());
+
+		await BuildRepository.deleteById(id);
+
+		expect(await BuildRepository.findOwnerIdById(id)).toBeNull();
+		expect(await buildWeaponsByBuildId(id)).toEqual([]);
+		expect(await buildAbilitySumsByBuildId(id)).toEqual([]);
+		expect(await buildWeaponAbilitiesByBuildId(id)).toEqual([]);
+	});
+});
+
+describe("BuildRepository.findOwnerIdById", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test("returns the owner of the build", async () => {
+		const build = await createBuild({ ownerId: users.id(1) });
+
+		expect(await BuildRepository.findOwnerIdById(build.id)).toBe(users.id(1));
+	});
+
+	test("returns null for an unknown build", async () => {
+		expect(await BuildRepository.findOwnerIdById(999_999)).toBeNull();
+	});
+});
+
+describe("BuildRepository.recalculateAllSortValues", () => {
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	const sortValueOf = async (buildId: number) =>
+		(await buildWeaponsByBuildId(buildId))[0].sortValue;
+
+	test("gives the builds of a player who reached the top 500 with the weapon the crown", async () => {
+		const build = await createBuild({ ownerId: users.id(1) });
+		await makeTop500(users.id(1), SPLATTERSHOT);
+
+		await BuildRepository.recalculateAllSortValues();
+
+		expect(await sortValueOf(build.id)).toBe(8);
+	});
+
+	test("only touches the given user's builds", async () => {
+		const ownBuild = await createBuild({ ownerId: users.id(1) });
+		const otherBuild = await createBuild({ ownerId: users.id(2) });
+		await makeTop500(users.id(1), SPLATTERSHOT);
+		await XRankPlacementFactory.create({
+			playerUserId: users.id(2),
+			weaponSplId: SPLATTERSHOT,
+			rank: 2,
+		});
+
+		await BuildRepository.recalculateAllSortValues(users.id(1));
+
+		expect(await sortValueOf(ownBuild.id)).toBe(8);
+		expect(await sortValueOf(otherBuild.id)).toBe(9);
+	});
+
+	test("leaves private builds without a sort value", async () => {
+		const build = await createBuild({ ownerId: users.id(1), isPrivate: 1 });
+		await makeTop500(users.id(1), SPLATTERSHOT);
+
+		await BuildRepository.recalculateAllSortValues();
+
+		expect(await sortValueOf(build.id)).toBeNull();
 	});
 });

@@ -1,23 +1,25 @@
 import type { Page } from "@playwright/test";
-import type { Ability, ModeShort } from "~/modules/in-game-lists/types";
+import type { ModeShort } from "~/modules/in-game-lists/types";
 import { weaponBuildPage } from "~/utils/urls";
 import { expect, navigate } from "../../helpers/playwright";
 import { BuildCard } from "./build-card";
+import { BuildFilters } from "./build-filters";
 
+/** A weapon's builds page, `/builds/:slug`. */
 export class WeaponBuildsPage {
 	private readonly page: Page;
+	readonly filters;
 	readonly locators;
 
 	constructor(page: Page) {
 		this.page = page;
+		this.filters = new BuildFilters(page);
 		this.locators = {
 			buildCards: page.getByTestId("build-card"),
 			abilityStatsTab: page.getByRole("tab", { name: /Ability stats/ }),
 			popularBuildsTab: page.getByRole("tab", { name: /Popular builds/ }),
 			expandStackButtons: page.getByTestId("expand-build-stack"),
 			collapseStackButtons: page.getByTestId("collapse-build-stack"),
-			abilityFilterTypeSelect: page.getByTestId("ability-filter-type-select"),
-			abilityFilterApSelect: page.getByTestId("ability-filter-ap-select"),
 		};
 	}
 
@@ -29,6 +31,17 @@ export class WeaponBuildsPage {
 		return new BuildCard(this.locators.buildCards.nth(nth));
 	}
 
+	/** Expands the first author's stack to show all of their builds. */
+	async expandStack() {
+		await this.locators.expandStackButtons.first().click();
+	}
+
+	/** Folds the first expanded author's builds back into a stack. */
+	async collapseStack() {
+		await this.locators.collapseStackButtons.first().click();
+	}
+
+	/** Expands every author's stack, one at a time, so each build has a card of its own. */
 	async expandBuildStacks() {
 		const buttons = this.locators.expandStackButtons;
 		await expect(this.locators.buildCards.first()).toBeVisible();
@@ -39,19 +52,12 @@ export class WeaponBuildsPage {
 		}
 	}
 
-	ability(ability: Ability) {
-		return this.page.getByTestId(`${ability}-ability`);
+	/** Switches to the weapon's ability stats tab. */
+	async openAbilityStats() {
+		await this.locators.abilityStatsTab.click();
 	}
 
 	modeBadge(mode: ModeShort) {
 		return this.page.getByTestId(`build-mode-${mode}`);
-	}
-
-	abilityToggle(abilityName: string) {
-		return this.page.getByRole("button", { name: abilityName, exact: true });
-	}
-
-	filterOption(name: string | RegExp) {
-		return this.page.getByRole("radio", { name, exact: true });
 	}
 }

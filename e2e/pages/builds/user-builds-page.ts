@@ -11,14 +11,18 @@ import {
 	submit,
 } from "../../helpers/playwright";
 import { BuildCard } from "./build-card";
+import { BuildFilters } from "./build-filters";
 import { BuildFormPage } from "./build-form-page";
 
+/** A user's builds page, `/u/:identifier/builds`. */
 export class UserBuildsPage {
 	private readonly page: Page;
+	readonly filters;
 	readonly locators;
 
 	constructor(page: Page) {
 		this.page = page;
+		this.filters = new BuildFilters(page);
 		this.locators = {
 			changeSortingButton: page.getByTestId("change-sorting-button"),
 			buildCards: page.getByTestId("build-card"),
@@ -26,6 +30,11 @@ export class UserBuildsPage {
 			deleteBuildButtons: page.getByTestId("delete-build"),
 			nextPageButton: page.getByRole("button", { name: "Next page" }),
 		};
+	}
+
+	/** Goes to the next page of builds. */
+	async nextPage() {
+		await this.locators.nextPageButton.click();
 	}
 
 	async goto(userId: number) {
@@ -36,14 +45,7 @@ export class UserBuildsPage {
 		return new BuildCard(this.locators.buildCards.nth(nth));
 	}
 
-	filterOption(name: string | RegExp) {
-		return this.page.getByRole("radio", { name, exact: true });
-	}
-
-	abilityToggle(abilityName: string) {
-		return this.page.getByRole("button", { name: abilityName, exact: true });
-	}
-
+	/** Id of the nth build, read from its edit link (so only on the author's own page). */
 	async buildId(nth: number) {
 		const href = await this.locators.editBuildLinks
 			.nth(nth)
@@ -54,6 +56,7 @@ export class UserBuildsPage {
 		return Number(match[1]);
 	}
 
+	/** Opens the nth build in the build form. */
 	async editBuild(nth: number) {
 		await this.locators.editBuildLinks.nth(nth).click();
 		return new BuildFormPage(this.page);
@@ -72,6 +75,7 @@ export class UserBuildsPage {
 		await submit(this.page);
 	}
 
+	/** Deletes the nth build, confirming the dialog. */
 	async deleteBuild(nth: number) {
 		await this.locators.deleteBuildButtons.nth(nth).click();
 		await modalClickConfirmButton(this.page);
