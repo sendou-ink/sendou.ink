@@ -4,11 +4,7 @@ import { faker } from "../core/faker";
 import badges from "../data/badges.json";
 import * as BadgeFactory from "../factories/BadgeFactory";
 import * as UserFactory from "../factories/UserFactory";
-import {
-	defaultWidgetsWithBadges,
-	nzapWidgets,
-	type SeededUsers,
-} from "./users";
+import { nzapWidgets, type SeededUsers } from "./users";
 
 const HOMEMADE_BADGE_COUNT = 5;
 const NZAP_BADGE_COUNT = 20;
@@ -62,6 +58,11 @@ export async function seedBadges(users: SeededUsers): Promise<SeededBadges> {
 	return { ids };
 }
 
+/** Badge owners still on the default layout keep the badge widget, like the trophy widget migration left them. Runs once every badge and trophy is handed out. */
+export async function seedBadgeOwnerWidgets() {
+	await UserFactory.keepBadgeWidgetForDefaultLayout();
+}
+
 function fakeOwnerIds({
 	index,
 	users,
@@ -101,15 +102,11 @@ function fakeOwnerIds({
 async function seedFavoriteBadges(users: SeededUsers, badgeIds: number[]) {
 	for (const [i, userId] of users.favoriteBadgeUserIds.entries()) {
 		await UserFactory.grant(userId, {
-			widgets: withFavoriteBadges(defaultWidgetsWithBadges(), [
+			widgets: withFavoriteBadges(UserFactory.defaultWidgetsWithBadges(), [
 				badgeIds[i % 3],
 			]),
 		});
 	}
-
-	await UserFactory.grant(users.adminId, {
-		widgets: defaultWidgetsWithBadges(),
-	});
 
 	// a supporter picks a whole row of small badges alongside the big one
 	await UserFactory.grant(users.nzapId, {

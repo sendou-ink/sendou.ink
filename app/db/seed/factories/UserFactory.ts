@@ -8,7 +8,13 @@ import * as DiscordAvatar from "~/features/auth/core/DiscordAvatar.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import {
+	DEFAULT_WIDGETS,
+	withTrophyWidget,
+} from "~/features/user-page/core/widgets/portfolio";
+import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { isSupporter } from "~/modules/permissions/utils";
 import { invariant } from "~/utils/invariant";
 import {
 	DEV_TEST_ID,
@@ -431,6 +437,67 @@ export async function grant(
 
 	if (customTheme) {
 		await actAs(userId, () => UserRepository.updateOwnCustomTheme(customTheme));
+	}
+}
+
+/** The default layout from before trophies took the badge widget's place, which badge owners keep. */
+export function defaultWidgetsWithBadges(): StoredWidget[] {
+	return DEFAULT_WIDGETS.map((widget) =>
+		widget.id === "trophies-owned"
+			? { id: "badges-owned", settings: { favoriteBadgeIds: [] } }
+			: widget,
+	);
+}
+
+/**
+ * Writes out the layout of every badge owner still on the default layout like the
+ * `20261129204500-trophy-profile-widget` migration does: the old default, with the trophy
+ * widget above badges for trophy winners, in place of the bio when the main slot is full.
+ */
+export async function keepBadgeWidgetForDefaultLayout() {
+	const badgeOwners = await db
+		.selectFrom("User")
+		.select(["User.id", "User.patronTier"])
+		.where(({ exists, selectFrom }) =>
+			exists(
+				selectFrom("BadgeOwner")
+					.select("BadgeOwner.userId")
+					.whereRef("BadgeOwner.userId", "=", "User.id"),
+			),
+		)
+		.where(({ exists, not, selectFrom }) =>
+			not(
+				exists(
+					selectFrom("UserWidget")
+						.select("UserWidget.userId")
+						.whereRef("UserWidget.userId", "=", "User.id"),
+				),
+			),
+		)
+		.execute();
+
+	const trophyOwnerIds = new Set(
+		[
+			...(await db.selectFrom("TrophyOwner").select("userId").execute()),
+			...(await db.selectFrom("SpecialTrophyOwner").select("userId").execute()),
+		].map((row) => row.userId),
+	);
+
+	for (const owner of badgeOwners) {
+		const widgets = defaultWidgetsWithBadges();
+		const supporter = isSupporter(owner);
+
+		await UserRepository.upsertWidgets(
+			owner.id,
+			trophyOwnerIds.has(owner.id)
+				? (withTrophyWidget(widgets, supporter) ??
+						withTrophyWidget(
+							widgets.filter((widget) => widget.id !== "bio"),
+							supporter,
+						) ??
+						widgets)
+				: widgets,
+		);
 	}
 }
 

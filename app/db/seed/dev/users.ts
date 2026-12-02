@@ -5,7 +5,6 @@ import { BANNED_MAPS } from "~/features/match-profile/banned-maps";
 import { AMOUNT_OF_MAPS_IN_POOL_PER_MODE } from "~/features/match-profile/match-profile-constants";
 import { LUTI_DIVS } from "~/features/scrims/scrims-constants";
 import { PRESET_COLORS } from "~/features/tier-list-maker/tier-list-maker-constants";
-import { DEFAULT_WIDGETS } from "~/features/user-page/core/widgets/portfolio";
 import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { modesShort } from "~/modules/in-game-lists/modes";
@@ -42,7 +41,7 @@ export type SeededUsers = {
 };
 
 export async function seedUsers(): Promise<SeededUsers> {
-	// the plainest of the two profiles: no widgets of their own, so the default layout
+	// the plainest of the two profiles: the default layout a badge owner keeps
 	const admin = await UserFactory.createAdmin(
 		{
 			discordId: ADMIN_DISCORD_ID,
@@ -233,7 +232,7 @@ async function seedShowcaseUsers() {
 function migratedWidgets(): NonNullable<
 	Parameters<typeof UserFactory.create>[1]
 >["widgets"] {
-	return defaultWidgetsWithBadges().map((widget) => {
+	return UserFactory.defaultWidgetsWithBadges().map((widget) => {
 		if (widget.id === "bio") {
 			return { ...widget, settings: { bio: showcaseNames.maxLengthBio() } };
 		}
@@ -246,15 +245,6 @@ function migratedWidgets(): NonNullable<
 
 		return widget;
 	});
-}
-
-/** The default layout with badges in place of trophies, as written out for users who own badges. */
-export function defaultWidgetsWithBadges(): StoredWidget[] {
-	return DEFAULT_WIDGETS.map((widget) =>
-		widget.id === "trophies-owned"
-			? { id: "badges-owned", settings: { favoriteBadgeIds: [] } }
-			: widget,
-	);
 }
 
 /** The one seeded supporter's widgets: both slots filled to the supporter limits. */

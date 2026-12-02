@@ -1,6 +1,8 @@
 import { type Kysely, sql } from "kysely";
 
 export async function up(db: Kysely<any>): Promise<void> {
+	await keepBadgeWidgetForDefaultLayoutBadgeOwners(db);
+
 	await sql`
 		with "eligible" as (
 			select "User"."id"
@@ -79,6 +81,66 @@ const MAIN_SLOT_WIDGET_IDS = [
 	"art",
 	"game-badges",
 ];
+
+// the default layout had badges where it now has trophies. Badge owners on it get the old one
+// written out, non-supporters who also own a trophy with trophies in place of their (always empty) bio.
+// Supporters who own a trophy get it above badges from addTrophyWidgetToTrophyWinners
+async function keepBadgeWidgetForDefaultLayoutBadgeOwners(db: Kysely<any>) {
+	await sql`
+		with "eligible" as (
+			select
+				"User"."id",
+				case
+					when coalesce("User"."patronTier", 0) < 2
+						and (
+							exists (
+								select 1 from "TrophyOwner" where "TrophyOwner"."userId" = "User"."id"
+							)
+							or exists (
+								select 1 from "SpecialTrophyOwner"
+								where "SpecialTrophyOwner"."userId" = "User"."id"
+							)
+						)
+					then 'trophies'
+					else 'bio'
+				end as "variant"
+			from "User"
+			where exists (
+					select 1 from "BadgeOwner" where "BadgeOwner"."userId" = "User"."id"
+				)
+				and not exists (
+					select 1 from "UserWidget" where "UserWidget"."userId" = "User"."id"
+				)
+		),
+		"presetWidget" as (
+			select 'both' as "variant", 0 as "index", json_object('id', 'weapon-pool', 'settings', json_object('weaponPool', json('[]'))) as "widget"
+			union all
+			select 'both', 1, json_object('id', 'x-rank-peaks', 'settings', json_object('division', 'both'))
+			union all
+			select 'bio', 2, json_object('id', 'badges-owned', 'settings', json_object('favoriteBadgeIds', json('[]')))
+			union all
+			select 'bio', 3, json_object('id', 'bio', 'settings', json_object('bio', null))
+			union all
+			select 'trophies', 2, json_object('id', 'trophies-owned')
+			union all
+			select 'trophies', 3, json_object('id', 'badges-owned', 'settings', json_object('favoriteBadgeIds', json('[]')))
+			union all
+			select 'both', 4, json_object('id', 'teams')
+			union all
+			select 'both', 5, json_object(
+				'id', 'sens',
+				'settings', json_object('controller', 's1-pro-con', 'motionSens', null, 'stickSens', null)
+			)
+			union all
+			select 'both', 6, json_object('id', 'join-date')
+		)
+		insert into "UserWidget" ("userId", "index", "widget")
+		select "eligible"."id", "presetWidget"."index", "presetWidget"."widget"
+		from "eligible"
+		inner join "presetWidget"
+			on "presetWidget"."variant" in ('both', "eligible"."variant")
+	`.execute(db);
+}
 
 async function addTrophyWidgetToTrophyWinners(db: Kysely<any>) {
 	const mainSlotWidgetIds = sql.join(MAIN_SLOT_WIDGET_IDS);
