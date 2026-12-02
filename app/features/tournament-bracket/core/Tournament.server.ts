@@ -115,6 +115,10 @@ function streamQueueWithStatuses({
 									(match.opponent1?.score ?? 0) +
 										(match.opponent2?.score ?? 0) >
 									0,
+								teamIds: [
+									match.opponent1?.id ?? null,
+									match.opponent2?.id ?? null,
+								],
 							}
 						: null,
 				isLan,

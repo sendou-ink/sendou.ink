@@ -1,0 +1,41 @@
+.channels {
+	display: flex;
+	max-width: 62rem;
+	flex-wrap: wrap;
+	align-items: center;
+	padding-block-start: var(--s-3);
+	border-block-start: 1px solid var(--color-border);
+	gap: var(--s-2) var(--s-4);
+}
+
+.channelsHeading {
+	margin: 0;
+	font-size: var(--font-sm);
+	font-weight: var(--weight-semi);
+}
+
+.channelList {
+	display: flex;
+	flex-wrap: wrap;
+	padding: 0;
+	margin: 0;
+	gap: var(--s-2) var(--s-4);
+	list-style: none;
+}
+
+.channel {
+	display: flex;
+	align-items: center;
+	font-size: var(--font-sm);
+	gap: var(--s-1-5);
+}
+
+.platformIcon {
+	width: 1rem;
+	height: 1rem;
+	flex-shrink: 0;
+}
+
+.editButton {
+	margin-inline-start: auto;
+}

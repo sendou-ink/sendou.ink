@@ -150,6 +150,7 @@ function entry(
 	return {
 		id: args.matchId ?? 0,
 		bracketIdx: null,
+		roundNumber: null,
 		teamOneId: null,
 		teamTwoId: null,
 		isHeld: false,

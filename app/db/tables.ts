@@ -935,6 +935,8 @@ interface TournamentStreamQueueEntry {
 	/** `null` until the pair is resolved to a match, or once its match was deleted. */
 	matchId: number | null;
 	bracketIdx: number | null;
+	/** Number of the match's round in its bracket, e.g. 2 for swiss round 2. */
+	roundNumber: number | null;
 	teamOneId: number | null;
 	teamTwoId: number | null;
 	/** Teams can't start the match until it is released: queued before it was playable. */

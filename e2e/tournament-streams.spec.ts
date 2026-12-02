@@ -35,6 +35,12 @@ test.describe("Tournament streams", () => {
 		await brackets.goto(tournament.id);
 		await stream.goto(tournament.id);
 
+		// once set the channels are listed, the form behind Edit
+		await expect(stream.locators.accountInputs).toHaveCount(0);
+		await expect(stream.locators.castAccounts).toContainText(CAST_ACCOUNT);
+		await expect(stream.locators.castAccounts).toContainText("another_cast");
+
+		await stream.editAccounts();
 		await expect(stream.accountInput(0)).toHaveValue(CAST_ACCOUNT);
 		await expect(stream.accountInput(1)).toHaveValue("another_cast");
 	});
@@ -189,6 +195,11 @@ test.describe("Tournament streams", () => {
 
 		// the channels are the organizers' to edit
 		await expect(stream.locators.accountInputs).toHaveCount(0);
+
+		// with nothing queued Next match says why instead
+		await stream.pressBlockedNextMatch(CAST_ACCOUNT);
+		await expect(stream.locators.nextMatchBlockedInfo).toBeVisible();
+		await page.keyboard.press("Escape");
 
 		await stream.addUpcoming(0, CAST_ACCOUNT);
 		await stream.nextMatch(CAST_ACCOUNT);

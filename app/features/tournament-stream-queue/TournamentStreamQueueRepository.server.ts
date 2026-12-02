@@ -6,16 +6,21 @@ import { databaseTimestampNow } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import * as StreamQueue from "./core/StreamQueue";
 
-/** Appends the match to the end of the channel's queue. Returns the new entry's id. */
+/**
+ * Appends a match to the end of the channel's queue: an existing one by `matchId`, one not created yet by its `pair`
+ * only. The pair of an existing match is stored too when its teams are known. Returns the new entry's id.
+ */
 export function insert({
 	tournamentId,
 	channel,
 	matchId,
+	pair,
 	isHeld,
 }: {
 	tournamentId: number;
 	channel: StreamAccount;
-	matchId: number;
+	matchId: number | null;
+	pair: StreamQueue.StreamQueuePair | null;
 	isHeld: boolean;
 }) {
 	return db.transaction().execute(async (trx) => {
@@ -37,6 +42,10 @@ export function insert({
 				account: channel.account,
 				position: (last?.position ?? -1) + 1,
 				matchId,
+				bracketIdx: pair?.bracketIdx ?? null,
+				roundNumber: pair?.roundNumber ?? null,
+				teamOneId: pair?.teamOneId ?? null,
+				teamTwoId: pair?.teamTwoId ?? null,
 				isHeld: toDBBoolean(isHeld),
 			})
 			.returning("id")
@@ -44,6 +53,88 @@ export function insert({
 
 		return id;
 	});
+}
+
+/**
+ * Links the bracket's pairs without a match to the just created matches of the same round number and two teams (of
+ * `roundId` only, when given) and holds them: they were queued before the matches were playable. No holds in a LAN.
+ */
+export async function resolvePairs(
+	{
+		tournamentId,
+		bracketIdx,
+		stageId,
+		roundId,
+		isLan,
+	}: {
+		tournamentId: number;
+		bracketIdx: number;
+		stageId: number;
+		roundId?: number;
+		isLan: boolean;
+	},
+	trx: Transaction<DB>,
+) {
+	const pairEntries = await trx
+		.selectFrom("TournamentStreamQueueEntry")
+		.select([
+			"TournamentStreamQueueEntry.id",
+			"TournamentStreamQueueEntry.bracketIdx",
+			"TournamentStreamQueueEntry.roundNumber",
+			"TournamentStreamQueueEntry.teamOneId",
+			"TournamentStreamQueueEntry.teamTwoId",
+		])
+		.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
+		.where("TournamentStreamQueueEntry.bracketIdx", "=", bracketIdx)
+		.where("TournamentStreamQueueEntry.matchId", "is", null)
+		.orderBy("TournamentStreamQueueEntry.id", "asc")
+		.execute();
+	if (pairEntries.length === 0) return;
+
+	let matchesQuery = trx
+		.selectFrom("TournamentMatch")
+		.innerJoin(
+			"TournamentRound",
+			"TournamentRound.id",
+			"TournamentMatch.roundId",
+		)
+		.select([
+			"TournamentMatch.id",
+			"TournamentMatch.opponentOne",
+			"TournamentMatch.opponentTwo",
+			"TournamentRound.number as roundNumber",
+		])
+		.where("TournamentMatch.stageId", "=", stageId)
+		.orderBy("TournamentMatch.id", "asc");
+	if (roundId !== undefined) {
+		matchesQuery = matchesQuery.where("TournamentMatch.roundId", "=", roundId);
+	}
+	const matches = await matchesQuery.execute();
+
+	// a match is in at most one queue: a second entry of the same pair stays a pair (and shows as flagged)
+	const linkedMatchIds = new Set<number>();
+	for (const entry of pairEntries) {
+		const pair = StreamQueue.pairOf(entry);
+		if (!pair) continue;
+
+		const match = matches.find(
+			(candidate) =>
+				!linkedMatchIds.has(candidate.id) &&
+				candidate.roundNumber === pair.roundNumber &&
+				StreamQueue.isSamePair(pair, [
+					candidate.opponentOne?.id ?? null,
+					candidate.opponentTwo?.id ?? null,
+				]),
+		);
+		if (!match) continue;
+
+		linkedMatchIds.add(match.id);
+		await trx
+			.updateTable("TournamentStreamQueueEntry")
+			.set({ matchId: match.id, isHeld: toDBBoolean(!isLan) })
+			.where("TournamentStreamQueueEntry.id", "=", entry.id)
+			.execute();
+	}
 }
 
 /** Removes the entry from its queue, releasing its match if it was held. */

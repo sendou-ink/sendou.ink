@@ -273,6 +273,7 @@ export async function findById(id: number) {
 						"TournamentStreamQueueEntry.account",
 						"TournamentStreamQueueEntry.matchId",
 						"TournamentStreamQueueEntry.bracketIdx",
+						"TournamentStreamQueueEntry.roundNumber",
 						"TournamentStreamQueueEntry.teamOneId",
 						"TournamentStreamQueueEntry.teamTwoId",
 						"TournamentStreamQueueEntry.isHeld",

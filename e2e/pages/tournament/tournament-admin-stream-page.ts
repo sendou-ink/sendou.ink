@@ -13,6 +13,8 @@ export class TournamentAdminStreamPage {
 			accountInputs: page.getByPlaceholder("dappleproductions"),
 			addAccountButton: page.getByRole("button", { name: "Add", exact: true }),
 			upcomingMatches: page.getByTestId("upcoming-match"),
+			castAccounts: page.getByTestId("cast-accounts"),
+			nextMatchBlockedInfo: page.getByTestId("next-match-blocked-info"),
 		};
 	}
 
@@ -30,6 +32,11 @@ export class TournamentAdminStreamPage {
 	/** An empty array field already renders one placeholder input to fill. */
 	async fillAccount(nth: number, account: string) {
 		await this.accountInput(nth).fill(account);
+	}
+
+	/** Opens the form behind the list of the channels already set. */
+	async editAccounts() {
+		await this.page.getByTestId("edit-cast-accounts-button").click();
 	}
 
 	async addAccountField() {
@@ -58,6 +65,11 @@ export class TournamentAdminStreamPage {
 				.nth(nth)
 				.getByTestId(`add-to-queue-${twitchAccount}-button`),
 		);
+	}
+
+	/** Presses Next match when it has nothing to put on stream, which opens why instead. */
+	async pressBlockedNextMatch(twitchAccount: string) {
+		await this.page.getByTestId(`next-match-${twitchAccount}-button`).click();
 	}
 
 	nextMatch(twitchAccount: string) {

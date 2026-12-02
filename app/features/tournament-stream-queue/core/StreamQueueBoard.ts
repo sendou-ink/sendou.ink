@@ -1,17 +1,25 @@
 /**
  * The stream page of a tournament: each cast channel's queue (the on-stream entry pinned first, then the rest in queue
- * order) and the ongoing and upcoming matches of the started brackets that are in no queue, in play order.
+ * order) and the matches that can be queued, grouped by round (the matches played at the same time: a round robin or
+ * swiss round across the bracket's groups, an elimination round of one side): the ongoing and upcoming matches of the
+ * started brackets that are in no queue, in play order, then the pairs of matches not created yet whose teams are known
+ * (preview brackets with their teams settled, the next round of a swiss group whose current round is over).
  */
+import * as R from "remeda";
+import type { Bracket } from "~/features/tournament-bracket/core/Bracket";
+import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { MatchStatus } from "~/features/tournament-bracket/core/engine/status";
 import type { MatchData } from "~/features/tournament-bracket/core/engine/types";
+import { getRounds } from "~/features/tournament-bracket/core/rounds";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
+import { isEliminationType } from "~/features/tournament-bracket/tournament-bracket-utils";
 import * as PlayOrder from "~/features/tournament-stations/core/PlayOrder";
-import * as StationsBoard from "~/features/tournament-stations/core/StationsBoard";
 import * as StreamQueue from "./StreamQueue";
 
 /** A match as shown on the stream page. */
 export interface StreamQueueMatch {
-	id: number;
+	/** `null` for a match not created yet, known only by its pair. */
+	id: number | null;
 	/** E.g. "Winners Round 2.3", prefixed by the bracket name when the tournament has several brackets. */
 	name: string;
 	/** `null` while the team is not known yet. */
@@ -29,7 +37,7 @@ export interface StreamQueueBoardEntry {
 	id: number;
 	status: StreamQueue.EntryStatus;
 	isHeld: boolean;
-	/** `null` when the entry's match is gone. */
+	/** `null` when the entry's match is gone and its teams weren't known. */
 	match: StreamQueueMatch | null;
 }
 
@@ -42,70 +50,360 @@ export interface StreamQueueBoardChannel {
 	queue: StreamQueueBoardEntry[];
 	/** Whether Next match has an entry to put on stream. */
 	hasNext: boolean;
+	/** Why Next match has nothing to do, see {@link nextMatchBlockedReason}. */
+	nextBlockedReason: ReturnType<typeof nextMatchBlockedReason>;
 }
 
-export interface StreamQueueUpcomingMatch extends StreamQueueMatch {
-	status: Exclude<MatchStatus, "COMPLETED">;
+/** An existing match (queued by its id) or one not created yet, queued by its pair. */
+export type StreamQueueUpcomingMatch = StreamQueueMatch & {
+	/** Per team: how many matches of it wait in the stream queues to go on stream (flagged ones left out). */
+	queuedCounts: [number, number];
+} & (
+		| { id: number; status: Exclude<MatchStatus, "COMPLETED">; pair: null }
+		| { id: null; status: "NOT_STARTED"; pair: StreamQueue.StreamQueuePair }
+	);
+
+/** Matches of the upcoming list played at the same time. */
+export interface StreamQueueUpcomingRound {
+	key: string;
+	/** E.g. "Round 2" or "LB Round 1", prefixed by the bracket name when the tournament has several brackets. */
+	name: string;
+	/** Matches of the round queued or on stream already (flagged ones left out). */
+	pickedMatchCount: number;
+	matches: StreamQueueUpcomingMatch[];
 }
 
-/** Each cast channel's queue and the unfinished matches in no queue, in play order. */
+/** The round a match belongs to in the upcoming list. */
+interface MatchRound {
+	key: string;
+	name: string;
+}
+
+/** A match not created yet whose teams are known, queueable by its pair. */
+interface QueueablePair {
+	pair: StreamQueue.StreamQueuePair;
+	match: StreamQueueMatch;
+	round: MatchRound;
+}
+
+/**
+ * Each cast channel's queue and the matches in no queue by round: rounds with unfinished matches in play order, then
+ * the rounds of queueable pairs. Rounds with nothing left to queue are left out.
+ */
 export function build(tournament: Tournament): {
 	channels: StreamQueueBoardChannel[];
-	upcoming: StreamQueueUpcomingMatch[];
+	upcoming: StreamQueueUpcomingRound[];
 } {
 	const matches = matchesById(tournament);
+	const pairs = new Map(
+		queueablePairs(tournament).map((queueable) => [
+			StreamQueue.pairKey(queueable.pair),
+			queueable,
+		]),
+	);
 	const entries = tournament.ctx.streamQueue;
 	const queuedMatchIds = new Set(entries.map((entry) => entry.matchId));
+	const queuedPairKeys = new Set(
+		entries.flatMap((entry) => {
+			const pair = StreamQueue.pairOf(entry);
+			return entry.matchId === null && pair ? [StreamQueue.pairKey(pair)] : [];
+		}),
+	);
 	const playOrder = PlayOrder.byMatchId(tournament);
 
 	const toBoardEntry = (
 		entry: StreamQueue.StreamQueueEntryWithStatus,
-	): StreamQueueBoardEntry => ({
-		id: entry.id,
-		status: entry.status,
-		isHeld: entry.isHeld && !tournament.isLan,
-		match:
-			entry.matchId !== null
-				? (matches.get(entry.matchId)?.queueMatch ?? null)
-				: null,
-	});
+	): StreamQueueBoardEntry => {
+		const isHeld = StreamQueue.holdsMatch(entry) && !tournament.isLan;
 
-	return {
-		channels: (tournament.ctx.castAccounts ?? []).map((castAccount) => {
+		if (entry.matchId !== null) {
+			return {
+				id: entry.id,
+				status: entry.status,
+				isHeld,
+				match: matches.get(entry.matchId)?.queueMatch ?? null,
+			};
+		}
+
+		const pair = StreamQueue.pairOf(entry);
+		const queueable = pair ? pairs.get(StreamQueue.pairKey(pair)) : undefined;
+
+		return {
+			id: entry.id,
+			status: queueable ? entry.status : "FLAGGED",
+			isHeld,
+			match: queueable?.match ?? (pair ? goneMatch(tournament, pair) : null),
+		};
+	};
+
+	const channels = (tournament.ctx.castAccounts ?? []).map(
+		(castAccount): StreamQueueBoardChannel => {
 			const channelEntries = StreamQueue.ofChannel(entries, castAccount);
 			const onStream = channelEntries.find((entry) => entry.isOnStream);
-
-			return {
-				platform: castAccount.platform,
-				account: castAccount.account,
-				name: castAccount.name,
+			const board = {
 				onStream: onStream ? toBoardEntry(onStream) : null,
 				queue: channelEntries
 					.filter((entry) => !entry.isOnStream)
 					.map(toBoardEntry),
 				hasNext: Boolean(StreamQueue.nextEntry(channelEntries)),
 			};
+
+			return {
+				platform: castAccount.platform,
+				account: castAccount.account,
+				name: castAccount.name,
+				...board,
+				nextBlockedReason: nextMatchBlockedReason(board),
+			};
+		},
+	);
+	const queuedCountByTeamId = queuedCountsOf(channels);
+	const queuedCountOf = (team: StreamQueueTeam | null) =>
+		team ? (queuedCountByTeamId.get(team.id) ?? 0) : 0;
+	const withQueuedCounts = <T extends StreamQueueMatch>(
+		match: T,
+	): T & { queuedCounts: [number, number] } => ({
+		...match,
+		queuedCounts: [
+			queuedCountOf(match.teams[0]),
+			queuedCountOf(match.teams[1]),
+		],
+	});
+
+	const pickedCountByRoundKey = R.countBy(
+		entries.flatMap((entry) => {
+			if (entry.status === "FLAGGED") return [];
+
+			const pair = StreamQueue.pairOf(entry);
+			const round =
+				entry.matchId !== null
+					? matches.get(entry.matchId)?.round
+					: pair
+						? pairs.get(StreamQueue.pairKey(pair))?.round
+						: undefined;
+
+			return round ? [round.key] : [];
 		}),
-		upcoming: Array.from(matches.values())
-			.flatMap(({ status, match, queueMatch }) =>
+		(key) => key,
+	);
+
+	const upcoming: Array<{
+		round: MatchRound;
+		match: StreamQueueUpcomingMatch;
+	}> = [
+		...Array.from(matches.values())
+			.toSorted(
+				(a, b) =>
+					(playOrder.get(a.match.id)?.rank ?? 0) -
+					(playOrder.get(b.match.id)?.rank ?? 0),
+			)
+			.flatMap(({ status, match, queueMatch, round }) =>
 				status !== "COMPLETED" &&
 				!queuedMatchIds.has(match.id) &&
 				match.opponent1 !== null &&
 				match.opponent2 !== null
-					? [{ ...queueMatch, status }]
+					? [
+							{
+								round,
+								match: withQueuedCounts({ ...queueMatch, status, pair: null }),
+							},
+						]
 					: [],
-			)
-			.toSorted(
-				(a, b) =>
-					(playOrder.get(a.id)?.rank ?? 0) - (playOrder.get(b.id)?.rank ?? 0),
 			),
+		...Array.from(pairs.values()).flatMap(({ pair, match, round }) =>
+			queuedPairKeys.has(StreamQueue.pairKey(pair))
+				? []
+				: [
+						{
+							round,
+							match: withQueuedCounts({
+								...match,
+								id: null,
+								status: "NOT_STARTED" as const,
+								pair,
+							}),
+						},
+					],
+		),
+	];
+
+	const rounds = new Map<string, StreamQueueUpcomingRound>();
+	for (const { round, match } of upcoming) {
+		const upcomingRound = rounds.get(round.key) ?? {
+			key: round.key,
+			name: round.name,
+			pickedMatchCount: pickedCountByRoundKey[round.key] ?? 0,
+			matches: [],
+		};
+		upcomingRound.matches.push(match);
+		rounds.set(round.key, upcomingRound);
+	}
+
+	return { channels, upcoming: Array.from(rounds.values()) };
+}
+
+/**
+ * Matches not created yet whose two teams are known: every match with both teams of a preview bracket whose teams are
+ * settled, and the next round of each swiss group once every match of its current round is over (generated as the
+ * organizer's advance would, without inserting it).
+ */
+export function queueablePairs(tournament: Tournament): QueueablePair[] {
+	return tournament.brackets.flatMap((bracket) => {
+		if (bracket.preview) {
+			if (!bracket.participantsReady) return [];
+
+			return bracket.data.match
+				.toSorted((a, b) => a.roundId - b.roundId || a.number - b.number)
+				.flatMap((match) => queueablePairOf(tournament, bracket, match));
+		}
+
+		if (bracket.type !== "swiss") return [];
+
+		return bracket.data.group.flatMap((group) => {
+			const round = Engine.generateRound(bracket.data, {
+				groupId: group.id,
+				standings: bracket.standings,
+				settings: bracket.settings,
+			});
+			if (!round.ok) return [];
+
+			return round.value.matches.flatMap((match) =>
+				queueablePairOf(tournament, bracket, {
+					groupId: round.value.groupId,
+					roundId: round.value.roundId,
+					number: match.number,
+					opponent1: match.opponent1,
+					opponent2: match.opponent2,
+				}),
+			);
+		});
+	});
+}
+
+/**
+ * Why Next match of the channel has nothing to do, `null` when it has: `EMPTY` with nothing queued, `NOT_STARTED` while
+ * a queued match isn't created yet (its bracket or round hasn't started), else `FLAGGED` (no queued match happens).
+ * @internal
+ */
+export function nextMatchBlockedReason(
+	channel: Pick<StreamQueueBoardChannel, "hasNext" | "onStream" | "queue">,
+) {
+	if (channel.hasNext || channel.onStream) return null;
+	if (channel.queue.length === 0) return "EMPTY";
+
+	return channel.queue.some((entry) => entry.status === "NOT_STARTED")
+		? "NOT_STARTED"
+		: "FLAGGED";
+}
+
+/** The pair an existing match is queued as, `null` while a team of it is not known. */
+export function pairOfMatch(
+	tournament: Tournament,
+	matchId: number,
+): StreamQueue.StreamQueuePair | null {
+	const bracketIdx = tournament.matchIdToBracketIdx(matchId);
+	if (bracketIdx === null) return null;
+
+	const bracket = tournament.bracketByIdx(bracketIdx);
+	const match = bracket?.data.match.find(
+		(candidate) => candidate.id === matchId,
+	);
+	const teamOneId = match?.opponent1?.id;
+	const teamTwoId = match?.opponent2?.id;
+	const roundNumber =
+		bracket && match ? roundNumberOf(bracket, match) : undefined;
+	if (
+		typeof teamOneId !== "number" ||
+		typeof teamTwoId !== "number" ||
+		roundNumber === undefined
+	) {
+		return null;
+	}
+
+	return { bracketIdx, roundNumber, teamOneId, teamTwoId };
+}
+
+function queueablePairOf(
+	tournament: Tournament,
+	bracket: Bracket,
+	match: Pick<MatchData, "groupId" | "roundId" | "number"> & {
+		opponent1: { id: number | null } | null;
+		opponent2: { id: number | null } | null;
+	},
+): QueueablePair[] {
+	const teamOneId = match.opponent1?.id;
+	const teamTwoId = match.opponent2?.id;
+	const roundNumber = roundNumberOf(bracket, match);
+	if (
+		typeof teamOneId !== "number" ||
+		typeof teamTwoId !== "number" ||
+		roundNumber === undefined
+	) {
+		return [];
+	}
+
+	return [
+		{
+			pair: { bracketIdx: bracket.idx, roundNumber, teamOneId, teamTwoId },
+			round: roundOf(tournament, bracket, match),
+			match: {
+				id: null,
+				name: matchName(tournament, bracket, match),
+				teams: [
+					queueTeam(tournament, teamOneId),
+					queueTeam(tournament, teamTwoId),
+				],
+				score: [0, 0],
+			},
+		},
+	];
+}
+
+/** Per team id: its matches in the channels' queues waiting to go on stream, flagged ones left out. */
+function queuedCountsOf(channels: StreamQueueBoardChannel[]) {
+	const result = new Map<number, number>();
+
+	for (const entry of channels.flatMap((channel) => channel.queue)) {
+		if (entry.status === "FLAGGED") continue;
+
+		for (const team of entry.match?.teams ?? []) {
+			if (team) result.set(team.id, (result.get(team.id) ?? 0) + 1);
+		}
+	}
+
+	return result;
+}
+
+/** A pair that no longer happens: its teams under its bracket's name. */
+function goneMatch(
+	tournament: Tournament,
+	pair: StreamQueue.StreamQueuePair,
+): StreamQueueMatch {
+	return {
+		id: null,
+		name:
+			tournament.ctx.settings.bracketProgression[pair.bracketIdx]?.name ?? "",
+		teams: [
+			queueTeam(tournament, pair.teamOneId),
+			queueTeam(tournament, pair.teamTwoId),
+		],
+		score: [0, 0],
 	};
+}
+
+function roundNumberOf(bracket: Bracket, match: Pick<MatchData, "roundId">) {
+	return bracket.data.round.find((round) => round.id === match.roundId)?.number;
 }
 
 function matchesById(tournament: Tournament) {
 	const result = new Map<
 		number,
-		{ status: MatchStatus; match: MatchData; queueMatch: StreamQueueMatch }
+		{
+			status: MatchStatus;
+			match: MatchData;
+			queueMatch: StreamQueueMatch & { id: number };
+			round: MatchRound;
+		}
 	>();
 
 	for (const bracket of tournament.brackets) {
@@ -119,9 +417,10 @@ function matchesById(tournament: Tournament) {
 			result.set(match.id, {
 				status,
 				match,
+				round: roundOf(tournament, bracket, match),
 				queueMatch: {
 					id: match.id,
-					name: StationsBoard.matchName(tournament, match.id),
+					name: matchName(tournament, bracket, match),
 					teams: [
 						queueTeam(tournament, match.opponent1?.id),
 						queueTeam(tournament, match.opponent2?.id),
@@ -133,6 +432,72 @@ function matchesById(tournament: Tournament) {
 	}
 
 	return result;
+}
+
+/**
+ * Round robin and swiss: the round number across the bracket's groups. Elimination: the round of one side (winners and
+ * losers apart) across the bracket's groups.
+ */
+function roundOf(
+	tournament: Tournament,
+	bracket: Bracket,
+	match: Pick<MatchData, "groupId" | "roundId">,
+): MatchRound {
+	const round = bracket.data.round.find(
+		(candidate) => candidate.id === match.roundId,
+	);
+	const withBracketName = (label: string) =>
+		[
+			tournament.ctx.settings.bracketProgression.length > 1
+				? bracket.name
+				: null,
+			label,
+		]
+			.filter(Boolean)
+			.join(" · ");
+
+	if (!round) {
+		return { key: `${bracket.idx}`, name: withBracketName(bracket.name) };
+	}
+
+	if (!isEliminationType(bracket.type)) {
+		return {
+			key: `${bracket.idx}:${round.number}`,
+			name: withBracketName(`Round ${round.number}`),
+		};
+	}
+
+	const side =
+		bracket.type === "single_elimination"
+			? "single"
+			: round.section === "losers"
+				? "losers"
+				: "winners";
+	const roundName = getRounds({
+		bracketData: bracket.data,
+		type: side,
+		groupId: match.groupId,
+	}).find((candidate) => candidate.id === round.id)?.name;
+
+	return {
+		key: `${bracket.idx}:${round.section}:${round.number}`,
+		name: withBracketName(roundName ?? `Round ${round.number}`),
+	};
+}
+
+function matchName(
+	tournament: Tournament,
+	bracket: Bracket,
+	match: Pick<MatchData, "groupId" | "roundId" | "number">,
+) {
+	const showBracketName = tournament.ctx.settings.bracketProgression.length > 1;
+
+	return [
+		showBracketName ? bracket.name : null,
+		tournament.roundNameOfMatch(bracket, match),
+	]
+		.filter(Boolean)
+		.join(" · ");
 }
 
 function queueTeam(

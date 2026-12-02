@@ -20,6 +20,7 @@ import {
 	tournamentChannel,
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { avatarUrl } from "~/utils/urls";
@@ -325,7 +326,7 @@ async function otherMatches({
 	const castMatchIds = new Set([
 		...shownMatchIds,
 		...tournament.ctx.streamQueue
-			.filter((entry) => entry.isOnStream || entry.isHeld)
+			.filter((entry) => entry.isOnStream || StreamQueue.holdsMatch(entry))
 			.map((entry) => entry.matchId),
 	]);
 

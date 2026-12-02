@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { streamAccountSchema } from "~/features/live-streams/live-streams-schemas";
+import { bracketIdx } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import { _action, id, preprocess, safeJSONParse } from "~/utils/schema";
 
 const channel = preprocess(safeJSONParse, streamAccountSchema);
@@ -8,6 +9,14 @@ export const streamQueueActionSchema = v.union([
 	v.object({
 		_action: _action("ADD_TO_QUEUE"),
 		matchId: id,
+		channel,
+	}),
+	v.object({
+		_action: _action("ADD_PAIR_TO_QUEUE"),
+		bracketIdx,
+		roundNumber: id,
+		teamOneId: id,
+		teamTwoId: id,
 		channel,
 	}),
 	v.object({

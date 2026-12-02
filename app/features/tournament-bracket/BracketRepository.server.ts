@@ -8,6 +8,7 @@ import {
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
+import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { jsonArrayFrom } from "~/utils/kysely.server";
 import { matchStatuses } from "./core/engine/status";
@@ -138,13 +139,19 @@ function serializedOpponentWithKos(
 	)`;
 }
 
-/** Persists Engine.create output, translating local ids to row ids. Stage number follows the existing stages. */
+/**
+ * Persists Engine.create output, translating local ids to row ids. Stage number follows the existing stages. The
+ * bracket's stream queue pairs are resolved to the created matches.
+ */
 export function insertBracket(args: {
 	tournamentId: number;
+	/** Index of the bracket in the progression. */
+	bracketIdx: number;
 	name: string;
 	bracket: BracketData;
 	/** League rounds are all playable from the start, so their chat rooms live longer unless the stage is real-time. */
 	isLeague: boolean;
+	isLan: boolean;
 }): Promise<{ stageId: number }> {
 	const stageInput = args.bracket.stage[0];
 	if (!stageInput) throw new Error("Bracket has no stage");
@@ -246,6 +253,16 @@ export function insertBracket(args: {
 				})),
 			)
 			.execute();
+
+		await TournamentStreamQueueRepository.resolvePairs(
+			{
+				tournamentId: args.tournamentId,
+				bracketIdx: args.bracketIdx,
+				stageId: stage.id,
+				isLan: args.isLan,
+			},
+			trx,
+		);
 
 		return { stageId: stage.id };
 	});
@@ -473,13 +490,17 @@ function matchIdsWithScheduling(data: BracketData, isLeague: boolean) {
 	);
 }
 
-/** INSERTs a generated round's matches (swiss advance). */
+/** INSERTs a generated round's matches (swiss advance), resolving the bracket's stream queue pairs to them. */
 export async function insertRoundMatches(
 	args: {
+		tournamentId: number;
+		/** Index of the bracket in the progression. */
+		bracketIdx: number;
 		stageId: number;
 		round: GeneratedRound;
 		/** The teams schedule the sets (league), so their chat rooms live longer. */
 		hasScheduling: boolean;
+		isLan: boolean;
 	},
 	trx?: Transaction<DB>,
 ): Promise<void> {
@@ -519,6 +540,17 @@ export async function insertRoundMatches(
 			})),
 		)
 		.execute();
+
+	await TournamentStreamQueueRepository.resolvePairs(
+		{
+			tournamentId: args.tournamentId,
+			bracketIdx: args.bracketIdx,
+			stageId: args.stageId,
+			roundId: args.round.roundId,
+			isLan: args.isLan,
+		},
+		trx,
+	);
 }
 
 /** DELETEs a round's matches (swiss unadvance). */

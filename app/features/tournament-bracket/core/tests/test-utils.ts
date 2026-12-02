@@ -185,6 +185,7 @@ export const runningTournamentWithMatch = ({
 							account: "test",
 							matchId: data.match[0].id,
 							bracketIdx: null,
+							roundNumber: null,
 							teamOneId: null,
 							teamTwoId: null,
 							isHeld: true,

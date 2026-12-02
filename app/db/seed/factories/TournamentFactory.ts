@@ -20,6 +20,8 @@ import {
 import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
 import { reportScore } from "~/features/tournament-match/core/reportScore.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
+import type { StreamQueuePair } from "~/features/tournament-stream-queue/core/StreamQueue";
+import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
@@ -265,6 +267,8 @@ export async function startBracket(
 
 	await BracketRepository.insertBracket({
 		tournamentId,
+		bracketIdx,
+		isLan: tournament.isLan,
 		name: bracket.name,
 		bracket: Engine.create({
 			...createInput,
@@ -355,7 +359,35 @@ export async function queueMatch({
 		tournamentId,
 		channel,
 		matchId,
+		pair: StreamQueueBoard.pairOfMatch(
+			await tournamentFromDB(tournamentId),
+			matchId,
+		),
 		isHeld,
+	});
+
+	clearTournamentDataCache(tournamentId);
+
+	return entryId;
+}
+
+/** Adds a match not created yet (a preview bracket's, the next swiss round's) by its pair to the end of a Twitch account's stream queue, like the stream page does. Returns the entry's id. */
+export async function queuePair({
+	tournamentId,
+	pair,
+	twitchAccount,
+}: {
+	tournamentId: number;
+	pair: StreamQueuePair;
+	twitchAccount: string;
+}) {
+	const channel = await addCastAccount({ tournamentId, twitchAccount });
+	const entryId = await TournamentStreamQueueRepository.insert({
+		tournamentId,
+		channel,
+		matchId: null,
+		pair,
+		isHeld: false,
 	});
 
 	clearTournamentDataCache(tournamentId);
@@ -557,9 +589,12 @@ async function generateNextSwissRound(
 		invariant(stageId, `Swiss group ${group.id} has no matches`);
 
 		await BracketRepository.insertRoundMatches({
+			tournamentId,
+			bracketIdx,
 			stageId,
 			round: round.value,
 			hasScheduling: bracket.hasScheduling,
+			isLan: tournament.isLan,
 		});
 		generated = true;
 	}

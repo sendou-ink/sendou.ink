@@ -11,6 +11,7 @@ import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import {
 	CAST_ACCOUNT,
 	createStartedTournament,
+	createUnstartedTournament,
 	OTHER_CAST_ACCOUNT,
 } from "../tests/fixtures";
 import type { streamQueueActionSchema } from "../tournament-stream-queue-schemas";
@@ -96,6 +97,20 @@ describe("Stream queue action ADD_TO_QUEUE", () => {
 		]);
 	});
 
+	test("stores the pair of a match whose teams are known", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [semifinalId],
+			params,
+		} = await createTournament();
+		await add(params, semifinalId);
+
+		const [entry] = await queueOf(tournamentId);
+		expect(entry).toMatchObject({ bracketIdx: 0, status: "PLAYABLE" });
+		expect(entry.teamOneId).not.toBeNull();
+		expect(entry.teamTwoId).not.toBeNull();
+	});
+
 	test("rejects a match already in another channel's queue", async () => {
 		const { finalId, params } = await createTournament();
 		await add(params, finalId);
@@ -125,6 +140,83 @@ describe("Stream queue action ADD_TO_QUEUE", () => {
 		await add(params, finalId, channel, otherUserId());
 
 		expect(await queueOf(tournamentId)).toHaveLength(1);
+	});
+});
+
+describe("Stream queue action ADD_PAIR_TO_QUEUE", () => {
+	beforeEach(async () => {
+		await users.create(18);
+	});
+
+	const createUnstarted = async () => {
+		const tournament = await createUnstartedTournament({
+			authorId: organizerId(),
+			teamRosters: R.chunk(users.ids(17).slice(1), 4),
+		});
+
+		return { ...tournament, params: { id: String(tournament.id) } };
+	};
+
+	const addPair = (
+		params: { id: string },
+		teamOneId: number,
+		teamTwoId: number,
+		addedChannel: { platform: "TWITCH"; account: string } = channel,
+	) =>
+		streamQueueAction(
+			{
+				_action: "ADD_PAIR_TO_QUEUE",
+				bracketIdx: 0,
+				roundNumber: 1,
+				teamOneId,
+				teamTwoId,
+				channel: addedChannel,
+			},
+			{ user: organizerId(), params },
+		);
+
+	test("queues a match of a bracket not started yet by its pair, not held until it is created", async () => {
+		const {
+			id,
+			teamIds: [first, , , fourth],
+			params,
+		} = await createUnstarted();
+
+		await addPair(params, first, fourth);
+
+		expect(await queueOf(id)).toMatchObject([
+			{
+				matchId: null,
+				bracketIdx: 0,
+				teamOneId: first,
+				teamTwoId: fourth,
+				isHeld: false,
+				status: "NOT_STARTED",
+			},
+		]);
+	});
+
+	test("rejects a pair that doesn't play each other", async () => {
+		const {
+			teamIds: [first, second],
+			params,
+		} = await createUnstarted();
+
+		const response = await addPair(params, first, second);
+
+		assertResponseErrored(response, "can't be queued");
+	});
+
+	test("rejects a pair already in another channel's queue, in either order", async () => {
+		const {
+			teamIds: [first, , , fourth],
+			params,
+		} = await createUnstarted();
+		await addPair(params, first, fourth);
+
+		const response = await addPair(params, fourth, first, otherChannel);
+
+		assertResponseErrored(response, "already in a stream queue");
 	});
 });
 

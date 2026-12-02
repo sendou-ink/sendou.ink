@@ -119,9 +119,11 @@ export const action = defineAction(
 
 				await BracketRepository.insertBracket({
 					tournamentId,
+					bracketIdx: body.bracketIdx,
 					name: bracket.name,
 					bracket: createdBracket,
 					isLeague: tournament.isLeague,
+					isLan: tournament.isLan,
 				});
 
 				// persisted as prepared so sibling brackets can reuse them
@@ -266,9 +268,12 @@ export const action = defineAction(
 				errorToastIfFalsy(stageId, "No matches found for group");
 
 				await BracketRepository.insertRoundMatches({
+					tournamentId,
+					bracketIdx: bracket.idx,
 					stageId,
 					round: round.value,
 					hasScheduling: bracket.hasScheduling,
+					isLan: tournament.isLan,
 				});
 
 				emitTournamentUpdate = true;
