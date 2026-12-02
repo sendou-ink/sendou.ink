@@ -18,7 +18,7 @@ const loadInbox = (userId: number, search = "") =>
 	actAs(userId, () =>
 		HelpdeskInbox.load({
 			request: new Request(`http://localhost/admin${search}`),
-			user: { id: userId },
+			user: { id: userId, roles: ["STAFF"] },
 		}),
 	);
 
@@ -103,7 +103,7 @@ describe("HelpdeskInbox.load", () => {
 		);
 		const resolvedLast = await HelpdeskPostFactory.create(
 			{ authorId: requesterId() },
-			{ resolved: { outcome: "DECLINED", at: hoursAgo(1) } },
+			{ resolved: { outcome: "RESOLVED", at: hoursAgo(1) } },
 		);
 		const resolvedBetween = await HelpdeskPostFactory.create(
 			{ authorId: requesterId() },

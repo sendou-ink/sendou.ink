@@ -17,19 +17,13 @@ export const SITE_HELPDESK_CATEGORIES = [
 	"MERGE_ACCOUNTS",
 	"BUG_REPORT",
 	"QUESTION",
-	"FEEDBACK",
 	"OTHER",
 ] as const;
 
 export type HelpdeskCategory = (typeof SITE_HELPDESK_CATEGORIES)[number];
 
 /** How a resolved post ended. */
-const HELPDESK_OUTCOMES = [
-	"RESOLVED",
-	"DECLINED",
-	"CANCELED",
-	"AUTO_GRANTED",
-] as const;
+const HELPDESK_OUTCOMES = ["RESOLVED", "CANCELED"] as const;
 
 export type HelpdeskOutcome = (typeof HELPDESK_OUTCOMES)[number];
 
@@ -40,13 +34,19 @@ const HELPDESK_HANDLER_ACTIONS = [
 	"ASSIGN_TO_ME",
 	"UNASSIGN",
 	"RESOLVE",
-	"DECLINE",
 	"REOPEN",
 	"ESCALATE",
 	"DEESCALATE",
 ] as const;
 
 export type HelpdeskHandlerAction = (typeof HELPDESK_HANDLER_ACTIONS)[number];
+
+/** What a handler can do for the requester in one press, resolving the post with it, see `HelpdeskOneClick.server.ts`. */
+export type HelpdeskOneClickAction =
+	| "GRANT_ARTIST"
+	| "GRANT_VIDEO_ADDER"
+	| "UPDATE_FRIEND_CODE"
+	| "LINK_PLAYER";
 
 /** Channel of the site helpdesk's inbox: it refetches on new posts, messages and status changes. Site staff only. */
 export const SITE_HELPDESK_INBOX_CHANNEL = "helpdesk-inbox";

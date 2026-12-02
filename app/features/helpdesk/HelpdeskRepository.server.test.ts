@@ -122,14 +122,14 @@ describe("HelpdeskRepository.resolve", () => {
 	test("leaves an already resolved post as it was", async () => {
 		const { id } = await HelpdeskPostFactory.create(
 			{ authorId: authorId() },
-			{ resolved: { outcome: "DECLINED", resolvedByUserId: otherUserId() } },
+			{ resolved: { outcome: "RESOLVED", resolvedByUserId: otherUserId() } },
 		);
 
 		await withUserId(authorId(), () =>
 			HelpdeskRepository.resolve({ id, outcome: "CANCELED" }),
 		);
 
-		expect((await HelpdeskRepository.findById(id))?.outcome).toBe("DECLINED");
+		expect((await HelpdeskRepository.findById(id))?.outcome).toBe("RESOLVED");
 	});
 });
 

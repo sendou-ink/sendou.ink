@@ -95,14 +95,6 @@ const questionSchema = v.object({
 	}),
 });
 
-const feedbackSchema = v.object({
-	category: stringConstant("FEEDBACK"),
-	message: textArea({
-		label: "labels.helpdeskFeedback",
-		maxLength: HELPDESK_POST.MESSAGE_MAX_LENGTH,
-	}),
-});
-
 const otherSchema = v.object({
 	category: stringConstant("OTHER"),
 	message: textArea({
@@ -119,7 +111,6 @@ export const HELPDESK_REQUEST_SCHEMAS = {
 	MERGE_ACCOUNTS: mergeAccountsSchema,
 	BUG_REPORT: bugReportSchema,
 	QUESTION: questionSchema,
-	FEEDBACK: feedbackSchema,
 	OTHER: otherSchema,
 } satisfies Record<
 	HelpdeskCategory,
@@ -135,7 +126,6 @@ export const newSitePostSchema = v.variant("category", [
 	mergeAccountsSchema,
 	bugReportSchema,
 	questionSchema,
-	feedbackSchema,
 	otherSchema,
 ]);
 
@@ -146,10 +136,10 @@ export const helpdeskPostActionSchema = v.union([
 	v.object({ _action: _action("ASSIGN_TO_ME") }),
 	v.object({ _action: _action("UNASSIGN") }),
 	v.object({ _action: _action("RESOLVE") }),
-	v.object({ _action: _action("DECLINE") }),
 	v.object({ _action: _action("REOPEN") }),
 	v.object({ _action: _action("ESCALATE") }),
 	v.object({ _action: _action("DEESCALATE") }),
+	v.object({ _action: _action("RUN_ONE_CLICK") }),
 	v.object({
 		_action: _action("ADD_FIRST_NOTE"),
 		...sendChatMessageSchema.entries,

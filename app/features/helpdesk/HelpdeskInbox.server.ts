@@ -5,6 +5,7 @@
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
+import type { Role } from "~/modules/permissions/types";
 import { isAdmin } from "~/modules/permissions/utils";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as HelpdeskPostDetail from "./HelpdeskPostDetail.server";
@@ -21,7 +22,7 @@ export async function load({
 	user,
 }: {
 	request: Request;
-	user: { id: number };
+	user: { id: number; roles: Role[] };
 }) {
 	const {
 		status,
