@@ -28,15 +28,16 @@ export function schemaOf<T extends HelpdeskCategory>(
 	return HELPDESK_REQUEST_SCHEMAS[category];
 }
 
-/** Splits a submitted request form into what is stored in a post's own columns and its category specific fields. */
+/** Splits a submitted request form into what is stored in a post's own columns, its category specific fields and its images' data URLs. */
 export function splitRequest(request: NewSitePost): {
 	category: HelpdeskCategory;
 	message: string | null;
 	fields: HelpdeskPostFields;
+	images: string[];
 } {
-	const { category, message, ...fields } = request;
+	const { category, message, images, ...fields } = request;
 
-	return { category, message, fields };
+	return { category, message, fields, images };
 }
 
 /** A post's category specific fields as facts, in the order its form shows them. Empty and unknown fields are left out. */

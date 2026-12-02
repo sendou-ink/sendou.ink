@@ -1,11 +1,20 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import sharp from "sharp";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import { HELPDESK_POST } from "../helpdesk-constants";
 import type { newSitePostSchema } from "../helpdesk-schemas";
 import { action } from "./helpdesk.new.server";
+
+vi.mock("~/features/img-upload/s3.server", () => ({
+	uploadStreamToS3: vi.fn(
+		async (_data: unknown, filename: string) =>
+			`https://storage.example.com/${filename}`,
+	),
+}));
 
 const submit = wrappedAction<typeof newSitePostSchema>({
 	action,
@@ -28,6 +37,7 @@ describe("new helpdesk post", () => {
 				role: "ARTIST",
 				workUrl: "https://x.com/me",
 				message: "I draw Splatoon fan art",
+				images: [],
 			},
 			{ user: requesterId() },
 		);
@@ -48,7 +58,7 @@ describe("new helpdesk post", () => {
 		);
 
 		const response = await submit(
-			{ category: "OTHER", message: "One more" },
+			{ category: "OTHER", message: "One more", images: [] },
 			{ user: requesterId() },
 		);
 
@@ -63,7 +73,7 @@ describe("new helpdesk post", () => {
 		);
 
 		await submit(
-			{ category: "OTHER", message: "One more" },
+			{ category: "OTHER", message: "One more", images: [] },
 			{ user: requesterId() },
 		);
 
@@ -77,7 +87,12 @@ describe("new helpdesk post", () => {
 
 	test("refuses merging the account into itself", async () => {
 		const response = await submit(
-			{ category: "MERGE_ACCOUNTS", oldUser: requesterId(), message: null },
+			{
+				category: "MERGE_ACCOUNTS",
+				oldUser: requesterId(),
+				message: null,
+				images: [],
+			},
 			{ user: requesterId() },
 		);
 
@@ -86,7 +101,12 @@ describe("new helpdesk post", () => {
 
 	test("accepts merging another account", async () => {
 		await submit(
-			{ category: "MERGE_ACCOUNTS", oldUser: otherUserId(), message: null },
+			{
+				category: "MERGE_ACCOUNTS",
+				oldUser: otherUserId(),
+				message: null,
+				images: [],
+			},
 			{ user: requesterId() },
 		);
 
@@ -94,4 +114,29 @@ describe("new helpdesk post", () => {
 		const fullPost = await HelpdeskRepository.findById(post.id);
 		expect(fullPost?.fields).toEqual({ oldUser: otherUserId() });
 	});
+
+	test("attaches the images to the post, out of the image validation queue", async () => {
+		const image = await webpDataUrl();
+
+		await submit(
+			{ category: "OTHER", message: "See these", images: [image, image] },
+			{ user: requesterId() },
+		);
+
+		const [post] = await HelpdeskRepository.findAllByAuthorId(requesterId());
+		const fullPost = await HelpdeskRepository.findById(post.id);
+		expect(fullPost?.images).toHaveLength(2);
+		expect(fullPost?.images[0].url).toMatch(/helpdesk-.+\.webp$/);
+		expect(await ImageRepository.countAllUnvalidated()).toBe(0);
+	});
 });
+
+async function webpDataUrl() {
+	const webp = await sharp({
+		create: { width: 8, height: 8, channels: 3, background: "#ff0000" },
+	})
+		.webp()
+		.toBuffer();
+
+	return `data:image/webp;base64,${webp.toString("base64")}`;
+}

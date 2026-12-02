@@ -89,5 +89,27 @@ export async function up(db: Kysely<any>): Promise<void> {
 			.column("tournamentTeamId")
 			.where(sql.ref("tournamentTeamId"), "is not", null)
 			.execute();
+
+		await trx.schema
+			.createTable("HelpdeskPostImage")
+			.addColumn("postId", "integer", (col) =>
+				col.notNull().references("HelpdeskPost.id").onDelete("cascade"),
+			)
+			.addColumn("imgId", "integer", (col) =>
+				col
+					.notNull()
+					.references("UnvalidatedUserSubmittedImage.id")
+					.onDelete("cascade"),
+			)
+			.addPrimaryKeyConstraint("helpdesk_post_image_pk", ["postId", "imgId"])
+			.modifyEnd(sql`strict`)
+			.execute();
+
+		await trx.schema
+			.createIndex("helpdesk_post_image_img_id")
+			.on("HelpdeskPostImage")
+			.column("imgId")
+			.unique()
+			.execute();
 	});
 }

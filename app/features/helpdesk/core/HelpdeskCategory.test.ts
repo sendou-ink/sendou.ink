@@ -1,10 +1,11 @@
 import * as v from "valibot";
 import { describe, expect, test } from "vitest";
 import { getFormFieldMetadata } from "~/form/fields";
-import type {
-	HelpdeskCategory as HelpdeskCategoryType,
-	HelpdeskOneClickAction,
-	HelpdeskPostFields,
+import {
+	HELPDESK_POST,
+	type HelpdeskCategory as HelpdeskCategoryType,
+	type HelpdeskOneClickAction,
+	type HelpdeskPostFields,
 } from "../helpdesk-constants";
 import {
 	HELPDESK_REQUEST_SCHEMAS,
@@ -18,6 +19,7 @@ describe("newSitePostSchema", () => {
 			category: "LINK_X_RANK",
 			playerId: "123",
 			message: null,
+			images: [],
 		});
 
 		expect(result.success).toBe(true);
@@ -35,6 +37,35 @@ describe("newSitePostSchema", () => {
 		});
 
 		expect(result.success).toBe(false);
+	});
+
+	const webp = "data:image/webp;base64,AAAA";
+
+	test.each([
+		{
+			why: "a webp and a jpeg",
+			images: [webp, "data:image/jpeg;base64,AAAA"],
+			success: true,
+		},
+		{ why: "a png", images: ["data:image/png;base64,AAAA"], success: false },
+		{
+			why: "something else than a data URL",
+			images: ["https://x.com/a.webp"],
+			success: false,
+		},
+		{
+			why: "too many images",
+			images: Array(HELPDESK_POST.IMAGES_MAX_COUNT + 1).fill(webp),
+			success: false,
+		},
+	])("images: $why → valid $success", ({ images, success }) => {
+		const result = v.safeParse(newSitePostSchema, {
+			category: "OTHER",
+			message: "Look",
+			images,
+		});
+
+		expect(result.success).toBe(success);
 	});
 
 	test("requires a message where the category has nothing else to go on", () => {
@@ -85,18 +116,20 @@ describe("X Rank player id field", () => {
 });
 
 describe("HelpdeskCategory.splitRequest", () => {
-	test("keeps the category and message apart from the category's fields", () => {
+	test("keeps the category, message and images apart from the category's fields", () => {
 		expect(
 			HelpdeskCategory.splitRequest({
 				category: "REQUEST_ROLE",
 				role: "ARTIST",
 				workUrl: null,
 				message: "I draw",
+				images: ["data:image/webp;base64,AAAA"],
 			}),
 		).toEqual({
 			category: "REQUEST_ROLE",
 			message: "I draw",
 			fields: { role: "ARTIST", workUrl: null },
+			images: ["data:image/webp;base64,AAAA"],
 		});
 	});
 });

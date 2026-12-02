@@ -28,6 +28,7 @@ import { helpdeskPostPage } from "../helpdesk-urls";
 import { HelpdeskCategoryIcon } from "./HelpdeskCategoryIcon";
 import { HelpdeskConversation } from "./HelpdeskConversation";
 import styles from "./HelpdeskPostDetail.module.css";
+import { HelpdeskPostImages } from "./HelpdeskPostImages";
 import { HelpdeskPostStatusBadge } from "./HelpdeskPostStatusBadge";
 
 const HANDLER_ACTION_BUTTONS: Record<
@@ -98,6 +99,11 @@ export function HelpdeskPostDetail({
 					{post.message ? (
 						<Fact label={t("helpdesk:post.message")}>
 							<span className={styles.message}>{post.message}</span>
+						</Fact>
+					) : null}
+					{post.images.length > 0 ? (
+						<Fact label={t("helpdesk:post.images")}>
+							<HelpdeskPostImages images={post.images} />
 						</Fact>
 					) : null}
 					<Fact label={t("helpdesk:post.opened")}>

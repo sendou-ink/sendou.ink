@@ -118,9 +118,9 @@ describe("one-click actions", () => {
 			code: String(SPLATOON_3_XP_BADGE_VALUES[i]),
 		}));
 		await XRankPlacementFactory.create({ playerUserId: otherUserId() });
-		const [placement] =
-			(await XRankPlacementRepository.findPlacementsByUserId(otherUserId())) ??
-			[];
+		const [placement] = await XRankPlacementRepository.findPlacementsByUserId(
+			otherUserId(),
+		);
 		const post = await HelpdeskPostFactory.create({
 			authorId: requesterId(),
 			category: "LINK_X_RANK",
@@ -134,7 +134,7 @@ describe("one-click actions", () => {
 		).toHaveLength(1);
 		expect(
 			await XRankPlacementRepository.findPlacementsByUserId(otherUserId()),
-		).toBeNull();
+		).toHaveLength(0);
 	});
 
 	test("is refused for an X Rank player that doesn't exist", async () => {
