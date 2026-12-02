@@ -6,8 +6,9 @@ import {
 	UserCheck,
 	UserMinus,
 	X,
+	Zap,
 } from "lucide-react";
-import type * as React from "react";
+import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
@@ -18,7 +19,10 @@ import { useUser } from "~/features/auth/core/user";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import type { HelpdeskPostFact } from "../core/HelpdeskCategory";
 import type { HelpdeskPostDetailData } from "../HelpdeskPostDetail.server";
-import type { HelpdeskHandlerAction } from "../helpdesk-constants";
+import type {
+	HelpdeskHandlerAction,
+	HelpdeskOneClickAction,
+} from "../helpdesk-constants";
 import { helpdeskPostActionSchema } from "../helpdesk-schemas";
 import { helpdeskPostPage } from "../helpdesk-urls";
 import { HelpdeskCategoryIcon } from "./HelpdeskCategoryIcon";
@@ -30,10 +34,9 @@ const HANDLER_ACTION_BUTTONS: Record<
 	HelpdeskHandlerAction,
 	{ icon: React.ReactElement; variant: SendouButtonProps["variant"] }
 > = {
-	ASSIGN_TO_ME: { icon: <UserCheck />, variant: "primary" },
+	ASSIGN_TO_ME: { icon: <UserCheck />, variant: "outlined" },
 	UNASSIGN: { icon: <UserMinus />, variant: "minimal" },
 	RESOLVE: { icon: <Check />, variant: "outlined-success" },
-	DECLINE: { icon: <X />, variant: "outlined-destructive" },
 	REOPEN: { icon: <RotateCcw />, variant: "outlined" },
 	ESCALATE: { icon: <ArrowUpFromLine />, variant: "minimal" },
 	DEESCALATE: { icon: <ArrowDownToLine />, variant: "minimal" },
@@ -150,68 +153,97 @@ function HandlerBar({ detail }: { detail: HelpdeskPostDetailData }) {
 	const user = useUser();
 	const { post } = detail;
 
-	const isAssignmentAction = (action: HelpdeskHandlerAction) =>
-		action === "ASSIGN_TO_ME" || action === "UNASSIGN";
-	const assignmentActions = detail.handlerActions.filter(isAssignmentAction);
-	const otherActions = detail.handlerActions.filter(
-		(action) => !isAssignmentAction(action),
-	);
-
 	return (
 		<div className={styles.handlerBar} data-testid="helpdesk-handler-bar">
-			<div className={styles.assignment}>
-				<span className={styles.assignee} data-testid="helpdesk-assignee">
-					{post.assignedUser ? (
-						<>
-							{t("helpdesk:handler.assignedTo")}
-							<Avatar user={post.assignedUser} size="xxxs" />
-							<strong>
-								{post.assignedUser.id === user?.id
-									? t("helpdesk:handler.you")
-									: post.assignedUser.username}
-							</strong>
-						</>
+			<span className={styles.assignee} data-testid="helpdesk-assignee">
+				{post.assignedUser ? (
+					<>
+						{t("helpdesk:handler.assignedTo")}
+						<Avatar user={post.assignedUser} size="xxxs" />
+						<strong>
+							{post.assignedUser.id === user?.id
+								? t("helpdesk:handler.you")
+								: post.assignedUser.username}
+						</strong>
+					</>
+				) : (
+					t("helpdesk:handler.unassigned")
+				)}
+			</span>
+			<div className={styles.buttons}>
+				{detail.handlerActions.map((action) =>
+					action === "RESOLVE" && detail.oneClickAction ? (
+						<React.Fragment key={action}>
+							<OneClickButton postId={post.id} action={detail.oneClickAction} />
+							<HandlerActionButton postId={post.id} action={action} isDecline />
+						</React.Fragment>
 					) : (
-						t("helpdesk:handler.unassigned")
-					)}
-				</span>
-				<HandlerActionButtons postId={post.id} actions={assignmentActions} />
+						<HandlerActionButton
+							key={action}
+							postId={post.id}
+							action={action}
+						/>
+					),
+				)}
 			</div>
-			{otherActions.length > 0 ? (
-				<HandlerActionButtons postId={post.id} actions={otherActions} />
-			) : null}
 		</div>
 	);
 }
 
-function HandlerActionButtons({
+function HandlerActionButton({
 	postId,
-	actions,
+	action,
+	isDecline = false,
 }: {
 	postId: number;
-	actions: HelpdeskHandlerAction[];
+	action: HelpdeskHandlerAction;
+	/** Shown as declining: resolving next to a one-click action is what turns the request down. */
+	isDecline?: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 
-	if (actions.length === 0) return null;
+	return (
+		<ActionButton
+			schema={helpdeskPostActionSchema}
+			action={action}
+			formAction={helpdeskPostPage(postId)}
+			size="small"
+			icon={isDecline ? <X /> : HANDLER_ACTION_BUTTONS[action].icon}
+			variant={
+				isDecline
+					? "outlined-destructive"
+					: HANDLER_ACTION_BUTTONS[action].variant
+			}
+			testId={`helpdesk-${action.toLowerCase().replaceAll("_", "-")}-button`}
+		>
+			{isDecline
+				? t("helpdesk:handler.declineAndResolve")
+				: t(`helpdesk:handler.actions.${action}`)}
+		</ActionButton>
+	);
+}
+
+function OneClickButton({
+	postId,
+	action,
+}: {
+	postId: number;
+	action: HelpdeskOneClickAction;
+}) {
+	const { t } = useTranslation(["helpdesk"]);
 
 	return (
-		<div className={styles.buttons}>
-			{actions.map((action) => (
-				<ActionButton
-					key={action}
-					schema={helpdeskPostActionSchema}
-					action={action}
-					formAction={helpdeskPostPage(postId)}
-					size="small"
-					icon={HANDLER_ACTION_BUTTONS[action].icon}
-					variant={HANDLER_ACTION_BUTTONS[action].variant}
-					testId={`helpdesk-${action.toLowerCase().replaceAll("_", "-")}-button`}
-				>
-					{t(`helpdesk:handler.actions.${action}`)}
-				</ActionButton>
-			))}
-		</div>
+		<ActionButton
+			schema={helpdeskPostActionSchema}
+			action="RUN_ONE_CLICK"
+			formAction={helpdeskPostPage(postId)}
+			size="small"
+			variant="outlined-success"
+			icon={<Zap />}
+			testId="helpdesk-one-click-button"
+		>
+			{t(`helpdesk:oneClick.action.${action}`)}
+		</ActionButton>
 	);
 }
 

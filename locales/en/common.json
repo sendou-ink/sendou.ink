@@ -472,7 +472,6 @@
 	"chat.systemMsg.helpdeskAssigned": "{{name}} is now handling the request",
 	"chat.systemMsg.helpdeskUnassigned": "{{name}} stopped handling the request",
 	"chat.systemMsg.helpdeskResolved": "{{name}} marked the request resolved",
-	"chat.systemMsg.helpdeskDeclined": "{{name}} declined the request",
 	"chat.systemMsg.helpdeskCanceled": "{{name}} canceled the request",
 	"chat.systemMsg.helpdeskReopened": "{{name}} reopened the request",
 	"chat.newMessages": "New messages",

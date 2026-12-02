@@ -86,7 +86,6 @@ export function HelpdeskConversation({
 
 	return (
 		<section className={styles.conversation}>
-			<h2 className={styles.title}>{t("helpdesk:thread.title")}</h2>
 			{canHandle ? (
 				<SendouTabs
 					padded={false}

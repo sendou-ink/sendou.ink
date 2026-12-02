@@ -3,9 +3,11 @@
  * handler, what they can do to it. Both the post's own page and the inbox's detail beside the list show it.
  */
 import type { RouteChatRoomInput } from "~/features/chat/chat-types";
+import type { Role } from "~/modules/permissions/types";
 import { hasPermission, isAdmin } from "~/modules/permissions/utils";
 import * as HelpdeskCategory from "./core/HelpdeskCategory";
 import * as HelpdeskPost from "./core/HelpdeskPost";
+import * as HelpdeskOneClick from "./HelpdeskOneClick.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
 
 export type HelpdeskPostDetailData = NonNullable<
@@ -16,7 +18,10 @@ export type HelpdeskPostDetailData = NonNullable<
  * The post for the user, with the chat rooms the page embeds (pass them to `RouteChatRooms.resolve`).
  * `null` when there is no such post or the user may not view it.
  */
-export async function load(postId: number, user: { id: number } | undefined) {
+export async function load(
+	postId: number,
+	user: { id: number; roles: Role[] } | undefined,
+) {
 	const post = await HelpdeskRepository.findById(postId);
 	if (!post || !hasPermission(post, "VIEW", user)) return null;
 
@@ -52,6 +57,8 @@ export async function load(postId: number, user: { id: number } | undefined) {
 			),
 			threadRoomId: chatRoomId,
 			notesRoomId: canHandle ? internalChatRoomId : null,
+			oneClickAction:
+				canHandle && user ? HelpdeskOneClick.actionFor(post, user) : null,
 			handlerActions:
 				canHandle && user
 					? HelpdeskPost.handlerActionsOf(post, {

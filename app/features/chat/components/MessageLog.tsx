@@ -135,9 +135,6 @@ export function MessageLog({
 			case "HELPDESK_RESOLVED": {
 				return t("common:chat.systemMsg.helpdeskResolved", { name });
 			}
-			case "HELPDESK_DECLINED": {
-				return t("common:chat.systemMsg.helpdeskDeclined", { name });
-			}
 			case "HELPDESK_CANCELED": {
 				return t("common:chat.systemMsg.helpdeskCanceled", { name });
 			}

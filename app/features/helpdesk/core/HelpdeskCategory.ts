@@ -6,6 +6,7 @@
 import { getFormFieldMetadata } from "~/form/fields";
 import type {
 	HelpdeskCategory,
+	HelpdeskOneClickAction,
 	HelpdeskPostFields,
 } from "../helpdesk-constants";
 import {
@@ -88,4 +89,28 @@ export function userIdsOf(
 	return factsOf(category, fields).flatMap((fact) =>
 		fact.type === "USER" ? [fact.userId] : [],
 	);
+}
+
+/** What a handler can do for the requester of a post in one press, `null` when its category has no such action. */
+export function oneClickActionOf(
+	category: HelpdeskCategory,
+	fields: HelpdeskPostFields,
+): HelpdeskOneClickAction | null {
+	switch (category) {
+		case "REQUEST_ROLE": {
+			if (fields.role === "ARTIST") return "GRANT_ARTIST";
+			if (fields.role === "VIDEO_ADDER") return "GRANT_VIDEO_ADDER";
+			return null;
+		}
+		case "CHANGE_FRIEND_CODE":
+			return "UPDATE_FRIEND_CODE";
+		case "LINK_X_RANK":
+			return "LINK_PLAYER";
+		// merging deletes an account, so it is done on the admin page's tools
+		case "MERGE_ACCOUNTS":
+		case "BUG_REPORT":
+		case "QUESTION":
+		case "OTHER":
+			return null;
+	}
 }
