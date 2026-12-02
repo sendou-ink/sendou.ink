@@ -59,6 +59,9 @@ export function MapPlanner() {
 	);
 	const [isHotkeySheetOpen, setIsHotkeySheetOpen] = React.useState(false);
 	const [areCalloutsShown, setAreCalloutsShown] = React.useState(false);
+	const [rainmakerCountTeam, setRainmakerCountTeam] =
+		React.useState<PlanDocument.TeamIndex | null>(null);
+	const [areClamSpawnsShown, setAreClamSpawnsShown] = React.useState(false);
 	const fullScreen = useFullScreen();
 	const [pickerSlot, setPickerSlot] =
 		React.useState<PlanDocument.SlotIndex | null>(null);
@@ -198,6 +201,14 @@ export function MapPlanner() {
 		canvasRef.current?.setCalloutsShown(areCalloutsShown);
 	}, [areCalloutsShown]);
 
+	React.useEffect(() => {
+		canvasRef.current?.setRainmakerCountTeam(rainmakerCountTeam);
+	}, [rainmakerCountTeam]);
+
+	React.useEffect(() => {
+		canvasRef.current?.setClamSpawnsShown(areClamSpawnsShown);
+	}, [areClamSpawnsShown]);
+
 	React.useEffect(
 		() =>
 			Hotkeys.listen({
@@ -281,6 +292,10 @@ export function MapPlanner() {
 					fullScreen={fullScreen}
 					areCalloutsShown={areCalloutsShown}
 					onCalloutsShownChange={setAreCalloutsShown}
+					rainmakerCountTeam={rainmakerCountTeam}
+					onRainmakerCountTeamChange={setRainmakerCountTeam}
+					areClamSpawnsShown={areClamSpawnsShown}
+					onClamSpawnsShownChange={setAreClamSpawnsShown}
 					onShowHotkeys={() => setIsHotkeySheetOpen(true)}
 					fileActions={fileActions}
 					className={styles.actionBar}

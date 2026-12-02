@@ -131,6 +131,31 @@ describe("PlanCommands.switchMode", () => {
 	test("changes nothing for the same mode", () => {
 		expect(PlanCommands.switchMode(typicalPlan(), "SZ")).toEqual([]);
 	});
+
+	test.each([
+		{
+			why: "keeps a layout the stage has in the new mode too",
+			stageId: 7,
+			variant: "lowTide",
+			expected: "lowTide",
+		},
+		{
+			why: "goes back to the standard layout when the new mode hasn't the plan's",
+			stageId: 20,
+			variant: "centreLeft",
+			expected: undefined,
+		},
+	] as const)("$why", ({ stageId, variant, expected }) => {
+		const editor = PlanEditor.create({
+			...PlanDocument.empty({ stageId, mode: "SZ" }),
+			variant,
+		});
+
+		editor.apply(PlanCommands.switchMode(editor.getDocument(), "TC"));
+
+		expect(editor.getDocument().variant).toBe(expected);
+		expect(editor.getDocument().objective.mode).toBe("TC");
+	});
 });
 
 describe("PlanCommands.setWeapon", () => {
@@ -767,6 +792,398 @@ describe("PlanCommands.cycleZone", () => {
 		editor.undo();
 
 		expect(editor.getDocument().objective).toEqual({ mode: "SZ", zones: {} });
+	});
+});
+
+describe("PlanCommands.takeInkedZones", () => {
+	/** Two zones of 16 ink cells each: cells 2–5 and cells 10–13 of rows 2–5. */
+	const AREAS: PlanDocument.Point[][] = [
+		[
+			[40, 40],
+			[120, 40],
+			[120, 120],
+			[40, 120],
+		],
+		[
+			[200, 40],
+			[280, 40],
+			[280, 120],
+			[200, 120],
+		],
+	];
+	/** A plan with the ink of a value over the rows 2–5 of the columns. */
+	const inkedPlan = (
+		columns: number[],
+		value: PlanDocument.InkCell,
+		zones: Record<string, PlanDocument.TeamIndex> = {},
+	) => {
+		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		plan.objective = { mode: "SZ", zones };
+		for (const column of columns) {
+			for (let row = 2; row <= 5; row++) {
+				plan.ink[row * PlanDocument.INK_GRID.columns + column] = value;
+			}
+		}
+		return plan;
+	};
+	const zonesAfter = (
+		plan: PlanDocument.PlanDocument,
+		team: PlanDocument.TeamIndex,
+		inkBefore: PlanDocument.InkCell[] = PlanDocument.empty({
+			stageId: 0,
+			mode: "SZ",
+		}).ink,
+	) => {
+		const editor = PlanEditor.create(plan);
+		editor.apply(
+			PlanCommands.takeInkedZones(plan, { areas: AREAS, team, inkBefore }),
+		);
+		const { objective } = editor.getDocument();
+		return objective.mode === "SZ" ? objective.zones : null;
+	};
+
+	test.each([
+		{ why: "half of a zone", columns: [2, 3], zones: { "0": 0 } },
+		{ why: "less than half of it", columns: [2], zones: {} },
+		{
+			why: "both zones",
+			columns: [2, 3, 4, 11, 12, 13],
+			zones: { "0": 0, "1": 0 },
+		},
+	])(
+		"a team's ink over $why takes what it covers at least half of",
+		({ columns, zones }) => {
+			expect(zonesAfter(inkedPlan(columns, 1), 0)).toEqual(zones);
+		},
+	);
+
+	test("takes a zone from the other team, leaving the other zones as they are", () => {
+		const plan = inkedPlan([2, 3, 4], 2, { "0": 0, "1": 0 });
+
+		expect(zonesAfter(plan, 1)).toEqual({ "0": 1, "1": 0 });
+	});
+
+	test("leaves a zone the stroke under way added no ink to, however much is on it", () => {
+		const plan = inkedPlan([2, 3, 4], 1);
+
+		expect(zonesAfter(plan, 0, plan.ink)).toEqual({});
+	});
+
+	test("goes by the ink of the team alone", () => {
+		expect(zonesAfter(inkedPlan([2, 3, 4], 2), 0)).toEqual({});
+	});
+
+	test("does nothing outside Splat Zones or when the team has the zones already", () => {
+		const taken = inkedPlan([2, 3, 4], 1, { "0": 0 });
+		const elsewhere = PlanDocument.empty({ stageId: 0, mode: "RM" });
+
+		expect(
+			PlanCommands.takeInkedZones(taken, {
+				areas: AREAS,
+				team: 0,
+				inkBefore: PlanDocument.empty({ stageId: 0, mode: "SZ" }).ink,
+			}),
+		).toEqual([]);
+		expect(
+			PlanCommands.takeInkedZones(elsewhere, {
+				areas: AREAS,
+				team: 0,
+				inkBefore: elsewhere.ink,
+			}),
+		).toEqual([]);
+	});
+});
+
+describe("PlanCommands.toggleCheckpoint", () => {
+	test.each(["TC", "RM"] as const)(
+		"clears a %s checkpoint and takes that back on the next go",
+		(mode) => {
+			const editor = PlanEditor.create(
+				PlanDocument.empty({ stageId: 3, mode }),
+			);
+			const cleared = () => {
+				const { objective } = editor.getDocument();
+				return objective.mode === mode ? objective.clearedCheckpoints : null;
+			};
+
+			editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "0-1"));
+			editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "1-0"));
+			expect(cleared()).toEqual(["0-1", "1-0"]);
+
+			editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "0-1"));
+			expect(cleared()).toEqual(["1-0"]);
+		},
+	);
+
+	test("a team's Rainmaker checkpoints go together: another of a cleared team's takes the clearing back", () => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 3, mode: "RM" }),
+		);
+		const cleared = () => {
+			const { objective } = editor.getDocument();
+			return objective.mode === "RM" ? objective.clearedCheckpoints : null;
+		};
+		editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "0-0"));
+		editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "1-1"));
+
+		editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "0-1"));
+
+		expect(cleared()).toEqual(["1-1"]);
+	});
+
+	test("Tower Control checkpoints are cleared one by one", () => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 3, mode: "TC" }),
+		);
+		editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "0-0"));
+
+		editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "0-1"));
+
+		expect(editor.getDocument().objective).toMatchObject({
+			clearedCheckpoints: ["0-0", "0-1"],
+		});
+	});
+
+	test("leaves the rest of the objective as it is", () => {
+		const plan = PlanDocument.empty({ stageId: 3, mode: "TC" });
+		plan.objective = { mode: "TC", clearedCheckpoints: [], tower: 0.7 };
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "0-0"));
+
+		expect(editor.getDocument().objective).toEqual({
+			mode: "TC",
+			clearedCheckpoints: ["0-0"],
+			tower: 0.7,
+		});
+	});
+
+	test.each(["TW", "SZ", "CB"] as const)("does nothing in %s", (mode) => {
+		expect(
+			PlanCommands.toggleCheckpoint(
+				PlanDocument.empty({ stageId: 3, mode }),
+				"0-0",
+			),
+		).toEqual([]);
+	});
+});
+
+describe("PlanCommands.moveTower", () => {
+	const towerOf = (document: PlanDocument.PlanDocument) =>
+		document.objective.mode === "TC" ? document.objective.tower : undefined;
+
+	test("puts the tower at a place on its track, and back where it starts", () => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 3, mode: "TC" }),
+		);
+
+		editor.apply(PlanCommands.moveTower(editor.getDocument(), 0.25));
+		expect(towerOf(editor.getDocument())).toBe(0.25);
+
+		editor.apply(PlanCommands.moveTower(editor.getDocument(), null));
+		expect(towerOf(editor.getDocument())).toBeNull();
+	});
+
+	test.each([
+		{ why: "before the track's start", place: -0.2, tower: 0 },
+		{ why: "past its end", place: 1.3, tower: 1 },
+	])("keeps a place $why on the track", ({ place, tower }) => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 3, mode: "TC" }),
+		);
+
+		editor.apply(PlanCommands.moveTower(editor.getDocument(), place));
+
+		expect(towerOf(editor.getDocument())).toBe(tower);
+	});
+
+	test("clears the checkpoints the tower got past, the ones cleared before staying so", () => {
+		const plan = PlanDocument.empty({ stageId: 3, mode: "TC" });
+		plan.objective = { mode: "TC", clearedCheckpoints: ["1-0"], tower: null };
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(
+			PlanCommands.moveTower(editor.getDocument(), 0.8, ["0-0", "1-0", "0-1"]),
+		);
+
+		expect(editor.getDocument().objective).toEqual({
+			mode: "TC",
+			clearedCheckpoints: ["1-0", "0-0", "0-1"],
+			tower: 0.8,
+		});
+		editor.undo();
+		expect(editor.getDocument().objective).toEqual(plan.objective);
+	});
+
+	test("does nothing when the tower is there already or outside Tower Control", () => {
+		const plan = PlanDocument.empty({ stageId: 3, mode: "TC" });
+
+		expect(PlanCommands.moveTower(plan, null)).toEqual([]);
+		expect(
+			PlanCommands.moveTower(
+				PlanDocument.empty({ stageId: 3, mode: "RM" }),
+				0.5,
+			),
+		).toEqual([]);
+	});
+});
+
+describe("PlanCommands.moveRainmaker", () => {
+	const rainmakerOf = (document: PlanDocument.PlanDocument) =>
+		document.objective.mode === "RM" ? document.objective.rainmaker : undefined;
+
+	test("drops the Rainmaker at a point, and puts it back where it starts", () => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 3, mode: "RM" }),
+		);
+
+		editor.apply(PlanCommands.moveRainmaker(editor.getDocument(), [900, 500]));
+		expect(rainmakerOf(editor.getDocument())).toEqual({ position: [900, 500] });
+
+		editor.apply(PlanCommands.moveRainmaker(editor.getDocument(), null));
+		expect(rainmakerOf(editor.getDocument())).toBeNull();
+	});
+
+	test("keeps a point off the map on it", () => {
+		const plan = PlanDocument.empty({ stageId: 3, mode: "RM" });
+		const bounds = PlanMap.boundsOfPlan(plan);
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(
+			PlanCommands.moveRainmaker(editor.getDocument(), [-50, bounds.y + 10.4]),
+		);
+
+		expect(rainmakerOf(editor.getDocument())).toEqual({
+			position: [bounds.x, bounds.y + 10],
+		});
+	});
+
+	test("takes the Rainmaker from the player carrying it", () => {
+		const plan = PlanDocument.empty({ stageId: 3, mode: "RM" });
+		plan.objective = {
+			mode: "RM",
+			clearedCheckpoints: ["0-0"],
+			rainmaker: { carrier: 2 },
+		};
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.moveRainmaker(editor.getDocument(), [900, 500]));
+
+		expect(editor.getDocument().objective).toEqual({
+			mode: "RM",
+			clearedCheckpoints: ["0-0"],
+			rainmaker: { position: [900, 500] },
+		});
+	});
+
+	test("does nothing when the Rainmaker is there already or outside Rainmaker", () => {
+		const plan = PlanDocument.empty({ stageId: 3, mode: "RM" });
+		plan.objective = {
+			mode: "RM",
+			clearedCheckpoints: [],
+			rainmaker: { position: [900, 500] },
+		};
+
+		expect(PlanCommands.moveRainmaker(plan, [900, 500])).toEqual([]);
+		expect(
+			PlanCommands.moveRainmaker(
+				PlanDocument.empty({ stageId: 3, mode: "TC" }),
+				[900, 500],
+			),
+		).toEqual([]);
+	});
+});
+
+describe("PlanCommands.toggleBasket", () => {
+	const openBasketOf = (document: PlanDocument.PlanDocument) =>
+		document.objective.mode === "CB"
+			? document.objective.openBasket
+			: undefined;
+
+	test("opens a team's basket, the other team's shutting it, and shuts it again", () => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 3, mode: "CB" }),
+		);
+		const baskets: unknown[] = [];
+		for (const team of [0, 1, 1] as const) {
+			editor.apply(PlanCommands.toggleBasket(editor.getDocument(), team));
+			baskets.push(openBasketOf(editor.getDocument()));
+		}
+
+		expect(baskets).toEqual([0, 1, null]);
+	});
+
+	test("does nothing outside Clam Blitz", () => {
+		expect(
+			PlanCommands.toggleBasket(
+				PlanDocument.empty({ stageId: 3, mode: "RM" }),
+				0,
+			),
+		).toEqual([]);
+	});
+});
+
+describe("PlanCommands.switchPhase", () => {
+	test("goes through the stage's layouts and back to the standard one", () => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 7, mode: "SZ" }),
+		);
+		const variants: Array<PlanDocument.MapVariant | undefined> = [];
+		for (let skip = 0; skip < 2; skip++) {
+			editor.apply(PlanCommands.switchPhase(editor.getDocument()));
+			variants.push(editor.getDocument().variant);
+		}
+
+		expect(variants).toEqual(["lowTide", undefined]);
+	});
+
+	test.each([
+		{ mode: "SZ", expected: ["centreLeft", "centreRight", undefined] },
+		{ mode: "TC", expected: [undefined, undefined, undefined] },
+	] as const)(
+		"goes through the layouts a stage has in $mode only",
+		({ mode, expected }) => {
+			const editor = PlanEditor.create(
+				PlanDocument.empty({ stageId: 20, mode }),
+			);
+			const variants: Array<PlanDocument.MapVariant | undefined> = [];
+			for (let skip = 0; skip < 3; skip++) {
+				editor.apply(PlanCommands.switchPhase(editor.getDocument()));
+				variants.push(editor.getDocument().variant);
+			}
+
+			expect(variants).toEqual(expected);
+		},
+	);
+
+	test("goes through both later layouts of a stage with two", () => {
+		const editor = PlanEditor.create(
+			PlanDocument.empty({ stageId: 6, mode: "RM" }),
+		);
+		const variants: Array<PlanDocument.MapVariant | undefined> = [];
+		for (let skip = 0; skip < 3; skip++) {
+			editor.apply(PlanCommands.switchPhase(editor.getDocument()));
+			variants.push(editor.getDocument().variant);
+		}
+
+		expect(variants).toEqual(["midTurn", "turned", undefined]);
+	});
+
+	test("keeps everything on the board", () => {
+		const plan = PlanDocument.empty({ stageId: 11, mode: "TC" });
+		plan.objective = { mode: "TC", clearedCheckpoints: ["0-0"], tower: 0.6 };
+		plan.ink = plan.ink.map(() => 1);
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.switchPhase(editor.getDocument()));
+
+		expect(editor.getDocument()).toEqual({ ...plan, variant: "bridgesMoved" });
+	});
+
+	test("does nothing for a stage that doesn't change", () => {
+		expect(
+			PlanCommands.switchPhase(PlanDocument.empty({ stageId: 0, mode: "TW" })),
+		).toEqual([]);
 	});
 });
 

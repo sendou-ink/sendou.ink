@@ -15,6 +15,7 @@ import {
 	type PlanDocument,
 	type Point,
 	type SlotIndex,
+	type TeamIndex,
 	teamOfSlot,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
@@ -23,19 +24,28 @@ import * as PlanHotkeys from "../core/PlanHotkeys";
 import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import type { PlanTools, Tool } from "../core/PlanTools";
-import { plannerCutoutUrl } from "../plans-urls";
+import {
+	plannerCutoutUrl,
+	plannerInkMaskUrl,
+	plannerZoneHatchingUrl,
+} from "../plans-urls";
 import * as BoardView from "./BoardView";
 import * as CalloutLayer from "./CalloutLayer";
+import * as ClamLayer from "./ClamLayer";
 import * as DrawingLayer from "./DrawingLayer";
 import * as DrawingTools from "./DrawingTools";
 import * as Hotkeys from "./Hotkeys";
 import * as InkLayer from "./InkLayer";
 import * as LongPress from "./LongPress";
 import * as MarkerLayer from "./MarkerLayer";
+import * as MarkLayer from "./MarkLayer";
 import * as RadiusLayer from "./RadiusLayer";
+import * as RainmakerCountLayer from "./RainmakerCountLayer";
+import * as RainmakerLayer from "./RainmakerLayer";
 import * as TextEditor from "./TextEditor";
 import * as TokenGhost from "./TokenGhost";
 import * as TokenLayer from "./TokenLayer";
+import * as TowerLayer from "./TowerLayer";
 import * as ZoneLayer from "./ZoneLayer";
 
 const WHEEL_ZOOM_SPEED = 0.002;
@@ -87,6 +97,12 @@ export interface PlanCanvas {
 	setMapShown: (shown: boolean) => void;
 	/** Shows or hides the stage's callouts, which start hidden. */
 	setCalloutsShown: (shown: boolean) => void;
+	/** Shows the Rainmaker count a team's carrier would have all over the map, `null` hiding it as it starts. */
+	setRainmakerCountTeam: (team: TeamIndex | null) => void;
+	/** Shows or hides where clams appear on a Clam Blitz map, which starts hidden. */
+	setClamSpawnsShown: (shown: boolean) => void;
+	/** Settles once the plan's map is on the board with its marks, or failed to load. */
+	whenMapLoaded: () => Promise<void>;
 	/**
 	 * The whole map with everything on it as a PNG of the map's box in the render at its pixels,
 	 * whatever the zoom, transparent outside the cutout. A label being typed is saved first, the
@@ -127,7 +143,7 @@ export function create({
 	const inkLayer = new Konva.Layer({ listening: false });
 	/** Over the ink, so the objective's state always shows. */
 	// XXX: what the objective step adds here (checkpoints, baskets, tower, rainmaker) changes with the tab switch like the zones do: fading by `view.leaving()`, the tower and a dropped rainmaker gliding like tokens (`BoardView`'s in-between board)
-	const objectiveLayer = new Konva.Layer({ listening: false });
+	const objectiveLayer = new Konva.Layer();
 	const drawingLayer = new Konva.Layer();
 	/** Radii, markers and tokens, in this order. Only markers and tokens listen. */
 	const pieceLayer = new Konva.Layer();
@@ -150,6 +166,26 @@ export function create({
 	});
 	const callouts = CalloutLayer.create({ parent: calloutLayer, editor });
 	const zones = ZoneLayer.create({ parent: objectiveLayer, view });
+	const rainmakerCount = RainmakerCountLayer.create({
+		parent: objectiveLayer,
+		view,
+		onCountsLoaded: () => rainmaker.refresh(),
+	});
+	const clams = ClamLayer.create({ parent: objectiveLayer, view });
+	const marks = MarkLayer.create({ parent: objectiveLayer, view });
+	const tower = TowerLayer.create({
+		parent: objectiveLayer,
+		editor,
+		view,
+		canGrab: () => canGrabPieces(),
+	});
+	const rainmaker = RainmakerLayer.create({
+		parent: objectiveLayer,
+		editor,
+		view,
+		canGrab: () => canGrabPieces(),
+		countsAt: rainmakerCount.countsAt,
+	});
 	const ink = InkLayer.create({
 		parent: inkLayer,
 		overlay: overlayLayer,
@@ -179,61 +215,83 @@ export function create({
 	let isMapShown = initialIsMapShown;
 	mapImage.visible(isMapShown);
 	zones.setShown(isMapShown);
+	marks.setShown(isMapShown);
+	tower.setShown(isMapShown);
+	rainmakerCount.setShown(isMapShown);
+	rainmaker.setShown(isMapShown);
+	clams.setShown(isMapShown);
 
-	let shownMapUrl: string | null = null;
-	/** Settles once the map image shown has loaded, or failed to. */
-	let mapImageLoaded = Promise.resolve();
-	const showMap = () => {
-		const key = PlanMap.keyOfPlan(editor.getDocument());
-		const { url, box } = mapImageOf(editor.getDocument());
-		if (url === shownMapUrl) return;
-		shownMapUrl = url;
-
-		const image = new window.Image();
-		image.crossOrigin = "anonymous";
-		mapImageLoaded = new Promise((resolve) => {
-			image.onload = () => {
-				if (shownMapUrl === url) {
-					mapImage.setAttrs({ image, ...box });
-					zones.setMapImage(key, image, box);
-				}
-				resolve();
-			};
-			image.onerror = () => resolve();
-		});
-		image.src = url;
-	};
-
-	let outlineKey: PlanMap.MapKey | null = null;
-	/** Settles once the outline of the map shown is set, or failed to load. */
-	let outlineLoaded = Promise.resolve();
+	/** The map asked for last: its key and, while the map is shown, its image. */
+	let wantedMap = "";
+	/** The map whose data the layers hold. */
+	let dataKey: PlanMap.MapKey | null = null;
+	/** Settles once the map asked for last is on the board, or failed to load. */
+	let mapLoaded = Promise.resolve();
 	let isDestroyed = false;
-	/** Until the new map's outline is there, the old one's stays, e.g. for ink kept by a mode change. */
-	const loadOutline = (key: PlanMap.MapKey) => {
-		if (key === outlineKey) return;
-		outlineKey = key;
+	/**
+	 * Puts the plan's map on the board: its image, its ink mask and what its data file holds, all
+	 * at once when everything has loaded. Until then the map before stays as it was, so nothing
+	 * of it goes missing or shows on the other's image in between.
+	 */
+	const loadMap = () => {
+		const document = editor.getDocument();
+		const key = PlanMap.keyOfPlan(document);
+		const pictured = isMapShown ? mapImageOf(document) : null;
+		const wanted = `${key} ${pictured?.url ?? ""}`;
+		if (wanted === wantedMap) return;
+		wantedMap = wanted;
 
-		outlineLoaded = PlanMap.loadData(key)
-			.catch(() => null)
-			.then((data) => {
-				if (isDestroyed || key !== outlineKey) return;
+		const loadData = async () => {
+			if (key === dataKey) return undefined;
 
+			const data = await PlanMap.loadData(key).catch(() => null);
+			const hatchings = await Promise.all(
+				(data?.zones ?? []).map((zone, index) =>
+					zone.hatching ? loadImage(plannerZoneHatchingUrl(key, index)) : null,
+				),
+			);
+			return { data, hatchings };
+		};
+		mapLoaded = Promise.all([
+			pictured ? loadImage(pictured.url) : null,
+			pictured?.inkMaskUrl ? loadImage(pictured.inkMaskUrl) : null,
+			loadData(),
+		]).then(([image, inkMask, loaded]) => {
+			if (isDestroyed || wanted !== wantedMap) return;
+
+			if (pictured) {
+				if (image) mapImage.setAttrs({ image, ...pictured.box });
+				ink.setInkable(inkMask ? { image: inkMask, box: pictured.box } : null);
+			}
+			if (loaded) {
+				const { data, hatchings } = loaded;
+				const projection = data?.projection ?? null;
+				dataKey = key;
 				ink.setOutline(data?.outline ?? [boxPolygon(PlanMap.boundsOf(key))]);
-				zones.setZones(key, data?.zones ?? []);
-			});
+				zones.setZones(key, data?.zones ?? [], hatchings);
+				marks.setMarks(data?.marks ?? [], projection);
+				tower.setTrack(data?.tower ?? null, projection);
+				rainmakerCount.setMap(
+					key,
+					data?.rainmaker && projection
+						? { marks: data.marks ?? [], projection }
+						: null,
+				);
+				rainmaker.setStart(data?.rainmaker?.start ?? null, projection);
+				clams.setSpawns(data?.clams?.spawns ?? [], projection);
+			}
+			preloadPhases(document);
+		});
 	};
 
-	/** Another stage or layout, or a mode whose cutout has other bounds, shows the whole map again. */
+	/** Another stage shows the whole map again; its modes and layout variants share their bounds. */
 	const render = (document: PlanDocument, previous?: PlanDocument) => {
 		const key = PlanMap.keyOfPlan(document);
-		loadOutline(key);
 		const shouldRefit =
-			(previous &&
-				(previous.stageId !== document.stageId ||
-					previous.variant !== document.variant)) ||
+			(previous && previous.stageId !== document.stageId) ||
 			!R.isDeepEqual(PlanMap.boundsOf(key), PlanMap.boundsOf(mapKey));
 		mapKey = key;
-		if (isMapShown) showMap();
+		loadMap();
 		if (shouldRefit) setCamera(PlanCamera.fit(viewport()));
 	};
 
@@ -290,6 +348,10 @@ export function create({
 		textEditor,
 		ink,
 		zoneAt: zones.zoneAt,
+		zoneAreas: zones.areas,
+		checkpointAt: (point) =>
+			tower.checkpointAt(point) ?? marks.checkpointAt(point),
+		basketAt: marks.basketAt,
 		toMap: (point) => PlanCamera.toMap(camera, point),
 		zoom: () => camera.scale,
 	};
@@ -304,7 +366,8 @@ export function create({
 				const [x, y] = point;
 				if (
 					drawings?.isOnHandle(point) ||
-					pieceLayer.getIntersection({ x, y }) !== null
+					pieceLayer.getIntersection({ x, y }) !== null ||
+					objectiveLayer.getIntersection({ x, y }) !== null
 				) {
 					return null;
 				}
@@ -584,15 +647,26 @@ export function create({
 			isMapShown = shown;
 			mapImage.visible(shown);
 			zones.setShown(shown);
-			if (shown) showMap();
+			marks.setShown(shown);
+			tower.setShown(shown);
+			rainmakerCount.setShown(shown);
+			rainmaker.setShown(shown);
+			clams.setShown(shown);
+			loadMap();
 		},
 		setCalloutsShown: callouts.setShown,
+		setRainmakerCountTeam: rainmakerCount.setTeam,
+		setClamSpawnsShown: clams.setSpawnsShown,
+		whenMapLoaded: () => mapLoaded,
 		exportImage: async () => {
 			textEditor?.close();
 			view.settle();
-			await mapImageLoaded;
-			await outlineLoaded;
-			await zones.ready;
+			await mapLoaded;
+			await zones.ready();
+			await marks.ready;
+			await tower.ready;
+			await rainmaker.ready;
+			await rainmakerCount.ready();
 			await callouts.ready();
 
 			const bounds = PlanMap.boundsOf(mapKey);
@@ -649,6 +723,11 @@ export function create({
 			drawings?.destroy();
 			ink.destroy();
 			zones.destroy();
+			marks.destroy();
+			tower.destroy();
+			rainmaker.destroy();
+			rainmakerCount.destroy();
+			clams.destroy();
 			callouts.destroy();
 			radiusLayer.destroy();
 			markerLayer.destroy();
@@ -659,11 +738,53 @@ export function create({
 	};
 }
 
-/** The map's cutout and where it goes, the whole MINI render for a map without one. */
+/** The image at the url once it has loaded, `null` when it fails to. */
+function loadImage(url: string) {
+	return new Promise<HTMLImageElement | null>((resolve) => {
+		const image = new window.Image();
+		image.crossOrigin = "anonymous";
+		image.onload = () => resolve(image);
+		image.onerror = () => resolve(null);
+		image.src = url;
+	});
+}
+
+/**
+ * Fetches the files of the other layouts the plan's stage has in its mode, so that a skip to the
+ * next phase finds them loaded and changes the map at once.
+ */
+function preloadPhases(document: PlanDocument) {
+	const { stageId, objective } = document;
+	const phases = [undefined, ...PlanMap.variantsOf(stageId, objective.mode)];
+	for (const variant of phases) {
+		if (variant === document.variant) continue;
+
+		const key = PlanMap.keyOf({ stageId, mode: objective.mode, variant });
+		if (!PlanMap.cutoutOf(key)) continue;
+
+		void loadImage(plannerCutoutUrl(key));
+		void loadImage(plannerInkMaskUrl(key));
+		void PlanMap.loadData(key)
+			.then((data) => {
+				for (const [index, zone] of (data?.zones ?? []).entries()) {
+					if (zone.hatching) void loadImage(plannerZoneHatchingUrl(key, index));
+				}
+			})
+			.catch(() => {});
+	}
+}
+
+/** The map's cutout, where it goes and its mask of what ink can colour; the whole MINI render and no mask for a map without a cutout. */
 function mapImageOf(document: PlanDocument) {
 	const key = PlanMap.keyOfPlan(document);
 	const cutout = PlanMap.cutoutOf(key);
-	if (cutout) return { url: plannerCutoutUrl(key), box: cutout };
+	if (cutout) {
+		return {
+			url: plannerCutoutUrl(key),
+			box: cutout,
+			inkMaskUrl: plannerInkMaskUrl(key),
+		};
+	}
 
 	return {
 		url: stageMinimapImageUrlWithEnding({
@@ -673,6 +794,7 @@ function mapImageOf(document: PlanDocument) {
 			waterLevel: document.variant === "lowTide" ? "down" : "up",
 		}),
 		box: PlanMap.boundsOf(key),
+		inkMaskUrl: null,
 	};
 }
 

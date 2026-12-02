@@ -5,13 +5,16 @@ import {
 	FileDown,
 	FolderOpen,
 	Fullscreen,
+	Gauge,
 	ImageDown,
 	Keyboard,
 	Link2,
 	LogOut,
 	Minimize,
 	Scan,
+	Shell,
 	Signpost,
+	SkipForward,
 } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -21,9 +24,11 @@ import { toastQueue } from "~/components/elements/Toast";
 import { downloadBlob } from "~/utils/download";
 import { logger } from "~/utils/logger";
 import * as PlanCallouts from "../core/PlanCallouts";
-import type { PlanDocument } from "../core/PlanDocument";
+import * as PlanCommands from "../core/PlanCommands";
+import type { PlanDocument, TeamIndex } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanEncoding from "../core/PlanEncoding";
+import * as PlanMap from "../core/PlanMap";
 import * as PlanTabs from "../core/PlanTabs";
 import type { useFullScreen } from "../hooks/useFullScreen";
 import { planLinkPath } from "../plans-urls";
@@ -42,6 +47,15 @@ const PLAN_OPEN_ERROR_KEYS = {
 	unsupportedVersion: "common:plans.newerVersion",
 } as const;
 
+const NEXT_PHASE_LABEL = "Next phase of the stage";
+const CLAM_SPAWNS_LABEL = "Show where clams appear";
+/** By the team whose count is shown: a press goes from none to team A to team B and back. */
+const RAINMAKER_COUNT_LABELS = {
+	none: "Show Rainmaker count",
+	0: "Rainmaker count of team A, press for team B",
+	1: "Rainmaker count of team B, press to hide",
+} as const;
+
 /** Map choice, view controls, sharing and files, on the right of the map. */
 export function ActionBar({
 	editor,
@@ -54,6 +68,10 @@ export function ActionBar({
 	fullScreen,
 	areCalloutsShown,
 	onCalloutsShownChange,
+	rainmakerCountTeam,
+	onRainmakerCountTeamChange,
+	areClamSpawnsShown,
+	onClamSpawnsShownChange,
 	onShowHotkeys,
 	fileActions,
 	className,
@@ -69,6 +87,11 @@ export function ActionBar({
 	fullScreen: ReturnType<typeof useFullScreen>;
 	areCalloutsShown: boolean;
 	onCalloutsShownChange: (shown: boolean) => void;
+	/** The team whose Rainmaker count is shown all over the map, `null` for none. */
+	rainmakerCountTeam: TeamIndex | null;
+	onRainmakerCountTeamChange: (team: TeamIndex | null) => void;
+	areClamSpawnsShown: boolean;
+	onClamSpawnsShownChange: (shown: boolean) => void;
 	/** Opens the cheat sheet of the keyboard shortcuts. */
 	onShowHotkeys: () => void;
 	fileActions: PlanFileActions;
@@ -83,6 +106,11 @@ export function ActionBar({
 	const calloutsLabel = hasCallouts
 		? t("common:plans.callouts.toggle")
 		: t("common:plans.callouts.none");
+	const mode = document.objective.mode;
+	const hasPhases =
+		PlanMap.variantsOf(document.stageId, document.objective.mode).length > 0;
+	const rainmakerCountLabel =
+		RAINMAKER_COUNT_LABELS[rainmakerCountTeam ?? "none"];
 
 	return (
 		<div
@@ -141,6 +169,54 @@ export function ActionBar({
 					isDisabled={!isMapShown || !hasCallouts}
 					testId="plan-callouts-button"
 				/>
+				{hasPhases ? (
+					<SendouButton
+						variant="minimal"
+						shape="square"
+						icon={<SkipForward />}
+						aria-label={NEXT_PHASE_LABEL}
+						title={NEXT_PHASE_LABEL}
+						onClick={() => editor.apply(PlanCommands.switchPhase(document))}
+						isDisabled={!isMapShown}
+						testId="plan-next-phase-button"
+					/>
+				) : null}
+				{mode === "RM" ? (
+					<SendouButton
+						variant="minimal"
+						shape="square"
+						icon={<Gauge />}
+						aria-label={rainmakerCountLabel}
+						title={rainmakerCountLabel}
+						aria-pressed={rainmakerCountTeam !== null}
+						className={styles.toggle}
+						onClick={() =>
+							onRainmakerCountTeamChange(
+								rainmakerCountTeam === null
+									? 0
+									: rainmakerCountTeam === 0
+										? 1
+										: null,
+							)
+						}
+						isDisabled={!isMapShown}
+						testId="plan-rainmaker-count-button"
+					/>
+				) : null}
+				{mode === "CB" ? (
+					<SendouButton
+						variant="minimal"
+						shape="square"
+						icon={<Shell />}
+						aria-label={CLAM_SPAWNS_LABEL}
+						title={CLAM_SPAWNS_LABEL}
+						aria-pressed={areClamSpawnsShown}
+						className={styles.toggle}
+						onClick={() => onClamSpawnsShownChange(!areClamSpawnsShown)}
+						isDisabled={!isMapShown}
+						testId="plan-clam-spawns-button"
+					/>
+				) : null}
 				<SendouButton
 					variant="minimal"
 					shape="square"

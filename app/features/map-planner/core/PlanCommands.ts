@@ -1,6 +1,7 @@
 // User actions expressed as the operations they apply, often on more than one
 // object. Applied together through the editor they are one undo step.
 
+import * as R from "remeda";
 import type {
 	MainWeaponId,
 	ModeShort,
@@ -10,6 +11,7 @@ import {
 	DRAWING_TEXT_MAX_LENGTH,
 	type DrawingSize,
 	emptyObjective,
+	type InkCell,
 	type MapVariant,
 	newId,
 	newPlayer,
@@ -25,6 +27,7 @@ import {
 	teamOfSlot,
 } from "./PlanDocument";
 import * as PlanGeometry from "./PlanGeometry";
+import * as PlanInk from "./PlanInk";
 import * as PlanKit from "./PlanKit";
 import * as PlanMap from "./PlanMap";
 import type { PlanOperation } from "./PlanOperation";
@@ -37,6 +40,8 @@ const PLACED_TOKEN_SPACING = 140;
 const MARKER_DISTANCE = 70;
 /** Angle between the markers of one player, so a new one doesn't land on the last. */
 const MARKER_ANGLE_STEP = Math.PI / 5;
+/** A team painting over a zone takes it once its ink covers this share of the zone's area. */
+const ZONE_INKED_SHARE = 0.5;
 
 /**
  * Moves the plan to another map, or another layout of the same stage. The players stay in their
@@ -49,7 +54,8 @@ export function switchMap(
 	{ stageId, variant }: { stageId: StageId; variant?: MapVariant },
 ): PlanOperation[] {
 	const nextVariant =
-		variant && PlanMap.variantsOfStage(stageId).includes(variant)
+		variant &&
+		PlanMap.variantsOf(stageId, document.objective.mode).includes(variant)
 			? variant
 			: undefined;
 	if (document.stageId === stageId && document.variant === nextVariant) {
@@ -91,14 +97,46 @@ export function switchMap(
 	];
 }
 
-/** Switches the mode, which resets the objective's state and nothing else. Nothing when the mode is the same. */
+/**
+ * Moves the plan on to the next layout variant of its stage, back to the standard layout after the
+ * last: what a stage that changes during a game looks like later on (see `MAP_VARIANTS`).
+ * Everything on the board stays. Nothing for a stage without variants.
+ */
+export function switchPhase(document: PlanDocument): PlanOperation[] {
+	const phases = [
+		undefined,
+		...PlanMap.variantsOf(document.stageId, document.objective.mode),
+	];
+	if (phases.length === 1) return [];
+
+	const next = phases[(phases.indexOf(document.variant) + 1) % phases.length];
+	return [{ type: "updateBoard", patch: { variant: next } }];
+}
+
+/**
+ * Switches the mode, which resets the objective's state, and the layout to the standard one when
+ * the stage hasn't the plan's in the new mode. Nothing when the mode is the same.
+ */
 export function switchMode(
 	document: PlanDocument,
 	mode: ModeShort,
 ): PlanOperation[] {
 	if (document.objective.mode === mode) return [];
 
-	return [{ type: "setObjective", objective: emptyObjective(mode) }];
+	const keepsVariant =
+		!document.variant ||
+		PlanMap.variantsOf(document.stageId, mode).includes(document.variant);
+	return [
+		{ type: "setObjective", objective: emptyObjective(mode) },
+		...(keepsVariant
+			? []
+			: [
+					{
+						type: "updateBoard",
+						patch: { variant: undefined },
+					} satisfies PlanOperation,
+				]),
+	];
 }
 
 /**
@@ -518,6 +556,139 @@ export function setZoneOwner(
 			patch: {
 				mode: "SZ",
 				zones: owner === null ? others : { ...others, [zoneId]: owner },
+			},
+		},
+	];
+}
+
+/**
+ * Gives a team the zones its ink has come to cover most of ({@link ZONE_INKED_SHARE}) since
+ * `inkBefore`, the ink before the stroke under way: painting over a zone takes it. `areas` are
+ * the zones' areas in the map's data, a zone's id being its index. Nothing outside Splat Zones.
+ */
+export function takeInkedZones(
+	document: PlanDocument,
+	{
+		areas,
+		team,
+		inkBefore,
+	}: { areas: Point[][]; team: TeamIndex; inkBefore: readonly InkCell[] },
+): PlanOperation[] {
+	if (document.objective.mode !== "SZ") return [];
+
+	const value = team === 0 ? 1 : 2;
+	const zones = { ...document.objective.zones };
+	for (const [index, area] of areas.entries()) {
+		const share = PlanInk.shareIn(document.ink, area, value);
+		if (
+			share >= ZONE_INKED_SHARE &&
+			share > PlanInk.shareIn(inkBefore, area, value)
+		) {
+			zones[String(index)] = team;
+		}
+	}
+	if (R.isDeepEqual(zones, document.objective.zones)) return [];
+
+	return [{ type: "updateObjective", patch: { mode: "SZ", zones } }];
+}
+
+/**
+ * Marks a Tower Control or Rainmaker checkpoint cleared, or not cleared again. A team's Rainmaker
+ * checkpoints go together, as breaking one opens them all. Nothing in the other modes.
+ */
+export function toggleCheckpoint(
+	document: PlanDocument,
+	checkpointId: string,
+): PlanOperation[] {
+	const { objective } = document;
+	if (objective.mode !== "TC" && objective.mode !== "RM") return [];
+
+	const team = checkpointId.split("-")[0];
+	const goesWith = (id: string) =>
+		objective.mode === "RM" ? id.split("-")[0] === team : id === checkpointId;
+	const clearedCheckpoints = objective.clearedCheckpoints.some(goesWith)
+		? objective.clearedCheckpoints.filter((id) => !goesWith(id))
+		: [...objective.clearedCheckpoints, checkpointId];
+	return [
+		{
+			type: "updateObjective",
+			patch:
+				objective.mode === "TC"
+					? { mode: "TC", clearedCheckpoints }
+					: { mode: "RM", clearedCheckpoints },
+		},
+	];
+}
+
+/**
+ * Moves the tower to a place on its track (see `MapTower`), `null` putting it back where it
+ * starts, and marks the checkpoints it got past on the way (`MapTower.checkpointsPassed`) as
+ * cleared. Nothing outside Tower Control or when nothing changes.
+ */
+export function moveTower(
+	document: PlanDocument,
+	fraction: number | null,
+	passedCheckpoints: string[] = [],
+): PlanOperation[] {
+	const { objective } = document;
+	if (objective.mode !== "TC") return [];
+
+	const tower = fraction === null ? null : Math.min(Math.max(fraction, 0), 1);
+	const newlyCleared = passedCheckpoints.filter(
+		(id) => !objective.clearedCheckpoints.includes(id),
+	);
+	if (objective.tower === tower && newlyCleared.length === 0) return [];
+
+	return [
+		{
+			type: "updateObjective",
+			patch: {
+				mode: "TC",
+				tower,
+				...(newlyCleared.length > 0
+					? {
+							clearedCheckpoints: [
+								...objective.clearedCheckpoints,
+								...newlyCleared,
+							],
+						}
+					: {}),
+			},
+		},
+	];
+}
+
+/**
+ * Drops the Rainmaker at a map point, kept on the map, `null` putting it back where it starts.
+ * Nothing outside Rainmaker or when it already is there.
+ */
+export function moveRainmaker(
+	document: PlanDocument,
+	position: Point | null,
+): PlanOperation[] {
+	if (document.objective.mode !== "RM") return [];
+
+	const rainmaker = position
+		? { position: clampedToMap(document, position) }
+		: null;
+	if (R.isDeepEqual(document.objective.rainmaker, rainmaker)) return [];
+
+	return [{ type: "updateObjective", patch: { mode: "RM", rainmaker } }];
+}
+
+/** Opens a team's Clam Blitz basket, which shuts the other team's, or shuts it again. Nothing outside Clam Blitz. */
+export function toggleBasket(
+	document: PlanDocument,
+	team: TeamIndex,
+): PlanOperation[] {
+	if (document.objective.mode !== "CB") return [];
+
+	return [
+		{
+			type: "updateObjective",
+			patch: {
+				mode: "CB",
+				openBasket: document.objective.openBasket === team ? null : team,
 			},
 		},
 	];

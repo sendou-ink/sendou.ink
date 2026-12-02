@@ -54,7 +54,6 @@
 		"scanner:build-localized-entries": "vite-node scripts/scanner/build-localized-entries.ts",
 		"scanner:build-planner-signatures": "vite-node scripts/scanner/build-planner-signatures.ts",
 		"planner:export-cutouts": "vite-node scripts/map-planner/export-cutouts.ts",
-		"planner:draft-zones": "vite-node scripts/map-planner/draft-zones.ts",
 		"scanner:build-music-index": "vite-node scripts/scanner/build-music-index.ts",
 		"scanner:remove-music": "vite-node scripts/scanner/remove-music.ts",
 		"test:e2e": "playwright test",

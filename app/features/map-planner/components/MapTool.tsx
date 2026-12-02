@@ -15,7 +15,7 @@ import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { stageMinimapImageUrlWithEnding } from "~/utils/urls";
 import * as MapCutout from "../core/MapCutout";
 import type * as PlanCallouts from "../core/PlanCallouts";
-import { MAP_SIZE, MAP_VARIANTS } from "../core/PlanDocument";
+import { MAP_SIZE } from "../core/PlanDocument";
 import * as PlanMap from "../core/PlanMap";
 import type { loader } from "../loaders/plans.map-tool.server";
 import { mapToolActionSchema } from "../plans-schemas";
@@ -99,11 +99,13 @@ export function MapTool() {
 		setParams({
 			map: PlanMap.keyOf({
 				...picked,
-				variant: PlanMap.variantsOfStage(picked.stageId).includes(
-					picked.variant as (typeof MAP_VARIANTS)[number],
-				)
-					? picked.variant
-					: undefined,
+				variant:
+					picked.variant &&
+					PlanMap.variantsOf(picked.stageId, picked.mode).includes(
+						picked.variant,
+					)
+						? picked.variant
+						: undefined,
 			}),
 		});
 	};
@@ -145,7 +147,7 @@ export function MapTool() {
 						</SendouChipRadio>
 					))}
 				</SendouChipRadioGroup>
-				{PlanMap.variantsOfStage(stageId).length > 0 ? (
+				{PlanMap.variantsOf(stageId, mode).length > 0 ? (
 					<select
 						aria-label="Layout"
 						value={variant ?? ""}
@@ -156,7 +158,7 @@ export function MapTool() {
 						}
 					>
 						<option value="">Standard</option>
-						{MAP_VARIANTS.map((mapVariant) => (
+						{PlanMap.variantsOf(stageId, mode).map((mapVariant) => (
 							<option key={mapVariant} value={mapVariant}>
 								{mapVariant}
 							</option>

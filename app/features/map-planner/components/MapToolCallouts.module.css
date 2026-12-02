@@ -7,7 +7,7 @@
 	user-select: none;
 
 	&:focus-visible {
-		outline: 2px solid var(--color-accent);
+		outline: 2px solid var(--color-fg-accent);
 		outline-offset: -2px;
 	}
 }
@@ -30,7 +30,7 @@
 	}
 
 	&[data-selected="true"] {
-		fill: var(--color-accent);
+		fill: var(--color-fg-accent);
 	}
 }
 
@@ -94,7 +94,7 @@
 
 		&[aria-pressed="true"] {
 			background-color: var(--color-bg-higher);
-			color: var(--color-accent);
+			color: var(--color-fg-accent);
 		}
 	}
 }
