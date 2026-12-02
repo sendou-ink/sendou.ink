@@ -187,6 +187,8 @@
 	position: absolute;
 	inset: 0;
 	display: grid;
+	/* a definite cell, or an avatar image bigger than the frame grows it and ends up larger and off-center */
+	grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 	place-items: center;
 }
 
