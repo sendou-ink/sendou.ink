@@ -4,11 +4,6 @@
 	gap: var(--s-2);
 }
 
-.title {
-	font-size: var(--font-md);
-	font-weight: var(--weight-bold);
-}
-
 .panel {
 	display: flex;
 	flex-direction: column;

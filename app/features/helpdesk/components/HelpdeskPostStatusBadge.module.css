@@ -34,11 +34,6 @@
 		background-color: var(--color-success-low);
 		color: var(--color-success-high);
 	}
-
-	&.declined {
-		background-color: var(--color-error-low);
-		color: var(--color-error-high);
-	}
 }
 
 .visuallyHidden {

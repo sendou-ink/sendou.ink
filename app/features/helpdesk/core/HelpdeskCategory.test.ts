@@ -1,6 +1,11 @@
 import * as v from "valibot";
 import { describe, expect, test } from "vitest";
 import { getFormFieldMetadata } from "~/form/fields";
+import type {
+	HelpdeskCategory as HelpdeskCategoryType,
+	HelpdeskOneClickAction,
+	HelpdeskPostFields,
+} from "../helpdesk-constants";
 import {
 	HELPDESK_REQUEST_SCHEMAS,
 	newSitePostSchema,
@@ -165,5 +170,44 @@ describe("HelpdeskCategory.userIdsOf", () => {
 			HelpdeskCategory.userIdsOf("MERGE_ACCOUNTS", { oldUser: 7 }),
 		).toEqual([7]);
 		expect(HelpdeskCategory.userIdsOf("OTHER", {})).toEqual([]);
+	});
+});
+
+describe("HelpdeskCategory.oneClickActionOf", () => {
+	test.each<{
+		category: HelpdeskCategoryType;
+		fields: HelpdeskPostFields;
+		expected: HelpdeskOneClickAction | null;
+	}>([
+		{
+			category: "REQUEST_ROLE",
+			fields: { role: "ARTIST" },
+			expected: "GRANT_ARTIST",
+		},
+		{
+			category: "REQUEST_ROLE",
+			fields: { role: "VIDEO_ADDER" },
+			expected: "GRANT_VIDEO_ADDER",
+		},
+		{ category: "REQUEST_ROLE", fields: { role: "UNKNOWN" }, expected: null },
+		{
+			category: "CHANGE_FRIEND_CODE",
+			fields: { friendCode: "1234-1234-1234" },
+			expected: "UPDATE_FRIEND_CODE",
+		},
+		{
+			category: "LINK_X_RANK",
+			fields: { playerId: "1" },
+			expected: "LINK_PLAYER",
+		},
+		{
+			category: "MERGE_ACCOUNTS",
+			fields: { oldUser: 1 },
+			expected: null,
+		},
+		{ category: "BUG_REPORT", fields: {}, expected: null },
+		{ category: "OTHER", fields: {}, expected: null },
+	])("$category $fields → $expected", ({ category, fields, expected }) => {
+		expect(HelpdeskCategory.oneClickActionOf(category, fields)).toBe(expected);
 	});
 });

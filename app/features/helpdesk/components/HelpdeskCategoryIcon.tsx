@@ -4,7 +4,6 @@ import {
 	CircleQuestionMark,
 	Flag,
 	GitMerge,
-	Lightbulb,
 	type LucideIcon,
 	MessageCircle,
 	ShieldCheck,
@@ -24,7 +23,6 @@ const ICONS: Record<HelpdeskPickerEntry, LucideIcon> = {
 	MERGE_ACCOUNTS: GitMerge,
 	BUG_REPORT: Bug,
 	QUESTION: CircleQuestionMark,
-	FEEDBACK: Lightbulb,
 	OTHER: MessageCircle,
 	REPORT_USER: Flag,
 };
@@ -34,7 +32,6 @@ const TONES: Partial<Record<HelpdeskPickerEntry, string>> = {
 	LINK_X_RANK: styles.warning,
 	REPORT_USER: styles.error,
 	BUG_REPORT: styles.error,
-	FEEDBACK: styles.success,
 };
 
 /** The category's icon on a tinted square. */

@@ -2,7 +2,6 @@ import clsx from "clsx";
 import {
 	Ban,
 	CircleCheck,
-	CircleX,
 	Clock,
 	type LucideIcon,
 	UserCheck,
@@ -41,8 +40,7 @@ export function HelpdeskPostStatusBadge({
 				[styles.iconOnly]: iconOnly,
 				[styles.open]: status === "OPEN",
 				[styles.assigned]: status === "ASSIGNED",
-				[styles.declined]: outcome === "DECLINED",
-				[styles.granted]: outcome === "RESOLVED" || outcome === "AUTO_GRANTED",
+				[styles.granted]: outcome === "RESOLVED",
 			})}
 			title={iconOnly ? label : undefined}
 			data-testid="helpdesk-post-status"
@@ -61,7 +59,6 @@ function iconOf(
 ): LucideIcon {
 	if (status === "OPEN") return Clock;
 	if (status === "ASSIGNED") return UserCheck;
-	if (outcome === "DECLINED") return CircleX;
 	if (outcome === "CANCELED") return Ban;
 
 	return CircleCheck;

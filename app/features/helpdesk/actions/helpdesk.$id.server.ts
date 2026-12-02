@@ -5,6 +5,7 @@ import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { assertUnreachable } from "~/utils/types";
 import * as HelpdeskInbox from "../HelpdeskInbox.server";
+import * as HelpdeskOneClick from "../HelpdeskOneClick.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import * as HelpdeskThread from "../HelpdeskThread.server";
 import { helpdeskPostActionSchema } from "../helpdesk-schemas";
@@ -61,19 +62,32 @@ export const action = defineAction(
 				}
 				break;
 			}
-			case "RESOLVE":
-			case "DECLINE": {
+			case "RESOLVE": {
 				requirePermission(post, "HANDLE");
-				const isResolve = body._action === "RESOLVE";
 				const resolved = await HelpdeskRepository.resolve({
 					id: post.id,
-					outcome: isResolve ? "RESOLVED" : "DECLINED",
+					outcome: "RESOLVED",
 				});
 				if (resolved) {
-					await HelpdeskThread.announceStatusChange(
-						post,
-						isResolve ? "HELPDESK_RESOLVED" : "HELPDESK_DECLINED",
-					);
+					await HelpdeskThread.announceStatusChange(post, "HELPDESK_RESOLVED");
+				}
+				break;
+			}
+			case "RUN_ONE_CLICK": {
+				requirePermission(post, "HANDLE");
+				errorToastIfFalsy(
+					post.resolvedAt === null,
+					"The request is already resolved",
+				);
+
+				await HelpdeskOneClick.run(post);
+				if (
+					await HelpdeskRepository.resolve({
+						id: post.id,
+						outcome: "RESOLVED",
+					})
+				) {
+					await HelpdeskThread.announceStatusChange(post, "HELPDESK_RESOLVED");
 				}
 				break;
 			}

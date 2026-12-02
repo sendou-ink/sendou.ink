@@ -39,8 +39,8 @@ export function newPostBlockReason({
 
 /**
  * What a handler can do to the post: take it (also over from another handler) or hand it back while it
- * is unresolved, resolve or decline it, escalate it to the admin unless they are the admin, and reopen it
- * once resolved.
+ * is unresolved, resolve it, escalate it to the admin unless they are the admin, and reopen it once
+ * resolved.
  */
 export function handlerActionsOf(
 	post: {
@@ -55,7 +55,7 @@ export function handlerActionsOf(
 	const result: HelpdeskHandlerAction[] = [];
 	if (post.assignedUserId !== handler.id) result.push("ASSIGN_TO_ME");
 	if (post.assignedUserId !== null) result.push("UNASSIGN");
-	result.push("RESOLVE", "DECLINE");
+	result.push("RESOLVE");
 	if (post.isEscalated) {
 		result.push("DEESCALATE");
 	} else if (!handler.isAdmin) {

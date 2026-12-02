@@ -256,7 +256,6 @@ describe("handling a helpdesk post", () => {
 			| "ASSIGN_TO_ME"
 			| "UNASSIGN"
 			| "RESOLVE"
-			| "DECLINE"
 			| "REOPEN"
 			| "ESCALATE"
 			| "DEESCALATE",
@@ -315,30 +314,19 @@ describe("handling a helpdesk post", () => {
 		expect((await threadLines()).at(-1)?.[0]).toBe("HELPDESK_UNASSIGNED");
 	});
 
-	test.each([
-		{
-			handlerAction: "RESOLVE",
-			outcome: "RESOLVED",
-			line: "HELPDESK_RESOLVED",
-		},
-		{
-			handlerAction: "DECLINE",
-			outcome: "DECLINED",
-			line: "HELPDESK_DECLINED",
-		},
-	] as const)(
-		"$handlerAction resolves the post as $outcome",
-		async ({ handlerAction, outcome, line }) => {
-			const staff = await UserFactory.createStaff();
+	test("resolving writes a line", async () => {
+		const staff = await UserFactory.createStaff();
 
-			await act(handlerAction, staff.id);
+		await act("RESOLVE", staff.id);
 
-			const post = await findPost();
-			expect(post.outcome).toBe(outcome);
-			expect(post.resolvedAt).not.toBeNull();
-			expect((await threadLines()).at(-1)).toEqual([line, staff.id]);
-		},
-	);
+		const post = await findPost();
+		expect(post.outcome).toBe("RESOLVED");
+		expect(post.resolvedAt).not.toBeNull();
+		expect((await threadLines()).at(-1)).toEqual([
+			"HELPDESK_RESOLVED",
+			staff.id,
+		]);
+	});
 
 	test("a handler reopens a resolved post, keeping its assignee, and the thread takes messages again", async () => {
 		const staff = await UserFactory.createStaff();
@@ -369,7 +357,6 @@ describe("handling a helpdesk post", () => {
 		"ASSIGN_TO_ME",
 		"UNASSIGN",
 		"RESOLVE",
-		"DECLINE",
 		"REOPEN",
 		"ESCALATE",
 		"DEESCALATE",
@@ -437,7 +424,6 @@ describe("handling a helpdesk post", () => {
 
 	test.each([
 		{ why: "resolving a resolved post", setup: ["RESOLVE"], action: "RESOLVE" },
-		{ why: "declining a resolved post", setup: ["RESOLVE"], action: "DECLINE" },
 		{ why: "unassigning an open post", setup: [], action: "UNASSIGN" },
 		{ why: "reopening an unresolved post", setup: [], action: "REOPEN" },
 	] as const)(
@@ -470,7 +456,6 @@ describe("handling a helpdesk post", () => {
 		expect(asStaff.handlerActions).toEqual([
 			"ASSIGN_TO_ME",
 			"RESOLVE",
-			"DECLINE",
 			"ESCALATE",
 		]);
 		expect(asRequester.handlerActions).toEqual([]);
