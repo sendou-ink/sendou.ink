@@ -2,6 +2,11 @@ export const HELPDESK_POST = {
 	MAX_OPEN_POSTS_PER_SCOPE: 3,
 	MESSAGE_MAX_LENGTH: 2000,
 	URL_MAX_LENGTH: 500,
+	IMAGES_MAX_COUNT: 3,
+	/** Longest side of an attached image; the client downscales bigger ones. */
+	IMAGE_MAX_DIMENSION_PX: 1920,
+	/** Decoded bytes of one attached image, well above what a downscaled one takes. */
+	IMAGE_MAX_BYTES: 2 * 1024 * 1024,
 	/** How long a resolved post's thread stays in its requester's chat sidebar. */
 	SIDEBAR_HOURS_AFTER_RESOLVE: 48,
 };

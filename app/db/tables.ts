@@ -584,6 +584,13 @@ interface HelpdeskPost {
 	createdAt: Generated<number>;
 }
 
+/** An image attached to a helpdesk post. Shown to the post's audience without validation and never in the image validation queue. */
+interface HelpdeskPostImage {
+	postId: number;
+	/** `UnvalidatedUserSubmittedImage` id. */
+	imgId: number;
+}
+
 interface LFGPost {
 	id: GeneratedAlways<number>;
 	type: LFGType;
@@ -1911,6 +1918,7 @@ export interface DB {
 	PrivateUserNote: PrivateUserNote;
 	LogInLink: LogInLink;
 	HelpdeskPost: HelpdeskPost;
+	HelpdeskPostImage: HelpdeskPostImage;
 	LFGPost: LFGPost;
 	MapPoolMap: MapPoolMap;
 	MapResult: MapResult;

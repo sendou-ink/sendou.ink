@@ -65,6 +65,26 @@ describe("helpdesk post page", () => {
 		).rejects.toThrow("404");
 	});
 
+	test("shows the post's unvalidated images to its requester and site staff only", async () => {
+		const staff = await UserFactory.createStaff();
+		const { id } = await HelpdeskPostFactory.create({
+			authorId: requesterId(),
+			imageUrls: ["helpdesk-1.webp", "helpdesk-2.webp"],
+		});
+		const params = { id: String(id) };
+
+		for (const user of [requesterId(), staff.id]) {
+			const data = await loadPost({ user, params });
+			expect(data.post.images.map((image) => image.url)).toEqual([
+				expect.stringMatching(/\/helpdesk-1\.webp$/),
+				expect.stringMatching(/\/helpdesk-2\.webp$/),
+			]);
+		}
+		await expect(loadPost({ user: otherUserId(), params })).rejects.toThrow(
+			"404",
+		);
+	});
+
 	test("is not found when logged out", async () => {
 		await expect(loadPost({ params: { id: String(postId) } })).rejects.toThrow(
 			"404",

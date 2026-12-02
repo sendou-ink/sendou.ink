@@ -3,8 +3,14 @@ import type { Tables, TablesInsertable } from "~/db/tables";
 import { SITE_STAFF_IDS } from "~/features/admin/admin-constants";
 import { actorId } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
+import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
-import { commonUserSelect, jsonObjectFrom } from "~/utils/kysely.server";
+import {
+	commonUserSelect,
+	concatUserSubmittedImagePrefix,
+	jsonArrayFrom,
+	jsonObjectFrom,
+} from "~/utils/kysely.server";
 import {
 	HELPDESK_CHAT_ROOM_EXPIRES_AT,
 	type HelpdeskCategory,
@@ -16,8 +22,9 @@ const AUTHOR_POSTS_LIMIT = 100;
 const INBOX_RESOLVED_LIMIT = 50;
 
 /**
- * The post with its requester and assignee. Its requester and the site staff may view it, the
- * site staff handle it and the requester may cancel it while it is unresolved.
+ * The post with its requester, assignee and images. Its requester and the site staff may view it, the
+ * site staff handle it and the requester may cancel it while it is unresolved. The images are never
+ * validated, so only show them to who may view the post.
  */
 export async function findById(id: number) {
 	const row = await db
@@ -48,6 +55,23 @@ export async function findById(id: number) {
 					.select((userEb) => commonUserSelect(userEb))
 					.whereRef("User.id", "=", "HelpdeskPost.assignedUserId"),
 			).as("assignedUser"),
+			jsonArrayFrom(
+				eb
+					.selectFrom("HelpdeskPostImage")
+					.innerJoin(
+						"UnvalidatedUserSubmittedImage",
+						"UnvalidatedUserSubmittedImage.id",
+						"HelpdeskPostImage.imgId",
+					)
+					.select((imageEb) => [
+						"UnvalidatedUserSubmittedImage.id",
+						concatUserSubmittedImagePrefix(
+							imageEb.ref("UnvalidatedUserSubmittedImage.url"),
+						).as("url"),
+					])
+					.whereRef("HelpdeskPostImage.postId", "=", "HelpdeskPost.id")
+					.orderBy("HelpdeskPostImage.imgId", "asc"),
+			).as("images"),
 		])
 		.where("HelpdeskPost.id", "=", id)
 		.executeTakeFirst();
@@ -288,12 +312,17 @@ export async function findAllByChatRoomIds(
 	);
 }
 
-/** Files a new post together with its thread, which opens with a "created" line. */
-export async function insert(
-	args: Omit<TablesInsertable["HelpdeskPost"], "fields" | "chatRoomId"> & {
-		fields: Tables["HelpdeskPost"]["fields"];
-	},
-) {
+/**
+ * Files a new post together with its thread, which opens with a "created" line, and its images
+ * (`imageUrls`, file names of uploaded images), which stay unvalidated and out of the validation queue.
+ */
+export async function insert({
+	imageUrls = [],
+	...args
+}: Omit<TablesInsertable["HelpdeskPost"], "fields" | "chatRoomId"> & {
+	fields: Tables["HelpdeskPost"]["fields"];
+	imageUrls?: string[];
+}) {
 	const inserted = await db.transaction().execute(async (trx) => {
 		const room = await ChatRepository.insertRoom(
 			{ type: "HELPDESK_POST", expiresAt: HELPDESK_CHAT_ROOM_EXPIRES_AT },
@@ -308,6 +337,16 @@ export async function insert(
 			})
 			.returning(["id", "chatRoomId"])
 			.executeTakeFirstOrThrow();
+		for (const url of imageUrls) {
+			const image = await ImageRepository.insert(
+				{ submitterUserId: args.authorId, url, validatedAt: null },
+				trx,
+			);
+			await trx
+				.insertInto("HelpdeskPostImage")
+				.values({ postId: post.id, imgId: image.id })
+				.execute();
+		}
 		const message = await ChatRepository.insertSystemMessage(
 			{
 				roomId: room.id,
