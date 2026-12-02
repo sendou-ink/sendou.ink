@@ -1,6 +1,8 @@
 import { type Kysely, sql } from "kysely";
 
 export async function up(db: Kysely<any>): Promise<void> {
+	await creditXpTrophiesToTheirCreator(db);
+
 	await keepBadgeWidgetForDefaultLayoutBadgeOwners(db);
 
 	await sql`
@@ -215,4 +217,13 @@ async function addTrophyWidgetToTrophyWinners(db: Kysely<any>) {
 	`.execute(db);
 
 	await sql`drop table "TrophyWidgetPlacement"`.execute(db);
+}
+
+async function creditXpTrophiesToTheirCreator(db: Kysely<any>) {
+	await sql`
+		update "Trophy"
+		set "creatorId" = (select "id" from "User" where "customUrl" = 'brushmommy')
+		where "code" like 'xp-%'
+			and "creatorId" is null
+	`.execute(db);
 }
