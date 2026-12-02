@@ -933,9 +933,10 @@ describe("tournament flow", () => {
 		expect(
 			page.ingestedScoreboards[0]!.data.replays?.map((replay) => replay.code),
 		).toEqual([replayCode]);
-		expect(
-			await apiPlayedMapReplayCodes(w.tournamentId, finalMatch.id),
-		).toEqual([replayCode, null]);
+		expect(await apiPlayedMapReplays(w.tournamentId, finalMatch.id)).toEqual([
+			[{ userId: w.povUser.id, replayCode }],
+			[],
+		]);
 
 		const [stored] = await fetchIngestedMatches();
 		await backdate("IngestedMatch", stored!.id, { createdAt: daysAgo(31) });
@@ -945,13 +946,42 @@ describe("tournament flow", () => {
 			finalMatch.id,
 		);
 		expect(expiredPage.ingestedScoreboards[0]!.data.replays).toBeUndefined();
-		expect(
-			await apiPlayedMapReplayCodes(w.tournamentId, finalMatch.id),
-		).toEqual([null, null]);
+		expect(await apiPlayedMapReplays(w.tournamentId, finalMatch.id)).toEqual([
+			[],
+			[],
+		]);
+	});
+
+	test("T12 replay codes from both sides' POVs: the public API lists each with its player, earliest scanned first", async () => {
+		const w = await tournamentWorld();
+		const finalMatch = w.matchesOfTeam(w.championTeamId).at(-1)!;
+		const [game1] = await w.games(finalMatch.id);
+		const loserPovUser = {
+			id: w.teams.find((team) => team.id === finalMatch.loserTeamId)!
+				.memberUserIds[0]!,
+		};
+		const winnerReplayCode = "RPUJ-64TX-BB8V-S34F";
+		const loserReplayCode = "RZYX-WVUT-SRQP-ONML";
+
+		await ingest(w.povUser, [
+			w.scanned(game1!, { replayCode: winnerReplayCode }),
+		]);
+		await ingest(loserPovUser, [
+			w.scanned(game1!, { seenFrom: "loser", replayCode: loserReplayCode }),
+		]);
+
+		const [game1Replays] = await apiPlayedMapReplays(
+			w.tournamentId,
+			finalMatch.id,
+		);
+		expect(game1Replays).toEqual([
+			{ userId: w.povUser.id, replayCode: winnerReplayCode },
+			{ userId: loserPovUser.id, replayCode: loserReplayCode },
+		]);
 	});
 });
 
-async function apiPlayedMapReplayCodes(
+async function apiPlayedMapReplays(
 	tournamentId: number,
 	tournamentMatchId: number,
 ) {
@@ -962,7 +992,7 @@ async function apiPlayedMapReplayCodes(
 
 	return matches
 		.find((match) => match.id === tournamentMatchId)!
-		.playedMaps.map((playedMap) => playedMap.replayCode);
+		.playedMaps.map((playedMap) => playedMap.replays);
 }
 
 function minimapTeam(team: ScannerMatchTeam): ScannerMatchTeam {

@@ -316,11 +316,13 @@ export type GetTournamentMatchesResponse = Array<{
 	/** Maps played so far with their results, in the order they were played. Upcoming maps are not included, see GET /api/tournament-match/{matchId} for those. */
 	playedMaps: Array<
 		MapListMap & {
-			/**
-			 * Code of a player's uploaded replay of the map, read by the sendou.ink scanner. `null` when none was scanned or it can no longer be watched (30 days after the upload or after a game update).
-			 * @example "RPUJ-64TX-BB8V-S34F"
-			 */
-			replayCode: string | null;
+			/** Players' uploaded replays of the map, read by the sendou.ink scanner, earliest scanned first. Each player's replay is from their own point of view. Empty when none was scanned or they can no longer be watched (30 days after the upload or after a game update). */
+			replays: Array<{
+				/** The player whose point of view the replay is. */
+				userId: number;
+				/** @example "RPUJ-64TX-BB8V-S34F" */
+				replayCode: string;
+			}>;
 		}
 	>;
 	/** @example "https://sendou.ink/to/9/matches/695" */

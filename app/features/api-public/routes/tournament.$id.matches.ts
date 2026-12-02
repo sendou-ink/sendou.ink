@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { db } from "~/db/sql";
+import { isSameReplayCode } from "~/features/scanner/core/replay-code";
 import * as ReplayCodes from "~/features/scanner-ingest/core/ReplayCodes";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
 import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
@@ -54,7 +55,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		.execute();
 
 	const playedMapsByMatchId = R.groupBy(playedMaps, (map) => map.matchId);
-	const replayCodeByMatchGameResultId = await viewableReplayCodes(tournamentId);
+	const replaysByMatchGameResultId = await viewableReplays(tournamentId);
 
 	const result: GetTournamentMatchesResponse = tournament.brackets.flatMap(
 		(bracket, bracketIdx) => {
@@ -103,8 +104,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 								winnerTeamId: playedMap.winnerTeamId,
 								source: parseMaplistSource(playedMap.source),
 								ko: playedMap.ko !== null ? Boolean(playedMap.ko) : null,
-								replayCode:
-									replayCodeByMatchGameResultId.get(playedMap.id) ?? null,
+								replays: replaysByMatchGameResultId.get(playedMap.id) ?? [],
 							}),
 						),
 						url: `https://sendou.ink/to/${tournamentId}/matches/${match.id}`,
@@ -117,19 +117,29 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	return Response.json(result);
 };
 
-/** The earliest linked replay code per game result that still opens. */
-async function viewableReplayCodes(tournamentId: number) {
+/** Every linked replay code per game result that still opens, earliest link first, OCR jitter variants of one code collapsed. */
+async function viewableReplays(tournamentId: number) {
 	const now = new Date();
-	const result = new Map<number, string>();
+	const result = new Map<
+		number,
+		Array<{ userId: number; replayCode: string }>
+	>();
 
 	for (const row of await ScannerIngestRepository.findReplayCodesByTournamentId(
 		tournamentId,
 	)) {
 		const replayCode = row.replayCode.trim();
-		if (!replayCode || result.has(row.matchGameResultId)) continue;
+		if (!replayCode) continue;
 		if (!ReplayCodes.isViewable({ uploadedAt: row.createdAt, now })) continue;
 
-		result.set(row.matchGameResultId, replayCode);
+		const replays = result.get(row.matchGameResultId) ?? [];
+		if (
+			replays.some((replay) => isSameReplayCode(replay.replayCode, replayCode))
+		)
+			continue;
+
+		replays.push({ userId: row.povUserId, replayCode });
+		result.set(row.matchGameResultId, replays);
 	}
 
 	return result;

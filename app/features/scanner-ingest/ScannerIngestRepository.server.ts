@@ -428,7 +428,7 @@ export async function findScoreboardsByTournamentMatchIds(
 	});
 }
 
-/** Replay codes of a tournament's game results' linked ingests, earliest link first per game; `createdAt` tells whether the code still opens (`ReplayCodes.isViewable`). */
+/** Replay codes of a tournament's game results' linked ingests with their POV user, earliest link first per game; `createdAt` tells whether the code still opens (`ReplayCodes.isViewable`). Ingests without a POV user are left out. */
 export function findReplayCodesByTournamentId(tournamentId: number) {
 	return db
 		.selectFrom("IngestedMatchLink")
@@ -454,14 +454,20 @@ export function findReplayCodesByTournamentId(tournamentId: number) {
 		)
 		.select([
 			"IngestedMatchLink.tournamentMatchGameResultId as matchGameResultId",
+			"IngestedMatch.povUserId",
 			replayCode.as("replayCode"),
 			"IngestedMatch.createdAt",
 		])
 		.where("TournamentStage.tournamentId", "=", tournamentId)
 		.where(replayCode, "is not", null)
+		.where("IngestedMatch.povUserId", "is not", null)
 		.orderBy("IngestedMatchLink.createdAt", "asc")
 		.orderBy("IngestedMatchLink.id", "asc")
-		.$narrowType<{ matchGameResultId: number; replayCode: string }>()
+		.$narrowType<{
+			matchGameResultId: number;
+			povUserId: number;
+			replayCode: string;
+		}>()
 		.execute();
 }
 
