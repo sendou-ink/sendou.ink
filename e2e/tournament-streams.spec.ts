@@ -272,12 +272,49 @@ test.describe("Tournament streams", () => {
 
 		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toBeVisible();
 	});
+
+	test("upcoming matches show their estimated teams and filter by team and round", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories, {
+			teamNames: ["Team Alpha", "Team Bravo", "Team Charlie", "Team Delta"],
+		});
+		await factories.TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await factories.TournamentFactory.startBracket(tournament.id);
+
+		await impersonate(page, NZAP_TEST_ID);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+
+		await expect(stream.locators.upcomingMatches).toHaveCount(3);
+		// the final's teams aren't known yet, the top seeds are expected to get there
+		await expect(stream.locators.estimatedTeams).toHaveText([
+			"Team Alpha",
+			"Team Bravo",
+		]);
+
+		await stream.locators.teamSearch.fill("charlie");
+		await expect(stream.locators.upcomingMatches).toHaveCount(1);
+		await expect(stream.locators.upcomingMatches).toContainText("Team Charlie");
+
+		await stream.locators.teamSearch.fill("");
+		await stream.filterRound("Finals");
+		await expect(stream.locators.upcomingMatches).toHaveCount(1);
+		await expect(stream.locators.estimatedTeams).toHaveCount(2);
+	});
 });
 
-/** A started-but-bracketless tournament of N-ZAP's with two checked-in full rosters, the first one's captain named. */
+/** A started-but-bracketless tournament of N-ZAP's with a checked-in full roster per team name (two teams named by seed by default), the first one's captain named. */
 async function createStartableTournament(
 	factories: Factories,
-	{ castAccounts = [] }: { castAccounts?: string[] } = {},
+	{
+		castAccounts = [],
+		teamNames = [undefined, undefined],
+	}: { castAccounts?: string[]; teamNames?: Array<string | undefined> } = {},
 ) {
 	const tournament = await factories.TournamentFactory.create(
 		{
@@ -295,7 +332,14 @@ async function createStartableTournament(
 	const streamer = await factories.UserFactory.create({
 		defaultName: STREAMER_NAME,
 	});
-	await createTeams(factories, tournament.id, [{ members: [streamer.id] }, {}]);
+	await createTeams(
+		factories,
+		tournament.id,
+		teamNames.map((name, idx) => ({
+			name,
+			members: idx === 0 ? [streamer.id] : undefined,
+		})),
+	);
 
 	return { tournament, streamer };
 }

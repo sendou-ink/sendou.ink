@@ -13,6 +13,11 @@ export class TournamentAdminStreamPage {
 			accountInputs: page.getByPlaceholder("dappleproductions"),
 			addAccountButton: page.getByRole("button", { name: "Add", exact: true }),
 			upcomingMatches: page.getByTestId("upcoming-match"),
+			estimatedTeams: page.getByTestId("estimated-team"),
+			teamSearch: page.getByTestId("upcoming-team-search"),
+			roundSelect: page
+				.getByTestId("upcoming-round-select")
+				.getByRole("button"),
 			castAccounts: page.getByTestId("cast-accounts"),
 			nextMatchBlockedInfo: page.getByTestId("next-match-blocked-info"),
 		};
@@ -70,6 +75,12 @@ export class TournamentAdminStreamPage {
 	/** Presses Next match when it has nothing to put on stream, which opens why instead. */
 	async pressBlockedNextMatch(twitchAccount: string) {
 		await this.page.getByTestId(`next-match-${twitchAccount}-button`).click();
+	}
+
+	/** Shows only the upcoming rounds of this name. */
+	async filterRound(name: string) {
+		await this.locators.roundSelect.click();
+		await this.page.getByRole("option", { name, exact: true }).click();
 	}
 
 	nextMatch(twitchAccount: string) {

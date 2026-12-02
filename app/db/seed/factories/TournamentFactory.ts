@@ -96,6 +96,8 @@ type PlayMatchesFilter = {
 	mapCount?: number;
 	/** Teams that win the match they are in whichever side they are on, instead of its first team. */
 	winnerTeamIds?: number[];
+	/** Side that wins every set not won by one of `winnerTeamIds`, `opponent1` unless given. */
+	winner?: "opponent1" | "opponent2";
 };
 
 /** Bracket idx(s) in the progression, or `"all"` = every bracket then finalize. */
@@ -675,7 +677,10 @@ function playableMatches(
 				const secondTeamId = match.opponent2?.id;
 				if (!firstTeamId || !secondTeamId) return [];
 
-				const secondTeamWins = filter.winnerTeamIds?.includes(secondTeamId);
+				const secondTeamWins =
+					filter.winnerTeamIds?.includes(secondTeamId) ||
+					(filter.winner === "opponent2" &&
+						!filter.winnerTeamIds?.includes(firstTeamId));
 
 				return [
 					{

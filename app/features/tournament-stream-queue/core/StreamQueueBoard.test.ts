@@ -116,6 +116,153 @@ describe("StreamQueueBoard.build", () => {
 	});
 });
 
+describe("StreamQueueBoard.build, estimated teams and ratings", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	/** The board's matches by id, the tournament's teams in seed order given `ordinals` as their seeding skill. */
+	const matchesOf = async (
+		tournamentId: number,
+		ordinals: Array<number | null> = [],
+	) => {
+		const tournament = await tournamentFromDB(tournamentId);
+		for (const [idx, ordinal] of ordinals.entries()) {
+			tournament.ctx.teams[idx].avgSeedingSkillOrdinal = ordinal;
+		}
+		const board = StreamQueueBoard.build(tournament);
+
+		return {
+			teamIds: tournament.ctx.teams.map((team) => team.id),
+			channels: board.channels,
+			matchById: new Map(
+				board.upcoming
+					.flatMap((round) => round.matches)
+					.map((match) => [match.id, match]),
+			),
+		};
+	};
+
+	test("fills in the teams not known yet of an elimination match with the bracket's estimate", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+			finalId,
+		} = await createTournament();
+
+		const {
+			teamIds: [first, second, , fourth],
+			matchById,
+		} = await matchesOf(tournamentId);
+
+		expect(matchById.get(firstId)?.teams).toEqual([
+			expect.objectContaining({ id: first, isEstimate: false }),
+			expect.objectContaining({ id: fourth, isEstimate: false }),
+		]);
+		expect(matchById.get(finalId)?.teams).toEqual([
+			expect.objectContaining({ id: first, isEstimate: true }),
+			expect.objectContaining({ id: second, isEstimate: true }),
+		]);
+	});
+
+	test("estimates from the results so far, an upset winner taking the loser's place", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+			finalId,
+		} = await createTournament();
+		await TournamentFactory.playMatches(tournamentId, {
+			matchIds: [firstId],
+			winner: "opponent2",
+		});
+
+		const {
+			teamIds: [, second, , fourth],
+			matchById,
+		} = await matchesOf(tournamentId);
+
+		expect(matchById.get(finalId)?.teams).toEqual([
+			expect.objectContaining({ id: fourth, isEstimate: false }),
+			expect.objectContaining({ id: second, isEstimate: true }),
+		]);
+	});
+
+	test("rates seed quality from the teams' seeds, estimated ones included", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+			finalId,
+		} = await createTournament();
+
+		const { matchById } = await matchesOf(tournamentId);
+
+		expect(matchById.get(firstId)?.ratings?.seedQuality).toBe(2);
+		expect(matchById.get(finalId)?.ratings?.seedQuality).toBe(4);
+	});
+
+	test("rates closeness from the teams' seeding skill, the favourite's winrate with it", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId, secondId],
+			finalId,
+		} = await createTournament();
+
+		const { matchById } = await matchesOf(tournamentId, [10, 3, 4, 0]);
+
+		expect(matchById.get(firstId)?.ratings?.closeness).toMatchObject({
+			rating: 1,
+			favouriteIdx: 0,
+		});
+		expect(matchById.get(secondId)?.ratings?.closeness).toMatchObject({
+			rating: 5,
+			favouriteIdx: 1,
+		});
+		expect(
+			matchById.get(finalId)?.ratings?.closeness?.favouriteWinrate,
+		).toBeCloseTo(0.8, 2);
+	});
+
+	test("has no closeness when a team has no seeding skill", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+		} = await createTournament();
+
+		const { matchById } = await matchesOf(tournamentId, [10, 3, 4, null]);
+
+		expect(matchById.get(firstId)?.ratings).toMatchObject({
+			closeness: null,
+			seedQuality: 2,
+		});
+	});
+
+	test("rates queued entries too", async () => {
+		const { tournamentId, finalId } = await createTournament();
+		await queue(tournamentId, finalId);
+
+		const { channels } = await matchesOf(tournamentId, [10, 3, 4, 0]);
+
+		expect(channels[0].queue[0].match?.ratings).toMatchObject({
+			closeness: { rating: 2 },
+			seedQuality: 4,
+		});
+	});
+
+	test("leaves estimated teams out of the queued counts", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId, secondId],
+			finalId,
+		} = await createTournament();
+		await queue(tournamentId, finalId);
+
+		const { matchById } = await matchesOf(tournamentId);
+
+		expect(matchById.get(firstId)?.queuedCounts).toEqual([0, 0]);
+		expect(matchById.get(secondId)?.queuedCounts).toEqual([0, 0]);
+	});
+});
+
 const SWISS: TournamentSettings["bracketProgression"] = [
 	{
 		name: "Swiss",

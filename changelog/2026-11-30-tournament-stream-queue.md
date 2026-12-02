@@ -11,4 +11,6 @@ Stream queues for tournament cast channels
 - Matches can be queued before their bracket starts, and the next swiss round's matches as soon as the current round is over
 - Upcoming matches are grouped by round, and a round you already picked a match from folds away
 - The upcoming matches list shows how many matches each team already has waiting in the stream queues
+- Each match is rated 1–5 for closeness (with the favourite's expected win rate, from seeding skill) and for how high its teams are seeded, and future bracket matches show the teams expected to get there
+- The upcoming matches can be sorted by closeness or seed quality, filtered by round and searched by team name
 - Streamers can now open the Stream tab too

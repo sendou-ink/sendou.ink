@@ -6,8 +6,11 @@ import {
 	CirclePlay,
 	Lock,
 	LockOpen,
+	Medal,
 	MoreHorizontal,
 	Plus,
+	Scale,
+	Search,
 	SkipForward,
 	Trash2,
 	Tv,
@@ -20,11 +23,19 @@ import { ActionButton } from "~/components/ActionButton";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { SendouPopover } from "~/components/elements/Popover";
+import {
+	SendouSelect,
+	SendouSelectItem,
+	SendouSelectItemSection,
+} from "~/components/elements/Select";
+import { Input } from "~/components/Input";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { tournamentMatchPage } from "~/utils/urls";
+import type * as MatchRating from "../core/MatchRating";
 import * as StreamQueue from "../core/StreamQueue";
 import type {
 	StreamQueueBoardChannel,
@@ -33,7 +44,12 @@ import type {
 	StreamQueueUpcomingMatch,
 	StreamQueueUpcomingRound,
 } from "../core/StreamQueueBoard";
+import * as UpcomingMatchesView from "../core/UpcomingMatches";
 import { streamQueueActionSchema } from "../tournament-stream-queue-schemas";
+import {
+	UPCOMING_MATCH_SORTS,
+	upcomingMatchesSearchParams,
+} from "../tournament-stream-queue-search-params";
 import { tournamentStreamQueueRoute } from "../tournament-stream-queue-urls";
 import styles from "./StreamQueues.module.css";
 
@@ -116,7 +132,7 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 					</div>
 					{channel.onStream ? (
 						<div className={styles.row} data-testid="on-stream-entry">
-							<EntrySummary entry={channel.onStream} />
+							<EntrySummary entry={channel.onStream} showRatings={false} />
 						</div>
 					) : (
 						<p className={clsx(styles.note, "italic")}>
@@ -226,7 +242,13 @@ function QueuedEntryActions({
 	);
 }
 
-function EntrySummary({ entry }: { entry: StreamQueueBoardEntry }) {
+function EntrySummary({
+	entry,
+	showRatings = true,
+}: {
+	entry: StreamQueueBoardEntry;
+	showRatings?: boolean;
+}) {
 	const { t } = useTranslation(["tournament"]);
 	const isHeld =
 		entry.isHeld &&
@@ -258,6 +280,9 @@ function EntrySummary({ entry }: { entry: StreamQueueBoardEntry }) {
 					{t("tournament:streamQueue.matchGone")}
 				</span>
 			)}
+			{showRatings && entry.match?.ratings && entry.status !== "FLAGGED" ? (
+				<MatchRatings match={entry.match} className={styles.entryRatings} />
+			) : null}
 			{isHeld || statusText ? (
 				<div className={styles.statusLine}>
 					{isHeld ? <HeldBadge entryId={entry.id} /> : null}
@@ -327,10 +352,21 @@ export function UpcomingMatches({
 	channels: Channel[];
 }) {
 	const { t } = useTranslation(["tournament"]);
+	const [params, setParams] = useSearchParamsTyped(upcomingMatchesSearchParams);
 	const [toggledByRoundKey, setToggledByRoundKey] = React.useState<
 		Record<string, { isOpen: boolean; pickedMatchCount: number }>
 	>({});
-	const matchCount = R.sumBy(rounds, (round) => round.matches.length);
+	const roundFilters = roundFiltersOf(rounds);
+	// a round filter left over from a round that has no matches anymore shows every round
+	const roundFilter = roundFilters.some((filter) => filter.key === params.round)
+		? params.round
+		: null;
+	const shownRounds = UpcomingMatchesView.arrange(rounds, {
+		...params,
+		round: roundFilter,
+	});
+	const isSearching = params.team.trim() !== "";
+	const matchCount = R.sumBy(shownRounds, (round) => round.matches.length);
 
 	return (
 		<section className={styles.upcoming}>
@@ -338,16 +374,55 @@ export function UpcomingMatches({
 				{t("tournament:streamQueue.upcoming")}
 				<span className={styles.count}>{matchCount}</span>
 			</h2>
+			{rounds.length > 0 ? (
+				<div className={styles.upcomingTools}>
+					<Input
+						type="search"
+						className={styles.teamSearch}
+						value={params.team}
+						onChange={(e) => setParams({ team: e.target.value })}
+						placeholder={t("tournament:streamQueue.searchTeams")}
+						aria-label={t("tournament:streamQueue.searchTeams")}
+						icon={<Search aria-hidden />}
+						testId="upcoming-team-search"
+					/>
+					<RoundFilterSelect
+						filters={roundFilters}
+						value={roundFilter}
+						onChange={(round) => setParams({ round })}
+					/>
+					<SendouSelect
+						aria-label={t("tournament:streamQueue.sort.label")}
+						className={styles.toolSelect}
+						selectedKey={params.sort}
+						onSelectionChange={(sort) => {
+							const picked = UPCOMING_MATCH_SORTS.find((key) => key === sort);
+							if (picked) setParams({ sort: picked });
+						}}
+						data-testid="upcoming-sort-select"
+					>
+						{UPCOMING_MATCH_SORTS.map((sort) => (
+							<SendouSelectItem key={sort} id={sort}>
+								{t(`tournament:streamQueue.sort.${sort}`)}
+							</SendouSelectItem>
+						))}
+					</SendouSelect>
+				</div>
+			) : null}
 			{rounds.length === 0 ? (
 				<p className={styles.note}>{t("tournament:streamQueue.noUpcoming")}</p>
+			) : shownRounds.length === 0 ? (
+				<p className={styles.note}>
+					{t("tournament:streamQueue.noFilteredUpcoming")}
+				</p>
 			) : (
-				rounds.map((round) => {
+				shownRounds.map((round) => {
 					const toggled = toggledByRoundKey[round.key];
 					// a toggle only lasts until another match of the round is picked
 					const isOpen =
 						toggled && toggled.pickedMatchCount === round.pickedMatchCount
 							? toggled.isOpen
-							: round.pickedMatchCount === 0;
+							: round.pickedMatchCount === 0 || isSearching;
 
 					return (
 						<UpcomingRound
@@ -371,6 +446,70 @@ export function UpcomingMatches({
 		</section>
 	);
 }
+
+interface RoundFilter {
+	key: string;
+	/** Empty for a whole bracket. */
+	name: string;
+	bracketIdx: number;
+	isWholeBracket: boolean;
+}
+
+/** Every round, grouped by bracket with a "whole bracket" option first when the rounds span several brackets. */
+function RoundFilterSelect({
+	filters,
+	value,
+	onChange,
+}: {
+	filters: RoundFilter[];
+	value: string | null;
+	onChange: (value: string | null) => void;
+}) {
+	const { t } = useTranslation(["tournament"]);
+	const tournament = useTournament();
+	const bracketName = (bracketIdx: number) =>
+		tournament.ctx.settings.bracketProgression[bracketIdx]?.name ?? "";
+	const sections = Object.values(
+		R.groupBy(filters, (filter) => filter.bracketIdx),
+	);
+	const item = (filter: RoundFilter) => (
+		<SendouSelectItem key={filter.key} id={filter.key}>
+			{filter.isWholeBracket
+				? t("tournament:streamQueue.filter.wholeBracket", {
+						bracket: bracketName(filter.bracketIdx),
+					})
+				: filter.name}
+		</SendouSelectItem>
+	);
+
+	return (
+		<SendouSelect
+			aria-label={t("tournament:streamQueue.filter.round")}
+			className={styles.toolSelect}
+			selectedKey={value ?? ALL_ROUNDS_KEY}
+			onSelectionChange={(key) =>
+				onChange(key === ALL_ROUNDS_KEY || key === null ? null : String(key))
+			}
+			data-testid="upcoming-round-select"
+		>
+			<SendouSelectItem id={ALL_ROUNDS_KEY}>
+				{t("tournament:streamQueue.filter.allRounds")}
+			</SendouSelectItem>
+			{sections.length > 1
+				? sections.map((sectionFilters) => (
+						<SendouSelectItemSection
+							key={sectionFilters[0].bracketIdx}
+							heading={bracketName(sectionFilters[0].bracketIdx)}
+						>
+							{sectionFilters.map(item)}
+						</SendouSelectItemSection>
+					))
+				: filters.map(item)}
+		</SendouSelect>
+	);
+}
+
+const ALL_ROUNDS_KEY = "all";
 
 function UpcomingRound({
 	round,
@@ -428,6 +567,7 @@ function UpcomingRound({
 								showScore={hasScore(match)}
 								queuedCounts={match.queuedCounts}
 							/>
+							<MatchRatings match={match} className={styles.upcomingRatings} />
 							<AddToQueue match={match} channels={channels} />
 						</li>
 					))}
@@ -549,7 +689,7 @@ function MatchLink({
 	const content = (
 		<>
 			<span className={styles.teams}>
-				<TeamName name={teamOne?.name} queuedCount={queuedCounts[0]} />
+				<TeamName team={teamOne} queuedCount={queuedCounts[0]} />
 				{showScore ? (
 					<span className={styles.score}>
 						{match.score[0]}–{match.score[1]}
@@ -559,7 +699,7 @@ function MatchLink({
 						{t("tournament:streamQueue.versus")}
 					</span>
 				)}
-				<TeamName name={teamTwo?.name} queuedCount={queuedCounts[1]} />
+				<TeamName team={teamTwo} queuedCount={queuedCounts[1]} />
 			</span>
 			<span className={styles.roundName}>{match.name}</span>
 		</>
@@ -583,17 +723,26 @@ function MatchLink({
 }
 
 function TeamName({
-	name,
+	team,
 	queuedCount = 0,
 }: {
-	name: string | undefined;
+	team: StreamQueueMatch["teams"][number];
 	queuedCount?: number;
 }) {
 	const { t } = useTranslation(["tournament"]);
 
 	const teamName = (
-		<span className={clsx(styles.teamName, { [styles.tbd]: !name })}>
-			{name ?? t("tournament:streamQueue.teamTbd")}
+		<span
+			className={clsx(styles.teamName, {
+				[styles.tbd]: !team,
+				[styles.estimatedTeam]: team?.isEstimate,
+			})}
+			title={
+				team?.isEstimate ? t("tournament:streamQueue.estimatedTeam") : undefined
+			}
+			data-testid={team?.isEstimate ? "estimated-team" : undefined}
+		>
+			{team?.name ?? t("tournament:streamQueue.teamTbd")}
 		</span>
 	);
 
@@ -618,6 +767,113 @@ function TeamName({
 			</span>
 		</span>
 	);
+}
+
+/**
+ * Closeness (with the favourite's expected winrate) and seed quality of the match as 5-step meters. An empty cell while
+ * a team isn't known, so the meters of a list stay aligned.
+ */
+function MatchRatings({
+	match,
+	className,
+}: {
+	match: StreamQueueMatch;
+	className?: string;
+}) {
+	const { t } = useTranslation(["tournament"]);
+
+	if (!match.ratings) {
+		return <div className={clsx(styles.ratings, className)} />;
+	}
+
+	const { closeness, seedQuality } = match.ratings;
+	const winratePercent = closeness
+		? Math.round(closeness.favouriteWinrate * 100)
+		: null;
+	const closenessLabel = closeness
+		? t("tournament:streamQueue.closeness", {
+				rating: closeness.rating,
+				team: match.teams[closeness.favouriteIdx]?.name,
+				winrate: winratePercent,
+			})
+		: t("tournament:streamQueue.closenessUnknown");
+	const seedQualityLabel = t("tournament:streamQueue.seedQuality", {
+		rating: seedQuality,
+	});
+
+	return (
+		<div
+			className={clsx(styles.ratings, className)}
+			data-testid="match-ratings"
+		>
+			<span
+				className={styles.rating}
+				role="img"
+				title={closenessLabel}
+				aria-label={closenessLabel}
+				data-testid="closeness-rating"
+			>
+				<Scale className={styles.ratingIcon} aria-hidden />
+				<RatingMeter rating={closeness?.rating ?? null} />
+				<span className={styles.winrate}>
+					{winratePercent !== null ? `${winratePercent}%` : "–"}
+				</span>
+			</span>
+			<span
+				className={styles.rating}
+				role="img"
+				title={seedQualityLabel}
+				aria-label={seedQualityLabel}
+				data-testid="seed-quality-rating"
+			>
+				<Medal className={styles.ratingIcon} aria-hidden />
+				<RatingMeter rating={seedQuality} />
+			</span>
+		</div>
+	);
+}
+
+function RatingMeter({ rating }: { rating: MatchRating.Rating | null }) {
+	return (
+		<span className={styles.meter} data-rating={rating ?? undefined}>
+			{[1, 2, 3, 4, 5].map((step) => (
+				<span
+					key={step}
+					className={clsx(styles.pip, {
+						[styles.pipFilled]: rating !== null && step <= rating,
+					})}
+				/>
+			))}
+		</span>
+	);
+}
+
+function roundFiltersOf(rounds: StreamQueueUpcomingRound[]): RoundFilter[] {
+	const bracketIdxs = R.unique(rounds.map((round) => round.bracketIdx));
+	const roundFilters = rounds.map((round) => ({
+		key: round.key,
+		name: round.name,
+		bracketIdx: round.bracketIdx,
+		isWholeBracket: false,
+	}));
+
+	if (bracketIdxs.length <= 1) return roundFilters;
+
+	return bracketIdxs.flatMap((bracketIdx) => {
+		const ofBracket = roundFilters.filter(
+			(filter) => filter.bracketIdx === bracketIdx,
+		);
+
+		return [
+			{
+				key: UpcomingMatchesView.roundFilterOfBracket(bracketIdx),
+				name: "",
+				bracketIdx,
+				isWholeBracket: true,
+			},
+			...ofBracket,
+		];
+	});
 }
 
 function hasScore(match: StreamQueueMatch) {
