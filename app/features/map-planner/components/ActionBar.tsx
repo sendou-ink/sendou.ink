@@ -143,9 +143,14 @@ export function ActionBar({
 					icon={<Scan />}
 					aria-label={t("common:plans.fitView")}
 					title={t("common:plans.fitView")}
+					className={styles.action}
 					onClick={onFitView}
 					testId="plan-fit-view-button"
-				/>
+				>
+					<span className={styles.label}>
+						{t("common:plans.actionLabel.fitView")}
+					</span>
+				</SendouButton>
 				{fullScreen.isSupported ? (
 					<SendouButton
 						variant="minimal"
@@ -153,9 +158,14 @@ export function ActionBar({
 						icon={fullScreen.isFullScreen ? <Minimize /> : <Fullscreen />}
 						aria-label={fullScreenLabel}
 						title={fullScreenLabel}
+						className={styles.action}
 						onClick={fullScreen.toggle}
 						testId="plan-full-screen-button"
-					/>
+					>
+						<span className={styles.label}>
+							{t("common:plans.actionLabel.fullScreen")}
+						</span>
+					</SendouButton>
 				) : null}
 				<SendouButton
 					variant="minimal"
@@ -164,11 +174,15 @@ export function ActionBar({
 					aria-label={calloutsLabel}
 					title={calloutsLabel}
 					aria-pressed={areCalloutsShown && hasCallouts}
-					className={styles.toggle}
+					className={clsx(styles.action, styles.toggle)}
 					onClick={() => onCalloutsShownChange(!areCalloutsShown)}
 					isDisabled={!isMapShown || !hasCallouts}
 					testId="plan-callouts-button"
-				/>
+				>
+					<span className={styles.label}>
+						{t("common:plans.actionLabel.callouts")}
+					</span>
+				</SendouButton>
 				{hasPhases ? (
 					<SendouButton
 						variant="minimal"
@@ -176,10 +190,15 @@ export function ActionBar({
 						icon={<SkipForward />}
 						aria-label={NEXT_PHASE_LABEL}
 						title={NEXT_PHASE_LABEL}
+						className={styles.action}
 						onClick={() => editor.apply(PlanCommands.switchPhase(document))}
 						isDisabled={!isMapShown}
 						testId="plan-next-phase-button"
-					/>
+					>
+						<span className={styles.label}>
+							{t("common:plans.actionLabel.nextPhase")}
+						</span>
+					</SendouButton>
 				) : null}
 				{mode === "RM" ? (
 					<SendouButton
@@ -189,7 +208,7 @@ export function ActionBar({
 						aria-label={rainmakerCountLabel}
 						title={rainmakerCountLabel}
 						aria-pressed={rainmakerCountTeam !== null}
-						className={styles.toggle}
+						className={clsx(styles.action, styles.toggle)}
 						onClick={() =>
 							onRainmakerCountTeamChange(
 								rainmakerCountTeam === null
@@ -201,7 +220,11 @@ export function ActionBar({
 						}
 						isDisabled={!isMapShown}
 						testId="plan-rainmaker-count-button"
-					/>
+					>
+						<span className={styles.label}>
+							{t("common:plans.actionLabel.rainmakerCount")}
+						</span>
+					</SendouButton>
 				) : null}
 				{mode === "CB" ? (
 					<SendouButton
@@ -211,11 +234,15 @@ export function ActionBar({
 						aria-label={CLAM_SPAWNS_LABEL}
 						title={CLAM_SPAWNS_LABEL}
 						aria-pressed={areClamSpawnsShown}
-						className={styles.toggle}
+						className={clsx(styles.action, styles.toggle)}
 						onClick={() => onClamSpawnsShownChange(!areClamSpawnsShown)}
 						isDisabled={!isMapShown}
 						testId="plan-clam-spawns-button"
-					/>
+					>
+						<span className={styles.label}>
+							{t("common:plans.actionLabel.clamSpawns")}
+						</span>
+					</SendouButton>
 				) : null}
 				<SendouButton
 					variant="minimal"
@@ -223,10 +250,15 @@ export function ActionBar({
 					icon={<Link2 />}
 					aria-label={t("common:plans.link.copy")}
 					title={t("common:plans.link.copy")}
+					className={styles.action}
 					onClick={fileActions.copyLink}
 					isDisabled={!isMapShown}
 					testId="plan-copy-link-button"
-				/>
+				>
+					<span className={styles.label}>
+						{t("common:plans.actionLabel.link")}
+					</span>
+				</SendouButton>
 				<PlanFileMenu isMapShown={isMapShown} fileActions={fileActions} />
 				<SendouButton
 					variant="minimal"
@@ -234,16 +266,26 @@ export function ActionBar({
 					icon={<Keyboard />}
 					aria-label={t("common:plans.hotkeys.title")}
 					title={t("common:plans.hotkeys.title")}
+					className={styles.action}
 					onClick={onShowHotkeys}
 					testId="plan-hotkeys-button"
-				/>
+				>
+					<span className={styles.label}>
+						{t("common:plans.actionLabel.hotkeys")}
+					</span>
+				</SendouButton>
 				<LinkButton
 					to="/"
 					variant="minimal"
 					shape="square"
 					icon={<LogOut />}
 					aria-label={t("common:plans.leave")}
-				/>
+					className={styles.action}
+				>
+					<span className={styles.label}>
+						{t("common:plans.actionLabel.leave")}
+					</span>
+				</LinkButton>
 			</div>
 		</div>
 	);
@@ -376,8 +418,13 @@ function PlanFileMenu({
 						shape="square"
 						aria-label={t("common:plans.file.menu")}
 						title={t("common:plans.file.menu")}
+						className={styles.action}
 						testId="plan-file-menu-button"
-					/>
+					>
+						<span className={styles.label}>
+							{t("common:plans.actionLabel.file")}
+						</span>
+					</SendouButton>
 				}
 			>
 				<SendouMenuItem
