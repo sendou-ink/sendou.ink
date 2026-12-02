@@ -10,6 +10,7 @@ import type { SystemMessageType } from "~/features/chat/chat-types";
 import { chatRoomChannel } from "~/features/events/events-types";
 import { hasPermission } from "~/modules/permissions/utils";
 import * as HelpdeskInbox from "./HelpdeskInbox.server";
+import * as HelpdeskNotifications from "./HelpdeskNotifications.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
 
 type HelpdeskSystemMessageType = Extract<
@@ -38,12 +39,13 @@ export async function announceStatusChange(
 }
 
 /**
- * Follows up a message the user sent in a helpdesk room: the inbox refetches, and a handler's first
- * reply in an unassigned post's thread assigns the post to them.
+ * Follows up a message the user sent in a helpdesk room: the inbox refetches, and in the post's
+ * thread a handler's reply assigns an unassigned post to them and notifies the requesters, while a
+ * requester's reply notifies the assignee.
  */
 export async function afterMessage(
 	room: ChatRoomResolver.ResolvedRoom,
-	userId: number,
+	author: { id: number; username: string; avatar: string | null },
 ) {
 	if (room.type !== "HELPDESK_POST" && room.type !== "HELPDESK_NOTES") return;
 
@@ -57,14 +59,44 @@ export async function afterMessage(
 	if (room.type !== "HELPDESK_POST") return;
 
 	const post = await HelpdeskRepository.findById(owner.id);
-	if (!post || !hasPermission(post, "HANDLE", { id: userId })) return;
+	if (!post) return;
+
+	if (!hasPermission(post, "HANDLE", author)) {
+		await HelpdeskNotifications.notifyRequesterReplied({
+			post,
+			requester: author,
+		});
+		return;
+	}
 
 	const assigned = await HelpdeskRepository.assign({
 		id: post.id,
-		userId,
+		userId: author.id,
 		onlyIfUnassigned: true,
 	});
 	if (assigned) await announceStatusChange(post, "HELPDESK_ASSIGNED");
+
+	await HelpdeskNotifications.notifyHandlerReplied({
+		postId: post.id,
+		requesterIds: room.participantUserIds,
+		replier: author,
+	});
+}
+
+/** Follows up the user reading a helpdesk thread: their notifications about its post are seen. */
+export async function afterRead(
+	room: ChatRoomResolver.ResolvedRoom,
+	userId: number,
+) {
+	if (room.type !== "HELPDESK_POST") return;
+
+	const [owner] = await HelpdeskRepository.findAllByChatRoomIds(
+		[room.roomId],
+		"chatRoomId",
+	);
+	if (!owner) return;
+
+	await HelpdeskNotifications.resolveForViewer({ postId: owner.id, userId });
 }
 
 /**

@@ -27,6 +27,7 @@ import { helpdeskPostActionSchema } from "../helpdesk-schemas";
 import { helpdeskPostPage } from "../helpdesk-urls";
 import { HelpdeskCategoryIcon } from "./HelpdeskCategoryIcon";
 import { HelpdeskConversation } from "./HelpdeskConversation";
+import { HelpdeskNotificationsPrompt } from "./HelpdeskNotificationsPrompt";
 import styles from "./HelpdeskPostDetail.module.css";
 import { HelpdeskPostImages } from "./HelpdeskPostImages";
 import { HelpdeskPostStatusBadge } from "./HelpdeskPostStatusBadge";
@@ -61,6 +62,9 @@ export function HelpdeskPostDetail({
 
 	return (
 		<div className={styles.detail}>
+			{post.author.id === user?.id && post.status !== "RESOLVED" ? (
+				<HelpdeskNotificationsPrompt />
+			) : null}
 			<article className={styles.post}>
 				<header className={styles.header}>
 					<HelpdeskCategoryIcon category={post.category} />

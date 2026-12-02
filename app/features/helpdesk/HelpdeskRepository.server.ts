@@ -233,6 +233,39 @@ export async function countAllForInboxByStatus({
 	};
 }
 
+/**
+ * The site helpdesk's unresolved posts for the staff's daily recap, oldest first, each with the latest
+ * message a user (not the system) wrote in its thread.
+ */
+export async function findAllUnresolvedSiteForRecap() {
+	const rows = await db
+		.selectFrom("HelpdeskPost")
+		.select((eb) => [
+			"HelpdeskPost.id",
+			"HelpdeskPost.authorId",
+			"HelpdeskPost.category",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.isEscalated",
+			"HelpdeskPost.createdAt",
+			jsonObjectFrom(
+				eb
+					.selectFrom("ChatMessage")
+					.select(["ChatMessage.authorUserId", "ChatMessage.createdAt"])
+					.whereRef("ChatMessage.roomId", "=", "HelpdeskPost.chatRoomId")
+					.where("ChatMessage.type", "is", null)
+					.orderBy("ChatMessage.id", "desc")
+					.limit(1),
+			).as("lastMessage"),
+		])
+		.where("HelpdeskPost.tournamentId", "is", null)
+		.where("HelpdeskPost.resolvedAt", "is", null)
+		.orderBy("HelpdeskPost.createdAt", "asc")
+		.orderBy("HelpdeskPost.id", "asc")
+		.execute();
+
+	return rows.map((row) => ({ ...row, isEscalated: Boolean(row.isEscalated) }));
+}
+
 /** The user's posts on every helpdesk, unresolved ones first and newest first within both. */
 export function findAllByAuthorId(authorId: number) {
 	return db
