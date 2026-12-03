@@ -3,7 +3,7 @@ import type * as v from "valibot";
 import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { USER } from "~/features/user-page/user-page-constants";
 import type { FormObjectSchema } from "~/form/types";
-import type { StoredWidget, WidgetId } from "./types";
+import type { ExtractWidgetSettings, StoredWidget, WidgetId } from "./types";
 import {
 	artSchema,
 	badgesOwnedSchema,
@@ -376,6 +376,27 @@ export function withTrophyWidget(
 		defaultStoredWidget("trophies-owned"),
 		...widgets.slice(insertAt),
 	];
+}
+
+/**
+ * The trophy widget's settings with trophy ids swapped by `replacements` (old id → new id), so a favorite or
+ * hidden X Power trophy stays that way when its owner moves to another milestone. `null` when nothing changed.
+ */
+export function trophySettingsWithReplacedIds(
+	settings: ExtractWidgetSettings<"trophies-owned">,
+	replacements: ReadonlyMap<number, number>,
+): ExtractWidgetSettings<"trophies-owned"> | null {
+	const replace = (trophyIds: number[]) =>
+		R.unique(
+			trophyIds.map((trophyId) => replacements.get(trophyId) ?? trophyId),
+		);
+
+	const result = {
+		favoriteTrophyIds: replace(settings.favoriteTrophyIds),
+		hiddenTrophyIds: replace(settings.hiddenTrophyIds),
+	};
+
+	return R.isDeepEqual(result, settings) ? null : result;
 }
 
 function defineWidget<

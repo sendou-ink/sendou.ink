@@ -1044,6 +1044,80 @@ describe("X Power trophies", () => {
 		});
 	});
 
+	describe("trophy widget settings of a new milestone", () => {
+		const trophySettings = async (userId: number) =>
+			(await UserRepository.findStoredWidgetsByUserId(userId)).find(
+				(widget) => widget.id === "trophies-owned",
+			)?.settings;
+
+		const reachMilestone = async (power: number) => {
+			await place({ userId: playerId(), weaponSplId: SPLATTERSHOT, power });
+			await TrophyRepository.syncSpecialTrophies();
+		};
+
+		const id = (code: string) => trophyIdByCode.get(code)!;
+
+		const grantTrophySettings = (settings: {
+			favoriteTrophyIds: number[];
+			hiddenTrophyIds: number[];
+		}) =>
+			UserFactory.grant(playerId(), {
+				widgets: [WEAPON_POOL_WIDGET, { id: "trophies-owned", settings }],
+			});
+
+		test("keeps a hidden trophy hidden at the higher milestone", async () => {
+			await reachMilestone(3100);
+			await grantTrophySettings({
+				favoriteTrophyIds: [],
+				hiddenTrophyIds: [id("xp-shooters-3000")],
+			});
+
+			await reachMilestone(3300);
+
+			expect(await trophySettings(playerId())).toEqual({
+				favoriteTrophyIds: [],
+				hiddenTrophyIds: [id("xp-shooters-3200")],
+			});
+		});
+
+		test("keeps a favorite trophy a favorite at the higher milestone", async () => {
+			await reachMilestone(3100);
+			await grantTrophySettings({
+				favoriteTrophyIds: [id("xp-chargers-3000"), id("xp-shooters-3000")],
+				hiddenTrophyIds: [],
+			});
+
+			await reachMilestone(3300);
+
+			expect(await trophySettings(playerId())).toEqual({
+				favoriteTrophyIds: [id("xp-chargers-3000"), id("xp-shooters-3200")],
+				hiddenTrophyIds: [],
+			});
+		});
+
+		test("leaves the settings of other players alone", async () => {
+			await reachMilestone(3100);
+			await UserFactory.grant(otherPlayerId(), {
+				widgets: [
+					{
+						id: "trophies-owned",
+						settings: {
+							favoriteTrophyIds: [],
+							hiddenTrophyIds: [id("xp-shooters-3000")],
+						},
+					},
+				],
+			});
+
+			await reachMilestone(3300);
+
+			expect(await trophySettings(otherPlayerId())).toEqual({
+				favoriteTrophyIds: [],
+				hiddenTrophyIds: [id("xp-shooters-3000")],
+			});
+		});
+	});
+
 	describe("trophy widget of a first X Power trophy", () => {
 		test("adds the trophy widget right above the badge widget", async () => {
 			await UserFactory.grant(playerId(), { widgets: LAYOUT_WITH_BADGES });

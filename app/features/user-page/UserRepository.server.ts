@@ -43,6 +43,7 @@ import { bskyUrl, twitchUrl, youtubeUrl } from "~/utils/urls";
 import {
 	DEFAULT_WIDGETS,
 	findWidgetById,
+	trophySettingsWithReplacedIds,
 	widgetsAvailableTo,
 	withTrophyWidget,
 } from "./core/widgets/portfolio";
@@ -299,6 +300,41 @@ export async function addTrophyWidgetIfRoom(
 		if (!widgets) continue;
 
 		await replaceWidgets(trx, userId, widgets);
+	}
+}
+
+/**
+ * Swaps trophy ids in the favorite and hidden trophies of the given users' trophy widgets
+ * (see {@link trophySettingsWithReplacedIds}), e.g. when an X Power trophy moves to another milestone.
+ */
+export async function replaceTrophyWidgetTrophyIds(
+	replacementsByUserId: ReadonlyMap<number, ReadonlyMap<number, number>>,
+	trx: Transaction<DB>,
+) {
+	if (replacementsByUserId.size === 0) return;
+
+	const rows = await trx
+		.selectFrom("UserWidget")
+		.select(["UserWidget.userId", "UserWidget.index", "UserWidget.widget"])
+		.where("UserWidget.userId", "in", [...replacementsByUserId.keys()])
+		.where(sql<string>`"UserWidget"."widget" ->> '$.id'`, "=", "trophies-owned")
+		.execute();
+
+	for (const { userId, index, widget } of rows) {
+		if (widget.id !== "trophies-owned") continue;
+
+		const settings = trophySettingsWithReplacedIds(
+			widget.settings,
+			replacementsByUserId.get(userId)!,
+		);
+		if (!settings) continue;
+
+		await trx
+			.updateTable("UserWidget")
+			.set({ widget: JSON.stringify({ ...widget, settings }) })
+			.where("userId", "=", userId)
+			.where("index", "=", index)
+			.execute();
 	}
 }
 

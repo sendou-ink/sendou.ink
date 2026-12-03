@@ -801,6 +801,13 @@ export function syncSpecialTrophies() {
 			trx,
 			awards.map((award) => award.userId),
 		);
+		const previousAwards = await trx
+			.selectFrom("SpecialTrophyOwner")
+			.innerJoin("Trophy", "Trophy.id", "SpecialTrophyOwner.trophyId")
+			.select(["SpecialTrophyOwner.userId", "Trophy.code"])
+			.where("Trophy.code", "like", XpTrophy.CODE_LIKE_PATTERN)
+			.$narrowType<{ code: NotNull }>()
+			.execute();
 
 		for (const trophy of trophies) {
 			await replaceSpecialTrophyOwners({
@@ -811,7 +818,36 @@ export function syncSpecialTrophies() {
 		}
 
 		await UserRepository.addTrophyWidgetIfRoom(firstTrophyWinnerIds, trx);
+		await UserRepository.replaceTrophyWidgetTrophyIds(
+			trophyIdReplacementsByUserId(
+				XpTrophy.milestoneChanges(previousAwards, awards),
+				trophies,
+			),
+			trx,
+		);
 	});
+}
+
+function trophyIdReplacementsByUserId(
+	changes: ReturnType<typeof XpTrophy.milestoneChanges>,
+	trophies: ReadonlyArray<{ id: number; code: string | null }>,
+) {
+	const trophyIdByCode = new Map(
+		trophies.map((trophy) => [trophy.code, trophy.id]),
+	);
+	const result = new Map<number, Map<number, number>>();
+
+	for (const { userId, fromCode, toCode } of changes) {
+		const fromId = trophyIdByCode.get(fromCode);
+		const toId = trophyIdByCode.get(toCode);
+		if (fromId === undefined || toId === undefined) continue;
+
+		const replacements = result.get(userId) ?? new Map<number, number>();
+		replacements.set(fromId, toId);
+		result.set(userId, replacements);
+	}
+
+	return result;
 }
 
 async function userIdsWithoutTrophies(trx: Transaction<DB>, userIds: number[]) {

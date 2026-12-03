@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
 	DEFAULT_WIDGETS,
+	trophySettingsWithReplacedIds,
 	widgetsAvailableTo,
 	withTrophyWidget,
 } from "./portfolio";
@@ -171,5 +172,43 @@ describe("withTrophyWidget", () => {
 			"builds",
 			"videos",
 		]);
+	});
+});
+
+describe("trophySettingsWithReplacedIds", () => {
+	const replacements = new Map([
+		[1, 2],
+		[3, 4],
+	]);
+
+	test.each([
+		{
+			why: "replaces favorite ids in place",
+			settings: { favoriteTrophyIds: [5, 1, 6], hiddenTrophyIds: [] },
+			expected: { favoriteTrophyIds: [5, 2, 6], hiddenTrophyIds: [] },
+		},
+		{
+			why: "replaces hidden ids",
+			settings: { favoriteTrophyIds: [], hiddenTrophyIds: [3] },
+			expected: { favoriteTrophyIds: [], hiddenTrophyIds: [4] },
+		},
+		{
+			why: "keeps an id only once when the new one was already listed",
+			settings: { favoriteTrophyIds: [2, 1], hiddenTrophyIds: [] },
+			expected: { favoriteTrophyIds: [2], hiddenTrophyIds: [] },
+		},
+	])("$why", ({ settings, expected }) => {
+		expect(trophySettingsWithReplacedIds(settings, replacements)).toEqual(
+			expected,
+		);
+	});
+
+	test("returns null when no listed id was replaced", () => {
+		expect(
+			trophySettingsWithReplacedIds(
+				{ favoriteTrophyIds: [5], hiddenTrophyIds: [6] },
+				replacements,
+			),
+		).toBe(null);
 	});
 });
