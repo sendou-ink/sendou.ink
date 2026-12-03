@@ -1,5 +1,9 @@
 import { eachDayOfInterval, subDays } from "date-fns";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
+import {
+	ADMIN_MODERATION_RECENT_LIMIT,
+	ADMIN_MODERATION_TOP_USERS_LIMIT,
+} from "~/features/admin/admin-constants";
 import * as ExternalStreamRepository from "~/features/admin/ExternalStreamRepository.server";
 import * as ModAuditLogRepository from "~/features/admin/ModAuditLogRepository.server";
 import * as ApiRepository from "~/features/api/ApiRepository.server";
@@ -73,6 +77,7 @@ import * as TournamentStationRepository from "~/features/tournament-stations/Tou
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import * as UserReportRepository from "~/features/user-report/UserReportRepository.server";
 import * as VodRepository from "~/features/vods/VodRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import {
@@ -1841,6 +1846,15 @@ export function buildCases(fx: Fixtures): {
 				season: sq.season,
 			}),
 	);
+	add("SQMatchRepository.findTopCancelNominatedUsers", fx.sq, (sq) =>
+		SQMatchRepository.findTopCancelNominatedUsers({
+			season: sq.season,
+			limit: ADMIN_MODERATION_TOP_USERS_LIMIT,
+		}),
+	);
+	addStatic("SQMatchRepository.findRecentFinalizedCancels", () =>
+		SQMatchRepository.findRecentFinalizedCancels(ADMIN_MODERATION_RECENT_LIMIT),
+	);
 
 	addStatic("QStreamsRepository.findAllActiveMatchPlayers", () =>
 		QStreamsRepository.findAllActiveMatchPlayers(),
@@ -2481,6 +2495,16 @@ export function buildCases(fx: Fixtures): {
 	);
 	add("TrophyRepository.findWinsByOwner", fx.trophy, (trophy) =>
 		TrophyRepository.findWinsByOwner(trophy.wins),
+	);
+
+	add("UserReportRepository.findTopReportedUsers", fx.sq, (sq) =>
+		UserReportRepository.findTopReportedUsers({
+			season: sq.season,
+			limit: ADMIN_MODERATION_TOP_USERS_LIMIT,
+		}),
+	);
+	addStatic("UserReportRepository.findRecent", () =>
+		UserReportRepository.findRecent(ADMIN_MODERATION_RECENT_LIMIT),
 	);
 
 	add("UserCardRepository.findAllByUserIds", fx.manyUserIds, (userIds) =>

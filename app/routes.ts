@@ -199,8 +199,6 @@ export default [
 
 	route("/maps", "features/map-list-generator/routes/maps.tsx"),
 
-	route("/upload/admin", "features/img-upload/routes/upload.admin.tsx"),
-
 	route("/plans", "features/map-planner/routes/plans.tsx"),
 
 	route("/analyzer", "features/build-analyzer/routes/analyzer.tsx"),

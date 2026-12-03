@@ -277,6 +277,37 @@ function isLockedSubquery(
 	);
 }
 
+/** The match's cancel reports with their author and nominated players, requester's first (it always has the smaller id). */
+function cancelReportsWithNominees(groupMatchId: Expression<number>) {
+	return jsonArrayFrom(
+		db
+			.selectFrom("GroupMatchCancelReport")
+			.innerJoin(
+				"User as Author",
+				"Author.id",
+				"GroupMatchCancelReport.authorUserId",
+			)
+			.select((innerEb) => [
+				"GroupMatchCancelReport.reason",
+				"Author.username as authorUsername",
+				jsonArrayFrom(
+					innerEb
+						.selectFrom("GroupMatchCancelReportPlayer")
+						.innerJoin("User", "User.id", "GroupMatchCancelReportPlayer.userId")
+						.select(["User.id", "User.username"])
+						.whereRef(
+							"GroupMatchCancelReportPlayer.cancelReportId",
+							"=",
+							"GroupMatchCancelReport.id",
+						)
+						.orderBy("User.username", "asc"),
+				).as("nominatedPlayers"),
+			])
+			.where("GroupMatchCancelReport.groupMatchId", "=", groupMatchId)
+			.orderBy("GroupMatchCancelReport.id", "asc"),
+	);
+}
+
 function isCanceledSubquery(
 	eb: ExpressionBuilder<DB, "GroupMatch">,
 	matchId: number,
@@ -873,38 +904,7 @@ export async function findSeasonCanceledMatchesByUserId({
 		.select((eb) => [
 			"GroupMatch.id",
 			"GroupMatch.createdAt",
-			// requester's report first (it always has the smaller id)
-			jsonArrayFrom(
-				eb
-					.selectFrom("GroupMatchCancelReport")
-					.innerJoin(
-						"User as Author",
-						"Author.id",
-						"GroupMatchCancelReport.authorUserId",
-					)
-					.select((innerEb) => [
-						"GroupMatchCancelReport.reason",
-						"Author.username as authorUsername",
-						jsonArrayFrom(
-							innerEb
-								.selectFrom("GroupMatchCancelReportPlayer")
-								.innerJoin(
-									"User",
-									"User.id",
-									"GroupMatchCancelReportPlayer.userId",
-								)
-								.select(["User.id", "User.username"])
-								.whereRef(
-									"GroupMatchCancelReportPlayer.cancelReportId",
-									"=",
-									"GroupMatchCancelReport.id",
-								)
-								.orderBy("User.username", "asc"),
-						).as("nominatedPlayers"),
-					])
-					.whereRef("GroupMatchCancelReport.groupMatchId", "=", "GroupMatch.id")
-					.orderBy("GroupMatchCancelReport.id", "asc"),
-			).as("cancelReports"),
+			cancelReportsWithNominees(eb.ref("GroupMatch.id")).as("cancelReports"),
 		])
 		.where("GroupMember.userId", "=", userId)
 		.where(groupMemberOfSeasonSql(season))
@@ -1002,6 +1002,114 @@ export async function findCancelNominationCountsByUserIds({
 			).length,
 		};
 	});
+}
+
+/**
+ * The season's users nominated as a cause in the most finalized canceled matches, most first.
+ * A match counts once per user even when both teams nominated them. Each comes with the
+ * latest cancel report naming them.
+ */
+export function findTopCancelNominatedUsers({
+	season,
+	limit,
+}: {
+	season: number;
+	limit: number;
+}) {
+	const { starts, ends } = Seasons.nthToReportingDateRange(season);
+
+	return db
+		.with("Nomination", (qb) =>
+			qb
+				.selectFrom("GroupMatchCancelReportPlayer")
+				.innerJoin(
+					"GroupMatchCancelReport",
+					"GroupMatchCancelReport.id",
+					"GroupMatchCancelReportPlayer.cancelReportId",
+				)
+				.innerJoin(
+					"GroupMatch",
+					"GroupMatch.id",
+					"GroupMatchCancelReport.groupMatchId",
+				)
+				.innerJoin("Skill", (join) =>
+					join
+						.onRef("Skill.groupMatchId", "=", "GroupMatch.id")
+						.on("Skill.season", "=", CANCELED_MATCH_SEASON),
+				)
+				.select((eb) => [
+					"GroupMatchCancelReportPlayer.userId",
+					eb.fn
+						.count<number>("GroupMatchCancelReport.groupMatchId")
+						.distinct()
+						.as("cancelCount"),
+					eb.fn.max<number>("GroupMatchCancelReport.id").as("latestReportId"),
+				])
+				.where("GroupMatch.createdAt", ">=", dateToDatabaseTimestamp(starts))
+				.where("GroupMatch.createdAt", "<=", dateToDatabaseTimestamp(ends))
+				.groupBy("GroupMatchCancelReportPlayer.userId")
+				.orderBy("cancelCount", "desc")
+				.orderBy("latestReportId", "desc")
+				.limit(limit),
+		)
+		.selectFrom("Nomination")
+		.innerJoin("User", "User.id", "Nomination.userId")
+		.innerJoin(
+			"GroupMatchCancelReport",
+			"GroupMatchCancelReport.id",
+			"Nomination.latestReportId",
+		)
+		.select((eb) => [
+			...commonUserSelect(eb),
+			"Nomination.cancelCount",
+			"GroupMatchCancelReport.reason as latestReason",
+			"GroupMatchCancelReport.groupMatchId as latestMatchId",
+			"GroupMatchCancelReport.createdAt as latestReportedAt",
+		])
+		.orderBy("Nomination.cancelCount", "desc")
+		.orderBy("Nomination.latestReportId", "desc")
+		.execute();
+}
+
+/**
+ * The latest finalized cancellations the teams agreed on (staff cancels have no reports and are
+ * left out), last finalized first, with both teams' cancel reports, requester's first.
+ */
+export function findRecentFinalizedCancels(limit: number) {
+	return db
+		.with("Canceled", (qb) =>
+			qb
+				.selectFrom("GroupMatchCancelReport")
+				.innerJoin("Skill", (join) =>
+					join
+						.onRef(
+							"Skill.groupMatchId",
+							"=",
+							"GroupMatchCancelReport.groupMatchId",
+						)
+						.on("Skill.season", "=", CANCELED_MATCH_SEASON),
+				)
+				.select((eb) => [
+					"GroupMatchCancelReport.groupMatchId",
+					eb.fn.max<number>("GroupMatchCancelReport.id").as("latestReportId"),
+					eb.fn
+						.max<number>("GroupMatchCancelReport.createdAt")
+						.as("canceledAt"),
+				])
+				.groupBy("GroupMatchCancelReport.groupMatchId")
+				.orderBy("latestReportId", "desc")
+				.limit(limit),
+		)
+		.selectFrom("Canceled")
+		.select((eb) => [
+			"Canceled.groupMatchId as id",
+			"Canceled.canceledAt",
+			cancelReportsWithNominees(eb.ref("Canceled.groupMatchId")).as(
+				"cancelReports",
+			),
+		])
+		.orderBy("Canceled.latestReportId", "desc")
+		.execute();
 }
 
 /** Creates a match between two groups, resolving its ready check in the same transaction; only seeds and tests leave `readyCheckId` out. */

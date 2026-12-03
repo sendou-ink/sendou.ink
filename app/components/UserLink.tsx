@@ -20,11 +20,14 @@ export function UserLink({
 	user,
 	size = "xxs",
 	className,
+	to,
 	children,
 }: {
 	user: UserLinkUser | UnlinkedPlayer;
 	size?: React.ComponentProps<typeof Avatar>["size"];
 	className?: string;
+	/** Defaults to the user's page */
+	to?: string;
 	/** Replaces the plain username text (avatar is always rendered) */
 	children?: React.ReactNode;
 }) {
@@ -36,7 +39,7 @@ export function UserLink({
 
 	return (
 		<Link
-			to={userPage(linkedUser)}
+			to={to ?? userPage(linkedUser)}
 			className={clsx(styles.userLink, className)}
 		>
 			<Avatar user={linkedUser} size={size} />
