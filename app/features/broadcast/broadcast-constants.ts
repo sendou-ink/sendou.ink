@@ -180,6 +180,12 @@ export const BROADCAST_TAKE_AFTER_TAKE_MS = 500;
  */
 export const BROADCAST_GAME_END_TRIGGERS = ["hudGone", "juddFlag"] as const;
 
+/**
+ * A game's end the scanner saw longer ago than this no longer cuts away from the game, what it read of the game still
+ * kept. Its signal waits for what was read of the game (5s at most) and the scanner retries it for 10s at most.
+ */
+export const BROADCAST_GAME_END_MAX_AGE_MS = 20_000;
+
 /** Session descriptions are a few kilobytes, more so with many ICE candidates. */
 export const BROADCAST_SDP_MAX_LENGTH = 50_000;
 

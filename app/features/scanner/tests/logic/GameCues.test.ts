@@ -253,6 +253,102 @@ describe("GameCues.step", () => {
 		expect(cues.map((cue) => cue.type)).toEqual(["start"]);
 	});
 
+	test("keeps the game on when its HUD comes back after a long gap, its clock still counting down", () => {
+		const cues = run([
+			hud(100, { time: 150 }),
+			hud(101, { time: 149 }),
+			107,
+			hud(109, { time: 141 }),
+			hud(110, { time: 140 }),
+			114,
+		]);
+
+		expect(cues).toEqual([
+			{ type: "start", t: 101, inks: [LIME.ink, PINK.ink], at: 101 },
+			{ type: "end", trigger: "hudGone", t: 101, isTimeUp: false, at: 107 },
+		]);
+	});
+
+	test("ends the game resumed after a gap as its HUD goes away again", () => {
+		const cues = run([
+			hud(100, { time: 150 }),
+			hud(101, { time: 149 }),
+			107,
+			hud(109, { time: 141 }),
+			hud(113, { time: 137 }),
+			hud(117, { time: 133 }),
+			hud(120, { time: 130 }),
+			126,
+			juddFlag(130),
+		]);
+
+		expect(cues.slice(1)).toEqual([
+			{ type: "end", trigger: "hudGone", t: 101, isTimeUp: false, at: 107 },
+			{ type: "end", trigger: "hudGone", t: 120, isTimeUp: false, at: 126 },
+			{ type: "end", trigger: "juddFlag", t: 130, isTimeUp: false, at: 130 },
+		]);
+	});
+
+	test.each([
+		{ why: "the clock read higher, another game's", time: 290 },
+		{ why: "the clock counted down further than the HUD was gone", time: 120 },
+	])(
+		"starts the next game as the HUD comes back after a gap with $why",
+		({ time }) => {
+			const cues = run([
+				hud(100, { time: 150 }),
+				hud(101, { time: 149 }),
+				107,
+				hud(109, { time }),
+				hud(110, { time: time - 1 }),
+			]);
+
+			expect(
+				cues.map((cue) => [cue.type, "trigger" in cue && cue.trigger]),
+			).toEqual([
+				["start", false],
+				["end", "hudGone"],
+				["end", "juddFlag"],
+				["start", false],
+			]);
+		},
+	);
+
+	test("starts the next game as the HUD comes back after the timer ran out", () => {
+		const cues = run([
+			hud(100, { time: 1 }),
+			hud(101, { time: 0 }),
+			105,
+			hud(106, { time: 0 }),
+			hud(107, { time: 0 }),
+		]);
+
+		expect(cues.map((cue) => cue.type)).toEqual([
+			"start",
+			"end",
+			"end",
+			"start",
+		]);
+	});
+
+	test("starts the next game as the HUD comes back after the flag was given up on", () => {
+		const cues = run([
+			hud(100, { time: 150 }),
+			hud(101, { time: 149 }),
+			107,
+			117,
+			hud(118, { time: 132 }),
+			hud(119, { time: 131 }),
+		]);
+
+		expect(cues.map((cue) => cue.type)).toEqual([
+			"start",
+			"end",
+			"end",
+			"start",
+		]);
+	});
+
 	test("keeps the game on while an observer has the map open", () => {
 		const cues = run([
 			hud(10),

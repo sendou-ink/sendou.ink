@@ -39,6 +39,7 @@ After that, OBS needs no touching:
 
 - The browser source switches scenes itself and mutes the source you named on every scene but Game. Nothing else in your audio is touched. Clear the name to stop this (the source is unmuted). Switch scenes and watch OBS's audio mixer to check it works.
 - **Next** is what you have staged, **Take** puts it on air (Live) with the picked transition. Scenes can be queued to go on air on a timer or as games start and end.
+- A duration you give a scene sticks: the next time that scene is staged it gets the same one, so e.g. every Result can hand over to Maps by itself. Game is the exception.
 - The stinger shows the teams facing off going into or out of a game, the tournament's logo and name otherwise.
 - The Team scene shows any team. Next to its mode record, pick under **Showcase**: the maps it picked (if teams pick maps), the members' results at earlier events of the series (if the tournament is part of one), or their highlighted results. Each member gets one result, ranked by how many of the roster got it together, how recent it is and, for highlights, the tier. Shared results share a row, newest on top.
 - The game and break scenes scroll the scores of sets no channel is casting: those in progress and those finished in the last 10 minutes. With fewer than 5 of those, the latest finished sets fill in.
@@ -81,6 +82,10 @@ The scanner watches the game feed and tells the broadcast when games start and e
 - The dashboard shows "Scanner connected" once it's there. Games still upload to sendou.ink as usual.
 - Alpha is the left team on the overlays, as on the game's HUD. **Swap** between the team names under the live preview flips it on every scene right away, for that match only: the next match starts unswapped.
 - The scanner reads each game's ink colors. If it isn't connected or misses them, pick the pair in the dashboard. The pair's first color goes to Alpha.
+- A game starting always cuts to Game, even when something else is Next: whatever is queued ahead of the game is skipped. It doesn't cut away from Starting, Ending or Standby, nor past an item on **Hold** (or set to **On Take**).
+- The cut away from a game comes when Judd raises the flag. A few seconds the scanner can't read the feed mid-game don't end it.
+- Without a featured match, a game ending puts nothing on air: Take what's next when you're ready.
+- If the server or the network drops out for a moment, the scanner sends again for a few seconds. A game's end that arrives late doesn't cut away from the next game.
 - The [scanner guide](/guides/scanner/) has the rest: what it needs, picking the capture source and what it reads.
 
 ## Replays

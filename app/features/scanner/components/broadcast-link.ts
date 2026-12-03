@@ -2,9 +2,11 @@
  * Links the live capture to the tournament broadcast the user's OBS URL shows
  * while its tournament is on (`BROADCAST_SCANNER_URL`, looked up again when
  * the URL is pointed elsewhere and every minute): games starting and ending
- * on the capture put the broadcast's scenes waiting for them on air, timed by when
- * they were seen, and the teams' ink colors the game (GameCues, broadcast's
- * `Producer.applyGameSignal`). Once a game ended, what was read of it
+ * on the capture put the broadcast's scenes waiting for them on air, and the
+ * teams' ink colors the game (GameCues, broadcast's `Producer.applyGameSignal`).
+ * Each signal says which game it is of and how long ago it was seen, so one
+ * arriving late can't cut away from the game after it (see `broadcast-signal`).
+ * Once a game ended, what was read of it
  * follows for the scenes after the game, with each moment of its end (the
  * broadcast cutting away at Judd's flag). A cast never shows the results
  * screen that would send its match, so the game ending sends it instead;
@@ -13,7 +15,7 @@
  */
 import { useSyncExternalStore } from "react";
 import type {
-	BroadcastGameSignal,
+	BroadcastGameEvent,
 	BroadcastGameSummary,
 	BroadcastStreamMessage,
 } from "~/features/broadcast/broadcast-types";
@@ -27,6 +29,7 @@ import { gameSummary } from "../core/broadcast-summary";
 import type { DetectedEvent } from "../core/events";
 import * as GameCues from "../core/GameCues";
 import type { BroadcastTarget } from "../scanner-activity";
+import { postGameSignal } from "./broadcast-signal";
 import { getFeed, newestSessionKey, refreshFeed } from "./events-feed";
 import { unsentMatches } from "./sendou-ingest";
 import { sendLive, uploadEnabled } from "./upload";
@@ -34,7 +37,7 @@ import { sendLive, uploadEnabled } from "./upload";
 const REOPEN_DELAY_MS = 5_000;
 /** Also catches the OBS URL pointed at a broadcast (or its tournament starting) while the capture follows none. */
 const LOOKUP_INTERVAL_MS = 60_000;
-const SIGNAL_DESCRIPTIONS: Record<BroadcastGameSignal["type"], string> = {
+const SIGNAL_DESCRIPTIONS: Record<BroadcastGameEvent["type"], string> = {
 	start: "the game started",
 	ink: "the teams' ink colors",
 	end: "the game ended",
@@ -65,6 +68,8 @@ let reopenTimer: ReturnType<typeof setTimeout> | null = null;
 let lookupTimer: ReturnType<typeof setInterval> | null = null;
 /** The signals posted so far, the next one going out after them so the broadcast sees them in order. */
 let posting: Promise<void> = Promise.resolve();
+/** The game the cues are of: when its start was seen (epoch ms), `null` before the capture saw one start. */
+let currentGameId: number | null = null;
 /** What was read of the game that ended last, which each moment of its end carries (see `endedGameSummary`). */
 let endedSummary: Promise<BroadcastGameSummary | null> = Promise.resolve(null);
 
@@ -85,6 +90,7 @@ export function followedBroadcast(): BroadcastTarget | null {
 export function setCapturing(capturing: boolean): void {
 	isCapturing = capturing;
 	cuesState = GameCues.initialState();
+	currentGameId = null;
 	if (lookupTimer) clearInterval(lookupTimer);
 	lookupTimer = null;
 	if (!capturing) {
@@ -207,7 +213,13 @@ function advance(input: GameCues.GameCuesInput): void {
 	for (const cue of stepped.cues) {
 		const isHudGone = cue.type === "end" && cue.trigger === "hudGone";
 		if (isHudGone) endedSummary = endedGameSummary(cue);
-		posting = posting.then(async () => postSignal(await toSignal(cue)));
+		// live events are timed by the capture's clock, epoch seconds
+		const seenAt = cue.type === "ink" ? Date.now() : cue.t * 1000;
+		if (cue.type === "start") currentGameId = Math.round(seenAt);
+		const gameId = currentGameId;
+		posting = posting.then(async () =>
+			postSignal(await toSignal(cue), { gameId, seenAt }),
+		);
 		if (isHudGone && uploadEnabled()) {
 			void sendLive(
 				(built) => isMatchAt(built.match, cue.t) && unsentMatches(built),
@@ -217,7 +229,7 @@ function advance(input: GameCues.GameCuesInput): void {
 	}
 }
 
-async function toSignal(cue: GameCues.GameCue): Promise<BroadcastGameSignal> {
+async function toSignal(cue: GameCues.GameCue): Promise<BroadcastGameEvent> {
 	if (cue.type === "ink") return cue;
 	if (cue.type === "start") return { type: "start", inks: cue.inks };
 
@@ -250,23 +262,28 @@ function endedGameSummary(cue: Extract<GameCues.GameCue, { type: "end" }>) {
 	return Promise.race([summary, timeout]);
 }
 
-async function postSignal(signal: BroadcastGameSignal): Promise<void> {
+async function postSignal(
+	event: BroadcastGameEvent,
+	{ gameId, seenAt }: { gameId: number | null; seenAt: number },
+): Promise<void> {
 	const target = snapshot.target;
 	if (!target) return;
 
-	try {
-		const response = await fetch(broadcastGameUrl(target), {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(signal),
-		});
-		if (!response.ok) throw new Error(`HTTP ${response.status}`);
+	const error = await postGameSignal({
+		url: broadcastGameUrl(target),
+		event,
+		gameId,
+		seenAt,
+		isTargetKept: () => snapshot.target === target,
+	});
+	if (error === null) {
 		if (snapshot.error) set({ error: null });
-	} catch (error) {
-		set({
-			error: `Couldn't tell the broadcast ${SIGNAL_DESCRIPTIONS[signal.type]} (${error instanceof Error ? error.message : String(error)})`,
-		});
+		return;
 	}
+
+	set({
+		error: `Couldn't tell the broadcast ${SIGNAL_DESCRIPTIONS[event.type]} (${error})`,
+	});
 }
 
 /** Whether the match was seen around `t`, its times being whole seconds. */

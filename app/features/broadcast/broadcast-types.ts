@@ -102,6 +102,10 @@ export interface BroadcastStoredState<
 	swapSidesMatchId: number | null;
 	/** The last game the scanner read to its end, what the scenes after a game show of it. */
 	scannedGame: BroadcastScannedGame | null;
+	/** The game the scanner reported starting last (see `BroadcastGameSignal.gameId`): signals of an earlier game are stale. */
+	scannerGameId: number | null;
+	/** The duration the producer last gave each scene, which the items staged for it later get (the game scene's excepted). */
+	sceneDurations: Partial<Record<Item["scene"], number>>;
 	/** Music the producer plays from their dashboard, not staged. `null` while none is. */
 	music: BroadcastMusic | null;
 }
@@ -278,7 +282,18 @@ export interface BroadcastHealth {
 }
 
 /** What the scanner watching the game feed saw, see `Producer.applyGameSignal`. */
-export type BroadcastGameSignal =
+export type BroadcastGameSignal = BroadcastGameEvent & {
+	/**
+	 * The game it is of: when the scanner saw that game start (epoch ms of the scanner's clock), so a later game has a
+	 * higher one. `null` from a scanner page loaded before signals had it.
+	 */
+	gameId: number | null;
+	/** How long before it was sent the scanner saw it, a retried signal arriving late. */
+	ageMs: number;
+};
+
+/** A game starting or ending, or its ink read, as the scanner saw it. */
+export type BroadcastGameEvent =
 	| {
 			type: "start";
 			/** The teams' ink colors as read off the game's HUD, in no particular order. `null` when not read (yet). */

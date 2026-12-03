@@ -567,6 +567,8 @@ export function build({
 		swapSides: scenario.swapSides,
 		swapSidesMatchId: match.id,
 		scannedGame: mockScannedGame({ match, ink: scenario.ink }),
+		scannerGameId: null,
+		sceneDurations: {},
 		music:
 			scenario.nowPlaying === "track"
 				? MusicPlayback.start({

@@ -1,6 +1,8 @@
+import * as R from "remeda";
 import {
 	BROADCAST_ADVANCES,
 	BROADCAST_AUTO_TAKE_GRACE_MS,
+	BROADCAST_GAME_END_MAX_AGE_MS,
 	BROADCAST_TAKE_AFTER_AUTO_TAKE_MS,
 	BROADCAST_TAKE_AFTER_TAKE_MS,
 	BROADCAST_TRANSITION_TIMING,
@@ -44,6 +46,11 @@ export interface Rules<Item extends ProducerState> {
 	 * staged after it waits for a Take unless the producer picks otherwise for it (see `ProducerState.isAdvancePicked`).
 	 */
 	staysUntilTake?(scene: Item["scene"]): boolean;
+	/**
+	 * Whether the scene is shown between two games (e.g. a game's result), which a game starting cuts away from
+	 * whatever is staged, see {@link applyGameSignal}.
+	 */
+	isBetweenGames?(scene: Item["scene"]): boolean;
 }
 
 /** Fields of a staged item the producer edits, see {@link editItem}. */
@@ -66,6 +73,8 @@ export function initialState<Item extends ProducerState>(
 		swapSides: false,
 		swapSidesMatchId: null,
 		scannedGame: null,
+		scannerGameId: null,
+		sceneDurations: {},
 		music: null,
 	};
 }
@@ -128,7 +137,7 @@ export function take<Item extends ProducerState>(
 	const [queued, ...queue] = state.queue;
 	const next =
 		queued ??
-		followingItem(rules, state.next, {
+		followingItem(rules, state, state.next, {
 			id: state.lastItemId + 1,
 			hasMatch,
 		});
@@ -316,8 +325,12 @@ export function advanceOptions<Item extends ProducerState>(
  * (Color Lock carrying over from the broadcast's previous game, see `InkColor.closestPair`). A start or end
  * the staged item waits for puts it on air right away, not when the item can't go on air (see {@link canTake}). The
  * scanner reports a game's end once per moment of it (`trigger`), the cut away from the game belonging at Judd
- * raising the flag for the winner, the moment viewers wait for. What was read of the game, sent with each, is kept as
- * `scannedGame` with the game's ink colors, unless nothing was read of it. `null` when nothing changes.
+ * raising the flag for the winner, the moment viewers wait for. A game starting also cuts to the game from a scene
+ * shown between games (see `Rules.isBetweenGames`) when the game isn't what goes on air next: the items staged ahead
+ * of the first staged game item are dropped (all of them without one), unless one of them is held (see
+ * {@link isHeld}). What was read of the game, sent with each, is kept as `scannedGame` with the game's ink colors,
+ * unless nothing was read of it. Signals of a game older than the last one started are stale and change nothing, and
+ * an end seen too long ago (see `BROADCAST_GAME_END_MAX_AGE_MS`) no longer cuts. `null` when nothing changes.
  */
 export function applyGameSignal<Item extends ProducerState>(
 	rules: Rules<Item>,
@@ -333,30 +346,132 @@ export function applyGameSignal<Item extends ProducerState>(
 		now: number;
 	},
 ): BroadcastStoredState<Item> | null {
+	if (
+		signal.gameId !== null &&
+		state.scannerGameId !== null &&
+		signal.gameId < state.scannerGameId
+	) {
+		return null;
+	}
+
 	const inkKey =
 		signal.type !== "end" && signal.inks
 			? InkColor.closestPair(signal.inks, state.ink?.key ?? null)
 			: null;
-	const colored = withGameReads(state, {
+	const read = withGameReads(rules, state, {
 		inkKey,
 		summary: signal.type === "end" ? signal.summary : null,
 		liveResults,
 	});
+	const colored =
+		signal.gameId !== null && signal.gameId !== read.scannerGameId
+			? { ...read, scannerGameId: signal.gameId }
+			: read;
 
 	const hasMatch = liveResults !== null;
 	const isWaitedFor =
 		signal.type !== "ink" &&
-		(signal.type !== "end" || signal.trigger === GAME_END_CUT_TRIGGER) &&
+		(signal.type !== "end" ||
+			(signal.trigger === GAME_END_CUT_TRIGGER &&
+				signal.ageMs <= BROADCAST_GAME_END_MAX_AGE_MS)) &&
 		effectiveAdvance(rules, state.live, state.next) === "game" &&
 		gameCue(rules, state.live, state.next) === signal.type &&
 		canTake(rules, state, { hasMatch });
-	if (!isWaitedFor) return colored === state ? null : colored;
+	if (isWaitedFor) {
+		return take(rules, colored, { liveResults, now, hasMatch, by: "game" });
+	}
 
-	return take(rules, colored, { liveResults, now, hasMatch, by: "game" });
+	const withGameStaged =
+		signal.type === "start" ? stagedForGameStart(rules, colored) : null;
+	if (withGameStaged) {
+		return take(rules, withGameStaged, {
+			liveResults,
+			now,
+			hasMatch,
+			by: "game",
+		});
+	}
+
+	return colored === state ? null : colored;
 }
 
-/** The state with the ink and what was read of the game kept for the featured match, if any. */
+/**
+ * Whether the item waits for a Take whatever happens, mostly as the producer held it (the Hold button): nothing but a
+ * Take puts it on air, not even a game starting (see {@link applyGameSignal}).
+ */
+function isHeld(item: Pick<ProducerState, "advance">) {
+	return item.advance === "take";
+}
+
+/**
+ * The state with the first staged game item next, the items staged ahead of it dropped, for a game starting while a
+ * scene shown between games is on air. A game item is staged when none is. `null` when the game starting leaves the
+ * scene on air: it isn't shown between games, stays on air until a Take, or an item ahead of the game is held.
+ */
+function stagedForGameStart<Item extends ProducerState>(
+	rules: Rules<Item>,
+	state: BroadcastStoredState<Item>,
+): BroadcastStoredState<Item> | null {
+	const { live } = state;
+	if (
+		live.scene === rules.gameScene ||
+		rules.staysUntilTake?.(live.scene) ||
+		!rules.isBetweenGames?.(live.scene)
+	) {
+		return null;
+	}
+
+	const staged = stagedItems(state);
+	const gameIdx = staged.findIndex((item) => item.scene === rules.gameScene);
+	const ahead = gameIdx === -1 ? staged : staged.slice(0, gameIdx + 1);
+	if (ahead.some(isHeld)) return null;
+
+	if (gameIdx !== -1) return withStaged(state, staged.slice(gameIdx));
+
+	const id = state.lastItemId + 1;
+	const game = stagedItem(rules, state, live, { id, scene: rules.gameScene });
+
+	return { ...withStaged(state, [game]), lastItemId: id };
+}
+
+/**
+ * Puts the featured match's results up to `liveResults.count` on air, e.g. a game reported late. While the game is on
+ * air, what the scanner read of it (its ink, and what was read of it as its HUD went away) is of the game after these
+ * results: it is moved along with them, so the game keeps its colors.
+ */
+export function showResults<Item extends ProducerState>(
+	rules: Rules<Item>,
+	state: BroadcastStoredState<Item>,
+	liveResults: LiveResults,
+): BroadcastStoredState<Item> {
+	const onAirCount =
+		state.live.scene === rules.gameScene &&
+		state.liveResults?.matchId === liveResults.matchId
+			? state.liveResults.count
+			: null;
+	const rekeyed = <Read extends { matchId: number; resultCount: number }>(
+		read: Read | null,
+	) =>
+		read &&
+		read.matchId === liveResults.matchId &&
+		read.resultCount === onAirCount
+			? { ...read, resultCount: liveResults.count }
+			: read;
+
+	return {
+		...state,
+		liveResults,
+		ink: rekeyed(state.ink),
+		scannedGame: rekeyed(state.scannedGame),
+	};
+}
+
+/**
+ * The state with the ink and what was read of the game kept for the featured match, if any. They are of the game on
+ * air, i.e. the game after the results it went on air with, else of the game after the results reported.
+ */
 function withGameReads<Item extends ProducerState>(
+	rules: Rules<Item>,
 	state: BroadcastStoredState<Item>,
 	{
 		inkKey,
@@ -371,7 +486,12 @@ function withGameReads<Item extends ProducerState>(
 	const read = summary && !isNothingRead(summary) ? summary : null;
 	if (!liveResults || (!inkKey && !read)) return state;
 
-	const { matchId, count: resultCount } = liveResults;
+	const { matchId } = liveResults;
+	const resultCount =
+		state.live.scene === rules.gameScene &&
+		state.liveResults?.matchId === matchId
+			? state.liveResults.count
+			: liveResults.count;
 	const gameInk =
 		state.ink?.matchId === matchId && state.ink.resultCount === resultCount
 			? { key: state.ink.key }
@@ -412,8 +532,10 @@ export function stagedItems<Item extends ProducerState>(
 
 /**
  * Changes a staged item, `null` when it is not staged anymore (e.g. a Take put it on air). Picking another scene
- * clears the item's duration (it runs until a Take) and gives it that scene's default advance, unless the item is
- * held (it keeps waiting for a Take). An advance given is the producer's pick (see `ProducerState.isAdvancePicked`).
+ * gives the item the duration last given to that scene (else it runs until a Take, see
+ * `BroadcastStoredState.sceneDurations`) and that scene's default advance, unless the item is held (it keeps waiting
+ * for a Take). A duration given is remembered for the item's scene. An advance given is the producer's pick (see
+ * `ProducerState.isAdvancePicked`).
  */
 export function editItem<Item extends ProducerState>(
 	rules: Rules<Item>,
@@ -422,24 +544,36 @@ export function editItem<Item extends ProducerState>(
 	patch: ItemPatch<Item>,
 ) {
 	const staged = stagedItems(state);
-	if (!staged.some((item) => item.id === itemId)) return null;
+	const edited = staged.find((item) => item.id === itemId);
+	if (!edited) return null;
+
+	const scene = patch.scene ?? edited.scene;
+	const withDurations =
+		patch.durationMs !== undefined && scene !== rules.gameScene
+			? {
+					...state,
+					sceneDurations: R.omitBy(
+						{ ...state.sceneDurations, [scene]: patch.durationMs },
+						R.isNullish,
+					) as unknown as BroadcastStoredState<Item>["sceneDurations"],
+				}
+			: state;
 
 	return withStaged(
-		state,
+		withDurations,
 		staged.map((item, idx) => {
 			if (item.id !== itemId) return item;
 
 			const isSceneChanged =
 				patch.scene !== undefined && patch.scene !== item.scene;
-			const isHeld = item.advance === "take";
 			const before = idx === 0 ? state.live : staged[idx - 1]!;
 
 			return {
 				...item,
 				...(isSceneChanged && patch.scene
 					? {
-							durationMs: null,
-							...(isHeld
+							durationMs: rememberedDuration(rules, state, patch.scene),
+							...(isHeld(item)
 								? {}
 								: {
 										advance: defaultAdvance(rules, before, {
@@ -471,7 +605,7 @@ export function enqueue<Item extends ProducerState>(
 	return {
 		...withStaged(state, [
 			...staged,
-			followingItem(rules, staged.at(-1)!, { id, hasMatch }),
+			followingItem(rules, state, staged.at(-1)!, { id, hasMatch }),
 		]),
 		lastItemId: id,
 	};
@@ -520,28 +654,59 @@ function withStaged<Item extends ProducerState>(
 	return { ...state, next, queue };
 }
 
+/**
+ * The item staged after `item`: the scene that logically follows it, or `Rules.sceneWithoutMatch` in place of one
+ * needing a match without one. In place of the scene after the game it waits for a Take: a game ending without a
+ * match puts nothing on air by itself.
+ */
 function followingItem<Item extends ProducerState>(
 	rules: Rules<Item>,
+	state: BroadcastStoredState<Item>,
 	item: Item,
 	{ id, hasMatch }: { id: number; hasMatch: boolean },
 ): Item {
-	const followed = rules.followedBy ? rules.followedBy(item) : item;
 	const after: Item["scene"] = rules.sceneAfter[item.scene as Item["scene"]];
-	const scene =
+	const isWithoutMatch =
 		!hasMatch &&
-		rules.sceneWithoutMatch &&
-		rules.needsMatch?.({ ...followed, scene: after })
-			? rules.sceneWithoutMatch
-			: after;
+		rules.sceneWithoutMatch !== undefined &&
+		rules.needsMatch?.({ ...item, scene: after }) === true;
+	const staged = stagedItem(rules, state, item, {
+		id,
+		scene: isWithoutMatch ? rules.sceneWithoutMatch! : after,
+	});
+
+	return isWithoutMatch && item.scene === rules.gameScene
+		? { ...staged, advance: "take" }
+		: staged;
+}
+
+/** A new item of the scene staged after `before`, with the settings of `before` that carry over. */
+function stagedItem<Item extends ProducerState>(
+	rules: Rules<Item>,
+	state: BroadcastStoredState<Item>,
+	before: Item,
+	{ id, scene }: { id: number; scene: Item["scene"] },
+): Item {
+	const followed = rules.followedBy ? rules.followedBy(before) : before;
 
 	return {
 		...followed,
 		id,
 		scene,
-		durationMs: null,
-		advance: defaultAdvance(rules, item, { scene }),
+		durationMs: rememberedDuration(rules, state, scene),
+		advance: defaultAdvance(rules, before, { scene }),
 		isAdvancePicked: false,
 	};
+}
+
+function rememberedDuration<Item extends ProducerState>(
+	rules: Rules<Item>,
+	state: BroadcastStoredState<Item>,
+	scene: Item["scene"],
+) {
+	if (scene === rules.gameScene) return null;
+
+	return state.sceneDurations[scene] ?? null;
 }
 
 function defaultAdvance<Item extends ProducerState>(

@@ -12,6 +12,9 @@
  * 0 is gone before it's read (and a blurred 100 reads as 0, so the counter
  * can't tell). The cut belongs at the HUD's last read either way. An observer
  * opening the map hides the HUD too, which keeps the game on while it's up.
+ * A HUD back before the game's flag with its clock having counted down about
+ * as long as it was gone is the same game after a gap in the capture (a
+ * stalled tab, the feed blacking out): the game goes on, with no cue.
  * An intro read after the game's HUD showed starts the next game right away
  * (a replay watched again, or seeked back to its start), and so does the game
  * clock jumping back up, which only counts down within a game (the next game
@@ -63,6 +66,8 @@ const TIME_UP_MAX_SECONDS = 1;
 const TIME_UP_PREVIOUS_MAX_SECONDS = 10;
 /** A timer read this much higher than the game's last one is another game's clock, the timer only counting down. */
 const CLOCK_JUMP_MIN_SECONDS = 10;
+/** Seconds a game's clock may lag behind the time its HUD was gone for and still be the same game, reads being whole seconds. */
+const RESUMED_CLOCK_SLACK_SECONDS = 5;
 
 /** The moments a game's end is cued at, in the order they come: its HUD going away, Judd raising the flag. */
 const GAME_END_TRIGGERS = ["hudGone", "juddFlag"] as const;
@@ -111,7 +116,12 @@ export interface GameCuesState {
 	/** The timer ran out: the HUD going away soon after ends the game. */
 	isTimeUp: boolean;
 	/** The game that ended last, while its Judd flag is still to come: when its HUD was last read. */
-	flagAwaited: { hudGoneAt: number; isTimeUp: boolean } | null;
+	flagAwaited: {
+		hudGoneAt: number;
+		isTimeUp: boolean;
+		/** The game as it was when its HUD went away, `null` once its timer ran out: its HUD coming back resumes it. */
+		resumable: Omit<GameCuesState, "flagAwaited"> | null;
+	} | null;
 }
 
 interface InkRead {
@@ -154,7 +164,10 @@ export function step(state: GameCuesState, input: GameCuesInput): Stepped {
 
 	const { event } = input;
 	const ended = endIfOver(state, event.t);
-	const restarted = restartOnClockJump(ended.state, event);
+	const restarted = restartOnClockJump(
+		resumeOnSameClock(ended.state, event),
+		event,
+	);
 	const read = readEvent(restarted.state, event);
 
 	return {
@@ -163,16 +176,37 @@ export function step(state: GameCuesState, input: GameCuesInput): Stepped {
 	};
 }
 
+/**
+ * The game clock read with no game on, before the flag of the game that ended last, about where that game's clock
+ * would be by now: the HUD was only unread for a while, and the same game goes on.
+ */
+function resumeOnSameClock(
+	state: GameCuesState,
+	event: DetectedEvent,
+): GameCuesState {
+	const resumable = state.flagAwaited?.resumable;
+	const time = timeRead(event);
+	if (isLive(state) || !resumable?.lastTime || time === null) return state;
+
+	const { lastTime } = resumable;
+	const countedDown = lastTime.time - time;
+	const goneSeconds = event.t - lastTime.t;
+	if (
+		countedDown < 0 ||
+		countedDown > goneSeconds + RESUMED_CLOCK_SLACK_SECONDS
+	) {
+		return state;
+	}
+
+	return { ...resumable, flagAwaited: null };
+}
+
 /** The game clock read higher than the game's last read: the next game is on, started where this read was. */
 function restartOnClockJump(
 	state: GameCuesState,
 	event: DetectedEvent,
 ): Stepped {
-	const time =
-		event.type === OBJECTIVE_EVENT_TYPE ||
-		event.type === PLAYER_STATUS_EVENT_TYPE
-			? event.data.time
-			: null;
+	const time = timeRead(event);
 	if (
 		!isLive(state) ||
 		time === null ||
@@ -186,6 +220,13 @@ function restartOnClockJump(
 		state: { ...initialState(), startedAt: event.t },
 		cues: [{ type: "start", t: event.t, inks: null }],
 	};
+}
+
+function timeRead(event: DetectedEvent) {
+	return event.type === OBJECTIVE_EVENT_TYPE ||
+		event.type === PLAYER_STATUS_EVENT_TYPE
+		? event.data.time
+		: null;
 }
 
 function readEvent(state: GameCuesState, event: DetectedEvent): Stepped {
@@ -356,10 +397,16 @@ function endIfOver(state: GameCuesState, t: number): Stepped {
 
 /** The game ends with its HUD gone since `hudGoneAt`, its flag awaited. */
 function hudGone(state: GameCuesState, hudGoneAt: number): Stepped {
+	const { flagAwaited: _, ...game } = state;
+
 	return {
 		state: {
 			...initialState(),
-			flagAwaited: { hudGoneAt, isTimeUp: state.isTimeUp },
+			flagAwaited: {
+				hudGoneAt,
+				isTimeUp: state.isTimeUp,
+				resumable: state.isTimeUp ? null : game,
+			},
 		},
 		cues: [
 			{

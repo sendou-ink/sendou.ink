@@ -6,7 +6,10 @@ import type {
 	CastProducerState,
 } from "~/features/broadcast-cast/broadcast-cast-types";
 import { seededRandom } from "~/utils/random";
+import { BROADCAST_GAME_END_MAX_AGE_MS } from "../broadcast-constants";
 import type {
+	BroadcastGameEvent,
+	BroadcastGameSignal,
 	BroadcastGameSummary,
 	BroadcastGameSummaryPlayer,
 	BroadcastInkRgb,
@@ -50,6 +53,14 @@ const item = (
 	...overrides,
 });
 
+/** A signal of a game the scanner didn't tell apart (as a scanner page loaded before signals had it), sent as seen. */
+const gameSignal = (
+	event: BroadcastGameEvent &
+		Partial<Pick<BroadcastGameSignal, "gameId" | "ageMs">>,
+): BroadcastGameSignal => ({ gameId: null, ageMs: 0, ...event });
+
+type State = BroadcastStoredState<CastProducerState>;
+
 const stateWith = ({
 	live = item(1, { scene: "rosters" }),
 	next = item(2),
@@ -75,6 +86,8 @@ const stateWith = ({
 	swapSides,
 	swapSidesMatchId: null,
 	scannedGame: null,
+	scannerGameId: null,
+	sceneDurations: {},
 	music: null,
 });
 
@@ -123,6 +136,8 @@ describe("Producer.take", () => {
 			swapSides: true,
 			swapSidesMatchId: null,
 			scannedGame: null,
+			scannerGameId: null,
+			sceneDurations: {},
 			music: null,
 		});
 	});
@@ -179,7 +194,30 @@ describe("Producer.take", () => {
 
 		expect(afterClip.next).toMatchObject({ scene: "game", clip: null });
 	});
-	test("stages starting soon in place of a scene showing the match's teams without a match", () => {
+	test("stages the scene after the live one with the duration last given to it, so a hands-off show goes on from the result", () => {
+		const taken = Producer.take(
+			rules,
+			{
+				...stateWith({ live: item(1, { scene: "rosters" }), next: item(2) }),
+				sceneDurations: { results: 15_000 },
+			},
+			{ liveResults: null, now: NOW, hasMatch: true, by: "game" },
+		);
+		const resultOnAir = Producer.take(rules, taken, {
+			liveResults: null,
+			now: NOW + 1_000,
+			hasMatch: true,
+			by: "game",
+		});
+
+		expect(taken.next).toMatchObject({ scene: "results", durationMs: 15_000 });
+		expect(resultOnAir.next.scene).toBe("maps");
+		expect(
+			Producer.autoTakeAt(rules, resultOnAir, { hasMatch: true }),
+		).not.toBeNull();
+	});
+
+	test("stages starting soon in place of the game's result without a match, waiting for a Take", () => {
 		const taken = Producer.take(rules, stateWith({ next: item(2) }), {
 			liveResults: null,
 			now: 5,
@@ -187,7 +225,17 @@ describe("Producer.take", () => {
 			by: "producer",
 		});
 
-		expect(taken.next).toMatchObject({ scene: "starting", advance: "game" });
+		expect(taken.next).toMatchObject({ scene: "starting", advance: "take" });
+	});
+
+	test("stages starting soon in place of a scene showing the match's teams after a timed scene without a match", () => {
+		const taken = Producer.take(
+			rules,
+			stateWith({ next: item(2, { scene: "casters" }) }),
+			{ liveResults: null, now: 5, hasMatch: false, by: "producer" },
+		);
+
+		expect(taken.next).toMatchObject({ scene: "starting", advance: "timer" });
 	});
 
 	test("stages what follows technical difficulties to wait for a Take, not for the game to start", () => {
@@ -508,7 +556,7 @@ describe("Producer.applyGameSignal", () => {
 			rules,
 			stateWith({ next: item(2, { advance: "game" }) }),
 			{
-				signal: { type: "start", inks: greenPink },
+				signal: gameSignal({ type: "start", inks: greenPink }),
 				liveResults,
 				now: 5,
 			},
@@ -531,7 +579,7 @@ describe("Producer.applyGameSignal", () => {
 				next: item(2, { scene: "results", advance: "game" }),
 			}),
 			{
-				signal: { type: "end", trigger: "juddFlag", summary },
+				signal: gameSignal({ type: "end", trigger: "juddFlag", summary }),
 				liveResults,
 				now: 5,
 			},
@@ -551,7 +599,7 @@ describe("Producer.applyGameSignal", () => {
 			rules,
 			{ ...stateWith({}), ink: { ...ink, resultCount: 2 } },
 			{
-				signal: { type: "end", trigger: "hudGone", summary },
+				signal: gameSignal({ type: "end", trigger: "hudGone", summary }),
 				liveResults,
 				now: 5,
 			},
@@ -562,7 +610,7 @@ describe("Producer.applyGameSignal", () => {
 
 	test("leaves what was read of a game without a match out", () => {
 		const applied = Producer.applyGameSignal(rules, stateWith({}), {
-			signal: { type: "end", trigger: "hudGone", summary },
+			signal: gameSignal({ type: "end", trigger: "hudGone", summary }),
 			liveResults: null,
 			now: 5,
 		});
@@ -574,7 +622,7 @@ describe("Producer.applyGameSignal", () => {
 		const state = stateWith({ next: item(2, { advance: "take" }) });
 
 		const applied = Producer.applyGameSignal(rules, state, {
-			signal: { type: "start", inks: greenPink },
+			signal: gameSignal({ type: "start", inks: greenPink }),
 			liveResults,
 			now: 5,
 		});
@@ -591,7 +639,7 @@ describe("Producer.applyGameSignal", () => {
 				next: item(2, { scene: "results", advance: "game" }),
 			}),
 			{
-				signal: { type: "end", trigger: "juddFlag", summary },
+				signal: gameSignal({ type: "end", trigger: "juddFlag", summary }),
 				liveResults: null,
 				now: 5,
 			},
@@ -608,7 +656,7 @@ describe("Producer.applyGameSignal", () => {
 				next: item(2, { scene: "maps", advance: "game" }),
 			}),
 			{
-				signal: { type: "end", trigger: "juddFlag", summary },
+				signal: gameSignal({ type: "end", trigger: "juddFlag", summary }),
 				liveResults,
 				now: 5,
 			},
@@ -623,7 +671,7 @@ describe("Producer.applyGameSignal", () => {
 			rules,
 			stateWith({ next: item(2, { advance: "game" }) }),
 			{
-				signal: { type: "start", inks: null },
+				signal: gameSignal({ type: "start", inks: null }),
 				liveResults,
 				now: NOW,
 			},
@@ -641,7 +689,7 @@ describe("Producer.applyGameSignal", () => {
 				next: item(2, { scene: "maps", advance: "game" }),
 			}),
 			{
-				signal: { type: "ink", inks: greenPink },
+				signal: gameSignal({ type: "ink", inks: greenPink }),
 				liveResults,
 				now: 5,
 			},
@@ -655,7 +703,7 @@ describe("Producer.applyGameSignal", () => {
 		{
 			why: "the game ending while a game is staged",
 			state: stateWith({ next: item(2, { advance: "game" }) }),
-			signal: { type: "end", trigger: "hudGone", summary: null } as const,
+			signal: gameSignal({ type: "end", trigger: "hudGone", summary: null }),
 		},
 		{
 			why: "the game starting without ink read while a game is on air",
@@ -663,7 +711,7 @@ describe("Producer.applyGameSignal", () => {
 				live: item(1, { scene: "game" }),
 				next: item(2, { scene: "maps", advance: "game" }),
 			}),
-			signal: { type: "start", inks: null } as const,
+			signal: gameSignal({ type: "start", inks: null }),
 		},
 	])("is null for $why", ({ state, signal }) => {
 		expect(
@@ -683,7 +731,7 @@ describe("Producer.applyGameSignal", () => {
 				next: item(2, { scene: "results", advance: "game" }),
 			}),
 			{
-				signal: { type: "end", trigger: "hudGone", summary },
+				signal: gameSignal({ type: "end", trigger: "hudGone", summary }),
 				liveResults,
 				now: 5,
 			},
@@ -702,7 +750,7 @@ describe("Producer.applyGameSignal", () => {
 				ink: gameInk,
 			},
 			{
-				signal: { type: "end", trigger: "hudGone", summary },
+				signal: gameSignal({ type: "end", trigger: "hudGone", summary }),
 				liveResults,
 				now: 5,
 			},
@@ -722,7 +770,7 @@ describe("Producer.applyGameSignal", () => {
 			rules,
 			{ ...stateWith({ next: item(2, { advance: "game" }) }), scannedGame },
 			{
-				signal: { type: "start", inks: greenPink },
+				signal: gameSignal({ type: "start", inks: greenPink }),
 				liveResults,
 				now: 5,
 			},
@@ -737,7 +785,7 @@ describe("Producer.applyGameSignal", () => {
 			rules,
 			{ ...stateWith({ live: item(1, { scene: "game" }) }), scannedGame },
 			{
-				signal: {
+				signal: gameSignal({
 					type: "end",
 					trigger: "hudGone",
 					summary: {
@@ -746,7 +794,7 @@ describe("Producer.applyGameSignal", () => {
 						stageId: null,
 						teams: [{ players: [] }, { players: [] }],
 					},
-				},
+				}),
 				liveResults,
 				now: 5,
 			},
@@ -763,7 +811,7 @@ describe("Producer.applyGameSignal", () => {
 			rules,
 			stateWith({ live: item(1, { scene: "game" }) }),
 			{
-				signal: {
+				signal: gameSignal({
 					type: "end",
 					trigger: "hudGone",
 					summary: {
@@ -772,7 +820,7 @@ describe("Producer.applyGameSignal", () => {
 						stageId: null,
 						teams: [{ players }, { players: [] }],
 					},
-				},
+				}),
 				liveResults,
 				now: 5,
 			},
@@ -789,7 +837,7 @@ describe("Producer.applyGameSignal", () => {
 				next: item(2, { scene: "results", advance: "game" }),
 			}),
 			{
-				signal: { type: "end", trigger: "juddFlag", summary: null },
+				signal: gameSignal({ type: "end", trigger: "juddFlag", summary: null }),
 				liveResults,
 				now: 5,
 			},
@@ -797,6 +845,389 @@ describe("Producer.applyGameSignal", () => {
 
 		expect(applied?.live.id).toBe(2);
 	});
+});
+
+describe("Producer.applyGameSignal (a game starting)", () => {
+	const liveResults = { matchId: 1, count: 1 };
+	const start = gameSignal({ type: "start", inks: null });
+
+	test("a game starting while the result of the game before is still on air puts the game on air", () => {
+		const applied = Producer.applyGameSignal(
+			rules,
+			stateWith({
+				live: item(1, { scene: "results" }),
+				next: item(2, { scene: "maps" }),
+			}),
+			{ signal: start, liveResults, now: NOW },
+		);
+
+		expect(applied?.live).toMatchObject({ id: 3, scene: "game" });
+		expect(applied?.takenBy).toBe("game");
+		expect(applied?.next).toMatchObject({ scene: "results", advance: "game" });
+		expect(applied?.queue).toEqual([]);
+	});
+
+	test("puts the first staged game on air as a game starts, dropping the items staged ahead of it", () => {
+		const applied = Producer.applyGameSignal(
+			rules,
+			stateWith({
+				live: item(1, { scene: "results" }),
+				next: item(2, { scene: "maps" }),
+				queue: [item(3, { scene: "bracket" }), item(4), item(5)],
+			}),
+			{ signal: start, liveResults, now: NOW },
+		);
+
+		expect(applied?.live.id).toBe(4);
+		expect(stagedIds(applied)).toEqual([5]);
+	});
+
+	test("cuts back to the game as it starts again right after its end cut away from it", () => {
+		const endCut = Producer.applyGameSignal(
+			rules,
+			stateWith({
+				live: item(1, { scene: "game" }),
+				next: item(2, { scene: "results", advance: "game" }),
+			}),
+			{
+				signal: gameSignal({ type: "end", trigger: "juddFlag", summary: null }),
+				liveResults,
+				now: NOW,
+			},
+		)!;
+		const applied = Producer.applyGameSignal(rules, endCut, {
+			signal: start,
+			liveResults,
+			now: NOW + 1_000,
+		});
+
+		expect(endCut.live.scene).toBe("results");
+		expect(applied?.live.scene).toBe("game");
+	});
+
+	test.each([
+		{
+			why: "technical difficulties is on air",
+			state: stateWith({
+				live: item(1, { scene: "technical" }),
+				next: item(2, { scene: "break" }),
+			}),
+		},
+		{
+			why: "the producer held next",
+			state: stateWith({
+				live: item(1, { scene: "results" }),
+				next: item(2, {
+					scene: "maps",
+					advance: "take",
+					isAdvancePicked: true,
+				}),
+			}),
+		},
+		{
+			why: "the producer held the staged game",
+			state: stateWith({
+				live: item(1, { scene: "results" }),
+				next: item(2, { scene: "maps" }),
+				queue: [item(3, { advance: "take", isAdvancePicked: true })],
+			}),
+		},
+		{
+			why: "starting soon is on air",
+			state: stateWith({ live: item(1, { scene: "starting" }) }),
+		},
+		{
+			why: "the show's ending is on air",
+			state: stateWith({ live: item(1, { scene: "ending" }) }),
+		},
+	])("leaves the scene on air as a game starts while $why", ({ state }) => {
+		const applied = Producer.applyGameSignal(rules, state, {
+			signal: start,
+			liveResults,
+			now: NOW,
+		});
+
+		expect(applied?.live ?? state.live).toEqual(state.live);
+	});
+
+	test("goes on to a held item queued after the game as a game starts", () => {
+		const applied = Producer.applyGameSignal(
+			rules,
+			stateWith({
+				live: item(1, { scene: "results" }),
+				next: item(2),
+				queue: [
+					item(3, { scene: "maps", advance: "take", isAdvancePicked: true }),
+				],
+			}),
+			{ signal: start, liveResults, now: NOW },
+		);
+
+		expect(applied?.live.id).toBe(2);
+		expect(applied?.next).toMatchObject({ id: 3, advance: "take" });
+	});
+
+	test("without a featured match nothing goes on air by itself as a game ends", () => {
+		const gameOnAir = Producer.take(rules, stateWith({ next: item(2) }), {
+			liveResults: null,
+			now: NOW,
+			hasMatch: false,
+			by: "game",
+		});
+
+		expect(
+			Producer.applyGameSignal(rules, gameOnAir, {
+				signal: gameSignal({ type: "end", trigger: "juddFlag", summary: null }),
+				liveResults: null,
+				now: NOW + 60_000,
+			}),
+		).toBeNull();
+	});
+
+	test.each([
+		{ why: "moved", change: (state: State) => Producer.moveItem(state, 3, 0) },
+		{ why: "removed", change: (state: State) => Producer.removeItem(state, 2) },
+	])(
+		"makes the game behind technical difficulties wait for a Take as an item ahead of it is $why",
+		({ change }) => {
+			const changed = change(
+				stateWith({
+					live: item(1, { scene: "rosters" }),
+					next: item(2, { scene: "break" }),
+					queue: [item(3, { scene: "technical" }), item(4)],
+				}),
+			)!;
+			const technicalOnAir = Producer.take(
+				rules,
+				{
+					...changed,
+					queue: changed.queue.filter((queued) => queued.id !== 2),
+				},
+				{ liveResults, now: NOW, hasMatch: true, by: "producer" },
+			);
+
+			expect(technicalOnAir.live.scene).toBe("technical");
+			expect(technicalOnAir.next.id).toBe(4);
+			expect(
+				Producer.effectiveAdvance(
+					rules,
+					technicalOnAir.live,
+					technicalOnAir.next,
+				),
+			).toBe("take");
+			expect(
+				Producer.applyGameSignal(rules, technicalOnAir, {
+					signal: start,
+					liveResults,
+					now: NOW + 5_000,
+				}),
+			).toBeNull();
+		},
+	);
+});
+
+describe("Producer.applyGameSignal (stale signals)", () => {
+	const liveResults = { matchId: 1, count: 1 };
+	const gameOnAir = {
+		...stateWith({
+			live: item(1, { scene: "game" }),
+			next: item(2, { scene: "results", advance: "game" }),
+		}),
+		scannerGameId: 2_000,
+	};
+	const summary: BroadcastGameSummary = {
+		mode: "SZ",
+		stageId: 10,
+		isKnockout: false,
+		winner: null,
+		inks: [null, null],
+		teams: [{ players: [] }, { players: [] }],
+		objective: [],
+	};
+
+	test("an end of an earlier game does not cut away from the game on air", () => {
+		expect(
+			Producer.applyGameSignal(rules, gameOnAir, {
+				signal: gameSignal({
+					type: "end",
+					trigger: "juddFlag",
+					summary,
+					gameId: 1_000,
+				}),
+				liveResults,
+				now: NOW,
+			}),
+		).toBeNull();
+	});
+
+	test("cuts away from the game on an end of a later game, its start not having come through", () => {
+		const applied = Producer.applyGameSignal(rules, gameOnAir, {
+			signal: gameSignal({
+				type: "end",
+				trigger: "juddFlag",
+				summary: null,
+				gameId: 3_000,
+			}),
+			liveResults,
+			now: NOW,
+		});
+
+		expect(applied?.live.scene).toBe("results");
+		expect(applied?.scannerGameId).toBe(3_000);
+	});
+
+	test("keeps what was read of a game whose end was seen too long ago without cutting away from it", () => {
+		const applied = Producer.applyGameSignal(rules, gameOnAir, {
+			signal: gameSignal({
+				type: "end",
+				trigger: "juddFlag",
+				summary,
+				gameId: 2_000,
+				ageMs: BROADCAST_GAME_END_MAX_AGE_MS + 1,
+			}),
+			liveResults,
+			now: NOW,
+		});
+
+		expect(applied?.live.id).toBe(1);
+		expect(applied?.scannedGame).toMatchObject({ mode: "SZ" });
+	});
+
+	test("ignores the ink of an earlier game", () => {
+		expect(
+			Producer.applyGameSignal(rules, gameOnAir, {
+				signal: gameSignal({
+					type: "ink",
+					inks: [
+						{ r: 163, g: 198, b: 67 },
+						{ r: 170, g: 54, b: 161 },
+					],
+					gameId: 1_000,
+				}),
+				liveResults,
+				now: NOW,
+			}),
+		).toBeNull();
+	});
+
+	test("remembers the game a start is of", () => {
+		const applied = Producer.applyGameSignal(
+			rules,
+			stateWith({ next: item(2, { advance: "game" }) }),
+			{
+				signal: gameSignal({ type: "start", inks: null, gameId: 5_000 }),
+				liveResults,
+				now: NOW,
+			},
+		);
+
+		expect(applied?.scannerGameId).toBe(5_000);
+	});
+});
+
+describe("Producer.applyGameSignal (which game the reads are of)", () => {
+	test("keys what was read of the game on air to the results it went on air with, a result reported meanwhile", () => {
+		const gameInk = {
+			key: "lockYellowPurple",
+			matchId: 1,
+			resultCount: 0,
+		} as const;
+		const applied = Producer.applyGameSignal(
+			rules,
+			{
+				...stateWith({ live: item(1, { scene: "game" }) }),
+				liveResults: { matchId: 1, count: 0 },
+				ink: gameInk,
+			},
+			{
+				signal: gameSignal({
+					type: "end",
+					trigger: "hudGone",
+					summary: {
+						mode: "SZ",
+						stageId: 10,
+						isKnockout: false,
+						winner: null,
+						inks: [null, null],
+						teams: [{ players: [] }, { players: [] }],
+						objective: [],
+					},
+				}),
+				liveResults: { matchId: 1, count: 1 },
+				now: NOW,
+			},
+		);
+
+		expect(applied?.scannedGame).toMatchObject({
+			resultCount: 0,
+			ink: { key: gameInk.key },
+		});
+	});
+});
+
+describe("Producer.showResults", () => {
+	const scannedGame = {
+		mode: "SZ",
+		stageId: 10,
+		isKnockout: false,
+		winner: null,
+		inks: [null, null],
+		teams: [{ players: [] }, { players: [] }],
+		objective: [],
+		matchId: 1,
+		ink: null,
+	} satisfies Omit<NonNullable<State["scannedGame"]>, "resultCount">;
+
+	test("keeps the game's ink colors as Show now puts a result reported late on air mid-game", () => {
+		const shown = Producer.showResults(
+			rules,
+			{
+				...stateWith({ live: item(1, { scene: "game" }) }),
+				liveResults: { matchId: 1, count: 0 },
+				ink: { ...ink, resultCount: 0 },
+				scannedGame: { ...scannedGame, resultCount: 0 },
+			},
+			{ matchId: 1, count: 1 },
+		);
+
+		expect(shown.liveResults).toEqual({ matchId: 1, count: 1 });
+		expect(shown.ink?.resultCount).toBe(1);
+		expect(shown.scannedGame?.resultCount).toBe(1);
+	});
+
+	test.each([
+		{
+			why: "a scene other than the game is on air",
+			state: {
+				...stateWith({ live: item(1, { scene: "results" }) }),
+				liveResults: { matchId: 1, count: 0 },
+				ink: { ...ink, resultCount: 0 },
+			},
+		},
+		{
+			why: "they are of an earlier game",
+			state: {
+				...stateWith({ live: item(1, { scene: "game" }) }),
+				liveResults: { matchId: 1, count: 1 },
+				ink: { ...ink, resultCount: 0 },
+			},
+		},
+		{
+			why: "they are of another match",
+			state: {
+				...stateWith({ live: item(1, { scene: "game" }) }),
+				liveResults: { matchId: 1, count: 0 },
+				ink: { ...ink, matchId: 2, resultCount: 0 },
+			},
+		},
+	])(
+		"leaves the ink colors alone as Show now puts results on air while $why",
+		({ state }) => {
+			expect(
+				Producer.showResults(rules, state, { matchId: 1, count: 2 }).ink,
+			).toEqual(state.ink);
+		},
+	);
 });
 
 describe("Producer.editItem", () => {
@@ -936,6 +1367,47 @@ describe("Producer.editItem", () => {
 			advance: "take",
 			isAdvancePicked: true,
 		});
+	});
+
+	test("remembers a duration given for the scene, which an item later staged for it gets", () => {
+		const edited = Producer.editItem(
+			rules,
+			stateWith({ next: item(2, { scene: "results" }) }),
+			2,
+			{ durationMs: 15_000 },
+		)!;
+		const repicked = Producer.editItem(
+			rules,
+			{ ...edited, queue: [item(3, { scene: "maps" })] },
+			3,
+			{ scene: "results" },
+		);
+
+		expect(edited.sceneDurations).toEqual({ results: 15_000 });
+		expect(repicked?.queue[0]?.durationMs).toBe(15_000);
+	});
+
+	test("forgets the duration of a scene set to run until a Take", () => {
+		const edited = Producer.editItem(
+			rules,
+			{
+				...stateWith({ next: item(2, { scene: "results" }) }),
+				sceneDurations: { results: 15_000, maps: 10_000 },
+			},
+			2,
+			{ durationMs: null },
+		);
+
+		expect(edited?.sceneDurations).toEqual({ maps: 10_000 });
+	});
+
+	test("doesn't remember a duration given to the game", () => {
+		const edited = Producer.editItem(rules, stateWith({}), 2, {
+			durationMs: 60_000,
+		});
+
+		expect(edited?.next.durationMs).toBe(60_000);
+		expect(edited?.sceneDurations).toEqual({});
 	});
 
 	test("is null for an item no longer staged", () => {
@@ -1196,18 +1668,26 @@ describe("Producer (random sequences)", () => {
 						break;
 					case "signal": {
 						isEdit = false;
-						const applied = Producer.applyGameSignal(rules, state, {
-							signal: pick([
+						const signal = gameSignal(
+							pick([
 								{ type: "start", inks: null },
 								{ type: "end", trigger: "juddFlag", summary: null },
 							] as const),
+						);
+						const applied = Producer.applyGameSignal(rules, state, {
+							signal,
 							liveResults: hasMatch ? { matchId: 1, count: 0 } : null,
 							now,
 						});
 						if (applied && applied.takeId !== state.takeId) {
-							expect(
-								Producer.effectiveAdvance(rules, state.live, state.next),
-							).toBe("game");
+							const isWaitedFor =
+								Producer.effectiveAdvance(rules, state.live, state.next) ===
+								"game";
+							const isGameStartCut =
+								signal.type === "start" &&
+								applied.live.scene === "game" &&
+								!["technical", "starting", "ending"].includes(state.live.scene);
+							expect(isWaitedFor || isGameStartCut).toBe(true);
 						}
 						state = applied ?? state;
 						break;

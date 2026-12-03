@@ -479,7 +479,8 @@ const DEFAULT_CAST_ITEM: Omit<CastProducerState, "id"> = {
  * How the cast's producer moves between its scenes: rosters on air and game staged for when it starts on a new
  * broadcast, both with a stinger. The replays scene playing a clip lasts as long as the clip. The scenes showing the
  * featured match's teams don't go on air without one, starting soon is staged in their place. Technical difficulties
- * stays on air until a Take, a game starting on the scanner's feed doesn't end it.
+ * stays on air until a Take, a game starting on the scanner's feed doesn't end it. A game starting cuts to it from
+ * any scene but those opening and closing the show (starting soon, ending), whatever is staged.
  */
 export const CAST_PRODUCER_RULES: Producer.Rules<CastProducerState> = {
 	initial: {
@@ -510,4 +511,5 @@ export const CAST_PRODUCER_RULES: Producer.Rules<CastProducerState> = {
 	needsMatch: (item) => needsFeaturedMatch(item.scene, item.teamPick),
 	sceneWithoutMatch: "starting",
 	staysUntilTake: (scene) => scene === "technical",
+	isBetweenGames: (scene) => scene !== "starting" && scene !== "ending",
 };

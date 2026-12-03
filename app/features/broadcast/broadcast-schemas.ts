@@ -93,11 +93,25 @@ const gameSummary = v.object({
 	),
 });
 
+// a scanner page loaded before signals had them sends neither
+const signalOrigin = {
+	gameId: v.optional(
+		v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
+		null,
+	),
+	ageMs: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0)), 0),
+};
+
 export const broadcastGameSignalSchema = v.variant("type", [
-	v.object({ type: v.literal("start"), inks: v.nullable(inks) }),
-	v.object({ type: v.literal("ink"), inks }),
+	v.object({
+		type: v.literal("start"),
+		inks: v.nullable(inks),
+		...signalOrigin,
+	}),
+	v.object({ type: v.literal("ink"), inks, ...signalOrigin }),
 	v.object({
 		type: v.literal("end"),
+		...signalOrigin,
 		// a scanner page loaded before triggers existed reports the HUD going away alone
 		trigger: v.optional(v.picklist(BROADCAST_GAME_END_TRIGGERS), "hudGone"),
 		summary: v.nullable(gameSummary),

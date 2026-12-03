@@ -307,12 +307,12 @@ export const action = defineAction(
 				break;
 			}
 			case "SHOW_RESULTS": {
-				await BroadcastRepository.updateState({
-					...key,
-					patch: {
-						liveResults: { matchId: body.matchId, count: body.resultCount },
-					},
-				});
+				await updateProducer((state) =>
+					Producer.showResults(CAST_PRODUCER_RULES, state, {
+						matchId: body.matchId,
+						count: body.resultCount,
+					}),
+				);
 				break;
 			}
 			case "UPDATE_THEME": {

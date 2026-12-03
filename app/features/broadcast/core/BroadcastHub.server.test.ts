@@ -474,7 +474,7 @@ describe("BroadcastHub auto-Take", () => {
 		await BroadcastHub.applyGameSignal({
 			...key,
 			layout: { producer: rules, build },
-			signal: { type: "start", inks: null },
+			signal: { type: "start", inks: null, gameId: null, ageMs: 0 },
 		});
 
 		expect((await storedState(key)).live.scene).toBe("game");
