@@ -33,6 +33,8 @@ import { classifyParamChange } from "./param-directions";
 export interface AllVersionParams {
 	metadata: { versions: string[] };
 	weapons: Record<string, Record<string, Record<string, unknown>>>;
+	/** Per weapon, the `category.key` paths whose current value is the game's default (not set by the weapon's data). */
+	defaultParams?: Record<string, string[]>;
 	specialPoints?: Record<
 		string,
 		{ history: Array<{ version: string; value: number }> }
@@ -135,13 +137,16 @@ function flattenScalarParams(
 
 /**
  * Raw per-version params of one weapon → {@link ParsedWeaponParams} (current value + history, by category).
+ * `defaultParamPaths` are the `category.key` paths whose current value is the game's default.
  * @internal
  */
 export function parse(
 	weaponId: number,
 	rawParams: Record<string, Record<string, unknown>>,
 	versions: string[],
+	defaultParamPaths: readonly string[] = [],
 ): ParsedWeaponParams {
+	const defaultPaths = new Set(defaultParamPaths);
 	const categories: Record<string, Record<string, ParamValueWithHistory>> = {};
 
 	for (const [categoryName, categoryParams] of Object.entries(rawParams)) {
@@ -189,6 +194,7 @@ export function parse(
 			parsedParams[baseKey] = {
 				current: data.current,
 				history,
+				isDefault: defaultPaths.has(`${categoryName}.${baseKey}`),
 			};
 		}
 
@@ -212,9 +218,15 @@ export function parseMany<Id extends number>(
 	const result: Record<string, ParsedWeaponParams> = {};
 
 	for (const id of ids) {
-		const rawParams = data.weapons[String(toDataKey(id))];
+		const dataKey = String(toDataKey(id));
+		const rawParams = data.weapons[dataKey];
 		if (rawParams) {
-			result[String(id)] = parse(id, rawParams, data.metadata.versions);
+			result[String(id)] = parse(
+				id,
+				rawParams,
+				data.metadata.versions,
+				data.defaultParams?.[dataKey],
+			);
 		}
 	}
 

@@ -160,7 +160,7 @@ export const TENACITY_SPECIAL_POINTS_PER_SECOND: Record<
 	TenacityPlayerDeficit,
 	number
 > = {
-	1: 3.26,
-	2: 5.44,
-	3: 7.59,
+	1: 3.24,
+	2: 5.4,
+	3: 7.56,
 };

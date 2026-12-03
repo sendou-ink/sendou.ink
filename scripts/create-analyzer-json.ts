@@ -37,6 +37,7 @@ import {
 	WEAPON_TYPES_TO_IGNORE,
 	weaponParamsDir,
 	weaponRowIdToFileName,
+	withParamDefaults,
 } from "./utils";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -606,14 +607,9 @@ function parametersToMainWeaponResult(
 			? params.DamageParam?.ValueMax
 			: undefined;
 
-	const MoveSpeed_Charge = () => {
-		if (weapon.Id === 4010) return 0.062;
-
-		return (
-			params.WeaponParam?.MoveSpeed_Charge ??
-			params.spl__WeaponSaberParam?.SwingParam?.ChargeMoveVelLimit
-		);
-	};
+	const MoveSpeed_Charge = () =>
+		params.WeaponParam?.MoveSpeed_Charge ??
+		params.spl__WeaponSaberParam?.SwingParam?.ChargeMoveVelLimit;
 
 	const DamageParam_ValueMax = () => {
 		if (DamageParam_ValueDirect) return undefined;
@@ -725,6 +721,9 @@ function parametersToMainWeaponResult(
 		overwrites: resolveOverwrites(params),
 		...rangeParams,
 		TripleShotSpanFrame: params.WeaponParam?.TripleShotSpanFrame,
+		...fireRateParams(params),
+		...splatlingParams(params),
+		...brellaCanopyParams(params),
 		WeaponSpeedType:
 			params.MainWeaponSetting?.WeaponSpeedType === "Mid"
 				? undefined
@@ -801,14 +800,14 @@ function parametersToMainWeaponResult(
 			params.WideSwingUnitGroupParam?.DamageParam?.Inside?.DamageMaxValue,
 			params.WideSwingUnitGroupParam?.DamageParam?.Outside?.DamageMaxValue,
 		),
-		CanopyHP:
-			params.spl__BulletShelterCanopyParam?.CanopyHP ??
-			(weapon.Id === 6000 || weapon.Id === 6001 || weapon.Id === 6005
-				? 5000
-				: undefined),
+		CanopyHP: params.spl__BulletShelterCanopyParam?.CanopyHP,
 		ChargeFrameFullCharge:
 			params.WeaponParam?.ChargeFrameFullCharge ??
-			params.spl__WeaponStringerParam?.ChargeParam?.ChargeFrameFullCharge,
+			(params.WeaponParam?.$type === "spl__WeaponSpinnerParam"
+				? params.WeaponParam.ChargeFrame_Second
+				: undefined) ??
+			params.spl__WeaponStringerParam?.ChargeParam?.ChargeFrameFullCharge ??
+			params.spl__WeaponSaberParam?.ChargeParam?.ChargeFrameFullCharge,
 		KeepChargeFullFrame:
 			KeepChargeFullFrame !== 1 ? KeepChargeFullFrame : undefined,
 		Jump_DegSwerve: params.WeaponParam?.Jump_DegSwerve,
@@ -823,7 +822,8 @@ function parametersToMainWeaponResult(
 			params.WeaponParam?.InkRecoverStop ??
 			params.WeaponSwingParam?.InkRecoverStop ??
 			params.spl__WeaponSaberParam?.SwingParam?.InkRecoverStop ??
-			params.spl__WeaponShelterShotgunParam?.InkRecoverStop,
+			params.spl__WeaponShelterShotgunParam?.InkRecoverStop ??
+			params.spl__WeaponStringerParam?.ChargeParam?.InkRecoverStop,
 		InkRecoverStop_WeaponVerticalSwingParam:
 			params.WeaponVerticalSwingParam?.InkRecoverStop,
 		InkRecoverStop_WeaponWideSwingParam:
@@ -831,7 +831,12 @@ function parametersToMainWeaponResult(
 		InkConsume,
 		InkConsumeVariable: params.VariableWeaponParam?.InkConsume,
 		InkConsumeSlosher,
-		InkConsumeFullCharge: params.WeaponParam?.InkConsumeFullCharge,
+		// Snipewriter's full charge is split into several shots
+		InkConsumeFullCharge:
+			params.WeaponParam?.InkConsumeFullCharge === undefined
+				? undefined
+				: params.WeaponParam.InkConsumeFullCharge /
+					(params.WeaponDivideChargerParam?.FullChargeDivideNum ?? 1),
 		InkConsumeMinCharge:
 			params.WeaponParam?.InkConsumeMinCharge ??
 			params.spl__WeaponStringerParam?.ChargeParam?.InkConsumeMinCharge,
@@ -853,6 +858,59 @@ function parametersToMainWeaponResult(
 		InkConsumeFullCharge_ChargeParam:
 			params.spl__WeaponSaberParam?.ChargeParam?.InkConsumeFullCharge ??
 			params.spl__WeaponStringerParam?.ChargeParam?.InkConsumeFullCharge,
+	};
+}
+
+// these weapons share the shooter's shot timer: holding fire shoots every RepeatFrame frames
+const REPEAT_FRAME_WEAPON_PARAM_TYPES = [
+	"spl__WeaponShooterParam",
+	"spl__WeaponManeuverParam",
+	"spl__WeaponSpinnerParam",
+];
+
+function fireRateParams(params: any) {
+	if (!REPEAT_FRAME_WEAPON_PARAM_TYPES.includes(params.WeaponParam?.$type)) {
+		return {};
+	}
+
+	return {
+		RepeatFrame: params.WeaponParam.RepeatFrame,
+		RepeatFrame_Variable:
+			params.VariableWeaponParam?.RepeatFrame ??
+			params.VariableShotParam?.RepeatFrame,
+	};
+}
+
+function splatlingParams(params: any) {
+	if (params.WeaponParam?.$type !== "spl__WeaponSpinnerParam") return {};
+
+	// Ballpoint Splatling has no separate first ring
+	const hasFirstRing = params.WeaponParam.MaxShootingFrame_First > 1;
+
+	return {
+		ChargeFrame_First: hasFirstRing
+			? params.WeaponParam.ChargeFrame_First
+			: undefined,
+		MaxShootingFrame_First: hasFirstRing
+			? params.WeaponParam.MaxShootingFrame_First
+			: undefined,
+		MaxShootingFrame_Second: params.WeaponParam.MaxShootingFrame_Second,
+	};
+}
+
+function brellaCanopyParams(params: any) {
+	const canopy = params.spl__BulletShelterCanopyParam;
+	if (!canopy) return {};
+
+	const canLaunch = params.spl__WeaponShelterCanopyParam?.IsCanopyShot;
+
+	return {
+		CanopyCureHPPerFrame: canopy.CanopyCureHPPerFrame,
+		CanopyDamage: canLaunch ? canopy.CanopyDamage : undefined,
+		CanopyDamageIntervalFrame: canLaunch
+			? canopy.CanopyDamageIntervalFrame
+			: undefined,
+		CanopyNakedFrame: params.spl__WeaponShelterCanopyParam?.CanopyNakedFrame,
 	};
 }
 
@@ -893,6 +951,11 @@ function parametersToSubWeaponResult(
 			: params.BlastParam?.DistanceDamage,
 		DirectDamage:
 			params.MoveParam?.DirectDamage ?? params.MoveParam?.DamageDirectHit,
+		// Splash Wall's HP scales with Sub Power Up and is in the overwrites instead
+		ObjectHP:
+			typeof params.MoveParam?.MaxHP === "number"
+				? params.MoveParam.MaxHP
+				: undefined,
 		DistanceDamage_BlastParamArray: params.MoveParam?.BlastParamArray?.map(
 			(b: any) => b.DistanceDamage,
 		),
@@ -992,7 +1055,6 @@ function specialWeaponRangeParams(
 	}
 }
 
-// some specials lack damage values in the params, so they are hardcoded here
 function parametersToSpecialWeaponResult(params: any) {
 	const result: any = {};
 
@@ -1052,12 +1114,19 @@ function parametersToSpecialWeaponResult(params: any) {
 		resultUnwrapped.SplashAroundPaintRadius = undefined;
 	}
 
-	// Bubble Patch 7.2.0 change hack
+	// Big Bubbler's shield and weak point share one pool of HP, hits on the shield only take a fraction of it
 	if (resultUnwrapped.MaxFieldHP) {
+		const barrierParam = params.spl__BulletSpGreatBarrierMoveParam.BarrierParam;
+		const damageRatio = barrierParam.DamgeRatio;
+		invariant(
+			typeof damageRatio === "number",
+			"Big Bubbler damage ratio missing",
+		);
+
 		resultUnwrapped.MaxFieldHP = {
-			High: 28800,
-			Low: 24000,
-			Mid: 26400,
+			High: barrierParam.MaxHP.High / damageRatio,
+			Low: barrierParam.MaxHP.Low / damageRatio,
+			Mid: barrierParam.MaxHP.Mid / damageRatio,
 		};
 	}
 
@@ -1077,7 +1146,10 @@ function parametersToSpecialWeaponResult(params: any) {
 		if (!isUltraStamp()) return;
 
 		return [
-			{ Damage: 1000, Distance: 0 },
+			{
+				Damage: params.spl__WeaponSpUltraStampParam.SwingDownDirectDamageValue,
+				Distance: 0,
+			},
 			...params.SwingBigBlastParam.DistanceDamage,
 		];
 	};
@@ -1098,7 +1170,7 @@ function parametersToSpecialWeaponResult(params: any) {
 
 		return [
 			{
-				Damage: 500,
+				Damage: params.CannonParam.DirectDamage,
 				Distance: 1,
 			},
 			...params.CannonParam.BlastParam.DistanceDamage,
@@ -1108,41 +1180,43 @@ function parametersToSpecialWeaponResult(params: any) {
 	const KrakenDirectDamage = () => {
 		if (!isKraken()) return;
 
-		return 1200;
+		return params.BodyParam.DamageDashValue;
 	};
 
 	const InkjetDirectDamage = () => {
 		if (!isInkjet()) return;
 
-		return 1200;
+		return params.MoveParam.DamageToPlayer;
 	};
 
 	const ScreenDirectDamage = () => {
 		if (!isScreen()) return;
 
-		return 400;
+		return params.WallParam.DamageValue;
 	};
 
 	const BooyahBombTickDamage = () => {
 		if (!isBooyahBomb()) return;
 
-		return 33;
+		return params.BlastParam.DamageValue;
 	};
 
 	const InkStormTickDamage = () => {
 		if (!isInkStorm()) return;
 
-		return 4;
+		return params.CloudParam.DamageValue;
 	};
 
 	const InkstrikeTickDamage = () => {
 		if (!isInkstrike()) return;
 
-		return 75;
+		return params.BlastParam.DamageValueStart;
 	};
 
 	return {
-		ArmorHP: params.WeaponSpChariotParam?.ArmorHP,
+		ArmorHP:
+			params.WeaponSpChariotParam?.ArmorHP ?? params.WeaponParam?.ArmorHP,
+		GeneratorHP: params.spl__BulletSpShockSonarParam?.GeneratorParam?.MaxHP,
 		overwrites: resultUnwrapped,
 		DistanceDamage:
 			params.BlastParam?.DistanceDamage ??
@@ -1170,7 +1244,7 @@ function parametersToSpecialWeaponResult(params: any) {
 		BulletDamageMax: params.ShooterDamageParam?.ValueMax,
 		CannonDamage: Cannon(),
 		BumpDamage: isCrabTank()
-			? 400
+			? params.BodyParam.Damage
 			: isReefslider()
 				? params.BulletParam.DamageValue
 				: undefined,
@@ -1358,12 +1432,13 @@ function specialWeaponShouldBeSkipped(specialWeapon: SpecialWeapon) {
 function loadWeaponParamsObject(
 	weapon: MainWeapon | SubWeapon | SpecialWeapon,
 ) {
-	return JSON.parse(
-		fs.readFileSync(
-			path.join(weaponParamsDir(), weaponRowIdToFileName(weapon.__RowId)),
-			"utf8",
-		),
-	).GameParameters;
+	const fileName = weaponRowIdToFileName(weapon.__RowId);
+
+	return withParamDefaults(
+		JSON.parse(fs.readFileSync(path.join(weaponParamsDir(), fileName), "utf8"))
+			.GameParameters,
+		fileName,
+	) as any;
 }
 
 function translationsToArray({

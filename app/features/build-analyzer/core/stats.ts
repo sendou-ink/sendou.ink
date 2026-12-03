@@ -48,7 +48,6 @@ import { INK_CONSUME_TYPES } from "../analyzer-types";
 import type { abilityValues as abilityValuesJson } from "../data/ability-values";
 import {
 	abilityPointsToEffects,
-	abilityValues,
 	apFromMap,
 	mainWeaponParams as getMainWeaponParams,
 	hasEffect,
@@ -109,6 +108,36 @@ export function buildStats({
 				: undefined,
 			speedType: mainWeaponParams.WeaponSpeedType ?? "Normal",
 			multiShots: weaponIdToMultiShotCount(weaponSplId),
+			shotsPerSecond: shotsPerSecond({
+				repeatFrame: mainWeaponParams.RepeatFrame,
+				tripleShotSpanFrame: mainWeaponParams.TripleShotSpanFrame,
+			}),
+			shotsPerSecondSecondaryMode: shotsPerSecond({
+				repeatFrame: mainWeaponParams.RepeatFrame_Variable,
+			}),
+			firstRingChargeSeconds: optionalFramesToSeconds(
+				mainWeaponParams.ChargeFrame_First,
+			),
+			firstRingFiringSeconds: optionalFramesToSeconds(
+				mainWeaponParams.MaxShootingFrame_First,
+			),
+			fullChargeFiringSeconds: optionalFramesToSeconds(
+				mainWeaponParams.MaxShootingFrame_Second,
+			),
+			brellaCanopyRegenHpPerSecond:
+				typeof mainWeaponParams.CanopyCureHPPerFrame === "number"
+					? hpDivided(mainWeaponParams.CanopyCureHPPerFrame * 60)
+					: undefined,
+			brellaCanopyLaunchedDamage:
+				typeof mainWeaponParams.CanopyDamage === "number"
+					? hpDivided(mainWeaponParams.CanopyDamage)
+					: undefined,
+			brellaCanopyLaunchedHitIntervalSeconds: optionalFramesToSeconds(
+				mainWeaponParams.CanopyDamageIntervalFrame,
+			),
+			brellaCanopyReturnSeconds: optionalFramesToSeconds(
+				mainWeaponParams.CanopyNakedFrame,
+			),
 		},
 		stats: {
 			specialPoint: specialPoint(input),
@@ -136,6 +165,7 @@ export function buildStats({
 			squidFormInkRecoverySeconds: squidFormInkRecoverySeconds(input),
 			humanoidFormInkRecoverySeconds: humanoidFormInkRecoverySeconds(input),
 			runSpeed: runSpeed(input),
+			runSpeedHoldingRainmaker: runSpeedHoldingRainmaker(input),
 			shootingRunSpeed: shootingRunSpeed(input, "MoveSpeed"),
 			shootingRunSpeedCharging: shootingRunSpeed(input, "MoveSpeed_Charge"),
 			shootingRunSpeedFullCharge: shootingRunSpeed(
@@ -248,8 +278,15 @@ function tenacitySecondsToSpecial({
 
 const OWN_RESPAWN_PUNISHER_EXTRA_SPECIAL_LOST = 0.225;
 const ENEMY_RESPAWN_PUNISHER_EXTRA_SPECIAL_LOST = 0.15;
+const RESPAWN_PUNISHER_SPECIAL_SAVER_AP_RATE = 0.7;
+const RESPAWN_PUNISHER_QUICK_RESPAWN_AP_RATE = 0.15;
 function specialLost(
-	{ abilityPoints, mainWeaponParams, mainOnlyAbilities }: StatFunctionInput,
+	{
+		abilityPoints,
+		mainWeaponParams,
+		mainOnlyAbilities,
+		hasTacticooler,
+	}: StatFunctionInput,
 	splattedByRP = false,
 ): AnalyzedBuild["stats"]["specialPoint"] {
 	const SPECIAL_SAVED_AFTER_DEATH_ABILITY = "SS";
@@ -261,11 +298,18 @@ function specialLost(
 	const specialSavedAfterDeathForDisplay = (ratio: number) =>
 		Number(((1.0 - ratio) * 100).toFixed(2));
 
+	const ap = apFromMap({
+		abilityPoints,
+		ability: SPECIAL_SAVED_AFTER_DEATH_ABILITY,
+	});
 	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints,
-			ability: SPECIAL_SAVED_AFTER_DEATH_ABILITY,
-		}),
+		abilityPoints: splattedByRP
+			? apAfterRespawnPunish({
+					ap,
+					hasTacticooler,
+					rate: RESPAWN_PUNISHER_SPECIAL_SAVER_AP_RATE,
+				})
+			: ap,
 		key: "SpecialGaugeRt_Restart",
 		weapon: mainWeaponParams,
 	});
@@ -283,6 +327,19 @@ function specialLost(
 		),
 		modifiedBy: [SPECIAL_SAVED_AFTER_DEATH_ABILITY, "RP"],
 	};
+}
+
+/** Being splatted by Respawn Punisher cuts the victim's Quick Respawn and Special Saver AP, unless Tacticooler is active */
+function apAfterRespawnPunish({
+	ap,
+	hasTacticooler,
+	rate,
+}: {
+	ap: number;
+	hasTacticooler: boolean;
+	rate: number;
+}) {
+	return hasTacticooler ? ap : Math.ceil(ap * rate);
 }
 
 function subWeaponInkConsumptionPercentage(args: StatFunctionInput) {
@@ -572,21 +629,70 @@ function damages(args: StatFunctionInput): AnalyzedBuild["stats"]["damages"] {
 
 			if (typeof value !== "number") continue;
 
+			const hitsToSplat = shotsToSplat({
+				value,
+				type,
+				multiShots: weaponIdToMultiShotCount(args.weaponSplId),
+			});
+
 			result.push({
 				id: nanoid(),
 				type,
 				value: value / 10,
-				shotsToSplat: shotsToSplat({
-					value,
-					type,
-					multiShots: weaponIdToMultiShotCount(args.weaponSplId),
-				}),
+				shotsToSplat: hitsToSplat,
+				secondsToSplat: hitsToSplat
+					? secondsToSplat({ value, mainWeaponParams: args.mainWeaponParams })
+					: undefined,
 				multiShots: weaponIdToMultiShotCount(args.weaponSplId),
 			});
 		}
 	}
 
 	return result;
+}
+
+const NOZZLENOSE_BURST_SIZE = 3;
+/** Time from the first hit to the splatting one when holding fire and every shot hits, travel time not included */
+function secondsToSplat({
+	value,
+	mainWeaponParams,
+}: {
+	value: number;
+	mainWeaponParams: MainWeaponParams;
+}) {
+	const { RepeatFrame, TripleShotSpanFrame } = mainWeaponParams;
+	if (!RepeatFrame) return;
+
+	const shotsAfterFirst = Math.ceil(1000 / value) - 1;
+	if (!TripleShotSpanFrame) {
+		return framesToSeconds(shotsAfterFirst * RepeatFrame);
+	}
+
+	const burstFrames =
+		(NOZZLENOSE_BURST_SIZE - 1) * RepeatFrame + TripleShotSpanFrame;
+
+	return framesToSeconds(
+		Math.floor(shotsAfterFirst / NOZZLENOSE_BURST_SIZE) * burstFrames +
+			(shotsAfterFirst % NOZZLENOSE_BURST_SIZE) * RepeatFrame,
+	);
+}
+
+/** Shots per second when holding fire, a Nozzlenose's pause between bursts averaged in */
+function shotsPerSecond({
+	repeatFrame,
+	tripleShotSpanFrame,
+}: {
+	repeatFrame?: number;
+	tripleShotSpanFrame?: number;
+}) {
+	if (!repeatFrame) return;
+
+	const framesPerCycle = tripleShotSpanFrame
+		? (NOZZLENOSE_BURST_SIZE - 1) * repeatFrame + tripleShotSpanFrame
+		: repeatFrame;
+	const shotsPerCycle = tripleShotSpanFrame ? NOZZLENOSE_BURST_SIZE : 1;
+
+	return R.round((shotsPerCycle * 60) / framesPerCycle, 2);
 }
 
 function specialWeaponDamages(
@@ -709,15 +815,27 @@ function subWeaponDefenseDamages(
 						});
 					}
 
-					// Burst Bomb direct damage
-					if (id === BURST_BOMB_ID) {
+					// Burst Bomb direct hit = contact damage + the closest blast
+					if (id === BURST_BOMB_ID && typeof params.DirectDamage === "number") {
+						const contactBaseValue = params.DirectDamage / 10;
+						const closestBlast = R.firstBy(arrayValues, [
+							(v) => v.baseValue,
+							"desc",
+						]);
+						invariant(closestBlast, "Burst Bomb has no blast damage");
+
 						arrayValues.unshift({
 							id: nanoid(),
 							subWeaponId: id,
 							distance: 0,
-							baseValue: R.sum(arrayValues.map((v) => v.baseValue)),
+							baseValue: contactBaseValue + closestBlast.baseValue,
 							value: cutToNDecimalPlaces(
-								R.sum(arrayValues.map((v) => v.value)),
+								subWeaponDamageValue({
+									baseValue: contactBaseValue,
+									subWeaponId: id,
+									abilityPoints,
+									params: args.subWeaponParams,
+								}) + closestBlast.value,
 								1,
 							),
 							type: "BOMB_DIRECT",
@@ -785,6 +903,8 @@ function subWeaponDefenseDamages(
 				}
 
 				if (typeof value !== "number") continue;
+				// only part of its direct hit, combined with the blast above
+				if (id === BURST_BOMB_ID && key === "DirectDamage") continue;
 
 				result.push({
 					id: nanoid(),
@@ -845,7 +965,7 @@ export function subWeaponDamageValue({
 	abilityPoints: number;
 }): number {
 	// lethal damage cannot be lowered
-	if (baseValue > 100) return baseValue;
+	if (baseValue >= 100) return baseValue;
 
 	const { effect } = abilityPointsToEffects({
 		abilityPoints,
@@ -901,28 +1021,61 @@ function humanoidFormInkRecoverySeconds(
 	};
 }
 
+const RUN_SPEED_ABILITY = "RSU";
 function runSpeed(args: StatFunctionInput): AnalyzedBuild["stats"]["runSpeed"] {
-	const key =
-		args.mainWeaponParams.WeaponSpeedType === "Fast"
-			? "_Fast"
-			: args.mainWeaponParams.WeaponSpeedType === "Slow"
-				? "_Slow"
-				: "";
-	const RUN_SPEED_ABILITY = "RSU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: RUN_SPEED_ABILITY,
-		}),
-		key: `MoveVel_Human${key}`,
-		weapon: args.mainWeaponParams,
-	});
+	const { baseEffect, effect } = runSpeedEffects(
+		args,
+		args.mainWeaponParams.WeaponSpeedType,
+	);
 
 	return {
 		baseValue: effectToRounded(baseEffect * 10),
 		value: effectToRounded(effect * 10),
 		modifiedBy: RUN_SPEED_ABILITY,
 	};
+}
+
+// holding the Rainmaker heavyweights run like middleweights
+function runSpeedHoldingRainmaker(
+	args: StatFunctionInput,
+): AnalyzedBuild["stats"]["runSpeedHoldingRainmaker"] {
+	const { baseEffect, effect } = runSpeedEffects(
+		args,
+		rainmakerSpeedType(args.mainWeaponParams.WeaponSpeedType),
+	);
+
+	return {
+		baseValue: effectToRounded(
+			baseEffect * 10 * RAINMAKER_SPEED_PENALTY_MODIFIER,
+		),
+		value: effectToRounded(effect * 10 * RAINMAKER_SPEED_PENALTY_MODIFIER),
+		modifiedBy: RUN_SPEED_ABILITY,
+	};
+}
+
+function runSpeedEffects(
+	args: StatFunctionInput,
+	speedType: MainWeaponParams["WeaponSpeedType"],
+) {
+	return abilityPointsToEffects({
+		abilityPoints: apFromMap({
+			abilityPoints: args.abilityPoints,
+			ability: RUN_SPEED_ABILITY,
+		}),
+		key: `MoveVel_Human${speedTypeToKeySuffix(speedType)}`,
+		weapon: args.mainWeaponParams,
+	});
+}
+
+function rainmakerSpeedType(speedType: MainWeaponParams["WeaponSpeedType"]) {
+	return speedType === "Slow" ? undefined : speedType;
+}
+
+function speedTypeToKeySuffix(speedType: MainWeaponParams["WeaponSpeedType"]) {
+	if (speedType === "Fast") return "_Fast";
+	if (speedType === "Slow") return "_Slow";
+
+	return "";
 }
 
 function runSpeedInEnemyInk(
@@ -994,26 +1147,19 @@ function shootingRunSpeed(
 	};
 }
 
+const NINJA_SQUID_SWIM_SPEED_MULTIPLIER = 0.9;
+const SWIM_SPEED_ABILITY = "SSU";
 function swimSpeed(
 	args: StatFunctionInput,
 ): AnalyzedBuild["stats"]["swimSpeed"] {
-	const key =
-		args.mainWeaponParams.WeaponSpeedType === "Fast"
-			? "_Fast"
-			: args.mainWeaponParams.WeaponSpeedType === "Slow"
-				? "_Slow"
-				: "";
-	const SWIM_SPEED_ABILITY = "SSU";
-	const { baseEffect, effect } = abilityPointsToEffects({
-		abilityPoints: apFromMap({
-			abilityPoints: args.abilityPoints,
-			ability: SWIM_SPEED_ABILITY,
-		}),
-		key: `MoveVel_Stealth${key}`,
-		weapon: args.mainWeaponParams,
-	});
+	const { baseEffect, effect } = swimSpeedEffects(
+		args,
+		args.mainWeaponParams.WeaponSpeedType,
+	);
 
-	const ninjaSquidMultiplier = args.mainOnlyAbilities.includes("NS") ? 0.9 : 1;
+	const ninjaSquidMultiplier = args.mainOnlyAbilities.includes("NS")
+		? NINJA_SQUID_SWIM_SPEED_MULTIPLIER
+		: 1;
 
 	return {
 		baseValue: effectToRounded(baseEffect * 10),
@@ -1022,27 +1168,37 @@ function swimSpeed(
 	};
 }
 
+// holding the Rainmaker heavyweights swim like middleweights and Ninja Squid has no effect
 function swimSpeedHoldingRainmaker(
 	args: StatFunctionInput,
 ): AnalyzedBuild["stats"]["swimSpeedHoldingRainmaker"] {
-	const withoutRM = swimSpeed(args);
+	const { baseEffect, effect } = swimSpeedEffects(
+		args,
+		rainmakerSpeedType(args.mainWeaponParams.WeaponSpeedType),
+	);
 
 	return {
-		...withoutRM,
 		baseValue: effectToRounded(
-			withoutRM.baseValue * RAINMAKER_SPEED_PENALTY_MODIFIER,
+			baseEffect * 10 * RAINMAKER_SPEED_PENALTY_MODIFIER,
 		),
-		value: effectToRounded(withoutRM.value * RAINMAKER_SPEED_PENALTY_MODIFIER),
+		value: effectToRounded(effect * 10 * RAINMAKER_SPEED_PENALTY_MODIFIER),
+		modifiedBy: SWIM_SPEED_ABILITY,
 	};
 }
 
-const qrApAfterRespawnPunish = ({
-	ap,
-	hasTacticooler,
-}: {
-	ap: number;
-	hasTacticooler: boolean;
-}) => (hasTacticooler ? ap : Math.ceil(ap * 0.15));
+function swimSpeedEffects(
+	args: StatFunctionInput,
+	speedType: MainWeaponParams["WeaponSpeedType"],
+) {
+	return abilityPointsToEffects({
+		abilityPoints: apFromMap({
+			abilityPoints: args.abilityPoints,
+			ability: SWIM_SPEED_ABILITY,
+		}),
+		key: `MoveVel_Stealth${speedTypeToKeySuffix(speedType)}`,
+		weapon: args.mainWeaponParams,
+	});
+}
 
 const RESPAWN_CHASE_FRAME = 150;
 const OWN_RESPAWN_PUNISHER_EXTRA_RESPAWN_FRAMES = 68;
@@ -1060,9 +1216,10 @@ function respawnTime(
 		ability: QUICK_RESPAWN_TIME_ABILITY,
 	});
 	const abilityPoints = splattedByRP
-		? qrApAfterRespawnPunish({
+		? apAfterRespawnPunish({
 				ap,
 				hasTacticooler: args.hasTacticooler,
+				rate: RESPAWN_PUNISHER_QUICK_RESPAWN_AP_RATE,
 			})
 		: ap;
 
@@ -1088,15 +1245,15 @@ function respawnTime(
 	return {
 		baseValue: framesToSeconds(
 			RESPAWN_CHASE_FRAME +
-				chase.baseEffect +
+				Math.trunc(chase.baseEffect) +
 				splattedByExtraFrames +
-				around.baseEffect -
+				Math.trunc(around.baseEffect) -
 				SPLATOON_3_FASTER_RESPAWN,
 		),
 		value: framesToSeconds(
 			RESPAWN_CHASE_FRAME +
-				chase.effect +
-				around.effect +
+				Math.trunc(chase.effect) +
+				Math.trunc(around.effect) +
 				splattedByExtraFrames +
 				ownRPExtraFrames -
 				SPLATOON_3_FASTER_RESPAWN,
@@ -1119,8 +1276,8 @@ function superJumpTimeGroundFrames(
 	});
 
 	return {
-		baseValue: Math.ceil(baseEffect),
-		value: Math.ceil(effect),
+		baseValue: Math.trunc(baseEffect),
+		value: Math.trunc(effect),
 		modifiedBy: SUPER_JUMP_TIME_GROUND_ABILITY,
 	};
 }
@@ -1152,11 +1309,11 @@ function superJumpTimeTotal(
 
 	return {
 		baseValue: framesToSeconds(
-			Math.ceil(charge.baseEffect) + Math.ceil(move.baseEffect),
+			Math.trunc(charge.baseEffect) + Math.trunc(move.baseEffect),
 		),
 		value: framesToSeconds(
-			Math.ceil(charge.effect) +
-				Math.ceil(move.effect) +
+			Math.trunc(charge.effect) +
+				Math.trunc(move.effect) +
 				stealthJumpExtraFrames,
 		),
 		modifiedBy: [SUPER_JUMP_TIME_TOTAL_ABILITY, "SJ"],
@@ -1423,9 +1580,9 @@ function subDefPointSensorMarkedTimeInSeconds(
 	});
 
 	return {
-		baseValue: framesToSeconds(markingTimeEffect * baseEffect),
+		baseValue: framesToSeconds(markedFrames(markingTimeEffect, baseEffect)),
 		modifiedBy: SUB_DEF_POINT_SENSOR_MARKED_TIME_IN_SECONDS_KEY,
-		value: framesToSeconds(markingTimeEffect * effect),
+		value: framesToSeconds(markedFrames(markingTimeEffect, effect)),
 	};
 }
 
@@ -1451,9 +1608,9 @@ function subDefInkMineMarkedTimeInSeconds(
 	});
 
 	return {
-		baseValue: framesToSeconds(markingTimeEffect * baseEffect),
+		baseValue: framesToSeconds(markedFrames(markingTimeEffect, baseEffect)),
 		modifiedBy: SUB_DEF_INK_MINE_MARKED_TIME_IN_SECONDS_KEY,
-		value: framesToSeconds(markingTimeEffect * effect),
+		value: framesToSeconds(markedFrames(markingTimeEffect, effect)),
 	};
 }
 
@@ -1479,10 +1636,15 @@ function subDefAngleShooterMarkedTimeInSeconds(
 	});
 
 	return {
-		baseValue: framesToSeconds(markingTimeEffect * baseEffect),
+		baseValue: framesToSeconds(markedFrames(markingTimeEffect, baseEffect)),
 		modifiedBy: SUB_DEF_ANGLE_SHOOTER_MARKED_TIME_IN_SECONDS_KEY,
-		value: framesToSeconds(markingTimeEffect * effect),
+		value: framesToSeconds(markedFrames(markingTimeEffect, effect)),
 	};
+}
+
+// the game multiplies in 32-bit floats and truncates, e.g. 300 frames * 0.1 is 30, not 29.99...
+function markedFrames(markingFrames: number, markingTimeRate: number) {
+	return Math.trunc(Math.fround(markingFrames * Math.fround(markingTimeRate)));
 }
 
 function subDefToxicMistMovementReduction(
@@ -1518,26 +1680,19 @@ function subQsjBoost(
 	}
 
 	const SUB_QSJ_BOOST_KEY = "BRU";
+	const { baseEffect, effect } = abilityPointsToEffects({
+		abilityPoints: apFromMap({
+			abilityPoints: args.abilityPoints,
+			ability: SUB_QSJ_BOOST_KEY,
+		}),
+		key: "SubSpecUpParam",
+		weapon: args.subWeaponParams,
+	});
 
-	// Lean: base of their weird formula, var names as given by the disassembler
-	const calculate = (ap: number) => {
-		const multiplier = abilityValues({
-			key: "SubSpecUpParam",
-			weapon: args.subWeaponParams,
-		});
-
-		const v7 =
-			((multiplier[1] - multiplier[2]) / multiplier[0] - 17.8 / multiplier[0]) /
-			((17.8 / multiplier[0]) * (17.8 / multiplier[0] + -1.0));
-
-		const v8 = (ap / multiplier[0]) * ((ap / multiplier[0]) * v7 + (1.0 - v7));
-
-		return Math.floor(multiplier[2] + (multiplier[0] - multiplier[2]) * v8);
-	};
-
+	// the boost is whole ability points
 	return {
-		baseValue: calculate(0),
-		value: calculate(args.abilityPoints.get(SUB_QSJ_BOOST_KEY) ?? 0),
+		baseValue: Math.trunc(baseEffect),
+		value: Math.trunc(effect),
 		modifiedBy: SUB_QSJ_BOOST_KEY,
 	};
 }

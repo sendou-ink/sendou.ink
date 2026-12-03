@@ -330,6 +330,15 @@ function BuildAnalyzerPage({ mainWeaponId }: { mainWeaponId: MainWeaponId }) {
 				suffix={t("analyzer:suffix.hp")}
 			/>
 		) : null,
+		typeof analyzed.weapon.firstRingChargeSeconds === "number" ? (
+			<StatCard
+				context={context}
+				key="firstRingChargeSeconds"
+				stat={analyzed.weapon.firstRingChargeSeconds}
+				title={t("analyzer:stat.firstRingChargeSeconds")}
+				suffix={t("analyzer:suffix.seconds")}
+			/>
+		) : null,
 		typeof analyzed.weapon.fullChargeSeconds === "number" ? (
 			<StatCard
 				context={context}
@@ -345,6 +354,75 @@ function BuildAnalyzerPage({ mainWeaponId }: { mainWeaponId: MainWeaponId }) {
 				key="maxChargeHoldSeconds"
 				stat={analyzed.weapon.maxChargeHoldSeconds}
 				title={t("analyzer:stat.maxChargeHoldSeconds")}
+				suffix={t("analyzer:suffix.seconds")}
+			/>
+		) : null,
+		typeof analyzed.weapon.firstRingFiringSeconds === "number" ? (
+			<StatCard
+				context={context}
+				key="firstRingFiringSeconds"
+				stat={analyzed.weapon.firstRingFiringSeconds}
+				title={t("analyzer:stat.firstRingFiringSeconds")}
+				suffix={t("analyzer:suffix.seconds")}
+			/>
+		) : null,
+		typeof analyzed.weapon.fullChargeFiringSeconds === "number" ? (
+			<StatCard
+				context={context}
+				key="fullChargeFiringSeconds"
+				stat={analyzed.weapon.fullChargeFiringSeconds}
+				title={t("analyzer:stat.fullChargeFiringSeconds")}
+				suffix={t("analyzer:suffix.seconds")}
+			/>
+		) : null,
+		typeof analyzed.weapon.shotsPerSecond === "number" ? (
+			<StatCard
+				context={context}
+				key="shotsPerSecond"
+				stat={analyzed.weapon.shotsPerSecond}
+				title={t("analyzer:stat.shotsPerSecond")}
+				popoverInfo={
+					analyzed.weapon.multiShots
+						? t("analyzer:stat.shotsPerSecond.burstExplanation")
+						: undefined
+				}
+			/>
+		) : null,
+		typeof analyzed.weapon.shotsPerSecondSecondaryMode === "number" ? (
+			<StatCard
+				context={context}
+				key="shotsPerSecondSecondaryMode"
+				stat={analyzed.weapon.shotsPerSecondSecondaryMode}
+				title={t("analyzer:stat.shotsPerSecondSecondaryMode")}
+			/>
+		) : null,
+		typeof analyzed.weapon.brellaCanopyRegenHpPerSecond === "number" ? (
+			<StatCard
+				context={context}
+				key="brellaCanopyRegenHpPerSecond"
+				stat={analyzed.weapon.brellaCanopyRegenHpPerSecond}
+				title={t("analyzer:stat.canopyRegeneration")}
+				suffix={t("analyzer:suffix.hpPerSecond")}
+			/>
+		) : null,
+		typeof analyzed.weapon.brellaCanopyLaunchedDamage === "number" ? (
+			<StatCard
+				context={context}
+				key="brellaCanopyLaunchedDamage"
+				stat={analyzed.weapon.brellaCanopyLaunchedDamage}
+				title={t("analyzer:stat.canopyLaunchedDamage")}
+				suffix={t("analyzer:suffix.hp")}
+				popoverInfo={t("analyzer:stat.canopyLaunchedDamage.explanation", {
+					seconds: analyzed.weapon.brellaCanopyLaunchedHitIntervalSeconds,
+				})}
+			/>
+		) : null,
+		typeof analyzed.weapon.brellaCanopyReturnSeconds === "number" ? (
+			<StatCard
+				context={context}
+				key="brellaCanopyReturnSeconds"
+				stat={analyzed.weapon.brellaCanopyReturnSeconds}
+				title={t("analyzer:stat.canopyReturn")}
 				suffix={t("analyzer:suffix.seconds")}
 			/>
 		) : null,
@@ -883,6 +961,13 @@ function BuildAnalyzerPage({ mainWeaponId }: { mainWeaponId: MainWeaponId }) {
 						<StatCategory
 							title={t("analyzer:stat.category.damage")}
 							containerClassName={styles.tableContainer}
+							textBelow={
+								analyzed.stats.damages.some(
+									(damage) => typeof damage.secondsToSplat === "number",
+								)
+									? t("analyzer:damage.toSplatTimeExplanation")
+									: undefined
+							}
 						>
 							<DamageTable
 								values={analyzed.stats.damages}
@@ -959,6 +1044,11 @@ function BuildAnalyzerPage({ mainWeaponId }: { mainWeaponId: MainWeaponId }) {
 							stat={statKeyToTuple("runSpeed")}
 							title={t("analyzer:stat.runSpeed")}
 						/>
+						<StatCard
+							context={context}
+							stat={statKeyToTuple("runSpeedHoldingRainmaker")}
+							title={t("analyzer:stat.runSpeedHoldingRainmaker")}
+						/>
 						{analyzed.stats.shootingRunSpeed ? (
 							<StatCard
 								context={context}
@@ -1012,6 +1102,9 @@ function BuildAnalyzerPage({ mainWeaponId }: { mainWeaponId: MainWeaponId }) {
 							context={context}
 							stat={statKeyToTuple("framesBeforeTakingDamageInEnemyInk")}
 							title={t("analyzer:stat.framesBeforeTakingDamageInEnemyInk")}
+							popoverInfo={t(
+								"analyzer:stat.framesBeforeTakingDamageInEnemyInk.explanation",
+							)}
 						/>
 						<StatCard
 							context={context}
@@ -1897,9 +1990,14 @@ function DamageTable({
 									{comparisonVal ? `/${damage(comparisonVal)}` : null}{" "}
 									{val.shotsToSplat ? (
 										<span className={styles.shotsToSplat}>
-											{t("analyzer:damage.toSplat", {
-												count: val.shotsToSplat,
-											})}
+											{typeof val.secondsToSplat === "number"
+												? t("analyzer:damage.toSplatWithTime", {
+														count: val.shotsToSplat,
+														seconds: val.secondsToSplat,
+													})
+												: t("analyzer:damage.toSplat", {
+														count: val.shotsToSplat,
+													})}
 										</span>
 									) : null}
 								</td>

@@ -291,6 +291,20 @@ describe("patchHistory incoming damage multipliers", () => {
 	});
 });
 
+describe("WeaponParams.parse", () => {
+	test("marks the params whose current value is the game default", () => {
+		const parsed = WeaponParams.parse(
+			0,
+			{ WeaponParam: { InkRecoverStop: 20, RepeatFrame: 6 } },
+			VERSIONS,
+			["WeaponParam.InkRecoverStop"],
+		);
+
+		expect(parsed.categories.WeaponParam.InkRecoverStop.isDefault).toBe(true);
+		expect(parsed.categories.WeaponParam.RepeatFrame.isDefault).toBe(false);
+	});
+});
+
 describe("parse damage falloff curves", () => {
 	test("serializes a DistanceDamage array into a scaled damage @ distance string", () => {
 		const parsed = WeaponParams.parse(

@@ -58,7 +58,7 @@ pnpm dlx sharp-cli --input '*.png' --output '{dir}/{name}.avif' --format avif
    - Double check that no hard-coded special damages changed
    - `pnpm run i18n:sync` (the scripts write the regional variants' full translations, sync removes what they share with their parent language)
 1. `pnpm exec vite-node scripts/create-object-dmg-json.ts` (writes `object-dmg.json` directly into `app/features/object-damage-calculator/data` and `damage-rate-history.json` for the params page into `app/features/params/data`)
-1. `pnpm exec vite-node scripts/sync-weapon-params.ts` (writes the weapon/sub/special param histories for the params page)
+1. `pnpm exec vite-node scripts/sync-weapon-params.ts` (writes the weapon/sub/special param histories for the params page; params a dump leaves out are filled from the game defaults in `scripts/weapon-param-defaults.json`, which are extracted from the game executable and not part of Lean's repository (fields the game's code never reads are left out of it), so a patch that adds new param types or fields needs them extracted again; `create-analyzer-json.ts` uses the same defaults)
 1. Fill new weapon IDs by category to `weapon-ids.ts` (easy to take from the diff of English weapons.json)
 1. Get gear IDs for each slot from /output folder and update `gear-ids.ts`.
 1. Delete all images inside `main-weapons`, `main-weapons-outlined`, `main-weapons-outlined-2`, `main-weapons-outlined-3` and `gear` folders.

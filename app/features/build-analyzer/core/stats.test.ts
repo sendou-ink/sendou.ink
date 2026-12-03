@@ -55,6 +55,29 @@ describe("Analyze build", () => {
 		]);
 	});
 
+	test("ink recovery delay falls back to the game default", () => {
+		const SPLATTERSHOT_ID = 40;
+		const analyzed = buildStats({
+			weaponSplId: SPLATTERSHOT_ID,
+			hasTacticooler: false,
+		});
+
+		expect(analyzed.stats.mainWeaponWhiteInkSeconds).toBe(0.333);
+	});
+
+	test("Burst Bomb direct hit combines contact damage and the closest blast", () => {
+		const BURST_BOMB_ID = 2;
+		const directHits = buildStats({
+			weaponSplId: 0,
+			hasTacticooler: false,
+		}).stats.subWeaponDefenseDamages.filter(
+			(damage) =>
+				damage.subWeaponId === BURST_BOMB_ID && damage.type === "BOMB_DIRECT",
+		);
+
+		expect(directHits.map((damage) => damage.baseValue)).toEqual([60]);
+	});
+
 	test("Ninja Squid decreases swim speed", () => {
 		const analyzed = buildStats({
 			weaponSplId: 0,
@@ -70,6 +93,162 @@ describe("Analyze build", () => {
 		expect(analyzed.stats.swimSpeed.value).toBeGreaterThan(
 			analyzedWithNS.stats.swimSpeed.value,
 		);
+	});
+
+	test.each([
+		{ why: "heavyweight swims like a middleweight", weaponSplId: 4020 },
+		{ why: "middleweight", weaponSplId: 40 },
+	] as const)(
+		"swim speed holding the Rainmaker uses the middleweight speed at most ($why)",
+		({ weaponSplId }) => {
+			const analyzed = buildStats({
+				weaponSplId,
+				mainOnlyAbilities: ["NS"],
+				hasTacticooler: false,
+			});
+
+			expect(analyzed.stats.swimSpeedHoldingRainmaker.value).toBe(1.536);
+		},
+	);
+
+	test("lightweight keeps its speed holding the Rainmaker", () => {
+		const SPLOOSH_O_MATIC_ID = 0;
+		const analyzed = buildStats({
+			weaponSplId: SPLOOSH_O_MATIC_ID,
+			hasTacticooler: false,
+		});
+
+		expect(analyzed.stats.swimSpeedHoldingRainmaker.value).toBe(1.613);
+		expect(analyzed.stats.runSpeedHoldingRainmaker.value).toBe(0.832);
+	});
+
+	test("heavyweight runs like a middleweight holding the Rainmaker", () => {
+		const HYDRA_SPLATLING_ID = 4020;
+		const analyzed = buildStats({
+			weaponSplId: HYDRA_SPLATLING_ID,
+			hasTacticooler: false,
+		});
+
+		expect(analyzed.stats.runSpeedHoldingRainmaker.value).toBe(0.768);
+	});
+
+	test("being splatted by Respawn Punisher cuts Special Saver AP unless Tacticooler is active", () => {
+		const specialLostSplattedByRP = (hasTacticooler: boolean) =>
+			buildStats({
+				weaponSplId: 40,
+				abilityPoints: new Map([["SS", 20]]),
+				hasTacticooler,
+			}).stats.specialLostSplattedByRP.value;
+
+		expect(specialLostSplattedByRP(false)).toBe(39.12);
+		expect(specialLostSplattedByRP(true)).toBe(32.73);
+	});
+
+	test.each([
+		{ why: "Splattershot", weaponSplId: 40, shotsPerSecond: 10, seconds: 0.2 },
+		{
+			why: "L-3 Nozzlenose bursts",
+			weaponSplId: 300,
+			shotsPerSecond: 11.25,
+			seconds: 0.267,
+		},
+		{
+			why: "Rapid Blaster",
+			weaponSplId: 240,
+			shotsPerSecond: 1.71,
+			seconds: 0.583,
+		},
+		{
+			why: "Heavy Splatling",
+			weaponSplId: 4010,
+			shotsPerSecond: 15,
+			seconds: 0.2,
+		},
+	] as const)(
+		"fire rate and time to splat ($why)",
+		({ weaponSplId, shotsPerSecond, seconds }) => {
+			const analyzed = buildStats({ weaponSplId, hasTacticooler: false });
+			const maxDamage = analyzed.stats.damages.find(
+				(damage) => damage.shotsToSplat,
+			);
+
+			expect(analyzed.weapon.shotsPerSecond).toBe(shotsPerSecond);
+			expect(maxDamage?.secondsToSplat).toBe(seconds);
+		},
+	);
+
+	test("Snipewriter's full charge ink is split over its five shots", () => {
+		const SNIPEWRITER_ID = 2070;
+		const analyzed = buildStats({
+			weaponSplId: SNIPEWRITER_ID,
+			hasTacticooler: false,
+		});
+
+		expect(
+			analyzed.stats.mainWeaponInkConsumptionPercentage_FULL_CHARGE?.baseValue,
+		).toBe(7.5);
+	});
+
+	test("Stringer ink recovery delay falls back to the game default", () => {
+		const TRI_STRINGER_ID = 7010;
+		const analyzed = buildStats({
+			weaponSplId: TRI_STRINGER_ID,
+			hasTacticooler: false,
+		});
+
+		expect(analyzed.stats.mainWeaponWhiteInkSeconds).toBe(0.333);
+	});
+
+	test("splatling charge and firing times", () => {
+		const HEAVY_SPLATLING_ID = 4010;
+		const { weapon } = buildStats({
+			weaponSplId: HEAVY_SPLATLING_ID,
+			hasTacticooler: false,
+		});
+
+		expect(weapon.firstRingChargeSeconds).toBe(0.8);
+		expect(weapon.fullChargeSeconds).toBe(1.2);
+		expect(weapon.firstRingFiringSeconds).toBe(1.333);
+		expect(weapon.fullChargeFiringSeconds).toBe(2.667);
+	});
+
+	test("brella canopy stats", () => {
+		const SPLAT_BRELLA_ID = 6000;
+		const UNDERCOVER_BRELLA_ID = 6020;
+		const splatBrella = buildStats({
+			weaponSplId: SPLAT_BRELLA_ID,
+			hasTacticooler: false,
+		}).weapon;
+		const undercoverBrella = buildStats({
+			weaponSplId: UNDERCOVER_BRELLA_ID,
+			hasTacticooler: false,
+		}).weapon;
+
+		expect(splatBrella.brellaCanopyRegenHpPerSecond).toBe(150);
+		expect(splatBrella.brellaCanopyLaunchedDamage).toBe(30);
+		expect(splatBrella.brellaCanopyReturnSeconds).toBe(5.5);
+		expect(undercoverBrella.brellaCanopyLaunchedDamage).toBeUndefined();
+	});
+
+	test("tracking time at max Sub Resistance Up isn't cut short by rounding", () => {
+		const analyzed = buildStats({
+			weaponSplId: 40,
+			abilityPoints: new Map([["SRU", 57]]),
+			hasTacticooler: false,
+		});
+
+		expect(analyzed.stats.subDefPointSensorMarkedTimeInSeconds.value).toBe(0.8);
+	});
+
+	test("super jump frames are truncated", () => {
+		const analyzed = buildStats({
+			weaponSplId: 40,
+			abilityPoints: new Map([["QSJ", 10]]),
+			hasTacticooler: false,
+		});
+
+		expect(analyzed.stats.superJumpTimeGroundFrames.value).toBe(43);
+		expect(analyzed.stats.superJumpTimeTotal.value).toBe(2.983);
 	});
 
 	test("Tacticooler / RP calculated correctly", () => {
@@ -169,10 +348,10 @@ describe("Analyze build", () => {
 
 	const subPowerApToQuickSuperJumpAp = new Map([
 		[0, 0],
-		[3, 4],
-		[6, 9],
+		[3, 3],
+		[6, 7],
 		[13, 18],
-		[28, 36],
+		[28, 38],
 		[57, 57],
 	]);
 
@@ -403,7 +582,7 @@ describe("Analyze build", () => {
 		},
 	);
 
-	test("Sub Power Up Beakon AP boost matches Lean", () => {
+	test("Sub Power Up Beakon AP boost follows the ability curve, truncated", () => {
 		for (const [subPowerAp, quickSuperJumpAp] of subPowerApToQuickSuperJumpAp) {
 			const analyzed = buildStats({
 				weaponSplId: 1011,

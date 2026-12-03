@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import * as R from "remeda";
 import { invariant } from "~/utils/invariant";
 import type {
 	DamageRateInfoConfig,
@@ -139,4 +140,87 @@ function loadLatestParameterMiscJson<T>(fileName: string): T {
 			"utf8",
 		),
 	);
+}
+
+/** Classes of nested structs the dumps write without a `$type`, by the owning class and key */
+const NESTED_PARAM_TYPES: Record<string, Record<string, string>> = {
+	spl__WeaponStringerParam: {
+		ChargeParam: "spl__WeaponStringerChargeParam",
+		ShotParam: "spl__WeaponStringerShotParam",
+	},
+	spl__WeaponSaberParam: {
+		ChargeParam: "spl__WeaponSaberChargeParam",
+		SwingParam: "spl__WeaponSaberSwingParam",
+	},
+	spl__BulletStringerParam: {
+		DamageParam: "spl__BulletStringerDamageParam",
+		DetonationParam: "spl__BulletStringerDetonationParam",
+	},
+};
+
+// A dump leaves out the params its file doesn't set, the game then uses these defaults. Extracted
+// from the game executable (12.0.0, same as 1.0.0 for every param that could be compared), keyed by
+// the `$type` of the object they belong to.
+const PARAM_DEFAULTS: Record<
+	string,
+	Record<string, number | boolean>
+> = JSON.parse(
+	fs.readFileSync(path.join(__dirname, "weapon-param-defaults.json"), "utf8"),
+);
+
+/**
+ * Fills in the game's default value of every param a `GameParameterTable` dump leaves out, for each object
+ * with a known `$type` or nested class (keys sorted like the dumps). Defaults the weapon's game code never uses are left
+ * out, see {@link isDefaultUsed}. `tableFileName` is the dump's file name, e.g. `WeaponBlasterShort.game__GameParameterTable.json`.
+ */
+export function withParamDefaults(
+	obj: unknown,
+	tableFileName: string,
+	nestedType?: string,
+): unknown {
+	if (obj === null || typeof obj !== "object") {
+		return obj;
+	}
+
+	if (Array.isArray(obj)) {
+		return obj.map((value) => withParamDefaults(value, tableFileName));
+	}
+
+	const record = obj as Record<string, unknown>;
+	const type = typeof record.$type === "string" ? record.$type : nestedType;
+	const result: Record<string, unknown> = R.mapValues(record, (value, key) =>
+		withParamDefaults(
+			value,
+			tableFileName,
+			type ? NESTED_PARAM_TYPES[type]?.[key] : undefined,
+		),
+	);
+	const defaults = type ? PARAM_DEFAULTS[type] : undefined;
+	if (!defaults) return result;
+
+	const usedDefaults = R.pickBy(defaults, (_value, field) =>
+		isDefaultUsed(field, tableFileName),
+	);
+
+	return Object.fromEntries(
+		R.sortBy(R.entries({ ...usedDefaults, ...result }), ([key]) => key),
+	);
+}
+
+// The game's shared shooter code reads these only behind a runtime check (12.0.0), so their default is
+// never in use: triple shot (Nozzlenose) and variable shot (Squeezer) are on only when
+// TripleShotSpanFrame / VariableShotRepeatStartFrame is above 0, the default, and the post-shot delay
+// reads PostDelayFrame_Blaster only for blasters.
+function isDefaultUsed(field: string, tableFileName: string) {
+	if (
+		field === "TripleShotSpanFrame" ||
+		field === "VariableShotRepeatStartFrame"
+	) {
+		return false;
+	}
+	if (field === "PostDelayFrame_Blaster") {
+		return tableFileName.startsWith("WeaponBlaster");
+	}
+
+	return true;
 }

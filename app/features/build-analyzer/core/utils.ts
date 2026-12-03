@@ -50,7 +50,7 @@ export function apFromMap({
 	return abilityPoints.get(ability) ?? 0;
 }
 
-export function abilityValues({
+function abilityValues({
 	key,
 	weapon,
 }: {

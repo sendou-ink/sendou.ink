@@ -189,6 +189,12 @@
 	color: var(--color-text-high);
 }
 
+.defaultValue {
+	color: var(--color-text-high);
+	font-style: italic;
+	font-weight: var(--weight-body);
+}
+
 .historyList {
 	margin-top: var(--s-1);
 	display: flex;

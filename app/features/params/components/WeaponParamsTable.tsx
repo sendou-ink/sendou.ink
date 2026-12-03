@@ -373,6 +373,11 @@ function ParamsLegend() {
 			<dd className={styles.legendItem}>{t("params:legend.damage")}</dd>
 			<dd className={styles.legendItem}>{t("params:legend.frames")}</dd>
 			<dd className={styles.legendItem}>{t("params:legend.powerUp")}</dd>
+			<dd className={styles.legendItem}>
+				<span className={styles.defaultValue}>{t("params:defaultValue")}</span>
+				{": "}
+				{t("params:legend.default")}
+			</dd>
 		</dl>
 	);
 }
@@ -641,6 +646,8 @@ function ParamCell({
 	param: ParamValueWithHistory | undefined;
 	isExpanded: boolean;
 }) {
+	const { t } = useTranslation(["params"]);
+
 	if (!param) {
 		return (
 			<td className={styles.paramCell}>
@@ -654,7 +661,12 @@ function ParamCell({
 	return (
 		<td className={styles.paramCell}>
 			<div className={styles.cellContent}>
-				<span className={styles.currentValue}>
+				<span
+					className={clsx(styles.currentValue, {
+						[styles.defaultValue]: param.isDefault,
+					})}
+					title={param.isDefault ? t("params:defaultValue") : undefined}
+				>
 					{WeaponParams.formatValue(param.current)}
 				</span>
 				{param.history.length > 0 && !isExpanded ? (

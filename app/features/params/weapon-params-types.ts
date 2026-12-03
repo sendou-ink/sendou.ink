@@ -15,6 +15,8 @@ export interface WeaponKitInfo {
 export interface ParamValueWithHistory {
 	current: number | string;
 	history: Array<{ version: string; value: number | string }>;
+	/** The weapon's game data doesn't set the current value, the game uses its built-in default. */
+	isDefault?: boolean;
 }
 
 export type WeaponParamKind = "main" | "sub" | "special";

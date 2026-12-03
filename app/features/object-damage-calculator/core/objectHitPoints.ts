@@ -13,24 +13,26 @@ import {
 	mainWeaponParams,
 	weaponParams,
 } from "~/features/build-analyzer/core/utils";
+import type { SubWeaponId } from "~/modules/in-game-lists/types";
 import {
 	BIG_BUBBLER_ID,
+	BOOYAH_BOMB_ID,
 	CRAB_TANK_ID,
 	SPLASH_WALL_ID,
+	SPRINKLER_ID,
+	SQUID_BEAKON_ID,
+	TORPEDO_ID,
+	WAVE_BREAKER_ID,
 } from "~/modules/in-game-lists/weapon-ids";
 import { invariant } from "~/utils/invariant";
 import type { HitPoints } from "../calculator-types";
 
-const WAVE_BREAKER_HP = 480;
-const SPRINKLER_HP = 120;
+// not in the param dumps, from the game's own files (12.0.0)
 const RAINMAKER_HP = 1000;
-const SPLAT_BRELLA_SHIELD_HP = 500;
-const BOOYAH_BOMB_ARMOR_HP = 470;
-const INK_VAC_HP = 1200;
-const BEAKON_HP = 120;
-const TORPEDO_HP = 20;
-const SUPER_CHUMP_HP = 60;
-const TRIPLE_SPLASHDOWN_HP = 100;
+const INK_VAC_HP = 1100;
+const SUPER_CHUMP_HP = 90;
+const TRIPLE_SPLASHDOWN_HP = 60;
+const SPLAT_BRELLA_ID = 6000;
 
 export const objectHitPoints = (abilityPoints: AbilityPoints): HitPoints => {
 	const params = weaponParams();
@@ -56,12 +58,16 @@ export const objectHitPoints = (abilityPoints: AbilityPoints): HitPoints => {
 	invariant(GreatBarrier_Barrier);
 	invariant(GreatBarrier_WeakPoint);
 
+	const splatBrellaShieldHp = hpDivided(
+		mainWeaponParams(SPLAT_BRELLA_ID).CanopyHP!,
+	);
+
 	return {
-		BulletUmbrellaCanopyNormal: SPLAT_BRELLA_SHIELD_HP,
+		BulletUmbrellaCanopyNormal: splatBrellaShieldHp,
 		BulletUmbrellaCanopyWide: hpDivided(mainWeaponParams(6010).CanopyHP!),
 		BulletUmbrellaCanopyCompact: hpDivided(mainWeaponParams(6020).CanopyHP!),
 		BulletShelterCanopyFocus: hpDivided(mainWeaponParams(6030).CanopyHP!),
-		BulletUmbrellaCanopyNormal_Launched: SPLAT_BRELLA_SHIELD_HP * 2,
+		BulletUmbrellaCanopyNormal_Launched: splatBrellaShieldHp * 2,
 		BulletUmbrellaCanopyWide_Launched: hpDivided(
 			mainWeaponParams(6010).CanopyHP! * (10 / 6),
 		),
@@ -69,17 +75,24 @@ export const objectHitPoints = (abilityPoints: AbilityPoints): HitPoints => {
 			mainWeaponParams(6030).CanopyHP! * (10 / 6),
 		),
 		Wsb_Shield,
-		Bomb_TorpedoBullet: TORPEDO_HP,
+		Bomb_TorpedoBullet: subObjectHp(TORPEDO_ID),
 		Chariot: hpDivided(params.specialWeapons[CRAB_TANK_ID].ArmorHP),
 		Gachihoko_Barrier: RAINMAKER_HP,
 		GreatBarrier_Barrier,
 		GreatBarrier_WeakPoint,
-		NiceBall_Armor: BOOYAH_BOMB_ARMOR_HP, // ??
+		NiceBall_Armor: hpDivided(params.specialWeapons[BOOYAH_BOMB_ID].ArmorHP),
 		BlowerInhale: INK_VAC_HP,
-		ShockSonar: WAVE_BREAKER_HP,
-		Wsb_Flag: BEAKON_HP,
-		Wsb_Sprinkler: SPRINKLER_HP,
+		ShockSonar: hpDivided(params.specialWeapons[WAVE_BREAKER_ID].GeneratorHP),
+		Wsb_Flag: subObjectHp(SQUID_BEAKON_ID),
+		Wsb_Sprinkler: subObjectHp(SPRINKLER_ID),
 		Decoy: SUPER_CHUMP_HP,
 		BulletPogo: TRIPLE_SPLASHDOWN_HP,
 	};
 };
+
+function subObjectHp(subWeaponId: SubWeaponId) {
+	const hp = weaponParams().subWeapons[subWeaponId].ObjectHP;
+	invariant(hp, `Sub weapon ${subWeaponId} has no HP`);
+
+	return hpDivided(hp);
+}

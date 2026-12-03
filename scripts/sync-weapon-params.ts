@@ -16,6 +16,7 @@ import {
 	mainWeaponShouldBeSkipped,
 	PARAMETER_DIR,
 	weaponRowIdToFileName,
+	withParamDefaults,
 } from "./utils";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -295,8 +296,13 @@ function buildSpecialPointsHistory(
 function buildParamsWithHistory(
 	fileNameToId: Map<string, number>,
 	sortedVersions: string[],
-): Record<string, Record<string, unknown>> {
+): {
+	weapons: Record<string, Record<string, unknown>>;
+	defaultParams: Record<string, string[]>;
+} {
 	const allVersions = new Map<number, Map<string, Record<string, unknown>>>();
+	const defaultParams: Record<string, string[]> = {};
+	const latestVersion = sortedVersions[sortedVersions.length - 1];
 
 	for (const version of sortedVersions) {
 		const weaponDir = path.join(PARAMETER_DIR, version, "weapon");
@@ -310,10 +316,20 @@ function buildParamsWithHistory(
 
 			try {
 				const content = JSON.parse(fs.readFileSync(filePath, "utf8"));
-				const params = stripTypeFields(content.GameParameters) as Record<
-					string,
-					unknown
-				>;
+				const params = stripTypeFields(
+					withParamDefaults(content.GameParameters, file),
+				) as Record<string, unknown>;
+
+				if (version === latestVersion) {
+					const setPaths = new Set(
+						getLeafPaths(stripTypeFields(content.GameParameters)).map(
+							(leaf) => leaf.path,
+						),
+					);
+					defaultParams[String(weaponId)] = getLeafPaths(params)
+						.map((leaf) => leaf.path)
+						.filter((leafPath) => !setPaths.has(leafPath));
+				}
 
 				if (!allVersions.has(weaponId)) {
 					allVersions.set(weaponId, new Map());
@@ -326,7 +342,6 @@ function buildParamsWithHistory(
 	}
 
 	const output: Record<string, Record<string, unknown>> = {};
-	const latestVersion = sortedVersions[sortedVersions.length - 1];
 
 	for (const [weaponId, versionParams] of allVersions) {
 		const latestParams = versionParams.get(latestVersion);
@@ -343,7 +358,7 @@ function buildParamsWithHistory(
 		);
 	}
 
-	return output;
+	return { weapons: output, defaultParams };
 }
 
 async function main() {
@@ -391,28 +406,29 @@ async function main() {
 		fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 	}
 
+	// tab-indented like the rest of the repo: the main weapon file is over Biome's size limit, so it isn't formatted afterwards
 	fs.writeFileSync(
 		OUTPUT_FILE,
-		JSON.stringify(
-			{ metadata, weapons: outputWeapons, specialPoints },
-			null,
-			2,
-		),
+		`${JSON.stringify({ metadata, ...outputWeapons, specialPoints }, null, "\t")}\n`,
 	);
 	fs.writeFileSync(
 		SUB_OUTPUT_FILE,
-		JSON.stringify({ metadata, weapons: outputSubWeapons }, null, 2),
+		`${JSON.stringify({ metadata, ...outputSubWeapons }, null, "\t")}\n`,
 	);
 	fs.writeFileSync(
 		SPECIAL_OUTPUT_FILE,
-		JSON.stringify({ metadata, weapons: outputSpecialWeapons }, null, 2),
+		`${JSON.stringify({ metadata, ...outputSpecialWeapons }, null, "\t")}\n`,
 	);
 
 	logger.info(`Written to ${OUTPUT_FILE}`);
-	logger.info(`Total main weapons: ${Object.keys(outputWeapons).length}`);
-	logger.info(`Total sub weapons: ${Object.keys(outputSubWeapons).length}`);
 	logger.info(
-		`Total special weapons: ${Object.keys(outputSpecialWeapons).length}`,
+		`Total main weapons: ${Object.keys(outputWeapons.weapons).length}`,
+	);
+	logger.info(
+		`Total sub weapons: ${Object.keys(outputSubWeapons.weapons).length}`,
+	);
+	logger.info(
+		`Total special weapons: ${Object.keys(outputSpecialWeapons.weapons).length}`,
 	);
 }
 

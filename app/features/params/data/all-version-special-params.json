@@ -1,6 +1,6 @@
 {
 	"metadata": {
-		"generatedAt": "2026-11-21T14:48:40.477Z",
+		"generatedAt": "2026-12-02T18:52:27.743Z",
 		"latestVersion": "12.0.0",
 		"versions": [
 			"0.9.9",
@@ -41,6 +41,13 @@
 	"weapons": {
 		"1": {
 			"BlastParam": {
+				"CollisionRadiusForPaint": 0,
+				"CrossPaintCheckLength": 2,
+				"CrossPaintRadius": 2,
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
+				"DamageOffsetY": 0,
 				"DistanceDamage": [
 					{
 						"Damage": 530,
@@ -56,7 +63,10 @@
 					"Bias": 0.8,
 					"Distance": 8
 				},
+				"PaintHeight": 4,
+				"PaintOffsetY": 0,
 				"PaintRadius": 3.2,
+				"ReactionVel": 100,
 				"SubSpecialSpecUpList": [
 					{
 						"SpecUpType": "PaintRadius",
@@ -99,6 +109,7 @@
 				"ChangeFrameForPlayer": 10,
 				"EndRadiusForField": 0.3,
 				"EndRadiusForPlayer": 0.75,
+				"FriendThroughFrameForPlayer": 0,
 				"InitRadiusForField": 0.01,
 				"InitRadiusForPlayer": 0.01
 			},
@@ -120,11 +131,17 @@
 				"SpawnSpeed@11.2.0": 1
 			},
 			"UltraShotMoveParam": {
+				"OrbitalAngularVelocityDeg": 12,
+				"OrbitalFireDelayFrame": 4,
+				"OrbitalRadiusBegin": 0,
 				"OrbitalRadiusEnd": 1,
 				"OrbitalRadiusTransitionFrame": 10
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 0,
+				"YMax": 100,
+				"YMinusRate": 0,
 				"YPlusRate": 0,
 				"ZRate": 0
 			},
@@ -146,6 +163,7 @@
 					"ImpactValue": 0.04,
 					"StickDownRt": 5
 				},
+				"MaxShotNum": 3,
 				"MoveSpeed": 0.07,
 				"MoveSpeedInCharge": 0.04,
 				"RepeatFrame": 55,
@@ -157,7 +175,8 @@
 					"Low@9.2.0": 360,
 					"Mid@9.2.0": 420
 				},
-				"StartDelayFrame": 5
+				"StartDelayFrame": 5,
+				"StartDelayFrame@8.1.0": 0
 			}
 		},
 		"2": {
@@ -223,7 +242,8 @@
 			"spl__WeaponSpGreatBarrierParam": {
 				"KnockBackParam": {
 					"ImpactValue": 0.05
-				}
+				},
+				"NoPlaceDistance": 0.5
 			}
 		},
 		"3": {
@@ -231,6 +251,9 @@
 				"FlyGravity": 0,
 				"FlyPositionAirResist": 0,
 				"GuideHitCollisionType": "SuperHook",
+				"GuideRadius": 0.5,
+				"SpawnSpeedY": 0,
+				"SpawnSpeedYWorldMin": -5,
 				"SpawnSpeedZSpecUp": {
 					"High": 3.36,
 					"Low": 3.36,
@@ -240,6 +263,7 @@
 			"BulletParam": {
 				"CollisionRadiusForField": 1.6,
 				"CollisionRadiusForPlayer": 1.2,
+				"DamageValue": 600,
 				"KnockBackParam": {
 					"Accel": 450,
 					"Bias": 0,
@@ -252,8 +276,13 @@
 				"PaintWidthHalf": 1
 			},
 			"HookBlastParam": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 1.4,
 				"CrossPaintRadius": 1.4,
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
+				"DamageOffsetY": 0,
 				"DistanceDamage": [
 					{
 						"Damage": 450,
@@ -269,6 +298,10 @@
 					"Bias": 0.8,
 					"Distance": 8
 				},
+				"PaintHeight": 4,
+				"PaintOffsetY": 0,
+				"PaintRadius": 4,
+				"ReactionVel": 100,
 				"DistanceDamage@10.0.0": [
 					{
 						"Damage": 450,
@@ -291,13 +324,21 @@
 				]
 			},
 			"HookCollisionParam": {
+				"ChangeFrameForField": 0,
+				"ChangeFrameForPlayer": 0,
 				"EndRadiusForField": 0.5,
 				"EndRadiusForPlayer": 0.01,
+				"FriendThroughFrameForPlayer": 0,
 				"InitRadiusForField": 0.5,
 				"InitRadiusForPlayer": 0.01
 			},
 			"WeaponParam": {
+				"AttackArmorFrm_WaitOnWall": 18,
 				"AttackArmorHP": 600,
+				"HookBlastDamageRt_MoveLenMin": 0.714,
+				"HookBlastMoveLen_Max": 15,
+				"HookBlastMoveLen_Min": 6,
+				"HookBlastRadiusRt_MoveLenMin": 0.714,
 				"InkCapacityRt": 1.5,
 				"InkConsume_Hook": {
 					"High": 0.015,
@@ -334,16 +375,28 @@
 				"MinLengthHook_Floor": 3,
 				"MinLengthHook_Wall": 0,
 				"MoveAccAttack": 0.1,
+				"MoveSpeedAttack_Finish_Max": 1.08,
+				"MoveSpeedAttack_Finish_Min": 0.54,
 				"MoveSpeedAttack_Init": 0.06,
+				"MoveSpeedHook": 3.36,
 				"ShotFailedIntervalFrm": 20,
 				"SpecialTotalFrame": 540,
+				"WaitFrameAttack2Wait": 15,
 				"WaitFrameShot2Attack": 12,
+				"WallJumpVel": 0.23,
+				"AttackArmorHP@11.3.0": 300,
+				"InkCapacityRt@1.2.0": 1,
 				"MinLengthHook_Floor@4.1.0": 4
 			}
 		},
 		"4": {
 			"spl__BulletBlastParam": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 3,
+				"CrossPaintRadius": 2,
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
 				"DamageOffsetY": 0,
 				"DistanceDamage": [
 					{
@@ -364,8 +417,10 @@
 					"Bias": 0.8,
 					"Distance": 8
 				},
+				"PaintHeight": 4,
 				"PaintOffsetY": 0,
 				"PaintRadius": 3,
+				"ReactionVel": 100,
 				"SubSpecialSpecUpList": [
 					{
 						"Value": {
@@ -406,7 +461,9 @@
 					}
 				]
 			},
-			"spl__BulletSpMultiMissileDamageParam": {},
+			"spl__BulletSpMultiMissileDamageParam": {
+				"DirectHitDamage": 1500
+			},
 			"spl__BulletSpMultiMissileMoveParam": {
 				"RiseParam": {
 					"RiseBaseSpeedComeUnderRate": 0.9
@@ -440,8 +497,12 @@
 				}
 			},
 			"spl__WeaponSpMultiMissileLaunchParam": {
+				"ShotInsideDegree": 0.1,
 				"ShotIntervalTargetArray": [3],
 				"ShotNumOneTargetArray": [10, 5, 4],
+				"ShotOutsideDegree": 12,
+				"ShotPrepareFrame": 20,
+				"ShotPrepareFrameMin": 4,
 				"ShotIntervalTargetArray@11.3.0": [4]
 			},
 			"spl__WeaponSpMultiMissileLockOnParam": {
@@ -452,27 +513,54 @@
 					"Mid": 210,
 					"Low@11.3.0": 140,
 					"Mid@11.3.0": 190
-				}
+				},
+				"TargetOutCircleAddRadius": 30,
+				"TargetOutCircleFrame": 20,
+				"TargetPlayerLockOnCount": 5,
+				"TargetPlayerLockOnSeFrame": 3
 			},
 			"spl__WeaponSpMultiMissilePlayerParam": {
+				"JumpVelLimitPreparing": 0,
 				"JumpVelLimitSearching": 0.06,
-				"MoveVelLimitSearching": 0.048
+				"JumpVelLimitShooting": 0,
+				"MoveVelLimitPreparing": 0,
+				"MoveVelLimitSearching": 0.048,
+				"MoveVelLimitShooting": 0,
+				"PaintGaugePointFull": 180,
+				"SpecialFrame": 600
 			}
 		},
 		"5": {
 			"CloudParam": {
+				"CloudMoveSpeed": 0.06,
+				"CloudMoveWaitFrame": 30,
+				"DamageHeight": 30,
 				"DamageRadius": 10,
+				"DamageValue": 4,
 				"NoPaintRainNum": 0,
 				"RainNum": 72,
+				"RainWaitFrame": 15,
 				"RainyFrame": {
 					"High": 600,
 					"Low": 480,
 					"Mid": 540
 				},
-				"WithNoPaintRainNum": 120
+				"RiseFrame": 45,
+				"RiseHeight": 20,
+				"RiseModelRotateDegreeEndFrame": 9,
+				"RiseModelRotateDegreePerFrame": -30,
+				"WithNoPaintRainNum": 120,
+				"DamageRadius@10.0.0": 8.5
 			},
 			"MoveParam": {
+				"DamageValueForDamageTag": 4000,
+				"FlyGravity": 0.016,
+				"FlyPositionAirResist": 0.05866,
+				"FlyRotateAirResist": 0.01985,
 				"GuideHitCollisionType": "InkStorm",
+				"GuideRadius": 0.5,
+				"SpawnRotatePitch": 0.4,
+				"SpawnRotateRoll": 0.12,
 				"SpawnSpeedY": 0.24,
 				"SpawnSpeedYWorldMin": -0.4,
 				"SpawnSpeedZSpecUp": {
@@ -490,6 +578,7 @@
 					"InitRadiusForField": 0.25,
 					"InitRadiusForPlayer": 0
 				},
+				"Damage": 100,
 				"MoveParam": {
 					"BrakeAirResist": 0,
 					"BrakeGravity": 0,
@@ -501,12 +590,16 @@
 					"GoStraightStateEndMaxSpeed": 0,
 					"GoStraightToBrakeStateFrame": 0,
 					"SpawnSpeed": 0
-				}
+				},
+				"PaintRadius": 1.9125
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 1.6,
 				"YMax": 0.16,
-				"YPlusRate": 4
+				"YMinusRate": 0,
+				"YPlusRate": 4,
+				"ZRate": 2
 			}
 		},
 		"6": {
@@ -515,6 +608,8 @@
 				"CrossPaintRadius": 1.5,
 				"DamageOffsetY": -0.2,
 				"DamageRadiusEnd": 12.6,
+				"DamageRadiusStart": 1,
+				"DamageValue": 33,
 				"KnockBackParam": {
 					"Accel": 93.333,
 					"Bias": 0.8,
@@ -522,16 +617,25 @@
 				},
 				"PaintOffsetY": 0.3,
 				"PaintRadiusEnd": 13.5,
+				"PaintRadiusStart": 2.5,
 				"PaintRotateDegree": 8.5,
-				"PaintSpanFrame": 6
+				"PaintSpanFrame": 6,
+				"RadiusSpreadBias": 0.6,
+				"RadiusSpreadFrame": 90,
+				"DamageRadiusEnd@9.1.0": 12
 			},
 			"FootSplashParam": {
 				"PaintRadius": 4.68
 			},
 			"MoveParam": {
+				"DamageValueForDamageTag": 4000,
 				"FlyGravity": 0.021,
 				"FlyPositionAirResist": 0.045,
+				"GoStraightFrame": 17,
 				"GuideHitCollisionType": "NiceBall",
+				"GuideRadius": 0.5,
+				"SpawnBlastWaitFrame": 30,
+				"SpawnSpeedY": 0,
 				"SpawnSpeedYWorldMin": -0.4,
 				"SpawnSpeedZSpecUp": {
 					"High": 1,
@@ -540,7 +644,11 @@
 				}
 			},
 			"WeaponParam": {
+				"ArmorColBulletOffsetY": 1,
+				"ArmorColBulletRadius": 1,
 				"ArmorHP": 4700,
+				"ArmorWearTimingFrame": 30,
+				"BulletCreateTimingFrame": 30,
 				"ChargeRateAutoPerFrame": {
 					"High": 0.01,
 					"Low": 0.002,
@@ -548,12 +656,23 @@
 				},
 				"ChargeRateNiceFriend": [0.088, 0.044, 0.022, 0.011],
 				"ChargeRateNiceSelf": 0.077,
+				"ColHeight": 1.8,
+				"ColTransformFrame": 15,
+				"HoverAltitude": 4,
+				"HoverWaitFrm": 16,
+				"NiceAccept_AcceptFrm": 5,
+				"NiceAccept_HandleFrm": 10,
+				"SpecialTotalFrame": 600,
 				"ThanksPaintPointMax": 15,
 				"ThanksPaintPointOnce": [6, 3, 2, 1, 0.5],
-				"ChargeRateNiceFriend@9.1.0": [0.08, 0.04, 0.02, 0.01]
+				"TurnKf_ShotJump": 0.5,
+				"ChargeRateNiceFriend@9.1.0": [0.08, 0.04, 0.02, 0.01],
+				"ChargeRateNiceSelf@9.1.0": 0.07
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 0,
+				"YMax": 100,
 				"YMinusRate": 0,
 				"YPlusRate": 0,
 				"ZRate": 0
@@ -561,7 +680,10 @@
 		},
 		"7": {
 			"spl__BulletInformImpactControlForGeyserParam": {
-				"AddSpeedPerImpact": 0.06
+				"AddSpeedPerImpact": 0.06,
+				"AddSpeedSequenceFrameRate": 1,
+				"CrossSaveSpeedRate": 1,
+				"ImpactDirectionSaveSpeedRate": 1
 			},
 			"spl__BulletSpShockSonarParam": {
 				"GeneratorParam": {
@@ -641,7 +763,10 @@
 				}
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 0,
+				"YMax": 100,
+				"YMinusRate": 0,
 				"YPlusRate": 0,
 				"ZRate": 0
 			},
@@ -651,8 +776,12 @@
 		},
 		"8": {
 			"ExhaleBlastParamMaxCharge": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 6,
 				"CrossPaintRadius": 9,
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
 				"DamageOffsetY": 0.5,
 				"DistanceDamage": [
 					{
@@ -665,8 +794,12 @@
 					"Bias": 0.8,
 					"Distance": 9
 				},
+				"PaintHeight": 4,
 				"PaintOffsetY": 0.5,
 				"PaintRadius": 11,
+				"ReactionVel": 100,
+				"CrossPaintCheckLength@8.0.0": 2,
+				"CrossPaintRadius@8.0.0": 2,
 				"DistanceDamage@10.0.0": [
 					{
 						"Damage": 2200,
@@ -689,8 +822,12 @@
 				"PaintRadius@4.0.0": 8
 			},
 			"ExhaleBlastParamMinCharge": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 6,
 				"CrossPaintRadius": 5.5,
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
 				"DamageOffsetY": 0.5,
 				"DistanceDamage": [
 					{
@@ -704,8 +841,12 @@
 					"DirectionZeroAccelRate": 0,
 					"Distance": 9
 				},
+				"PaintHeight": 4,
 				"PaintOffsetY": 0.5,
 				"PaintRadius": 6,
+				"ReactionVel": 100,
+				"CrossPaintCheckLength@8.0.0": 2,
+				"CrossPaintRadius@8.0.0": 2,
 				"DistanceDamage@4.0.0": [
 					{
 						"Damage": 2200,
@@ -721,6 +862,8 @@
 				"PaintRadius@4.0.0": 4
 			},
 			"ExhaleCollisionParam": {
+				"RadiusForField": 0.25,
+				"RadiusForPlayerMaxCharge": 0.5,
 				"RadiusForPlayerMinCharge": 0.4
 			},
 			"ExhaleParam": {
@@ -728,27 +871,40 @@
 				"DirectDamage": 2200,
 				"FlyGravity": 0.003,
 				"FlyPositionAirResist": 0.01,
+				"FlyRotateAirResist": 0.01985,
 				"GuideHitCollisionType": "BlowerExhale",
 				"GuideRadius": 0.25,
+				"PaintBurstRadiusBias": 0.5,
 				"PaintRadiusMaxCharge": 3.2,
 				"PaintRadiusMinCharge": 2.4,
 				"SpawnBlastWaitFrame": 50,
+				"SpawnRotatePitch": 0.04,
+				"SpawnRotateRoll": 0.12,
 				"SpawnSpeedY": 0.08,
 				"SpawnSpeedYMaxCharge": 0.08,
+				"SpawnSpeedYWorldMin": -5,
 				"SpawnSpeedZMaxCharge": 0.7,
 				"SpawnSpeedZSpecUp": {
 					"High": 0.55,
 					"Low": 0.55,
 					"Mid": 0.55
-				}
+				},
+				"DirectAccel@2.1.0": 400,
+				"DirectDamage@1.2.0": 1200
 			},
-			"ExhaleSplashPaintSpawnParam": {},
+			"ExhaleSplashPaintSpawnParam": {
+				"OnTopRate": 0.375,
+				"PaintRadiusMaxCharge": 2,
+				"PaintRadiusMinCharge": 1.5
+			},
 			"InhaleParam": {
 				"CollisionAccelRateNearest": 2,
 				"CollisionAccelRatePerDist": 0.01,
 				"CollisionAirResist": 0.12,
 				"CollisionAirResistMaxNum": 2,
 				"CollisionAirResistNum0": 0.02,
+				"CollisionBreakAccelerationRate": 2,
+				"CollisionPileRate": 1,
 				"DamagePerFrameByObject": 20,
 				"EffectRingSpanFrame": 56,
 				"EffectRingSpeed": {
@@ -764,6 +920,7 @@
 					"MaxX": 1,
 					"Type": "Hermit2D"
 				},
+				"EffectSpanForChimney": 10,
 				"EffectSpanForGeyser": 10,
 				"EffectSpeed": 2,
 				"LengthAddPerFrame": 0.3334,
@@ -812,24 +969,38 @@
 					"Low": 0.8,
 					"Mid": 1.1
 				},
+				"ReceiveDamageForChimney": 10,
 				"ReceiveDamageForGeyser": 10,
-				"ReceiveDamageForPlayer": 15
+				"ReceiveDamageForPlayer": 15,
+				"CollisionAirResistMaxNum@3.0.0": 0,
+				"CollisionAirResistNum0@3.0.0": 0.03,
+				"PaintSplashSpanFrame@7.2.0": 0
 			},
 			"WeaponParam": {
 				"ExhaleWaitFrame": 150,
+				"InhaleStopWaitFrame": 10,
 				"InhaleToExhaleWaitFrame": 20,
+				"InhaleTotalFrame": 360,
 				"JumpHeightFullCharge": 0.07,
 				"JumpHeightMinCharge": 0.115,
 				"JumpVelExhale": 0.07,
 				"MoveJumpDownBias": 1,
 				"MoveJumpDownStartChargeRate": 0.1,
+				"MoveSpeedExhale": 0.07,
 				"MoveSpeedFullCharge": 0.07,
 				"MoveSpeedMinCharge": 0.09,
+				"ShotDirXZ_DiffDegH": 20,
+				"ShotDirXZ_DiffDegL": 0,
+				"ShotDirXZ_RotDegBias": 0.4,
 				"ShotDirXZ_RotDegH": 2,
+				"ShotDirXZ_RotDegL": 0,
 				"ShotPitVel": 0.15
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 0.1,
+				"YMax": 100,
+				"YMinusRate": 0,
 				"YPlusRate": 0.5,
 				"ZRate": 0.5
 			}
@@ -880,8 +1051,13 @@
 		},
 		"10": {
 			"BlastParam": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 0,
 				"CrossPaintRadius": 0,
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
+				"DamageOffsetY": 0,
 				"DistanceDamage": [
 					{
 						"Damage": 500,
@@ -897,7 +1073,10 @@
 					"Bias": 0.6,
 					"Distance": 8
 				},
+				"PaintHeight": 4,
+				"PaintOffsetY": 0,
 				"PaintRadius": 3.2,
+				"ReactionVel": 100,
 				"SplashAroundParam": {
 					"Num": 10,
 					"OffsetY": 0.3,
@@ -969,7 +1148,14 @@
 					}
 				]
 			},
-			"JetParam": {},
+			"JetParam": {
+				"CalcHeight": 1,
+				"DamagePaintHeight": 10,
+				"DamageSpanFrame": 0,
+				"DamageValue": 5,
+				"PaintRadius": 1.2,
+				"PaintSpan": 1
+			},
 			"LauncherCollisionParam": {
 				"ChangeFrameForField": 0,
 				"ChangeFrameForPlayer": 0,
@@ -980,17 +1166,29 @@
 				"InitRadiusForPlayer": 0.3
 			},
 			"MoveParam": {
-				"Distance": 30
+				"DamageToObject": 1200,
+				"DamageToPlayer": 1200,
+				"Distance": 30,
+				"SpawnSpeed": 0.75
 			},
 			"WeaponParam": {
 				"Boost_JumpVel": 0.3,
+				"Boost_NoBoostFrm": 90,
+				"Boost_NoSquidFrm": 30,
+				"FirstShotDelayFrm": 50,
+				"FirstShotDelayFrm_Req": 10,
+				"MoveSpeed": 0.072,
+				"PreDelayFrm_Squid": 25,
+				"RepeatFrame": 60,
 				"SpecialTotalFrame": {
 					"High": 510,
 					"Low": 450,
 					"Mid": 480
-				}
+				},
+				"Boost_JumpVel@3.0.0": 0.2
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 0,
 				"YMax": 100,
 				"YMinusRate": 0,
@@ -1000,9 +1198,12 @@
 		},
 		"11": {
 			"SwingBigBlastParam": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 0,
 				"CrossPaintRadius": 0,
+				"CrossPaintUseChageArea": false,
 				"DamageAttackerPriority": true,
+				"DamageLinear": false,
 				"DamageOffsetY": 0.2,
 				"DistanceDamage": [
 					{
@@ -1015,8 +1216,10 @@
 					"Bias": 0.8,
 					"Distance": 8
 				},
+				"PaintHeight": 4,
 				"PaintOffsetY": 0,
 				"PaintRadius": 0,
+				"ReactionVel": 100,
 				"DistanceDamage@3.0.0": [
 					{
 						"Damage": 400,
@@ -1024,15 +1227,22 @@
 					}
 				]
 			},
-			"SwingBulletWallParam": {},
+			"SwingBulletWallParam": {
+				"AngleForMaxSize": 30,
+				"AngleForMinSize": 70,
+				"OffsetZ": 1.35
+			},
 			"SwingParam": {
 				"DefiladeHandSideOffsetLength": 0.1,
 				"StateSwingUpLateFrame": 2
 			},
 			"SwingSmallBlastParam": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 0,
 				"CrossPaintRadius": 0,
+				"CrossPaintUseChageArea": false,
 				"DamageAttackerPriority": true,
+				"DamageLinear": false,
 				"DamageOffsetY": 0.2,
 				"DistanceDamage": [
 					{
@@ -1045,8 +1255,10 @@
 					"Bias": 0.8,
 					"Distance": 6
 				},
+				"PaintHeight": 4,
 				"PaintOffsetY": 0,
 				"PaintRadius": 0,
+				"ReactionVel": 100,
 				"DistanceDamage@3.0.0": [
 					{
 						"Damage": 400,
@@ -1055,19 +1267,28 @@
 				]
 			},
 			"SwingWallDropCollisionPaintParam": {
-				"PaintRadiusGround": 0.5
+				"FallPeriodFirstSecondTargetAlp": 1,
+				"PaintRadiusFall": 0.65,
+				"PaintRadiusGround": 0.5,
+				"PaintRadiusShock": 1.3
 			},
 			"SwingWallDropMoveParam": {
 				"FallPeriodFirstFrameMax": 70,
 				"FallPeriodFirstFrameMin": 50,
+				"FallPeriodFirstTargetSpeed": 0.06,
 				"FallPeriodLastFrameMax": 35,
 				"FallPeriodLastFrameMin": 20,
 				"FallPeriodSecondFrame": 5,
 				"FallPeriodSecondTargetSpeed": 0.08
 			},
 			"ThrowBlastParam": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 2.5,
 				"CrossPaintRadius": 2.5,
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
+				"DamageOffsetY": 0,
 				"DistanceDamage": [
 					{
 						"Damage": 2200,
@@ -1083,7 +1304,10 @@
 					"Bias": 0.8,
 					"Distance": 8
 				},
+				"PaintHeight": 4,
+				"PaintOffsetY": 0,
 				"PaintRadius": 5,
+				"ReactionVel": 100,
 				"DistanceDamage@11.0.1": [
 					{
 						"Damage": 2200,
@@ -1110,29 +1334,97 @@
 				"DirectDamageValue": 2200,
 				"FlyGravity": 0.013,
 				"FlyPositionAirResist": 0.03,
+				"GoStraightFrame": 8,
+				"GripCutWaitFrame": 10,
+				"GripGrawLengthPerFrame": 0.1,
 				"GuideHitCollisionType": "ThrowUltraStamp",
 				"GuideRadius": 1.1,
+				"ModelRotateDegPerFrame": 57.296,
 				"SpawnSpeedY": 0.17,
 				"SpawnSpeedYWorldMin": -0.4,
 				"SpawnSpeedZSpecUp": {
 					"High": 0.85,
 					"Low": 0.85,
 					"Mid": 0.85
-				}
+				},
+				"DirectAccel@2.1.0": 400
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 0,
+				"YMax": 100,
+				"YMinusRate": 0,
 				"YPlusRate": 0,
 				"ZRate": 0
 			},
 			"spl__WeaponSpUltraStampParam": {
+				"AnimationRemainFrame": 120,
+				"BangDownBig_BackSwing_AnimFrm": 29,
+				"BangDownBig_BackSwing_Frm": 23,
+				"BangDownBig_BangDown_Frm": 14,
+				"BangDownBig_BulletCol_EndFrm": 32,
+				"BangDownBig_BulletCol_StFrm": 26,
+				"BangDownBig_MoveImpact_Frm": 20,
+				"BangDownBig_MoveImpact_Mag": 0.16,
+				"BangDownBig_PaintAndBlast_Frm": 28,
+				"BangDownBig_ShaftCol_StartFrm": 23,
+				"BangDownSmall_BackSwing_AnimFrm": 31,
+				"BangDownSmall_BackSwing_Frm": 8,
+				"BangDownSmall_BangDown_Frm": 5,
+				"BangDownSmall_BulletCol_EndFrm": 13,
+				"BangDownSmall_BulletCol_StFrm": 9,
+				"BangDownSmall_MoveImpact_Frm": 10,
+				"BangDownSmall_MoveImpact_Mag": 0.22,
+				"BangDownSmall_PaintAndBlast_Frm": 11,
 				"BangDownSmall_TurnLimitAngleDeg": 6,
+				"BangDown_MoveImpact_AirKd_XZ": 0.935,
+				"BangDown_MoveImpact_AirKd_Y": 0.92,
+				"BangDown_MoveImpact_GroundKd_XZ": 0.95,
+				"BangDown_MoveImpact_GroundKd_Y": 0.95,
+				"BangDown_PitchAngle_HeadRate": -5,
+				"BangDown_PitchAngle_Kf": 0.1,
+				"BangDown_PitchAngle_RevertKd": 0.9,
+				"BangDown_PitchAngle_RotRadius": 3,
+				"BangDown_PitchAngle_ShaftFace": 0.75,
 				"BangDown_VelLimitY": 0.14,
+				"BodyShot_Pitch_BangDownKf": 0.2,
+				"BodyShot_Pitch_NotBangDownKf": 0.1,
+				"CheckPaintable_Distance": 0.2,
+				"CheckPaintable_OffsetY": 0.1,
+				"CheckPaintable_Radius": 0.6,
+				"Common_NoBombFrm": 2,
+				"Common_NoSquidFrm": 2,
+				"Gird_Frm": 10,
+				"Gird_NoSquidFrm": 4,
+				"Gird_TurnLimitAngleDeg": 4,
+				"Gird_VelGnd_Bias": 0.4,
+				"Gird_VelGnd_End": 0.04,
+				"Gird_VelGnd_Start": 0,
 				"HoldSwingKnockBackParam": {
 					"Accel": 500,
 					"Bias": 0.8,
 					"Distance": 8
 				},
+				"PaintBlast_CheckAngleDegree": 20,
+				"PaintBlast_CheckHeadRadiusIn": 0.9,
+				"PaintBlast_CheckHeadRadiusOut": 1.65,
+				"PaintBlast_CheckRadius": 0.2,
+				"PaintBlast_DistanceShaftFace": 0.75,
+				"PaintBlast_RotateRadius": 3,
+				"RA2BDS_Frm": 6,
+				"RollingAttack_AirFrm": 4,
+				"RollingAttack_GroundPaintRadius": 1.6,
+				"RollingAttack_NoSquidFrm": 10,
+				"RollingAttack_ReadyFrm": 6,
+				"RollingAttack_RollingFrm": 30,
+				"RollingAttack_SafeAltitude": 1,
+				"RollingAttack_SafeCheckOffsetY": 0.405,
+				"RollingAttack_SafeCheckRadius": 0.1,
+				"ShaftReject_CheckRadius": 0.25,
+				"ShaftReject_Kd": 0.4,
+				"ShaftReject_Kf": 0.2,
+				"ShaftReject_MaxLength": 0.5,
+				"ShaftReject_ShaftLength": 3.5,
 				"SpecialTotalFrame": {
 					"High": 660,
 					"Low": 450,
@@ -1140,16 +1432,30 @@
 					"Low@3.1.0": 540,
 					"Mid@3.1.0": 600
 				},
-				"VelLimit_NoPaint": 0.144
+				"SwingDownDirectDamageValue": 1000,
+				"Throw_BackSwingFrm": 40,
+				"TurnKf_ShotJump": 0.5,
+				"VelKf_NoPaintable": 0.1,
+				"VelLimit_AfterJumpFrm": 2,
+				"VelLimit_NoPaint": 0.144,
+				"BangDownSmall_TurnLimitAngleDeg@3.0.0": 5.2
 			}
 		},
 		"12": {
 			"AdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
+				"XRate": 0.4,
+				"YMax": 100,
+				"YMinusRate": 0,
+				"YPlusRate": 1,
 				"ZRate": 2
 			},
 			"BodyParam": {
+				"CollisionOffset": 1,
 				"CollisionRadiusForField": 1.15,
 				"CollisionRadiusForPlayer": 1.45,
+				"Damage": 400,
+				"DamageSpanSecond": 0.4,
 				"KnockBackChariotPlayer": {
 					"AccelMax": 720,
 					"AccelMin": 480,
@@ -1161,7 +1467,8 @@
 					"AccelMin": 480,
 					"MyVelocityRate": 5400,
 					"OpponentVelocityRate": 300
-				}
+				},
+				"PaintRadius": 0.8
 			},
 			"CannonParam": {
 				"BlastParam": {
@@ -1225,10 +1532,12 @@
 						"SpawnBetweenLength": 3.1,
 						"SpawnNum": 10
 					}
-				}
+				},
+				"DirectDamage@9.3.0": 600
 			},
 			"ShooterCollisionParam": {
 				"ChangeFrameForField": 0,
+				"ChangeFrameForPlayer": 0,
 				"EndRadiusForField": 0.2,
 				"EndRadiusForPlayer": 0.2,
 				"FriendThroughFrameForPlayer": 0,
@@ -1242,13 +1551,29 @@
 				"ValueMin": 160
 			},
 			"ShooterMoveParam": {
+				"BrakeAirResist": 0.36,
+				"BrakeGravity": 0.07,
+				"BrakeToFreeStateFrame": 4,
+				"BrakeToFreeVelocityXZ": 0.2355,
+				"BrakeToFreeVelocityY": -0.15,
+				"FreeAirResist": 0.02,
 				"FreeGravity": 0.016,
 				"GoStraightStateEndMaxSpeed": 2.232,
 				"GoStraightToBrakeStateFrame": 7,
 				"SpawnSpeed": 3.36
 			},
 			"ShooterPaintParam": {
+				"DegreeUseDepthScaleMax": 10,
+				"DegreeUseDepthScaleMin": 35,
+				"DepthScaleMax": 2.4,
+				"DepthScaleMaxBreakFree": 2.4,
+				"DepthScaleMin": 1.4,
+				"DepthScaleMinBreakFree": 1.2,
+				"DistanceFar": 20,
 				"DistanceMiddle": 1.1,
+				"DistanceNear": 1.1,
+				"HeightUseDepthScaleMaxBreakFree": 1.5,
+				"HeightUseDepthScaleMinBreakFree": 10,
 				"WidthHalfFar": 1.5,
 				"WidthHalfMiddle": 1.6,
 				"WidthHalfNear": 1.6
@@ -1256,17 +1581,24 @@
 			"ShooterSplashPaintParam": {
 				"DepthMaxDropHeight": 3,
 				"DepthMinDropHeight": 10,
+				"DepthScaleMax": 1.2,
+				"DepthScaleMin": 1,
 				"WidthHalf": 1,
 				"WidthHalfNearest": 2.016
 			},
 			"ShooterSplashSpawnParam": {
 				"ForceSpawnNearestAddNumArray": [],
+				"RandomSpawnVelXMax": 0.055,
+				"RandomSpawnVelYMax": 0.015,
+				"RandomSpawnVelZMax": 0.02,
+				"RandomSpawnVelZMin": 0.01,
 				"SpawnBetweenLength": 10,
 				"SpawnNearestLength": 1,
 				"SpawnNum": 2.5,
 				"SplitNum": 8
 			},
 			"ShooterWallDropCollisionPaintParam": {
+				"FallPeriodFirstSecondTargetAlp": 1,
 				"PaintRadiusFall": 0.65,
 				"PaintRadiusGround": 0.6,
 				"PaintRadiusShock": 1.3
@@ -1285,18 +1617,32 @@
 				"ArmorHP": 5000,
 				"ArmorHP_BreakScissors": 2500,
 				"CannonNoShotFrame": 32,
+				"CannonRepeatFrame": 75,
+				"CautionFrm": 180,
+				"DokanWarpLmtFrm_FinishSpecial": 60,
+				"FrameOffsetMaxMoveLength": 3,
+				"MoveAcc_Air": 0.006,
+				"MoveAcc_Gnd": 0.008,
+				"MoveBrk": 0.004,
 				"MoveSpeedCoef_Squid": 0.6,
+				"MoveSpeedCoef_Squid_SpongeEnemy": 0.125,
 				"MoveSpeedX": 0.075,
 				"MoveSpeedX_SpongeEnemy": 0.024,
 				"MoveSpeedZ": 0.015,
 				"MoveSpeedZ_SpongeEnemy": 0.0048,
+				"MoveTrn": 0.8,
+				"NoShotBombFrm_FinishSpecial": 30,
 				"NoShotBombReqFrm_FinishSpecial": 25,
 				"PreDelayFrm_Squid_ShotBomb": 20,
+				"RotDegLmt_ShotDirXZ_H": 1,
+				"RotDegLmt_ShotDirXZ_L": 18,
 				"RotDegLmt_ToHumanFrm": 20,
 				"ShooterRepeatFrame_Bias": 0.2,
 				"ShooterRepeatFrame_First": 12,
+				"ShooterRepeatFrame_Last": 4,
 				"ShooterRepeatFrame_Term": 90,
 				"ShotGuideCannonFrame": 0,
+				"ShotGuideShooterFrame": 9,
 				"ShotPitVelLmt": 0.015,
 				"SpecialTotalFrame": {
 					"High": 660,
@@ -1305,19 +1651,37 @@
 					"Low@2.0.0": 540,
 					"Mid@2.0.0": 600
 				},
+				"Stand_DegBiasDecrease": 0.01,
+				"Stand_DegBiasKf": 0.015,
+				"Stand_DegBiasMax": 0.25,
+				"Stand_DegBiasMin": 0.02,
+				"Stand_DegSwerve": 3,
 				"StartDelayFrame_Cannon": 20,
-				"StartDelayFrame_Shooter": 20
+				"StartDelayFrame_Chariot_NetRecv": 10,
+				"StartDelayFrame_Chariot_NetSend": 40,
+				"StartDelayFrame_Shooter": 20,
+				"NoShotBombReqFrm_FinishSpecial@3.0.0": 10,
+				"PreDelayFrm_Squid_ShotBomb@3.0.0": 30
 			},
 			"spl__BulletShooterTailLengthParam": {
 				"DelayShotFrame": 4,
-				"EndMaxLength": 2
+				"EndMaxLength": 2,
+				"MaxLengthFrame": 10,
+				"StartMaxLength": 20
 			},
 			"spl__PaintMonitorSetParam": {
+				"PaintMonitorNum": 2,
 				"RelabilityMinTime": 0
 			}
 		},
 		"13": {
 			"BulletBlastParam": {
+				"CollisionRadiusForPaint": 0,
+				"CrossPaintCheckLength": 2,
+				"CrossPaintRadius": 2,
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
 				"DamageOffsetY": 0.6,
 				"DistanceDamage": [
 					{
@@ -1334,8 +1698,11 @@
 					"Bias": 0.8,
 					"Distance": 12
 				},
+				"PaintHeight": 4,
+				"PaintOffsetY": 0,
 				"PaintRadius": 0,
 				"PaintTexture": "Bomb00",
+				"ReactionVel": 100,
 				"SplashAroundParam": {
 					"Num": 15,
 					"OffsetY": 0.3,
@@ -1568,10 +1935,14 @@
 				"CollisionRadiusForPlayer": 0.8,
 				"DamageValue": 2200,
 				"KnockBackLen": 250,
-				"DamageValue@1.2.0": 1800
+				"DamageValue@1.2.0": 1800,
+				"KnockBackLen@2.1.0": 100
 			},
 			"WeaponParam": {
+				"ArmorHP": 1000,
 				"ChargeFrame": 0,
+				"CourseOutDist_MinY": -14,
+				"CourseOutDist_XZ": 3,
 				"Distance_Afterglow": 5,
 				"GravityKf": 1.2,
 				"MoveAcc": 0.031,
@@ -1582,6 +1953,7 @@
 				"MoveRotDeg": 0.5,
 				"MoveSpeed": 0.405,
 				"MoveSpeed_Aerial": 0.22,
+				"MoveSpeed_Afterglow": 0.7,
 				"NoDamageFrame_AfterBurst": 43,
 				"NoDamageStartFrame_PreMove": 25,
 				"OffsetLocal_DetectPlayer": {
@@ -1606,13 +1978,19 @@
 				"UnrelaxFrame": 28,
 				"MoveFrame@10.1.0": 60,
 				"MoveSpeed@10.1.0": 0.45,
-				"NoDamageFrame_AfterBurst@11.3.0": 28
+				"NoDamageFrame_AfterBurst@11.3.0": 28,
+				"NoDamageFrame_AfterBurst@2.0.0": 0,
+				"NoDamageStartFrame_PreMove@5.2.0": -1,
+				"PaintSplashSpanFrame@7.2.0": 4
 			}
 		},
 		"14": {
 			"BlastParam": {
+				"DamageHeightDown": 10,
 				"DamageHeightUp": 20,
 				"DamageRadiusEnd": 7.7,
+				"DamageRadiusStart": 0.01,
+				"DamageSpanFrame": 5,
 				"DamageValueEnd": 75,
 				"DamageValueStart": 75,
 				"KnockBackParam": {
@@ -1624,13 +2002,18 @@
 				"PaintRadiusStart": 0.5,
 				"PaintRotateDegree": 8.5,
 				"PaintSpanFrame": 2,
+				"RadiusSpreadBias": 0.6,
 				"RadiusSpreadFrame": 50,
 				"DamageRadiusEnd@2.0.0": 7,
 				"DamageValueEnd@2.0.0": 50,
+				"DamageValueStart@2.0.0": 50,
 				"PaintRadiusEnd@1.0.0": 6,
 				"PaintRadiusEnd@0.9.9": 7
 			},
 			"MissileParam": {
+				"GraphEndX": 1,
+				"GraphPowerN": 2,
+				"GraphStartX": 0,
 				"UseDirect": false,
 				"XZBias": 0.8
 			},
@@ -1638,7 +2021,15 @@
 				"TargetHeight": 150
 			},
 			"MoveParam": {
+				"FlyGravity": 0.016,
+				"FlyPositionAirResist": 0.05866,
+				"FlyRotateAirResist": 0.01985,
+				"GuideEmissionFrame": 10,
 				"GuideHitCollisionType": "TripleTornadoGuideDevice",
+				"GuideRadius": 0.5,
+				"OccurTornadoFrame": 70,
+				"SpawnRotatePitch": 0.4,
+				"SpawnRotateRoll": 0.12,
 				"SpawnSpeedY": 0.276,
 				"SpawnSpeedYWorldMin": -0.4,
 				"SpawnSpeedZSpecUp": {
@@ -1648,16 +2039,22 @@
 				}
 			},
 			"WeaponParam": {
+				"GuideDeviceNum": 3,
+				"PrepareFrame": 20,
 				"SpecialTotalFrame": 360
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 1.6,
 				"YMax": 0.16,
-				"YPlusRate": 4
+				"YMinusRate": 0,
+				"YPlusRate": 4,
+				"ZRate": 2
 			}
 		},
 		"15": {
 			"FridgeParam": {
+				"FlyDrinkFrame": 30,
 				"PowerUpFrame": {
 					"High": 1260,
 					"Low": 1020,
@@ -1669,10 +2066,14 @@
 				},
 				"PutFrame": 900,
 				"PutFrameOnYagura": 450,
+				"PutOnSlideGroundDegree": 5,
 				"ServeAreaHeightDown": 0,
 				"ServeAreaHeightUp": 3,
 				"ServeAreaRadius": 7,
+				"SetUpFrame": 30,
 				"VanishDistance": 1.8,
+				"WaitServeFrame": 30,
+				"WarningFrame": 120,
 				"ServeAreaRadius@3.0.0": 3.5
 			},
 			"MoveParam": {
@@ -1680,7 +2081,9 @@
 				"CanPlaceBoundVel": 0.09,
 				"CanPlaceCheckLength1": 0,
 				"CanPlaceCheckLength2": 0,
+				"CanPlaceDistanceXZ": 0.8,
 				"CanPlaceHeight": 1,
+				"CollisionSESpanFrame": 8,
 				"FlyGravity": 0.009,
 				"FlyHitDeg50WallReboundMaxRt": 0.4,
 				"FlyHitVerticalWallReboundMaxRt": 0.3,
@@ -1705,11 +2108,16 @@
 				"SpecialReduceFrame@4.1.0": 450
 			},
 			"spl__BulletInformImpactControlForGeyserParam": {
-				"AddSpeedPerImpact": 0.03
+				"AddSpeedPerImpact": 0.03,
+				"AddSpeedSequenceFrameRate": 1,
+				"CrossSaveSpeedRate": 1,
+				"ImpactDirectionSaveSpeedRate": 1
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 0,
 				"YMax": 100,
+				"YMinusRate": 0,
 				"YPlusRate": 0,
 				"ZRate": 0
 			}
@@ -1805,12 +2213,14 @@
 						}
 					]
 				},
+				"BulletCollisionRadius": 0.9,
 				"BurstFrame": 210,
 				"CollisionRadius": 0.8,
 				"FlyingFrame": 108,
 				"GroundOffsetY": 0.9,
 				"HitPoint": 600,
 				"InitialScale": 0.1,
+				"MoveHeight": 25,
 				"PaintRadius": 2.8,
 				"RotateDegRatePerFrame": 0.994,
 				"ScaleResetFrame": 5,
@@ -1818,19 +2228,29 @@
 				"SpawnRotateDegMin": 3,
 				"WarningAnimRestFrame": 140,
 				"WarningSERestFrame": 60,
-				"BurstFrame@8.0.0": 240
+				"BurstFrame@8.0.0": 240,
+				"PaintRadius@3.1.0": 2
 			},
 			"PipeParam": {
 				"DepthRadius": 10,
+				"IceAssureNum": 6,
+				"IceNum": 12,
 				"MinBetweenDistance": 5,
-				"TargetCenterBias": 0.3
+				"PlaceOffset": 1.2,
+				"SideRadius": 18,
+				"SpanFrame": 4,
+				"SpawnWaitFrame": 80,
+				"TargetCenterBias": 0.3,
+				"TargetWaitFrame": 10
 			},
 			"WeaponParam": {
+				"FootCheckCollisionRadius": 0.32,
 				"SpecialTotalFrame": 635,
 				"TargetCenterBias": 0.4,
 				"TargetCenterDistanceMax": 35,
 				"TargetCenterDistanceMin": 18,
 				"TargetCenterRadius": 3,
+				"TargetEffectHeight": 6,
 				"TargetHeightCheckSpanFrame": 1,
 				"UseDistanceMinCameraDownRate": 0.25,
 				"UseDistanceMinCameraUpRate": 0.3,
@@ -1848,26 +2268,33 @@
 				"CollisionPaintOffFrontOffset": 0.3,
 				"CollisionRadiusForField": 1.15,
 				"CollisionUpperOffset": 0,
+				"DamageDashValue": 1200,
 				"DamageJumpValue": 600,
 				"DefiladeUpperOffset": 0.1,
 				"DefiladeYMinusLength": 0.2,
 				"PaintCheckUpperOffset": 0.4,
 				"PaintDepthScale": 1.2,
 				"PaintSpanFrame": 4,
-				"PaintWidthHalf": 1.2
+				"PaintWidthHalf": 1.2,
+				"PaintCheckUpperOffset@3.1.0": 0.01
 			},
 			"WeaponParam": {
+				"AirFrm_BodyAttackStart_Jump": 4,
+				"AirFrm_BodyAttackStart_NoJump": 25,
 				"ColBullet_OffsetY": 0.25,
 				"ColBullet_OffsetZ_Head": 0.5,
 				"ColBullet_OffsetZ_Tail": -0.5,
 				"ColBullet_Radius": 1,
+				"Dash_Acc": 0.03,
 				"Dash_ChargeCancelableFrame": 34,
+				"Dash_ChargeForceInputFrame": 4,
 				"Dash_ChargeFrame": 35,
 				"Dash_InvalidFrame": 10,
 				"Dash_MoveFrame": 35,
 				"Dash_MoveSpeedCoef_Charged": 0.1,
 				"Dash_MoveSpeedCoef_Charging_Ed": 0.1,
 				"Dash_MoveSpeedCoef_Charging_St": 0.2,
+				"Dash_MoveSpeed_Floor_Bias": 0.5,
 				"Dash_MoveSpeed_Floor_MaxCharge": 0.3,
 				"Dash_MoveSpeed_Floor_MinCharge": 0.3,
 				"Dash_MoveSpeed_Floor_NoPaint": 0.21,
@@ -1875,14 +2302,19 @@
 				"Dash_MoveSpeed_Wall_MinCharge": 0.22,
 				"DokanWarpLmtFrm_FinishSpecial": 60,
 				"FinishAlertStartFrame": 120,
+				"FrmAirCancelCharge": 14,
 				"KnockBackKf_Charge_Ed": 1,
 				"KnockBackKf_Charge_Ed_Frm": 30,
 				"KnockBackKf_Charge_St": 3,
 				"KnockBackKf_Dash": 0,
+				"KnockBackKf_OnVLift": 9,
 				"KnockBackKf_Std": 3,
+				"ModelScale": 3,
 				"MoveSpeed": 0.192,
+				"NoDokanWarpTargetFrm_FinSp": 60,
 				"NoShotBombFrm_FinishSpecial": 60,
 				"NoShotBombReqFrm_FinishSpecial": 40,
+				"PreInputFrame_Jump": 20,
 				"SpecialTotalFrame": {
 					"High": 600,
 					"Low": 480,
@@ -1898,9 +2330,14 @@
 		},
 		"18": {
 			"BlastParamDokanWarp": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 6,
 				"CrossPaintRadius": 6,
 				"CrossPaintTexture": "SprLanding00",
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
+				"DamageOffsetY": 0,
 				"DistanceDamage": [
 					{
 						"Damage": 2200,
@@ -1915,6 +2352,8 @@
 					"Accel": 420,
 					"Distance": 15
 				},
+				"PaintHeight": 4,
+				"PaintOffsetY": 0,
 				"PaintRadius": 9,
 				"PaintTexture": "SprLanding00",
 				"PlaneDamage": [
@@ -1927,6 +2366,7 @@
 						"Distance": 6.4
 					}
 				],
+				"ReactionVel": 100,
 				"SubSpecialSpecUpList": [
 					{
 						"SpecUpType": "DistanceDamageDistanceRate",
@@ -1985,9 +2425,14 @@
 				]
 			},
 			"BlastParamNormal": {
+				"CollisionRadiusForPaint": 0,
 				"CrossPaintCheckLength": 6,
 				"CrossPaintRadius": 6,
 				"CrossPaintTexture": "SprLanding00",
+				"CrossPaintUseChageArea": false,
+				"DamageAttackerPriority": false,
+				"DamageLinear": false,
+				"DamageOffsetY": 0,
 				"DistanceDamage": [
 					{
 						"Damage": 2200,
@@ -2002,6 +2447,8 @@
 					"Accel": 420,
 					"Distance": 15
 				},
+				"PaintHeight": 4,
+				"PaintOffsetY": 0,
 				"PaintRadius": 9,
 				"PaintTexture": "SprLanding00",
 				"PlaneDamage": [
@@ -2014,6 +2461,7 @@
 						"Distance": 6.4
 					}
 				],
+				"ReactionVel": 100,
 				"SubSpecialSpecUpList": [
 					{
 						"SpecUpType": "DistanceDamageDistanceRate",
@@ -2072,6 +2520,8 @@
 			"BulletParam": {
 				"HitPoint": 1000,
 				"MoveCollisionHeight": [2, 1.5, 1, 0.5],
+				"MoveCollisionRadius": 0.1,
+				"MoveDegree": 30,
 				"MoveDistance": 6.54,
 				"MoveFrame": 15,
 				"StartInvincibleFrame": 55,
@@ -2082,8 +2532,18 @@
 				"StartInvincibleFrame@7.1.0": 65
 			},
 			"spl__WeaponSpPogoParam": {
+				"Drop_AirKd": 1,
+				"Drop_Gravity": 0.1,
+				"Drop_Vel": 0.4,
+				"Drop_VelLmt": 1.5,
+				"Land_NoDamageFinishFrame": 30,
+				"Land_NoMotionFrame": 10,
+				"Rise_AddVel": 0.008,
+				"Rise_AirKd": 0.942,
 				"Rise_Frame": 60,
+				"Rise_Gravity": 0.0095,
 				"Rise_NoDamageStartFrame": 50,
+				"Rise_Vel": 0.4,
 				"SpecialTotalFrame": 60,
 				"Rise_Frame@7.1.0": 70,
 				"Rise_NoDamageStartFrame@11.2.0": 60,
@@ -2094,7 +2554,13 @@
 		"19": {
 			"MoveParam": {
 				"DamageValueForDamageTag": 4000,
+				"FlyGravity": 0.016,
+				"FlyPositionAirResist": 0.05866,
+				"FlyRotateAirResist": 0.01985,
 				"GuideHitCollisionType": "InkStorm",
+				"GuideRadius": 0.5,
+				"SpawnRotatePitch": 0.4,
+				"SpawnRotateRoll": 0.12,
 				"SpawnSpeedY": 0.24,
 				"SpawnSpeedYWorldMin": -0.4,
 				"SpawnSpeedZSpecUp": {
@@ -2108,6 +2574,7 @@
 			},
 			"WallParam": {
 				"ClosingFrame": 60,
+				"DamageIntervalFrame": 60,
 				"DamageValue": 400,
 				"DebugBlockRotateDistance": 0.5,
 				"DebugBlockRotateSpeedMax": 1,
@@ -2126,11 +2593,14 @@
 					"Mid": 0.053
 				},
 				"RunningFrame": 560,
+				"SaturationChangeInFrame": 30,
 				"SaturationChangeOutFrame": 120,
 				"SaturationFrame": 360,
 				"SaturationTarget": 0.05,
+				"SplashFirstSpawnFrameMoveState": 50,
 				"SplashPaintRadius": 2.5,
 				"SplashSpawnAllFrame": 10,
+				"SplashSpawnAllHeightOffset": 0,
 				"SplashSpawnPosition": [
 					{
 						"X": -5,
@@ -2200,14 +2670,497 @@
 				"WallHeightDown": 4.5,
 				"WallHeightUp": 4.5,
 				"WallWidth": 15,
+				"WarningFrame": 140,
 				"DamageValue@7.1.0": 300,
 				"SplashSpawnSpan@11.3.0": 45
 			},
 			"spl__SpawnBulletAdditionMovePlayerParam": {
+				"GuideYMinusZero": false,
 				"XRate": 1.6,
 				"YMax": 0.16,
-				"YPlusRate": 4
+				"YMinusRate": 0,
+				"YPlusRate": 4,
+				"ZRate": 2
 			}
 		}
+	},
+	"defaultParams": {
+		"1": [
+			"BlastParam.CollisionRadiusForPaint",
+			"BlastParam.CrossPaintCheckLength",
+			"BlastParam.CrossPaintRadius",
+			"BlastParam.CrossPaintUseChageArea",
+			"BlastParam.DamageAttackerPriority",
+			"BlastParam.DamageLinear",
+			"BlastParam.DamageOffsetY",
+			"BlastParam.PaintHeight",
+			"BlastParam.PaintOffsetY",
+			"BlastParam.ReactionVel",
+			"CollisionParam.FriendThroughFrameForPlayer",
+			"UltraShotMoveParam.OrbitalAngularVelocityDeg",
+			"UltraShotMoveParam.OrbitalFireDelayFrame",
+			"UltraShotMoveParam.OrbitalRadiusBegin",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMax",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMinusRate",
+			"spl__WeaponSpUltraShotParam.MaxShotNum"
+		],
+		"2": ["spl__WeaponSpGreatBarrierParam.NoPlaceDistance"],
+		"3": [
+			"BulletBombMoveParam.GuideRadius",
+			"BulletBombMoveParam.SpawnSpeedY",
+			"BulletBombMoveParam.SpawnSpeedYWorldMin",
+			"BulletParam.DamageValue",
+			"HookBlastParam.CollisionRadiusForPaint",
+			"HookBlastParam.CrossPaintUseChageArea",
+			"HookBlastParam.DamageAttackerPriority",
+			"HookBlastParam.DamageLinear",
+			"HookBlastParam.DamageOffsetY",
+			"HookBlastParam.PaintHeight",
+			"HookBlastParam.PaintOffsetY",
+			"HookBlastParam.PaintRadius",
+			"HookBlastParam.ReactionVel",
+			"HookCollisionParam.ChangeFrameForField",
+			"HookCollisionParam.ChangeFrameForPlayer",
+			"HookCollisionParam.FriendThroughFrameForPlayer",
+			"WeaponParam.AttackArmorFrm_WaitOnWall",
+			"WeaponParam.HookBlastDamageRt_MoveLenMin",
+			"WeaponParam.HookBlastMoveLen_Max",
+			"WeaponParam.HookBlastMoveLen_Min",
+			"WeaponParam.HookBlastRadiusRt_MoveLenMin",
+			"WeaponParam.MoveSpeedAttack_Finish_Max",
+			"WeaponParam.MoveSpeedAttack_Finish_Min",
+			"WeaponParam.MoveSpeedHook",
+			"WeaponParam.WaitFrameAttack2Wait",
+			"WeaponParam.WallJumpVel"
+		],
+		"4": [
+			"spl__BulletBlastParam.CollisionRadiusForPaint",
+			"spl__BulletBlastParam.CrossPaintRadius",
+			"spl__BulletBlastParam.CrossPaintUseChageArea",
+			"spl__BulletBlastParam.DamageAttackerPriority",
+			"spl__BulletBlastParam.DamageLinear",
+			"spl__BulletBlastParam.PaintHeight",
+			"spl__BulletBlastParam.ReactionVel",
+			"spl__BulletSpMultiMissileDamageParam.DirectHitDamage",
+			"spl__WeaponSpMultiMissileLaunchParam.ShotInsideDegree",
+			"spl__WeaponSpMultiMissileLaunchParam.ShotOutsideDegree",
+			"spl__WeaponSpMultiMissileLaunchParam.ShotPrepareFrame",
+			"spl__WeaponSpMultiMissileLaunchParam.ShotPrepareFrameMin",
+			"spl__WeaponSpMultiMissileLockOnParam.TargetOutCircleAddRadius",
+			"spl__WeaponSpMultiMissileLockOnParam.TargetOutCircleFrame",
+			"spl__WeaponSpMultiMissileLockOnParam.TargetPlayerLockOnCount",
+			"spl__WeaponSpMultiMissileLockOnParam.TargetPlayerLockOnSeFrame",
+			"spl__WeaponSpMultiMissilePlayerParam.JumpVelLimitPreparing",
+			"spl__WeaponSpMultiMissilePlayerParam.JumpVelLimitShooting",
+			"spl__WeaponSpMultiMissilePlayerParam.MoveVelLimitPreparing",
+			"spl__WeaponSpMultiMissilePlayerParam.MoveVelLimitShooting",
+			"spl__WeaponSpMultiMissilePlayerParam.PaintGaugePointFull",
+			"spl__WeaponSpMultiMissilePlayerParam.SpecialFrame"
+		],
+		"5": [
+			"CloudParam.CloudMoveSpeed",
+			"CloudParam.CloudMoveWaitFrame",
+			"CloudParam.DamageHeight",
+			"CloudParam.DamageValue",
+			"CloudParam.RainWaitFrame",
+			"CloudParam.RiseFrame",
+			"CloudParam.RiseHeight",
+			"CloudParam.RiseModelRotateDegreeEndFrame",
+			"CloudParam.RiseModelRotateDegreePerFrame",
+			"MoveParam.DamageValueForDamageTag",
+			"MoveParam.FlyGravity",
+			"MoveParam.FlyPositionAirResist",
+			"MoveParam.FlyRotateAirResist",
+			"MoveParam.GuideRadius",
+			"MoveParam.SpawnRotatePitch",
+			"MoveParam.SpawnRotateRoll",
+			"RainParam.Damage",
+			"RainParam.PaintRadius",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMinusRate",
+			"spl__SpawnBulletAdditionMovePlayerParam.ZRate"
+		],
+		"6": [
+			"BlastParam.DamageRadiusStart",
+			"BlastParam.DamageValue",
+			"BlastParam.PaintRadiusStart",
+			"BlastParam.RadiusSpreadBias",
+			"BlastParam.RadiusSpreadFrame",
+			"MoveParam.DamageValueForDamageTag",
+			"MoveParam.GoStraightFrame",
+			"MoveParam.GuideRadius",
+			"MoveParam.SpawnBlastWaitFrame",
+			"MoveParam.SpawnSpeedY",
+			"WeaponParam.ArmorColBulletOffsetY",
+			"WeaponParam.ArmorColBulletRadius",
+			"WeaponParam.ArmorWearTimingFrame",
+			"WeaponParam.BulletCreateTimingFrame",
+			"WeaponParam.ColHeight",
+			"WeaponParam.ColTransformFrame",
+			"WeaponParam.HoverAltitude",
+			"WeaponParam.HoverWaitFrm",
+			"WeaponParam.NiceAccept_AcceptFrm",
+			"WeaponParam.NiceAccept_HandleFrm",
+			"WeaponParam.SpecialTotalFrame",
+			"WeaponParam.TurnKf_ShotJump",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMax"
+		],
+		"7": [
+			"spl__BulletInformImpactControlForGeyserParam.AddSpeedSequenceFrameRate",
+			"spl__BulletInformImpactControlForGeyserParam.CrossSaveSpeedRate",
+			"spl__BulletInformImpactControlForGeyserParam.ImpactDirectionSaveSpeedRate",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMax",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMinusRate"
+		],
+		"8": [
+			"ExhaleBlastParamMaxCharge.CollisionRadiusForPaint",
+			"ExhaleBlastParamMaxCharge.CrossPaintUseChageArea",
+			"ExhaleBlastParamMaxCharge.DamageAttackerPriority",
+			"ExhaleBlastParamMaxCharge.DamageLinear",
+			"ExhaleBlastParamMaxCharge.PaintHeight",
+			"ExhaleBlastParamMaxCharge.ReactionVel",
+			"ExhaleBlastParamMinCharge.CollisionRadiusForPaint",
+			"ExhaleBlastParamMinCharge.CrossPaintUseChageArea",
+			"ExhaleBlastParamMinCharge.DamageAttackerPriority",
+			"ExhaleBlastParamMinCharge.DamageLinear",
+			"ExhaleBlastParamMinCharge.PaintHeight",
+			"ExhaleBlastParamMinCharge.ReactionVel",
+			"ExhaleCollisionParam.RadiusForField",
+			"ExhaleCollisionParam.RadiusForPlayerMaxCharge",
+			"ExhaleParam.FlyRotateAirResist",
+			"ExhaleParam.PaintBurstRadiusBias",
+			"ExhaleParam.SpawnRotatePitch",
+			"ExhaleParam.SpawnRotateRoll",
+			"ExhaleParam.SpawnSpeedYWorldMin",
+			"ExhaleSplashPaintSpawnParam.OnTopRate",
+			"ExhaleSplashPaintSpawnParam.PaintRadiusMaxCharge",
+			"ExhaleSplashPaintSpawnParam.PaintRadiusMinCharge",
+			"InhaleParam.CollisionBreakAccelerationRate",
+			"InhaleParam.CollisionPileRate",
+			"InhaleParam.EffectSpanForChimney",
+			"InhaleParam.ReceiveDamageForChimney",
+			"WeaponParam.InhaleStopWaitFrame",
+			"WeaponParam.InhaleTotalFrame",
+			"WeaponParam.MoveSpeedExhale",
+			"WeaponParam.ShotDirXZ_DiffDegH",
+			"WeaponParam.ShotDirXZ_DiffDegL",
+			"WeaponParam.ShotDirXZ_RotDegBias",
+			"WeaponParam.ShotDirXZ_RotDegL",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMax",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMinusRate"
+		],
+		"9": [],
+		"10": [
+			"BlastParam.CollisionRadiusForPaint",
+			"BlastParam.CrossPaintUseChageArea",
+			"BlastParam.DamageAttackerPriority",
+			"BlastParam.DamageLinear",
+			"BlastParam.DamageOffsetY",
+			"BlastParam.PaintHeight",
+			"BlastParam.PaintOffsetY",
+			"BlastParam.ReactionVel",
+			"JetParam.CalcHeight",
+			"JetParam.DamagePaintHeight",
+			"JetParam.DamageSpanFrame",
+			"JetParam.DamageValue",
+			"JetParam.PaintRadius",
+			"JetParam.PaintSpan",
+			"MoveParam.DamageToObject",
+			"MoveParam.DamageToPlayer",
+			"MoveParam.SpawnSpeed",
+			"WeaponParam.Boost_NoBoostFrm",
+			"WeaponParam.Boost_NoSquidFrm",
+			"WeaponParam.FirstShotDelayFrm",
+			"WeaponParam.FirstShotDelayFrm_Req",
+			"WeaponParam.MoveSpeed",
+			"WeaponParam.PreDelayFrm_Squid",
+			"WeaponParam.RepeatFrame",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero"
+		],
+		"11": [
+			"SwingBigBlastParam.CollisionRadiusForPaint",
+			"SwingBigBlastParam.CrossPaintUseChageArea",
+			"SwingBigBlastParam.DamageLinear",
+			"SwingBigBlastParam.PaintHeight",
+			"SwingBigBlastParam.ReactionVel",
+			"SwingBulletWallParam.AngleForMaxSize",
+			"SwingBulletWallParam.AngleForMinSize",
+			"SwingBulletWallParam.OffsetZ",
+			"SwingSmallBlastParam.CollisionRadiusForPaint",
+			"SwingSmallBlastParam.CrossPaintUseChageArea",
+			"SwingSmallBlastParam.DamageLinear",
+			"SwingSmallBlastParam.PaintHeight",
+			"SwingSmallBlastParam.ReactionVel",
+			"SwingWallDropCollisionPaintParam.FallPeriodFirstSecondTargetAlp",
+			"SwingWallDropCollisionPaintParam.PaintRadiusFall",
+			"SwingWallDropCollisionPaintParam.PaintRadiusShock",
+			"SwingWallDropMoveParam.FallPeriodFirstTargetSpeed",
+			"ThrowBlastParam.CollisionRadiusForPaint",
+			"ThrowBlastParam.CrossPaintUseChageArea",
+			"ThrowBlastParam.DamageAttackerPriority",
+			"ThrowBlastParam.DamageLinear",
+			"ThrowBlastParam.DamageOffsetY",
+			"ThrowBlastParam.PaintHeight",
+			"ThrowBlastParam.PaintOffsetY",
+			"ThrowBlastParam.ReactionVel",
+			"ThrowMoveParam.GoStraightFrame",
+			"ThrowMoveParam.GripCutWaitFrame",
+			"ThrowMoveParam.GripGrawLengthPerFrame",
+			"ThrowMoveParam.ModelRotateDegPerFrame",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMax",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMinusRate",
+			"spl__WeaponSpUltraStampParam.AnimationRemainFrame",
+			"spl__WeaponSpUltraStampParam.BangDownBig_BackSwing_AnimFrm",
+			"spl__WeaponSpUltraStampParam.BangDownBig_BackSwing_Frm",
+			"spl__WeaponSpUltraStampParam.BangDownBig_BangDown_Frm",
+			"spl__WeaponSpUltraStampParam.BangDownBig_BulletCol_EndFrm",
+			"spl__WeaponSpUltraStampParam.BangDownBig_BulletCol_StFrm",
+			"spl__WeaponSpUltraStampParam.BangDownBig_MoveImpact_Frm",
+			"spl__WeaponSpUltraStampParam.BangDownBig_MoveImpact_Mag",
+			"spl__WeaponSpUltraStampParam.BangDownBig_PaintAndBlast_Frm",
+			"spl__WeaponSpUltraStampParam.BangDownBig_ShaftCol_StartFrm",
+			"spl__WeaponSpUltraStampParam.BangDownSmall_BackSwing_AnimFrm",
+			"spl__WeaponSpUltraStampParam.BangDownSmall_BackSwing_Frm",
+			"spl__WeaponSpUltraStampParam.BangDownSmall_BangDown_Frm",
+			"spl__WeaponSpUltraStampParam.BangDownSmall_BulletCol_EndFrm",
+			"spl__WeaponSpUltraStampParam.BangDownSmall_BulletCol_StFrm",
+			"spl__WeaponSpUltraStampParam.BangDownSmall_MoveImpact_Frm",
+			"spl__WeaponSpUltraStampParam.BangDownSmall_MoveImpact_Mag",
+			"spl__WeaponSpUltraStampParam.BangDownSmall_PaintAndBlast_Frm",
+			"spl__WeaponSpUltraStampParam.BangDown_MoveImpact_AirKd_XZ",
+			"spl__WeaponSpUltraStampParam.BangDown_MoveImpact_AirKd_Y",
+			"spl__WeaponSpUltraStampParam.BangDown_MoveImpact_GroundKd_XZ",
+			"spl__WeaponSpUltraStampParam.BangDown_MoveImpact_GroundKd_Y",
+			"spl__WeaponSpUltraStampParam.BangDown_PitchAngle_HeadRate",
+			"spl__WeaponSpUltraStampParam.BangDown_PitchAngle_Kf",
+			"spl__WeaponSpUltraStampParam.BangDown_PitchAngle_RevertKd",
+			"spl__WeaponSpUltraStampParam.BangDown_PitchAngle_RotRadius",
+			"spl__WeaponSpUltraStampParam.BangDown_PitchAngle_ShaftFace",
+			"spl__WeaponSpUltraStampParam.BodyShot_Pitch_BangDownKf",
+			"spl__WeaponSpUltraStampParam.BodyShot_Pitch_NotBangDownKf",
+			"spl__WeaponSpUltraStampParam.CheckPaintable_Distance",
+			"spl__WeaponSpUltraStampParam.CheckPaintable_OffsetY",
+			"spl__WeaponSpUltraStampParam.CheckPaintable_Radius",
+			"spl__WeaponSpUltraStampParam.Common_NoBombFrm",
+			"spl__WeaponSpUltraStampParam.Common_NoSquidFrm",
+			"spl__WeaponSpUltraStampParam.Gird_Frm",
+			"spl__WeaponSpUltraStampParam.Gird_NoSquidFrm",
+			"spl__WeaponSpUltraStampParam.Gird_TurnLimitAngleDeg",
+			"spl__WeaponSpUltraStampParam.Gird_VelGnd_Bias",
+			"spl__WeaponSpUltraStampParam.Gird_VelGnd_End",
+			"spl__WeaponSpUltraStampParam.Gird_VelGnd_Start",
+			"spl__WeaponSpUltraStampParam.PaintBlast_CheckAngleDegree",
+			"spl__WeaponSpUltraStampParam.PaintBlast_CheckHeadRadiusIn",
+			"spl__WeaponSpUltraStampParam.PaintBlast_CheckHeadRadiusOut",
+			"spl__WeaponSpUltraStampParam.PaintBlast_CheckRadius",
+			"spl__WeaponSpUltraStampParam.PaintBlast_DistanceShaftFace",
+			"spl__WeaponSpUltraStampParam.PaintBlast_RotateRadius",
+			"spl__WeaponSpUltraStampParam.RA2BDS_Frm",
+			"spl__WeaponSpUltraStampParam.RollingAttack_AirFrm",
+			"spl__WeaponSpUltraStampParam.RollingAttack_GroundPaintRadius",
+			"spl__WeaponSpUltraStampParam.RollingAttack_NoSquidFrm",
+			"spl__WeaponSpUltraStampParam.RollingAttack_ReadyFrm",
+			"spl__WeaponSpUltraStampParam.RollingAttack_RollingFrm",
+			"spl__WeaponSpUltraStampParam.RollingAttack_SafeAltitude",
+			"spl__WeaponSpUltraStampParam.RollingAttack_SafeCheckOffsetY",
+			"spl__WeaponSpUltraStampParam.RollingAttack_SafeCheckRadius",
+			"spl__WeaponSpUltraStampParam.ShaftReject_CheckRadius",
+			"spl__WeaponSpUltraStampParam.ShaftReject_Kd",
+			"spl__WeaponSpUltraStampParam.ShaftReject_Kf",
+			"spl__WeaponSpUltraStampParam.ShaftReject_MaxLength",
+			"spl__WeaponSpUltraStampParam.ShaftReject_ShaftLength",
+			"spl__WeaponSpUltraStampParam.SwingDownDirectDamageValue",
+			"spl__WeaponSpUltraStampParam.Throw_BackSwingFrm",
+			"spl__WeaponSpUltraStampParam.TurnKf_ShotJump",
+			"spl__WeaponSpUltraStampParam.VelKf_NoPaintable",
+			"spl__WeaponSpUltraStampParam.VelLimit_AfterJumpFrm"
+		],
+		"12": [
+			"AdditionMovePlayerParam.GuideYMinusZero",
+			"AdditionMovePlayerParam.XRate",
+			"AdditionMovePlayerParam.YMax",
+			"AdditionMovePlayerParam.YMinusRate",
+			"AdditionMovePlayerParam.YPlusRate",
+			"BodyParam.CollisionOffset",
+			"BodyParam.Damage",
+			"BodyParam.DamageSpanSecond",
+			"BodyParam.PaintRadius",
+			"ShooterCollisionParam.ChangeFrameForPlayer",
+			"ShooterMoveParam.BrakeAirResist",
+			"ShooterMoveParam.BrakeGravity",
+			"ShooterMoveParam.BrakeToFreeStateFrame",
+			"ShooterMoveParam.BrakeToFreeVelocityXZ",
+			"ShooterMoveParam.BrakeToFreeVelocityY",
+			"ShooterMoveParam.FreeAirResist",
+			"ShooterPaintParam.DegreeUseDepthScaleMax",
+			"ShooterPaintParam.DegreeUseDepthScaleMin",
+			"ShooterPaintParam.DepthScaleMax",
+			"ShooterPaintParam.DepthScaleMaxBreakFree",
+			"ShooterPaintParam.DepthScaleMin",
+			"ShooterPaintParam.DepthScaleMinBreakFree",
+			"ShooterPaintParam.DistanceFar",
+			"ShooterPaintParam.DistanceNear",
+			"ShooterPaintParam.HeightUseDepthScaleMaxBreakFree",
+			"ShooterPaintParam.HeightUseDepthScaleMinBreakFree",
+			"ShooterSplashPaintParam.DepthScaleMax",
+			"ShooterSplashPaintParam.DepthScaleMin",
+			"ShooterSplashSpawnParam.RandomSpawnVelXMax",
+			"ShooterSplashSpawnParam.RandomSpawnVelYMax",
+			"ShooterSplashSpawnParam.RandomSpawnVelZMax",
+			"ShooterSplashSpawnParam.RandomSpawnVelZMin",
+			"ShooterWallDropCollisionPaintParam.FallPeriodFirstSecondTargetAlp",
+			"WeaponSpChariotParam.CannonRepeatFrame",
+			"WeaponSpChariotParam.CautionFrm",
+			"WeaponSpChariotParam.DokanWarpLmtFrm_FinishSpecial",
+			"WeaponSpChariotParam.FrameOffsetMaxMoveLength",
+			"WeaponSpChariotParam.MoveAcc_Air",
+			"WeaponSpChariotParam.MoveAcc_Gnd",
+			"WeaponSpChariotParam.MoveBrk",
+			"WeaponSpChariotParam.MoveSpeedCoef_Squid_SpongeEnemy",
+			"WeaponSpChariotParam.MoveTrn",
+			"WeaponSpChariotParam.NoShotBombFrm_FinishSpecial",
+			"WeaponSpChariotParam.RotDegLmt_ShotDirXZ_H",
+			"WeaponSpChariotParam.RotDegLmt_ShotDirXZ_L",
+			"WeaponSpChariotParam.ShooterRepeatFrame_Last",
+			"WeaponSpChariotParam.ShotGuideShooterFrame",
+			"WeaponSpChariotParam.Stand_DegBiasDecrease",
+			"WeaponSpChariotParam.Stand_DegBiasKf",
+			"WeaponSpChariotParam.Stand_DegBiasMax",
+			"WeaponSpChariotParam.Stand_DegBiasMin",
+			"WeaponSpChariotParam.Stand_DegSwerve",
+			"WeaponSpChariotParam.StartDelayFrame_Chariot_NetRecv",
+			"WeaponSpChariotParam.StartDelayFrame_Chariot_NetSend",
+			"spl__BulletShooterTailLengthParam.MaxLengthFrame",
+			"spl__BulletShooterTailLengthParam.StartMaxLength",
+			"spl__PaintMonitorSetParam.PaintMonitorNum"
+		],
+		"13": [
+			"BulletBlastParam.CollisionRadiusForPaint",
+			"BulletBlastParam.CrossPaintCheckLength",
+			"BulletBlastParam.CrossPaintRadius",
+			"BulletBlastParam.CrossPaintUseChageArea",
+			"BulletBlastParam.DamageAttackerPriority",
+			"BulletBlastParam.DamageLinear",
+			"BulletBlastParam.PaintHeight",
+			"BulletBlastParam.PaintOffsetY",
+			"BulletBlastParam.ReactionVel",
+			"WeaponParam.ArmorHP",
+			"WeaponParam.CourseOutDist_MinY",
+			"WeaponParam.CourseOutDist_XZ",
+			"WeaponParam.MoveSpeed_Afterglow"
+		],
+		"14": [
+			"BlastParam.DamageHeightDown",
+			"BlastParam.DamageRadiusStart",
+			"BlastParam.DamageSpanFrame",
+			"BlastParam.RadiusSpreadBias",
+			"MissileParam.GraphEndX",
+			"MissileParam.GraphPowerN",
+			"MissileParam.GraphStartX",
+			"MoveParam.FlyGravity",
+			"MoveParam.FlyPositionAirResist",
+			"MoveParam.FlyRotateAirResist",
+			"MoveParam.GuideEmissionFrame",
+			"MoveParam.GuideRadius",
+			"MoveParam.OccurTornadoFrame",
+			"MoveParam.SpawnRotatePitch",
+			"MoveParam.SpawnRotateRoll",
+			"WeaponParam.GuideDeviceNum",
+			"WeaponParam.PrepareFrame",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMinusRate",
+			"spl__SpawnBulletAdditionMovePlayerParam.ZRate"
+		],
+		"15": [
+			"FridgeParam.FlyDrinkFrame",
+			"FridgeParam.PutOnSlideGroundDegree",
+			"FridgeParam.SetUpFrame",
+			"FridgeParam.WaitServeFrame",
+			"FridgeParam.WarningFrame",
+			"MoveParam.CanPlaceDistanceXZ",
+			"MoveParam.CollisionSESpanFrame",
+			"spl__BulletInformImpactControlForGeyserParam.AddSpeedSequenceFrameRate",
+			"spl__BulletInformImpactControlForGeyserParam.CrossSaveSpeedRate",
+			"spl__BulletInformImpactControlForGeyserParam.ImpactDirectionSaveSpeedRate",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMinusRate"
+		],
+		"16": [
+			"IceParam.BulletCollisionRadius",
+			"IceParam.MoveHeight",
+			"PipeParam.IceAssureNum",
+			"PipeParam.IceNum",
+			"PipeParam.PlaceOffset",
+			"PipeParam.SideRadius",
+			"PipeParam.SpanFrame",
+			"PipeParam.SpawnWaitFrame",
+			"PipeParam.TargetWaitFrame",
+			"WeaponParam.FootCheckCollisionRadius",
+			"WeaponParam.TargetEffectHeight"
+		],
+		"17": [
+			"BodyParam.DamageDashValue",
+			"WeaponParam.AirFrm_BodyAttackStart_Jump",
+			"WeaponParam.AirFrm_BodyAttackStart_NoJump",
+			"WeaponParam.Dash_Acc",
+			"WeaponParam.Dash_ChargeForceInputFrame",
+			"WeaponParam.Dash_MoveSpeed_Floor_Bias",
+			"WeaponParam.FrmAirCancelCharge",
+			"WeaponParam.KnockBackKf_OnVLift",
+			"WeaponParam.ModelScale",
+			"WeaponParam.NoDokanWarpTargetFrm_FinSp",
+			"WeaponParam.PreInputFrame_Jump"
+		],
+		"18": [
+			"BlastParamDokanWarp.CollisionRadiusForPaint",
+			"BlastParamDokanWarp.CrossPaintUseChageArea",
+			"BlastParamDokanWarp.DamageAttackerPriority",
+			"BlastParamDokanWarp.DamageLinear",
+			"BlastParamDokanWarp.DamageOffsetY",
+			"BlastParamDokanWarp.PaintHeight",
+			"BlastParamDokanWarp.PaintOffsetY",
+			"BlastParamDokanWarp.ReactionVel",
+			"BlastParamNormal.CollisionRadiusForPaint",
+			"BlastParamNormal.CrossPaintUseChageArea",
+			"BlastParamNormal.DamageAttackerPriority",
+			"BlastParamNormal.DamageLinear",
+			"BlastParamNormal.DamageOffsetY",
+			"BlastParamNormal.PaintHeight",
+			"BlastParamNormal.PaintOffsetY",
+			"BlastParamNormal.ReactionVel",
+			"BulletParam.MoveCollisionRadius",
+			"BulletParam.MoveDegree",
+			"spl__WeaponSpPogoParam.Drop_AirKd",
+			"spl__WeaponSpPogoParam.Drop_Gravity",
+			"spl__WeaponSpPogoParam.Drop_Vel",
+			"spl__WeaponSpPogoParam.Drop_VelLmt",
+			"spl__WeaponSpPogoParam.Land_NoDamageFinishFrame",
+			"spl__WeaponSpPogoParam.Land_NoMotionFrame",
+			"spl__WeaponSpPogoParam.Rise_AddVel",
+			"spl__WeaponSpPogoParam.Rise_AirKd",
+			"spl__WeaponSpPogoParam.Rise_Gravity",
+			"spl__WeaponSpPogoParam.Rise_Vel"
+		],
+		"19": [
+			"MoveParam.FlyGravity",
+			"MoveParam.FlyPositionAirResist",
+			"MoveParam.FlyRotateAirResist",
+			"MoveParam.GuideRadius",
+			"MoveParam.SpawnRotatePitch",
+			"MoveParam.SpawnRotateRoll",
+			"WallParam.DamageIntervalFrame",
+			"WallParam.SaturationChangeInFrame",
+			"WallParam.SplashFirstSpawnFrameMoveState",
+			"WallParam.SplashSpawnAllHeightOffset",
+			"WallParam.WarningFrame",
+			"spl__SpawnBulletAdditionMovePlayerParam.GuideYMinusZero",
+			"spl__SpawnBulletAdditionMovePlayerParam.YMinusRate",
+			"spl__SpawnBulletAdditionMovePlayerParam.ZRate"
+		]
 	}
 }
