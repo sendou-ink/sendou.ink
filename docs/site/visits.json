@@ -79,9 +79,9 @@
 			"/u/2/art"
 		],
 		"Art › Uploading › art shows to others once a moderator approves it": [
+			"/admin",
 			"/art/new",
-			"/u/2/art",
-			"/upload/admin"
+			"/u/2/art"
 		],
 		"Art › Uploading › users without the artist role are told how to get it instead of the form": [
 			"/art/new"

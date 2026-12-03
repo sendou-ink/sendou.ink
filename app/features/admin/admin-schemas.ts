@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { validateImageSchema } from "~/features/img-upload/upload-schemas";
 import { friendCodeField } from "~/features/sendouq/q-schemas";
 import {
 	datetime,
@@ -147,6 +148,7 @@ export const adminActionSchema = v.union([
 	unbanUserSchema,
 	refreshPlusTiersSchema,
 	removeChatCustomImageSchema,
+	...validateImageSchema.options,
 ]);
 
 export const createExternalStreamSchema = v.object({

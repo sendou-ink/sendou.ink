@@ -1,0 +1,56 @@
+.textCell {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-0-5);
+	min-width: 16rem;
+	max-width: 36rem;
+	white-space: normal;
+}
+
+.clamped {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	overflow-wrap: anywhere;
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	& > li {
+		padding-block: var(--s-3);
+	}
+
+	& > li + li {
+		border-top: var(--border-style);
+	}
+
+	& > li:first-child {
+		padding-block-start: 0;
+	}
+
+	& > li:last-child {
+		padding-block-end: 0;
+	}
+}
+
+.reportHeader {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--s-1-5);
+	font-size: var(--font-sm);
+}
+
+.description {
+	margin: 0;
+	font-size: var(--font-sm);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}

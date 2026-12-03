@@ -3,12 +3,13 @@ import {
 	assertDecodesToDefault,
 	assertRoundTrips,
 } from "~/modules/search-params/search-params-test-utils";
+import { ADMIN_TABS } from "./admin-constants";
 import { adminSearchParams } from "./admin-search-params";
 
 describe("adminSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(adminSearchParams, {
-			tab: ["HELPDESK", "ACTIONS", "FRIEND_CODE", "CHAT_CUSTOM_IMAGES"],
+			tab: [...ADMIN_TABS],
 			friendCode: ["1234-5678-9012", "SW-1234-5678-9012", "123456789012"],
 			chatCustomImage: [1, 12],
 		});
