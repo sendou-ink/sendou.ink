@@ -308,6 +308,15 @@ export class TournamentMatchPage {
 		});
 	}
 
+	/** Picks "Not casted" in the admin tab's cast channel chip radio, which auto-submits. */
+	setNotCasted() {
+		return waitForPOSTResponse(this.page, async () => {
+			await this.page
+				.locator('label[for^="chip-radio-cast-channel-"][for$="-null"]')
+				.click();
+		});
+	}
+
 	/** Toggles the match's lock state via the admin tab's cast info form. */
 	submitCastInfo() {
 		return submit(this.page, "cast-info-submit-button");

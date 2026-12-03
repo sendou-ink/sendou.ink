@@ -113,6 +113,47 @@ test.describe("Broadcast", () => {
 		await obs.close();
 	});
 
+	test("keeps the match on air once it is set as not casted, until a Take, and keeps the broadcast tab after the last match", async ({
+		page,
+		browser,
+		baseURL,
+		factories,
+	}) => {
+		const tournament = await createBroadcasting(factories, {
+			authorId: NZAP_TEST_ID,
+		});
+
+		await impersonate(page, NZAP_TEST_ID);
+		const dashboard = new BroadcastDashboardPage(page, pageArgs(tournament.id));
+		await dashboard.goto();
+		const obs = await openObsSource({
+			browser,
+			baseURL: baseURL!,
+			tournamentId: tournament.id,
+			programKey: tournament.programKey,
+		});
+		await dashboard.take();
+		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
+
+		const match = new TournamentMatchPage(page);
+		await match.goto({
+			tournamentId: tournament.id,
+			matchId: tournament.matchId,
+		});
+		await match.openTab("admin");
+		await match.setNotCasted();
+		await match.endSetWithRandomWinner();
+
+		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
+		await expect(obs.program.scene("game")).toBeVisible();
+
+		await match.nav.openBroadcast();
+		await expect(dashboard.locators.noFeaturedMatch).toBeVisible();
+		await expect(dashboard.locators.onAirMatchChanged).toBeVisible();
+
+		await obs.close();
+	});
+
 	test("keeps the dashboard when a Take can't reach the server, and takes once it can", async ({
 		page,
 		factories,

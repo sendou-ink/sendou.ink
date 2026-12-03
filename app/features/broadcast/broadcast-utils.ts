@@ -27,6 +27,32 @@ export function combineStyles(
 	return combined;
 }
 
+const liveViewStates = new WeakMap<object, object>();
+
+/**
+ * The state as the view shows it: on live the match on air in place of the featured one while they differ (see
+ * `BroadcastState.onAirMatch`), so the scenes read the view's match as `match`. The same object for the same state.
+ */
+export function viewState<
+	State extends Pick<BroadcastState, "match" | "swapSides" | "onAirMatch">,
+>(state: State, view: BroadcastView): State {
+	const onAir = state.onAirMatch;
+	if (view === "next" || !onAir) return state;
+
+	const cached = liveViewStates.get(state);
+	if (cached) return cached as State;
+
+	const live: State = {
+		...state,
+		match: onAir.match,
+		swapSides: onAir.swapSides,
+		onAirMatch: null,
+	};
+	liveViewStates.set(state, live);
+
+	return live;
+}
+
 /** One of the featured match's teams as it stands in the set, see {@link matchSides}. */
 export interface MatchSide {
 	/** `a` on the left, `b` on the right. */

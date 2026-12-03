@@ -16,6 +16,7 @@ import type {
 	BroadcastStreamMessage,
 	BroadcastStreamRole,
 } from "../broadcast-types";
+import { viewState } from "../broadcast-utils";
 import type * as BroadcastSnapshot from "./BroadcastSnapshot.server";
 import * as Producer from "./Producer";
 
@@ -317,6 +318,7 @@ export async function applyGameSignal<State extends BroadcastState>({
 			Producer.applyGameSignal(layout.producer, state, {
 				signal,
 				liveResults: reportedResults(built.snapshot),
+				onAirResults: reportedResults(viewState(built.snapshot, "live")),
 				now: Date.now(),
 			}),
 	});
@@ -652,8 +654,11 @@ function healthOf(hub: Hub): BroadcastHealth {
 	return { sources, scanners };
 }
 
-/** The featured match's results reported by now, what a Take made now puts on air. */
-function reportedResults(snapshot: BroadcastSnapshot.Snapshot) {
+/**
+ * The snapshot's match and its results reported by now: of the featured match what a Take made now puts on air, of the
+ * live view's (see `viewState`) the game the stream shows.
+ */
+function reportedResults(snapshot: Pick<BroadcastSnapshot.Snapshot, "match">) {
 	const { match } = snapshot;
 
 	return match

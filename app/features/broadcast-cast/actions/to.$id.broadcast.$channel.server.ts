@@ -6,6 +6,7 @@ import { broadcastParamsSchema } from "~/features/broadcast/broadcast-schemas";
 import type {
 	BroadcastMusic,
 	BroadcastStoredState,
+	LiveResults,
 } from "~/features/broadcast/broadcast-types";
 import { broadcastDashboardPage } from "~/features/broadcast/broadcast-urls";
 import {
@@ -18,6 +19,7 @@ import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
 import * as Producer from "~/features/broadcast/core/Producer";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import {
 	errorToast,
@@ -52,6 +54,10 @@ const STALE_CASTER_MESSAGE =
 	"That caster isn't on the broadcast anymore. Check the casters in the Setup tab.";
 const NO_MATCH_MESSAGE =
 	"That scene shows the match's teams, but no match is cast on this channel. Pick another scene.";
+const FEATURED_MATCH_CHANGED_MESSAGE =
+	"The match cast on this channel changed, so your Take was not used. Check what Next shows now.";
+const NOT_ON_AIR_MESSAGE =
+	"That match isn't on air anymore. Check what is live now.";
 
 export const action = defineAction(
 	{ params: broadcastParamsSchema, body: broadcastActionSchema },
@@ -68,11 +74,11 @@ export const action = defineAction(
 			channel,
 			rules: CAST_PRODUCER_RULES,
 		};
-		const hasMatch =
-			CastChannel.featuredMatchId({
-				castedMatchesInfo: tournament.ctx.castedMatchesInfo,
-				channel,
-			}) !== null;
+		const featuredMatchId = CastChannel.featuredMatchId({
+			castedMatchesInfo: tournament.ctx.castedMatchesInfo,
+			channel,
+		});
+		const hasMatch = featuredMatchId !== null;
 
 		const refresh = () =>
 			BroadcastHub.refresh({
@@ -271,10 +277,11 @@ export const action = defineAction(
 				break;
 			}
 			case "TAKE": {
-				const liveResults =
+				const requested =
 					body.matchId !== undefined && body.resultCount !== undefined
 						? { matchId: body.matchId, count: body.resultCount }
 						: null;
+				const reportedCount = await reportedResultCount(requested);
 				let message = STALE_TAKE_MESSAGE;
 				const isTaken = await BroadcastRepository.updateProducer({
 					...key,
@@ -288,6 +295,16 @@ export const action = defineAction(
 								refusal === "afterAutoTake"
 									? TAKE_AFTER_AUTO_TAKE_MESSAGE
 									: TAKE_AFTER_TAKE_MESSAGE;
+							return null;
+						}
+						const liveResults = Producer.resultsToAir(state, {
+							requested,
+							matchId: featuredMatchId,
+							featuredMatchId,
+							reportedCount,
+						});
+						if (liveResults === undefined) {
+							message = FEATURED_MATCH_CHANGED_MESSAGE;
 							return null;
 						}
 						if (!Producer.canTake(CAST_PRODUCER_RULES, state, { hasMatch })) {
@@ -307,12 +324,19 @@ export const action = defineAction(
 				break;
 			}
 			case "SHOW_RESULTS": {
-				await updateProducer((state) =>
-					Producer.showResults(CAST_PRODUCER_RULES, state, {
-						matchId: body.matchId,
-						count: body.resultCount,
-					}),
-				);
+				const requested = { matchId: body.matchId, count: body.resultCount };
+				const reportedCount = await reportedResultCount(requested);
+				await updateProducer((state) => {
+					const liveResults = Producer.resultsToAir(state, {
+						requested,
+						matchId: Producer.onAirMatchId(state, featuredMatchId),
+						featuredMatchId,
+						reportedCount,
+					});
+					if (!liveResults) return null;
+
+					return Producer.showResults(CAST_PRODUCER_RULES, state, liveResults);
+				}, NOT_ON_AIR_MESSAGE);
 				break;
 			}
 			case "UPDATE_THEME": {
@@ -419,6 +443,14 @@ export const action = defineAction(
 		return null;
 	},
 );
+
+async function reportedResultCount(requested: LiveResults | null) {
+	if (!requested) return 0;
+
+	return (
+		await TournamentMatchRepository.findResultsByMatchId(requested.matchId)
+	).length;
+}
 
 async function storedCasters(
 	key: Parameters<typeof BroadcastRepository.findByChannel>[0],

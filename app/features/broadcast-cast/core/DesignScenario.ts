@@ -588,6 +588,7 @@ export function build({
 		casters: CASTERS.slice(0, scenario.casters),
 		tournament,
 		match,
+		onAirMatch: null,
 		bracket: { live: bracket, next: bracket },
 		team: { live: spotlight, next: spotlight },
 		otherMatches: mockOtherMatches({ scenario, teams }),

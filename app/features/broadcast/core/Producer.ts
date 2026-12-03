@@ -18,6 +18,7 @@ import type {
 	ProducerState,
 } from "../broadcast-types";
 import * as InkColor from "./InkColor";
+import * as SetProgress from "./SetProgress";
 
 /** The moment of a game's end the cut away from it belongs at, see {@link applyGameSignal}. */
 const GAME_END_CUT_TRIGGER = "juddFlag";
@@ -152,6 +153,60 @@ export function take<Item extends ProducerState>(
 		queue,
 		lastItemId: Math.max(state.lastItemId, next.id),
 		liveResults,
+	};
+}
+
+/**
+ * Id of the match on air: the one the last Take put there, whatever got featured since (another match getting cast
+ * goes on air with the next Take), `null` when that Take had none. Before the first Take on air follows the featured
+ * match.
+ */
+export function onAirMatchId(
+	state: Pick<BroadcastStoredState, "takeId" | "liveResults">,
+	featuredMatchId: number | null,
+): number | null {
+	if (state.takeId === 0) return featuredMatchId;
+
+	return state.liveResults?.matchId ?? null;
+}
+
+/**
+ * The results a Take or "show now" puts on air: the ones the producer's dashboard showed of `matchId` (the featured
+ * match for a Take, the one on air for "show now"), but never fewer than are on air of it already, as a dashboard behind
+ * on the reports would take the score back. `undefined` when the dashboard showed another match, the press being
+ * meant for something else.
+ */
+export function resultsToAir(
+	state: Pick<BroadcastStoredState, "takeId" | "liveResults">,
+	{
+		requested,
+		matchId,
+		featuredMatchId,
+		reportedCount,
+	}: {
+		/** The match and result count the dashboard showed, `null` for no match. */
+		requested: LiveResults | null;
+		matchId: number | null;
+		featuredMatchId: number | null;
+		/** How many results of `matchId` are reported. */
+		reportedCount: number;
+	},
+): LiveResults | null | undefined {
+	if ((requested?.matchId ?? null) !== matchId) return undefined;
+	if (!requested) return null;
+
+	const onAirCount =
+		onAirMatchId(state, featuredMatchId) === requested.matchId
+			? SetProgress.liveResultCount({
+					liveResults: state.liveResults,
+					matchId: requested.matchId,
+					resultCount: reportedCount,
+				})
+			: 0;
+
+	return {
+		matchId: requested.matchId,
+		count: Math.max(requested.count, onAirCount),
 	};
 }
 
@@ -329,8 +384,10 @@ export function advanceOptions<Item extends ProducerState>(
  * shown between games (see `Rules.isBetweenGames`) when the game isn't what goes on air next: the items staged ahead
  * of the first staged game item are dropped (all of them without one), unless one of them is held (see
  * {@link isHeld}). What was read of the game, sent with each, is kept as `scannedGame` with the game's ink colors,
- * unless nothing was read of it. Signals of a game older than the last one started are stale and change nothing, and
- * an end seen too long ago (see `BROADCAST_GAME_END_MAX_AGE_MS`) no longer cuts. `null` when nothing changes.
+ * unless nothing was read of it. The reads are kept for the match on air, the game being the one the stream shows,
+ * except for a start that puts the featured match on air. Signals of a game older than the last one started are stale
+ * and change nothing, and an end seen too long ago (see `BROADCAST_GAME_END_MAX_AGE_MS`) no longer cuts. `null` when
+ * nothing changes.
  */
 export function applyGameSignal<Item extends ProducerState>(
 	rules: Rules<Item>,
@@ -338,11 +395,17 @@ export function applyGameSignal<Item extends ProducerState>(
 	{
 		signal,
 		liveResults,
+		onAirResults = liveResults,
 		now,
 	}: {
 		signal: BroadcastGameSignal;
 		/** The featured match and how many of its results are reported, `null` without one. */
 		liveResults: LiveResults | null;
+		/**
+		 * The match on air (see {@link onAirMatchId}) and how many of its results are reported, `null` without one.
+		 * `liveResults` when left out, on air showing the featured match.
+		 */
+		onAirResults?: LiveResults | null;
 		now: number;
 	},
 ): BroadcastStoredState<Item> | null {
@@ -354,20 +417,6 @@ export function applyGameSignal<Item extends ProducerState>(
 		return null;
 	}
 
-	const inkKey =
-		signal.type !== "end" && signal.inks
-			? InkColor.closestPair(signal.inks, state.ink?.key ?? null)
-			: null;
-	const read = withGameReads(rules, state, {
-		inkKey,
-		summary: signal.type === "end" ? signal.summary : null,
-		liveResults,
-	});
-	const colored =
-		signal.gameId !== null && signal.gameId !== read.scannerGameId
-			? { ...read, scannerGameId: signal.gameId }
-			: read;
-
 	const hasMatch = liveResults !== null;
 	const isWaitedFor =
 		signal.type !== "ink" &&
@@ -377,6 +426,24 @@ export function applyGameSignal<Item extends ProducerState>(
 		effectiveAdvance(rules, state.live, state.next) === "game" &&
 		gameCue(rules, state.live, state.next) === signal.type &&
 		canTake(rules, state, { hasMatch });
+	const takesFeaturedMatchOnAir =
+		signal.type === "start" &&
+		(isWaitedFor || stagedForGameStart(rules, state) !== null);
+
+	const inkKey =
+		signal.type !== "end" && signal.inks
+			? InkColor.closestPair(signal.inks, state.ink?.key ?? null)
+			: null;
+	const read = withGameReads(rules, state, {
+		inkKey,
+		summary: signal.type === "end" ? signal.summary : null,
+		liveResults: takesFeaturedMatchOnAir ? liveResults : onAirResults,
+	});
+	const colored =
+		signal.gameId !== null && signal.gameId !== read.scannerGameId
+			? { ...read, scannerGameId: signal.gameId }
+			: read;
+
 	if (isWaitedFor) {
 		return take(rules, colored, { liveResults, now, hasMatch, by: "game" });
 	}

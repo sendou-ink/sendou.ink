@@ -82,8 +82,9 @@ export interface BroadcastStoredState<
 	/** Id of the last item created, the next one created gets the one after it. */
 	lastItemId: number;
 	/**
-	 * How many of the featured match's reported results are on air, so a result reported before the stream
-	 * showed the game doesn't spoil it. Set by a Take or "show now". `null` (or another match) shows all of them.
+	 * The match on air and how many of its reported results are, so a result reported before the stream showed the
+	 * game doesn't spoil it. Set by a Take (the featured match's) or "show now". `null` after a Take with no match
+	 * featured, and before the first Take, when on air follows the featured match with all of its results.
 	 */
 	liveResults: LiveResults | null;
 	/**
@@ -191,7 +192,19 @@ export interface BroadcastState<
 	};
 	/** The match the broadcast features, e.g. the one cast on the channel or the next one locked for it. */
 	match: BroadcastMatch | null;
+	/**
+	 * What the live view shows in place of `match` and `swapSides` while the featured match changed since the last Take:
+	 * the match that Take put on air (`null` for none) stays there until the next Take (see `Producer.onAirMatchId`).
+	 * `null` while live shows the featured match.
+	 */
+	onAirMatch: BroadcastOnAirMatch | null;
 	health: BroadcastHealth;
+}
+
+/** The match on air while another one is featured, see {@link BroadcastState.onAirMatch}. */
+interface BroadcastOnAirMatch {
+	match: BroadcastMatch | null;
+	swapSides: boolean;
 }
 
 /** What the designer posts to its canvas to render. */

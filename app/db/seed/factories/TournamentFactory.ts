@@ -307,6 +307,23 @@ export async function castMatch({
 	clearTournamentDataCache(tournamentId);
 }
 
+/** Unsets the cast of a match like the match page's "Not casted", the channel featuring no match anymore. */
+export async function uncastMatch({
+	tournamentId,
+	matchId,
+}: {
+	tournamentId: number;
+	matchId: number;
+}) {
+	await TournamentRepository.setMatchAsCasted({
+		tournamentId,
+		matchId,
+		castAccount: null,
+	});
+
+	clearTournamentDataCache(tournamentId);
+}
+
 /** Holds a match back for a cast by a Twitch account, adding the account to the cast accounts first like the stream page does. */
 export async function lockMatch({
 	tournamentId,

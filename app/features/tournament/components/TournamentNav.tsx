@@ -297,13 +297,15 @@ function useNavItems({
 		};
 	}
 
-	if (tournament.isOrganizerOrStreamer(user) && !tournament.everyBracketOver) {
+	// the outro (results, bracket, thanks for watching) runs after the last match
+	if (tournament.isOrganizerOrStreamer(user) && !tournament.ctx.isFinalized) {
 		items.broadcast = {
 			key: "broadcast",
 			label: t("tournament:nav.broadcast"),
 			to: tournamentBroadcastsPage(tournament.ctx.id),
 			icon: <RadioTower />,
 			end: false,
+			testId: "broadcast-tab",
 		};
 	}
 

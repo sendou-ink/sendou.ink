@@ -639,6 +639,7 @@ function snapshot(
 		settings: { ...DEFAULT_BROADCAST_SETTINGS, ...settings },
 		tournament: { name: "Tournament", logoUrl: "", organizationName: null },
 		match: null,
+		onAirMatch: null,
 	};
 }
 

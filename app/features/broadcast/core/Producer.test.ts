@@ -368,6 +368,122 @@ describe("Producer.isAutoTakeLapsed", () => {
 	});
 });
 
+describe("Producer.onAirMatchId", () => {
+	test.each([
+		{
+			why: "the match of the last Take, another one featured since",
+			takeId: 3,
+			liveResults: { matchId: 1, count: 2 },
+			featuredMatchId: 2,
+			expected: 1,
+		},
+		{
+			why: "the match of the last Take, none featured since",
+			takeId: 3,
+			liveResults: { matchId: 1, count: 2 },
+			featuredMatchId: null,
+			expected: 1,
+		},
+		{
+			why: "none when the last Take had no match, one featured since",
+			takeId: 3,
+			liveResults: null,
+			featuredMatchId: 2,
+			expected: null,
+		},
+		{
+			why: "the featured match before the first Take",
+			takeId: 0,
+			liveResults: null,
+			featuredMatchId: 2,
+			expected: 2,
+		},
+	])("$why", ({ takeId, liveResults, featuredMatchId, expected }) => {
+		expect(
+			Producer.onAirMatchId({ takeId, liveResults }, featuredMatchId),
+		).toBe(expected);
+	});
+});
+
+describe("Producer.resultsToAir", () => {
+	test.each([
+		{
+			why: "the results the dashboard showed",
+			liveResults: { matchId: 1, count: 1 },
+			requested: { matchId: 1, count: 2 },
+			reportedCount: 2,
+			expected: { matchId: 1, count: 2 },
+		},
+		{
+			why: "never fewer than on air, from a dashboard behind on the reports",
+			liveResults: { matchId: 1, count: 2 },
+			requested: { matchId: 1, count: 0 },
+			reportedCount: 2,
+			expected: { matchId: 1, count: 2 },
+		},
+		{
+			why: "fewer than counted before when a report was undone since",
+			liveResults: { matchId: 1, count: 2 },
+			requested: { matchId: 1, count: 1 },
+			reportedCount: 1,
+			expected: { matchId: 1, count: 1 },
+		},
+		{
+			why: "the results the dashboard showed of a match going on air",
+			liveResults: { matchId: 3, count: 4 },
+			requested: { matchId: 1, count: 0 },
+			reportedCount: 2,
+			expected: { matchId: 1, count: 0 },
+		},
+		{
+			why: "no match from a dashboard showing none",
+			liveResults: { matchId: 3, count: 4 },
+			requested: null,
+			matchId: null,
+			reportedCount: 0,
+			expected: null,
+		},
+		{
+			why: "nothing for another match than the one pressed for",
+			liveResults: { matchId: 1, count: 0 },
+			requested: { matchId: 999_999, count: 50 },
+			reportedCount: 0,
+			expected: undefined,
+		},
+		{
+			why: "nothing from a dashboard showing no match while there is one",
+			liveResults: { matchId: 1, count: 0 },
+			requested: null,
+			reportedCount: 0,
+			expected: undefined,
+		},
+	])(
+		"$why",
+		({ liveResults, requested, matchId = 1, reportedCount, expected }) => {
+			expect(
+				Producer.resultsToAir(
+					{ takeId: 1, liveResults },
+					{ requested, matchId, featuredMatchId: 1, reportedCount },
+				),
+			).toEqual(expected);
+		},
+	);
+
+	test("never fewer than on air before the first Take, which shows every reported result", () => {
+		expect(
+			Producer.resultsToAir(
+				{ takeId: 0, liveResults: null },
+				{
+					requested: { matchId: 1, count: 1 },
+					matchId: 1,
+					featuredMatchId: 1,
+					reportedCount: 3,
+				},
+			),
+		).toEqual({ matchId: 1, count: 3 });
+	});
+});
+
 describe("Producer.takeRefusal", () => {
 	test.each([
 		{
@@ -616,6 +732,72 @@ describe("Producer.applyGameSignal", () => {
 		});
 
 		expect(applied).toBeNull();
+	});
+
+	describe("with another match on air than the featured one", () => {
+		const onAirResults = { matchId: 3, count: 1 };
+
+		test.each([
+			{ why: "another match featured", featured: liveResults },
+			{ why: "none featured", featured: null },
+		])(
+			"keeps the ink read during the game for the match on air, $why",
+			({ featured }) => {
+				const applied = Producer.applyGameSignal(rules, stateWith({}), {
+					signal: gameSignal({ type: "ink", inks: greenPink }),
+					liveResults: featured,
+					onAirResults,
+					now: 5,
+				});
+
+				expect(applied?.ink).toEqual({
+					key: "greenPink",
+					matchId: 3,
+					resultCount: 1,
+				});
+			},
+		);
+
+		test("keeps what was read of the game that ended for the match on air", () => {
+			const applied = Producer.applyGameSignal(
+				rules,
+				stateWith({
+					live: item(1, { scene: "game" }),
+					next: item(2, { scene: "results", advance: "game" }),
+				}),
+				{
+					signal: gameSignal({ type: "end", trigger: "juddFlag", summary }),
+					liveResults,
+					onAirResults,
+					now: 5,
+				},
+			);
+
+			expect(applied?.scannedGame).toMatchObject({
+				matchId: 3,
+				resultCount: 1,
+			});
+		});
+
+		test("colors the featured match's game when its start puts it on air", () => {
+			const applied = Producer.applyGameSignal(
+				rules,
+				stateWith({ next: item(2, { advance: "game" }) }),
+				{
+					signal: gameSignal({ type: "start", inks: greenPink }),
+					liveResults,
+					onAirResults,
+					now: 5,
+				},
+			);
+
+			expect(applied?.liveResults).toEqual(liveResults);
+			expect(applied?.ink).toEqual({
+				key: "greenPink",
+				matchId: 1,
+				resultCount: 2,
+			});
+		});
 	});
 
 	test("only colors the game when it waits for a Take", () => {

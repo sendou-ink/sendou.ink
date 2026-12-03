@@ -103,6 +103,7 @@ import {
 	type MatchSide,
 	matchSides,
 	roundLabel,
+	viewState,
 } from "~/features/broadcast/broadcast-utils";
 import { BroadcastPreview } from "~/features/broadcast/components/BroadcastPreview";
 import * as AudioFeeds from "~/features/broadcast/core/AudioFeeds";
@@ -684,11 +685,21 @@ function FeaturedMatch({ state }: { state: CastBroadcastState }) {
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
 
+	const onAirMatchChanged = state.onAirMatch ? (
+		<OnAirMatchChanged
+			onAirMatch={state.onAirMatch.match}
+			hasFeaturedMatch={state.match !== null}
+		/>
+	) : null;
+
 	if (!state.match) {
 		return (
-			<Alert variation="WARNING" alertClassName={styles.alert}>
-				{t("broadcast:dashboard.noFeaturedMatch")}
-			</Alert>
+			<>
+				<Alert variation="WARNING" alertClassName={styles.alert}>
+					{t("broadcast:dashboard.noFeaturedMatch")}
+				</Alert>
+				{onAirMatchChanged}
+			</>
 		);
 	}
 
@@ -734,6 +745,7 @@ function FeaturedMatch({ state }: { state: CastBroadcastState }) {
 					</span>
 				) : null}
 			</div>
+			{onAirMatchChanged}
 			{teamsWithoutRoster.map((team) => (
 				<Alert key={team.id} variation="WARNING" alertClassName={styles.alert}>
 					{t("broadcast:dashboard.rosterNotPicked", {
@@ -746,6 +758,33 @@ function FeaturedMatch({ state }: { state: CastBroadcastState }) {
 	);
 }
 
+/** The featured match changed since the last Take, which put another match (or none) on air, see `BroadcastState.onAirMatch`. */
+function OnAirMatchChanged({
+	onAirMatch,
+	hasFeaturedMatch,
+}: {
+	onAirMatch: BroadcastMatch | null;
+	hasFeaturedMatch: boolean;
+}) {
+	const { t } = useTranslation(["broadcast"]);
+
+	const [teamOne, teamTwo] = onAirMatch?.teams ?? [];
+	const onAir = onAirMatch
+		? t("broadcast:dashboard.onAirMatch", {
+				teamOne: teamOne?.name ?? t("broadcast:overlay.tbd"),
+				teamTwo: teamTwo?.name ?? t("broadcast:overlay.tbd"),
+			})
+		: t("broadcast:dashboard.onAirNoMatch");
+
+	return (
+		<Alert variation="WARNING" alertClassName={styles.alert}>
+			{hasFeaturedMatch
+				? `${onAir} ${t("broadcast:dashboard.featuredMatchNextTake")}`
+				: onAir}
+		</Alert>
+	);
+}
+
 /** Changes to what is on air that apply right away, without a Take. */
 function OnAirControls({
 	state,
@@ -754,12 +793,17 @@ function OnAirControls({
 	state: CastBroadcastState;
 	isDisabled: boolean;
 }) {
-	if (!state.match) return null;
+	const onAir = viewState(state, "live");
+	if (!onAir.match) return null;
 
 	return (
 		<div className={styles.onAir}>
-			<InkColors state={state} match={state.match} isDisabled={isDisabled} />
-			<ResultsNotOnAir match={state.match} isDisabled={isDisabled} />
+			<InkColors state={onAir} match={onAir.match} isDisabled={isDisabled} />
+			<ResultsNotOnAir
+				match={onAir.match}
+				isFeatured={state.onAirMatch === null}
+				isDisabled={isDisabled}
+			/>
 		</div>
 	);
 }
@@ -874,11 +918,14 @@ function InkColors({
 	);
 }
 
+/** Results of the match on air reported since the last Take or "show now", which the next Take puts on air while the match is still the featured one. */
 function ResultsNotOnAir({
 	match,
+	isFeatured,
 	isDisabled,
 }: {
 	match: BroadcastMatch;
+	isFeatured: boolean;
 	isDisabled: boolean;
 }) {
 	const { t } = useTranslation(["broadcast"]);
@@ -887,14 +934,18 @@ function ResultsNotOnAir({
 	const notOnAirCount = next.resultCount - live.resultCount;
 	if (notOnAirCount <= 0) return null;
 
+	const scores = {
+		count: notOnAirCount,
+		live: live.scores.join("–"),
+		next: next.scores.join("–"),
+	};
+
 	return (
 		<div className="stack horizontal sm items-center justify-between flex-wrap">
 			<span className="text-xs text-warning">
-				{t("broadcast:dashboard.resultsNotOnAir", {
-					count: notOnAirCount,
-					live: live.scores.join("–"),
-					next: next.scores.join("–"),
-				})}
+				{isFeatured
+					? t("broadcast:dashboard.resultsNotOnAir", scores)
+					: t("broadcast:dashboard.resultsNotOnAirOfOnAirMatch", scores)}
 			</span>
 			<ActionButton
 				schema={broadcastActionSchema}

@@ -1,3 +1,4 @@
+import * as R from "remeda";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentBroadcastFactory from "~/db/seed/factories/TournamentBroadcastFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
@@ -6,6 +7,7 @@ import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.s
 import type { BroadcastMusicTrack } from "~/features/broadcast/broadcast-types";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
+import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import type { broadcastActionSchema } from "../broadcast-cast-schemas";
 import type {
@@ -25,6 +27,7 @@ const broadcastForm = wrappedAction<typeof broadcastActionSchema>({
 });
 
 const users = UserFactory.pool();
+const players = UserFactory.pool();
 const organizerId = () => users.id(1);
 const casterId = () => users.id(2);
 const otherCasterId = () => users.id(3);
@@ -301,6 +304,135 @@ describe("TAKE", () => {
 			by: "timer",
 		});
 	}
+});
+
+describe("results on air", () => {
+	const TEAM_COUNT = 4;
+	const TEAM_SIZE = 4;
+
+	beforeEach(async () => {
+		await players.create(TEAM_COUNT * TEAM_SIZE);
+	});
+
+	/** Its featured match taken on air with its first game's result, reported. */
+	const takenWithResult = async () => {
+		const tournament = await TournamentFactory.createBroadcasting(
+			{ authorId: organizerId() },
+			{
+				teamRosters: R.chunk(players.ids(), TEAM_SIZE),
+				twitchAccount: castAccount.account,
+			},
+		);
+		await TournamentFactory.playMatches(tournament.id, {
+			matchIds: [tournament.matchId],
+			mapCount: 1,
+		});
+		await TournamentBroadcastFactory.take({
+			tournamentId: tournament.id,
+			channel: castAccount,
+			next: { scene: "maps" },
+			liveResults: { matchId: tournament.matchId, count: 1 },
+		});
+
+		return { tournamentId: tournament.id, matchId: tournament.matchId };
+	};
+
+	test("a Take from a dashboard behind on the reports does not take the score on air back", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			const { tournamentId, matchId } = await takenWithResult();
+			vi.setSystemTime(Date.now() + 5_000);
+
+			const response = await broadcast(
+				{ _action: "TAKE", takeId: 1, matchId, resultCount: 0 },
+				{ user: organizerId(), params: params(tournamentId) },
+			);
+
+			expect(response).toBeNull();
+			const state = await storedState(tournamentId);
+			expect(state.takeId).toBe(2);
+			expect(state.liveResults).toEqual({ matchId, count: 1 });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test("a Take from a dashboard showing another match than the one cast is refused", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			const { tournamentId, matchId } = await takenWithResult();
+			vi.setSystemTime(Date.now() + 5_000);
+
+			const response = await broadcast(
+				{ _action: "TAKE", takeId: 1, matchId: matchId + 1, resultCount: 0 },
+				{ user: organizerId(), params: params(tournamentId) },
+			);
+
+			assertResponseErrored(response, "match cast on this channel changed");
+			expect((await storedState(tournamentId)).takeId).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	test("Show now from a dashboard behind on the reports does not take the score on air back", async () => {
+		const { tournamentId, matchId } = await takenWithResult();
+
+		const response = await broadcast(
+			{ _action: "SHOW_RESULTS", matchId, resultCount: 0 },
+			{ user: organizerId(), params: params(tournamentId) },
+		);
+
+		expect(response).toBeNull();
+		expect((await storedState(tournamentId)).liveResults).toEqual({
+			matchId,
+			count: 1,
+		});
+	});
+
+	test("Show now goes by the match on air, not one cast on the channel since", async () => {
+		const { tournamentId, matchId } = await takenWithResult();
+		const otherMatchId = (await tournamentFromDB(tournamentId))
+			.bracketByIdx(0)!
+			.data.match.find(
+				(match) =>
+					match.id !== matchId &&
+					typeof match.opponent1?.id === "number" &&
+					typeof match.opponent2?.id === "number",
+			)!.id;
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: otherMatchId,
+			twitchAccount: castAccount.account,
+		});
+		const showNow = (shownMatchId: number) =>
+			broadcast(
+				{ _action: "SHOW_RESULTS", matchId: shownMatchId, resultCount: 0 },
+				{ user: organizerId(), params: params(tournamentId) },
+			);
+
+		expect(await showNow(matchId)).toBeNull();
+		assertResponseErrored(await showNow(otherMatchId), "isn't on air anymore");
+		expect((await storedState(tournamentId)).liveResults).toEqual({
+			matchId,
+			count: 1,
+		});
+	});
+
+	test("Show now of a match not on air is refused", async () => {
+		const { tournamentId, matchId } = await takenWithResult();
+
+		const response = await broadcast(
+			{ _action: "SHOW_RESULTS", matchId: 999_999, resultCount: 50 },
+			{ user: organizerId(), params: params(tournamentId) },
+		);
+
+		assertResponseErrored(response, "isn't on air anymore");
+		expect((await storedState(tournamentId)).liveResults).toEqual({
+			matchId,
+			count: 1,
+		});
+	});
 });
 
 describe("every action", () => {

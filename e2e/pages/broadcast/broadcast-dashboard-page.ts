@@ -52,6 +52,7 @@ export class BroadcastDashboardPage {
 		this.pageArgs = pageArgs;
 		this.locators = {
 			noFeaturedMatch: page.getByText("No match is cast on this channel."),
+			onAirMatchChanged: page.getByText("On air is still"),
 			featuredMatch: page.getByRole("link", { name: /\d–\d/ }),
 			takeButton: page.getByTestId("broadcast-take-button"),
 			holdButton: page.getByTestId("broadcast-hold-button"),

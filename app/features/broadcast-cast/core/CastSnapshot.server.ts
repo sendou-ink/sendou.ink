@@ -83,20 +83,39 @@ export async function build({
 			})
 		: null;
 
-	const swapSides = Producer.swapSidesOf(state, match?.id ?? null);
+	// another match getting featured goes on air with the next Take, see `Producer.onAirMatchId`
+	const onAirMatchId = Producer.onAirMatchId(state, match?.id ?? null);
+	const liveMatch =
+		onAirMatchId === (match?.id ?? null)
+			? match
+			: onAirMatchId
+				? await BroadcastSnapshot.featuredMatch({
+						tournament,
+						matchId: onAirMatchId,
+						liveResults: state.liveResults,
+					})
+				: null;
+	const matches = { live: liveMatch, next: match };
+	const swapSides = {
+		live: Producer.swapSidesOf(state, liveMatch?.id ?? null),
+		next: Producer.swapSidesOf(state, match?.id ?? null),
+	};
 
 	const shownBrackets = {
-		live: shownBracket({ tournament, producer: state.live, match }),
+		live: shownBracket({ tournament, producer: state.live, match: liveMatch }),
 		next: shownBracket({ tournament, producer: state.next, match }),
 	};
 	const bracketOf = (view: BroadcastView) => {
 		const shown = shownBrackets[view];
 		if (!shown) return null;
 
+		const viewMatch = matches[view];
 		return bracketLayout({
 			...shown,
 			focus: state[view].bracketSides,
-			featured: match ? { id: match.id, progress: match.progress[view] } : null,
+			featured: viewMatch
+				? { id: viewMatch.id, progress: viewMatch.progress[view] }
+				: null,
 			teamById: (id) => bracketTeam(tournament, id),
 		});
 	};
@@ -105,11 +124,12 @@ export async function build({
 		const producer = state[view];
 		if (producer.scene !== "team") return null;
 
+		const viewMatch = matches[view];
 		const teamId = pickedTeamId({
-			match,
+			match: viewMatch,
 			view,
 			producer,
-			swapSides,
+			swapSides: swapSides[view],
 		});
 		if (typeof teamId !== "number") return null;
 
@@ -117,13 +137,18 @@ export async function build({
 			tournament,
 			teamId,
 			showcase: producer.teamShowcase,
-			featured: match ? { id: match.id, progress: match.progress[view] } : null,
+			featured: viewMatch
+				? { id: viewMatch.id, progress: viewMatch.progress[view] }
+				: null,
 		});
 	};
 	const teams = { live: await teamOf("live"), next: await teamOf("next") };
+	const shownMatchIds = R.unique(
+		[match?.id, liveMatch?.id].filter((id) => typeof id === "number"),
+	);
 	const elsewhere = await otherMatches({
 		tournament,
-		featuredMatchId: match?.id,
+		shownMatchIds,
 	});
 
 	return {
@@ -131,7 +156,7 @@ export async function build({
 		snapshot: {
 			v: 1,
 			...state,
-			swapSides,
+			swapSides: swapSides.next,
 			settings,
 			casters: await casters(settings.casters),
 			tournament: {
@@ -140,13 +165,17 @@ export async function build({
 				organizationName: tournament.ctx.organization?.name ?? null,
 			},
 			match,
+			onAirMatch:
+				liveMatch?.id === match?.id
+					? null
+					: { match: liveMatch, swapSides: swapSides.live },
 			bracket: { live: bracketOf("live"), next: bracketOf("next") },
 			team: teams,
 			otherMatches: elsewhere.matches,
 		},
 		eventChannels: R.unique([
 			tournamentChannel(tournamentId),
-			...(match ? [tournamentMatchChannel(match.id)] : []),
+			...shownMatchIds.map(tournamentMatchChannel),
 			// scores of sets still going are only sent to their bracket's channel
 			...[shownBrackets.live, shownBrackets.next].flatMap((shown) =>
 				shown ? [shown.eventChannel] : [],
@@ -287,13 +316,14 @@ function bracketTeam(
  */
 async function otherMatches({
 	tournament,
-	featuredMatchId,
+	shownMatchIds,
 }: {
 	tournament: Tournament;
-	featuredMatchId: number | undefined;
+	/** The featured match and the one on air. */
+	shownMatchIds: number[];
 }): Promise<{ matches: BroadcastOtherMatch[]; staleAt: number | null }> {
 	const castMatchIds = new Set([
-		featuredMatchId,
+		...shownMatchIds,
 		...(tournament.ctx.castedMatchesInfo?.castedMatches ?? []).map(
 			(match) => match.matchId,
 		),

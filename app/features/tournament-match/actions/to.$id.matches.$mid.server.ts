@@ -578,6 +578,18 @@ export const action = defineAction(
 						isCastAccountOf(tournament, body.castAccount),
 					"Invalid cast account",
 				);
+				// casting it on another channel would take it off that channel's broadcast without telling anyone there
+				const castElsewhere = body.castAccount
+					? castAccountElsewhere({
+							tournament,
+							matchId: match.id,
+							castAccount: body.castAccount,
+						})
+					: null;
+				errorToastIfFalsy(
+					!castElsewhere,
+					`This match is already cast on ${castElsewhere?.name}. Set it as not casted first to cast it on another channel.`,
+				);
 
 				await TournamentRepository.setMatchAsCasted({
 					matchId: match.id,
@@ -1130,6 +1142,35 @@ function pickBanChatMessageType(
 		default:
 			assertUnreachable(actionType);
 	}
+}
+
+/** The other cast account the match is cast on (or held back for), `null` when none. */
+function castAccountElsewhere({
+	tournament,
+	matchId,
+	castAccount,
+}: {
+	tournament: Tournament;
+	matchId: number;
+	castAccount: StreamAccount;
+}) {
+	const info = tournament.ctx.castedMatchesInfo;
+	const other = [
+		...(info?.castedMatches ?? []),
+		...(info?.lockedMatches ?? []),
+	].find(
+		(entry) =>
+			entry.matchId === matchId &&
+			!LiveStream.isSameAccount(entry, castAccount),
+	);
+	if (!other) return null;
+
+	return {
+		name:
+			(tournament.ctx.castAccounts ?? []).find((account) =>
+				LiveStream.isSameAccount(account, other),
+			)?.name ?? other.account,
+	};
 }
 
 function isCastAccountOf(tournament: Tournament, account: StreamAccount) {

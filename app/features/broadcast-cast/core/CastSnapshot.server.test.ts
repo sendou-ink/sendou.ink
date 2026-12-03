@@ -6,10 +6,14 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as DiscordAvatar from "~/features/auth/core/DiscordAvatar.server";
+import { gameInk, viewState } from "~/features/broadcast/broadcast-utils";
+import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
+import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
 import { avatarUrl } from "~/utils/urls";
 import { BROADCAST_FINISHED_SET_SHOWN_MS } from "../broadcast-cast-constants";
+import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
 import * as CastChannel from "./CastChannel";
 import * as CastSnapshot from "./CastSnapshot.server";
 
@@ -148,6 +152,7 @@ describe("CastSnapshot.build", () => {
 			await TournamentBroadcastFactory.take({
 				...key,
 				next: { scene: "team", teamPick: "left" },
+				liveResults: { matchId: tournament.matchId, count: 0 },
 			});
 			await TournamentBroadcastFactory.setSides({
 				...key,
@@ -286,6 +291,182 @@ describe("CastSnapshot.build", () => {
 			expect(built?.snapshot.match?.teams).toHaveLength(2);
 		},
 	);
+
+	describe("the live view", () => {
+		const key = (tournamentId: number) => ({
+			tournamentId,
+			channel: CAST_ACCOUNT,
+		});
+		const build = (tournamentId: number) =>
+			CastSnapshot.build({
+				tournamentId,
+				slug: CastChannel.list([CAST_ACCOUNT])[0].slug,
+			});
+		const liveMatchId = (
+			built: Awaited<ReturnType<typeof CastSnapshot.build>>,
+		) => (built ? viewState(built.snapshot, "live").match?.id : undefined);
+
+		/** Its featured match taken on air on the maps scene, and another set of the first round still to play. */
+		const takenOnAir = async () => {
+			const tournament = await TournamentFactory.createBroadcasting(
+				{ authorId: organizerId() },
+				{ teamRosters: teamRosters(), twitchAccount: CAST_ACCOUNT.account },
+			);
+			await TournamentBroadcastFactory.take({
+				...key(tournament.id),
+				next: { scene: "maps" },
+				liveResults: { matchId: tournament.matchId, count: 0 },
+			});
+			const otherMatchId = (await tournamentFromDB(tournament.id))
+				.bracketByIdx(0)!
+				.data.match.find(
+					(match) =>
+						match.id !== tournament.matchId &&
+						typeof match.opponent1?.id === "number" &&
+						typeof match.opponent2?.id === "number",
+				)!.id;
+
+			return {
+				tournamentId: tournament.id,
+				matchId: tournament.matchId,
+				otherMatchId,
+			};
+		};
+
+		test("another match getting cast does not change the live view before a Take", async () => {
+			const { tournamentId, matchId, otherMatchId } = await takenOnAir();
+			await TournamentFactory.castMatch({
+				tournamentId,
+				matchId: otherMatchId,
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+			await TournamentFactory.playMatches(tournamentId, {
+				matchIds: [otherMatchId],
+				mapCount: 1,
+			});
+
+			const built = await build(tournamentId);
+
+			expect(liveMatchId(built)).toBe(matchId);
+			expect(built?.snapshot.match?.id).toBe(otherMatchId);
+			expect(built?.snapshot.match?.progress.next.resultCount).toBe(1);
+			expect(built?.eventChannels).toEqual(
+				expect.arrayContaining([
+					tournamentMatchChannel(matchId),
+					tournamentMatchChannel(otherMatchId),
+				]),
+			);
+			expect(built?.snapshot.otherMatches.map((other) => other.id)).not.toEqual(
+				expect.arrayContaining([matchId]),
+			);
+			expect(built?.snapshot.otherMatches.map((other) => other.id)).not.toEqual(
+				expect.arrayContaining([otherMatchId]),
+			);
+		});
+
+		test("the match getting uncast stays on air until a Take", async () => {
+			const { tournamentId, matchId } = await takenOnAir();
+			await TournamentFactory.uncastMatch({ tournamentId, matchId });
+
+			const built = await build(tournamentId);
+
+			expect(liveMatchId(built)).toBe(matchId);
+			expect(built?.snapshot.match).toBeNull();
+			expect(built?.eventChannels).toContain(tournamentMatchChannel(matchId));
+			expect(
+				built?.snapshot.otherMatches.map((other) => other.id),
+			).not.toContain(matchId);
+		});
+
+		test("colors the game on air with the ink the scanner reads while another match is cast", async () => {
+			const { tournamentId, otherMatchId } = await takenOnAir();
+			await TournamentFactory.castMatch({
+				tournamentId,
+				matchId: otherMatchId,
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+
+			await BroadcastHub.applyGameSignal({
+				tournamentId,
+				slug: CastChannel.list([CAST_ACCOUNT])[0].slug,
+				layout: CAST_LAYOUT,
+				signal: {
+					gameId: null,
+					ageMs: 0,
+					type: "ink",
+					inks: [
+						{ r: 163, g: 198, b: 67 },
+						{ r: 170, g: 54, b: 161 },
+					],
+				},
+			});
+
+			const built = await build(tournamentId);
+			expect(
+				built ? gameInk(viewState(built.snapshot, "live"), "live") : null,
+			).toEqual({
+				key: "greenPink",
+				matchId: expect.any(Number),
+				resultCount: 0,
+			});
+		});
+
+		test("keeps the match on air on the sides it was swapped to", async () => {
+			const { tournamentId, matchId, otherMatchId } = await takenOnAir();
+			await TournamentBroadcastFactory.setSides({
+				...key(tournamentId),
+				swapSides: true,
+				matchId,
+			});
+			await TournamentFactory.castMatch({
+				tournamentId,
+				matchId: otherMatchId,
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+
+			const built = await build(tournamentId);
+
+			expect(built ? viewState(built.snapshot, "live").swapSides : null).toBe(
+				true,
+			);
+			expect(built?.snapshot.swapSides).toBe(false);
+		});
+
+		test("a Take puts the newly cast match on air", async () => {
+			const { tournamentId, otherMatchId } = await takenOnAir();
+			await TournamentFactory.castMatch({
+				tournamentId,
+				matchId: otherMatchId,
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+			await TournamentBroadcastFactory.take({
+				...key(tournamentId),
+				next: { scene: "rosters" },
+				liveResults: { matchId: otherMatchId, count: 0 },
+			});
+
+			const built = await build(tournamentId);
+
+			expect(liveMatchId(built)).toBe(otherMatchId);
+			expect(built?.snapshot.onAirMatch).toBeNull();
+		});
+
+		test("follows the featured match with all of its results before the first Take", async () => {
+			const tournament = await TournamentFactory.createBroadcasting(
+				{ authorId: organizerId() },
+				{ teamRosters: teamRosters(), twitchAccount: CAST_ACCOUNT.account },
+			);
+			await TournamentFactory.playMatches(tournament.id, {
+				matchIds: [tournament.matchId],
+				mapCount: 1,
+			});
+
+			const built = await build(tournament.id);
+
+			expect(liveMatchId(built)).toBe(tournament.matchId);
+			expect(built?.snapshot.match?.progress.live.resultCount).toBe(1);
+		});
+	});
 
 	describe("otherMatches", () => {
 		/** A started 16 team single elimination with its first round match 1 cast on the channel, the rest of the first round (7 sets) still to play. */

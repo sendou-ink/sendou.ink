@@ -1,6 +1,15 @@
 import { describe, expect, test } from "vitest";
-import type { BroadcastMatch, MatchProgress } from "./broadcast-types";
-import { gameInk, inkColorVars, splitLeadingImports } from "./broadcast-utils";
+import type {
+	BroadcastMatch,
+	BroadcastState,
+	MatchProgress,
+} from "./broadcast-types";
+import {
+	gameInk,
+	inkColorVars,
+	splitLeadingImports,
+	viewState,
+} from "./broadcast-utils";
 
 const ink = { key: "lockYellowPurple" } as const;
 
@@ -47,6 +56,37 @@ describe("inkColorVars", () => {
 
 	test("keeps the theme's colors without ink colors", () => {
 		expect(inkColorVars(null)).toEqual({});
+	});
+});
+
+describe("viewState", () => {
+	const featured = match(2, 0, 0);
+	const onAir = match(1, 1, 1);
+	const pinned = {
+		match: featured,
+		swapSides: false,
+		onAirMatch: { match: onAir, swapSides: true },
+	} as BroadcastState;
+
+	test("shows the match on air and its sides on live while another one is featured", () => {
+		const live = viewState(pinned, "live");
+
+		expect(live.match).toBe(onAir);
+		expect(live.swapSides).toBe(true);
+	});
+
+	test("shows the featured match on next", () => {
+		expect(viewState(pinned, "next")).toBe(pinned);
+	});
+
+	test("gives the same live state for the same state", () => {
+		expect(viewState(pinned, "live")).toBe(viewState(pinned, "live"));
+	});
+
+	test("gives the state as is while live shows the featured match", () => {
+		const state = { match: featured, onAirMatch: null } as BroadcastState;
+
+		expect(viewState(state, "live")).toBe(state);
 	});
 });
 

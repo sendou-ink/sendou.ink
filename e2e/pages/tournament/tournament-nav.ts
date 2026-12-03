@@ -31,6 +31,11 @@ export class TournamentNav {
 		return new TournamentAdminPage(this.page);
 	}
 
+	/** Opens the broadcast tab, which leads on to the dashboard of a cast channel. */
+	openBroadcast() {
+		return clickNavTab(this.page, "broadcast-tab");
+	}
+
 	async openResults() {
 		await clickNavTab(this.page, "results-tab");
 		return new TournamentResultsPage(this.page);

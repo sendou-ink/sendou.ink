@@ -1,4 +1,5 @@
 import type { BroadcastView } from "~/features/broadcast/broadcast-types";
+import { viewState } from "~/features/broadcast/broadcast-utils";
 import type {
 	BroadcastSceneLayer,
 	BroadcastSceneSet,
@@ -52,20 +53,23 @@ function CastUnderlay({
 }
 
 /**
- * A scene showing the featured match's teams falls back to the break scene while no match is cast, e.g. as it got
- * uncast on air. A scene this code doesn't know, e.g. added by a deploy the page predates, shows nothing.
+ * The view's scene of the view's match (on live the one on air, see `viewState`). A scene showing the match's teams
+ * falls back to the break scene while there is none, e.g. as a match got uncast before the first Take. The break's "up
+ * next" shows the featured match whatever is on air. A scene this code doesn't know, e.g. added by a deploy the page
+ * predates, shows nothing.
  */
 function CastScene({
-	state,
+	state: featuredState,
 	view,
 }: {
 	state: CastBroadcastState;
 	view: BroadcastView;
 }) {
+	const state = viewState(featuredState, view);
 	const { scene, teamPick } = state[view];
 
 	if (!state.match && needsFeaturedMatch(scene, teamPick)) {
-		return <HoldScene scene="break" state={state} view={view} />;
+		return <HoldScene scene="break" state={featuredState} view={view} />;
 	}
 
 	switch (scene) {
@@ -89,7 +93,7 @@ function CastScene({
 		case "break":
 		case "technical":
 		case "ending":
-			return <HoldScene scene={scene} state={state} view={view} />;
+			return <HoldScene scene={scene} state={featuredState} view={view} />;
 		default:
 			return null;
 	}

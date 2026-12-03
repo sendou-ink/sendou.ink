@@ -83,9 +83,10 @@ export const matchSchema = v.union([
 	}),
 	v.object({
 		_action: _action("SET_AS_CASTED"),
-		castAccount: preprocess(
-			safeJSONParse,
-			v.optional(v.nullable(streamAccountSchema), null),
+		// "not casted" is sent as no cast account at all
+		castAccount: v.optional(
+			preprocess(safeJSONParse, v.nullable(streamAccountSchema)),
+			null,
 		),
 	}),
 	v.object({

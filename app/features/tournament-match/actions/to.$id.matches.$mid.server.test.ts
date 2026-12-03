@@ -238,3 +238,64 @@ describe("Match action LOCK", () => {
 		).toEqual([]);
 	});
 });
+
+describe("Match action SET_AS_CASTED", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	const broadcasting = () =>
+		TournamentFactory.createBroadcasting(
+			{ authorId: organizerId() },
+			{
+				teamRosters: R.chunk(users.ids().slice(1), 4),
+				twitchAccount: "first_channel",
+			},
+		);
+	const castedMatches = async (tournamentId: number) =>
+		(await tournamentFromDB(tournamentId)).ctx.castedMatchesInfo
+			?.castedMatches ?? [];
+
+	test("uncasts the match from the match page, which sends no cast account for none", async () => {
+		const tournament = await broadcasting();
+
+		const response = await matchAction(
+			{ _action: "SET_AS_CASTED" } as Parameters<typeof matchAction>[0],
+			{
+				user: organizerId(),
+				params: { id: String(tournament.id), mid: String(tournament.matchId) },
+			},
+		);
+
+		expect(response).toBeNull();
+		expect(await castedMatches(tournament.id)).toEqual([]);
+	});
+
+	test("refuses casting a match another channel is casting, naming it", async () => {
+		const tournament = await broadcasting();
+		await TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: "second_channel",
+		});
+
+		const response = await jsonMatchAction(
+			{
+				_action: "SET_AS_CASTED",
+				castAccount: { platform: "TWITCH", account: "second_channel" },
+			},
+			{
+				user: organizerId(),
+				params: { id: String(tournament.id), mid: String(tournament.matchId) },
+			},
+		);
+
+		assertResponseErrored(response, "first_channel");
+		expect(await castedMatches(tournament.id)).toEqual([
+			{
+				platform: "TWITCH",
+				account: "first_channel",
+				matchId: tournament.matchId,
+			},
+		]);
+	});
+});

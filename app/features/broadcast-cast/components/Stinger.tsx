@@ -11,6 +11,7 @@ import {
 	type MatchSide,
 	matchSides,
 	roundLabel,
+	viewState,
 } from "~/features/broadcast/broadcast-utils";
 import { Logo } from "~/features/broadcast/components/Logo";
 import { SetLength } from "~/features/broadcast/components/SetLength";
@@ -77,7 +78,8 @@ export function Stinger({
 		return () => clearTimeout(timeout);
 	}, []);
 
-	const teamsMatch = variant === "teams" ? state.match : null;
+	const shown = viewState(state, view);
+	const teamsMatch = variant === "teams" ? shown.match : null;
 
 	return (
 		<div
@@ -97,7 +99,7 @@ export function Stinger({
 			/>
 			<Panels />
 			{teamsMatch ? (
-				<TeamsCard state={state} view={view} match={teamsMatch} />
+				<TeamsCard state={shown} view={view} match={teamsMatch} />
 			) : (
 				<TitleCard state={state} />
 			)}

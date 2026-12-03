@@ -3,6 +3,7 @@ import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.s
 import type {
 	BroadcastAdvance,
 	BroadcastTakeSource,
+	LiveResults,
 } from "~/features/broadcast/broadcast-types";
 import * as Producer from "~/features/broadcast/core/Producer";
 import { CAST_PRODUCER_RULES } from "~/features/broadcast-cast/broadcast-cast-constants";
@@ -46,16 +47,19 @@ export async function pointProgram(key: BroadcastKey & { userId: number }) {
 }
 
 /**
- * Edits the staged item like the dashboard's scene panel and puts it on air with a Take, no match cast on the channel.
- * The producer's Take unless `by` makes it an automatic one.
+ * Edits the staged item like the dashboard's scene panel and puts it on air with a Take, along with the featured
+ * match's results the dashboard showed (`liveResults`, none without a match cast on the channel). The producer's Take
+ * unless `by` makes it an automatic one.
  */
 export function take({
 	next,
 	by = "producer",
+	liveResults = null,
 	...key
 }: BroadcastKey & {
 	next: Producer.ItemPatch<CastProducerState>;
 	by?: BroadcastTakeSource;
+	liveResults?: LiveResults | null;
 }) {
 	return BroadcastRepository.updateProducer({
 		...key,
@@ -65,9 +69,9 @@ export function take({
 				CAST_PRODUCER_RULES,
 				Producer.editItem(CAST_PRODUCER_RULES, state, state.next.id, next)!,
 				{
-					liveResults: null,
+					liveResults,
 					now: Date.now(),
-					hasMatch: false,
+					hasMatch: liveResults !== null,
 					by,
 				},
 			),

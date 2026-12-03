@@ -279,6 +279,7 @@ function stateWith(takeId: number): BroadcastState {
 		settings: DEFAULT_BROADCAST_SETTINGS,
 		tournament: { name: "Tournament", logoUrl: "", organizationName: null },
 		match: null,
+		onAirMatch: null,
 		health: { sources: 1, scanners: 0 },
 	};
 }
