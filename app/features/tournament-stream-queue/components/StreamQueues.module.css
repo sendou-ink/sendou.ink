@@ -367,8 +367,8 @@
 	align-items: center;
 	padding: var(--s-1-5) 0;
 	gap: var(--s-1) var(--s-3);
-	grid-template-areas: "match ratings add";
-	grid-template-columns: minmax(0, 1fr) auto auto;
+	grid-template-areas: "match eta ratings add";
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
 
 	& + & {
 		border-block-start: 1px solid var(--color-border);
@@ -384,10 +384,56 @@
 
 	@container (width < 34rem) {
 		grid-template-areas:
-			"match add"
-			"ratings add";
-		grid-template-columns: minmax(0, 1fr) auto;
+			"match match add"
+			"ratings eta add";
+		grid-template-columns: auto minmax(0, 1fr) auto;
 	}
+}
+
+.playableEta {
+	display: inline-flex;
+	align-items: center;
+	grid-area: eta;
+	min-width: 6rem;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-variant-numeric: tabular-nums;
+	gap: var(--s-1);
+	white-space: nowrap;
+
+	@container (width < 34rem) {
+		min-width: 0;
+	}
+}
+
+.etaIcon {
+	width: 0.875rem;
+	height: 0.875rem;
+	flex-shrink: 0;
+}
+
+.streamEta {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-variant-numeric: tabular-nums;
+	gap: var(--s-1);
+}
+
+.gap {
+	color: var(--color-fg-warning);
+
+	&::before {
+		content: "·";
+		margin-inline-end: var(--s-1);
+		color: var(--color-text-high);
+	}
+}
+
+.showAllButton {
+	align-self: flex-start;
 }
 
 .upcomingTools {

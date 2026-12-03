@@ -5,6 +5,7 @@ import {
 	startedBracketChannels,
 	tournamentChannel,
 } from "~/features/tournament-bracket/tournament-bracket-utils";
+import { tournamentStationsState } from "~/features/tournament-stations/core/tournamentStationsState.server";
 import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import { tournamentPage } from "~/utils/urls";
 
@@ -22,8 +23,20 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		throw redirect(tournamentPage(tournamentId));
 	}
 
+	const now = Date.now();
+	const stationsState = await tournamentStationsState(tournament);
+
 	return {
-		...StreamQueueBoard.build(tournament),
+		...StreamQueueBoard.build(tournament, {
+			now,
+			stations: stationsState
+				? {
+						stationIds: stationsState.stations.map((station) => station.id),
+						placements: stationsState.placements,
+					}
+				: null,
+		}),
+		now,
 		canEditChannels: tournament.isOrganizer(user),
 		topics: [
 			tournamentChannel(tournamentId),

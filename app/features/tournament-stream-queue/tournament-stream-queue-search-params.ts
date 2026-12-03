@@ -2,9 +2,9 @@ import * as v from "valibot";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { SP } from "~/modules/search-params/search-params";
 
-// XXX: sort by ETA once the ETA step lands
 export const UPCOMING_MATCH_SORTS = [
 	"playOrder",
+	"eta",
 	"closeness",
 	"seedQuality",
 ] as const;
@@ -24,4 +24,6 @@ export const upcomingMatchesSearchParams = SearchParams.define({
 		default: "",
 		loader: false,
 	}),
+	/** Far off matches shown too. */
+	all: SP.param(v.boolean(), { default: false, loader: false }),
 });

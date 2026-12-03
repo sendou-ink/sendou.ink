@@ -4,6 +4,7 @@ import {
 	ArrowUp,
 	ChevronRight,
 	CirclePlay,
+	Clock,
 	Lock,
 	LockOpen,
 	Medal,
@@ -32,6 +33,11 @@ import { Input } from "~/components/Input";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
+import type { EtaRange } from "~/features/tournament-stations/core/EtaSimulation";
+import {
+	useFormatStartsIn,
+	useStartsInMinutes,
+} from "~/features/tournament-stations/tournament-stations-hooks";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { tournamentMatchPage } from "~/utils/urls";
@@ -283,9 +289,10 @@ function EntrySummary({
 			{showRatings && entry.match?.ratings && entry.status !== "FLAGGED" ? (
 				<MatchRatings match={entry.match} className={styles.entryRatings} />
 			) : null}
-			{isHeld || statusText ? (
+			{isHeld || statusText || entry.streamEta ? (
 				<div className={styles.statusLine}>
 					{isHeld ? <HeldBadge entryId={entry.id} /> : null}
+					{entry.streamEta ? <StreamEta streamEta={entry.streamEta} /> : null}
 					{statusText ? (
 						<span
 							className={clsx(styles.status, {
@@ -300,6 +307,40 @@ function EntrySummary({
 				</div>
 			) : null}
 		</div>
+	);
+}
+
+/**
+ * When the entry is expected to go on stream, and how long its teams wait for the stream (or the stream for them) when
+ * that's a while.
+ */
+function StreamEta({
+	streamEta,
+}: {
+	streamEta: NonNullable<StreamQueueBoardEntry["streamEta"]>;
+}) {
+	const { t } = useTranslation(["tournament"]);
+	const formatStartsIn = useFormatStartsIn();
+	const minutes = useStartsInMinutes(streamEta.onStream);
+
+	if (!minutes) return null;
+
+	return (
+		<span className={styles.streamEta} data-testid="stream-eta">
+			<Tv className={styles.etaIcon} aria-hidden />
+			{minutes.max === 0
+				? t("tournament:streamQueue.onStreamNow")
+				: t("tournament:streamQueue.onStreamIn", {
+						time: formatStartsIn(minutes),
+					})}
+			{streamEta.gap ? (
+				<span className={styles.gap} data-testid="stream-eta-gap">
+					{t(`tournament:streamQueue.gap.${streamEta.gap.kind}`, {
+						minutes: streamEta.gap.minutes,
+					})}
+				</span>
+			) : null}
+		</span>
 	);
 }
 
@@ -347,9 +388,12 @@ function HeldBadge({ entryId }: { entryId: number }) {
 export function UpcomingMatches({
 	rounds,
 	channels,
+	now,
 }: {
 	rounds: StreamQueueUpcomingRound[];
 	channels: Channel[];
+	/** Timestamp in milliseconds far off matches are counted from, the same on the server and the client. */
+	now: number;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const [params, setParams] = useSearchParamsTyped(upcomingMatchesSearchParams);
@@ -361,10 +405,10 @@ export function UpcomingMatches({
 	const roundFilter = roundFilters.some((filter) => filter.key === params.round)
 		? params.round
 		: null;
-	const shownRounds = UpcomingMatchesView.arrange(rounds, {
-		...params,
-		round: roundFilter,
-	});
+	const { rounds: shownRounds, farOffCount } = UpcomingMatchesView.arrange(
+		rounds,
+		{ ...params, round: roundFilter, showAll: params.all, now },
+	);
 	const isSearching = params.team.trim() !== "";
 	const matchCount = R.sumBy(shownRounds, (round) => round.matches.length);
 
@@ -413,7 +457,9 @@ export function UpcomingMatches({
 				<p className={styles.note}>{t("tournament:streamQueue.noUpcoming")}</p>
 			) : shownRounds.length === 0 ? (
 				<p className={styles.note}>
-					{t("tournament:streamQueue.noFilteredUpcoming")}
+					{farOffCount > 0
+						? t("tournament:streamQueue.allFarOff")
+						: t("tournament:streamQueue.noFilteredUpcoming")}
 				</p>
 			) : (
 				shownRounds.map((round) => {
@@ -443,6 +489,19 @@ export function UpcomingMatches({
 					);
 				})
 			)}
+			{farOffCount > 0 || params.all ? (
+				<SendouButton
+					variant="minimal"
+					size="small"
+					className={styles.showAllButton}
+					onClick={() => setParams({ all: !params.all })}
+					testId="upcoming-show-all-button"
+				>
+					{params.all
+						? t("tournament:streamQueue.hideFarOff")
+						: t("tournament:streamQueue.showFarOff", { count: farOffCount })}
+				</SendouButton>
+			) : null}
 		</section>
 	);
 }
@@ -567,6 +626,7 @@ function UpcomingRound({
 								showScore={hasScore(match)}
 								queuedCounts={match.queuedCounts}
 							/>
+							<PlayableEta eta={match.eta} />
 							<MatchRatings match={match} className={styles.upcomingRatings} />
 							<AddToQueue match={match} channels={channels} />
 						</li>
@@ -874,6 +934,33 @@ function roundFiltersOf(rounds: StreamQueueUpcomingRound[]): RoundFilter[] {
 			...ofBracket,
 		];
 	});
+}
+
+/** When the match is expected to become playable, an empty cell when it is already or can't be estimated. */
+function PlayableEta({ eta }: { eta: EtaRange | null }) {
+	const { t } = useTranslation(["tournament"]);
+	const formatStartsIn = useFormatStartsIn();
+	const minutes = useStartsInMinutes(eta);
+
+	if (!minutes || minutes.max === 0) {
+		return <span className={styles.playableEta} />;
+	}
+
+	const text = formatStartsIn(minutes);
+	const label = t("tournament:streamQueue.playableIn", { time: text });
+
+	return (
+		<span
+			className={styles.playableEta}
+			title={label}
+			aria-label={label}
+			role="img"
+			data-testid="playable-eta"
+		>
+			<Clock className={styles.etaIcon} aria-hidden />
+			{text}
+		</span>
+	);
 }
 
 function hasScore(match: StreamQueueMatch) {

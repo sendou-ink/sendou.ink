@@ -106,6 +106,55 @@ describe("StreamQueueBoard.build", () => {
 		expect(channel.hasNext).toBe(false);
 	});
 
+	test("estimates when matches become playable", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+			finalId,
+		} = await createTournament();
+
+		const { upcoming } = await boardOf(tournamentId);
+		const etaOf = (matchId: number) =>
+			upcoming.find((match) => match.id === matchId)?.eta;
+
+		expect(etaOf(firstId)?.latest).toBeLessThanOrEqual(Date.now());
+		expect(etaOf(finalId)?.earliest).toBeGreaterThan(Date.now());
+	});
+
+	test("points out teams ready well before the stream is free", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId, secondId],
+		} = await createTournament();
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: firstId,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await queue(tournamentId, secondId);
+
+		const [channel] = (await boardOf(tournamentId)).channels;
+
+		expect(channel.onStream?.streamEta).toBeNull();
+		expect(channel.queue[0].streamEta?.onStream.earliest).toBeGreaterThan(
+			Date.now(),
+		);
+		expect(channel.queue[0].streamEta?.gap).toMatchObject({
+			kind: "TEAMS_WAITING",
+		});
+	});
+
+	test("points out the stream free well before the teams are ready", async () => {
+		const { tournamentId, finalId } = await createTournament();
+		await queue(tournamentId, finalId, true);
+
+		const [channel] = (await boardOf(tournamentId)).channels;
+
+		expect(channel.queue[0].streamEta?.gap).toMatchObject({
+			kind: "STREAM_IDLE",
+		});
+	});
+
 	test("never shows an entry as held in a LAN", async () => {
 		const { tournamentId, finalId } = await createTournament({ isLan: true });
 		await queue(tournamentId, finalId, true);
@@ -553,6 +602,7 @@ describe("StreamQueueBoard.nextMatchBlockedReason", () => {
 		status,
 		isHeld: false,
 		match: null,
+		streamEta: null,
 	});
 
 	test.each([

@@ -6,6 +6,11 @@
  * (preview brackets with their teams settled, the next round of a swiss group whose current round is over).
  * A team not known yet of an elimination match is the bracket's estimate, see {@link Bracket.simulatedMatch}. Every
  * match with both teams (estimated or not) is rated, see {@link MatchRating}.
+ *
+ * Every match also gets an estimate of when it becomes playable, and every queue entry of when it goes on stream, from
+ * the same simulation ({@link EtaSimulation}): the channel plays its queue in order, an entry going on stream once its
+ * match is ready and the entry before it has ended. A held match becomes playable only then. When the teams are ready
+ * well before the stream is (or the other way around) the entry says by how much.
  */
 import * as R from "remeda";
 import type { Bracket } from "~/features/tournament-bracket/core/Bracket";
@@ -15,9 +20,15 @@ import type { MatchData } from "~/features/tournament-bracket/core/engine/types"
 import { getRounds } from "~/features/tournament-bracket/core/rounds";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { isEliminationType } from "~/features/tournament-bracket/tournament-bracket-utils";
+import * as EtaSimulation from "~/features/tournament-stations/core/EtaSimulation";
 import * as PlayOrder from "~/features/tournament-stations/core/PlayOrder";
 import * as MatchRating from "./MatchRating";
 import * as StreamQueue from "./StreamQueue";
+
+/** A gap between the teams being ready and the stream being free shorter than this isn't pointed out. */
+const SHOWN_GAP_MINUTES = 10;
+/** Shown gaps are rounded to multiples of this. */
+const GAP_MINUTES_STEP = 5;
 
 /** A match as shown on the stream page. */
 export interface StreamQueueMatch {
@@ -31,6 +42,8 @@ export interface StreamQueueMatch {
 	score: [number, number];
 	/** `null` while a team is not known or estimated. */
 	ratings: StreamQueueMatchRatings | null;
+	/** When the match is expected to become playable (now for a match playable already), `null` when it can't be estimated. */
+	eta: EtaSimulation.EtaRange | null;
 }
 
 interface StreamQueueTeam {
@@ -52,6 +65,17 @@ export interface StreamQueueBoardEntry {
 	isHeld: boolean;
 	/** `null` when the entry's match is gone and its teams weren't known. */
 	match: StreamQueueMatch | null;
+	/** When the entry is expected to go on stream, `null` for the on-stream entry and when it can't be estimated. */
+	streamEta: StreamEta | null;
+}
+
+interface StreamEta {
+	onStream: EtaSimulation.EtaRange;
+	/**
+	 * `TEAMS_WAITING`: the match's teams are ready this many minutes before the stream is, `STREAM_IDLE`: the stream is
+	 * free this many minutes before the teams are ready. `null` when the two are about the same.
+	 */
+	gap: { kind: "TEAMS_WAITING" | "STREAM_IDLE"; minutes: number } | null;
 }
 
 export interface StreamQueueBoardChannel {
@@ -105,11 +129,24 @@ interface QueueablePair {
  * Each cast channel's queue and the matches in no queue by round: rounds with unfinished matches in play order, then
  * the rounds of queueable pairs. Rounds with nothing left to queue are left out.
  */
-export function build(tournament: Tournament): {
+export function build(
+	tournament: Tournament,
+	{
+		now = Date.now(),
+		stations = null,
+	}: {
+		/** Timestamp in milliseconds the estimates count from. */
+		now?: number;
+		/** A LAN's stations and the matches queued on them, see {@link EtaSimulation.simulate}. */
+		stations?: Pick<
+			Parameters<typeof EtaSimulation.simulate>[0],
+			"stationIds" | "placements"
+		> | null;
+	} = {},
+): {
 	channels: StreamQueueBoardChannel[];
 	upcoming: StreamQueueUpcomingRound[];
 } {
-	const matches = matchesById(tournament);
 	const pairs = new Map(
 		queueablePairs(tournament).map((queueable) => [
 			StreamQueue.pairKey(queueable.pair),
@@ -117,6 +154,51 @@ export function build(tournament: Tournament): {
 		]),
 	);
 	const entries = tournament.ctx.streamQueue;
+	const etas = EtaSimulation.simulate({
+		tournament,
+		stationIds: stations?.stationIds ?? [],
+		placements: stations?.placements ?? [],
+		now,
+		pairs: Array.from(pairs, ([key, { pair }]) => ({
+			key,
+			bracketIdx: pair.bracketIdx,
+			roundNumber: pair.roundNumber,
+			teamIds: [pair.teamOneId, pair.teamTwoId],
+		})),
+		streamQueues: (tournament.ctx.castAccounts ?? []).map((castAccount) =>
+			StreamQueue.ofChannel(entries, castAccount).flatMap(
+				(entry): EtaSimulation.StreamQueueSlot[] => {
+					if (entry.status === "FLAGGED") return [];
+					if (entry.matchId !== null) {
+						return [
+							{
+								entryId: entry.id,
+								matchId: entry.matchId,
+								pairKey: null,
+								isHeld: StreamQueue.holdsMatch(entry),
+								isOnStream: entry.isOnStream,
+							},
+						];
+					}
+
+					const pair = StreamQueue.pairOf(entry);
+					if (!pair || !pairs.has(StreamQueue.pairKey(pair))) return [];
+
+					// held once its match is created
+					return [
+						{
+							entryId: entry.id,
+							matchId: null,
+							pairKey: StreamQueue.pairKey(pair),
+							isHeld: true,
+							isOnStream: false,
+						},
+					];
+				},
+			),
+		),
+	});
+	const matches = matchesById(tournament, etas.matchStarts);
 	const queuedMatchIds = new Set(entries.map((entry) => entry.matchId));
 	const queuedPairKeys = new Set(
 		entries.flatMap((entry) => {
@@ -131,23 +213,33 @@ export function build(tournament: Tournament): {
 	): StreamQueueBoardEntry => {
 		const isHeld = StreamQueue.holdsMatch(entry) && !tournament.isLan;
 
+		const slot = etas.streamQueueSlots.get(entry.id);
+		const streamEta = slot ? streamEtaOf(slot) : null;
+
 		if (entry.matchId !== null) {
 			return {
 				id: entry.id,
 				status: entry.status,
 				isHeld,
 				match: matches.get(entry.matchId)?.queueMatch ?? null,
+				streamEta,
 			};
 		}
 
 		const pair = StreamQueue.pairOf(entry);
-		const queueable = pair ? pairs.get(StreamQueue.pairKey(pair)) : undefined;
+		const pairKey = pair ? StreamQueue.pairKey(pair) : null;
+		const queueable = pairKey ? pairs.get(pairKey) : undefined;
 
 		return {
 			id: entry.id,
 			status: queueable ? entry.status : "FLAGGED",
 			isHeld,
-			match: queueable?.match ?? (pair ? goneMatch(tournament, pair) : null),
+			match: queueable
+				? { ...queueable.match, eta: etas.pairStarts.get(pairKey!) ?? null }
+				: pair
+					? goneMatch(tournament, pair)
+					: null,
+			streamEta,
 		};
 	};
 
@@ -233,6 +325,7 @@ export function build(tournament: Tournament): {
 							round,
 							match: withQueuedCounts({
 								...match,
+								eta: etas.pairStarts.get(StreamQueue.pairKey(pair)) ?? null,
 								id: null,
 								status: "NOT_STARTED" as const,
 								pair,
@@ -405,7 +498,10 @@ function roundNumberOf(bracket: Bracket, match: Pick<MatchData, "roundId">) {
 	return bracket.data.round.find((round) => round.id === match.roundId)?.number;
 }
 
-function matchesById(tournament: Tournament) {
+function matchesById(
+	tournament: Tournament,
+	matchStarts: Map<number, EtaSimulation.EtaRange>,
+) {
 	const result = new Map<
 		number,
 		{
@@ -443,6 +539,7 @@ function matchesById(tournament: Tournament) {
 						simulatedMatch?.opponent2?.id,
 					],
 					score: [match.opponent1?.score ?? 0, match.opponent2?.score ?? 0],
+					eta: matchStarts.get(match.id) ?? null,
 				}),
 			});
 		}
@@ -532,12 +629,14 @@ function toQueueMatch<Id extends number | null>(
 		teamIds,
 		estimatedTeamIds = [undefined, undefined],
 		score = [0, 0],
+		eta = null,
 	}: {
 		id: Id;
 		name: string;
 		teamIds: [number | null | undefined, number | null | undefined];
 		estimatedTeamIds?: [number | null | undefined, number | null | undefined];
 		score?: [number, number];
+		eta?: EtaSimulation.EtaRange | null;
 	},
 ): StreamQueueMatch & { id: Id } {
 	const teams = [0, 1].map(
@@ -552,6 +651,7 @@ function toQueueMatch<Id extends number | null>(
 		teams,
 		score,
 		ratings: ratingsOf(tournament, teams),
+		eta,
 	};
 }
 
@@ -598,4 +698,25 @@ function queueTeam(
 	if (!team) return null;
 
 	return { id: team.id, name: team.name, isEstimate };
+}
+
+function streamEtaOf(slot: EtaSimulation.StreamQueueSlotEta): StreamEta {
+	const middle = (range: EtaSimulation.EtaRange) =>
+		(range.earliest + range.latest) / 2;
+	const teamsWaitingMinutes =
+		(middle(slot.onStream) - middle(slot.teamsReady)) / 60_000;
+	const streamIdleMinutes =
+		(middle(slot.teamsReady) - middle(slot.streamFree)) / 60_000;
+	const rounded = (minutes: number) =>
+		Math.round(minutes / GAP_MINUTES_STEP) * GAP_MINUTES_STEP;
+
+	return {
+		onStream: slot.onStream,
+		gap:
+			teamsWaitingMinutes >= SHOWN_GAP_MINUTES
+				? { kind: "TEAMS_WAITING", minutes: rounded(teamsWaitingMinutes) }
+				: streamIdleMinutes >= SHOWN_GAP_MINUTES
+					? { kind: "STREAM_IDLE", minutes: rounded(streamIdleMinutes) }
+					: null,
+	};
 }

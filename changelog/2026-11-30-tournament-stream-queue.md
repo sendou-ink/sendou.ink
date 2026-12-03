@@ -12,5 +12,6 @@ Stream queues for tournament cast channels
 - Upcoming matches are grouped by round, and a round you already picked a match from folds away
 - The upcoming matches list shows how many matches each team already has waiting in the stream queues
 - Each match is rated 1–5 for closeness (with the favourite's expected win rate, from seeding skill) and for how high its teams are seeded, and future bracket matches show the teams expected to get there
-- The upcoming matches can be sorted by closeness or seed quality, filtered by round and searched by team name
+- Every upcoming match shows when it's expected to become playable, and every queued match when it's expected to go on stream, flagging when the teams would wait for the stream (or the stream for the teams)
+- The upcoming matches can be sorted by when they become playable, closeness or seed quality, filtered by round and searched by team name. Matches more than 90 minutes out are tucked behind "Show later matches"
 - Streamers can now open the Stream tab too
