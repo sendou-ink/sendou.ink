@@ -5,17 +5,22 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import * as LinkedRoles from "~/features/discord/core/LinkedRoles.server";
+import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import { deleteFromS3 } from "~/features/img-upload/s3.server";
 import { clearCachedTeamLeaderboards } from "~/features/leaderboards/core/leaderboards.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { refreshUserSkills } from "~/features/mmr/tiered.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
-import { clearAllTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
+import {
+	clearAllTournamentDataCache,
+	clearTournamentDataCache,
+} from "~/features/tournament-bracket/core/Tournament.server";
 import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/utils.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import {
+	badRequestIfFalsy,
 	errorToast,
 	errorToastIfFalsy,
 	notFoundIfNullish,
@@ -252,6 +257,33 @@ export const action = defineAction(
 				await refreshSendouQInstance();
 
 				message = "Avoiding Splattercolor Screen turned off";
+				break;
+			}
+			case "VALIDATE_IMAGES": {
+				requireRole("STAFF");
+
+				for (const imageId of body.imageIds) {
+					const image = badRequestIfFalsy(
+						await ImageRepository.findById(imageId),
+					);
+
+					await ImageRepository.validateById(imageId);
+
+					if (image.tournamentId) {
+						clearTournamentDataCache(image.tournamentId);
+					}
+				}
+
+				message =
+					body.imageIds.length === 1 ? "Image approved" : "Images approved";
+				break;
+			}
+			case "REJECT_IMAGE": {
+				requireRole("STAFF");
+
+				await ImageRepository.deleteById(body.imageId);
+
+				message = "The image was deleted";
 				break;
 			}
 			case "API_ACCESS": {

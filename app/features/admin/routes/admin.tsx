@@ -1,4 +1,13 @@
-import { LifeBuoy, Search, Sticker, Trash, Wrench } from "lucide-react";
+import {
+	CircleSlash,
+	Flag,
+	Images,
+	LifeBuoy,
+	Search,
+	Sticker,
+	Trash,
+	Wrench,
+} from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
@@ -23,6 +32,7 @@ import {
 	SITE_HELPDESK_CATEGORIES,
 	SITE_HELPDESK_INBOX_CHANNEL,
 } from "~/features/helpdesk/helpdesk-constants";
+import { ImageValidationQueue } from "~/features/img-upload/components/ImageValidationQueue";
 import { SendouForm } from "~/form/SendouForm";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
@@ -30,6 +40,7 @@ import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
 import { action } from "../actions/admin.server";
+import { ADMIN_TABS } from "../admin-constants";
 import {
 	banUserSchema,
 	chatCustomImageSearchSchema,
@@ -49,6 +60,7 @@ import {
 	updateFriendCodeSchema,
 } from "../admin-schemas";
 import { adminSearchParams } from "../admin-search-params";
+import { AdminCancels, AdminReports } from "../components/AdminModeration";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "../core/dev-controls";
 import { loader } from "../loaders/admin.server";
 import styles from "./admin.module.css";
@@ -85,13 +97,6 @@ export default function AdminPage() {
 	);
 }
 
-const ADMIN_TABS = [
-	"HELPDESK",
-	"ACTIONS",
-	"FRIEND_CODE",
-	"CHAT_CUSTOM_IMAGES",
-] as const;
-
 function AdminTabs() {
 	const { t } = useTranslation(["helpdesk"]);
 	const data = useLoaderData<typeof loader>();
@@ -113,6 +118,19 @@ function AdminTabs() {
 				>
 					{t("helpdesk:title")}
 				</SendouTab>
+				<SendouTab
+					id="IMAGES"
+					icon={<Images />}
+					number={data.images?.unvalidatedCount}
+				>
+					Images
+				</SendouTab>
+				<SendouTab id="CANCELS" icon={<CircleSlash />}>
+					SendouQ cancels
+				</SendouTab>
+				<SendouTab id="REPORTS" icon={<Flag />}>
+					Reports
+				</SendouTab>
 				<SendouTab id="ACTIONS" icon={<Wrench />}>
 					Actions
 				</SendouTab>
@@ -131,6 +149,20 @@ function AdminTabs() {
 						channel={SITE_HELPDESK_INBOX_CHANNEL}
 					/>
 				) : null}
+			</SendouTabPanel>
+			<SendouTabPanel id="IMAGES">
+				{data.images ? (
+					<ImageValidationQueue
+						images={data.images.unvalidated}
+						unvalidatedCount={data.images.unvalidatedCount}
+					/>
+				) : null}
+			</SendouTabPanel>
+			<SendouTabPanel id="CANCELS">
+				{data.cancels ? <AdminCancels cancels={data.cancels} /> : null}
+			</SendouTabPanel>
+			<SendouTabPanel id="REPORTS">
+				{data.reports ? <AdminReports reports={data.reports} /> : null}
 			</SendouTabPanel>
 			<SendouTabPanel id="ACTIONS" className={styles.tools}>
 				<AdminActions />
