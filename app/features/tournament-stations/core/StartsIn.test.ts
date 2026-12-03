@@ -19,6 +19,12 @@ describe("StartsIn.minutesFromNow", () => {
 			latest: 3,
 			expected: { min: 0, max: 5 },
 		},
+		{
+			why: "less than a minute out counts as now",
+			earliest: 0.5,
+			latest: 0.9,
+			expected: { min: 0, max: 0 },
+		},
 		{ why: "too far out", earliest: 60, latest: 200, expected: null },
 	])("$why", ({ earliest, latest, expected }) => {
 		expect(

@@ -35,7 +35,11 @@ export default function TournamentAdminStreamPage() {
 			{data.channels.length > 0 ? (
 				<>
 					<StreamQueues channels={data.channels} />
-					<UpcomingMatches rounds={data.upcoming} channels={data.channels} />
+					<UpcomingMatches
+						rounds={data.upcoming}
+						channels={data.channels}
+						now={data.now}
+					/>
 				</>
 			) : null}
 			{data.canEditChannels ? <Channels /> : null}

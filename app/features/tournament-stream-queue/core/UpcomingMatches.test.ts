@@ -6,15 +6,20 @@ import type {
 import * as UpcomingMatches from "./UpcomingMatches";
 
 let nextMatchId = 1;
+const NOW = Date.UTC(2026, 11, 2, 12);
+const MINUTE = 60_000;
 
 const match = ({
 	teams = ["Alpha", "Bravo"],
 	winrate = null,
 	seedQuality = null,
+	etaMinutes = 0,
 }: {
 	teams?: [string, string | null];
 	winrate?: number | null;
 	seedQuality?: 1 | 2 | 3 | 4 | 5 | null;
+	/** From now until the match is playable, the range's earliest end. `null` for no estimate. */
+	etaMinutes?: number | null;
 }): StreamQueueUpcomingMatch => {
 	const id = nextMatchId++;
 
@@ -25,6 +30,13 @@ const match = ({
 		pair: null,
 		queuedCounts: [0, 0],
 		score: [0, 0],
+		eta:
+			etaMinutes === null
+				? null
+				: {
+						earliest: NOW + etaMinutes * MINUTE,
+						latest: NOW + (etaMinutes + 10) * MINUTE,
+					},
 		teams: [
 			{ id: id * 10, name: teams[0], isEstimate: false },
 			teams[1] === null
@@ -61,24 +73,31 @@ const namesOf = (rounds: StreamQueueUpcomingRound[]) =>
 		upcomingRound.matches.map((upcomingMatch) => upcomingMatch.name),
 	);
 
-const DEFAULTS = { sort: "playOrder", round: null, team: "" } as const;
+const DEFAULTS = {
+	sort: "playOrder",
+	round: null,
+	team: "",
+	showAll: true,
+	now: NOW,
+} as const;
 
 describe("UpcomingMatches.arrange", () => {
-	const close = match({ winrate: 0.52, seedQuality: 1 });
-	const oneSided = match({ winrate: 0.9, seedQuality: 5 });
-	const noSkill = match({ seedQuality: 3 });
-	const tbd = match({ teams: ["Alpha", null] });
+	const close = match({ winrate: 0.52, seedQuality: 1, etaMinutes: 30 });
+	const oneSided = match({ winrate: 0.9, seedQuality: 5, etaMinutes: 10 });
+	const noSkill = match({ seedQuality: 3, etaMinutes: 20 });
+	const tbd = match({ teams: ["Alpha", null], etaMinutes: null });
 	const rounds = [round("0:1", 0, [tbd, oneSided, noSkill, close])];
 
 	test.each([
 		{ sort: "playOrder", expected: [tbd, oneSided, noSkill, close] },
+		{ sort: "eta", expected: [oneSided, noSkill, close, tbd] },
 		{ sort: "closeness", expected: [close, oneSided, tbd, noSkill] },
 		{ sort: "seedQuality", expected: [oneSided, noSkill, close, tbd] },
 	] as const)(
 		"sorts by $sort within the round, the unrated last",
 		({ sort, expected }) => {
 			expect(
-				namesOf(UpcomingMatches.arrange(rounds, { ...DEFAULTS, sort })),
+				namesOf(UpcomingMatches.arrange(rounds, { ...DEFAULTS, sort }).rounds),
 			).toEqual([expected.map((upcomingMatch) => upcomingMatch.name)]);
 		},
 	);
@@ -92,7 +111,7 @@ describe("UpcomingMatches.arrange", () => {
 				UpcomingMatches.arrange(
 					[round("0:1", 0, [first]), round("0:2", 0, [second])],
 					{ ...DEFAULTS, sort: "seedQuality" },
-				),
+				).rounds,
 			),
 		).toEqual([[first.name], [second.name]]);
 	});
@@ -122,7 +141,8 @@ describe("UpcomingMatches.arrange", () => {
 	])("filters to $why", ({ filter, expected }) => {
 		expect(
 			namesOf(
-				UpcomingMatches.arrange(filterRounds, { ...DEFAULTS, round: filter }),
+				UpcomingMatches.arrange(filterRounds, { ...DEFAULTS, round: filter })
+					.rounds,
 			),
 		).toEqual(
 			expected.map((roundMatches) =>
@@ -146,11 +166,44 @@ describe("UpcomingMatches.arrange", () => {
 		{ why: "leaving out rounds with no match", team: "nobody", expected: [] },
 	])("searches team names $why", ({ team, expected }) => {
 		expect(
-			namesOf(UpcomingMatches.arrange(searchRounds, { ...DEFAULTS, team })),
+			namesOf(
+				UpcomingMatches.arrange(searchRounds, { ...DEFAULTS, team }).rounds,
+			),
 		).toEqual(
 			expected.map((roundMatches) =>
 				roundMatches.map((upcomingMatch) => upcomingMatch.name),
 			),
 		);
+	});
+
+	test("leaves out matches far off or with no estimate unless every match is asked for", () => {
+		const soon = match({ etaMinutes: 85 });
+		const farOff = match({ etaMinutes: 95 });
+		const unknown = match({ etaMinutes: null });
+		const etaRounds = [
+			round("0:1", 0, [soon, farOff]),
+			round("0:2", 0, [unknown]),
+		];
+
+		expect(
+			UpcomingMatches.arrange(etaRounds, { ...DEFAULTS, showAll: false }),
+		).toEqual({ rounds: [round("0:1", 0, [soon])], farOffCount: 2 });
+		expect(UpcomingMatches.arrange(etaRounds, DEFAULTS)).toEqual({
+			rounds: etaRounds,
+			farOffCount: 0,
+		});
+	});
+
+	test("counts only far off matches the other filters let through", () => {
+		const farOff = match({ teams: ["Team Olive", "Bravo"], etaMinutes: 120 });
+		const otherFarOff = match({ teams: ["Charlie", "Delta"], etaMinutes: 120 });
+
+		expect(
+			UpcomingMatches.arrange([round("0:1", 0, [farOff, otherFarOff])], {
+				...DEFAULTS,
+				showAll: false,
+				team: "olive",
+			}).farOffCount,
+		).toBe(1);
 	});
 });
