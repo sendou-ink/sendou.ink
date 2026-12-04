@@ -592,6 +592,31 @@ describe("Chat", () => {
 			});
 		});
 
+		// a scroll lock doesn't hold with the mobile keyboard open, so the list must not hand its scroll over
+		test("scrolling past the end of the suggestions doesn't scroll the page", async () => {
+			const pageContent = document.createElement("div");
+			pageContent.style.height = "300vh";
+			document.body.append(pageContent);
+			try {
+				const { screen } = await renderComposer();
+
+				await userEvent.keyboard("+");
+				const listbox = screen.getByRole("listbox");
+				await expect.element(listbox).toBeVisible();
+				const popover = listbox.element().parentElement!;
+				expect(popover.scrollHeight).toBeGreaterThan(popover.clientHeight);
+
+				await userEvent.wheel(popover, { delta: { y: 2_000 } });
+				await userEvent.wheel(popover, { delta: { y: 2_000 } });
+				await wait(100);
+
+				expect(window.scrollY).toBe(0);
+			} finally {
+				pageContent.remove();
+				window.scrollTo(0, 0);
+			}
+		});
+
 		test("renders a message's sticker below its text", async () => {
 			const screen = await renderChat([
 				createMessage({ contents: "gg all <sticker-booyah>" }),

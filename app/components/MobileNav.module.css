@@ -117,6 +117,7 @@
 	background-color: var(--color-bg);
 	color: var(--color-text);
 	overflow-y: auto;
+	overscroll-behavior: contain;
 	flex-direction: column;
 	outline: none;
 	animation: fade-in 200ms ease-out;
