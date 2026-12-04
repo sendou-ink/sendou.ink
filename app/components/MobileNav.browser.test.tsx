@@ -1,7 +1,7 @@
 import type * as React from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { MobileNav } from "./MobileNav";
 
@@ -52,6 +52,29 @@ describe("MobileNav", () => {
 		expect(panel.element().firstElementChild!.getBoundingClientRect().top).toBe(
 			200,
 		);
+	});
+
+	test("scrolling a panel doesn't scroll the page behind it, even where the browser ignores the scroll lock", async () => {
+		const pageContent = document.createElement("div");
+		pageContent.style.height = "300vh";
+		document.body.append(pageContent);
+		cleanupFns.push(() => {
+			pageContent.remove();
+			window.scrollTo(0, 0);
+		});
+		await render(withRouter(<MobileNav sidebarData={undefined} />));
+
+		await page.getByRole("button", { name: "Menu" }).click();
+		const panel = page.getByRole("dialog", { name: "Menu" });
+		await expect.element(panel).toBeVisible();
+		// as with the iOS keyboard open
+		document.body.style.overflow = "";
+
+		await userEvent.wheel(panel, { delta: { y: 4_000 } });
+		await userEvent.wheel(panel, { delta: { y: 4_000 } });
+		await new Promise((resolve) => setTimeout(resolve, 100));
+
+		expect(window.scrollY).toBe(0);
 	});
 
 	test("the chat panel focuses a tapped text field itself, so iOS doesn't scroll the page", async () => {
