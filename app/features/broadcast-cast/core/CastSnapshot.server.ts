@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
 import type {
+	BroadcastChannel,
 	BroadcastMatch,
 	BroadcastTeam,
 	BroadcastView,
@@ -38,6 +39,7 @@ import type {
 	BroadcastCaster,
 	BroadcastCasterSetting,
 	BroadcastOtherMatch,
+	BroadcastStreamQueue,
 	BroadcastTeamShowcase,
 	BroadcastTeamShowcaseType,
 	BroadcastTeamSpotlight,
@@ -85,7 +87,7 @@ export async function build({
 		: null;
 
 	// another match getting featured goes on air with the next Take, see `Producer.onAirMatchId`
-	const onAirMatchId = Producer.onAirMatchId(state, match?.id ?? null);
+	const onAirMatchId = Producer.onAirMatchId(state);
 	const liveMatch =
 		onAirMatchId === (match?.id ?? null)
 			? match
@@ -173,6 +175,7 @@ export async function build({
 			bracket: { live: bracketOf("live"), next: bracketOf("next") },
 			team: teams,
 			otherMatches: elsewhere.matches,
+			streamQueue: streamQueueOf(tournament, channel),
 		},
 		eventChannels: R.unique([
 			tournamentChannel(tournamentId),
@@ -601,6 +604,55 @@ function pickedTeamId({
 	return matchSides(match, view, { swapSides })[
 		producer.teamPick === "left" ? 0 : 1
 	].team?.id;
+}
+
+function streamQueueOf(
+	tournament: Tournament,
+	channel: Pick<BroadcastChannel, "platform" | "account">,
+): BroadcastStreamQueue {
+	const entries = StreamQueue.ofChannel(tournament.ctx.streamQueue, channel);
+	const upNextMatchId = StreamQueue.nextEntry(entries)?.matchId ?? null;
+
+	return {
+		upNext:
+			upNextMatchId === null ? null : upNextMatch(tournament, upNextMatchId),
+		queuedCount: entries.filter((entry) => !entry.isOnStream).length,
+	};
+}
+
+/** The match with its teams, those not decided yet estimated as the stream page does (`Bracket.simulatedMatch`). */
+function upNextMatch(
+	tournament: Tournament,
+	matchId: number,
+): BroadcastStreamQueue["upNext"] {
+	const bracketIdx = tournament.matchIdToBracketIdx(matchId);
+	const bracket =
+		bracketIdx === null ? null : tournament.bracketByIdx(bracketIdx);
+	const match = bracket?.data.match.find(
+		(candidate) => candidate.id === matchId,
+	);
+	if (!bracket || !match) return null;
+
+	const simulated = bracket.simulatedMatch(matchId);
+	const team = (
+		id: number | null | undefined,
+		estimatedId: number | null | undefined,
+	) => {
+		const decided = typeof id === "number" ? tournament.teamById(id) : null;
+		if (decided) return { name: decided.name, isEstimate: false };
+
+		const estimated =
+			typeof estimatedId === "number" ? tournament.teamById(estimatedId) : null;
+		return estimated ? { name: estimated.name, isEstimate: true } : null;
+	};
+
+	return {
+		id: matchId,
+		teams: [
+			team(match.opponent1?.id, simulated?.opponent1?.id),
+			team(match.opponent2?.id, simulated?.opponent2?.id),
+		],
+	};
 }
 
 /** Channel the match's score updates are sent to: its bracket's (or group's), the tournament's when not found. */

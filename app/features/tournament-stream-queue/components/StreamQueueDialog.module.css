@@ -1,0 +1,18 @@
+.dialog {
+	max-width: 62rem;
+}
+
+.loading {
+	min-height: 12rem;
+	color: var(--color-text-high);
+}
+
+.trigger {
+	min-width: 0;
+}
+
+.triggerLabel {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

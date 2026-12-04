@@ -126,6 +126,28 @@ describe("BroadcastHub.connect", () => {
 	});
 });
 
+describe("BroadcastHub.refreshTournament", () => {
+	test("rebuilds every broadcast of the tournament at once, leaving other tournaments' be", async () => {
+		const builds = {
+			first: buildOf(snapshot()),
+			second: buildOf(snapshot()),
+			otherTournament: buildOf(snapshot()),
+		};
+		connect({ build: builds.first });
+		connect({ build: builds.second, slug: "second_channel" });
+		connect({ build: builds.otherTournament, tournamentId: 2 });
+		await vi.advanceTimersByTimeAsync(0);
+		for (const build of Object.values(builds)) build.mockClear();
+
+		BroadcastHub.refreshTournament(KEY.tournamentId);
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(builds.first).toHaveBeenCalledOnce();
+		expect(builds.second).toHaveBeenCalledOnce();
+		expect(builds.otherTournament).not.toHaveBeenCalled();
+	});
+});
+
 describe("BroadcastHub stale rebuild", () => {
 	test("rebuilds when the built state goes stale by itself", async () => {
 		const build = vi.fn(async () => ({

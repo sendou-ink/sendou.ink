@@ -451,20 +451,107 @@ describe("CastSnapshot.build", () => {
 			expect(built?.snapshot.onAirMatch).toBeNull();
 		});
 
-		test("follows the featured match with all of its results before the first Take", async () => {
+		test("has no match on air before the first Take, the featured match waiting for it", async () => {
 			const tournament = await TournamentFactory.createBroadcasting(
 				{ authorId: organizerId() },
 				{ teamRosters: teamRosters(), twitchAccount: CAST_ACCOUNT.account },
 			);
-			await TournamentFactory.playMatches(tournament.id, {
-				matchIds: [tournament.matchId],
-				mapCount: 1,
-			});
 
 			const built = await build(tournament.id);
 
-			expect(liveMatchId(built)).toBe(tournament.matchId);
-			expect(built?.snapshot.match?.progress.live.resultCount).toBe(1);
+			expect(liveMatchId(built)).toBeUndefined();
+			expect(built?.snapshot.match?.id).toBe(tournament.matchId);
+			expect(built?.snapshot.onAirMatch).toEqual({
+				match: null,
+				swapSides: false,
+			});
+		});
+	});
+
+	describe("streamQueue", () => {
+		const build = (tournamentId: number) =>
+			CastSnapshot.build({
+				tournamentId,
+				slug: CastChannel.list([CAST_ACCOUNT])[0].slug,
+			});
+		const broadcasting = async () => {
+			const tournament = await TournamentFactory.createBroadcasting(
+				{ authorId: organizerId() },
+				{ teamRosters: teamRosters(), twitchAccount: CAST_ACCOUNT.account },
+			);
+			const otherMatch = (await tournamentFromDB(tournament.id))
+				.bracketByIdx(0)!
+				.data.match.find(
+					(match) =>
+						match.id !== tournament.matchId &&
+						typeof match.opponent1?.id === "number" &&
+						typeof match.opponent2?.id === "number",
+				)!;
+
+			return { tournamentId: tournament.id, otherMatch };
+		};
+
+		test("gives the match Next match puts on stream with its teams", async () => {
+			const { tournamentId, otherMatch } = await broadcasting();
+			await TournamentFactory.queueMatch({
+				tournamentId,
+				matchId: otherMatch.id,
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+			const tournament = await tournamentFromDB(tournamentId);
+
+			const built = await build(tournamentId);
+
+			expect(built?.snapshot.streamQueue).toEqual({
+				upNext: {
+					id: otherMatch.id,
+					teams: [
+						{
+							name: tournament.teamById(otherMatch.opponent1!.id!)!.name,
+							isEstimate: false,
+						},
+						{
+							name: tournament.teamById(otherMatch.opponent2!.id!)!.name,
+							isEstimate: false,
+						},
+					],
+				},
+				queuedCount: 1,
+			});
+		});
+
+		test("estimates the teams of a match not decided yet", async () => {
+			const { tournamentId } = await broadcasting();
+			const secondRoundMatch = (await tournamentFromDB(tournamentId))
+				.bracketByIdx(0)!
+				.data.match.find(
+					(match) =>
+						typeof match.opponent1?.id !== "number" &&
+						typeof match.opponent2?.id !== "number",
+				)!;
+			await TournamentFactory.queueMatch({
+				tournamentId,
+				matchId: secondRoundMatch.id,
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+
+			const built = await build(tournamentId);
+
+			expect(built?.snapshot.streamQueue.upNext?.teams).toEqual([
+				{ name: expect.any(String), isEstimate: true },
+				{ name: expect.any(String), isEstimate: true },
+			]);
+		});
+
+		test("has nothing up next once the queue after the on-stream match is empty", async () => {
+			const { tournamentId } = await broadcasting();
+
+			const built = await build(tournamentId);
+
+			expect(built?.snapshot.streamQueue).toEqual({
+				upNext: null,
+				queuedCount: 0,
+			});
 		});
 	});
 

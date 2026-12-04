@@ -305,6 +305,13 @@ export function refresh(key: HubKey) {
 	void rebuild(hub);
 }
 
+/** Rebuilds the state of every broadcast of the tournament, e.g. after its stream queues changed. */
+export function refreshTournament(tournamentId: number) {
+	for (const hub of hubs.values()) {
+		if (hub.tournamentId === tournamentId) void rebuild(hub);
+	}
+}
+
 /** Applies what the scanner saw to the broadcast, see `Producer.applyGameSignal`. */
 export async function applyGameSignal<State extends BroadcastState>({
 	layout,

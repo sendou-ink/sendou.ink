@@ -32,7 +32,7 @@ const STREAM_DECK_QUEUE_ITEM_KEY = STREAM_DECK_SCENES.length;
 const STREAM_DECK_TAKE_KEY = STREAM_DECK_SCENES.length + 2;
 
 test.describe("Broadcast", () => {
-	test("casts a match, takes scenes, edits the queue and holds next", async ({
+	test("queues a match, puts it on stream, takes scenes, edits the queue and holds next", async ({
 		page,
 		factories,
 	}) => {
@@ -55,6 +55,10 @@ test.describe("Broadcast", () => {
 		await match.addToStreamQueue(CAST_ACCOUNT);
 
 		await dashboard.goto();
+		// queued, the match is up next until Next match puts it on stream
+		await expect(dashboard.locators.noFeaturedMatch).toBeVisible();
+		await expect(dashboard.locators.upNext).toContainText("Team 1");
+		await dashboard.nextMatch();
 		await expect(dashboard.locators.featuredMatch).toContainText("Team 1");
 		await expect(dashboard.locators.featuredMatch).toContainText("Team 2");
 		await expect(dashboard.viewHeading("live", "rosters")).toBeVisible();
@@ -128,10 +132,39 @@ test.describe("Broadcast", () => {
 
 		await match.nav.openBroadcast();
 		await expect(dashboard.locators.noFeaturedMatch).toBeVisible();
-		await expect(dashboard.locators.onAirMatchChanged).toBeVisible();
 		// the dashboard has the change by now, so the program would too had it been sent one
 		await expect(obs.program.scene("game")).toBeVisible();
 		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
+	});
+
+	test("queues the next match from the dashboard and puts it on stream, on air with the next Take", async ({
+		page,
+		openContext,
+		factories,
+	}) => {
+		const { tournament, dashboard } = await openDashboard(page, factories, {
+			teamCount: 4,
+		});
+		const obs = await openObsSource(openContext, tournament);
+		await dashboard.take();
+		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
+		await expect(dashboard.locators.upNext).not.toContainText("Up next");
+		await expect(dashboard.locators.nextMatchButton).toBeDisabled();
+
+		await dashboard.openStreamQueue();
+		await dashboard.addToStreamQueue("Team 3");
+		await expect(dashboard.locators.streamQueueEntries).toContainText("Team 3");
+		await page.keyboard.press("Escape");
+		await expect(dashboard.locators.upNext).toContainText("Team 2");
+		await expect(dashboard.locators.upNext).toContainText("Team 3");
+
+		await dashboard.nextMatch();
+		await expect(dashboard.locators.featuredMatch).toContainText("Team 2");
+		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
+
+		await dashboard.pickScene("rosters");
+		await dashboard.take();
+		await expect(obs.program.teamName("rosters", "a")).toHaveText("Team 2");
 	});
 
 	test("keeps the dashboard when a Take can't reach the server, and takes once it can", async ({
@@ -155,6 +188,8 @@ test.describe("Broadcast", () => {
 		factories,
 	}) => {
 		const { dashboard } = await openDashboard(page, factories);
+		// the match goes on air with the first Take
+		await dashboard.take();
 		const { locators } = dashboard;
 		const onAirControls = [
 			locators.takeButton,
@@ -503,9 +538,14 @@ function pageArgs(tournamentId: number) {
 }
 
 /** N-ZAP producing a tournament of theirs: its match cast on the channel and the dashboard open. */
-async function openDashboard(page: Page, factories: Factories) {
+async function openDashboard(
+	page: Page,
+	factories: Factories,
+	{ teamCount }: { teamCount?: number } = {},
+) {
 	const tournament = await createBroadcasting(factories, {
 		authorId: NZAP_TEST_ID,
+		teamCount,
 	});
 
 	await impersonate(page, NZAP_TEST_ID);
@@ -522,12 +562,18 @@ async function createBroadcasting(
 		authorId,
 		isMatchCast,
 		programUserId,
-	}: { authorId: number; isMatchCast?: boolean; programUserId?: number },
+		teamCount = TEAM_COUNT,
+	}: {
+		authorId: number;
+		isMatchCast?: boolean;
+		programUserId?: number;
+		teamCount?: number;
+	},
 ) {
 	return factories.TournamentFactory.createBroadcasting(
 		{ authorId, startTimes: startedTournamentTimes() },
 		{
-			teamRosters: await createRosters(factories, { teamCount: TEAM_COUNT }),
+			teamRosters: await createRosters(factories, { teamCount }),
 			twitchAccount: CAST_ACCOUNT,
 			isMatchCast,
 			programUserId,

@@ -2,7 +2,7 @@
 	display: grid;
 	align-items: start;
 	gap: var(--s-8);
-	grid-template-columns: repeat(auto-fill, minmax(20rem, 30rem));
+	grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 30rem));
 }
 
 .channel {

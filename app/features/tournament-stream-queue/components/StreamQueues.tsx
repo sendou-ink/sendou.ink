@@ -4,6 +4,7 @@ import {
 	ArrowUp,
 	ChevronRight,
 	CirclePlay,
+	CircleStop,
 	Clock,
 	Lock,
 	LockOpen,
@@ -30,6 +31,8 @@ import {
 	SendouSelectItemSection,
 } from "~/components/elements/Select";
 import { Input } from "~/components/Input";
+import { useLiveRevalidation } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
@@ -61,12 +64,40 @@ import styles from "./StreamQueues.module.css";
 
 type Channel = Pick<StreamQueueBoardChannel, "platform" | "account" | "name">;
 
-/** Every cast channel's stream queue side by side. */
-export function StreamQueues({
+/** The channels' stream queues side by side over the ongoing and upcoming matches to add to them. */
+export function StreamQueueManager({
 	channels,
+	upcoming,
+	now,
+	topics,
 }: {
 	channels: StreamQueueBoardChannel[];
+	upcoming: StreamQueueUpcomingRound[];
+	/** Timestamp in milliseconds far off matches are counted from, the same on the server and the client. */
+	now: number;
+	/** Event topics whose events change what is shown, followed live. */
+	topics: string[];
 }) {
+	useLiveRevalidation();
+
+	return (
+		<div className="stack xl">
+			{topics.map((topic) => (
+				<TopicSubscription key={topic} topic={topic} />
+			))}
+			<StreamQueues channels={channels} />
+			<UpcomingMatches rounds={upcoming} channels={channels} now={now} />
+		</div>
+	);
+}
+
+function TopicSubscription({ topic }: { topic: string }) {
+	useEventsTopic(topic);
+
+	return null;
+}
+
+function StreamQueues({ channels }: { channels: StreamQueueBoardChannel[] }) {
 	return (
 		<div className={styles.queues}>
 			{channels.map((channel) => (
@@ -139,6 +170,7 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 					{channel.onStream ? (
 						<div className={styles.row} data-testid="on-stream-entry">
 							<EntrySummary entry={channel.onStream} showRatings={false} />
+							<OnStreamEntryActions entryId={channel.onStream.id} />
 						</div>
 					) : (
 						<p className={clsx(styles.note, "italic")}>
@@ -166,6 +198,42 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 				<p className={styles.note}>{t("tournament:streamQueue.emptyQueue")}</p>
 			) : null}
 		</section>
+	);
+}
+
+/** Takes the match off stream without putting another one on, e.g. after the last match of the day. */
+function OnStreamEntryActions({ entryId }: { entryId: number }) {
+	const { t } = useTranslation(["tournament"]);
+	const tournament = useTournament();
+	const { submit } = useActionSubmit(streamQueueActionSchema, {
+		action: tournamentStreamQueueRoute(tournament.ctx.id),
+	});
+
+	return (
+		<div className={styles.rowActions}>
+			<SendouMenu
+				opensLeft
+				trigger={
+					<SendouButton
+						size="miniscule"
+						variant="minimal"
+						shape="square"
+						icon={<MoreHorizontal />}
+						aria-label={t("tournament:streamQueue.moreActions")}
+						testId="on-stream-actions-button"
+					/>
+				}
+			>
+				<SendouMenuItem
+					icon={<CircleStop />}
+					isDestructive
+					onAction={() => submit("REMOVE_FROM_QUEUE", { entryId })}
+					data-testid="take-off-stream-button"
+				>
+					{t("tournament:streamQueue.takeOffStream")}
+				</SendouMenuItem>
+			</SendouMenu>
+		</div>
 	);
 }
 
@@ -385,7 +453,7 @@ function HeldBadge({ entryId }: { entryId: number }) {
  * The ongoing and upcoming matches in no stream queue by round, each with a button to queue it. A round a match was
  * already picked from starts collapsed, and collapses again whenever another match of it is picked.
  */
-export function UpcomingMatches({
+function UpcomingMatches({
 	rounds,
 	channels,
 	now,

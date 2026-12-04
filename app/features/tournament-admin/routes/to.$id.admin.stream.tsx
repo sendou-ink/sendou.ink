@@ -4,15 +4,10 @@ import { useTranslation } from "react-i18next";
 import { useLoaderData } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import type { CastAccount } from "~/db/tables-json";
-import { useLiveRevalidation } from "~/features/chat/chat-hooks";
-import { useEventsTopic } from "~/features/events/events-hooks";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
-import {
-	StreamQueues,
-	UpcomingMatches,
-} from "~/features/tournament-stream-queue/components/StreamQueues";
+import { StreamQueueManager } from "~/features/tournament-stream-queue/components/StreamQueues";
 import { SendouForm } from "~/form/SendouForm";
 import { youtubeUrl } from "~/utils/urls";
 import type { TournamentAdminStreamLoaderData } from "../loaders/to.$id.admin.stream.server";
@@ -25,32 +20,19 @@ export { loader } from "../loaders/to.$id.admin.stream.server";
 export default function TournamentAdminStreamPage() {
 	const data = useLoaderData<TournamentAdminStreamLoaderData>();
 
-	useLiveRevalidation();
-
 	return (
 		<div className="stack xl">
-			{data.topics.map((topic) => (
-				<TopicSubscription key={topic} topic={topic} />
-			))}
 			{data.channels.length > 0 ? (
-				<>
-					<StreamQueues channels={data.channels} />
-					<UpcomingMatches
-						rounds={data.upcoming}
-						channels={data.channels}
-						now={data.now}
-					/>
-				</>
+				<StreamQueueManager
+					channels={data.channels}
+					upcoming={data.upcoming}
+					now={data.now}
+					topics={data.topics}
+				/>
 			) : null}
 			{data.canEditChannels ? <Channels /> : null}
 		</div>
 	);
-}
-
-function TopicSubscription({ topic }: { topic: string }) {
-	useEventsTopic(topic);
-
-	return null;
 }
 
 /** The cast channels as a list once there are some, the form to edit them behind an Edit button. */

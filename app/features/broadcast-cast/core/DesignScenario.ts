@@ -592,6 +592,7 @@ export function build({
 		bracket: { live: bracket, next: bracket },
 		team: { live: spotlight, next: spotlight },
 		otherMatches: mockOtherMatches({ scenario, teams }),
+		streamQueue: { upNext: null, queuedCount: 0 },
 		health: { sources: 0, scanners: 0 },
 	};
 }

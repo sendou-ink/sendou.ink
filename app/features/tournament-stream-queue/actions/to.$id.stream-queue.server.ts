@@ -1,3 +1,4 @@
+import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
@@ -158,18 +159,7 @@ export const action = defineAction(
 				);
 				const next = StreamQueue.nextEntry(channelEntries);
 
-				// with nothing left in the queue the stream just moves on from its match
-				if (!next) {
-					errorToastIfFalsy(
-						channelEntries.some((entry) => entry.isOnStream),
-						"Nothing on stream or in the queue",
-					);
-					await TournamentStreamQueueRepository.deleteOnStreamByChannel({
-						tournamentId,
-						channel,
-					});
-					break;
-				}
+				errorToastIfFalsy(next, "Nothing queued to put on stream");
 
 				await TournamentStreamQueueRepository.putOnStreamById(next.id);
 				changedEntries = [next];
@@ -198,6 +188,8 @@ export const action = defineAction(
 		}
 
 		clearTournamentDataCache(tournamentId);
+		// the broadcasts feature the queues' matches, at once rather than after the throttled tournament event
+		BroadcastHub.refreshTournament(tournamentId);
 
 		const heldMatchIds = changedEntries.flatMap((entry) =>
 			entry.isHeld && entry.matchId !== null ? [entry.matchId] : [],
