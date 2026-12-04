@@ -342,6 +342,148 @@
 	margin-inline: 0;
 }
 
+.header {
+	container-type: inline-size;
+}
+
+.headerRow {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--s-2) var(--s-4);
+}
+
+.headerTitle {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: var(--s-0-5);
+}
+
+.statusIcons {
+	display: flex;
+	align-items: center;
+	gap: var(--s-1);
+	/* the icons line up with the title, not their buttons' padding */
+	margin-inline-start: calc(-1 * var(--s-1-5));
+}
+
+.statusIcon {
+	color: var(--color-text-high);
+
+	&[data-status="ok"] {
+		color: var(--color-success);
+	}
+
+	&[data-status="warning"] {
+		color: var(--color-warning);
+	}
+
+	&[data-status="stale"] {
+		opacity: 0.6;
+	}
+}
+
+/* shrinks next to the title instead of wrapping under it, the team names truncated */
+.featured {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--s-0-5);
+	min-width: 0;
+	font-size: var(--font-sm);
+}
+
+.featuredLine {
+	display: flex;
+	align-items: center;
+	gap: var(--s-1);
+	max-width: 100%;
+	min-height: var(--s-8);
+	white-space: nowrap;
+}
+
+.featuredIcon {
+	flex-shrink: 0;
+	width: 1rem;
+	height: 1rem;
+	margin-inline-end: var(--s-0-5);
+	color: var(--color-text-high);
+}
+
+.featuredTeams {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.featuredExtra {
+	flex-shrink: 0;
+}
+
+.queueControls {
+	display: flex;
+	align-items: center;
+	gap: var(--s-1);
+	min-width: 0;
+}
+
+/* too narrow for the featured match next to the title, so it goes on a line of its own */
+@container (width < 54rem) {
+	.headerRow {
+		flex-wrap: wrap;
+	}
+
+	.featured {
+		flex-basis: 100%;
+		align-items: flex-start;
+	}
+
+	.featuredLine {
+		flex-wrap: wrap;
+		align-items: flex-start;
+		min-height: auto;
+		white-space: normal;
+	}
+
+	.featuredIcon {
+		margin-block-start: 0.15em;
+	}
+
+	.queueControls {
+		flex-wrap: wrap;
+	}
+}
+
+.queueControlsDivider {
+	align-self: stretch;
+	width: 1px;
+	margin-block: var(--s-1-5);
+	background-color: var(--color-border);
+}
+
+.queuedMore {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.15rem;
+	height: 1.15rem;
+	padding-inline: var(--s-1);
+	margin-inline-start: var(--s-1-5);
+	border-radius: var(--radius-full);
+	background-color: var(--color-bg-accent-subtle);
+	color: var(--color-accent-high);
+	font-size: var(--font-2xs);
+	font-variant-numeric: tabular-nums;
+	font-weight: var(--weight-bold);
+	line-height: 1;
+	vertical-align: middle;
+}
+
+.estimatedTeam {
+	font-style: italic;
+}
+
 .onAir {
 	display: flex;
 	flex-direction: column;
@@ -465,10 +607,6 @@
 		box-shadow: 0 var(--s-1) var(--s-4) var(--color-bg-overlay);
 		background-color: var(--color-bg-high);
 	}
-}
-
-.staleHealth {
-	opacity: 0.6;
 }
 
 .viewHeaderRow {

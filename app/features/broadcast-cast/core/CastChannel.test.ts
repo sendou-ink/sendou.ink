@@ -100,34 +100,34 @@ describe("CastChannel.featuredMatchId", () => {
 			expected: 2,
 		},
 		{
-			why: "the first queued match when nothing is on stream",
+			why: "none when nothing is on stream, a queued match waiting for Next match",
 			streamQueue: [
 				entry({ ...otherChannel, matchId: 1, isOnStream: true }),
 				entry({ ...channel, matchId: 3 }),
-				entry({ ...channel, matchId: 4 }),
 			],
-			expected: 3,
-		},
-		{
-			why: "the first queued match skipping flagged ones",
-			streamQueue: [
-				entry({ ...channel, matchId: 3, status: "FLAGGED" }),
-				entry({ ...channel, matchId: null }),
-				entry({ ...channel, matchId: 4 }),
-			],
-			expected: 4,
+			expected: null,
 		},
 		{
 			why: "a twitch login differing only in case",
 			streamQueue: [
-				entry({ platform: "TWITCH", account: "SendouInk", matchId: 5 }),
+				entry({
+					platform: "TWITCH",
+					account: "SendouInk",
+					matchId: 5,
+					isOnStream: true,
+				}),
 			],
 			expected: 5,
 		},
 		{
 			why: "none for the same account name on another platform",
 			streamQueue: [
-				entry({ platform: "YOUTUBE", account: "sendouink", matchId: 6 }),
+				entry({
+					platform: "YOUTUBE",
+					account: "sendouink",
+					matchId: 6,
+					isOnStream: true,
+				}),
 			],
 			expected: null,
 		},

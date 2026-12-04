@@ -390,14 +390,15 @@ export function queueablePairs(tournament: Tournament): QueueablePair[] {
 }
 
 /**
- * Why Next match of the channel has nothing to do, `null` when it has: `EMPTY` with nothing queued, `NOT_STARTED` while
- * a queued match isn't created yet (its bracket or round hasn't started), else `FLAGGED` (no queued match happens).
+ * Why Next match of the channel has no match to put on stream, `null` when it has: `EMPTY` with nothing queued after
+ * the on-stream match, `NOT_STARTED` while a queued match isn't created yet (its bracket or round hasn't started), else
+ * `FLAGGED` (no queued match happens).
  * @internal
  */
 export function nextMatchBlockedReason(
-	channel: Pick<StreamQueueBoardChannel, "hasNext" | "onStream" | "queue">,
+	channel: Pick<StreamQueueBoardChannel, "hasNext" | "queue">,
 ) {
-	if (channel.hasNext || channel.onStream) return null;
+	if (channel.hasNext) return null;
 	if (channel.queue.length === 0) return "EMPTY";
 
 	return channel.queue.some((entry) => entry.status === "NOT_STARTED")

@@ -15,3 +15,6 @@ Stream queues for tournament cast channels
 - Every upcoming match shows when it's expected to become playable, and every queued match when it's expected to go on stream, flagging when the teams would wait for the stream (or the stream for the teams)
 - The upcoming matches can be sorted by when they become playable, closeness or seed quality, filtered by round and searched by team name. Matches more than 90 minutes out are tucked behind "Show later matches"
 - Streamers can now open the Stream tab too
+- "Take off stream" ends the match on stream without putting another one on
+- A broadcast puts no match on air until your first Take, so queueing a match before the show never changes what is on air
+- The broadcast dashboard shows the match up next on the channel with a Next match button, and opens the channel's stream queue in a dialog without leaving the page

@@ -291,23 +291,6 @@ export function putOnStreamById(id: number) {
 	});
 }
 
-/** Takes the channel's on-stream match off stream (and out of the queue), for when no match is left to put on. */
-export function deleteOnStreamByChannel({
-	tournamentId,
-	channel,
-}: {
-	tournamentId: number;
-	channel: StreamAccount;
-}) {
-	return db
-		.deleteFrom("TournamentStreamQueueEntry")
-		.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
-		.where("TournamentStreamQueueEntry.platform", "=", channel.platform)
-		.where("TournamentStreamQueueEntry.account", "=", channel.account)
-		.where("TournamentStreamQueueEntry.isOnStream", "=", 1)
-		.execute();
-}
-
 /** Lets the teams of a held entry's match play it, the entry staying in its queue. */
 export function releaseById(id: number) {
 	return db.transaction().execute((trx) => releaseHeld(trx, [id]));

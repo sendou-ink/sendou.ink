@@ -83,8 +83,8 @@ export interface BroadcastStoredState<
 	lastItemId: number;
 	/**
 	 * The match on air and how many of its reported results are, so a result reported before the stream showed the
-	 * game doesn't spoil it. Set by a Take (the featured match's) or "show now". `null` after a Take with no match
-	 * featured, and before the first Take, when on air follows the featured match with all of its results.
+	 * game doesn't spoil it. Set by a Take (the featured match's) or "show now". `null` before the first Take and
+	 * after a Take with no match featured: no match is on air.
 	 */
 	liveResults: LiveResults | null;
 	/**

@@ -626,22 +626,17 @@ describe("StreamQueueBoard.nextMatchBlockedReason", () => {
 		expect(
 			StreamQueueBoard.nextMatchBlockedReason({
 				hasNext: false,
-				onStream: null,
 				queue: channelQueue,
 			}),
 		).toBe(expected);
 	});
 
-	test.each([
-		{ why: "a next entry", hasNext: true, onStream: null },
-		{
-			why: "an on-stream entry to end",
-			hasNext: false,
-			onStream: entry("IN_PROGRESS"),
-		},
-	])("none with $why", ({ hasNext, onStream }) => {
+	test("none with a next entry", () => {
 		expect(
-			StreamQueueBoard.nextMatchBlockedReason({ hasNext, onStream, queue: [] }),
+			StreamQueueBoard.nextMatchBlockedReason({
+				hasNext: true,
+				queue: [entry("PLAYABLE")],
+			}),
 		).toBeNull();
 	});
 });

@@ -31,10 +31,7 @@ export function findBySlug(
 	return list(castAccounts).find((channel) => channel.slug === channelSlug);
 }
 
-/**
- * Id of the match the channel features: the one on stream on it, or else the next one in its stream queue so that
- * pre-show scenes have teams before the first Next match.
- */
+/** Id of the match the channel features: the one on stream on it, `null` before the first Next match. */
 export function featuredMatchId({
 	streamQueue,
 	channel,
@@ -44,11 +41,7 @@ export function featuredMatchId({
 }): number | null {
 	const entries = StreamQueue.ofChannel(streamQueue, channel);
 
-	return (
-		entries.find((entry) => entry.isOnStream)?.matchId ??
-		StreamQueue.nextEntry(entries)?.matchId ??
-		null
-	);
+	return entries.find((entry) => entry.isOnStream)?.matchId ?? null;
 }
 
 /** Twitch logins are readable URL keys as is and unique among the cast accounts. */
