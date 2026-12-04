@@ -181,6 +181,7 @@ export function MessageLog({
 								className={clsx(styles.messageRow, {
 									[styles.messageRowFirst]: index === 0,
 									[styles.messageRowContinuation]: continuation,
+									[styles.messageRowFirstUnread]: isFirstUnread,
 								})}
 								data-testid="chat-message-row"
 								style={{ transform: `translateY(${start}px)` }}

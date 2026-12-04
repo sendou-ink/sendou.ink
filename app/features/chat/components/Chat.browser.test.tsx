@@ -965,6 +965,47 @@ describe("Chat", () => {
 		);
 	});
 
+	test.each([
+		{ why: "after another author", authorUserId: 2 },
+		{ why: "inside a batch", authorUserId: ALICE.id },
+	])(
+		"the unread divider sits centered between the messages $why",
+		async ({ authorUserId }) => {
+			const bob: ChatMessageAuthor = { ...ALICE, id: 2, username: "Bob" };
+			const screen = await renderChat(
+				[
+					createMessage({ id: 1, publicId: "p1", contents: "read" }),
+					createMessage({
+						id: 2,
+						publicId: "p2",
+						authorUserId,
+						author: authorUserId === bob.id ? bob : ALICE,
+						contents: "unread",
+					}),
+				],
+				{ firstUnreadMessageId: 2 },
+			);
+
+			const divider = screen.getByTestId("chat-unread-divider");
+			await expect.element(divider).toBeInTheDocument();
+
+			await vi.waitFor(() => {
+				const dividerElement = divider.element() as HTMLElement;
+				const row = dividerElement.parentElement as HTMLElement;
+				const previousRow = row.previousElementSibling as HTMLElement;
+				const message = dividerElement.nextElementSibling as HTMLElement;
+				const dividerRect = dividerElement.getBoundingClientRect();
+
+				const spaceAbove =
+					dividerRect.top - previousRow.getBoundingClientRect().bottom;
+				const spaceBelow =
+					message.getBoundingClientRect().top - dividerRect.bottom;
+				expect(spaceAbove).toBeGreaterThan(0);
+				expect(spaceAbove).toBeCloseTo(spaceBelow, 0);
+			});
+		},
+	);
+
 	test("the unread divider leaves the batch it lands in whole", async () => {
 		const screen = await renderChat(
 			[
