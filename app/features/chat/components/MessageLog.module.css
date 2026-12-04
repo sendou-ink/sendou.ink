@@ -48,9 +48,14 @@
 	--message-row-gap: 0px;
 }
 
+.messageRowFirstUnread {
+	padding-block-start: 0;
+}
+
 .unreadDivider {
 	display: flex;
 	align-items: center;
+	margin-block: max(var(--message-row-gap), var(--s-1));
 	padding-inline: var(--s-2);
 	pointer-events: none;
 }
