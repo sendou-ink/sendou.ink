@@ -10,7 +10,8 @@ type LegacyCastedMatchesInfo = {
 
 /**
  * Each cast channel gets an ordered stream queue. The casted match of a channel becomes its on-stream entry and the
- * matches locked for it held entries, `castedMatchesInfo` keeping only the cast history.
+ * matches locked for it held entries, `castedMatchesInfo` keeping only the cast history. A LAN station can be linked to
+ * a cast channel, its queue then being the channel's stream queue.
  */
 export async function up(db: Kysely<any>): Promise<void> {
 	await db.transaction().execute(async (trx) => {
@@ -73,6 +74,11 @@ export async function up(db: Kysely<any>): Promise<void> {
 			on "TournamentStreamQueueEntry" ("tournamentId", "platform", "account")
 			where "isOnStream" = 1
 		`.execute(trx);
+
+		await trx.schema
+			.alterTable("TournamentStation")
+			.addColumn("castAccount", "text")
+			.execute();
 
 		const tournaments = await trx
 			.selectFrom("Tournament")

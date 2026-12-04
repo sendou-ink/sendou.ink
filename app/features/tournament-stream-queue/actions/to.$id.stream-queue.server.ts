@@ -10,6 +10,9 @@ import {
 } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
+import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
+import { notifyStationsChanged } from "~/features/tournament-stations/core/notifyStationsChanged.server";
+import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { assertUnreachable } from "~/utils/types";
@@ -50,6 +53,26 @@ export const action = defineAction(
 				"Unknown cast channel",
 			);
 			return { platform: channel.platform, account: channel.account };
+		};
+
+		/** A stream station plays its channel's on-stream match: it stays on the station, and on stream, until it ends. */
+		const requireStreamStationFree = async (channel: StreamAccount) => {
+			if (!tournament.isLan) return;
+
+			const hasStreamStation = (
+				await TournamentStationRepository.findAllByTournamentId(tournamentId)
+			).some(
+				(station) =>
+					station.castAccount &&
+					LiveStream.isSameAccount(station.castAccount, channel),
+			);
+			errorToastIfFalsy(
+				!hasStreamStation ||
+					!StreamQueue.isOnStreamMatchUnfinished(
+						StreamQueue.ofChannel(tournament.ctx.streamQueue, channel),
+					),
+				"The match on stream is still being played on the stream station",
+			);
 		};
 
 		/** Entries whose hold may have changed: their teams' match pages and header statuses update. */
@@ -160,6 +183,7 @@ export const action = defineAction(
 				const next = StreamQueue.nextEntry(channelEntries);
 
 				errorToastIfFalsy(next, "Nothing queued to put on stream");
+				await requireStreamStationFree(channel);
 
 				await TournamentStreamQueueRepository.putOnStreamById(next.id);
 				changedEntries = [next];
@@ -171,6 +195,7 @@ export const action = defineAction(
 					entry.matchId !== null && entry.status !== "FLAGGED",
 					"The match can't be put on stream",
 				);
+				await requireStreamStationFree(entry);
 
 				await TournamentStreamQueueRepository.putOnStreamById(entry.id);
 				changedEntries = [entry];
@@ -188,6 +213,17 @@ export const action = defineAction(
 		}
 
 		clearTournamentDataCache(tournamentId);
+		if (tournament.isLan) {
+			// a stream station's queue is its channel's
+			notifyStationsChanged({
+				tournament,
+				matchIds: [
+					...tournament.ctx.streamQueue.map((entry) => entry.matchId),
+					body._action === "ADD_TO_QUEUE" ? body.matchId : null,
+				].filter((matchId) => matchId !== null),
+			});
+			await autoAssignStations(tournament);
+		}
 		// the broadcasts feature the queues' matches, at once rather than after the throttled tournament event
 		BroadcastHub.refreshTournament(tournamentId);
 

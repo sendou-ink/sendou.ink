@@ -105,6 +105,45 @@ describe("autoAssignStations", () => {
 		]);
 	});
 
+	test("leaves the stream station and the matches of its stream queue alone", async () => {
+		const {
+			tournamentId,
+			stationIds: [streamStationId, stationId],
+			semifinalIds: [first, second],
+		} = await createTournament({
+			stationNames: ["Main stage", "Station 1"],
+			streamAccount: "lan_cast",
+		});
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: second,
+			twitchAccount: "lan_cast",
+		});
+
+		expect(await assignAndRead(tournamentId)).toEqual([
+			{ matchId: first, stationId, isAutoAssigned: 1 },
+			{ matchId: second, stationId: streamStationId, isAutoAssigned: 0 },
+		]);
+	});
+
+	test("places the matches of a cast account's stream queue when no station is linked to it", async () => {
+		const {
+			tournamentId,
+			stationIds: [firstStationId, secondStationId],
+			semifinalIds: [first, second],
+		} = await createTournament();
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+
+		expect(await assignAndRead(tournamentId)).toEqual([
+			{ matchId: first, stationId: firstStationId, isAutoAssigned: 1 },
+			{ matchId: second, stationId: secondStationId, isAutoAssigned: 1 },
+		]);
+	});
+
 	test("does nothing in a tournament without stations", async () => {
 		const { tournamentId } = await createTournament({ stationNames: [] });
 

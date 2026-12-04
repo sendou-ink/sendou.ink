@@ -26,6 +26,7 @@ import {
 	ArrowRightLeft,
 	GripVertical,
 	MonitorPlay,
+	Tv,
 	WandSparkles,
 } from "lucide-react";
 import * as React from "react";
@@ -354,10 +355,23 @@ function Lane({
 		>
 			<header className={styles.laneHeader}>
 				<h2 className={styles.laneName}>
+					{station?.streamChannelName ? (
+						<Tv
+							className={styles.streamIcon}
+							aria-label={t("tournament:stations.board.stream")}
+						/>
+					) : null}
 					{station ? station.name : t("tournament:stations.board.waiting")}
 				</h2>
 				{station?.locationNote ? (
 					<div className={styles.laneNote}>{station.locationNote}</div>
+				) : null}
+				{station?.streamChannelName ? (
+					<div className={styles.laneNote}>
+						{t("tournament:stations.board.streamQueueOf", {
+							channel: station.streamChannelName,
+						})}
+					</div>
 				) : null}
 				{!station ? (
 					<div className={styles.laneNote}>
@@ -517,6 +531,16 @@ function MatchCardContent({
 								? t("tournament:stations.board.now")
 								: t("tournament:stations.board.next")}
 						</span>
+					) : null}
+					{match.isOnStream ? (
+						<Tv
+							className={styles.onStreamIcon}
+							role="img"
+							aria-label={t("tournament:streamQueue.onStream")}
+							data-testid="board-match-on-stream"
+						>
+							<title>{t("tournament:streamQueue.onStream")}</title>
+						</Tv>
 					) : null}
 					{match.isAutoAssigned ? <AutoAssignedPopover /> : null}
 					<Link

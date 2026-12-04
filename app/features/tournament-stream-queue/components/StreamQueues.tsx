@@ -162,6 +162,13 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 					</ActionButton>
 				)}
 			</header>
+			{channel.stationName ? (
+				<p className={styles.note} data-testid="stream-station-note">
+					{t("tournament:streamQueue.playedOn", {
+						station: channel.stationName,
+					})}
+				</p>
+			) : null}
 			<ol className={styles.list}>
 				<li className={styles.onStreamRow}>
 					<div className={styles.onStreamLabel}>
@@ -190,6 +197,7 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 							entry={entry}
 							isFirst={idx === 0}
 							isLast={idx === channel.queue.length - 1}
+							isStationBusy={channel.nextBlockedReason === "STATION_BUSY"}
 						/>
 					</li>
 				))}
@@ -241,10 +249,13 @@ function QueuedEntryActions({
 	entry,
 	isFirst,
 	isLast,
+	isStationBusy,
 }: {
 	entry: StreamQueueBoardEntry;
 	isFirst: boolean;
 	isLast: boolean;
+	/** The channel's stream station is still playing the on-stream match, nothing else can go on stream. */
+	isStationBusy: boolean;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
@@ -294,7 +305,9 @@ function QueuedEntryActions({
 					/>
 				}
 			>
-				{typeof entry.match?.id === "number" && entry.status !== "FLAGGED" ? (
+				{typeof entry.match?.id === "number" &&
+				entry.status !== "FLAGGED" &&
+				!isStationBusy ? (
 					<SendouMenuItem
 						icon={<CirclePlay />}
 						onAction={() => submit("PUT_ON_STREAM", { entryId: entry.id })}

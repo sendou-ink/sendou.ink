@@ -4,8 +4,14 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
+import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
+import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
 import * as TournamentStreamQueueRepository from "./TournamentStreamQueueRepository.server";
-import { CAST_ACCOUNT, createStartedTournament } from "./tests/fixtures";
+import {
+	CAST_ACCOUNT,
+	createStartedTournament,
+	OTHER_CAST_ACCOUNT,
+} from "./tests/fixtures";
 
 const users = UserFactory.pool();
 
@@ -176,5 +182,45 @@ describe("TournamentRepository.updateCastAccounts", () => {
 		expect(
 			(await TournamentRepository.findById(tournamentId))?.streamQueue,
 		).toEqual([]);
+	});
+
+	test("unlinks the stations of the channels removed, keeping the others", async () => {
+		const {
+			tournamentId,
+			stationIds: [removedStationId, keptStationId],
+		} = await createStartedLanTournament({
+			authorId: users.id(1),
+			teamRosters: R.chunk(users.ids(17).slice(1), 4),
+			stationNames: ["Main stage", "Side stage"],
+			autoAssign: false,
+			streamAccount: CAST_ACCOUNT,
+		});
+		const kept = await TournamentFactory.addCastAccount({
+			tournamentId,
+			twitchAccount: OTHER_CAST_ACCOUNT,
+		});
+		const stations =
+			await TournamentStationRepository.findAllByTournamentId(tournamentId);
+		await TournamentStationRepository.setStations({
+			tournamentId,
+			autoAssign: false,
+			stations: stations.map((station) =>
+				station.id === keptStationId
+					? { ...station, castAccount: kept }
+					: station,
+			),
+		});
+
+		await TournamentRepository.updateCastAccounts({
+			tournamentId,
+			castAccounts: [{ ...kept, name: OTHER_CAST_ACCOUNT }],
+		});
+
+		expect(
+			await TournamentStationRepository.findAllByTournamentId(tournamentId),
+		).toMatchObject([
+			{ id: removedStationId, castAccount: null },
+			{ id: keptStationId, castAccount: kept },
+		]);
 	});
 });

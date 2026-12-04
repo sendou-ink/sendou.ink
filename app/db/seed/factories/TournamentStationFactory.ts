@@ -14,7 +14,7 @@ type InsertArgs = Omit<Station, "id"> & {
 
 /** Adds one station after the tournament's existing ones, as the admin stations page saves them. */
 export const { create, createMany } = defineFactory({
-	defaults: () => ({ locationNote: null }),
+	defaults: () => ({ locationNote: null, castAccount: null }),
 	insert: async ({ tournamentId, autoAssign, ...station }: InsertArgs) => {
 		const existing =
 			await TournamentStationRepository.findAllByTournamentId(tournamentId);

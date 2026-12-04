@@ -1454,7 +1454,7 @@ export function updateCastAccounts({
 			.set({ castAccounts: JSON.stringify(castAccounts) })
 			.where("id", "=", tournamentId)
 			.execute();
-		await TournamentStreamQueueRepository.deleteAllOfOtherChannels(
+		await TournamentStreamQueueRepository.removeOtherChannels(
 			{ tournamentId, channels: castAccounts },
 			trx,
 		);

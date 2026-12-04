@@ -174,6 +174,22 @@ export function nextEntry<T extends StreamQueueEntryWithStatus>(
 	);
 }
 
+/**
+ * Whether the channel's on-stream match is still to be played to its end, so a stream station playing the channel's
+ * queue is busy with it: another match going on stream would take it off the station.
+ */
+export function isOnStreamMatchUnfinished(
+	channelEntries: StreamQueueEntryWithStatus[],
+) {
+	const onStream = channelEntries.find((entry) => entry.isOnStream);
+
+	return (
+		onStream !== undefined &&
+		onStream.status !== "FINISHED" &&
+		onStream.status !== "FLAGGED"
+	);
+}
+
 /** Whether the entry is shown publicly as a match to be cast. */
 export function isPublic(entry: StreamQueueEntryWithStatus) {
 	return entry.matchId !== null && entry.status !== "FLAGGED";

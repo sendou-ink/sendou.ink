@@ -7,6 +7,9 @@ import {
 	clearTournamentDataCache,
 	tournamentFromDB,
 } from "~/features/tournament-bracket/core/Tournament.server";
+import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
+import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
+import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import {
 	CAST_ACCOUNT,
@@ -374,5 +377,105 @@ describe("Stream queue actions on an entry", () => {
 
 		assertResponseErrored(response, "Not in the stream queue");
 		expect(await queueOf(first.tournamentId)).toHaveLength(1);
+	});
+});
+
+describe("Stream queue actions with a LAN stream station", () => {
+	beforeEach(async () => {
+		await users.create(18);
+	});
+
+	const placementsOf = (tournamentId: number) =>
+		TournamentStationRepository.findMatchPlacementsByTournamentId(tournamentId);
+
+	/** "Main stage" is the stream station of the cast channel, "Station 2" a regular one, auto-assigning. */
+	const createStreamTournament = async () => {
+		const tournament = await createStartedLanTournament({
+			authorId: organizerId(),
+			teamRosters: R.chunk(users.ids(17).slice(1), 4),
+			stationNames: ["Main stage", "Station 2"],
+			streamAccount: CAST_ACCOUNT,
+		});
+
+		return { ...tournament, params: { id: String(tournament.tournamentId) } };
+	};
+
+	test("queueing a match on the channel moves it to the stream station, freeing its station for auto-assignment", async () => {
+		const {
+			tournamentId,
+			params,
+			stationIds: [streamStationId, stationId],
+			semifinalIds: [first, second],
+		} = await createStreamTournament();
+		await autoAssignStations(await tournamentFromDB(tournamentId));
+		expect(await placementsOf(tournamentId)).toEqual([
+			{ matchId: first, stationId, isAutoAssigned: 1 },
+		]);
+
+		await add(params, first);
+
+		expect(await placementsOf(tournamentId)).toEqual([
+			{ matchId: second, stationId, isAutoAssigned: 1 },
+			{ matchId: first, stationId: streamStationId, isAutoAssigned: 0 },
+		]);
+	});
+
+	test("Next match waits for the stream station to finish the on-stream match", async () => {
+		const {
+			tournamentId,
+			params,
+			semifinalIds: [first, second],
+		} = await createStreamTournament();
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await add(params, second);
+
+		const res = await streamQueueAction(
+			{ _action: "NEXT_MATCH", channel },
+			{ user: organizerId(), params },
+		);
+
+		assertResponseErrored(res, "still being played on the stream station");
+		expect(await placementsOf(tournamentId)).toContainEqual({
+			matchId: first,
+			stationId: expect.any(Number),
+			isAutoAssigned: 0,
+		});
+		expect(
+			(await queueOf(tournamentId)).find((entry) => entry.isOnStream)?.matchId,
+		).toBe(first);
+
+		await TournamentFactory.playMatches(tournamentId, { matchIds: [first] });
+		clearTournamentDataCache(tournamentId);
+		await streamQueueAction(
+			{ _action: "NEXT_MATCH", channel },
+			{ user: organizerId(), params },
+		);
+
+		expect(
+			(await queueOf(tournamentId)).find((entry) => entry.isOnStream)?.matchId,
+		).toBe(second);
+	});
+
+	test("a match removed from the channel's queue leaves the stream station", async () => {
+		const {
+			tournamentId,
+			params,
+			semifinalIds: [first],
+		} = await createStreamTournament();
+		await add(params, first);
+		const [entry] = await queueOf(tournamentId);
+
+		await streamQueueAction(
+			{ _action: "REMOVE_FROM_QUEUE", entryId: entry.id },
+			{ user: organizerId(), params },
+		);
+
+		expect(
+			(await placementsOf(tournamentId)).map((placement) => placement.matchId),
+		).not.toContain(first);
 	});
 });

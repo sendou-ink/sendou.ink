@@ -1,14 +1,24 @@
 import type { Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
+import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
+import * as TournamentAuditLogRepository from "~/features/tournament/TournamentAuditLogRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { toDBBoolean } from "~/utils/sql";
 import * as StreamQueue from "./core/StreamQueue";
 
+/** A match to put in a channel's queue, with the pair it is queued as when its teams are known. */
+export interface QueuedMatch {
+	channel: StreamAccount;
+	matchId: number;
+	pair: StreamQueue.StreamQueuePair | null;
+}
+
 /**
  * Appends a match to the end of the channel's queue: an existing one by `matchId`, one not created yet by its `pair`
- * only. The pair of an existing match is stored too when its teams are known. Returns the new entry's id.
+ * only. The pair of an existing match is stored too when its teams are known. A match queued on the channel's stream
+ * station leaves the station it was on. Returns the new entry's id.
  */
 export function insert({
 	tournamentId,
@@ -50,9 +60,262 @@ export function insert({
 			})
 			.returning("id")
 			.executeTakeFirstOrThrow();
+		await unplaceStreamStationMatches(trx, tournamentId);
 
 		return id;
 	});
+}
+
+/**
+ * Puts the match in the queue of the channel's stream station before the entry `beforeEntryId` (last with `null`), as
+ * dragging it into the station's column of the stations board does. Moves its entry when it is in a queue already,
+ * takes it off the station it was on and writes the change of station to the audit log with `audit`.
+ */
+export function placeOnStreamStation({
+	tournamentId,
+	queued: { channel, matchId, pair },
+	beforeEntryId,
+	audit,
+}: {
+	tournamentId: number;
+	queued: QueuedMatch;
+	beforeEntryId: number | null;
+	audit: {
+		matchName: string;
+		fromStationName: string | null;
+		toStationName: string;
+	} | null;
+}) {
+	return db.transaction().execute(async (trx) => {
+		const existing = await trx
+			.selectFrom("TournamentStreamQueueEntry")
+			.select([
+				"TournamentStreamQueueEntry.id",
+				"TournamentStreamQueueEntry.platform",
+				"TournamentStreamQueueEntry.account",
+			])
+			.where("TournamentStreamQueueEntry.matchId", "=", matchId)
+			.executeTakeFirst();
+		const isSameChannel =
+			existing !== undefined && LiveStream.isSameAccount(existing, channel);
+		if (existing && !isSameChannel) {
+			await deleteInTransaction(trx, [existing.id]);
+		}
+
+		const queuedIds = (
+			await trx
+				.selectFrom("TournamentStreamQueueEntry")
+				.select("TournamentStreamQueueEntry.id")
+				.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
+				.where("TournamentStreamQueueEntry.platform", "=", channel.platform)
+				.where("TournamentStreamQueueEntry.account", "=", channel.account)
+				.where("TournamentStreamQueueEntry.isOnStream", "=", 0)
+				.orderBy("TournamentStreamQueueEntry.position", "asc")
+				.orderBy("TournamentStreamQueueEntry.id", "asc")
+				.execute()
+		)
+			.map((row) => row.id)
+			.filter((id) => !isSameChannel || id !== existing.id);
+
+		const entryId =
+			existing && isSameChannel
+				? existing.id
+				: (
+						await trx
+							.insertInto("TournamentStreamQueueEntry")
+							.values({
+								tournamentId,
+								platform: channel.platform,
+								account: channel.account,
+								position: 0,
+								matchId,
+								bracketIdx: pair?.bracketIdx ?? null,
+								roundNumber: pair?.roundNumber ?? null,
+								teamOneId: pair?.teamOneId ?? null,
+								teamTwoId: pair?.teamTwoId ?? null,
+							})
+							.returning("id")
+							.executeTakeFirstOrThrow()
+					).id;
+
+		const beforeIdx =
+			beforeEntryId === null ? -1 : queuedIds.indexOf(beforeEntryId);
+		const ordered = queuedIds.toSpliced(
+			beforeIdx === -1 ? queuedIds.length : beforeIdx,
+			0,
+			entryId,
+		);
+		await renumber(trx, ordered);
+		await unplaceStreamStationMatches(trx, tournamentId);
+
+		if (audit && audit.fromStationName !== audit.toStationName) {
+			await TournamentAuditLogRepository.insertTournamentEvent(
+				{
+					tournamentId,
+					type: "MATCH_STATION_CHANGED",
+					metadata: audit,
+				},
+				trx,
+			);
+		}
+	});
+}
+
+/**
+ * Puts the matches in front of their channels' queues (behind the on-stream match), in the given order, skipping
+ * matches in a queue already.
+ */
+export async function prependToQueues(
+	trx: Transaction<DB>,
+	tournamentId: number,
+	queuedMatches: QueuedMatch[],
+) {
+	const queuedMatchIds = new Set(
+		(
+			await trx
+				.selectFrom("TournamentStreamQueueEntry")
+				.select("TournamentStreamQueueEntry.matchId")
+				.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
+				.execute()
+		).map((row) => row.matchId),
+	);
+	const toQueue = queuedMatches.filter(
+		(queued) => !queuedMatchIds.has(queued.matchId),
+	);
+	if (toQueue.length === 0) return;
+
+	const entries = await trx
+		.selectFrom("TournamentStreamQueueEntry")
+		.select([
+			"TournamentStreamQueueEntry.platform",
+			"TournamentStreamQueueEntry.account",
+			"TournamentStreamQueueEntry.position",
+		])
+		.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
+		.where("TournamentStreamQueueEntry.isOnStream", "=", 0)
+		.execute();
+
+	for (const [idx, { channel, matchId, pair }] of toQueue.entries()) {
+		const ofChannel = (candidate: StreamAccount) =>
+			LiveStream.isSameAccount(candidate, channel);
+		const firstPosition = Math.min(
+			0,
+			...entries
+				.filter((entry) => ofChannel(entry))
+				.map((entry) => entry.position),
+		);
+		const countBefore = toQueue.filter((other) =>
+			ofChannel(other.channel),
+		).length;
+		const countUntil = toQueue
+			.slice(0, idx)
+			.filter((other) => ofChannel(other.channel)).length;
+
+		await trx
+			.insertInto("TournamentStreamQueueEntry")
+			.values({
+				tournamentId,
+				platform: channel.platform,
+				account: channel.account,
+				position: firstPosition - countBefore + countUntil,
+				matchId,
+				bracketIdx: pair?.bracketIdx ?? null,
+				roundNumber: pair?.roundNumber ?? null,
+				teamOneId: pair?.teamOneId ?? null,
+				teamTwoId: pair?.teamTwoId ?? null,
+			})
+			.execute();
+	}
+}
+
+/**
+ * Keeps the stream stations' queues in one place, their channels' stream queues: takes the matches queued on those
+ * channels off the station queues they were on, and empties the station queues of the stream stations.
+ */
+export async function unplaceStreamStationMatches(
+	trx: Transaction<DB>,
+	tournamentId: number,
+) {
+	const streamStations = await findStreamStations(trx, tournamentId);
+	if (streamStations.length === 0) return;
+
+	await trx
+		.deleteFrom("TournamentMatchStation")
+		.where(
+			"TournamentMatchStation.stationId",
+			"in",
+			streamStations.map((station) => station.id),
+		)
+		.execute();
+
+	const matchIds = (
+		await trx
+			.selectFrom("TournamentStreamQueueEntry")
+			.select([
+				"TournamentStreamQueueEntry.matchId",
+				"TournamentStreamQueueEntry.platform",
+				"TournamentStreamQueueEntry.account",
+			])
+			.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
+			.where("TournamentStreamQueueEntry.matchId", "is not", null)
+			.$narrowType<{ matchId: number }>()
+			.execute()
+	)
+		.filter((entry) =>
+			streamStations.some((station) =>
+				LiveStream.isSameAccount(station.castAccount, entry),
+			),
+		)
+		.map((entry) => entry.matchId);
+	if (matchIds.length === 0) return;
+
+	await trx
+		.deleteFrom("TournamentMatchStation")
+		.where("TournamentMatchStation.matchId", "in", matchIds)
+		.execute();
+}
+
+/** Whether the match is queued on a stream station: in the stream queue of a channel a station is linked to. */
+export async function isOnStreamStation(trx: Transaction<DB>, matchId: number) {
+	const entry = await trx
+		.selectFrom("TournamentStreamQueueEntry")
+		.select([
+			"TournamentStreamQueueEntry.tournamentId",
+			"TournamentStreamQueueEntry.platform",
+			"TournamentStreamQueueEntry.account",
+		])
+		.where("TournamentStreamQueueEntry.matchId", "=", matchId)
+		.executeTakeFirst();
+	if (!entry) return false;
+
+	return (await findStreamStations(trx, entry.tournamentId)).some((station) =>
+		LiveStream.isSameAccount(station.castAccount, entry),
+	);
+}
+
+async function findStreamStations(trx: Transaction<DB>, tournamentId: number) {
+	return (
+		await trx
+			.selectFrom("TournamentStation")
+			.select(["TournamentStation.id", "TournamentStation.castAccount"])
+			.where("TournamentStation.tournamentId", "=", tournamentId)
+			.where("TournamentStation.castAccount", "is not", null)
+			.execute()
+	).flatMap((station) =>
+		station.castAccount
+			? [{ id: station.id, castAccount: station.castAccount }]
+			: [],
+	);
+}
+
+async function renumber(trx: Transaction<DB>, orderedIds: number[]) {
+	for (const [position, id] of orderedIds.entries()) {
+		await trx
+			.updateTable("TournamentStreamQueueEntry")
+			.set({ position: position + 1 })
+			.where("TournamentStreamQueueEntry.id", "=", id)
+			.execute();
+	}
 }
 
 /**
@@ -139,26 +402,35 @@ export async function resolvePairs(
 
 /** Removes the entry from its queue, releasing its match if it was held. */
 export function deleteById(id: number) {
-	return db.transaction().execute(async (trx) => {
-		await releaseHeld(trx, [id]);
-		await trx
-			.deleteFrom("TournamentStreamQueueEntry")
-			.where("TournamentStreamQueueEntry.id", "=", id)
-			.execute();
-	});
+	return db.transaction().execute((trx) => deleteInTransaction(trx, [id]));
 }
 
-/** Removes the entries of every channel of the tournament but the given ones, releasing their held matches. */
-export async function deleteAllOfOtherChannels(
+/** Removes the entries from their queues, releasing their matches if held. */
+export async function deleteInTransaction(
+	trx: Transaction<DB>,
+	entryIds: number[],
+) {
+	if (entryIds.length === 0) return;
+
+	await releaseHeld(trx, entryIds);
+	await trx
+		.deleteFrom("TournamentStreamQueueEntry")
+		.where("TournamentStreamQueueEntry.id", "in", entryIds)
+		.execute();
+}
+
+/**
+ * Removes the entries of every channel of the tournament but the given ones, releasing their held matches, and unlinks
+ * the stations linked to those channels.
+ */
+export async function removeOtherChannels(
 	{
 		tournamentId,
 		channels,
 	}: { tournamentId: number; channels: StreamAccount[] },
 	trx: Transaction<DB>,
 ) {
-	const keptKeys = new Set(
-		channels.map((channel) => `${channel.platform}:${channel.account}`),
-	);
+	const keptKeys = new Set(channels.map(LiveStream.key));
 	const entries = await trx
 		.selectFrom("TournamentStreamQueueEntry")
 		.select([
@@ -169,15 +441,19 @@ export async function deleteAllOfOtherChannels(
 		.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
 		.execute();
 	const removedIds = entries
-		.filter((entry) => !keptKeys.has(`${entry.platform}:${entry.account}`))
+		.filter((entry) => !keptKeys.has(LiveStream.key(entry)))
 		.map((entry) => entry.id);
-	if (removedIds.length === 0) return;
+	await deleteInTransaction(trx, removedIds);
 
-	await releaseHeld(trx, removedIds);
-	await trx
-		.deleteFrom("TournamentStreamQueueEntry")
-		.where("TournamentStreamQueueEntry.id", "in", removedIds)
-		.execute();
+	for (const station of await findStreamStations(trx, tournamentId)) {
+		if (keptKeys.has(LiveStream.key(station.castAccount))) continue;
+
+		await trx
+			.updateTable("TournamentStation")
+			.set({ castAccount: null })
+			.where("TournamentStation.id", "=", station.id)
+			.execute();
+	}
 }
 
 /** Swaps the entry with its neighbour in the queue's order, the on-stream entry staying where it is. */
@@ -226,13 +502,7 @@ export function moveById({
 			queuedIds[index],
 		];
 
-		for (const [position, queuedId] of queuedIds.entries()) {
-			await trx
-				.updateTable("TournamentStreamQueueEntry")
-				.set({ position: position + 1 })
-				.where("TournamentStreamQueueEntry.id", "=", queuedId)
-				.execute();
-		}
+		await renumber(trx, queuedIds);
 	});
 }
 

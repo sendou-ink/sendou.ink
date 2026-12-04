@@ -57,6 +57,16 @@ export class TournamentAdminStreamPage {
 		return this.page.getByTestId(`stream-queue-${twitchAccount}`);
 	}
 
+	/** The queue's entries, the on-stream one included. */
+	queueEntries(twitchAccount: string) {
+		return this.queue(twitchAccount).getByTestId("stream-queue-entry");
+	}
+
+	/** The note naming the LAN station that plays the channel's queue. */
+	stationNote(twitchAccount: string) {
+		return this.queue(twitchAccount).getByTestId("stream-station-note");
+	}
+
 	/** The channel's on-stream match, absent while nothing is on stream. */
 	onStreamEntry(twitchAccount: string) {
 		return this.queue(twitchAccount).getByTestId("on-stream-entry");

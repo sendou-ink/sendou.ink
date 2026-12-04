@@ -39,13 +39,15 @@ async function assignFreeStations(tournament: Tournament) {
 	if (!tournament.autoAssignsStations || tournament.ctx.isFinalized) return;
 
 	const tournamentId = tournament.ctx.id;
-	const stations =
-		await TournamentStationRepository.findAllByTournamentId(tournamentId);
-	if (stations.length === 0) return;
+	// a stream station plays its channel's stream queue only
+	const stationIds = (
+		await TournamentStationRepository.findAllByTournamentId(tournamentId)
+	).flatMap((station) => (station.castAccount ? [] : [station.id]));
+	if (stationIds.length === 0) return;
 
 	const assignments = StationAutoAssignment.assignments({
 		tournament,
-		stationIds: stations.map((station) => station.id),
+		stationIds,
 		placedMatches:
 			await TournamentStationRepository.findMatchPlacementsByTournamentId(
 				tournamentId,

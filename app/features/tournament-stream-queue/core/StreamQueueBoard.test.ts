@@ -4,6 +4,8 @@ import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { TournamentSettings } from "~/db/tables-json";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
+import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
 import {
 	CAST_ACCOUNT,
 	createStartedTournament,
@@ -41,6 +43,73 @@ const queue = (tournamentId: number, matchId: number, isHeld = false) =>
 describe("StreamQueueBoard.build", () => {
 	beforeEach(async () => {
 		await users.create(17);
+	});
+
+	test("names the LAN station playing a channel's queue", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+		} = await createStartedLanTournament({
+			authorId: users.id(1),
+			teamRosters: R.chunk(users.ids(17).slice(1), 4),
+			stationNames: ["Main stage", "Station 2"],
+			autoAssign: false,
+			streamAccount: CAST_ACCOUNT,
+		});
+		await queue(tournamentId, firstId);
+		const stations =
+			await TournamentStationRepository.findAllByTournamentId(tournamentId);
+
+		const board = StreamQueueBoard.build(await tournamentFromDB(tournamentId), {
+			stations: {
+				stations,
+				placements:
+					await TournamentStationRepository.findMatchPlacementsByTournamentId(
+						tournamentId,
+					),
+			},
+		});
+
+		expect(board.channels).toMatchObject([
+			{
+				account: CAST_ACCOUNT,
+				stationName: "Main stage",
+				queue: [{ match: { id: firstId }, streamEta: { onStream: {} } }],
+				nextBlockedReason: null,
+			},
+		]);
+	});
+
+	test("blocks Next match while the stream station is still playing the on-stream match", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId, secondId],
+		} = await createStartedLanTournament({
+			authorId: users.id(1),
+			teamRosters: R.chunk(users.ids(17).slice(1), 4),
+			stationNames: ["Main stage"],
+			autoAssign: false,
+			streamAccount: CAST_ACCOUNT,
+		});
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: firstId,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await queue(tournamentId, secondId);
+
+		const board = StreamQueueBoard.build(await tournamentFromDB(tournamentId), {
+			stations: {
+				stations:
+					await TournamentStationRepository.findAllByTournamentId(tournamentId),
+				placements: [],
+			},
+		});
+
+		expect(board.channels[0]).toMatchObject({
+			hasNext: true,
+			nextBlockedReason: "STATION_BUSY",
+		});
 	});
 
 	test("lists every unfinished match in play order, a match with a team still TBD included", async () => {

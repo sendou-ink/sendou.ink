@@ -19,7 +19,7 @@ export async function streamQueueBoardData(tournament: Tournament) {
 			now,
 			stations: stationsState
 				? {
-						stationIds: stationsState.stations.map((station) => station.id),
+						stations: stationsState.stations,
 						placements: stationsState.placements,
 					}
 				: null,
