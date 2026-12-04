@@ -1,6 +1,7 @@
 import { addMilliseconds } from "date-fns";
 import * as v from "valibot";
 import type { TeamPickSettings } from "~/db/tables-json";
+import { HELPDESK_POST } from "~/features/helpdesk/helpdesk-constants";
 import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
@@ -209,6 +210,15 @@ export const calendarNewBaseSchema = v.object({
 		label: "labels.requireInGameNames",
 		bottomText: "bottomTexts.requireInGameNames",
 	}),
+	helpdeskEnabled: toggle({
+		label: "labels.helpdeskEnabled",
+		bottomText: "bottomTexts.helpdeskEnabled",
+	}),
+	helpdeskReadBeforeAsking: textAreaOptional({
+		label: "labels.helpdeskReadBeforeAsking",
+		bottomText: "bottomTexts.helpdeskReadBeforeAsking",
+		maxLength: HELPDESK_POST.READ_BEFORE_ASKING_MAX_LENGTH,
+	}),
 	isInvitational: toggle({
 		label: "labels.invitational",
 		bottomText: "bottomTexts.invitational",
@@ -263,6 +273,8 @@ export const TOURNAMENT_FORM_STEPS: ReadonlyArray<
 			"isInvitational",
 			"enableSubs",
 			"autonomousSubs",
+			"helpdeskEnabled",
+			"helpdeskReadBeforeAsking",
 			"isRanked",
 			"isLeague",
 			"isTest",

@@ -19,6 +19,7 @@ const loadInbox = (userId: number, search = "") =>
 		HelpdeskInbox.load({
 			request: new Request(`http://localhost/admin${search}`),
 			user: { id: userId, roles: ["STAFF"] },
+			tournamentId: null,
 		}),
 	);
 

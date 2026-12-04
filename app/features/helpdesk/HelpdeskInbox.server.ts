@@ -10,19 +10,25 @@ import { isAdmin } from "~/modules/permissions/utils";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as HelpdeskPostDetail from "./HelpdeskPostDetail.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
-import { SITE_HELPDESK_INBOX_CHANNEL } from "./helpdesk-constants";
+import {
+	SITE_HELPDESK_INBOX_CHANNEL,
+	tournamentHelpdeskInboxChannel,
+} from "./helpdesk-constants";
 import { helpdeskInboxSearchParams } from "./helpdesk-search-params";
 
 /**
- * The site helpdesk's inbox for the handler, filtered by the request's search params (see
- * `helpdeskInboxSearchParams`). The selected post is the first listed one until another is picked.
+ * A helpdesk's inbox for the handler, the site's when `tournamentId` is `null`, filtered by the request's
+ * search params (see `helpdeskInboxSearchParams`). The selected post is the first listed one until another
+ * is picked.
  */
 export async function load({
 	request,
 	user,
+	tournamentId,
 }: {
 	request: Request;
 	user: { id: number; roles: Role[] };
+	tournamentId: number | null;
 }) {
 	const {
 		status,
@@ -31,7 +37,7 @@ export async function load({
 	} = helpdeskInboxSearchParams.parse(request);
 
 	const rows = await HelpdeskRepository.findAllForInbox({
-		tournamentId: null,
+		tournamentId,
 		status,
 		category,
 	});
@@ -39,7 +45,8 @@ export async function load({
 		status === "RESOLVED"
 			? rows
 			: HelpdeskPost.sortUnresolvedForViewer(rows, {
-					isAdmin: isAdmin(user),
+					// escalations and supporters' priority are the site helpdesk's
+					isAdmin: tournamentId === null && isAdmin(user),
 				});
 
 	const unreadCountByRoomId = new Map(
@@ -58,7 +65,7 @@ export async function load({
 		roomId === null ? 0 : (unreadCountByRoomId.get(roomId) ?? 0);
 
 	const counts = await HelpdeskRepository.countAllForInboxByStatus({
-		tournamentId: null,
+		tournamentId,
 		category,
 	});
 
@@ -66,6 +73,9 @@ export async function load({
 	const selected = shownPostId
 		? await HelpdeskPostDetail.load(shownPostId, user)
 		: null;
+	// a post of another helpdesk picked by its id isn't this inbox's to show
+	const selectedOfInbox =
+		selected?.detail.post.tournamentId === tournamentId ? selected : null;
 
 	return {
 		posts: posts.map(
@@ -82,22 +92,27 @@ export async function load({
 		openCount: category
 			? (
 					await HelpdeskRepository.countAllForInboxByStatus({
-						tournamentId: null,
+						tournamentId,
 						category: null,
 					})
 				).OPEN
 			: counts.OPEN,
-		selectedPost: selected?.detail ?? null,
+		selectedPost: selectedOfInbox?.detail ?? null,
 		chatRooms: await RouteChatRooms.resolve(
 			user,
-			selected?.chatRoomInputs ?? [],
+			selectedOfInbox?.chatRoomInputs ?? [],
 		),
 	};
 }
 
 /** Has the inbox of the post's helpdesk refetched for the handlers who have it open. */
 export function notifyChanged(post: { tournamentId: number | null }) {
-	if (post.tournamentId !== null) return;
+	ChatSystemMessage.send({ channel: inboxChannelOf(post.tournamentId) });
+}
 
-	ChatSystemMessage.send({ channel: SITE_HELPDESK_INBOX_CHANNEL });
+/** Channel of a helpdesk's inbox, the site's when `tournamentId` is `null`. */
+function inboxChannelOf(tournamentId: number | null) {
+	return tournamentId === null
+		? SITE_HELPDESK_INBOX_CHANNEL
+		: tournamentHelpdeskInboxChannel(tournamentId);
 }

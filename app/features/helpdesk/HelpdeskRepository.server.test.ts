@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as ChatMessageFactory from "~/db/seed/factories/ChatMessageFactory";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
+import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { ADMIN_ID, STAFF_IDS } from "~/features/admin/admin-constants";
 import { withUserId } from "~/utils/Test";
@@ -11,9 +12,11 @@ import * as HelpdeskRepository from "./HelpdeskRepository.server";
 const users = UserFactory.pool();
 const authorId = () => users.id(1);
 const otherUserId = () => users.id(2);
+const organizerId = () => users.id(3);
+const teammateId = () => users.id(4);
 
 beforeEach(async () => {
-	await users.create(2);
+	await users.create(4);
 });
 
 describe("HelpdeskRepository.countOpenByAuthorId", () => {
@@ -109,6 +112,47 @@ describe("HelpdeskRepository.findAllByAuthorId", () => {
 	});
 });
 
+describe("HelpdeskRepository.findAllByTournamentIdForRequester", () => {
+	test("lists the user's own and their team's posts of the tournament", async () => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: organizerId(),
+		});
+		const { id: otherTournamentId } = await TournamentFactory.create({
+			authorId: organizerId(),
+		});
+		const team = await TournamentTeamFactory.create({
+			tournamentId,
+			memberUserIds: [authorId(), teammateId()],
+		});
+		const own = await HelpdeskPostFactory.create({
+			authorId: authorId(),
+			tournamentId,
+		});
+		const teams = await HelpdeskPostFactory.create({
+			authorId: teammateId(),
+			tournamentId,
+			tournamentTeamId: team.id,
+		});
+		await HelpdeskPostFactory.create({ authorId: otherUserId(), tournamentId });
+		await HelpdeskPostFactory.create({
+			authorId: authorId(),
+			tournamentId: otherTournamentId,
+		});
+		await HelpdeskPostFactory.create({ authorId: authorId() });
+
+		const posts = await HelpdeskRepository.findAllByTournamentIdForRequester({
+			tournamentId,
+			userId: authorId(),
+			tournamentTeamId: team.id,
+		});
+
+		expect(posts.map((post) => post.id)).toEqual(
+			expect.arrayContaining([own.id, teams.id]),
+		);
+		expect(posts).toHaveLength(2);
+	});
+});
+
 describe("HelpdeskRepository.findById", () => {
 	test("lets the author and the site staff view a site post and only the author cancel it", async () => {
 		const { id } = await HelpdeskPostFactory.create({ authorId: authorId() });
@@ -116,10 +160,32 @@ describe("HelpdeskRepository.findById", () => {
 		const post = await HelpdeskRepository.findById(id);
 
 		expect(post?.permissions.VIEW).toEqual([
-			authorId(),
-			ADMIN_ID,
-			...STAFF_IDS,
+			...new Set([authorId(), ADMIN_ID, ...STAFF_IDS]),
 		]);
+		expect(post?.permissions.CANCEL).toEqual([authorId()]);
+	});
+
+	test("lets the requester's team view a tournament post and its organizers handle it", async () => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: organizerId(),
+		});
+		const team = await TournamentTeamFactory.create({
+			tournamentId,
+			memberUserIds: [authorId(), teammateId()],
+		});
+		const { id } = await HelpdeskPostFactory.create({
+			authorId: authorId(),
+			tournamentId,
+			tournamentTeamId: team.id,
+		});
+
+		const post = await HelpdeskRepository.findById(id);
+
+		expect(post?.permissions.VIEW).toEqual(
+			expect.arrayContaining([authorId(), teammateId(), organizerId()]),
+		);
+		expect(post?.permissions.VIEW).not.toContain(otherUserId());
+		expect(post?.permissions.HANDLE).toEqual([organizerId()]);
 		expect(post?.permissions.CANCEL).toEqual([authorId()]);
 	});
 

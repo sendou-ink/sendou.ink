@@ -5,6 +5,7 @@ import { friendCodeField } from "~/features/sendouq/q-schemas";
 import {
 	customField,
 	radioGroup,
+	selectDynamic,
 	stringConstant,
 	textArea,
 	textAreaOptional,
@@ -141,6 +142,59 @@ const otherSchema = v.object({
 	images,
 });
 
+const addPlayerSchema = v.object({
+	category: stringConstant("ADD_PLAYER"),
+	player: userSearch({
+		label: "labels.helpdeskPlayerToAdd",
+		bottomText: "bottomTexts.helpdeskPlayerToAdd",
+	}),
+	message: optionalMessage,
+	images,
+});
+
+const removePlayerSchema = v.object({
+	category: stringConstant("REMOVE_PLAYER"),
+	/** User id of a member of the requester's team. */
+	member: selectDynamic({ label: "labels.helpdeskPlayerToRemove" }),
+	message: optionalMessage,
+	images,
+});
+
+const changeCaptainSchema = v.object({
+	category: stringConstant("CHANGE_CAPTAIN"),
+	/** User id of a member of the requester's team. */
+	newCaptain: selectDynamic({ label: "labels.helpdeskNewCaptain" }),
+	message: optionalMessage,
+	images,
+});
+
+const scoreDisputeSchema = v.object({
+	category: stringConstant("SCORE_DISPUTE"),
+	/** Id of a match of the requester's team. */
+	match: selectDynamic({ label: "labels.helpdeskMatch" }),
+	message: textArea({
+		label: "labels.helpdeskMatchReportDispute",
+		bottomText: "bottomTexts.helpdeskMatchReportDispute",
+		maxLength: HELPDESK_POST.MESSAGE_MAX_LENGTH,
+	}),
+	images,
+});
+
+const checkInProblemSchema = v.object({
+	category: stringConstant("CHECK_IN_PROBLEM"),
+	message: optionalMessage,
+	images,
+});
+
+const rulesQuestionSchema = v.object({
+	category: stringConstant("RULES_QUESTION"),
+	message: textArea({
+		label: "labels.helpdeskQuestion",
+		maxLength: HELPDESK_POST.MESSAGE_MAX_LENGTH,
+	}),
+	images,
+});
+
 /** Each category's request form, by category. */
 export const HELPDESK_REQUEST_SCHEMAS = {
 	REQUEST_ROLE: requestRoleSchema,
@@ -149,6 +203,12 @@ export const HELPDESK_REQUEST_SCHEMAS = {
 	MERGE_ACCOUNTS: mergeAccountsSchema,
 	BUG_REPORT: bugReportSchema,
 	QUESTION: questionSchema,
+	ADD_PLAYER: addPlayerSchema,
+	REMOVE_PLAYER: removePlayerSchema,
+	CHANGE_CAPTAIN: changeCaptainSchema,
+	SCORE_DISPUTE: scoreDisputeSchema,
+	CHECK_IN_PROBLEM: checkInProblemSchema,
+	RULES_QUESTION: rulesQuestionSchema,
 	OTHER: otherSchema,
 } satisfies Record<
 	HelpdeskCategory,
@@ -167,7 +227,20 @@ export const newSitePostSchema = v.variant("category", [
 	otherSchema,
 ]);
 
-export type NewSitePost = v.InferOutput<typeof newSitePostSchema>;
+/** A request filed on a tournament's helpdesk: one of its categories' forms. */
+export const newTournamentPostSchema = v.variant("category", [
+	addPlayerSchema,
+	removePlayerSchema,
+	changeCaptainSchema,
+	scoreDisputeSchema,
+	checkInProblemSchema,
+	rulesQuestionSchema,
+	otherSchema,
+]);
+
+export type NewPost =
+	| v.InferOutput<typeof newSitePostSchema>
+	| v.InferOutput<typeof newTournamentPostSchema>;
 
 export const helpdeskPostActionSchema = v.union([
 	v.object({ _action: _action("CANCEL") }),

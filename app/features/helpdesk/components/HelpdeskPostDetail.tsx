@@ -1,7 +1,11 @@
+import clsx from "clsx";
 import {
 	ArrowDownToLine,
 	ArrowUpFromLine,
 	Check,
+	CircleAlert,
+	CircleCheck,
+	CircleX,
 	RotateCcw,
 	UserCheck,
 	UserMinus,
@@ -10,6 +14,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import type { SendouButtonProps } from "~/components/elements/Button";
@@ -17,7 +22,9 @@ import { LocaleTime } from "~/components/LocaleTime";
 import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
 import { useHasPermission } from "~/modules/permissions/hooks";
+import { tournamentMatchPage } from "~/utils/urls";
 import type { HelpdeskPostFact } from "../core/HelpdeskCategory";
+import type { OneClickCheck, TeamMatch } from "../core/TournamentHelpdesk";
 import type { HelpdeskPostDetailData } from "../HelpdeskPostDetail.server";
 import type {
 	HelpdeskHandlerAction,
@@ -42,6 +49,12 @@ const HANDLER_ACTION_BUTTONS: Record<
 	REOPEN: { icon: <RotateCcw />, variant: "outlined" },
 	ESCALATE: { icon: <ArrowUpFromLine />, variant: "minimal" },
 	DEESCALATE: { icon: <ArrowDownToLine />, variant: "minimal" },
+};
+
+const CHECK_ICONS: Record<OneClickCheck["status"], React.ReactElement> = {
+	OK: <CircleCheck size={16} aria-hidden />,
+	WARNING: <CircleAlert size={16} aria-hidden />,
+	BLOCKER: <CircleX size={16} aria-hidden />,
 };
 
 /** A helpdesk post with its conversation: what its requester sees, and for a handler also what they can do to it. */
@@ -80,6 +93,7 @@ export function HelpdeskPostDetail({
 					<HelpdeskPostStatusBadge
 						status={post.status}
 						outcome={post.outcome}
+						isTournament={post.tournamentId !== null}
 					/>
 				</header>
 				{canHandle ? (
@@ -97,8 +111,25 @@ export function HelpdeskPostDetail({
 							<UserLink user={post.author} />
 						</Fact>
 					) : null}
+					{detail.tournament?.team ? (
+						<Fact label={t("helpdesk:post.team")}>
+							{t("helpdesk:post.teamRoster", {
+								team: detail.tournament.team.name,
+								count: detail.tournament.team.memberCount,
+								max: detail.tournament.team.maxMembers,
+							})}
+						</Fact>
+					) : null}
+					{post.tournamentId !== null && detail.tournament?.currentMatch ? (
+						<Fact label={t("helpdesk:post.currentMatch")}>
+							<MatchLink
+								tournamentId={post.tournamentId}
+								match={detail.tournament.currentMatch}
+							/>
+						</Fact>
+					) : null}
 					{detail.facts.map((fact) => (
-						<PostFact key={fact.label} fact={fact} users={detail.users} />
+						<PostFact key={fact.label} fact={fact} detail={detail} />
 					))}
 					{post.message ? (
 						<Fact label={t("helpdesk:post.message")}>
@@ -162,6 +193,9 @@ function HandlerBar({ detail }: { detail: HelpdeskPostDetailData }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const user = useUser();
 	const { post } = detail;
+	const oneClickChecks = detail.oneClickAction
+		? (detail.tournament?.oneClickChecks ?? [])
+		: [];
 
 	return (
 		<div className={styles.handlerBar} data-testid="helpdesk-handler-bar">
@@ -184,7 +218,13 @@ function HandlerBar({ detail }: { detail: HelpdeskPostDetailData }) {
 				{detail.handlerActions.map((action) =>
 					action === "RESOLVE" && detail.oneClickAction ? (
 						<React.Fragment key={action}>
-							<OneClickButton postId={post.id} action={detail.oneClickAction} />
+							<OneClickButton
+								postId={post.id}
+								action={detail.oneClickAction}
+								isDisabled={oneClickChecks.some(
+									(check) => check.status === "BLOCKER",
+								)}
+							/>
 							<HandlerActionButton postId={post.id} action={action} isDecline />
 						</React.Fragment>
 					) : (
@@ -196,7 +236,31 @@ function HandlerBar({ detail }: { detail: HelpdeskPostDetailData }) {
 					),
 				)}
 			</div>
+			{oneClickChecks.length > 0 ? (
+				<OneClickChecks checks={oneClickChecks} />
+			) : null}
 		</div>
+	);
+}
+
+function OneClickChecks({ checks }: { checks: OneClickCheck[] }) {
+	const { t } = useTranslation(["helpdesk"]);
+
+	return (
+		<ul className={styles.checks} data-testid="helpdesk-one-click-checks">
+			{checks.map((check) => (
+				<li
+					key={check.key}
+					className={clsx(styles.check, {
+						[styles.checkWarning]: check.status === "WARNING",
+						[styles.checkBlocker]: check.status === "BLOCKER",
+					})}
+				>
+					{CHECK_ICONS[check.status]}
+					{t(`helpdesk:oneClick.check.${check.key}`, check.values ?? {})}
+				</li>
+			))}
+		</ul>
 	);
 }
 
@@ -236,9 +300,11 @@ function HandlerActionButton({
 function OneClickButton({
 	postId,
 	action,
+	isDisabled,
 }: {
 	postId: number;
 	action: HelpdeskOneClickAction;
+	isDisabled: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 
@@ -250,6 +316,7 @@ function OneClickButton({
 			size="small"
 			variant="outlined-success"
 			icon={<Zap />}
+			isDisabled={isDisabled}
 			testId="helpdesk-one-click-button"
 		>
 			{t(`helpdesk:oneClick.action.${action}`)}
@@ -259,10 +326,10 @@ function OneClickButton({
 
 function PostFact({
 	fact,
-	users,
+	detail,
 }: {
 	fact: HelpdeskPostFact;
-	users: HelpdeskPostDetailData["users"];
+	detail: HelpdeskPostDetailData;
 }) {
 	const { t } = useTranslation(["forms"]);
 
@@ -270,7 +337,9 @@ function PostFact({
 
 	switch (fact.type) {
 		case "USER": {
-			const user = users.find((candidate) => candidate.id === fact.userId);
+			const user = detail.users.find(
+				(candidate) => candidate.id === fact.userId,
+			);
 			return (
 				<Fact label={label}>
 					{user ? <UserLink user={user} /> : `#${fact.userId}`}
@@ -287,9 +356,45 @@ function PostFact({
 					</a>
 				</Fact>
 			);
+		case "MATCH": {
+			const match = detail.tournament?.matches.find(
+				(candidate) => candidate.matchId === fact.matchId,
+			);
+			const { tournamentId } = detail.post;
+			return (
+				<Fact label={label}>
+					{match && tournamentId !== null ? (
+						<MatchLink tournamentId={tournamentId} match={match} />
+					) : (
+						`#${fact.matchId}`
+					)}
+				</Fact>
+			);
+		}
 		case "TEXT":
 			return <Fact label={label}>{fact.value}</Fact>;
 	}
+}
+
+function MatchLink({
+	tournamentId,
+	match,
+}: {
+	tournamentId: number;
+	match: TeamMatch;
+}) {
+	const { t } = useTranslation(["helpdesk"]);
+
+	return (
+		<Link to={tournamentMatchPage({ tournamentId, matchId: match.matchId })}>
+			{match.roundName
+				? t("helpdesk:post.matchVs", {
+						round: match.roundName,
+						opponent: match.opponentName,
+					})
+				: t("helpdesk:post.matchVsNoRound", { opponent: match.opponentName })}
+		</Link>
+	);
 }
 
 function Fact({
