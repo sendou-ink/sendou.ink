@@ -57,11 +57,13 @@ const simulate = ({
 	type = "single_elimination",
 	stationIds = [],
 	placements = [],
+	streamQueues,
 }: {
 	data: BracketData;
 	type?: "single_elimination" | "double_elimination" | "round_robin";
 	stationIds?: number[];
 	placements?: Array<{ matchId: number; stationId: number | null }>;
+	streamQueues?: EtaSimulation.StreamQueueOfChannel[];
 }) =>
 	EtaSimulation.simulate({
 		tournament: testTournament({
@@ -83,6 +85,7 @@ const simulate = ({
 		stationIds,
 		placements,
 		now: NOW,
+		streamQueues,
 	});
 
 const withRoundMaps = (
@@ -121,6 +124,39 @@ describe("EtaSimulation.simulate", () => {
 		);
 		expect(matchStarts.get(final)).toEqual(
 			range(2 * (BEST_OF_3.best + SETUP), 2 * (BEST_OF_3.worst + SETUP)),
+		);
+	});
+
+	test("a stream station plays only its channel's stream queue", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+		const final = finalId(data);
+
+		const { matchStarts } = simulate({
+			data,
+			stationIds: [101, 102],
+			streamQueues: [
+				{
+					stationId: 101,
+					slots: [
+						{
+							entryId: 1,
+							matchId: final,
+							pairKey: null,
+							isHeld: false,
+							isOnStream: false,
+						},
+					],
+				},
+			],
+		});
+
+		expect(matchStarts.get(first)).toEqual(range(0));
+		expect(matchStarts.get(second)).toEqual(
+			range(BEST_OF_3.best + SETUP, BEST_OF_3.worst + SETUP),
+		);
+		expect(matchStarts.get(final)).toEqual(
+			range(2 * BEST_OF_3.best + 2 * SETUP, 2 * BEST_OF_3.worst + 2 * SETUP),
 		);
 	});
 
@@ -490,7 +526,7 @@ describe("EtaSimulation.simulate online", () => {
 			stationIds: [],
 			placements: [],
 			now: NOW,
-			streamQueues,
+			streamQueues: streamQueues?.map((slots) => ({ stationId: null, slots })),
 			pairs,
 		});
 

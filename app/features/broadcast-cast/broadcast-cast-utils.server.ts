@@ -18,6 +18,8 @@ import {
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
 import * as Series from "~/features/tournament-organization/core/Series";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
+import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
+import { notifyStationsChanged } from "~/features/tournament-stations/core/notifyStationsChanged.server";
 import { CAST_PRODUCER_RULES } from "./broadcast-cast-constants";
 import * as CastChannel from "./core/CastChannel";
 import * as TeamShowcase from "./core/TeamShowcase";
@@ -66,7 +68,10 @@ export async function castAccountsBodySchema({
 	});
 }
 
-/** Saves the tournament's cast accounts, opening the broadcast chat room of each of their channels. */
+/**
+ * Saves the tournament's cast accounts, opening the broadcast chat room of each of their channels. The queues of
+ * removed channels go, along with their stations' links.
+ */
 export async function updateCastAccounts({
 	tournament,
 	castAccounts,
@@ -81,6 +86,15 @@ export async function updateCastAccounts({
 
 	clearTournamentDataCache(tournament.ctx.id);
 	ChatSystemMessage.send({ channel: tournamentChannel(tournament.ctx.id) });
+	if (tournament.isLan) {
+		notifyStationsChanged({
+			tournament,
+			matchIds: tournament.ctx.streamQueue.flatMap((entry) =>
+				entry.matchId === null ? [] : [entry.matchId],
+			),
+		});
+		await autoAssignStations(tournament);
+	}
 
 	for (const channel of CastChannel.list(castAccounts)) {
 		await ensureChatRoom({

@@ -14,6 +14,7 @@ const station = (name: string, id: number | null = null) => ({
 	id,
 	name,
 	locationNote: null,
+	castAccount: null,
 });
 
 describe("TournamentStationRepository.setStations", () => {
@@ -30,7 +31,12 @@ describe("TournamentStationRepository.setStations", () => {
 			tournamentId: tournament.id,
 			autoAssign: true,
 			stations: [
-				{ id: null, name: "Main stage", locationNote: "On stage" },
+				{
+					id: null,
+					name: "Main stage",
+					locationNote: "On stage",
+					castAccount: null,
+				},
 				station("Station 1"),
 			],
 		});
@@ -344,6 +350,77 @@ describe("TournamentStationRepository.insertAutoAssignedMatches", () => {
 			{ matchId: first, stationId, isAutoAssigned: 0 },
 			{ matchId: second, stationId, isAutoAssigned: 1 },
 			{ matchId: finalId, stationId, isAutoAssigned: 0 },
+		]);
+	});
+});
+
+describe("TournamentStationRepository.findMatchPlacementsByTournamentId", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	test("a stream station's queue is its channel's stream queue, the on-stream match first", async () => {
+		const {
+			tournamentId,
+			stationIds: [streamStationId, stationId],
+			semifinalIds: [first, second],
+			finalId,
+		} = await createStartedLanTournament({
+			authorId: users.id(1),
+			teamRosters: R.chunk(users.ids().slice(1), 4),
+			stationNames: ["Main stage", "Station 1"],
+			autoAssign: false,
+			streamAccount: "lan_cast",
+		});
+		await TournamentMatchStationFactory.create({ matchId: first, stationId });
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: finalId,
+			twitchAccount: "lan_cast",
+		});
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: second,
+			twitchAccount: "lan_cast",
+		});
+
+		expect(
+			await TournamentStationRepository.findMatchPlacementsByTournamentId(
+				tournamentId,
+			),
+		).toEqual([
+			{ matchId: first, stationId, isAutoAssigned: 0 },
+			{ matchId: second, stationId: streamStationId, isAutoAssigned: 0 },
+			{ matchId: finalId, stationId: streamStationId, isAutoAssigned: 0 },
+		]);
+	});
+
+	test("queueing a match on a stream station's channel takes it off its station", async () => {
+		const {
+			tournamentId,
+			stationIds: [streamStationId, stationId],
+			semifinalIds: [first],
+		} = await createStartedLanTournament({
+			authorId: users.id(1),
+			teamRosters: R.chunk(users.ids().slice(1), 4),
+			stationNames: ["Main stage", "Station 1"],
+			autoAssign: false,
+			streamAccount: "lan_cast",
+		});
+		await TournamentMatchStationFactory.create({ matchId: first, stationId });
+
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+
+		expect(
+			await TournamentStationRepository.findMatchPlacementsByTournamentId(
+				tournamentId,
+			),
+		).toEqual([
+			{ matchId: first, stationId: streamStationId, isAutoAssigned: 0 },
 		]);
 	});
 });

@@ -3,9 +3,12 @@ import { useLoaderData } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { InfoPopover } from "~/components/InfoPopover";
+import * as LiveStream from "~/features/live-streams/core/LiveStream";
+import { STREAM_PLATFORM_NAMES } from "~/features/live-streams/live-streams-constants";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { stationsFormSchema } from "~/features/tournament-stations/tournament-stations-schemas";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import type { ArrayItemRenderContext, SelectOption } from "~/form/types";
 import type { loader } from "../loaders/to.$id.admin.stations.server";
 
 type LoadedStation = Awaited<ReturnType<typeof loader>>["stations"][number];
@@ -17,6 +20,13 @@ export default function TournamentAdminStationsPage() {
 	const { t } = useTranslation(["tournament"]);
 	const { stations } = useLoaderData<typeof loader>();
 	const tournament = useTournament();
+
+	const castAccountOptions: SelectOption[] = (
+		tournament.ctx.castAccounts ?? []
+	).map((account) => ({
+		value: LiveStream.key(account),
+		label: `${account.name} (${STREAM_PLATFORM_NAMES[account.platform]})`,
+	}));
 
 	return (
 		<div className="stack md">
@@ -36,11 +46,22 @@ export default function TournamentAdminStationsPage() {
 				defaultValues={{
 					loadedStationIds: stations.map((station) => station.id),
 					autoAssign: tournament.autoAssignsStations,
-					stations: stations.map((station) => ({
-						stationId: station.id,
-						name: station.name,
-						locationNote: station.locationNote,
-					})),
+					stations: stations.map((station) => {
+						const castAccountKey = station.castAccount
+							? LiveStream.key(station.castAccount)
+							: null;
+
+						return {
+							stationId: station.id,
+							name: station.name,
+							locationNote: station.locationNote,
+							castAccount: castAccountOptions.some(
+								(option) => option.value === castAccountKey,
+							)
+								? castAccountKey
+								: null,
+						};
+					}),
 				}}
 			>
 				{({ FormField }) => (
@@ -49,7 +70,20 @@ export default function TournamentAdminStationsPage() {
 							name="autoAssign"
 							labelPopover={<AutoAssignInfoPopover />}
 						/>
-						<FormField name="stations" />
+						<FormField name="stations">
+							{({ itemName }: ArrayItemRenderContext) => (
+								<div className="stack md">
+									<FormField name={`${itemName}.name`} />
+									<FormField name={`${itemName}.locationNote`} />
+									{castAccountOptions.length > 0 ? (
+										<FormField
+											name={`${itemName}.castAccount`}
+											options={castAccountOptions}
+										/>
+									) : null}
+								</div>
+							)}
+						</FormField>
 						<SubmitWithDeleteConfirm stations={stations} />
 					</>
 				)}
@@ -111,6 +145,7 @@ function AutoAssignInfoPopover() {
 					<li>{t("tournament:stations.autoAssign.idle")}</li>
 					<li>{t("tournament:stations.autoAssign.waiting")}</li>
 					<li>{t("tournament:stations.autoAssign.manual")}</li>
+					<li>{t("tournament:stations.autoAssign.stream")}</li>
 				</ul>
 			</div>
 		</InfoPopover>

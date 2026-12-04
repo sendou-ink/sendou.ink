@@ -13,6 +13,8 @@
  * well before the stream is (or the other way around) the entry says by how much.
  */
 import * as R from "remeda";
+import * as LiveStream from "~/features/live-streams/core/LiveStream";
+import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import type { Bracket } from "~/features/tournament-bracket/core/Bracket";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { MatchStatus } from "~/features/tournament-bracket/core/engine/status";
@@ -82,13 +84,15 @@ export interface StreamQueueBoardChannel {
 	platform: StreamQueue.StreamQueueEntry["platform"];
 	account: string;
 	name: string;
+	/** Name of the LAN station linked to the channel, playing its queue. */
+	stationName: string | null;
 	onStream: StreamQueueBoardEntry | null;
 	/** The entries after the on-stream one, in queue order. */
 	queue: StreamQueueBoardEntry[];
 	/** Whether Next match has an entry to put on stream. */
 	hasNext: boolean;
 	/** Why Next match has nothing to do, see {@link nextMatchBlockedReason}. */
-	nextBlockedReason: ReturnType<typeof nextMatchBlockedReason>;
+	nextBlockedReason: ReturnType<typeof nextMatchBlockedReason> | "STATION_BUSY";
 }
 
 /** An existing match (queued by its id) or one not created yet, queued by its pair. */
@@ -109,6 +113,13 @@ export interface StreamQueueUpcomingRound {
 	/** Matches of the round queued or on stream already (flagged ones left out). */
 	pickedMatchCount: number;
 	matches: StreamQueueUpcomingMatch[];
+}
+
+/** A LAN station, linked to a cast channel when it is the channel's stream station. */
+interface BoardStation {
+	id: number;
+	name: string;
+	castAccount: StreamAccount | null;
 }
 
 /** The round a match belongs to in the upcoming list. */
@@ -138,10 +149,11 @@ export function build(
 		/** Timestamp in milliseconds the estimates count from. */
 		now?: number;
 		/** A LAN's stations and the matches queued on them, see {@link EtaSimulation.simulate}. */
-		stations?: Pick<
-			Parameters<typeof EtaSimulation.simulate>[0],
-			"stationIds" | "placements"
-		> | null;
+		stations?: {
+			/** In their order. */
+			stations: BoardStation[];
+			placements: Parameters<typeof EtaSimulation.simulate>[0]["placements"];
+		} | null;
 	} = {},
 ): {
 	channels: StreamQueueBoardChannel[];
@@ -156,7 +168,7 @@ export function build(
 	const entries = tournament.ctx.streamQueue;
 	const etas = EtaSimulation.simulate({
 		tournament,
-		stationIds: stations?.stationIds ?? [],
+		stationIds: (stations?.stations ?? []).map((station) => station.id),
 		placements: stations?.placements ?? [],
 		now,
 		pairs: Array.from(pairs, ([key, { pair }]) => ({
@@ -165,38 +177,10 @@ export function build(
 			roundNumber: pair.roundNumber,
 			teamIds: [pair.teamOneId, pair.teamTwoId],
 		})),
-		streamQueues: (tournament.ctx.castAccounts ?? []).map((castAccount) =>
-			StreamQueue.ofChannel(entries, castAccount).flatMap(
-				(entry): EtaSimulation.StreamQueueSlot[] => {
-					if (entry.status === "FLAGGED") return [];
-					if (entry.matchId !== null) {
-						return [
-							{
-								entryId: entry.id,
-								matchId: entry.matchId,
-								pairKey: null,
-								isHeld: StreamQueue.holdsMatch(entry),
-								isOnStream: entry.isOnStream,
-							},
-						];
-					}
-
-					const pair = StreamQueue.pairOf(entry);
-					if (!pair || !pairs.has(StreamQueue.pairKey(pair))) return [];
-
-					// held once its match is created
-					return [
-						{
-							entryId: entry.id,
-							matchId: null,
-							pairKey: StreamQueue.pairKey(pair),
-							isHeld: true,
-							isOnStream: false,
-						},
-					];
-				},
-			),
-		),
+		streamQueues: simulatedStreamQueues(tournament, {
+			stations: stations?.stations ?? [],
+			pairKeys: new Set(pairs.keys()),
+		}),
 	});
 	const matches = matchesById(tournament, etas.matchStarts);
 	const queuedMatchIds = new Set(entries.map((entry) => entry.matchId));
@@ -254,13 +238,21 @@ export function build(
 					.map(toBoardEntry),
 				hasNext: Boolean(StreamQueue.nextEntry(channelEntries)),
 			};
+			const streamStation = streamStationOf(
+				stations?.stations ?? [],
+				castAccount,
+			);
 
 			return {
 				platform: castAccount.platform,
 				account: castAccount.account,
 				name: castAccount.name,
+				stationName: streamStation?.name ?? null,
 				...board,
-				nextBlockedReason: nextMatchBlockedReason(board),
+				nextBlockedReason:
+					streamStation && StreamQueue.isOnStreamMatchUnfinished(channelEntries)
+						? "STATION_BUSY"
+						: nextMatchBlockedReason(board),
 			};
 		},
 	);
@@ -352,6 +344,56 @@ export function build(
 }
 
 /**
+ * Each cast channel's stream queue as the ETA simulation plays it, flagged entries and pairs not among `pairKeys` left
+ * out. A pair is held once its match is created. A channel linked to a station is played on it.
+ */
+export function simulatedStreamQueues(
+	tournament: Tournament,
+	{
+		stations,
+		pairKeys,
+	}: {
+		stations: Array<Pick<BoardStation, "id" | "castAccount">>;
+		/** {@link StreamQueue.pairKey} of the pairs simulated. */
+		pairKeys: Set<string>;
+	},
+): EtaSimulation.StreamQueueOfChannel[] {
+	return (tournament.ctx.castAccounts ?? []).map((castAccount) => ({
+		stationId: streamStationOf(stations, castAccount)?.id ?? null,
+		slots: StreamQueue.ofChannel(
+			tournament.ctx.streamQueue,
+			castAccount,
+		).flatMap((entry): EtaSimulation.StreamQueueSlot[] => {
+			if (entry.status === "FLAGGED") return [];
+			if (entry.matchId !== null) {
+				return [
+					{
+						entryId: entry.id,
+						matchId: entry.matchId,
+						pairKey: null,
+						isHeld: StreamQueue.holdsMatch(entry),
+						isOnStream: entry.isOnStream,
+					},
+				];
+			}
+
+			const pair = StreamQueue.pairOf(entry);
+			if (!pair || !pairKeys.has(StreamQueue.pairKey(pair))) return [];
+
+			return [
+				{
+					entryId: entry.id,
+					matchId: null,
+					pairKey: StreamQueue.pairKey(pair),
+					isHeld: true,
+					isOnStream: false,
+				},
+			];
+		}),
+	}));
+}
+
+/**
  * Matches not created yet whose two teams are known: every match with both teams of a preview bracket whose teams are
  * settled, and the next round of each swiss group once every match of its current round is over (generated as the
  * organizer's advance would, without inserting it).
@@ -392,7 +434,8 @@ export function queueablePairs(tournament: Tournament): QueueablePair[] {
 /**
  * Why Next match of the channel has no match to put on stream, `null` when it has: `EMPTY` with nothing queued after
  * the on-stream match, `NOT_STARTED` while a queued match isn't created yet (its bracket or round hasn't started), else
- * `FLAGGED` (no queued match happens).
+ * `FLAGGED` (no queued match happens). `STATION_BUSY` (decided by the caller): the channel's stream station is still
+ * playing the on-stream match.
  * @internal
  */
 export function nextMatchBlockedReason(
@@ -699,6 +742,17 @@ function queueTeam(
 	if (!team) return null;
 
 	return { id: team.id, name: team.name, isEstimate };
+}
+
+function streamStationOf<T extends Pick<BoardStation, "castAccount">>(
+	stations: T[],
+	channel: StreamAccount,
+) {
+	return stations.find(
+		(station) =>
+			station.castAccount !== null &&
+			LiveStream.isSameAccount(station.castAccount, channel),
+	);
 }
 
 function streamEtaOf(slot: EtaSimulation.StreamQueueSlotEta): StreamEta {

@@ -28,6 +28,16 @@ A station is a setup at the venue. Add them on the **Stations** admin tab: a nam
 - **Reopened match** goes right behind the match being played on its station.
 - **Deleted station:** its matches go back to Waiting.
 
+### Stream station
+
+Link a station to one of the tournament's cast accounts (the **Cast account** select on the Stations tab, accounts are added on the Stream tab) to make it that channel's stream station. At most one station per account.
+
+- **Its queue is the channel's stream queue.** Adding a match to the stream queue (Stream tab, broadcast dashboard or match page) puts it on the stream station, removing it takes it off. On the Board, dragging a match onto the station adds it to the queue, reordering the column reorders the queue and dragging it away removes it.
+- **Played in queue order.** Like any station, its first playable match is played now. The match on stream only changes with **Next match**, so the station can already be playing the next queued match while the finished one is still on stream. The other way round isn't possible: **Next match** (and **Put on stream**) wait until the match on stream has its result reported, as it is still being played on the station.
+- **Never auto-assigned.** Auto-assignment puts nothing on it, and leaves the matches of its queue alone.
+- **Linking a station that has matches** moves them to the front of the channel's stream queue. Unlinking it leaves the queue as it is, its matches go back to auto-assignment.
+- A cast account with no stream station keeps a plain stream queue: its matches are played wherever they get a station.
+
 ## Auto-assignment
 
 On by default, toggled with **Auto-assign stations** on the Stations tab. It runs whenever something changes: a bracket starts, a score is reported, a station frees up or a match is moved.

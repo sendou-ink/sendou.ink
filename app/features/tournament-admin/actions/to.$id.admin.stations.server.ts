@@ -1,4 +1,6 @@
 import type { Params } from "react-router";
+import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
+import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import {
 	clearTournamentDataCache,
 	tournamentFromParams,
@@ -7,6 +9,7 @@ import { autoAssignStations } from "~/features/tournament-stations/core/autoAssi
 import { notifyStationsChanged } from "~/features/tournament-stations/core/notifyStationsChanged.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { stationsFormSchemaServer } from "~/features/tournament-stations/tournament-stations-schemas.server";
+import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import { defineAction } from "~/form/define-action.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 
@@ -34,17 +37,47 @@ export const action = defineAction(
 			await TournamentStationRepository.findMatchPlacementsByTournamentId(
 				tournamentId,
 			);
-		await TournamentStationRepository.setStations({
-			tournamentId,
-			autoAssign: body.autoAssign,
-			stations: body.stations.map((station) => ({
+		const stations = body.stations.map((station) => {
+			const castAccount = (tournament.ctx.castAccounts ?? []).find(
+				(account) => LiveStream.key(account) === station.castAccount,
+			);
+
+			return {
 				id: station.stationId ?? null,
 				name: station.name,
 				locationNote: station.locationNote,
-			})),
+				castAccount: castAccount
+					? { platform: castAccount.platform, account: castAccount.account }
+					: null,
+			};
+		});
+		await TournamentStationRepository.setStations({
+			tournamentId,
+			autoAssign: body.autoAssign,
+			stations,
+			// a station becoming a stream station keeps its matches, now in front of its channel's queue
+			queuedFromStations: stations.flatMap(({ id, castAccount }) => {
+				if (id === null || !castAccount) return [];
+
+				return placementsBefore.flatMap(({ stationId, matchId }) =>
+					stationId === id &&
+					tournament.matchIdToBracketIdx(matchId) !== null &&
+					tournament.matchStatusById(matchId) !== "COMPLETED" &&
+					!tournament.streamQueueEntryByMatchId(matchId)
+						? [
+								{
+									channel: castAccount,
+									matchId,
+									pair: StreamQueueBoard.pairOfMatch(tournament, matchId),
+								},
+							]
+						: [],
+				);
+			}),
 		});
 
 		clearTournamentDataCache(tournamentId);
+		BroadcastHub.refreshTournament(tournamentId);
 		notifyStationsChanged({
 			tournament,
 			matchIds: placementsBefore.map((placement) => placement.matchId),

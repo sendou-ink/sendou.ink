@@ -17,4 +17,5 @@ Stream queues for tournament cast channels
 - Streamers can now open the Stream tab too
 - "Take off stream" ends the match on stream without putting another one on
 - A broadcast puts no match on air until your first Take, so queueing a match before the show never changes what is on air
+- At a LAN a station can be linked to a cast channel: it becomes the stream station, playing that channel's stream queue in its order, and moving matches on and off it on the stations board edits the queue
 - The broadcast dashboard shows the match up next on the channel with a Next match button, and opens the channel's stream queue in a dialog without leaving the page

@@ -16,7 +16,8 @@
  * Matches not created yet whose teams are known (stream queue pairs: preview brackets, the next swiss round) are
  * simulated too, starting once their bracket can start. The cast channels' stream queues are played in order: an entry
  * goes on stream once its match is ready and the previous one has ended plus a turnaround. A held entry's match starts
- * only then, which pushes back the matches after it.
+ * only then, which pushes back the matches after it. A LAN's stream station (linked to a channel) plays that channel's
+ * queue in order and nothing else.
  *
  * A bracket yet to start is estimated to start at its start time, or once its source brackets end if later (swiss
  * rounds not generated yet aren't counted).
@@ -97,6 +98,13 @@ export interface StreamQueueSlot {
 	isOnStream: boolean;
 }
 
+/** A cast channel's stream queue in order, flagged entries left out. */
+export interface StreamQueueOfChannel {
+	/** The LAN station linked to the channel, playing its queue. */
+	stationId: number | null;
+	slots: StreamQueueSlot[];
+}
+
 /** When a stream queue entry is expected to go on stream. */
 export interface StreamQueueSlotEta {
 	/** When the match's teams are ready to play it (a held match starts only when it goes on stream). */
@@ -157,18 +165,21 @@ export function simulate({
 	tournament: Tournament;
 	/** In their order, the first one is filled first. */
 	stationIds: number[];
-	/** Each station's queue in order, finished matches included, and the matches kept in Waiting (`stationId: null`). */
+	/**
+	 * Each station's queue in order, finished matches included, and the matches kept in Waiting (`stationId: null`).
+	 * A stream station's queue comes from its channel's stream queue instead.
+	 */
 	placements: Array<{ matchId: number; stationId: number | null }>;
 	/** Timestamp in milliseconds. */
 	now: number;
 	pairs?: SimulatedPair[];
-	/** Each cast channel's stream queue in order, flagged entries left out. */
-	streamQueues?: StreamQueueSlot[][];
+	/** Each cast channel's stream queue. */
+	streamQueues?: StreamQueueOfChannel[];
 	/** Only the backtest passes other values. */
 	onlineConstants?: OnlineConstants;
 }): EtaSimulationResult {
 	const heldMatchIds = new Set(
-		streamQueues.flatMap((slots) =>
+		streamQueues.flatMap(({ slots }) =>
 			slots.flatMap((slot) =>
 				slot.isHeld && slot.matchId !== null ? [slot.matchId] : [],
 			),
@@ -182,18 +193,7 @@ export function simulate({
 		onlineConstants,
 	});
 
-	const queues = new Map(
-		stationIds.map((stationId) => [
-			stationId,
-			placements
-				.filter((row) => row.stationId === stationId)
-				.flatMap((row) => {
-					const match = matches.get(row.matchId);
-					return match ? [match] : [];
-				}),
-		]),
-	);
-	const channels = streamQueues.map((slots) =>
+	const channels = streamQueues.map(({ slots }) =>
 		slots.flatMap((slot) => {
 			const simulatedId =
 				slot.matchId ??
@@ -212,14 +212,45 @@ export function simulate({
 			];
 		}),
 	);
+	const channelIdxByStreamStationId = new Map(
+		streamQueues.flatMap(({ stationId }, idx) =>
+			stationId !== null && stationIds.includes(stationId)
+				? [[stationId, idx] as const]
+				: [],
+		),
+	);
+	const queues = new Map(
+		stationIds.map((stationId) => {
+			const channelIdx = channelIdxByStreamStationId.get(stationId);
+			if (channelIdx !== undefined) {
+				return [
+					stationId,
+					R.uniqueBy(
+						channels[channelIdx].map((slot) => slot.match),
+						(match) => match.id,
+					),
+				];
+			}
 
-	const bestRun = run({ matches, queues, channels, scenario: "best", now });
+			return [
+				stationId,
+				placements
+					.filter((row) => row.stationId === stationId)
+					.flatMap((row) => {
+						const match = matches.get(row.matchId);
+						return match ? [match] : [];
+					}),
+			];
+		}),
+	);
+	const streamStationIds = new Set(channelIdxByStreamStationId.keys());
+
+	const runArgs = { matches, queues, streamStationIds, channels, now };
+	const bestRun = run({ ...runArgs, scenario: "best" });
 	const runs = {
 		best: bestRun,
 		// online sets take their expected length in both
-		worst: tournament.isLan
-			? run({ matches, queues, channels, scenario: "worst", now })
-			: bestRun,
+		worst: tournament.isLan ? run({ ...runArgs, scenario: "worst" }) : bestRun,
 	};
 	const toRange = (bestValue: number, worstValue: number): EtaRange => {
 		if (tournament.isLan) {
@@ -643,12 +674,15 @@ interface ChannelSlot {
 function run({
 	matches,
 	queues,
+	streamStationIds,
 	channels,
 	scenario,
 	now,
 }: {
 	matches: Map<number, SimulatedMatch>;
 	queues: Map<number, SimulatedMatch[]>;
+	/** Stations playing only their queue, never a match on no station. */
+	streamStationIds: Set<number>;
 	channels: ChannelSlot[][];
 	scenario: Scenario;
 	now: number;
@@ -798,7 +832,11 @@ function run({
 				if (freeAtByStationId.get(stationId)! > currentTime) continue;
 
 				const queuedMatch = queue.find(isReady);
-				const match = queuedMatch ?? unplaced.find(isReady);
+				const match =
+					queuedMatch ??
+					(streamStationIds.has(stationId)
+						? undefined
+						: unplaced.find(isReady));
 				if (!match) continue;
 
 				if (currentTime === now) playingNowStationIds.add(stationId);
