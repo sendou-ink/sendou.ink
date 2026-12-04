@@ -25,7 +25,7 @@ import type {
 	HelpdeskPostStatus,
 } from "../helpdesk-constants";
 import { helpdeskInboxSearchParams } from "../helpdesk-search-params";
-import { helpdeskPostPage } from "../helpdesk-urls";
+import { helpdeskPostPageOf } from "../helpdesk-urls";
 import { HelpdeskCategoryIcon } from "./HelpdeskCategoryIcon";
 import styles from "./HelpdeskInbox.module.css";
 import { HelpdeskPostDetail } from "./HelpdeskPostDetail";
@@ -193,7 +193,7 @@ function PostCard({
 
 	return (
 		<Link
-			to={helpdeskPostPage(post.id)}
+			to={helpdeskPostPageOf(post)}
 			onClick={onClick}
 			className={clsx(styles.card, { [styles.selected]: isSelected })}
 			aria-current={isSelected ? "true" : undefined}

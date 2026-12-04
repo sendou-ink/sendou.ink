@@ -638,23 +638,13 @@ export function upsertRegistration({
 
 		// after adds so a newly added member can be designated owner
 		if (ownerChange) {
-			await trx
-				.updateTable("TournamentTeamMember")
-				.set({ role: "REGULAR" })
-				.where("TournamentTeamMember.tournamentTeamId", "=", id)
-				.where("TournamentTeamMember.userId", "=", ownerChange.oldOwnerId)
-				.execute();
-
-			await trx
-				.updateTable("TournamentTeamMember")
-				.set({ role: "OWNER" })
-				.where("TournamentTeamMember.tournamentTeamId", "=", id)
-				.where(
-					"TournamentTeamMember.userId",
-					"=",
-					resolveUserId(ownerChange.newOwnerId),
-				)
-				.execute();
+			await setOwner(
+				{
+					tournamentTeamId: id,
+					newOwnerUserId: resolveUserId(ownerChange.newOwnerId),
+				},
+				trx,
+			);
 		}
 
 		for (const { userId, inGameName } of inGameNameUpdates) {
@@ -1199,6 +1189,14 @@ export async function isOrganizerAddedMember({
 	return Boolean(member?.isOrganizerAdded);
 }
 
+/** Makes the member the team's owner (captain), the old owner staying on the team as a regular member. */
+export function updateOwner(args: {
+	tournamentTeamId: number;
+	newOwnerUserId: number;
+}) {
+	return db.transaction().execute((trx) => setOwner(args, trx));
+}
+
 export function leave({ teamId, userId }: { teamId: number; userId: number }) {
 	return db.transaction().execute(async (trx) => {
 		await TournamentAuditLogRepository.insert(
@@ -1507,4 +1505,26 @@ async function chatRoomMemberIds(
 		.execute();
 
 	return members.map((member) => member.userId);
+}
+
+async function setOwner(
+	{
+		tournamentTeamId,
+		newOwnerUserId,
+	}: { tournamentTeamId: number; newOwnerUserId: number },
+	trx: Transaction<DB>,
+) {
+	await trx
+		.updateTable("TournamentTeamMember")
+		.set({ role: "REGULAR" })
+		.where("TournamentTeamMember.tournamentTeamId", "=", tournamentTeamId)
+		.where("TournamentTeamMember.role", "=", "OWNER")
+		.execute();
+
+	await trx
+		.updateTable("TournamentTeamMember")
+		.set({ role: "OWNER" })
+		.where("TournamentTeamMember.tournamentTeamId", "=", tournamentTeamId)
+		.where("TournamentTeamMember.userId", "=", newOwnerUserId)
+		.execute();
 }

@@ -18,10 +18,13 @@ export function HelpdeskPostStatusBadge({
 	status,
 	outcome,
 	iconOnly,
+	isTournament = false,
 }: {
 	status: HelpdeskPostStatus;
 	outcome: HelpdeskOutcome | null;
 	iconOnly?: boolean;
+	/** A tournament post waits for an organizer rather than the staff. */
+	isTournament?: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 
@@ -30,7 +33,9 @@ export function HelpdeskPostStatusBadge({
 			? t(`helpdesk:post.outcome.${outcome}`)
 			: status === "ASSIGNED"
 				? t("helpdesk:post.status.ASSIGNED")
-				: t("helpdesk:post.status.OPEN");
+				: isTournament
+					? t("helpdesk:post.status.OPEN_TOURNAMENT")
+					: t("helpdesk:post.status.OPEN");
 
 	const Icon = iconOf(status, outcome);
 

@@ -1,0 +1,11 @@
+.header {
+	display: flex;
+	align-items: center;
+	gap: var(--s-3);
+}
+
+.title {
+	flex: 1;
+	font-size: var(--font-lg);
+	font-weight: var(--weight-extra);
+}

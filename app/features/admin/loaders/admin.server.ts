@@ -41,7 +41,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 	const user = getUser();
 	const isStaffUser = Boolean(user?.roles.includes("STAFF"));
 	const inbox =
-		user && isStaffUser ? await HelpdeskInbox.load({ request, user }) : null;
+		user && isStaffUser
+			? await HelpdeskInbox.load({ request, user, tournamentId: null })
+			: null;
 	const season = Seasons.currentOrPrevious()?.nth ?? null;
 
 	return {

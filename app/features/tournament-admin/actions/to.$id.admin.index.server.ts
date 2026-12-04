@@ -2,7 +2,7 @@ import * as R from "remeda";
 import { db } from "~/db/sql";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
-import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import * as OrganizerTeamActions from "~/features/tournament/core/OrganizerTeamActions.server";
 import * as PendingCheckIns from "~/features/tournament/core/PendingCheckIns.server";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
@@ -47,34 +47,12 @@ export const action = defineAction(
 			case "CHECK_IN": {
 				const team = tournament.teamById(body.teamId);
 				errorToastIfFalsy(team, "Invalid team id");
-				errorToastIfFalsy(
-					body.bracketIdx !== 0 ||
-						tournament.checkInConditionsFulfilledByTeamId(team.id).isFulfilled,
-					`Can't check-in - ${tournament.checkInConditionsFulfilledByTeamId(team.id).reason}`,
-				);
-				errorToastIfFalsy(
-					team.checkIns.length > 0 || body.bracketIdx === 0,
-					"Can't check-in to follow up bracket if not checked in for the event itself",
-				);
 
-				const bracket = tournament.bracketByIdx(body.bracketIdx);
-				invariant(bracket, "Invalid bracket idx");
-				errorToastIfFalsy(bracket.preview, "Bracket has been started");
-
-				await TournamentTeamRepository.checkIn(body.teamId, {
-					// no sources = regular check in
-					bracketIdx: bracket.sources ? body.bracketIdx : undefined,
+				await OrganizerTeamActions.checkIn({
+					tournament,
+					team,
+					bracketIdx: body.bracketIdx,
 				});
-				await ShowcaseTournaments.refreshCachedTournamentCounts(tournamentId);
-
-				if (!bracket.sources) {
-					PendingCheckIns.clearCache();
-					await resolveNotifications({
-						userIds: team.memberUserIds,
-						type: "TO_CHECK_IN_OPENED",
-						meta: { tournamentId },
-					});
-				}
 
 				statusChangedUserIds = team.memberUserIds;
 				emitTournamentUpdate = true;

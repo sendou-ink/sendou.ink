@@ -1,14 +1,20 @@
 import clsx from "clsx";
 import {
+	BookOpen,
 	Bug,
+	CircleCheck,
 	CircleQuestionMark,
+	ClipboardCheck,
+	Crown,
 	Flag,
 	GitMerge,
 	type LucideIcon,
 	MessageCircle,
 	ShieldCheck,
 	Trophy,
+	UserMinus,
 	UserPen,
+	UserPlus,
 } from "lucide-react";
 import type { HelpdeskCategory } from "../helpdesk-constants";
 import styles from "./HelpdeskCategoryIcon.module.css";
@@ -23,6 +29,12 @@ const ICONS: Record<HelpdeskPickerEntry, LucideIcon> = {
 	MERGE_ACCOUNTS: GitMerge,
 	BUG_REPORT: Bug,
 	QUESTION: CircleQuestionMark,
+	ADD_PLAYER: UserPlus,
+	REMOVE_PLAYER: UserMinus,
+	CHANGE_CAPTAIN: Crown,
+	SCORE_DISPUTE: ClipboardCheck,
+	CHECK_IN_PROBLEM: CircleCheck,
+	RULES_QUESTION: BookOpen,
 	OTHER: MessageCircle,
 	REPORT_USER: Flag,
 };
@@ -32,6 +44,8 @@ const TONES: Partial<Record<HelpdeskPickerEntry, string>> = {
 	LINK_X_RANK: styles.warning,
 	REPORT_USER: styles.error,
 	BUG_REPORT: styles.error,
+	SCORE_DISPUTE: styles.error,
+	CHECK_IN_PROBLEM: styles.warning,
 };
 
 /** The category's icon on a tinted square. */

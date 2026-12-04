@@ -1,9 +1,12 @@
+import type { ExpressionBuilder } from "kysely";
+import * as R from "remeda";
 import { db } from "~/db/sql";
-import type { Tables, TablesInsertable } from "~/db/tables";
+import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { SITE_STAFF_IDS } from "~/features/admin/admin-constants";
 import { actorId } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
+import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import {
 	commonUserSelect,
@@ -22,9 +25,10 @@ const AUTHOR_POSTS_LIMIT = 100;
 const INBOX_RESOLVED_LIMIT = 50;
 
 /**
- * The post with its requester, assignee and images. Its requester and the site staff may view it, the
- * site staff handle it and the requester may cancel it while it is unresolved. The images are never
- * validated, so only show them to who may view the post.
+ * The post with its requester, assignee and images. Its handlers are the site staff for a site post and
+ * the tournament's organizers for a tournament post. Its requester (and on a tournament post their team),
+ * its handlers and the site staff may view it, and the requester may cancel it while it is unresolved.
+ * The images are never validated, so only show them to who may view the post.
  */
 export async function findById(id: number) {
 	const row = await db
@@ -33,6 +37,7 @@ export async function findById(id: number) {
 			"HelpdeskPost.id",
 			"HelpdeskPost.authorId",
 			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.tournamentTeamId",
 			"HelpdeskPost.category",
 			"HelpdeskPost.fields",
 			"HelpdeskPost.message",
@@ -72,19 +77,34 @@ export async function findById(id: number) {
 					.whereRef("HelpdeskPostImage.postId", "=", "HelpdeskPost.id")
 					.orderBy("HelpdeskPostImage.imgId", "asc"),
 			).as("images"),
+			teamMemberIdsQuery(eb).as("teamMemberIds"),
 		])
 		.where("HelpdeskPost.id", "=", id)
 		.executeTakeFirst();
 
 	if (!row?.author) return;
 
+	const { teamMemberIds, ...post } = row;
+	const handlerIds =
+		post.tournamentId === null
+			? SITE_STAFF_IDS
+			: ((
+					await TournamentRepository.findOrganizerPermissionsByTournamentIds([
+						post.tournamentId,
+					])
+				).get(post.tournamentId)?.ORGANIZE ?? []);
+	const requesterIds = R.unique([
+		post.authorId,
+		...teamMemberIds.map((member) => member.userId),
+	]);
+
 	return {
-		...row,
+		...post,
 		author: row.author,
 		permissions: {
-			VIEW: [row.authorId, ...SITE_STAFF_IDS],
-			HANDLE: SITE_STAFF_IDS,
-			CANCEL: row.resolvedAt === null ? [row.authorId] : [],
+			VIEW: R.unique([...requesterIds, ...handlerIds, ...SITE_STAFF_IDS]),
+			HANDLE: handlerIds,
+			CANCEL: post.resolvedAt === null ? [post.authorId] : [],
 		},
 	};
 }
@@ -108,6 +128,7 @@ export async function findAllForInbox({
 		.innerJoin("User", "User.id", "HelpdeskPost.authorId")
 		.select((eb) => [
 			"HelpdeskPost.id",
+			"HelpdeskPost.tournamentId",
 			"HelpdeskPost.category",
 			"HelpdeskPost.message",
 			"HelpdeskPost.isEscalated",
@@ -266,8 +287,47 @@ export async function findAllUnresolvedSiteForRecap() {
 	return rows.map((row) => ({ ...row, isEscalated: Boolean(row.isEscalated) }));
 }
 
-/** The user's posts on every helpdesk, unresolved ones first and newest first within both. */
+/** The user's posts on every helpdesk with the name of a tournament post's tournament, unresolved ones first and newest first within both. */
 export function findAllByAuthorId(authorId: number) {
+	return db
+		.selectFrom("HelpdeskPost")
+		.leftJoin(
+			"CalendarEvent",
+			"CalendarEvent.tournamentId",
+			"HelpdeskPost.tournamentId",
+		)
+		.select([
+			"HelpdeskPost.id",
+			"HelpdeskPost.tournamentId",
+			"CalendarEvent.name as tournamentName",
+			"HelpdeskPost.category",
+			"HelpdeskPost.message",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.resolvedAt",
+			"HelpdeskPost.outcome",
+			"HelpdeskPost.createdAt",
+		])
+		.where("HelpdeskPost.authorId", "=", authorId)
+		.orderBy((eb) => eb("HelpdeskPost.resolvedAt", "is", null), "desc")
+		.orderBy("HelpdeskPost.createdAt", "desc")
+		.orderBy("HelpdeskPost.id", "desc")
+		.limit(AUTHOR_POSTS_LIMIT)
+		.execute();
+}
+
+/**
+ * The posts of a tournament's helpdesk the user may see as a requester: their own and their team's,
+ * unresolved ones first and newest first within both.
+ */
+export function findAllByTournamentIdForRequester({
+	tournamentId,
+	userId,
+	tournamentTeamId,
+}: {
+	tournamentId: number;
+	userId: number;
+	tournamentTeamId: number | null;
+}) {
 	return db
 		.selectFrom("HelpdeskPost")
 		.select([
@@ -280,7 +340,15 @@ export function findAllByAuthorId(authorId: number) {
 			"HelpdeskPost.outcome",
 			"HelpdeskPost.createdAt",
 		])
-		.where("HelpdeskPost.authorId", "=", authorId)
+		.where("HelpdeskPost.tournamentId", "=", tournamentId)
+		.where((eb) =>
+			eb.or([
+				eb("HelpdeskPost.authorId", "=", userId),
+				...(tournamentTeamId === null
+					? []
+					: [eb("HelpdeskPost.tournamentTeamId", "=", tournamentTeamId)]),
+			]),
+		)
 		.orderBy((eb) => eb("HelpdeskPost.resolvedAt", "is", null), "desc")
 		.orderBy("HelpdeskPost.createdAt", "desc")
 		.orderBy("HelpdeskPost.id", "desc")
@@ -330,18 +398,31 @@ export async function findAllByChatRoomIds(
 
 	const rows = await db
 		.selectFrom("HelpdeskPost")
-		.select([
+		.select((eb) => [
 			"HelpdeskPost.id",
 			"HelpdeskPost.authorId",
 			"HelpdeskPost.tournamentId",
 			"HelpdeskPost.resolvedAt",
 			`HelpdeskPost.${column} as roomId`,
+			teamMemberIdsQuery(eb).as("teamMemberIds"),
 		])
 		.where(`HelpdeskPost.${column}`, "in", roomIds)
 		.execute();
 
-	return rows.flatMap(({ roomId, ...row }) =>
-		roomId === null ? [] : [{ ...row, chatRoomId: roomId }],
+	return rows.flatMap(({ roomId, teamMemberIds, ...row }) =>
+		roomId === null
+			? []
+			: [
+					{
+						...row,
+						chatRoomId: roomId,
+						/** The requester and, on a tournament post, the members of their team. */
+						requesterIds: R.unique([
+							row.authorId,
+							...teamMemberIds.map((member) => member.userId),
+						]),
+					},
+				],
 	);
 }
 
@@ -520,4 +601,17 @@ export async function updateIsEscalated({
 		.set({ isEscalated: isEscalated ? 1 : 0 })
 		.where("HelpdeskPost.id", "=", id)
 		.execute();
+}
+
+function teamMemberIdsQuery(eb: ExpressionBuilder<DB, "HelpdeskPost">) {
+	return jsonArrayFrom(
+		eb
+			.selectFrom("TournamentTeamMember")
+			.select("TournamentTeamMember.userId")
+			.whereRef(
+				"TournamentTeamMember.tournamentTeamId",
+				"=",
+				"HelpdeskPost.tournamentTeamId",
+			),
+	);
 }

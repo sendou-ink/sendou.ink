@@ -1,6 +1,10 @@
+import { CHANNEL_PREFIX } from "~/features/events/events-types";
+
 export const HELPDESK_POST = {
 	MAX_OPEN_POSTS_PER_SCOPE: 3,
 	MESSAGE_MAX_LENGTH: 2000,
+	/** A tournament's read-before-asking text. */
+	READ_BEFORE_ASKING_MAX_LENGTH: 2000,
 	URL_MAX_LENGTH: 500,
 	IMAGES_MAX_COUNT: 3,
 	/** Longest side of an attached image; the client downscales bigger ones. */
@@ -25,7 +29,38 @@ export const SITE_HELPDESK_CATEGORIES = [
 	"OTHER",
 ] as const;
 
-export type HelpdeskCategory = (typeof SITE_HELPDESK_CATEGORIES)[number];
+/** Categories of a tournament's helpdesk, in the order they are offered in the category picker. */
+export const TOURNAMENT_HELPDESK_CATEGORIES = [
+	"ADD_PLAYER",
+	"REMOVE_PLAYER",
+	"CHANGE_CAPTAIN",
+	"SCORE_DISPUTE",
+	"CHECK_IN_PROBLEM",
+	"RULES_QUESTION",
+	"OTHER",
+] as const;
+
+export type TournamentHelpdeskCategory =
+	(typeof TOURNAMENT_HELPDESK_CATEGORIES)[number];
+
+/** Tournament categories about the requester's team, only offered to a member of a team of the tournament. */
+export const TOURNAMENT_TEAM_CATEGORIES: TournamentHelpdeskCategory[] = [
+	"ADD_PLAYER",
+	"REMOVE_PLAYER",
+	"CHANGE_CAPTAIN",
+	"SCORE_DISPUTE",
+	"CHECK_IN_PROBLEM",
+];
+
+/** Every category of every helpdesk. */
+export const HELPDESK_CATEGORIES = [
+	...SITE_HELPDESK_CATEGORIES,
+	...TOURNAMENT_HELPDESK_CATEGORIES.filter((category) => category !== "OTHER"),
+] as const;
+
+export type HelpdeskCategory =
+	| (typeof SITE_HELPDESK_CATEGORIES)[number]
+	| TournamentHelpdeskCategory;
 
 /** How a resolved post ended. */
 const HELPDESK_OUTCOMES = ["RESOLVED", "CANCELED"] as const;
@@ -51,16 +86,23 @@ export type HelpdeskOneClickAction =
 	| "GRANT_ARTIST"
 	| "GRANT_VIDEO_ADDER"
 	| "UPDATE_FRIEND_CODE"
-	| "LINK_PLAYER";
+	| "LINK_PLAYER"
+	| "ADD_PLAYER_TO_TEAM"
+	| "REMOVE_PLAYER_FROM_TEAM"
+	| "CHANGE_CAPTAIN"
+	| "CHECK_IN_TEAM";
 
 /** Channel of the site helpdesk's inbox: it refetches on new posts, messages and status changes. Site staff only. */
 export const SITE_HELPDESK_INBOX_CHANNEL = "helpdesk-inbox";
 
+/** Channel of a tournament helpdesk's inbox, like {@link SITE_HELPDESK_INBOX_CHANNEL}. A tournament topic, so anyone may subscribe: it only makes the page refetch through its loader. */
+export const tournamentHelpdeskInboxChannel = (tournamentId: number) =>
+	`${CHANNEL_PREFIX.tournament}${tournamentId}__helpdesk`;
+
 /** Values of a post's category specific fields, keyed by field name. */
 export type HelpdeskPostFields = Record<string, string | number | null>;
 
-/** What a helpdesk asks its users to read before they open a request, `from` naming who wrote it. */
+/** What a helpdesk asks its users to read (and tick that they did) before they open a request. */
 export interface ReadBeforeAskingNote {
-	from: string;
 	text: string;
 }

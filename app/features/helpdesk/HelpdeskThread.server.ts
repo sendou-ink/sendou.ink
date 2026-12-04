@@ -41,7 +41,7 @@ export async function announceStatusChange(
 /**
  * Follows up a message the user sent in a helpdesk room: the inbox refetches, and in the post's
  * thread a handler's reply assigns an unassigned post to them and notifies the requesters, while a
- * requester's reply notifies the assignee.
+ * requester's (or their teammate's) reply notifies the assignee.
  */
 export async function afterMessage(
 	room: ChatRoomResolver.ResolvedRoom,
@@ -62,10 +62,13 @@ export async function afterMessage(
 	if (!post) return;
 
 	if (!hasPermission(post, "HANDLE", author)) {
-		await HelpdeskNotifications.notifyRequesterReplied({
-			post,
-			requester: author,
-		});
+		// site staff may also write in a tournament post's thread, without handling it
+		if (room.participantUserIds.includes(author.id)) {
+			await HelpdeskNotifications.notifyRequesterReplied({
+				post,
+				requester: author,
+			});
+		}
 		return;
 	}
 

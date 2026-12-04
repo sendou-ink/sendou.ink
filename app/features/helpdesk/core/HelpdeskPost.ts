@@ -11,7 +11,10 @@ import {
 } from "../helpdesk-constants";
 
 /** Why a user can't file a new post on a helpdesk. */
-export type NewPostBlockReason = "TOO_MANY_OPEN";
+export type NewPostBlockReason =
+	| "TOO_MANY_OPEN"
+	| "TOURNAMENT_FINALIZED"
+	| "ORG_BANNED";
 
 /** Open while waiting for a handler, assigned once one has it and resolved once it has an outcome. */
 export function statusOf(post: {
@@ -24,12 +27,22 @@ export function statusOf(post: {
 	return "OPEN";
 }
 
-/** Why the user may not file a new post on a helpdesk, `null` when they may. `openPostCount` counts their unresolved posts on that helpdesk. */
+/**
+ * Why the user may not file a new post on a helpdesk, `null` when they may. `openPostCount` counts their
+ * unresolved posts on that helpdesk. A tournament's helpdesk closes once it is finalized and turns away
+ * users its organization banned.
+ */
 export function newPostBlockReason({
 	openPostCount,
+	isTournamentFinalized = false,
+	isBannedByOrganization = false,
 }: {
 	openPostCount: number;
+	isTournamentFinalized?: boolean;
+	isBannedByOrganization?: boolean;
 }): NewPostBlockReason | null {
+	if (isTournamentFinalized) return "TOURNAMENT_FINALIZED";
+	if (isBannedByOrganization) return "ORG_BANNED";
 	if (openPostCount >= HELPDESK_POST.MAX_OPEN_POSTS_PER_SCOPE) {
 		return "TOO_MANY_OPEN";
 	}
@@ -39,11 +52,12 @@ export function newPostBlockReason({
 
 /**
  * What a handler can do to the post: take it (also over from another handler) or hand it back while it
- * is unresolved, resolve it, escalate it to the admin unless they are the admin, and reopen it once
- * resolved.
+ * is unresolved, resolve it, escalate a site post to the admin unless they are the admin, and reopen it
+ * once resolved.
  */
 export function handlerActionsOf(
 	post: {
+		tournamentId: number | null;
 		resolvedAt: number | null;
 		assignedUserId: number | null;
 		isEscalated: number | boolean;
@@ -58,7 +72,7 @@ export function handlerActionsOf(
 	result.push("RESOLVE");
 	if (post.isEscalated) {
 		result.push("DEESCALATE");
-	} else if (!handler.isAdmin) {
+	} else if (!handler.isAdmin && post.tournamentId === null) {
 		result.push("ESCALATE");
 	}
 

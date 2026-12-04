@@ -8,7 +8,7 @@ import {
 } from "~/features/broadcast/broadcast-urls";
 import * as CastChannel from "~/features/broadcast-cast/core/CastChannel";
 import * as HelpdeskRepository from "~/features/helpdesk/HelpdeskRepository.server";
-import { helpdeskPostPage } from "~/features/helpdesk/helpdesk-urls";
+import { helpdeskPostPageOf } from "~/features/helpdesk/helpdesk-urls";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as LobbyMatchRepository from "~/features/lobbies/LobbyMatchRepository.server";
 import * as LobbyRepository from "~/features/lobbies/LobbyRepository.server";
@@ -360,7 +360,7 @@ async function resolveLobbyTeamRooms(
 	}));
 }
 
-/** A post's thread (`chatRoomId`) has its requester as the participant, its notes room (`internalChatRoomId`) only the handlers. Handlers observe and post in both, neither takes messages once the post is resolved. */
+/** A post's thread (`chatRoomId`) has its requester (and on a tournament post their team) as the participants, its notes room (`internalChatRoomId`) only the handlers. Handlers observe and post in both, neither takes messages once the post is resolved. */
 async function resolveHelpdeskRooms(
 	rooms: ChatRoomRow[],
 	column: "chatRoomId" | "internalChatRoomId",
@@ -390,9 +390,9 @@ async function resolveHelpdeskRooms(
 
 		return {
 			titleParams: { postId: String(owner.id) },
-			url: helpdeskPostPage(owner.id),
+			url: helpdeskPostPageOf(owner),
 			imageUrl: null,
-			participantUserIds: isThread ? [owner.authorId] : [],
+			participantUserIds: isThread ? owner.requesterIds : [],
 			observerUserIds: handlerIds,
 			labelByUserId: isThread
 				? R.mapToObj(handlerIds, (userId) => [userId, handlerLabel])

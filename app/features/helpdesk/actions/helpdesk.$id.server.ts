@@ -100,6 +100,10 @@ export const action = defineAction(
 			case "ESCALATE":
 			case "DEESCALATE": {
 				requirePermission(post, "HANDLE");
+				errorToastIfFalsy(
+					body._action === "DEESCALATE" || post.tournamentId === null,
+					"Only site requests are escalated",
+				);
 				await HelpdeskRepository.updateIsEscalated({
 					id: post.id,
 					isEscalated: body._action === "ESCALATE",

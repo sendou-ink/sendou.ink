@@ -11,8 +11,8 @@ import {
 describe("helpdeskNewSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(helpdeskNewSearchParams, {
-			step: ["READ", "CATEGORY", "REPORT_USER"],
-			category: [null, "REQUEST_ROLE", "OTHER"],
+			step: ["CATEGORY", "REPORT_USER"],
+			category: [null, "REQUEST_ROLE", "ADD_PLAYER", "OTHER"],
 		});
 	});
 
@@ -29,7 +29,7 @@ describe("helpdeskInboxSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(helpdeskInboxSearchParams, {
 			status: ["OPEN", "ASSIGNED", "RESOLVED"],
-			category: [null, "BUG_REPORT", "OTHER"],
+			category: [null, "BUG_REPORT", "SCORE_DISPUTE", "OTHER"],
 			post: [null, 1, 1234],
 		});
 	});

@@ -9,17 +9,22 @@ import type {
 	HelpdeskOneClickAction,
 	HelpdeskPostFields,
 } from "../helpdesk-constants";
-import {
-	HELPDESK_REQUEST_SCHEMAS,
-	type NewSitePost,
-} from "../helpdesk-schemas";
+import { HELPDESK_REQUEST_SCHEMAS, type NewPost } from "../helpdesk-schemas";
+
+/** Dynamic select fields whose value is an id, read back as the thing it refers to rather than as text. */
+const ID_SELECT_FIELD_TYPES: Record<string, "USER" | "MATCH"> = {
+	member: "USER",
+	newCaptain: "USER",
+	match: "MATCH",
+};
 
 /** A fact of a post, read from one of its category's fields. `label` is a translation key. */
 export type HelpdeskPostFact =
 	| { label: string; type: "TEXT"; value: string }
 	| { label: string; type: "URL"; value: string }
 	| { label: string; type: "OPTION"; labelKey: string }
-	| { label: string; type: "USER"; userId: number };
+	| { label: string; type: "USER"; userId: number }
+	| { label: string; type: "MATCH"; matchId: number };
 
 /** The request form of a category. */
 export function schemaOf<T extends HelpdeskCategory>(
@@ -29,7 +34,7 @@ export function schemaOf<T extends HelpdeskCategory>(
 }
 
 /** Splits a submitted request form into what is stored in a post's own columns, its category specific fields and its images' data URLs. */
-export function splitRequest(request: NewSitePost): {
+export function splitRequest(request: NewPost): {
 	category: HelpdeskCategory;
 	message: string | null;
 	fields: HelpdeskPostFields;
@@ -55,8 +60,14 @@ export function factsOf(
 			continue;
 		}
 
+		const idSelectType =
+			metadata.type === "select-dynamic" ? ID_SELECT_FIELD_TYPES[name] : null;
 		if (metadata.type === "user-search" && typeof value === "number") {
 			result.push({ label, type: "USER", userId: value });
+		} else if (idSelectType === "USER") {
+			result.push({ label, type: "USER", userId: Number(value) });
+		} else if (idSelectType === "MATCH") {
+			result.push({ label, type: "MATCH", matchId: Number(value) });
 		} else if (metadata.type === "radio-group") {
 			const item = metadata.items.find(
 				(candidate) => candidate.value === value,
@@ -82,13 +93,23 @@ export function factsOf(
 	return result;
 }
 
-/** Ids of the users a post's fields refer to, e.g. the old account of an account merge. */
+/** Ids of the users a post's fields refer to, e.g. the old account of an account merge or the player to add to a team. */
 export function userIdsOf(
 	category: HelpdeskCategory,
 	fields: HelpdeskPostFields,
 ): number[] {
 	return factsOf(category, fields).flatMap((fact) =>
 		fact.type === "USER" ? [fact.userId] : [],
+	);
+}
+
+/** Ids of the matches a post's fields refer to, e.g. the disputed match of a score dispute. */
+export function matchIdsOf(
+	category: HelpdeskCategory,
+	fields: HelpdeskPostFields,
+): number[] {
+	return factsOf(category, fields).flatMap((fact) =>
+		fact.type === "MATCH" ? [fact.matchId] : [],
 	);
 }
 
@@ -107,10 +128,20 @@ export function oneClickActionOf(
 			return "UPDATE_FRIEND_CODE";
 		case "LINK_X_RANK":
 			return "LINK_PLAYER";
+		case "ADD_PLAYER":
+			return "ADD_PLAYER_TO_TEAM";
+		case "REMOVE_PLAYER":
+			return "REMOVE_PLAYER_FROM_TEAM";
+		case "CHANGE_CAPTAIN":
+			return "CHANGE_CAPTAIN";
+		case "CHECK_IN_PROBLEM":
+			return "CHECK_IN_TEAM";
 		// merging deletes an account, so it is done on the admin page's tools
 		case "MERGE_ACCOUNTS":
 		case "BUG_REPORT":
 		case "QUESTION":
+		case "SCORE_DISPUTE":
+		case "RULES_QUESTION":
 		case "OTHER":
 			return null;
 	}

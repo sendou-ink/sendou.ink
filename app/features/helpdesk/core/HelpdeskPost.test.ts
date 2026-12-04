@@ -45,6 +45,26 @@ describe("HelpdeskPost.newPostBlockReason", () => {
 	])("$why → $expected", ({ openPostCount, expected }) => {
 		expect(HelpdeskPost.newPostBlockReason({ openPostCount })).toBe(expected);
 	});
+
+	test.each([
+		{
+			why: "a finalized tournament",
+			args: { openPostCount: 0, isTournamentFinalized: true },
+			expected: "TOURNAMENT_FINALIZED",
+		},
+		{
+			why: "banned by the organization",
+			args: { openPostCount: 0, isBannedByOrganization: true },
+			expected: "ORG_BANNED",
+		},
+		{
+			why: "a finalized tournament before the open post limit",
+			args: { openPostCount: 3, isTournamentFinalized: true },
+			expected: "TOURNAMENT_FINALIZED",
+		},
+	])("$why", ({ args, expected }) => {
+		expect(HelpdeskPost.newPostBlockReason(args)).toBe(expected);
+	});
 });
 
 describe("HelpdeskPost.handlerActionsOf", () => {
@@ -98,9 +118,19 @@ describe("HelpdeskPost.handlerActionsOf", () => {
 			isAdmin: false,
 			expected: ["REOPEN"],
 		},
-	])("$why", ({ post, isAdmin, expected }) => {
+		{
+			why: "a tournament post isn't escalated to the site admin",
+			post: { resolvedAt: null, assignedUserId: null, isEscalated: 0 },
+			tournamentId: 1,
+			isAdmin: false,
+			expected: ["ASSIGN_TO_ME", "RESOLVE"],
+		},
+	])("$why", ({ post, tournamentId = null, isAdmin, expected }) => {
 		expect(
-			HelpdeskPost.handlerActionsOf(post, { id: handlerId, isAdmin }),
+			HelpdeskPost.handlerActionsOf(
+				{ ...post, tournamentId },
+				{ id: handlerId, isAdmin },
+			),
 		).toEqual(expected);
 	});
 });
