@@ -272,3 +272,23 @@ a.match:hover {
 		text-decoration: underline;
 	}
 }
+
+/* Below 600px two rounds share the width, see `useRoundPager` */
+@media screen and (max-width: 599.98px) {
+	.matchExits {
+		display: none;
+	}
+
+	/* the rounds before the one in focus are plain lists, see `BracketColumns.module.css` */
+	:global([data-before-focus]) .matchBye {
+		display: none;
+	}
+
+	/* no room left of the first round in view: in the middle of its header row instead */
+	.matchTimer {
+		top: 0;
+		left: 50%;
+		transform: translate(-50%, -100%);
+		margin-inline-start: 0;
+	}
+}

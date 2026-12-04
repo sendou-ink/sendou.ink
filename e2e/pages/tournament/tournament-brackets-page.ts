@@ -33,6 +33,7 @@ export class TournamentBracketsPage {
 			streamPopoverStreams: page.getByTestId("tournament-stream"),
 			finalizeTournamentButton: page.getByTestId("finalize-tournament-button"),
 			finalizeBracketButton: page.getByTestId("finalize-bracket-button"),
+			teamsStatusButton: page.getByTestId("bracket-teams-status"),
 			teamsPendingFromSourcesText: page.getByText(
 				"Teams pending from the source brackets",
 			),
@@ -48,6 +49,15 @@ export class TournamentBracketsPage {
 			page: this.page,
 			url: tournamentBracketsPage({ tournamentId, bracketIdx }),
 		});
+	}
+
+	/** Opens the organizer's chip of how many teams are in the unstarted bracket and when it can be started. */
+	async openTeamsStatus() {
+		await this.locators.teamsStatusButton.click();
+	}
+
+	async closeTeamsStatus() {
+		await this.page.keyboard.press("Escape");
 	}
 
 	async reload() {

@@ -459,7 +459,9 @@ test.describe("Tournament bracket multi stage", () => {
 
 		// the finals can not be started before the redemption bracket has been played out
 		await brackets.selectBracket("Finals");
+		await brackets.openTeamsStatus();
 		await expect(brackets.locators.teamsPendingFromSourcesText).toBeVisible();
+		await brackets.closeTeamsStatus();
 		await isNotVisible(brackets.locators.finalizeBracketButton);
 
 		await brackets.selectBracket("Redemption");
@@ -477,7 +479,10 @@ test.describe("Tournament bracket multi stage", () => {
 		await redemptionMatch.backToBracket();
 
 		await brackets.selectBracket("Finals");
+		await brackets.openTeamsStatus();
+		await expect(brackets.locators.teamsStatusButton).toBeVisible();
 		await isNotVisible(brackets.locators.teamsPendingFromSourcesText);
+		await brackets.closeTeamsStatus();
 		await brackets.finalize();
 
 		// the redemption bracket's winner took the last spot in the finals

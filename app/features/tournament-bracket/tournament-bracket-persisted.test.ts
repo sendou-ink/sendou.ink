@@ -11,6 +11,7 @@ describe("bracketScrollPositionPersisted", () => {
 			null,
 			{ left: 0, top: 0, windowY: 0 },
 			{ left: 1200.5, top: 340, windowY: 812 },
+			{ left: 80, top: 0, windowY: 0, zoom: 0.75 },
 		]);
 	});
 

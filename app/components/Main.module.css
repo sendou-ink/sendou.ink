@@ -10,6 +10,14 @@
 	&[data-main-breakout] {
 		max-width: none;
 	}
+
+	/* a bracket canvas fills the screen by itself, the footer right below it */
+	@media screen and (min-width: 600px) {
+		&:has([data-bracket-scroller]) {
+			min-height: 0;
+			margin-bottom: var(--s-8);
+		}
+	}
 }
 
 .normal {

@@ -40,3 +40,67 @@
 		var(--font-2xs)
 	);
 }
+
+.collapsedRounds {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--s-2);
+	width: var(--s-8);
+	margin-inline-end: var(--s-4);
+	padding-block: var(--s-3);
+	border: var(--border-style);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-high);
+	color: var(--color-text-high);
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-semi);
+
+	&:hover:not(:disabled) {
+		color: var(--color-text);
+		border-color: var(--color-border-high);
+	}
+}
+
+.collapsedRoundsIcon {
+	width: var(--s-4);
+	flex: none;
+}
+
+.collapsedRoundsLabel {
+	writing-mode: vertical-rl;
+	white-space: nowrap;
+}
+
+/* Below 600px a strip of two rounds wide swiped through a round at a time, see `useRoundPager`; no room for the
+   labels of where teams leave to. The rounds before the one in focus are plain lists taking up no height, cut
+   off at the bottom of the tree. */
+@media screen and (max-width: 599.98px) {
+	.elimContainer {
+		--line-width: var(--s-5);
+		--match-width: calc(50cqw - var(--line-width));
+		overflow: auto hidden;
+		scroll-snap-type: x mandatory;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+	}
+
+	.elimRoundColumn,
+	.elimRoundColumnWithExits {
+		--exit-width: 0px;
+		scroll-snap-align: start;
+	}
+
+	.elimRoundColumnBeforeFocus {
+		height: 0;
+
+		& .elimRoundMatchesContainer {
+			flex: none;
+			justify-content: flex-start;
+		}
+	}
+
+	.collapsedRounds {
+		display: none;
+	}
+}

@@ -6,6 +6,7 @@ import {
 	ShieldMinus,
 	ShieldPlus,
 	Stamp,
+	UserCheck,
 } from "lucide-react";
 import * as React from "react";
 import { ErrorBoundary } from "react-error-boundary";
@@ -39,6 +40,7 @@ import { MatchStationsProvider } from "~/features/tournament-stations/match-stat
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
+import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -99,11 +101,9 @@ export default function TournamentBracketsPage() {
 
 function TournamentBracketsView() {
 	const { t } = useTranslation(["common", "tournament"]);
-	const user = useUser();
 	const tournament = useTournament();
 	const data = useLoaderData<TournamentBracketsLoaderData>();
 	const ctx = useOutletContext();
-	const location = useLocation();
 
 	useScrollToMatchOnLoad();
 
@@ -142,9 +142,6 @@ function TournamentBracketsView() {
 		reveal: revealSpoiler,
 		hide: hideSpoiler,
 	} = useBracketSpoilerCensor();
-
-	const showSecondaryActionsRow =
-		tournament.canFinalize(user) || censored || canToggle;
 
 	const waitingForTeamsText = (
 		bracketToDescribe: BracketType,
@@ -229,33 +226,36 @@ function TournamentBracketsView() {
 					<BracketCheckIn bracketIdx={bracketCheckInIdx} />
 				</div>
 			) : null}
-			{showSecondaryActionsRow ? (
-				<div className="stack horizontal sm mb-4">
-					{tournament.canFinalize(user) ? (
-						<LinkButton
-							// keeps the selected bracket, which the loader reads from the search params
-							to={{ pathname: "finalize", search: location.search }}
-							testId="finalize-tournament-button"
-							icon={<Stamp />}
-						>
-							{t("tournament:actions.finalize.button")}
-						</LinkButton>
-					) : null}
-					{censored ? (
-						<SendouButton onClick={revealSpoiler} icon={<ShieldMinus />}>
-							{t("common:spoilerFree.showResults")}
-						</SendouButton>
-					) : canToggle ? (
-						<SendouButton onClick={hideSpoiler} icon={<ShieldPlus />}>
-							{t("common:spoilerFree.hideResults")}
-						</SendouButton>
-					) : null}
-				</div>
-			) : null}
 			<BracketTabs
-				loadedBracket={bracket}
 				loadedBracketIdx={data.bracketIdx}
 				divisionIdx={data.divisionIdx}
+				actions={
+					<BracketToolbar
+						bracket={bracket}
+						bracketIdx={data.bracketIdx}
+						spoilerToggle={
+							censored ? (
+								<SendouButton
+									onClick={revealSpoiler}
+									icon={<ShieldMinus />}
+									variant="minimal"
+									size="small"
+								>
+									{t("common:spoilerFree.showResults")}
+								</SendouButton>
+							) : canToggle ? (
+								<SendouButton
+									onClick={hideSpoiler}
+									icon={<ShieldPlus />}
+									variant="minimal"
+									size="small"
+								>
+									{t("common:spoilerFree.hideResults")}
+								</SendouButton>
+							) : null
+						}
+					/>
+				}
 			>
 				{bracket ? (
 					<BracketTabContent
@@ -303,14 +303,31 @@ function useScrollToMatchOnLoad() {
 		// the bracket restored the spot it was left at (see `useBracketScrollMemory`), which shows the match when coming from it
 		if (isInView(match)) return;
 
-		match.scrollIntoView({ block: "center", inline: "center" });
-
-		// the scroller is sized to fill the viewport from its top, so keep the page itself at the top
-		const scroller = match.closest("[data-bracket-scroller]");
-		if (scroller) {
-			window.scrollTo(0, 0);
-			scroller.scrollIntoView({ block: "nearest", inline: "nearest" });
+		const isMobile = window.matchMedia(MOBILE_LAYOUT_QUERY).matches;
+		const canvas = isMobile
+			? null
+			: match.closest<HTMLElement>("[data-bracket-scroller]");
+		if (!canvas) {
+			// below 600px the side already opened at the match's round, its strip snapping a round at a time
+			match.scrollIntoView({
+				block: "center",
+				inline: isMobile ? "nearest" : "center",
+			});
+			return;
 		}
+
+		// the match centered in the bracket canvas, the page scrolled as far as it takes to show all of the canvas
+		const matchRect = match.getBoundingClientRect();
+		const canvasRect = canvas.getBoundingClientRect();
+		canvas.scrollLeft +=
+			matchRect.left +
+			matchRect.width / 2 -
+			(canvasRect.left + canvas.clientLeft + canvas.clientWidth / 2);
+		canvas.scrollTop +=
+			matchRect.top +
+			matchRect.height / 2 -
+			(canvasRect.top + canvas.clientTop + canvas.clientHeight / 2);
+		canvas.scrollIntoView({ block: "nearest", inline: "nearest" });
 	}, [scrollToMatchId, location.key, navigationType]);
 }
 
@@ -488,14 +505,14 @@ function MapPreparer({
  * staying up until it arrives. A league switches only within the loader's division.
  */
 function BracketTabs({
-	loadedBracket,
 	loadedBracketIdx,
 	divisionIdx,
+	actions,
 	children,
 }: {
-	loadedBracket: BracketType | null;
 	loadedBracketIdx: number;
 	divisionIdx: number | null;
+	actions: React.ReactNode;
 	children: React.ReactNode;
 }) {
 	const tournament = useTournament();
@@ -505,18 +522,12 @@ function BracketTabs({
 
 	const bracketNameForTab = (name: string) => name.replace("bracket", "");
 
-	const canCompactify =
-		loadedBracket &&
-		loadedBracket.type !== "round_robin" &&
-		!loadedBracket.preview &&
-		tournament.bracketsMeta[loadedBracketIdx].enoughTeams;
-
 	return (
 		<SendouTabs
 			selectedKey={String(loadedBracketIdx)}
 			onSelectionChange={(key) => setIdxParam(Number(key))}
 		>
-			<SendouTabList actions={canCompactify ? <CompactifyButton /> : null}>
+			<SendouTabList actions={actions}>
 				{visibleBrackets.map((bracket) => (
 					<SendouTab
 						key={bracket.name}
@@ -556,16 +567,13 @@ function BracketTabContent({
 	return (
 		<>
 			<AbDivisionsImbalanceAlert bracket={bracket} />
-			<OrganizerBracketBar bracket={bracket} bracketIdx={bracketIdx} />
 			{tournament.bracketsMeta[bracketIdx].enoughTeams ? (
-				<>
-					<Bracket
-						bracket={bracket}
-						bracketIdx={bracketIdx}
-						groupId={groupId}
-						exitGroups={exitGroups}
-					/>
-				</>
+				<Bracket
+					bracket={bracket}
+					bracketIdx={bracketIdx}
+					groupId={groupId}
+					exitGroups={exitGroups}
+				/>
 			) : (
 				<div>
 					<div className="text-center text-lg font-semi-bold text-lighter mt-6">
@@ -632,8 +640,99 @@ function AbDivisionsImbalanceAlert({ bracket }: { bracket: BracketType }) {
 	);
 }
 
-/** Organizer's controls of an unstarted bracket: how many teams are in and what blocks starting it, next to preparing maps and starting. */
-function OrganizerBracketBar({
+/**
+ * Controls of the shown bracket in the tab row, so they take no room from it: the organizer's of an unstarted bracket
+ * (how many teams are in and what blocks starting it behind a chip, preparing maps, starting), finalizing,
+ * the spoiler toggle and hiding the finished rounds.
+ */
+function BracketToolbar({
+	bracket,
+	bracketIdx,
+	spoilerToggle,
+}: {
+	bracket: BracketType | null;
+	bracketIdx: number;
+	spoilerToggle: React.ReactNode;
+}) {
+	const { t } = useTranslation(["tournament"]);
+	const tournament = useTournament();
+	const user = useUser();
+	const location = useLocation();
+	const isHydrated = useHydrated();
+
+	const isOrganizerOfPreview = Boolean(
+		bracket?.preview && tournament.isOrganizer(user),
+	);
+	const showsStatus =
+		isOrganizerOfPreview &&
+		tournament.regularCheckInStartInThePast &&
+		tournament.bracketsMeta[bracketIdx].enoughTeams;
+	const showsMapPreparer =
+		isOrganizerOfPreview && !bracket?.canBeStarted && isHydrated;
+	const showsStarter = showsStatus && bracket?.canBeStarted;
+	const canFinalize = tournament.canFinalize(user);
+	const canCompactify =
+		bracket &&
+		bracket.type !== "round_robin" &&
+		!bracket.preview &&
+		tournament.bracketsMeta[bracketIdx].enoughTeams;
+
+	if (
+		!bracket ||
+		(!showsStatus &&
+			!showsMapPreparer &&
+			!canFinalize &&
+			!spoilerToggle &&
+			!canCompactify)
+	) {
+		return null;
+	}
+
+	const abDivisionsStartError = showsStarter
+		? getAbDivisionsStartError(bracket, tournament)
+		: null;
+
+	return (
+		<div className={styles.toolbar}>
+			{showsStatus ? (
+				<BracketTeamsStatus bracket={bracket} bracketIdx={bracketIdx} />
+			) : null}
+			{showsMapPreparer ? (
+				// Error Boundary because preparing maps is optional, so no need to make the whole page inaccessible if it fails
+				<ErrorBoundary fallback={null}>
+					<MapPreparer bracket={bracket} bracketIdx={bracketIdx} />
+				</ErrorBoundary>
+			) : null}
+			{showsStarter ? (
+				tournament.isDraft ? (
+					<DraftBracketStartPopover />
+				) : (
+					<BracketStarter
+						bracket={bracket}
+						bracketIdx={bracketIdx}
+						isDisabled={Boolean(abDivisionsStartError)}
+					/>
+				)
+			) : null}
+			{canFinalize ? (
+				<LinkButton
+					// keeps the selected bracket, which the loader reads from the search params
+					to={{ pathname: "finalize", search: location.search }}
+					testId="finalize-tournament-button"
+					icon={<Stamp />}
+					size="small"
+				>
+					{t("tournament:actions.finalize.button")}
+				</LinkButton>
+			) : null}
+			{spoilerToggle}
+			{canCompactify ? <CompactifyButton /> : null}
+		</div>
+	);
+}
+
+/** Organizer's chip of how many teams are in an unstarted bracket, opening to when it can be started. */
+function BracketTeamsStatus({
 	bracket,
 	bracketIdx,
 }: {
@@ -641,19 +740,7 @@ function OrganizerBracketBar({
 	bracketIdx: number;
 }) {
 	const tournament = useTournament();
-	const user = useUser();
-	const isHydrated = useHydrated();
 
-	if (!bracket.preview || !tournament.isOrganizer(user)) return null;
-
-	const showsStatus =
-		tournament.regularCheckInStartInThePast &&
-		tournament.bracketsMeta[bracketIdx].enoughTeams;
-	const showsMapPreparer = !bracket.canBeStarted && isHydrated;
-
-	if (!showsStatus && !showsMapPreparer) return null;
-
-	const abDivisionsStartError = getAbDivisionsStartError(bracket, tournament);
 	const participantsCount = bracket.participantTournamentTeamIds.length;
 	const totalTeamsAvailableForTheBracket =
 		tournament.eligibleTeamsCountOfBracket(bracketIdx);
@@ -663,46 +750,39 @@ function OrganizerBracketBar({
 		(teamId) => !bracket.teamsPendingCheckIn?.includes(teamId),
 	).length;
 
+	const chipText = hasCheckIn
+		? `${checkedInTeamsCount}/${totalTeamsAvailableForTheBracket}`
+		: String(participantsCount);
+	const statusText = hasCheckIn
+		? `${checkedInTeamsCount}/${totalTeamsAvailableForTheBracket} teams checked in`
+		: checkedOutCount > 0
+			? `${participantsCount} teams (${checkedOutCount} checked out)`
+			: `${participantsCount} teams`;
+
 	return (
-		<div className={styles.organizerBar}>
-			{showsStatus ? (
-				<div className={styles.organizerBarStatus}>
-					<div className="font-semi-bold">
-						{hasCheckIn
-							? `${checkedInTeamsCount}/${totalTeamsAvailableForTheBracket} teams checked in`
-							: checkedOutCount > 0
-								? `${participantsCount} teams (${checkedOutCount} checked out)`
-								: `${participantsCount} teams`}
-					</div>
-					{!bracket.canBeStarted ? (
-						<BracketStartSchedule bracket={bracket} bracketIdx={bracketIdx} />
-					) : null}
-				</div>
+		<SendouPopover
+			popoverClassName={styles.statusPopover}
+			trigger={
+				<SendouButton
+					variant="outlined"
+					size="small"
+					icon={<UserCheck />}
+					aria-label={statusText}
+					data-testid="bracket-teams-status"
+				>
+					{chipText}
+				</SendouButton>
+			}
+		>
+			<div className="font-semi-bold">{statusText}</div>
+			{!bracket.canBeStarted ? (
+				<BracketStartSchedule bracket={bracket} bracketIdx={bracketIdx} />
 			) : null}
-			<div className={styles.organizerBarActions}>
-				{showsMapPreparer ? (
-					// Error Boundary because preparing maps is optional, so no need to make the whole page inaccessible if it fails
-					<ErrorBoundary fallback={null}>
-						<MapPreparer bracket={bracket} bracketIdx={bracketIdx} />
-					</ErrorBoundary>
-				) : null}
-				{showsStatus && bracket.canBeStarted ? (
-					tournament.isDraft ? (
-						<DraftBracketStartPopover />
-					) : (
-						<BracketStarter
-							bracket={bracket}
-							bracketIdx={bracketIdx}
-							isDisabled={Boolean(abDivisionsStartError)}
-						/>
-					)
-				) : null}
-			</div>
-		</div>
+		</SendouPopover>
 	);
 }
 
-const ORGANIZER_BAR_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+const SCHEDULE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 	weekday: "short",
 	hour: "numeric",
 	minute: "numeric",
@@ -725,7 +805,7 @@ function BracketStartSchedule({
 
 	if (!startTime || startTime <= now) {
 		return (
-			<div className={styles.organizerBarSchedule}>
+			<div className={styles.schedule}>
 				Teams pending from the source brackets
 			</div>
 		);
@@ -737,13 +817,13 @@ function BracketStartSchedule({
 			: null;
 
 	return (
-		<div className={styles.organizerBarSchedule}>
+		<div className={styles.schedule}>
 			{checkInStartsAt && checkInStartsAt > now ? (
 				<span>
 					Check-in opens{" "}
 					<VenueLocaleTime
 						date={checkInStartsAt}
-						options={ORGANIZER_BAR_TIME_OPTIONS}
+						options={SCHEDULE_TIME_OPTIONS}
 						venueTimezone={tournament.venue?.timezone}
 						inline
 					/>
@@ -753,7 +833,7 @@ function BracketStartSchedule({
 				Can be started{" "}
 				<VenueLocaleTime
 					date={startTime}
-					options={ORGANIZER_BAR_TIME_OPTIONS}
+					options={SCHEDULE_TIME_OPTIONS}
 					venueTimezone={tournament.venue?.timezone}
 					inline
 				/>

@@ -54,6 +54,8 @@ interface MatchProps {
 }
 
 export function Match(props: MatchProps) {
+	const user = useUser();
+	const tournament = useTournament();
 	const isBye = !props.match.opponent1 || !props.match.opponent2;
 
 	if (isBye) {
@@ -70,8 +72,18 @@ export function Match(props: MatchProps) {
 		);
 	}
 
+	const ownTeamId = tournament.teamMemberOfByUser(user)?.id;
+
 	return (
-		<div className={styles.matchWrapper} data-testid="match-wrapper">
+		<div
+			className={styles.matchWrapper}
+			data-testid="match-wrapper"
+			data-minimap-match={minimapState({
+				match: props.match,
+				ownTeamId,
+				isPreview: props.isPreview,
+			})}
+		>
 			<MatchHeader {...props} />
 			<MatchContent {...props}>
 				<MatchRow {...props} side={1} />
@@ -95,6 +107,24 @@ export function Match(props: MatchProps) {
 			/>
 		</div>
 	);
+}
+
+/** How the match shows on the bracket's minimap, see `BracketCanvasControls`: the viewer's team's matches whatever their state, then the ones with both teams known (played or being played) so the bracket's progress shows at a glance. */
+function minimapState({
+	match,
+	ownTeamId,
+	isPreview,
+}: {
+	match: MatchProps["match"];
+	ownTeamId?: number;
+	isPreview?: boolean;
+}) {
+	const teamIds = [match.opponent1?.id, match.opponent2?.id];
+	if (ownTeamId !== undefined && teamIds.includes(ownTeamId)) return "own";
+	if (isPreview) return "pending";
+	if (teamIds.every((teamId) => typeof teamId === "number")) return "set";
+
+	return "pending";
 }
 
 /**

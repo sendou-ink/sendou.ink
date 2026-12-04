@@ -1,3 +1,17 @@
+/* in the bracket canvas the round names stay in view while scrolling down the rounds */
+.root {
+	@media screen and (min-width: 600px) {
+		:global([data-bracket-scroller]) & {
+			position: sticky;
+			top: 0;
+			z-index: 2;
+			padding-block: var(--s-4) var(--s-1);
+			margin-block-start: calc(-1 * var(--s-4));
+			background-color: var(--color-bg);
+		}
+	}
+}
+
 .elimRoundHeader {
 	text-align: center;
 	background-color: var(--color-bg-higher);

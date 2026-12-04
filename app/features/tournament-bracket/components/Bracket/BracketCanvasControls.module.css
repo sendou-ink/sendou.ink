@@ -1,0 +1,80 @@
+.controls {
+	position: absolute;
+	/* above the round headers sticking to the top of the canvas, see `RoundHeader.module.css` */
+	z-index: 3;
+	inset-block-end: var(--s-3);
+	inset-inline-end: var(--s-3);
+	pointer-events: none;
+
+	@media screen and (max-width: 599.98px) {
+		display: none;
+	}
+}
+
+.controlsContent {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--s-2);
+
+	& > * {
+		pointer-events: auto;
+	}
+}
+
+.zoomButtons {
+	display: flex;
+	align-items: center;
+	gap: var(--s-0-5);
+	padding: var(--s-0-5);
+	border: var(--border-style);
+	border-radius: var(--radius-field);
+	background-color: var(--color-bg-high);
+}
+
+.zoomValue {
+	/* as wide for "30%" as for "150%", the buttons around it staying put */
+	width: 6ch;
+	padding-inline: var(--s-1);
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-semi);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+	color: var(--color-text-high);
+
+	&:hover {
+		background-color: var(--color-bg-higher);
+		color: var(--color-text);
+	}
+}
+
+.minimap {
+	display: block;
+	padding: var(--s-1-5);
+	box-sizing: content-box;
+	border: var(--border-style);
+	border-radius: var(--radius-field);
+	background-color: var(--color-bg-high);
+	cursor: pointer;
+	touch-action: none;
+}
+
+.minimapMatch {
+	fill: var(--color-bg-higher);
+
+	&[data-state="set"] {
+		fill: var(--color-text-high);
+	}
+
+	/* as the team's name in the bracket, see `Match` */
+	&[data-state="own"] {
+		fill: var(--color-fg-second);
+	}
+}
+
+.minimapView {
+	fill: color-mix(in oklch, var(--color-text) 8%, transparent);
+	stroke: var(--color-text);
+	stroke-width: 2;
+	vector-effect: non-scaling-stroke;
+}

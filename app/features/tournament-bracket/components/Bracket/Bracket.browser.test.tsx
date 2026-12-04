@@ -1,9 +1,13 @@
+import * as React from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { BracketData } from "~/features/tournament-bracket/core/engine/types";
+import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import type { Bracket as BracketType } from "../../core/Bracket";
 import * as Tiebreakers from "../../core/Bracket/Tiebreakers";
+import { bracketScrollPositionPersisted } from "../../tournament-bracket-persisted";
 import { EliminationBracketSide } from "./Elimination";
 import { Bracket } from "./index";
 import { RoundRobinBracket } from "./RoundRobin";
@@ -881,6 +885,11 @@ function mockLiveStandings(data: BracketData) {
 	});
 }
 
+// the rounds of a side side by side, below 600px they are pages (see "Round pager")
+beforeEach(async () => {
+	await page.viewport(1280, 800);
+});
+
 function renderWithRouter(element: React.ReactNode) {
 	const router = createMemoryRouter([{ path: "/", element }], {
 		initialEntries: ["/"],
@@ -1059,6 +1068,281 @@ describe("Single Elimination Bracket", () => {
 		await expect.element(screen.getByText("Round 1")).toBeVisible();
 	});
 });
+
+describe("Collapsed rounds", () => {
+	test("stands in for the rounds hidden as finished and shows them when pressed", async () => {
+		const data = createLargeSingleEliminationData();
+		const bracket = createMockBracket("single_elimination", data);
+		const onExpand = vi.fn();
+
+		const screen = await renderWithRouter(
+			<EliminationBracketSide
+				bracket={bracket}
+				type="single"
+				isExpanded={false}
+				onExpand={onExpand}
+			/>,
+		);
+
+		await screen.getByTestId("collapsed-rounds").click();
+
+		expect(onExpand).toHaveBeenCalledOnce();
+	});
+
+	test("is not shown when every round is", async () => {
+		const data = createLargeSingleEliminationData();
+		const bracket = createMockBracket("single_elimination", data);
+
+		const screen = await renderWithRouter(
+			<EliminationBracketSide bracket={bracket} type="single" isExpanded />,
+		);
+
+		expect(
+			screen.container.querySelector('[data-testid="collapsed-rounds"]'),
+		).toBeNull();
+	});
+});
+
+describe("Bracket canvas", () => {
+	const scrollMemoryKeyOf = (bracket: BracketType) =>
+		`${bracket.tournament.ctx.id}-0-${bracket.data.group[0]?.id}`;
+
+	// the view remembers where it was left on unmount, which would leak into the next test
+	const forgetView = () => {
+		const bracket = createMockBracket(
+			"single_elimination",
+			createLargeSingleEliminationData(),
+		);
+		PersistedState.writeMapEntry(
+			bracketScrollPositionPersisted,
+			scrollMemoryKeyOf(bracket),
+			null,
+		);
+	};
+	beforeEach(forgetView);
+	afterEach(forgetView);
+
+	const renderCanvas = (bracket: BracketType) =>
+		renderWithRouter(
+			<MainLikeContainer>
+				<Bracket bracket={bracket} bracketIdx={0} />
+			</MainLikeContainer>,
+		);
+
+	test("shows no controls for a bracket that fits at 100%", async () => {
+		await page.viewport(1280, 800);
+		const bracket = createMockBracket(
+			"single_elimination",
+			createSingleEliminationData(),
+		);
+
+		const screen = await renderCanvas(bracket);
+
+		await expect.element(screen.getByTestId("brackets-viewer")).toBeVisible();
+		await expect
+			.element(screen.getByTestId("bracket-canvas-controls"))
+			.not.toBeInTheDocument();
+	});
+
+	test("opens a bracket that fits at 60% or more zoomed out to fit", async () => {
+		await page.viewport(1280, 420);
+		const bracket = createMockBracket(
+			"single_elimination",
+			createLargeSingleEliminationData(),
+		);
+
+		const screen = await renderCanvas(bracket);
+
+		const zoomLabel = screen.getByTestId("bracket-zoom-reset");
+		await expect.element(zoomLabel).toBeVisible();
+		const percent = Number.parseInt(zoomLabel.element().textContent ?? "", 10);
+		expect(percent).toBeGreaterThanOrEqual(60);
+		expect(percent).toBeLessThan(100);
+		await expect
+			.element(screen.getByTestId("bracket-minimap"))
+			.not.toBeInTheDocument();
+	});
+
+	test("opens a bracket too big to fit readably at 100% with a minimap that moves the view", async () => {
+		await page.viewport(1280, 280);
+		const bracket = createMockBracket(
+			"single_elimination",
+			createLargeSingleEliminationData(),
+		);
+
+		const screen = await renderCanvas(bracket);
+
+		await expect
+			.element(screen.getByTestId("bracket-zoom-reset"))
+			.toHaveTextContent("100%");
+		const minimap = screen.getByTestId("bracket-minimap");
+		await expect.element(minimap).toBeVisible();
+
+		const box = minimap.element().getBoundingClientRect();
+		minimap.element().dispatchEvent(
+			new PointerEvent("pointerdown", {
+				bubbles: true,
+				clientX: box.left + box.width / 2,
+				clientY: box.bottom - 5,
+				pointerId: 1,
+			}),
+		);
+
+		const scroller = screen.getByTestId("brackets-viewer").element();
+		await expect.poll(() => scroller.scrollTop).toBeGreaterThan(0);
+	});
+
+	test("zoom buttons step through the levels and the percentage resets to 100%", async () => {
+		await page.viewport(1280, 280);
+		const bracket = createMockBracket(
+			"single_elimination",
+			createLargeSingleEliminationData(),
+		);
+
+		const screen = await renderCanvas(bracket);
+		const zoomLabel = screen.getByTestId("bracket-zoom-reset");
+		await expect.element(zoomLabel).toHaveTextContent("100%");
+
+		await screen.getByRole("button", { name: "Zoom out" }).click();
+		await expect.element(zoomLabel).toHaveTextContent("90%");
+
+		await screen.getByRole("button", { name: "Zoom in" }).click();
+		await screen.getByRole("button", { name: "Zoom in" }).click();
+		await expect.element(zoomLabel).toHaveTextContent("110%");
+
+		await zoomLabel.click();
+		await expect.element(zoomLabel).toHaveTextContent("100%");
+	});
+
+	test("restores the zoom the bracket was left at", async () => {
+		await page.viewport(1280, 280);
+		const bracket = createMockBracket(
+			"single_elimination",
+			createLargeSingleEliminationData(),
+		);
+		PersistedState.writeMapEntry(
+			bracketScrollPositionPersisted,
+			scrollMemoryKeyOf(bracket),
+			{ left: 0, top: 0, windowY: 0, zoom: 0.5 },
+		);
+
+		const screen = await renderCanvas(bracket);
+
+		await expect
+			.element(screen.getByTestId("bracket-zoom-reset"))
+			.toHaveTextContent("50%");
+	});
+});
+
+describe("Round pager", () => {
+	beforeEach(async () => {
+		await page.viewport(375, 800);
+	});
+
+	test("opens at the round being played, the rounds before it plain lists", async () => {
+		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 1 });
+		const bracket = createMockBracket("single_elimination", data);
+
+		const screen = await renderWithRouter(
+			<MainLikeContainer>
+				<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+			</MainLikeContainer>,
+		);
+
+		await expect
+			.poll(() => roundIdsBeforeFocus(screen.container))
+			.toEqual(["1"]);
+		expect(roundStrip(screen.container).scrollLeft).toBeGreaterThan(0);
+	});
+
+	test("goes back to the first round when the finished rounds are hidden and shown again", async () => {
+		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 2 });
+		const bracket = createMockBracket("single_elimination", data);
+
+		const screen = await renderWithRouter(
+			<MainLikeContainer>
+				<ExpandToggle bracket={bracket} />
+			</MainLikeContainer>,
+		);
+		await expect
+			.poll(() => roundIdsBeforeFocus(screen.container))
+			.toEqual(["1", "2"]);
+
+		await screen.getByRole("button", { name: "Toggle" }).click();
+		await expect.poll(() => roundIdsBeforeFocus(screen.container)).toEqual([]);
+		await screen.getByRole("button", { name: "Toggle" }).click();
+
+		await expect.poll(() => pagerRoundColumns(screen.container).length).toBe(4);
+		expect(roundIdsBeforeFocus(screen.container)).toEqual([]);
+		expect(roundStrip(screen.container).scrollLeft).toBe(0);
+	});
+
+	test("a swipe settling on another round lines the tree up from it", async () => {
+		const data = createLargeSingleEliminationData({ ongoingRoundIdx: 1 });
+		const bracket = createMockBracket("single_elimination", data);
+
+		const screen = await renderWithRouter(
+			<MainLikeContainer>
+				<EliminationBracketSide bracket={bracket} type="single" isExpanded />
+			</MainLikeContainer>,
+		);
+		await expect
+			.poll(() => roundIdsBeforeFocus(screen.container))
+			.toEqual(["1"]);
+
+		const strip = roundStrip(screen.container);
+		strip.scrollTo({
+			left: 2 * pagerRoundColumns(screen.container)[0]!.offsetWidth,
+		});
+
+		await expect
+			.poll(() => roundIdsBeforeFocus(screen.container))
+			.toEqual(["1", "2"]);
+	});
+});
+
+/** Hides and shows the finished rounds like the Compactify button does. */
+function ExpandToggle({ bracket }: { bracket: BracketType }) {
+	const [isExpanded, setIsExpanded] = React.useState(true);
+
+	return (
+		<>
+			<button type="button" onClick={() => setIsExpanded(!isExpanded)}>
+				Toggle
+			</button>
+			<EliminationBracketSide
+				bracket={bracket}
+				type="single"
+				isExpanded={isExpanded}
+			/>
+		</>
+	);
+}
+
+/** A query container as wide as the screen like `<main>`, which the strip's columns size against (`cqw`); the test root shrinks to fit its content. */
+function MainLikeContainer({ children }: { children: React.ReactNode }) {
+	return (
+		<div style={{ width: "100vw", containerType: "inline-size" }}>
+			{children}
+		</div>
+	);
+}
+
+function pagerRoundColumns(container: Element) {
+	return Array.from(
+		container.querySelectorAll<HTMLElement>('[data-testid="round-column"]'),
+	);
+}
+
+function roundStrip(container: Element) {
+	return pagerRoundColumns(container)[0]!.parentElement!;
+}
+
+function roundIdsBeforeFocus(container: Element) {
+	return pagerRoundColumns(container)
+		.filter((column) => column.dataset.beforeFocus !== undefined)
+		.map((column) => column.dataset.roundId);
+}
 
 describe("Double Elimination Bracket", () => {
 	test("renders winners bracket side", async () => {

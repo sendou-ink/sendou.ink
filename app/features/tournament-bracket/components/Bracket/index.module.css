@@ -9,9 +9,28 @@
 	padding-block-end: var(--s-6);
 }
 
+/* Holds the scroller and its controls floating over its bottom right corner (see `BracketCanvasControls`). While
+   they show, the scroller gets room past the bracket's end as big as they are, so a match under them can always be
+   scrolled out from under. In a breakout wrapper (see `mainBreakout`) as wide as needed between the normal page
+   width and the content area, centered. */
+.canvas {
+	position: relative;
+
+	:global([data-main-breakout]) & {
+		width: fit-content;
+		max-width: 100%;
+		margin-inline: auto;
+	}
+
+	&:has(:global([data-canvas-controls])) .scrollingBracket {
+		padding-inline-end: var(--canvas-controls-width, 0px);
+		padding-block-end: var(--canvas-controls-height, 0px);
+	}
+}
+
 .scrollingBracket {
-	padding: var(--s-4) var(--s-6);
 	max-width: 100%;
+	padding-block-end: 0;
 	max-height: min(1200px, 82dvh);
 	scrollbar-width: none;
 	border: var(--border-style);
@@ -19,38 +38,57 @@
 	overflow: scroll;
 	user-select: none;
 
-	/* In a breakout wrapper (see `mainBreakout`): as wide as needed between the normal page width and
-	   the content area (then it scrolls), centered. Height fills down to the viewport bottom using the
-	   JS-published `--bracket-fill-top`, floored so it never collapses. The sticky footer ad
-	   (`--bracket-fill-bottom-ad`, also JS-published) is kept clear too. */
+	/* As big as the bracket at the zoom it opened (or was fitted) at, JS-published as `--bracket-box-width` and
+	   `--bracket-box-height` so zooming afterwards doesn't resize it; at most the whole screen below the sticky top
+	   nav, keeping clear of the sticky footer ad (`--sticky-footer-ad-height`, JS-published), wherever the box sits
+	   on the page: the page scrolls to bring all of it into view, and on past it to the footer. Its scroll margins
+	   are what covers the screen around it, so scrolling it into view lines it up between them. Floored so it never
+	   collapses on a short screen. */
 	:global([data-main-breakout]) & {
-		width: fit-content;
-		min-width: min(72rem, 100%);
-		margin-inline: auto;
-		max-height: max(
-			300px,
-			calc(
-				100svh -
-				var(--bracket-fill-top, 30svh) -
-				var(--bracket-fill-bottom-ad, 0px) -
-				var(--s-6)
-			)
+		--bracket-covered-top: var(--layout-sticky-top);
+		--bracket-covered-bottom: calc(
+			var(--sticky-footer-ad-height, 0px) +
+			var(--layout-main-padding)
 		);
+		width: var(--bracket-box-width, auto);
+		min-width: min(72rem, 100cqw);
+		height: var(--bracket-box-height, auto);
+		max-height: max(
+			320px,
+			calc(100svh - var(--bracket-covered-top) - var(--bracket-covered-bottom))
+		);
+		scroll-margin-block: var(--bracket-covered-top)
+			var(--bracket-covered-bottom);
+	}
 
-		/* The mobile bottom nav is fixed below 600px; keep clear of it. */
-		@media screen and (max-width: 599.98px) {
-			max-height: max(
-				300px,
-				calc(
-					100svh -
-					var(--bracket-fill-top, 30svh) -
-					var(--bracket-fill-bottom-ad, 0px) -
-					var(--layout-nav-height) -
-					env(safe-area-inset-bottom) -
-					var(--s-3)
-				)
-			);
+	/* The page scrolls and each side shows two rounds at a time, see `useRoundPager`. Before hydration all the
+	   rounds are there, the ones past the first two cut off. */
+	@media screen and (max-width: 599.98px) {
+		max-height: none;
+		border: none;
+		border-radius: 0;
+		overflow: clip visible;
+
+		:global([data-main-breakout]) & {
+			width: auto;
+			min-width: 0;
+			height: auto;
+			max-height: none;
 		}
+	}
+}
+
+/* the padding is zoomed with the content, so the round headers sticking to the top cover it whatever the zoom */
+.zoomContent {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-8);
+	width: max-content;
+	padding: var(--s-4) var(--s-6) var(--s-6);
+
+	@media screen and (max-width: 599.98px) {
+		width: auto;
+		padding: 0;
 	}
 }
 

@@ -43,7 +43,7 @@ export function RoundHeader({
 				: "";
 
 	return (
-		<div>
+		<div className={styles.root}>
 			<div className={styles.elimRoundHeader}>{name}</div>
 			{showInfos && bestOf && !leagueRoundStartDate ? (
 				<div className={styles.elimRoundHeaderInfos}>
