@@ -113,6 +113,15 @@ export interface TournamentSettings {
 	teamPick?: TeamPickSettings;
 	/** LAN only: put playable matches on free stations automatically, default true */
 	autoAssignStations?: boolean;
+	/** The tournament's helpdesk. Missing = off. */
+	helpdesk?: TournamentHelpdeskSettings;
+}
+
+export interface TournamentHelpdeskSettings {
+	/** Turns on the helpdesk tab, the "Request TO" button and the webhook messages together. */
+	enabled: boolean;
+	/** Users read and tick this once per tournament before they can open a request, `null` skips the step. */
+	readBeforeAsking: string | null;
 }
 
 export interface TeamPickSettings {

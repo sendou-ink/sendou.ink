@@ -1169,6 +1169,16 @@ export function buildCases(fx: Fixtures): {
 	add("HelpdeskRepository.findAllByAuthorId", fx.heavyUser, (user) =>
 		HelpdeskRepository.findAllByAuthorId(user.id),
 	);
+	add(
+		"HelpdeskRepository.findAllByTournamentIdForRequester",
+		both(fx.lfgTournament, fx.heavyUser),
+		([lfg, user]) =>
+			HelpdeskRepository.findAllByTournamentIdForRequester({
+				tournamentId: lfg.tournamentId,
+				userId: user.id,
+				tournamentTeamId: lfg.teamId,
+			}),
+	);
 	add("HelpdeskRepository.countOpenByAuthorId", fx.heavyUser, (user) =>
 		HelpdeskRepository.countOpenByAuthorId({
 			authorId: user.id,

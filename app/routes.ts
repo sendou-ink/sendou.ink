@@ -227,6 +227,11 @@ export default [
 		route("teams", "features/tournament/routes/to.$id.teams.tsx"),
 		route("teams/:tid", "features/tournament/routes/to.$id.teams.$tid.tsx"),
 		route("join", "features/tournament/routes/to.$id.join.tsx"),
+		...prefix("helpdesk", [
+			index("features/helpdesk/routes/to.$id.helpdesk.tsx"),
+			route("new", "features/helpdesk/routes/to.$id.helpdesk.new.tsx"),
+			route(":hid", "features/helpdesk/routes/to.$id.helpdesk.$hid.tsx"),
+		]),
 		route("admin", "features/tournament-admin/routes/to.$id.admin.tsx", [
 			layout("features/tournament-admin/routes/to.$id.admin.index.tsx", [
 				index("features/tournament-admin/routes/to.$id.admin._index.tsx"),

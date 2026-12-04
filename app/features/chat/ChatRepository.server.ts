@@ -236,11 +236,23 @@ export async function findAllOpenRoomIdsByUserId(
 				),
 			)
 			.execute(),
-		// the requester's threads, until a while after the post was resolved
+		// the requester's (and their tournament team's) threads, until a while after the post was resolved
 		await db
 			.selectFrom("HelpdeskPost")
 			.select("HelpdeskPost.chatRoomId as id")
-			.where("HelpdeskPost.authorId", "=", userId)
+			.where((eb) =>
+				eb.or([
+					eb("HelpdeskPost.authorId", "=", userId),
+					eb(
+						"HelpdeskPost.tournamentTeamId",
+						"in",
+						eb
+							.selectFrom("TournamentTeamMember")
+							.select("TournamentTeamMember.tournamentTeamId")
+							.where("TournamentTeamMember.userId", "=", userId),
+					),
+				]),
+			)
 			.where((eb) =>
 				eb.or([
 					eb("HelpdeskPost.resolvedAt", "is", null),

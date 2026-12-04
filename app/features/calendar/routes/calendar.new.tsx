@@ -297,6 +297,8 @@ function useDefaultValues() {
 		enableSubs: settings?.enableSubs ?? true,
 		autonomousSubs: settings?.autonomousSubs ?? true,
 		requireInGameNames: settings?.requireInGameNames ?? false,
+		helpdeskEnabled: settings?.helpdesk?.enabled ?? false,
+		helpdeskReadBeforeAsking: settings?.helpdesk?.readBeforeAsking ?? null,
 		isInvitational: settings?.isInvitational ?? false,
 		isTest: settings?.isTest ?? false,
 		isLeague: settings?.isLeague ?? false,
@@ -484,6 +486,10 @@ function TournamentSteps() {
 						<div className="stack md">
 							<FormField name="autonomousSubs" />
 							<FormField name="enableNoScreenToggle" />
+							<FormField name="helpdeskEnabled" />
+							{values.helpdeskEnabled ? (
+								<FormField name="helpdeskReadBeforeAsking" />
+							) : null}
 						</div>
 					</SendouSection>
 					<SendouSection
@@ -604,6 +610,7 @@ function TournamentReview() {
 				"requireInGameNames",
 				isInvitational ? null : "enableSubs",
 				"autonomousSubs",
+				"helpdeskEnabled",
 				"isRanked",
 				"isLeague",
 				isEditing ? null : "isTest",
