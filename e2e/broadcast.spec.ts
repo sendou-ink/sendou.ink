@@ -148,7 +148,7 @@ test.describe("Broadcast", () => {
 		const obs = await openObsSource(openContext, tournament);
 		await dashboard.take();
 		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
-		await expect(dashboard.locators.upNext).not.toContainText("Up next");
+		await expect(dashboard.locators.upNext).not.toContainText("Next in queue");
 		// with nothing queued Next match says why instead
 		await dashboard.pressBlockedNextMatch();
 		await expect(dashboard.locators.nextMatchBlockedInfo).toBeVisible();

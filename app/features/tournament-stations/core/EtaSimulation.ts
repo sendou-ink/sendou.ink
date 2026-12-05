@@ -59,7 +59,7 @@ const ONLINE_CONSTANTS: OnlineConstants = {
 	minutesPerGame: 6.8,
 	overdueGameMinutes: 2,
 	followUpMinutes: 1,
-	rangeSpread: 1,
+	rangeSpread: 2,
 };
 
 /** Minutes from a match ending on stream to the next one going on stream. */

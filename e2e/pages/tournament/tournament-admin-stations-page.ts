@@ -12,7 +12,7 @@ export class TournamentAdminStationsPage {
 		this.locators = {
 			nameInputs: page.getByRole("textbox", { name: /^Name/ }),
 			locationNoteInputs: page.getByLabel("Location note"),
-			castAccountSelects: page.getByLabel("Cast account"),
+			castAccountSelects: page.getByLabel("Cast channel"),
 			autoAssignSwitch: page.getByRole("switch", {
 				name: "Auto-assign stations",
 			}),

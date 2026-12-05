@@ -189,6 +189,10 @@ export const action = defineAction(
 					next.matchId === body.matchId,
 					"The stream queue changed, check which match is next",
 				);
+				errorToastIfFalsy(
+					next.status !== "WAITING_FOR_TEAMS",
+					"The next match is still waiting for its teams: move a match that can be played above it, or wait",
+				);
 				await requireStreamStationFree(channel);
 
 				await TournamentStreamQueueRepository.putOnStreamById(next.id);

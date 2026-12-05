@@ -249,6 +249,67 @@ describe("BracketRepository.resetBracket with a match on stream", () => {
 	});
 });
 
+describe("TournamentRepository finalizing a tournament", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	const queuedTournament = async () => {
+		const { tournamentId, semifinalIds, finalId } = await createTournament();
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: semifinalIds[0],
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await queue(tournamentId, semifinalIds[1]);
+		await queue(tournamentId, finalId, true);
+
+		return { tournamentId, onStreamMatchId: semifinalIds[0] };
+	};
+	const streamQueueOf = async (tournamentId: number) =>
+		(await TournamentRepository.findById(tournamentId))?.streamQueue;
+
+	test("finalize empties the stream queues, keeping the match on stream", async () => {
+		const { tournamentId, onStreamMatchId } = await queuedTournament();
+
+		await TournamentRepository.finalize({
+			tournamentId,
+			season: 0,
+			summary: {
+				skills: [],
+				seedingSkills: [],
+				mapResultDeltas: [],
+				playerResultDeltas: [],
+				tournamentResults: [],
+				setResults: new Map(),
+			},
+		});
+
+		expect(await streamQueueOf(tournamentId)).toMatchObject([
+			{ matchId: onStreamMatchId, isOnStream: true },
+		]);
+	});
+
+	test("finalizeWithoutSummary empties the stream queues, keeping the match on stream", async () => {
+		const { tournamentId, onStreamMatchId } = await queuedTournament();
+
+		await TournamentRepository.finalizeWithoutSummary(tournamentId);
+
+		expect(await streamQueueOf(tournamentId)).toMatchObject([
+			{ matchId: onStreamMatchId, isOnStream: true },
+		]);
+	});
+
+	test("leaves the queues of other tournaments alone", async () => {
+		const { tournamentId } = await queuedTournament();
+		const other = await queuedTournament();
+
+		await TournamentRepository.finalizeWithoutSummary(tournamentId);
+
+		expect(await streamQueueOf(other.tournamentId)).toHaveLength(3);
+	});
+});
+
 describe("TournamentRepository.updateCastAccounts", () => {
 	beforeEach(async () => {
 		await users.create(17);

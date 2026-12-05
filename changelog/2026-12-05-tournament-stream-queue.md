@@ -13,5 +13,5 @@ Stream queues for tournament cast channels
 - Each match is rated 1–5 for closeness (with the favourite's expected win rate, from seeding skill) and for how high its teams are seeded. Future bracket matches show the teams expected to get there
 - Upcoming matches show when they're expected to become playable, and queued matches when they're expected to go on stream
 - Upcoming matches are grouped by round, can be sorted, filtered by round and searched by team name, and show how many matches each team already has queued
-- The broadcast dashboard shows the match up next with a Next match button and opens the channel's stream queue without leaving the page
+- The broadcast dashboard shows the next match in the queue with a Next match button and opens the channel's stream queue without leaving the page
 - At a LAN a station can be linked to a cast channel to play its stream queue in order, also editable from the stations board

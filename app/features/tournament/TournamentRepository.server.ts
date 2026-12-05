@@ -1797,8 +1797,8 @@ async function seasonMatchesCountsBySkillOwner(
 }
 
 /**
- * Flips `isFinalized` on, atomically. False means another finalization got there first, in which
- * case the caller must not apply any summary of its own.
+ * Flips `isFinalized` on, atomically, and empties the tournament's stream queues (the on-stream matches stay). False
+ * means another finalization got there first, in which case the caller must not apply any summary of its own.
  */
 async function claimFinalization(
 	trx: Kysely<DB> | Transaction<DB>,
@@ -1810,8 +1810,16 @@ async function claimFinalization(
 		.where("id", "=", tournamentId)
 		.where("isFinalized", "=", 0)
 		.executeTakeFirst();
+	const isClaimed = result.numUpdatedRows > 0n;
 
-	return result.numUpdatedRows > 0n;
+	if (isClaimed) {
+		await TournamentStreamQueueRepository.deleteQueuedByTournamentId(
+			tournamentId,
+			trx,
+		);
+	}
+
+	return isClaimed;
 }
 
 /** How close to its start time a tournament counts as happening right now. */
