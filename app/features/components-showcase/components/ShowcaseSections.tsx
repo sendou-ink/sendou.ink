@@ -441,6 +441,15 @@ function AlertsSection() {
 				<ComponentRow label="Tiny">
 					<Alert tiny>This is a tiny alert message.</Alert>
 				</ComponentRow>
+
+				<ComponentRow label="With an action">
+					<Alert
+						action={<SendouButton size="small">Add stations</SendouButton>}
+					>
+						This tournament has no stations. Add them to see which match is
+						played where.
+					</Alert>
+				</ComponentRow>
 			</div>
 		</SendouSection>
 	);

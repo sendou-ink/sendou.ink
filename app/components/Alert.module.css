@@ -1,43 +1,157 @@
 .alert {
+	--alert-action-size: var(--field-size-sm);
+	--alert-padding-block: var(--s-2);
+	--alert-padding-inline: var(--s-3);
+
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
-	justify-content: center;
+	border: 1px solid color-mix(in oklch, var(--alert-high) 18%, transparent);
 	border-radius: var(--radius-box);
-	background-color: var(--color-info-low);
-	color: var(--color-info-high);
+	background-color: var(--alert-low);
+	color: var(--alert-high);
 	font-size: var(--font-sm);
-	font-weight: var(--weight-semi);
-	gap: var(--s-2);
+	font-weight: var(--weight-body);
+	gap: var(--s-2-5);
+	line-height: var(--line-height);
 	margin-inline: auto;
-	padding-block: var(--s-1-5);
-	padding-inline: var(--s-3) var(--s-4);
-	text-align: center;
+	padding-inline: 0 var(--alert-padding-inline);
+	text-align: start;
+}
+
+.info {
+	--alert-low: var(--color-info-low);
+	--alert-high: var(--color-info-high);
+}
+
+.warning {
+	--alert-low: var(--color-warning-low);
+	--alert-high: var(--color-warning-high);
+}
+
+.error {
+	--alert-low: var(--color-error-low);
+	--alert-high: var(--color-error-high);
+}
+
+.success {
+	--alert-low: var(--color-success-low);
+	--alert-high: var(--color-success-high);
+}
+
+/* a full height strip on the inline start edge, the glyph in a ringed circle centered in it */
+.icon {
+	position: relative;
+	display: flex;
+	flex: none;
+	align-items: center;
+	align-self: stretch;
+	justify-content: center;
+	border-radius: calc(var(--radius-box) - 1px) 0 0 calc(var(--radius-box) - 1px);
+	background-color: color-mix(in oklch, var(--alert-high) 26%, transparent);
+	padding-inline: var(--s-2);
+
+	&::before {
+		position: absolute;
+		width: calc(1lh + 2px);
+		height: calc(1lh + 2px);
+		border: var(--border-width) solid
+			color-mix(in oklch, var(--alert-high) 14%, transparent);
+		border-radius: var(--radius-full);
+		background-clip: padding-box;
+		background-color: var(--alert-low);
+		content: "";
+	}
 
 	& > svg {
-		height: 1.75rem;
+		position: relative;
+		width: 1em;
+		height: 1em;
+		stroke-width: 2.75;
+	}
+}
+
+.body {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	min-width: 0;
+	column-gap: var(--s-4);
+	padding-block: var(--alert-padding-block);
+	row-gap: var(--s-2);
+}
+
+.text {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+
+	& a {
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
+}
+
+/* keeps the text at least 10rem wide by stacking several buttons, all as wide as the widest; a single button never shrinks */
+.action {
+	display: flex;
+	flex: none;
+	min-width: min-content;
+	max-width: calc(100% - 10rem - var(--s-4));
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	margin-inline-start: auto;
+	gap: var(--s-2);
+	--color-fill-accent: color-mix(in oklch, var(--alert-high) 14%, transparent);
+	--color-fg-on-accent: var(--alert-high);
+	--color-fg-accent: var(--alert-high);
+	--color-bg-accent-subtle: color-mix(
+		in oklch,
+		var(--alert-high) 14%,
+		transparent
+	);
+
+	& > * {
+		flex: 1 0 auto;
+	}
+
+	& :is(a, button) {
+		height: var(--alert-action-size);
+		font-size: var(--font-xs);
+	}
+
+	& > form > button {
+		width: 100%;
+	}
+}
+
+@container (width < 18rem) {
+	.body {
+		flex-wrap: wrap;
+	}
+
+	.action {
+		flex-basis: 100%;
+		max-width: none;
+		justify-content: flex-start;
+		margin-inline-start: 0;
+
+		& > * {
+			flex-grow: 0;
+		}
 	}
 }
 
 .tiny {
+	--alert-action-size: var(--field-size-xs);
+	--alert-padding-block: var(--s-1);
+	--alert-padding-inline: var(--s-2-5);
+
 	font-size: var(--font-xs);
+	gap: var(--s-2);
 
-	& > svg {
-		height: 1.25rem;
+	& .action :is(a, button) {
+		font-size: var(--font-2xs);
 	}
-}
-
-.warning {
-	background-color: var(--color-warning-low);
-	color: var(--color-warning-high);
-}
-
-.error {
-	background-color: var(--color-error-low);
-	color: var(--color-error-high);
-}
-
-.success {
-	background-color: var(--color-success-low);
-	color: var(--color-success-high);
 }

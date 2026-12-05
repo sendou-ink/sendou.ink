@@ -348,19 +348,21 @@ function PostExpiryAlert({ postId }: { postId: number }) {
 	const { t } = useTranslation(["common", "lfg"]);
 
 	return (
-		<Alert variation="WARNING" alertClassName={styles.expiryAlert}>
-			<div className="stack md horizontal items-center">
-				{t("lfg:expiring")}{" "}
+		<Alert
+			variation="WARNING"
+			alertClassName={styles.expiryAlert}
+			action={
 				<ActionButton
 					schema={lfgActionSchema}
 					action="BUMP_POST"
 					fields={{ id: postId }}
-					variant="outlined"
 					size="small"
 				>
 					{t("common:actions.clickHere")}
 				</ActionButton>
-			</div>
+			}
+		>
+			{t("lfg:expiring")}
 		</Alert>
 	);
 }

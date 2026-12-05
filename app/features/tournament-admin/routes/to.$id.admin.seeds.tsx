@@ -619,21 +619,21 @@ function SeedAlert({
 		<div className={styles.form}>
 			<Alert
 				variation={teamOrderChanged ? "WARNING" : "INFO"}
-				alertClassName="tournament-bracket__start-bracket-alert"
-				textClassName="stack horizontal md items-center"
+				action={
+					<ActionButton
+						schema={adminSeedsActionSchema}
+						action="UPDATE_SEEDS"
+						fields={{ seeds: teamOrder }}
+						isDisabled={!teamOrderChanged}
+						size="small"
+					>
+						Save seeds
+					</ActionButton>
+				}
 			>
 				{teamOrderChanged
 					? "You have unsaved changes to seeding"
 					: "Drag teams to adjust their seeding"}
-				<ActionButton
-					schema={adminSeedsActionSchema}
-					action="UPDATE_SEEDS"
-					fields={{ seeds: teamOrder }}
-					isDisabled={!teamOrderChanged}
-					size="small"
-				>
-					Save seeds
-				</ActionButton>
 			</Alert>
 		</div>
 	);

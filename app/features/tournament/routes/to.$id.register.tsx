@@ -150,13 +150,15 @@ export default function TournamentRegisterPage() {
 				<Alert>{t("tournament:pre.registrationClosed")}</Alert>
 			) : showAddIGNAlert ? (
 				<div>
-					<Alert variation="WARNING">
-						<div className="stack horizontal sm items-center flex-wrap justify-center text-center">
-							{t("tournament:ign.required")}{" "}
+					<Alert
+						variation="WARNING"
+						action={
 							<LinkButton to={userEditProfilePage(user)} size="small">
 								{t("tournament:ign.editProfile")}
 							</LinkButton>
-						</div>
+						}
+					>
+						{t("tournament:ign.required")}
 					</Alert>
 				</div>
 			) : (

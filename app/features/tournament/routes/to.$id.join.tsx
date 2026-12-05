@@ -64,13 +64,16 @@ export default function JoinTeamPage() {
 
 	if (tournament.ctx.settings.requireInGameNames && user && !user.inGameName) {
 		return (
-			<Alert variation="WARNING" alertClassName="w-max">
-				<div className="stack horizontal sm items-center flex-wrap justify-center text-center">
-					{t("tournament:ign.required")}{" "}
+			<Alert
+				variation="WARNING"
+				alertClassName={styles.joinAlert}
+				action={
 					<LinkButton to={userEditProfilePage(user)} size="small">
 						{t("tournament:ign.editProfile")}
 					</LinkButton>
-				</div>
+				}
+			>
+				{t("tournament:ign.required")}
 			</Alert>
 		);
 	}

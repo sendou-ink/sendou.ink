@@ -572,16 +572,20 @@ function ConnectionBanner({
 	if (isOutdated) {
 		return (
 			<div className={styles.connectionBanner} role="status">
-				<Alert variation="WARNING" alertClassName={styles.alert}>
-					<span>{t("broadcast:dashboard.connection.outdated")}</span>{" "}
-					<SendouButton
-						size="miniscule"
-						variant="outlined"
-						icon={<RefreshCw />}
-						onClick={() => window.location.reload()}
-					>
-						{t("broadcast:dashboard.connection.refresh")}
-					</SendouButton>
+				<Alert
+					variation="WARNING"
+					alertClassName={styles.alert}
+					action={
+						<SendouButton
+							size="small"
+							icon={<RefreshCw />}
+							onClick={() => window.location.reload()}
+						>
+							{t("broadcast:dashboard.connection.refresh")}
+						</SendouButton>
+					}
+				>
+					{t("broadcast:dashboard.connection.outdated")}
 				</Alert>
 			</div>
 		);

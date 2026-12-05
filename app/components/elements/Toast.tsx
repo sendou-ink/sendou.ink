@@ -1,7 +1,8 @@
 import clsx from "clsx";
-import { Check, CircleAlert, OctagonAlert, X } from "lucide-react";
+import { X } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { Alert, type AlertVariation } from "~/components/Alert";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { Flipper } from "../Flipper";
 import { SendouButton } from "./Button";
@@ -57,6 +58,12 @@ class ToastQueue {
 
 export const toastQueue = new ToastQueue();
 
+const ALERT_VARIATION: Record<SendouToast["variant"], AlertVariation> = {
+	error: "ERROR",
+	success: "SUCCESS",
+	info: "INFO",
+};
+
 const EMPTY_TOASTS: QueuedToast[] = [];
 const FADE_DURATION_MS = 400;
 
@@ -96,30 +103,25 @@ export function SendouToastRegion() {
 						key={toast.key}
 						data-flip-id={toast.key}
 						role={toast.content.variant === "error" ? "alert" : "status"}
-						className={clsx(styles.toast, {
-							[styles.errorToast]: toast.content.variant === "error",
-							[styles.successToast]: toast.content.variant === "success",
-							[styles.infoToast]: toast.content.variant === "info",
-						})}
+						className={styles.toast}
 					>
-						<div className={styles.topRow}>
-							{toast.content.variant === "success" ? (
-								<Check className={styles.alertIcon} />
-							) : toast.content.variant === "error" ? (
-								<OctagonAlert className={styles.alertIcon} />
-							) : (
-								<CircleAlert className={styles.alertIcon} />
-							)}
-							{t(`common:toasts.${toast.content.variant}`)}
-							<SendouButton
-								variant="minimal"
-								icon={<X />}
-								className={styles.closeButton}
-								aria-label="Close"
-								onClick={() => toastQueue.close(toast.key)}
-							/>
-						</div>
-						<div>{toast.content.message}</div>
+						<Alert
+							variation={ALERT_VARIATION[toast.content.variant]}
+							action={
+								<SendouButton
+									variant="minimal"
+									icon={<X />}
+									className={styles.closeButton}
+									aria-label="Close"
+									onClick={() => toastQueue.close(toast.key)}
+								/>
+							}
+						>
+							<div className={styles.title}>
+								{t(`common:toasts.${toast.content.variant}`)}
+							</div>
+							<div>{toast.content.message}</div>
+						</Alert>
 					</div>
 				))}
 			</Flipper>

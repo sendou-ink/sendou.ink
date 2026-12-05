@@ -76,18 +76,19 @@ export default function TournamentAdminBoardPage() {
 				<TopicSubscription key={topic} topic={topic} />
 			))}
 			{data.stations.length === 0 ? (
-				<Alert>
-					<div className="stack sm items-start">
-						<span>{t("tournament:stations.board.noStations")}</span>
-						{tournament.isOrganizer(user) ? (
+				<Alert
+					action={
+						tournament.isOrganizer(user) ? (
 							<LinkButton
 								size="small"
 								to={`${tournamentAdminPage(tournament.ctx.id)}/stations`}
 							>
 								{t("tournament:stations.board.addStations")}
 							</LinkButton>
-						) : null}
-					</div>
+						) : null
+					}
+				>
+					{t("tournament:stations.board.noStations")}
 				</Alert>
 			) : (
 				<>
