@@ -51,25 +51,25 @@ export const action = defineAction(
 			return { platform: castAccount.platform, account: castAccount.account };
 		};
 
-		/** A stream station plays its channel's on-stream match: it stays on the station, and on stream, until it ends. */
-		const requireStreamStationFree = async (channel: StreamAccount) => {
-			if (!tournament.isLan) return;
+		/** Whether a LAN station plays the channel's queue: the match it plays is on stream by itself, and stays until it ends. */
+		const hasStreamStation = async (channel: StreamAccount) => {
+			if (!tournament.isLan) return false;
 
-			const hasStreamStation = (
+			return (
 				await TournamentStationRepository.findAllByTournamentId(tournamentId)
 			).some(
 				(station) =>
 					station.castAccount &&
 					LiveStream.isSameAccount(station.castAccount, channel),
 			);
-			errorToastIfFalsy(
-				!hasStreamStation ||
-					!StreamQueue.isOnStreamMatchUnfinished(
-						StreamQueue.ofChannel(tournament.ctx.streamQueue, channel),
-					),
-				"The match on stream is still being played on the stream station",
-			);
 		};
+		/** The entry the channel's stream station is busy with, if it has a station. */
+		const stationEntryOf = async (channel: StreamAccount) =>
+			(await hasStreamStation(channel))
+				? StreamQueue.stationEntry(
+						StreamQueue.ofChannel(tournament.ctx.streamQueue, channel),
+					)
+				: undefined;
 
 		/** Entries added, removed, released or put on stream: their match pages update, and their teams' header statuses if held. */
 		let changedEntries: StreamQueue.StreamQueueEntry[] = [];
@@ -160,12 +160,31 @@ export const action = defineAction(
 			}
 			case "REMOVE_FROM_QUEUE": {
 				const entry = entryById(body.entryId);
+				errorToastIfFalsy(
+					(await stationEntryOf(entry))?.id !== entry.id,
+					"The match is being played on the stream station: move it off the station on the stations board",
+				);
+
 				await TournamentStreamQueueRepository.deleteById(entry.id);
 				changedEntries = [entry];
 				break;
 			}
 			case "MOVE_IN_QUEUE": {
 				const entry = entryById(body.entryId);
+				const played = await stationEntryOf(entry);
+				if (played && !played.isOnStream) {
+					const queued = StreamQueue.ofChannel(
+						tournament.ctx.streamQueue,
+						entry,
+					).filter((candidate) => !candidate.isOnStream);
+					const idx = queued.indexOf(entry);
+					const swapped = queued[body.direction === "UP" ? idx - 1 : idx + 1];
+					errorToastIfFalsy(
+						played.id !== entry.id && played.id !== swapped?.id,
+						"The match being played on the stream station keeps its place",
+					);
+				}
+
 				await TournamentStreamQueueRepository.moveById({
 					id: entry.id,
 					direction: body.direction,
@@ -182,6 +201,11 @@ export const action = defineAction(
 				// pressed twice, or by two people at once
 				if (onStream?.matchId === body.matchId) return null;
 
+				errorToastIfFalsy(
+					!(await hasStreamStation(channel)),
+					"The stream station's matches go on stream by themselves",
+				);
+
 				const next = StreamQueue.nextEntry(channelEntries);
 
 				errorToastIfFalsy(next, "Nothing queued to put on stream");
@@ -193,8 +217,6 @@ export const action = defineAction(
 					next.status !== "WAITING_FOR_TEAMS",
 					"The next match is still waiting for its teams: move a match that can be played above it, or wait",
 				);
-				await requireStreamStationFree(channel);
-
 				await TournamentStreamQueueRepository.putOnStreamById(next.id);
 				changedEntries = onStream ? [next, onStream] : [next];
 				break;
@@ -207,7 +229,10 @@ export const action = defineAction(
 					entry.matchId !== null && entry.status !== "FLAGGED",
 					"The match can't be put on stream",
 				);
-				await requireStreamStationFree(entry);
+				errorToastIfFalsy(
+					!(await hasStreamStation(entry)),
+					"The stream station's matches go on stream by themselves",
+				);
 
 				const onStream = StreamQueue.ofChannel(
 					tournament.ctx.streamQueue,

@@ -229,31 +229,40 @@ describe("StreamQueue.nextEntry", () => {
 	});
 });
 
-describe("StreamQueue.isOnStreamMatchUnfinished", () => {
+describe("StreamQueue.stationEntry", () => {
 	test.each([
-		{ status: "WAITING_FOR_TEAMS", expected: true },
-		{ status: "HELD", expected: true },
-		{ status: "PLAYABLE", expected: true },
-		{ status: "IN_PROGRESS", expected: true },
-		{ status: "FINISHED", expected: false },
-		{ status: "FLAGGED", expected: false },
-	] as const)("on-stream match $status: $expected", ({ status, expected }) => {
-		expect(
-			StreamQueue.isOnStreamMatchUnfinished([
-				queueEntry({ id: 1, status: "IN_PROGRESS" }),
-				queueEntry({ id: 2, isOnStream: true, status }),
-			]),
-		).toBe(expected);
-	});
+		{ status: "PLAYABLE", expectedId: 2 },
+		{ status: "IN_PROGRESS", expectedId: 2 },
+		{ status: "WAITING_FOR_TEAMS", expectedId: 3 },
+		{ status: "FINISHED", expectedId: 3 },
+		{ status: "FLAGGED", expectedId: 3 },
+	] as const)(
+		"on-stream match $status: entry $expectedId",
+		({ status, expectedId }) => {
+			expect(
+				StreamQueue.stationEntry([
+					queueEntry({ id: 1, status: "WAITING_FOR_TEAMS" }),
+					queueEntry({ id: 2, isOnStream: true, status }),
+					queueEntry({ id: 3, status: "PLAYABLE" }),
+					queueEntry({ id: 4, status: "IN_PROGRESS" }),
+				])?.id,
+			).toBe(expectedId);
+		},
+	);
 
 	test.each([
 		{ why: "an empty queue", entries: [] },
 		{
-			why: "nothing on stream",
-			entries: [queueEntry({ id: 1, status: "IN_PROGRESS" })],
+			why: "no match that can be played",
+			entries: [
+				queueEntry({ id: 1, isOnStream: true, status: "FINISHED" }),
+				queueEntry({ id: 2, status: "WAITING_FOR_TEAMS" }),
+				queueEntry({ id: 3, status: "NOT_STARTED", matchId: null }),
+				queueEntry({ id: 4, status: "FLAGGED" }),
+			],
 		},
-	])("is false with $why", ({ entries }) => {
-		expect(StreamQueue.isOnStreamMatchUnfinished(entries)).toBe(false);
+	])("none with $why", ({ entries }) => {
+		expect(StreamQueue.stationEntry(entries)).toBeUndefined();
 	});
 });
 

@@ -1,12 +1,16 @@
 import { addDays } from "date-fns";
+import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentBroadcastFactory from "~/db/seed/factories/TournamentBroadcastFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	findCastProgram,
 	findScannerBroadcast,
+	updateCastAccounts,
 } from "./broadcast-cast-utils.server";
 
 const CAST_ACCOUNT = {
@@ -16,6 +20,7 @@ const CAST_ACCOUNT = {
 };
 
 const users = UserFactory.pool();
+const lanUsers = UserFactory.pool();
 
 beforeEach(async () => {
 	await users.create(1);
@@ -95,3 +100,52 @@ function createTournament(startsAt = new Date()) {
 		{ castAccounts: [CAST_ACCOUNT] },
 	);
 }
+
+describe("updateCastAccounts", () => {
+	beforeEach(async () => {
+		await lanUsers.create(17);
+	});
+
+	test("refuses removing a channel whose stream station is playing a match", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [first, second],
+		} = await createStartedLanTournament({
+			authorId: lanUsers.id(1),
+			teamRosters: R.chunk(lanUsers.ids().slice(1), 4),
+			stationNames: ["Main stage"],
+			autoAssign: false,
+			streamAccount: "lan_cast",
+		});
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: second,
+			twitchAccount: "other_cast",
+		});
+		const save = async (accounts: string[]) =>
+			updateCastAccounts({
+				tournament: await tournamentFromDB(tournamentId),
+				castAccounts: accounts.map((account) => ({
+					platform: "TWITCH",
+					account,
+					name: account,
+				})),
+			}).catch((thrown) => thrown);
+		const queuedMatchIds = async () =>
+			(await tournamentFromDB(tournamentId)).ctx.streamQueue.map(
+				(entry) => entry.matchId,
+			);
+
+		expect(await save(["other_cast"])).toBeInstanceOf(Response);
+		expect(await queuedMatchIds()).toEqual([first, second]);
+
+		await save(["lan_cast"]);
+
+		expect(await queuedMatchIds()).toEqual([first]);
+	});
+});

@@ -56,6 +56,19 @@ export class TournamentAdminBoardPage {
 		});
 	}
 
+	/** Moves the match its stream station is playing through its "Move to" menu, confirming taking it off stream. */
+	async moveMatchConfirming(matchId: number, stationId: number | null) {
+		await this.page.getByTestId(`board-match-${matchId}-move`).click();
+		await this.page
+			.getByTestId(
+				`board-move-to-${stationId === null ? "waiting" : `station-${stationId}`}`,
+			)
+			.click();
+		await waitForPOSTResponse(this.page, async () => {
+			await this.page.getByTestId("confirm-button").click();
+		});
+	}
+
 	/** Drags the match by its handle into the lane of the station. */
 	async dragMatch(matchId: number, stationId: number) {
 		const target = await this.lane(stationId).boundingBox();

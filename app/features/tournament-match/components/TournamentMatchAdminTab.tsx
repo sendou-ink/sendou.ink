@@ -73,7 +73,10 @@ export function TournamentMatchAdminTab({
 					<AdminScheduleSection schedule={data.schedule} />
 				) : null}
 				{castSectionVisible ? (
-					<AdminCastSection matchId={data.match.id} />
+					<AdminCastSection
+						matchId={data.match.id}
+						streamStation={data.streamStation}
+					/>
 				) : null}
 				{editScoresVisible ? (
 					<EditReportedScoresSection data={data} teams={[teamOne!, teamTwo!]} />
@@ -117,7 +120,13 @@ function AdminScheduleSection({
 	);
 }
 
-function AdminCastSection({ matchId }: { matchId: number }) {
+function AdminCastSection({
+	matchId,
+	streamStation,
+}: {
+	matchId: number;
+	streamStation: TournamentMatchLoaderData["streamStation"];
+}) {
 	const { t } = useTranslation(["tournament"]);
 	const user = useUser();
 	const tournament = useTournament();
@@ -162,47 +171,61 @@ function AdminCastSection({ matchId }: { matchId: number }) {
 								{t("tournament:match.admin.held")}
 							</span>
 						) : null}
+						{streamStation?.isPlayingMatch ? (
+							<span
+								className={styles.castEmptyHint}
+								data-testid="stream-station-hint"
+							>
+								{t("tournament:match.admin.playedOnStreamStation", {
+									station: streamStation.name,
+								})}
+							</span>
+						) : null}
 					</p>
-					<div className={styles.lockRow}>
-						{!entry.isOnStream && entry.status !== "FLAGGED" ? (
+					{streamStation?.isPlayingMatch ? null : (
+						<div className={styles.lockRow}>
+							{!entry.isOnStream &&
+							entry.status !== "FLAGGED" &&
+							!streamStation ? (
+								<ActionButton
+									schema={streamQueueActionSchema}
+									action="PUT_ON_STREAM"
+									fields={{ entryId: entry.id }}
+									formAction={streamQueueRoute}
+									size="small"
+									icon={<CirclePlay size={16} />}
+									testId="put-on-stream-button"
+								>
+									{t("tournament:streamQueue.putOnStream")}
+								</ActionButton>
+							) : null}
+							{tournament.isMatchHeldForCast(matchId) ? (
+								<ActionButton
+									schema={streamQueueActionSchema}
+									action="RELEASE"
+									fields={{ entryId: entry.id }}
+									formAction={streamQueueRoute}
+									size="small"
+									icon={<LockOpen size={16} />}
+									testId="release-match-button"
+								>
+									{t("tournament:streamQueue.letThemPlay")}
+								</ActionButton>
+							) : null}
 							<ActionButton
 								schema={streamQueueActionSchema}
-								action="PUT_ON_STREAM"
+								action="REMOVE_FROM_QUEUE"
 								fields={{ entryId: entry.id }}
 								formAction={streamQueueRoute}
 								size="small"
-								icon={<CirclePlay size={16} />}
-								testId="put-on-stream-button"
+								variant="minimal-destructive"
+								icon={<X size={16} />}
+								testId="remove-from-queue-button"
 							>
-								{t("tournament:streamQueue.putOnStream")}
+								{t("tournament:streamQueue.remove")}
 							</ActionButton>
-						) : null}
-						{tournament.isMatchHeldForCast(matchId) ? (
-							<ActionButton
-								schema={streamQueueActionSchema}
-								action="RELEASE"
-								fields={{ entryId: entry.id }}
-								formAction={streamQueueRoute}
-								size="small"
-								icon={<LockOpen size={16} />}
-								testId="release-match-button"
-							>
-								{t("tournament:streamQueue.letThemPlay")}
-							</ActionButton>
-						) : null}
-						<ActionButton
-							schema={streamQueueActionSchema}
-							action="REMOVE_FROM_QUEUE"
-							fields={{ entryId: entry.id }}
-							formAction={streamQueueRoute}
-							size="small"
-							variant="minimal-destructive"
-							icon={<X size={16} />}
-							testId="remove-from-queue-button"
-						>
-							{t("tournament:streamQueue.remove")}
-						</ActionButton>
-					</div>
+						</div>
+					)}
 				</>
 			) : (
 				<div className={styles.lockRow}>

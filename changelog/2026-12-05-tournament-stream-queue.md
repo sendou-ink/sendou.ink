@@ -14,4 +14,4 @@ Stream queues for tournament cast channels
 - Upcoming matches show when they're expected to become playable, and queued matches when they're expected to go on stream
 - Upcoming matches are grouped by round, can be sorted, filtered by round and searched by team name, and show how many matches each team already has queued
 - The broadcast dashboard shows the next match in the queue with a Next match button and opens the channel's stream queue without leaving the page
-- At a LAN a station can be linked to a cast channel to play its stream queue in order, also editable from the stations board
+- At a LAN a station can be linked to a cast channel to play its stream queue in order, also editable from the stations board. The match it plays is on stream by itself, the next one going on when its result is reported

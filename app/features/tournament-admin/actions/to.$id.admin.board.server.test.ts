@@ -354,8 +354,14 @@ describe("stations board action, stream station", () => {
 			params,
 			stationIds: [streamStationId],
 			semifinalIds: [first, second],
+			finalId,
 		} = await createStreamTournament();
-		for (const matchId of [first, second]) {
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+		for (const matchId of [second, finalId]) {
 			await TournamentFactory.queueMatch({
 				tournamentId,
 				matchId,
@@ -366,18 +372,98 @@ describe("stations board action, stream station", () => {
 		await boardAction(
 			{
 				_action: "MOVE_MATCH",
-				matchId: second,
+				matchId: finalId,
 				stationId: streamStationId,
-				index: 0,
+				index: 1,
 			},
 			{ user: organizerId(), params },
 		);
 
-		expect(await streamQueueMatchIds(tournamentId)).toEqual([second, first]);
+		expect(await streamQueueMatchIds(tournamentId)).toEqual([
+			first,
+			finalId,
+			second,
+		]);
 		expect(await auditLogMetadata(tournamentId)).toEqual([]);
 	});
 
 	test("a match dragged off the stream station leaves its channel's stream queue", async () => {
+		const {
+			tournamentId,
+			params,
+			stationIds: [streamStationId, stationId],
+			semifinalIds: [first, second],
+		} = await createStreamTournament();
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: second,
+			twitchAccount: "lan_cast",
+		});
+
+		await boardAction(
+			{ _action: "MOVE_MATCH", matchId: second, stationId, index: 0 },
+			{ user: organizerId(), params },
+		);
+
+		expect(await streamQueueMatchIds(tournamentId)).toEqual([first]);
+		expect(await queuedMatches(tournamentId)).toEqual([
+			{ matchId: second, stationId, isAutoAssigned: 0 },
+			{ matchId: first, stationId: streamStationId, isAutoAssigned: 0 },
+		]);
+		expect(await auditLogMetadata(tournamentId)).toMatchObject([
+			{ fromStationName: "Main stage", toStationName: "Station 2" },
+		]);
+	});
+
+	test("the match the stream station is playing leaves it only once the move is confirmed, the next one going on stream", async () => {
+		const {
+			tournamentId,
+			params,
+			stationIds: [streamStationId, stationId],
+			semifinalIds: [first, second],
+		} = await createStreamTournament();
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: second,
+			twitchAccount: "lan_cast",
+		});
+		const move = { _action: "MOVE_MATCH", matchId: first, index: 0 } as const;
+
+		for (const destination of [{ stationId }, {}]) {
+			const res = await boardAction(
+				{ ...move, ...destination },
+				{ user: organizerId(), params },
+			);
+
+			assertResponseErrored(res, "confirm taking it off");
+		}
+		expect(await streamQueueMatchIds(tournamentId)).toEqual([first, second]);
+
+		await boardAction(
+			{ ...move, stationId, isConfirmed: true },
+			{ user: organizerId(), params },
+		);
+
+		expect(
+			(await tournamentFromDB(tournamentId)).ctx.streamQueue,
+		).toMatchObject([{ matchId: second, isOnStream: true }]);
+		expect(await queuedMatches(tournamentId)).toEqual([
+			{ matchId: first, stationId, isAutoAssigned: 0 },
+			{ matchId: second, stationId: streamStationId, isAutoAssigned: 0 },
+		]);
+	});
+
+	test("the match the stream station is playing before it is on stream needs the confirmation too", async () => {
 		const {
 			tournamentId,
 			params,
@@ -390,40 +476,49 @@ describe("stations board action, stream station", () => {
 			twitchAccount: "lan_cast",
 		});
 
-		await boardAction(
-			{ _action: "MOVE_MATCH", matchId: first, stationId, index: 0 },
-			{ user: organizerId(), params },
-		);
-
-		expect(await streamQueueMatchIds(tournamentId)).toEqual([]);
-		expect(await queuedMatches(tournamentId)).toEqual([
-			{ matchId: first, stationId, isAutoAssigned: 0 },
-		]);
-		expect(await auditLogMetadata(tournamentId)).toMatchObject([
-			{ fromStationName: "Main stage", toStationName: "Station 2" },
-		]);
-	});
-
-	test("rejects dragging the on-stream match off the stream station", async () => {
-		const {
-			tournamentId,
-			params,
-			stationIds: [, stationId],
-			semifinalIds: [first],
-		} = await createStreamTournament();
-		await TournamentFactory.castMatch({
-			tournamentId,
-			matchId: first,
-			twitchAccount: "lan_cast",
-		});
-
 		const res = await boardAction(
 			{ _action: "MOVE_MATCH", matchId: first, stationId, index: 0 },
 			{ user: organizerId(), params },
 		);
 
-		assertResponseErrored(res, "take it off stream first");
+		assertResponseErrored(res, "confirm taking it off");
 		expect(await streamQueueMatchIds(tournamentId)).toEqual([first]);
+	});
+
+	test("a match flagged in the stream queue is queued for its current teams when dragged onto the stream station", async () => {
+		const {
+			tournamentId,
+			params,
+			stationIds: [streamStationId],
+			semifinalIds: [first, second],
+		} = await createStreamTournament();
+		const secondMatch = (
+			await tournamentFromDB(tournamentId)
+		).brackets[0].data.match.find((match) => match.id === second)!;
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+			queuedTeamIds: [secondMatch.opponent1!.id!, secondMatch.opponent2!.id!],
+		});
+		expect(await queuedMatches(tournamentId)).toEqual([]);
+
+		await boardAction(
+			{
+				_action: "MOVE_MATCH",
+				matchId: first,
+				stationId: streamStationId,
+				index: 0,
+			},
+			{ user: organizerId(), params },
+		);
+
+		expect(
+			(await tournamentFromDB(tournamentId)).ctx.streamQueue,
+		).toMatchObject([{ matchId: first, isOnStream: true, status: "PLAYABLE" }]);
+		expect(await queuedMatches(tournamentId)).toEqual([
+			{ matchId: first, stationId: streamStationId, isAutoAssigned: 0 },
+		]);
 	});
 
 	test("rejects dragging a match on stream on another channel onto the stream station", async () => {

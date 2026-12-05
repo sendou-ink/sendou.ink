@@ -104,6 +104,8 @@ export interface BroadcastStreamQueue {
 	queuedCount: number;
 	/** Why Next match can't be used right now, `null` when it can. */
 	nextBlockedReason: StreamQueueBoardChannel["nextBlockedReason"];
+	/** Name of the LAN station playing the queue, whose matches go on stream by themselves: no Next match then. */
+	stationName: string | null;
 }
 
 interface BroadcastUpNextMatch {

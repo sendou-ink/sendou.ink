@@ -626,6 +626,7 @@ async function streamQueueOf(
 			(entry) => entry.status !== "FLAGGED",
 		).length,
 		nextBlockedReason: boardChannel ? boardChannel.nextBlockedReason : "EMPTY",
+		stationName: boardChannel?.stationName ?? null,
 	};
 }
 

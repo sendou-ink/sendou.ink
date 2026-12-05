@@ -634,7 +634,7 @@ test.describe("Tournament admin LAN stations", () => {
 			name: "Station 1",
 			autoAssign: false,
 		});
-		const [first] = await factories.TournamentFactory.startBracket(
+		const [first, second] = await factories.TournamentFactory.startBracket(
 			tournament.id,
 		);
 
@@ -650,18 +650,36 @@ test.describe("Tournament admin LAN stations", () => {
 			"Plays the stream queue of lan_cast",
 		);
 		await board.moveMatch(first.id, mainStage.id);
+		await board.moveMatch(second.id, mainStage.id);
 		await expect(
 			board.lane(mainStage.id).getByTestId(`board-match-${first.id}`),
 		).toContainText("Now");
 
+		// the match the station plays is on stream by itself, and stays until it ends
 		const stream = new TournamentAdminStreamPage(page);
 		await stream.goto(tournament.id);
 		await expect(
 			stream.queue("lan_cast").getByTestId("stream-station-note"),
 		).toContainText("Played on Main stage");
+		await expect(stream.onStreamEntry("lan_cast")).toBeVisible();
+		await expect(stream.entries("lan_cast")).toHaveCount(1);
+		await expect(stream.nextMatchButton("lan_cast")).toBeHidden();
 		await expect(
-			stream.queue("lan_cast").getByTestId("stream-queue-entry"),
-		).toHaveCount(1);
+			stream.onStreamEntry("lan_cast").getByTestId("on-stream-actions-button"),
+		).toBeHidden();
+
+		// only the board takes it off the station, after a confirmation: the next match then goes on stream
+		await board.goto(tournament.id);
+		await board.moveMatchConfirming(first.id, null);
+		await expect(
+			board.lane(null).getByTestId(`board-match-${first.id}`),
+		).toBeVisible();
+		await expect(
+			board
+				.lane(mainStage.id)
+				.getByTestId(`board-match-${second.id}`)
+				.getByTestId("board-match-on-stream"),
+		).toBeVisible();
 	});
 
 	test("moves matches on the stations board, read-only for a pool captain", async ({

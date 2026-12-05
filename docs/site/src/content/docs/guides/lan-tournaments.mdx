@@ -33,9 +33,11 @@ A station is a setup at the venue. Add them on the **Stations** admin tab: a nam
 Link a station to one of the tournament's cast channels (the **Cast channel** select on the Stations tab, channels are added on the Stream tab) to make it that channel's stream station. At most one station per channel.
 
 - **Its queue is the channel's stream queue.** Adding a match to the stream queue (Stream tab, broadcast dashboard or match page) puts it on the stream station, removing it takes it off. On the Board, dragging a match onto the station adds it to the queue, reordering the column reorders the queue and dragging it away removes it.
-- **Played in queue order.** Like any station, its first playable match is played now. The match on stream only changes with **Next match**, so the station can already be playing the next queued match while the finished one is still on stream. The other way round isn't possible: **Next match** (and **Put on stream**) wait until the match on stream has its result reported, as it is still being played on the station.
+- **Played in queue order, and on stream by itself.** Like any station, its first playable match is played now, and that match is the one on stream: when its result is reported, the next match of the queue that can be played goes on stream. The channel has no **Next match** or **Put on stream**. The overlays still change only when the broadcast's producer does a Take.
+- **The match being played stays until it ends.** It can't be removed from the queue or taken off stream on the Stream tab, the dashboard or the match page, and nothing can be moved above it. To pull it off mid-set, drag it to another station or to Waiting on the Board and confirm: the next match of the queue then goes on stream.
+- **Can't be cast = not on the station.** A queued match marked **Can't be cast** (e.g. its teams changed after a match before it was reopened) leaves the station's column and is played on another station. Drag it back onto the stream station to queue it for its current teams.
 - **Never auto-assigned.** Auto-assignment puts nothing on it, and leaves the matches of its queue alone.
-- **Linking a station that has matches** moves them to the front of the channel's stream queue. Unlinking it leaves the queue as it is, its matches go back to auto-assignment.
+- **Linking a station that has matches** moves them to the front of the channel's stream queue. Unlinking it leaves the queue as it is, its matches go back to auto-assignment. A station can't be unlinked or deleted, nor its channel removed, while it is playing a match.
 - A cast channel with no stream station keeps a plain stream queue: its matches are played wherever they get a station.
 
 ## Auto-assignment

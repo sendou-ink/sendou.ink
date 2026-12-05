@@ -338,33 +338,43 @@ export async function uncastMatch({
 	clearTournamentDataCache(tournamentId);
 }
 
-/** Adds a match to the end of a Twitch account's stream queue (held: its teams can't start it), adding the account to the cast accounts first like the stream page does. Returns the entry's id. */
+/**
+ * Adds a match to the end of a Twitch account's stream queue (held: its teams can't start it), adding the account to
+ * the cast accounts first like the stream page does. With `queuedTeamIds` it was queued for those teams, not the ones
+ * it has now (as after a reopened match changed who advanced), which flags its entry. Returns the entry's id.
+ */
 export async function queueMatch({
 	tournamentId,
 	matchId,
 	twitchAccount,
 	platform,
 	isHeld = false,
+	queuedTeamIds,
 }: {
 	tournamentId: number;
 	matchId: number;
 	twitchAccount: string;
 	platform?: StreamPlatform;
 	isHeld?: boolean;
+	queuedTeamIds?: [number, number];
 }) {
 	const channel = await addCastAccount({
 		tournamentId,
 		twitchAccount,
 		platform,
 	});
+	const pair = StreamQueueBoard.pairOfMatch(
+		await tournamentFromDB(tournamentId),
+		matchId,
+	);
 	const entryId = await TournamentStreamQueueRepository.insert({
 		tournamentId,
 		channel,
 		matchId,
-		pair: StreamQueueBoard.pairOfMatch(
-			await tournamentFromDB(tournamentId),
-			matchId,
-		),
+		pair:
+			pair && queuedTeamIds
+				? { ...pair, teamOneId: queuedTeamIds[0], teamTwoId: queuedTeamIds[1] }
+				: pair,
 		isHeld,
 	});
 

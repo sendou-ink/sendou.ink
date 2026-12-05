@@ -131,6 +131,20 @@ export function placeOnStreamStation({
 			.map((row) => row.id)
 			.filter((id) => !isSameChannel || id !== existing.id);
 
+		// queued again for the teams the match has now, should it have been flagged for losing its pair
+		if (existing && isSameChannel) {
+			await trx
+				.updateTable("TournamentStreamQueueEntry")
+				.set({
+					bracketIdx: pair?.bracketIdx ?? null,
+					roundNumber: pair?.roundNumber ?? null,
+					teamOneId: pair?.teamOneId ?? null,
+					teamTwoId: pair?.teamTwoId ?? null,
+				})
+				.where("TournamentStreamQueueEntry.id", "=", existing.id)
+				.execute();
+		}
+
 		const entryId =
 			existing && isSameChannel
 				? existing.id
@@ -250,37 +264,19 @@ export async function unplaceStreamStationMatches(
 	trx: Transaction<DB>,
 	tournamentId: number,
 ) {
-	const streamStations = await findStreamStations(trx, tournamentId);
-	if (streamStations.length === 0) return;
+	const queues = await findStreamStationQueues(trx, tournamentId);
+	if (queues.length === 0) return;
 
 	await trx
 		.deleteFrom("TournamentMatchStation")
 		.where(
 			"TournamentMatchStation.stationId",
 			"in",
-			streamStations.map((station) => station.id),
+			queues.map((queue) => queue.stationId),
 		)
 		.execute();
 
-	const matchIds = (
-		await trx
-			.selectFrom("TournamentStreamQueueEntry")
-			.select([
-				"TournamentStreamQueueEntry.matchId",
-				"TournamentStreamQueueEntry.platform",
-				"TournamentStreamQueueEntry.account",
-			])
-			.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
-			.where("TournamentStreamQueueEntry.matchId", "is not", null)
-			.$narrowType<{ matchId: number }>()
-			.execute()
-	)
-		.filter((entry) =>
-			streamStations.some((station) =>
-				LiveStream.isSameAccount(station.castAccount, entry),
-			),
-		)
-		.map((entry) => entry.matchId);
+	const matchIds = queues.flatMap((queue) => queue.matchIds);
 	if (matchIds.length === 0) return;
 
 	await trx
@@ -289,25 +285,80 @@ export async function unplaceStreamStationMatches(
 		.execute();
 }
 
-/** Whether the match is queued on a stream station: in the stream queue of a channel a station is linked to. */
+/** Whether the match is queued on a stream station, see {@link findStreamStationQueues}. */
 export async function isOnStreamStation(trx: Transaction<DB>, matchId: number) {
 	const entry = await trx
 		.selectFrom("TournamentStreamQueueEntry")
-		.select([
-			"TournamentStreamQueueEntry.tournamentId",
-			"TournamentStreamQueueEntry.platform",
-			"TournamentStreamQueueEntry.account",
-		])
+		.select("TournamentStreamQueueEntry.tournamentId")
 		.where("TournamentStreamQueueEntry.matchId", "=", matchId)
 		.executeTakeFirst();
 	if (!entry) return false;
 
-	return (await findStreamStations(trx, entry.tournamentId)).some((station) =>
-		LiveStream.isSameAccount(station.castAccount, entry),
+	return (await findStreamStationQueues(trx, entry.tournamentId)).some(
+		(queue) => queue.matchIds.includes(matchId),
 	);
 }
 
-async function findStreamStations(trx: Transaction<DB>, tournamentId: number) {
+/**
+ * The queue of each stream station of the tournament: the matches of its channel's stream queue, the on-stream one
+ * first. A match that no longer has the teams it was queued for is left out (its entry is flagged, see `StreamQueue`):
+ * it is played on another station.
+ */
+export async function findStreamStationQueues(
+	trx: Kysely<DB>,
+	tournamentId: number,
+) {
+	const streamStations = await findStreamStations(trx, tournamentId);
+	if (streamStations.length === 0) return [];
+
+	const entries = await trx
+		.selectFrom("TournamentStreamQueueEntry")
+		.innerJoin(
+			"TournamentMatch",
+			"TournamentMatch.id",
+			"TournamentStreamQueueEntry.matchId",
+		)
+		.select([
+			"TournamentMatch.id as matchId",
+			"TournamentMatch.opponentOne",
+			"TournamentMatch.opponentTwo",
+			"TournamentStreamQueueEntry.platform",
+			"TournamentStreamQueueEntry.account",
+			"TournamentStreamQueueEntry.bracketIdx",
+			"TournamentStreamQueueEntry.roundNumber",
+			"TournamentStreamQueueEntry.teamOneId",
+			"TournamentStreamQueueEntry.teamTwoId",
+		])
+		.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
+		.orderBy("TournamentStreamQueueEntry.isOnStream", "desc")
+		.orderBy("TournamentStreamQueueEntry.position", "asc")
+		.orderBy("TournamentStreamQueueEntry.id", "asc")
+		.execute();
+	const hasQueuedTeams = (entry: (typeof entries)[number]) => {
+		const pair = StreamQueue.pairOf(entry);
+
+		return (
+			!pair ||
+			StreamQueue.isSamePair(pair, [
+				entry.opponentOne?.id ?? null,
+				entry.opponentTwo?.id ?? null,
+			])
+		);
+	};
+
+	return streamStations.map((station) => ({
+		stationId: station.id,
+		matchIds: entries
+			.filter(
+				(entry) =>
+					LiveStream.isSameAccount(entry, station.castAccount) &&
+					hasQueuedTeams(entry),
+			)
+			.map((entry) => entry.matchId),
+	}));
+}
+
+async function findStreamStations(trx: Kysely<DB>, tournamentId: number) {
 	return (
 		await trx
 			.selectFrom("TournamentStation")
@@ -560,10 +611,14 @@ export function moveById({
 }
 
 /**
- * Makes the entry its channel's on-stream match, removing the one on stream before it. Releases the match if held
- * and appends it to the tournament's cast history.
+ * Makes the entry its channel's on-stream match. The one on stream before it is removed, or with `requeuePrevious`
+ * put back in front of the queue (a stream station moving on from a match that can't be played yet). Releases the
+ * match if held and appends it to the tournament's cast history.
  */
-export function putOnStreamById(id: number) {
+export function putOnStreamById(
+	id: number,
+	{ requeuePrevious = false }: { requeuePrevious?: boolean } = {},
+) {
 	return db.transaction().execute(async (trx) => {
 		const entry = await trx
 			.selectFrom("TournamentStreamQueueEntry")
@@ -577,14 +632,47 @@ export function putOnStreamById(id: number) {
 			.executeTakeFirst();
 		if (!entry?.matchId) return;
 
-		await trx
-			.deleteFrom("TournamentStreamQueueEntry")
-			.where("TournamentStreamQueueEntry.tournamentId", "=", entry.tournamentId)
-			.where("TournamentStreamQueueEntry.platform", "=", entry.platform)
-			.where("TournamentStreamQueueEntry.account", "=", entry.account)
-			.where("TournamentStreamQueueEntry.isOnStream", "=", 1)
-			.where("TournamentStreamQueueEntry.id", "!=", id)
-			.execute();
+		if (requeuePrevious) {
+			const first = await trx
+				.selectFrom("TournamentStreamQueueEntry")
+				.select(({ fn }) =>
+					fn.min("TournamentStreamQueueEntry.position").as("position"),
+				)
+				.where(
+					"TournamentStreamQueueEntry.tournamentId",
+					"=",
+					entry.tournamentId,
+				)
+				.where("TournamentStreamQueueEntry.platform", "=", entry.platform)
+				.where("TournamentStreamQueueEntry.account", "=", entry.account)
+				.executeTakeFirst();
+			await trx
+				.updateTable("TournamentStreamQueueEntry")
+				.set({ isOnStream: 0, position: (first?.position ?? 0) - 1 })
+				.where(
+					"TournamentStreamQueueEntry.tournamentId",
+					"=",
+					entry.tournamentId,
+				)
+				.where("TournamentStreamQueueEntry.platform", "=", entry.platform)
+				.where("TournamentStreamQueueEntry.account", "=", entry.account)
+				.where("TournamentStreamQueueEntry.isOnStream", "=", 1)
+				.where("TournamentStreamQueueEntry.id", "!=", id)
+				.execute();
+		} else {
+			await trx
+				.deleteFrom("TournamentStreamQueueEntry")
+				.where(
+					"TournamentStreamQueueEntry.tournamentId",
+					"=",
+					entry.tournamentId,
+				)
+				.where("TournamentStreamQueueEntry.platform", "=", entry.platform)
+				.where("TournamentStreamQueueEntry.account", "=", entry.account)
+				.where("TournamentStreamQueueEntry.isOnStream", "=", 1)
+				.where("TournamentStreamQueueEntry.id", "!=", id)
+				.execute();
+		}
 
 		await releaseHeld(trx, [id]);
 		await trx

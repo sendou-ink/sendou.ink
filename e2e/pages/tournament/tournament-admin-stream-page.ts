@@ -119,6 +119,11 @@ export class TournamentAdminStreamPage {
 		await this.page.getByRole("option", { name, exact: true }).click();
 	}
 
+	/** Absent on a channel whose queue a LAN station plays. */
+	nextMatchButton(twitchAccount: string) {
+		return this.page.getByTestId(`next-match-${twitchAccount}-button`);
+	}
+
 	nextMatch(twitchAccount: string) {
 		return submit(this.page, `next-match-${twitchAccount}-button`);
 	}

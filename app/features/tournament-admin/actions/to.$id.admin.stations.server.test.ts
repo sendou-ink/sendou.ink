@@ -187,6 +187,58 @@ describe("stations action", () => {
 		]);
 	});
 
+	test("refuses unlinking or deleting a stream station that is playing a match", async () => {
+		const {
+			tournamentId,
+			stationIds: [streamStationId, otherStationId],
+			semifinalIds: [first],
+		} = await createStartedLanTournament({
+			authorId: organizerId(),
+			teamRosters: R.chunk(users.ids().slice(1), 4),
+			stationNames: ["Main stage", "Station 2"],
+			autoAssign: false,
+			streamAccount: "lan_cast",
+		});
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+		const save = (stations: ReturnType<typeof station>[]) =>
+			stationsAction(
+				{
+					loadedStationIds: [streamStationId, otherStationId],
+					autoAssign: false,
+					stations,
+				},
+				{ user: organizerId(), params: { id: String(tournamentId) } },
+			);
+		const other = station("Station 2", { stationId: otherStationId });
+
+		for (const stations of [
+			[station("Main stage", { stationId: streamStationId }), other],
+			[other],
+		]) {
+			assertResponseErrored(
+				await save(stations),
+				"Main stage is playing a match of its stream queue",
+			);
+		}
+		expect(
+			await TournamentStationRepository.findAllByTournamentId(tournamentId),
+		).toMatchObject([
+			{ id: streamStationId, castAccount: { account: "lan_cast" } },
+			{ id: otherStationId, castAccount: null },
+		]);
+
+		await TournamentFactory.playMatches(tournamentId, { matchIds: [first] });
+		await save([other]);
+
+		expect(
+			await TournamentStationRepository.findAllByTournamentId(tournamentId),
+		).toMatchObject([{ id: otherStationId }]);
+	});
+
 	test("rejects names that repeat", async () => {
 		const tournament = await createTournament({ isLan: true });
 
