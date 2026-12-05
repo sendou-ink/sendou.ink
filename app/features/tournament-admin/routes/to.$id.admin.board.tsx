@@ -36,6 +36,7 @@ import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { SendouPopover } from "~/components/elements/Popover";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { useUser } from "~/features/auth/core/user";
 import { useLiveRevalidation } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
@@ -123,7 +124,16 @@ function TopicSubscription({ topic }: { topic: string }) {
 }
 
 function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
+	const { t } = useTranslation(["tournament"]);
 	const { submit, state } = useActionSubmit(stationsBoardActionSchema);
+	const [unconfirmedMove, setUnconfirmedMove] = React.useState<{
+		matchId: number;
+		lane: LaneId;
+		index: number;
+		stationName: string;
+		lanes: Lanes;
+	} | null>(null);
+	const [isConfirmOpen, setIsConfirmOpen] = React.useState(false);
 	const [lanes, setLanes] = React.useState(() => lanesOf(data));
 	const [lanesOfData, setLanesOfData] = React.useState(data);
 	const [isMoveUnsettled, setIsMoveUnsettled] = React.useState(false);
@@ -174,7 +184,34 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 		);
 	};
 
-	const moveMatch = (matchId: number, lane: LaneId, index: number) => {
+	/** The match goes to `lane` at `index`, shown there already as `movedLanes`. */
+	const moveMatch = (
+		matchId: number,
+		lane: LaneId,
+		index: number,
+		movedLanes: Lanes,
+	) => {
+		// a stream station is playing the match on stream: taking it off needs a confirmation
+		const playingStreamStation = data.stations.find(
+			(station) =>
+				station.streamChannelName !== null &&
+				stationLaneId(station.id) !== lane &&
+				station.matches.some(
+					(match) => match.id === matchId && match.slot === "NOW",
+				),
+		);
+		if (playingStreamStation) {
+			setUnconfirmedMove({
+				matchId,
+				lane,
+				index,
+				stationName: playingStreamStation.name,
+				lanes: movedLanes,
+			});
+			setIsConfirmOpen(true);
+			return;
+		}
+
 		submit("MOVE_MATCH", {
 			matchId,
 			stationId: stationIdOfLane(lane),
@@ -187,12 +224,13 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 		if (!fromLane || fromLane === lane) return;
 
 		const index = lanes[lane].length;
-		setLanes({
+		const movedLanes = {
 			...lanes,
 			[fromLane]: lanes[fromLane].filter((id) => id !== matchId),
 			[lane]: [...lanes[lane], matchId],
-		});
-		moveMatch(matchId, lane, index);
+		};
+		setLanes(movedLanes);
+		moveMatch(matchId, lane, index, movedLanes);
 	};
 
 	const handleDragStart = ({ active }: DragStartEvent) => {
@@ -250,7 +288,7 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 			(lane === WAITING_LANE || index === dragOrigin.index);
 		if (isUnchanged) return;
 
-		moveMatch(active.id, lane, index);
+		moveMatch(active.id, lane, index, finalLanes);
 	};
 
 	const handleDragCancel = () => {
@@ -325,6 +363,34 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 					/>
 				) : null}
 			</DragOverlay>
+			<FormWithConfirm
+				dialogHeading={t("tournament:stations.board.takeOffStream.heading", {
+					station: unconfirmedMove?.stationName,
+				})}
+				description={t("tournament:stations.board.takeOffStream.description", {
+					station: unconfirmedMove?.stationName,
+				})}
+				submitButtonText={t("tournament:stations.board.takeOffStream.submit")}
+				isOpen={isConfirmOpen}
+				onOpenChange={(isOpen) => {
+					if (isOpen) return;
+
+					setIsConfirmOpen(false);
+					setLanes(lanesOf(data));
+				}}
+				onConfirm={() => {
+					if (!unconfirmedMove) return;
+
+					// closing the dialog put the match back, as cancelling does
+					setLanes(unconfirmedMove.lanes);
+					submit("MOVE_MATCH", {
+						matchId: unconfirmedMove.matchId,
+						stationId: stationIdOfLane(unconfirmedMove.lane),
+						index: unconfirmedMove.index,
+						isConfirmed: true,
+					});
+				}}
+			/>
 		</DndContext>
 	);
 }

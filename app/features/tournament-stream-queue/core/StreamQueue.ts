@@ -179,18 +179,18 @@ export function nextEntry<T extends StreamQueueEntryWithStatus>(
 }
 
 /**
- * Whether the channel's on-stream match is still to be played to its end, so a stream station playing the channel's
- * queue is busy with it: another match going on stream would take it off the station.
+ * The entry a stream station playing the channel's queue is busy with: the on-stream one while its match can be
+ * played, else the first queued one that can. Its teams have been called to the station, so it stays there until it
+ * ends or is moved off on the stations board. `undefined` when no match of the queue can be played yet.
  */
-export function isOnStreamMatchUnfinished(
-	channelEntries: StreamQueueEntryWithStatus[],
-) {
-	const onStream = channelEntries.find((entry) => entry.isOnStream);
-
-	return (
-		onStream !== undefined &&
-		onStream.status !== "FINISHED" &&
-		onStream.status !== "FLAGGED"
+export function stationEntry<T extends StreamQueueEntryWithStatus>(
+	channelEntries: T[],
+): T | undefined {
+	return [
+		...channelEntries.filter((entry) => entry.isOnStream),
+		...channelEntries.filter((entry) => !entry.isOnStream),
+	].find(
+		(entry) => entry.status === "PLAYABLE" || entry.status === "IN_PROGRESS",
 	);
 }
 

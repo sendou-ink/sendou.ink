@@ -85,8 +85,13 @@ export interface StreamQueueBoardChannel {
 	platform: StreamQueue.StreamQueueEntry["platform"];
 	account: string;
 	name: string;
-	/** Name of the LAN station linked to the channel, playing its queue. */
+	/**
+	 * Name of the LAN station linked to the channel, playing its queue: the match it plays goes on stream by itself, so
+	 * the channel has no Next match or Put on stream.
+	 */
 	stationName: string | null;
+	/** The entry that station is busy with ({@link StreamQueue.stationEntry}), which leaves it on the stations board only. */
+	stationEntryId: number | null;
 	onStream: StreamQueueBoardEntry | null;
 	/** The entries after the on-stream one, in queue order. */
 	queue: StreamQueueBoardEntry[];
@@ -95,7 +100,7 @@ export interface StreamQueueBoardChannel {
 	/** The match Next match puts on stream, `null` when it has none. */
 	nextMatchId: number | null;
 	/** Why Next match has nothing to do, see {@link nextMatchBlockedReason}. */
-	nextBlockedReason: ReturnType<typeof nextMatchBlockedReason> | "STATION_BUSY";
+	nextBlockedReason: ReturnType<typeof nextMatchBlockedReason>;
 }
 
 /** An existing match (queued by its id) or one not created yet, queued by its pair. */
@@ -260,13 +265,11 @@ export function build(
 				account: castAccount.account,
 				name: castAccount.name,
 				stationName: streamStation?.name ?? null,
+				stationEntryId: streamStation
+					? (StreamQueue.stationEntry(channelEntries)?.id ?? null)
+					: null,
 				...board,
-				nextBlockedReason:
-					board.queue.length > 0 &&
-					streamStation &&
-					StreamQueue.isOnStreamMatchUnfinished(channelEntries)
-						? "STATION_BUSY"
-						: nextMatchBlockedReason(board),
+				nextBlockedReason: nextMatchBlockedReason(board),
 			};
 		},
 	);
@@ -460,8 +463,7 @@ export function queueablePairs(tournament: Tournament): QueueablePair[] {
 /**
  * Why Next match of the channel has no match to put on stream, `null` when it has: `EMPTY` with nothing queued after
  * the on-stream match, `NOT_STARTED` while a queued match isn't created yet (its bracket or round hasn't started), else
- * `FLAGGED` (no queued match happens). `STATION_BUSY` (decided by the caller): something is queued but the channel's
- * stream station is still playing the on-stream match.
+ * `FLAGGED` (no queued match happens).
  * @internal
  */
 export function nextMatchBlockedReason(

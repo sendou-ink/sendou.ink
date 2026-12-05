@@ -9,6 +9,7 @@ import { autoAssignStations } from "~/features/tournament-stations/core/autoAssi
 import { notifyStationsChanged } from "~/features/tournament-stations/core/notifyStationsChanged.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { stationsFormSchemaServer } from "~/features/tournament-stations/tournament-stations-schemas.server";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import { defineAction } from "~/form/define-action.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
@@ -24,9 +25,9 @@ export const action = defineAction(
 			"Stations can't be edited",
 		);
 
-		const currentStationIds = (
-			await TournamentStationRepository.findAllByTournamentId(tournamentId)
-		).map((station) => station.id);
+		const currentStations =
+			await TournamentStationRepository.findAllByTournamentId(tournamentId);
+		const currentStationIds = currentStations.map((station) => station.id);
 		errorToastIfFalsy(
 			currentStationIds.length === body.loadedStationIds.length &&
 				currentStationIds.every((id) => body.loadedStationIds.includes(id)),
@@ -51,6 +52,24 @@ export const action = defineAction(
 					: null,
 			};
 		});
+		for (const current of currentStations) {
+			if (!current.castAccount) continue;
+
+			const linkedTo = stations.find(
+				(station) => station.id === current.id,
+			)?.castAccount;
+			errorToastIfFalsy(
+				(linkedTo && LiveStream.isSameAccount(linkedTo, current.castAccount)) ||
+					!StreamQueue.stationEntry(
+						StreamQueue.ofChannel(
+							tournament.ctx.streamQueue,
+							current.castAccount,
+						),
+					),
+				`${current.name} is playing a match of its stream queue: wait for it to end or move it off the station on the stations board`,
+			);
+		}
+
 		await TournamentStationRepository.setStations({
 			tournamentId,
 			autoAssign: body.autoAssign,

@@ -9,7 +9,14 @@ import {
 	textFieldOptional,
 	toggle,
 } from "~/form/fields";
-import { _action, coerceNumber, id, superRefine } from "~/utils/schema";
+import {
+	_action,
+	coerceNumber,
+	id,
+	preprocess,
+	safeJSONParse,
+	superRefine,
+} from "~/utils/schema";
 import { TOURNAMENT_STATIONS } from "./tournament-stations-constants";
 
 export const stationsFormSchema = v.pipe(
@@ -79,4 +86,6 @@ export const stationsBoardActionSchema = v.object({
 	stationId: v.optional(id),
 	/** Position in the station's queue of unfinished matches, 0 first. */
 	index: v.pipe(coerceNumber(), v.integer(), v.minValue(0)),
+	/** The mover has confirmed taking the match off the stream station that is playing it. */
+	isConfirmed: v.optional(preprocess(safeJSONParse, v.boolean())),
 });

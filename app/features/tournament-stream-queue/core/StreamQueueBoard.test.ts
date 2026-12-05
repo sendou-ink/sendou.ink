@@ -113,7 +113,7 @@ describe("StreamQueueBoard.build", () => {
 		]);
 	});
 
-	test("blocks Next match while the stream station is still playing the on-stream match", async () => {
+	test("tells which entry the stream station is busy with: the on-stream match until it is over", async () => {
 		const {
 			tournamentId,
 			semifinalIds: [firstId, secondId],
@@ -130,22 +130,33 @@ describe("StreamQueueBoard.build", () => {
 			twitchAccount: CAST_ACCOUNT,
 		});
 		await queue(tournamentId, secondId);
+		const stationEntryMatchId = async () => {
+			const [channel] = StreamQueueBoard.build(
+				await tournamentFromDB(tournamentId),
+				{
+					stations: {
+						stations:
+							await TournamentStationRepository.findAllByTournamentId(
+								tournamentId,
+							),
+						placements: [],
+					},
+				},
+			).channels;
 
-		const board = StreamQueueBoard.build(await tournamentFromDB(tournamentId), {
-			stations: {
-				stations:
-					await TournamentStationRepository.findAllByTournamentId(tournamentId),
-				placements: [],
-			},
-		});
+			return [channel.onStream, ...channel.queue].find(
+				(entry) => entry?.id === channel.stationEntryId,
+			)?.match?.id;
+		};
 
-		expect(board.channels[0]).toMatchObject({
-			hasNext: true,
-			nextBlockedReason: "STATION_BUSY",
-		});
+		expect(await stationEntryMatchId()).toBe(firstId);
+
+		await TournamentFactory.playMatches(tournamentId, { matchIds: [firstId] });
+
+		expect(await stationEntryMatchId()).toBe(secondId);
 	});
 
-	test("says the queue is empty rather than the stream station busy with nothing queued", async () => {
+	test("no entry is the station's on a channel without a stream station", async () => {
 		const {
 			tournamentId,
 			semifinalIds: [firstId],
@@ -154,7 +165,6 @@ describe("StreamQueueBoard.build", () => {
 			teamRosters: R.chunk(users.ids(17).slice(1), 4),
 			stationNames: ["Main stage"],
 			autoAssign: false,
-			streamAccount: CAST_ACCOUNT,
 		});
 		await TournamentFactory.castMatch({
 			tournamentId,
@@ -171,8 +181,8 @@ describe("StreamQueueBoard.build", () => {
 		});
 
 		expect(board.channels[0]).toMatchObject({
-			hasNext: false,
-			nextBlockedReason: "EMPTY",
+			stationName: null,
+			stationEntryId: null,
 		});
 	});
 

@@ -1,6 +1,5 @@
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
-import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
 	clearTournamentDataCache,
@@ -56,13 +55,34 @@ export const action = defineAction(
 			placements.find((placement) => placement.matchId === body.matchId)
 				?.stationId ?? null;
 		const streamEntry = tournament.streamQueueEntryByMatchId(body.matchId);
+		const fromStreamStation = streamEntry
+			? stations.find(
+					(candidate) =>
+						candidate.castAccount &&
+						LiveStream.isSameAccount(candidate.castAccount, streamEntry),
+				)
+			: undefined;
 		const matchName = StationsBoard.matchName(tournament, body.matchId);
+
+		const isPlayedOnStreamStation =
+			streamEntry !== undefined &&
+			fromStreamStation !== undefined &&
+			StreamQueue.stationEntry(
+				StreamQueue.ofChannel(tournament.ctx.streamQueue, streamEntry),
+			)?.id === streamEntry.id;
+		errorToastIfFalsy(
+			!isPlayedOnStreamStation ||
+				stationId === fromStreamStation.id ||
+				body.isConfirmed,
+			"The match is being played on the stream station, confirm taking it off",
+		);
 
 		if (station?.castAccount) {
 			const channel = station.castAccount;
 			errorToastIfFalsy(
 				!streamEntry?.isOnStream ||
-					LiveStream.isSameAccount(streamEntry, channel),
+					LiveStream.isSameAccount(streamEntry, channel) ||
+					fromStreamStation,
 				"The match is on stream on another channel",
 			);
 
@@ -75,7 +95,9 @@ export const action = defineAction(
 				},
 				beforeEntryId: entryIdAtBoardIndex({
 					tournament,
-					channel,
+					columnMatchIds: placements.flatMap((placement) =>
+						placement.stationId === station.id ? [placement.matchId] : [],
+					),
 					movedMatchId: body.matchId,
 					index: body.index,
 				}),
@@ -88,18 +110,6 @@ export const action = defineAction(
 				},
 			});
 		} else {
-			const fromStreamStation = streamEntry
-				? stations.find(
-						(candidate) =>
-							candidate.castAccount &&
-							LiveStream.isSameAccount(candidate.castAccount, streamEntry),
-					)
-				: undefined;
-			errorToastIfFalsy(
-				!fromStreamStation || !streamEntry?.isOnStream,
-				"The match is on stream, take it off stream first",
-			);
-
 			const moved = await TournamentStationRepository.moveMatch({
 				matchId: body.matchId,
 				stationId,
@@ -126,35 +136,38 @@ export const action = defineAction(
 
 /**
  * The entry the match goes in front of when dropped at `index` of the stream station's column, which lists the
- * channel's unfinished matches (the on-stream one first). `null` = last.
+ * station's unfinished matches (the on-stream one first). `null` = last.
  */
 function entryIdAtBoardIndex({
 	tournament,
-	channel,
+	columnMatchIds,
 	movedMatchId,
 	index,
 }: {
 	tournament: Tournament;
-	channel: StreamAccount;
+	/** The station's queue in order, see `TournamentStationRepository.findMatchPlacementsByTournamentId`. */
+	columnMatchIds: number[];
 	movedMatchId: number;
 	index: number;
 }) {
-	const entries = StreamQueue.ofChannel(tournament.ctx.streamQueue, channel);
-	const queued = entries.filter((entry) => !entry.isOnStream);
-	const column = [
-		...entries.filter((entry) => entry.isOnStream),
-		...queued,
-	].filter(
-		(entry) =>
-			entry.matchId !== null &&
-			entry.matchId !== movedMatchId &&
-			tournament.matchIdToBracketIdx(entry.matchId) !== null &&
-			tournament.matchStatusById(entry.matchId) !== "COMPLETED",
-	);
+	const column = columnMatchIds.flatMap((matchId) => {
+		const entry = tournament.streamQueueEntryByMatchId(matchId);
+
+		return entry &&
+			matchId !== movedMatchId &&
+			tournament.matchIdToBracketIdx(matchId) !== null &&
+			tournament.matchStatusById(matchId) !== "COMPLETED"
+			? [entry]
+			: [];
+	});
 
 	const target = column[index];
 	if (!target) return null;
 	if (!target.isOnStream) return target.id;
 
-	return queued.find((entry) => entry.matchId !== movedMatchId)?.id ?? null;
+	return (
+		StreamQueue.ofChannel(tournament.ctx.streamQueue, target).find(
+			(entry) => !entry.isOnStream && entry.matchId !== movedMatchId,
+		)?.id ?? null
+	);
 }

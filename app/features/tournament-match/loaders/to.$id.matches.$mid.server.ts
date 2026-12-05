@@ -5,6 +5,7 @@ import * as Availability from "~/features/availability/core/Availability";
 import * as Schedules from "~/features/availability/core/Schedules.server";
 import type { RouteChatRoomInput } from "~/features/chat/chat-types";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
+import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as MapNoteRepository from "~/features/map-notes/MapNoteRepository.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -24,6 +25,7 @@ import {
 import { matchPageParamsSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import { showsOneGroupAtATime } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentStationsState } from "~/features/tournament-stations/core/tournamentStationsState.server";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import type { SerializeFrom } from "~/utils/remix";
@@ -176,6 +178,15 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		? null
 		: (stationsState?.stationByMatchId.get(matchId) ?? null);
 
+	const streamEntry = tournament.streamQueueEntryByMatchId(matchId);
+	const streamStation = streamEntry
+		? stationsState?.stations.find(
+				(station) =>
+					station.castAccount &&
+					LiveStream.isSameAccount(station.castAccount, streamEntry),
+			)
+		: undefined;
+
 	// station notices go to the teams only
 	if (tournament.isLan && user && isParticipant) {
 		for (const type of [
@@ -252,6 +263,17 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		schedule,
 		// LAN only
 		station: matchStation,
+		// the station playing the stream queue the match is in, which puts its matches on stream by itself
+		streamStation:
+			streamEntry && streamStation
+				? {
+						name: streamStation.name,
+						isPlayingMatch:
+							StreamQueue.stationEntry(
+								StreamQueue.ofChannel(tournament.ctx.streamQueue, streamEntry),
+							)?.id === streamEntry.id,
+					}
+				: null,
 		// the match played now on its station needs no countdown
 		eta:
 			matchIsOver || matchStation?.isNow

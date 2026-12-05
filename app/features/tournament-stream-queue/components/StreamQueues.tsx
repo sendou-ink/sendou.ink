@@ -128,6 +128,10 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 		account: channel.account,
 	};
 	const nextMatchId = channel.nextBlockedReason ? null : channel.nextMatchId;
+	const hasStation = channel.stationName !== null;
+	const stationQueueIdx = channel.queue.findIndex(
+		(entry) => entry.id === channel.stationEntryId,
+	);
 
 	return (
 		<section
@@ -140,7 +144,7 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 					className={styles.platformIcon}
 				/>
 				<h2 className={styles.channelName}>{channel.name}</h2>
-				{nextMatchId === null ? (
+				{hasStation ? null : nextMatchId === null ? (
 					<SendouPopover
 						trigger={
 							<SendouButton
@@ -190,7 +194,9 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 					{channel.onStream ? (
 						<div className={styles.row} data-testid="on-stream-entry">
 							<EntrySummary entry={channel.onStream} showRatings={false} />
-							<OnStreamEntryActions entryId={channel.onStream.id} />
+							{channel.onStream.id === channel.stationEntryId ? null : (
+								<OnStreamEntryActions entryId={channel.onStream.id} />
+							)}
 						</div>
 					) : (
 						<p className={clsx(styles.note, "italic")}>
@@ -208,9 +214,18 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 						<EntrySummary entry={entry} />
 						<QueuedEntryActions
 							entry={entry}
-							isFirst={idx === 0}
-							isLast={idx === channel.queue.length - 1}
-							isStationBusy={channel.nextBlockedReason === "STATION_BUSY"}
+							canMoveUp={
+								idx > 0 &&
+								idx !== stationQueueIdx &&
+								idx - 1 !== stationQueueIdx
+							}
+							canMoveDown={
+								idx < channel.queue.length - 1 &&
+								idx !== stationQueueIdx &&
+								idx + 1 !== stationQueueIdx
+							}
+							canPutOnStream={!hasStation}
+							canRemove={idx !== stationQueueIdx}
 						/>
 					</li>
 				))}
@@ -262,15 +277,18 @@ function OnStreamEntryActions({ entryId }: { entryId: number }) {
 
 function QueuedEntryActions({
 	entry,
-	isFirst,
-	isLast,
-	isStationBusy,
+	canMoveUp,
+	canMoveDown,
+	canPutOnStream,
+	canRemove,
 }: {
 	entry: StreamQueueBoardEntry;
-	isFirst: boolean;
-	isLast: boolean;
-	/** The channel's stream station is still playing the on-stream match, nothing else can go on stream. */
-	isStationBusy: boolean;
+	canMoveUp: boolean;
+	canMoveDown: boolean;
+	/** Not on a channel with a stream station, where the match the station plays goes on stream by itself. */
+	canPutOnStream: boolean;
+	/** Not the match a stream station is playing, which leaves the station on the stations board. */
+	canRemove: boolean;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
@@ -278,6 +296,10 @@ function QueuedEntryActions({
 	const { submit, state } = useActionSubmit(streamQueueActionSchema, {
 		action: formAction,
 	});
+	const showPutOnStream =
+		canPutOnStream &&
+		typeof entry.match?.id === "number" &&
+		entry.status !== "FLAGGED";
 
 	return (
 		<div className={styles.rowActions}>
@@ -291,7 +313,7 @@ function QueuedEntryActions({
 				shape="square"
 				icon={<ArrowUp />}
 				className={styles.rowActionButton}
-				isDisabled={isFirst}
+				isDisabled={!canMoveUp}
 				aria-label={t("tournament:streamQueue.moveUp")}
 				testId="move-up-button"
 			/>
@@ -305,45 +327,49 @@ function QueuedEntryActions({
 				shape="square"
 				icon={<ArrowDown />}
 				className={styles.rowActionButton}
-				isDisabled={isLast}
+				isDisabled={!canMoveDown}
 				aria-label={t("tournament:streamQueue.moveDown")}
 				testId="move-down-button"
 			/>
-			<SendouMenu
-				opensLeft
-				trigger={
-					<SendouButton
-						size="miniscule"
-						variant="minimal"
-						shape="square"
-						icon={<MoreHorizontal />}
-						className={styles.rowActionButton}
-						isPending={state !== "idle"}
-						aria-label={t("tournament:streamQueue.moreActions")}
-						testId="entry-actions-button"
-					/>
-				}
-			>
-				{typeof entry.match?.id === "number" &&
-				entry.status !== "FLAGGED" &&
-				!isStationBusy ? (
-					<SendouMenuItem
-						icon={<CirclePlay />}
-						onAction={() => submit("PUT_ON_STREAM", { entryId: entry.id })}
-						data-testid="put-on-stream-button"
-					>
-						{t("tournament:streamQueue.putOnStream")}
-					</SendouMenuItem>
-				) : null}
-				<SendouMenuItem
-					icon={<Trash2 />}
-					isDestructive
-					onAction={() => submit("REMOVE_FROM_QUEUE", { entryId: entry.id })}
-					data-testid="remove-from-queue-button"
+			{showPutOnStream || canRemove ? (
+				<SendouMenu
+					opensLeft
+					trigger={
+						<SendouButton
+							size="miniscule"
+							variant="minimal"
+							shape="square"
+							icon={<MoreHorizontal />}
+							className={styles.rowActionButton}
+							isPending={state !== "idle"}
+							aria-label={t("tournament:streamQueue.moreActions")}
+							testId="entry-actions-button"
+						/>
+					}
 				>
-					{t("tournament:streamQueue.remove")}
-				</SendouMenuItem>
-			</SendouMenu>
+					{showPutOnStream ? (
+						<SendouMenuItem
+							icon={<CirclePlay />}
+							onAction={() => submit("PUT_ON_STREAM", { entryId: entry.id })}
+							data-testid="put-on-stream-button"
+						>
+							{t("tournament:streamQueue.putOnStream")}
+						</SendouMenuItem>
+					) : null}
+					{canRemove ? (
+						<SendouMenuItem
+							icon={<Trash2 />}
+							isDestructive
+							onAction={() =>
+								submit("REMOVE_FROM_QUEUE", { entryId: entry.id })
+							}
+							data-testid="remove-from-queue-button"
+						>
+							{t("tournament:streamQueue.remove")}
+						</SendouMenuItem>
+					) : null}
+				</SendouMenu>
+			) : null}
 		</div>
 	);
 }

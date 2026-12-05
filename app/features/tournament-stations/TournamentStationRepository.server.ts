@@ -2,7 +2,6 @@ import type { Transaction } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean, Tables } from "~/db/tables";
-import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import * as TournamentAuditLogRepository from "~/features/tournament/TournamentAuditLogRepository.server";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
@@ -41,43 +40,27 @@ export function findAllByTournamentId(tournamentId: number) {
 /**
  * Matches placed on the tournament's stations, finished ones included, each station's queue in order.
  * `stationId: null` for a match an organizer moved to the Waiting lane. A stream station's queue is its channel's
- * stream queue (the on-stream match first), its entries with a match.
+ * stream queue, see `TournamentStreamQueueRepository.findStreamStationQueues`.
  */
 export async function findMatchPlacementsByTournamentId(tournamentId: number) {
 	const stationRows = await findStationPlacementRows(tournamentId);
-	const streamStations = (await findAllByTournamentId(tournamentId)).flatMap(
-		(station) =>
-			station.castAccount
-				? [{ id: station.id, castAccount: station.castAccount }]
-				: [],
-	);
-	if (streamStations.length === 0) return stationRows;
+	const streamQueues =
+		await TournamentStreamQueueRepository.findStreamStationQueues(
+			db,
+			tournamentId,
+		);
+	if (streamQueues.length === 0) return stationRows;
 
-	const streamEntries = await db
-		.selectFrom("TournamentStreamQueueEntry")
-		.select([
-			"TournamentStreamQueueEntry.matchId",
-			"TournamentStreamQueueEntry.platform",
-			"TournamentStreamQueueEntry.account",
-		])
-		.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
-		.where("TournamentStreamQueueEntry.matchId", "is not", null)
-		.orderBy("TournamentStreamQueueEntry.isOnStream", "desc")
-		.orderBy("TournamentStreamQueueEntry.position", "asc")
-		.orderBy("TournamentStreamQueueEntry.id", "asc")
-		.$narrowType<{ matchId: number }>()
-		.execute();
-
-	const streamRows = streamStations.flatMap((station) =>
-		streamEntries
-			.filter((entry) => LiveStream.isSameAccount(entry, station.castAccount))
-			.map((entry) => ({
-				matchId: entry.matchId,
-				stationId: station.id as number | null,
-				isAutoAssigned: 0 as DBBoolean,
-			})),
+	const streamRows = streamQueues.flatMap((queue) =>
+		queue.matchIds.map((matchId) => ({
+			matchId,
+			stationId: queue.stationId as number | null,
+			isAutoAssigned: 0 as DBBoolean,
+		})),
 	);
-	const streamStationIds = new Set(streamStations.map((station) => station.id));
+	const streamStationIds = new Set(
+		streamQueues.map((queue) => queue.stationId),
+	);
 	const streamMatchIds = new Set(streamRows.map((row) => row.matchId));
 
 	return [

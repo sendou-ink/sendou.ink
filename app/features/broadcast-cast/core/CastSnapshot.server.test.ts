@@ -534,6 +534,7 @@ describe("CastSnapshot.build", () => {
 				},
 				queuedCount: 1,
 				nextBlockedReason: null,
+				stationName: null,
 			});
 		});
 
@@ -569,6 +570,7 @@ describe("CastSnapshot.build", () => {
 				upNext: null,
 				queuedCount: 0,
 				nextBlockedReason: "EMPTY",
+				stationName: null,
 			});
 		});
 
@@ -623,6 +625,7 @@ describe("CastSnapshot.build", () => {
 				upNext: null,
 				queuedCount: 0,
 				nextBlockedReason: "FLAGGED",
+				stationName: null,
 			});
 		});
 
@@ -649,10 +652,11 @@ describe("CastSnapshot.build", () => {
 				upNext: null,
 				queuedCount: 1,
 				nextBlockedReason: "NOT_STARTED",
+				stationName: null,
 			});
 		});
 
-		test("blocks Next match while the channel's stream station is still playing the on-stream match", async () => {
+		test("names the stream station playing the channel's queue, which has no Next match", async () => {
 			const {
 				tournamentId,
 				semifinalIds: [firstId, secondId],
@@ -682,7 +686,7 @@ describe("CastSnapshot.build", () => {
 			expect(built?.snapshot.streamQueue).toMatchObject({
 				upNext: { id: secondId },
 				queuedCount: 1,
-				nextBlockedReason: "STATION_BUSY",
+				stationName: "Main stage",
 			});
 		});
 	});

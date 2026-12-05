@@ -70,6 +70,115 @@ describe("TournamentStreamQueueRepository.putOnStreamById", () => {
 			startedAtBefore ?? Number.POSITIVE_INFINITY,
 		);
 	});
+
+	test("removes the match on stream before it, or with requeuePrevious puts it back in front of the queue", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId, secondId],
+			finalId,
+		} = await createTournament();
+		const [firstEntryId, secondEntryId, finalEntryId] = [
+			await queue(tournamentId, firstId),
+			await queue(tournamentId, secondId),
+			await queue(tournamentId, finalId),
+		];
+		const queued = async () =>
+			(await TournamentRepository.findById(tournamentId))?.streamQueue.map(
+				(entry) => ({ matchId: entry.matchId, isOnStream: entry.isOnStream }),
+			);
+		await TournamentStreamQueueRepository.putOnStreamById(secondEntryId);
+
+		await TournamentStreamQueueRepository.putOnStreamById(finalEntryId, {
+			requeuePrevious: true,
+		});
+
+		expect(await queued()).toEqual([
+			{ matchId: secondId, isOnStream: false },
+			{ matchId: firstId, isOnStream: false },
+			{ matchId: finalId, isOnStream: true },
+		]);
+
+		await TournamentStreamQueueRepository.putOnStreamById(firstEntryId);
+
+		expect(await queued()).toEqual([
+			{ matchId: secondId, isOnStream: false },
+			{ matchId: firstId, isOnStream: true },
+		]);
+	});
+});
+
+describe("TournamentStreamQueueRepository.findStreamStationQueues", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	const createStreamTournament = () =>
+		createStartedLanTournament({
+			authorId: users.id(1),
+			teamRosters: R.chunk(users.ids(17).slice(1), 4),
+			stationNames: ["Main stage", "Station 2"],
+			autoAssign: false,
+			streamAccount: CAST_ACCOUNT,
+		});
+
+	test("is the stream station's channel's queue, the on-stream match first", async () => {
+		const {
+			tournamentId,
+			stationIds: [streamStationId],
+			semifinalIds: [firstId, secondId],
+			finalId,
+		} = await createStreamTournament();
+		await queue(tournamentId, finalId);
+		await queue(tournamentId, firstId);
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: secondId,
+			twitchAccount: CAST_ACCOUNT,
+		});
+
+		expect(
+			await TournamentStationRepository.findMatchPlacementsByTournamentId(
+				tournamentId,
+			),
+		).toEqual(
+			[secondId, finalId, firstId].map((matchId) => ({
+				matchId,
+				stationId: streamStationId,
+				isAutoAssigned: 0,
+			})),
+		);
+	});
+
+	test("leaves out a match that no longer has the teams it was queued for", async () => {
+		const {
+			tournamentId,
+			stationIds: [streamStationId],
+			semifinalIds: [firstId, secondId],
+		} = await createStreamTournament();
+		const tournament = await tournamentFromDB(tournamentId);
+		const teamIdsOf = (matchId: number) => {
+			const match = tournament.brackets[0].data.match.find(
+				(candidate) => candidate.id === matchId,
+			)!;
+
+			return [match.opponent1!.id!, match.opponent2!.id!] as [number, number];
+		};
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: firstId,
+			twitchAccount: CAST_ACCOUNT,
+			queuedTeamIds: teamIdsOf(secondId),
+		});
+		await queue(tournamentId, secondId);
+
+		expect(
+			await TournamentStationRepository.findMatchPlacementsByTournamentId(
+				tournamentId,
+			),
+		).toEqual([
+			{ matchId: secondId, stationId: streamStationId, isAutoAssigned: 0 },
+		]);
+	});
 });
 
 describe("TournamentStreamQueueRepository.moveById", () => {

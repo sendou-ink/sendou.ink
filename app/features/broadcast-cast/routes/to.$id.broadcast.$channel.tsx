@@ -24,6 +24,7 @@ import {
 	CircleCheck,
 	CircleDashed,
 	EyeOff,
+	Gamepad2,
 	Hand,
 	KeyRound,
 	type LucideIcon,
@@ -817,13 +818,15 @@ function FeaturedMatchAlerts({ state }: { state: CastBroadcastState }) {
 
 /**
  * The channel's stream queue next to the featured match: the match Next match puts on stream, opening the queue in a
- * dialog, and the Next match button. Left out once the tournament is finalized, its queues can't be changed anymore.
+ * dialog, and the Next match button (the stream station instead, when one plays the queue and puts its matches on
+ * stream). Left out once the tournament is finalized, its queues can't be changed anymore.
  */
 function StreamQueueControls({ state }: { state: CastBroadcastState }) {
 	const { t } = useTranslation(["broadcast", "tournament"]);
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
-	const { upNext, queuedCount, nextBlockedReason } = state.streamQueue;
+	const { upNext, queuedCount, nextBlockedReason, stationName } =
+		state.streamQueue;
 	const [teamOne, teamTwo] = upNext?.teams ?? [];
 	const queuedAfterUpNext = queuedCount - 1;
 
@@ -851,7 +854,27 @@ function StreamQueueControls({ state }: { state: CastBroadcastState }) {
 				) : null}
 			</StreamQueueDialog>
 			<span className={styles.queueControlsDivider} aria-hidden />
-			{upNext && !nextBlockedReason ? (
+			{stationName ? (
+				<SendouPopover
+					trigger={
+						<SendouButton
+							size="small"
+							variant="minimal"
+							icon={<Gamepad2 />}
+							testId="broadcast-stream-station-button"
+						>
+							{stationName}
+						</SendouButton>
+					}
+				>
+					<p
+						className={styles.nextBlockedInfo}
+						data-testid="broadcast-stream-station-info"
+					>
+						{t("tournament:streamQueue.playedOn", { station: stationName })}
+					</p>
+				</SendouPopover>
+			) : upNext && !nextBlockedReason ? (
 				<ActionButton
 					schema={streamQueueActionSchema}
 					action="NEXT_MATCH"

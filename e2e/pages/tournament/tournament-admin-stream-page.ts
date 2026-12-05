@@ -67,6 +67,13 @@ export class TournamentAdminStreamPage {
 		return this.queue(twitchAccount).getByTestId("on-stream-entry");
 	}
 
+	/** The actions menu button of the channel's on-stream match. */
+	onStreamActionsButton(twitchAccount: string) {
+		return this.onStreamEntry(twitchAccount).getByTestId(
+			"on-stream-actions-button",
+		);
+	}
+
 	/** The channel's queued matches after the on-stream one, in queue order. */
 	entries(twitchAccount: string) {
 		return this.queue(twitchAccount).getByTestId("stream-queue-entry");
@@ -129,6 +136,11 @@ export class TournamentAdminStreamPage {
 	async filterRound(name: string) {
 		await this.locators.roundSelect.click();
 		await this.page.getByRole("option", { name, exact: true }).click();
+	}
+
+	/** Absent on a channel whose queue a LAN station plays. */
+	nextMatchButton(twitchAccount: string) {
+		return this.page.getByTestId(`next-match-${twitchAccount}-button`);
 	}
 
 	nextMatch(twitchAccount: string) {
