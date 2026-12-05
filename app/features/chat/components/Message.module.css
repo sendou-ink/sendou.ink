@@ -150,6 +150,13 @@
 	max-width: 110px;
 }
 
+.userCardTrigger {
+	&:hover > .messageUser,
+	&:hover > .mention {
+		text-decoration: underline;
+	}
+}
+
 .messageTime {
 	font-size: var(--font-2xs);
 	color: var(--color-text-high);

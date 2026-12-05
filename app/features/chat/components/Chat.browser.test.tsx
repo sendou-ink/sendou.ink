@@ -3,7 +3,9 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import noteAvatarStyles from "~/components/NoteAvatar.module.css";
 import type { EventsReadyState } from "~/features/events/events-client";
+import type { UserCardData } from "~/features/user-card/user-card-types";
 import type { ChatMessageAuthor, ClientChatMessage } from "../chat-types";
 import { Chat } from "./Chat";
 import styles from "./Message.module.css";
@@ -84,9 +86,55 @@ function createMessage(
 	};
 }
 
+function userCardData(
+	user: Pick<UserCardData, "id" | "username">,
+	overrides: Partial<UserCardData> = {},
+): UserCardData {
+	return {
+		...user,
+		avatar: null,
+		customUrl: null,
+		banner: { type: "COLOR", hexCode: "#000000" },
+		shortBio: `Bio of ${user.username}`,
+		isPlaceholder: false,
+		customTheme: null,
+		friendCode: null,
+		freeAgentPostId: null,
+		privateNote: null,
+		stats: [],
+		...overrides,
+	};
+}
+
+// stand-ins for the `/user-card/:id` resource routes a `loadOnOpen` user card fetches
+const userCardRoutes = (cards: UserCardData[], onLoad?: () => void) => [
+	{
+		path: "/user-card/:id",
+		loader: ({ params }: { params: { id?: string } }) => {
+			onLoad?.();
+			return {
+				card: cards.find((card) => card.id === Number(params.id)) ?? null,
+			};
+		},
+	},
+	{
+		path: "/user-card/:id/friendship",
+		loader: () => ({
+			isFriend: false,
+			sentFriendRequest: false,
+			incomingFriendRequestId: null,
+			mutualFriends: [],
+		}),
+	},
+];
+
 function renderChat(
 	messages: ClientChatMessage[],
 	props: Partial<React.ComponentProps<typeof Chat>> = {},
+	{
+		userCards = [],
+		onUserCardLoad,
+	}: { userCards?: UserCardData[]; onUserCardLoad?: () => void } = {},
 ) {
 	const router = createMemoryRouter(
 		[
@@ -98,6 +146,7 @@ function renderChat(
 					</div>
 				),
 			},
+			...userCardRoutes(userCards, onUserCardLoad),
 		],
 		{ initialEntries: ["/"] },
 	);
@@ -817,6 +866,87 @@ describe("Chat", () => {
 		});
 	});
 
+	describe("mini profiles", () => {
+		const BOB = { ...ALICE, id: 2, username: "Bob" };
+
+		test("clicking a ping opens the mentioned user's card", async () => {
+			const screen = await renderChat(
+				[createMessage({ contents: "gg <mention-2>" })],
+				{ mentionableUsers: [BOB] },
+				{ userCards: [userCardData(BOB)] },
+			);
+
+			await screen.getByRole("button", { name: "@Bob" }).click();
+
+			await expect
+				.element(screen.getByRole("dialog").getByText("Bio of Bob"))
+				.toBeVisible();
+		});
+
+		test("the author's avatar and name open their card, fetched once for both", async () => {
+			const onUserCardLoad = vi.fn();
+			const screen = await renderChat(
+				[createMessage()],
+				{},
+				{ userCards: [userCardData(ALICE)], onUserCardLoad },
+			);
+
+			await screen.getByRole("button", { name: "Alice" }).first().click();
+			await expect
+				.element(screen.getByRole("dialog").getByText("Bio of Alice"))
+				.toBeVisible();
+			await userEvent.keyboard("{Escape}");
+			await expect
+				.element(screen.getByText("Bio of Alice"))
+				.not.toBeInTheDocument();
+
+			await screen.getByRole("button", { name: "Alice" }).last().click();
+			await expect
+				.element(screen.getByRole("dialog").getByText("Bio of Alice"))
+				.toBeVisible();
+			expect(onUserCardLoad).toHaveBeenCalledTimes(1);
+		});
+
+		test("the avatar shows the room's note sentiment until the card brings a fresher one", async () => {
+			const screen = await renderChat(
+				[createMessage()],
+				{ noteSentimentByUserId: { [ALICE.id]: "NEGATIVE" } },
+				{
+					userCards: [
+						userCardData(ALICE, {
+							privateNote: {
+								text: "nice",
+								sentiment: "POSITIVE",
+								updatedAt: 1700000000,
+							},
+						}),
+					],
+				},
+			);
+			const avatarTrigger = screen
+				.getByRole("button", { name: "Alice" })
+				.first();
+			await expect
+				.element(
+					avatarTrigger.element().querySelector<HTMLElement>("[aria-hidden]"),
+				)
+				.toHaveClass(noteAvatarStyles.negative);
+
+			await avatarTrigger.click();
+			await expect.element(screen.getByRole("dialog")).toBeVisible();
+
+			await expect
+				.element(
+					screen
+						.getByRole("button", { name: "Alice" })
+						.first()
+						.element()
+						.querySelector<HTMLElement>("[aria-hidden]"),
+				)
+				.toHaveClass(noteAvatarStyles.positive);
+		});
+	});
+
 	test("renders a splatnet room link with its QR code", async () => {
 		const url = "https://s.nintendo.com/av5ja/lobby";
 		const screen = await renderChat([
@@ -827,7 +957,9 @@ describe("Chat", () => {
 		await expect.element(link).toHaveAttribute("href", url);
 		await expect.element(link).toHaveAttribute("target", "_blank");
 		await expect.element(link).toHaveAttribute("rel", "noopener noreferrer");
-		await expect.element(screen.getByRole("img")).toBeInTheDocument();
+		await expect
+			.element(document.querySelector<SVGElement>(`.${styles.roomQrCode}`))
+			.toBeInTheDocument();
 		expect(
 			screen.getByTestId("chat-message-row").element().textContent,
 		).toContain("join here");

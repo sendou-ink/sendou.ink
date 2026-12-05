@@ -95,6 +95,8 @@ export default [
 
 	route("/user-card/edit", "features/user-card/routes/user-card.edit.tsx"),
 
+	route("/user-card/:id", "features/user-card/routes/user-card.$id.ts"),
+
 	route(
 		"/user-card/:id/friendship",
 		"features/user-card/routes/user-card.$id.friendship.ts",

@@ -32,6 +32,7 @@ function room(overrides: Partial<ChatRoomListItem> = {}): ChatRoomListItem {
 		imageUrl: null,
 		participantUserIds: [1, 2],
 		participants: [],
+		noteSentimentByUserId: {},
 		labelByUserId: {},
 		expiresAt: 2_000_000_000,
 		inactive: false,

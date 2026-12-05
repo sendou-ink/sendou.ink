@@ -4,6 +4,11 @@ import { Reply, RotateCw } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { NoteAvatar } from "~/components/NoteAvatar";
+import {
+	UserCard,
+	useLoadedUserCardData,
+} from "~/features/user-card/components/UserCard";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
@@ -76,23 +81,33 @@ export function Message({
 						[styles.avatarWrapperStaff]: label,
 					})}
 				>
-					<Avatar user={author} size="xs" />
+					<AuthorAvatar author={author} />
 					{label ? <span className={styles.avatarBadge}>{label}</span> : null}
 				</div>
 			) : null}
 			<div className={styles.messageBody}>
 				{continuation ? null : (
 					<div className={styles.messageInfo}>
-						<div
-							className={clsx(styles.messageUser, "truncate")}
-							style={
-								author?.chatNameHue
-									? { "--chat-hue": author.chatNameHue }
-									: undefined
-							}
-						>
-							{author?.username ?? "???"}
-						</div>
+						{author ? (
+							<UserCard
+								userId={author.id}
+								loadOnOpen
+								className={styles.userCardTrigger}
+							>
+								<span
+									className={clsx(styles.messageUser, "truncate")}
+									style={
+										author.chatNameHue
+											? { "--chat-hue": author.chatNameHue }
+											: undefined
+									}
+								>
+									{author.username}
+								</span>
+							</UserCard>
+						) : (
+							<div className={clsx(styles.messageUser, "truncate")}>???</div>
+						)}
 						<PronounsTag author={author} />
 						{!message.pending ? (
 							<MessageTimestamp createdAt={message.createdAt} />
@@ -192,6 +207,23 @@ function ReplyReference({
 	);
 }
 
+function AuthorAvatar({ author }: { author: ChatMessageAuthor }) {
+	const { noteSentimentByUserId } = React.use(MessagesContext);
+	const cardData = useLoadedUserCardData(author.id);
+	// a loaded card follows note edits, the room list's sentiment only its next refetch
+	const sentiment = cardData
+		? cardData.privateNote?.sentiment
+		: noteSentimentByUserId[author.id];
+
+	return (
+		<UserCard userId={author.id} loadOnOpen>
+			<NoteAvatar sentiment={sentiment} size="xs">
+				<Avatar user={author} size="xs" alt={author.username} />
+			</NoteAvatar>
+		</UserCard>
+	);
+}
+
 function PronounsTag({ author }: { author: ChatMessageAuthor | null }) {
 	if (!author?.pronouns) return null;
 
@@ -243,13 +275,17 @@ function Mention({ userId }: { userId: number }) {
 	const { usersById, ownUserId } = React.use(MessagesContext);
 
 	return (
-		<span
-			className={clsx(styles.mention, {
-				[styles.mentionSelf]: userId === ownUserId,
-			})}
-		>
-			@{usersById.get(userId)?.username ?? t("common:chat.mention.unknownUser")}
-		</span>
+		<UserCard userId={userId} loadOnOpen className={styles.userCardTrigger}>
+			<span
+				className={clsx(styles.mention, {
+					[styles.mentionSelf]: userId === ownUserId,
+				})}
+			>
+				@
+				{usersById.get(userId)?.username ??
+					t("common:chat.mention.unknownUser")}
+			</span>
+		</UserCard>
 	);
 }
 
