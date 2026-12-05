@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useLoaderData } from "react-router";
 import type { Tables } from "~/db/tables";
 import { BADGE } from "~/features/badges/badges-constants";
+import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
 import { useHasRole } from "~/modules/permissions/hooks";
@@ -116,6 +117,10 @@ function WidgetFormFields({ widgetId }: { widgetId: string }) {
 		case "placement-results":
 		case "lobby-results":
 			return <FormField name="showTotal" />;
+		case "trophies-owned":
+			return <TrophySettingsFields />;
+		case "trophies-authored":
+			return <FavoriteAuthoredTrophiesField />;
 		case "badges-owned":
 			return <FavoriteBadgesField />;
 		case "game-badges":
@@ -154,6 +159,46 @@ function FavoriteBadgesField() {
 			name="favoriteBadgeIds"
 			options={data.ownedBadges}
 			maxCount={isSupporter ? BADGE.SMALL_BADGES_PER_DISPLAY_PAGE + 1 : 1}
+		/>
+	);
+}
+
+function TrophySettingsFields() {
+	const data = useLoaderData<typeof loader>();
+	const isSupporter = useHasRole("SUPPORTER");
+
+	return (
+		<div className="stack md">
+			{isSupporter && data.ownedTrophies.length >= 2 ? (
+				<FormField
+					name="favoriteTrophyIds"
+					options={data.ownedTrophies}
+					maxCount={SMALL_TROPHIES_PER_DISPLAY_PAGE}
+				/>
+			) : null}
+			<FormField name="hiddenTrophyIds" options={data.ownedTrophies} />
+		</div>
+	);
+}
+
+function FavoriteAuthoredTrophiesField() {
+	const { t } = useTranslation(["user"]);
+	const data = useLoaderData<typeof loader>();
+	const isSupporter = useHasRole("SUPPORTER");
+
+	if (!isSupporter) {
+		return (
+			<p className="text-sm text-lighter">
+				{t("user:widgets.favoriteTrophiesSupporterOnly")}
+			</p>
+		);
+	}
+
+	return (
+		<FormField
+			name="favoriteTrophyIds"
+			options={data.authoredTrophies}
+			maxCount={SMALL_TROPHIES_PER_DISPLAY_PAGE}
 		/>
 	);
 }

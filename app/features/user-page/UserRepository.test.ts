@@ -581,7 +581,10 @@ describe("UserRepository", () => {
 		const sixMainWidgets: Parameters<typeof UserFactory.create>[1] = {
 			widgets: [
 				{ id: "weapon-pool", settings: { weaponPool: [] } },
-				{ id: "trophies-owned" },
+				{
+					id: "trophies-owned",
+					settings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+				},
 				{ id: "badges-owned", settings: { favoriteBadgeIds: [] } },
 				{ id: "badges-authored" },
 				{ id: "badges-managed" },

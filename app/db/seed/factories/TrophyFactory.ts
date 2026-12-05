@@ -27,14 +27,19 @@ export const { create } = defineFactory({
 			.executeTakeFirstOrThrow(),
 });
 
-/** Every X Power trophy, awarded for the placements already in like the migration adding them does. */
-export async function createXpTrophies() {
+/** Every X Power trophy, awarded for the placements already in like the migration adding them does. `creatorId` credits their creator. */
+export async function createXpTrophies({
+	creatorId = null,
+}: {
+	creatorId?: number | null;
+} = {}) {
 	const created: Array<{ id: number; code: string }> = [];
 	for (const variant of XpTrophy.VARIANTS) {
 		const trophy = await create({
 			name: variant.name,
 			code: variant.code,
 			model: "",
+			creatorId,
 		});
 		created.push({ id: trophy.id, code: variant.code });
 	}

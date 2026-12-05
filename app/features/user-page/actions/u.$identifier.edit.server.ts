@@ -1,7 +1,6 @@
 import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
-import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { toDBBoolean } from "~/utils/sql";
@@ -35,22 +34,12 @@ export const action = defineAction(
 		const isSupporter = user.roles?.includes("SUPPORTER");
 		const isArtist = user.roles?.includes("ARTIST");
 
-		const hiddenTrophySet = new Set(data.hiddenTrophyIds);
-		const limitedTrophyIds = isSupporter
-			? data.favoriteTrophyIds
-					.filter((id) => !hiddenTrophySet.has(id))
-					.slice(0, SMALL_TROPHIES_PER_DISPLAY_PAGE)
-			: [];
-
 		const editedUser = await UserRepository.updateOwnProfile({
 			country: data.country,
 			customUrl: data.customUrl,
 			customName: data.customName,
 			pronouns,
 			inGameName: data.inGameName,
-			favoriteTrophyIds: limitedTrophyIds.length > 0 ? limitedTrophyIds : null,
-			hiddenTrophyIds:
-				data.hiddenTrophyIds.length > 0 ? data.hiddenTrophyIds : null,
 			commissionsOpen: toDBBoolean(Boolean(isArtist) && data.commissionsOpen),
 			commissionText: isArtist ? data.commissionText : null,
 			customAvatarImgId: isSupporter ? data.customAvatar : null,

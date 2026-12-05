@@ -13,6 +13,7 @@ import {
 	useEffect,
 	useRef,
 	useState,
+	useSyncExternalStore,
 } from "react";
 import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
@@ -24,6 +25,11 @@ import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import * as XpTrophy from "../core/XpTrophy";
 import { decompressTrophyModel, useXpTrophyState } from "../trophies-utils";
+import {
+	storeTrophyPreview,
+	trophyPreviewKey,
+	useTrophyPreviewImage,
+} from "../trophy-preview-cache";
 import style from "./Trophy.module.css";
 
 type TrophyCtxValue =
@@ -37,12 +43,19 @@ const TrophyCtx = createContext<TrophyCtxValue | undefined>(undefined);
  * Shares one PicoCAD2 WebGL context across every `Trophy`. Browsers cap active WebGL contexts at 16,
  * so big grids or rapid remounts with a context per trophy break rendering, and a context created
  * per mount loses its compiled shaders with every navigation. One page-wide singleton is held for
- * the page lifetime. A Trophy outside a provider uses it directly, and inside one descendants
- * render a spacer while it is loading instead of a canvas.
+ * the page lifetime, or until the browser takes it away (GPU reset, too many contexts), then every
+ * trophy redraws on a new one. A Trophy outside a provider uses it directly, and inside one
+ * descendants render a spacer while it is loading instead of a canvas.
  */
 
-/** `null` once creating it failed, e.g. the browser has WebGL 2 turned off */
+/** `null` once creating it failed (e.g. the browser has WebGL 2 turned off) or it was lost too often */
 let sharedContext: PicoCAD2Context | null | undefined;
+
+const MAX_CONTEXT_LOSSES = 3;
+let contextLossCount = 0;
+/** Bumped on every context loss, so canvases drawn on the lost context remount */
+let contextLossGeneration = 0;
+const contextLossListeners = new Set<() => void>();
 
 // even a single frame blocks the main thread for seconds on software WebGL (e2e is always CPU),
 // racing hydration and the test's own actions
@@ -50,16 +63,54 @@ const RENDERS_MODELS = !IS_E2E_TEST_RUN;
 
 function getSharedTrophyContext() {
 	if (typeof window === "undefined" || !RENDERS_MODELS) return undefined;
+	// not every browser fires webglcontextlost on an OffscreenCanvas
+	if (sharedContext?.gl.isContextLost()) discardLostContext(sharedContext);
 	if (sharedContext === undefined) sharedContext = createContextOrNull();
 	return sharedContext ?? undefined;
 }
 
 function createContextOrNull() {
+	if (contextLossCount >= MAX_CONTEXT_LOSSES) return null;
+
 	try {
-		return new PicoCAD2Context();
+		const context = new PicoCAD2Context();
+		context.canvas.addEventListener(
+			"webglcontextlost",
+			() => discardLostContext(context),
+			{ once: true },
+		);
+		return context;
 	} catch {
 		return null;
 	}
+}
+
+function discardLostContext(context: PicoCAD2Context) {
+	if (sharedContext !== context) return;
+
+	sharedContext = undefined;
+	contextLossCount++;
+	contextLossGeneration++;
+	try {
+		context.dispose();
+	} catch {}
+
+	for (const listener of contextLossListeners) listener();
+}
+
+function subscribeToContextLoss(listener: () => void) {
+	contextLossListeners.add(listener);
+	return () => {
+		contextLossListeners.delete(listener);
+	};
+}
+
+function useContextGeneration() {
+	return useSyncExternalStore(
+		subscribeToContextLoss,
+		() => contextLossGeneration,
+		() => 0,
+	);
 }
 
 export function TrophyContextProvider({
@@ -73,14 +124,25 @@ export function TrophyContextProvider({
 	});
 
 	useEffect(() => {
-		const context = getSharedTrophyContext();
-		if (context) setValue({ context });
-		else if (sharedContext === null) {
-			setValue({ context: undefined, isUnsupported: true });
-		}
+		const syncContext = () => {
+			const context = getSharedTrophyContext();
+			if (context) setValue({ context });
+			else if (sharedContext === null) {
+				setValue({ context: undefined, isUnsupported: true });
+			}
+		};
+
+		syncContext();
+		return subscribeToContextLoss(syncContext);
 	}, []);
 
 	return <TrophyCtx.Provider value={value}>{children}</TrophyCtx.Provider>;
+}
+
+/** Whether the trophies under the nearest `TrophyContextProvider` can't be drawn in 3D, e.g. WebGL 2 is turned off */
+export function useTrophiesUnsupported() {
+	const ctxValue = useContext(TrophyCtx);
+	return ctxValue !== undefined && "isUnsupported" in ctxValue;
 }
 
 export function TrophyGrid({
@@ -159,6 +221,14 @@ export function Trophy({
 	const onRenderStatsRef = useLatestRef(onRenderStats);
 	const reportsRenderStats = Boolean(onRenderStats);
 	const pausedRef = useLatestRef(paused);
+	const contextGeneration = useContextGeneration();
+
+	const [prevContextGeneration, setPrevContextGeneration] =
+		useState(contextGeneration);
+	if (prevContextGeneration !== contextGeneration) {
+		setPrevContextGeneration(contextGeneration);
+		setDrawn(false);
+	}
 
 	// on touch screens the canvas would swallow the swipes that scroll the page, so rotating is opt-in
 	const isCoarsePointer = useMediaQuery("(pointer: coarse)");
@@ -193,12 +263,27 @@ export function Trophy({
 	}
 
 	const swapping = active.model !== model || active.code !== code;
-	const xpVariant = XpTrophy.parseCode(active.code);
-	const xpState = useXpTrophyState(xpVariant);
-	const isLoadingXpState = xpVariant !== null && xpState === null;
-	const modelState = xpVariant ? xpState : decompressTrophyModel(active.model);
 	const siteColorScheme = useTrophyColorScheme();
 	const colorScheme = forcedColorScheme ?? siteColorScheme;
+	const previewKey = RENDERS_MODELS
+		? trophyPreviewKey({ ...active, colorScheme })
+		: null;
+	const previewImage = useTrophyPreviewImage(previewKey);
+	const isCheckingPreviewImage = previewImage === undefined;
+	const showsPreviewImageOnly = Boolean(
+		previewImage &&
+			(preview || (staticOnSoftwareRendering && isSoftwareRendering())),
+	);
+	const xpVariant = showsPreviewImageOnly
+		? null
+		: XpTrophy.parseCode(active.code);
+	const xpState = useXpTrophyState(xpVariant);
+	const isLoadingXpState = xpVariant !== null && xpState === null;
+	const modelState = showsPreviewImageOnly
+		? null
+		: xpVariant
+			? xpState
+			: decompressTrophyModel(active.model);
 
 	// stable ref callback identity, else React re-attaches and rebuilds the viewer every render
 	const canvasRef = useCallback(
@@ -245,6 +330,7 @@ export function Trophy({
 			if (preview || (staticOnSoftwareRendering && isSoftwareRendering())) {
 				viewer.whenReady().then(() =>
 					presentFrame(() => {
+						storeTrophyPreview(previewKey, canvas);
 						viewer.dispose();
 						viewerRef.current = null;
 						setDrawn(true);
@@ -274,20 +360,19 @@ export function Trophy({
 				setDrawn(true);
 				setEverDrawn(true);
 			};
-			viewer.whenReady().then(() => {
-				if (viewerRef.current !== viewer) return;
-				if (pausedRef.current) {
-					presentFrame(markDrawn);
-					return;
-				}
-				viewer.startRenderLoop(false);
-				markDrawn();
-			});
+			viewer.whenReady().then(() =>
+				presentFrame(() => {
+					storeTrophyPreview(previewKey, canvas);
+					if (!pausedRef.current) viewer.startRenderLoop(false);
+					markDrawn();
+				}),
+			);
 
 			if (cameraControlsOnRef.current) enableCameraControls(viewer);
 		},
 		[
 			modelState,
+			previewKey,
 			context,
 			preview,
 			staticOnSoftwareRendering,
@@ -324,6 +409,36 @@ export function Trophy({
 			{pill}
 		</div>
 	) : null;
+
+	const markDrawn = () => {
+		setDrawn(true);
+		setEverDrawn(true);
+	};
+	const finishSwap = () => {
+		if (swapping) setActive({ model, code });
+	};
+
+	if (previewImage && showsPreviewImageOnly) {
+		return (
+			<div
+				className={style.container}
+				style={containerStyle}
+				aria-busy={!drawn}
+			>
+				<img
+					key={contextGeneration}
+					src={previewImage}
+					alt=""
+					draggable={false}
+					className={clsx(style.trophy, { [style.visible]: drawn })}
+					onLoad={markDrawn}
+					onTransitionEnd={finishSwap}
+				/>
+				{tierPill}
+				{cornerPill}
+			</div>
+		);
+	}
 
 	if (isUnsupported) {
 		return (
@@ -366,25 +481,36 @@ export function Trophy({
 		);
 	}
 
+	const showsPlaceholderImage = Boolean(previewImage && !drawn && !swapping);
+
 	return (
 		<div className={style.container} style={containerStyle} aria-busy={!drawn}>
 			{deferred ||
 			isLoadingSharedContext ||
 			isLoadingXpState ||
+			isCheckingPreviewImage ||
 			!RENDERS_MODELS ? (
 				<div className={style.trophy} />
 			) : (
 				<canvas
+					key={contextGeneration}
 					ref={canvasRef}
 					className={clsx(style.trophy, {
 						[style.visible]: drawn,
+						[style.instant]: previewImage && !swapping,
 						[style.interactive]: cameraControlsOn,
 					})}
-					onTransitionEnd={() => {
-						if (swapping) setActive({ model, code });
-					}}
+					onTransitionEnd={finishSwap}
 				/>
 			)}
+			{previewImage && showsPlaceholderImage ? (
+				<img
+					src={previewImage}
+					alt=""
+					draggable={false}
+					className={style.placeholderImage}
+				/>
+			) : null}
 			{hasAnimation ? (
 				<div
 					ref={animationProgressRef}
@@ -392,7 +518,7 @@ export function Trophy({
 					data-testid="trophy-animation-progress"
 				/>
 			) : null}
-			{everDrawn || swapping ? null : (
+			{everDrawn || swapping || showsPlaceholderImage ? null : (
 				<div className={style.loading}>
 					<div className={style.spinner} />
 				</div>

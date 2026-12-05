@@ -1,6 +1,7 @@
 import { faker } from "../core/faker";
 import trophies from "../data/trophies.json";
 import * as TrophyFactory from "../factories/TrophyFactory";
+import * as UserFactory from "../factories/UserFactory";
 import type { SeededOrganization } from "./organizations";
 import type { SeededUsers } from "./users";
 
@@ -39,9 +40,15 @@ export async function seedTrophies({
 	return { ids };
 }
 
-/** X Power trophies handed to everybody eligible like the X Rank placement import does. Runs last: eligibility follows from X Rank placements. */
+/** X Power trophies handed to everybody eligible like the X Rank placement import does, credited to their creator as on the live site. Runs last: eligibility follows from X Rank placements. */
 export async function seedSpecialTrophies() {
-	await TrophyFactory.createXpTrophies();
+	const creator = await UserFactory.create({
+		defaultName: "BrushMommy",
+		discordUniqueName: "brushmommy",
+		profile: { customUrl: "brushmommy" },
+	});
+
+	await TrophyFactory.createXpTrophies({ creatorId: creator.id });
 }
 
 async function seedPendingTrophies({

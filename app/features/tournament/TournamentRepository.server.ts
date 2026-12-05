@@ -676,17 +676,21 @@ export async function findRulesById(tournamentId: number) {
 }
 
 /**
- * Loads a tournament's description markdown. Kept out of {@link findById} since it
+ * Loads a tournament's description markdown and the id of its trophy prize (shown by the
+ * description's `<trophy />` macro). Kept out of {@link findById} since the description
  * can be large and is only needed on the tournament's info page.
  */
 export async function findDescriptionById(tournamentId: number) {
 	const row = await db
 		.selectFrom("CalendarEvent")
-		.select("CalendarEvent.description")
+		.select(["CalendarEvent.description", "CalendarEvent.trophyId"])
 		.where("CalendarEvent.tournamentId", "=", tournamentId)
 		.executeTakeFirst();
 
-	return row?.description ?? null;
+	return {
+		description: row?.description ?? null,
+		trophyId: row?.trophyId ?? null,
+	};
 }
 
 /** Loads a tournament's seeding snapshot. */

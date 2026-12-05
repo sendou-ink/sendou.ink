@@ -33,7 +33,7 @@ describe("SelectedWidgetsEditor", () => {
 		expect(mainWidgetIds()).toEqual([
 			"x-rank-peaks",
 			"weapon-pool",
-			"badges-owned",
+			"trophies-owned",
 			"bio",
 		]);
 	});

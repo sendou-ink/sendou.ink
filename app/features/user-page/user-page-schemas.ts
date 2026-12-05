@@ -1,6 +1,5 @@
 import * as v from "valibot";
 import { BUILD } from "~/features/builds/builds-constants";
-import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import {
 	OBJECT_PRONOUNS,
 	SUBJECT_PRONOUNS,
@@ -19,7 +18,6 @@ import {
 	textField,
 	textFieldOptional,
 	toggle,
-	trophies,
 	weaponPool,
 } from "~/form/fields";
 import {
@@ -110,13 +108,6 @@ export const userEditProfileBaseSchema = v.object({
 	country: selectDynamicOptional({
 		label: "labels.profileCountry",
 		searchable: true,
-	}),
-	favoriteTrophyIds: trophies({
-		label: "labels.profileFavoriteTrophies",
-		maxCount: SMALL_TROPHIES_PER_DISPLAY_PAGE,
-	}),
-	hiddenTrophyIds: trophies({
-		label: "labels.profileHiddenTrophies",
 	}),
 	commissionsOpen: toggle({
 		label: "labels.profileCommissionsOpen",

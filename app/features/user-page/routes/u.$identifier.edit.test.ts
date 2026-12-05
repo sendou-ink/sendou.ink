@@ -17,8 +17,6 @@ const DEFAULT_FIELDS = {
 	customAvatar: null,
 	customName: null,
 	customUrl: null,
-	favoriteTrophyIds: [],
-	hiddenTrophyIds: [],
 	inGameName: null,
 	sensitivity: [null, null] as [null, null],
 	pronouns: [null, null] as [null, null],

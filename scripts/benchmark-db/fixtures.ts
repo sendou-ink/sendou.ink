@@ -106,6 +106,7 @@ export interface Fixtures {
 		ownerUserId: number;
 		wins: { trophyId: number; userId: number };
 	} | null;
+	trophyCreatorId: number | null;
 	manyUserIds: number[] | null;
 	manyTournamentTeamIds: number[] | null;
 	notification: { userId: number; type: Tables["Notification"]["type"] } | null;
@@ -260,6 +261,7 @@ export async function resolveFixtures(): Promise<Fixtures> {
 		badgeAuthorId: await resolveBadgeAuthorId(),
 		badgeManagerUserId: await resolveBadgeManagerUserId(),
 		trophy: await resolveTrophy(),
+		trophyCreatorId: await resolveTrophyCreatorId(),
 		manyUserIds: await resolveManyUserIds(heavyTournamentId),
 		manyTournamentTeamIds:
 			await resolveManyTournamentTeamIds(heavyTournamentId),
@@ -1176,6 +1178,19 @@ async function resolveTrophy() {
 		ownerUserId: ownerRow.userId,
 		wins: { trophyId: winsRow.trophyId, userId: winsRow.userId },
 	};
+}
+
+async function resolveTrophyCreatorId() {
+	const row = await db
+		.selectFrom("Trophy")
+		.select(({ fn }) => ["creatorId", fn.countAll<number>().as("count")])
+		.where("creatorId", "is not", null)
+		.groupBy("creatorId")
+		.orderBy("count", "desc")
+		.limit(1)
+		.executeTakeFirst();
+
+	return row?.creatorId ?? null;
 }
 
 async function resolveManyUserIds(heavyTournamentId: number | null) {

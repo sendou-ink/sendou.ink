@@ -274,6 +274,7 @@ export type TrophyOption = {
 	name: string;
 	model: string;
 	tier: number | null;
+	code: string | null;
 };
 
 export type SelectOption = {

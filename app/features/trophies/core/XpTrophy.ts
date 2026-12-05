@@ -249,6 +249,34 @@ export function awards(
 	});
 }
 
+/**
+ * The X Power trophies that changed milestone between two sets of {@link awards}: the same user and
+ * weapon category, now with another code (a higher milestone, or a lower one when placements were deleted).
+ */
+export function milestoneChanges(
+	previous: ReadonlyArray<{ userId: number; code: string }>,
+	next: ReadonlyArray<{ userId: number; code: string }>,
+) {
+	const previousCodes = new Map(
+		previous.flatMap(({ userId, code: trophyCode }) => {
+			const variant = parseCode(trophyCode);
+			return variant
+				? [[`${userId}-${variant.category}`, trophyCode] as const]
+				: [];
+		}),
+	);
+
+	return next.flatMap(({ userId, code: toCode }) => {
+		const variant = parseCode(toCode);
+		if (!variant) return [];
+
+		const fromCode = previousCodes.get(`${userId}-${variant.category}`);
+		if (!fromCode || fromCode === toCode) return [];
+
+		return [{ userId, fromCode, toCode }];
+	});
+}
+
 export function division(
 	placements: ReadonlyArray<{
 		weaponSplId: MainWeaponId;

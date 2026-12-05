@@ -82,3 +82,8 @@
 	height: 14px;
 	flex-shrink: 0;
 }
+
+.trophyPreview {
+	width: 32rem;
+	max-width: 100%;
+}
