@@ -9,6 +9,8 @@ const defaultProps: ComponentProps<typeof WeaponGrid> = {
 	onWeaponClick: vi.fn(),
 	categorization: "category",
 	onCategorizationChange: vi.fn(),
+	hideAltSkins: false,
+	onHideAltSkinsChange: vi.fn(),
 	isCollapsed: false,
 	onToggleCollapse: vi.fn(),
 	actions: null,
@@ -35,24 +37,14 @@ describe("WeaponGrid", () => {
 		test("renders with collapse toggle visible", async () => {
 			const screen = await renderWeaponGrid();
 
-			await expect
-				.element(screen.getByText("Hide weapon selector"))
-				.toBeVisible();
-		});
-
-		test("shows 'Show weapon selector' when collapsed", async () => {
-			const screen = await renderWeaponGrid({ isCollapsed: true });
-
-			await expect
-				.element(screen.getByText("Show weapon selector"))
-				.toBeVisible();
+			await expect.element(screen.getByText("Weapon Selector")).toBeVisible();
 		});
 
 		test("calls onToggleCollapse when toggle button clicked", async () => {
 			const onToggleCollapse = vi.fn();
 			const screen = await renderWeaponGrid({ onToggleCollapse });
 
-			await screen.getByText("Hide weapon selector").click();
+			await screen.getByText("Weapon Selector").click();
 
 			expect(onToggleCollapse).toHaveBeenCalledTimes(1);
 		});
@@ -61,7 +53,7 @@ describe("WeaponGrid", () => {
 			const screen = await renderWeaponGrid({ isCollapsed: true });
 
 			await expect
-				.element(screen.getByText("Show weapon selector"))
+				.element(screen.getByTestId("weapon-grid-toggle"))
 				.toBeVisible();
 			const groupByLabel = screen.container.querySelector(
 				'[class*="categorizationToggle"]',
@@ -111,26 +103,91 @@ describe("WeaponGrid", () => {
 			}
 		});
 
-		test("disables unselected weapons when max is reached", async () => {
+		test("disables every weapon when max is reached", async () => {
 			const screen = await renderWeaponGrid({
 				selectedWeaponIds: [0, 10, 20, 30],
 			});
 
-			const disabledButtons = screen.container.querySelectorAll(
-				"button[title][disabled]",
+			const weaponButtons = screen.container.querySelectorAll(
+				'[data-testid^="weapon-button-"]',
 			);
-			expect(disabledButtons.length).toBeGreaterThan(0);
+			const disabledButtons = screen.container.querySelectorAll(
+				'[data-testid^="weapon-button-"][disabled]',
+			);
+			expect(disabledButtons.length).toBe(weaponButtons.length);
 		});
 
-		test("shows selected weapons with selected style", async () => {
+		test("holds the sub and special of every weapon", async () => {
+			const screen = await renderWeaponGrid();
+
+			await expect
+				.element(screen.getByTestId("weapon-sub-0"))
+				.toBeInTheDocument();
+			await expect
+				.element(screen.getByTestId("weapon-special-0"))
+				.toBeInTheDocument();
+		});
+
+		test("shows how many copies of a weapon are selected", async () => {
 			const screen = await renderWeaponGrid({
-				selectedWeaponIds: [0],
+				selectedWeaponIds: [0, 0],
 			});
 
-			const selectedButtons = screen.container.querySelectorAll(
-				'[class*="weaponButtonSelected"]',
-			);
-			expect(selectedButtons.length).toBeGreaterThan(0);
+			await expect
+				.element(screen.getByTestId("weapon-button-0"))
+				.toHaveTextContent("2");
+			await expect
+				.element(screen.getByTestId("weapon-button-0"))
+				.toHaveClass(/weaponButtonSelected/);
+		});
+	});
+
+	describe("alt skins", () => {
+		test("shows alt skins by default", async () => {
+			const screen = await renderWeaponGrid();
+
+			await expect
+				.element(screen.getByTestId("weapon-button-45"))
+				.toBeInTheDocument();
+		});
+
+		test("hides alt skins but keeps alt kits", async () => {
+			const screen = await renderWeaponGrid({ hideAltSkins: true });
+
+			expect(
+				screen.container.querySelector('[data-testid="weapon-button-45"]'),
+			).toBeNull();
+			await expect
+				.element(screen.getByTestId("weapon-button-41"))
+				.toBeInTheDocument();
+		});
+
+		test("disables the switch while an alt skin is selected", async () => {
+			const screen = await renderWeaponGrid({ selectedWeaponIds: [45] });
+
+			await expect
+				.element(screen.getByRole("switch", { name: "Hide alt skins" }))
+				.toBeDisabled();
+		});
+
+		test("keeps alt skins visible while one is selected", async () => {
+			const screen = await renderWeaponGrid({
+				hideAltSkins: true,
+				selectedWeaponIds: [45],
+			});
+
+			await expect
+				.element(screen.getByTestId("weapon-button-47"))
+				.toBeInTheDocument();
+		});
+
+		test("calls onHideAltSkinsChange when the switch is toggled", async () => {
+			const onHideAltSkinsChange = vi.fn();
+			const screen = await renderWeaponGrid({ onHideAltSkinsChange });
+
+			await screen.getByTestId("hide-alt-skins-switch").click();
+
+			expect(onHideAltSkinsChange).toHaveBeenCalledWith(true);
 		});
 	});
 

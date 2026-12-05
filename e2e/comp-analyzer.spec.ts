@@ -71,14 +71,16 @@ test.describe("Composition Analyzer", () => {
 
 		const damageCombos = compAnalyzer.damageCombos;
 
-		await expect(damageCombos.root).not.toBeVisible();
-		await expect(compAnalyzer.locators.rangeVisualization).not.toBeVisible();
+		await expect(damageCombos.toggle).toBeDisabled();
+		await expect(damageCombos.content).not.toBeVisible();
+		await expect(compAnalyzer.locators.rangeToggle).toBeDisabled();
 
 		// 210 is a blaster, which has range data
 		await compAnalyzer.selectWeapon(40);
 		await compAnalyzer.selectWeapon(210);
 
-		await expect(damageCombos.root).toBeVisible();
+		await expect(damageCombos.toggle).toBeEnabled();
+		await expect(compAnalyzer.locators.rangeToggle).toBeEnabled();
 		await expect(compAnalyzer.locators.rangeVisualization).toBeVisible();
 
 		await expect(damageCombos.content).toBeVisible();

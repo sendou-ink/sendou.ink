@@ -55,7 +55,7 @@
 	display: flex;
 	padding: var(--s-0-5);
 	background-color: var(--color-bg);
-	border-radius: 50%;
+	border-radius: var(--radius-field);
 }
 
 .weaponInfo {
@@ -73,6 +73,7 @@
 
 .kit {
 	display: flex;
+	align-items: center;
 	gap: var(--s-1-5);
 }
 
@@ -86,7 +87,16 @@
 	line-height: 1;
 	color: var(--graphic-text-dim);
 	background-color: var(--color-bg);
-	border-radius: var(--radius-full);
+	border-radius: var(--radius-field);
+}
+
+.specialPoints {
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+	line-height: 1;
+	color: var(--graphic-text-dim);
+	white-space: nowrap;
+	margin-inline-end: var(--s-1);
 }
 
 .rangeChart {
@@ -208,6 +218,17 @@
 	padding: 0 var(--s-2);
 	color: oklch(20% 0 0);
 	background-color: var(--slot-color);
+}
+
+.segmentIconBackground {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: var(--s-6);
+	height: var(--s-6);
+	background-color: var(--color-bg-high);
+	border-radius: var(--radius-selector);
 }
 
 .segmentDamage {

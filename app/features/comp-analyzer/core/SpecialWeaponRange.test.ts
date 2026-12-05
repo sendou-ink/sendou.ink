@@ -52,6 +52,45 @@ describe("SpecialWeaponRange.ofSpecial", () => {
 		expect(waveBreaker?.range).toBeGreaterThan(0);
 	});
 
+	test.each([
+		{ why: "Reefslider", id: 13, range: 9, outerRadius: 12.7 },
+		{ why: "Triple Splashdown", id: 18, range: 6.4, outerRadius: 9.6 },
+	] satisfies Array<{
+		why: string;
+		id: SpecialWeaponId;
+		range: number;
+		outerRadius: number;
+	}>)(
+		"exposes the explosion wider than the radius as outer radius: $why",
+		({ id, range, outerRadius }) => {
+			expect(SpecialWeaponRange.ofSpecial(id)).toEqual({
+				range,
+				outerRadius,
+				rangeType: "radius",
+			});
+		},
+	);
+
+	test("Zipcaster exposes the blast at the end of its reach", () => {
+		const zipcaster: SpecialWeaponId = 3;
+
+		expect(SpecialWeaponRange.ofSpecial(zipcaster)).toEqual({
+			range: 35,
+			blastRadius: 6,
+			rangeType: "projectile",
+		});
+	});
+
+	test("Ink Vac exposes its blast radius at minimum and maximum charge", () => {
+		const inkVac: SpecialWeaponId = 8;
+
+		expect(SpecialWeaponRange.ofSpecial(inkVac)).toEqual({
+			range: 11,
+			minRadius: 6,
+			rangeType: "radius",
+		});
+	});
+
 	test("returns null for global / utility specials without a meaningful circle", () => {
 		expect(SpecialWeaponRange.ofSpecial(BIG_BUBBLER_ID)).toBeNull();
 		expect(SpecialWeaponRange.ofSpecial(SPLATTERCOLOR_SCREEN_ID)).toBeNull();

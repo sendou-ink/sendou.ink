@@ -10,12 +10,12 @@ describe("compAnalyzerSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(compAnalyzerSearchParams, {
 			categorization: ["category", "sub", "special"],
+			hideAltSkins: [false, true],
 			weapons: [[], [0], [10, 20, 30, 40]],
 			singleCombos: [false, true],
 			subDef: [0, 29, 57],
 			res: [0, 57],
 			rangeVariants: [[], ["1010-horizontal"], ["400-tap", "400-hold"]],
-			specialRanges: [false, true],
 			hiddenRanges: [[], [1010], [1010, 400]],
 		});
 	});
@@ -35,6 +35,7 @@ describe("compAnalyzerSearchParams", () => {
 		assertDecodesToDefault(compAnalyzerSearchParams, "weapons", [
 			["0,10,20,30,40"],
 		]);
+		assertDecodesToDefault(compAnalyzerSearchParams, "hideAltSkins", [["1"]]);
 		assertDecodesToDefault(compAnalyzerSearchParams, "singleCombos", [["1"]]);
 		assertDecodesToDefault(compAnalyzerSearchParams, "subDef", [
 			["-1"],
@@ -42,7 +43,6 @@ describe("compAnalyzerSearchParams", () => {
 			["abc"],
 		]);
 		assertDecodesToDefault(compAnalyzerSearchParams, "res", [["-1"], ["58"]]);
-		assertDecodesToDefault(compAnalyzerSearchParams, "specialRanges", [["1"]]);
 	});
 
 	test("drops malformed range variant entries", () => {

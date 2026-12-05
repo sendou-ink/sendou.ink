@@ -4,6 +4,10 @@
  * specials carry a radius in their params.
  */
 
+import type {
+	DistanceDamage,
+	SpecialWeaponParams,
+} from "~/features/build-analyzer/analyzer-types";
 import {
 	mainWeaponParams,
 	specialWeaponParams,
@@ -21,7 +25,11 @@ export interface SpecialWeaponRangeResult {
 	range: number;
 	/** Extra outer radius of the projectile's blast, in game distance units. */
 	blastRadius?: number;
+	/** Radius of the explosion around a radius special when it is wider than `range`, in game distance units. */
+	outerRadius?: number;
 	rangeType: "projectile" | "radius";
+	/** Blast radius at minimum charge of a special that charges its blast (Ink Vac), in game distance units. `range` is then the radius at maximum charge. */
+	minRadius?: number;
 }
 
 /**
@@ -34,7 +42,29 @@ export function ofSpecial(
 	const params = specialWeaponParams(specialWeaponId);
 
 	if (params.Range_Radius !== undefined) {
-		return { range: params.Range_Radius, rangeType: "radius" };
+		const explosionDistance = lastDamageDistance(params);
+		if (
+			explosionDistance === undefined ||
+			explosionDistance === params.Range_Radius
+		) {
+			return { range: params.Range_Radius, rangeType: "radius" };
+		}
+
+		// wider than the radius: an outer ring around it (Reefslider, Triple Splashdown)
+		if (explosionDistance > params.Range_Radius) {
+			return {
+				range: params.Range_Radius,
+				outerRadius: explosionDistance,
+				rangeType: "radius",
+			};
+		}
+
+		// narrower: the blast at the end of the reach (Zipcaster)
+		return {
+			range: params.Range_Radius,
+			blastRadius: explosionDistance,
+			rangeType: "projectile",
+		};
 	}
 
 	if (params.Range_Distance !== undefined) {
@@ -42,6 +72,22 @@ export function ofSpecial(
 			range: params.Range_Distance,
 			blastRadius: params.Range_BlastRadius,
 			rangeType: "projectile",
+		};
+	}
+
+	const minChargeDistance = exhaleBlastDistance(
+		params,
+		"ExhaleBlastParamMinChargeDistanceDamage",
+	);
+	const maxChargeDistance = exhaleBlastDistance(
+		params,
+		"ExhaleBlastParamMaxChargeDistanceDamage",
+	);
+	if (minChargeDistance !== undefined && maxChargeDistance !== undefined) {
+		return {
+			range: maxChargeDistance,
+			minRadius: minChargeDistance,
+			rangeType: "radius",
 		};
 	}
 
@@ -87,4 +133,26 @@ export function allSpecials(): SpecialWeaponWithRange[] {
 			return result ? [{ specialWeaponId, ...result }] : [];
 		})
 		.sort((a, b) => b.range - a.range);
+}
+
+/** Distance where the special's damage falloff ends, `undefined` if it has none. */
+function lastDamageDistance(params: SpecialWeaponParams) {
+	const { DistanceDamage: distanceDamage } = params as {
+		DistanceDamage?: DistanceDamage[];
+	};
+
+	return distanceDamage?.at(-1)?.Distance;
+}
+
+function exhaleBlastDistance(
+	params: SpecialWeaponParams,
+	key:
+		| "ExhaleBlastParamMinChargeDistanceDamage"
+		| "ExhaleBlastParamMaxChargeDistanceDamage",
+) {
+	const distanceDamage = (
+		params as Partial<Record<typeof key, DistanceDamage[]>>
+	)[key];
+
+	return distanceDamage?.at(-1)?.Distance;
 }

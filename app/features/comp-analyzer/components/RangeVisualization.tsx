@@ -2,15 +2,11 @@ import clsx from "clsx";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SendouSwitch } from "~/components/elements/Switch";
 import { SpecialWeaponImage, WeaponImage } from "~/components/Image";
 import type { RangeVariantKey } from "~/features/build-analyzer/analyzer-types";
+import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import {
-	useHiddenRanges,
-	useRangeVariants,
-	useSpecialRanges,
-} from "../comp-analyzer-hooks";
+import { useHiddenRanges, useRangeVariants } from "../comp-analyzer-hooks";
 import * as SpecialWeaponRange from "../core/SpecialWeaponRange";
 import * as WeaponRange from "../core/WeaponRange";
 import styles from "./RangeVisualization.module.css";
@@ -28,6 +24,19 @@ const CHART_PADDING = { top: 20, right: 60, bottom: 30, left: 50 };
 const CHART_INNER_WIDTH =
 	CHART_WIDTH - CHART_PADDING.left - CHART_PADDING.right;
 const MAX_RANGE = 32;
+const SPECIAL_TRACK_WIDTH = CHART_INNER_WIDTH + CHART_PADDING.right;
+const SPECIAL_TRACK_MAX_RANGE =
+	(SPECIAL_TRACK_WIDTH / CHART_INNER_WIDTH) * MAX_RANGE;
+
+const X_TICK_STEP = Math.ceil(MAX_RANGE / 5);
+const X_TICKS = Array.from(
+	{ length: Math.floor(MAX_RANGE / X_TICK_STEP) + 1 },
+	(_, index) => index * X_TICK_STEP,
+);
+
+const SPECIAL_ROW_STYLE = {
+	gridTemplateColumns: `${(CHART_PADDING.left / CHART_WIDTH) * 100}% ${(SPECIAL_TRACK_WIDTH / CHART_WIDTH) * 100}%`,
+};
 
 const ALTERNATE_VARIANT_DASH = "6,4";
 
@@ -39,7 +48,6 @@ export function RangeVisualization({ weaponIds }: RangeVisualizationProps) {
 	const { t } = useTranslation(["analyzer", "weapons"]);
 	const [isCollapsed, setIsCollapsed] = useState(false);
 	const { enabledVariantKeys, setEnabledVariantKeys } = useRangeVariants();
-	const [showSpecialRanges, setShowSpecialRanges] = useSpecialRanges();
 	const { hiddenWeaponIds, toggleHidden } = useHiddenRanges();
 
 	const weaponsWithRange = WeaponRange.ofWeapons(weaponIds, enabledVariantKeys);
@@ -48,9 +56,7 @@ export function RangeVisualization({ weaponIds }: RangeVisualizationProps) {
 	);
 	const benchmarkTrajectories = WeaponRange.benchmarkTrajectories();
 
-	if (weaponsWithRange.length === 0) {
-		return null;
-	}
+	const isExpanded = !isCollapsed && weaponsWithRange.length > 0;
 
 	const allYValues: number[] = [];
 	for (const weapon of shownWeapons) {
@@ -79,14 +85,15 @@ export function RangeVisualization({ weaponIds }: RangeVisualizationProps) {
 				type="button"
 				className={styles.header}
 				onClick={() => setIsCollapsed(!isCollapsed)}
+				disabled={weaponsWithRange.length === 0}
 				data-testid="range-toggle"
 			>
 				<span className={styles.headerTitle}>
 					{t("analyzer:comp.weaponRanges")}
 				</span>
-				<span className={styles.collapseIcon}>{isCollapsed ? "+" : "-"}</span>
+				<span className={styles.collapseIcon}>{isExpanded ? "-" : "+"}</span>
 			</button>
-			{!isCollapsed ? (
+			{isExpanded ? (
 				<div className={styles.content}>
 					<div className={styles.benchmarkLegend}>
 						{WeaponRange.BENCHMARK_WEAPON_IDS.map((weaponId) => (
@@ -110,18 +117,7 @@ export function RangeVisualization({ weaponIds }: RangeVisualizationProps) {
 							benchmarkTrajectories={benchmarkTrajectories}
 							maxY={Math.max(...allYValues, 2)}
 						/>
-						<div className={styles.specialRangesToggleRow}>
-							<SendouSwitch
-								isSelected={showSpecialRanges}
-								onChange={setShowSpecialRanges}
-								data-testid="special-ranges-switch"
-							>
-								{t("analyzer:comp.specialRanges")}
-							</SendouSwitch>
-						</div>
-						{showSpecialRanges ? (
-							<SpecialRangeRows weaponIds={weaponIds} />
-						) : null}
+						<SpecialRangeRows weaponIds={weaponIds} />
 					</div>
 				</div>
 			) : null}
@@ -253,8 +249,8 @@ function VisibilityToggle({
 			onClick={onToggle}
 			data-testid={`range-visibility-${weaponId}`}
 		>
-			<WeaponImage weaponSplId={weaponId} variant="build" size={24} />
 			{isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+			<WeaponImage weaponSplId={weaponId} variant="build" size={24} />
 		</button>
 	);
 }
@@ -331,12 +327,6 @@ function TrajectoryChart({
 
 	const groundY = yScale(0);
 
-	const xTicks: number[] = [];
-	const xStep = Math.ceil(MAX_RANGE / 5);
-	for (let x = 0; x <= MAX_RANGE; x += xStep) {
-		xTicks.push(x);
-	}
-
 	const yTicks: number[] = [];
 	const yStep = Math.ceil((maxY - minY) / 4);
 	for (let y = Math.ceil(minY); y <= maxY; y += yStep) {
@@ -358,7 +348,7 @@ function TrajectoryChart({
 			preserveAspectRatio="xMidYMid meet"
 		>
 			<g transform={`translate(${CHART_PADDING.left}, ${CHART_PADDING.top})`}>
-				{xTicks.map((tick) => (
+				{X_TICKS.map((tick) => (
 					<line
 						key={`x-grid-${tick}`}
 						x1={xScale(tick)}
@@ -460,7 +450,7 @@ function TrajectoryChart({
 					);
 				})}
 
-				{xTicks.map((tick) => (
+				{X_TICKS.map((tick) => (
 					<text
 						key={`x-label-${tick}`}
 						x={xScale(tick)}
@@ -512,54 +502,210 @@ function TrajectoryChart({
 
 /** Special ranges of the comp as bars on the same x scale as the trajectory chart above them */
 function SpecialRangeRows({ weaponIds }: { weaponIds: MainWeaponId[] }) {
-	const rows = SpecialWeaponRange.ofWeapons(weaponIds);
+	const { t } = useTranslation(["analyzer"]);
+	const rangedBySlot = new Map(
+		SpecialWeaponRange.ofWeapons(weaponIds).map((row) => [row.slot, row]),
+	);
 
-	if (rows.length === 0) return null;
-
-	const trackStyle = {
-		marginInlineStart: `${(CHART_PADDING.left / CHART_WIDTH) * 100}%`,
-		width: `${(CHART_INNER_WIDTH / CHART_WIDTH) * 100}%`,
-	};
-	const percentageOfTrack = (distance: number) =>
-		`${(Math.min(distance, MAX_RANGE) / MAX_RANGE) * 100}%`;
+	if (weaponIds.length === 0) return null;
 
 	return (
 		<div className={styles.specialRanges} data-testid="special-ranges">
-			{rows.map((row) => {
-				const color = SLOT_COLORS[row.slot % SLOT_COLORS.length];
-				return (
-					<div key={row.slot} className={styles.specialRangeRow}>
-						<SpecialWeaponImage
-							specialWeaponId={row.specialWeaponId}
-							size={24}
-							className={styles.specialRangeIcon}
-						/>
-						<div className={styles.specialRangeTrack} style={trackStyle}>
+			<div className={styles.specialRangeBars}>
+				<div
+					className={styles.specialRangeGridlines}
+					style={SPECIAL_ROW_STYLE}
+					aria-hidden
+				>
+					<div className={styles.specialRangeTickTrack}>
+						{X_TICKS.map((tick) => (
 							<span
-								className={styles.specialRangeBar}
-								style={{
-									width: percentageOfTrack(row.range),
-									backgroundColor: color,
-								}}
+								key={tick}
+								className={styles.specialRangeGridline}
+								style={{ insetInlineStart: `${toTrackPercent(tick)}%` }}
+							/>
+						))}
+					</div>
+				</div>
+				{weaponIds.map((weaponId, slot) => {
+					const row = rangedBySlot.get(slot);
+					if (!row) {
+						return (
+							<div
+								key={slot}
+								className={styles.specialRangeRow}
+								style={SPECIAL_ROW_STYLE}
 							>
-								{row.range.toFixed(1)}
-								{row.blastRadius ? ` + ${row.blastRadius.toFixed(1)}` : ""}
-							</span>
-							{row.blastRadius ? (
+								<div className={styles.specialRangeIcon}>
+									<SpecialWeaponImage
+										specialWeaponId={mainWeaponParams(weaponId).specialWeaponId}
+										size={24}
+									/>
+								</div>
+								<div className={styles.specialRangeLabels} />
+								<div
+									className={clsx(
+										styles.specialRangeTrack,
+										styles.specialRangeTrackUnavailable,
+									)}
+								/>
+							</div>
+						);
+					}
+
+					const color = SLOT_COLORS[row.slot % SLOT_COLORS.length];
+					const impactPercent = toTrackPercent(row.range);
+					const splash = splashOf(row);
+					const minRadiusPercent =
+						row.minRadius === undefined ? null : toTrackPercent(row.minRadius);
+					const reachLabelKey = row.outerRadius
+						? "analyzer:comp.specialRadius"
+						: "analyzer:comp.specialReach";
+
+					return (
+						<div
+							key={row.slot}
+							className={styles.specialRangeRow}
+							style={SPECIAL_ROW_STYLE}
+						>
+							<div className={styles.specialRangeIcon}>
+								<SpecialWeaponImage
+									specialWeaponId={row.specialWeaponId}
+									size={24}
+								/>
+							</div>
+							<div className={styles.specialRangeLabels}>
+								{minRadiusPercent === null ? (
+									<span className={styles.specialRangeChip}>
+										{t(reachLabelKey, { distance: row.range.toFixed(1) })}
+									</span>
+								) : null}
+								{minRadiusPercent !== null ? (
+									<span className={styles.specialRangeChip}>
+										{t("analyzer:comp.specialRadiusMin", {
+											distance: (row.minRadius ?? 0).toFixed(1),
+										})}
+									</span>
+								) : null}
+							</div>
+							<div className={styles.specialRangeTrack}>
+								<div className={styles.specialRangeHalf}>
+									<span
+										className={styles.specialRangeFill}
+										style={{
+											width: `${minRadiusPercent ?? impactPercent}%`,
+											backgroundColor: color,
+										}}
+									/>
+								</div>
+								{minRadiusPercent !== null ? (
+									<div className={styles.specialRangeHalf}>
+										<span
+											className={styles.specialRangeFill}
+											style={{
+												width: `${impactPercent}%`,
+												backgroundColor: `${color}59`,
+											}}
+										/>
+									</div>
+								) : null}
+								{splash ? (
+									<div className={styles.specialRangeHalf}>
+										<span
+											className={styles.specialRangeFill}
+											style={{
+												insetInlineStart: `${toTrackPercent(splash.from)}%`,
+												width: `${toTrackPercent(splash.to) - toTrackPercent(splash.from)}%`,
+												backgroundColor: `${color}59`,
+											}}
+										/>
+									</div>
+								) : null}
+							</div>
+							{minRadiusPercent !== null ? (
 								<span
-									className={styles.specialRangeBlast}
+									className={clsx(
+										styles.specialRangeChip,
+										styles.specialRangeSideLabel,
+									)}
+									style={{ marginInlineStart: `${minRadiusPercent}%` }}
+								>
+									{t("analyzer:comp.specialRadiusMax", {
+										distance: row.range.toFixed(1),
+									})}
+								</span>
+							) : null}
+							{splash ? (
+								<span
+									className={clsx(
+										styles.specialRangeChip,
+										styles.specialRangeSideLabel,
+									)}
+									style={
+										impactPercent < 50
+											? { marginInlineStart: `${impactPercent}%` }
+											: {
+													marginInlineEnd: `${100 - impactPercent}%`,
+													justifySelf: "end",
+												}
+									}
+								>
+									{t("analyzer:comp.specialSplash", {
+										distance: splash.distance.toFixed(1),
+									})}
+								</span>
+							) : null}
+							{minRadiusPercent !== null || splash ? (
+								<span
+									className={styles.specialRangeTick}
 									style={{
-										insetInlineStart: percentageOfTrack(row.range),
-										width: percentageOfTrack(row.blastRadius),
-										backgroundColor: color,
+										marginInlineStart: `${minRadiusPercent ?? impactPercent}%`,
 									}}
 								/>
 							) : null}
 						</div>
-					</div>
-				);
-			})}
+					);
+				})}
+			</div>
+			<div className={styles.specialRangeAxis} style={SPECIAL_ROW_STYLE}>
+				<div className={styles.specialRangeTickTrack}>
+					{X_TICKS.map((tick) => (
+						<span
+							key={tick}
+							className={styles.specialRangeAxisLabel}
+							style={{ insetInlineStart: `${toTrackPercent(tick)}%` }}
+						>
+							{tick}
+						</span>
+					))}
+				</div>
+			</div>
 		</div>
+	);
+}
+
+/** The splash bar: around the impact for a blast, from the radius outwards for an outer radius */
+function splashOf(row: SpecialWeaponRange.CompSpecialWithRange) {
+	if (row.outerRadius) {
+		return { from: row.range, to: row.outerRadius, distance: row.outerRadius };
+	}
+	if (row.blastRadius) {
+		return {
+			from: row.range - row.blastRadius,
+			to: row.range + row.blastRadius,
+			distance: row.blastRadius,
+		};
+	}
+
+	return null;
+}
+
+/** Distance as a percentage of the special track, which is the chart's x axis plus the right padding */
+function toTrackPercent(distance: number) {
+	return (
+		(Math.min(Math.max(distance, 0), SPECIAL_TRACK_MAX_RANGE) /
+			SPECIAL_TRACK_MAX_RANGE) *
+		100
 	);
 }
 

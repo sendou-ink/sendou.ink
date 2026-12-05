@@ -19,7 +19,7 @@ export function SpecialRangeVisualization() {
 	}
 
 	const maxRange = Math.max(
-		...specials.map((special) => special.range + (special.blastRadius ?? 0)),
+		...specials.map((special) => special.range + splashExtent(special)),
 	);
 
 	return (
@@ -43,9 +43,7 @@ export function SpecialRangeVisualization() {
 			{specials.map((special) => {
 				const color = RANGE_TYPE_COLOR[special.rangeType];
 				const rangeWidth = (special.range / maxRange) * 100;
-				const blastWidth = special.blastRadius
-					? (special.blastRadius / maxRange) * 100
-					: 0;
+				const blastWidth = (splashExtent(special) / maxRange) * 100;
 
 				return (
 					<div key={special.specialWeaponId} className={styles.row}>
@@ -75,4 +73,10 @@ export function SpecialRangeVisualization() {
 			})}
 		</div>
 	);
+}
+
+function splashExtent(special: SpecialWeaponRange.SpecialWeaponWithRange) {
+	return special.outerRadius
+		? special.outerRadius - special.range
+		: (special.blastRadius ?? 0);
 }

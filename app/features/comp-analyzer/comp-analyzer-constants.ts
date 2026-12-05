@@ -13,6 +13,10 @@ export const MAX_REPEATS_PER_DAMAGE_TYPE = 2;
 
 export const MAX_COMBOS_DISPLAYED = 50;
 
+export const MAX_COMBO_SEARCH_HITS = 12;
+
+export const MAX_COMBO_SEARCH_RESULTS = 150;
+
 export const COMBO_DAMAGE_THRESHOLD = 80;
 
 export const LETHAL_DAMAGE = 100;

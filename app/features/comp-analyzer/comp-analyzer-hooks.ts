@@ -7,6 +7,10 @@ export function useCategorization() {
 	return useSearchParam(compAnalyzerSearchParams, "categorization");
 }
 
+export function useHideAltSkins() {
+	return useSearchParam(compAnalyzerSearchParams, "hideAltSkins");
+}
+
 export function useSelectedWeapons() {
 	return useSearchParam(compAnalyzerSearchParams, "weapons");
 }
@@ -70,8 +74,4 @@ export function useHiddenRanges() {
 	};
 
 	return { hiddenWeaponIds, toggleHidden };
-}
-
-export function useSpecialRanges() {
-	return useSearchParam(compAnalyzerSearchParams, "specialRanges");
 }

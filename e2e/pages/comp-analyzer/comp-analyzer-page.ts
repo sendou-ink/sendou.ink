@@ -18,6 +18,7 @@ export class CompAnalyzerPage {
 			weaponGridToggle: page.getByTestId("weapon-grid-toggle"),
 			categorizationToggle: page.getByTestId("categorization-toggle"),
 			rangeVisualization: page.getByTestId("range-visualization"),
+			rangeToggle: page.getByTestId("range-toggle"),
 		};
 	}
 
@@ -65,6 +66,10 @@ class DamageComboList {
 		this.root = root;
 	}
 
+	get toggle() {
+		return this.root.getByTestId("damage-combo-toggle");
+	}
+
 	get content() {
 		return this.root.locator(".content, [class*='content']");
 	}
@@ -94,7 +99,7 @@ class DamageComboList {
 	}
 
 	async toggleCollapsed() {
-		await this.root.getByTestId("damage-combo-toggle").click();
+		await this.toggle.click();
 	}
 
 	private get sliders() {

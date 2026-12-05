@@ -191,6 +191,7 @@ function WeaponIcon({
 				subWeaponId={mainWeaponParams(weaponId).subWeaponId}
 				size={18}
 				className={styles.subSpecialWeaponIcon}
+				containerClassName={styles.iconBackground}
 			/>
 		);
 	}
@@ -201,6 +202,7 @@ function WeaponIcon({
 				specialWeaponId={mainWeaponParams(weaponId).specialWeaponId}
 				size={18}
 				className={styles.subSpecialWeaponIcon}
+				containerClassName={styles.iconBackground}
 			/>
 		);
 	}
@@ -211,6 +213,7 @@ function WeaponIcon({
 			variant="build"
 			size={24}
 			className={styles.weaponIcon}
+			containerClassName={styles.iconBackground}
 		/>
 	);
 }
@@ -261,6 +264,7 @@ export function DamageComboList({
 	const [isCollapsed, setIsCollapsed] = useState(false);
 	const [singleWeaponCombos, setSingleWeaponCombos] = useSingleWeaponCombos();
 
+	const isEmpty = weaponIds.length === 0;
 	const singleWeaponOnly = weaponIds.length === 1;
 	const includeSingleWeaponCombos = singleWeaponOnly || singleWeaponCombos;
 
@@ -277,10 +281,6 @@ export function DamageComboList({
 		undefined,
 		includeSingleWeaponCombos,
 	);
-
-	if (weaponIds.length < 1) {
-		return null;
-	}
 
 	const handleToggleFilter = (key: DamageCombos.ExcludedDamageKey) => {
 		const keyString = filterKeyToString(key);
@@ -309,14 +309,17 @@ export function DamageComboList({
 				type="button"
 				className={styles.header}
 				onClick={() => setIsCollapsed(!isCollapsed)}
+				disabled={isEmpty}
 				data-testid="damage-combo-toggle"
 			>
 				<span className={styles.headerTitle}>
 					{t("analyzer:comp.damageCombos")}
 				</span>
-				<span className={styles.collapseIcon}>{isCollapsed ? "+" : "-"}</span>
+				<span className={styles.collapseIcon}>
+					{isCollapsed || isEmpty ? "+" : "-"}
+				</span>
 			</button>
-			{isCollapsed ? null : (
+			{isCollapsed || isEmpty ? null : (
 				<div className={styles.content}>
 					<div className={styles.slidersContainer}>
 						<Image path={abilityImageUrl("SRU")} alt="" size={24} />

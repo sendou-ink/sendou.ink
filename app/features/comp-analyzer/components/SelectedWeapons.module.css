@@ -10,7 +10,7 @@
 	display: flex;
 	align-items: center;
 	gap: var(--s-2);
-	padding: var(--s-1) var(--s-2);
+	padding: var(--s-1) 0 var(--s-1) var(--s-2);
 	background-color: var(--color-bg-high);
 	border: 2px solid var(--color-border);
 	border-radius: var(--radius-box);
@@ -40,16 +40,6 @@
 	color: var(--color-text-high);
 }
 
-.rowActions {
-	display: flex;
-	justify-content: flex-end;
-	gap: var(--s-1);
-	/* room for both buttons, so the kit icons stay put when the drag handle appears */
-	width: calc(2 * 24px + var(--s-1));
-	margin-inline-start: var(--s-1);
-	flex-shrink: 0;
-}
-
 .removeButton {
 	display: flex;
 	align-items: center;
@@ -74,11 +64,13 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 24px;
-	height: 24px;
+	align-self: stretch;
+	width: var(--s-8);
+	margin-block: calc(-1 * var(--s-1));
 	padding: 0;
 	background: none;
 	border: none;
+	border-inline-start: 2px solid var(--color-border);
 	font-size: var(--font-md);
 	line-height: 1;
 	color: var(--color-text-high);
@@ -88,5 +80,13 @@
 
 	&:active {
 		cursor: grabbing;
+	}
+
+	&:disabled {
+		cursor: not-allowed;
+
+		& .dragIcon {
+			opacity: 0.5;
+		}
 	}
 }
