@@ -15,6 +15,7 @@ export async function up(db: Kysely<any>): Promise<void> {
 				col.notNull().defaultTo(sql`(strftime('%s', 'now'))`),
 			)
 			.addColumn("deletedAt", "integer")
+			.addColumn("moderatorRemovedAt", "integer")
 			.modifyEnd(sql`strict`)
 			.execute();
 

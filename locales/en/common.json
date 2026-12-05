@@ -489,6 +489,7 @@
 	"chat.sticker.suggestions": "Sticker suggestions",
 	"chat.emote.suggestions": "Emoji suggestions",
 	"chat.sticker.remove": "Remove sticker",
+	"chat.sticker.removed": "Sticker removed",
 	"chat.reply.action": "Reply",
 	"chat.reply.replyingTo": "Replying to {{username}}",
 	"chat.reply.cancel": "Cancel reply",

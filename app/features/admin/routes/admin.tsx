@@ -1,3 +1,4 @@
+import { Trash } from "lucide-react";
 import * as React from "react";
 import type { MetaFunction } from "react-router";
 import { Form, useLoaderData } from "react-router";
@@ -12,8 +13,10 @@ import {
 } from "~/components/elements/Tabs";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
+import { CustomStickerTile } from "~/features/chat/components/CustomStickerTile";
 import { SendouForm } from "~/form/SendouForm";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
@@ -22,6 +25,7 @@ import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
 import { action } from "../actions/admin.server";
 import {
 	banUserSchema,
+	chatStickerSearchSchema,
 	claimPlaceholderSchema,
 	forcePatronSchema,
 	friendCodeSearchSchema,
@@ -39,6 +43,7 @@ import {
 import { adminSearchParams } from "../admin-search-params";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "../core/dev-controls";
 import { loader } from "../loaders/admin.server";
+import styles from "./admin.module.css";
 
 export { action, loader };
 
@@ -67,12 +72,16 @@ export default function AdminPage() {
 				<SendouTabList>
 					<SendouTab id="actions">Actions</SendouTab>
 					<SendouTab id="friend-code-look-up">Friend code look-up</SendouTab>
+					<SendouTab id="chat-stickers">Chat stickers</SendouTab>
 				</SendouTabList>
 				<SendouTabPanel id="actions">
 					<AdminActions />
 				</SendouTabPanel>
 				<SendouTabPanel id="friend-code-look-up">
 					<FriendCodeLookUp />
+				</SendouTabPanel>
+				<SendouTabPanel id="chat-stickers">
+					<ChatStickerLookUp />
 				</SendouTabPanel>
 			</SendouTabs>
 		</Main>
@@ -103,6 +112,112 @@ function FriendCodeLookUp() {
 					<UserLink key={user.id} user={user} size="sm" />
 				))}
 			</div>
+		</div>
+	);
+}
+
+const STICKER_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+	dateStyle: "medium",
+	timeStyle: "short",
+};
+
+function ChatStickerLookUp() {
+	const { chatSticker } = useLoaderData<typeof loader>();
+	const [stickerId, setStickerId] = useSearchParam(
+		adminSearchParams,
+		"chatSticker",
+	);
+
+	return (
+		<div className="stack lg">
+			<SendouForm
+				schema={chatStickerSearchSchema}
+				title="Custom chat sticker"
+				defaultValues={stickerId ? { stickerId } : undefined}
+				submitButtonText="Look up"
+				onApply={({ stickerId: newStickerId }) => setStickerId(newStickerId)}
+			>
+				{({ FormField }) => <FormField name="stickerId" />}
+			</SendouForm>
+			<p className="text-sm text-lighter">
+				Copy a sticker or emote ID by clicking it in chat.
+			</p>
+			{stickerId === null ? null : chatSticker ? (
+				<ChatStickerDetails sticker={chatSticker} />
+			) : (
+				<p>No sticker with id {stickerId}</p>
+			)}
+		</div>
+	);
+}
+
+function ChatStickerDetails({
+	sticker,
+}: {
+	sticker: NonNullable<Awaited<ReturnType<typeof loader>>["chatSticker"]>;
+}) {
+	const isRemoved = sticker.moderatorRemovedAt !== null;
+
+	return (
+		<div className="stack md items-start" data-testid="admin-chat-sticker">
+			{isRemoved ? null : (
+				<div className={styles.stickerTile}>
+					<CustomStickerTile name={sticker.name} fileName={sticker.fileName}>
+						<FormWithConfirm
+							dialogHeading={`Remove sticker "${sticker.name}"?`}
+							description="Its file is deleted and old messages show a placeholder instead. This can't be undone."
+							submitButtonText="Remove"
+							fields={[
+								["_action", "REMOVE_CHAT_STICKER"],
+								["stickerId", sticker.id],
+							]}
+						>
+							<SendouButton
+								icon={<Trash />}
+								variant="minimal-destructive"
+								size="small"
+							>
+								Remove
+							</SendouButton>
+						</FormWithConfirm>
+					</CustomStickerTile>
+				</div>
+			)}
+			<dl className={styles.stickerFacts}>
+				<dt>Id</dt>
+				<dd>{sticker.id}</dd>
+				<dt>Name</dt>
+				<dd>{sticker.name}</dd>
+				<dt>Owner</dt>
+				<dd>
+					<UserLink user={sticker.owner} size="xxs" />
+				</dd>
+				<dt>Uploaded</dt>
+				<dd>
+					<LocaleTime date={sticker.createdAt} options={STICKER_DATE_OPTIONS} />
+				</dd>
+				{isRemoved ? (
+					<>
+						<dt>Removed by a moderator</dt>
+						<dd>
+							<LocaleTime
+								date={sticker.moderatorRemovedAt!}
+								options={STICKER_DATE_OPTIONS}
+							/>
+						</dd>
+					</>
+				) : sticker.deletedAt !== null ? (
+					<>
+						<dt>Deleted by owner</dt>
+						<dd>
+							<LocaleTime
+								date={sticker.deletedAt}
+								options={STICKER_DATE_OPTIONS}
+							/>
+						</dd>
+					</>
+				) : null}
+			</dl>
 		</div>
 	);
 }

@@ -7,35 +7,8 @@
 	list-style: none;
 }
 
-.sticker {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: var(--s-2);
-	padding: var(--s-2);
-	border-radius: var(--radius-box);
-	background-color: var(--color-bg-high);
-}
-
 .stickerImage {
 	width: 96px;
 	height: 96px;
 	object-fit: contain;
-}
-
-.stickerName {
-	width: 100%;
-	padding-inline: var(--s-1);
-	overflow: hidden;
-	font-size: var(--font-sm);
-	font-weight: var(--weight-semi);
-	text-align: center;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.stickerActions {
-	display: flex;
-	justify-content: space-evenly;
-	width: 100%;
 }

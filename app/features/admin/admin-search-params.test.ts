@@ -9,6 +9,7 @@ describe("adminSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(adminSearchParams, {
 			friendCode: ["1234-5678-9012", "SW-1234-5678-9012", "123456789012"],
+			chatSticker: [1, 12],
 		});
 	});
 
@@ -16,6 +17,12 @@ describe("adminSearchParams", () => {
 		assertDecodesToDefault(adminSearchParams, "friendCode", [
 			["not-a-friend-code"],
 			["1234-5678"],
+		]);
+		assertDecodesToDefault(adminSearchParams, "chatSticker", [
+			["0"],
+			["-1"],
+			["1.5"],
+			["abc"],
 		]);
 	});
 });

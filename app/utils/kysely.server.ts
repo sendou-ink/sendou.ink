@@ -154,7 +154,8 @@ export type UserWithPlusTier = Tables["User"] & {
 	plusTier: Tables["PlusTier"]["tier"] | null;
 };
 
-const userIsSupporter = sql<SqlBool>`COALESCE("User"."patronTier", 0) >= ${sql.lit(SUPPORTER_MIN_PATRON_TIER)}`;
+/** Whether the joined `User` is a supporter now. */
+export const userIsSupporter = sql<SqlBool>`COALESCE("User"."patronTier", 0) >= ${sql.lit(SUPPORTER_MIN_PATRON_TIER)}`;
 
 /** The user's custom theme, null unless they are a supporter (lapsed supporters lose theirs). */
 export const supporterCustomTheme = asJson(

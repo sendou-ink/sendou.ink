@@ -3,7 +3,9 @@ import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import { refreshApiTokensCache } from "~/features/api-public/api-public-utils.server";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as Bans from "~/features/ban/core/Bans.server";
+import * as ChatStickerRepository from "~/features/chat/ChatStickerRepository.server";
 import * as LinkedRoles from "~/features/discord/core/LinkedRoles.server";
+import { deleteFromS3 } from "~/features/img-upload/s3.server";
 import { clearCachedTeamLeaderboards } from "~/features/leaderboards/core/leaderboards.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { refreshUserSkills } from "~/features/mmr/tiered.server";
@@ -250,6 +252,17 @@ export const action = defineAction(
 				await AdminRepository.makeApiAccesserByUserId(body.user);
 
 				message = "API access granted";
+				break;
+			}
+			case "REMOVE_CHAT_STICKER": {
+				requireRole("STAFF");
+
+				const fileName = notFoundIfNullish(
+					await ChatStickerRepository.removeByModerator(body.stickerId),
+				);
+				await deleteFromS3([fileName]);
+
+				message = "Sticker removed";
 				break;
 			}
 			default: {

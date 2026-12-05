@@ -90,6 +90,8 @@ class ChatRoom {
 			pendingMessages: root.locator("[class*='messageContentsPending']"),
 			composer: root.getByRole("combobox", { name: "Message" }),
 			sendButton: root.getByTestId("chat-submit-button"),
+			/** The stickers of the messages, or their placeholder once removed. */
+			stickers: root.getByTestId("chat-message-sticker"),
 			/** Shown to an observer in place of the composer, in a room that is not theirs to post in. */
 			readOnlyNote: root.getByText("Read-only", { exact: true }),
 			/** Shown in place of the composer once the room has closed. */
@@ -109,5 +111,18 @@ class ChatRoom {
 	async send(contents: string) {
 		await this.locators.composer.fill(contents);
 		await this.locators.composer.press("Enter");
+	}
+
+	/** A sticker shown in a message, by its name. */
+	sticker(name: string) {
+		return this.locators.stickers.getByAltText(name, { exact: true });
+	}
+
+	/** Sends a message of just the sticker, picked by name (one word, as a space ends the query) from the `+` suggestions. */
+	async sendSticker(name: string) {
+		await this.locators.composer.click();
+		await this.locators.composer.pressSequentially(`+${name}`);
+		await this.root.getByRole("option", { name, exact: true }).click();
+		await this.locators.sendButton.click();
 	}
 }

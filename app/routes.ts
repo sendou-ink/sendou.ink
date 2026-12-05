@@ -455,6 +455,7 @@ export default [
 		"/api/chat/rooms/:id/mentions/seen",
 		"features/chat/routes/api.chat.rooms.$id.mentions.seen.ts",
 	),
+	route("/api/chat/stickers", "features/chat/routes/api.chat.stickers.ts"),
 	route("/api/voice/rooms/:id", "features/voice/routes/api.voice.rooms.$id.ts"),
 	route("/api/voice/telemetry", "features/voice/routes/api.voice.telemetry.ts"),
 	route("/api/voice/webhook", "features/voice/routes/api.voice.webhook.ts"),

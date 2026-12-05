@@ -4,6 +4,7 @@ import { Reply, RotateCw } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { toastQueue } from "~/components/elements/Toast";
 import { NoteAvatar } from "~/components/NoteAvatar";
 import { PagePill } from "~/components/PagePill";
 import { Config } from "~/config";
@@ -11,11 +12,18 @@ import {
 	UserCard,
 	useLoadedUserCardData,
 } from "~/features/user-card/components/UserCard";
+import { useHasRole } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import { chatStickerUrl, customChatStickerUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
 import { useDateTimeFormat } from "../../../hooks/intl/useDateTimeFormat";
-import type { ChatMessageAuthor, ClientChatMessage } from "../chat-types";
+import { useOwnCustomStickers } from "../chat-hooks";
+import type {
+	ChatMessageAuthor,
+	ClientChatMessage,
+	MessageCustomSticker,
+} from "../chat-types";
 import * as Emojis from "../core/Emojis";
 import * as Emotes from "../core/Emotes";
 import * as Mentions from "../core/Mentions";
@@ -49,7 +57,7 @@ export function Message({
 	const { ownUserId, messagesById, onReply, replyingToMessageId } =
 		React.use(MessagesContext);
 	const { rest, replyToMessageId } = Replies.split(message.contents ?? "");
-	const { text, sticker } = Stickers.split(rest);
+	const { text, sticker, customStickerId } = Stickers.split(rest);
 	const repliedMessage =
 		replyToMessageId !== null ? messagesById.get(replyToMessageId) : undefined;
 	const isOwn = ownUserId !== null && message.authorUserId === ownUserId;
@@ -127,11 +135,16 @@ export function Message({
 					{text ? <MessageContents text={text} /> : null}
 					{sticker ? (
 						<StickerImage
-							sticker={sticker}
+							src={chatStickerUrl(sticker.id)}
 							size={STICKER_MESSAGE_SIZE}
 							alt={sticker.name}
 							className={styles.sticker}
 							data-testid="chat-message-sticker"
+						/>
+					) : customStickerId !== null ? (
+						<CustomSticker
+							id={customStickerId}
+							resolved={message.customSticker}
 						/>
 					) : null}
 				</div>
@@ -181,7 +194,7 @@ function ReplyReference({
 		);
 	}
 
-	const { text, sticker } = Stickers.split(
+	const { text, sticker, customStickerId } = Stickers.split(
 		Replies.split(message.contents ?? "").rest,
 	);
 	const snippet = Mentions.split(text)
@@ -201,6 +214,13 @@ function ReplyReference({
 						.join(""),
 		)
 		.join("");
+	const customStickerSnippet = () => {
+		if (customStickerId === null) return null;
+
+		return message.customSticker && !message.customSticker.removed
+			? message.customSticker.name
+			: t("common:chat.sticker.removed");
+	};
 
 	return (
 		<button
@@ -215,9 +235,68 @@ function ReplyReference({
 					@{message.author?.username ?? "???"}
 				</span>
 				<span className={clsx(styles.replyReferenceText, "truncate")}>
-					{snippet || sticker?.name}
+					{snippet || sticker?.name || customStickerSnippet()}
 				</span>
 			</span>
+		</button>
+	);
+}
+
+/** A custom sticker, resolved by the server, or from the sender's own stickers while their send is pending. */
+function CustomSticker({
+	id,
+	resolved,
+}: {
+	id: number;
+	resolved: MessageCustomSticker | undefined;
+}) {
+	const { t } = useTranslation(["common"]);
+	const ownStickers = useOwnCustomStickers().stickers;
+	const isStaff = useHasRole("STAFF");
+
+	const ownSticker = ownStickers?.find((own) => own.id === id);
+	const sticker =
+		resolved ?? (ownSticker ? { ...ownSticker, removed: false } : undefined);
+
+	if (!sticker || sticker.removed) {
+		return (
+			<div className={styles.stickerRemoved} data-testid="chat-message-sticker">
+				{t("common:chat.sticker.removed")}
+			</div>
+		);
+	}
+
+	const image = (
+		<StickerImage
+			src={customChatStickerUrl(sticker.fileName)}
+			size={STICKER_MESSAGE_SIZE}
+			alt={sticker.name}
+			className={isStaff ? undefined : styles.sticker}
+			data-testid="chat-message-sticker"
+		/>
+	);
+
+	if (!isStaff) return image;
+
+	// staff look a sticker up by its id on the admin page to remove it
+	const copyId = async () => {
+		try {
+			await navigator.clipboard.writeText(String(id));
+			toastQueue.add(
+				{ message: `Sticker id ${id} copied`, variant: "success" },
+				{ timeout: 3000 },
+			);
+		} catch {}
+	};
+
+	return (
+		<button
+			type="button"
+			className={clsx(styles.sticker, styles.stickerCopyButton)}
+			onClick={copyId}
+			aria-label={`Copy sticker id ${id}`}
+		>
+			{image}
 		</button>
 	);
 }

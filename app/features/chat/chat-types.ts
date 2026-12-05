@@ -54,7 +54,21 @@ export interface ChatMessageWithAuthor {
 	/** databaseTimestamp */
 	createdAt: number;
 	author: ChatMessageAuthor | null;
+	/** The custom sticker of a message with a `<sticker-<id>>` token, resolved whether its owner deleted it or not. Absent when its id is unknown. */
+	customSticker?: MessageCustomSticker;
 }
+
+/** A supporter's custom sticker, as their sticker picker lists it. */
+export interface CustomChatSticker {
+	id: number;
+	name: string;
+	fileName: string;
+}
+
+/** A custom sticker as a message shows it: only its id once a moderator removed it (file deleted). */
+export type MessageCustomSticker =
+	| (CustomChatSticker & { removed: false })
+	| { id: number; removed: true };
 
 export interface UnreadDivider {
 	unreadCount: number;

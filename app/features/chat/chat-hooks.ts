@@ -1,5 +1,10 @@
 import * as React from "react";
-import { useFetchers, useNavigation, useRevalidator } from "react-router";
+import {
+	useFetcher,
+	useFetchers,
+	useNavigation,
+	useRevalidator,
+} from "react-router";
 import * as R from "remeda";
 import {
 	useEventStreamCatchUp,
@@ -8,7 +13,8 @@ import {
 } from "~/features/events/events-hooks";
 import { useLatestRef } from "~/hooks/useLatestRef";
 import { useUser } from "../auth/core/user";
-import type { ClientChatMessage } from "./chat-types";
+import type { ClientChatMessage, CustomChatSticker } from "./chat-types";
+import { CHAT_STICKERS_API_URL } from "./chat-urls";
 import * as Attention from "./core/Attention";
 import {
 	holdRevalidations,
@@ -309,4 +315,23 @@ export function useHoldRevalidationsDuringSubmissions() {
 
 function isMutationMethod(formMethod: string | undefined) {
 	return formMethod !== undefined && formMethod.toUpperCase() !== "GET";
+}
+
+/**
+ * The custom stickers the logged in user can send, `null` until `load` fetched them. One fetch shared
+ * by every chat of the page, refreshed after actions like a loader (an upload in the settings).
+ */
+export function useOwnCustomStickers() {
+	const fetcher = useFetcher<{ stickers: CustomChatSticker[] }>({
+		key: "chat-own-custom-stickers",
+	});
+
+	return {
+		stickers: fetcher.data?.stickers ?? null,
+		load: () => {
+			if (fetcher.data || fetcher.state !== "idle") return;
+
+			fetcher.load(CHAT_STICKERS_API_URL);
+		},
+	};
 }

@@ -11,6 +11,7 @@ import {
 	CUSTOM_STICKER_MAX_BYTES,
 	CUSTOM_STICKER_MAX_COUNT,
 } from "~/features/chat/chat-constants";
+import { CustomStickerTile } from "~/features/chat/components/CustomStickerTile";
 import {
 	CUSTOM_STICKER_ACCEPT,
 	customStickerFileError,
@@ -21,7 +22,7 @@ import type { CustomFieldRenderProps } from "~/form/types";
 import { ariaAttributes } from "~/form/utils";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { logger } from "~/utils/logger";
-import { customChatStickerUrl, SUPPORT_PAGE } from "~/utils/urls";
+import { SUPPORT_PAGE } from "~/utils/urls";
 import type { loader } from "../loaders/settings.server";
 import {
 	addChatStickerSchema,
@@ -103,18 +104,12 @@ function StickerTile({ sticker }: { sticker: OwnSticker }) {
 	const [isRenaming, setIsRenaming] = React.useState(false);
 
 	return (
-		<li className={styles.sticker} data-testid="custom-sticker">
-			<span className={styles.stickerName} title={sticker.name}>
-				{sticker.name}
-			</span>
-			<img
-				src={customChatStickerUrl(sticker.fileName)}
-				alt=""
-				width={96}
-				height={96}
-				className={styles.stickerImage}
-			/>
-			<div className={styles.stickerActions}>
+		<li>
+			<CustomStickerTile
+				name={sticker.name}
+				fileName={sticker.fileName}
+				data-testid="custom-sticker"
+			>
 				<SendouButton
 					icon={<Pencil />}
 					variant="minimal"
@@ -146,7 +141,7 @@ function StickerTile({ sticker }: { sticker: OwnSticker }) {
 						})}
 					/>
 				</FormWithConfirm>
-			</div>
+			</CustomStickerTile>
 			{isRenaming ? (
 				<SendouDialog
 					heading={t("settings:chat.stickers.rename", { name: sticker.name })}

@@ -497,6 +497,7 @@
 	"labels.adminOldUser": "Old user",
 	"labels.adminNewUser": "New user",
 	"labels.adminPlayerId": "Player ID",
+	"labels.adminChatStickerId": "Sticker ID",
 	"labels.adminPlaceholderUserId": "Placeholder player ID",
 	"labels.adminClaimingUser": "Claimed by",
 	"labels.friendCode": "Friend code",

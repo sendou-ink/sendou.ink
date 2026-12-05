@@ -1,19 +1,18 @@
 import clsx from "clsx";
 import * as React from "react";
 import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
-import { chatStickerUrl } from "~/utils/urls";
 import { useIsAttending } from "../chat-hooks";
-import type * as Stickers from "../core/Stickers";
 import styles from "./StickerImage.module.css";
 
+/** A sticker drawn within a `size` square, a GIF held on its first frame while the page isn't attended or motion is reduced. */
 export function StickerImage({
-	sticker,
+	src,
 	size,
 	alt = "",
 	className,
 	"data-testid": testId,
 }: {
-	sticker: Stickers.ChatSticker;
+	src: string;
 	size: number;
 	alt?: string;
 	className?: string;
@@ -45,7 +44,7 @@ export function StickerImage({
 				ref={(image) => {
 					if (image?.complete) drawFirstFrame(image);
 				}}
-				src={chatStickerUrl(sticker.id)}
+				src={src}
 				alt={alt}
 				title={alt || undefined}
 				width={size}

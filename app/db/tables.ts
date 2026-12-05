@@ -375,6 +375,8 @@ interface ChatSticker {
 	/** Key of the image in the user submitted image bucket, stored as uploaded (animation kept). */
 	fileName: string;
 	id: GeneratedAlways<number>;
+	/** Set when a moderator removed it: its file is deleted and old messages show a placeholder instead. Implies `deletedAt`. */
+	moderatorRemovedAt: number | null;
 	/** Shown as its alt text and matched by the `+` sticker picker. */
 	name: string;
 	userId: number;
@@ -547,8 +549,9 @@ interface PrivateUserNote {
 /** History of user written public texts, kept for moderators to review */
 interface ModAuditLog {
 	id: GeneratedAlways<number>;
-	type: "SENDOUQ_PUBLIC_NOTE";
-	/** Author of the text */
+	/** `CHAT_STICKER_REMOVED`: a moderator removed a custom chat sticker, the text describes it. */
+	type: "SENDOUQ_PUBLIC_NOTE" | "CHAT_STICKER_REMOVED";
+	/** Author of the text (the moderator for `CHAT_STICKER_REMOVED`) */
 	userId: number;
 	text: string;
 	createdAt: Generated<number>;

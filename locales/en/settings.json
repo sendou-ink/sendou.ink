@@ -45,7 +45,7 @@
 	"sounds.tournamentMatchStarted": "Tournament match started",
 	"chat.stickers.title": "Custom stickers",
 	"chat.stickers.count": "{{count}}/{{max}}",
-	"chat.stickers.explanation": "Upload your own stickers to send in chat. GIF, PNG or WebP, animated or not, up to {{maxKb}} KB each.",
+	"chat.stickers.explanation": "Upload your own stickers to send in chat. GIF, PNG or WebP, animated or not, up to {{maxKb}} KB each. Type '+' to use your stickers in chat.",
 	"chat.stickers.supporterOnly": "Custom stickers are a supporter perk.",
 	"chat.stickers.supporterLapsed": "Custom stickers are a supporter perk. You can still rename and delete yours, but not upload new ones or send them.",
 	"chat.stickers.full": "You have the maximum of {{max}} stickers. Delete one to upload another.",

@@ -18,10 +18,16 @@ import styles from "./Message.module.css";
 
 const CONNECTION_STATUS_GRACE_MS = 1_500;
 
-const currentUser = vi.hoisted(() => ({ id: null as number | null }));
+const currentUser = vi.hoisted(() => ({
+	id: null as number | null,
+	roles: [] as string[],
+}));
 
 vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => (currentUser.id === null ? undefined : { id: currentUser.id }),
+	useUser: () =>
+		currentUser.id === null
+			? undefined
+			: { id: currentUser.id, roles: currentUser.roles },
 }));
 
 // the composer only sends over a live event stream, which the tests have none of
@@ -73,6 +79,7 @@ const draftOf = (composer: Locator) =>
 afterEach(() => {
 	setReadyState("CONNECTED");
 	currentUser.id = null;
+	currentUser.roles = [];
 	localStorage.removeItem("chat__cooldowns");
 	vi.restoreAllMocks();
 });
@@ -810,6 +817,101 @@ describe("Chat", () => {
 				pageContent.remove();
 				window.scrollTo(0, 0);
 			}
+		});
+
+		describe("custom stickers", () => {
+			const OWN_STICKERS = [
+				{ id: 5, name: "Booyah wow", fileName: "chat-sticker-1-1-a.gif" },
+				{ id: 6, name: "Party", fileName: "chat-sticker-1-2-b.png" },
+			];
+			// stand-in for the `/api/chat/stickers` resource route the picker loads on focus
+			const ownStickersRoute = {
+				path: "/api/chat/stickers",
+				loader: () => ({ stickers: OWN_STICKERS }),
+			};
+
+			test("a supporter's own stickers are listed first and sent by their id", async () => {
+				currentUser.id = ALICE.id;
+				currentUser.roles = ["SUPPORTER"];
+				const onSend = vi.fn();
+				const screen = await renderChat(
+					[],
+					{ onSend },
+					{ extraRoutes: [ownStickersRoute] },
+				);
+				await composerOf(screen).click();
+
+				await userEvent.keyboard("+boo");
+				const options = screen.getByRole("option");
+				await expect.element(options.first()).toHaveTextContent("Booyah wow");
+				await expect.element(options.nth(1)).toHaveTextContent("Booyah");
+				await userEvent.keyboard("{Enter}{Enter}");
+
+				expect(onSend).toHaveBeenCalledWith({
+					publicId: expect.any(String),
+					contents: "<sticker-5>",
+				});
+			});
+
+			test("someone who isn't a supporter gets only the built-in stickers", async () => {
+				currentUser.id = ALICE.id;
+				const screen = await renderChat(
+					[],
+					{},
+					{ extraRoutes: [ownStickersRoute] },
+				);
+				await composerOf(screen).click();
+
+				await userEvent.keyboard("+");
+				await expect
+					.element(screen.getByRole("option").first())
+					.toHaveTextContent("Booyah");
+				expect(
+					screen.getByRole("option", { name: "Party" }).elements(),
+				).toHaveLength(0);
+			});
+
+			test("renders a message's custom sticker, or a placeholder once a moderator removed it", async () => {
+				const screen = await renderChat([
+					createMessage({
+						id: 1,
+						publicId: "publicid-1",
+						contents: "<sticker-5>",
+						customSticker: { ...OWN_STICKERS[0], removed: false },
+					}),
+					createMessage({
+						id: 2,
+						publicId: "publicid-2",
+						contents: "<sticker-7>",
+						customSticker: { id: 7, removed: true },
+					}),
+				]);
+
+				const [shown, removed] = screen
+					.getByTestId("chat-message-sticker")
+					.elements();
+				expect(shown.querySelector("img")?.alt).toBe("Booyah wow");
+				expect(removed).toHaveTextContent("Sticker removed");
+				expect(removed.querySelector("img")).toBeNull();
+			});
+
+			test("staff copy a custom sticker's id by clicking it", async () => {
+				currentUser.id = ALICE.id;
+				currentUser.roles = ["STAFF"];
+				const writeText = vi
+					.spyOn(navigator.clipboard, "writeText")
+					.mockResolvedValue();
+				const screen = await renderChat([
+					createMessage({
+						contents: "<sticker-5>",
+						customSticker: { ...OWN_STICKERS[0], removed: false },
+					}),
+				]);
+
+				await screen.getByRole("button", { name: "Copy sticker id 5" }).click();
+
+				expect(writeText).toHaveBeenCalledWith("5");
+			});
 		});
 
 		test("renders a message's sticker below its text", async () => {

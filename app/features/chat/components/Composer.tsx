@@ -7,13 +7,16 @@ import * as v from "valibot";
 import { useEventsReadyState } from "~/features/events/events-hooks";
 import { useCooldown } from "~/hooks/useCooldown";
 import { useDebounce } from "~/hooks/useDebounce";
+import { useHasRole } from "~/modules/permissions/hooks";
 import { shortNanoid } from "~/utils/id";
 import type { CommonUser } from "~/utils/kysely.server";
+import { chatStickerUrl, customChatStickerUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
 import { MESSAGE_MAX_LENGTH } from "../chat-constants";
+import { useOwnCustomStickers } from "../chat-hooks";
 import { sendChatMessageSchema } from "../chat-schemas";
-import type { ClientChatMessage } from "../chat-types";
+import type { ClientChatMessage, CustomChatSticker } from "../chat-types";
 import * as Cooldowns from "../core/Cooldowns";
 import * as Emojis from "../core/Emojis";
 import * as Emotes from "../core/Emotes";
@@ -69,9 +72,9 @@ export function Composer({
 	const [dismissedQueryStart, setDismissedQueryStart] = React.useState<
 		number | null
 	>(null);
-	const [sticker, setSticker] = React.useState<Stickers.ChatSticker | null>(
-		null,
-	);
+	const [sticker, setSticker] = React.useState<PickedSticker | null>(null);
+	const isSupporter = useHasRole("SUPPORTER");
+	const ownStickers = useOwnCustomStickers();
 	const [emojiEntries, setEmojiEntries] = React.useState(loadedEmojiEntries);
 	const composerRowRef = React.useRef<HTMLDivElement>(null);
 	const formRef = React.useRef<HTMLFormElement>(null);
@@ -97,7 +100,12 @@ export function Composer({
 	const activeQuery = isFocused ? composerQuery(contents, caret) : null;
 	const suggestions =
 		activeQuery && activeQuery.start !== dismissedQueryStart
-			? suggestionsFor(activeQuery, mentionCandidates, () => shortcodeEntries())
+			? suggestionsFor(
+					activeQuery,
+					mentionCandidates,
+					() => shortcodeEntries(),
+					ownStickers.stickers ?? [],
+				)
 			: [];
 	const suggestionsOpen = suggestions.length > 0;
 	const activeSuggestion =
@@ -356,7 +364,7 @@ export function Composer({
 			) : null}
 			{sticker ? (
 				<div className={styles.composerAttachment}>
-					<StickerImage sticker={sticker} size={STICKER_PREVIEW_SIZE} />
+					<StickerImage src={sticker.src} size={STICKER_PREVIEW_SIZE} />
 					<span className={clsx(styles.composerAttachmentLabel, "truncate")}>
 						{sticker.name}
 					</span>
@@ -397,7 +405,10 @@ export function Composer({
 							)
 						}
 						onKeyDown={handleKeyDown}
-						onFocus={() => setIsFocused(true)}
+						onFocus={() => {
+							setIsFocused(true);
+							if (isSupporter) ownStickers.load();
+						}}
 						onBlur={() => setIsFocused(false)}
 						disabled={sendingDisabled}
 						label={t("common:chat.message")}
@@ -437,8 +448,15 @@ type Suggestion = ComposerSuggestion &
 	(
 		| { kind: "mention"; user: CommonUser }
 		| { kind: "shortcode"; entry: Shortcodes.Entry }
-		| { kind: "sticker"; sticker: Stickers.ChatSticker }
+		| { kind: "sticker"; sticker: PickedSticker }
 	);
+
+/** A sticker picked for the message: built in (slug id) or one of the sender's custom stickers (number id). */
+interface PickedSticker {
+	id: string | number;
+	name: string;
+	src: string;
+}
 
 function composerQuery(text: string, caret: number) {
 	const mentionQuery = Mentions.activeQuery(text, caret);
@@ -458,6 +476,7 @@ function suggestionsFor(
 	query: NonNullable<ReturnType<typeof composerQuery>>,
 	mentionCandidates: CommonUser[],
 	shortcodeEntries: () => Shortcodes.Entry[],
+	ownStickers: CustomChatSticker[],
 ): Suggestion[] {
 	if (query.kind === "shortcode") {
 		return Shortcodes.suggestions(shortcodeEntries(), query.query).map(
@@ -488,13 +507,26 @@ function suggestionsFor(
 	}
 
 	if (query.kind === "sticker") {
-		return Stickers.suggestions(query.query).map((sticker) => ({
-			kind: "sticker",
-			key: `sticker-${sticker.id}`,
-			label: sticker.name,
-			image: <StickerImage sticker={sticker} size={STICKER_SUGGESTION_SIZE} />,
-			sticker,
-		}));
+		return Stickers.suggestions(query.query, ownStickers).map((suggestion) => {
+			const sticker: PickedSticker = {
+				id: suggestion.sticker.id,
+				name: suggestion.sticker.name,
+				src:
+					suggestion.type === "custom"
+						? customChatStickerUrl(suggestion.sticker.fileName)
+						: chatStickerUrl(suggestion.sticker.id),
+			};
+
+			return {
+				kind: "sticker",
+				key: `sticker-${sticker.id}`,
+				label: sticker.name,
+				image: (
+					<StickerImage src={sticker.src} size={STICKER_SUGGESTION_SIZE} />
+				),
+				sticker,
+			};
+		});
 	}
 
 	return Mentions.suggestions(mentionCandidates, query.query).map((user) => ({

@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { CHAT_STICKERS_API_URL } from "~/features/chat/chat-urls";
 import { CHAT_ROOMS_DATA_ROUTE, chatRoomMessagesRoute } from "~/utils/urls";
 import { expect } from "./playwright";
 
@@ -54,4 +55,28 @@ export async function holdEventStream(page: Page) {
 			held.resolve();
 		},
 	};
+}
+
+/** Ids of the custom stickers whoever the page is logged in as can send. */
+export async function fetchOwnCustomStickerIds(page: Page) {
+	const response = await page.request.get(CHAT_STICKERS_API_URL);
+	expect(response.ok()).toBe(true);
+
+	const { stickers } = (await response.json()) as {
+		stickers: Array<{ id: number }>;
+	};
+
+	return stickers.map((sticker) => sticker.id);
+}
+
+/** Status of posting a message straight to the API, for contents the chat box would never send. */
+export async function postChatMessageStatus(
+	page: Page,
+	{ roomId, contents }: { roomId: number; contents: string },
+) {
+	const response = await page.request.post(chatRoomMessagesRoute(roomId), {
+		data: { publicId: "rawpost001", contents },
+	});
+
+	return response.status();
 }

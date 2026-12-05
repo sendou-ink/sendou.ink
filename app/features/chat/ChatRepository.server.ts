@@ -12,6 +12,7 @@ import {
 	userChatNameHue,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
+import * as ChatStickerRepository from "./ChatStickerRepository.server";
 import type { ChatRoomType, SystemMessageType } from "./chat-types";
 
 const MESSAGES_DEFAULT_LIMIT = 500;
@@ -251,7 +252,7 @@ export async function findAllOpenRoomIdsByUserId(
 	);
 }
 
-/** Returns the latest `limit` messages of a room, oldest first, authors resolved live. */
+/** Returns the latest `limit` messages of a room, oldest first, authors and custom stickers resolved live. */
 export async function findAllMessagesByRoomId(
 	roomId: number,
 	{ limit = MESSAGES_DEFAULT_LIMIT }: { limit?: number } = {},
@@ -264,16 +265,20 @@ export async function findAllMessagesByRoomId(
 		.limit(limit)
 		.execute();
 
-	return rows.reverse();
+	return ChatStickerRepository.withCustomStickers(rows.reverse());
 }
 
-/** Returns a message with its author resolved live. */
-export function findMessageById(messageId: number) {
-	return db
+/** Returns a message with its author and custom sticker resolved live. */
+export async function findMessageById(messageId: number) {
+	const row = await db
 		.selectFrom("ChatMessage")
 		.select(messageWithAuthorSelect)
 		.where("ChatMessage.id", "=", messageId)
 		.executeTakeFirst();
+	if (!row) return undefined;
+
+	const [message] = await ChatStickerRepository.withCustomStickers([row]);
+	return message;
 }
 
 /** Users as rooms list their participants, for mentioning them. */

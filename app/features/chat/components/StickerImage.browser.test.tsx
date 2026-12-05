@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { chatStickerUrl } from "~/utils/urls";
 import * as Stickers from "../core/Stickers";
 import { StickerImage } from "./StickerImage";
 
@@ -39,7 +40,7 @@ describe("StickerImage", () => {
 
 		const screen = await render(
 			<StickerImage
-				sticker={Stickers.CHAT_STICKERS[0]}
+				src={chatStickerUrl(Stickers.CHAT_STICKERS[0].id)}
 				size={96}
 				data-testid="sticker"
 			/>,

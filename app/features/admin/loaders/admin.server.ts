@@ -1,9 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 import {
 	getRealUserId,
+	getUser,
 	isImpersonating,
 	requireUser,
 } from "~/features/auth/core/user.server";
+import * as ChatStickerRepository from "~/features/chat/ChatStickerRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
 import { forbidden } from "~/utils/remix.server";
@@ -23,12 +25,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 		}
 	}
 
-	const { friendCode } = adminSearchParams.parse(request);
+	const { friendCode, chatSticker } = adminSearchParams.parse(request);
 
 	return {
 		isImpersonating: await isImpersonating(request),
 		friendCodeSearchUsers: friendCode
 			? await UserRepository.findByFriendCode(normalizeFriendCode(friendCode))
 			: [],
+		chatSticker:
+			chatSticker !== null && getUser()?.roles.includes("STAFF")
+				? ((await ChatStickerRepository.findByIdWithOwner(chatSticker)) ?? null)
+				: null,
 	};
 };

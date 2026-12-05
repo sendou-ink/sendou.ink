@@ -5,9 +5,12 @@ import { sendouQMatchPage } from "~/utils/urls";
 import {
 	chatHistoryStatus,
 	fetchChatRooms,
+	fetchOwnCustomStickerIds,
 	holdEventStream,
+	postChatMessageStatus,
 	slowMessageSends,
 } from "./helpers/chat";
+import { TEST_IMAGE_PATH } from "./helpers/fixtures";
 import {
 	expect,
 	expectIsHydrated,
@@ -27,6 +30,7 @@ import { MobileNav } from "./pages/layout/mobile-nav";
 import { SideNav } from "./pages/layout/side-nav";
 import { SendouQLookingPage } from "./pages/sendouq/sendouq-looking-page";
 import { SendouQMatchPage } from "./pages/sendouq/sendouq-match-page";
+import { SettingsPage } from "./pages/settings/settings-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 
@@ -56,6 +60,43 @@ test.describe("Chat", () => {
 		await bravoChat.chat().send("gg wp");
 
 		await expect(alphaChat.chat().message("gg wp")).toBeVisible();
+	});
+
+	test("Custom sticker: a supporter sends their own, another user can't send it", async ({
+		page,
+		secondUser,
+		factories,
+	}) => {
+		const { match, alpha, bravo } = await createSendouQMatch(factories);
+		await factories.UserFactory.grant(alpha[0].id, { patronTier: 2 });
+		await factories.UserFactory.grant(bravo[0].id, { patronTier: 2 });
+
+		await impersonate(page, alpha[0].id);
+		const settings = new SettingsPage(page);
+		await settings.goto("chat");
+		await settings.uploadSticker({
+			filePath: TEST_IMAGE_PATH,
+			name: "Splatted",
+		});
+		await expect(settings.locators.customStickers).toHaveCount(1);
+
+		await new SendouQMatchPage(page).goto(match.id);
+		const other = await secondUser(bravo[0].id);
+		await new SendouQMatchPage(other.page).goto(match.id);
+
+		await new ChatSidebar(page).chat().sendSticker("Splatted");
+
+		await expect(
+			new ChatSidebar(other.page).chat().sticker("Splatted"),
+		).toBeVisible();
+
+		const [stickerId] = await fetchOwnCustomStickerIds(page);
+		expect(
+			await postChatMessageStatus(other.page, {
+				roomId: match.chatRoomId!,
+				contents: `<sticker-${stickerId}>`,
+			}),
+		).toBe(400);
 	});
 
 	test("Sends still in flight when the next one is fired all land", async ({
