@@ -39,8 +39,8 @@ const users = UserFactory.pool();
 
 const connections: AbortController[] = [];
 
-// right after the hub module started, which catches up on an automatic Take due as the server restarted
-const serverStartedAt = Date.now();
+// taken before the imports, so slow imports (CI) can't push the hub's start, whose catch-up window this is, past it
+const serverStartedAt = vi.hoisted(() => Date.now());
 const LONG_AFTER_SERVER_START_MS = 60 * 60_000;
 
 beforeEach(() => {
