@@ -1,11 +1,11 @@
 import clsx from "clsx";
+import { ArrowDown, Check } from "lucide-react";
 import * as React from "react";
 import { browser } from "react-dom";
 import { useTranslation } from "react-i18next";
 import * as R from "remeda";
 import { useLatestRef } from "~/hooks/useLatestRef";
 import { useVirtualizer } from "~/modules/virtualizer/react";
-import { SendouButton } from "../../../components/elements/Button";
 import { useChatAutoScroll } from "../chat-hooks";
 import type { ClientChatMessage } from "../chat-types";
 import * as LogLayout from "../core/LogLayout";
@@ -20,11 +20,16 @@ export function MessageLog({
 	labelByUserId,
 	firstUnreadMessageId = null,
 	onRetry,
+	onMarkRead,
 	jumpToMessageRef,
 	className,
 }: Pick<
 	ChatProps,
-	"messages" | "labelByUserId" | "firstUnreadMessageId" | "onRetry"
+	| "messages"
+	| "labelByUserId"
+	| "firstUnreadMessageId"
+	| "onRetry"
+	| "onMarkRead"
 > & {
 	jumpToMessageRef: React.Ref<(messageId: number) => void>;
 	className?: string;
@@ -41,14 +46,18 @@ export function MessageLog({
 	const [flashingMessageId, setFlashingMessageId] = React.useState<
 		number | null
 	>(null);
-	const { unseenMessagesInTheRoom, scrollToBottom, scrollToOffset } =
-		useChatAutoScroll(messages, messagesContainerRef, {
-			firstUnreadMessageId:
-				firstUnreadIndex === -1 ? null : firstUnreadMessageId,
+	const {
+		firstUnseenMessageId,
+		dismissUnseenMessages,
+		scrollToBottom,
+		scrollToOffset,
+		holdRowInView,
+	} = useChatAutoScroll(messages, messagesContainerRef, {
+		firstUnreadMessageId: firstUnreadIndex === -1 ? null : firstUnreadMessageId,
 
-			firstUnreadOffset: () =>
-				firstUnreadIndex === -1 ? null : virtualizer.startOf(firstUnreadIndex),
-		});
+		firstUnreadOffset: () =>
+			firstUnreadIndex === -1 ? null : virtualizer.startOf(firstUnreadIndex),
+	});
 
 	const systemMessageText = (msg: ClientChatMessage) => {
 		const name = msg.author?.username ?? "";
@@ -153,6 +162,55 @@ export function MessageLog({
 
 	React.useImperativeHandle(jumpToMessageRef, () => jumpToMessage);
 
+	const startOfMessage = (publicId: string) => () => {
+		const index = messagesRef.current.findIndex(
+			(msg) => msg.publicId === publicId,
+		);
+		return index === -1 ? null : virtualizer.startOf(index);
+	};
+
+	// the first unread message when it is still below the view, else the first one that arrived while scrolled up
+	const jumpToNewMessages = () => {
+		dismissUnseenMessages();
+
+		const container = messagesContainerRef.current;
+		const firstUnseenIndex = messages.findIndex(
+			(msg) => msg.id === firstUnseenMessageId,
+		);
+		const targetIndex = [firstUnreadIndex, firstUnseenIndex].find(
+			(index) =>
+				index !== -1 &&
+				container !== null &&
+				virtualizer.startOf(index) >=
+					container.scrollTop + container.clientHeight,
+		);
+		if (targetIndex === undefined) {
+			scrollToBottom();
+			return;
+		}
+
+		scrollToOffset(startOfMessage(messages[targetIndex].publicId));
+	};
+
+	const markAllRead = () => {
+		dismissUnseenMessages();
+
+		// the divider going away would otherwise pull the messages below it up when it is above the view
+		const container = messagesContainerRef.current;
+		const topRowIndex = virtualizer.items.find(
+			({ start }) => container !== null && start >= container.scrollTop,
+		)?.index;
+		if (
+			firstUnreadIndex !== -1 &&
+			topRowIndex !== undefined &&
+			topRowIndex > firstUnreadIndex
+		) {
+			holdRowInView(startOfMessage(messages[topRowIndex].publicId));
+		}
+
+		onMarkRead?.();
+	};
+
 	return (
 		<>
 			<div
@@ -221,13 +279,29 @@ export function MessageLog({
 					})}
 				</div>
 			</div>
-			{unseenMessagesInTheRoom ? (
-				<SendouButton
-					className={styles.unseenMessages}
-					onClick={scrollToBottom}
+			{firstUnseenMessageId !== null ? (
+				<div
+					className={styles.newMessagesBar}
+					data-testid="chat-new-messages-bar"
 				>
-					{t("common:chat.newMessages")}
-				</SendouButton>
+					<button
+						type="button"
+						className={styles.newMessagesJump}
+						onClick={jumpToNewMessages}
+					>
+						{t("common:chat.newMessages")}
+						<ArrowDown size={14} aria-hidden />
+					</button>
+					<button
+						type="button"
+						className={styles.newMessagesMarkRead}
+						onClick={markAllRead}
+						aria-label={t("common:chat.markAsRead")}
+						title={t("common:chat.markAsRead")}
+					>
+						<Check size={16} aria-hidden />
+					</button>
+				</div>
 			) : null}
 		</>
 	);
