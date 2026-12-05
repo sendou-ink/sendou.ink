@@ -5,6 +5,8 @@ import { QRCodeSVG } from "qrcode.react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { NoteAvatar } from "~/components/NoteAvatar";
+import { PagePill } from "~/components/PagePill";
+import { Config } from "~/config";
 import {
 	UserCard,
 	useLoadedUserCardData,
@@ -265,7 +267,7 @@ function MessageContents({ text }: { text: string }) {
 		part.type === "mention" ? (
 			<Mention key={i} userId={part.userId} />
 		) : (
-			<TextWithRoomLinks key={i} text={part.text} />
+			<TextWithLinks key={i} text={part.text} />
 		),
 	);
 }
@@ -289,32 +291,37 @@ function Mention({ userId }: { userId: number }) {
 	);
 }
 
-function TextWithRoomLinks({ text }: { text: string }) {
-	const matches = MessageLinks.findRoomLinks(text);
+function TextWithLinks({ text }: { text: string }) {
+	const links = MessageLinks.find(text, Config.siteDomain);
 
-	if (matches.length === 0) return <>{text}</>;
+	if (links.length === 0) return <>{text}</>;
 
 	const parts: React.ReactNode[] = [];
 	let lastIndex = 0;
 
-	for (const [i, match] of matches.entries()) {
-		if (match.index > lastIndex) {
-			parts.push(text.slice(lastIndex, match.index));
+	for (const [i, link] of links.entries()) {
+		if (link.index > lastIndex) {
+			parts.push(text.slice(lastIndex, link.index));
 		}
+		const linkEnd = link.index + link.url.length;
+		const nextLinkIndex = links[i + 1]?.index ?? text.length;
+		// punctuation right after a pill would otherwise wrap to a line of its own
+		const gluedLength =
+			link.type === "site"
+				? text.slice(linkEnd, nextLinkIndex).search(/\s|$/)
+				: 0;
+		lastIndex = linkEnd + gluedLength;
+
 		parts.push(
-			<span key={i} className={styles.roomLinkBlock}>
-				<QRCodeSVG value={match.url} size={120} className={styles.roomQrCode} />
-				<a
-					href={match.url}
-					target="_blank"
-					rel="noopener noreferrer"
-					className={styles.roomLink}
-				>
-					{match.url}
-				</a>
-			</span>,
+			gluedLength > 0 ? (
+				<span key={i} className="whitespace-nowrap">
+					<MessageLink link={link} />
+					{text.slice(linkEnd, lastIndex)}
+				</span>
+			) : (
+				<MessageLink key={i} link={link} />
+			),
 		);
-		lastIndex = match.index + match.url.length;
 	}
 
 	if (lastIndex < text.length) {
@@ -322,6 +329,61 @@ function TextWithRoomLinks({ text }: { text: string }) {
 	}
 
 	return <>{parts}</>;
+}
+
+function MessageLink({ link }: { link: MessageLinks.MessageLink }) {
+	switch (link.type) {
+		case "splatnetRoom":
+			return (
+				<span className={styles.roomLinkBlock}>
+					<QRCodeSVG
+						value={link.url}
+						size={120}
+						className={styles.roomQrCode}
+					/>
+					<ExternalLink url={link.url} />
+				</span>
+			);
+		case "site":
+			return <SiteLinkPill url={link.url} path={link.path} />;
+		case "external":
+			return <ExternalLink url={link.url} />;
+	}
+}
+
+function ExternalLink({ url }: { url: string }) {
+	return (
+		<a
+			href={url}
+			target="_blank"
+			rel="noopener noreferrer nofollow ugc"
+			className={styles.link}
+		>
+			{url}
+		</a>
+	);
+}
+
+function SiteLinkPill({ url, path }: { url: string; path: string }) {
+	const { t } = useTranslation(["common"]);
+	const page = MessageLinks.sitePage(path);
+
+	return (
+		<PagePill to={path} navItem={page.navItem} title={url}>
+			{page.labelKey ? (
+				<span className={styles.sitePillLabel}>{t(page.labelKey as any)}</span>
+			) : null}
+			{page.rest || !page.labelKey ? (
+				<span
+					className={clsx(styles.sitePillPath, {
+						[styles.sitePillPathAfterLabel]: page.labelKey,
+					})}
+				>
+					{page.rest || new URL(url).host}
+				</span>
+			) : null}
+		</PagePill>
+	);
 }
 
 function MessageTimestamp({ createdAt }: { createdAt: number }) {

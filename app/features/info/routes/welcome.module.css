@@ -38,21 +38,3 @@
 .paragraph {
 	line-height: 1.75;
 }
-
-.pagePill {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--s-1);
-	background-color: var(--color-bg-higher);
-	color: var(--color-text);
-	border-radius: var(--radius-full);
-	padding: var(--s-0-5) var(--s-2);
-	font-size: var(--font-xs);
-	font-weight: var(--weight-semi);
-	vertical-align: middle;
-	transition: background-color 0.15s ease-out;
-
-	&:hover {
-		background-color: var(--color-bg-high);
-	}
-}

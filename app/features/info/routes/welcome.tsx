@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
-import { Link } from "react-router";
 import { Main } from "~/components/Main";
+import { PagePill } from "~/components/PagePill";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -12,7 +12,6 @@ import {
 	LFG_PAGE,
 	LUTI_PAGE,
 	MATCH_PROFILE_PAGE,
-	navIconUrl,
 	OBJECT_DAMAGE_CALCULATOR_URL,
 	SENDOUQ_PAGE,
 	scrimsPage,
@@ -155,29 +154,21 @@ function ParagraphWithPagePills({ text }: { text: string }) {
 			{parts.map((part, i) => {
 				if (i % 2 === 0) return part;
 
-				return <PagePill key={part} slug={part} />;
+				return <WelcomePagePill key={part} slug={part} />;
 			})}
 		</p>
 	);
 }
 
-function PagePill({ slug }: { slug: string }) {
+function WelcomePagePill({ slug }: { slug: string }) {
 	const { t } = useTranslation(["welcome", "common"]);
 	const pill = PAGE_PILLS[slug];
 
 	if (!pill) return <>{slug}</>;
 
 	return (
-		<Link to={pill.to} className={styles.pagePill}>
-			{pill.navItem ? (
-				<img
-					src={`${navIconUrl(pill.navItem)}.avif`}
-					width={16}
-					height={16}
-					alt=""
-				/>
-			) : null}
+		<PagePill to={pill.to} navItem={pill.navItem}>
 			{t(pill.labelKey as any)}
-		</Link>
+		</PagePill>
 	);
 }
