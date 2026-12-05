@@ -14,7 +14,9 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	});
 
 	const { ctx } = await tournamentDataCached(tournamentId);
-	const publicEntries = ctx.streamQueue
+	// nothing is cast anymore, though the on-stream entries stay for the channels' broadcasts
+	const queue = ctx.isFinalized ? [] : ctx.streamQueue;
+	const publicEntries = queue
 		.filter(StreamQueue.isPublic)
 		.flatMap((entry) =>
 			entry.matchId === null ? [] : [{ ...entry, matchId: entry.matchId }],

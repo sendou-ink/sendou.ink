@@ -294,20 +294,43 @@ describe("Stream queue actions moving the on-stream match", () => {
 			finalId,
 			params,
 		} = await createTournament();
-		await add(params, finalId);
 		await add(params, firstId);
 		await add(params, secondId);
+		await add(params, finalId);
 
-		await nextMatch(params, finalId);
 		await nextMatch(params, firstId);
+		await nextMatch(params, secondId);
 
 		const tournament = await tournamentFromDB(tournamentId);
 		expect(tournament.ctx.streamQueue).toMatchObject([
-			{ matchId: firstId, isOnStream: true, isHeld: false },
-			{ matchId: secondId, isOnStream: false },
+			{ matchId: secondId, isOnStream: true, isHeld: false },
+			{ matchId: finalId, isOnStream: false },
 		]);
-		expect(tournament.castChannelOfMatch(firstId)).toMatchObject(channel);
-		expect(await castHistoryMatchIds(tournamentId)).toEqual([finalId, firstId]);
+		expect(tournament.castChannelOfMatch(secondId)).toMatchObject(channel);
+		expect(await castHistoryMatchIds(tournamentId)).toEqual([
+			firstId,
+			secondId,
+		]);
+	});
+
+	test("Next match errors while the next match waits for its teams, which stays queued and held", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+			finalId,
+			params,
+		} = await createTournament();
+		await add(params, finalId);
+		await add(params, firstId);
+
+		const response = await nextMatch(params, finalId);
+
+		assertResponseErrored(response, "still waiting for its teams");
+		expect(await queueOf(tournamentId)).toMatchObject([
+			{ matchId: finalId, isOnStream: false, isHeld: true },
+			{ matchId: firstId, isOnStream: false },
+		]);
+		expect(await castHistoryMatchIds(tournamentId)).toEqual([]);
 	});
 
 	test("Next match pressed again for the match gone on stream changes nothing", async () => {

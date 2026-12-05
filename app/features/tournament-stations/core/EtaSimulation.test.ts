@@ -616,6 +616,13 @@ describe("EtaSimulation.simulate online", () => {
 		if (!eta) throw new Error("No estimate");
 		return (eta.earliest + eta.latest) / 2 - NOW;
 	};
+	/** The range of an estimate that many milliseconds out, its start cut at now as a close one's is. */
+	const rangeAround = (estimate: number) => {
+		const halfWidth = minutesToMilliseconds(
+			ONLINE.rangeSpread * Math.sqrt(estimate / 60_000),
+		);
+		return range(Math.max(0, estimate - halfWidth), estimate + halfWidth);
+	};
 
 	test("starts a match once the sets it waits on are expected to end, a little later", () => {
 		const data = singleElimination(4);
@@ -680,9 +687,12 @@ describe("EtaSimulation.simulate online", () => {
 
 		const { matchStarts } = simulateOnline({ data });
 
-		expect(middleOf(matchStarts.get(finalId(data)))).toBeCloseTo(
+		const expected = rangeAround(
 			minutesToMilliseconds(ONLINE.overdueGameMinutes) + FOLLOW_UP,
 		);
+		const estimate = matchStarts.get(finalId(data));
+		expect(estimate?.earliest).toBeCloseTo(expected.earliest);
+		expect(estimate?.latest).toBeCloseTo(expected.latest);
 	});
 
 	test("puts a queued match on stream once the one before it has ended and the turnaround is over", () => {

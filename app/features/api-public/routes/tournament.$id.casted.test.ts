@@ -92,6 +92,28 @@ describe("GET /api/tournament/:id/casted", () => {
 		});
 	});
 
+	test("lists nothing once the tournament is finalized, its last match staying on stream", async () => {
+		const { tournamentId, finalId } = await createStartedTournament({
+			authorId: users.id(1),
+			teamRosters: teamRosters(),
+		});
+		await TournamentFactory.playMatches(tournamentId);
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: finalId,
+			twitchAccount: CAST_ACCOUNT,
+		});
+
+		await TournamentFactory.playMatches(tournamentId);
+
+		await TournamentFactory.finalize(tournamentId);
+
+		expect(await fetchCasted(tournamentId)).toEqual({
+			current: [],
+			future: [],
+		});
+	});
+
 	test("leaves out a match queued before its bracket started", async () => {
 		const tournament = await createUnstartedTournament({
 			authorId: users.id(1),

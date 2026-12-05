@@ -786,7 +786,8 @@ async function playOutMatch(
 	}
 }
 
-async function finalize(tournamentId: number) {
+/** Finalizes a fully played tournament like the organizer's button does, the winners getting its badge prizes and trophy. */
+export async function finalize(tournamentId: number) {
 	const tournament = await tournamentFromDB(tournamentId);
 
 	const event = await CalendarRepository.findById(tournament.ctx.eventId, {

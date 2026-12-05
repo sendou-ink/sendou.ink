@@ -90,7 +90,7 @@ async function main() {
 				stepMinutes: args.step,
 			});
 			for (const [setIdx, setSamples] of samples.entries()) {
-				samplesBySet[setIdx].push(...setSamples);
+				for (const sample of setSamples) samplesBySet[setIdx].push(sample);
 			}
 		} catch (error) {
 			if (typeof args.id === "number") throw error;

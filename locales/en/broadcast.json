@@ -73,7 +73,7 @@
 	"dashboard.needsMatch": "Needs a match on stream on this channel",
 	"dashboard.matchScenesOff": "Rosters, maps and results need a match on stream on this channel.",
 	"dashboard.noFeaturedMatch": "Nothing on stream",
-	"dashboard.upNext": "Up next",
+	"dashboard.upNext": "Next in queue",
 	"dashboard.nothingQueued": "Nothing is queued. Open the stream queue to add a match.",
 	"dashboard.setFinished": "Set finished",
 	"dashboard.rosterNotPicked": "{{team}} has not picked who plays yet, so the scenes show its first {{memberCount}} members. Check its roster before showing it.",

@@ -1,4 +1,4 @@
-import type { Transaction } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
@@ -454,6 +454,21 @@ export async function deleteInTransaction(
 	await trx
 		.deleteFrom("TournamentStreamQueueEntry")
 		.where("TournamentStreamQueueEntry.id", "in", entryIds)
+		.execute();
+}
+
+/**
+ * Empties the queues of the tournament, for when it is finalized and nothing is left to put on stream. The on-stream
+ * entries stay: the channels' broadcasts keep featuring their last match.
+ */
+export async function deleteQueuedByTournamentId(
+	tournamentId: number,
+	trx: Kysely<DB> | Transaction<DB>,
+) {
+	await trx
+		.deleteFrom("TournamentStreamQueueEntry")
+		.where("TournamentStreamQueueEntry.tournamentId", "=", tournamentId)
+		.where("TournamentStreamQueueEntry.isOnStream", "=", 0)
 		.execute();
 }
 
