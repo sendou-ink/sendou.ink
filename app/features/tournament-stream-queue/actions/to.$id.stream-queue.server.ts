@@ -230,6 +230,10 @@ export const action = defineAction(
 					"The match can't be put on stream",
 				);
 				errorToastIfFalsy(
+					entry.status !== "WAITING_FOR_TEAMS",
+					"The match is still waiting for its teams: it can go on stream once they can play it",
+				);
+				errorToastIfFalsy(
 					!(await hasStreamStation(entry)),
 					"The stream station's matches go on stream by themselves",
 				);

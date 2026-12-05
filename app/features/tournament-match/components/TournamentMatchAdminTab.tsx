@@ -186,6 +186,7 @@ function AdminCastSection({
 						<div className={styles.lockRow}>
 							{!entry.isOnStream &&
 							entry.status !== "FLAGGED" &&
+							entry.status !== "WAITING_FOR_TEAMS" &&
 							!streamStation ? (
 								<ActionButton
 									schema={streamQueueActionSchema}
