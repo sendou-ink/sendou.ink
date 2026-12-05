@@ -49,6 +49,13 @@ export class CalendarNewEventPage {
 			knockedOutModeChip: page.getByText("Knocked out early", { exact: true }),
 			deleteBracketButton: page.getByTestId("builder-delete-bracket-button"),
 			lastStepButton: page.getByTestId("form-step-button-prizes"),
+			submitButton: page.getByTestId("submit-button"),
+			copiedNotice: page.getByText(/^Copied from/),
+			descriptionInput: page.getByLabel(/^Description *\*?$/),
+			discordInviteCodeInput: page.getByLabel(
+				/^Discord server invite URL *\*?$/,
+			),
+			requireInGameNamesSwitch: page.getByLabel(/^Require in-game names *\*?$/),
 			discardChangesButton: page.getByTestId("discard-changes-button"),
 			groupCountSelect: page.getByLabel(/^Group count/),
 			clearMapPoolButton: page.getByRole("button", { name: "Clear" }),
@@ -140,12 +147,9 @@ export class CalendarNewEventPage {
 	/** Checks exactly the given modes for teams to pick maps in. */
 	async setTeamPickModes(modeNames: string[]) {
 		for (const modeName of ALL_MODE_NAMES) {
-			const checkbox = this.teamPickModeCheckbox(modeName);
-			const shouldBeChecked = modeNames.includes(modeName);
-
-			if ((await checkbox.isChecked()) !== shouldBeChecked) {
-				await checkbox.click();
-			}
+			await this.teamPickModeCheckbox(modeName).setChecked(
+				modeNames.includes(modeName),
+			);
 		}
 	}
 
@@ -291,8 +295,10 @@ export class CalendarNewEventPage {
 
 	/** Submits the form, from the last step when it is a tournament form of steps. */
 	async save() {
-		if (await this.locators.lastStepButton.isVisible()) {
-			await this.locators.lastStepButton.click();
+		const { lastStepButton, submitButton } = this.locators;
+		await lastStepButton.or(submitButton).first().waitFor();
+		if (await lastStepButton.isVisible()) {
+			await lastStepButton.click();
 		}
 
 		return submit(this.page);

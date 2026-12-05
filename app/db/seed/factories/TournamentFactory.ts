@@ -90,6 +90,8 @@ type PlayMatchesFilter = {
 	matchIds?: number[];
 	/** Stop after this many maps, leaving unfinished sets in progress. */
 	mapCount?: number;
+	/** Teams that win the match they are in whichever side they are on, instead of its first team. */
+	winnerTeamIds?: number[];
 };
 
 /** Bracket idx(s) in the progression, or `"all"` = every bracket then finalize. */
@@ -456,8 +458,9 @@ interface PlayedMatch {
 }
 
 /**
- * Plays every match with both teams known, the higher seed winning each map through `reportScore` like
- * the match page. One pass only: matches these advance teams into are left for the next call.
+ * Plays every match with both teams known, the higher seed winning each map (unless `winnerTeamIds` names
+ * the other team) through `reportScore` like the match page. One pass only: matches these advance teams
+ * into are left for the next call.
  */
 export async function playMatches(
 	tournamentId: number,
@@ -609,20 +612,24 @@ function playableMatches(
 					!filter.roundNumbers ||
 					filter.roundNumbers.includes(roundNumbers.get(match.roundId)!),
 			)
-			.flatMap((match) =>
-				match.opponent1?.id && match.opponent2?.id
-					? [
-							{
-								id: match.id,
-								bracketIdx,
-								roundNumber: roundNumbers.get(match.roundId)!,
-								groupNumber: groupNumbers.get(match.groupId)!,
-								winnerTeamId: match.opponent1.id,
-								loserTeamId: match.opponent2.id,
-							},
-						]
-					: [],
-			);
+			.flatMap((match) => {
+				const firstTeamId = match.opponent1?.id;
+				const secondTeamId = match.opponent2?.id;
+				if (!firstTeamId || !secondTeamId) return [];
+
+				const secondTeamWins = filter.winnerTeamIds?.includes(secondTeamId);
+
+				return [
+					{
+						id: match.id,
+						bracketIdx,
+						roundNumber: roundNumbers.get(match.roundId)!,
+						groupNumber: groupNumbers.get(match.groupId)!,
+						winnerTeamId: secondTeamWins ? secondTeamId : firstTeamId,
+						loserTeamId: secondTeamWins ? firstTeamId : secondTeamId,
+					},
+				];
+			});
 	});
 }
 

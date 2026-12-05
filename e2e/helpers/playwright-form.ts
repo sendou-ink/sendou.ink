@@ -6,7 +6,12 @@ import type * as v from "valibot";
 import { getFormFieldMetadata } from "~/form/fields";
 import type { FormField, FormObjectSchema } from "~/form/types";
 import type { AnySyncSchema } from "~/utils/schema";
-import { dateInputValue, datetimeLocalValue } from "./playwright";
+import {
+	dateInputValue,
+	datetimeLocalValue,
+	setSwitch,
+	submit,
+} from "./playwright";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -133,20 +138,12 @@ export function createFormHelpers<T extends v.ObjectEntries>(
 
 		async check(name) {
 			const label = getLabel(String(name));
-			const locator = byLabel(label);
-			const isChecked = await locator.isChecked();
-			if (!isChecked) {
-				await locator.click({ force: true });
-			}
+			await setSwitch(byLabel(label), true);
 		},
 
 		async uncheck(name) {
 			const label = getLabel(String(name));
-			const locator = byLabel(label);
-			const isChecked = await locator.isChecked();
-			if (isChecked) {
-				await locator.click({ force: true });
-			}
+			await setSwitch(byLabel(label), false);
 		},
 
 		async checkItems(name, itemValues) {
@@ -261,7 +258,7 @@ export function createFormHelpers<T extends v.ObjectEntries>(
 		},
 
 		async submit() {
-			await page.getByTestId(submitTestId).click();
+			await submit(page, submitTestId);
 		},
 	};
 }

@@ -25,6 +25,8 @@
 	--height: var(--selector-size-sm);
 	--radius-scale: 1;
 
+	/* keeps the visually hidden input inside the label, also in a scrolled container */
+	position: relative;
 	cursor: pointer;
 	display: grid;
 	grid-template-columns: auto 1fr;

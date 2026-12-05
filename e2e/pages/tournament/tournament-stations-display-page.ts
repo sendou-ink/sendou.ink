@@ -11,7 +11,6 @@ export class TournamentStationsDisplayPage {
 		this.page = page;
 		this.locators = {
 			waiting: page.getByTestId("display-waiting"),
-			waitingMatches: page.getByTestId("display-waiting-match"),
 			waitingMore: page.getByTestId("display-waiting-more"),
 			lastUpdated: page.getByTestId("display-last-updated"),
 			noStationsNotice: page.getByText("This tournament has no stations."),
@@ -35,5 +34,18 @@ export class TournamentStationsDisplayPage {
 
 	next(stationId: number) {
 		return this.page.getByTestId(`display-station-${stationId}-next`);
+	}
+
+	/** How many waiting matches are listed and how many more the last cell counts. Read once: poll it (`expect.poll`) to assert on it. */
+	waitingCounts() {
+		return this.locators.waiting.evaluate((section) => ({
+			shown: section.querySelectorAll('[data-testid="display-waiting-match"]')
+				.length,
+			hidden: Number(
+				section
+					.querySelector('[data-testid="display-waiting-more"]')
+					?.textContent?.match(/\d+/)?.[0] ?? 0,
+			),
+		}));
 	}
 }

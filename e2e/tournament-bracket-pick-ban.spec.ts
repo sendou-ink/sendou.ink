@@ -1,5 +1,6 @@
+import type { CustomPickBanFlow } from "~/db/tables-json";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { expect, impersonate, test } from "./helpers/playwright";
+import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
 	createTeams,
 	ROUND_ROBIN,
@@ -20,6 +21,8 @@ const PICK_BAN_VARIANTS = [
 	{ pickBan: "BAN_2", modeGroupsAfterWinning: null },
 ] as const;
 
+const BEST_OF_THREE_BAN_2_MAP_COUNT = 5;
+
 test.describe("Tournament bracket pick/ban", () => {
 	for (const { pickBan, modeGroupsAfterWinning } of PICK_BAN_VARIANTS) {
 		const isCounterpick = modeGroupsAfterWinning !== null;
@@ -32,8 +35,7 @@ test.describe("Tournament bracket pick/ban", () => {
 				mapPoolMaps: TO_MAP_POOL,
 			});
 			const teams = await createTeams(factories, tournament.id, teamSeeds(4));
-			// match 2 of the group has the third team as alpha and the second as bravo
-			const matchId = 2;
+			// the third team is alpha and the second bravo of the match they play each other in
 			const teamOneCaptainId = teams[2].ownerUserId;
 			const teamTwoCaptainId = teams[1].ownerUserId;
 
@@ -45,14 +47,20 @@ test.describe("Tournament bracket pick/ban", () => {
 			await mapListDialog.togglePickBan();
 			await mapListDialog.setPickBan(pickBan);
 			await mapListDialog.confirm();
+			const matchId = await brackets.matchIdBetween("Team 3", "Team 2");
 
 			const match = new TournamentMatchPage(page);
 
 			if (!isCounterpick) {
-				for (const captainId of [teamTwoCaptainId, teamOneCaptainId]) {
+				// a best of three's map list holds two extra maps, one for each team to ban
+				for (const [captainId, mapsLeft] of [
+					[teamTwoCaptainId, BEST_OF_THREE_BAN_2_MAP_COUNT],
+					[teamOneCaptainId, BEST_OF_THREE_BAN_2_MAP_COUNT - 1],
+				]) {
 					await impersonate(page, captainId);
 					await match.goto({ tournamentId: tournament.id, matchId });
 					await match.openTab("action");
+					await expect(match.locators.pickBanButtons).toHaveCount(mapsLeft);
 
 					await match.pickBan();
 				}
@@ -60,6 +68,7 @@ test.describe("Tournament bracket pick/ban", () => {
 				// once both teams banned the ban prompt is gone and the actual map
 				// banner takes over.
 				await expect(match.locators.stageBanner).toBeVisible();
+				await isNotVisible(match.locators.pickBanButtons);
 			}
 
 			await impersonate(page, teamOneCaptainId);
@@ -95,14 +104,14 @@ test.describe("Tournament bracket pick/ban", () => {
 				});
 				await expect(match.locators.counterpickText).toBeVisible();
 				await match.pickBan("last");
-				await expect(match.locators.selectWinnerText).toBeVisible();
-				await expect(match.score([1, 1])).toBeVisible();
 			}
+
+			await expect(match.locators.selectWinnerText).toBeVisible();
+			await expect(match.score([1, 1])).toBeVisible();
 		});
 	}
 
 	test("ban/pick CUSTOM flow", async ({ page, factories }) => {
-		test.slow();
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			startTimes: startedTournamentTimes(),
@@ -110,13 +119,10 @@ test.describe("Tournament bracket pick/ban", () => {
 			mapPoolMaps: TO_MAP_POOL,
 		});
 		const teams = await createTeams(factories, tournament.id, teamSeeds(4));
-		// match 2 of the group has the third team (lower seed) as alpha and the
-		// second team (higher seed) as bravo
-		const matchId = 2;
 		const higherSeedCaptainId = teams[1].ownerUserId;
 		const lowerSeedCaptainId = teams[2].ownerUserId;
 
-		const customFlow = {
+		const customFlow: CustomPickBanFlow = {
 			preSet: [
 				{ action: "BAN", side: "HIGHER_SEED" },
 				{ action: "BAN", side: "HIGHER_SEED" },
@@ -131,15 +137,20 @@ test.describe("Tournament bracket pick/ban", () => {
 			],
 		};
 
-		await impersonate(page);
-
-		const brackets = new TournamentBracketsPage(page);
-		await brackets.goto(tournament.id);
-
-		const mapListDialog = await brackets.openFinalizeDialog();
-		await mapListDialog.setPickBan("CUSTOM");
-		await expect(mapListDialog.locators.beforeSetText).toBeVisible();
-		await mapListDialog.confirmWithCustomFlow(customFlow);
+		// the flow builder of the map list dialog has its own component tests; the second match
+		// of the group has the third team (lower seed) as alpha and the second team (higher seed) as bravo
+		const [, { id: matchId }] = await factories.TournamentFactory.startBracket(
+			tournament.id,
+			{
+				maps: {
+					count: 3,
+					type: "BEST_OF",
+					list: [],
+					pickBan: "CUSTOM",
+					customFlow,
+				},
+			},
+		);
 
 		const match = new TournamentMatchPage(page);
 

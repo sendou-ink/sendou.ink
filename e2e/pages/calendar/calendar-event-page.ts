@@ -15,6 +15,8 @@ export class CalendarEventPage {
 			resultRows: page.getByRole("row"),
 			editButton: page.getByRole("link", { name: "Edit" }),
 			deleteButton: page.getByRole("button", { name: "Delete event" }),
+			/** Where a LAN is held: the venue's name and address. */
+			venueInfo: page.getByTestId("venue-info"),
 		};
 	}
 

@@ -51,7 +51,7 @@ pnpm run test:e2e:flaky-detect
 ```bash
 E2E_FORCE_BUILD=true pnpm run test:e2e
 ```
-Global setup reuses the previous build when nothing under `app/`, `public/`, `package.json`, the lockfile or `vite.config.ts` changed. Use this override if you suspect a stale build (e.g. after changing env-dependent build behavior).
+Global setup reuses the previous build when no build input changed (`BUILD_INPUTS` in `e2e/global-setup.ts`: `app/`, `public/`, `locales/`, `package.json`, the lockfile, `tsconfig.json` and the Vite config files). Use this override if you suspect a stale build (e.g. after changing env-dependent build behavior).
 
 ## Debugging failures
 
@@ -68,12 +68,13 @@ Common infrastructure errors and fixes:
 - **"SeaweedFS failed to start"** → Docker not running or compose issue. Check `docker info`
 - **"Test ended with database writes the server never saw"** → A factory call was not followed by a helper that talks to the server; add a `navigate`/`impersonate` after the writes
 
-### Step 3: Reduce to single debug worker
-If the error is unclear, re-run with debug output and a single worker to see server logs:
+### Step 3: Read the server's log
+Every worker's server writes its stdout/stderr to `test-results/server-logs/worker-<N>.log`, and a failed test attaches the part written while it ran as `server.log` in its `test-results/<test-folder>/` (listed under the failure as `attachment: server-log`). An action that threw has its stack there. CI uploads the whole `test-results/` folder of a failed run.
+
+To watch the server live instead, re-run with a single worker and its output echoed:
 ```bash
 E2E_DEBUG=true E2E_WORKERS=1 pnpm exec playwright test e2e/<failing-test>.spec.ts
 ```
-This shows stdout/stderr from the test server, which is hidden by default.
 
 ### Step 4: Examine trace artifacts
 Playwright is configured with `trace: { mode: "retain-on-failure", snapshots: false }` — failure traces carry screenshots, network and action logs but no DOM snapshots (recording those cost ~17% of total suite time). After a failure, check `test-results/<test-folder>/error-context.md` for the page's accessibility snapshot at failure time, or view the trace:
@@ -116,13 +117,23 @@ test.describe("Feature", () => {
 
 Key rules:
 - The database starts each test holding only the admin and N-ZAP; the `factories` worker fixture (see `e2e/helpers/factories.ts` for the registry) creates everything else
-- Locators live in page objects under `e2e/pages/` — specs contain no raw `getByTestId`/`getByRole` calls
+- Locators live in page objects under `e2e/pages/` — specs contain no raw `getByTestId`/`getByRole`/`getByText`/`locator` calls (enforced by the `no-raw-locators-in-specs` Biome plugin)
 - Use `navigate()` instead of `page.goto()` — it waits for hydration (page objects' `goto()` methods wrap it)
-- Use `submit()` instead of clicking submit buttons directly — it waits for the POST response
+- Use `submit()` instead of clicking submit buttons directly — it waits for the POST response. The form helper's `form.submit()` (`createFormHelpers`) does the same
+- A second logged in browser (live updates between two users) comes from the `secondUser` fixture: `const other = await secondUser(userId)` gives `other.page`, closed when the test ends. A context with no session and its own options (another locale, an OBS browser source) comes from the `openContext` fixture. Never `browser.newContext()` directly: the fixtures close the context when the test fails and check it like the test's own
+- Besides its own assertions a test fails on a React hydration error, an uncaught error in the page and a request the server answered with a 5xx, in any of its contexts
+- A lobby in a started or played state comes from `progressLobby` (`e2e/helpers/lobby.ts`), which has the server run the progression; clicking a lobby forward is for the tests that are about those clicks
+- No calendar dates in specs (`new Date(2027, …)` turns into the past): build times relative to now (`inHours`, `inDays`, `upcomingTournamentTimes`), and open the calendar on the event's own day (`calendarSlot` in `e2e/helpers/calendar-slot.ts` with `CalendarPage.goto(day)`), as `/calendar` shows only the current Mon–Sun week
+- An assertion that something is absent needs one before it proving the page or section had rendered, and a URL assertion needs one on what the target page shows: the URL changes a commit before the page does
+- Switches are set with `setSwitch(locator, checked)`, which fails if the switch does not take the state — never `click({ force: true })`
 - Use `impersonate(page, userId?)` to authenticate. Default is admin (ADMIN_ID); prefer N-ZAP (`NZAP_TEST_ID`) when the flow doesn't need admin rights
 - Avoid `page.waitForTimeout` — use assertions or `waitFor` patterns instead (the one exception is `waitForDropToSettle`, dnd-kit's post-drop window has nothing observable to wait on)
 - Import `test` from `./helpers/playwright` (not from `@playwright/test`) — it includes worker port fixtures and the database reset
 - Factory writes must be followed by a helper that talks to the server (`navigate`, `impersonate`, `submit`) or the test fails with "writes the server never saw"
+
+## CI
+
+`.github/workflows/e2e-tests.yml` runs the suite on 4 workers. There a failed test is retried once (`retries` in `playwright.config.ts`) and the run fails either way (`failOnFlakyTests`): the summary lists it under "flaky" when the retry passed and under "failed" when it did not, which tells a race from a break. Locally nothing is retried.
 
 ## Environment variables
 

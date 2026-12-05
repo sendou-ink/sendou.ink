@@ -131,6 +131,7 @@ export async function findAllByUserIdsCached({
 /** Drops every cached card. */
 export function clearUserCardCache() {
 	cardCache.clear();
+	placementsBySeason.clear();
 }
 
 function cacheQueriedCard({

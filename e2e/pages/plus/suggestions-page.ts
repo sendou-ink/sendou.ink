@@ -42,13 +42,9 @@ export class PlusSuggestionsPage {
 		return this.page.getByText(`Comments (${count})`);
 	}
 
+	/** The comments are folded behind their count after every page load. */
 	async openComments(count: number) {
-		const details = this.page
-			.locator("details")
-			.filter({ has: this.commentsSummary(count) });
-		if ((await details.getAttribute("open")) === null) {
-			await this.commentsSummary(count).click();
-		}
+		await this.commentsSummary(count).click();
 	}
 
 	comment(text: string) {

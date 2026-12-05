@@ -7,6 +7,7 @@ import {
 	expect,
 	expectIsHydrated,
 	navigate,
+	waitForDropToSettle,
 } from "../../helpers/playwright";
 
 type ItemType =
@@ -48,9 +49,13 @@ export class TierListMakerPage {
 
 	constructor(page: Page) {
 		this.page = page;
+		const tierRows = page.locator("[data-tier-id]");
 		this.locators = {
 			pool: page.getByTestId("item-pool"),
 			poolPane: page.getByRole("region", { name: "Items" }),
+			tierRows,
+			/** The items placed in any tier. */
+			placedItems: tierRows.locator("[data-item-id]"),
 			itemTypeSelect: page.getByRole("button", { name: "Item type" }),
 			emptyTiersDragMode: page.getByText("Drop items here"),
 			emptyTiersClickMode: page.getByText("Click items to add here"),
@@ -93,25 +98,21 @@ export class TierListMakerPage {
 
 	/** The label of the tier with the given name, showing its name and color. */
 	tierLabel(name: string) {
-		return this.page
-			.locator("[data-tier-id]")
-			.getByRole("button", { name, exact: true });
+		return this.locators.tierRows.getByRole("button", { name, exact: true });
 	}
 
-	/** Ids of the items placed in the tier, left to right. */
+	/** Ids of the items placed in the tier, left to right. A single read: poll it when asserting. */
 	async tierItemIds(tierId: string) {
 		return this.tierItems(tierId).evaluateAll((items) =>
 			items.map((item) => (item as HTMLElement).dataset.itemId),
 		);
 	}
 
-	/** Ids of the tier rows, top to bottom. */
+	/** Ids of the tier rows, top to bottom. A single read: poll it when asserting. */
 	async tierIds() {
-		return this.page
-			.locator("[data-tier-id]")
-			.evaluateAll((rows) =>
-				rows.map((row) => (row as HTMLElement).dataset.tierId),
-			);
+		return this.locators.tierRows.evaluateAll((rows) =>
+			rows.map((row) => (row as HTMLElement).dataset.tierId),
+		);
 	}
 
 	/** Picks the type of items the pool offers. */
@@ -168,12 +169,30 @@ export class TierListMakerPage {
 		});
 	}
 
-	/** Drags an item placed in a tier back to the pool. */
+	/**
+	 * Drags an item placed in a tier back to the pool. On its way the item passes over other tiers,
+	 * each taking it in, so it is only let go once the pool shows as the drop target.
+	 */
 	async dragItemToPool(itemId: string) {
-		await dragAndDrop(this.page, {
-			from: this.page.locator(`[data-tier-id] [data-item-id="${itemId}"]`),
-			to: this.locators.pool,
-		});
+		await this.locators.placedItems
+			.and(this.page.locator(`[data-item-id="${itemId}"]`))
+			.hover();
+		await this.page.mouse.down();
+
+		const poolBox = await this.locators.pool.boundingBox();
+		if (!poolBox) throw new Error("The pool has no bounding box");
+		await this.page.mouse.move(
+			poolBox.x + poolBox.width / 2,
+			poolBox.y + poolBox.height / 2,
+			{ steps: 10 },
+		);
+		await expect(this.locators.poolPane).toHaveAttribute(
+			"data-drag-over",
+			"true",
+		);
+		await this.page.mouse.up();
+
+		await waitForDropToSettle(this.page);
 	}
 
 	async dragTier({ from, to }: { from: number; to: number }) {

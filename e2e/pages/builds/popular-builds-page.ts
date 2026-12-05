@@ -1,20 +1,11 @@
 import type { Page } from "@playwright/test";
 import type { Ability } from "~/modules/in-game-lists/types";
-import { weaponBuildPopularPage } from "~/utils/urls";
-import { navigate } from "../../helpers/playwright";
 
 export class PopularBuildsPage {
 	private readonly page: Page;
 
 	constructor(page: Page) {
 		this.page = page;
-	}
-
-	async goto(weaponSlug: string) {
-		await navigate({
-			page: this.page,
-			url: weaponBuildPopularPage(weaponSlug),
-		});
 	}
 
 	placement(nth: number) {

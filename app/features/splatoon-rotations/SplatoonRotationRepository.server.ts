@@ -17,6 +17,11 @@ export async function replaceAll(
 	cachedRotations = await queryAll();
 }
 
+/** Forgets the cached rotations, for when the table was written to behind the repository's back. */
+export function clearCache() {
+	cachedRotations = null;
+}
+
 export async function findAll() {
 	if (cachedRotations) return cachedRotations;
 

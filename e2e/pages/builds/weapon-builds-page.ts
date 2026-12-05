@@ -4,6 +4,7 @@ import { weaponBuildPage } from "~/utils/urls";
 import { expect, navigate } from "../../helpers/playwright";
 import { BuildCard } from "./build-card";
 import { BuildFilters } from "./build-filters";
+import { PopularBuildsPage } from "./popular-builds-page";
 
 /** A weapon's builds page, `/builds/:slug`. */
 export class WeaponBuildsPage {
@@ -55,6 +56,12 @@ export class WeaponBuildsPage {
 	/** Switches to the weapon's ability stats tab. */
 	async openAbilityStats() {
 		await this.locators.abilityStatsTab.click();
+	}
+
+	/** Switches to the weapon's popular builds tab. */
+	async openPopularBuilds() {
+		await this.locators.popularBuildsTab.click();
+		return new PopularBuildsPage(this.page);
 	}
 
 	modeBadge(mode: ModeShort) {

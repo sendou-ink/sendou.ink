@@ -40,6 +40,16 @@ export class UserArtPage {
 		return this.locators.images.nth(nth);
 	}
 
+	/** Art made of the page's user by someone else links to the artist who made it. */
+	artistLink(username: string) {
+		return this.page.getByRole("main").getByRole("link", { name: username });
+	}
+
+	/** A link of the art opened big: a tag (`#cat`) or a user the art is of. */
+	bigArtLink(name: string) {
+		return this.locators.bigArt.getByRole("link", { name });
+	}
+
 	editLink(artId: Tables["Art"]["id"]) {
 		return this.page.locator(`a[href="${newArtPage(artId)}"]`);
 	}

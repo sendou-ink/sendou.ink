@@ -29,6 +29,11 @@ export class TranslateLanguagePage {
 		});
 	}
 
+	/** A draft as the site shows it while previewing, wherever the translated text is used first. */
+	previewedText(text: string) {
+		return this.page.getByText(text).first();
+	}
+
 	entry(id: string) {
 		const entry = this.page.getByTestId(`translation-entry-${id}`);
 

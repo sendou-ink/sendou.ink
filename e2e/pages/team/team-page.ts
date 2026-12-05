@@ -35,11 +35,27 @@ export class TeamPage {
 			otherRolesTab: page.getByRole("tab", { name: /Other/ }),
 			confirmDialog: page.getByRole("dialog"),
 			resultsBannerLink: page.getByRole("link", { name: /View \d+ results/ }),
+			/** One per member of the roster, holding their avatar and name. */
+			members: page.locator("[class*='memberAvatarNameContainer']"),
+			/** The popover the owner's crown opens. */
+			ownerExplanation: page.getByText("Owner of the team"),
 		};
 	}
 
 	async goto(customUrl: string) {
 		await navigate({ page: this.page, url: teamPage(customUrl) });
+	}
+
+	/** The team's name in the banner, laid out separately for narrow and wide viewports. */
+	name(teamName: string) {
+		return this.page
+			.getByRole("main")
+			.getByText(teamName, { exact: true })
+			.filter({ visible: true });
+	}
+
+	member(username: string) {
+		return this.locators.members.filter({ hasText: username });
 	}
 
 	memberRole(nth: number) {

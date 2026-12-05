@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { waitForNavigationRendered } from "../../helpers/playwright";
+import { navigate, waitForNavigationRendered } from "../../helpers/playwright";
 import { NotificationsPage } from "../notifications/notifications-page";
 
 /** The notification bell of the layout, and the popover it opens. */
@@ -32,6 +32,12 @@ export class NotificationPopover {
 				.getByTestId("notification-unseen-dot")
 				.filter({ visible: true }),
 		};
+	}
+
+	/** Opens the bell on the front page, where a user who was just logged in as starts from. */
+	async openOnFrontPage() {
+		await navigate({ page: this.page, url: "/" });
+		await this.open();
 	}
 
 	async open() {

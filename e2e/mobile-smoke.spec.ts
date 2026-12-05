@@ -1,13 +1,12 @@
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
+import { calendarSlot } from "./helpers/calendar-slot";
 import {
 	expect,
-	expectNoErrorPage,
 	impersonate,
 	MOBILE_VIEWPORT,
 	test,
 } from "./helpers/playwright";
-import { inHours } from "./helpers/sidebar";
 import { BuildsPage } from "./pages/builds/builds-page";
 import { CalendarPage } from "./pages/calendar/calendar-page";
 import { FrontPage } from "./pages/front-page/front-page";
@@ -23,10 +22,11 @@ test.describe("Mobile smoke", () => {
 		page,
 		factories,
 	}) => {
+		const tournamentSlot = calendarSlot(2);
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			name: "Mobile Cup",
-			startTimes: [inHours(2)],
+			startTimes: [tournamentSlot.startTime],
 		});
 		await factories.TournamentTeamFactory.create({
 			tournamentId: tournament.id,
@@ -44,7 +44,6 @@ test.describe("Mobile smoke", () => {
 		await mobileNav.openPanel("tourneys");
 		await mobileNav.eventItem("Mobile Cup").click();
 		await expect(page).toHaveURL(new RegExp(`/to/${tournament.id}`));
-		await expectNoErrorPage(page);
 		await expect(
 			new TournamentPage(page).nameHeading("Mobile Cup"),
 		).toBeVisible();
@@ -52,7 +51,6 @@ test.describe("Mobile smoke", () => {
 		await mobileNav.openPanel("menu");
 		await mobileNav.menuLink("Builds").click();
 		await expect(page).toHaveURL(/\/builds/);
-		await expectNoErrorPage(page);
 		const builds = new BuildsPage(page);
 		// on mobile the category is picked before its weapons are shown
 		await builds.categoryLink("Shooters").click();
@@ -61,15 +59,15 @@ test.describe("Mobile smoke", () => {
 		await mobileNav.openPanel("menu");
 		await mobileNav.menuLink("Calendar").click();
 		await expect(page).toHaveURL(/\/calendar/);
-		await expectNoErrorPage(page);
-		await expect(
-			new CalendarPage(page).tournamentCard("Mobile Cup"),
-		).toBeVisible();
+		const calendar = new CalendarPage(page);
+		await expect(calendar.locators.todayHeader).toBeVisible();
+		// the calendar opens at the current week, which the tournament is not in late on a Sunday
+		await calendar.goto(tournamentSlot.day);
+		await expect(calendar.tournamentCard("Mobile Cup")).toBeVisible();
 
 		await mobileNav.openPanel("you");
 		await mobileNav.locators.youPanelUsername.click();
 		await expect(page).toHaveURL(/\/u\//);
-		await expectNoErrorPage(page);
 
 		const userPage = new UserPage(page);
 		await expect(userPage.locators.editProfileButton).toBeVisible();
@@ -77,7 +75,6 @@ test.describe("Mobile smoke", () => {
 		await mobileNav.openPanel("you");
 		await mobileNav.locators.youPanelSettingsLink.click();
 		await expect(page).toHaveURL(/\/settings/);
-		await expectNoErrorPage(page);
 
 		const settings = new SettingsPage(page);
 		await settings.selectTab("Preferences");

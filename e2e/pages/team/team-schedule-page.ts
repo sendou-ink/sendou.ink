@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import { teamPage } from "~/utils/urls";
-import { modalClickConfirmButton, navigate } from "../../helpers/playwright";
+import {
+	expect,
+	modalClickConfirmButton,
+	navigate,
+} from "../../helpers/playwright";
 
 /** `/t/:customUrl/schedule`: when the team's members are free, as a heatmap or a grid, with the playable windows and team events. */
 export class TeamSchedulePage {
@@ -16,7 +20,6 @@ export class TeamSchedulePage {
 			heatmapUnreported: page.getByTestId("schedule-heatmap-unreported"),
 			summary: page.getByTestId("schedule-summary"),
 			hiddenMessage: page.getByTestId("schedule-hidden"),
-			windows: page.getByTestId("schedule-window"),
 			notes: page.getByTestId("schedule-note"),
 			teamEvents: page.getByTestId("schedule-team-event"),
 			addEventButton: page.getByTestId("add-team-event-button"),
@@ -40,6 +43,7 @@ export class TeamSchedulePage {
 	/** Switches from the heatmap to the grid of each member's days. */
 	async openGridView() {
 		await this.locators.gridViewTab.click();
+		await expect(this.locators.grid).toBeVisible();
 	}
 
 	async openNextWeek() {

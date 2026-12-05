@@ -6,6 +6,7 @@ import {
 } from "~/features/settings/settings-schemas";
 import { SETTINGS_PAGE } from "~/utils/urls";
 import {
+	expect,
 	expectIsHydrated,
 	navigate,
 	waitForPOSTResponse,
@@ -59,7 +60,7 @@ export class SettingsPage {
 	/** Submits the log out form; a native form POST followed by a redirect to the front page. */
 	async logOut() {
 		await this.locators.logOutButton.click();
-		await this.page.waitForURL("/");
+		await expect(this.page).toHaveURL("/");
 		await expectIsHydrated(this.page);
 	}
 
@@ -103,7 +104,7 @@ export class SettingsPage {
 	/** Selects the language of in-game names on the locale tab by its native name. */
 	async selectGameLanguage(name: "English" | "日本語") {
 		await this.locators.gameLanguageSelect.selectOption({ label: name });
-		await this.page.waitForURL(/gameLng=/);
+		await expect(this.page).toHaveURL(/gameLng=/);
 	}
 
 	/** Selects dark/light/auto on the theme tab; persisted via a POST to /theme. */
@@ -137,6 +138,7 @@ export class SettingsPage {
 		);
 	}
 
+	/** Whether custom theme colors are applied to the page, for polling. */
 	hasCustomTheme() {
 		return this.page
 			.locator("html")

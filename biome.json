@@ -340,6 +340,10 @@
 			"plugins": ["./biome-plugins/no-raw-db-writes-in-tests.grit"]
 		},
 		{
+			"includes": ["e2e/**/*.spec.ts"],
+			"plugins": ["./biome-plugins/no-raw-locators-in-specs.grit"]
+		},
+		{
 			"includes": ["app/db/seed/dev/**", "app/db/seed/index.ts"],
 			"plugins": ["./biome-plugins/no-raw-db-writes-in-dev-seed.grit"]
 		},

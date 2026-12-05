@@ -5,18 +5,20 @@ on:
     paths-ignore:
       - 'content/**'
       - 'public/**'
-      - 'locales/**'
   push:
     branches:
       - main
     paths-ignore:
       - 'content/**'
       - 'public/**'
-      - 'locales/**'
 
 jobs:
   e2e:
     runs-on: ubuntu-latest
+    # a new push to a pull request makes the run of the previous one pointless; on main every commit keeps its own run
+    concurrency:
+      group: e2e-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
 
@@ -50,11 +52,23 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps
+        run: pnpm exec playwright install --with-deps chromium
 
       - name: Run E2E tests
         if: github.event_name != 'push'
         run: pnpm run test:e2e
+
+      # a test that is new or was just rewritten has not met the load of a full run often enough to show a race
+      - name: Repeat the specs the pull request changed
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          changed=$(gh pr view ${{ github.event.pull_request.number }} --repo ${{ github.repository }} --json files --jq '.files[].path | select(test("^e2e/[^/]+\\.spec\\.ts$"))')
+          specs=$(for spec in $changed; do [ -f "$spec" ] && echo "$spec"; done)
+          if [ -n "$specs" ]; then
+            pnpm exec playwright test $specs --repeat-each=3
+          fi
 
       # on main the run also captures the living docs' screenshots, published by the job below
       - name: Run E2E tests and capture the living docs
@@ -73,13 +87,16 @@ jobs:
         if: always()
         run: docker compose down
 
+      # the HTML report of a pull request's run; the capture on main reports as JSON into test-results/
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
           path: playwright-report/
+          if-no-files-found: ignore
           retention-days: 30
 
+      # traces of the failed tests and the servers' logs (server-logs/, a failed test attaches its own part)
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

@@ -1,4 +1,4 @@
-import { addHours, addMinutes } from "date-fns";
+import { addHours } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Availability from "~/features/availability/core/Availability";
 import {
@@ -14,6 +14,14 @@ import {
 	setTimezoneCookie,
 	test,
 } from "./helpers/playwright";
+import {
+	checkInOpenTournamentTimes,
+	createTeams,
+	pickUpTeam,
+	ROSTER_SIZE,
+	teamSeeds,
+	upcomingTournamentTimes,
+} from "./helpers/tournament";
 import { NotificationPopover } from "./pages/layout/notification-popover";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentPage } from "./pages/tournament/tournament-page";
@@ -22,7 +30,6 @@ import { TournamentSeedsPage } from "./pages/tournament/tournament-seeds-page";
 import { TournamentTeamsPage } from "./pages/tournament/tournament-teams-page";
 
 const TEAM_NAME = "Chimera";
-const ROSTER_SIZE = 4;
 const SEEDED_TEAM_COUNT = 8;
 const HOUR_SECONDS = 60 * 60;
 
@@ -42,7 +49,7 @@ test.describe("Tournament", () => {
 
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+			startTimes: upcomingTournamentTimes(),
 			// teams pick their own counterpick maps
 			mapPickingStyle: "AUTO",
 		});
@@ -120,7 +127,7 @@ test.describe("Tournament", () => {
 
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+			startTimes: upcomingTournamentTimes(),
 		});
 
 		await impersonate(page, captain.id);
@@ -240,8 +247,7 @@ test.describe("Tournament", () => {
 
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
-			// check-in opens an hour before the tournament starts
-			startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+			startTimes: checkInOpenTournamentTimes(),
 			minMembersPerTeam: 2,
 		});
 		// the bracket preview needs an opponent to have anything to show
@@ -285,8 +291,7 @@ test.describe("Tournament", () => {
 	test("checks in and appears on the bracket", async ({ page, factories }) => {
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
-			// check-in opens an hour before the tournament starts
-			startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+			startTimes: checkInOpenTournamentTimes(),
 		});
 
 		const roster = await factories.UserFactory.createMany(ROSTER_SIZE);
@@ -345,37 +350,149 @@ test.describe("Tournament", () => {
 	test("adjusts seeds", async ({ page, factories }) => {
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+			startTimes: upcomingTournamentTimes(),
 		});
-
-		const captains = await factories.UserFactory.createMany(SEEDED_TEAM_COUNT);
-		const teams: Awaited<
-			ReturnType<typeof factories.TournamentTeamFactory.create>
-		>[] = [];
-		for (const [i, captain] of captains.entries()) {
-			teams.push(
-				await factories.TournamentTeamFactory.create({
-					tournamentId: tournament.id,
-					team: pickUpTeam(teamNameForSeed(i + 1)),
-					memberUserIds: [captain.id],
-				}),
-			);
-		}
+		const teams = await createTeams(
+			factories,
+			tournament.id,
+			teamSeeds(SEEDED_TEAM_COUNT).map(() => ({
+				rosterSize: 1,
+				isCheckedIn: false,
+			})),
+		);
 
 		await impersonate(page);
+
+		const teamsPage = new TournamentTeamsPage(page);
+		await teamsPage.goto(tournament.id);
+		await expect(teamsPage.locators.teamNames).toHaveText(
+			teamNames(1, 2, 3, 4, 5, 6, 7, 8),
+		);
 
 		const seeds = new TournamentSeedsPage(page);
 		await seeds.goto(tournament.id);
 
-		await seeds.dragTeamDown(teams[0].id);
+		await seeds.dragTeamTo(teams[0].id, teams[2].id);
 		await seeds.save();
+
+		await teamsPage.goto(tournament.id);
+
+		await expect(teamsPage.locators.teamNames).toHaveText(
+			teamNames(2, 3, 1, 4, 5, 6, 7, 8),
+		);
+	});
+
+	test("member leaves their team before the tournament starts", async ({
+		page,
+		factories,
+	}) => {
+		const captain = await factories.UserFactory.create({
+			defaultName: "Staying Stina",
+		});
+		const leaver = await factories.UserFactory.create({
+			defaultName: "Leaving Leo",
+		});
+		const tournament = await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: upcomingTournamentTimes(),
+		});
+		await createTeams(factories, tournament.id, [
+			{
+				name: TEAM_NAME,
+				members: [captain.id, leaver.id],
+				isCheckedIn: false,
+			},
+		]);
+
+		await impersonate(page, leaver.id);
+		const register = new TournamentRegisterPage(page);
+		await register.goto(tournament.id);
+
+		await expect(register.locators.memberOfTeamAlert).toBeVisible();
+
+		await register.leaveTeam();
+
+		// out of the team, so offered the registration of a team of their own
+		await expect(register.locators.saveTeamButton).toBeVisible();
+		await isNotVisible(register.locators.memberOfTeamAlert);
 
 		const teamsPage = new TournamentTeamsPage(page);
 		await teamsPage.goto(tournament.id);
 
-		await expect(teamsPage.locators.teamNames.first()).not.toHaveText(
-			teamNameForSeed(1),
-		);
+		await expect(teamsPage.memberNamed("Staying Stina")).toBeVisible();
+		await isNotVisible(teamsPage.memberNamed("Leaving Leo"));
+	});
+
+	test("captain removes a member from the roster", async ({
+		page,
+		factories,
+	}) => {
+		const captain = await factories.UserFactory.create();
+		const removed = await factories.UserFactory.create({
+			defaultName: "Removed Rene",
+		});
+		const tournament = await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: upcomingTournamentTimes(),
+		});
+		await createTeams(factories, tournament.id, [
+			{
+				name: TEAM_NAME,
+				members: [captain.id, removed.id],
+				isCheckedIn: false,
+			},
+		]);
+
+		await impersonate(page, captain.id);
+		const register = new TournamentRegisterPage(page);
+		await register.goto(tournament.id);
+
+		await expect(register.member(ROSTER_SIZE)).toBeVisible();
+
+		await register.removeMember(removed.id);
+
+		await expect(register.member(ROSTER_SIZE - 1)).toBeVisible();
+		await isNotVisible(register.member(ROSTER_SIZE));
+		await isNotVisible(register.removeMemberButton(removed.id));
+
+		const teamsPage = new TournamentTeamsPage(page);
+		await teamsPage.goto(tournament.id);
+
+		await expect(teamsPage.teamNamed(TEAM_NAME)).toBeVisible();
+		await isNotVisible(teamsPage.memberNamed("Removed Rene"));
+	});
+
+	test("captain unregisters the team from the tournament", async ({
+		page,
+		factories,
+	}) => {
+		const captain = await factories.UserFactory.create();
+		const tournament = await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: upcomingTournamentTimes(),
+		});
+		await createTeams(factories, tournament.id, [
+			{ name: TEAM_NAME, members: [captain.id], isCheckedIn: false },
+			{ name: "Staying registered", isCheckedIn: false },
+		]);
+
+		await impersonate(page, captain.id);
+		const register = new TournamentRegisterPage(page);
+		await register.goto(tournament.id);
+
+		await expect(register.member(ROSTER_SIZE)).toBeVisible();
+
+		await register.unregister();
+
+		// back at the first step with no team to show
+		await isNotVisible(register.member(1));
+		await expect(register.locators.saveTeamButton).toBeVisible();
+
+		const teamsPage = new TournamentTeamsPage(page);
+		await teamsPage.goto(tournament.id);
+
+		await expect(teamsPage.teamNamed("Staying registered")).toBeVisible();
+		await isNotVisible(teamsPage.teamNamed(TEAM_NAME));
 	});
 
 	test("hides a draft tournament from non-organizers, including its loaders", async ({
@@ -385,7 +502,7 @@ test.describe("Tournament", () => {
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			isDraft: true,
-			startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+			startTimes: upcomingTournamentTimes(),
 		});
 		const captain = await factories.UserFactory.create();
 		const team = await factories.TournamentTeamFactory.create({
@@ -397,9 +514,12 @@ test.describe("Tournament", () => {
 		// the draft's own pages never render, so flush the factory writes elsewhere
 		await navigate({ page, url: "/" });
 
-		for (const view of [...TOURNAMENT_TEAM_VIEWS, `teams/${team.id}`]) {
-			const url = `/to/${tournament.id}/${view}`;
+		const views = [...TOURNAMENT_TEAM_VIEWS, `teams/${team.id}`].map(
+			(view) => `/to/${tournament.id}/${view}`,
+		);
+		const scopedToTeamsLoader = `/to/${tournament.id}/teams.data?_routes=features/tournament/routes/to.$id.teams`;
 
+		for (const url of views) {
 			const pageResponse = await page.request.fetch(url);
 			expect(pageResponse.status(), `${url} page`).toBe(404);
 
@@ -407,18 +527,22 @@ test.describe("Tournament", () => {
 			const dataResponse = await page.request.fetch(`${url}.data`);
 			expect(await dataResponse.text(), `${url}.data`).not.toContain(TEAM_NAME);
 		}
+		expect(
+			await (await page.request.fetch(scopedToTeamsLoader)).text(),
+		).not.toContain(TEAM_NAME);
 
-		const scopedToTeamsLoader = await page.request.fetch(
-			`/to/${tournament.id}/teams.data?_routes=features/tournament/routes/to.$id.teams`,
-		);
-		expect(await scopedToTeamsLoader.text()).not.toContain(TEAM_NAME);
+		// the same requests do carry the team once made by the organizer
+		await impersonate(page);
+		for (const url of views) {
+			const dataResponse = await page.request.fetch(`${url}.data`);
+			expect(await dataResponse.text(), `${url}.data`).toContain(TEAM_NAME);
+		}
+		expect(
+			await (await page.request.fetch(scopedToTeamsLoader)).text(),
+		).toContain(TEAM_NAME);
 	});
 });
 
-function pickUpTeam(name: string) {
-	return { name, prefersNotToHost: 0 as const, teamId: null };
-}
-
-function teamNameForSeed(seed: number) {
-	return `Team ${seed}`;
+function teamNames(...seeds: number[]) {
+	return seeds.map((seed) => new RegExp(`^Team ${seed}$`));
 }

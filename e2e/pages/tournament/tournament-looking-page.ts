@@ -4,6 +4,7 @@ import { tournamentSubsPage } from "~/utils/urls";
 import {
 	modalClickConfirmButton,
 	navigate,
+	setSwitch,
 	submit,
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
@@ -12,18 +13,18 @@ import { createFormHelpers } from "../../helpers/playwright-form";
 /** `/to/:id/looking` — the groups view shown while registration is still open. */
 export class TournamentLookingPage {
 	private readonly page: Page;
-	private readonly stayAsSubSwitchLabel;
 	readonly joinQueueForm;
 	readonly locators;
 
 	constructor(page: Page) {
 		this.page = page;
 		this.joinQueueForm = createFormHelpers(page, joinQueueFormSchema);
-		this.stayAsSubSwitchLabel = page.getByTestId("stay-as-sub-switch");
 		this.locators = {
 			// narrow screens keep the other tabs' cards in the DOM, hidden
 			groupCards: page.getByTestId("lfg-group-card").filter({ visible: true }),
-			stayAsSubSwitch: this.stayAsSubSwitchLabel.getByRole("switch"),
+			stayAsSubSwitch: page
+				.getByTestId("stay-as-sub-switch")
+				.getByRole("switch"),
 			/** The player's own match profile, shown on the join form. */
 			matchProfileSummary: page.getByTestId("match-profile-summary"),
 			lookForTeamButton: page.getByRole("button", { name: "Look for a team" }),
@@ -80,10 +81,10 @@ export class TournamentLookingPage {
 		await modalClickConfirmButton(this.page);
 	}
 
-	toggleStayAsSub() {
+	/** Whether the player stays on as a sub once the tournament starts without them in a team. */
+	setStayAsSub(checked: boolean) {
 		return waitForPOSTResponse(this.page, () =>
-			// the switch input itself is visually hidden behind its indicator
-			this.stayAsSubSwitchLabel.click(),
+			setSwitch(this.locators.stayAsSubSwitch, checked),
 		);
 	}
 

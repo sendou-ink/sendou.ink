@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SendouSwitch } from "~/components/elements/Switch";
 import {
@@ -129,7 +129,7 @@ function SegmentBar({
 					isSubWeapon={segment.isSubWeapon}
 					isSpecialWeapon={segment.isSpecialWeapon}
 				/>
-				<span className={styles.damageValue}>
+				<span className={styles.damageValue} data-testid="damage-combo-value">
 					{segment.damageValue}
 					{segment.count > 1 ? (
 						<span className={styles.hitMultiplier}>×{segment.count}</span>
@@ -140,6 +140,7 @@ function SegmentBar({
 				type="button"
 				className={clsx(styles.damageTypeLabel, "truncate")}
 				onClick={handleFilterClick}
+				data-testid="damage-combo-type"
 			>
 				{damageTypeLabel}
 			</button>
@@ -169,7 +170,9 @@ function InkTimeSegment({
 				<Image path={abilityImageUrl("RES")} alt="" size={18} />
 				<span className={styles.inkTimeDamage}>{inkDamage.toFixed(1)}</span>
 			</div>
-			<div className={styles.inkTimeLabel}>{inkTimeFrames}f</div>
+			<div className={styles.inkTimeLabel} data-testid="damage-combo-ink-time">
+				{inkTimeFrames}f
+			</div>
 		</div>
 	);
 }
@@ -228,6 +231,7 @@ function FilteredItem({ filterKey, onRestore }: FilteredItemProps) {
 			type="button"
 			className={styles.filteredItem}
 			onClick={() => onRestore(filterKey)}
+			data-testid="damage-combo-filtered-item"
 		>
 			<WeaponIcon
 				weaponId={filterKey.weaponId}
@@ -259,6 +263,8 @@ export function DamageComboList({
 		initialTargetSubDefenseAp,
 	);
 	const [isCollapsed, setIsCollapsed] = useState(false);
+	const subDefenseSliderId = useId();
+	const resSliderId = useId();
 	const [singleWeaponCombos, setSingleWeaponCombos] = useSingleWeaponCombos();
 
 	const singleWeaponOnly = weaponIds.length === 1;
@@ -317,13 +323,17 @@ export function DamageComboList({
 				<span className={styles.collapseIcon}>{isCollapsed ? "+" : "-"}</span>
 			</button>
 			{isCollapsed ? null : (
-				<div className={styles.content}>
+				<div className={styles.content} data-testid="damage-combo-content">
 					<div className={styles.slidersContainer}>
 						<Image path={abilityImageUrl("SRU")} alt="" size={24} />
-						<label className={styles.resSliderLabel}>
+						<label
+							className={styles.resSliderLabel}
+							htmlFor={subDefenseSliderId}
+						>
 							{t("analyzer:comp.enemySubDef")}
 						</label>
 						<input
+							id={subDefenseSliderId}
 							type="range"
 							min={0}
 							max={MAX_AP}
@@ -338,10 +348,11 @@ export function DamageComboList({
 							{targetSubDefenseAp} AP
 						</span>
 						<Image path={abilityImageUrl("RES")} alt="" size={24} />
-						<label className={styles.resSliderLabel}>
+						<label className={styles.resSliderLabel} htmlFor={resSliderId}>
 							{t("analyzer:comp.enemyRes")}
 						</label>
 						<input
+							id={resSliderId}
 							type="range"
 							min={0}
 							max={MAX_AP}

@@ -9,9 +9,11 @@ export class NotificationsPage {
 
 	constructor(page: Page) {
 		this.page = page;
+		// scoped to the page content: the layout's notification popover has the same heading and items
+		const main = this.page.getByRole("main");
 		this.locators = {
-			heading: this.page.getByRole("heading", { name: "Notifications" }),
-			items: this.page.getByTestId("notification-item"),
+			heading: main.getByRole("heading", { name: "Notifications" }),
+			items: main.getByTestId("notification-item"),
 		};
 	}
 

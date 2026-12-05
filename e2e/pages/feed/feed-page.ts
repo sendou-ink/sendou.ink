@@ -45,7 +45,7 @@ export class FeedPage {
 
 	async openPost(text: string | RegExp) {
 		await this.post(text).getByRole("link", { name: "Comments" }).click();
-		await this.page.waitForURL(/\/feed\//);
+		await expect(this.page).toHaveURL(/\/feed\//);
 		const postPage = new FeedPostPage(this.page);
 		await expect(postPage.locators.commentsRegion).toBeVisible();
 

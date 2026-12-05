@@ -7,11 +7,11 @@ import {
 	expect,
 	modalClickConfirmButton,
 	navigate,
-	selectWeapon,
 	submit,
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
+import { MatchActionTab } from "../match/match-action-tab";
 
 type Tab = "rosters" | "action" | "result" | "leaderboard";
 
@@ -28,10 +28,13 @@ const isLobbyPageUrl = (url: URL) => /^\/lobbies\/\d+$/.test(url.pathname);
 export class LobbyPage {
 	private readonly page: Page;
 	readonly locators;
+	/** Reporting the maps of the set being played, and the weapons played on them. */
+	readonly actionTab;
 	private readonly editForm;
 
 	constructor(page: Page) {
 		this.page = page;
+		this.actionTab = new MatchActionTab(page);
 		this.editForm = createFormHelpers(page, editLobbySchema);
 		this.locators = {
 			signUpButton: page.getByTestId("lobby-sign-up-button"),
@@ -50,25 +53,24 @@ export class LobbyPage {
 			confirmReadyButton: page.getByTestId("lobby-confirm-ready-button"),
 			participants: page.getByTestId("lobby-participant"),
 			leftUsers: page.getByTestId("lobby-left-user"),
-			winnerRadios: page.locator('[data-testid^="winner-radio-"]'),
-			reportScoreButton: page.getByTestId("report-score-button"),
-			confirmSetEndButton: page.getByTestId("confirm-set-end-button"),
 			confirmSetButton: page.getByTestId("lobby-confirm-set-button"),
 			hostConfirmSetButton: page.getByTestId("lobby-host-confirm-set-button"),
 			disputeButton: page.getByRole("button", { name: "Score is wrong" }),
 			undoReportButton: page.getByRole("button", { name: "Undo report" }),
-			reportWeaponsButton: page.getByTestId("expand-secondary-action-button"),
-			// the weapon reporter's own submit, which has no test id of its own
-			submitWeaponButton: page
-				.getByRole("button", { name: "Submit", exact: true })
-				.last(),
 			editButton: page.getByTestId("lobby-edit-button"),
 			mapPoolLink: page.getByTestId("lobby-map-pool-link"),
 			currentMap: page.locator('[data-testid^="banner-map-"]'),
 			copyShareLinkButton: page.getByTestId("lobby-copy-share-link-button"),
 			inviteLinkButton: page.getByTestId("lobby-invite-link-button"),
+			// toasts render hidden in e2e runs
 			shareLinkResetToast: page.getByText(
 				"Invite link reset, the old one no longer works",
+			),
+			leaveSendouQToast: page.getByText(
+				"Leave SendouQ before checking in to a lobby",
+			),
+			leaveOtherLobbyToast: page.getByText(
+				"Leave the other lobby before checking in to this one",
 			),
 			resetShareLinkButton: page.getByTestId("lobby-reset-share-link-button"),
 			// shown in place of a link-only lobby opened without its link
@@ -104,9 +106,6 @@ export class LobbyPage {
 			leftLobbyPopover: page.getByTestId("lobby-left-popover"),
 			// scoped to the page, the chat's split view has tab panels of its own
 			tabPanel: page.getByRole("main").getByRole("tabpanel"),
-			selectedWinner: page.locator(
-				'[data-testid^="winner-radio-"][data-selected="true"]',
-			),
 		};
 	}
 
@@ -143,6 +142,11 @@ export class LobbyPage {
 	/** Copies the lobby's invite link and reads it off the clipboard. */
 	async copyShareLink(): Promise<string> {
 		await this.locators.copyShareLinkButton.click();
+		// the button turns into a check once the clipboard has taken the link
+		await expect(
+			this.locators.copyShareLinkButton.locator("svg.lucide-check"),
+		).toBeVisible();
+
 		return this.page.evaluate("navigator.clipboard.readText()");
 	}
 
@@ -178,9 +182,9 @@ export class LobbyPage {
 			.getByRole("button", { name: "Leaving after this set" });
 	}
 
-	/** A weapon's image, e.g. on the Result timeline or a Rankings row. */
+	/** A weapon's image on the open tab, e.g. on the Result timeline. */
 	weaponImage(name: string) {
-		return this.page.getByRole("img", { name }).first();
+		return this.locators.tabPanel.getByRole("img", { name }).first();
 	}
 
 	/** Switches to one of the match page tabs. */
@@ -188,17 +192,16 @@ export class LobbyPage {
 		await this.page.getByRole("tab", { name: TAB_NAMES[tab] }).click();
 	}
 
-	/** Usernames on the side's roster of the current set, from the rosters tab. */
-	async rosterUsernames(side: "Alpha" | "Bravo") {
-		await this.openTab("rosters");
+	/** The players on the side's roster of the set being played, on the Rosters tab. */
+	rosterPlayers(side: "Alpha" | "Bravo") {
 		const otherSide = side === "Alpha" ? "Bravo" : "Alpha";
-		const column = this.locators.tabPanel
+
+		return this.locators.tabPanel
 			.locator("div")
 			.filter({ has: this.page.getByRole("heading", { name: side }) })
 			.filter({ hasNot: this.page.getByRole("heading", { name: otherSide }) })
-			.first();
-
-		return column.locator("li").allInnerTexts();
+			.first()
+			.getByRole("listitem");
 	}
 
 	/** Signs the viewer up: a spot, the waitlist or, once the lobby has started, checked in right away. */
@@ -272,29 +275,30 @@ export class LobbyPage {
 
 	/** Reports the viewer's own team as the winner of every map until the set is decided. */
 	async reportOwnTeamSweep(mapsToWin: number) {
-		for (let i = 0; i < mapsToWin - 1; i++) {
-			await this.reportOwnTeamWin();
-		}
-
-		await this.locators.winnerRadios.filter({ hasText: "My team" }).click();
-		await this.locators.reportScoreButton.click();
-		await waitForPOSTResponse(this.page, () =>
-			this.locators.confirmSetEndButton.click(),
-		);
+		await this.actionTab.reportSweep("own", mapsToWin);
 	}
 
 	/** Reports the viewer's own team as the winner of the current map, one that doesn't decide the set. */
 	async reportOwnTeamWin() {
-		await this.locators.winnerRadios.filter({ hasText: "My team" }).click();
-		await waitForPOSTResponse(this.page, () =>
-			this.locators.reportScoreButton.click(),
-		);
-		await expect(this.locators.selectedWinner).toHaveCount(0);
+		await this.actionTab.reportMapWinner("own");
 	}
 
 	/** The player's row on the Rankings tab. */
 	rankingsRow(username: string) {
 		return this.locators.leaderboardRows.filter({ hasText: username });
+	}
+
+	/** The player's sets won and lost in the lobby, e.g. "1-0", on their Rankings row. */
+	setRecord(username: string, record: string) {
+		return this.rankingsRow(username).getByRole("cell", {
+			name: record,
+			exact: true,
+		});
+	}
+
+	/** A weapon the player has reported playing, on their Rankings row. */
+	rankingsWeapon(username: string, weaponName: string) {
+		return this.rankingsRow(username).getByRole("img", { name: weaponName });
 	}
 
 	/** The mark on the host's Rankings row. */
@@ -314,16 +318,7 @@ export class LobbyPage {
 
 	/** Reports the weapon the viewer plays on the current map. */
 	async reportWeapon(name: string) {
-		// already expanded when the viewer's preference says so, a click would collapse it
-		if (await this.locators.reportWeaponsButton.isVisible()) {
-			await waitForPOSTResponse(this.page, () =>
-				this.locators.reportWeaponsButton.click(),
-			);
-		}
-		await selectWeapon({ page: this.page, name });
-		await waitForPOSTResponse(this.page, () =>
-			this.locators.submitWeaponButton.click(),
-		);
+		await this.actionTab.reportWeapon(name);
 	}
 
 	/** Confirms the result the other side reported. */

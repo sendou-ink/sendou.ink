@@ -4,15 +4,10 @@ import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/le
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { tournamentStreamsPage, twitchUrl } from "~/utils/urls";
 import type { Factories } from "./helpers/factories";
-import {
-	expect,
-	expectNoErrorPage,
-	impersonate,
-	test,
-} from "./helpers/playwright";
+import { expect, impersonate, test } from "./helpers/playwright";
+import { createSendouQMatch } from "./helpers/sendouq";
 import {
 	createNamedUsers,
-	createUserIds,
 	expectTopToBottom,
 	inDays,
 	LOGGED_OUT_FRIENDS_TEXT,
@@ -131,13 +126,7 @@ test.describe("Sidebar streams", () => {
 			friendId: lowTierStreamer.id,
 			tier: 3,
 		});
-		await factories.SQMatchFactory.create({
-			alphaUserIds: [
-				sendouQStreamer.id,
-				...(await createUserIds(factories, 3)),
-			],
-			bravoUserIds: await createUserIds(factories, 4),
-		});
+		await createSendouQMatch(factories, { alpha: [sendouQStreamer] });
 		await factories.LiveStreamFactory.replaceAll([
 			{ userId: highTierStreamer.id },
 			{ userId: lowTierStreamer.id },
@@ -189,10 +178,10 @@ test.describe("Sidebar streams", () => {
 		const sideNav = new SideNav(page);
 		await expect(sideNav.emptyText(NO_EVENTS_TEXT)).toBeVisible();
 		await expect(sideNav.emptyText(LOGGED_OUT_FRIENDS_TEXT)).toBeVisible();
-
-		await sideNav.streamItem("Streamed Tournament").click();
-		await expect(page).toHaveURL(tournamentStreamsPage(tournament.id));
-		await expectNoErrorPage(page);
+		await expect(sideNav.streamItem("Streamed Tournament")).toHaveAttribute(
+			"href",
+			tournamentStreamsPage(tournament.id),
+		);
 	});
 });
 

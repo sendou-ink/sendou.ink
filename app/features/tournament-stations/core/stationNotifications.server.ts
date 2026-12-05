@@ -53,8 +53,8 @@ export function resumeStationNotifications(tournament: Tournament) {
 	void updateStationNotifications(tournament);
 }
 
-/** @internal */
-export function clearStationNotificationsForTesting() {
+/** Drops every scheduled notice and its timer, for a test starting over with a fresh database. */
+export function clearStationNotifications() {
 	for (const timer of timerByTournamentId.values()) clearTimeout(timer);
 	timerByTournamentId.clear();
 	scheduledByTournamentId.clear();

@@ -1,5 +1,5 @@
 import { NZAP_TEST_ID } from "~/db/seed/constants";
-import { SENDOUQ_PAGE, teamPage } from "~/utils/urls";
+import { SENDOUQ_PAGE, teamPage, weaponBuildPage } from "~/utils/urls";
 import {
 	expect,
 	impersonate,
@@ -8,14 +8,20 @@ import {
 	TABLET_VIEWPORT,
 	test,
 } from "./helpers/playwright";
+import { AnalyzerPage } from "./pages/analyzer/analyzer-page";
+import { BuildsPage } from "./pages/builds/builds-page";
 import { MobileNav } from "./pages/layout/mobile-nav";
 import { SideNav } from "./pages/layout/side-nav";
 import { TopNavMenus } from "./pages/layout/top-nav-menus";
+import { TeamPage } from "./pages/team/team-page";
+
+const SENDOUQ_TITLE = /SendouQ/;
+const SPLATTERSHOT_ID = 40;
 
 test.describe("Navigation", () => {
 	topNavMenuTests();
 	mobileNavigationTests();
-	youPanelTests();
+	teamShortcutTests();
 });
 
 // the mobile nav menu is a native popover of links, so it works before
@@ -39,15 +45,21 @@ function topNavMenuTests() {
 
 		await topNav.link("SendouQ").click();
 		await expect(page).toHaveURL(SENDOUQ_PAGE);
+		await expect(page).toHaveTitle(SENDOUQ_TITLE);
 		await expect(topNav.link("SendouQ")).not.toBeVisible();
 
 		await topNav.open("Tools");
 		await topNav.link("Analyzer").click();
 		await expect(page).toHaveURL(/\/analyzer/);
+		await expect(new AnalyzerPage(page).locators.weaponLanding).toBeVisible();
 
 		await topNav.open("Community");
 		await topNav.link("Builds").click();
 		await expect(page).toHaveURL(/\/builds/);
+		// the analyzer lists the same weapons, linking elsewhere
+		await expect(
+			new BuildsPage(page).weaponLink(SPLATTERSHOT_ID),
+		).toHaveAttribute("href", weaponBuildPage("splattershot"));
 	});
 
 	test("tablet navigation", async ({ page }) => {
@@ -82,9 +94,12 @@ function mobileNavigationTests() {
 		await expect(mobileNav.menuLink("Builds")).toBeVisible();
 		await mobileNav.menuLink("SendouQ").click();
 		await expect(page).toHaveURL(SENDOUQ_PAGE);
+		await expect(page).toHaveTitle(SENDOUQ_TITLE);
 		await expect(mobileNav.menuLink("SendouQ")).not.toBeVisible();
 	});
+}
 
+function teamShortcutTests() {
 	test("my team shortcut navigates to the team page on desktop", async ({
 		page,
 		factories,
@@ -98,10 +113,9 @@ function mobileNavigationTests() {
 
 		await new SideNav(page).locators.footerTeamLink.click();
 		await expect(page).toHaveURL(teamPage(team.customUrl));
+		await expect(new TeamPage(page).name(team.name)).toBeVisible();
 	});
-}
 
-function youPanelTests() {
 	test("mobile you panel shows the user and their team shortcut", async ({
 		page,
 		factories,
@@ -125,5 +139,6 @@ function youPanelTests() {
 		await mobileNav.openPanel("you");
 		await mobileNav.locators.youPanelTeamLink.click();
 		await expect(page).toHaveURL(teamPage(team.customUrl));
+		await expect(new TeamPage(page).name(team.name)).toBeVisible();
 	});
 }

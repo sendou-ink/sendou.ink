@@ -1,12 +1,15 @@
 import { subHours, subMinutes } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
+import {
+	dateToDatabaseTimestamp,
+	localDateToDayMonthYear,
+} from "~/utils/dates";
 import { expect, impersonate, test } from "./helpers/playwright";
+import { createTeams, ROSTER_SIZE } from "./helpers/tournament";
 import { CalendarPage } from "./pages/calendar/calendar-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 
 const TEAM_COUNT = 8;
-const ROSTER_SIZE = 4;
 /** "A" tier, seeded into the series' history by the played tournament. */
 const HISTORY_TIER = 5;
 
@@ -15,8 +18,7 @@ test.describe("Tournament tiers", () => {
 		page,
 		factories,
 	}) => {
-		test.slow();
-
+		const startsAt = subMinutes(new Date(), 30);
 		const players = await factories.UserFactory.createMany(
 			TEAM_COUNT * ROSTER_SIZE,
 		);
@@ -52,20 +54,21 @@ test.describe("Tournament tiers", () => {
 			name: "PICNIC 2",
 			authorId: NZAP_TEST_ID,
 			organizationId: org.id,
-			startTimes: [dateToDatabaseTimestamp(subMinutes(new Date(), 30))],
+			startTimes: [dateToDatabaseTimestamp(startsAt)],
 			tags: null,
 			mapPickingStyle: "AUTO",
 			teamPick: { modes: [{ mode: "SZ", count: 6 }], pool: "SENDOUQ" },
 		});
-		for (const roster of rosters) {
-			await factories.TournamentTeamFactory.create(
-				{ tournamentId: tournament.id, memberUserIds: roster },
-				{ isCheckedIn: true },
-			);
-		}
+		await createTeams(
+			factories,
+			tournament.id,
+			rosters.map((members) => ({ members })),
+		);
 
+		// the week the tournament started in, which right after midnight on a Monday is not the current one
+		const tournamentWeek = localDateToDayMonthYear(startsAt);
 		const calendar = new CalendarPage(page);
-		await calendar.goto();
+		await calendar.goto(tournamentWeek);
 
 		await expect(calendar.tentativeTierPill("PICNIC 2")).toBeVisible();
 
@@ -75,8 +78,9 @@ test.describe("Tournament tiers", () => {
 		await brackets.goto(tournament.id);
 		await brackets.finalize();
 
-		await calendar.goto();
+		await calendar.goto(tournamentWeek);
 
 		await expect(calendar.confirmedTierPill("PICNIC 2")).toBeVisible();
+		await expect(calendar.tentativeTierPill("PICNIC 2")).toHaveCount(0);
 	});
 });

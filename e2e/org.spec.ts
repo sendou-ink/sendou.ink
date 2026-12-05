@@ -9,8 +9,9 @@ import {
 	isNotVisible,
 	navigate,
 	test,
-	waitForPOSTResponse,
 } from "./helpers/playwright";
+import { createRosters } from "./helpers/rosters";
+import { ROSTER_SIZE, upcomingTournamentTimes } from "./helpers/tournament";
 import { CalendarNewEventPage } from "./pages/calendar/calendar-new-event-page";
 import { AnythingAdder } from "./pages/layout/anything-adder";
 import { NewOrganizationPage } from "./pages/org/new-organization-page";
@@ -37,6 +38,7 @@ test.describe("Tournament Organization", () => {
 		await newOrganization.save();
 
 		const organization = new OrganizationPage(page);
+		await expect(organization.name("Test Organization")).toBeVisible();
 		await expect(organization.locators.editButton).toBeVisible();
 	});
 
@@ -52,13 +54,14 @@ test.describe("Tournament Organization", () => {
 			authorId: ADMIN_ID,
 			name: TOURNAMENT_NAME,
 			organizationId: org.id,
-			startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+			startTimes: upcomingTournamentTimes(),
 		});
 
 		const organization = new OrganizationPage(page);
 
 		await impersonate(page, NZAP_TEST_ID);
 		await organization.goto(org.slug);
+		await expect(organization.name(ORGANIZATION_NAME)).toBeVisible();
 		await isNotVisible(organization.locators.editButton);
 
 		await impersonate(page, ADMIN_ID);
@@ -101,7 +104,7 @@ test.describe("Tournament Organization", () => {
 			authorId: ADMIN_ID,
 			name: TOURNAMENT_NAME,
 			organizationId: org.id,
-			startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+			startTimes: upcomingTournamentTimes(),
 		});
 
 		const organization = new OrganizationPage(page);
@@ -128,7 +131,7 @@ test.describe("Tournament Organization", () => {
 
 		const register = await tournamentPage.register();
 		await register.form.fill("pickUpName", "Banned Team");
-		await waitForPOSTResponse(page, () => register.form.submit());
+		await register.form.submit();
 
 		// "Fill roster" only appears after a successful registration
 		await expect(register.locators.fillRosterHeading).not.toBeVisible();
@@ -177,9 +180,10 @@ test.describe("Tournament Organization", () => {
 			name: ORGANIZATION_NAME,
 		});
 
-		const players = await factories.UserFactory.createMany(PLAYER_COUNT - 1);
-		const playerIds = [ADMIN_ID, ...players.map((player) => player.id)];
-		const teamRosters = [playerIds.slice(0, 4), playerIds.slice(4, 8)];
+		const teamRosters = await createRosters(factories, {
+			teamCount: PLAYER_COUNT / ROSTER_SIZE,
+			anchorUserIds: [ADMIN_ID],
+		});
 
 		// only full months before the current one count towards the stats
 		const lastMonth = subMonths(new Date(), 1);
@@ -198,6 +202,7 @@ test.describe("Tournament Organization", () => {
 		// a non-member sees no stats button
 		await impersonate(page, NZAP_TEST_ID);
 		await organization.goto(org.slug);
+		await expect(organization.name(ORGANIZATION_NAME)).toBeVisible();
 		await isNotVisible(organization.locators.statsButton);
 
 		await impersonate(page, ADMIN_ID);

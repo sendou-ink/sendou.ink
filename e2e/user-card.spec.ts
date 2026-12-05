@@ -1,9 +1,9 @@
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
+import { openNzapUserCard } from "./helpers/lfg-user-card";
 import { expect, impersonate, test } from "./helpers/playwright";
 import { FriendsPage } from "./pages/friends/friends-page";
-import { LFGPage } from "./pages/lfg/lfg-page";
 import { GlobalSearchDialog } from "./pages/search/global-search-dialog";
 import { SendouQLookingPage } from "./pages/sendouq/sendouq-looking-page";
 import { UserPage } from "./pages/user/user-page";
@@ -79,20 +79,14 @@ test.describe("User card friend request", () => {
 		page,
 		factories,
 	}) => {
-		await factories.LFGPostFactory.create({ authorId: NZAP_TEST_ID });
-
-		await impersonate(page, NZAP_TEST_ID);
-
-		const friends = new FriendsPage(page);
-		await friends.goto();
-		await friends.sendRequest("Sendou");
-		await expect(friends.locators.cancelRequestButton).toBeVisible();
+		await factories.FriendRequestFactory.create({
+			senderId: NZAP_TEST_ID,
+			receiverId: ADMIN_ID,
+		});
 
 		await impersonate(page);
 
-		const lfg = new LFGPage(page);
-		await lfg.goto();
-		const card = await lfg.openUserCard("N-ZAP");
+		const card = await openNzapUserCard(page, factories);
 
 		await expect(card.locators.acceptFriendRequestButton).toBeVisible();
 		await expect(card.locators.pendingFriendRequestButton).not.toBeVisible();
@@ -103,6 +97,7 @@ test.describe("User card friend request", () => {
 		await expect(card.locators.acceptFriendRequestButton).not.toBeVisible();
 		await expect(card.locators.sendFriendRequestButton).not.toBeVisible();
 
+		const friends = new FriendsPage(page);
 		await friends.goto();
 		await expect(friends.friendButton("N-ZAP").first()).toBeVisible();
 	});
@@ -111,18 +106,14 @@ test.describe("User card friend request", () => {
 		page,
 		factories,
 	}) => {
-		await factories.LFGPostFactory.create({ authorId: NZAP_TEST_ID });
+		await factories.FriendRequestFactory.create({
+			senderId: ADMIN_ID,
+			receiverId: NZAP_TEST_ID,
+		});
 
 		await impersonate(page);
 
-		const friends = new FriendsPage(page);
-		await friends.goto();
-		await friends.sendRequest("N-ZAP");
-		await expect(friends.locators.cancelRequestButton).toBeVisible();
-
-		const lfg = new LFGPage(page);
-		await lfg.goto();
-		const card = await lfg.openUserCard("N-ZAP");
+		const card = await openNzapUserCard(page, factories);
 
 		await expect(card.locators.pendingFriendRequestButton).toBeVisible();
 		await expect(card.locators.pendingFriendRequestButton).toBeDisabled();

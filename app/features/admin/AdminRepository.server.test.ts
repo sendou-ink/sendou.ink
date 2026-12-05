@@ -685,8 +685,8 @@ describe("banUser", () => {
 
 		const modInfo = await UserRepository.findModInfoById(users.id(1));
 		expect(modInfo?.banLogs).toHaveLength(2);
-		expect(modInfo?.banLogs[0].bannedReason).toBe("First ban");
-		expect(modInfo?.banLogs[1].bannedReason).toBe("Updated ban reason");
+		expect(modInfo?.banLogs[0].bannedReason).toBe("Updated ban reason");
+		expect(modInfo?.banLogs[1].bannedReason).toBe("First ban");
 	});
 
 	test("revokes the banned user's API tokens", async () => {

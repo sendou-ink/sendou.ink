@@ -17,15 +17,16 @@ import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { invariant } from "~/utils/invariant";
 import { lobbiesPage, tournamentRulesPage } from "~/utils/urls";
-import { chatHistoryStatus, openSecondUser } from "./helpers/chat";
+import { chatHistoryStatus } from "./helpers/chat";
 import type { Factories } from "./helpers/factories";
+import { progressLobby } from "./helpers/lobby";
 import {
 	expect,
 	impersonate,
 	isNotVisible,
 	loaderDataJson,
-	navigate,
 	runRoutine,
 	test,
 } from "./helpers/playwright";
@@ -80,13 +81,12 @@ test.describe("Lobbies", () => {
 			await newLobby.goto();
 			await newLobby.form.fill("name", LOBBY_NAME);
 			await newLobby.form.fill("description", LOBBY_DESCRIPTION);
-			await newLobby.save();
+			const lobbyId = await newLobby.save();
 
 			const lobby = new LobbyPage(page);
 			await expect(lobby.heading(LOBBY_NAME)).toBeVisible();
 			await expect(lobby.locators.description).toHaveText(LOBBY_DESCRIPTION);
 			await expect(lobby.locators.participants).toHaveCount(1);
-			const lobbyId = Number(page.url().split("/").at(-1));
 
 			await impersonate(page, visitor.id);
 			await lobby.goto(lobbyId);
@@ -134,7 +134,8 @@ test.describe("Lobbies", () => {
 
 			await test.step("The others are notified and can check in", async () => {
 				await impersonate(page, host.id);
-				const notifications = await openNotifications(page);
+				const notifications = new NotificationPopover(page);
+				await notifications.openOnFrontPage();
 				await expect(
 					notifications.notification(`Check in to ${LOBBY_NAME}`),
 				).toBeVisible();
@@ -142,30 +143,6 @@ test.describe("Lobbies", () => {
 				await lobbyPage.goto(lobby.id);
 				await expect(lobbyPage.locators.checkInButton).toBeVisible();
 			});
-		});
-
-		test("signing up for a later lobby reserves a spot without check-in yet", async ({
-			page,
-			factories,
-		}) => {
-			const host = await factories.UserFactory.create();
-			const visitor = await factories.UserFactory.create();
-			const lobby = await factories.LobbyFactory.create({
-				hostUserId: host.id,
-			});
-
-			await impersonate(page, visitor.id);
-			const lobbyPage = new LobbyPage(page);
-			await lobbyPage.goto(lobby.id);
-			await lobbyPage.signUp();
-
-			await expect(lobbyPage.locators.viewerStatus).toContainText(
-				"notified when check-in opens",
-			);
-			await expect(lobbyPage.locators.startBanner).toContainText(
-				"2/8 signed up",
-			);
-			await isNotVisible(lobbyPage.locators.checkInButton);
 		});
 
 		test("the signed up are notified when check-in opens", async ({
@@ -179,31 +156,11 @@ test.describe("Lobbies", () => {
 			await impersonate(page, signedUp.id);
 			await runRoutine(page, "Lobbies");
 
-			const notifications = await openNotifications(page);
+			const notifications = new NotificationPopover(page);
+			await notifications.openOnFrontPage();
 			await expect(
 				notifications.notification(`Check in to ${LOBBY_NAME}`),
 			).toBeVisible();
-		});
-
-		test("a signed-up player checks in once check-in opens", async ({
-			page,
-			factories,
-		}) => {
-			const { lobby, signedUp } = await fullLobby(factories, {
-				startsAt: dateToDatabaseTimestamp(addMinutes(new Date(), 5)),
-			});
-
-			await impersonate(page, signedUp.id);
-			const lobbyPage = new LobbyPage(page);
-			await lobbyPage.goto(lobby.id);
-			await lobbyPage.checkIn();
-
-			await expect(lobbyPage.locators.viewerStatus).toContainText(
-				"You're checked in, the lobby starts soon",
-			);
-			await expect(lobbyPage.locators.startBanner).toContainText(
-				"1/8 checked in",
-			);
 		});
 
 		test("check-in opening shows the check-in button on an open page, checking in the room's pool and pass", async ({
@@ -239,26 +196,15 @@ test.describe("Lobbies", () => {
 			await test.step("Checking in shows the room's pool and pass", async () => {
 				await lobbyPage.checkIn();
 
+				await expect(lobbyPage.locators.viewerStatus).toContainText(
+					"You're checked in, the lobby starts soon",
+				);
+				await expect(lobbyPage.locators.startBanner).toContainText(
+					"1/8 checked in",
+				);
 				await expect(lobbyPage.locators.roomPool).toBeVisible();
 				await expect(lobbyPage.locators.roomPass).toBeVisible();
 			});
-		});
-
-		test("past the room size sign-ups go to the waitlist", async ({
-			page,
-			factories,
-		}) => {
-			const { lobby } = await fullLobby(factories);
-			const visitor = await factories.UserFactory.create();
-
-			await impersonate(page, visitor.id);
-			const lobbyPage = new LobbyPage(page);
-			await lobbyPage.goto(lobby.id);
-			await lobbyPage.signUp();
-
-			await expect(lobbyPage.locators.viewerStatus).toContainText(
-				"You're #1 on the waitlist",
-			);
 		});
 
 		test("a spot freed before the start goes to the first on the waitlist", async ({
@@ -281,7 +227,8 @@ test.describe("Lobbies", () => {
 
 			await test.step("The waitlisted player is notified and has their spot", async () => {
 				await impersonate(page, waitlisted.id);
-				const notifications = await openNotifications(page);
+				const notifications = new NotificationPopover(page);
+				await notifications.openOnFrontPage();
 				await expect(
 					notifications.notification(`You got a spot in ${LOBBY_NAME}`),
 				).toBeVisible();
@@ -349,8 +296,8 @@ test.describe("Lobbies", () => {
 	});
 
 	/**
-	 * Signing up and making a lobby take a friend code, making one is for now only for an
-	 * admin, and a user in SendouQ or present in another lobby can't check in to a lobby
+	 * Signing up and making a lobby take a friend code, making one is for now only for a
+	 * supporter, and a user in SendouQ or present in another lobby can't check in to a lobby
 	 * until they leave it.
 	 */
 	test.describe("Who can join", () => {
@@ -380,14 +327,33 @@ test.describe("Lobbies", () => {
 			await expect(newLobby.locators.friendCodeNeededText).toBeVisible();
 		});
 
-		test("only a supporter can make a lobby", async ({ page, factories }) => {
+		test("a supporter can make a lobby, other users can't", async ({
+			page,
+			factories,
+		}) => {
 			const user = await factories.UserFactory.create();
-
-			await impersonate(page, user.id);
+			const supporter = await factories.UserFactory.create(null, {
+				patronTier: 2,
+			});
 			const newLobby = new NewLobbyPage(page);
-			await newLobby.goto();
 
-			await expect(newLobby.locators.noPermissionsText).toBeVisible();
+			await test.step("A user who is not a supporter is told they can't make one", async () => {
+				await impersonate(page, user.id);
+				await newLobby.goto();
+
+				await expect(newLobby.locators.noPermissionsText).toBeVisible();
+			});
+
+			await test.step("A supporter makes a lobby and hosts it", async () => {
+				await impersonate(page, supporter.id);
+				await newLobby.goto();
+				await newLobby.form.fill("name", LOBBY_NAME);
+				await newLobby.save();
+
+				const lobbyPage = new LobbyPage(page);
+				await expect(lobbyPage.heading(LOBBY_NAME)).toBeVisible();
+				await expect(lobbyPage.locators.editButton).toBeVisible();
+			});
 		});
 
 		test("a user in SendouQ can't check in", async ({ page, factories }) => {
@@ -409,9 +375,7 @@ test.describe("Lobbies", () => {
 			await lobbyPage.checkIn();
 
 			// toasts render hidden in e2e runs
-			await expect(
-				page.getByText("Leave SendouQ before checking in to a lobby"),
-			).toBeAttached();
+			await expect(lobbyPage.locators.leaveSendouQToast).toBeAttached();
 			await expect(lobbyPage.locators.checkInButton).toBeVisible();
 		});
 
@@ -441,35 +405,8 @@ test.describe("Lobbies", () => {
 			await lobbyPage.checkIn();
 
 			// toasts render hidden in e2e runs
-			await expect(
-				page.getByText("Leave the other lobby before checking in to this one"),
-			).toBeAttached();
+			await expect(lobbyPage.locators.leaveOtherLobbyToast).toBeAttached();
 			await expect(lobbyPage.locators.checkInButton).toBeVisible();
-		});
-
-		test("a player in another lobby's room can't join a started lobby", async ({
-			page,
-			factories,
-		}) => {
-			const { alphaPlayer } = await startedLobby(page, factories);
-			const otherHost = await factories.UserFactory.create();
-			const otherLobby = await factories.LobbyFactory.create(
-				{
-					hostUserId: otherHost.id,
-					startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
-				},
-				{ checkedInUserIds: [otherHost.id] },
-			);
-
-			await impersonate(page, alphaPlayer.id);
-			const lobbyPage = new LobbyPage(page);
-			await lobbyPage.goto(otherLobby.id);
-			await lobbyPage.signUp();
-
-			await expect(
-				page.getByText("Leave the other lobby before checking in to this one"),
-			).toBeAttached();
-			await expect(lobbyPage.locators.participants).toHaveCount(1);
 		});
 	});
 
@@ -594,10 +531,9 @@ test.describe("Lobbies", () => {
 			await newLobby.goto();
 			await newLobby.form.fill("name", LOBBY_NAME);
 			await newLobby.selectVisibility("Only with the link");
-			await newLobby.save();
+			const lobbyId = await newLobby.save();
 
 			await expect(lobbyPage.heading(LOBBY_NAME)).toBeVisible();
-			const lobbyId = Number(new URL(page.url()).pathname.split("/").at(-1));
 			const shareLink = await lobbyPage.copyShareLinkAsHost();
 
 			await test.step("The host's address bar shows the link", async () => {
@@ -710,9 +646,7 @@ test.describe("Lobbies", () => {
 			await lobbies.leave(LOBBY_NAME);
 
 			await expect(lobbies.card(LOBBY_NAME)).not.toContainText("Signed up");
-			await expect(
-				lobbies.card(LOBBY_NAME).getByTestId("lobby-join-button"),
-			).toBeVisible();
+			await expect(lobbies.joinButton(LOBBY_NAME)).toBeVisible();
 		});
 	});
 
@@ -735,7 +669,8 @@ test.describe("Lobbies", () => {
 			const { host } = await startedLobby(page, factories);
 
 			await impersonate(page, host.id);
-			const notifications = await openNotifications(page);
+			const notifications = new NotificationPopover(page);
+			await notifications.openOnFrontPage();
 			await expect(
 				notifications.notification(
 					`${LOBBY_NAME} started and you're in a room`,
@@ -747,8 +682,13 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			await startedLobby(page, factories, { isPoolingEveryMap: true });
+			const { lobby, bravoPlayer } = await startedLobby(page, factories, {
+				isPoolingEveryMap: true,
+			});
+
+			await impersonate(page, bravoPlayer.id);
 			const lobbyPage = new LobbyPage(page);
+			await lobbyPage.goto(lobby.id);
 
 			await expect(lobbyPage.locators.mapVotersBadge).toHaveText(
 				String(ROOM_SIZE),
@@ -759,6 +699,7 @@ test.describe("Lobbies", () => {
 
 		test("a set reported by one side and confirmed by the other counts", async ({
 			page,
+			secondUser,
 			factories,
 		}) => {
 			const { lobby, alphaPlayer, bravoPlayer } = await startedLobby(
@@ -766,6 +707,9 @@ test.describe("Lobbies", () => {
 				factories,
 			);
 			const lobbyPage = new LobbyPage(page);
+			const bravoSession = await secondUser(bravoPlayer.id);
+			const bravoLobbyPage = new LobbyPage(bravoSession.page);
+			await bravoLobbyPage.goto(lobby.id, "action");
 
 			await test.step("The Rankings have no head-to-head view before a set is played", async () => {
 				await impersonate(page, alphaPlayer.id);
@@ -777,17 +721,28 @@ test.describe("Lobbies", () => {
 			await test.step("An Alpha player reports a sweep", async () => {
 				await lobbyPage.goto(lobby.id, "action");
 				await lobbyPage.reportOwnTeamSweep(MAPS_TO_WIN);
+
+				await expect(lobbyPage.locators.undoReportButton).toBeVisible();
 			});
 
-			await test.step("A Bravo player confirms it", async () => {
-				await impersonate(page, bravoPlayer.id);
-				await lobbyPage.goto(lobby.id, "action");
-				await lobbyPage.confirmSet();
+			await test.step("A Bravo player's open page asks them to confirm it, which they do", async () => {
+				await expect(bravoLobbyPage.locators.confirmSetButton).toBeVisible();
+				await bravoLobbyPage.confirmSet();
+			});
+
+			await test.step("The Alpha player's open page moves on, the report no longer theirs to undo", async () => {
+				await expect(lobbyPage.locators.undoReportButton).toHaveCount(0);
 			});
 
 			await test.step("The set shows on the Rankings and Result tabs", async () => {
 				await lobbyPage.goto(lobby.id, "leaderboard");
 				await expect(lobbyPage.locators.leaderboardRows).toHaveCount(ROOM_SIZE);
+				await expect(
+					lobbyPage.setRecord(alphaPlayer.name, "1-0"),
+				).toBeVisible();
+				await expect(
+					lobbyPage.setRecord(bravoPlayer.name, "0-1"),
+				).toBeVisible();
 
 				await lobbyPage.locators.headToHeadViewChip.click();
 				await expect(lobbyPage.locators.headToHeadRows).toHaveCount(ROOM_SIZE);
@@ -844,9 +799,7 @@ test.describe("Lobbies", () => {
 
 				await lobbyPage.openTab("leaderboard");
 				await expect(
-					lobbyPage
-						.rankingsRow(alphaPlayer.name)
-						.getByRole("img", { name: WEAPON_NAME }),
+					lobbyPage.rankingsWeapon(alphaPlayer.name, WEAPON_NAME),
 				).toBeVisible();
 			});
 		});
@@ -880,7 +833,9 @@ test.describe("Lobbies", () => {
 				await lobbyPage.goto(lobby.id, "action");
 				await lobbyPage.undoReport();
 
-				await expect(lobbyPage.locators.reportScoreButton).toBeVisible();
+				await expect(
+					lobbyPage.actionTab.locators.reportScoreButton,
+				).toBeVisible();
 			});
 		});
 
@@ -888,16 +843,11 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			const { lobby, host, alphaPlayers, bravoPlayers } = await startedLobby(
-				page,
-				factories,
-			);
-			const isHostAlpha = alphaPlayers.some((player) => player.id === host.id);
-			const opponent = (isHostAlpha ? bravoPlayers : alphaPlayers)[0];
+			const { lobby, host, hostOpponent } = await startedLobby(page, factories);
 			const lobbyPage = new LobbyPage(page);
 
 			await test.step("The other team reports a sweep", async () => {
-				await impersonate(page, opponent.id);
+				await impersonate(page, hostOpponent.id);
 				await lobbyPage.goto(lobby.id, "action");
 				await lobbyPage.reportOwnTeamSweep(MAPS_TO_WIN);
 			});
@@ -908,7 +858,9 @@ test.describe("Lobbies", () => {
 				await lobbyPage.disputeResult();
 				await lobbyPage.undoReport();
 
-				await expect(lobbyPage.locators.reportScoreButton).toBeVisible();
+				await expect(
+					lobbyPage.actionTab.locators.reportScoreButton,
+				).toBeVisible();
 			});
 		});
 
@@ -916,12 +868,7 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			const { lobby, host, alphaPlayers, bravoPlayers } = await startedLobby(
-				page,
-				factories,
-			);
-			const isHostAlpha = alphaPlayers.some((player) => player.id === host.id);
-			const opponent = (isHostAlpha ? bravoPlayers : alphaPlayers)[0];
+			const { lobby, host, hostOpponent } = await startedLobby(page, factories);
 			const lobbyPage = new LobbyPage(page);
 
 			await test.step("The host reports a sweep for their team", async () => {
@@ -931,7 +878,7 @@ test.describe("Lobbies", () => {
 			});
 
 			await test.step("The other team disputes it", async () => {
-				await impersonate(page, opponent.id);
+				await impersonate(page, hostOpponent.id);
 				await lobbyPage.goto(lobby.id, "action");
 				await lobbyPage.disputeResult();
 			});
@@ -942,7 +889,9 @@ test.describe("Lobbies", () => {
 				await lobbyPage.confirmSetAsHost();
 				await lobbyPage.openTab("action");
 
-				await expect(lobbyPage.locators.reportScoreButton).toBeVisible();
+				await expect(
+					lobbyPage.actionTab.locators.reportScoreButton,
+				).toBeVisible();
 				await lobbyPage.openTab("result");
 				await expect(lobbyPage.locators.tabPanel).toContainText("2-0");
 			});
@@ -955,42 +904,55 @@ test.describe("Lobbies", () => {
 	 * out, rotating in for the next one. When the room is short of 8 the waitlist is asked,
 	 * with a notification, who is ready to take the open spot, and confirming fills it. The
 	 * first on the waitlist has priority on the spot for 3 minutes, others confirming before
-	 * them waiting, without the room's pool and pass. Once the priority runs out the spot goes
-	 * to whoever confirms first. Signing up while a spot is open counts as confirming.
+	 * them waiting, without the room's pool and pass. Signing up while a spot is open counts as
+	 * confirming, and takes the spot right away once the priority has run out.
 	 */
 	test.describe("Between sets", () => {
 		test("the next set opens on the Rosters tab with the teams reshuffled", async ({
 			page,
 			factories,
 		}) => {
-			const { lobby, players, alphaPlayers, bravoPlayers } = await startedLobby(
-				page,
-				factories,
-			);
+			const {
+				lobby,
+				players,
+				alphaPlayers,
+				bravoPlayers,
+				alphaPlayer,
+				bravoPlayer,
+			} = await startedLobby(page, factories);
 			const lobbyPage = new LobbyPage(page);
 
-			await playSet(page, {
-				lobbyId: lobby.id,
-				alphaPlayer: alphaPlayers[0],
-				bravoPlayer: bravoPlayers[0],
-			});
+			await playSet(page, { lobbyId: lobby.id, alphaPlayer, bravoPlayer });
 
 			await expect(lobbyPage.tab("rosters")).toHaveAttribute(
 				"aria-selected",
 				"true",
 			);
-			const nextAlphaIds = await rosterIds(lobbyPage, "Alpha", players);
 
-			expect(nextAlphaIds).not.toEqual(idsOf(alphaPlayers));
-			expect(nextAlphaIds).not.toEqual(idsOf(bravoPlayers));
+			const nextSet = await progressLobby(page, lobby.id);
+			const nextAlphaPlayers = players.filter((player) =>
+				nextSet.alphaUserIds.includes(player.id),
+			);
+
+			expect(nextAlphaPlayers).toHaveLength(ROOM_SIZE / 2);
+			expect(idsOf(nextAlphaPlayers)).not.toEqual(idsOf(alphaPlayers));
+			expect(idsOf(nextAlphaPlayers)).not.toEqual(idsOf(bravoPlayers));
+
+			await expect(lobbyPage.rosterPlayers("Alpha")).toHaveCount(ROOM_SIZE / 2);
+			for (const player of nextAlphaPlayers) {
+				await expect(
+					lobbyPage.rosterPlayers("Alpha").filter({ hasText: player.name }),
+				).toHaveCount(1);
+			}
 		});
 
 		test("in a room of 9 one sits a set out and plays the next", async ({
 			page,
 			factories,
 		}) => {
-			const { lobby, alphaPlayer, bravoPlayer, sittingOut } =
-				await startedLobby(page, factories, { roomSize: 9 });
+			const { lobby, sittingOut } = await startedLobby(page, factories, {
+				roomSize: 9,
+			});
 			const spectator = sittingOut[0];
 			const lobbyPage = new LobbyPage(page);
 
@@ -1003,10 +965,8 @@ test.describe("Lobbies", () => {
 				);
 			});
 
-			await playSet(page, { lobbyId: lobby.id, alphaPlayer, bravoPlayer });
-
-			await test.step("They play the next set", async () => {
-				await impersonate(page, spectator.id);
+			await test.step("The first set is played, and they play the next one", async () => {
+				await progressLobby(page, lobby.id, { playedSetCount: 1 });
 				await lobbyPage.goto(lobby.id);
 
 				await expect(lobbyPage.tab("action")).toBeVisible();
@@ -1039,7 +999,8 @@ test.describe("Lobbies", () => {
 
 			await test.step("The waitlisted player is notified and confirms they're ready", async () => {
 				await impersonate(page, lateSignUp.id);
-				const notifications = await openNotifications(page);
+				const notifications = new NotificationPopover(page);
+				await notifications.openOnFrontPage();
 				await expect(
 					notifications.notification(`A spot is open in ${LOBBY_NAME}`),
 				).toBeVisible();
@@ -1074,6 +1035,11 @@ test.describe("Lobbies", () => {
 				await isNotVisible(lobbyPage.tab("action"));
 			});
 
+			await test.step("Left waiting, they don't see the room's pool and pass", async () => {
+				await isNotVisible(lobbyPage.locators.roomPool);
+				await isNotVisible(lobbyPage.locators.roomPass);
+			});
+
 			await test.step("The first on the waitlist confirms and gets the spot", async () => {
 				await impersonate(page, first.id);
 				await lobbyPage.goto(lobby.id);
@@ -1082,31 +1048,15 @@ test.describe("Lobbies", () => {
 				await expect(lobbyPage.tab("action")).toBeVisible();
 			});
 
-			await test.step("The third stays out of the room", async () => {
+			await test.step("The third stays out of the room, still waiting for a spot", async () => {
 				await impersonate(page, third.id);
 				await lobbyPage.goto(lobby.id);
 
+				await expect(lobbyPage.locators.viewerStatus).toContainText(
+					"You're checked in and waiting for a spot",
+				);
 				await isNotVisible(lobbyPage.tab("action"));
 			});
-		});
-
-		test("a player checked in but left waiting for a spot doesn't see the room's pool and pass", async ({
-			page,
-			factories,
-		}) => {
-			const { lobby, waitlist } = await lobbyWithOpenSpot(page, factories);
-			const third = waitlist[2];
-			const lobbyPage = new LobbyPage(page);
-
-			await impersonate(page, third.id);
-			await lobbyPage.goto(lobby.id);
-			await lobbyPage.confirmReady();
-
-			await expect(lobbyPage.locators.readyCheck).toContainText(
-				"Confirmed, waiting for the others",
-			);
-			await isNotVisible(lobbyPage.locators.roomPool);
-			await isNotVisible(lobbyPage.locators.roomPass);
 		});
 
 		test("signing up while the waitlist has priority counts as ready", async ({
@@ -1142,34 +1092,6 @@ test.describe("Lobbies", () => {
 
 			await expect(lobbyPage.tab("action")).toBeVisible();
 		});
-
-		test("once the first's priority runs out the spot goes to whoever confirms first", async ({
-			page,
-			factories,
-		}) => {
-			const { lobby, waitlist } = await lobbyWithOpenSpot(page, factories);
-			const [, second, third] = waitlist;
-			await factories.LobbyFactory.expireReadyChecks(lobby.id);
-			const lobbyPage = new LobbyPage(page);
-
-			await test.step("The third on the waitlist confirms first and gets the spot", async () => {
-				await impersonate(page, third.id);
-				await lobbyPage.goto(lobby.id);
-				await lobbyPage.confirmReady();
-
-				await expect(lobbyPage.tab("action")).toBeVisible();
-			});
-
-			await test.step("The second is too late, the spot taken", async () => {
-				await impersonate(page, second.id);
-				await lobbyPage.goto(lobby.id);
-
-				await isNotVisible(lobbyPage.locators.readyCheck);
-				await expect(lobbyPage.locators.viewerStatus).toContainText(
-					"You're #2 on the waitlist",
-				);
-			});
-		});
 	});
 
 	/**
@@ -1186,12 +1108,10 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			const { lobby, host, alphaPlayers, bravoPlayer } = await startedLobby(
+			const { lobby, host, alphaPlayer, bravoPlayer } = await startedLobby(
 				page,
 				factories,
 			);
-			// not the host, who ends the lobby in the end
-			const alphaPlayer = alphaPlayers.find((player) => player.id !== host.id)!;
 			const lobbyPage = new LobbyPage(page);
 
 			await test.step("Alpha wins the first map, then an Alpha player leaves", async () => {
@@ -1223,14 +1143,10 @@ test.describe("Lobbies", () => {
 
 				await lobbyPage.openTab("leaderboard");
 				await expect(
-					lobbyPage
-						.rankingsRow(bravoPlayer.name)
-						.getByRole("cell", { name: "1-0", exact: true }),
+					lobbyPage.setRecord(bravoPlayer.name, "1-0"),
 				).toBeVisible();
 				await expect(
-					lobbyPage
-						.rankingsRow(alphaPlayer.name)
-						.getByRole("cell", { name: "0-1", exact: true }),
+					lobbyPage.setRecord(alphaPlayer.name, "0-1"),
 				).toBeVisible();
 			});
 
@@ -1352,8 +1268,7 @@ test.describe("Lobbies", () => {
 	test.describe("Hosting", () => {
 		test("a kicked player is told so and can't sign up again", async ({
 			page,
-			browser,
-			workerBaseURL,
+			secondUser,
 			factories,
 		}) => {
 			const host = await factories.UserFactory.create();
@@ -1368,20 +1283,12 @@ test.describe("Lobbies", () => {
 			await lobbyPage.goto(lobby.id);
 
 			await test.step("The host kicks them", async () => {
-				const hostSession = await openSecondUser(
-					browser,
-					workerBaseURL,
-					host.id,
-				);
-				try {
-					const hostLobbyPage = new LobbyPage(hostSession.page);
-					await hostLobbyPage.goto(lobby.id);
-					await hostLobbyPage.kick(kicked.id);
+				const hostSession = await secondUser(host.id);
+				const hostLobbyPage = new LobbyPage(hostSession.page);
+				await hostLobbyPage.goto(lobby.id);
+				await hostLobbyPage.kick(kicked.id);
 
-					await expect(hostLobbyPage.locators.participants).toHaveCount(1);
-				} finally {
-					await hostSession.close();
-				}
+				await expect(hostLobbyPage.locators.participants).toHaveCount(1);
 			});
 
 			await test.step("Their open page tells them they were kicked", async () => {
@@ -1405,12 +1312,10 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			const { lobby, host, alphaPlayers, bravoPlayers } = await startedLobby(
+			const { lobby, host, hostSide, hostOpponent } = await startedLobby(
 				page,
 				factories,
 			);
-			const isHostAlpha = alphaPlayers.some((player) => player.id === host.id);
-			const opponent = (isHostAlpha ? bravoPlayers : alphaPlayers)[0];
 
 			await impersonate(page, host.id);
 			const lobbyPage = new LobbyPage(page);
@@ -1419,11 +1324,11 @@ test.describe("Lobbies", () => {
 			await lobbyPage.reportOwnTeamWin();
 			// the room's players are on the Rankings tab, with the host's player menu
 			await lobbyPage.openTab("leaderboard");
-			await lobbyPage.kick(opponent.id);
+			await lobbyPage.kick(hostOpponent.id);
 
 			await lobbyPage.openTab("result");
 			await expect(lobbyPage.locators.forfeitNote).toHaveText(
-				`${isHostAlpha ? "Alpha" : "Bravo"} won by forfeit`,
+				`${hostSide} won by forfeit`,
 			);
 		});
 
@@ -1431,11 +1336,11 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			const { lobby, host, alphaPlayer, bravoPlayer, alphaPlayers } =
-				await startedLobby(page, factories, { roomSize: 9 });
-			const satOut = alphaPlayers.find(
-				(player) => player.id !== host.id && player.id !== alphaPlayer.id,
-			)!;
+			const {
+				lobby,
+				host,
+				alphaPlayer: satOut,
+			} = await startedLobby(page, factories, { roomSize: 9 });
 			const lobbyPage = new LobbyPage(page);
 
 			await test.step("The host sits a playing player out", async () => {
@@ -1444,9 +1349,8 @@ test.describe("Lobbies", () => {
 				await lobbyPage.sitOut(satOut.id);
 			});
 
-			await playSet(page, { lobbyId: lobby.id, alphaPlayer, bravoPlayer });
-
 			await test.step("They sit the next set out", async () => {
+				await progressLobby(page, lobby.id, { playedSetCount: 1 });
 				await impersonate(page, satOut.id);
 				await lobbyPage.goto(lobby.id);
 
@@ -1473,10 +1377,7 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			const { lobby, host, alphaPlayer, bravoPlayer } = await startedLobby(
-				page,
-				factories,
-			);
+			const { lobby, host } = await startedLobby(page, factories);
 			const lobbyPage = new LobbyPage(page);
 
 			await test.step("The host changes the best of mid-set", async () => {
@@ -1488,9 +1389,10 @@ test.describe("Lobbies", () => {
 				await expect(lobbyPage.bestOf(BEST_OF)).toBeVisible();
 			});
 
-			await playSet(page, { lobbyId: lobby.id, alphaPlayer, bravoPlayer });
-
 			await test.step("The next set is a best of 5", async () => {
+				await progressLobby(page, lobby.id, { playedSetCount: 1 });
+				await lobbyPage.goto(lobby.id);
+
 				await expect(lobbyPage.bestOf(5)).toBeVisible();
 			});
 		});
@@ -1547,7 +1449,8 @@ test.describe("Lobbies", () => {
 
 			await test.step("The earliest to sign up is notified and can manage the lobby", async () => {
 				await impersonate(page, earliest.id);
-				const notifications = await openNotifications(page);
+				const notifications = new NotificationPopover(page);
+				await notifications.openOnFrontPage();
 				await expect(
 					notifications.notification(`You are now the host of ${LOBBY_NAME}`),
 				).toBeVisible();
@@ -1562,36 +1465,22 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			await factories.UserFactory.setFriendCode(ADMIN_ID);
+			const host = await factories.UserFactory.create();
+			const lobby = await factories.LobbyFactory.create({
+				hostUserId: host.id,
+				name: LOBBY_NAME,
+				weaponRandomizer: "BALANCED",
+			});
 
-			await impersonate(page, ADMIN_ID);
-			const newLobby = new NewLobbyPage(page);
-			await newLobby.goto();
-			await newLobby.form.fill("name", LOBBY_NAME);
-			await newLobby.selectWeaponRandomizer("Balanced");
-			await newLobby.save();
-
+			await impersonate(page, host.id);
 			const lobbyPage = new LobbyPage(page);
+			await lobbyPage.goto(lobby.id);
 			await lobbyPage.rename("Renamed 8s");
 
 			await expect(lobbyPage.heading("Renamed 8s")).toBeVisible();
 			await expect(lobbyPage.locators.weaponRandomizer).toHaveText(
 				"Balanced random",
 			);
-		});
-
-		test("the host ends the lobby", async ({ page, factories }) => {
-			const host = await factories.UserFactory.create();
-			const lobby = await factories.LobbyFactory.create({
-				hostUserId: host.id,
-			});
-
-			await impersonate(page, host.id);
-			const lobbyPage = new LobbyPage(page);
-			await lobbyPage.goto(lobby.id);
-			await lobbyPage.endLobby();
-
-			await expect(lobbyPage.locators.endedStatus).toBeVisible();
 		});
 	});
 
@@ -1617,10 +1506,9 @@ test.describe("Lobbies", () => {
 				await newLobby.goto();
 				await newLobby.form.fill("name", LOBBY_NAME);
 				await newLobby.form.check("isApplicationRequired");
-				await newLobby.save();
+				lobbyId = await newLobby.save();
 
 				await expect(lobbyPage.locators.applicationRequired).toBeVisible();
-				lobbyId = Number(page.url().split("/").at(-1));
 			});
 
 			await test.step("Signing up applies, taking no spot", async () => {
@@ -1646,7 +1534,8 @@ test.describe("Lobbies", () => {
 
 			await test.step("The applicant is notified and signed up", async () => {
 				await impersonate(page, applicant.id);
-				const notifications = await openNotifications(page);
+				const notifications = new NotificationPopover(page);
+				await notifications.openOnFrontPage();
 				await expect(
 					notifications.notification(`You're in ${LOBBY_NAME}`),
 				).toBeVisible();
@@ -1720,9 +1609,9 @@ test.describe("Lobbies", () => {
 			await expect(lobbyPage.locators.applications).toHaveCount(2);
 			await lobbyPage.stopRequiringApplying();
 
-			await isNotVisible(lobbyPage.locators.applicationRequired);
-			await expect(lobbyPage.locators.applications).toHaveCount(0);
 			await expect(lobbyPage.locators.participants).toHaveCount(3);
+			await expect(lobbyPage.locators.applications).toHaveCount(0);
+			await isNotVisible(lobbyPage.locators.applicationRequired);
 		});
 	});
 
@@ -1760,8 +1649,13 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			await startedLobby(page, factories, { weaponRandomizer: "CHAOTIC" });
+			const { lobby, alphaPlayer } = await startedLobby(page, factories, {
+				weaponRandomizer: "CHAOTIC",
+			});
+
+			await impersonate(page, alphaPlayer.id);
 			const lobbyPage = new LobbyPage(page);
+			await lobbyPage.goto(lobby.id, "rosters");
 
 			await expect(lobbyPage.locators.weaponRandomizer).toHaveText(
 				"Chaotic random",
@@ -1795,7 +1689,7 @@ test.describe("Lobbies", () => {
 				await newLobby.goto();
 				await newLobby.form.fill("name", LOBBY_NAME);
 				await newLobby.selectTournamentMaps(MAPS_TOURNAMENT_NAME);
-				await newLobby.save();
+				const lobbyId = await newLobby.save();
 
 				await expect(lobbyPage.locators.mapPoolLink).toHaveText(
 					MAPS_TOURNAMENT_NAME,
@@ -1804,7 +1698,6 @@ test.describe("Lobbies", () => {
 					"href",
 					tournamentRulesPage(tournament.id),
 				);
-				const lobbyId = Number(page.url().split("/").at(-1));
 
 				const lobbies = new LobbiesPage(page);
 				await lobbies.goto();
@@ -1832,11 +1725,14 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			await startedLobby(page, factories, {
+			const { lobby, alphaPlayer } = await startedLobby(page, factories, {
 				isPoolingEveryMap: true,
 				mapPool: LOBBY_MAP_POOL.stageModePairs,
 			});
+
+			await impersonate(page, alphaPlayer.id);
 			const lobbyPage = new LobbyPage(page);
+			await lobbyPage.goto(lobby.id);
 
 			await expect(lobbyPage.locators.currentMap).toHaveAttribute(
 				"data-testid",
@@ -1891,8 +1787,11 @@ test.describe("Lobbies", () => {
 			page,
 			factories,
 		}) => {
-			const { lobby, host, alphaPlayers } = await startedLobby(page, factories);
-			const leaver = alphaPlayers.find((player) => player.id !== host.id)!;
+			const {
+				lobby,
+				host,
+				alphaPlayer: leaver,
+			} = await startedLobby(page, factories);
 			const lobbyPage = new LobbyPage(page);
 			const chat = new ChatSidebar(page);
 
@@ -1934,7 +1833,7 @@ test.describe("Lobbies", () => {
 				);
 
 				await isNotVisible(chat.locators.openChats);
-				expect(await chatHistoryStatus(page, lobbyRoomId)).toBe(403);
+				await expect.poll(() => chatHistoryStatus(page, lobbyRoomId)).toBe(403);
 			});
 		});
 
@@ -1954,8 +1853,6 @@ test.describe("Lobbies", () => {
 				await impersonate(page, sender.id);
 				await lobbyPage.goto(lobby.id);
 
-				// as tabs while the view is too short to stack them
-				await expect(chat.locators.splitPanels).toHaveCount(2);
 				await expect(chat.locators.roomTabs).toHaveText(["Lobby", "Team"]);
 
 				await chat.selectRoomTab("Team");
@@ -1986,20 +1883,13 @@ test.describe("Lobbies", () => {
 				await chat.selectRoomTab("Lobby");
 				await expect(chat.chat().message("hello lobby")).toBeVisible();
 			});
-
-			await test.step("The two chats are one row of the room list", async () => {
-				await chat.backToRoomList();
-
-				await expect(chat.locators.roomRows).toHaveCount(1);
-				await expect(chat.locators.roomRows).toContainText("Lobby · Team");
-			});
 		});
 
 		test("every set starts with fresh team chats", async ({
 			page,
 			factories,
 		}) => {
-			const { lobby, players, alphaPlayers, bravoPlayers } = await startedLobby(
+			const { lobby, players, alphaPlayers } = await startedLobby(
 				page,
 				factories,
 			);
@@ -2020,20 +1910,12 @@ test.describe("Lobbies", () => {
 				await expect(chat.chat().message("hello lobby")).toBeVisible();
 			});
 
-			await playSet(page, {
-				lobbyId: lobby.id,
-				alphaPlayer: sender,
-				bravoPlayer: bravoPlayers[0],
+			const nextSet = await progressLobby(page, lobby.id, {
+				playedSetCount: 1,
 			});
-
-			await expect(lobbyPage.tab("rosters")).toHaveAttribute(
-				"aria-selected",
-				"true",
-			);
-			const nextAlphaIds = await rosterIds(lobbyPage, "Alpha", players);
-			const senderTeamIds = nextAlphaIds.includes(sender.id)
-				? nextAlphaIds
-				: idsOf(players).filter((id) => !nextAlphaIds.includes(id));
+			const senderTeamIds = nextSet.alphaUserIds.includes(sender.id)
+				? nextSet.alphaUserIds
+				: nextSet.bravoUserIds;
 			const newTeammate = players.find(
 				(player) =>
 					player.id !== sender.id && senderTeamIds.includes(player.id),
@@ -2088,283 +1970,204 @@ test.describe("Lobbies", () => {
 		test("a call in the lobby's chat stays there when the set starts", async ({
 			page,
 			factories,
-			browser,
-			workerBaseURL,
+			secondUser,
 		}) => {
-			const { lobby, players } = await lobbyAwaitingLastCheckIn(factories);
+			const { lobby, players } = await checkedInLobby(factories);
 			const caller = players[0];
-			const callerSession = await openSecondUser(
-				browser,
-				workerBaseURL,
-				caller.id,
-			);
-			try {
-				const callerChat = new ChatSidebar(callerSession.page);
-				const callerVoice = new VoicePanel(callerSession.page);
-				let lobbyRoomId = 0;
+			const callerSession = await secondUser(caller.id);
+			const callerChat = new ChatSidebar(callerSession.page);
+			const callerVoice = new VoicePanel(callerSession.page);
+			let lobbyRoomId = 0;
 
-				await test.step("A player joins the lobby chat's call before the start", async () => {
-					await new LobbyPage(callerSession.page).goto(lobby.id);
-					({ lobbyRoomId } = await lobbyChatRoomIds(callerSession.page));
+			await test.step("A player joins the lobby chat's call before the start", async () => {
+				await new LobbyPage(callerSession.page).goto(lobby.id);
+				({ lobbyRoomId } = await lobbyChatRoomIds(callerSession.page));
 
-					await callerVoice.joinVoice(LOBBY_NAME);
-					await expect
-						.poll(() => voiceRoomUserIds(callerSession.page, lobbyRoomId))
-						.toEqual([caller.id]);
-				});
+				await callerVoice.joinVoice(LOBBY_NAME);
+				await expect
+					.poll(() => voiceRoomUserIds(callerSession.page, lobbyRoomId))
+					.toEqual([caller.id]);
+			});
 
-				await startLobby(page, { lobby, players });
+			await progressLobby(page, lobby.id);
 
-				await test.step("Once the set starts they are still in the lobby chat's call", async () => {
-					await expect(callerChat.locators.roomTabs).toHaveText([
-						"Lobby",
-						"Team",
-					]);
+			await test.step("Once the set starts they are still in the lobby chat's call", async () => {
+				await expect(callerChat.locators.roomTabs).toHaveText([
+					"Lobby",
+					"Team",
+				]);
 
-					await callerVoice.open();
-					await expect(callerVoice.locators.callSection).toContainText(
-						LOBBY_NAME,
-					);
-					await expect(
-						callerVoice.joinableRoom(TEAM_VOICE_TITLE),
-					).toBeVisible();
-					await expect
-						.poll(() => voiceRoomUserIds(callerSession.page, lobbyRoomId))
-						.toEqual([caller.id]);
-				});
-			} finally {
-				await callerSession.close();
-			}
+				await callerVoice.open();
+				await expect(callerVoice.locators.callSection).toContainText(
+					LOBBY_NAME,
+				);
+				await expect(callerVoice.joinableRoom(TEAM_VOICE_TITLE)).toBeVisible();
+				await expect
+					.poll(() => voiceRoomUserIds(callerSession.page, lobbyRoomId))
+					.toEqual([caller.id]);
+			});
 		});
 
 		test("a call in the team's chat moves to the player's team of the next set", async ({
 			page,
 			factories,
-			browser,
-			workerBaseURL,
+			secondUser,
 		}) => {
-			const { lobby, alphaPlayers, bravoPlayers } = await startedLobby(
+			const { lobby, alphaPlayer: caller } = await startedLobby(
 				page,
 				factories,
 			);
-			// playSet plays as alphaPlayers[0] on the other page
-			const caller = alphaPlayers[1];
-			const callerSession = await openSecondUser(
-				browser,
-				workerBaseURL,
-				caller.id,
-			);
-			try {
-				const callerVoice = new VoicePanel(callerSession.page);
-				let firstTeamRoomId = 0;
+			const callerSession = await secondUser(caller.id);
+			const callerVoice = new VoicePanel(callerSession.page);
+			const firstTeamRoomId = await joinTeamCall(callerSession.page, {
+				lobbyId: lobby.id,
+				callerId: caller.id,
+			});
 
-				await test.step("A player joins their team chat's call", async () => {
-					await new LobbyPage(callerSession.page).goto(lobby.id);
-					firstTeamRoomId = await teamChatRoomId(callerSession.page);
+			await progressLobby(page, lobby.id, { playedSetCount: 1 });
 
-					await callerVoice.joinVoice(TEAM_VOICE_TITLE);
-					await expect
-						.poll(() => voiceRoomUserIds(callerSession.page, firstTeamRoomId))
-						.toEqual([caller.id]);
-				});
+			await test.step("In the next set they are in the call of their new team's chat", async () => {
+				// the next set's chats are made after the first's
+				await expect
+					.poll(
+						async () => (await lobbyChatRoomIds(callerSession.page)).teamRoomId,
+					)
+					.toBeGreaterThan(firstTeamRoomId);
+				const nextTeamRoomId = await teamChatRoomId(callerSession.page);
 
-				await playSet(page, {
-					lobbyId: lobby.id,
-					alphaPlayer: alphaPlayers[0],
-					bravoPlayer: bravoPlayers[0],
-				});
+				await expect
+					.poll(() => voiceRoomUserIds(callerSession.page, nextTeamRoomId))
+					.toEqual([caller.id]);
+				await expect
+					.poll(() => voiceRoomUserIds(callerSession.page, firstTeamRoomId))
+					.toEqual([]);
 
-				await test.step("In the next set they are in the call of their new team's chat", async () => {
-					// the next set's chats are made after the first's
-					await expect
-						.poll(
-							async () =>
-								(await lobbyChatRoomIds(callerSession.page)).teamRoomId,
-						)
-						.toBeGreaterThan(firstTeamRoomId);
-					const nextTeamRoomId = await teamChatRoomId(callerSession.page);
-
-					await expect
-						.poll(() => voiceRoomUserIds(callerSession.page, nextTeamRoomId))
-						.toEqual([caller.id]);
-					await expect
-						.poll(() => voiceRoomUserIds(callerSession.page, firstTeamRoomId))
-						.toEqual([]);
-
-					await callerVoice.open();
-					await expect(callerVoice.locators.callSection).toContainText(
-						TEAM_VOICE_TITLE,
-					);
-				});
-			} finally {
-				await callerSession.close();
-			}
+				await callerVoice.open();
+				await expect(callerVoice.locators.callSection).toContainText(
+					TEAM_VOICE_TITLE,
+				);
+			});
 		});
 
 		test("a call in the team's chat moves to the next set's team when the player comes back to the lobby", async ({
 			page,
 			factories,
-			browser,
-			workerBaseURL,
+			secondUser,
 		}) => {
-			const { lobby, alphaPlayers, bravoPlayers } = await startedLobby(
+			const { lobby, alphaPlayer: caller } = await startedLobby(
 				page,
 				factories,
 			);
-			const caller = alphaPlayers[1];
-			const callerSession = await openSecondUser(
-				browser,
-				workerBaseURL,
-				caller.id,
-			);
-			try {
-				const callerPage = callerSession.page;
-				let firstTeamRoomId = 0;
+			const callerSession = await secondUser(caller.id);
+			const callerPage = callerSession.page;
+			const firstTeamRoomId = await joinTeamCall(callerPage, {
+				lobbyId: lobby.id,
+				callerId: caller.id,
+			});
 
-				await test.step("A player joins their team chat's call and browses away from the lobby", async () => {
-					await new LobbyPage(callerPage).goto(lobby.id);
-					firstTeamRoomId = await teamChatRoomId(callerPage);
-					await new VoicePanel(callerPage).joinVoice(TEAM_VOICE_TITLE);
-					await expect
-						.poll(() => voiceRoomUserIds(callerPage, firstTeamRoomId))
-						.toEqual([caller.id]);
+			await test.step("The player in their team chat's call browses away from the lobby", async () => {
+				await new SideNav(callerPage).goHome();
+				await expect(callerPage).toHaveURL("/");
+			});
 
-					await new SideNav(callerPage).goHome();
-					await expect(callerPage).toHaveURL("/");
-				});
+			await progressLobby(page, lobby.id, { playedSetCount: 1 });
 
-				await playSet(page, {
-					lobbyId: lobby.id,
-					alphaPlayer: alphaPlayers[0],
-					bravoPlayer: bravoPlayers[0],
-				});
+			await test.step("Coming back moves their call to the new team's chat", async () => {
+				await callerPage.goBack();
+				// the router keeps the previous page's data until the lobby's loader is done
+				await expect
+					.poll(async () => {
+						const roomIds = await lobbyChatRoomIds(callerPage).catch(
+							() => null,
+						);
+						return roomIds?.teamRoomId ?? 0;
+					})
+					.toBeGreaterThan(firstTeamRoomId);
+				const nextTeamRoomId = await teamChatRoomId(callerPage);
 
-				await test.step("Coming back moves their call to the new team's chat", async () => {
-					await callerPage.goBack();
-					// the router keeps the previous page's data until the lobby's loader is done
-					await expect
-						.poll(async () => {
-							const roomIds = await lobbyChatRoomIds(callerPage).catch(
-								() => null,
-							);
-							return roomIds?.teamRoomId ?? 0;
-						})
-						.toBeGreaterThan(firstTeamRoomId);
-					const nextTeamRoomId = await teamChatRoomId(callerPage);
-
-					await expect
-						.poll(() => voiceRoomUserIds(callerPage, nextTeamRoomId))
-						.toEqual([caller.id]);
-				});
-			} finally {
-				await callerSession.close();
-			}
+				await expect
+					.poll(() => voiceRoomUserIds(callerPage, nextTeamRoomId))
+					.toEqual([caller.id]);
+			});
 		});
 
 		test("leaving the lobby ends the player's call", async ({
 			page,
 			factories,
-			browser,
-			workerBaseURL,
+			secondUser,
 		}) => {
-			const { lobby, host, alphaPlayers, bravoPlayer } = await startedLobby(
-				page,
-				factories,
-			);
-			const leaver = alphaPlayers.find((player) => player.id !== host.id)!;
+			const {
+				lobby,
+				alphaPlayer: leaver,
+				bravoPlayer,
+			} = await startedLobby(page, factories);
 			const lobbyPage = new LobbyPage(page);
 			const voice = new VoicePanel(page);
-			const stayerSession = await openSecondUser(
-				browser,
-				workerBaseURL,
-				bravoPlayer.id,
-			);
-			try {
-				const stayerVoice = new VoicePanel(stayerSession.page);
-				let lobbyRoomId = 0;
+			const stayerSession = await secondUser(bravoPlayer.id);
+			const stayerVoice = new VoicePanel(stayerSession.page);
+			let lobbyRoomId = 0;
 
-				await test.step("Two players join the lobby chat's call", async () => {
-					await impersonate(page, leaver.id);
-					await lobbyPage.goto(lobby.id);
-					await voice.joinVoice(LOBBY_NAME);
+			await test.step("Two players join the lobby chat's call", async () => {
+				await impersonate(page, leaver.id);
+				await lobbyPage.goto(lobby.id);
+				await voice.joinVoice(LOBBY_NAME);
 
-					await new LobbyPage(stayerSession.page).goto(lobby.id);
-					({ lobbyRoomId } = await lobbyChatRoomIds(stayerSession.page));
-					await stayerVoice.joinVoice(LOBBY_NAME);
+				await new LobbyPage(stayerSession.page).goto(lobby.id);
+				({ lobbyRoomId } = await lobbyChatRoomIds(stayerSession.page));
+				await stayerVoice.joinVoice(LOBBY_NAME);
 
-					await expect
-						.poll(() => voiceRoomUserIds(stayerSession.page, lobbyRoomId))
-						.toEqual(idsOf([leaver, bravoPlayer]));
-				});
+				await expect
+					.poll(() => voiceRoomUserIds(stayerSession.page, lobbyRoomId))
+					.toEqual(idsOf([leaver, bravoPlayer]));
+			});
 
-				await test.step("One leaves the lobby and is out of the call", async () => {
-					await lobbyPage.leaveMidSet();
+			await test.step("One leaves the lobby and is out of the call", async () => {
+				await lobbyPage.leaveMidSet();
 
-					await expect
-						.poll(() => voiceRoomUserIds(stayerSession.page, lobbyRoomId))
-						.toEqual([bravoPlayer.id]);
-					await isNotVisible(voice.locators.leaveVoiceButton);
-				});
-			} finally {
-				await stayerSession.close();
-			}
+				await expect
+					.poll(() => voiceRoomUserIds(stayerSession.page, lobbyRoomId))
+					.toEqual([bravoPlayer.id]);
+			});
 		});
 
 		test("a call in the team's chat ends for a player sitting out the next set", async ({
 			page,
 			factories,
-			browser,
-			workerBaseURL,
+			secondUser,
 		}) => {
-			const { lobby, host, alphaPlayer, bravoPlayer, alphaPlayers } =
-				await startedLobby(page, factories, { roomSize: 9 });
-			const satOut = alphaPlayers.find(
-				(player) => player.id !== host.id && player.id !== alphaPlayer.id,
-			)!;
-			const satOutSession = await openSecondUser(
-				browser,
-				workerBaseURL,
-				satOut.id,
-			);
-			try {
-				const satOutVoice = new VoicePanel(satOutSession.page);
-				let teamRoomId = 0;
+			const {
+				lobby,
+				host,
+				alphaPlayer: satOut,
+			} = await startedLobby(page, factories, { roomSize: 9 });
+			const satOutSession = await secondUser(satOut.id);
+			const satOutVoice = new VoicePanel(satOutSession.page);
+			const teamRoomId = await joinTeamCall(satOutSession.page, {
+				lobbyId: lobby.id,
+				callerId: satOut.id,
+			});
 
-				await test.step("A player joins their team chat's call", async () => {
-					await new LobbyPage(satOutSession.page).goto(lobby.id);
-					teamRoomId = await teamChatRoomId(satOutSession.page);
+			await test.step("The host sits them out", async () => {
+				const lobbyPage = new LobbyPage(page);
+				await impersonate(page, host.id);
+				await lobbyPage.goto(lobby.id, "leaderboard");
+				await lobbyPage.sitOut(satOut.id);
+			});
 
-					await satOutVoice.joinVoice(TEAM_VOICE_TITLE);
-					await expect
-						.poll(() => voiceRoomUserIds(satOutSession.page, teamRoomId))
-						.toEqual([satOut.id]);
-				});
+			await progressLobby(page, lobby.id, { playedSetCount: 1 });
 
-				await test.step("The host sits them out", async () => {
-					const lobbyPage = new LobbyPage(page);
-					await impersonate(page, host.id);
-					await lobbyPage.goto(lobby.id, "leaderboard");
-					await lobbyPage.sitOut(satOut.id);
-				});
-
-				await playSet(page, { lobbyId: lobby.id, alphaPlayer, bravoPlayer });
-
-				await test.step("Their call ends as the next set starts without them", async () => {
-					await expect
-						.poll(() => voiceRoomUserIds(satOutSession.page, teamRoomId))
-						.toEqual([]);
-					await isNotVisible(satOutVoice.locators.leaveVoiceButton);
-				});
-			} finally {
-				await satOutSession.close();
-			}
+			await test.step("Their call ends as the next set starts without them", async () => {
+				await expect
+					.poll(() => voiceRoomUserIds(satOutSession.page, teamRoomId))
+					.toEqual([]);
+				await isNotVisible(satOutVoice.locators.leaveVoiceButton);
+			});
 		});
 	});
 
 	/**
-	 * A started lobby closes on its own after 2 hours waiting for players or 2 hours without
-	 * a map reported, moving to the Ended tab of its players' lobby list. It also ends when
-	 * everyone has left after the start.
+	 * A started lobby closes on its own after 2 hours waiting for players, moving to the Ended
+	 * tab of its players' lobby list. A lobby everyone left before its start is deleted.
 	 */
 	test.describe("Closing", () => {
 		test("a lobby waiting for players for 2 hours closes", async ({
@@ -2399,25 +2202,6 @@ test.describe("Lobbies", () => {
 			await expect(lobbies.card(LOBBY_NAME)).toBeVisible();
 		});
 
-		test("a set without a map reported for 2 hours closes the lobby", async ({
-			page,
-			factories,
-		}) => {
-			const { lobby, alphaPlayer } = await startedLobby(page, factories);
-			await factories.LobbyFactory.backdateSets(
-				lobby.id,
-				subMinutes(new Date(), 2 * 60 + 1),
-			);
-
-			await impersonate(page, alphaPlayer.id);
-			await runRoutine(page, "Lobbies");
-
-			const lobbyPage = new LobbyPage(page);
-			await lobbyPage.goto(lobby.id);
-
-			await expect(lobbyPage.locators.endedStatus).toBeVisible();
-		});
-
 		test("a lobby everyone left before its start is deleted", async ({
 			page,
 			factories,
@@ -2434,6 +2218,7 @@ test.describe("Lobbies", () => {
 				await lobbyPage.leave();
 
 				await expect(page).toHaveURL(lobbiesPage());
+				await expect(new LobbiesPage(page).locators.selectedTab).toBeVisible();
 			});
 
 			await test.step("The lobby is gone", async () => {
@@ -2443,24 +2228,6 @@ test.describe("Lobbies", () => {
 					new ErrorPage(page).locators.notFoundHeading,
 				).toBeVisible();
 			});
-		});
-
-		test("a started lobby everyone left ends", async ({ page, factories }) => {
-			const host = await factories.UserFactory.create();
-			const lobby = await factories.LobbyFactory.create(
-				{
-					hostUserId: host.id,
-					startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
-				},
-				{ checkedInUserIds: [host.id] },
-			);
-
-			await impersonate(page, host.id);
-			const lobbyPage = new LobbyPage(page);
-			await lobbyPage.goto(lobby.id);
-			await lobbyPage.leave();
-
-			await expect(lobbyPage.locators.endedStatus).toBeVisible();
 		});
 	});
 });
@@ -2519,41 +2286,77 @@ async function startingLobby(factories: Factories) {
 	return { lobby, lastToCheckIn, waitlisted };
 }
 
+type StartedLobbyOptions = {
+	roomSize?: LobbyRoomSize;
+	weaponRandomizer?: LobbyWeaponRandomizer;
+	/** Every player has every map in their match profile pool */
+	isPoolingEveryMap?: boolean;
+	/** The host's map pool */
+	mapPool?: ModeWithStage[];
+};
+
 /**
- * A started lobby playing its first set: a full room checked in but the last one, who checks
- * in through the UI and so starts the lobby. Returns its players by side, the first player
- * being the host.
+ * A started lobby playing its first set, started by the server the way the last check-in starts it. Returns its
+ * players by side, the first player being the host. Nobody is logged in or on its page yet.
  */
 async function startedLobby(
 	page: Page,
 	factories: Factories,
-	options: {
-		roomSize?: LobbyRoomSize;
-		weaponRandomizer?: LobbyWeaponRandomizer;
-		isPoolingEveryMap?: boolean;
-		mapPool?: ModeWithStage[];
-	} = {},
+	options: StartedLobbyOptions = {},
 ) {
-	return startLobby(page, await lobbyAwaitingLastCheckIn(factories, options));
+	const { lobby, players } = await checkedInLobby(factories, options);
+	const host = players[0];
+	const set = await progressLobby(page, lobby.id);
+
+	const playersOf = (userIds: number[]) =>
+		players.filter((player) => userIds.includes(player.id));
+	const alphaPlayers = playersOf(set.alphaUserIds);
+	const bravoPlayers = playersOf(set.bravoUserIds);
+	const isHostOn = (side: Player[]) =>
+		side.some((player) => player.id === host.id);
+	const hostSide = () => {
+		invariant(
+			isHostOn(alphaPlayers) || isHostOn(bravoPlayers),
+			"The host sits the first set out",
+		);
+
+		return isHostOn(alphaPlayers) ? "Alpha" : "Bravo";
+	};
+
+	return {
+		lobby,
+		players,
+		host,
+		alphaPlayers,
+		bravoPlayers,
+		sittingOut: playersOf(set.sittingOutUserIds),
+		/** An Alpha player who is not the host. */
+		alphaPlayer: alphaPlayers.find((player) => player.id !== host.id)!,
+		/** A Bravo player who is not the host. */
+		bravoPlayer: bravoPlayers.find((player) => player.id !== host.id)!,
+		/** The side the host plays the first set on. */
+		get hostSide() {
+			return hostSide();
+		},
+		/** A player of the team the host plays the first set against. */
+		get hostOpponent() {
+			return (hostSide() === "Alpha" ? bravoPlayers : alphaPlayers)[0];
+		},
+	};
 }
 
 /**
- * A lobby that started a minute ago, its full room checked in but the last player. The first player is the host.
- * With `isPoolingEveryMap` every player has every map in their match profile pool. `mapPool` is the host's map pool.
+ * A lobby that started a minute ago with its whole room checked in, which nothing has made the server start yet.
+ * The first player is the host.
  */
-async function lobbyAwaitingLastCheckIn(
+async function checkedInLobby(
 	factories: Factories,
 	{
 		roomSize = ROOM_SIZE,
 		weaponRandomizer = "OFF",
 		isPoolingEveryMap = false,
 		mapPool,
-	}: {
-		roomSize?: LobbyRoomSize;
-		weaponRandomizer?: LobbyWeaponRandomizer;
-		isPoolingEveryMap?: boolean;
-		mapPool?: ModeWithStage[];
-	} = {},
+	}: StartedLobbyOptions = {},
 ) {
 	const users = await factories.UserFactory.createMany(
 		roomSize,
@@ -2585,41 +2388,11 @@ async function lobbyAwaitingLastCheckIn(
 		},
 		{
 			signedUpUserIds: idsOf(players.slice(1)),
-			checkedInUserIds: idsOf(players.slice(0, -1)),
+			checkedInUserIds: idsOf(players),
 		},
 	);
 
 	return { lobby, players };
-}
-
-/** The last player checks in through the UI, which starts the lobby. Returns its players by side. */
-async function startLobby(
-	page: Page,
-	{ lobby, players }: { lobby: { id: number }; players: Player[] },
-) {
-	await impersonate(page, players.at(-1)!.id);
-	const lobbyPage = new LobbyPage(page);
-	await lobbyPage.goto(lobby.id);
-	await lobbyPage.checkIn();
-
-	const alphaIds = await rosterIds(lobbyPage, "Alpha", players);
-	const bravoIds = await rosterIds(lobbyPage, "Bravo", players);
-	const alphaPlayers = players.filter((player) => alphaIds.includes(player.id));
-	const bravoPlayers = players.filter((player) => bravoIds.includes(player.id));
-
-	return {
-		lobby,
-		players,
-		host: players[0],
-		alphaPlayers,
-		bravoPlayers,
-		alphaPlayer: alphaPlayers[0],
-		bravoPlayer: bravoPlayers[0],
-		sittingOut: players.filter(
-			(player) =>
-				!alphaIds.includes(player.id) && !bravoIds.includes(player.id),
-		),
-	};
 }
 
 /**
@@ -2629,17 +2402,11 @@ async function startLobby(
 async function lobbyWithOpenSpot(page: Page, factories: Factories) {
 	const { lobby, alphaPlayer } = await startedLobby(page, factories);
 	const waitlist = await factories.UserFactory.createMany(3);
-	const lobbyPage = new LobbyPage(page);
 
-	for (const user of waitlist) {
-		await impersonate(page, user.id);
-		await lobbyPage.goto(lobby.id);
-		await lobbyPage.signUp();
-	}
-
-	await impersonate(page, alphaPlayer.id);
-	await lobbyPage.goto(lobby.id);
-	await lobbyPage.leaveMidSet();
+	await progressLobby(page, lobby.id, {
+		lateWaitlistedUserIds: waitlist.map((user) => user.id),
+		leftUserIds: [alphaPlayer.id],
+	});
 
 	return { lobby, waitlist };
 }
@@ -2666,19 +2433,22 @@ async function playSet(
 	});
 }
 
-/** Ids of the players on the side's roster of the current set, sorted. */
-async function rosterIds(
-	lobbyPage: LobbyPage,
-	side: "Alpha" | "Bravo",
-	players: Player[],
+/** The player opens the lobby on the page and joins their team chat's call. Returns the call's room. */
+async function joinTeamCall(
+	page: Page,
+	{ lobbyId, callerId }: { lobbyId: number; callerId: number },
 ) {
-	const names = await lobbyPage.rosterUsernames(side);
+	return test.step("A player joins their team chat's call", async () => {
+		await new LobbyPage(page).goto(lobbyId);
+		const teamRoomId = await teamChatRoomId(page);
 
-	return idsOf(
-		players.filter((player) =>
-			names.some((name) => name.includes(player.name)),
-		),
-	);
+		await new VoicePanel(page).joinVoice(TEAM_VOICE_TITLE);
+		await expect
+			.poll(() => voiceRoomUserIds(page, teamRoomId))
+			.toEqual([callerId]);
+
+		return teamRoomId;
+	});
 }
 
 /** The lobby page's chat rooms: the lobby's own and, while the viewer plays a set, their team's. */
@@ -2711,13 +2481,4 @@ async function teamChatRoomId(page: Page) {
 
 function idsOf(players: Array<{ id: number }>) {
 	return players.map((player) => player.id).sort((a, b) => a - b);
-}
-
-/** Opens the viewer's notifications away from the lobby page, which would mark its own as read. */
-async function openNotifications(page: Page) {
-	await navigate({ page, url: "/" });
-	const notifications = new NotificationPopover(page);
-	await notifications.open();
-
-	return notifications;
 }

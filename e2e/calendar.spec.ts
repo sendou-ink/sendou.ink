@@ -1,22 +1,35 @@
-import path from "node:path";
-import { addDays, addHours, startOfHour, subDays, subHours } from "date-fns";
+import {
+	addDays,
+	addHours,
+	format,
+	set,
+	startOfHour,
+	subDays,
+	subHours,
+} from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
-import { calendarEventPage, LAN_MAP_PAGE } from "~/utils/urls";
+import * as Availability from "~/features/availability/core/Availability";
+import {
+	dateToDatabaseTimestamp,
+	localDateToDayMonthYear,
+} from "~/utils/dates";
+import { calendarEventPage } from "~/utils/urls";
+import { TEST_IMAGE_PATH } from "./helpers/fixtures";
 import {
 	datetimeLocalValue,
 	expect,
 	expectUploadedImage,
 	impersonate,
 	isNotVisible,
-	navigate,
 	test,
 } from "./helpers/playwright";
 import { CalendarEventPage } from "./pages/calendar/calendar-event-page";
 import { CalendarNewEventPage } from "./pages/calendar/calendar-new-event-page";
 import { CalendarPage } from "./pages/calendar/calendar-page";
+import { LanMapPage } from "./pages/calendar/lan-map-page";
 import { ReportWinnersPage } from "./pages/calendar/report-winners-page";
+import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentInfoPage } from "./pages/tournament/tournament-info-page";
 import { TournamentRegisterPage } from "./pages/tournament/tournament-register-page";
@@ -24,13 +37,8 @@ import { TournamentRulesPage } from "./pages/tournament/tournament-rules-page";
 
 const SENDOU_INK_TOURNAMENTS_COUNT = 3;
 const EXTERNAL_EVENTS_COUNT = 2;
-const TEST_IMAGE_PATH = path.join(
-	import.meta.dirname,
-	"fixtures/test-image.png",
-);
-
-/** Draws nothing but loads instantly, the real OpenFreeMap style would fetch its tiles from the internet. */
-const BLANK_MAP_STYLE = { version: 8, sources: {}, layers: [] };
+const AM_PM = /AM|PM|a\.m\.|p\.m\./i;
+const VENUE_TIMEZONE = "America/Chicago";
 
 test.describe("Calendar", () => {
 	test("applies filters and operates hidden events toggle", async ({
@@ -38,7 +46,8 @@ test.describe("Calendar", () => {
 		factories,
 	}) => {
 		// all of them at the same time so they share one clock header and its toggle
-		const startTimes = [databaseTimestampNow()];
+		const now = new Date();
+		const startTimes = [dateToDatabaseTimestamp(now)];
 		for (let i = 0; i < SENDOU_INK_TOURNAMENTS_COUNT; i++) {
 			await factories.TournamentFactory.create({
 				authorId: ADMIN_ID,
@@ -55,9 +64,12 @@ test.describe("Calendar", () => {
 		await impersonate(page, NZAP_TEST_ID);
 
 		const calendar = new CalendarPage(page);
-		await calendar.goto();
+		await calendar.goto(localDateToDayMonthYear(now));
+		await expect(calendar.locators.tournamentCards).toHaveCount(
+			SENDOU_INK_TOURNAMENTS_COUNT + EXTERNAL_EVENTS_COUNT,
+		);
 
-		await calendar.toggleEventTypeFilter("isSendou");
+		await calendar.addEventTypeFilter("isSendou");
 
 		await expect(calendar.locators.tournamentCards).toHaveCount(
 			SENDOU_INK_TOURNAMENTS_COUNT,
@@ -85,38 +97,50 @@ test.describe("Calendar", () => {
 
 	test("sets default filters", async ({ page, factories }) => {
 		// not hosted on sendou.ink, so the ranked filter hides it
-		await factories.CalendarEventFactory.create({ authorId: ADMIN_ID });
+		const now = new Date();
+		await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: [dateToDatabaseTimestamp(now)],
+		});
 
 		await impersonate(page, NZAP_TEST_ID);
 
 		const calendar = new CalendarPage(page);
-		await calendar.goto();
+		await calendar.goto(localDateToDayMonthYear(now));
 
+		await expect(calendar.locators.tournamentCards).toHaveCount(1);
 		await isNotVisible(calendar.locators.hiddenEventsButtons);
 
-		await calendar.toggleEventTypeFilter("isRanked");
+		await calendar.addEventTypeFilter("isRanked");
+		await expect(calendar.locators.eventTypeFilterPill).toBeVisible();
 		await calendar.saveFiltersAsDefault();
 
-		await expect(calendar.locators.hiddenEventsButtons.first()).toBeVisible();
+		await expect(calendar.locators.hiddenEventsButtons).toHaveCount(1);
+		await expect(calendar.locators.tournamentCards).toHaveCount(0);
 
-		await calendar.goto();
+		await calendar.goto(localDateToDayMonthYear(now));
 
 		// remembers selection via user preferences
-		await expect(calendar.locators.hiddenEventsButtons.first()).toBeVisible();
+		await expect(calendar.locators.hiddenEventsButtons).toHaveCount(1);
 
 		await calendar.removeEventTypeFilter();
 
 		// removing the filter sticks instead of falling back to the saved default
+		await expect(calendar.locators.tournamentCards).toHaveCount(1);
 		await isNotVisible(calendar.locators.hiddenEventsButtons);
 
 		await calendar.reload();
 
+		await expect(calendar.locators.tournamentCards).toHaveCount(1);
 		await isNotVisible(calendar.locators.hiddenEventsButtons);
 	});
 
-	test("navigates view more buttons", async ({ page }) => {
+	test("moves to the previous week and back with the navigation buttons", async ({
+		page,
+	}) => {
 		const calendar = new CalendarPage(page);
 		await calendar.goto();
+		await expect(calendar.locators.todayHeader).toBeVisible();
 
 		await calendar.navigatePrevious();
 
@@ -128,45 +152,28 @@ test.describe("Calendar", () => {
 	});
 
 	test("renders clock header times in the browser locale", async ({
-		browser,
-		workerBaseURL,
+		openContext,
 		factories,
 	}) => {
-		await factories.CalendarEventFactory.create({ authorId: ADMIN_ID });
+		const now = new Date();
+		await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: [dateToDatabaseTimestamp(now)],
+		});
 
-		const openWith = async (locale: string) => {
-			const context = await browser.newContext({
-				locale,
-				baseURL: workerBaseURL,
-			});
-			const page = await context.newPage();
-			return { context, page };
+		const clockHeaderTimeIn = async (locale: string) => {
+			const context = await openContext({ locale });
+			const calendar = new CalendarPage(await context.newPage());
+			await calendar.goto(localDateToDayMonthYear(now));
+
+			return calendar.locators.clockHeaderTimes.first();
 		};
 
-		const ca = await openWith("en-CA");
-		const gb = await openWith("en-GB");
+		await expect(await clockHeaderTimeIn("en-CA")).toHaveText(AM_PM);
 
-		try {
-			const caCalendar = new CalendarPage(ca.page);
-			const gbCalendar = new CalendarPage(gb.page);
-
-			await caCalendar.goto();
-			await gbCalendar.goto();
-
-			const caTime = await caCalendar.locators.clockHeaderTimes
-				.first()
-				.textContent();
-			const gbTime = await gbCalendar.locators.clockHeaderTimes
-				.first()
-				.textContent();
-
-			expect(caTime).toMatch(/AM|PM|a\.m\.|p\.m\./i);
-			expect(gbTime).not.toMatch(/AM|PM|a\.m\.|p\.m\./i);
-			expect(caTime).not.toBe(gbTime);
-		} finally {
-			await ca.context.close();
-			await gb.context.close();
-		}
+		const gbTime = await clockHeaderTimeIn("en-GB");
+		await expect(gbTime).toHaveText(/\d{1,2}:\d{2}/);
+		await expect(gbTime).not.toHaveText(AM_PM);
 	});
 
 	test("creates, edits and deletes a calendar event", async ({ page }) => {
@@ -176,7 +183,7 @@ test.describe("Calendar", () => {
 		await newEvent.goto();
 
 		await newEvent.form.fill("name", "Test Calendar Event");
-		await newEvent.setFirstDate(new Date(2027, 0, 15, 17, 0));
+		await newEvent.setFirstDate(upcomingDate({ inDays: 30, hour: 17 }));
 		await newEvent.form.fill("bracketUrl", "https://sendou.ink/test-bracket");
 
 		await newEvent.form.submit();
@@ -185,7 +192,7 @@ test.describe("Calendar", () => {
 		const eventId = Number(page.url().match(/\/calendar\/(\d+)/)?.[1]);
 
 		const calendarEvent = new CalendarEventPage(page);
-		const editedDate = new Date(2027, 0, 20, 18, 0);
+		const editedDate = upcomingDate({ inDays: 35, hour: 18 });
 
 		const editEvent = await calendarEvent.openEdit();
 		await editEvent.form.fill("name", "Renamed Calendar Event");
@@ -196,7 +203,7 @@ test.describe("Calendar", () => {
 		await expect(calendarEvent.startTime(editedDate)).toBeVisible();
 
 		const calendar = new CalendarPage(page);
-		const editedDateWeek = { day: 20, month: 0, year: 2027 };
+		const editedDateWeek = localDateToDayMonthYear(editedDate);
 		await calendar.goto(editedDateWeek);
 
 		await expect(
@@ -210,6 +217,7 @@ test.describe("Calendar", () => {
 
 		await calendar.goto(editedDateWeek);
 
+		await expect(calendar.locators.navigateButtons.first()).toBeVisible();
 		await isNotVisible(calendar.tournamentCard("Renamed Calendar Event"));
 	});
 
@@ -227,7 +235,7 @@ test.describe("Calendar", () => {
 		const newTournament = new CalendarNewEventPage(page);
 		await newTournament.gotoNewTournament();
 
-		const startTime = new Date(2027, 0, 15, 17, 0);
+		const startTime = upcomingDate({ inDays: 30, hour: 17 });
 		const mapPool = [
 			{ stage: "Scorch Gorge", mode: "Splat Zones" },
 			{ stage: "Eeltail Alley", mode: "Tower Control" },
@@ -282,6 +290,21 @@ test.describe("Calendar", () => {
 			await expect(rules.stageName(stage)).toBeVisible();
 			await expect(rules.modeImage(mode).first()).toBeVisible();
 		}
+
+		// the rest of what was filled in is there when the tournament is edited
+		const admin = new TournamentAdminPage(page);
+		await admin.goto(tournamentId);
+		const editTournament = await admin.editEventInfo();
+		await expect(editTournament.locators.descriptionInput).toHaveValue(
+			"An automated test tournament",
+		);
+		await expect(editTournament.locators.discordInviteCodeInput).toHaveValue(
+			"test-invite",
+		);
+		await editTournament.goToStep("teams");
+		await expect(
+			editTournament.locators.requireInGameNamesSwitch,
+		).toBeChecked();
 	});
 
 	test("browser back returns to the previous step of the tournament form", async ({
@@ -332,7 +355,7 @@ test.describe("Calendar", () => {
 		await newTournament.gotoNewTournament();
 
 		await newTournament.form.fill("name", "Team Pick Tournament");
-		await newTournament.setFirstDate(new Date(2027, 0, 15, 17, 0));
+		await newTournament.setFirstDate(upcomingDate({ inDays: 30, hour: 17 }));
 
 		await newTournament.goToStep("maps");
 		await newTournament.form.checkItems("mapPickingStyle", ["AUTO"]);
@@ -461,7 +484,7 @@ test.describe("Calendar", () => {
 		await newTournament.gotoNewTournament();
 		await newTournament.copyTournament(copied.eventId);
 
-		await expect(page.getByText(/^Copied from/)).toBeVisible();
+		await expect(newTournament.locators.copiedNotice).toBeVisible();
 		await expect(newTournament.locators.nameInput).toBeFocused();
 
 		await newTournament.form.fill("name", "Copied Tournament");
@@ -534,9 +557,6 @@ test.describe("LAN map", () => {
 			page,
 			factories,
 		}) => {
-			await page.route("https://tiles.openfreemap.org/**", (route) =>
-				route.fulfill({ json: BLANK_MAP_STYLE }),
-			);
 			const calendarEventAdder = await factories.UserFactory.create();
 			await impersonate(page, calendarEventAdder.id);
 
@@ -548,29 +568,36 @@ test.describe("LAN map", () => {
 			await newEvent.pickVenue("Austin Convention Center");
 			await expect(newEvent.locators.venueTimeNotice).toBeVisible();
 
-			// entered as the venue's wall clock: 10:00 in Austin in January is 16:00 UTC
-			await newEvent.setFirstDate(new Date(2027, 0, 15, 10, 0));
+			// entered as the venue's wall clock, 10:00 in Austin
+			const enteredDate = upcomingDate({ inDays: 30, hour: 10 });
+			await newEvent.setFirstDate(enteredDate);
 			await newEvent.form.fill("bracketUrl", "https://sendou.ink/test-bracket");
 			await newEvent.form.submit();
 
 			await expect(page).toHaveURL(/\/calendar\/\d+/);
 			const eventId = Number(page.url().match(/\/calendar\/(\d+)/)?.[1]);
 
+			const startsAt = new Date(
+				Availability.localToTimestamp({
+					date: format(enteredDate, "yyyy-MM-dd"),
+					time: "10:00",
+					timezone: VENUE_TIMEZONE,
+				}) * 1000,
+			);
 			const calendarEvent = new CalendarEventPage(page);
-			await expect(
-				calendarEvent.startTime(new Date(Date.UTC(2027, 0, 15, 16, 0))).first(),
-			).toContainText(/10:00( AM)? local/);
-			await expect(
-				page.getByText("Austin Convention Center").first(),
-			).toBeVisible();
+			await expect(calendarEvent.startTime(startsAt).first()).toContainText(
+				/10:00( AM)? local/,
+			);
+			await expect(calendarEvent.locators.venueInfo).toContainText(
+				"Austin Convention Center",
+			);
 
-			await navigate({ page, url: LAN_MAP_PAGE });
-			await page.getByRole("button", { name: "Austin Calendar LAN" }).click();
-			await page
-				.getByTestId("lan-card")
-				.getByRole("link", { name: "Austin Calendar LAN" })
-				.click();
+			const lanMap = new LanMapPage(page);
+			await lanMap.goto();
+			await lanMap.openCard("Austin Calendar LAN");
+			await lanMap.cardLink("Austin Calendar LAN").click();
 			await expect(page).toHaveURL(calendarEventPage(eventId));
+			await expect(calendarEvent.locators.venueInfo).toBeVisible();
 		});
 	});
 
@@ -578,10 +605,6 @@ test.describe("LAN map", () => {
 		page,
 		factories,
 	}) => {
-		await page.route("https://tiles.openfreemap.org/**", (route) =>
-			route.fulfill({ json: BLANK_MAP_STYLE }),
-		);
-
 		const startTimes = [dateToDatabaseTimestamp(addDays(new Date(), 3))];
 		const helsinki = await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
@@ -611,7 +634,7 @@ test.describe("LAN map", () => {
 			countryCode: "US",
 			latitude: 30.2636,
 			longitude: -97.7397,
-			timezone: "America/Chicago",
+			timezone: VENUE_TIMEZONE,
 		});
 		await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
@@ -619,40 +642,32 @@ test.describe("LAN map", () => {
 			startTimes,
 		});
 
-		await new CalendarPage(page).goto();
-		await page.getByTestId("lan-map-button").click();
-		await expect(page).toHaveURL(LAN_MAP_PAGE);
+		const calendar = new CalendarPage(page);
+		await calendar.goto();
+		const lanMap = await calendar.openLanMap();
 
-		await expect(
-			page.getByRole("button", { name: "Helsinki LAN" }),
-		).toBeVisible();
-		await expect(
-			page.getByRole("button", { name: "Austin LAN" }),
-		).toBeVisible();
-		await expect(
-			page.getByRole("button", { name: "Online event" }),
-		).toHaveCount(0);
+		await expect(lanMap.marker("Helsinki LAN")).toBeVisible();
+		await expect(lanMap.marker("Austin LAN")).toBeVisible();
+		await isNotVisible(lanMap.marker("Online event"));
 
-		await page.getByRole("button", { name: "Austin LAN" }).click();
-		const card = page.getByTestId("lan-card");
-		await expect(card).toContainText("Austin LAN");
-		await expect(card).toContainText("Austin");
+		await lanMap.openCard("Austin LAN");
+		await expect(lanMap.locators.card).toContainText("Austin LAN");
+		await expect(lanMap.locators.card).toContainText("Austin");
 
-		await page.getByRole("button", { name: "Helsinki LAN" }).click();
-		await expect(card).toContainText("Helsinki LAN");
+		await lanMap.openCard("Helsinki LAN");
+		await expect(lanMap.locators.card).toContainText("Helsinki LAN");
 
-		await card.getByRole("link", { name: "Helsinki LAN" }).click();
-		await expect(page).toHaveURL(`/calendar/${helsinki.id}`);
+		await lanMap.cardLink("Helsinki LAN").click();
+		await expect(page).toHaveURL(calendarEventPage(helsinki.id));
+		await expect(new CalendarEventPage(page).locators.venueInfo).toContainText(
+			"Messukeskus",
+		);
 	});
 
 	test("shows only the next LAN of a venue that hosts several", async ({
 		page,
 		factories,
 	}) => {
-		await page.route("https://tiles.openfreemap.org/**", (route) =>
-			route.fulfill({ json: BLANK_MAP_STYLE }),
-		);
-
 		const seriesEvents = [
 			{ name: "Chicago LAN #3", inDays: 60 },
 			{ name: "Chicago LAN #1", inDays: 5 },
@@ -672,26 +687,34 @@ test.describe("LAN map", () => {
 				countryCode: "US",
 				latitude: 41.8514,
 				longitude: -87.6157,
-				timezone: "America/Chicago",
+				timezone: VENUE_TIMEZONE,
 			});
 		}
 
-		await navigate({ page, url: LAN_MAP_PAGE });
+		const lanMap = new LanMapPage(page);
+		await lanMap.goto();
 
-		await expect(
-			page.getByRole("button", { name: "Chicago LAN #1" }),
-		).toBeVisible();
-		await expect(page.getByRole("button", { name: /Chicago LAN/ })).toHaveCount(
-			1,
-		);
+		await expect(lanMap.marker("Chicago LAN #1")).toBeVisible();
+		await expect(lanMap.marker(/Chicago LAN/)).toHaveCount(1);
 	});
 
 	test("says there are no LANs instead of showing an empty map", async ({
 		page,
 	}) => {
-		await navigate({ page, url: LAN_MAP_PAGE });
+		const lanMap = new LanMapPage(page);
+		await lanMap.goto();
 
-		await expect(page.getByText("No upcoming LANs")).toBeVisible();
-		await expect(page.getByTestId("lan-map")).toHaveCount(0);
+		await expect(lanMap.locators.noLansText).toBeVisible();
+		await isNotVisible(lanMap.locators.map);
 	});
 });
+
+/** A time of day some days from now: far enough ahead to stay upcoming, and never a fixed date that turns into the past. */
+function upcomingDate({ inDays, hour }: { inDays: number; hour: number }) {
+	return set(addDays(new Date(), inDays), {
+		hours: hour,
+		minutes: 0,
+		seconds: 0,
+		milliseconds: 0,
+	});
+}

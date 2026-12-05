@@ -1,17 +1,12 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
+import { TEST_IMAGE_PATH } from "./helpers/fixtures";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import { ArtPage } from "./pages/art/art-page";
 import { NewArtPage } from "./pages/art/new-art-page";
 import { UserArtPage } from "./pages/art/user-art-page";
 import { ImageValidationPage } from "./pages/img-upload/image-validation-page";
 import { NotificationPopover } from "./pages/layout/notification-popover";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-const TEST_IMAGE_PATH = path.join(__dirname, "fixtures/test-image.png");
 
 const DESCRIPTION = "Squid drawing";
 
@@ -242,7 +237,7 @@ test.describe("Art", () => {
 			await art.goto();
 			await expect(art.locators.images).toHaveCount(2);
 
-			await art.toggleCommissionsOpenOnly();
+			await art.showCommissionsOpenOnly(true);
 
 			await expect(art.locators.images).toHaveCount(1);
 			await expect(art.artistLink("N-ZAP")).toBeVisible();
@@ -278,10 +273,19 @@ test.describe("Art", () => {
 
 			await userArt.showSource("MADE-OF");
 			await expect(userArt.locators.images).toHaveCount(1);
+			await expect(userArt.artistLink("Sendou")).toBeVisible();
 
 			await userArt.showSource("ALL");
+			await expect(userArt.locators.images).toHaveCount(3);
+
+			// the art N-ZAP made themselves names no artist, the one made of them does
 			await userArt.filterByTag("cat");
 			await expect(userArt.locators.images).toHaveCount(1);
+			await isNotVisible(userArt.artistLink("Sendou"));
+
+			await userArt.filterByTag("dog");
+			await expect(userArt.locators.images).toHaveCount(1);
+			await expect(userArt.artistLink("Sendou")).toBeVisible();
 		});
 
 		test("an art's link opens it big with its description, tags and tagged users", async ({
@@ -299,12 +303,8 @@ test.describe("Art", () => {
 			await userArt.openArtLink(ADMIN_ID, art.id);
 
 			await expect(userArt.locators.bigArt).toContainText(DESCRIPTION);
-			await expect(
-				userArt.locators.bigArt.getByRole("link", { name: "#cat" }),
-			).toBeVisible();
-			await expect(
-				userArt.locators.bigArt.getByRole("link", { name: "N-ZAP" }),
-			).toBeVisible();
+			await expect(userArt.bigArtLink("#cat")).toBeVisible();
+			await expect(userArt.bigArtLink("N-ZAP")).toBeVisible();
 		});
 	});
 

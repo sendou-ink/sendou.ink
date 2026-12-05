@@ -34,11 +34,14 @@ export class LobbiesPage {
 		return this.locators.cards.filter({ hasText: name });
 	}
 
+	/** The button signing the viewer up for the lobby, on its card. */
+	joinButton(name: string) {
+		return this.card(name).getByTestId("lobby-join-button");
+	}
+
 	/** Signs up for the lobby straight from its card. */
 	async join(name: string) {
-		await waitForPOSTResponse(this.page, () =>
-			this.card(name).getByTestId("lobby-join-button").click(),
-		);
+		await waitForPOSTResponse(this.page, () => this.joinButton(name).click());
 	}
 
 	/** Leaves the lobby straight from its card, through the confirmation dialog. */

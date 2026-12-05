@@ -48,6 +48,8 @@ const expectedStoredTheme = () =>
 const users = UserFactory.pool();
 const victimId = () => users.id(1);
 const managerId = () => users.id(2);
+const plainMemberId = () => users.id(3);
+const outsiderId = () => users.id(4);
 
 const existingImage = (imgId: number) => ({
 	type: "EXISTING" as const,
@@ -259,6 +261,37 @@ describe("team page editing", () => {
 			expect(response.headers.get("Location")).not.toContain("__error");
 			expect((await teamRow()).avatarImgId).toBe(avatarImgId);
 			expect(await imageExists(avatarImgId)).toBe(true);
+		});
+	});
+
+	describe("by someone who can't edit the team", () => {
+		beforeEach(async () => {
+			await users.create(4);
+
+			const team = await TeamFactory.create(
+				{
+					name: "Team 1",
+					memberUserIds: [REGULAR_USER_TEST_ID, plainMemberId()],
+				},
+				{ profile: { bio: "Original bio" } },
+			);
+			customUrl = team.customUrl;
+		});
+
+		test.each([
+			{ why: "a member who is not a manager", actor: plainMemberId },
+			{ why: "a user outside the team", actor: outsiderId },
+		])("rejects $why", async ({ actor }) => {
+			await expect(
+				editTeamProfileAction(
+					{ ...DEFAULT_EDIT_FIELDS, name: "Hijacked", bio: "Hijacked" },
+					{ user: actor(), params: { customUrl } },
+				),
+			).rejects.toThrow("Response thrown with status code: 403");
+
+			const team = await teamRow();
+			expect(team.name).toBe("Team 1");
+			expect(team.bio).toBe("Original bio");
 		});
 	});
 });

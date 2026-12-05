@@ -459,7 +459,8 @@ export function findModInfoById(id: number) {
 						...commonUserSelect(banLogEb),
 					])
 					.where("BanLog.userId", "=", id)
-					.orderBy("BanLog.createdAt", "desc"),
+					.orderBy("BanLog.createdAt", "desc")
+					.orderBy("BanLog.id", "desc"),
 			).as("banLogs"),
 		])
 		.where("User.id", "=", id)

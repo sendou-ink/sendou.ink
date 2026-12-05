@@ -1,8 +1,10 @@
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import type { BuildAbilitiesTuple } from "~/modules/in-game-lists/types";
+import { calendarSlot } from "./helpers/calendar-slot";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
+import { createRosters } from "./helpers/rosters";
 import { WeaponBuildsPage } from "./pages/builds/weapon-builds-page";
 import { CalendarPage } from "./pages/calendar/calendar-page";
 import { FaqPage } from "./pages/info/faq-page";
@@ -13,12 +15,15 @@ import { TournamentResultsPage } from "./pages/tournament/tournament-results-pag
 
 const LUNA_BLASTER_ID = 200;
 
-// deliberately scrambled so the sorted and unsorted renders differ
+// sorted, the main abilities come in the order QR, SSU, ISM
 const UNSORTED_ABILITIES: BuildAbilitiesTuple = [
-	["ISM", "SSU", "ISM", "SSU"],
-	["SSU", "ISM", "SSU", "ISM"],
-	["RSU", "QR", "QR", "QR"],
+	["ISM", "SS", "SS", "SS"],
+	["SSU", "SS", "SS", "SS"],
+	["QR", "SS", "SS", "SS"],
 ];
+
+const TWELVE_HOUR_TIME = /^\d{1,2}:\d{2}\s[AP]M$/;
+const TWENTY_FOUR_HOUR_TIME = /^\d{1,2}:\d{2}$/;
 
 test.describe("Settings", () => {
 	test("updates 'disableBuildAbilitySorting'", async ({ page, factories }) => {
@@ -33,42 +38,39 @@ test.describe("Settings", () => {
 		const weaponBuilds = new WeaponBuildsPage(page);
 		await weaponBuilds.goto("luna-blaster");
 
-		const oldContents = await weaponBuilds.buildCard(0).root.innerHTML();
+		const firstAbility = weaponBuilds.buildCard(0).abilities.first();
+		await expect(firstAbility).toHaveAttribute("data-testid", "QR-ability");
 
 		const settings = new SettingsPage(page);
 		await settings.disableBuildAbilitySorting();
 
 		await weaponBuilds.goto("luna-blaster");
 
-		const newContents = await weaponBuilds.buildCard(0).root.innerHTML();
-
-		expect(newContents).not.toBe(oldContents);
+		await expect(firstAbility).toHaveAttribute("data-testid", "ISM-ability");
 	});
 
 	test("updates clock format preference", async ({ page, factories }) => {
 		// the clock header only renders above a day's events
-		await factories.CalendarEventFactory.create({ authorId: ADMIN_ID });
+		const eventSlot = calendarSlot();
+		await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: [eventSlot.startTime],
+		});
 
 		await impersonate(page);
 
 		const calendar = new CalendarPage(page);
-		await calendar.goto();
+		await calendar.goto(eventSlot.day);
 
 		const clockTime = calendar.locators.clockHeaderTimes.first();
-		const initialTime = await clockTime.textContent();
-
-		expect(initialTime).toMatch(/AM|PM/);
+		await expect(clockTime).toHaveText(TWELVE_HOUR_TIME);
 
 		const settings = new SettingsPage(page);
 		await settings.setClockFormat("24h");
 
-		await calendar.goto();
+		await calendar.goto(eventSlot.day);
 
-		const newTime = await clockTime.textContent();
-
-		expect(newTime).not.toMatch(/AM|PM/);
-		expect(newTime).not.toBe(initialTime);
-		expect(newTime).toContain(":");
+		await expect(clockTime).toHaveText(TWENTY_FOUR_HOUR_TIME);
 	});
 
 	test("switches language to Japanese, persists it across pages and restores English", async ({
@@ -150,6 +152,34 @@ test.describe("Settings", () => {
 		await settings.setTheme("Light");
 		await expect(settings.locators.htmlRoot).toHaveClass(/light/);
 		await expect(settings.locators.htmlRoot).not.toHaveClass(/dark/);
+	});
+
+	test("customizes theme colors and resets them", async ({
+		page,
+		factories,
+	}) => {
+		// custom theme colors are a supporter perk
+		await factories.UserFactory.grant(ADMIN_ID, { patronTier: 2 });
+
+		await impersonate(page);
+
+		const settings = new SettingsPage(page);
+		await settings.goto("theme");
+
+		await expect(settings.locators.baseHueSlider).toBeVisible();
+		await expect.poll(() => settings.hasCustomTheme()).toBe(false);
+
+		await settings.setBaseHue("120");
+		await settings.saveTheme();
+		await settings.reload();
+
+		await expect.poll(() => settings.hasCustomTheme()).toBe(true);
+
+		await settings.resetTheme();
+		await settings.reload();
+
+		await expect(settings.locators.baseHueSlider).toBeVisible();
+		await expect.poll(() => settings.hasCustomTheme()).toBe(false);
 	});
 });
 
@@ -314,18 +344,13 @@ test.describe("Spoiler-free mode", () => {
 });
 
 const TEAM_COUNT = 4;
-const TEAM_SIZE = 4;
 
 async function createFinalizedTournament(factories: Factories) {
-	const users = await factories.UserFactory.createMany(TEAM_COUNT * TEAM_SIZE);
-	const teamRosters = Array.from({ length: TEAM_COUNT }, (_, teamIndex) =>
-		users
-			.slice(teamIndex * TEAM_SIZE, (teamIndex + 1) * TEAM_SIZE)
-			.map((user) => user.id),
-	);
-
 	return factories.TournamentFactory.createPlayed(
 		{ authorId: ADMIN_ID },
-		{ teamRosters, playedOut: "all" },
+		{
+			teamRosters: await createRosters(factories, { teamCount: TEAM_COUNT }),
+			playedOut: "all",
+		},
 	);
 }

@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { Ability } from "~/modules/in-game-lists/types";
 import { ANALYZER_URL, weaponParamsPage } from "~/utils/urls";
-import { expect, navigate } from "../../helpers/playwright";
+import { expect, navigate, setSwitch } from "../../helpers/playwright";
 import { BuildFormPage } from "../builds/build-form-page";
 import { WeaponParamsPage } from "./weapon-params-page";
 
@@ -69,8 +69,9 @@ export class AnalyzerPage {
 		await this.page.getByTestId(`${ability}-ability-button`).click();
 	}
 
-	async toggleEffect(name: string) {
-		await this.effectSwitch(name).click({ force: true });
+	/** Switches an ability's effect (e.g. "Opening Gambit" being active) on or off. */
+	async setEffect(name: string, isOn: boolean) {
+		await setSwitch(this.effectSwitch(name), isOn);
 	}
 
 	async openNewBuildPrompt() {
@@ -100,6 +101,11 @@ class AnalyzerStatCard {
 
 	get baseValue() {
 		return this.root.getByTestId(`${this.testId}-base`);
+	}
+
+	/** The stat's value without abilities as a number. A single read: poll it when asserting a change. */
+	async baseNumber() {
+		return Number.parseFloat(await this.baseValue.innerText());
 	}
 
 	get buildValueTitle() {

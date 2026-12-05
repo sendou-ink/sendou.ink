@@ -59,15 +59,13 @@ export class TournamentAdminRegistrationPage {
 	/** Adds a new member row to an existing roster and selects a user into it. */
 	async addMember(userName: string) {
 		await this.page.getByRole("button", { name: "Add", exact: true }).click();
-		await this.page.getByLabel("Player").last().click();
-		await this.page.getByTestId("user-search-input").fill(userName);
-		// clicking rather than pressing Enter: a result is in the DOM one commit
-		// before the effect that registers it and focuses it for Enter has run
-		await this.page
-			.getByRole("listbox")
-			.getByTestId("user-search-item")
-			.first()
-			.click();
+		await selectUser({
+			page: this.page,
+			userName,
+			labelName: "Player",
+			// the row just added, the last of the roster
+			within: this.page.getByLabel("Player").last().locator(".."),
+		});
 	}
 
 	/** Adds a member row of a player without an account (LAN only) and names them. */

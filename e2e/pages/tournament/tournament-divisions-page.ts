@@ -1,7 +1,14 @@
 import type { Page } from "@playwright/test";
 import { tournamentDivisionsPage } from "~/utils/urls";
-import { navigate } from "../../helpers/playwright";
-import { TournamentBracketsPage } from "./tournament-brackets-page";
+import {
+	expect,
+	navigate,
+	waitForNavigationRendered,
+} from "../../helpers/playwright";
+import {
+	LINK_NAVIGATION_TIMEOUT_MS,
+	TournamentBracketsPage,
+} from "./tournament-brackets-page";
 
 /** `/to/:id/divisions` — a league's divisions, each linking to its brackets. */
 export class TournamentDivisionsPage {
@@ -23,11 +30,16 @@ export class TournamentDivisionsPage {
 	}
 
 	divisionLink(name: string) {
-		return this.page.getByRole("link", { name });
+		return this.locators.divisionLinks.filter({ hasText: name });
 	}
 
+	/** Follows a division's link to its bracket. */
 	async openDivision(name: string) {
 		await this.divisionLink(name).click();
+		await expect(this.page).toHaveURL(/\/brackets\?/, {
+			timeout: LINK_NAVIGATION_TIMEOUT_MS,
+		});
+		await waitForNavigationRendered(this.page);
 		return new TournamentBracketsPage(this.page);
 	}
 }

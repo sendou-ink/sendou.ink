@@ -18,6 +18,7 @@ export class TournamentInfoPage {
 				.filter({ has: page.getByRole("heading", { level: 1 }) })
 				.locator("img")
 				.first(),
+			openInMapsLink: page.getByRole("link", { name: "Open in maps" }),
 		};
 	}
 
@@ -28,5 +29,10 @@ export class TournamentInfoPage {
 	/** Matched on the machine-readable ISO attribute, making it timezone-agnostic. */
 	startTime(date: Date) {
 		return this.page.locator(`time[datetime="${date.toISOString()}"]`);
+	}
+
+	/** The name of the venue of a LAN tournament. */
+	venueName(name: string) {
+		return this.page.getByText(name).first();
 	}
 }

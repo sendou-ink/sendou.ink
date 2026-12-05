@@ -17,6 +17,11 @@ export class SendouQPage {
 			}),
 			joinGroupDialog: page.getByRole("dialog"),
 			joinGroupButton: page.getByRole("button", { name: "Join", exact: true }),
+			/** Shown in place of the ways to join the queue while no season is on. */
+			offSeasonHeading: page.getByText("It's off-season!"),
+			startingPowersMissingToast: page.getByText(
+				"Season's starting powers are not set yet",
+			),
 		};
 	}
 

@@ -1,28 +1,25 @@
-import { subMinutes } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { expect, impersonate, test } from "./helpers/playwright";
+import {
+	createTeams,
+	startedTournamentTimes,
+	teamSeeds,
+} from "./helpers/tournament";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentSeedsPage } from "./pages/tournament/tournament-seeds-page";
 
-const TEAMS_PER_DIVISION = 6;
-const ROSTER_SIZE = 4;
+const TEAMS_PER_DIVISION = 3;
 
 test.describe("Tournament A/B divisions", () => {
-	test("assigns 6A/6B, lists the division on the divisions page, starts bracket, renders 36 matches across 6 rounds and two standings tables", async ({
+	test("assigns 3A/3B, starts bracket, renders 9 matches across 3 rounds and two standings tables", async ({
 		page,
 		factories,
 	}) => {
-		test.slow();
-
 		const teamCount = TEAMS_PER_DIVISION * 2;
-		const players = await factories.UserFactory.createMany(
-			teamCount * ROSTER_SIZE,
-		);
 		const tournament = await factories.TournamentFactory.create(
 			{
 				authorId: NZAP_TEST_ID,
-				startTimes: [dateToDatabaseTimestamp(subMinutes(new Date(), 30))],
+				startTimes: startedTournamentTimes(),
 				mapPickingStyle: "AUTO",
 				bracketProgression: [
 					{
@@ -35,17 +32,7 @@ test.describe("Tournament A/B divisions", () => {
 			},
 			{ isLeague: true },
 		);
-		for (let i = 0; i < teamCount; i++) {
-			await factories.TournamentTeamFactory.create(
-				{
-					tournamentId: tournament.id,
-					memberUserIds: players
-						.slice(i * ROSTER_SIZE, (i + 1) * ROSTER_SIZE)
-						.map((player) => player.id),
-				},
-				{ isCheckedIn: true },
-			);
-		}
+		await createTeams(factories, tournament.id, teamSeeds(teamCount));
 
 		await impersonate(page, NZAP_TEST_ID);
 

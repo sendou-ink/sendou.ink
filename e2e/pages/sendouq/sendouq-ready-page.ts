@@ -17,7 +17,6 @@ export class SendouQReadyPage {
 			confirmedText: page.getByTestId("ready-confirmed"),
 			hiddenGroupCard: page.getByTestId("sendouq-hidden-group-card"),
 			membersReady: page.getByTestId("member-ready"),
-			membersNotReady: page.getByTestId("member-not-ready"),
 		};
 		this.groupCard = new GroupCard(
 			page.getByTestId("sendouq-group-card").first(),

@@ -3,6 +3,9 @@
 		"Admin panel › adds and deletes an external stream": [
 			"/admin/streams"
 		],
+		"Admin panel › claims a placeholder player for a user": [
+			"/admin"
+		],
 		"Admin panel › grants roles, friend code and API access to a user": [
 			"/admin",
 			"/api",
@@ -19,15 +22,15 @@
 		],
 		"Admin panel › links a player, refreshes plus tiers and migrates an account": [
 			"/admin",
-			"/u/423456789012345678",
-			"/u/455039198672453645",
+			"/u/2",
+			"/u/276",
 			"/xsearch/player/1"
 		]
 	},
 	"e2e/analyzer.spec.ts": {
 		"Build Analyzer › analyzes a build and links to new build page with same abilities": [
 			"/analyzer",
-			"/u/455039198672453645/builds/new"
+			"/u/2/builds/new"
 		],
 		"Build Analyzer › compares builds": [
 			"/analyzer"
@@ -37,10 +40,7 @@
 		]
 	},
 	"e2e/api-public.spec.ts": {
-		"Public API - Write endpoints › adds member to tournament team via API": [
-			"/to/1/teams/1"
-		],
-		"Public API - Write endpoints › removes member from tournament team via API": [
+		"Public API - Write endpoints › adds a member to a tournament team and removes them again": [
 			"/to/1/teams/1"
 		],
 		"Public API › creates read API token and calls public endpoint": [
@@ -48,36 +48,120 @@
 		]
 	},
 	"e2e/art.spec.ts": {
-		"Art › edits own art, unlinks from art made of them and deletes own art": [
-			"/art/new",
-			"/u/455039198672453645/art"
+		"Art › Browsing › filtering the showcase by a tag shows only the art having it": [
+			"/art"
 		],
-		"Art › uploads art as NZAP, admin approves, art displays on user page": [
+		"Art › Browsing › the commissions open filter shows only the art of artists taking commissions": [
+			"/art"
+		],
+		"Art › Editing › a user tagged in art is notified and finds it on their page": [
 			"/art/new",
-			"/u/455039198672453645/art",
+			"/u/2/art",
+			"/u/274/art"
+		],
+		"Art › Editing › the edited description is saved, the image staying as it was": [
+			"/art/new",
+			"/u/2/art"
+		],
+		"Art › Removing › a tagged user unlinking art takes it off their page": [
+			"/u/2/art"
+		],
+		"Art › Removing › deleting own art removes it": [
+			"/u/2/art"
+		],
+		"Art › Showcase › picking another art as the showcase shows it in the showcase instead": [
+			"/art",
+			"/art/new",
+			"/u/2/art"
+		],
+		"Art › Uploading › a supporter's art shows without waiting for approval": [
+			"/art/new",
+			"/u/2/art"
+		],
+		"Art › Uploading › art shows to others once a moderator approves it": [
+			"/art/new",
+			"/u/2/art",
 			"/upload/admin"
+		],
+		"Art › Uploading › users without the artist role are told how to get it instead of the form": [
+			"/art/new"
+		],
+		"Art › User's art page › an art's link opens it big with its description, tags and tagged users": [
+			"/u/274/art"
+		],
+		"Art › User's art page › art made by and made of the user are shown apart and filtered by tag": [
+			"/u/2/art"
+		]
+	},
+	"e2e/articles.spec.ts": {
+		"Articles › Dates › shows the article's day west of UTC too": [
+			"/a",
+			"/a/results-from-riptide-2025"
+		],
+		"Articles › Listing › lists articles with their authors and date, opening one leads to its page": [
+			"/a",
+			"/a/results-from-riptide-2025"
+		],
+		"Articles › Reading › an unknown slug is not found": [
+			"/a/no-such-article"
+		],
+		"Articles › Reading › links authors to their sendou.ink user page": [
+			"/a/competitive-guidebook-part-1"
 		]
 	},
 	"e2e/associations.spec.ts": {
-		"Associations › creates a new association": [
+		"Associations › Creating › a user already in three associations can't make another": [
+			"/associations",
+			"/associations/new"
+		],
+		"Associations › Creating › the creator becomes the admin of the new association": [
 			"/",
 			"/associations",
 			"/associations/new"
 		],
-		"Associations › deletes an association": [
+		"Associations › Joining › a reset invite link no longer offers to join": [
+			"/associations"
+		],
+		"Associations › Joining › a user joins through the invite link and can leave again": [
+			"/associations"
+		],
+		"Associations › Leaving and deleting › a starred member takes over when the admin leaves": [
+			"/associations"
+		],
+		"Associations › Leaving and deleting › the admin can't delete an association while an upcoming scrim post is limited to it": [
+			"/associations"
+		],
+		"Associations › Leaving and deleting › the admin can't leave without a starred member": [
+			"/associations"
+		],
+		"Associations › Leaving and deleting › the admin deletes an association": [
 			"/associations",
 			"/scrims"
 		],
-		"Associations › joins and leaves an association": [
+		"Associations › Limiting scrim posts › \"View scrims\" lists only the posts limited to the association": [
+			"/associations",
+			"/scrims"
+		],
+		"Associations › Limiting scrim posts › a post limited to an association shows only to its members": [
+			"/scrims"
+		],
+		"Associations › Limiting scrim posts › a post limited to an association shows to everyone once its \"not found\" time has passed": [
+			"/scrims"
+		],
+		"Associations › Members › a starred member can remove unstarred members only": [
 			"/associations"
 		],
-		"Associations › stars a member, who then takes over when the admin leaves": [
+		"Associations › Members › a starred member sees the invite link but can't delete the association": [
+			"/associations"
+		],
+		"Associations › Members › the admin removes a member": [
 			"/associations"
 		]
 	},
 	"e2e/auth.spec.ts": {
 		"Auth › a session of an account deleted by a migration falls back to logged out": [
 			"/",
+			"/admin",
 			"/notifications"
 		],
 		"Auth › log in button starts the Discord OAuth flow": [
@@ -91,10 +175,40 @@
 		]
 	},
 	"e2e/badges.spec.ts": {
-		"Badges › adds a badge owner sending a notification": [
+		"Badges › Badge page › shows the badge's managers, who drew it and its owners": [
+			"/badges",
+			"/badges/1"
+		],
+		"Badges › Browsing › searching narrows the list down by badge name": [
+			"/badges"
+		],
+		"Badges › Browsing › the badges the viewer manages are listed apart from the rest": [
+			"/badges"
+		],
+		"Badges › Editing owners › a new owner is notified, the notification leading to the badge": [
 			"/",
 			"/badges/1",
 			"/badges/1/edit"
+		],
+		"Badges › Editing owners › adding an owner again gives them another copy": [
+			"/badges/1",
+			"/badges/1/edit"
+		],
+		"Badges › Editing owners › setting an owner's copies to zero removes them as an owner": [
+			"/badges/1",
+			"/badges/1/edit"
+		],
+		"Badges › Editing owners › users not managing the badge are not offered to edit it": [
+			"/badges/1"
+		],
+		"Badges › Managers › a manager added by staff is notified and can edit the owners": [
+			"/",
+			"/badges/1",
+			"/badges/1/edit"
+		],
+		"Badges › Managers › a notification clicked while the bell is still marking it as seen opens the badge": [
+			"/",
+			"/badges/1"
 		]
 	},
 	"e2e/ban.spec.ts": {
@@ -113,7 +227,8 @@
 			"/admin",
 			"/suspended"
 		],
-		"Ban › Suspended page › a timed ban shows when it ends": [
+		"Ban › Suspended page › a ban given an end date shows the user when it ends": [
+			"/admin",
 			"/suspended"
 		],
 		"Ban › Suspended page › a user who isn't banned is sent to the front page": [
@@ -124,28 +239,129 @@
 			"/builds"
 		]
 	},
-	"e2e/builds.spec.ts": {
-		"Builds › adds a build": [
-			"/u/455039198672453645/builds",
-			"/u/455039198672453645/builds/new"
+	"e2e/broadcast.spec.ts": {
+		"Broadcast › adds the first cast channel from the broadcast page": [
+			"/to/1/broadcast",
+			"/to/1/broadcast/broadcast_cast"
 		],
-		"Builds › aggregates builds into ability stats and popular builds": [
+		"Broadcast › blanks the OBS source once its URL gets a new key": [
+			"/broadcast/program",
+			"/to/1/broadcast/broadcast_cast"
+		],
+		"Broadcast › casts a match, takes scenes, edits the queue and holds next": [
+			"/to/1/broadcast/broadcast_cast",
+			"/to/1/matches/1"
+		],
+		"Broadcast › cuts to the game on the program when the scanner sees it start and swaps its sides without a Take": [
+			"/broadcast/program",
+			"/to/1/broadcast/broadcast_cast"
+		],
+		"Broadcast › keeps one OBS URL across tournaments, showing the broadcast it was pointed at": [
+			"/broadcast/program",
+			"/to/1/broadcast/broadcast_cast",
+			"/to/1/broadcast/broadcast_cast/design"
+		],
+		"Broadcast › keeps the OBS source empty while a stylesheet failed to load, until the page loaded again": [
+			"/broadcast/program"
+		],
+		"Broadcast › keeps the dashboard when a Take can't reach the server, and takes once it can": [
+			"/to/1/broadcast/broadcast_cast"
+		],
+		"Broadcast › keeps the match on air once it is set as not casted, until a Take, and keeps the broadcast tab after the last match": [
+			"/broadcast/program",
+			"/to/1/broadcast/broadcast_cast",
+			"/to/1/matches/1"
+		],
+		"Broadcast › loads a preset in the designer to edit and shows it on the program": [
+			"/broadcast/program",
+			"/to/1/broadcast/broadcast_cast",
+			"/to/1/broadcast/broadcast_cast/design"
+		],
+		"Broadcast › opens the channel the OBS URL shows and switches between channels": [
+			"/to/1/broadcast/broadcast_cast",
+			"/to/1/broadcast/broadcast_other"
+		],
+		"Broadcast › puts a Take made while the OBS source's stream was down on air once it reconnects": [
+			"/broadcast/program",
+			"/to/1/broadcast/broadcast_cast"
+		],
+		"Broadcast › remembers the capture card source with the OBS URL in the next tournament": [
+			"/to/1/broadcast/broadcast_cast",
+			"/to/2/broadcast/broadcast_cast"
+		],
+		"Broadcast › runs the broadcast from a Stream Deck": [
+			"/to/1/broadcast/broadcast_cast"
+		],
+		"Broadcast › shows a saved theme on the program": [
+			"/broadcast/program",
+			"/to/1/broadcast/broadcast_cast",
+			"/to/1/broadcast/broadcast_cast/design"
+		],
+		"Broadcast › turns off the on-air controls without moving them while the dashboard's stream is down": [
+			"/to/1/broadcast/broadcast_cast"
+		]
+	},
+	"e2e/builds.spec.ts": {
+		"Builds › Ability stats and popular builds › aggregates builds into ability stats and popular builds": [
 			"/builds",
 			"/builds/splattershot",
 			"/builds/splattershot/popular",
 			"/builds/splattershot/stats"
 		],
-		"Builds › edits build title, changes sorting and deletes a build": [
-			"/u/79237403620945920/builds",
-			"/u/79237403620945920/builds/new"
+		"Builds › Adding and editing › adds a build with its weapons, gear, abilities and modes": [
+			"/u/2/builds",
+			"/u/2/builds/new"
 		],
-		"Builds › filters builds": [
+		"Builds › Adding and editing › deleting a build removes it from the author's builds": [
+			"/u/274/builds"
+		],
+		"Builds › Adding and editing › editing a build changes it in place": [
+			"/u/274/builds",
+			"/u/274/builds/new"
+		],
+		"Builds › Filtering › filters by having or not having an ability, or by its ability points": [
+			"/builds/splattershot"
+		],
+		"Builds › Filtering › filters by mode and by the patch builds were last updated since, both having to hold": [
+			"/builds/splattershot"
+		],
+		"Builds › Filtering › logged out users get the builds without filters": [
+			"/builds/splattershot"
+		],
+		"Builds › Filtering › the author filters their builds by weapon, ability and visibility": [
+			"/u/274/builds"
+		],
+		"Builds › Private builds › a build made private is only listed to its author": [
+			"/u/274/builds",
+			"/u/274/builds/new"
+		],
+		"Builds › Private builds › a private build is left out of its weapon's builds": [
+			"/builds/splattershot"
+		],
+		"Builds › User's builds page › paginates a user's builds": [
+			"/u/274/builds"
+		],
+		"Builds › User's builds page › shows abilities sorted, except to their author and to users who turned it off": [
+			"/u/274/builds"
+		],
+		"Builds › User's builds page › the author chooses the order of their builds": [
+			"/u/274/builds"
+		],
+		"Builds › Weapon builds page › lists an alt skin's builds on the page of the weapon it is a skin of": [
+			"/builds/splattershot"
+		],
+		"Builds › Weapon builds page › lists an author who is top 500 with the weapon first within their tier, crowning the weapon": [
+			"/builds/splattershot"
+		],
+		"Builds › Weapon builds page › lists the authors of a higher plus server tier first": [
+			"/builds/splattershot"
+		],
+		"Builds › Weapon builds page › stacks an author's builds and expands the stack": [
 			"/builds",
 			"/builds/splattershot"
 		],
-		"Builds › makes build private": [
-			"/u/79237403620945920/builds",
-			"/u/79237403620945920/builds/new"
+		"Builds › Weapons › lists each weapon with its public build count": [
+			"/builds"
 		]
 	},
 	"e2e/calendar.spec.ts": {
@@ -166,6 +382,7 @@
 		],
 		"Calendar › creates a new tournament with a map pool and follow-up bracket": [
 			"/calendar/new",
+			"/to/1/admin",
 			"/to/1/brackets",
 			"/to/1/info",
 			"/to/1/rules"
@@ -180,7 +397,10 @@
 			"/calendar/1",
 			"/calendar/new"
 		],
-		"Calendar › navigates view more buttons": [
+		"Calendar › moves to the previous week and back with the navigation buttons": [
+			"/calendar"
+		],
+		"Calendar › renders clock header times in the browser locale": [
 			"/calendar"
 		],
 		"Calendar › reports winners of a past event": [
@@ -189,6 +409,22 @@
 		],
 		"Calendar › sets default filters": [
 			"/calendar"
+		],
+		"LAN map › LAN calendar event › creates a LAN calendar event, its date entered and shown in venue time and the event on the LAN map": [
+			"/calendar/1",
+			"/calendar/lan-map",
+			"/calendar/new"
+		],
+		"LAN map › says there are no LANs instead of showing an empty map": [
+			"/calendar/lan-map"
+		],
+		"LAN map › shows only the next LAN of a venue that hosts several": [
+			"/calendar/lan-map"
+		],
+		"LAN map › shows upcoming LANs and opens their cards": [
+			"/calendar",
+			"/calendar/1",
+			"/calendar/lan-map"
 		]
 	},
 	"e2e/chat.spec.ts": {
@@ -199,14 +435,16 @@
 			"/q/match/1"
 		],
 		"Chat › A system message renders live and moves the rooms to the inactive list": [
-			"/"
+			"/",
+			"/q/match/1"
 		],
 		"Chat › An observer coming back to a match chat sees what was said while they were away": [
 			"/to/1/brackets",
 			"/to/1/matches/1"
 		],
 		"Chat › An observer's message counts as unread away from the room's page": [
-			"/"
+			"/",
+			"/q/match/1"
 		],
 		"Chat › Leaving a group takes its chat out of the sidebar without a reload": [
 			"/q",
@@ -219,6 +457,7 @@
 			"/q/match/1"
 		],
 		"Chat › Read state follows the user, not the device they read on": [
+			"/",
 			"/q/match/1"
 		],
 		"Chat › Send and receive: a message crosses between two participants live": [
@@ -231,6 +470,7 @@
 			"/q/match/1"
 		],
 		"Chat › Staff observer: chats in the match room, reads the group chats": [
+			"/",
 			"/q/match/1"
 		],
 		"Chat › Tablet: the chat is a modal, and leaving the page or the layout closes it": [
@@ -241,51 +481,116 @@
 			"/to/1/matches/1"
 		],
 		"Chat › Unread badge: counts messages arriving while the sidebar is closed and clears on open": [
+			"/",
 			"/q/match/1"
 		]
 	},
 	"e2e/comp-analyzer.spec.ts": {
-		"Composition Analyzer › analysis sections appear and can be collapsed": [
+		"Composition Analyzer › enemy ability sliders change the damage combos and a damage source can be filtered out and restored": [
 			"/comp-analyzer"
 		],
-		"Composition Analyzer › damage combo sliders and filtering work correctly": [
+		"Composition Analyzer › regroups the weapon grid by sub or special and keeps the choice over a reload": [
 			"/comp-analyzer"
 		],
-		"Composition Analyzer › weapon grid controls and categorization": [
+		"Composition Analyzer › selects up to four weapons, removes one and restores the composition from the URL": [
 			"/comp-analyzer"
 		],
-		"Composition Analyzer › weapon selection, removal, and URL persistence": [
+		"Composition Analyzer › shows damage combos and ranges once weapons are picked and collapses the combos": [
 			"/comp-analyzer"
 		]
 	},
 	"e2e/events.spec.ts": {
-		"Events › filters between tabs and navigates to an event": [
+		"My events › lists the user's events by category and links to them": [
 			"/events",
 			"/to/2/info"
 		],
-		"My schedule › copies last week's ranges into the current week": [
+		"My schedule › Commitments › shows a team event as a locked block named after it": [
 			"/events"
 		],
-		"My schedule › crosses over to the team schedule and back, keeping the week": [
+		"My schedule › Commitments › shows a tournament registered to as a locked block named after it": [
+			"/events"
+		],
+		"My schedule › Filling in a week › a saved week keeps its ranges and notes and is no longer marked not filled": [
+			"/events"
+		],
+		"My schedule › Filling in a week › a week saved empty after confirming is not marked not filled": [
+			"/events"
+		],
+		"My schedule › Filling in a week › copies last week's ranges into the current week": [
+			"/events"
+		],
+		"My schedule › Filling in a week › copies the current week's ranges into the next week": [
+			"/events"
+		],
+		"My schedule › Filling in a week › leaving the page with unsaved changes warns first": [
+			"/events"
+		],
+		"My schedule › Painting › opens the day editor on the click following a drag": [
+			"/events"
+		],
+		"My schedule › Painting › paints a range reaching past the hours the tracks show": [
+			"/events"
+		],
+		"Schedule visibility › a friend no longer sees the schedule once friends are left out": [
 			"/events",
-			"/t/team-olive/schedule"
+			"/friends"
 		],
-		"My schedule › opens the day editor on the click following a drag": [
-			"/events"
-		],
-		"My schedule › paints a range reaching past the hours the tracks show": [
-			"/events"
-		],
-		"My schedule › saves a week, edits it and submits an empty week": [
-			"/events"
-		],
-		"My schedule › shows a commitment as a locked block on the editor": [
-			"/events"
-		],
-		"Schedule visibility › stops friends seeing the schedule, then opens it up to a team joined later": [
+		"Schedule visibility › a team joined after limiting is left out until it is added": [
 			"/events",
 			"/friends",
 			"/t/team-olive/schedule"
+		],
+		"Team schedule › Grid › names a commitment beside the reported time instead of cutting it out": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › Grid › shows each member's ranges, unavailable days and missing schedules": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › Heatmap › hovering a block names who is free then and who has no schedule": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › Heatmap › leaving a member without a schedule out of the count drops them from the nudge": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › Heatmap › shades the time by how many members are free": [
+			"/t/team-olive",
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › Playable windows › a roster of two free together can play without a sub": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › Playable windows › two of three free is a window with a sub, marked on its day": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › Team events › the owner adds an event the team then sees": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › Team events › the owner deletes an event": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › Team events › the owner limits an event to selected participants": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › a non-member can't see it, not even a friend of a member": [
+			"/t/team-olive/schedule"
+		],
+		"Team schedule › the week shown carries over to the editor and back": [
+			"/events",
+			"/t/team-olive/schedule"
+		]
+	},
+	"e2e/feed.spec.ts": {
+		"Feed › a comment and a reaction on a post are saved": [
+			"/",
+			"/feed/FRIEND_NEW-1796495749-375y3o"
+		],
+		"Feed › a share link shows the post to someone it isn't in the feed of": [
+			"/",
+			"/feed/FRIEND_NEW-1796495749-375y3o"
+		],
+		"Feed › turning on the new home page shows the feed on the front page": [
+			"/",
+			"/settings"
 		]
 	},
 	"e2e/friends.spec.ts": {
@@ -312,7 +617,7 @@
 		"Global search › searches for users and organizations": [
 			"/",
 			"/org/sendouink",
-			"/u/79237403620945920"
+			"/u/274"
 		],
 		"Global search › searches for weapons": [
 			"/",
@@ -334,13 +639,220 @@
 			"/lfg",
 			"/lfg/new"
 		],
+		"LFG › deletes an own post, leaving those of others": [
+			"/lfg"
+		],
 		"LFG › edits post languages": [
 			"/lfg",
 			"/lfg/new"
 		],
 		"LFG › filters posts by language": [
-			"/lfg",
-			"/lfg/new"
+			"/lfg"
+		]
+	},
+	"e2e/lobbies.spec.ts": {
+		"Lobbies › Applying › a declined applicant can't apply again": [
+			"/lobbies/1"
+		],
+		"Lobbies › Applying › an applicant gets in once the host accepts them": [
+			"/",
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Applying › an applicant withdraws their application": [
+			"/lobbies/1"
+		],
+		"Lobbies › Applying › no longer requiring applying signs up everyone still waiting": [
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Between sets › in a room of 9 one sits a set out and plays the next": [
+			"/lobbies/1"
+		],
+		"Lobbies › Between sets › signing up once the priority has run out takes the spot right away": [
+			"/lobbies/1"
+		],
+		"Lobbies › Between sets › signing up while the waitlist has priority counts as ready": [
+			"/lobbies/1"
+		],
+		"Lobbies › Between sets › the first on the waitlist takes the spot over a faster confirmer": [
+			"/lobbies/1"
+		],
+		"Lobbies › Between sets › the next set opens on the Rosters tab with the teams reshuffled": [
+			"/lobbies/1"
+		],
+		"Lobbies › Between sets › the waitlist is asked to fill a spot that opens up": [
+			"/",
+			"/lobbies/1"
+		],
+		"Lobbies › Chat › a team's chat reaches only its players": [
+			"/lobbies/1"
+		],
+		"Lobbies › Chat › every set starts with fresh team chats": [
+			"/lobbies/1"
+		],
+		"Lobbies › Chat › leaving after playing keeps the lobby's chat, being kicked takes it away": [
+			"/lobbies/1"
+		],
+		"Lobbies › Chat › leaving before playing is noted in the chat and takes it away": [
+			"/lobbies/1"
+		],
+		"Lobbies › Closing › a lobby everyone left before its start is deleted": [
+			"/lobbies",
+			"/lobbies/1"
+		],
+		"Lobbies › Closing › a lobby waiting for players for 2 hours closes": [
+			"/lobbies"
+		],
+		"Lobbies › Hosting › a changed best of applies from the next set": [
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Hosting › a kicked player is told so and can't sign up again": [
+			"/lobbies/1"
+		],
+		"Lobbies › Hosting › a player sat out by the host sits out the sets until resumed": [
+			"/lobbies/1"
+		],
+		"Lobbies › Hosting › kicking a player mid-set forfeits it for their team": [
+			"/lobbies/1"
+		],
+		"Lobbies › Hosting › the earliest to sign up becomes the host when the host leaves": [
+			"/",
+			"/lobbies/1"
+		],
+		"Lobbies › Hosting › the host makes another participant the host": [
+			"/lobbies/1"
+		],
+		"Lobbies › Hosting › the host renames the lobby on its edit page, its other settings kept": [
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Leaving › a player asks to leave once the set is confirmed": [
+			"/lobbies/1"
+		],
+		"Lobbies › Leaving › a player changing their mind about leaving tells the chat and can't ask again right away": [
+			"/lobbies/1"
+		],
+		"Lobbies › Leaving › leaving mid-set forfeits it and the room waits for players": [
+			"/lobbies/1"
+		],
+		"Lobbies › Lobby list › joins a lobby from its card": [
+			"/lobbies"
+		],
+		"Lobbies › Lobby list › leaves a lobby from its card": [
+			"/lobbies"
+		],
+		"Lobbies › Lobby list › running and upcoming lobbies are on their own tabs, opening on the viewer's": [
+			"/lobbies"
+		],
+		"Lobbies › Map pool › a tournament's map pool picked when making the lobby, then a custom one and back to ranked modes by the host": [
+			"/lobbies",
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Map pool › sets are played on the map pool's maps, nobody voting for them": [
+			"/lobbies/1"
+		],
+		"Lobbies › Playing sets › a disputed result goes back to reporting when the reporting side undoes it": [
+			"/lobbies/1"
+		],
+		"Lobbies › Playing sets › a map report is undone while the set is being played": [
+			"/lobbies/1"
+		],
+		"Lobbies › Playing sets › a reported weapon shows on the Result and Rankings tabs": [
+			"/lobbies/1"
+		],
+		"Lobbies › Playing sets › a set reported by one side and confirmed by the other counts": [
+			"/lobbies/1"
+		],
+		"Lobbies › Playing sets › starting the lobby notifies its players": [
+			"/"
+		],
+		"Lobbies › Playing sets › the banner shows who voted for the map being played": [
+			"/lobbies/1"
+		],
+		"Lobbies › Playing sets › the host settles a disputed result by confirming it": [
+			"/lobbies/1"
+		],
+		"Lobbies › Playing sets › the host undoes a disputed result the other team reported": [
+			"/lobbies/1"
+		],
+		"Lobbies › Signing up › a lobby made to start now waits for 8 sign-ups before check-in": [
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Signing up › a spot freed before the start goes to the first on the waitlist": [
+			"/",
+			"/lobbies/1"
+		],
+		"Lobbies › Signing up › a waitlisted player plays in place of one who didn't check in": [
+			"/lobbies/1"
+		],
+		"Lobbies › Signing up › check-in opening shows the check-in button on an open page, checking in the room's pool and pass": [
+			"/lobbies/1"
+		],
+		"Lobbies › Signing up › the 8th to sign up to a started lobby opens check-in for everyone": [
+			"/",
+			"/lobbies/1"
+		],
+		"Lobbies › Signing up › the signed up are notified when check-in opens": [
+			"/"
+		],
+		"Lobbies › Signing up › the waitlisted stay on the waitlist when everyone with a spot checks in": [
+			"/lobbies/1"
+		],
+		"Lobbies › Visibility › a link-only lobby is found only through its shared link": [
+			"/lobbies",
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Visibility › a lobby limited to an association is hidden from outsiders": [
+			"/lobbies",
+			"/lobbies/1"
+		],
+		"Lobbies › Visibility › the host invites an outsider to a lobby limited to an association and opens it to everyone": [
+			"/lobbies",
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Voice › a call in the lobby's chat stays there when the set starts": [
+			"/lobbies/1"
+		],
+		"Lobbies › Voice › a call in the team's chat ends for a player sitting out the next set": [
+			"/lobbies/1"
+		],
+		"Lobbies › Voice › a call in the team's chat moves to the next set's team when the player comes back to the lobby": [
+			"/",
+			"/lobbies/1"
+		],
+		"Lobbies › Voice › a call in the team's chat moves to the player's team of the next set": [
+			"/lobbies/1"
+		],
+		"Lobbies › Voice › leaving the lobby ends the player's call": [
+			"/lobbies/1"
+		],
+		"Lobbies › Weapon randomizer › each team of a set gets 4 weapons on the Rosters tab": [
+			"/lobbies/1"
+		],
+		"Lobbies › Weapon randomizer › the randomizer picked when making the lobby shows on its card and page": [
+			"/lobbies",
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Who can join › a player checked in to another lobby can't check in": [
+			"/lobbies/2"
+		],
+		"Lobbies › Who can join › a supporter can make a lobby, other users can't": [
+			"/lobbies/1",
+			"/lobbies/new"
+		],
+		"Lobbies › Who can join › a user in SendouQ can't check in": [
+			"/lobbies/1"
+		],
+		"Lobbies › Who can join › without a friend code a user can't sign up or make a lobby": [
+			"/lobbies/1",
+			"/lobbies/new"
 		]
 	},
 	"e2e/map-tools.spec.ts": {
@@ -367,17 +879,13 @@
 			"/calendar",
 			"/settings",
 			"/to/1/info",
-			"/u/455039198672453645"
+			"/u/2"
 		]
 	},
 	"e2e/navigation.spec.ts": {
 		"Navigation without JavaScript › mobile navigation": [
 			"/",
 			"/q"
-		],
-		"Navigation without JavaScript › my team shortcut navigates to the team page on desktop": [
-			"/",
-			"/t/team-1"
 		],
 		"Navigation › desktop navigation": [
 			"/",
@@ -404,22 +912,26 @@
 	"e2e/notifications.spec.ts": {
 		"Notifications › opening the popover clears the bell dot but keeps the unseen dots listed": [
 			"/"
+		],
+		"Notifications › the popover links to every notification once its peek list is full": [
+			"/",
+			"/notifications"
 		]
 	},
 	"e2e/object-damage-calculator.spec.ts": {
-		"Object Damage Calculator › changes weapon and saves it to url": [
+		"Object Damage Calculator › a multi-shot weapon's damage drops to a single shot's when the multiplier is switched off": [
 			"/object-damage-calculator"
 		],
-		"Object Damage Calculator › multiplier switch increases damage": [
+		"Object Damage Calculator › ability points raise the hit points of the objects they affect": [
 			"/object-damage-calculator"
 		],
-		"Object Damage Calculator › object hp increases when ability points added": [
-			"/object-damage-calculator"
-		],
-		"Object Damage Calculator › operates damage type select, max damage > min damage": [
+		"Object Damage Calculator › changing the weapon changes the damage and the weapon is kept over a reload": [
 			"/object-damage-calculator"
 		],
 		"Object Damage Calculator › picks a sub weapon from its own category": [
+			"/object-damage-calculator"
+		],
+		"Object Damage Calculator › the minimum damage is lower than the maximum and takes more hits to destroy": [
 			"/object-damage-calculator"
 		]
 	},
@@ -461,17 +973,19 @@
 		]
 	},
 	"e2e/plus.spec.ts": {
-		"Plus Server › member suggests a user, members vote and results decide the memberships": [
+		"Plus Server › member suggests a user, members comment on the suggestion and vote": [
+			"/",
 			"/plus/suggestions",
 			"/plus/suggestions/comment/1/276",
 			"/plus/suggestions/new",
-			"/plus/voting",
+			"/plus/voting"
+		],
+		"Plus Server › shows who passed the last voting and lists the memberships for the Discord bot": [
 			"/plus/voting/results"
 		],
 		"Plus Server › user without a plus tier cannot suggest, comment or vote": [
 			"/plus/suggestions",
 			"/plus/suggestions/comment/1/276",
-			"/plus/suggestions/new",
 			"/plus/voting"
 		],
 		"Plus Server › votes with the S and K keys, but not while using global search": [
@@ -479,11 +993,7 @@
 		]
 	},
 	"e2e/public-pages.spec.ts": {
-		"Public pages › lists articles and renders one by slug": [
-			"/a",
-			"/a/results-from-riptide-2025"
-		],
-		"Public pages › prompts a logged out visitor to log in when using search or a filter": [
+		"Public pages › prompts a logged out visitor to log in when using search": [
 			"/builds/splattershot"
 		],
 		"Public pages › redirects moved URLs, renders 404 for unknown ones and serves the calendar feed": [
@@ -501,7 +1011,8 @@
 			"/scanner",
 			"/support",
 			"/to/1/info",
-			"/u/123456789012345678"
+			"/u/276",
+			"/welcome"
 		]
 	},
 	"e2e/q-pages.spec.ts": {
@@ -515,9 +1026,6 @@
 		]
 	},
 	"e2e/scanner-coach.spec.ts": {
-		"Scanner coach mode › opens a scanned file's game in coach mode and plays it again after a reload": [
-			"/scanner"
-		],
 		"Scanner coach mode › steps through a saved scan's coach events and coaches a cast from either team": [
 			"/scanner"
 		]
@@ -538,27 +1046,12 @@
 		]
 	},
 	"e2e/scanner.spec.ts": {
-		"Scanner › asks a logged out visitor to log in before adding a scanned file to VoDs": [
-			"/scanner"
-		],
-		"Scanner › deletes a scanned file": [
-			"/scanner"
-		],
-		"Scanner › downloads a scanned game's frames and reads as a zip": [
-			"/scanner"
-		],
-		"Scanner › exports the scanned matches as CSV": [
-			"/scanner"
-		],
-		"Scanner › prefills a new VoD from a scanned file": [
-			"/scanner",
-			"/vods/new"
-		],
 		"Scanner › reads a screenshot in the debug view": [
 			"/scanner"
 		],
-		"Scanner › scans a file into a match card that survives a reload": [
-			"/scanner"
+		"Scanner › scans a video file into a match card with exports, coach mode, a prefilled VoD and deletion": [
+			"/scanner",
+			"/vods/new"
 		],
 		"Scanner › tells when an opened VoD is no longer saved": [
 			"/scanner"
@@ -628,15 +1121,12 @@
 			"/q/looking",
 			"/q/match/1"
 		],
-		"SendouQ match page › Rejoin vote: 'no' shows rejoin queue button that rejoins directly": [
+		"SendouQ match page › Rejoin vote: a yes changed to a no leaves the group, with a button to queue alone": [
 			"/q/looking",
 			"/q/match/1"
 		],
 		"SendouQ match page › Rejoin vote: cascade wipes yes on no, revote completes and rejoins": [
 			"/q/looking",
-			"/q/match/1"
-		],
-		"SendouQ match page › Rejoin vote: changing a yes vote to no takes effect": [
 			"/q/match/1"
 		],
 		"SendouQ match page › Rejoin vote: queueing solo after voting yes shows the rest a no": [
@@ -646,6 +1136,9 @@
 		],
 		"SendouQ match page › Rejoin: trusted group one-click look again": [
 			"/q/looking",
+			"/q/match/1"
+		],
+		"SendouQ match page › Score dispute: the confirming team calls the score wrong and the reporter takes it back": [
 			"/q/match/1"
 		],
 		"SendouQ match page › Score reporting: report, undo, weapon report, confirm": [
@@ -659,10 +1152,6 @@
 		]
 	},
 	"e2e/sendouq.spec.ts": {
-		"SendouQ › A ready check outliving the season doesn't turn into a match": [
-			"/q",
-			"/q/ready"
-		],
 		"SendouQ › A team's map preferences decide its modes and the maps it is given": [
 			"/q/looking",
 			"/q/match/1",
@@ -718,6 +1207,12 @@
 			"/settings"
 		],
 		"Match profile map preferences › retains map selection when toggling a mode prefer -> avoid -> prefer": [
+			"/settings"
+		],
+		"Match profile map preferences › shows win rates, sorts maps by them and edits the pool from the slots": [
+			"/settings"
+		],
+		"Settings › customizes theme colors and resets them": [
 			"/settings"
 		],
 		"Settings › persists sound settings and dark/light theme across reload": [
@@ -777,7 +1272,7 @@
 		],
 		"Sidebar form factors › tablet shows the same sidebar in a modal": [
 			"/",
-			"/u/1113617910988800003"
+			"/u/276"
 		],
 		"Sidebar friend streams › a casted match whose caster is offline is not live": [
 			"/"
@@ -802,7 +1297,7 @@
 			"/",
 			"/q/looking",
 			"/q/match/1",
-			"/u/1113617910988800004"
+			"/u/277"
 		],
 		"Sidebar friends › friend menu actions of tournament friends land on a real page": [
 			"/",
@@ -837,8 +1332,7 @@
 			"/"
 		],
 		"Sidebar streams › shows streams to logged out visitors": [
-			"/",
-			"/to/1/streams"
+			"/"
 		],
 		"Sidebar streams › upcoming tournaments sit under the Upcoming divider and can be saved": [
 			"/"
@@ -865,11 +1359,11 @@
 		"Team page › edits and removes team map preferences": [
 			"/t/alliance-rogue/edit"
 		],
-		"Team page › joins a secondary team, makes main team & leaves making the seconary team the main one": [
+		"Team page › joins a secondary team, makes main team & leaves making the secondary team the main one": [
 			"/t/team-olive",
 			"/t/team-olive/join",
 			"/t/team-olive/roster",
-			"/u/79237403620945920"
+			"/u/274"
 		],
 		"Team page › kicks a member & changes a role": [
 			"/t/alliance-rogue",
@@ -884,7 +1378,7 @@
 			"/t/alliance-rogue",
 			"/t/alliance-rogue/roster"
 		],
-		"Team page › resets invite code, joins team, leaves, rejoins": [
+		"Team page › resets invite code voiding the old link, joins team, leaves, rejoins": [
 			"/t/alliance-rogue",
 			"/t/alliance-rogue/join",
 			"/t/alliance-rogue/roster"
@@ -897,19 +1391,15 @@
 			"/t/alliance-rogue",
 			"/t/alliance-rogue/results"
 		],
-		"Team schedule › hides the schedule from non-members, a friend of a member included": [
-			"/t/alliance-rogue/schedule"
-		],
-		"Team schedule › member sees the heatmap, the grid states and playable windows": [
-			"/t/alliance-rogue",
-			"/t/alliance-rogue/schedule"
-		],
-		"Team schedule › owner adds, edits and deletes a team event, a regular member only sees it": [
-			"/t/alliance-rogue/schedule"
+		"Team page › transfers ownership to another member, the old owner staying on as an editor": [
+			"/t/alliance-rogue"
 		]
 	},
 	"e2e/tier-list-maker.spec.ts": {
 		"Tier list maker › Item pool › alt kits and alt skins can be hidden from the main weapons": [
+			"/tier-list-maker"
+		],
+		"Tier list maker › Item pool › searching narrows the pool down by item name": [
 			"/tier-list-maker"
 		],
 		"Tier list maker › Item pool › stage + modes are offered only for the modes switched on": [
@@ -927,6 +1417,9 @@
 		"Tier list maker › Placing items › an item dragged onto another of its tier takes its place": [
 			"/tier-list-maker"
 		],
+		"Tier list maker › Placing items › an item dropped well after the last item of a tier wrapping onto two lines is appended to it": [
+			"/tier-list-maker"
+		],
 		"Tier list maker › Placing items › clicking items in click to place mode adds them to the selected tier": [
 			"/tier-list-maker"
 		],
@@ -936,7 +1429,7 @@
 		"Tier list maker › Saving and sharing › resetting brings back the default tiers with nothing placed": [
 			"/tier-list-maker"
 		],
-		"Tier list maker › Saving and sharing › the exported image shows the title and who made it": [
+		"Tier list maker › Saving and sharing › the export dialog previews the image with its title and who made it": [
 			"/tier-list-maker"
 		],
 		"Tier list maker › Saving and sharing › the placement mode is remembered across visits": [
@@ -946,6 +1439,9 @@
 			"/tier-list-maker"
 		],
 		"Tier list maker › Tiers › a new tier is added to the bottom": [
+			"/tier-list-maker"
+		],
+		"Tier list maker › Tiers › a tier can still be edited with the tier headers hidden": [
 			"/tier-list-maker"
 		],
 		"Tier list maker › Tiers › a tier is renamed and recolored from its label": [
@@ -963,7 +1459,7 @@
 	},
 	"e2e/top-search.spec.ts": {
 		"Top search › navigates from user page to x search player page to x search": [
-			"/u/79237403620945920",
+			"/u/274",
 			"/xsearch",
 			"/xsearch/player/1"
 		],
@@ -972,12 +1468,36 @@
 		]
 	},
 	"e2e/tournament-ab-divisions.spec.ts": {
-		"Tournament A/B divisions › assigns 6A/6B, lists the division on the divisions page, starts bracket, renders 36 matches across 6 rounds and two standings tables": [
+		"Tournament A/B divisions › assigns 3A/3B, starts bracket, renders 9 matches across 3 rounds and two standings tables": [
 			"/to/1/admin/seeds",
 			"/to/1/brackets"
 		]
 	},
 	"e2e/tournament-admin.spec.ts": {
+		"Tournament admin LAN stations › adds stations, removes them down to one and then none": [
+			"/to/1/admin",
+			"/to/1/admin/stations"
+		],
+		"Tournament admin LAN stations › asks before deleting a station with a match queued on it, which goes back to Waiting": [
+			"/to/1/admin/board",
+			"/to/1/admin/stations"
+		],
+		"Tournament admin LAN stations › auto-assigns playable matches to the stations added": [
+			"/to/1/admin/board",
+			"/to/1/admin/stations"
+		],
+		"Tournament admin LAN stations › hides the Stations tab of an online tournament": [
+			"/to/1/admin"
+		],
+		"Tournament admin LAN stations › moves matches on the stations board by dragging and through the move menu": [
+			"/to/1/admin/audit",
+			"/to/1/admin/board"
+		],
+		"Tournament admin bracket order › drags a bracket to the front and the bracket tabs follow": [
+			"/to/1/admin",
+			"/to/1/admin/brackets",
+			"/to/1/brackets"
+		],
 		"Tournament admin bracket progression editing › edits an unstarted follow-up bracket while the started bracket stays locked": [
 			"/to/1/admin",
 			"/to/1/admin/brackets"
@@ -987,13 +1507,8 @@
 			"/to/1/admin/audit",
 			"/to/1/admin/registration"
 		],
-		"Tournament admin team management › adds a sub post on behalf of a user": [
-			"/to/1/admin",
-			"/to/1/looking"
-		],
-		"Tournament admin team management › adds a sub post on behalf of a user whose team dropped out": [
-			"/to/1/admin",
-			"/to/1/looking"
+		"Tournament admin team management › deletes all fake teams of a test tournament, keeping the real one": [
+			"/to/1/admin"
 		],
 		"Tournament admin team management › edits a registration, checks a team in and out, unregisters it and records it in the audit log": [
 			"/to/1/admin",
@@ -1004,6 +1519,11 @@
 		"Tournament admin team management › exports the team list": [
 			"/to/1/admin"
 		],
+		"Tournament admin team management › fills a test tournament with fake teams, starts its bracket and reports a match": [
+			"/to/1/admin",
+			"/to/1/brackets",
+			"/to/1/matches/1"
+		],
 		"Tournament admin team management › filters the team list by name and by captain Discord id": [
 			"/to/1/admin"
 		],
@@ -1011,6 +1531,11 @@
 			"/to/1/admin",
 			"/to/1/admin/registration",
 			"/to/1/teams"
+		],
+		"Tournament admin team management › imports the counterpick map pool of a team into a tournament with the same map picking settings but not into one with different settings": [
+			"/to/1/admin",
+			"/to/1/admin/registration",
+			"/to/3/admin/registration"
 		],
 		"Tournament admin team management › sets the counterpick map pool of a team that has none, rejects an incomplete edit to it and then edits it": [
 			"/to/1/admin",
@@ -1023,56 +1548,45 @@
 			"/notifications",
 			"/to/1/brackets",
 			"/to/1/brackets/finalize",
-			"/to/1/matches/1",
 			"/to/1/results",
-			"/u/79237403620945920/results"
+			"/u/274/results"
 		],
 		"Tournament bracket elimination › dropping team out ends ongoing match early and auto-forfeits losers bracket match": [
 			"/to/1/admin",
-			"/to/1/brackets",
 			"/to/1/matches/1",
-			"/to/1/matches/2",
 			"/to/1/matches/4"
 		],
-		"Tournament bracket elimination › locks/unlocks matches & sets match as casted": [
-			"/to/1/admin",
-			"/to/1/admin/stream",
+		"Tournament bracket elimination › locks a match for a cast, shows it as casted and live once unlocked": [
 			"/to/1/brackets",
-			"/to/1/matches/1",
-			"/to/1/matches/2",
 			"/to/1/matches/3"
 		],
 		"Tournament bracket elimination › losers bracket team winning grand finals forces a bracket reset": [
 			"/to/1/brackets",
-			"/to/1/matches/1",
-			"/to/1/matches/2",
-			"/to/1/matches/3",
-			"/to/1/matches/4",
-			"/to/1/matches/5",
 			"/to/1/matches/6",
 			"/to/1/matches/7"
 		],
-		"Tournament bracket elimination › reports score and sees bracket update": [
+		"Tournament bracket elimination › reopens a match only while no later match depends on it and lets the captain report it again": [
 			"/to/1/brackets",
 			"/to/1/matches/1",
-			"/to/1/matches/2",
 			"/to/1/matches/4"
 		],
 		"Tournament bracket elimination › resets bracket": [
 			"/to/1/admin",
 			"/to/1/admin/brackets",
-			"/to/1/brackets",
-			"/to/1/matches/2"
+			"/to/1/brackets"
 		]
 	},
 	"e2e/tournament-bracket-grouped-elimination.spec.ts": {
 		"Tournament bracket grouped elimination › builds a grouped double elimination with rounds left unplayed": [
 			"/calendar/new",
+			"/to/1/brackets",
 			"/to/1/info"
 		],
 		"Tournament bracket grouped elimination › finalizes a tournament with co-winners, each of them getting the trophy": [
 			"/to/1/brackets",
-			"/to/1/brackets/finalize"
+			"/to/1/brackets/finalize",
+			"/u/276",
+			"/u/280"
 		],
 		"Tournament bracket grouped elimination › plays double elimination groups into a redemption and a top cut": [
 			"/to/1/brackets",
@@ -1080,20 +1594,16 @@
 		]
 	},
 	"e2e/tournament-bracket-multi-stage.spec.ts": {
-		"Tournament bracket multi stage › changes SOS format and progresses with it & adds a member to another team": [
-			"/calendar/new",
+		"Tournament bracket multi stage › adds a player of one team to another team's roster as the organizer": [
 			"/to/1/admin",
 			"/to/1/admin/registration/3",
-			"/to/1/brackets",
-			"/to/1/info",
-			"/to/1/matches/1",
-			"/to/1/matches/2",
-			"/to/1/matches/3",
-			"/to/1/matches/4",
-			"/to/1/matches/5",
-			"/to/1/matches/6",
-			"/to/1/matches/7",
 			"/to/1/teams"
+		],
+		"Tournament bracket multi stage › changes SOS format and progresses with it": [
+			"/calendar/new",
+			"/to/1/admin",
+			"/to/1/brackets",
+			"/to/1/info"
 		],
 		"Tournament bracket multi stage › completes and finalizes a small tournament (RR->SE w/ underground bracket)": [
 			"/to/1/admin",
@@ -1115,23 +1625,21 @@
 		"Tournament bracket multi stage › plays out a redemption bracket set up in the tournament creation form": [
 			"/calendar/new",
 			"/to/1/brackets",
-			"/to/1/info",
-			"/to/1/matches/13"
+			"/to/1/info"
 		],
 		"Tournament bracket multi stage › prepares maps (including third place match linking)": [
 			"/to/1/brackets"
 		],
 		"Tournament bracket multi stage › seeds the follow-up single elimination so group rivals rematch as late as possible": [
-			"/to/1/brackets",
-			"/to/2/brackets"
+			"/to/1/brackets"
 		],
 		"Tournament bracket multi stage › shows tournament results on user profile after finalized tournament": [
 			"/to/1/brackets",
 			"/to/1/results",
 			"/to/1/teams/1",
-			"/u/1113617910988800003",
-			"/u/1113617910988800003/results",
-			"/u/1113617910988800003/seasons"
+			"/u/276",
+			"/u/276/results",
+			"/u/276/seasons"
 		],
 		"Tournament bracket multi stage › starts a starting bracket with the maps prepared for another starting bracket": [
 			"/to/1/brackets"
@@ -1151,7 +1659,6 @@
 			"/to/1/matches/2"
 		],
 		"Tournament bracket pick/ban › ban/pick CUSTOM flow": [
-			"/to/1/brackets",
 			"/to/1/matches/2"
 		]
 	},
@@ -1168,14 +1675,7 @@
 			"/to/1/matches/1"
 		],
 		"Tournament bracket round robin › organizer edits a match after it is done": [
-			"/to/1/brackets",
-			"/to/1/info",
 			"/to/1/matches/1"
-		],
-		"Tournament bracket round robin › reopening round robin match does not lock already-unlocked matches (issue #2690)": [
-			"/to/1/brackets",
-			"/to/1/matches/1",
-			"/to/1/matches/3"
 		],
 		"Tournament bracket round robin › reopens round robin match and changes score": [
 			"/to/1/brackets",
@@ -1186,25 +1686,37 @@
 		],
 		"Tournament bracket round robin › user no screen setting affects tournament match": [
 			"/settings",
-			"/to/1/brackets",
 			"/to/1/matches/1",
 			"/to/1/matches/2"
 		]
 	},
+	"e2e/tournament-bracket-scroll.spec.ts": {
+		"Tournament bracket scroll position › returns to the spot a double elimination bracket was left at": [
+			"/to/1/brackets",
+			"/to/1/matches/61"
+		],
+		"Tournament bracket scroll position › returns to the spot a round robin bracket was left at": [
+			"/to/1/brackets",
+			"/to/1/matches/48"
+		],
+		"Tournament bracket scroll position › returns to the spot a swiss bracket was left at": [
+			"/to/1/brackets",
+			"/to/1/matches/16"
+		]
+	},
 	"e2e/tournament-bracket-swiss.spec.ts": {
+		"Tournament bracket swiss › prepared swiss rounds set individually reopen as such and reset when the switch is turned off": [
+			"/to/1/brackets"
+		],
+		"Tournament bracket swiss › swiss rounds set individually keep their own best of": [
+			"/to/1/brackets"
+		],
 		"Tournament bracket swiss › swiss tournament with bracket advancing/unadvancing & dropping out a team": [
 			"/to/1/admin",
-			"/to/1/brackets",
-			"/to/1/matches/1",
-			"/to/1/matches/2",
-			"/to/1/matches/3",
-			"/to/1/matches/4"
+			"/to/1/brackets"
 		],
 		"Tournament bracket swiss › swiss tournament with early advance replaying & giving a bye to a lone team": [
-			"/to/1/brackets",
-			"/to/1/matches/1",
-			"/to/1/matches/3",
-			"/to/1/matches/5"
+			"/to/1/brackets"
 		]
 	},
 	"e2e/tournament-bracket.spec.ts": {
@@ -1220,11 +1732,12 @@
 		"Tournament bracket › only asks for weapons of the maps played": [
 			"/to/1/matches/1"
 		],
-		"Tournament bracket › sets active roster as regular member": [
+		"Tournament bracket › shows a result reported while the app was suspended": [
+			"/to/1/brackets",
 			"/to/1/matches/1"
 		],
-		"Tournament bracket › shows a result reported while the app was suspended": [
-			"/to/1/brackets"
+		"Tournament bracket › team owner picks the active roster the team needs to play and changes it": [
+			"/to/1/matches/1"
 		]
 	},
 	"e2e/tournament-invitational.spec.ts": {
@@ -1240,8 +1753,54 @@
 			"/to/1/teams"
 		]
 	},
+	"e2e/tournament-lan.spec.ts": {
+		"LAN tournament map preview › steps through a match's maps in its banner, before and while it's played": [
+			"/to/1/matches/1",
+			"/to/1/matches/3"
+		],
+		"LAN tournament station display screen › shows a logged out viewer as many waiting matches as fit the screen, counting the rest": [
+			"/to/1/stations/display"
+		],
+		"LAN tournament station display screen › shows a logged out viewer the stations' matches, updating live when they move": [
+			"/to/1/admin/board",
+			"/to/1/stations/display"
+		],
+		"LAN tournament station display screen › tells a logged out viewer a tournament without stations has none": [
+			"/to/1/stations/display"
+		],
+		"LAN tournament stations for players › notifies the teams of a match put on a station": [
+			"/to/1/admin/board",
+			"/to/1/brackets"
+		],
+		"LAN tournament stations for players › shows the match's station and estimated start, without deadlines, on the bracket, match page and header status": [
+			"/to/1/brackets",
+			"/to/1/matches/1",
+			"/to/1/matches/2"
+		],
+		"LAN tournament › creates a LAN tournament at a venue, its start time entered and shown in venue time": [
+			"/calendar/new",
+			"/to/1/info"
+		],
+		"LAN tournament › edits a LAN tournament's venue, the LAN switch locked after creation and a timezone change warned about": [
+			"/calendar/new",
+			"/to/1/info"
+		],
+		"LAN tournament › lets a pool captain report scores and see the stations board only": [
+			"/to/1/admin/board",
+			"/to/1/brackets",
+			"/to/1/matches/1"
+		],
+		"LAN tournament › registers a team with a player without an account, whom an admin then gives an account": [
+			"/admin",
+			"/to/1/admin",
+			"/to/1/admin/registration",
+			"/to/1/teams",
+			"/u/277/results"
+		]
+	},
 	"e2e/tournament-league.spec.ts": {
-		"Tournament league › a league of several divisions lists them on the divisions page": [
+		"Tournament league › a league of several divisions lists them on the divisions page, each leading to its bracket": [
+			"/to/1/brackets",
 			"/to/1/divisions"
 		],
 		"Tournament league › a set can't be played before the teams agree on a time or the round is playable": [
@@ -1253,13 +1812,54 @@
 		]
 	},
 	"e2e/tournament-lfg.spec.ts": {
-		"Tournament LFG › player adds their own sub post and deletes it": [
+		"Tournament LFG › Invitations › accepting an invitation merges the two groups": [
+			"/",
 			"/to/1/looking"
 		],
-		"Tournament LFG › player changes their sub preference without leaving the queue": [
+		"Tournament LFG › Invitations › withdrawing an invitation offers the invite again": [
 			"/to/1/looking"
 		],
-		"Tournament LFG › player who preferred to stay as sub keeps their post once the tournament starts and can replace it": [
+		"Tournament LFG › Live updates › a group joining and leaving the queue shows up for others without a reload": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Live updates › accepting an invitation shows the merged group to the inviter without a reload": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Live updates › an invitation shows up for the invited group without a reload": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Organizer › an organizer adds a sub post for a player who can't add their own after registration closed early": [
+			"/to/1/admin",
+			"/to/1/looking"
+		],
+		"Tournament LFG › Organizer › an organizer removes a group from the queue": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Queue › a group's card shows its members' voice chat, languages and weapons": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Queue › a player changes their sub preference without leaving the queue": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Queue › a player joins the queue with a note and stops looking": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Queue › a registered team's owner puts the team in the queue to look for more members": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Queue › groups too big for the own group's free spots aren't shown": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Queue › the join form shows the player's match profile": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Subs › a player posts themselves as a sub once and deletes the post": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Subs › a sub post shows the player's voice chat, languages and weapons": [
+			"/to/1/looking"
+		],
+		"Tournament LFG › Subs › players who chose to stay as sub are listed once the tournament starts and can replace their post": [
 			"/to/1/looking"
 		]
 	},
@@ -1277,6 +1877,9 @@
 			"/to/1/admin",
 			"/to/1/admin/staff",
 			"/to/1/matches/1"
+		],
+		"Tournament staff › streamer sets an active roster, reports a game and undoes it": [
+			"/to/1/matches/1"
 		]
 	},
 	"e2e/tournament-streams.spec.ts": {
@@ -1286,15 +1889,12 @@
 			"/to/1/brackets"
 		],
 		"Tournament streams › can view streams on bracket popover when match is in progress": [
-			"/to/1/brackets",
-			"/to/1/matches/1"
+			"/to/1/brackets"
 		],
 		"Tournament streams › can view streams on streams page": [
 			"/to/1/streams"
 		],
-		"Tournament streams › cast stream shows on bracket when match is set as casted": [
-			"/to/1/admin",
-			"/to/1/admin/stream",
+		"Tournament streams › cast stream is listed in the bracket's stream popover once the match is set as casted": [
 			"/to/1/brackets",
 			"/to/1/matches/1"
 		],
@@ -1313,12 +1913,24 @@
 			"/to/1/admin/seeds",
 			"/to/1/teams"
 		],
+		"Tournament › captain removes a member from the roster": [
+			"/to/1/register",
+			"/to/1/teams"
+		],
+		"Tournament › captain unregisters the team from the tournament": [
+			"/to/1/register",
+			"/to/1/teams"
+		],
 		"Tournament › checks in and appears on the bracket": [
 			"/to/1/brackets",
 			"/to/1/register"
 		],
 		"Tournament › hides a draft tournament from non-organizers, including its loaders": [
 			"/"
+		],
+		"Tournament › member leaves their team before the tournament starts": [
+			"/to/1/register",
+			"/to/1/teams"
 		],
 		"Tournament › quick adds all of the team's players at once": [
 			"/to/1/info",
@@ -1354,7 +1966,7 @@
 		"Trophies › awards X Power trophies per weapon category": [
 			"/trophies",
 			"/trophies/3",
-			"/u/455039198672453645"
+			"/u/2"
 		],
 		"Trophies › backfills a trophy to the winners of a past tournament": [
 			"/trophies/1",
@@ -1369,8 +1981,11 @@
 			"/",
 			"/trophies/new"
 		],
+		"Trophies › shows an organization's trophies with their tournament history": [
+			"/org/sendous-tournaments"
+		],
 		"Trophies › shows trophy wins via user page trophy display": [
-			"/u/79237403620945920"
+			"/u/274"
 		],
 		"Trophies › submits a new trophy after agreeing to terms": [
 			"/trophies/new"
@@ -1382,12 +1997,11 @@
 			"/lfg"
 		],
 		"User card friend request › sender still sees pending state on the receiver's card": [
-			"/friends",
 			"/lfg"
 		],
 		"User card friend request › sending a request does not mark another user's card pending after navigating between user pages": [
-			"/u/1113617910988800003",
-			"/u/455039198672453645"
+			"/u/2",
+			"/u/276"
 		],
 		"User card › edits banner and bio from the looking page": [
 			"/q/looking",
@@ -1400,59 +2014,61 @@
 	},
 	"e2e/user-page.spec.ts": {
 		"User page › chooses result highlights which the results list then shows by default": [
-			"/u/79237403620945920",
-			"/u/79237403620945920/results",
-			"/u/79237403620945920/results/highlights"
+			"/u/274",
+			"/u/274/results",
+			"/u/274/results/highlights"
 		],
-		"User page › customize big badge + small badge first page order as supporter": [
-			"/u/79237403620945920",
-			"/u/79237403620945920/edit-widgets"
+		"User page › customize the big badge and the order of the small badges as supporter": [
+			"/u/274",
+			"/u/274/edit-widgets"
 		],
 		"User page › customize which badge is shown as big by default as normal user": [
-			"/u/455039198672453645",
-			"/u/455039198672453645/edit-widgets"
+			"/u/2",
+			"/u/2/edit-widgets"
 		],
-		"User page › customizes theme colors and resets them": [
-			"/settings"
-		],
-		"User page › edits profile widgets, lists vods and shows season stats": [
-			"/u/79237403620945920",
-			"/u/79237403620945920/edit-widgets",
-			"/u/79237403620945920/seasons",
-			"/u/79237403620945920/seasons/stats",
-			"/u/79237403620945920/vods"
+		"User page › edits the bio widget of the default profile layout": [
+			"/u/274",
+			"/u/274/edit-widgets"
 		],
 		"User page › edits user profile": [
-			"/u/79237403620945920",
-			"/u/79237403620945920/edit"
+			"/u/274",
+			"/u/274/edit"
 		],
 		"User page › exports season summary image as a supporter": [
-			"/u/79237403620945920/seasons"
+			"/u/274/seasons"
 		],
 		"User page › gates supporter only widgets behind supporter status": [
-			"/u/79237403620945920",
-			"/u/79237403620945920/edit-widgets"
+			"/u/274",
+			"/u/274/edit-widgets"
+		],
+		"User page › lists the vods the user is the point of view of": [
+			"/u/274",
+			"/u/274/vods"
 		],
 		"User page › redirects to the preferred identifier": [
-			"/u/79237403620945920",
+			"/u/274",
 			"/u/zapfish"
 		],
 		"User page › sets friend code from the edit profile page": [
-			"/u/455039198672453645/edit"
+			"/u/2/edit"
 		],
 		"User page › shows supporter perk explanation instead of exporting for non-supporter mid-season": [
-			"/u/455039198672453645/seasons"
+			"/u/2/seasons"
 		],
 		"User page › shows the match profile weapon pool": [
-			"/u/79237403620945920"
+			"/u/274"
+		],
+		"User page › shows the season's weapon, stage and teammate stats": [
+			"/u/274/seasons",
+			"/u/274/seasons/stats"
 		],
 		"User page › shows the weapon pool widget's own list over the match profile pool": [
-			"/u/79237403620945920",
-			"/u/79237403620945920/edit-widgets"
+			"/u/274",
+			"/u/274/edit-widgets"
 		],
 		"User page › uses badge pagination": [
-			"/u/455039198672453645",
-			"/u/79237403620945920"
+			"/u/2",
+			"/u/274"
 		]
 	},
 	"e2e/user-report.spec.ts": {
@@ -1464,7 +2080,7 @@
 		],
 		"User report › reports a user from the card and shows it on the admin page": [
 			"/lfg",
-			"/u/455039198672453645/admin"
+			"/u/2/admin"
 		]
 	},
 	"e2e/vods.spec.ts": {
@@ -1477,12 +2093,15 @@
 			"/vods/new"
 		],
 		"VoDs page › edits and deletes vod": [
-			"/u/79237403620945920/vods",
+			"/u/274/vods",
 			"/vods",
 			"/vods/1",
 			"/vods/new"
 		],
-		"VoDs page › operates vod filters": [
+		"VoDs page › filters the VoDs by weapon": [
+			"/vods"
+		],
+		"VoDs page › tells when no VoD matches the filter": [
 			"/vods"
 		]
 	},

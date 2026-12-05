@@ -48,13 +48,6 @@ export class UserEditProfilePage {
 		await submit(this.page, dialog.getByTestId("submit-button"));
 	}
 
-	async deleteWeapon(name: string | RegExp) {
-		await this.page
-			.getByRole("button", { name })
-			.getByRole("button", { name: "Delete" })
-			.click();
-	}
-
 	async save() {
 		await submit(this.page);
 	}

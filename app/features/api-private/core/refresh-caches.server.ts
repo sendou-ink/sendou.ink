@@ -3,8 +3,10 @@ import * as Bans from "~/features/ban/core/Bans.server";
 import * as FeedCache from "~/features/feed/core/FeedCache.server";
 import { clearParticipationInfoMap } from "~/features/front-page/core/ShowcaseTournaments.server";
 import * as LobbyActivity from "~/features/lobbies/core/LobbyActivity.server";
+import { clearDefaultMapWeightsCache } from "~/features/sendouq/core/default-maps.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { clearSeasonSkillsCache } from "~/features/sendouq/q-utils.server";
+import * as SplatoonRotationRepository from "~/features/splatoon-rotations/SplatoonRotationRepository.server";
 import {
 	clearAllTournamentDataCache,
 	refreshRunningTournaments,
@@ -20,6 +22,8 @@ export async function refreshCaches() {
 	clearParticipationInfoMap();
 	clearSeasonSkillsCache();
 	clearUserCardCache();
+	clearDefaultMapWeightsCache();
+	SplatoonRotationRepository.clearCache();
 	UserRepository.clearFriendCodesCache();
 	cache.clear();
 	FeedCache.clear();

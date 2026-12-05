@@ -148,7 +148,9 @@ export function LandingView() {
 						) : null}
 					</div>
 					{live.status === "error" && live.error ? (
-						<p className={styles.error}>{live.error}</p>
+						<p className={styles.error} data-testid="live-capture-error">
+							{live.error}
+						</p>
 					) : null}
 				</section>
 				<section className={styles.card}>

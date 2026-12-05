@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { scrimRequestFormSchema } from "~/features/scrims/scrims-schemas";
 import { scrimsPage } from "~/utils/urls";
 import {
+	expect,
 	expectIsHydrated,
 	modalClickConfirmButton,
 	navigate,
@@ -33,7 +34,10 @@ export class ScrimsPage {
 				.getByRole("link", { name: "Associations" }),
 			requestButtons: page.getByTestId("request-scrim-button"),
 			viewRequestButtons: page.getByTestId("view-request-button"),
-			acceptRequestButtons: page.getByTestId("confirm-modal-trigger-button"),
+			/** One per request made to the viewer's posts that they can accept. */
+			acceptRequestButtons: page
+				.getByTestId("scrim-request-card")
+				.getByTestId("confirm-modal-trigger-button"),
 			togglePendingRequestsButton: page.getByTestId(
 				"toggle-pending-requests-button",
 			),
@@ -64,13 +68,22 @@ export class ScrimsPage {
 		return this.page.getByText(text);
 	}
 
-	/** Sets both selects of the "Divs" filter pill's popover. */
-	async filterByDivs({ max, min }: { max: string; min: string }) {
+	/** The whole card of a post: every one listed, or the one with the text when given. */
+	postCard(text?: string) {
+		const cards = this.page.getByTestId("scrim-post-card");
+
+		return text ? cards.filter({ hasText: text }) : cards;
+	}
+
+	/** Adds the "Divs" filter, which no filter pill is shown for yet, and sets both of its selects. */
+	async addDivsFilter({ max, min }: { max: string; min: string }) {
 		await this.page.keyboard.press("Escape");
-		await this.openDivsFilter();
+		await this.locators.addFilterButton.click();
+		await this.page.getByTestId("menu-item-divs-filter").click();
 		await this.page.getByLabel("Max div").selectOption(max);
 		await this.page.getByLabel("Min div").selectOption(min);
 		await this.page.keyboard.press("Escape");
+		await expect(this.locators.divsFilterPill).toBeVisible();
 	}
 
 	/** Resets the "Divs" filter, hiding the pill. */
@@ -84,17 +97,6 @@ export class ScrimsPage {
 		await waitForPOSTResponse(this.page, () =>
 			this.locators.saveFiltersAsDefaultButton.click(),
 		);
-	}
-
-	/** The pill is only rendered while its filter differs from the default. */
-	private async openDivsFilter() {
-		if (await this.locators.divsFilterPill.isVisible()) {
-			await this.locators.divsFilterPill.click();
-			return;
-		}
-
-		await this.locators.addFilterButton.click();
-		await this.page.getByTestId("menu-item-divs-filter").click();
 	}
 
 	/** One roster member's row of the fit indicator's popover, its status in `data-status`. */
@@ -111,8 +113,9 @@ export class ScrimsPage {
 		return new AssociationsPage(this.page);
 	}
 
-	async requestFirst() {
-		await this.locators.requestButtons.first().click();
+	/** Opens the dialog for requesting a post: the only one listed, or the one with the text when given. */
+	async requestPost(text?: string) {
+		await this.postCard(text).getByTestId("request-scrim-button").click();
 		return new ScrimRequestModal(this.page);
 	}
 
@@ -121,23 +124,29 @@ export class ScrimsPage {
 		await this.locators.togglePendingRequestsButton.first().click();
 	}
 
+	/** Withdraws the viewer's only pending request. */
 	async cancelPendingRequest() {
-		await this.locators.viewRequestButtons.first().click();
-		await this.page.getByRole("button", { name: "Cancel" }).click();
+		await this.locators.viewRequestButtons.click();
+		await waitForPOSTResponse(this.page, () =>
+			this.page.getByRole("button", { name: "Cancel" }).click(),
+		);
 	}
 
-	async acceptFirstRequest() {
-		await this.locators.acceptRequestButtons.first().click();
+	/** Accepts the only request made to the viewer's posts, booking the scrim. */
+	async acceptRequest() {
+		await this.locators.acceptRequestButtons.click();
 		await modalClickConfirmButton(this.page);
 	}
 
-	async deleteFirstPost() {
-		await this.locators.deleteButtons.first().click();
+	/** Deletes the viewer's own post with the text, confirming the dialog. */
+	async deletePost(text: string) {
+		await this.postCard(text).getByRole("button", { name: "Delete" }).click();
 		await modalClickConfirmButton(this.page);
 	}
 
-	async openFirstBookedScrim() {
-		await this.locators.contactLinks.first().click();
+	/** Opens the page of the only scrim listed as booked. */
+	async openBookedScrim() {
+		await this.locators.contactLinks.click();
 		return new ScrimPage(this.page);
 	}
 }

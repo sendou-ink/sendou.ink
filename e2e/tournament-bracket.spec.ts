@@ -1,11 +1,11 @@
 import type { Page } from "@playwright/test";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { openSecondUser } from "./helpers/chat";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
 	createInProgressMatch,
 	createTeams,
+	ROSTER_SIZE,
 	startedTournamentTimes,
 	teamSeeds,
 } from "./helpers/tournament";
@@ -15,7 +15,10 @@ import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 import { TournamentTeamPage } from "./pages/tournament/tournament-team-page";
 
 test.describe("Tournament bracket", () => {
-	test("sets active roster as regular member", async ({ page, factories }) => {
+	test("team owner picks the active roster the team needs to play and changes it", async ({
+		page,
+		factories,
+	}) => {
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			startTimes: startedTournamentTimes(),
@@ -34,26 +37,22 @@ test.describe("Tournament bracket", () => {
 		const matchPage = new TournamentMatchPage(page);
 		await matchPage.goto({ tournamentId: tournament.id, matchId: match.id });
 
+		// no reporting before the team with a sub has said who plays
 		await expect(matchPage.locators.activeRosterNeededText).toBeVisible();
+		await isNotVisible(matchPage.tab("action"));
 
-		// the roster tab opens in editing mode while the active roster is missing
 		await matchPage.openTab("rosters");
-		await matchPage.playerCheckbox("bravo", 0).click();
-		await matchPage.playerCheckbox("bravo", 1).click();
-		await matchPage.playerCheckbox("bravo", 2).click();
-		await matchPage.playerCheckbox("bravo", 3).click();
-		await matchPage.saveActiveRoster("bravo");
+		await matchPage.setActiveRoster("bravo", [0, 1, 2, 3]);
 
 		await matchPage.goto({ tournamentId: tournament.id, matchId: match.id });
+		await expect(matchPage.tab("action")).toBeVisible();
 		await isNotVisible(matchPage.locators.activeRosterNeededText);
 
 		await matchPage.openTab("rosters");
-		await matchPage.editActiveRosterButton("bravo").click();
-		await matchPage.playerCheckbox("bravo", 3).click();
-		await matchPage.playerCheckbox("bravo", 4).click();
-		await matchPage.saveActiveRoster("bravo");
+		await matchPage.editActiveRoster("bravo", [0, 1, 2, 4]);
 
 		await expect(matchPage.editActiveRosterButton("bravo")).toBeVisible();
+		await expect(matchPage.tab("action")).toBeVisible();
 	});
 
 	test("only asks for weapons of the maps played", async ({
@@ -95,12 +94,12 @@ test.describe("Tournament bracket", () => {
 			setEnds: false,
 		});
 
-		// Map 2: subbed out, so there is no weapon of theirs to report
+		// Map 2: subbed out, so there is no weapon of theirs to report, only the one of map 1 to take back
 		await matchPage.openTab("rosters");
-		await matchPage.setActiveRoster("bravo", ROSTER_WITHOUT_VIEWER);
+		await matchPage.editActiveRoster("bravo", ROSTER_WITHOUT_VIEWER);
 
 		await matchPage.openTab("action");
-		await matchPage.expandWeaponReporter();
+		await expect(matchPage.locators.undoWeaponButton).toBeVisible();
 		await isNotVisible(matchPage.weaponPrompt(2));
 
 		await matchPage.reportResult({
@@ -111,7 +110,7 @@ test.describe("Tournament bracket", () => {
 
 		// Map 3: subbed back in, asked for the map they are about to play
 		await matchPage.openTab("rosters");
-		await matchPage.setActiveRoster("bravo", ROSTER_WITH_VIEWER);
+		await matchPage.editActiveRoster("bravo", ROSTER_WITH_VIEWER);
 
 		await matchPage.openTab("action");
 		await matchPage.expandWeaponReporter();
@@ -130,13 +129,16 @@ test.describe("Tournament bracket", () => {
 		});
 		const teams = await createTeams(factories, tournament.id, teamSeeds(3));
 		await factories.TournamentFactory.startBracket(tournament.id);
-		const sub = await factories.UserFactory.create();
+		const sub = await factories.UserFactory.create({
+			defaultName: "Late Sub Lena",
+		});
 
 		// captain of the last seeded team
 		await impersonate(page, teams[2].ownerUserId);
 
 		const teamPage = new TournamentTeamPage(page);
 		await teamPage.goto(tournament.id, teams[2].id);
+		await expect(teamPage.locators.memberNames).toHaveCount(ROSTER_SIZE);
 
 		const inviteLink = await teamPage.copySubInviteLink();
 
@@ -144,9 +146,14 @@ test.describe("Tournament bracket", () => {
 
 		const join = new TournamentJoinPage(page);
 		await join.gotoViaInviteLink(inviteLink);
-		await join.join();
+		const brackets = await join.join();
 
 		await expect(page).toHaveURL(/brackets/);
+		await expect(brackets.locators.bracketsViewer).toBeVisible();
+
+		await teamPage.goto(tournament.id, teams[2].id);
+		await expect(teamPage.locators.memberNames).toHaveCount(ROSTER_SIZE + 1);
+		await expect(teamPage.memberNamed("Late Sub Lena")).toBeVisible();
 	});
 
 	test("can end set early when past time limit and shows timer on bracket and match page", async ({
@@ -195,8 +202,7 @@ test.describe("Tournament bracket", () => {
 
 	test("shows a result reported while the app was suspended", async ({
 		page,
-		browser,
-		workerBaseURL,
+		secondUser,
 		factories,
 	}) => {
 		test.slow();
@@ -209,34 +215,32 @@ test.describe("Tournament bracket", () => {
 		// the page knows, but no longer subscribed to anything, so the broadcast of
 		// the result below never reaches it. Answered rather than aborted: a failed
 		// subscription reopens the stream, and that reconnect alone catches the page up
-		await page.route(/\/sse\/[^/]+\/topics$/, (route) =>
-			route.fulfill({ status: 200 }),
-		);
+		let unansweredSubscriptions = 0;
+		await page.route(/\/sse\/[^/]+\/topics$/, (route) => {
+			unansweredSubscriptions++;
+			return route.fulfill({ status: 200 });
+		});
 
 		await impersonate(page, NZAP_TEST_ID);
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
 
 		await expect(brackets.matchScores(matchId)).toHaveText(["0", "0"]);
+		// the page asked for the bracket's live updates and the server never heard of it: without
+		// this the result below would arrive as an ordinary live update and prove nothing
+		await expect.poll(() => unansweredSubscriptions).toBeGreaterThan(0);
 
-		const organizer = await openSecondUser(browser, workerBaseURL);
-		try {
-			const matchPage = new TournamentMatchPage(organizer.page);
-			await matchPage.goto({ tournamentId: tournament.id, matchId });
-			await matchPage.openTab("action");
-			await matchPage.reportResult({ mapsToReport: 1, setEnds: false });
+		const organizer = await secondUser();
+		const matchPage = new TournamentMatchPage(organizer.page);
+		await matchPage.goto({ tournamentId: tournament.id, matchId });
+		await matchPage.openTab("action");
+		await matchPage.reportResult({ mapsToReport: 1, setEnds: false });
 
-			// the page missed it, the same way a phone with its screen off does
-			await expect(brackets.matchScores(matchId)).toHaveText(["0", "0"]);
+		await deviceAsleep(page, "10:00");
 
-			await deviceAsleep(page, "10:00");
-
-			await expect(brackets.matchScores(matchId)).toHaveText(["1", "0"], {
-				timeout: 15_000,
-			});
-		} finally {
-			await organizer.close();
-		}
+		await expect(brackets.matchScores(matchId)).toHaveText(["1", "0"], {
+			timeout: 15_000,
+		});
 	});
 });
 

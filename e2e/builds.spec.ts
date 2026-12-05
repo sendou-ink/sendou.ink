@@ -10,7 +10,6 @@ import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import { BuildFormPage } from "./pages/builds/build-form-page";
 import { BuildStatsPage } from "./pages/builds/build-stats-page";
 import { BuildsPage } from "./pages/builds/builds-page";
-import { PopularBuildsPage } from "./pages/builds/popular-builds-page";
 import { UserBuildsPage } from "./pages/builds/user-builds-page";
 import { WeaponBuildsPage } from "./pages/builds/weapon-builds-page";
 
@@ -18,7 +17,6 @@ const SPLATTERSHOT_ID = 40;
 const HERO_SHOT_REPLICA_ID = 45;
 const SPLOOSH_O_MATIC_ID = 0;
 
-// ISM 19 AP
 const ABILITIES_WITH_ISM: BuildAbilitiesTuple = [
 	["ISM", "ISM", "ISM", "ISM"],
 	["SSU", "SSU", "SSU", "SSU"],
@@ -94,10 +92,14 @@ test.describe("Builds", () => {
 			await expect(firstBuildCard.modeImage("Splat Zones")).not.toBeVisible();
 
 			await expect(firstBuildCard.title).toContainText("Test Build");
+			for (const gearName of ["White Headband", "Basic Tee", "Blue Lo-Tops"]) {
+				await expect(firstBuildCard.gearImage(gearName)).toBeVisible();
+			}
+			await expect(firstBuildCard.abilitiesOf("ISM")).toHaveCount(12);
 		});
 
 		test("editing a build changes it in place", async ({ page, factories }) => {
-			await factories.BuildFactory.create({
+			const build = await factories.BuildFactory.create({
 				ownerId: ADMIN_ID,
 				title: "Alpha Build",
 			});
@@ -106,7 +108,6 @@ test.describe("Builds", () => {
 
 			const userBuilds = new UserBuildsPage(page);
 			await userBuilds.goto(ADMIN_ID);
-			const buildIdBefore = await userBuilds.buildId(0);
 
 			const buildForm = await userBuilds.editBuild(0);
 			await buildForm.form.fill("title", "Zulu Build");
@@ -114,7 +115,10 @@ test.describe("Builds", () => {
 
 			await expect(userBuilds.locators.buildCards).toHaveCount(1);
 			await expect(userBuilds.buildCard(0).title).toContainText("Zulu Build");
-			expect(await userBuilds.buildId(0)).toBe(buildIdBefore);
+			await expect(userBuilds.locators.editBuildLinks).toHaveAttribute(
+				"href",
+				new RegExp(`buildId=${build.id}$`),
+			);
 		});
 
 		test("deleting a build removes it from the author's builds", async ({
@@ -303,11 +307,15 @@ test.describe("Builds", () => {
 			const outsider = await factories.UserFactory.create({
 				defaultName: "Outsider",
 			});
-			await factories.BuildFactory.create({
+			const plusMemberBuild = await factories.BuildFactory.create({
 				ownerId: plusMember.id,
 				weaponSplIds: [SPLATTERSHOT_ID],
 				title: "Older plus member build",
 			});
+			await factories.BuildFactory.backdate(
+				plusMemberBuild.id,
+				subDays(new Date(), 1),
+			);
 			await factories.BuildFactory.create({
 				ownerId: outsider.id,
 				weaponSplIds: [SPLATTERSHOT_ID],
@@ -339,11 +347,15 @@ test.describe("Builds", () => {
 				playerUserId: topPlayer.id,
 				weaponSplId: SPLATTERSHOT_ID,
 			});
-			await factories.BuildFactory.create({
+			const topPlayerBuild = await factories.BuildFactory.create({
 				ownerId: topPlayer.id,
 				weaponSplIds: [SPLATTERSHOT_ID],
 				title: "Older top 500 build",
 			});
+			await factories.BuildFactory.backdate(
+				topPlayerBuild.id,
+				subDays(new Date(), 1),
+			);
 			await factories.BuildFactory.create({
 				ownerId: otherPlayer.id,
 				weaponSplIds: [SPLATTERSHOT_ID],
@@ -357,6 +369,9 @@ test.describe("Builds", () => {
 				"Older top 500 build",
 			);
 			await expect(weaponBuilds.buildCard(0).top500Crown).toBeVisible();
+			await expect(weaponBuilds.buildCard(1).title).toContainText(
+				"Newer build",
+			);
 			await expect(weaponBuilds.buildCard(1).top500Crown).toHaveCount(0);
 		});
 	});
@@ -384,7 +399,7 @@ test.describe("Builds", () => {
 			await expect(weaponBuilds.filters.modeOptions).toHaveCount(0);
 		});
 
-		test("filters by having or not having an ability", async ({
+		test("filters by having or not having an ability, or by its ability points", async ({
 			page,
 			factories,
 		}) => {
@@ -404,38 +419,13 @@ test.describe("Builds", () => {
 			const weaponBuilds = new WeaponBuildsPage(page);
 			await weaponBuilds.goto("splattershot");
 			await weaponBuilds.expandBuildStacks();
+			await expect(weaponBuilds.locators.buildCards).toHaveCount(5);
 
 			await weaponBuilds.filters.toggleAbility("Ink Saver (Main)");
 			await expect(weaponBuilds.locators.buildCards).toHaveCount(3);
 
 			await weaponBuilds.filters.setAbilityCondition("HAS_NOT");
 			await expect(weaponBuilds.locators.buildCards).toHaveCount(2);
-
-			await weaponBuilds.filters.toggleAbility("Ink Saver (Main)");
-			await expect(weaponBuilds.locators.buildCards).toHaveCount(5);
-		});
-
-		test("filters by the ability points of an ability", async ({
-			page,
-			factories,
-		}) => {
-			await factories.BuildFactory.createMany(3, {
-				ownerId: ADMIN_ID,
-				weaponSplIds: [SPLATTERSHOT_ID],
-				abilities: ABILITIES_WITH_ISM,
-			});
-			await factories.BuildFactory.createMany(2, {
-				ownerId: ADMIN_ID,
-				weaponSplIds: [SPLATTERSHOT_ID],
-				abilities: ABILITIES_WITHOUT_ISM,
-			});
-
-			await impersonate(page, NZAP_TEST_ID);
-
-			const weaponBuilds = new WeaponBuildsPage(page);
-			await weaponBuilds.goto("splattershot");
-			await weaponBuilds.expandBuildStacks();
-			await weaponBuilds.filters.toggleAbility("Ink Saver (Main)");
 
 			await weaponBuilds.filters.setAbilityCondition("AT_LEAST");
 			await expect(weaponBuilds.locators.buildCards).toHaveCount(3);
@@ -446,10 +436,19 @@ test.describe("Builds", () => {
 			// the builds with Ink Saver (Main) have 19 AP of it
 			await weaponBuilds.filters.setAbilityPoints(19);
 			await expect(weaponBuilds.locators.buildCards).toHaveCount(5);
+
+			await weaponBuilds.filters.setAbilityCondition("HAS_NOT");
+			await expect(weaponBuilds.locators.buildCards).toHaveCount(2);
+
+			await weaponBuilds.filters.toggleAbility("Ink Saver (Main)");
+			await expect(weaponBuilds.locators.buildCards).toHaveCount(5);
 		});
 
-		test("filters by mode", async ({ page, factories }) => {
-			await factories.BuildFactory.createMany(3, {
+		test("filters by mode and by the patch builds were last updated since, both having to hold", async ({
+			page,
+			factories,
+		}) => {
+			const [outdatedBuild] = await factories.BuildFactory.createMany(3, {
 				ownerId: ADMIN_ID,
 				weaponSplIds: [SPLATTERSHOT_ID],
 				modes: ["TC"],
@@ -459,31 +458,8 @@ test.describe("Builds", () => {
 				weaponSplIds: [SPLATTERSHOT_ID],
 				modes: ["SZ"],
 			});
-
-			await impersonate(page, NZAP_TEST_ID);
-
-			const weaponBuilds = new WeaponBuildsPage(page);
-			await weaponBuilds.goto("splattershot");
-			await weaponBuilds.expandBuildStacks();
-
-			await weaponBuilds.filters.choose("Tower Control");
-			await expect(weaponBuilds.locators.buildCards).toHaveCount(3);
-			await expect(weaponBuilds.modeBadge("TC")).toHaveCount(3);
-
-			await weaponBuilds.filters.choose("Any mode");
-			await expect(weaponBuilds.locators.buildCards).toHaveCount(5);
-		});
-
-		test("filters by the patch builds were last updated since", async ({
-			page,
-			factories,
-		}) => {
-			const [olderBuild] = await factories.BuildFactory.createMany(2, {
-				ownerId: ADMIN_ID,
-				weaponSplIds: [SPLATTERSHOT_ID],
-			});
 			await factories.BuildFactory.backdate(
-				olderBuild.id,
+				outdatedBuild.id,
 				subDays(new Date(RECENT_PATCHES[0].date), 1),
 			);
 
@@ -492,25 +468,44 @@ test.describe("Builds", () => {
 			const weaponBuilds = new WeaponBuildsPage(page);
 			await weaponBuilds.goto("splattershot");
 			await weaponBuilds.expandBuildStacks();
-			await expect(weaponBuilds.locators.buildCards).toHaveCount(2);
+			await expect(weaponBuilds.locators.buildCards).toHaveCount(5);
+
+			await weaponBuilds.filters.choose("Tower Control");
+			await expect(weaponBuilds.locators.buildCards).toHaveCount(3);
+			await expect(weaponBuilds.modeBadge("TC")).toHaveCount(3);
 
 			await weaponBuilds.filters.choose(
 				new RegExp(`^Patch ${RECENT_PATCHES[0].patch}`),
 			);
-			await expect(weaponBuilds.locators.buildCards).toHaveCount(1);
+			await expect(weaponBuilds.locators.buildCards).toHaveCount(2);
+			await expect(weaponBuilds.modeBadge("TC")).toHaveCount(2);
+
+			await weaponBuilds.filters.choose("Any mode");
+			await expect(weaponBuilds.locators.buildCards).toHaveCount(4);
 		});
 
-		test("filters a user's builds by weapon", async ({ page, factories }) => {
+		test("the author filters their builds by weapon, ability and visibility", async ({
+			page,
+			factories,
+		}) => {
 			await factories.BuildFactory.createMany(3, {
 				ownerId: ADMIN_ID,
 				weaponSplIds: [SPLATTERSHOT_ID],
+				abilities: ABILITIES_WITH_ISM,
 			});
-			await factories.BuildFactory.createMany(2, {
+			await factories.BuildFactory.create({
 				ownerId: ADMIN_ID,
 				weaponSplIds: [SPLOOSH_O_MATIC_ID],
+				abilities: ABILITIES_WITHOUT_ISM,
+			});
+			await factories.BuildFactory.create({
+				ownerId: ADMIN_ID,
+				weaponSplIds: [SPLOOSH_O_MATIC_ID],
+				abilities: ABILITIES_WITHOUT_ISM,
+				isPrivate: 1,
 			});
 
-			await impersonate(page, NZAP_TEST_ID);
+			await impersonate(page);
 
 			const userBuilds = new UserBuildsPage(page);
 			await userBuilds.goto(ADMIN_ID);
@@ -519,50 +514,15 @@ test.describe("Builds", () => {
 			await userBuilds.filters.choose(/^Sploosh-o-matic/);
 			await expect(userBuilds.locators.buildCards).toHaveCount(2);
 
-			await userBuilds.filters.choose(/^Any weapon/);
-			await expect(userBuilds.locators.buildCards).toHaveCount(5);
-		});
-
-		test("filters a user's builds by ability", async ({ page, factories }) => {
-			await factories.BuildFactory.createMany(3, {
-				ownerId: ADMIN_ID,
-				abilities: ABILITIES_WITH_ISM,
-			});
-			await factories.BuildFactory.createMany(2, {
-				ownerId: ADMIN_ID,
-				abilities: ABILITIES_WITHOUT_ISM,
-			});
-
-			await impersonate(page, NZAP_TEST_ID);
-
-			const userBuilds = new UserBuildsPage(page);
-			await userBuilds.goto(ADMIN_ID);
-
-			await userBuilds.filters.toggleAbility("Ink Saver (Main)");
-			await expect(userBuilds.locators.buildCards).toHaveCount(3);
-		});
-
-		test("the author filters their builds by visibility", async ({
-			page,
-			factories,
-		}) => {
-			await factories.BuildFactory.createMany(2, { ownerId: ADMIN_ID });
-			await factories.BuildFactory.create({
-				ownerId: ADMIN_ID,
-				isPrivate: 1,
-			});
-
-			await impersonate(page);
-
-			const userBuilds = new UserBuildsPage(page);
-			await userBuilds.goto(ADMIN_ID);
-			await expect(userBuilds.locators.buildCards).toHaveCount(3);
-
 			await userBuilds.filters.choose(/^Private/);
 			await expect(userBuilds.locators.buildCards).toHaveCount(1);
 
+			await userBuilds.filters.choose(/^Any weapon/);
 			await userBuilds.filters.choose(/^Public/);
-			await expect(userBuilds.locators.buildCards).toHaveCount(2);
+			await expect(userBuilds.locators.buildCards).toHaveCount(4);
+
+			await userBuilds.filters.toggleAbility("Ink Saver (Main)");
+			await expect(userBuilds.locators.buildCards).toHaveCount(3);
 		});
 	});
 
@@ -710,8 +670,7 @@ test.describe("Builds", () => {
 				}),
 			).toBeVisible();
 
-			const popularBuilds = new PopularBuildsPage(page);
-			await popularBuilds.goto("splattershot");
+			const popularBuilds = await weaponBuilds.openPopularBuilds();
 
 			// admin's identical builds count once, N-ZAP's brings it to 2 players
 			await expect(popularBuilds.placement(1)).toBeVisible();

@@ -28,6 +28,16 @@ export class BadgesPage {
 		return this.page.getByRole("img", { name, exact: true });
 	}
 
+	/** A badge listed among the ones the viewer manages. */
+	managedBadge(name: string) {
+		return this.locators.managedBadges.getByRole("img", { name, exact: true });
+	}
+
+	/** A badge listed among the ones the viewer doesn't manage. */
+	otherBadge(name: string) {
+		return this.locators.otherBadges.getByRole("img", { name, exact: true });
+	}
+
 	/** Narrows the list down to the badges whose name contains the text. */
 	async search(text: string) {
 		await this.locators.searchInput.fill(text);

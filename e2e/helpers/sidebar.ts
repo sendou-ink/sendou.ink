@@ -37,25 +37,18 @@ export function createNamedUsers(
 	}));
 }
 
-export async function createUserIds(factories: Factories, count: number) {
-	const users = await factories.UserFactory.createMany(count);
-
-	return users.map((user) => user.id);
-}
-
-export function befriend(
+/** Makes the user friends with each of `friendIds`, in order, the last of them being the newest friend. */
+export async function befriend(
 	factories: Factories,
 	friendIds: number[],
 	userId = NZAP_TEST_ID,
 ) {
-	return Promise.all(
-		friendIds.map((friendId) =>
-			factories.FriendshipFactory.create({
-				userOneId: userId,
-				userTwoId: friendId,
-			}),
-		),
-	);
+	for (const friendId of friendIds) {
+		await factories.FriendshipFactory.create({
+			userOneId: userId,
+			userTwoId: friendId,
+		});
+	}
 }
 
 /** Asserts the rows are rendered in the order given, top to bottom. */

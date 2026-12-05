@@ -11,6 +11,7 @@ export class SuspendedPage {
 		this.page = page;
 		this.locators = {
 			heading: page.getByText("Account suspended"),
+			/** The whole line, the end time included. */
 			endsAt: page.getByText("Ends:"),
 			noEndTime: page.getByText("no end time set"),
 		};

@@ -16,6 +16,11 @@ const PROGRAM_STREAM_PATH = new URL(
 ).pathname;
 const isProgramStream = (url: URL) => url.pathname === PROGRAM_STREAM_PATH;
 
+/** `pauseAt` only takes a time ahead of the page's clock. */
+const CLOCK_PAUSE_LEAD_MS = 1_000;
+/** Longer than `WATCHDOG_MS` of `broadcast-on-air.ts`. */
+const WATCHDOG_WAIT_MS = 20_000;
+
 interface BroadcastPageArgs {
 	tournamentId: number;
 	slug: string;
@@ -51,6 +56,27 @@ export class BroadcastProgramPage {
 					body: "<html><body><h1>502 Bad gateway</h1></body></html>",
 				}),
 		);
+	}
+
+	/** Makes the first stylesheet the page asks for fail to load, the later ones loading as usual. */
+	async failNextStylesheetLoad() {
+		await this.page.route(/\.css(\?|$)/, (route) => route.abort(), {
+			times: 1,
+		});
+	}
+
+	/**
+	 * Stops the page's timers before it is opened, so the watchdog that loads a page not up in time again
+	 * can't fire on its own. The returned function lets the watchdog's time pass at once and the timers run again.
+	 */
+	async holdWatchdog() {
+		await this.page.clock.install();
+		await this.page.clock.pauseAt(Date.now() + CLOCK_PAUSE_LEAD_MS);
+
+		return async () => {
+			await this.page.clock.fastForward(WATCHDOG_WAIT_MS);
+			await this.page.clock.resume();
+		};
 	}
 
 	/** Opens the OBS URL of the program key. */

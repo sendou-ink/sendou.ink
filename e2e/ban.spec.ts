@@ -1,4 +1,4 @@
-import { addDays, setHours, startOfHour, subDays } from "date-fns";
+import { addDays, format, setHours, startOfHour, subDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { SUSPENDED_PAGE } from "~/utils/urls";
@@ -6,11 +6,14 @@ import type { Factories } from "./helpers/factories";
 import { expect, impersonate, navigate, test } from "./helpers/playwright";
 import { AdminBanPage } from "./pages/ban/admin-ban-page";
 import { SuspendedPage } from "./pages/ban/suspended-page";
+import { BuildsPage } from "./pages/builds/builds-page";
+import { FrontPage } from "./pages/front-page/front-page";
 import { UserAdminPage } from "./pages/user/user-admin-page";
 import { UserEditProfilePage } from "./pages/user/user-edit-profile-page";
 
 const BAN_REASON = "Harassing other players";
 const FRIEND_CODE = "0123-4567-8901";
+const SPLATTERSHOT_ID = 40;
 
 test.describe("Ban", () => {
 	/**
@@ -58,15 +61,24 @@ test.describe("Ban", () => {
 			await impersonate(page, NZAP_TEST_ID);
 			await navigate({ page, url: "/" });
 
-			await expect(page).not.toHaveURL(SUSPENDED_PAGE);
+			await expect(page).toHaveURL("/");
+			await expect(new FrontPage(page).locators.welcomeBanner).toBeVisible();
 		});
 	});
 
 	/** The suspended page tells a banned user when their ban ends and sends everyone else to the front page. */
 	test.describe("Suspended page", () => {
-		test("a timed ban shows when it ends", async ({ page, factories }) => {
-			await banNZap(factories, {
-				banned: startOfHour(setHours(addDays(new Date(), 1), 12)),
+		test("a ban given an end date shows the user when it ends", async ({
+			page,
+		}) => {
+			const noonTomorrow = startOfHour(setHours(addDays(new Date(), 1), 12));
+
+			await impersonate(page, ADMIN_ID);
+			const adminBan = new AdminBanPage(page);
+			await adminBan.goto();
+			await adminBan.banUser("N-ZAP", {
+				reason: BAN_REASON,
+				expiresAt: noonTomorrow,
 			});
 
 			await impersonate(page, NZAP_TEST_ID);
@@ -74,7 +86,9 @@ test.describe("Ban", () => {
 			await suspended.goto();
 
 			await expect(suspended.reason(BAN_REASON)).toBeVisible();
-			await expect(suspended.locators.endsAt).toBeVisible();
+			await expect(suspended.locators.endsAt).toContainText(
+				format(noonTomorrow, "M/d/yyyy, h:mm a"),
+			);
 			await expect(suspended.locators.noEndTime).not.toBeVisible();
 		});
 
@@ -109,6 +123,9 @@ test.describe("Ban", () => {
 				await navigate({ page, url: "/builds" });
 
 				await expect(page).toHaveURL("/builds");
+				await expect(
+					new BuildsPage(page).weaponLink(SPLATTERSHOT_ID),
+				).toBeVisible();
 			});
 		});
 	});

@@ -1,0 +1,16 @@
+language js
+
+// E2E specs say what the user does and sees; how an element is found lives in a page object
+// (e2e/pages/**), so a changed label or test id is fixed in one place.
+or {
+	`$target.getByTestId($...)`,
+	`$target.getByRole($...)`,
+	`$target.getByText($...)`,
+	`$target.getByLabel($...)`,
+	`$target.getByPlaceholder($...)`,
+	`$target.getByAltText($...)`,
+	`$target.getByTitle($...)`,
+	`$target.locator($...)`
+} as $locator where {
+	register_diagnostic(span=$locator, message="Do not build locators in a spec. Add a locator or an action method to the page object (e2e/pages/<feature>/) and use that. Suppress with `// biome-ignore lint/plugin: <reason>` if a page object can't hold it.", severity="error")
+}

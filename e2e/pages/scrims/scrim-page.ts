@@ -3,14 +3,17 @@ import {
 	cancelScrimFormSchema,
 	submitMapListFormSchema,
 } from "~/features/scrims/scrims-schemas";
+import { invariant } from "~/utils/invariant";
 import { scrimPage } from "~/utils/urls";
 import {
 	expect,
+	modalClickConfirmButton,
 	navigate,
+	setSwitch,
 	submit,
-	waitForPOSTResponse,
 } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
+import { MatchActionTab } from "../match/match-action-tab";
 
 type Side = "ALPHA" | "BRAVO";
 type Tab = "rosters" | "action" | "result" | "stats";
@@ -22,20 +25,21 @@ const TAB_NAMES: Record<Tab, string> = {
 	stats: "Stats",
 };
 
-const WINNER_RADIO_TEST_IDS: Record<Side, string> = {
-	ALPHA: "winner-radio-1",
-	BRAVO: "winner-radio-2",
-};
+/** The post's side is listed first on the action tab. */
+const WINNER_OPTIONS = { ALPHA: 1, BRAVO: 2 } as const;
 
 /** A booked scrim: its rosters, the map by map reporting and the resulting stats. */
 export class ScrimPage {
 	private readonly page: Page;
 	readonly locators;
+	/** Reporting the winner of the map being played. */
+	readonly actionTab;
 	readonly mapListForm;
 	readonly cancelForm;
 
 	constructor(page: Page) {
 		this.page = page;
+		this.actionTab = new MatchActionTab(page);
 		this.mapListForm = createFormHelpers(page, submitMapListFormSchema, {
 			submitTestId: "submit-map-list-button",
 		});
@@ -48,13 +52,9 @@ export class ScrimPage {
 			manageMapListsButton: page.getByRole("button", {
 				name: /Manage map lists/i,
 			}),
-			reportScoreButton: page.getByTestId("report-score-button"),
-			undoMapButton: page.getByTestId("undo-map-button"),
-			replayMapButton: page.getByTestId("replay-map-button"),
+			/** The banner of the map waiting to be played, its mode and stage in its test id. */
+			currentMap: page.getByTestId(/^banner-map-[A-Z]{2}-\d+$/),
 			statsRoot: page.getByTestId("scrim-stats-root"),
-			selectedWinner: page.locator(
-				'[data-testid^="winner-radio-"][data-selected="true"]',
-			),
 		};
 	}
 
@@ -72,7 +72,7 @@ export class ScrimPage {
 
 	/** Submits the map list with the source the form defaults to. */
 	async submitMapList() {
-		await waitForPOSTResponse(this.page, () => this.mapListForm.submit());
+		await this.mapListForm.submit();
 	}
 
 	async submitPoolMapList(serializedPool: string) {
@@ -93,20 +93,29 @@ export class ScrimPage {
 		await this.mapListRow(side)
 			.getByLabel(/Remove list/i)
 			.click();
-		await waitForPOSTResponse(this.page, () =>
-			submit(this.page, "confirm-button"),
-		);
+		await modalClickConfirmButton(this.page);
 	}
 
+	/** Which map is waiting to be played, as the mode and stage its banner is identified by. */
+	async currentMapId() {
+		await expect(this.locators.currentMap).toBeVisible();
+		const mapId = await this.locators.currentMap.getAttribute("data-testid");
+		invariant(mapId, "The banner of the map being played has no test id");
+
+		return mapId;
+	}
+
+	/** The banner of the map waiting to be played, when it is the map of the id `currentMapId` gave. */
+	mapBanner(mapId: string) {
+		return this.page.getByTestId(mapId);
+	}
+
+	/** Reports the winner of the map waiting to be played, which generates the next one. */
 	async reportMapWinner(winner: Side) {
-		// the report of the previous map leaves the radios selected until the
-		// loader revalidation swaps the next map in
-		await expect(this.locators.selectedWinner).toHaveCount(0);
-
-		await this.page.getByTestId(WINNER_RADIO_TEST_IDS[winner]).click();
-		await submit(this.page, "report-score-button");
+		await this.actionTab.reportMapWinner(WINNER_OPTIONS[winner]);
 	}
 
+	/** Takes back the latest report, the map it generated going with it. */
 	async undoMap() {
 		await submit(this.page, "undo-map-button");
 	}
@@ -125,21 +134,19 @@ export class ScrimPage {
 	/** Groups the stats by mode, counting maps outside the viewer's own pool too. */
 	async showModeStatsOfAllMaps() {
 		await this.locators.statsRoot.getByText("Mode", { exact: true }).click();
-		await this.page.getByRole("switch").click({ force: true });
+		await setSwitch(this.page.getByRole("switch"), false);
 	}
 
-	/** How many maps the stats table accounts for, from the viewer's point of view. */
-	async reportedMapCount() {
-		const wins = await this.locators.statsRoot
-			.locator("tbody tr td:nth-child(2)")
-			.allInnerTexts();
-		const losses = await this.locators.statsRoot
-			.locator("tbody tr td:nth-child(3)")
-			.allInnerTexts();
+	/** The maps won and lost that the stats table adds up to, from the viewer's point of view. */
+	async statsTotals() {
+		const sumOfColumn = async (nth: number) => {
+			const cells = await this.locators.statsRoot
+				.locator(`tbody tr td:nth-child(${nth})`)
+				.allInnerTexts();
 
-		return [...wins, ...losses].reduce(
-			(total, cell) => total + Number(cell),
-			0,
-		);
+			return cells.reduce((total, cell) => total + Number(cell), 0);
+		};
+
+		return { wins: await sumOfColumn(2), losses: await sumOfColumn(3) };
 	}
 }

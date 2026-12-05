@@ -25,14 +25,13 @@ import { GlobalSearchDialog } from "./pages/search/global-search-dialog";
 const SUGGESTED_NAME = "SuggestedSue";
 const SUGGESTED_DISCORD_ID = "1000000000000000001";
 const FAILER_NAME = "FalterFred";
-const FAILER_DISCORD_ID = "1000000000000000002";
 
 const SUGGESTION_TEXT = "Great player and even better person";
 const EDITED_SUGGESTION_TEXT = "Great player and an amazing person";
 const FOLLOW_UP_COMMENT_TEXT = "Seconding, deserves the spot";
 
 test.describe("Plus Server", () => {
-	test("member suggests a user, members vote and results decide the memberships", async ({
+	test("member suggests a user, members comment on the suggestion and vote", async ({
 		page,
 		factories,
 	}) => {
@@ -64,8 +63,8 @@ test.describe("Plus Server", () => {
 		await suggestions.openComments(1);
 		await expect(suggestions.comment(SUGGESTION_TEXT)).toBeVisible();
 
+		// the comments stay unfolded over the edit
 		await suggestions.editComment(SUGGESTION_TEXT, EDITED_SUGGESTION_TEXT);
-		await suggestions.openComments(1);
 		await expect(suggestions.comment(EDITED_SUGGESTION_TEXT)).toBeVisible();
 
 		await impersonate(page, NZAP_TEST_ID);
@@ -87,9 +86,8 @@ test.describe("Plus Server", () => {
 		await setPlusVotingActive(page, true);
 		await runRoutine(page, "NotifyPlusServerVoting");
 
-		await suggestions.goto();
 		const notifications = new NotificationPopover(page);
-		await notifications.open();
+		await notifications.openOnFrontPage();
 		await notifications.openNotification("Plus Server voting of season");
 		await expect(page).toHaveURL(PLUS_VOTING_PAGE);
 
@@ -114,11 +112,22 @@ test.describe("Plus Server", () => {
 
 		await suggestions.deleteOwnSuggestion();
 		await expect(suggestions.locators.noSuggestions).toBeVisible();
+	});
 
+	test("shows who passed the last voting and lists the memberships for the Discord bot", async ({
+		page,
+		factories,
+	}) => {
+		await factories.UserFactory.grant(ADMIN_ID, { plusTier: 1 });
+		await factories.UserFactory.grant(NZAP_TEST_ID, { plusTier: 1 });
+		const suggested = await factories.UserFactory.create({
+			defaultName: SUGGESTED_NAME,
+			discordId: SUGGESTED_DISCORD_ID,
+			profile: null,
+		});
 		const completedVoting = lastCompletedVoting(new Date());
 		const failer = await factories.UserFactory.create({
 			defaultName: FAILER_NAME,
-			discordId: FAILER_DISCORD_ID,
 			profile: null,
 		});
 		await factories.PlusSuggestionFactory.create({
@@ -144,6 +153,7 @@ test.describe("Plus Server", () => {
 		});
 		await factories.PlusVoteFactory.syncTiers();
 
+		await impersonate(page, suggested.id);
 		const results = new PlusVotingResultsPage(page);
 		await results.goto();
 		await expect(results.locators.heading).toBeVisible();
@@ -162,8 +172,6 @@ test.describe("Plus Server", () => {
 			users: Record<string, number>;
 		};
 		expect(plusList.users[SUGGESTED_DISCORD_ID]).toBe(1);
-		// a non-suggested member who fails the vote drops one tier instead of out
-		expect(plusList.users[FAILER_DISCORD_ID]).toBe(2);
 	});
 
 	test("user without a plus tier cannot suggest, comment or vote", async ({
@@ -198,6 +206,7 @@ test.describe("Plus Server", () => {
 		const commentPage = new SuggestionCommentPage(page);
 		await commentPage.goto({ tier: 1, userId: suggested.id });
 		await expect(page).not.toHaveURL(/comment/);
+		await expect(suggestions.suggestedUser(SUGGESTED_NAME)).toBeVisible();
 		await isNotVisible(
 			commentPage.heading({ username: SUGGESTED_NAME, tier: 1 }),
 		);

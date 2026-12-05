@@ -36,10 +36,10 @@ test.describe("Translate", () => {
 		expect(common["actions.save"]).toBeTruthy();
 
 		await translate.locators.previewButton.click();
-		await page.waitForURL((url) => url.pathname === "/");
+		await expect(page).toHaveURL((url) => url.pathname === "/");
 
 		await expect(translate.locators.previewBanner).toBeVisible();
-		await expect(page.getByText(DRAFT).first()).toBeVisible();
+		await expect(translate.previewedText(DRAFT)).toBeVisible();
 	});
 
 	test("imports translation files as drafts", async ({ page }) => {

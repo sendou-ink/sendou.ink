@@ -1,8 +1,8 @@
 import http from "node:http";
+import type { Page } from "@playwright/test";
 import { sub } from "date-fns";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
-import type { Factories } from "./helpers/factories";
 import {
 	e2eWebhookPort,
 	expect,
@@ -10,6 +10,8 @@ import {
 	runRoutine,
 	test,
 } from "./helpers/playwright";
+import { createSendouQMatch } from "./helpers/sendouq";
+import { ChatSidebar } from "./pages/layout/chat-sidebar";
 import { SendouQLookingPage } from "./pages/sendouq/sendouq-looking-page";
 import { SendouQMatchPage } from "./pages/sendouq/sendouq-match-page";
 import { SendouQPage } from "./pages/sendouq/sendouq-page";
@@ -19,35 +21,43 @@ test.describe("SendouQ match page", () => {
 		page,
 		factories,
 	}) => {
-		const { matchId, alpha, bravo } = await createMatch(factories);
+		const {
+			match: sqMatch,
+			alpha,
+			bravo,
+		} = await createSendouQMatch(factories);
 
 		await impersonate(page, alpha[0].id);
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 
 		await match.reportMapWinner("ALPHA");
 		await match.reportMapWinner("ALPHA");
+		await expect(match.locators.score).toHaveText("2-0");
 
-		await expect(match.locators.undoReportButton).toBeVisible();
 		await match.undoReport();
+		await expect(match.locators.score).toHaveText("1-0");
 
 		await match.reportMapWinner("ALPHA");
 
 		await match.reportWeapon("Splattershot");
-		await expect(match.locators.undoWeaponButton).toBeVisible();
+		await expect(match.actionTab.locators.undoWeaponButton).toBeVisible();
 
 		await match.reportMapWinner("BRAVO");
 		await match.reportMapWinner("ALPHA");
 		await match.reportSetEndingMap("ALPHA");
+		await expect(match.locators.waitingForConfirmationText).toBeVisible();
 
 		await impersonate(page, bravo[0].id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
+		await expect(match.locators.score).toHaveText("4-1");
+		await expect(match.locators.finalMark).toHaveCount(0);
 		await match.confirmScore();
 
-		await expect(match.score(4, 1)).toBeVisible();
+		await expectScoreFinal(match, "4-1");
 
 		// the compact action-tab timeline omits per-map weapons, the result tab's shows them
-		await match.goto(matchId, "result");
+		await match.goto(sqMatch.id, "result");
 		await expect(match.reportedWeaponImage("Splattershot")).toBeVisible();
 	});
 
@@ -55,40 +65,91 @@ test.describe("SendouQ match page", () => {
 		page,
 		factories,
 	}) => {
-		const { matchId } = await createMatch(factories);
+		const { match: sqMatch } = await createSendouQMatch(factories);
 		const staff = await factories.UserFactory.createStaff();
 
 		await impersonate(page, staff.id);
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 
 		await match.reportSweep("ALPHA");
 
-		await expect(match.score(4, 0)).toBeVisible();
+		await expectScoreFinal(match, "4-0");
+	});
+
+	test("Score dispute: the confirming team calls the score wrong and the reporter takes it back", async ({
+		page,
+		factories,
+		secondUser,
+	}) => {
+		const {
+			match: sqMatch,
+			alpha,
+			bravo,
+		} = await createSendouQMatch(factories, { isReported: true });
+
+		await impersonate(page, alpha[0].id);
+		const reporterMatch = new SendouQMatchPage(page);
+		await reporterMatch.goto(sqMatch.id);
+		await expect(
+			reporterMatch.locators.waitingForConfirmationText,
+		).toBeVisible();
+
+		const confirmer = await secondUser(bravo[0].id);
+		const confirmerMatch = new SendouQMatchPage(confirmer.page);
+		await confirmerMatch.goto(sqMatch.id);
+
+		await test.step("Disputing tells the reporting team in the match chat and leaves the score to confirm", async () => {
+			await confirmerMatch.disputeScore();
+
+			await expect(confirmerMatch.locators.disputeSentText).toBeVisible();
+			await expect(confirmerMatch.locators.confirmScoreButton).toBeVisible();
+			await expect(
+				new ChatSidebar(page)
+					.chat()
+					.message(/says the reported score is wrong/),
+			).toBeVisible();
+		});
+
+		await test.step("The reporter undoing the deciding map puts the match back in play for both teams", async () => {
+			await reporterMatch.undoReport();
+
+			await expect(reporterMatch.locators.score).toHaveText("3-0");
+			await expect(
+				reporterMatch.actionTab.locators.reportScoreButton,
+			).toBeVisible();
+
+			await expect(confirmerMatch.locators.confirmScoreButton).toHaveCount(0);
+			await expect(confirmerMatch.locators.score).toHaveText("3-0");
+		});
 	});
 
 	test("Staff score confirm: confirms participant's 4-0 set-ender locks match", async ({
 		page,
 		factories,
 	}) => {
-		const { matchId, alpha, bravo } = await createMatch(factories);
+		const {
+			match: sqMatch,
+			alpha,
+			bravo,
+		} = await createSendouQMatch(factories);
 		const staff = await factories.UserFactory.createStaff();
 
 		await impersonate(page, alpha[0].id);
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 
 		await match.reportSweep("ALPHA");
 
 		await impersonate(page, staff.id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await match.confirmScore();
 
-		await expect(match.score(4, 0)).toBeVisible();
+		await expectScoreFinal(match, "4-0");
 
 		// match is locked; the other team now sees the rejoin button
 		await impersonate(page, bravo[0].id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await expect(match.locators.lookAgainButton).toBeVisible();
 	});
 
@@ -96,26 +157,30 @@ test.describe("SendouQ match page", () => {
 		page,
 		factories,
 	}, testInfo) => {
-		const { matchId, alpha, bravo } = await createMatch(factories);
+		const {
+			match: sqMatch,
+			alpha,
+			bravo,
+		} = await createSendouQMatch(factories);
 
 		await impersonate(page, alpha[0].id);
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 
 		await match.requestCancel({ reason: "First cancel reason" });
 		await expect(match.locators.cancelPendingText).toBeVisible();
 
 		await impersonate(page, bravo[0].id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await expect(match.locators.cancelPrompt).toBeVisible();
 		await match.refuseCancel();
 
 		await impersonate(page, alpha[0].id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await match.requestCancel({ reason: "Requester network issues" });
 
 		await impersonate(page, bravo[0].id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		const webhook = await captureCancelWebhook(
 			e2eWebhookPort(testInfo.parallelIndex),
 			async () => {
@@ -131,7 +196,7 @@ test.describe("SendouQ match page", () => {
 
 		const fieldValue = (name: string) =>
 			embed.fields.find((field) => field.name.startsWith(name))?.value;
-		expect(fieldValue("Match")).toContain(`#${matchId}`);
+		expect(fieldValue("Match")).toContain(`#${sqMatch.id}`);
 		expect(fieldValue("Requesting team's reason")).toBe(
 			"Requester network issues",
 		);
@@ -149,7 +214,7 @@ test.describe("SendouQ match page", () => {
 		page,
 		factories,
 	}) => {
-		const { matchId, alpha } = await createMatch(factories, {
+		const { match: sqMatch, alpha } = await createSendouQMatch(factories, {
 			createdAt: sub(new Date(), { hours: 25 }),
 		});
 
@@ -157,7 +222,7 @@ test.describe("SendouQ match page", () => {
 		await runRoutine(page, "ResolveStaleSQMatches");
 
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 
 		await expect(match.locators.canceledText).toBeVisible();
 	});
@@ -166,7 +231,7 @@ test.describe("SendouQ match page", () => {
 		page,
 		factories,
 	}) => {
-		const { matchId, bravo } = await createMatch(factories, {
+		const { match: sqMatch, bravo } = await createSendouQMatch(factories, {
 			isReported: true,
 			createdAt: sub(new Date(), { hours: 25 }),
 		});
@@ -175,9 +240,10 @@ test.describe("SendouQ match page", () => {
 		await runRoutine(page, "ResolveStaleSQMatches");
 
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 
-		await expect(match.score(4, 0)).toBeVisible();
+		await expectScoreFinal(match, "4-0");
+		await expect(match.locators.confirmScoreButton).toHaveCount(0);
 		// the requeue window runs out a day after the match was made, so by the time
 		// the routine resolves one there is nothing left to requeue with
 		await expect(match.locators.lookAgainButton).toBeHidden();
@@ -187,107 +253,78 @@ test.describe("SendouQ match page", () => {
 		page,
 		factories,
 	}) => {
-		const { matchId, bravo } = await createMatch(factories, {
+		const { match: sqMatch, bravo } = await createSendouQMatch(factories, {
 			isConcluded: true,
 		});
 
 		// any member can re-queue the group, not only the member who created it
 		await impersonate(page, bravo[1].id);
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await match.lookAgain();
 
 		await new SendouQPage(page).goto();
-		await expect(page).toHaveURL(SENDOUQ_LOOKING_PAGE);
+		await expectLookingInGroupOf(page, FULL_GROUP_SIZE);
 	});
 
 	test("Rejoin after cancel: trusted group requeues with the blamed member", async ({
 		page,
 		factories,
 	}) => {
-		const { matchId, alpha, bravo } = await createMatch(factories);
-		const [owner, blamed] = alpha;
-
-		await impersonate(page, owner.id);
-		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
-		await match.requestCancel({
-			reason: "Our fourth never came back to the room",
-			nominateUserId: blamed.id,
-		});
-
-		await impersonate(page, bravo[0].id);
-		await match.goto(matchId);
-		await match.acceptCancel({
-			reason: "We waited for them for 15 minutes",
-			nominateUserId: blamed.id,
+		const [owner, blamed, ...others] =
+			await factories.UserFactory.createMany(FULL_GROUP_SIZE);
+		const { match: sqMatch } = await createSendouQMatch(factories, {
+			alpha: [owner, blamed, ...others],
+			cancel: canceledBlaming(blamed.id),
 		});
 
 		// a premade group is a team: the blamed player requeues with the rest of them
 		await impersonate(page, blamed.id);
-		await match.goto(matchId);
+		const match = new SendouQMatchPage(page);
+		await match.goto(sqMatch.id);
 		await match.lookAgain();
 
 		await new SendouQPage(page).goto();
-		await expect(page).toHaveURL(SENDOUQ_LOOKING_PAGE);
-
-		const looking = new SendouQLookingPage(page);
-		await expect(looking.ownGroupCard.members).toHaveCount(FULL_GROUP_SIZE);
+		await expectLookingInGroupOf(page, FULL_GROUP_SIZE);
 
 		// the group is already back in the queue, so the rest of them are pointed at
 		// it rather than at a requeue that can only fail
 		await impersonate(page, owner.id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await expect(match.locators.lookAgainButton).toBeHidden();
 		await expect(match.locators.backToQueueButton).toBeVisible();
 	});
 
-	test("Rejoin vote: 'no' shows rejoin queue button that rejoins directly", async ({
+	test("Rejoin vote: a yes changed to a no leaves the group, with a button to queue alone", async ({
 		page,
 		factories,
 	}) => {
-		const { matchId, alpha } = await createMatch(factories, {
+		const { match: sqMatch, alpha } = await createSendouQMatch(factories, {
 			isMatchmade: true,
 			isConcluded: true,
 		});
 
 		await impersonate(page, alpha[0].id);
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
-		await match.voteNo();
-
-		await expect(match.locators.declinedText).toBeVisible();
-		await match.rejoinQueue();
-
-		await expect(page).toHaveURL(SENDOUQ_LOOKING_PAGE);
-	});
-
-	test("Rejoin vote: changing a yes vote to no takes effect", async ({
-		page,
-		factories,
-	}) => {
-		const { matchId, alpha } = await createMatch(factories, {
-			isMatchmade: true,
-			isConcluded: true,
-		});
-
-		await impersonate(page, alpha[0].id);
-		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 
 		await match.voteYes();
 		await expect(match.locators.votedYes).toHaveCount(1);
 
 		await match.voteNo();
-
 		await expect(match.locators.declinedText).toBeVisible();
+
+		await match.rejoinQueue();
+		await expectLookingInGroupOf(page, 1);
 	});
 
 	test("Rejoin vote: queueing solo after voting yes shows the rest a no", async ({
 		page,
 		factories,
 	}) => {
-		const { matchId, alpha } = await createMatch(factories, {
+		test.slow();
+
+		const { match: sqMatch, alpha } = await createSendouQMatch(factories, {
 			isMatchmade: true,
 			isConcluded: true,
 		});
@@ -296,11 +333,11 @@ test.describe("SendouQ match page", () => {
 
 		await impersonate(page, owner.id);
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await match.voteYes();
 
 		await impersonate(page, impatient.id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await match.voteYes();
 
 		// ...and then gives up on waiting for the rest and queues up alone instead
@@ -309,7 +346,7 @@ test.describe("SendouQ match page", () => {
 		await q.joinSolo();
 
 		await impersonate(page, owner.id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 
 		// their checkmark turned into a cross, taking the yes votes cast for a
 		// group of four with it
@@ -317,71 +354,42 @@ test.describe("SendouQ match page", () => {
 		await expect(match.locators.votedYes).toHaveCount(0);
 		await expect(match.locators.pendingVotes).toHaveCount(3);
 
-		for (const member of [owner, memberC, memberD]) {
-			await impersonate(page, member.id);
-			await match.goto(matchId);
-			await match.voteYes();
-		}
-
 		// the three who stayed get their group, rather than being sent back to /q
-		await impersonate(page, owner.id);
-		await q.goto();
-		await expect(page).toHaveURL(SENDOUQ_LOOKING_PAGE);
-
-		const looking = new SendouQLookingPage(page);
-		await expect(looking.ownGroupCard.members).toHaveCount(3);
+		await voteToContinue(page, sqMatch.id, [owner, memberC, memberD]);
+		await expectRequeuedInGroupOf(page, owner.id, 3);
 	});
 
 	test("Rejoin after cancel: the player both teams blamed is voted out of the requeue", async ({
 		page,
 		factories,
 	}) => {
-		const { matchId, alpha, bravo } = await createMatch(factories, {
+		const [owner, blamed, memberC, memberD] =
+			await factories.UserFactory.createMany(FULL_GROUP_SIZE);
+		const { match: sqMatch, bravo } = await createSendouQMatch(factories, {
+			alpha: [owner, blamed, memberC, memberD],
 			isMatchmade: true,
-		});
-		const [owner, blamed, memberC, memberD] = alpha;
-
-		await impersonate(page, owner.id);
-		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
-		await match.requestCancel({
-			reason: "Our fourth never joined the room",
-			nominateUserId: blamed.id,
-		});
-
-		await impersonate(page, bravo[0].id);
-		await match.goto(matchId);
-		await match.acceptCancel({
-			reason: "We waited for them for 15 minutes",
-			nominateUserId: blamed.id,
+			cancel: canceledBlaming(blamed.id),
 		});
 
 		// nobody on the other team was blamed, so their requeue is a plain vote
+		await impersonate(page, bravo[0].id);
+		const match = new SendouQMatchPage(page);
+		await match.goto(sqMatch.id);
 		await expect(match.locators.pendingVotes).toHaveCount(FULL_GROUP_SIZE);
 
 		await impersonate(page, blamed.id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await expect(match.locators.declinedText).toBeVisible();
 
-		for (const member of [owner, memberC, memberD]) {
-			await impersonate(page, member.id);
-			await match.goto(matchId);
-			await match.voteYes();
-		}
-
-		await impersonate(page, owner.id);
-		await new SendouQPage(page).goto();
-		await expect(page).toHaveURL(SENDOUQ_LOOKING_PAGE);
-
-		const looking = new SendouQLookingPage(page);
-		await expect(looking.ownGroupCard.members).toHaveCount(3);
+		await voteToContinue(page, sqMatch.id, [owner, memberC, memberD]);
+		await expectRequeuedInGroupOf(page, owner.id, 3);
 	});
 
 	test("Rejoin vote: cascade wipes yes on no, revote completes and rejoins", async ({
 		page,
 		factories,
 	}) => {
-		const { matchId, alpha } = await createMatch(factories, {
+		const { match: sqMatch, alpha } = await createSendouQMatch(factories, {
 			isMatchmade: true,
 			isConcluded: true,
 		});
@@ -390,38 +398,80 @@ test.describe("SendouQ match page", () => {
 
 		await impersonate(page, owner.id);
 		const match = new SendouQMatchPage(page);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await match.voteYes();
 
 		await expect(match.locators.votedYes).toHaveCount(1);
 		await expect(match.locators.pendingVotes).toHaveCount(3);
 
 		await impersonate(page, memberB.id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		await match.voteNo();
 
 		await impersonate(page, owner.id);
-		await match.goto(matchId);
+		await match.goto(sqMatch.id);
 		// the owner's yes was wiped by member B's no → back to pending
 		await expect(match.locators.votedNo).toHaveCount(1);
 		await expect(match.locators.votedYes).toHaveCount(0);
 		await match.voteYes();
 
-		for (const member of [memberC, memberD]) {
-			await impersonate(page, member.id);
-			await match.goto(matchId);
-			await match.voteYes();
-		}
-
-		await impersonate(page, owner.id);
-		await new SendouQPage(page).goto();
-		await expect(page).toHaveURL(SENDOUQ_LOOKING_PAGE);
-
-		// the member who voted no was left behind
-		const looking = new SendouQLookingPage(page);
-		await expect(looking.ownGroupCard.members).toHaveCount(3);
+		// the member who voted no is left behind
+		await voteToContinue(page, sqMatch.id, [memberC, memberD]);
+		await expectRequeuedInGroupOf(page, owner.id, 3);
 	});
 });
+
+/** Both teams give their account of the cancellation, each naming `blamedUserId` as its cause. */
+function canceledBlaming(blamedUserId: number) {
+	return {
+		requested: {
+			reason: "Our fourth never came back to the room",
+			nominatedUserIds: [blamedUserId],
+		},
+		accepted: {
+			reason: "We waited for them for 15 minutes",
+			nominatedUserIds: [blamedUserId],
+		},
+	};
+}
+
+/** The banner shows the score as final only once the match is locked, a reported score waiting to be confirmed reads the same otherwise. */
+async function expectScoreFinal(match: SendouQMatchPage, score: string) {
+	await expect(match.locators.finalMark).toBeVisible();
+	await expect(match.locators.score).toHaveText(score);
+}
+
+async function voteToContinue(
+	page: Page,
+	matchId: number,
+	voters: Array<{ id: number }>,
+) {
+	const match = new SendouQMatchPage(page);
+
+	for (const voter of voters) {
+		await impersonate(page, voter.id);
+		await match.goto(matchId);
+		await match.voteYes();
+	}
+}
+
+/** The vote having passed, the group that came out of it is in the queue the next time a member looks. */
+async function expectRequeuedInGroupOf(
+	page: Page,
+	memberId: number,
+	groupSize: number,
+) {
+	await impersonate(page, memberId);
+	await new SendouQPage(page).goto();
+	await expectLookingInGroupOf(page, groupSize);
+}
+
+async function expectLookingInGroupOf(page: Page, groupSize: number) {
+	await expect(page).toHaveURL(SENDOUQ_LOOKING_PAGE);
+	await expect(new SendouQLookingPage(page).ownGroupCard.members).toHaveCount(
+		groupSize,
+	);
+}
 
 interface WebhookPayload {
 	embeds: Array<{
@@ -461,33 +511,4 @@ async function captureCancelWebhook(port: number, run: () => Promise<void>) {
 	}
 
 	return payloads[0];
-}
-
-async function createMatch(
-	factories: Factories,
-	{
-		isMatchmade,
-		isConcluded,
-		isReported,
-		createdAt,
-	}: {
-		isMatchmade?: boolean;
-		isConcluded?: boolean;
-		isReported?: boolean;
-		createdAt?: Date;
-	} = {},
-) {
-	const alpha = await factories.UserFactory.createMany(FULL_GROUP_SIZE);
-	const bravo = await factories.UserFactory.createMany(FULL_GROUP_SIZE);
-
-	const match = await factories.SQMatchFactory.create(
-		{
-			alphaUserIds: alpha.map((member) => member.id),
-			bravoUserIds: bravo.map((member) => member.id),
-			isMatchmade,
-		},
-		{ isConcluded, isReported, createdAt },
-	);
-
-	return { matchId: match.id, alpha, bravo };
 }

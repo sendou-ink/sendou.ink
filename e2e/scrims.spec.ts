@@ -24,6 +24,7 @@ import {
 	setTimezoneCookie,
 	test,
 } from "./helpers/playwright";
+import { createNamedUsers } from "./helpers/sidebar";
 import { AnythingAdder } from "./pages/layout/anything-adder";
 import { NotificationPopover } from "./pages/layout/notification-popover";
 import { NewScrimPostPage } from "./pages/scrims/new-scrim-post-page";
@@ -76,9 +77,11 @@ test.describe("Scrims", () => {
 			const scrims = new ScrimsPage(page);
 			await expect(scrims.locators.limitedVisibilityPopover).toBeVisible();
 
-			await scrims.deleteFirstPost();
+			await expect(scrims.post("Test scrim")).toBeVisible();
 
-			await expect(scrims.locators.deleteButtons).toHaveCount(0);
+			await scrims.deletePost("Test scrim");
+
+			await expect(scrims.postCard()).toHaveCount(0);
 		});
 
 		test("reuses a pick-up saved from an earlier scrim post", async ({
@@ -139,9 +142,10 @@ test.describe("Scrims", () => {
 			page,
 			factories,
 		}) => {
-			for (let postNth = 0; postNth < 2; postNth++) {
+			for (const text of ["Requested post", "Other post"]) {
 				await factories.ScrimPostFactory.create({
 					users: await createGroup(factories),
+					text,
 				});
 			}
 			await createTeamFor(factories, NZAP_TEST_ID);
@@ -154,12 +158,16 @@ test.describe("Scrims", () => {
 
 			await expect(scrims.locators.requestButtons).toHaveCount(2);
 
-			const request = await scrims.requestFirst();
+			const request = await scrims.requestPost("Requested post");
 			await request.send();
 
+			// a post with a pending request is hidden until asked for
 			await expect(scrims.locators.requestButtons).toHaveCount(1);
+			await expect(scrims.post("Other post")).toBeVisible();
+			await expect(scrims.post("Requested post")).toHaveCount(0);
 
 			await scrims.showPendingRequests();
+			await expect(scrims.post("Requested post")).toBeVisible();
 			await scrims.cancelPendingRequest();
 
 			await expect(scrims.locators.requestButtons).toHaveCount(2);
@@ -185,7 +193,7 @@ test.describe("Scrims", () => {
 				await scrims.goto();
 				await scrims.openTab("available");
 
-				const request = await scrims.requestFirst();
+				const request = await scrims.requestPost();
 				await request.selectPickupUsers(PICKUP_NAMES);
 				await request.selectStartTime(1);
 				await request.form.fill("message", REQUEST_MESSAGE);
@@ -246,7 +254,7 @@ test.describe("Scrims", () => {
 			const notifications = new NotificationPopover(page);
 			await expect(notifications.locators.bellDot).toBeVisible();
 
-			await scrims.acceptFirstRequest();
+			await scrims.acceptRequest();
 
 			// accepting settled the post, resolving the request notification without
 			// the bell having been opened
@@ -255,18 +263,17 @@ test.describe("Scrims", () => {
 			await scrims.openTab("booked");
 			await expect(scrims.locators.contactLinks).toHaveCount(1);
 
-			const scrim = await scrims.openFirstBookedScrim();
+			const scrim = await scrims.openBookedScrim();
 
 			await expect(scrim.locators.subtitle).toBeVisible();
 
 			// the requester got notified of the scheduled scrim, linking to its page
 			await impersonate(page, NZAP_TEST_ID);
-			await navigate({ page, url: "/" });
-
-			await notifications.open();
+			await notifications.openOnFrontPage();
 			await notifications.openNotification("New scrim scheduled vs.");
 
 			await expect(page).toHaveURL(scrimPage(post.id));
+			await expect(scrim.locators.subtitle).toBeVisible();
 		});
 
 		test("auto-cancels overlapping pending scrims when a scrim is booked", async ({
@@ -296,20 +303,23 @@ test.describe("Scrims", () => {
 				await newPost.save();
 			}
 
-			// N-ZAP requests the earliest (soon-to-be-booked) post
 			await impersonate(page, NZAP_TEST_ID);
 
 			const scrims = new ScrimsPage(page);
 			await scrims.goto();
 			await scrims.openTab("available");
 
-			const request = await scrims.requestFirst();
+			const request = await scrims.requestPost("Booked post");
 			await request.send();
 
 			// the author accepts the request, booking the scrim
 			await impersonate(page, ADMIN_ID);
 			await scrims.goto();
-			await scrims.acceptFirstRequest();
+			await scrims.acceptRequest();
+
+			await scrims.openTab("booked");
+
+			await expect(scrims.post("Booked post")).toBeVisible();
 
 			await scrims.openTab("owned");
 
@@ -335,10 +345,10 @@ test.describe("Scrims", () => {
 			await scrims.goto();
 
 			// accepting is what makes the scrim's own page accessible
-			await scrims.acceptFirstRequest();
+			await scrims.acceptRequest();
 			await scrims.openTab("booked");
 
-			const scrim = await scrims.openFirstBookedScrim();
+			const scrim = await scrims.openBookedScrim();
 			await scrim.cancel("Oops something came up");
 
 			await scrims.goto();
@@ -371,7 +381,7 @@ test.describe("Scrims", () => {
 			await expect(scrims.locators.requestButtons).toHaveCount(1);
 
 			// a div range the post's own range falls outside of
-			await scrims.filterByDivs({ max: "5", min: "6" });
+			await scrims.addDivsFilter({ max: "5", min: "6" });
 
 			await expect(scrims.locators.requestButtons).toHaveCount(0);
 
@@ -421,7 +431,8 @@ test.describe("Scrims", () => {
 				// needed; the first map list submitted collapses the map-list manager
 				await scrim.submitMapList();
 
-				await expect(scrim.locators.reportScoreButton).toBeVisible();
+				await expect(scrim.locators.currentMap).toBeVisible();
+				await expect(scrim.actionTab.locators.reportScoreButton).toBeVisible();
 
 				await scrim.openMapListManager();
 
@@ -435,30 +446,43 @@ test.describe("Scrims", () => {
 				await scrim.openTab("action");
 				await scrim.submitPoolMapList(TEST_POOL_SERIALIZED);
 
-				await expect(scrim.locators.reportScoreButton).toBeVisible();
+				await expect(scrim.actionTab.locators.reportScoreButton).toBeVisible();
 				await expect(scrim.mapListRow("BRAVO")).toContainText("Pool");
 			});
 
-			await test.step("Each reported winner generates the next map", async () => {
-				await scrim.reportMapWinner("ALPHA");
-				await expect(scrim.locators.reportScoreButton).toBeVisible();
+			await test.step("Each reported winner generates the next map, one not played yet", async () => {
+				for (const winner of ["ALPHA", "BRAVO"] as const) {
+					const reportedMap = await scrim.currentMapId();
 
-				await scrim.reportMapWinner("BRAVO");
-				await expect(scrim.locators.reportScoreButton).toBeVisible();
+					await scrim.reportMapWinner(winner);
+
+					await expect(scrim.mapBanner(reportedMap)).toHaveCount(0);
+					await expect(scrim.locators.currentMap).toBeVisible();
+				}
 			});
 
+			let thirdMap: string;
+
 			await test.step("Undo un-reports the latest map and removes the one it generated", async () => {
+				thirdMap = await scrim.currentMapId();
+
 				await scrim.reportMapWinner("ALPHA");
-				await expect(scrim.locators.undoMapButton).toBeVisible();
+				await expect(scrim.mapBanner(thirdMap)).toHaveCount(0);
+
 				await scrim.undoMap();
-				await expect(scrim.locators.reportScoreButton).toBeVisible();
+
+				// the map that was reported is the one waiting to be played again
+				await expect(scrim.mapBanner(thirdMap)).toBeVisible();
 			});
 
 			await test.step("Replay swaps the current map for the previous one", async () => {
 				await scrim.reportMapWinner("BRAVO");
+				await expect(scrim.mapBanner(thirdMap)).toHaveCount(0);
 
-				await expect(scrim.locators.replayMapButton).toBeVisible();
 				await scrim.replayMap();
+
+				await expect(scrim.mapBanner(thirdMap)).toBeVisible();
+
 				await scrim.reportMapWinner("ALPHA");
 			});
 
@@ -477,15 +501,16 @@ test.describe("Scrims", () => {
 				await expect(scrim.mapListRow("ALPHA")).toContainText("Pool");
 			});
 
-			await test.step("Stats count the four reported maps", async () => {
+			await test.step("Stats count the four reported maps from Sendou's side, the undone report left out", async () => {
 				await scrim.openTab("stats");
 
 				await expect(scrim.locators.statsRoot).toBeVisible();
 
-				// 2 wins & 2 losses from Sendou's point of view
 				await scrim.showModeStatsOfAllMaps();
 
-				expect(await scrim.reportedMapCount()).toBe(4);
+				await expect
+					.poll(() => scrim.statsTotals())
+					.toEqual({ wins: 2, losses: 2 });
 			});
 		});
 	});
@@ -501,12 +526,13 @@ test.describe("Scrims", () => {
 			factories,
 		}) => {
 			const { memberUserIds } = await createTeamFor(factories, NZAP_TEST_ID);
-			const evening = nextWeekSlot(WEDNESDAY, "18:00", "23:00");
+			const week = nextWeek();
+			const evening = weekSlot(week, WEDNESDAY, "18:00", "23:00");
 
 			for (const userId of memberUserIds.slice(0, memberUserIds.length - 1)) {
 				await factories.AvailabilityWeekFactory.create({
 					userId,
-					weekStartsAt: nextWeek().startsAt,
+					weekStartsAt: week.startsAt,
 					timezone: MACHINE_TIMEZONE,
 					slots: [evening],
 				});
@@ -540,7 +566,8 @@ test.describe("Scrims", () => {
 			factories,
 		}) => {
 			const { memberUserIds } = await createTeamFor(factories, NZAP_TEST_ID);
-			const evening = nextWeekSlot(WEDNESDAY, "18:00", "23:00");
+			const week = nextWeek();
+			const evening = weekSlot(week, WEDNESDAY, "18:00", "23:00");
 			const withoutSchedule = memberUserIds[memberUserIds.length - 1];
 
 			for (const userId of memberUserIds.filter(
@@ -548,7 +575,7 @@ test.describe("Scrims", () => {
 			)) {
 				await factories.AvailabilityWeekFactory.create({
 					userId,
-					weekStartsAt: nextWeek().startsAt,
+					weekStartsAt: week.startsAt,
 					timezone: MACHINE_TIMEZONE,
 					slots: [evening],
 				});
@@ -580,7 +607,7 @@ test.describe("Scrims", () => {
 			);
 
 			await page.keyboard.press("Escape");
-			await scrims.requestFirst();
+			await scrims.requestPost();
 
 			// the same breakdown, for the slot the request would be made for
 			await expect(scrims.availabilityRow(NZAP_TEST_ID)).toHaveAttribute(
@@ -601,13 +628,6 @@ function createTournament(factories: Factories) {
 	});
 }
 
-/** Users a user search finds by the name given to them. */
-function createNamedUsers(factories: Factories, names: string[]) {
-	return factories.UserFactory.createMany(names.length, (index) => ({
-		defaultName: names[index],
-	}));
-}
-
 /** 18:00 tomorrow, a start always ahead of "now". */
 function tomorrowEvening() {
 	return startOfHour(setHours(addDays(new Date(), 1), 18));
@@ -625,10 +645,15 @@ function nextWeek() {
 	return Availability.weekRange(addWeeks(new Date(), 1), MACHINE_TIMEZONE);
 }
 
-/** Wall-clock range on a day of next week, so it is always ahead of "now". */
-function nextWeekSlot(dayIndex: number, start: string, end: string) {
+/** Wall-clock range on a day of the week, next week's being always ahead of "now". */
+function weekSlot(
+	week: { startsAt: number },
+	dayIndex: number,
+	start: string,
+	end: string,
+) {
 	const date = Availability.dateInTimezone(
-		nextWeek().startsAt + dayIndex * DAY_SECONDS + DAY_SECONDS / 2,
+		week.startsAt + dayIndex * DAY_SECONDS + DAY_SECONDS / 2,
 		MACHINE_TIMEZONE,
 	);
 	const at = (time: string) =>

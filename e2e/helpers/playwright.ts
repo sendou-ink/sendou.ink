@@ -1,5 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import {
 	type BrowserContext,
+	type BrowserContextOptions,
 	test as base,
 	expect,
 	type Locator,
@@ -71,6 +74,11 @@ export function e2eWorkerPort(workerIndex: number) {
 	return port;
 }
 
+/** Where the given worker's server writes its output for the run, see `e2e/global-setup.ts`. */
+export function e2eServerLogPath(workerIndex: number) {
+	return path.join("test-results", "server-logs", `worker-${workerIndex}.log`);
+}
+
 /** The port a test can listen on to receive the given worker's Discord webhook calls. */
 export function e2eWebhookPort(workerIndex: number) {
 	return e2eWorkerPort(workerIndex) + 2000;
@@ -84,26 +92,52 @@ type WorkerFixtures = {
 
 type TestFixtures = {
 	resetDatabase: undefined;
+	serverLog: undefined;
+	/**
+	 * Opens a second logged in browser (the admin unless given a user id): impersonating back and forth
+	 * on one page never shows live delivery, as only one user holds the event stream. Closed when the test ends.
+	 */
+	secondUser: (
+		userId?: number,
+	) => Promise<{ page: Page; close: () => Promise<void> }>;
+	/**
+	 * Opens a browser context of its own with no session, for a viewer the test's own page can't be: another locale,
+	 * an OBS browser source. Closed when the test ends, also when it fails.
+	 */
+	openContext: OpenContext;
+	visitedPathnames: Set<string> | null;
 };
 
+export type OpenContext = (
+	options?: BrowserContextOptions,
+) => Promise<BrowserContext>;
+
 export const test = base.extend<TestFixtures, WorkerFixtures>({
-	context: async ({ context }, use, testInfo) => {
-		// The VoD pages embed a YouTube player, which loads from the internet
-		// (player, ads, telemetry) at a pace of its own. Under load it landed
-		// mid-test, and the frame arriving closed the select being filled in.
-		// A stub player API keeps the pages off the network. An init script and
-		// not a route: any route turns off the browser's HTTP cache for the whole
-		// context, and every navigation then refetches all ~200 script chunks.
-		// The hosts themselves are cut off in playwright.config.ts.
-		await context.addInitScript(YOUTUBE_IFRAME_API_STUB);
+	visitedPathnames: async (
+		// biome-ignore lint/correctness/noEmptyPattern: Playwright requires object destructuring
+		{},
+		use,
+		testInfo,
+	) => {
+		const pathnames = process.env.LIVING_DOCS_CAPTURE
+			? new Set<string>()
+			: null;
 
-		const hydrationErrors: string[] = [];
-		context.on("weberror", (webError) => {
-			const message = webError.error().message;
-			if (HYDRATION_ERROR_REGEX.test(message)) hydrationErrors.push(message);
-		});
+		await use(pathnames);
 
-		const visitedPathnames = trackVisitedPathnames(context);
+		if (pathnames) {
+			await testInfo.attach(LIVING_DOCS_VISITS_ATTACHMENT, {
+				body: JSON.stringify([...pathnames]),
+				contentType: "application/json",
+			});
+		}
+	},
+	context: async ({ context, visitedPathnames }, use, testInfo) => {
+		const assertNoHydrationErrors = await prepareContext(
+			context,
+			visitedPathnames,
+		);
+
 		const apiExchanges = recordApiExchanges(context);
 		if (process.env.LIVING_DOCS_CAPTURE) livingDocsContext = context;
 		const finishPolishProbes = await startPolishProbes(context, testInfo);
@@ -113,12 +147,6 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 		livingDocsContext = null;
 		finishPolishProbes?.();
 
-		if (visitedPathnames) {
-			await testInfo.attach(LIVING_DOCS_VISITS_ATTACHMENT, {
-				body: JSON.stringify([...visitedPathnames]),
-				contentType: "application/json",
-			});
-		}
 		if (apiExchanges && apiExchanges.length > 0) {
 			await testInfo.attach(LIVING_DOCS_API_ATTACHMENT, {
 				body: JSON.stringify(apiExchanges),
@@ -126,8 +154,41 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 			});
 		}
 
-		// React recovers from these silently by rendering the boundary again on the client
-		expect(hydrationErrors, "React hydration errors").toEqual([]);
+		assertNoHydrationErrors();
+	},
+	openContext: async ({ browser, workerBaseURL, visitedPathnames }, use) => {
+		const opened: Array<{
+			context: BrowserContext;
+			assertNoHydrationErrors: () => void;
+		}> = [];
+
+		await use(async (options) => {
+			const context = await browser.newContext({
+				baseURL: workerBaseURL,
+				...options,
+			});
+			opened.push({
+				context,
+				assertNoHydrationErrors: await prepareContext(
+					context,
+					visitedPathnames,
+				),
+			});
+
+			return context;
+		});
+
+		for (const { context } of opened) await context.close();
+		for (const { assertNoHydrationErrors } of opened) assertNoHydrationErrors();
+	},
+	secondUser: async ({ openContext }, use) => {
+		await use(async (userId = ADMIN_ID) => {
+			const context = await openContext();
+			const page = await context.newPage();
+			await impersonate(page, userId);
+
+			return { page, close: () => context.close() };
+		});
 	},
 	workerPort: [
 		// biome-ignore lint/correctness/noEmptyPattern: Playwright requires object destructuring
@@ -153,6 +214,32 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 		},
 		{ scope: "worker" },
 	],
+	serverLog: [
+		// biome-ignore lint/correctness/noEmptyPattern: Playwright requires object destructuring
+		async ({}, use, testInfo) => {
+			const logPath = e2eServerLogPath(testInfo.parallelIndex);
+			const sizeAtStart = fileSize(logPath);
+
+			await use(undefined);
+
+			if (testInfo.status === testInfo.expectedStatus) return;
+			if (!fs.existsSync(logPath)) return;
+
+			const writtenDuringTest = fs
+				.readFileSync(logPath)
+				.subarray(sizeAtStart)
+				.toString();
+			if (writtenDuringTest.trim() === "") return;
+
+			const testLogPath = testInfo.outputPath("server.log");
+			fs.writeFileSync(testLogPath, writtenDuringTest);
+			await testInfo.attach("server-log", {
+				path: testLogPath,
+				contentType: "text/plain",
+			});
+		},
+		{ auto: true },
+	],
 	resetDatabase: [
 		async ({ page, factories }, use) => {
 			await resetForTest(page, factories);
@@ -167,6 +254,53 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 });
 
 if (process.env.LIVING_DOCS_CAPTURE) screenshotEachStep();
+
+function fileSize(filePath: string) {
+	return fs.existsSync(filePath) ? fs.statSync(filePath).size : 0;
+}
+
+/** What every browser context of a test gets, returning the check to run once the context is done with. */
+async function prepareContext(
+	context: BrowserContext,
+	visitedPathnames: Set<string> | null,
+) {
+	if (visitedPathnames) trackVisitedPathnames(context, visitedPathnames);
+
+	// The VoD pages embed a YouTube player, which loads from the internet
+	// (player, ads, telemetry) at a pace of its own. Under load it landed
+	// mid-test, and the frame arriving closed the select being filled in.
+	// A stub player API keeps the pages off the network. An init script and
+	// not a route: any route turns off the browser's HTTP cache for the whole
+	// context, and every navigation then refetches all ~200 script chunks.
+	// The hosts themselves are cut off in playwright.config.ts.
+	await context.addInitScript(YOUTUBE_IFRAME_API_STUB);
+
+	const hydrationErrors: string[] = [];
+	const uncaughtErrors: string[] = [];
+	const failedRequests: string[] = [];
+	context.on("weberror", (webError) => {
+		const message = webError.error().message;
+		if (HYDRATION_ERROR_REGEX.test(message)) hydrationErrors.push(message);
+		else uncaughtErrors.push(webError.error().stack ?? message);
+	});
+	context.on("response", (response) => {
+		if (response.status() < 500) return;
+		failedRequests.push(
+			`${response.status()} ${response.request().method()} ${new URL(response.url()).pathname}`,
+		);
+	});
+
+	return () => {
+		// React recovers from these silently by rendering the boundary again on the client
+		expect(hydrationErrors, "React hydration errors").toEqual([]);
+		// neither shows on the page unless the test happens to look at what broke
+		expect(uncaughtErrors, "Uncaught errors in the page").toEqual([]);
+		expect(
+			failedRequests,
+			"Requests the server answered with a 5xx (its log is attached as server-log)",
+		).toEqual([]);
+	};
+}
 
 export { expect };
 
@@ -206,11 +340,11 @@ function screenshotEachStep() {
 	test.step = Object.assign(withScreenshot, step);
 }
 
-/** Pathnames every page of the context navigates to, only while capturing for the living docs. */
-function trackVisitedPathnames(context: BrowserContext) {
-	if (!process.env.LIVING_DOCS_CAPTURE) return null;
-
-	const pathnames = new Set<string>();
+/** Collects the pathnames every page of the context navigates to, for the living docs' route coverage. */
+function trackVisitedPathnames(
+	context: BrowserContext,
+	pathnames: Set<string>,
+) {
 	const track = (page: Page) => {
 		page.on("framenavigated", (frame) => {
 			if (frame !== page.mainFrame()) return;
@@ -220,8 +354,6 @@ function trackVisitedPathnames(context: BrowserContext) {
 	};
 	for (const page of context.pages()) track(page);
 	context.on("page", track);
-
-	return pathnames;
 }
 
 /** The `/api/` requests made through the context's `request` (what `page.request` is), only while capturing for the living docs. */
@@ -782,6 +914,17 @@ export async function expectUploadedImage(
 	}
 }
 
+/**
+ * Turns a switch (its `role="switch"` input or the label around it) on or off and waits for it to hold the state,
+ * which one kept in the URL takes only once the navigation lands. The input is visually hidden, so the press goes to the label.
+ */
+export async function setSwitch(locator: Locator, checked: boolean) {
+	if ((await locator.isChecked()) !== checked) {
+		await locator.locator("xpath=ancestor-or-self::label[1]").click();
+	}
+	await expect(locator).toBeChecked({ checked });
+}
+
 export function isNotVisible(locator: Locator) {
 	return expect(locator).toHaveCount(0);
 }
@@ -792,6 +935,9 @@ export function modalClickConfirmButton(page: Page) {
 
 /** Clicks a tournament nav tab by testId, via the overflow ("More") menu when it has collapsed into it. */
 export async function clickNavTab(page: Page, testId: string) {
+	// the nav decides which tabs collapse as it hydrates; before that every tab reads as visible
+	await expectIsHydrated(page);
+
 	const visibleTab = page.locator(`[data-testid="${testId}"]:visible`);
 	if ((await visibleTab.count()) === 0) {
 		await page.getByRole("button", { name: "More" }).click();

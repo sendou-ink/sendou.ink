@@ -12,6 +12,7 @@ import {
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
+import { TrophyDialog } from "../trophies/trophy-dialog";
 import { OrganizationEditPage } from "./organization-edit-page";
 import { OrganizationStatsPage } from "./organization-stats-page";
 
@@ -29,7 +30,6 @@ export class OrganizationPage {
 			bannedUsersTab: page.getByTestId("banned-users-tab"),
 			adminTab: page.getByRole("tab", { name: "Admin" }),
 			rewardsTab: page.getByRole("tab", { name: "Rewards" }),
-			trophyDialog: page.getByRole("dialog"),
 			newBanButton: page.getByRole("button", { name: "New ban" }),
 			unbanButton: page.getByRole("button", { name: "Unban" }),
 			bannedUsersTable: page.getByRole("table"),
@@ -41,6 +41,13 @@ export class OrganizationPage {
 			page: this.page,
 			url: tournamentOrganizationPage({ organizationSlug }),
 		});
+	}
+
+	/** The organization's name next to its logo. */
+	name(organizationName: string) {
+		return this.page
+			.getByRole("main")
+			.getByText(organizationName, { exact: true });
 	}
 
 	async openEdit() {
@@ -64,6 +71,7 @@ export class OrganizationPage {
 	async openTrophy(trophyName: string) {
 		await this.locators.rewardsTab.click();
 		await this.page.getByRole("button", { name: trophyName }).click();
+		return new TrophyDialog(this.page);
 	}
 
 	async openBannedUsers() {

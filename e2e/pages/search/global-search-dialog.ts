@@ -61,6 +61,6 @@ export class GlobalSearchDialog {
 	async selectOption(name: string) {
 		const option = this.option(name);
 		await option.waitFor({ state: "visible" });
-		await option.click({ force: true });
+		await option.click();
 	}
 }

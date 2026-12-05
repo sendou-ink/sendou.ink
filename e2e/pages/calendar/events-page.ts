@@ -29,7 +29,12 @@ export class EventsPage {
 			title: page.getByRole("heading", { name: "My events" }),
 			viewTabs: this.main.getByRole("navigation"),
 			emptyCategoryText: page.getByText("No events in this category"),
-			mySchedule: page.getByTestId("my-schedule"),
+			calendarLink: page.getByRole("link", {
+				name: "Find an event to join on the calendar!",
+			}),
+			unsavedChangesWarning: page.getByText("Unsaved changes"),
+			/** Turns down leaving the page from the unsaved changes warning. */
+			stayOnPageButton: page.getByRole("button", { name: "Cancel" }),
 			availabilityBars: page.getByTestId("availability-bar"),
 			commitments: page.getByTestId("availability-commitment"),
 			saveWeekButton: page.getByTestId("save-week-button"),

@@ -20,9 +20,12 @@ const BUILD_MARKER_FILE = ".e2e-build-marker";
 const BUILD_INPUTS = [
 	"app",
 	"public",
+	"locales",
 	"package.json",
 	"pnpm-lock.yaml",
+	"tsconfig.json",
 	"vite.config.ts",
+	"vite-css-plugins.ts",
 ];
 const E2E_SITE_DOMAIN = `http://localhost:${POLISH_PORT - 400}`;
 

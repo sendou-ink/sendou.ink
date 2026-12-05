@@ -1,11 +1,17 @@
-import type { Browser, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { broadcastDashboardPage } from "~/features/broadcast/broadcast-urls";
 import { BROADCAST_SCENE_GROUPS } from "~/features/broadcast-cast/broadcast-cast-constants";
 import type { CastScene } from "~/features/broadcast-cast/broadcast-cast-types";
 import type { Factories } from "./helpers/factories";
-import { expect, impersonate, test } from "./helpers/playwright";
-import { ROSTER_SIZE, startedTournamentTimes } from "./helpers/tournament";
+import {
+	expect,
+	impersonate,
+	type OpenContext,
+	test,
+} from "./helpers/playwright";
+import { createRosters } from "./helpers/rosters";
+import { startedTournamentTimes } from "./helpers/tournament";
 import { BroadcastDashboardPage } from "./pages/broadcast/broadcast-dashboard-page";
 import { BroadcastDesignPage } from "./pages/broadcast/broadcast-design-page";
 import { BroadcastPage } from "./pages/broadcast/broadcast-page";
@@ -15,6 +21,8 @@ import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 const CAST_ACCOUNT = "broadcast_cast";
 const OTHER_CAST_ACCOUNT = "broadcast_other";
 const TEAM_COUNT = 2;
+/** The size of an OBS browser source filling a 1080p canvas. */
+const OBS_SOURCE = { viewport: { width: 1920, height: 1080 } };
 const STREAM_DECK_KEY_COUNT = 15;
 const STREAM_DECK_SCENES: CastScene[] = BROADCAST_SCENE_GROUPS.flatMap(
 	(group) => group.scenes,
@@ -77,23 +85,11 @@ test.describe("Broadcast", () => {
 
 	test("cuts to the game on the program when the scanner sees it start and swaps its sides without a Take", async ({
 		page,
-		browser,
-		baseURL,
+		openContext,
 		factories,
 	}) => {
-		const tournament = await createBroadcasting(factories, {
-			authorId: NZAP_TEST_ID,
-		});
-
-		await impersonate(page, NZAP_TEST_ID);
-		const dashboard = new BroadcastDashboardPage(page, pageArgs(tournament.id));
-		await dashboard.goto();
-		const obs = await openObsSource({
-			browser,
-			baseURL: baseURL!,
-			tournamentId: tournament.id,
-			programKey: tournament.programKey,
-		});
+		const { tournament, dashboard } = await openDashboard(page, factories);
+		const obs = await openObsSource(openContext, tournament);
 		await expect(obs.program.scene("rosters")).toBeVisible();
 
 		expect(await dashboard.postGameSignal({ type: "start", inks: null })).toBe(
@@ -109,29 +105,15 @@ test.describe("Broadcast", () => {
 		await expect(obs.program.teamName("game", "a")).toHaveText("Team 2");
 		await expect(obs.program.teamName("game", "b")).toHaveText("Team 1");
 		await expect(dashboard.viewHeading("live", "game")).toBeVisible();
-
-		await obs.close();
 	});
 
 	test("keeps the match on air once it is set as not casted, until a Take, and keeps the broadcast tab after the last match", async ({
 		page,
-		browser,
-		baseURL,
+		openContext,
 		factories,
 	}) => {
-		const tournament = await createBroadcasting(factories, {
-			authorId: NZAP_TEST_ID,
-		});
-
-		await impersonate(page, NZAP_TEST_ID);
-		const dashboard = new BroadcastDashboardPage(page, pageArgs(tournament.id));
-		await dashboard.goto();
-		const obs = await openObsSource({
-			browser,
-			baseURL: baseURL!,
-			tournamentId: tournament.id,
-			programKey: tournament.programKey,
-		});
+		const { tournament, dashboard } = await openDashboard(page, factories);
+		const obs = await openObsSource(openContext, tournament);
 		await dashboard.take();
 		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
 
@@ -144,27 +126,19 @@ test.describe("Broadcast", () => {
 		await match.setNotCasted();
 		await match.endSetWithRandomWinner();
 
-		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
-		await expect(obs.program.scene("game")).toBeVisible();
-
 		await match.nav.openBroadcast();
 		await expect(dashboard.locators.noFeaturedMatch).toBeVisible();
 		await expect(dashboard.locators.onAirMatchChanged).toBeVisible();
-
-		await obs.close();
+		// the dashboard has the change by now, so the program would too had it been sent one
+		await expect(obs.program.scene("game")).toBeVisible();
+		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
 	});
 
 	test("keeps the dashboard when a Take can't reach the server, and takes once it can", async ({
 		page,
 		factories,
 	}) => {
-		const tournament = await createBroadcasting(factories, {
-			authorId: NZAP_TEST_ID,
-		});
-
-		await impersonate(page, NZAP_TEST_ID);
-		const dashboard = new BroadcastDashboardPage(page, pageArgs(tournament.id));
-		await dashboard.goto();
+		const { dashboard } = await openDashboard(page, factories);
 		await expect(dashboard.viewHeading("live", "rosters")).toBeVisible();
 
 		await dashboard.takeUnreachable();
@@ -180,13 +154,7 @@ test.describe("Broadcast", () => {
 		page,
 		factories,
 	}) => {
-		const tournament = await createBroadcasting(factories, {
-			authorId: NZAP_TEST_ID,
-		});
-
-		await impersonate(page, NZAP_TEST_ID);
-		const dashboard = new BroadcastDashboardPage(page, pageArgs(tournament.id));
-		await dashboard.goto();
+		const { dashboard } = await openDashboard(page, factories);
 		const { locators } = dashboard;
 		const onAirControls = [
 			locators.takeButton,
@@ -221,23 +189,11 @@ test.describe("Broadcast", () => {
 
 	test("puts a Take made while the OBS source's stream was down on air once it reconnects", async ({
 		page,
-		browser,
-		baseURL,
+		openContext,
 		factories,
 	}) => {
-		const tournament = await createBroadcasting(factories, {
-			authorId: NZAP_TEST_ID,
-		});
-
-		await impersonate(page, NZAP_TEST_ID);
-		const dashboard = new BroadcastDashboardPage(page, pageArgs(tournament.id));
-		await dashboard.goto();
-		const obs = await openObsSource({
-			browser,
-			baseURL: baseURL!,
-			tournamentId: tournament.id,
-			programKey: tournament.programKey,
-		});
+		const { tournament, dashboard } = await openDashboard(page, factories);
+		const obs = await openObsSource(openContext, tournament);
 		await expect(obs.program.scene("rosters")).toBeVisible();
 
 		const restoreStream = await obs.program.cutStream();
@@ -247,29 +203,15 @@ test.describe("Broadcast", () => {
 
 		await restoreStream();
 		await expect(obs.program.scene("game")).toBeVisible({ timeout: 15_000 });
-
-		await obs.close();
 	});
 
 	test("shows a saved theme on the program", async ({
 		page,
-		browser,
-		baseURL,
+		openContext,
 		factories,
 	}) => {
-		const tournament = await createBroadcasting(factories, {
-			authorId: NZAP_TEST_ID,
-		});
-
-		await impersonate(page, NZAP_TEST_ID);
-		const dashboard = new BroadcastDashboardPage(page, pageArgs(tournament.id));
-		await dashboard.goto();
-		const obs = await openObsSource({
-			browser,
-			baseURL: baseURL!,
-			tournamentId: tournament.id,
-			programKey: tournament.programKey,
-		});
+		const { tournament, dashboard } = await openDashboard(page, factories);
+		const obs = await openObsSource(openContext, tournament);
 		await expect(obs.program.locators.canvas).not.toHaveCSS(
 			"outline-width",
 			"7px",
@@ -283,14 +225,11 @@ test.describe("Broadcast", () => {
 
 		await expect(obs.program.locators.canvas).toHaveCSS("outline-width", "7px");
 		await expect(dashboard.locators.themeName("Your own theme")).toBeVisible();
-
-		await obs.close();
 	});
 
 	test("loads a preset in the designer to edit and shows it on the program", async ({
 		page,
-		browser,
-		baseURL,
+		openContext,
 		factories,
 	}) => {
 		const tournament = await createBroadcasting(factories, {
@@ -316,12 +255,7 @@ test.describe("Broadcast", () => {
 		await design.locators.setting("--bc-text").fill("#010203");
 		await design.save();
 
-		const obs = await openObsSource({
-			browser,
-			baseURL: baseURL!,
-			tournamentId: tournament.id,
-			programKey: tournament.programKey,
-		});
+		const obs = await openObsSource(openContext, tournament);
 		await expect(obs.program.locators.canvas).toHaveCSS("outline-width", "7px");
 		// the setting wins over the same variable set in the custom CSS
 		await expect(obs.program.locators.canvas).toHaveCSS(
@@ -337,8 +271,6 @@ test.describe("Broadcast", () => {
 		await expect(design.locators.setting("--bc-text")).toHaveValue("#fff");
 		await design.openCustomCss();
 		await expect(design.locators.editor).toHaveValue(/TELETEXT/);
-
-		await obs.close();
 	});
 
 	test("opens the channel the OBS URL shows and switches between channels", async ({
@@ -395,7 +327,8 @@ test.describe("Broadcast", () => {
 			broadcastDashboardPage(pageArgs(tournament.id)),
 		);
 		await expect(
-			page.getByRole("heading", { name: `Broadcast · ${CAST_ACCOUNT}` }),
+			new BroadcastDashboardPage(page, pageArgs(tournament.id)).locators
+				.channelHeading,
 		).toBeVisible();
 	});
 
@@ -424,8 +357,7 @@ test.describe("Broadcast", () => {
 
 	test("keeps one OBS URL across tournaments, showing the broadcast it was pointed at", async ({
 		page,
-		browser,
-		baseURL,
+		openContext,
 		factories,
 	}) => {
 		const lastWeek = await createBroadcasting(factories, {
@@ -442,12 +374,7 @@ test.describe("Broadcast", () => {
 		await dashboard.saveTheme(
 			"[data-broadcast] { outline: 7px solid rgb(1, 2, 3); }",
 		);
-		const obs = await openObsSource({
-			browser,
-			baseURL: baseURL!,
-			tournamentId: thisWeek.id,
-			programKey: thisWeek.programKey,
-		});
+		const obs = await openObsSource(openContext, thisWeek);
 		await expect(obs.program.scene("rosters")).toBeVisible();
 		await expect(obs.program.locators.canvas).not.toHaveCSS(
 			"outline-width",
@@ -461,25 +388,17 @@ test.describe("Broadcast", () => {
 		await expect(dashboard.locators.programShowsThis).toBeVisible();
 		await expect(obs.program.locators.canvas).toHaveCSS("outline-width", "7px");
 		await expect(obs.program.scene("rosters")).toBeVisible();
-
-		await obs.close();
 	});
 
 	test("blanks the OBS source once its URL gets a new key", async ({
 		page,
-		browser,
-		baseURL,
+		openContext,
 		factories,
 	}) => {
 		const tournament = await createBroadcasting(factories, {
 			authorId: NZAP_TEST_ID,
 		});
-		const obs = await openObsSource({
-			browser,
-			baseURL: baseURL!,
-			tournamentId: tournament.id,
-			programKey: tournament.programKey,
-		});
+		const obs = await openObsSource(openContext, tournament);
 		await expect(obs.program.scene("rosters")).toBeVisible();
 
 		await impersonate(page, NZAP_TEST_ID);
@@ -488,41 +407,32 @@ test.describe("Broadcast", () => {
 		await dashboard.regenerateProgramKey();
 
 		await expect(obs.program.locators.canvas).toHaveCount(0);
-
-		await obs.close();
 	});
 
 	test("keeps the OBS source empty while a stylesheet failed to load, until the page loaded again", async ({
-		browser,
-		baseURL,
+		openContext,
 		factories,
 	}) => {
-		// waits for the page's watchdog
-		test.setTimeout(60_000);
 		const tournament = await createBroadcasting(factories, {
 			authorId: NZAP_TEST_ID,
 		});
-		const context = await browser.newContext({
-			baseURL,
-			viewport: { width: 1920, height: 1080 },
-		});
-		await context.route(/\.css(\?|$)/, (route) => route.abort(), {
-			times: 1,
-		});
+		const context = await openContext(OBS_SOURCE);
 		const program = new BroadcastProgramPage(
 			await context.newPage(),
 			pageArgs(tournament.id),
 		);
+		await program.failNextStylesheetLoad();
+		// the page loads itself again when its watchdog runs out, which only happens once the test says so
+		const runOutWatchdog = await program.holdWatchdog();
 
 		await program.goto(tournament.programKey);
+		await expect(program.locators.canvas).toBeAttached();
 		await expect(program.locators.shell).toHaveCSS("opacity", "0");
 
-		await expect(program.locators.shell).toHaveCSS("opacity", "1", {
-			timeout: 30_000,
-		});
-		await expect(program.scene("rosters")).toBeVisible();
+		await runOutWatchdog();
 
-		await context.close();
+		await expect(program.locators.shell).toHaveCSS("opacity", "1");
+		await expect(program.scene("rosters")).toBeVisible();
 	});
 
 	test("remembers the capture card source with the OBS URL in the next tournament", async ({
@@ -592,6 +502,19 @@ function pageArgs(tournamentId: number) {
 	return { tournamentId, slug: CAST_ACCOUNT };
 }
 
+/** N-ZAP producing a tournament of theirs: its match cast on the channel and the dashboard open. */
+async function openDashboard(page: Page, factories: Factories) {
+	const tournament = await createBroadcasting(factories, {
+		authorId: NZAP_TEST_ID,
+	});
+
+	await impersonate(page, NZAP_TEST_ID);
+	const dashboard = new BroadcastDashboardPage(page, pageArgs(tournament.id));
+	await dashboard.goto();
+
+	return { tournament, dashboard };
+}
+
 /** The setup of the `tournament-broadcast` dev scenario: two teams, their match cast on the channel, the author's OBS URL showing it. */
 async function createBroadcasting(
 	factories: Factories,
@@ -601,18 +524,10 @@ async function createBroadcasting(
 		programUserId,
 	}: { authorId: number; isMatchCast?: boolean; programUserId?: number },
 ) {
-	const players = await factories.UserFactory.createMany(
-		TEAM_COUNT * ROSTER_SIZE,
-	);
-
 	return factories.TournamentFactory.createBroadcasting(
 		{ authorId, startTimes: startedTournamentTimes() },
 		{
-			teamRosters: Array.from({ length: TEAM_COUNT }, (_, idx) =>
-				players
-					.slice(idx * ROSTER_SIZE, (idx + 1) * ROSTER_SIZE)
-					.map((player) => player.id),
-			),
+			teamRosters: await createRosters(factories, { teamCount: TEAM_COUNT }),
 			twitchAccount: CAST_ACCOUNT,
 			isMatchCast,
 			programUserId,
@@ -621,28 +536,18 @@ async function createBroadcasting(
 }
 
 /** The program in a browser of its own with no session, as OBS shows it from the keyed URL. */
-async function openObsSource({
-	browser,
-	baseURL,
-	tournamentId,
-	programKey,
-}: {
-	browser: Browser;
-	baseURL: string;
-	tournamentId: number;
-	programKey: string;
-}) {
-	const context = await browser.newContext({
-		baseURL,
-		viewport: { width: 1920, height: 1080 },
-	});
+async function openObsSource(
+	openContext: OpenContext,
+	tournament: { id: number; programKey: string },
+) {
+	const context = await openContext(OBS_SOURCE);
 	const program = new BroadcastProgramPage(
 		await context.newPage(),
-		pageArgs(tournamentId),
+		pageArgs(tournament.id),
 	);
-	await program.goto(programKey);
+	await program.goto(tournament.programKey);
 
-	return { program, close: () => context.close() };
+	return { program };
 }
 
 function pressStreamDeckKey(page: Page, keyIndex: number) {

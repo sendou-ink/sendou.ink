@@ -16,6 +16,11 @@ export class AssociationsPage {
 	constructor(page: Page) {
 		this.page = page;
 		this.locators = {
+			title: page.getByRole("heading", { name: "Associations", level: 1 }),
+			/** One per association the viewer is a member of. */
+			associationHeadings: page
+				.getByRole("main")
+				.getByRole("heading", { level: 2 }),
 			deleteButtons: page.getByTestId("delete-association"),
 			leaveButton: page.getByTestId("leave-team-button"),
 			inviteLinkInputs: page.getByLabel("Share link to add members"),
@@ -82,6 +87,14 @@ export class AssociationsPage {
 			this.page,
 			this.page.getByRole("button", { name: `Star ${username}`, exact: true }),
 		);
+	}
+
+	/** A member's name in an association's member list. */
+	member(username: string) {
+		return this.page
+			.getByRole("main")
+			.locator("section")
+			.getByRole("link", { name: username, exact: true });
 	}
 
 	removeMemberButton(username: string) {

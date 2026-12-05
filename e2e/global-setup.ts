@@ -1,9 +1,11 @@
 import { type ChildProcess, execSync, spawn } from "node:child_process";
 import fs from "node:fs";
+import path from "node:path";
 import type { FullConfig } from "@playwright/test";
 import { ensureMigratedDb } from "../scripts/ensure-test-db";
 import {
 	E2E_BASE_PORT,
+	e2eServerLogPath,
 	e2eWebhookPort,
 	e2eWorkerPort,
 } from "./helpers/playwright";
@@ -18,10 +20,16 @@ const BUILD_MARKER_FILE = ".e2e-build-marker";
 const BUILD_INPUTS = [
 	"app",
 	"public",
+	"locales",
 	"package.json",
 	"pnpm-lock.yaml",
+	"tsconfig.json",
 	"vite.config.ts",
+	"vite-css-plugins.ts",
 ];
+/** What the command line of a worker's server contains, telling a leftover of an earlier run from anything else on the ports. */
+const SERVER_ENTRY = "./build/server/index.js";
+const SERVER_LOG_TAIL_LINES = 30;
 
 declare global {
 	var __E2E_SERVERS__: ChildProcess[];
@@ -79,28 +87,67 @@ async function ensureSeaweedfsRunning(): Promise<boolean> {
 	return true;
 }
 
-/** Kills anything listening on the port range, returning whether something was killed. */
-function killProcessesOnPorts(firstPort: number, lastPort: number): boolean {
-	try {
-		const pids = execSync(`lsof -ti :${firstPort}-${lastPort} || true`, {
+/**
+ * Kills the servers an earlier run left listening on the port range, returning whether there were any.
+ * Anything else listening there is left alone and reported, as the servers could not start next to it.
+ */
+function killLeftoverServers(firstPort: number, lastPort: number): boolean {
+	const pids = listeningPids(firstPort, lastPort);
+
+	for (const pid of pids) {
+		const command = execSync(`ps -p ${pid} -o command= || true`, {
 			stdio: "pipe",
 		})
 			.toString()
 			.trim();
-		if (pids === "") return false;
+		if (command === "") continue;
+		if (!command.includes(SERVER_ENTRY)) {
+			throw new Error(
+				`Port range ${firstPort}-${lastPort} is needed by the e2e servers, but something else listens on it (pid ${pid}: ${command}). Stop it, or change PORT in .env.`,
+			);
+		}
 
-		execSync(`kill -9 ${pids.split("\n").join(" ")} 2>/dev/null || true`, {
-			stdio: "pipe",
-		});
-		return true;
+		execSync(`kill -9 ${pid} 2>/dev/null || true`, { stdio: "pipe" });
+	}
+
+	return pids.length > 0;
+}
+
+function listeningPids(firstPort: number, lastPort: number) {
+	try {
+		return execSync(
+			`lsof -ti tcp:${firstPort}-${lastPort} -sTCP:LISTEN || true`,
+			{ stdio: "pipe" },
+		)
+			.toString()
+			.trim()
+			.split("\n")
+			.filter(Boolean);
 	} catch {
-		return false;
+		// no lsof on this platform
+		return [];
 	}
 }
 
-async function waitForServer(port: number, timeout = 120000): Promise<void> {
+/** Resolves once the server answers, and rejects as soon as it exits or the timeout passes, with the end of its log. */
+async function waitForServer({
+	port,
+	serverProcess,
+	logPath,
+	timeout = 120000,
+}: {
+	port: number;
+	serverProcess: ChildProcess;
+	logPath: string;
+	timeout?: number;
+}): Promise<void> {
 	const start = Date.now();
 	while (Date.now() - start < timeout) {
+		if (serverProcess.exitCode !== null) {
+			throw new Error(
+				`Server on port ${port} exited with code ${serverProcess.exitCode} while starting\n${logTail(logPath)}`,
+			);
+		}
 		try {
 			const response = await fetch(`http://localhost:${port}/`);
 			if (response.ok || response.status === 404) {
@@ -110,7 +157,18 @@ async function waitForServer(port: number, timeout = 120000): Promise<void> {
 		} catch {}
 		await new Promise((resolve) => setTimeout(resolve, 100));
 	}
-	throw new Error(`Server on port ${port} did not start within ${timeout}ms`);
+	throw new Error(
+		`Server on port ${port} did not start within ${timeout}ms\n${logTail(logPath)}`,
+	);
+}
+
+function logTail(logPath: string) {
+	const lines = fs.readFileSync(logPath, "utf8").trimEnd().split("\n");
+
+	return [
+		`Last lines of ${logPath}:`,
+		...lines.slice(-SERVER_LOG_TAIL_LINES),
+	].join("\n");
 }
 
 /**
@@ -184,7 +242,7 @@ async function globalSetup(config: FullConfig) {
 	// current worker count so leftovers from a run with more workers also die
 	// biome-ignore lint/suspicious/noConsole: CLI script output
 	console.log("Cleaning up any existing processes on e2e ports...");
-	const killedSomething = killProcessesOnPorts(
+	const killedSomething = killLeftoverServers(
 		E2E_BASE_PORT,
 		e2eWorkerPort(Math.max(workerCount, 8) - 1),
 	);
@@ -199,13 +257,17 @@ async function globalSetup(config: FullConfig) {
 
 		ensureMigratedDb(dbPath);
 
+		const logPath = e2eServerLogPath(i);
+		fs.mkdirSync(path.dirname(logPath), { recursive: true });
+		fs.writeFileSync(logPath, "");
+
 		// biome-ignore lint/suspicious/noConsole: CLI script output
 		console.log(`Starting server for worker ${i} on port ${port}...`);
 		// react-router-serve directly instead of `pnpm start`: ensureMigratedDb
 		// above already migrated, making the script's `migrate up` step redundant
 		const serverProcess = spawn(
 			process.execPath,
-			["./node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"],
+			["./node_modules/@react-router/serve/bin.cjs", SERVER_ENTRY],
 			{
 				env: {
 					...process.env,
@@ -239,20 +301,20 @@ async function globalSetup(config: FullConfig) {
 
 		SERVER_PROCESSES.push(serverProcess);
 
-		if (DEBUG) {
-			serverProcess.stdout?.on("data", (data) => {
-				// biome-ignore lint/suspicious/noConsole: CLI script output
-				console.log(`[Worker ${i}] ${data.toString()}`);
-			});
-
-			serverProcess.stderr?.on("data", (data) => {
-				// biome-ignore lint/suspicious/noConsole: CLI script output
-				console.error(`[Worker ${i} ERROR] ${data.toString()}`);
-			});
-		}
+		// kept for every run: a failed test attaches the part of it written while it ran
+		serverProcess.stdout?.on("data", (data) => {
+			fs.appendFileSync(logPath, data);
+			// biome-ignore lint/suspicious/noConsole: CLI script output
+			if (DEBUG) console.log(`[Worker ${i}] ${data.toString()}`);
+		});
+		serverProcess.stderr?.on("data", (data) => {
+			fs.appendFileSync(logPath, data);
+			// biome-ignore lint/suspicious/noConsole: CLI script output
+			if (DEBUG) console.error(`[Worker ${i} ERROR] ${data.toString()}`);
+		});
 
 		serverPromises.push(
-			waitForServer(port).then(() => {
+			waitForServer({ port, serverProcess, logPath }).then(() => {
 				// biome-ignore lint/suspicious/noConsole: CLI script output
 				console.log(`Server for worker ${i} is ready on port ${port}`);
 			}),

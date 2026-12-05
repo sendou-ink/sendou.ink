@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { NEW_TROPHY_PAGE } from "~/utils/urls";
 import {
 	navigate,
+	setSwitch,
 	submit,
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
@@ -141,22 +142,29 @@ class TrophyBackfillSection {
 			.filter({ hasText: name });
 	}
 
-	toggleTournament(name: string) {
-		return this.tournament(name)
-			.getByRole("switch", { name, exact: true })
-			.click({ force: true });
+	/** Picks the tournament as one whose winners get the trophy. */
+	includeTournament(name: string) {
+		return setSwitch(
+			this.tournament(name).getByRole("switch", { name, exact: true }),
+			true,
+		);
 	}
 
-	toggleWinner({
+	/** Every winner of an included tournament gets the trophy unless left out. */
+	excludeWinner({
 		tournamentName,
 		username,
 	}: {
 		tournamentName: string;
 		username: string;
 	}) {
-		return this.tournament(tournamentName)
-			.getByRole("switch", { name: username, exact: true })
-			.click({ force: true });
+		return setSwitch(
+			this.tournament(tournamentName).getByRole("switch", {
+				name: username,
+				exact: true,
+			}),
+			false,
+		);
 	}
 
 	async award() {

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { addHours, addWeeks, subWeeks } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
@@ -23,6 +24,7 @@ import { EventsPage } from "./pages/calendar/events-page";
 import { FriendsPage } from "./pages/friends/friends-page";
 import { TeamPage } from "./pages/team/team-page";
 import { TeamSchedulePage } from "./pages/team/team-schedule-page";
+import { TournamentPage } from "./pages/tournament/tournament-page";
 
 const JOINED_TOURNAMENT_NAME = "Joined Tournament";
 const ORGANIZED_TOURNAMENT_NAME = "Organized Tournament";
@@ -32,6 +34,10 @@ const DAY_NOTE = "Leaving early";
 const WEDNESDAY = 2;
 const THURSDAY = 3;
 const ALL_FRIENDS = "All friends";
+
+test.beforeEach(async ({ page }) => {
+	await setTimezoneCookie(page);
+});
 
 test.describe("My events", () => {
 	test("lists the user's events by category and links to them", async ({
@@ -80,7 +86,9 @@ test.describe("My events", () => {
 		await expect(hostedEvent).toBeVisible();
 
 		await hostedEvent.click();
-		await expect(page).not.toHaveURL(/\/events/);
+		await expect(
+			new TournamentPage(page).nameHeading(ORGANIZED_TOURNAMENT_NAME),
+		).toBeVisible();
 	});
 });
 
@@ -94,7 +102,6 @@ test.describe("My schedule", () => {
 			page,
 		}) => {
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 
 			const events = new EventsPage(page);
 			await events.goto();
@@ -131,7 +138,6 @@ test.describe("My schedule", () => {
 			});
 
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 
 			const events = new EventsPage(page);
 			await events.goto();
@@ -145,28 +151,27 @@ test.describe("My schedule", () => {
 			await events.saveEmptyWeek();
 
 			await events.goto();
-			await isNotVisible(events.locators.availabilityBars);
+			await expect(events.weekNotFilledMarker("next")).toBeVisible();
 			await isNotVisible(events.weekNotFilledMarker("current"));
+			await isNotVisible(events.locators.availabilityBars);
 		});
 
 		test("leaving the page with unsaved changes warns first", async ({
 			page,
 		}) => {
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 
 			const events = new EventsPage(page);
 			await events.goto();
 
 			await events.fillInDay(WEDNESDAY, { start: "18:00", end: "22:00" });
 
-			await page
-				.getByRole("link", { name: "Find an event to join on the calendar!" })
-				.click();
-			await page.getByText("Unsaved changes").waitFor();
-			await page.getByRole("button", { name: "Cancel" }).click();
+			await events.locators.calendarLink.click();
+			await expect(events.locators.unsavedChangesWarning).toBeVisible();
+			await events.locators.stayOnPageButton.click();
 
-			await expect(page).toHaveURL(/\/events/);
+			await expect(events.locators.unsavedChangesWarning).toBeHidden();
+			await expect(events.locators.title).toBeVisible();
 			await expect(events.locators.availabilityBars).toHaveCount(1);
 		});
 
@@ -183,7 +188,6 @@ test.describe("My schedule", () => {
 			});
 
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 
 			const events = new EventsPage(page);
 			await events.goto();
@@ -207,7 +211,6 @@ test.describe("My schedule", () => {
 			});
 
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 
 			const events = new EventsPage(page);
 			await events.goto();
@@ -225,7 +228,6 @@ test.describe("My schedule", () => {
 			page,
 		}) => {
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 
 			const events = new EventsPage(page);
 			await events.goto();
@@ -244,7 +246,6 @@ test.describe("My schedule", () => {
 			page,
 		}) => {
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 
 			const events = new EventsPage(page);
 			await events.goto();
@@ -277,7 +278,6 @@ test.describe("My schedule", () => {
 			});
 
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 
 			const events = new EventsPage(page);
 			await events.goto();
@@ -301,7 +301,6 @@ test.describe("My schedule", () => {
 			});
 
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 
 			const events = new EventsPage(page);
 			await events.goto();
@@ -338,7 +337,6 @@ test.describe("Schedule visibility", () => {
 
 		await test.step("N-ZAP sees Sendou's schedule on the friends page", async () => {
 			await impersonate(page, NZAP_TEST_ID);
-			await setTimezoneCookie(page);
 			await friends.goto();
 
 			await expect(friends.scheduleButton(ADMIN_ID)).toBeVisible();
@@ -349,6 +347,7 @@ test.describe("Schedule visibility", () => {
 			await events.goto();
 
 			// nothing restricted yet, so the editor says nothing about who is left out
+			await expect(events.locators.visibilityButton).toHaveText("Visibility");
 			await isNotVisible(events.locators.notSharedWith);
 
 			await events.setScheduleVisibility({ uncheck: [ALL_FRIENDS] });
@@ -363,6 +362,7 @@ test.describe("Schedule visibility", () => {
 			await impersonate(page, NZAP_TEST_ID);
 			await friends.goto();
 
+			await expect(friends.row(ADMIN_ID)).toBeVisible();
 			await isNotVisible(friends.scheduleButton(ADMIN_ID));
 		});
 	});
@@ -395,10 +395,10 @@ test.describe("Schedule visibility", () => {
 
 		await test.step("The teammate doesn't see Sendou's time on the team schedule", async () => {
 			await impersonate(page, teammate.id);
-			await setTimezoneCookie(page);
 			await schedule.goto(team.customUrl);
 			await schedule.openGridView();
 
+			await expect(schedule.cell(ADMIN_ID, WEDNESDAY)).toBeVisible();
 			await isNotVisible(schedule.cellRange(ADMIN_ID, WEDNESDAY));
 		});
 
@@ -430,6 +430,7 @@ test.describe("Schedule visibility", () => {
 			const friends = new FriendsPage(page);
 			await friends.goto();
 
+			await expect(friends.row(ADMIN_ID)).toBeVisible();
 			await isNotVisible(friends.scheduleButton(ADMIN_ID));
 		});
 	});
@@ -462,7 +463,8 @@ test.describe("Team schedule", () => {
 		const schedule = new TeamSchedulePage(page);
 		await schedule.goto(customUrl);
 		await expect(schedule.locators.hiddenMessage).toBeVisible();
-		await isNotVisible(schedule.locators.grid);
+		await isNotVisible(schedule.locators.heatmap);
+		await isNotVisible(schedule.locators.gridViewTab);
 	});
 
 	test("the week shown carries over to the editor and back", async ({
@@ -475,7 +477,6 @@ test.describe("Team schedule", () => {
 		});
 
 		await impersonate(page, ADMIN_ID);
-		await setTimezoneCookie(page);
 
 		const events = new EventsPage(page);
 		await events.goto();
@@ -501,7 +502,6 @@ test.describe("Team schedule", () => {
 			const { customUrl } = await teamWithSchedules(factories);
 
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 			const team = new TeamPage(page);
 			await team.goto(customUrl);
 			const schedule = await team.openSchedule();
@@ -511,7 +511,8 @@ test.describe("Team schedule", () => {
 			await expect(schedule.heatmapCells(2)).toHaveCount(3);
 			await expect(schedule.heatmapCells(1)).toHaveCount(2);
 			// the count shade must actually paint: an equal-specificity base background once blanked the whole grid
-			expect(await schedule.heatmapCellBackground(2)).not.toBe(
+			await expect(schedule.heatmapCells(2).first()).not.toHaveCSS(
+				"background-color",
 				await schedule.heatmapCellBackground(0),
 			);
 		});
@@ -520,12 +521,10 @@ test.describe("Team schedule", () => {
 			page,
 			factories,
 		}) => {
-			const { customUrl } = await teamWithSchedules(factories);
-
-			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
-			const schedule = new TeamSchedulePage(page);
-			await schedule.goto(customUrl);
+			const { schedule } = await openScheduleOfTeamWithSchedules(
+				page,
+				factories,
+			);
 
 			await schedule.heatmapCells(2).first().hover();
 
@@ -540,13 +539,8 @@ test.describe("Team schedule", () => {
 			page,
 			factories,
 		}) => {
-			const { customUrl, noScheduleMember } =
-				await teamWithSchedules(factories);
-
-			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
-			const schedule = new TeamSchedulePage(page);
-			await schedule.goto(customUrl);
+			const { schedule, noScheduleMember } =
+				await openScheduleOfTeamWithSchedules(page, factories);
 
 			await expect(schedule.locators.heatmapUnreported).toContainText(
 				"Schedules-Later",
@@ -564,14 +558,10 @@ test.describe("Team schedule", () => {
 			page,
 			factories,
 		}) => {
-			const { customUrl, noScheduleMember } =
-				await teamWithSchedules(factories);
-
-			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
-			const schedule = new TeamSchedulePage(page);
-			await schedule.goto(customUrl);
-			await schedule.openGridView();
+			const { schedule, noScheduleMember } =
+				await openScheduleOfTeamWithSchedules(page, factories, {
+					view: "grid",
+				});
 
 			// the small-hours slot guards day bucketing: on machines off UTC it
 			// falls on another UTC day, so it moves columns if the server ignores
@@ -587,13 +577,11 @@ test.describe("Team schedule", () => {
 			page,
 			factories,
 		}) => {
-			const { customUrl } = await teamWithSchedules(factories);
-
-			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
-			const schedule = new TeamSchedulePage(page);
-			await schedule.goto(customUrl);
-			await schedule.openGridView();
+			const { schedule } = await openScheduleOfTeamWithSchedules(
+				page,
+				factories,
+				{ view: "grid" },
+			);
 
 			// N-ZAP reported 19-23 and the team event takes 22-23:30
 			await expect(schedule.cellRange(NZAP_TEST_ID, WEDNESDAY)).toContainText(
@@ -617,12 +605,10 @@ test.describe("Team schedule", () => {
 			page,
 			factories,
 		}) => {
-			const { customUrl } = await teamWithSchedules(factories);
-
-			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
-			const schedule = new TeamSchedulePage(page);
-			await schedule.goto(customUrl);
+			const { schedule } = await openScheduleOfTeamWithSchedules(
+				page,
+				factories,
+			);
 
 			await expect(schedule.playableWindows("withSub")).toHaveText(/Wed/);
 			await isNotVisible(schedule.playableWindows("full"));
@@ -648,7 +634,6 @@ test.describe("Team schedule", () => {
 			}
 
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 			const schedule = new TeamSchedulePage(page);
 			await schedule.goto(customUrl);
 
@@ -673,7 +658,6 @@ test.describe("Team schedule", () => {
 
 			await test.step("Sendou adds a team event for next Wednesday", async () => {
 				await impersonate(page, ADMIN_ID);
-				await setTimezoneCookie(page);
 				await schedule.goto(customUrl);
 
 				await schedule.startAddingEvent();
@@ -691,7 +675,6 @@ test.describe("Team schedule", () => {
 
 			await test.step("N-ZAP sees it but can't change it", async () => {
 				await impersonate(page, NZAP_TEST_ID);
-				await setTimezoneCookie(page);
 				await schedule.goto(customUrl);
 				await schedule.openNextWeek();
 
@@ -719,7 +702,6 @@ test.describe("Team schedule", () => {
 			});
 
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 			const schedule = new TeamSchedulePage(page);
 			await schedule.goto(team.customUrl);
 			await schedule.openNextWeek();
@@ -750,7 +732,6 @@ test.describe("Team schedule", () => {
 			});
 
 			await impersonate(page, ADMIN_ID);
-			await setTimezoneCookie(page);
 			const schedule = new TeamSchedulePage(page);
 			await schedule.goto(team.customUrl);
 			await schedule.openNextWeek();
@@ -761,6 +742,22 @@ test.describe("Team schedule", () => {
 		});
 	});
 });
+
+/** Sendou opening the schedule of the `teamWithSchedules` team, on its heatmap unless the grid is asked for. */
+async function openScheduleOfTeamWithSchedules(
+	page: Page,
+	factories: Factories,
+	{ view }: { view?: "grid" } = {},
+) {
+	const { customUrl, noScheduleMember } = await teamWithSchedules(factories);
+
+	await impersonate(page, ADMIN_ID);
+	const schedule = new TeamSchedulePage(page);
+	await schedule.goto(customUrl);
+	if (view === "grid") await schedule.openGridView();
+
+	return { schedule, noScheduleMember };
+}
 
 /**
  * A team of Sendou, N-ZAP and Schedules-Later, who hasn't filled in the week. Sendou is free

@@ -3,6 +3,7 @@ import { userPage } from "~/utils/urls";
 import { navigate } from "../../helpers/playwright";
 import { TeamPage } from "../team/team-page";
 import { TopSearchPlayerPage } from "../top-search/top-search-player-page";
+import { TrophyDialog } from "../trophies/trophy-dialog";
 import { UserCard } from "./user-card";
 import { UserEditProfilePage } from "./user-edit-profile-page";
 import { UserEditWidgetsPage } from "./user-edit-widgets-page";
@@ -26,9 +27,7 @@ export class UserPage {
 			resultsTab: page.locator('[data-testid="user-results-tab"]:visible'),
 			seasonsTournamentResult: page.getByTestId("seasons-tournament-result"),
 			trophyDisplay: page.getByTestId("trophy-display"),
-			trophyPlacementRows: page
-				.getByRole("dialog")
-				.getByTestId("trophy-placement"),
+			trophyButtons: page.getByTestId("trophy-display").getByRole("button"),
 		};
 	}
 
@@ -41,10 +40,11 @@ export class UserPage {
 		await navigate({ page: this.page, url: `/u/${identifier}` });
 	}
 
-	openTrophy(name: string) {
-		return this.locators.trophyDisplay
+	async openTrophy(name: string) {
+		await this.locators.trophyDisplay
 			.getByRole("button", { name, exact: true })
 			.click();
+		return new TrophyDialog(this.page);
 	}
 
 	trophyDivision(trophyName: string, divisionName: string) {
@@ -53,6 +53,15 @@ export class UserPage {
 			.getByTestId("trophy-corner-pill")
 			.getByAltText(divisionName)
 			.filter({ visible: true });
+	}
+
+	/** The names of the badges on the shown page of the display: the big one, then the small ones in order. */
+	badgeOrder() {
+		return this.locators.badgeDisplay
+			.locator("img[title]")
+			.evaluateAll((images) =>
+				images.map((image) => image.getAttribute("title")),
+			);
 	}
 
 	badgeImage(displayName: string) {
@@ -84,6 +93,11 @@ export class UserPage {
 	/** A profile widget by its id. */
 	widget(widgetId: string) {
 		return this.page.getByTestId(`widget-${widgetId}`);
+	}
+
+	/** Text a markdown widget renders in bold. */
+	widgetBoldText(widgetId: string) {
+		return this.widget(widgetId).locator("strong");
 	}
 
 	/** The teams the user is a member of, their main team first. */

@@ -21,7 +21,6 @@ export class ChatSidebar {
 			roomRows: page.locator("[class*='roomItem']:visible"),
 			emptyState: page.locator("[class*='emptyState']:visible"),
 			inactiveToggle: page.locator("[class*='inactiveToggle']:visible"),
-			headerTitle: page.locator("[class*='chatHeaderTitle']:visible"),
 			headerSubtitle: page.locator("[class*='chatHeaderSubtitle']:visible"),
 			headerLink: page.locator("a[class*='chatHeaderLink']:visible"),
 			/** Every chat open: one on its own, or one per panel of the split view. */
@@ -90,8 +89,9 @@ class ChatRoom {
 			/** Sent messages still waiting for the echo or the POST response. */
 			pendingMessages: root.locator("[class*='messageContentsPending']"),
 			composer: root.getByPlaceholder("Press enter to send"),
-			sendButton: root.getByTestId("chat-submit-button"),
-			readOnlyNote: root.getByText("Read-only"),
+			/** Shown to an observer in place of the composer, in a room that is not theirs to post in. */
+			readOnlyNote: root.getByText("Read-only", { exact: true }),
+			/** Shown in place of the composer once the room has closed. */
 			expiredNote: root.getByText("Room expired, now read-only"),
 		};
 	}

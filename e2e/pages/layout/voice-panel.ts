@@ -21,7 +21,10 @@ export class VoicePanel {
 		};
 	}
 
+	/** Opens the panel, unless an earlier step left it open. */
 	async open() {
+		// a toggle that is there has its popover settled either way, clicking it while open would close it
+		await expect(this.locators.toggleButton).toBeVisible();
 		if (await this.locators.panel.isVisible()) return;
 
 		await this.locators.toggleButton.click();

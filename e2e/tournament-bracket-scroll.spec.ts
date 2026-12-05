@@ -37,14 +37,12 @@ test.describe("Tournament bracket scroll position", () => {
 			});
 			// enough teams for the bracket to be scrolled past the first screen
 			await createTeams(factories, tournament.id, teamSeeds(32));
+			await factories.TournamentFactory.startBracket(tournament.id);
 
 			await impersonate(page);
 
 			const brackets = new TournamentBracketsPage(page);
 			await brackets.goto(tournament.id);
-			await brackets.finalize();
-			// the elimination bracket's height does not follow the finalize controls above it going away
-			await brackets.reload();
 			// match pages open the chat, which narrows the bracket: open it from the start for one layout throughout
 			await new ChatSidebar(page).open();
 

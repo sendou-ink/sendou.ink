@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { userPage } from "~/utils/urls";
-import { navigate, submit } from "../../helpers/playwright";
+import { navigate, selectWeapon, submit } from "../../helpers/playwright";
 
 /** `/u/:identifier/edit-widgets` */
 export class UserEditWidgetsPage {
@@ -54,12 +54,7 @@ export class UserEditWidgetsPage {
 
 	/** Adds one weapon to the weapon pool widget's settings, expanded after opening them. */
 	async selectWeaponPoolWeapon(weaponName: string) {
-		await this.page.getByTestId("weapon-select").click();
-		await this.page.getByPlaceholder("Search weapons...").fill(weaponName);
-		await this.page
-			.getByRole("listbox")
-			.getByTestId(`weapon-select-option-${weaponName}`)
-			.click();
+		await selectWeapon({ page: this.page, name: weaponName });
 	}
 
 	/** Fills the bio widget's settings, expanded after adding it or opening them. */

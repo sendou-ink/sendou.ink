@@ -90,6 +90,7 @@ test.describe("Friends", () => {
 				await friendsWithSchedules(factories);
 
 			await impersonate(page, ADMIN_ID);
+			await setTimezoneCookie(page);
 			const friends = new FriendsPage(page);
 			await friends.goto();
 
@@ -98,6 +99,7 @@ test.describe("Friends", () => {
 				friends.row(scheduled.id),
 				friends.row(unscheduled.id),
 			]);
+			await expect(friends.scheduleButton(scheduled.id)).toBeVisible();
 			await isNotVisible(friends.scheduleButton(unscheduled.id));
 		});
 
@@ -140,9 +142,10 @@ test.describe("Friends", () => {
 					"PinIdle",
 					"PlainIdle",
 				]);
+			// newest friends list first, so befriended in the order the pins have to overturn
 			await befriend(
 				factories,
-				[idle.id, pinnedIdle.id, queueing.id, pinnedQueueing.id],
+				[pinnedQueueing.id, queueing.id, pinnedIdle.id, idle.id],
 				ADMIN_ID,
 			);
 			await factories.SQGroupFactory.create({ memberUserIds: [queueing.id] });
@@ -218,7 +221,10 @@ async function requestFriendship(
 	});
 }
 
-/** Sendou's friends: one queueing, one who shared this week's schedule (with a team event on Wednesday evening) and one who didn't. */
+/**
+ * Sendou's friends: one queueing, one who shared this week's schedule (with a team event on Wednesday evening) and one
+ * who didn't. Befriended oldest first in the order the page lists them, where newest first is the order it falls back to.
+ */
 async function friendsWithSchedules(factories: Factories) {
 	const [scheduled, unscheduled, queueing] = await createNamedUsers(factories, [
 		"ScheduleFriend",
@@ -227,14 +233,23 @@ async function friendsWithSchedules(factories: Factories) {
 	]);
 	await befriend(
 		factories,
-		[unscheduled.id, scheduled.id, queueing.id],
+		[queueing.id, scheduled.id, unscheduled.id],
 		ADMIN_ID,
 	);
 	await factories.SQGroupFactory.create({ memberUserIds: [queueing.id] });
 
+	const now = new Date();
+	const daySlot = (dayIndex: number, start: string, end: string) => {
+		const date = weekDates(now)[dayIndex];
+		const toTimestamp = (time: string) =>
+			Availability.localToTimestamp({ date, time, timezone: MACHINE_TIMEZONE });
+
+		return { startsAt: toTimestamp(start), endsAt: toTimestamp(end) };
+	};
+
 	await factories.AvailabilityWeekFactory.create({
 		userId: scheduled.id,
-		weekStartsAt: weekRange().startsAt,
+		weekStartsAt: weekRange(now).startsAt,
 		timezone: MACHINE_TIMEZONE,
 		slots: [daySlot(WEDNESDAY, "18:00", "22:00")],
 	});
@@ -250,21 +265,4 @@ async function friendsWithSchedules(factories: Factories) {
 	});
 
 	return { scheduled, unscheduled, queueing };
-}
-
-function daySlot(dayIndex: number, start: string, end: string) {
-	const date = weekDates()[dayIndex];
-
-	return {
-		startsAt: Availability.localToTimestamp({
-			date,
-			time: start,
-			timezone: MACHINE_TIMEZONE,
-		}),
-		endsAt: Availability.localToTimestamp({
-			date,
-			time: end,
-			timezone: MACHINE_TIMEZONE,
-		}),
-	};
 }

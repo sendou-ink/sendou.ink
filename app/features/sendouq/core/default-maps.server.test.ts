@@ -6,7 +6,7 @@ import type { UserMapModePreferences } from "~/db/tables-json";
 import type { StageId } from "~/modules/in-game-lists/types";
 import { SENDOUQ_BEST_OF } from "../q-constants";
 import {
-	clearCacheForTesting,
+	clearDefaultMapWeightsCache,
 	getDefaultMapWeights,
 } from "./default-maps.server";
 
@@ -24,7 +24,7 @@ vi.mock("~/features/mmr/core/Seasons", async (importOriginal) => ({
 describe("getDefaultMapWeights()", () => {
 	beforeEach(async () => {
 		vi.clearAllMocks();
-		clearCacheForTesting();
+		clearDefaultMapWeightsCache();
 	});
 
 	afterEach(async () => {

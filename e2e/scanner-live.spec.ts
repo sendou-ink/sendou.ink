@@ -3,17 +3,14 @@ import type { Factories } from "./helpers/factories";
 import { expect, impersonate, test } from "./helpers/playwright";
 import { FakeCaptureCard } from "./pages/scanner/fake-capture-card";
 import { FIXTURE_GAME } from "./pages/scanner/fixture-game";
-import { ScannerPage } from "./pages/scanner/scanner-page";
+import { SCAN_TIMEOUT, ScannerPage } from "./pages/scanner/scanner-page";
 import { SendouQMatchPage } from "./pages/sendouq/sendouq-match-page";
-
-/** Loading the scanner assets and reading a screen at the live sample rate outlast the default timeout. */
-const SCAN_TIMEOUT = 45_000;
 
 /** The fixture game first, then maps nobody plays. */
 const SET_STAGE_IDS: StageId[] = [FIXTURE_GAME.stageId, 0, 1, 2, 4, 5, 6];
 
 test.describe("Scanner live capture", () => {
-	test.describe.configure({ timeout: 120_000 });
+	test.describe.configure({ mode: "default", timeout: 120_000 });
 
 	test("captures a game from a capture card into a session", async ({
 		page,
@@ -23,7 +20,7 @@ test.describe("Scanner live capture", () => {
 		const scanner = new ScannerPage(page);
 		await scanner.goto();
 
-		await startCapture(scanner);
+		await scanner.startCapture();
 		await playFixtureGame(scanner, capture);
 		await expectCapturedGame(scanner);
 
@@ -60,7 +57,7 @@ test.describe("Scanner live capture", () => {
 		const scanner = new ScannerPage(page);
 		await scanner.goto();
 
-		await startCapture(scanner);
+		await scanner.startCapture();
 		await playFixtureGame(scanner, capture);
 
 		await scanner.uploadStatusButton("Uploaded to sendou.ink").click();
@@ -85,7 +82,7 @@ test.describe("Scanner live capture", () => {
 		await capture.install();
 		const scanner = new ScannerPage(page);
 		await scanner.goto();
-		await startCapture(scanner);
+		await scanner.startCapture();
 
 		const secondTab = await context.newPage();
 		await new FakeCaptureCard(secondTab).install();
@@ -120,21 +117,13 @@ async function createPlayers(factories: Factories, names: readonly string[]) {
 	return users;
 }
 
-async function startCapture(scanner: ScannerPage) {
-	await scanner.locators.startCaptureButton.click();
-	await expect(scanner.locators.stopButton).toBeVisible({
-		timeout: SCAN_TIMEOUT,
-	});
-}
-
-/** The intro until the scanner reads it, a black transition, then the results screen until its card shows. */
+/** The intro until the scanner reads it, then the results screen until its card shows. */
 async function playFixtureGame(scanner: ScannerPage, capture: FakeCaptureCard) {
 	await capture.show("intro");
 	await expect(scanner.locators.main).toContainText(
 		`Game started: ${FIXTURE_GAME.mode} on ${FIXTURE_GAME.stage}`,
 		{ timeout: SCAN_TIMEOUT },
 	);
-	await capture.show(null);
 	await capture.show("results");
 	await expect(scanner.locators.main).toContainText("WIN", {
 		timeout: SCAN_TIMEOUT,

@@ -1243,3 +1243,88 @@ describe("Follow-up bracket teams after a drop out moved the standings", () => {
 		expect(topCut.previewSeeding?.toSorted()).toEqual([1, 3, 4]);
 	});
 });
+
+describe("canAddNewSubPostAsOrganizer", () => {
+	const startsInAnHour = dateToDatabaseTimestamp(addMinutes(new Date(), 60));
+	const anHourAgo = dateToDatabaseTimestamp(addMinutes(new Date(), -60));
+	const settings = { bracketProgression: progressions.singleElimination };
+
+	const playedFinal = () => {
+		const final = Engine.create({
+			type: "single_elimination",
+			seeding: [1, 2],
+			settings: null,
+		});
+
+		return Engine.reportResult(final, {
+			matchId: final.match[0].id,
+			scores: [2, 0],
+			winnerSide: "opponent1",
+		}).data;
+	};
+
+	test.each([
+		{
+			why: "registration open",
+			args: { ctx: { startsAt: startsInAnHour, settings } },
+			forPlayers: true,
+			expected: true,
+		},
+		{
+			why: "registration closed ahead of the start",
+			args: {
+				ctx: {
+					startsAt: startsInAnHour,
+					settings: { ...settings, regClosesAt: anHourAgo },
+				},
+			},
+			forPlayers: false,
+			expected: true,
+		},
+		{
+			why: "tournament underway",
+			args: { ctx: { startsAt: anHourAgo, settings } },
+			forPlayers: true,
+			expected: true,
+		},
+		{
+			why: "every match played but not finalized",
+			args: { data: playedFinal(), ctx: { startsAt: anHourAgo, settings } },
+			forPlayers: true,
+			expected: false,
+		},
+		{
+			why: "finalized",
+			args: { ctx: { startsAt: anHourAgo, settings, isFinalized: 1 } },
+			forPlayers: false,
+			expected: false,
+		},
+		{
+			why: "subs disabled",
+			args: {
+				ctx: {
+					startsAt: startsInAnHour,
+					settings: { ...settings, enableSubs: false },
+				},
+			},
+			forPlayers: false,
+			expected: false,
+		},
+		{
+			why: "invitational",
+			args: {
+				ctx: {
+					startsAt: startsInAnHour,
+					settings: { ...settings, isInvitational: true },
+				},
+			},
+			forPlayers: false,
+			expected: false,
+		},
+	] as const)("$why: $expected", ({ args, forPlayers, expected }) => {
+		const tournament = testTournament(args);
+
+		expect(tournament.canAddNewSubPostAsOrganizer).toBe(expected);
+		expect(tournament.canAddNewSubPost).toBe(forPlayers);
+	});
+});

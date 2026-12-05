@@ -1,6 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 import { weaponParamsPage } from "~/utils/urls";
-import { expectIsHydrated, navigate } from "../../helpers/playwright";
+import {
+	expectIsHydrated,
+	navigate,
+	setSwitch,
+} from "../../helpers/playwright";
 
 export class WeaponParamsPage {
 	private readonly page: Page;
@@ -60,8 +64,8 @@ export class WeaponParamsPage {
 		await this.locators.patchHistoryTab.click();
 	}
 
-	async toggleSubAndSpecialChanges() {
-		await this.locators.subAndSpecialChangesSwitch.click({ force: true });
+	async setSubAndSpecialChanges(isShown: boolean) {
+		await setSwitch(this.locators.subAndSpecialChangesSwitch, isShown);
 	}
 }
 

@@ -5,7 +5,7 @@ import type {
 } from "~/features/team/team-constants";
 import type { CUSTOM_ROLE_VALUE } from "~/features/team/team-schemas";
 import { manageTeamRosterPage } from "~/utils/urls";
-import { navigate, submit } from "../../helpers/playwright";
+import { navigate, setSwitch, submit } from "../../helpers/playwright";
 
 export class TeamRosterPage {
 	private readonly page: Page;
@@ -37,7 +37,7 @@ export class TeamRosterPage {
 
 	/** The owner and the user themselves can't be made editors, so they have no toggle. */
 	async makeEditor(nth: number) {
-		await this.locators.editorToggles.nth(nth).click({ force: true });
+		await setSwitch(this.locators.editorToggles.nth(nth), true);
 	}
 
 	async save() {

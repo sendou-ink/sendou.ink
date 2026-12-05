@@ -1,9 +1,8 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { addHours, addYears } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { SPLATOON_3_XP_BADGE_VALUES } from "~/features/badges/badges-constants";
+import { TEST_IMAGE_PATH } from "./helpers/fixtures";
 import {
 	expect,
 	expectUploadedImage,
@@ -11,6 +10,7 @@ import {
 	isNotVisible,
 	navigate,
 	test,
+	trackScrollYAtPress,
 } from "./helpers/playwright";
 import { AdminActionsPage } from "./pages/admin/admin-actions-page";
 import { AdminStreamsPage } from "./pages/admin/admin-streams-page";
@@ -20,10 +20,6 @@ import { TopRightButtons } from "./pages/layout/top-right-buttons";
 import { NewOrganizationPage } from "./pages/org/new-organization-page";
 import { UserPage } from "./pages/user/user-page";
 import { NewVodPage } from "./pages/vods/new-vod-page";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-const TEST_IMAGE_PATH = path.join(__dirname, "fixtures/test-image.png");
 
 const ROLE_TARGET = {
 	discordId: "223456789012345678",
@@ -78,7 +74,10 @@ test.describe("Admin panel", () => {
 		await api.goto();
 		await isNotVisible(api.locators.noAccessMessage);
 		const token = await api.generateToken("read");
-		expect(token.length).toBeGreaterThan(0);
+		const apiResponse = await page.request.get(`/api/user/${target.id}`, {
+			headers: { Authorization: `Bearer ${token}` },
+		});
+		expect(apiResponse.status()).toBe(200);
 	});
 
 	test("grants tournament organizer role and patron status to a user", async ({
@@ -188,9 +187,14 @@ test.describe("Admin panel", () => {
 		await adminActions.goto();
 
 		// the form is far down the page, so filling it scrolls there
+		const scrollYAtPress = await trackScrollYAtPress(page);
 		await adminActions.updateFriendCode(ROLE_TARGET.defaultName, FRIEND_CODE);
 
-		expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+		const scrollYAtSubmit = await scrollYAtPress();
+		expect(scrollYAtSubmit).toBeGreaterThan(0);
+		await expect
+			.poll(() => page.evaluate(() => window.scrollY))
+			.toBe(scrollYAtSubmit);
 	});
 
 	test("adds and deletes an external stream", async ({ page }) => {

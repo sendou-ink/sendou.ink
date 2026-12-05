@@ -6,7 +6,10 @@ import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { joinTeamPage } from "~/features/team/team-urls";
 import { invariant } from "~/utils/invariant";
 import { wrappedAction } from "~/utils/Test";
-import type { updateRosterSchema } from "../team-schemas";
+import type {
+	resetInviteLinkSchema,
+	updateRosterSchema,
+} from "../team-schemas";
 import { action as _joinTeamAction } from "./t.$customUrl.join.server";
 import { action as _rosterAction } from "./t.$customUrl.roster.server";
 
@@ -14,7 +17,12 @@ const rosterAction = wrappedAction<typeof updateRosterSchema>({
 	action: _rosterAction,
 	isJsonSubmission: true,
 });
+const resetInviteLinkAction = wrappedAction<typeof resetInviteLinkSchema>({
+	action: _rosterAction,
+});
 const joinTeamAction = wrappedAction({ action: _joinTeamAction });
+
+const FORBIDDEN = "Response thrown with status code: 403";
 
 const users = UserFactory.pool();
 const memberId = () => users.id(1);
@@ -110,5 +118,57 @@ describe("roster saving", () => {
 		);
 
 		expect(await memberIds()).not.toContain(memberId());
+	});
+
+	// lateJoinerId never joins here, so they stand in for a user outside the team
+	test.each([
+		{ why: "a member who is not a manager", actor: memberId },
+		{ why: "a user outside the team", actor: lateJoinerId },
+	])("rejects $why kicking the owner's teammates", async ({ actor }) => {
+		const loaded = await rosterAsLoaded();
+
+		await expect(
+			rosterAction(
+				{
+					_action: "UPDATE_ROSTER",
+					loadedMemberIds: loaded.loadedMemberIds,
+					members: loaded.members.filter(
+						(member) => member.userId === REGULAR_USER_TEST_ID,
+					),
+				},
+				{ user: actor(), params: { customUrl } },
+			),
+		).rejects.toThrow(FORBIDDEN);
+
+		expect(new Set(await memberIds())).toEqual(
+			new Set([REGULAR_USER_TEST_ID, memberId()]),
+		);
+	});
+
+	test("the owner resets the invite link", async () => {
+		const { inviteCode: oldInviteCode } = await teamRow();
+
+		await resetInviteLinkAction(
+			{ _action: "RESET_INVITE_LINK" },
+			{ user: "regular", params: { customUrl } },
+		);
+
+		expect((await teamRow()).inviteCode).not.toBe(oldInviteCode);
+	});
+
+	test.each([
+		{ why: "a member who is not a manager", actor: memberId },
+		{ why: "a user outside the team", actor: lateJoinerId },
+	])("rejects $why resetting the invite link", async ({ actor }) => {
+		const { inviteCode: oldInviteCode } = await teamRow();
+
+		await expect(
+			resetInviteLinkAction(
+				{ _action: "RESET_INVITE_LINK" },
+				{ user: actor(), params: { customUrl } },
+			),
+		).rejects.toThrow(FORBIDDEN);
+
+		expect((await teamRow()).inviteCode).toBe(oldInviteCode);
 	});
 });

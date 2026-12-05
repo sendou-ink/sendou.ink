@@ -1,6 +1,10 @@
 import type { Page } from "@playwright/test";
 import { tournamentAdminPage } from "~/utils/urls";
-import { navigate, waitForPOSTResponse } from "../../helpers/playwright";
+import {
+	dragAndDrop,
+	navigate,
+	waitForPOSTResponse,
+} from "../../helpers/playwright";
 
 /** `/to/:id/admin/board` — the LAN stations board. */
 export class TournamentAdminBoardPage {
@@ -18,6 +22,8 @@ export class TournamentAdminBoardPage {
 			readOnlyNotice: page.getByText(
 				"Only organizers and streamers can move matches.",
 			),
+			boardPanel: page.getByRole("tabpanel", { name: "Board" }),
+			adminTabs: page.getByRole("tab"),
 		};
 	}
 
@@ -39,6 +45,11 @@ export class TournamentAdminBoardPage {
 		return this.page.getByTestId(`board-match-${matchId}`);
 	}
 
+	/** The match as queued in the lane of the station. `null` = the Waiting lane. */
+	matchInLane(stationId: number | null, matchId: number) {
+		return this.lane(stationId).getByTestId(`board-match-${matchId}`);
+	}
+
 	/** The symbol of an auto-assigned match, opens its explanation. */
 	autoAssignedButton(matchId: number) {
 		return this.match(matchId).getByLabel("Auto-assigned");
@@ -57,20 +68,12 @@ export class TournamentAdminBoardPage {
 	}
 
 	/** Drags the match by its handle into the lane of the station. */
-	async dragMatch(matchId: number, stationId: number) {
-		const target = await this.lane(stationId).boundingBox();
-		if (!target) throw new Error("Station lane not visible");
-
-		await this.page.getByTestId(`board-match-${matchId}-handle`).hover();
-		await this.page.mouse.down();
-		await waitForPOSTResponse(this.page, async () => {
-			// the drag & drop library only registers the drop when moved in steps
-			await this.page.mouse.move(
-				target.x + target.width / 2,
-				target.y + target.height / 2,
-				{ steps: 10 },
-			);
-			await this.page.mouse.up();
-		});
+	dragMatch(matchId: number, stationId: number) {
+		return waitForPOSTResponse(this.page, () =>
+			dragAndDrop(this.page, {
+				from: this.page.getByTestId(`board-match-${matchId}-handle`),
+				to: this.lane(stationId),
+			}),
+		);
 	}
 }

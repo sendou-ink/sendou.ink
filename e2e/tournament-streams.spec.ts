@@ -1,14 +1,18 @@
-import { addHours, subMinutes } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
-import { dateToDatabaseTimestamp } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
-import { expect, impersonate, test } from "./helpers/playwright";
+import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
+import {
+	createTeams,
+	startedTournamentTimes,
+	upcomingTournamentTimes,
+} from "./helpers/tournament";
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
+import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 import { TournamentStreamsPage } from "./pages/tournament/tournament-streams-page";
 
-const ROSTER_SIZE = 4;
+const STREAMER_NAME = "Streaming Stella";
 const CAST_ACCOUNT = "test_cast_stream";
 const STREAM_VIEWER_COUNT = 150;
 
@@ -16,7 +20,7 @@ test.describe("Tournament streams", () => {
 	test("can set cast twitch accounts in admin", async ({ page, factories }) => {
 		const tournament = await factories.TournamentFactory.create({
 			authorId: NZAP_TEST_ID,
-			startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+			startTimes: upcomingTournamentTimes(),
 		});
 
 		await impersonate(page, NZAP_TEST_ID);
@@ -42,38 +46,30 @@ test.describe("Tournament streams", () => {
 		page,
 		factories,
 	}) => {
-		const { tournament, players } = await createStartableTournament(factories);
+		const { tournament, streamer } = await createStartableTournament(factories);
 		await factories.LiveStreamFactory.replaceAll([
-			{ userId: players[0].id, viewerCount: STREAM_VIEWER_COUNT },
+			{ userId: streamer.id, viewerCount: STREAM_VIEWER_COUNT },
 		]);
-		const matches = await factories.TournamentFactory.startBracket(
+		const [match] = await factories.TournamentFactory.startBracket(
 			tournament.id,
 		);
+		await playFirstMap(factories, tournament.id, match.id);
 
 		await impersonate(page, NZAP_TEST_ID);
 
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
 
-		const match = await brackets.openMatch(matches[0].id);
-		// a partial score sets startedAt, making the match in progress
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 1, setEnds: false });
-		await match.backToBracket();
-
 		// a participant of an in progress match is streaming
-		await expect(brackets.locators.liveBadges.first()).toBeVisible();
+		await brackets.openMatchStreams();
 
-		await brackets.locators.liveBadges.first().click();
-
-		await expect(brackets.locators.streamPopover).toBeVisible();
-		await expect(brackets.locators.streamPopoverStreams.first()).toBeVisible();
+		await expect(brackets.matchStream(STREAMER_NAME)).toBeVisible();
 	});
 
 	test("can view streams on streams page", async ({ page, factories }) => {
-		const { tournament, players } = await createStartableTournament(factories);
+		const { tournament, streamer } = await createStartableTournament(factories);
 		await factories.LiveStreamFactory.replaceAll([
-			{ userId: players[0].id, viewerCount: STREAM_VIEWER_COUNT },
+			{ userId: streamer.id, viewerCount: STREAM_VIEWER_COUNT },
 		]);
 		await factories.TournamentFactory.startBracket(tournament.id);
 
@@ -91,15 +87,15 @@ test.describe("Tournament streams", () => {
 		page,
 		factories,
 	}) => {
-		const { tournament, players } = await createStartableTournament(factories);
+		const { tournament, streamer } = await createStartableTournament(factories);
 		await factories.LiveStreamFactory.replaceAll([
 			{
-				userId: players[0].id,
+				userId: streamer.id,
 				account: "both_platforms",
 				viewerCount: 100,
 			},
 			{
-				userId: players[0].id,
+				userId: streamer.id,
 				platform: "YOUTUBE",
 				account: "UCbothPlatforms000000000",
 				viewerCount: 50,
@@ -128,61 +124,72 @@ test.describe("Tournament streams", () => {
 		await expect(streams.locators.helpDialog).toBeVisible();
 	});
 
-	test("cast stream shows on bracket when match is set as casted", async ({
+	test("cast stream is listed in the bracket's stream popover once the match is set as casted", async ({
 		page,
 		factories,
 	}) => {
-		const { tournament } = await createStartableTournament(factories);
+		const { tournament } = await createStartableTournament(factories, {
+			castAccounts: [CAST_ACCOUNT],
+		});
 		await factories.LiveStreamFactory.replaceAll([
 			{ userId: null, account: CAST_ACCOUNT },
 		]);
+		const [match] = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
+		await playFirstMap(factories, tournament.id, match.id);
 
 		await impersonate(page, NZAP_TEST_ID);
 
-		const admin = new TournamentAdminPage(page);
-		await admin.goto(tournament.id);
-		const stream = await admin.openStream();
-		await stream.fillAccount(0, CAST_ACCOUNT);
-		await stream.save();
-
-		const matches = await factories.TournamentFactory.startBracket(
-			tournament.id,
-		);
-
+		// no participant streams, so nothing to show before the match has a cast
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
+		await expect(brackets.match(match.id)).toBeVisible();
+		await isNotVisible(brackets.locators.liveBadges);
 
-		const match = await brackets.openMatch(matches[0].id);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 1, setEnds: false });
+		const matchPage = new TournamentMatchPage(page);
+		await matchPage.goto({ tournamentId: tournament.id, matchId: match.id });
+		await matchPage.openTab("admin");
+		await matchPage.setCastedBy(CAST_ACCOUNT);
+		await matchPage.backToBracket();
 
-		await match.openTab("admin");
-		await match.setCastedBy(CAST_ACCOUNT);
-		await match.backToBracket();
+		await brackets.openMatchStreams();
 
-		await expect(brackets.locators.liveBadges.first()).toBeVisible();
+		await expect(brackets.matchStream(CAST_ACCOUNT)).toBeVisible();
 	});
 });
 
-/** A started-but-bracketless tournament with two checked-in full rosters. */
-async function createStartableTournament(factories: Factories) {
-	const tournament = await factories.TournamentFactory.create({
-		authorId: NZAP_TEST_ID,
-		startTimes: [dateToDatabaseTimestamp(subMinutes(new Date(), 30))],
+/** A started-but-bracketless tournament of N-ZAP's with two checked-in full rosters, the first one's captain named. */
+async function createStartableTournament(
+	factories: Factories,
+	{ castAccounts = [] }: { castAccounts?: string[] } = {},
+) {
+	const tournament = await factories.TournamentFactory.create(
+		{ authorId: NZAP_TEST_ID, startTimes: startedTournamentTimes() },
+		{
+			castAccounts: castAccounts.map((account) => ({
+				platform: "TWITCH",
+				account,
+				name: account,
+			})),
+		},
+	);
+	const streamer = await factories.UserFactory.create({
+		defaultName: STREAMER_NAME,
 	});
-	const players = await factories.UserFactory.createMany(ROSTER_SIZE * 2);
-	for (const roster of [
-		players.slice(0, ROSTER_SIZE),
-		players.slice(ROSTER_SIZE),
-	]) {
-		await factories.TournamentTeamFactory.create(
-			{
-				tournamentId: tournament.id,
-				memberUserIds: roster.map((user) => user.id),
-			},
-			{ isCheckedIn: true },
-		);
-	}
+	await createTeams(factories, tournament.id, [{ members: [streamer.id] }, {}]);
 
-	return { tournament, players };
+	return { tournament, streamer };
+}
+
+/** A partial score sets the match's start time, making it in progress. */
+function playFirstMap(
+	factories: Factories,
+	tournamentId: number,
+	matchId: number,
+) {
+	return factories.TournamentFactory.playMatches(tournamentId, {
+		matchIds: [matchId],
+		mapCount: 1,
+	});
 }

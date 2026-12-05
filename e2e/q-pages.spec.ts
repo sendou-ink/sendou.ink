@@ -1,7 +1,8 @@
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { sendouQMatchPage } from "~/utils/urls";
 import { expect, expectNoErrorPage, test } from "./helpers/playwright";
-import { createNamedUsers, createUserIds } from "./helpers/sidebar";
+import { createSendouQMatch } from "./helpers/sendouq";
+import { createNamedUsers } from "./helpers/sidebar";
 import { QInfoPage } from "./pages/sendouq/q-info-page";
 import { QRulesPage } from "./pages/sendouq/q-rules-page";
 import { QStreamsPage } from "./pages/sendouq/q-streams-page";
@@ -23,9 +24,8 @@ test.describe("SendouQ pages", () => {
 		const [streamer] = await createNamedUsers(factories, ["QStreamer"], {
 			twitch: STREAMER_TWITCH,
 		});
-		const match = await factories.SQMatchFactory.create({
-			alphaUserIds: [streamer.id, ...(await createUserIds(factories, 3))],
-			bravoUserIds: await createUserIds(factories, 4),
+		const { match } = await createSendouQMatch(factories, {
+			alpha: [streamer],
 		});
 		await factories.LiveStreamFactory.replaceAll([
 			{

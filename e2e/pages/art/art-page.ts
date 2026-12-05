@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { artPage } from "~/features/art/art-urls";
-import { navigate } from "../../helpers/playwright";
+import { navigate, setSwitch } from "../../helpers/playwright";
 
 /** `/art`, the art of every artist */
 export class ArtPage {
@@ -45,8 +45,7 @@ export class ArtPage {
 	}
 
 	/** Shows only the art of artists taking commissions, or everyone's again. */
-	async toggleCommissionsOpenOnly() {
-		// the switch indicator covers its input
-		await this.locators.commissionsOpenSwitch.click({ force: true });
+	async showCommissionsOpenOnly(isOn: boolean) {
+		await setSwitch(this.locators.commissionsOpenSwitch, isOn);
 	}
 }

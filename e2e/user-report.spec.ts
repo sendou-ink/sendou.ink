@@ -1,8 +1,8 @@
 import { subDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
+import { openNzapUserCard } from "./helpers/lfg-user-card";
 import { expect, impersonate, test } from "./helpers/playwright";
-import { LFGPage } from "./pages/lfg/lfg-page";
 import { SendouQMatchPage } from "./pages/sendouq/sendouq-match-page";
 import { UserAdminPage } from "./pages/user/user-admin-page";
 
@@ -22,13 +22,10 @@ test.describe("User report", () => {
 				{ createdAt: subDays(new Date(), 1) },
 			);
 		}
-		await factories.LFGPostFactory.create({ authorId: NZAP_TEST_ID });
 
 		await impersonate(page, reporter.id);
 
-		const lfg = new LFGPage(page);
-		await lfg.goto();
-		const card = await lfg.openUserCard("N-ZAP");
+		const card = await openNzapUserCard(page, factories);
 		const reportDialog = await card.openReportDialog();
 
 		const description = "Called my team mean names in the match chat";
@@ -56,13 +53,10 @@ test.describe("User report", () => {
 		factories,
 	}) => {
 		const reporter = await factories.UserFactory.create();
-		await factories.LFGPostFactory.create({ authorId: NZAP_TEST_ID });
 
 		await impersonate(page, reporter.id);
 
-		const lfg = new LFGPage(page);
-		await lfg.goto();
-		const card = await lfg.openUserCard("N-ZAP");
+		const card = await openNzapUserCard(page, factories);
 		const reportDialog = await card.openReportDialog();
 
 		await expect(reportDialog.locators.submitButton).toBeVisible();

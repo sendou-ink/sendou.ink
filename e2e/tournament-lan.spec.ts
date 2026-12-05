@@ -1,11 +1,11 @@
+import { TZDate } from "@date-fns/tz";
+import { addDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { tournamentAdminPage } from "~/utils/urls";
-import { expect, impersonate, navigate, test } from "./helpers/playwright";
+import { expect, impersonate, test } from "./helpers/playwright";
 import {
-	createTeams,
+	createLanTournament,
 	startedTournamentTimes,
-	teamSeeds,
 } from "./helpers/tournament";
 import { AdminActionsPage } from "./pages/admin/admin-actions-page";
 import { CalendarNewEventPage } from "./pages/calendar/calendar-new-event-page";
@@ -13,6 +13,7 @@ import { NotificationPopover } from "./pages/layout/notification-popover";
 import { TopRightButtons } from "./pages/layout/top-right-buttons";
 import { TournamentAdminBoardPage } from "./pages/tournament/tournament-admin-board-page";
 import { TournamentAdminRegistrationPage } from "./pages/tournament/tournament-admin-registration-page";
+import { TournamentAdminStationsPage } from "./pages/tournament/tournament-admin-stations-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentInfoPage } from "./pages/tournament/tournament-info-page";
 import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
@@ -20,6 +21,7 @@ import { TournamentPage } from "./pages/tournament/tournament-page";
 import { TournamentStationsDisplayPage } from "./pages/tournament/tournament-stations-display-page";
 import { TournamentTeamsPage } from "./pages/tournament/tournament-teams-page";
 import { UserCard } from "./pages/user/user-card";
+import { UserPage } from "./pages/user/user-page";
 
 test.describe("LAN tournament", () => {
 	// the venue is in Austin, so the form tells a viewer elsewhere its times are in the venue's zone
@@ -50,8 +52,16 @@ test.describe("LAN tournament", () => {
 		);
 		await expect(newTournament.locators.venueTimeNotice).toBeVisible();
 
-		// entered as the venue's wall clock: 10:00 in Austin in January is 16:00 UTC
-		await newTournament.setFirstDate(new Date(2027, 0, 15, 10, 0));
+		// entered as the venue's wall clock
+		const venueDay = addDays(new Date(), 30);
+		const venueMorning = [
+			venueDay.getFullYear(),
+			venueDay.getMonth(),
+			venueDay.getDate(),
+			10,
+			0,
+		] as const;
+		await newTournament.setFirstDate(new Date(...venueMorning));
 
 		await newTournament.goToStep("maps");
 		await newTournament.form.checkItems("mapPickingStyle", ["TO"]);
@@ -60,22 +70,19 @@ test.describe("LAN tournament", () => {
 		]);
 		await newTournament.save();
 
-		await expect(page).toHaveURL(/\/to\/\d+/);
-		const tournamentId = Number(page.url().match(/\/to\/(\d+)/)?.[1]);
+		const tournamentId = await new TournamentPage(page).landedTournamentId();
 
 		const info = new TournamentInfoPage(page);
 		await info.goto(tournamentId);
 
-		const startTime = info
-			.startTime(new Date(Date.UTC(2027, 0, 15, 16, 0)))
-			.first();
-		await expect(startTime).toContainText(/10:00( AM)? local/);
-		await expect(
-			page.getByText("Austin Convention Center").first(),
-		).toBeVisible();
-		await expect(
-			page.getByRole("link", { name: "Open in maps" }),
-		).toBeVisible();
+		const startsAt = new Date(
+			new TZDate(...venueMorning, "America/Chicago").getTime(),
+		);
+		await expect(info.startTime(startsAt).first()).toContainText(
+			/10:00( AM)? local/,
+		);
+		await expect(info.venueName("Austin Convention Center")).toBeVisible();
+		await expect(info.locators.openInMapsLink).toBeVisible();
 	});
 
 	test("edits a LAN tournament's venue, the LAN switch locked after creation and a timezone change warned about", async ({
@@ -125,27 +132,18 @@ test.describe("LAN tournament", () => {
 
 		const info = new TournamentInfoPage(page);
 		await info.goto(tournament.id);
-		await expect(page.getByText("Hilton Ballroom B").first()).toBeVisible();
+		await expect(info.venueName("Hilton Ballroom B")).toBeVisible();
 	});
 
 	test("lets a pool captain report scores and see the stations board only", async ({
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
-		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		await createTeams(factories, tournament.id, teamSeeds(4));
-		const station = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 1",
-		});
-		const [semifinal] = await factories.TournamentFactory.startBracket(
-			tournament.id,
-		);
+		const {
+			tournament,
+			stations: [station],
+			matches: [semifinal],
+		} = await createLanTournament(factories, { stations: [{}] });
 		await factories.TournamentMatchStationFactory.create({
 			matchId: semifinal.id,
 			stationId: station.id,
@@ -167,11 +165,12 @@ test.describe("LAN tournament", () => {
 		await expect(page).toHaveURL(/\/admin\/board$/);
 		await expect(board.locators.readOnlyNotice).toBeVisible();
 		// the Board tab is their only one, so no tab list
-		await expect(page.getByRole("tabpanel", { name: "Board" })).toBeVisible();
-		await expect(page.getByRole("tab")).toHaveCount(0);
-		await expect(
-			board.lane(station.id).getByTestId(`board-match-${semifinal.id}`),
-		).toContainText("Now");
+		await expect(board.locators.boardPanel).toBeVisible();
+		await expect(board.locators.adminTabs).toHaveCount(0);
+		await expect(board.matchInLane(station.id, semifinal.id)).toContainText(
+			"Now",
+		);
+		await expect(board.locators.moveButtons).toHaveCount(0);
 
 		const matchPage = new TournamentMatchPage(page);
 		await matchPage.goto({
@@ -182,23 +181,20 @@ test.describe("LAN tournament", () => {
 		await matchPage.reportResult({ mapsToReport: 1, setEnds: false });
 		await expect(matchPage.score([1, 0])).toBeVisible();
 
-		// the other admin tabs stay organizer only
-		await navigate({
-			page,
-			url: `${tournamentAdminPage(tournament.id)}/stations`,
-		});
-		await expect(page).not.toHaveURL(/\/admin\/stations$/);
+		// the other admin tabs stay organizer only: they send the pool captain out of the admin pages
+		await new TournamentAdminStationsPage(page).goto(tournament.id);
+		await expect(page).toHaveURL(/\/brackets$/);
+		await expect(
+			new TournamentBracketsPage(page).locators.bracketsViewer,
+		).toBeVisible();
 	});
 
 	test("registers a team with a player without an account, whom an admin then gives an account", async ({
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
-		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
+		const { tournament } = await createLanTournament(factories, {
+			teamCount: 0,
 		});
 		await factories.UserFactory.create({ defaultName: "Claiming Cleo" });
 
@@ -214,7 +210,7 @@ test.describe("LAN tournament", () => {
 		await expect(teams.teamNamed("Walk-in Wahoos")).toBeVisible();
 		await UserCard.open(page, teams.memberNamed("Walk-in Wanda"));
 		await new UserCard(page).openUserPage();
-		await expect(page.getByText("Unclaimed player")).toBeVisible();
+		await expect(new UserPage(page).text("Unclaimed player")).toBeVisible();
 		const placeholderUserId = Number(page.url().match(/\/u\/(\d+)/)?.[1]);
 
 		await impersonate(page, ADMIN_ID);
@@ -236,27 +232,16 @@ test.describe("LAN tournament stations for players", () => {
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
+		const {
+			tournament,
+			teams,
+			stations: [station],
+			matches: [first, second, final],
+		} = await createLanTournament(factories, {
 			// running, so the header status shows the match
 			startTimes: startedTournamentTimes(),
+			stations: [{ locationNote: "North corner", autoAssign: false }, {}],
 		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		const teams = await createTeams(factories, tournament.id, teamSeeds(4));
-		const station = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 1",
-			locationNote: "North corner",
-			autoAssign: false,
-		});
-		await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 2",
-		});
-		const [first, second, final] =
-			await factories.TournamentFactory.startBracket(tournament.id);
 		for (const match of [first, second]) {
 			await factories.TournamentMatchStationFactory.create({
 				matchId: match.id,
@@ -273,7 +258,7 @@ test.describe("LAN tournament stations for players", () => {
 		await expect(brackets.matchStation(second.id)).toHaveText("1");
 		await expect(brackets.matchStation(final.id)).toHaveCount(0);
 		// LAN matches have no deadline
-		await expect(page.getByTestId("bracket-match-timer")).toHaveCount(0);
+		await expect(brackets.locators.matchTimers).toHaveCount(0);
 
 		const match = new TournamentMatchPage(page);
 		await match.goto({ tournamentId: tournament.id, matchId: second.id });
@@ -282,7 +267,7 @@ test.describe("LAN tournament stations for players", () => {
 		// played after the other semifinal on the same station
 		await expect(match.locators.eta).toContainText("min");
 		await match.locators.station.click();
-		await expect(page.getByText("North corner")).toBeVisible();
+		await expect(match.stationLocationNote("North corner")).toBeVisible();
 
 		// first in the station's queue: played now, no countdown
 		await match.goto({ tournamentId: tournament.id, matchId: first.id });
@@ -299,26 +284,14 @@ test.describe("LAN tournament stations for players", () => {
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
+		const {
+			tournament,
+			teams,
+			stations: [station],
+			matches: [first],
+		} = await createLanTournament(factories, {
+			stations: [{ locationNote: "North corner", autoAssign: false }, {}],
 		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		const teams = await createTeams(factories, tournament.id, teamSeeds(4));
-		const station = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 1",
-			locationNote: "North corner",
-			autoAssign: false,
-		});
-		await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 2",
-		});
-		const [first] = await factories.TournamentFactory.startBracket(
-			tournament.id,
-		);
 
 		await impersonate(page, NZAP_TEST_ID);
 		const board = new TournamentAdminBoardPage(page);
@@ -328,15 +301,17 @@ test.describe("LAN tournament stations for players", () => {
 		// the top seed plays the first semifinal
 		await impersonate(page, teams[0].memberUserIds[0]);
 		const brackets = new TournamentBracketsPage(page);
+		await brackets.goto(tournament.id);
+
+		// sent once the match has stayed on the station for a moment, reaching an open page without a reload
 		const notifications = new NotificationPopover(page);
-		// sent once the match has stayed on the station for a moment
-		await expect(async () => {
-			await brackets.goto(tournament.id);
-			await notifications.open();
-			await expect(
-				notifications.notification("Station 1 (North corner):"),
-			).toBeVisible({ timeout: 1_000 });
-		}).toPass();
+		await expect(notifications.locators.bellDot).toBeVisible({
+			timeout: 15_000,
+		});
+		await notifications.open();
+		await expect(
+			notifications.notification("Station 1 (North corner):"),
+		).toBeVisible();
 	});
 });
 
@@ -345,17 +320,11 @@ test.describe("LAN tournament map preview", () => {
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
-		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		await createTeams(factories, tournament.id, teamSeeds(4));
 		// every round is SZ on stages 1, 2 and 3
-		const [semifinal, , final] = await factories.TournamentFactory.startBracket(
-			tournament.id,
-		);
+		const {
+			tournament,
+			matches: [semifinal, , final],
+		} = await createLanTournament(factories);
 
 		const match = new TournamentMatchPage(page);
 		const { locators } = match;
@@ -365,12 +334,12 @@ test.describe("LAN tournament map preview", () => {
 		await expect(locators.stageBanner).toHaveCount(0);
 		await expect(locators.previousMapButton).toHaveCount(0);
 		await locators.nextMapButton.click();
-		await expect(page.getByTestId("banner-map-SZ-1")).toBeVisible();
+		await expect(match.bannerMap("SZ", 1)).toBeVisible();
 		await expect(locators.mapPreviewLabel).toHaveText("Game 1 · upcoming");
 		await expect(locators.previewedMode).toHaveCount(1);
 		await locators.nextMapButton.click();
 		await locators.nextMapButton.click();
-		await expect(page.getByTestId("banner-map-SZ-3")).toBeVisible();
+		await expect(match.bannerMap("SZ", 3)).toBeVisible();
 		await expect(locators.nextMapButton).toHaveCount(0);
 		for (let i = 0; i < 3; i++) await locators.previousMapButton.click();
 		await expect(locators.stageBanner).toHaveCount(0);
@@ -378,14 +347,14 @@ test.describe("LAN tournament map preview", () => {
 
 		// being played: the current map, the next ones a step away
 		await match.goto({ tournamentId: tournament.id, matchId: semifinal.id });
-		await expect(page.getByTestId("banner-map-SZ-1")).toBeVisible();
+		await expect(match.bannerMap("SZ", 1)).toBeVisible();
 		await expect(locators.mapPreviewLabel).toHaveCount(0);
 		await expect(locators.previousMapButton).toHaveCount(0);
 		await locators.nextMapButton.click();
-		await expect(page.getByTestId("banner-map-SZ-2")).toBeVisible();
+		await expect(match.bannerMap("SZ", 2)).toBeVisible();
 		await expect(locators.mapPreviewLabel).toHaveText("Game 2 · upcoming");
 		await locators.previousMapButton.click();
-		await expect(page.getByTestId("banner-map-SZ-1")).toBeVisible();
+		await expect(match.bannerMap("SZ", 1)).toBeVisible();
 		await expect(locators.mapPreviewLabel).toHaveCount(0);
 	});
 });
@@ -393,41 +362,24 @@ test.describe("LAN tournament map preview", () => {
 test.describe("LAN tournament station display screen", () => {
 	test("shows a logged out viewer the stations' matches, updating live when they move", async ({
 		page,
-		browser,
+		secondUser,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
+		const {
+			tournament,
+			stations: [station1, station2],
+			matches: [first, second, final],
+		} = await createLanTournament(factories, {
+			stations: [{ locationNote: "North corner", autoAssign: false }, {}],
 		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		await createTeams(factories, tournament.id, teamSeeds(4));
-		const station1 = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 1",
-			locationNote: "North corner",
-			autoAssign: false,
-		});
-		const station2 = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 2",
-		});
-		const [first, second, final] =
-			await factories.TournamentFactory.startBracket(tournament.id);
-		await factories.TournamentMatchStationFactory.create({
-			matchId: first.id,
-			stationId: station1.id,
-		});
-		await factories.TournamentMatchStationFactory.create({
-			matchId: final.id,
-			stationId: station1.id,
-		});
+		for (const match of [first, final]) {
+			await factories.TournamentMatchStationFactory.create({
+				matchId: match.id,
+				stationId: station1.id,
+			});
+		}
 
-		const displayContext = await browser.newContext();
-		const display = new TournamentStationsDisplayPage(
-			await displayContext.newPage(),
-		);
+		const display = new TournamentStationsDisplayPage(page);
 		await display.goto(tournament.id);
 
 		await expect(display.station(station1.id)).toContainText("North corner");
@@ -440,36 +392,27 @@ test.describe("LAN tournament station display screen", () => {
 		await expect(display.now(station2.id)).toContainText("Free");
 		await expect(display.locators.waiting).toContainText("Team 2");
 
-		await impersonate(page, NZAP_TEST_ID);
-		const board = new TournamentAdminBoardPage(page);
+		const organizer = await secondUser(NZAP_TEST_ID);
+		const board = new TournamentAdminBoardPage(organizer.page);
 		await board.goto(tournament.id);
 		await board.moveMatch(second.id, station2.id);
 
 		await expect(display.now(station2.id)).toContainText("Team 2");
 		await expect(display.locators.waiting).toHaveCount(0);
-
-		await displayContext.close();
 	});
 
 	test("shows a logged out viewer as many waiting matches as fit the screen, counting the rest", async ({
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
+		const {
+			tournament,
+			stations: [station],
+			matches: [first],
+		} = await createLanTournament(factories, {
+			teamCount: 32,
+			stations: [{ autoAssign: false }],
 		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		await createTeams(factories, tournament.id, teamSeeds(32));
-		const station = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 1",
-			autoAssign: false,
-		});
-		const [first] = await factories.TournamentFactory.startBracket(
-			tournament.id,
-		);
 		await factories.TournamentMatchStationFactory.create({
 			matchId: first.id,
 			stationId: station.id,
@@ -479,27 +422,25 @@ test.describe("LAN tournament station display screen", () => {
 		const display = new TournamentStationsDisplayPage(page);
 		await display.goto(tournament.id);
 
-		// 16 first round matches, one of them on the station
+		// 16 first round matches, one of them on the station: the 15 waiting do not all fit
 		await expect(display.locators.waitingMore).toBeVisible();
-		const hiddenCount = Number(
-			(await display.locators.waitingMore.textContent())?.match(/\d+/)?.[0],
-		);
-		await expect(display.locators.waitingMatches).toHaveCount(15 - hiddenCount);
-		expect(hiddenCount).toBeGreaterThan(1);
+		await expect
+			.poll(async () => {
+				const { shown, hidden } = await display.waitingCounts();
+				return {
+					waiting: shown + hidden,
+					someShown: shown > 0,
+					restCounted: hidden > 1,
+				};
+			})
+			.toEqual({ waiting: 15, someShown: true, restCounted: true });
 	});
 
 	test("tells a logged out viewer a tournament without stations has none", async ({
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
-		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		await createTeams(factories, tournament.id, teamSeeds(4));
-		await factories.TournamentFactory.startBracket(tournament.id);
+		const { tournament } = await createLanTournament(factories);
 
 		const display = new TournamentStationsDisplayPage(page);
 		await display.goto(tournament.id);

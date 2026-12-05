@@ -83,7 +83,7 @@ export function ScrimPostCard({
 	}, [autoScrollIntoView, setPendingRequestPostId]);
 
 	return (
-		<div className={styles.card} ref={cardRef}>
+		<div className={styles.card} ref={cardRef} data-testid="scrim-post-card">
 			<div className={styles.header}>
 				<div className={styles.avatarContainer}>
 					<ScrimTeamAvatar
@@ -559,7 +559,10 @@ export function ScrimRequestCard({
 		: databaseTimestampToDate(postStartTime);
 
 	return (
-		<div className={clsx(styles.card, styles.requestCard)}>
+		<div
+			className={clsx(styles.card, styles.requestCard)}
+			data-testid="scrim-request-card"
+		>
 			<div className={styles.header}>
 				<div className={styles.avatarContainer}>
 					<ScrimTeamAvatar

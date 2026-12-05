@@ -1,5 +1,6 @@
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { NOTIFICATIONS } from "~/features/notifications/notifications-constants";
+import { NOTIFICATIONS_URL } from "~/utils/urls";
 import { expect, impersonate, navigate, test } from "./helpers/playwright";
 import { NotificationPopover } from "./pages/layout/notification-popover";
 
@@ -59,6 +60,10 @@ test.describe("Notifications", () => {
 		await notifications.open();
 		const allNotifications = await notifications.openAll();
 
+		await expect(page).toHaveURL(NOTIFICATIONS_URL);
 		await expect(allNotifications.locators.heading).toBeVisible();
+		await expect(allNotifications.locators.items).toHaveCount(
+			NOTIFICATIONS.PEEK_COUNT,
+		);
 	});
 });

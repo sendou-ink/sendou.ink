@@ -10,7 +10,7 @@ const DEVICE_LABELS = {
 
 declare global {
 	interface Window {
-		__e2eCapture?: { show: (url: string | null) => Promise<void> };
+		__e2eCapture?: { show: (url: string) => Promise<void> };
 	}
 }
 
@@ -35,14 +35,11 @@ export class FakeCaptureCard {
 		await this.page.addInitScript(installFakeDevice, DEVICE_LABELS[kind]);
 	}
 
-	/** Puts a frame on the capture card's screen; null goes black. */
-	async show(frame: FixtureFrame | null) {
+	/** Puts a frame on the capture card's screen, which is black until the first one. */
+	async show(frame: FixtureFrame) {
 		// a data URL and not a route serving the file: any route turns off the
 		// page's HTTP cache, and every load then refetches all the script chunks
-		const frameUrl =
-			frame === null
-				? null
-				: `data:image/png;base64,${(await fs.readFile(fixtureFramePath(frame))).toString("base64")}`;
+		const frameUrl = `data:image/png;base64,${(await fs.readFile(fixtureFramePath(frame))).toString("base64")}`;
 		await this.page.evaluate((url) => window.__e2eCapture!.show(url), frameUrl);
 	}
 }
@@ -68,14 +65,10 @@ function installFakeDevice(label: string) {
 
 	window.__e2eCapture = {
 		show: async (url) => {
-			if (url === null) {
-				current = null;
-			} else {
-				const image = new Image();
-				image.src = url;
-				await image.decode();
-				current = image;
-			}
+			const image = new Image();
+			image.src = url;
+			await image.decode();
+			current = image;
 			paint();
 		},
 	};

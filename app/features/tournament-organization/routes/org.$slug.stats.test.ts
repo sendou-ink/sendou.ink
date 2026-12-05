@@ -31,7 +31,7 @@ describe("org stats loader", () => {
 
 		await expect(
 			statsLoader({ user: "regular", params: { slug: org.slug } }),
-		).rejects.toThrow();
+		).rejects.toThrow("Response thrown with status code: 403");
 	});
 
 	test("allows an org admin", async () => {

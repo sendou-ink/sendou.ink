@@ -1,3 +1,4 @@
+import { addDays } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
@@ -9,6 +10,8 @@ import {
 } from "./helpers/tournament";
 import { CalendarNewEventPage } from "./pages/calendar/calendar-new-event-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
+import { TournamentPage } from "./pages/tournament/tournament-page";
+import { UserPage } from "./pages/user/user-page";
 
 test.describe("Tournament bracket grouped elimination", () => {
 	test("plays double elimination groups into a redemption and a top cut", async ({
@@ -48,8 +51,14 @@ test.describe("Tournament bracket grouped elimination", () => {
 			]) {
 				await brackets.goto(tournament.id, 0);
 				await brackets.openGroup(pool);
-				await brackets.exitLabel("Redemption [L]").click();
-				await expect(page).toHaveURL(/idx=1.*group=\d+/);
+				await expect(brackets.bracketTeamName(team).first()).toBeVisible();
+
+				await brackets.followExit("Redemption [L]");
+				// the pool just left shows the same team, so the bracket shown is told apart by its tab
+				await expect(brackets.bracketTab("Redemption")).toHaveAttribute(
+					"aria-selected",
+					"true",
+				);
 				await expect(brackets.bracketTeamName(team).first()).toBeVisible();
 				await isNotVisible(brackets.bracketTeamName(otherGroupTeam));
 			}
@@ -63,18 +72,16 @@ test.describe("Tournament bracket grouped elimination", () => {
 
 		await brackets.goto(tournament.id, 2);
 		// pool winners take the top seeds and play a redemption winner from the other pool, not a rematch
-		expect(await brackets.firstRoundTeamNames(4)).toEqual([
-			"Team 1",
-			"Team 3",
-			"Team 2",
-			"Team 4",
-		]);
+		await expect
+			.poll(() => brackets.firstRoundTeamNames())
+			.toEqual(["Team 1", "Team 3", "Team 2", "Team 4"]);
 
 		await factories.TournamentFactory.playOut(tournament.id, 2);
 
 		await brackets.goto(tournament.id);
 		const finalizeDialog = await brackets.openFinalizeTournamentDialog();
 		await finalizeDialog.confirm();
+		await expect(brackets.locators.bracketsViewer).toBeVisible();
 		await isNotVisible(brackets.locators.finalizeTournamentButton);
 	});
 
@@ -91,12 +98,22 @@ test.describe("Tournament bracket grouped elimination", () => {
 			bracketProgression: SE_WITHOUT_FINALS,
 			trophyId: trophy.id,
 		});
-		await createTeams(factories, tournament.id, teamSeeds(4));
+		const teams = await createTeams(factories, tournament.id, teamSeeds(4));
 		await factories.TournamentFactory.playOut(tournament.id, 0);
+		// Team 1 and Team 2 win their semifinals
+		const coWinnerUserIds = [teams[0], teams[1]].map(
+			(team) => team.memberUserIds[0],
+		);
+		for (const userId of coWinnerUserIds) {
+			await factories.UserFactory.grant(userId, {
+				widgets: [{ id: "trophies-owned" }],
+			});
+		}
 
 		await impersonate(page);
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
+		await expect(brackets.roundHeader("Semis")).toBeVisible();
 		await isNotVisible(brackets.roundHeader("Finals"));
 
 		const finalizeDialog = await brackets.openFinalizeTournamentDialog();
@@ -104,7 +121,13 @@ test.describe("Tournament bracket grouped elimination", () => {
 		await expect(finalizeDialog.trophyTeamHeading("Team 1")).toBeVisible();
 		await expect(finalizeDialog.trophyTeamHeading("Team 2")).toBeVisible();
 		await finalizeDialog.confirm();
-		await isNotVisible(brackets.locators.finalizeTournamentButton);
+
+		const userPage = new UserPage(page);
+		for (const userId of coWinnerUserIds) {
+			await userPage.goto(userId);
+			const trophyDialog = await userPage.openTrophy("Co-winner Trophy");
+			await expect(trophyDialog.tournamentLink(tournament.id)).toBeVisible();
+		}
 	});
 
 	test("builds a grouped double elimination with rounds left unplayed", async ({
@@ -120,7 +143,7 @@ test.describe("Tournament bracket grouped elimination", () => {
 		await newTournament.gotoNewTournament();
 
 		await newTournament.form.fill("name", "Grouped Tournament");
-		await newTournament.setFirstDate(new Date(2027, 0, 15, 17, 0));
+		await newTournament.setFirstDate(addDays(new Date(), 7));
 
 		await newTournament.goToStep("maps");
 		await newTournament.form.checkItems("mapPickingStyle", ["TO"]);
@@ -152,7 +175,19 @@ test.describe("Tournament bracket grouped elimination", () => {
 		}
 		await expect(roundPlayed("BRACKET_RESET")).not.toBeChecked();
 
+		await roundPlayed("GRAND_FINALS").uncheck();
 		await newTournament.save();
-		await expect(page).toHaveURL(/\/to\/\d+/);
+
+		// the bracket created has the four groups, each played up to its losers final
+		const tournamentId = await new TournamentPage(page).landedTournamentId();
+		await createTeams(factories, tournamentId, teamSeeds(16));
+		const brackets = new TournamentBracketsPage(page);
+		await brackets.goto(tournamentId);
+		for (const group of ["A", "B", "C", "D"]) {
+			await expect(brackets.groupButton(group)).toBeVisible();
+		}
+		await isNotVisible(brackets.groupButton("E"));
+		await expect(brackets.roundHeader("LB Finals")).toBeVisible();
+		await isNotVisible(brackets.roundHeader("Grand Finals"));
 	});
 });

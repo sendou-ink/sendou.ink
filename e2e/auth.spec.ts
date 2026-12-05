@@ -1,6 +1,5 @@
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { NOTIFICATIONS_URL } from "~/utils/urls";
-import { openSecondUser } from "./helpers/chat";
 import {
 	expect,
 	expectNoErrorPage,
@@ -18,8 +17,8 @@ import { SideNav } from "./pages/layout/side-nav";
 import { SettingsPage } from "./pages/settings/settings-page";
 
 const SESSION_COOKIE_NAME = "__session";
-const KEEPER = { discordId: "323456789012345678", defaultName: "KeeperUser" };
-const LEAVER = { discordId: "423456789012345678", defaultName: "LeaverUser" };
+const KEEPER = { defaultName: "KeeperUser" };
+const LEAVER = { defaultName: "LeaverUser" };
 
 test.describe("Auth", () => {
 	test("logs in via a log in link and logs out from the settings page", async ({
@@ -57,8 +56,7 @@ test.describe("Auth", () => {
 
 	test("a session of an account deleted by a migration falls back to logged out", async ({
 		page,
-		browser,
-		workerBaseURL,
+		secondUser,
 		factories,
 	}) => {
 		const keeper = await factories.UserFactory.create(KEEPER);
@@ -78,14 +76,13 @@ test.describe("Auth", () => {
 			LEAVER.defaultName,
 		);
 
-		const admin = await openSecondUser(browser, workerBaseURL);
+		const admin = await secondUser();
 		const adminActions = new AdminActionsPage(admin.page);
 		await adminActions.goto();
 		await adminActions.migrateUser({
 			oldUserName: KEEPER.defaultName,
 			newUserName: LEAVER.defaultName,
 		});
-		await admin.close();
 
 		const sessionCookie = async () =>
 			(await page.context().cookies()).find(
@@ -98,7 +95,7 @@ test.describe("Auth", () => {
 		await expectNoErrorPage(page);
 		await expect(sideNav.locators.logInButton).toBeVisible();
 		await isNotVisible(sideNav.locators.footerUsername);
-		expect(await sessionCookie()).toBeUndefined();
+		await expect.poll(sessionCookie).toBeUndefined();
 
 		const errorPage = new ErrorPage(page);
 		await navigate({ page, url: NOTIFICATIONS_URL });

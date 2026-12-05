@@ -7,8 +7,11 @@ import { NewVodPage } from "./pages/vods/new-vod-page";
 import { VodPage } from "./pages/vods/vod-page";
 import { VodsPage } from "./pages/vods/vods-page";
 
-const VIDEO_DATE = new Date(2024, 4, 15, 12, 0); // May 15, 2024 at 12:00
-const FORMATTED_VIDEO_DATE = `${VIDEO_DATE.getMonth() + 1}/${VIDEO_DATE.getDate()}/${VIDEO_DATE.getFullYear()}`;
+const VIDEO_DATE = new Date(2024, 4, 15);
+// the day is saved as its noon in UTC and shown in the viewer's timezone, far off UTC another day
+const FORMATTED_VIDEO_DATE = new Intl.DateTimeFormat("en-US").format(
+	new Date(Date.UTC(2024, 4, 15, 12)),
+);
 
 const LUNA_BLASTER: MainWeaponId = 200;
 const ZINK_MINI_SPLATLING: MainWeaponId = 4001;
@@ -146,7 +149,50 @@ test.describe("VoDs page", () => {
 		await expect(vods.locators.noVodsText).toBeVisible();
 	});
 
-	test("operates vod filters", async ({ page, factories }) => {
+	test("filters the VoDs by weapon", async ({ page, factories }) => {
+		const lunaBlasterPlayer = await factories.UserFactory.create({
+			defaultName: "Luna Blaster player",
+		});
+		await factories.VodFactory.create({
+			submitterUserId: ADMIN_ID,
+			pov: { type: "USER", userId: NZAP_TEST_ID },
+			matches: [
+				{
+					startsAt: "0:00",
+					stageId: SCORCH_GORGE,
+					mode: "SZ",
+					weapons: [TENTA_BRELLA],
+				},
+			],
+		});
+		await factories.VodFactory.create({
+			submitterUserId: ADMIN_ID,
+			pov: { type: "USER", userId: lunaBlasterPlayer.id },
+			matches: [
+				{
+					startsAt: "0:00",
+					stageId: SCORCH_GORGE,
+					mode: "SZ",
+					weapons: [LUNA_BLASTER],
+				},
+			],
+		});
+
+		await impersonate(page);
+
+		const vods = new VodsPage(page);
+		await vods.goto();
+
+		await expect(vods.povLink("N-ZAP")).toBeVisible();
+		await expect(vods.povLink("Luna Blaster player")).toBeVisible();
+
+		await vods.filterByWeapon("Tenta Brella");
+
+		await isNotVisible(vods.povLink("Luna Blaster player"));
+		await expect(vods.povLink("N-ZAP")).toBeVisible();
+	});
+
+	test("tells when no VoD matches the filter", async ({ page, factories }) => {
 		await factories.VodFactory.create({
 			submitterUserId: ADMIN_ID,
 			pov: { type: "USER", userId: NZAP_TEST_ID },
@@ -170,7 +216,7 @@ test.describe("VoDs page", () => {
 
 		await vods.filterByWeapon("Carbon Roller");
 
-		await isNotVisible(nzapPovLink);
 		await expect(vods.locators.noVodsText).toBeVisible();
+		await isNotVisible(nzapPovLink);
 	});
 });

@@ -2,7 +2,9 @@ import { expect, test } from "./helpers/playwright";
 import { CompAnalyzerPage } from "./pages/comp-analyzer/comp-analyzer-page";
 
 test.describe("Composition Analyzer", () => {
-	test("weapon selection, removal, and URL persistence", async ({ page }) => {
+	test("selects up to four weapons, removes one and restores the composition from the URL", async ({
+		page,
+	}) => {
 		const compAnalyzer = new CompAnalyzerPage(page);
 		await compAnalyzer.goto();
 
@@ -12,7 +14,7 @@ test.describe("Composition Analyzer", () => {
 
 		await compAnalyzer.selectWeapon(40);
 
-		await expect(compAnalyzer.selectedWeapon(0)).toBeVisible();
+		await expect(compAnalyzer.selectedWeapon(0)).toContainText("Splattershot");
 		await expect(compAnalyzer.locators.emptyWeaponSlots).toHaveCount(3);
 
 		await compAnalyzer.removeWeapon(0);
@@ -27,45 +29,54 @@ test.describe("Composition Analyzer", () => {
 		await expect(compAnalyzer.locators.categorizationToggle).toBeVisible();
 		await expect(compAnalyzer.weaponButton(80)).toBeDisabled();
 
-		await expect(page).toHaveURL(/weapons=/);
+		await expect(compAnalyzer.selectedWeapon(3)).toContainText(
+			"Splattershot Pro",
+		);
 
-		await page.reload();
+		await compAnalyzer.reload();
 
-		await expect(compAnalyzer.selectedWeapon(0)).toBeVisible();
-		await expect(compAnalyzer.selectedWeapon(1)).toBeVisible();
-		await expect(compAnalyzer.selectedWeapon(2)).toBeVisible();
-		await expect(compAnalyzer.selectedWeapon(3)).toBeVisible();
+		await expect(compAnalyzer.selectedWeapon(0)).toContainText("Splattershot");
+		await expect(compAnalyzer.selectedWeapon(1)).toContainText(".52 Gal");
+		await expect(compAnalyzer.selectedWeapon(2)).toContainText("N-ZAP '85");
+		await expect(compAnalyzer.selectedWeapon(3)).toContainText(
+			"Splattershot Pro",
+		);
 	});
 
-	test("weapon grid controls and categorization", async ({ page }) => {
+	test("regroups the weapon grid by sub or special and keeps the choice over a reload", async ({
+		page,
+	}) => {
 		const compAnalyzer = new CompAnalyzerPage(page);
 		await compAnalyzer.goto();
 
 		await expect(compAnalyzer.categorizationRadio("category")).toBeChecked();
-
-		await compAnalyzer.selectCategorization("sub");
-		await expect(compAnalyzer.categorizationRadio("sub")).toBeChecked();
+		await expect(compAnalyzer.weaponGroupHeading("shooters")).toBeVisible();
+		await expect(compAnalyzer.weaponGroupHeading("Splat Bomb")).toBeHidden();
 
 		await compAnalyzer.selectCategorization("special");
-		await expect(compAnalyzer.categorizationRadio("special")).toBeChecked();
-
-		await expect(compAnalyzer.locators.categorizationToggle).toBeVisible();
-
-		await compAnalyzer.toggleWeaponGrid();
-		await expect(compAnalyzer.locators.categorizationToggle).not.toBeVisible();
+		await expect(compAnalyzer.weaponGroupHeading("Trizooka")).toBeVisible();
+		await expect(compAnalyzer.weaponGroupHeading("shooters")).toBeHidden();
 
 		await compAnalyzer.toggleWeaponGrid();
-		await expect(compAnalyzer.locators.categorizationToggle).toBeVisible();
+		await expect(compAnalyzer.locators.categorizationToggle).toBeHidden();
+		await expect(compAnalyzer.weaponButton(40)).toBeHidden();
+
+		await compAnalyzer.toggleWeaponGrid();
+		await expect(compAnalyzer.weaponButton(40)).toBeVisible();
 
 		await compAnalyzer.selectCategorization("sub");
-		await expect(page).toHaveURL(/categorization=sub/);
+		await expect(compAnalyzer.weaponGroupHeading("Splat Bomb")).toBeVisible();
+		await expect(compAnalyzer.weaponGroupHeading("Trizooka")).toBeHidden();
 
-		await page.reload();
+		await compAnalyzer.reload();
 
 		await expect(compAnalyzer.categorizationRadio("sub")).toBeChecked();
+		await expect(compAnalyzer.weaponGroupHeading("Splat Bomb")).toBeVisible();
 	});
 
-	test("analysis sections appear and can be collapsed", async ({ page }) => {
+	test("shows damage combos and ranges once weapons are picked and collapses the combos", async ({
+		page,
+	}) => {
 		const compAnalyzer = new CompAnalyzerPage(page);
 		await compAnalyzer.goto();
 
@@ -81,16 +92,17 @@ test.describe("Composition Analyzer", () => {
 		await expect(damageCombos.root).toBeVisible();
 		await expect(compAnalyzer.locators.rangeVisualization).toBeVisible();
 
-		await expect(damageCombos.content).toBeVisible();
+		await expect(damageCombos.locators.content).toBeVisible();
 
 		await damageCombos.toggleCollapsed();
-		await expect(damageCombos.content).not.toBeVisible();
+		await expect(damageCombos.locators.content).toBeHidden();
+		await expect(compAnalyzer.locators.rangeVisualization).toBeVisible();
 
 		await damageCombos.toggleCollapsed();
-		await expect(damageCombos.content).toBeVisible();
+		await expect(damageCombos.locators.content).toBeVisible();
 	});
 
-	test("damage combo sliders and filtering work correctly", async ({
+	test("enemy ability sliders change the damage combos and a damage source can be filtered out and restored", async ({
 		page,
 	}) => {
 		const compAnalyzer = new CompAnalyzerPage(page);
@@ -101,54 +113,49 @@ test.describe("Composition Analyzer", () => {
 		await compAnalyzer.selectWeapon(40);
 
 		const damageCombos = compAnalyzer.damageCombos;
-		await expect(damageCombos.root).toBeVisible();
+		await expect(damageCombos.locators.damageValues.first()).toBeVisible();
 
-		const initialDamageValues =
-			await damageCombos.damageValues.allTextContents();
+		await test.step("Sub Defense Up lowers the sub weapon damage", async () => {
+			const damageValuesWithoutSubDefense =
+				await damageCombos.damageValuesText();
 
-		await damageCombos.subDefenseSlider.fill("57");
+			await damageCombos.locators.subDefenseSlider.fill("57");
+			await expect
+				.poll(() => damageCombos.damageValuesText())
+				.not.toBe(damageValuesWithoutSubDefense);
 
-		const newDamageValues = await damageCombos.damageValues.allTextContents();
-		expect(initialDamageValues.join(",")).not.toEqual(
-			newDamageValues.join(","),
-		);
+			await damageCombos.locators.subDefenseSlider.fill("0");
+			await expect
+				.poll(() => damageCombos.damageValuesText())
+				.toBe(damageValuesWithoutSubDefense);
+		});
 
-		await damageCombos.subDefenseSlider.fill("0");
+		await test.step("Ink Resistance Up makes enemy ink take longer to finish a combo", async () => {
+			const shortestWithoutResistance =
+				await damageCombos.shortestInkTimeFrames();
+			if (shortestWithoutResistance === null) {
+				throw new Error("Expected a combo that enemy ink finishes");
+			}
 
-		const initialInkTimes = await damageCombos.inkTimes.allTextContents();
+			await damageCombos.locators.inkResistanceSlider.fill("57");
+			await expect
+				.poll(() => damageCombos.shortestInkTimeFrames())
+				.toBeGreaterThan(shortestWithoutResistance);
+		});
 
-		await damageCombos.inkResistanceSlider.fill("57");
+		await test.step("A filtered out damage source is listed and can be restored", async () => {
+			await expect(damageCombos.locators.filteredItems).toHaveCount(0);
 
-		const newInkTimes = await damageCombos.inkTimes.allTextContents();
+			const damageType = await damageCombos.filterOutFirstDamageType();
+			expect(damageType).not.toBe("");
 
-		// ink resistance makes ink times longer or reveals more ink combos
-		if (initialInkTimes.length > 0 || newInkTimes.length > 0) {
-			const initialTotalFrames = initialInkTimes.reduce(
-				(sum, t) => sum + (Number.parseInt(t, 10) || 0),
-				0,
+			await expect(damageCombos.locators.filteredItems).toHaveCount(1);
+			await expect(damageCombos.locators.filteredItems).toContainText(
+				damageType,
 			);
-			const newTotalFrames = newInkTimes.reduce(
-				(sum, t) => sum + (Number.parseInt(t, 10) || 0),
-				0,
-			);
-			expect(newTotalFrames).toBeGreaterThanOrEqual(initialTotalFrames);
-		}
 
-		const firstDamageTypeLabel = damageCombos.damageTypeLabels.first();
-		const damageTypeText = await firstDamageTypeLabel.textContent();
-
-		await expect(damageCombos.filteredItems).toHaveCount(0);
-
-		await firstDamageTypeLabel.click();
-
-		const filteredCount = await damageCombos.filteredItems.count();
-		expect(filteredCount).toBeGreaterThan(0);
-
-		await expect(damageCombos.filteredItems.first()).toContainText(
-			damageTypeText ?? "",
-		);
-
-		await damageCombos.filteredItems.first().click();
-		await expect(damageCombos.filteredItems).toHaveCount(filteredCount - 1);
+			await damageCombos.locators.filteredItems.click();
+			await expect(damageCombos.locators.filteredItems).toHaveCount(0);
+		});
 	});
 });

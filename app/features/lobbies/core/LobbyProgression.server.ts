@@ -11,6 +11,7 @@ import { notify } from "~/features/notifications/core/notify.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as VoiceEject from "~/features/voice/core/VoiceEject.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { assertUnreachable } from "~/utils/types";
 import * as LobbyMatchRepository from "../LobbyMatchRepository.server";
@@ -47,6 +48,9 @@ const LISTING_TRANSITIONS = new Set<LobbyTransition.Transition["type"]>([
 	"REMOVE",
 	"FILL_SLOTS",
 ]);
+
+/** e2e runs break every tie of the team shuffle the same way, so who lands on which side doesn't change from run to run. */
+const shuffleRandom = IS_E2E_TEST_RUN ? () => 0 : Math.random;
 
 /** Timestamps are in seconds, so a moment after the deadline the check has surely run out. */
 const ADVANCE_AT_MARGIN_MS = 1_500;
@@ -416,6 +420,7 @@ async function startSet({ lobby, sets }: LoadedState) {
 				: false,
 		})),
 		history,
+		random: shuffleRandom,
 	});
 
 	const preferencesOf = (team: number[]) =>

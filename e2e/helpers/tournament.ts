@@ -1,4 +1,5 @@
-import { addHours, subMinutes } from "date-fns";
+import { addHours, addMinutes, subMinutes } from "date-fns";
+import { NZAP_TEST_ID } from "~/db/seed/constants";
 import type { TournamentSettings } from "~/db/tables-json";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
@@ -225,6 +226,8 @@ export const TO_MAP_POOL = ([1, 2, 3, 4, 6, 7, 8, 10] as StageId[]).flatMap(
 );
 
 export type TeamSeed = {
+	/** "Team N" by seeding order unless given. */
+	name?: string;
 	/** Users put on the roster ahead of freshly created filler users. */
 	members?: number[];
 	rosterSize?: number;
@@ -237,7 +240,7 @@ export function teamSeeds(count: number): TeamSeed[] {
 	return Array.from({ length: count }, () => ({}));
 }
 
-/** Registers a team per seed, named by seeding order ("Team 1", "Team 2", ...). */
+/** Registers a team per seed, named by seeding order ("Team 1", "Team 2", ...) unless the seed names it. */
 export async function createTeams(
 	factories: Factories,
 	tournamentId: number,
@@ -256,11 +259,7 @@ export async function createTeams(
 			await factories.TournamentTeamFactory.create(
 				{
 					tournamentId,
-					team: {
-						name: `Team ${i + 1}`,
-						prefersNotToHost: 0 as const,
-						teamId: null,
-					},
+					team: pickUpTeam(seed.name ?? `Team ${i + 1}`),
 					memberUserIds: [
 						...presetMembers,
 						...fillerUsers.map((user) => user.id),
@@ -276,9 +275,34 @@ export async function createTeams(
 	return teams;
 }
 
+/** The team fields of a team registered without a sendou.ink team behind it. */
+export function pickUpTeam(name: string) {
+	return { name, prefersNotToHost: 0 as const, teamId: null };
+}
+
+/** Plays the given matches of a started bracket to the end, pass after pass as earlier results make the later ones playable. */
+export async function playMatchesById(
+	factories: Factories,
+	tournamentId: number,
+	matchIds: number[],
+) {
+	let playedCount: number;
+	do {
+		const played = await factories.TournamentFactory.playMatches(tournamentId, {
+			matchIds,
+		});
+		playedCount = played.length;
+	} while (playedCount > 0);
+}
+
 /** A start time in the future: brackets can't be started yet but their maps can be prepared. */
 export function upcomingTournamentTimes() {
 	return [dateToDatabaseTimestamp(addHours(new Date(), 2))];
+}
+
+/** A start time soon enough for the check-in to be open, the tournament not started yet. */
+export function checkInOpenTournamentTimes() {
+	return [dateToDatabaseTimestamp(addMinutes(new Date(), 30))];
 }
 
 /** A start time in the past: check-in is over and brackets can be started from the UI. */
@@ -334,7 +358,7 @@ export async function createSubSeekingTournament(
 	const tournament = await factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
 		name,
-		startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+		startTimes: upcomingTournamentTimes(),
 	});
 
 	await factories.TournamentTeamFactory.create(
@@ -365,4 +389,62 @@ export async function createTournamentWithByeTeam(
 	await factories.TournamentFactory.startBracket(tournament.id);
 
 	return { tournament };
+}
+
+type StationSeed = {
+	name?: string;
+	locationNote?: string;
+	autoAssign?: boolean;
+};
+
+/**
+ * A LAN tournament (one with a venue) organized by N-ZAP with the stations given, named "Station 1",
+ * "Station 2"... unless the seed names them. With teams its single elimination bracket is started and its
+ * matches returned in bracket order: of 4 teams both semifinals, then the final.
+ */
+export async function createLanTournament(
+	factories: Factories,
+	{
+		teamCount = 4,
+		stations = [],
+		startTimes,
+	}: {
+		teamCount?: number;
+		stations?: StationSeed[];
+		startTimes?: number[];
+	} = {},
+) {
+	const tournament = await factories.TournamentFactory.create({
+		authorId: NZAP_TEST_ID,
+		// spread so the factory's own default is not overwritten with undefined
+		...(startTimes ? { startTimes } : {}),
+	});
+	await factories.CalendarEventVenueFactory.create({
+		eventId: tournament.eventId,
+	});
+	const teams = await createTeams(
+		factories,
+		tournament.id,
+		teamSeeds(teamCount),
+	);
+
+	const createdStations: Awaited<
+		ReturnType<typeof factories.TournamentStationFactory.create>
+	>[] = [];
+	for (const [i, station] of stations.entries()) {
+		createdStations.push(
+			await factories.TournamentStationFactory.create({
+				tournamentId: tournament.id,
+				name: `Station ${i + 1}`,
+				...station,
+			}),
+		);
+	}
+
+	const matches =
+		teamCount > 0
+			? await factories.TournamentFactory.startBracket(tournament.id)
+			: [];
+
+	return { tournament, teams, stations: createdStations, matches };
 }

@@ -12,15 +12,18 @@ import {
 import { NotificationsPage } from "./pages/notifications/notifications-page";
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
+import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 import { UserResultsPage } from "./pages/user/user-results-page";
 
-/* Match & round layout of a 4 team double elimination in a fresh database:
- * WB R1 = matches 1 & 2, WB final = 3, LB final (round id 3) = match 4. */
+/** The losers bracket final of a 4 team double elimination, the first losers round with a match played in it. */
 const DE_LOSERS_ROUND_ID = 3;
+const CAST_ACCOUNT = "test";
 
 test.describe("Tournament bracket elimination", () => {
-	test("reports score and sees bracket update", async ({ page, factories }) => {
-		test.slow();
+	test("reopens a match only while no later match depends on it and lets the captain report it again", async ({
+		page,
+		factories,
+	}) => {
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			startTimes: startedTournamentTimes(),
@@ -36,109 +39,91 @@ test.describe("Tournament bracket elimination", () => {
 		const nzapsMatchId = matches[0].id;
 		const adjacentMatchId = matches[1].id;
 		const losersMatchId = matches[3].id;
+		// both winners semifinals are played and one map of the losers match their losers meet in
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			matchIds: [nzapsMatchId, adjacentMatchId],
+		});
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			matchIds: [losersMatchId],
+			mapCount: 1,
+		});
 
 		await impersonate(page);
 
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
 
-		// report winner of N-ZAP's first match
-		let match = await brackets.openMatch(nzapsMatchId);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2 });
-		await match.backToBracket();
+		await test.step("N-ZAP's match can't be reopened while the losers match depends on it", async () => {
+			const match = await brackets.openMatch(nzapsMatchId);
+			await match.openTab("admin");
+			await expect(match.editResultButton(0)).toBeVisible();
+			await isNotVisible(match.locators.reopenMatchButton);
+			await match.backToBracket();
+		});
 
-		// report winner of the adjacent match using admin powers
-		match = await brackets.openMatch(adjacentMatchId);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2 });
-		await match.backToBracket();
+		await test.step("undoing the losers match's score makes it reopenable", async () => {
+			let match = await brackets.openMatch(losersMatchId);
+			await match.openTab("action");
+			await match.undoLastReport();
+			await expect(match.score([0, 0])).toBeVisible();
+			await match.backToBracket();
 
-		// report one map of the only losers side match available
-		match = await brackets.openMatch(losersMatchId);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 1, setEnds: false });
-		await match.backToBracket();
+			match = await brackets.openMatch(nzapsMatchId);
+			await match.openTab("admin");
+			await match.reopen();
+			await expect(match.score([1, 0])).toBeVisible();
+		});
 
-		// N-ZAP's first match can't be reopened while the losers match depends on it
-		match = await brackets.openMatch(nzapsMatchId);
-		await match.openTab("admin");
-		await isNotVisible(match.locators.reopenMatchButton);
-		await match.backToBracket();
-
-		// undo the losers match score
-		match = await brackets.openMatch(losersMatchId);
-		await match.openTab("action");
-		await match.undoLastReport();
-		await expect(match.score([0, 0])).toBeVisible();
-		await match.backToBracket();
-
-		// now the reopen succeeds
-		match = await brackets.openMatch(nzapsMatchId);
-		await match.openTab("admin");
-		await match.reopen();
-		await expect(match.score([1, 0])).toBeVisible();
-
-		// as N-ZAP, undo every score and let the other team sweep instead
-		await impersonate(page, NZAP_TEST_ID);
-		await brackets.goto(tournament.id);
-		match = await brackets.openMatch(nzapsMatchId);
-		await match.openTab("action");
-		await match.undoLastReport();
-		await expect(match.score([0, 0])).toBeVisible();
-		await match.reportResult({ mapsToReport: 2, winner: 2 });
-		await match.backToBracket();
-		await expect(
-			brackets.participantInRound(DE_LOSERS_ROUND_ID, teams[0].id),
-		).toBeVisible();
+		await test.step("N-ZAP undoes the last map and the other team takes the set instead", async () => {
+			await impersonate(page, NZAP_TEST_ID);
+			await brackets.goto(tournament.id);
+			const match = await brackets.openMatch(nzapsMatchId);
+			await match.openTab("action");
+			await match.undoLastReport();
+			await expect(match.score([0, 0])).toBeVisible();
+			await match.reportResult({ mapsToReport: 2, winner: 2 });
+			await match.backToBracket();
+			await expect(
+				brackets.participantInRound(DE_LOSERS_ROUND_ID, teams[0].id),
+			).toBeVisible();
+		});
 	});
 
 	test("losers bracket team winning grand finals forces a bracket reset", async ({
 		page,
 		factories,
 	}) => {
-		test.slow();
-
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			startTimes: startedTournamentTimes(),
 			bracketProgression: DOUBLE_ELIMINATION,
 		});
 		await createTeams(factories, tournament.id, teamSeeds(4));
-		const [wbSemiOne, wbSemiTwo, wbFinal, lbSemi, lbFinal, grandFinals, reset] =
-			await factories.TournamentFactory.startBracket(tournament.id);
+		const matches = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
+		const [grandFinals, reset] = matches.slice(-2);
+		// winners semifinals, then the winners final and losers semifinal, then the losers final: the
+		// winners bracket team faces the team it beat in the winners final
+		for (let pass = 0; pass < 3; pass++) {
+			await factories.TournamentFactory.playMatches(tournament.id);
+		}
 
 		await impersonate(page);
 
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
 
-		// every match up to grand finals is swept by whichever team is on the alpha
-		// side, leaving the winners bracket team facing the team it beat in the
-		// winners final
-		for (const { id } of [wbSemiOne, wbSemiTwo, wbFinal, lbSemi, lbFinal]) {
-			const match = await brackets.openMatch(id);
-			await match.openTab("action");
-			await match.reportResult({ mapsToReport: 2 });
-			await match.backToBracket();
-		}
-
 		// the losers bracket team (bravo side of grand finals) takes the first set,
 		// which is only enough to even out the sets lost
-		let match = await brackets.openMatch(grandFinals.id);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2, winner: 2 });
-		await match.backToBracket();
+		await brackets.reportMatch(grandFinals.id, { mapsToReport: 2, winner: 2 });
 
 		await expect(
 			brackets.roundHeader(TOURNAMENT.ROUND_NAMES.BRACKET_RESET),
 		).toBeVisible();
 		await isNotVisible(brackets.locators.finalizeTournamentButton);
 
-		match = await brackets.openMatch(reset.id);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2 });
-		await match.backToBracket();
+		await brackets.reportMatch(reset.id, { mapsToReport: 2 });
 
 		await expect(brackets.locators.finalizeTournamentButton).toBeVisible();
 	});
@@ -147,8 +132,6 @@ test.describe("Tournament bracket elimination", () => {
 		page,
 		factories,
 	}) => {
-		test.slow();
-
 		const badges = await factories.BadgeFactory.createMany(2);
 		const tournament = await factories.TournamentFactory.create({
 			name: "In The Zone 22",
@@ -162,17 +145,12 @@ test.describe("Tournament bracket elimination", () => {
 			{ members: [ADMIN_ID] },
 			{},
 		]);
+		await factories.TournamentFactory.playOut(tournament.id);
 
 		await impersonate(page);
 
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
-		await brackets.finalize();
-
-		const match = await brackets.openMatch(1);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2 });
-		await match.backToBracket();
 
 		const finalizeDialog = await brackets.openFinalizeTournamentDialog();
 		await finalizeDialog.selectBadgeReceiver(0, teams[0].id);
@@ -191,17 +169,15 @@ test.describe("Tournament bracket elimination", () => {
 		const notifications = new NotificationsPage(page);
 		await notifications.goto();
 
-		await expect(notifications.locators.items.first()).toContainText(
-			"New badge",
-		);
+		await expect(
+			notifications.locators.items.filter({ hasText: "New badge" }),
+		).toBeVisible();
 	});
 
-	test("locks/unlocks matches & sets match as casted", async ({
+	test("locks a match for a cast, shows it as casted and live once unlocked", async ({
 		page,
 		factories,
 	}) => {
-		test.slow();
-
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			startTimes: startedTournamentTimes(),
@@ -209,53 +185,50 @@ test.describe("Tournament bracket elimination", () => {
 			mapPoolMaps: TO_MAP_POOL,
 		});
 		await createTeams(factories, tournament.id, teamSeeds(4));
+		await factories.TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		const [wbSemiOne, wbSemiTwo, wbFinal] =
+			await factories.TournamentFactory.startBracket(tournament.id);
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			matchIds: [wbSemiOne.id],
+		});
 
 		await impersonate(page);
 
-		const admin = new TournamentAdminPage(page);
-		await admin.goto(tournament.id);
-
-		const stream = await admin.openStream();
-		// an empty array field already renders one placeholder input
-		await stream.fillAccount(0, "test");
-		await stream.save();
-
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
-		await brackets.finalize();
 
-		let match = await brackets.openMatch(1);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2 });
-		await match.backToBracket();
-
-		// match 3 is the winners' final the winner of match 1 waits in
-		match = await brackets.openMatch(3);
+		// the winners final, one of its teams still playing
+		let match = await brackets.openMatch(wbFinal.id);
 		await match.openTab("admin");
 		// picking a chip auto-submits the cast channel
-		await match.setCastedBy("test");
+		await match.setCastedBy(CAST_ACCOUNT);
 		await match.submitCastInfo();
-		await match.backToBracket();
 
-		match = await brackets.openMatch(2);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2 });
-		await match.backToBracket();
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			matchIds: [wbSemiTwo.id],
+		});
 
-		await expect(brackets.locators.castBadges.first()).toBeVisible();
-		match = await brackets.openMatch(3);
+		await brackets.goto(tournament.id);
+		await expect(brackets.locators.castBadges).toHaveCount(1);
+		await isNotVisible(brackets.locators.liveBadges);
+		match = await brackets.openMatch(wbFinal.id);
 		await match.openTab("admin");
 		// the toggle reading "Unlock" is what signals the locked state
 		await expect(match.locators.unlockButton).toBeVisible();
 		// a locked match still shows the pool & room pass so players can join
 		await expect(match.locators.poolLabel).toBeVisible();
 		await expect(match.locators.roomPass).toBeVisible();
+		await isNotVisible(match.locators.stageBanner);
 		await match.submitCastInfo();
 		await expect(match.locators.stageBanner).toBeVisible();
 
 		// the cast channel persists across unlock; the bracket badge flips from CAST to LIVE
 		await match.backToBracket();
-		await expect(brackets.locators.liveBadges.first()).toBeVisible();
+		await expect(brackets.locators.liveBadges).toHaveCount(1);
+		await isNotVisible(brackets.locators.castBadges);
 	});
 
 	test("resets bracket", async ({ page, factories }) => {
@@ -270,19 +243,27 @@ test.describe("Tournament bracket elimination", () => {
 			{ isCheckedIn: false },
 			...teamSeeds(15),
 		]);
+		await factories.TournamentFactory.startBracket(tournament.id);
+		const { matchId } = await factories.TournamentFactory.firstPlayableMatch(
+			tournament.id,
+		);
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			matchIds: [matchId],
+		});
 
 		await impersonate(page);
 
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
-		await brackets.finalize();
+		await expect
+			.poll(() => firstRoundSlots(brackets))
+			.toEqual({
+				slots: 16,
+				byes: 1,
+			});
+		await expect(brackets.matchScores(matchId)).toHaveText(["2", "0"]);
 
-		await isNotVisible(brackets.match(1));
-		const match = await brackets.openMatch(2);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2 });
-
-		const admin = await match.nav.openAdmin();
+		const admin = await brackets.nav.openAdmin();
 		await admin.resetBracket("Main bracket");
 
 		await admin.adminTab("Teams").click();
@@ -290,8 +271,16 @@ test.describe("Tournament bracket elimination", () => {
 
 		const bracketsAfterReset = await admin.nav.openBrackets();
 		await bracketsAfterReset.finalize();
-		// bye is gone
-		expect(await bracketsAfterReset.firstRoundTeamNames(16)).not.toContain("");
+		// the bye and the result reported are gone
+		await expect
+			.poll(() => firstRoundSlots(bracketsAfterReset))
+			.toEqual({
+				slots: 16,
+				byes: 0,
+			});
+		await expect(
+			bracketsAfterReset.matchScores(await bracketsAfterReset.firstMatchId()),
+		).toHaveText(["0", "0"]);
 	});
 
 	test("dropping team out ends ongoing match early and auto-forfeits losers bracket match", async ({
@@ -310,15 +299,12 @@ test.describe("Tournament bracket elimination", () => {
 		const ongoingMatchId = matches[0].id;
 		const adjacentMatchId = matches[1].id;
 		const losersMatchId = matches[3].id;
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			matchIds: [ongoingMatchId],
+			mapCount: 1,
+		});
 
 		await impersonate(page);
-
-		const brackets = new TournamentBracketsPage(page);
-		await brackets.goto(tournament.id);
-		let match = await brackets.openMatch(ongoingMatchId);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 1, winner: 1, setEnds: false });
-		await match.backToBracket();
 
 		// the fourth team is the bravo side of the ongoing match
 		const admin = new TournamentAdminPage(page);
@@ -326,18 +312,27 @@ test.describe("Tournament bracket elimination", () => {
 		await admin.dropOutTeam(3);
 
 		// dropping out ended the ongoing match early
+		const match = new TournamentMatchPage(page);
 		await match.goto({ tournamentId: tournament.id, matchId: ongoingMatchId });
 		await expect(match.locators.finalBanner).toBeVisible();
-		await match.backToBracket();
 
 		// completing the adjacent match sends its loser to the losers bracket
-		match = await brackets.openMatch(adjacentMatchId);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2 });
-		await match.backToBracket();
+		await factories.TournamentFactory.playMatches(tournament.id, {
+			matchIds: [adjacentMatchId],
+		});
 
 		// the losers match, now holding the dropped team, ended early as well
-		match = await brackets.openMatch(losersMatchId);
+		await match.goto({ tournamentId: tournament.id, matchId: losersMatchId });
 		await expect(match.locators.finalBanner).toBeVisible();
 	});
 });
+
+/** How many team slots the first round has and how many of its matches are byes. */
+async function firstRoundSlots(brackets: TournamentBracketsPage) {
+	const names = await brackets.firstRoundTeamNames();
+
+	return {
+		slots: names.length,
+		byes: names.filter((name) => name === "").length / 2,
+	};
+}

@@ -25,9 +25,11 @@ const config: PlaywrightTestConfig = {
 	},
 	fullyParallel: true,
 	forbidOnly: !!process.env.CI,
-	retries: 0,
+	// CI reruns a failed test once to tell a flaky test from a broken one; a flaky one still fails the run
+	retries: process.env.CI ? 1 : 0,
+	failOnFlakyTests: !!process.env.CI,
 	workers: WORKER_COUNT,
-	reporter: "list",
+	reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
 	globalSetup: "./e2e/global-setup.ts",
 	globalTeardown: "./e2e/global-teardown.ts",
 	use: {

@@ -30,7 +30,7 @@ function Score({
 
 	return (
 		<div className="stack horizontal sm font-semi-bold">
-			<div>
+			<div data-testid="match-score">
 				{score.alpha}-{score.bravo}
 			</div>
 			<div

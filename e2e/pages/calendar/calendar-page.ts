@@ -5,10 +5,17 @@ import {
 } from "~/features/calendar/calendar-urls";
 import type { DayMonthYear } from "~/utils/schema";
 import {
+	expect,
 	expectIsHydrated,
 	navigate,
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
+import { LanMapPage } from "./lan-map-page";
+
+const EVENT_TYPE_SWITCH_LABELS = {
+	isSendou: "Only events hosted on sendou.ink",
+	isRanked: "Only ranked events",
+};
 
 /** `/calendar` */
 export class CalendarPage {
@@ -28,6 +35,7 @@ export class CalendarPage {
 				"save-filters-as-default-button",
 			),
 			navigateButtons: page.getByTestId("calendar-navigate-button"),
+			lanMapButton: page.getByTestId("lan-map-button"),
 		};
 	}
 
@@ -53,35 +61,19 @@ export class CalendarPage {
 		await expectIsHydrated(this.page);
 	}
 
-	/** Toggles one of the switches inside the "Event type" filter pill's popover. */
-	async toggleEventTypeFilter(name: "isSendou" | "isRanked") {
-		await this.page.keyboard.press("Escape");
-		await this.openEventTypeFilter();
-		await this.page
-			.getByText(
-				name === "isSendou"
-					? "Only events hosted on sendou.ink"
-					: "Only ranked events",
-			)
-			.click();
+	/** Adds the "Event type" filter pill, shown only while its filters differ from the defaults, with one of its switches turned on. */
+	async addEventTypeFilter(name: keyof typeof EVENT_TYPE_SWITCH_LABELS) {
+		await this.locators.addFilterButton.click();
+		await this.page.getByTestId("menu-item-event-type-filter").click();
+		// the switch shows what the URL says, so it only turns once the page has navigated: the pill tells when
+		await this.page.getByText(EVENT_TYPE_SWITCH_LABELS[name]).click();
+		await expect(this.locators.eventTypeFilterPill).toBeVisible();
 		await this.page.keyboard.press("Escape");
 	}
 
 	/** Resets the "Event type" filter pill's filters, hiding the pill. */
 	async removeEventTypeFilter() {
-		await this.page.keyboard.press("Escape");
 		await this.page.getByTestId("event-type-filter-remove").click();
-	}
-
-	/** The pill is only rendered while its filters differ from the defaults. */
-	private async openEventTypeFilter() {
-		if (await this.locators.eventTypeFilterPill.isVisible()) {
-			await this.locators.eventTypeFilterPill.click();
-			return;
-		}
-
-		await this.locators.addFilterButton.click();
-		await this.page.getByTestId("menu-item-event-type-filter").click();
 	}
 
 	/** Persists the current filters as the user's default. */
@@ -103,11 +95,22 @@ export class CalendarPage {
 		return { status: response.status(), body: await response.text() };
 	}
 
+	/** Shows the week before the one shown. */
 	async navigatePrevious() {
 		await this.locators.navigateButtons.first().click();
 	}
 
+	/** Shows the week after the one shown. */
 	async navigateNext() {
 		await this.locators.navigateButtons.nth(1).click();
+	}
+
+	/** Follows the link to the map of upcoming LANs. */
+	async openLanMap() {
+		const lanMap = new LanMapPage(this.page);
+		await lanMap.stubMapStyle();
+		await this.locators.lanMapButton.click();
+
+		return lanMap;
 	}
 }

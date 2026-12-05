@@ -1,4 +1,4 @@
-import { addHours, sub } from "date-fns";
+import { sub } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { ASSOCIATION } from "~/features/associations/associations-constants";
@@ -12,6 +12,7 @@ import {
 	navigate,
 	test,
 } from "./helpers/playwright";
+import { inHours } from "./helpers/sidebar";
 import { AssociationsPage } from "./pages/associations/associations-page";
 import { NewAssociationPage } from "./pages/associations/new-association-page";
 import { AnythingAdder } from "./pages/layout/anything-adder";
@@ -64,6 +65,9 @@ test.describe("Associations", () => {
 
 			const associations = new AssociationsPage(page);
 			await associations.goto();
+			await expect(associations.locators.associationHeadings).toHaveCount(
+				ASSOCIATION.MAX_COUNT_REGULAR_USER,
+			);
 			await isNotVisible(associations.heading(ASSOCIATION_NAME));
 		});
 	});
@@ -103,7 +107,8 @@ test.describe("Associations", () => {
 			await test.step("N-ZAP leaves the association", async () => {
 				await associations.leave();
 
-				await isNotVisible(associations.heading(ASSOCIATION_NAME));
+				await expect(associations.locators.title).toBeVisible();
+				await isNotVisible(associations.locators.associationHeadings);
 			});
 		});
 
@@ -114,7 +119,7 @@ test.describe("Associations", () => {
 			await factories.AssociationFactory.create({ userId: ADMIN_ID });
 			const associations = new AssociationsPage(page);
 
-			const oldInviteCode =
+			const inviteCodes =
 				await test.step("Sendou resets the invite link after it was shared", async () => {
 					await impersonate(page, ADMIN_ID);
 					await associations.goto();
@@ -126,14 +131,24 @@ test.describe("Associations", () => {
 						.poll(() => associations.copyInviteCode())
 						.not.toBe(inviteCode);
 
-					return inviteCode;
+					return {
+						old: inviteCode,
+						current: await associations.copyInviteCode(),
+					};
 				});
 
 			await test.step("N-ZAP opening the old link isn't offered to join", async () => {
 				await impersonate(page, NZAP_TEST_ID);
-				await associations.openInviteLink(oldInviteCode);
+				await associations.openInviteLink(inviteCodes.old);
 
+				await expect(associations.locators.title).toBeVisible();
 				await isNotVisible(associations.locators.joinButton);
+			});
+
+			await test.step("N-ZAP is offered to join with the new link", async () => {
+				await associations.openInviteLink(inviteCodes.current);
+
+				await expect(associations.locators.joinButton).toBeVisible();
 			});
 		});
 	});
@@ -157,6 +172,7 @@ test.describe("Associations", () => {
 				await impersonate(page, NZAP_TEST_ID);
 				await associations.goto();
 
+				await expect(associations.adminLine("Sendou")).toBeVisible();
 				await isNotVisible(associations.locators.inviteLinkInputs);
 			});
 
@@ -185,9 +201,11 @@ test.describe("Associations", () => {
 			await impersonate(page, ADMIN_ID);
 			const associations = new AssociationsPage(page);
 			await associations.goto();
+			await expect(associations.member("N-ZAP")).toBeVisible();
 			await associations.removeMember("N-ZAP");
 
-			await isNotVisible(associations.removeMemberButton("N-ZAP"));
+			await isNotVisible(associations.member("N-ZAP"));
+			await expect(associations.member("Sendou")).toBeVisible();
 		});
 
 		test("a starred member can remove unstarred members only", async ({
@@ -233,7 +251,14 @@ test.describe("Associations", () => {
 			const associations = new AssociationsPage(page);
 			await associations.goto();
 
+			await expect(associations.adminLine("Sendou")).toBeVisible();
+			await expect(associations.locators.deleteButtons).toHaveCount(1);
 			await isNotVisible(associations.locators.leaveButton);
+
+			// the button is there for a member who has no one to hand the association to
+			await impersonate(page, NZAP_TEST_ID);
+			await associations.goto();
+			await expect(associations.locators.leaveButton).toBeVisible();
 		});
 
 		test("a starred member takes over when the admin leaves", async ({
@@ -295,7 +320,7 @@ test.describe("Associations", () => {
 			);
 			await factories.ScrimPostFactory.create({
 				users: [{ userId: NZAP_TEST_ID, isOwner: 1 }],
-				startsAt: dateToDatabaseTimestamp(addHours(new Date(), 2)),
+				startsAt: inHours(2),
 				visibility: { forAssociation: association.id },
 			});
 
@@ -329,6 +354,10 @@ test.describe("Associations", () => {
 				text: LIMITED_POST_TEXT,
 				visibility: { forAssociation: association.id },
 			});
+			await factories.ScrimPostFactory.create({
+				users: await createScrimGroup(factories),
+				text: PUBLIC_POST_TEXT,
+			});
 			const scrims = new ScrimsPage(page);
 
 			await test.step("N-ZAP, a member, sees the post", async () => {
@@ -344,6 +373,7 @@ test.describe("Associations", () => {
 				await scrims.goto();
 				await scrims.openTab("available");
 
+				await expect(scrims.post(PUBLIC_POST_TEXT)).toBeVisible();
 				await isNotVisible(scrims.post(LIMITED_POST_TEXT));
 			});
 		});

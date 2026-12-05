@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { ApiTokenType } from "~/features/api/api-types";
 import { API_PAGE } from "~/utils/urls";
-import { navigate } from "../../helpers/playwright";
+import { navigate, waitForPOSTResponse } from "../../helpers/playwright";
 
 const HEADINGS: Record<ApiTokenType, string> = {
 	read: "Read Token",
@@ -30,10 +30,11 @@ export class ApiPage {
 	}
 
 	async generateToken(type: ApiTokenType) {
-		await this.section(type)
-			.getByRole("button", { name: "Generate Token" })
-			.click();
-		await this.page.waitForURL(API_PAGE);
+		await waitForPOSTResponse(this.page, () =>
+			this.section(type)
+				.getByRole("button", { name: "Generate Token" })
+				.click(),
+		);
 
 		return this.revealToken(type);
 	}

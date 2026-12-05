@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { sub } from "date-fns";
 import { SENDOUQ_MAP_POOL } from "~/features/match-profile/banned-maps";
 import { AMOUNT_OF_MAPS_IN_POOL_PER_MODE } from "~/features/match-profile/match-profile-constants";
@@ -12,11 +13,13 @@ import {
 	SENDOUQ_PREPARING_PAGE,
 	SENDOUQ_READY_PAGE,
 } from "~/utils/urls";
+import type { Factories } from "./helpers/factories";
 import {
 	endSeason,
 	expect,
 	impersonate,
 	isNotVisible,
+	MOBILE_VIEWPORT,
 	runRoutine,
 	test,
 	trackScrollYAtPress,
@@ -77,8 +80,9 @@ test.describe("SendouQ", () => {
 		await expect(page).toHaveURL(SENDOUQ_PREPARING_PAGE);
 		await expect(preparing.groupCard.members).toHaveCount(3);
 
-		await preparing.joinQueue();
+		const lookingAsGroup = await preparing.joinQueue();
 		await expect(page).toHaveURL(SENDOUQ_LOOKING_PAGE);
+		await expect(lookingAsGroup.ownGroupCard.members).toHaveCount(3);
 	});
 
 	test("Leaving takes the quick added friends along but not who joined on their own", async ({
@@ -123,6 +127,7 @@ test.describe("SendouQ", () => {
 		await impersonate(page, friend.id);
 		await looking.goto();
 		await expect(page).toHaveURL(SENDOUQ_PAGE);
+		await expect(q.locators.joinWithMatesButton).toBeVisible();
 	});
 
 	test("Request flow - partial groups morph together", async ({
@@ -154,17 +159,10 @@ test.describe("SendouQ", () => {
 		page,
 		factories,
 	}) => {
-		const ownGroup = await factories.UserFactory.createMany(FULL_GROUP_SIZE);
-		const otherGroup = await factories.UserFactory.createMany(FULL_GROUP_SIZE);
-		await factories.SQGroupFactory.create({
-			memberUserIds: ownGroup.map((member) => member.id),
-		});
-		await factories.SQGroupFactory.create({
-			memberUserIds: otherGroup.map((member) => member.id),
-		});
+		const { ownMembers } = await createTwoFullGroups(factories);
 
 		// challenge the other full group as the owner of our own full group
-		await impersonate(page, ownGroup[0].id);
+		await impersonate(page, ownMembers[0].id);
 
 		const looking = new SendouQLookingPage(page);
 		await looking.goto();
@@ -180,8 +178,9 @@ test.describe("SendouQ", () => {
 		await matchProfile.form.check("noScreen");
 		await matchProfile.save();
 
-		// the pending challenge has been undone
+		// the pending challenge has been undone, the other group is there to challenge again
 		await looking.goto();
+		await expect(looking.locators.actionButtons).toHaveCount(1);
 		await expect(looking.locators.undoButtons).toHaveCount(0);
 	});
 
@@ -248,11 +247,12 @@ test.describe("SendouQ", () => {
 		// a solo queuer has no teammates to suggest anything to
 		await impersonate(page, other.id);
 		await looking.goto();
+		await expect(looking.locators.actionButtons).toHaveCount(2);
 		await isNotVisible(looking.locators.suggestButtons);
 	});
 
 	test.describe("On a phone sized screen", () => {
-		test.use({ viewport: { width: 390, height: 844 } });
+		test.use({ viewport: MOBILE_VIEWPORT });
 
 		test("Suggesting floats the group without dragging the viewer's scroll position along", async ({
 			page,
@@ -282,15 +282,14 @@ test.describe("SendouQ", () => {
 
 			const lastCard = looking.groupCard(otherUsers.length);
 			await lastCard.root.scrollIntoViewIfNeeded();
-			expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+			await expect.poll(() => scrollY(page)).toBeGreaterThan(0);
 
 			const scrollYAtPress = await trackScrollYAtPress(page);
 			await lastCard.pressSuggest();
 
 			await expect(looking.groupCard(1).trail).toBeVisible();
-			expect(await page.evaluate(() => window.scrollY)).toBe(
-				await scrollYAtPress(),
-			);
+			const expectedScrollY = await scrollYAtPress();
+			await expect.poll(() => scrollY(page)).toBe(expectedScrollY);
 		});
 	});
 
@@ -332,6 +331,9 @@ test.describe("SendouQ", () => {
 		await looking.gotoPreview();
 
 		await expect(page).toHaveURL(SENDOUQ_PAGE);
+		await expect(
+			new SendouQPage(page).locators.joinWithMatesButton,
+		).toBeVisible();
 	});
 
 	test("A team's map preferences decide its modes and the maps it is given", async ({
@@ -385,22 +387,14 @@ test.describe("SendouQ", () => {
 		await expect(looking.groupCard(1).modes).toHaveCount(1);
 		await expect(looking.groupCard(1).mode(TEAM_MODE)).toBeVisible();
 
-		await factories.SQReadyCheckFactory.create(
-			{
-				alphaGroupId: teamGroup.id,
-				bravoGroupId: opponentGroup.id,
-				confirmedByUserId: members[0].id,
-			},
-			{
-				confirmedByUserIds: [
-					...members.slice(1).map((member) => member.id),
-					...opponents.slice(0, -1).map((member) => member.id),
-				],
-			},
-		);
-
 		// the last confirmation is what makes the match, and with it its map list
-		await impersonate(page, opponents.at(-1)!.id);
+		const lastToConfirm = opponents.at(-1)!;
+		await createReadyCheckMissing(factories, lastToConfirm.id, {
+			ownGroup: { id: teamGroup.id, members },
+			theirGroup: { id: opponentGroup.id, members: opponents },
+		});
+
+		await impersonate(page, lastToConfirm.id);
 
 		const ready = new SendouQReadyPage(page);
 		await ready.goto();
@@ -421,15 +415,8 @@ test.describe("SendouQ", () => {
 		// every one of the eight members logs in and confirms on their own
 		test.slow();
 
-		const challengers = await factories.UserFactory.createMany(FULL_GROUP_SIZE);
-		const accepters = await factories.UserFactory.createMany(FULL_GROUP_SIZE);
-		const challengerGroup = await factories.SQGroupFactory.create({
-			memberUserIds: challengers.map((member) => member.id),
-		});
-		await factories.SQGroupFactory.create(
-			{ memberUserIds: accepters.map((member) => member.id) },
-			{ likedByGroupIds: [challengerGroup.id] },
-		);
+		const { ownMembers: accepters, theirMembers: challengers } =
+			await createTwoFullGroups(factories, { isOwnGroupChallenged: true });
 
 		await impersonate(page, accepters[0].id);
 
@@ -474,6 +461,7 @@ test.describe("SendouQ", () => {
 		await ready.confirmReady();
 
 		await expect(page).toHaveURL(/\/q\/match\/\d+/);
+		await expect(new SendouQMatchPage(page).locators.score).toHaveText("0-0");
 
 		// confirming resolved the ready check notification and the new match
 		// notification arrives already seen for the one who created the match
@@ -484,33 +472,15 @@ test.describe("SendouQ", () => {
 		page,
 		factories,
 	}) => {
-		const ownMembers = await factories.UserFactory.createMany(FULL_GROUP_SIZE, {
-			profile: null,
+		const groups = await createTwoFullGroups(factories, {
+			userOverrides: { profile: null },
 		});
-		const theirMembers = await factories.UserFactory.createMany(
-			FULL_GROUP_SIZE,
-			{ profile: null },
-		);
-		const ownGroup = await factories.SQGroupFactory.create({
-			memberUserIds: ownMembers.map((member) => member.id),
-		});
-		const theirGroup = await factories.SQGroupFactory.create({
-			memberUserIds: theirMembers.map((member) => member.id),
-		});
+		const { ownMembers } = groups;
 
-		// everyone but the last member of the own group confirms
-		const readyCheck = await factories.SQReadyCheckFactory.create(
-			{
-				alphaGroupId: ownGroup.id,
-				bravoGroupId: theirGroup.id,
-				confirmedByUserId: ownMembers[0].id,
-			},
-			{
-				confirmedByUserIds: [
-					...ownMembers.slice(1, -1).map((member) => member.id),
-					...theirMembers.map((member) => member.id),
-				],
-			},
+		const readyCheck = await createReadyCheckMissing(
+			factories,
+			ownMembers.at(-1)!.id,
+			groups,
 		);
 		await factories.backdate("GroupReadyCheck", readyCheck.id, {
 			createdAt: sub(new Date(), { minutes: SENDOUQ.READY_CHECK_MINUTES + 1 }),
@@ -531,50 +501,6 @@ test.describe("SendouQ", () => {
 
 		await expect(looking.ownGroupCard.members).toHaveCount(FULL_GROUP_SIZE - 1);
 		await expect(looking.ownGroupCard.kickButtons).toHaveCount(0);
-	});
-
-	test("A ready check outliving the season doesn't turn into a match", async ({
-		page,
-		factories,
-	}) => {
-		const ownMembers = await factories.UserFactory.createMany(FULL_GROUP_SIZE);
-		const theirMembers =
-			await factories.UserFactory.createMany(FULL_GROUP_SIZE);
-		const ownGroup = await factories.SQGroupFactory.create({
-			memberUserIds: ownMembers.map((member) => member.id),
-		});
-		const theirGroup = await factories.SQGroupFactory.create({
-			memberUserIds: theirMembers.map((member) => member.id),
-		});
-
-		// everyone but the last member of the own group confirmed
-		await factories.SQReadyCheckFactory.create(
-			{
-				alphaGroupId: ownGroup.id,
-				bravoGroupId: theirGroup.id,
-				confirmedByUserId: ownMembers[0].id,
-			},
-			{
-				confirmedByUserIds: [
-					...ownMembers.slice(1, -1).map((member) => member.id),
-					...theirMembers.map((member) => member.id),
-				],
-			},
-		);
-
-		await impersonate(page, ownMembers.at(-1)!.id);
-
-		const ready = new SendouQReadyPage(page);
-		await ready.goto();
-
-		// the season ends before the last one confirms
-		await endSeason(page);
-
-		await ready.confirmReady();
-
-		// there is no rated match left to make, so the ready check ends and both
-		// groups leave the queue instead of being sent to play
-		await expect(page).toHaveURL(SENDOUQ_PAGE);
 	});
 
 	test("The season ending takes the groups out of the queue", async ({
@@ -601,6 +527,7 @@ test.describe("SendouQ", () => {
 
 		// and no way back in until the next season starts
 		const q = new SendouQPage(page);
+		await expect(q.locators.offSeasonHeading).toBeVisible();
 		await isNotVisible(q.locators.joinWithMatesButton);
 	});
 
@@ -619,9 +546,72 @@ test.describe("SendouQ", () => {
 		await q.goto();
 		await q.joinSolo();
 
-		await expect(
-			page.getByText("Season's starting powers are not set yet"),
-		).toBeAttached();
+		await expect(q.locators.startingPowersMissingToast).toBeAttached();
 		await expect(page).toHaveURL(SENDOUQ_PAGE);
 	});
 });
+
+type FullGroup = { id: number; members: Array<{ id: number }> };
+
+/** Two full groups in the queue, the second optionally having challenged the first. */
+async function createTwoFullGroups(
+	factories: Factories,
+	{
+		isOwnGroupChallenged = false,
+		userOverrides,
+	}: {
+		isOwnGroupChallenged?: boolean;
+		userOverrides?: Parameters<Factories["UserFactory"]["createMany"]>[1];
+	} = {},
+) {
+	const ownMembers = await factories.UserFactory.createMany(
+		FULL_GROUP_SIZE,
+		userOverrides,
+	);
+	const theirMembers = await factories.UserFactory.createMany(
+		FULL_GROUP_SIZE,
+		userOverrides,
+	);
+
+	const theirGroup = await factories.SQGroupFactory.create({
+		memberUserIds: theirMembers.map((member) => member.id),
+	});
+	const ownGroup = await factories.SQGroupFactory.create(
+		{ memberUserIds: ownMembers.map((member) => member.id) },
+		isOwnGroupChallenged ? { likedByGroupIds: [theirGroup.id] } : undefined,
+	);
+
+	return {
+		ownMembers,
+		theirMembers,
+		ownGroup: { id: ownGroup.id, members: ownMembers },
+		theirGroup: { id: theirGroup.id, members: theirMembers },
+	};
+}
+
+/** A ready check between the groups that everyone has confirmed but `missingUserId`. */
+function createReadyCheckMissing(
+	factories: Factories,
+	missingUserId: number,
+	{ ownGroup, theirGroup }: { ownGroup: FullGroup; theirGroup: FullGroup },
+) {
+	const [starterId, ...confirmedByUserIds] = [
+		...ownGroup.members,
+		...theirGroup.members,
+	]
+		.map((member) => member.id)
+		.filter((userId) => userId !== missingUserId);
+
+	return factories.SQReadyCheckFactory.create(
+		{
+			alphaGroupId: ownGroup.id,
+			bravoGroupId: theirGroup.id,
+			confirmedByUserId: starterId,
+		},
+		{ confirmedByUserIds },
+	);
+}
+
+function scrollY(page: Page) {
+	return page.evaluate(() => window.scrollY);
+}

@@ -166,6 +166,7 @@ function WeaponInput({
 						if (selectedWeapon === null) return;
 						onSubmit(selectedWeapon);
 					}}
+					testId="submit-weapon-button"
 				>
 					{t("common:actions.submit")}
 				</SendouButton>

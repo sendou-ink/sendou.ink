@@ -1,12 +1,6 @@
 import type { Page } from "@playwright/test";
 import { tournamentAdminPage } from "~/utils/urls";
-import {
-	navigate,
-	submit,
-	waitForDropToSettle,
-} from "../../helpers/playwright";
-
-const DRAG_TARGET_Y = 500;
+import { dragAndDrop, navigate, submit } from "../../helpers/playwright";
 
 export class TournamentSeedsPage {
 	private readonly page: Page;
@@ -31,14 +25,12 @@ export class TournamentSeedsPage {
 		return this.page.getByTestId(`seed-team-${tournamentTeamId}-handle`);
 	}
 
-	/** Drags a team down the seeding list, past the teams seeded below it. */
-	async dragTeamDown(tournamentTeamId: number) {
-		await this.teamHandle(tournamentTeamId).hover();
-		await this.page.mouse.down();
-		// the drag & drop library only registers the drop when moved in steps
-		await this.page.mouse.move(0, DRAG_TARGET_Y, { steps: 10 });
-		await this.page.mouse.up();
-		await waitForDropToSettle(this.page);
+	/** Drags a team to the spot of another team in the seeding list. */
+	dragTeamTo(tournamentTeamId: number, targetTournamentTeamId: number) {
+		return dragAndDrop(this.page, {
+			from: this.teamHandle(tournamentTeamId),
+			to: this.teamHandle(targetTournamentTeamId),
+		});
 	}
 
 	save() {

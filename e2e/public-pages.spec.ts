@@ -1,5 +1,5 @@
 import { ADMIN_ID } from "~/features/admin/admin-constants";
-import { databaseTimestampNow } from "~/utils/dates";
+import { calendarSlot } from "./helpers/calendar-slot";
 import { expect, expectNoErrorPage, test } from "./helpers/playwright";
 import { BuildsPage } from "./pages/builds/builds-page";
 import { WeaponBuildsPage } from "./pages/builds/weapon-builds-page";
@@ -39,7 +39,8 @@ test.describe("Public pages", () => {
 			ownerId: user.id,
 			weaponSplIds: [BUILD_WEAPON_ID],
 		});
-		const startTimes = [databaseTimestampNow()];
+		const eventSlot = calendarSlot();
+		const startTimes = [eventSlot.startTime];
 		await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
 			name: EVENT_NAME,
@@ -56,6 +57,9 @@ test.describe("Public pages", () => {
 		await expectNoErrorPage(page);
 		await expect(front.locators.welcomeBanner).toBeVisible();
 
+		const welcome = await front.openWelcomeBanner();
+		await expect(welcome.locators.heading).toBeVisible();
+
 		const userPage = new UserPage(page);
 		await userPage.goto(user.id);
 		await expectNoErrorPage(page);
@@ -71,7 +75,7 @@ test.describe("Public pages", () => {
 		await expect(weaponBuilds.locators.buildCards).toHaveCount(1);
 
 		const calendar = new CalendarPage(page);
-		await calendar.goto();
+		await calendar.goto(eventSlot.day);
 		await expectNoErrorPage(page);
 		await expect(calendar.tournamentCard(EVENT_NAME)).toBeVisible();
 		await expect(calendar.tournamentCard(TOURNAMENT_NAME)).toBeVisible();
@@ -126,15 +130,17 @@ test.describe("Public pages", () => {
 		page,
 		factories,
 	}) => {
+		// the feed answers 204 with nothing to list
 		await factories.CalendarEventFactory.create({
 			authorId: ADMIN_ID,
 			name: ICS_EVENT_NAME,
-			startTimes: [databaseTimestampNow()],
+			startTimes: [calendarSlot(1).startTime],
 		});
 
 		const errorPage = new ErrorPage(page);
 		await errorPage.goto("/u");
 		await expect(page).toHaveURL("/?search=open&type=users");
+		await expect(new FrontPage(page).locators.welcomeBanner).toBeVisible();
 		await expect(errorPage.locators.root).toHaveCount(0);
 
 		await errorPage.goto("/this-page-does-not-exist");
@@ -147,6 +153,7 @@ test.describe("Public pages", () => {
 		const calendar = new CalendarPage(page);
 		const feed = await calendar.fetchICalFeed();
 		expect(feed.status).toBe(200);
+		// which events the feed lists is covered by the loader's unit test
 		expect(feed.body).toContain("BEGIN:VCALENDAR");
 		expect(feed.body).toContain(ICS_EVENT_NAME);
 	});

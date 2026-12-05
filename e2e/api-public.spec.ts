@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import { addHours, getISOWeek, getISOWeekYear, subHours } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
@@ -8,12 +10,23 @@ import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, test } from "./helpers/playwright";
+import { createRosters } from "./helpers/rosters";
+import { ROSTER_SIZE, TWO_STARTING_BRACKETS } from "./helpers/tournament";
 import { ApiPage } from "./pages/api/api-page";
 import { TournamentTeamPage } from "./pages/tournament/tournament-team-page";
 
-const ROSTER_SIZE = 4;
 const TEAM_COUNT = 4;
 const TOKEN_LENGTH = 20;
+
+/** The read endpoints as the response types of the docs name them, e.g. `/api/tournament/{tournamentId}/teams`. */
+const DOCUMENTED_READ_ENDPOINTS = [
+	...fs
+		.readFileSync(
+			path.join(import.meta.dirname, "../app/features/api-public/schema.ts"),
+			"utf-8",
+		)
+		.matchAll(/^\/\*\* GET (\/api\/\S+) \*\/$/gm),
+].map(([, endpoint]) => endpoint);
 
 const authorized = (token: string) => ({
 	Authorization: `Bearer ${token}`,
@@ -36,9 +49,12 @@ test.describe("Public API", () => {
 		);
 	});
 
-	test("GET request includes CORS headers in response", async ({ page }) => {
+	test("a request refused for having no token still carries the CORS headers", async ({
+		page,
+	}) => {
 		const response = await page.request.fetch("/api/tournament/1");
 
+		expect(response.status()).toBe(401);
 		expect(response.headers()["access-control-allow-origin"]).toBe("*");
 	});
 
@@ -69,9 +85,7 @@ test.describe("Public API", () => {
 		// toasts render hidden in e2e runs
 		await expect(api.locators.readTokenGeneratedToast).toBeAttached();
 
-		const response = await page.request.fetch(`/api/user/${ADMIN_ID}`, {
-			headers: authorized(token),
-		});
+		const response = await getApi(page, token, `/api/user/${ADMIN_ID}`);
 
 		expect(response.status()).toBe(200);
 		const data = await response.json();
@@ -90,9 +104,10 @@ test.describe("Public API", () => {
 
 		await impersonate(page);
 
-		const response = await page.request.fetch(
+		const response = await getApi(
+			page,
+			token,
 			`/api/user/${alpha[0].id}/active-match`,
-			{ headers: authorized(token) },
 		);
 
 		expect(response.status()).toBe(200);
@@ -103,77 +118,21 @@ test.describe("Public API", () => {
 		expect(data.bracketIdx).toBeNull();
 	});
 
-	test("returns set wins, map wins and placement of tournament teams", async ({
-		page,
-		factories,
-	}) => {
-		const players = await factories.UserFactory.createMany(
-			TEAM_COUNT * ROSTER_SIZE,
-		);
-		const teamRosters = Array.from({ length: TEAM_COUNT }, (_, i) =>
-			players.slice(i * ROSTER_SIZE, (i + 1) * ROSTER_SIZE).map((p) => p.id),
-		);
-		const tournament = await factories.TournamentFactory.createPlayed(
-			{
-				authorId: ADMIN_ID,
-				startTimes: [dateToDatabaseTimestamp(subHours(new Date(), 2))],
-			},
-			{ teamRosters },
-		);
-		const token = await readToken(factories, ADMIN_ID);
-
-		await impersonate(page);
-
-		const response = await page.request.fetch(
-			`/api/tournament/${tournament.id}/teams`,
-			{ headers: authorized(token) },
-		);
-
-		expect(response.status()).toBe(200);
-		const teams = await response.json();
-		const winner = teams.find(
-			(team: { id: number }) => team.id === tournament.teams[0].id,
-		);
-		expect(winner.placement).toBe(1);
-		expect(winner.stats).toEqual({
-			setWins: 2,
-			setLosses: 0,
-			mapWins: 4,
-			mapLosses: 0,
-		});
-		const firstRoundLoser = teams.find(
-			(team: { id: number }) => team.id === tournament.teams[3].id,
-		);
-		expect(firstRoundLoser.placement).toBe(3);
-		expect(firstRoundLoser.stats).toEqual({
-			setWins: 0,
-			setLosses: 1,
-			mapWins: 0,
-			mapLosses: 2,
-		});
-	});
-
 	/** Its requests are where the docs' example response of each endpoint comes from. */
 	test("every read endpoint responds to a read token", async ({
 		page,
 		factories,
 	}) => {
-		const players = await factories.UserFactory.createMany(
-			TEAM_COUNT * ROSTER_SIZE,
-		);
+		const teamRosters = await createRosters(factories, {
+			teamCount: TEAM_COUNT,
+		});
 		const startedAt = subHours(new Date(), 2);
 		const tournament = await factories.TournamentFactory.createPlayed(
 			{
 				authorId: ADMIN_ID,
 				startTimes: [dateToDatabaseTimestamp(startedAt)],
 			},
-			{
-				teamRosters: Array.from({ length: TEAM_COUNT }, (_, i) =>
-					players
-						.slice(i * ROSTER_SIZE, (i + 1) * ROSTER_SIZE)
-						.map((p) => p.id),
-				),
-			},
+			{ teamRosters },
 		);
 		const tournamentMatchId = tournament.matches[0].id;
 		await factories.TournamentFactory.castMatch({
@@ -182,7 +141,7 @@ test.describe("Public API", () => {
 			twitchAccount: "sendouq",
 		});
 		const team = await factories.TeamFactory.create({
-			memberUserIds: players.slice(0, ROSTER_SIZE).map((p) => p.id),
+			memberUserIds: teamRosters[0],
 		});
 		const organization = await factories.TournamentOrganizationFactory.create({
 			ownerId: ADMIN_ID,
@@ -198,10 +157,15 @@ test.describe("Public API", () => {
 		await impersonate(page);
 
 		const paths = [
+			`/api/user/${ADMIN_ID}`,
+			`/api/user/${ADMIN_ID}/ids`,
+			`/api/user/${alpha[0].id}/active-match`,
 			`/api/tournament/${tournament.id}`,
+			`/api/tournament/${tournament.id}/teams`,
 			`/api/tournament/${tournament.id}/players`,
 			`/api/tournament/${tournament.id}/casted`,
 			`/api/tournament/${tournament.id}/streams`,
+			`/api/tournament/${tournament.id}/matches`,
 			`/api/tournament/${tournament.id}/brackets/0`,
 			`/api/tournament/${tournament.id}/brackets/0/standings`,
 			`/api/tournament-match/${tournamentMatchId}`,
@@ -211,12 +175,22 @@ test.describe("Public API", () => {
 			`/api/sendouq/active-match/${alpha[0].id}`,
 			`/api/sendouq/match/${sqMatch.id}`,
 		];
-		for (const path of paths) {
-			const response = await page.request.fetch(path, {
-				headers: authorized(token),
-			});
+		for (const apiPath of paths) {
+			const response = await getApi(page, token, apiPath);
 
-			expect(response.status(), path).toBe(200);
+			expect(response.status(), apiPath).toBe(200);
+		}
+
+		expect(DOCUMENTED_READ_ENDPOINTS.length).toBeGreaterThan(0);
+		for (const endpoint of DOCUMENTED_READ_ENDPOINTS) {
+			const pattern = new RegExp(
+				`^${endpoint.replace(/\{[^}]+\}/g, "[^/]+")}$`,
+			);
+
+			expect(
+				paths.some((apiPath) => pattern.test(apiPath)),
+				`${endpoint} is documented but not requested here`,
+			).toBe(true);
 		}
 	});
 
@@ -247,113 +221,64 @@ test.describe("Public API", () => {
 });
 
 test.describe("Public API - Write endpoints", () => {
-	test("adds member to tournament team via API", async ({
+	test("adds a member to a tournament team and removes them again", async ({
 		page,
 		factories,
 	}) => {
 		const { tournamentId, teamId, token } =
 			await organizedTournament(factories);
 		const newMember = await factories.UserFactory.create();
+		const memberPath = (action: "add-member" | "remove-member") =>
+			`/api/tournament/${tournamentId}/teams/${teamId}/${action}`;
 
 		await impersonate(page, ADMIN_ID);
-
-		const response = await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams/${teamId}/add-member`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: { userId: newMember.id },
-			},
-		);
-
-		expect(response.status()).toBe(200);
-
 		const teamPage = new TournamentTeamPage(page);
-		await teamPage.goto(tournamentId, teamId);
 
-		await expect(teamPage.locators.memberNames).toHaveCount(ROSTER_SIZE + 1);
-	});
+		const addResponse = await postApi(page, token, memberPath("add-member"), {
+			userId: newMember.id,
+		});
+		expect(addResponse.status()).toBe(200);
 
-	test("removes member from tournament team via API", async ({
-		page,
-		factories,
-	}) => {
-		const { tournamentId, teamId, token } =
-			await organizedTournament(factories);
-		const newMember = await factories.UserFactory.create();
-
-		await impersonate(page, ADMIN_ID);
-
-		await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams/${teamId}/add-member`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: { userId: newMember.id },
-			},
-		);
-
-		const teamPage = new TournamentTeamPage(page);
 		await teamPage.goto(tournamentId, teamId);
 		await expect(teamPage.locators.memberNames).toHaveCount(ROSTER_SIZE + 1);
 
-		const response = await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams/${teamId}/remove-member`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: { userId: newMember.id },
-			},
+		const removeResponse = await postApi(
+			page,
+			token,
+			memberPath("remove-member"),
+			{ userId: newMember.id },
 		);
-
-		expect(response.status()).toBe(200);
+		expect(removeResponse.status()).toBe(200);
 
 		await teamPage.goto(tournamentId, teamId);
 		await expect(teamPage.locators.memberNames).toHaveCount(ROSTER_SIZE);
 	});
 
-	test("returns 401 for invalid token", async ({ page, factories }) => {
-		const { tournamentId, teamId } = await organizedTournament(factories);
-		const newMember = await factories.UserFactory.create();
-
-		await impersonate(page, ADMIN_ID);
-
-		const response = await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams/${teamId}/add-member`,
-			{
-				method: "POST",
-				headers: authorized("invalid-token-12345"),
-				data: { userId: newMember.id },
-			},
-		);
-
-		expect(response.status()).toBe(401);
-		const data = await response.json();
-		expect(data.error).toBe("Invalid token");
-	});
-
-	test("returns 403 when using read token for write endpoint", async ({
+	test("refuses an invalid token with 401 and a read token with 403", async ({
 		page,
 		factories,
 	}) => {
 		const { tournamentId, teamId } = await organizedTournament(factories);
 		const newMember = await factories.UserFactory.create();
-		const token = await readToken(factories, ADMIN_ID);
+		const readOnlyToken = await readToken(factories, ADMIN_ID);
+		const addMemberPath = `/api/tournament/${tournamentId}/teams/${teamId}/add-member`;
 
 		await impersonate(page, ADMIN_ID);
 
-		const response = await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams/${teamId}/add-member`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: { userId: newMember.id },
-			},
+		const withInvalidToken = await postApi(
+			page,
+			"invalid-token-12345",
+			addMemberPath,
+			{ userId: newMember.id },
 		);
+		expect(withInvalidToken.status()).toBe(401);
+		expect((await withInvalidToken.json()).error).toBe("Invalid token");
 
-		expect(response.status()).toBe(403);
-		const data = await response.json();
-		expect(data.error).toBe("Write token required");
+		const withReadToken = await postApi(page, readOnlyToken, addMemberPath, {
+			userId: newMember.id,
+		});
+		expect(withReadToken.status()).toBe(403);
+		expect((await withReadToken.json()).error).toBe("Write token required");
 	});
 
 	test("updates tournament seeds via API", async ({ page, factories }) => {
@@ -363,64 +288,62 @@ test.describe("Public API - Write endpoints", () => {
 
 		await impersonate(page, ADMIN_ID);
 
-		const teamsResponse = await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams`,
-			{ headers: authorized(token) },
-		);
-		expect(teamsResponse.status()).toBe(200);
-		const teams = await teamsResponse.json();
-		const reversedSeeds = teams
-			.map((team: { id: number }) => team.id)
-			.reverse();
+		const teams = await fetchTeams(page, token, tournamentId);
+		const reversedSeeds = teams.map((team) => team.id).reverse();
 
-		const response = await page.request.fetch(
+		const response = await postApi(
+			page,
+			token,
 			`/api/tournament/${tournamentId}/seeds`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: { tournamentTeamIds: reversedSeeds },
-			},
+			{ tournamentTeamIds: reversedSeeds },
 		);
-
 		expect(response.status()).toBe(200);
 
-		const updatedTeamsResponse = await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams`,
-			{ headers: authorized(token) },
-		);
-		const updatedTeams = await updatedTeamsResponse.json();
-
+		const updatedTeams = await fetchTeams(page, token, tournamentId);
 		for (const [index, tournamentTeamId] of reversedSeeds.entries()) {
 			const team = updatedTeams.find(
-				(candidate: { id: number }) => candidate.id === tournamentTeamId,
+				(candidate) => candidate.id === tournamentTeamId,
 			);
-			expect(team.seed).toBe(index + 1);
+			expect(team?.seed).toBe(index + 1);
 		}
 	});
 
-	test("updates tournament starting brackets via API", async ({
+	test("moves a team to another starting bracket via API", async ({
 		page,
 		factories,
 	}) => {
-		const { tournamentId, teamId, token } =
-			await organizedTournament(factories);
+		const {
+			tournamentId,
+			teamIds: [movedTeamId, stayingTeamId],
+			token,
+		} = await organizedTournament(factories, {
+			teamCount: 2,
+			bracketProgression: TWO_STARTING_BRACKETS,
+		});
 
 		await impersonate(page, ADMIN_ID);
 
-		const response = await page.request.fetch(
+		const teamsBefore = await fetchTeams(page, token, tournamentId);
+		expect(teamsBefore.map((team) => team.startingBracketIdx)).toEqual([0, 0]);
+
+		const response = await postApi(
+			page,
+			token,
 			`/api/tournament/${tournamentId}/starting-brackets`,
 			{
-				method: "POST",
-				headers: authorized(token),
-				data: {
-					startingBrackets: [
-						{ tournamentTeamId: teamId, startingBracketIdx: 0 },
-					],
-				},
+				startingBrackets: [
+					{ tournamentTeamId: movedTeamId, startingBracketIdx: 1 },
+				],
 			},
 		);
-
 		expect(response.status()).toBe(200);
+
+		const teamsAfter = await fetchTeams(page, token, tournamentId);
+		const startingBracketIdxOf = (tournamentTeamId: number) =>
+			teamsAfter.find((team) => team.id === tournamentTeamId)
+				?.startingBracketIdx;
+		expect(startingBracketIdxOf(movedTeamId)).toBe(1);
+		expect(startingBracketIdxOf(stayingTeamId)).toBe(0);
 	});
 
 	test("upserts tournament team registration via API", async ({
@@ -429,21 +352,15 @@ test.describe("Public API - Write endpoints", () => {
 	}) => {
 		const { tournamentId, token } = await organizedTournament(factories);
 		const roster = await factories.UserFactory.createMany(ROSTER_SIZE);
+		const upsertPath = `/api/tournament/${tournamentId}/teams/upsert`;
 
 		await impersonate(page, ADMIN_ID);
 
-		const createResponse = await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams/upsert`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: {
-					name: "Api Pickup",
-					ownerUserId: roster[0].id,
-					members: roster.map((user) => ({ userId: user.id })),
-				},
-			},
-		);
+		const createResponse = await postApi(page, token, upsertPath, {
+			name: "Api Pickup",
+			ownerUserId: roster[0].id,
+			members: roster.map((user) => ({ userId: user.id })),
+		});
 		expect(createResponse.status()).toBe(200);
 
 		const createdTeam = await teamByName(page, token, {
@@ -452,21 +369,14 @@ test.describe("Public API - Write endpoints", () => {
 		});
 		expect(createdTeam.members).toHaveLength(ROSTER_SIZE);
 
-		const editResponse = await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams/upsert`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: {
-					tournamentTeamId: createdTeam.id,
-					name: "Api Pickup Edited",
-					ownerUserId: roster[0].id,
-					members: roster
-						.slice(0, ROSTER_SIZE - 1)
-						.map((user) => ({ userId: user.id })),
-				},
-			},
-		);
+		const editResponse = await postApi(page, token, upsertPath, {
+			tournamentTeamId: createdTeam.id,
+			name: "Api Pickup Edited",
+			ownerUserId: roster[0].id,
+			members: roster
+				.slice(0, ROSTER_SIZE - 1)
+				.map((user) => ({ userId: user.id })),
+		});
 		expect(editResponse.status()).toBe(200);
 
 		const editedTeam = await teamByName(page, token, {
@@ -486,16 +396,11 @@ test.describe("Public API - Write endpoints", () => {
 
 		await impersonate(page, ADMIN_ID);
 
-		const response = await page.request.fetch(
+		const response = await postApi(
+			page,
+			token,
 			`/api/tournament/${tournamentId}/teams/upsert`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: {
-					ownerUserId: owner.id,
-					members: [{ userId: owner.id }],
-				},
-			},
+			{ ownerUserId: owner.id, members: [{ userId: owner.id }] },
 		);
 
 		expect(response.status()).toBe(400);
@@ -503,25 +408,32 @@ test.describe("Public API - Write endpoints", () => {
 		expect(data.fieldErrors.pickUpName).toBeTruthy();
 	});
 
-	test("updates member IGN via API", async ({ page, factories }) => {
+	test("updates a member's in-game name via API", async ({
+		page,
+		factories,
+	}) => {
 		const { tournamentId, teamId, memberUserIds, token } =
 			await organizedTournament(factories);
+		const [renamedUserId] = memberUserIds;
 
 		await impersonate(page, ADMIN_ID);
 
-		const response = await page.request.fetch(
+		const response = await postApi(
+			page,
+			token,
 			`/api/tournament/${tournamentId}/teams/${teamId}/update-member-ign`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: { userId: memberUserIds[0], inGameName: "NewName#9999" },
-			},
+			{ userId: renamedUserId, inGameName: "NewName#9999" },
 		);
-
 		expect(response.status()).toBe(200);
+
+		const [team] = await fetchTeams(page, token, tournamentId);
+		expect(
+			team.members.find((member) => member.userId === renamedUserId)
+				?.inGameName,
+		).toBe("NewName#9999");
 	});
 
-	test("returns 400 when user is not the organizer of this tournament", async ({
+	test("returns 400 to a write token of a user who does not organize the tournament", async ({
 		page,
 		factories,
 	}) => {
@@ -537,48 +449,21 @@ test.describe("Public API - Write endpoints", () => {
 
 		await impersonate(page, outsider.id);
 
-		const response = await page.request.fetch(
-			`/api/tournament/${tournamentId}/teams/${teamId}/add-member`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: { userId: newMember.id },
-			},
-		);
-
-		expect(response.status()).toBe(400);
-		const data = await response.json();
-		expect(data.error).toBe("Not an organizer");
-	});
-
-	test("returns 400 when a non-organizer updates seeds", async ({
-		page,
-		factories,
-	}) => {
-		const { tournamentId, teamId } = await organizedTournament(factories);
-		const outsider = await factories.UserFactory.create(null, {
-			roles: ["API_ACCESSER"],
-		});
-		const { token } = await factories.ApiTokenFactory.create({
-			userId: outsider.id,
-			type: "write",
-		});
-
-		await impersonate(page, outsider.id);
-
-		const response = await page.request.fetch(
-			`/api/tournament/${tournamentId}/seeds`,
-			{
-				method: "POST",
-				headers: authorized(token),
-				data: { tournamentTeamIds: [teamId] },
-				maxRedirects: 0,
-			},
-		);
-
-		expect(response.status()).toBe(400);
-		const data = await response.json();
-		expect(data.error).toBe("Not an organizer");
+		const refusals = [
+			await postApi(
+				page,
+				token,
+				`/api/tournament/${tournamentId}/teams/${teamId}/add-member`,
+				{ userId: newMember.id },
+			),
+			await postApi(page, token, `/api/tournament/${tournamentId}/seeds`, {
+				tournamentTeamIds: [teamId],
+			}),
+		];
+		for (const response of refusals) {
+			expect(response.status(), response.url()).toBe(400);
+			expect((await response.json()).error).toBe("Not an organizer");
+		}
 	});
 });
 
@@ -588,13 +473,19 @@ async function organizedTournament(
 	{
 		teamCount = 1,
 		withPrivateTeamInfo = false,
-	}: { teamCount?: number; withPrivateTeamInfo?: boolean } = {},
+		bracketProgression,
+	}: {
+		teamCount?: number;
+		withPrivateTeamInfo?: boolean;
+		bracketProgression?: typeof TWO_STARTING_BRACKETS;
+	} = {},
 ) {
 	await factories.UserFactory.grant(ADMIN_ID, { roles: ["API_ACCESSER"] });
 
 	const tournament = await factories.TournamentFactory.create({
 		authorId: ADMIN_ID,
 		startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 2))],
+		...(bracketProgression ? { bracketProgression } : {}),
 	});
 
 	const teams: Awaited<
@@ -622,15 +513,29 @@ async function organizedTournament(
 	return {
 		tournamentId: tournament.id,
 		teamId: teams[0].id,
+		teamIds: teams.map((team) => team.id),
 		memberUserIds: teams[0].memberUserIds,
 		token,
 	};
 }
 
+function getApi(page: Page, token: string, apiPath: string) {
+	return page.request.fetch(apiPath, { headers: authorized(token) });
+}
+
+function postApi(page: Page, token: string, apiPath: string, data: unknown) {
+	return page.request.fetch(apiPath, {
+		method: "POST",
+		headers: authorized(token),
+		data,
+	});
+}
+
 async function fetchTeams(page: Page, token: string, tournamentId: number) {
-	const response = await page.request.fetch(
+	const response = await getApi(
+		page,
+		token,
 		`/api/tournament/${tournamentId}/teams`,
-		{ headers: authorized(token) },
 	);
 	expect(response.status()).toBe(200);
 

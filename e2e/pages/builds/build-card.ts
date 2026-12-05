@@ -1,4 +1,5 @@
 import type { Locator } from "@playwright/test";
+import type { Ability } from "~/modules/in-game-lists/types";
 
 export class BuildCard {
 	readonly root: Locator;
@@ -24,6 +25,15 @@ export class BuildCard {
 	/** The twelve ability slots in the order shown, head gear's main ability first. */
 	get abilities() {
 		return this.root.getByTestId(/-ability$/);
+	}
+
+	/** The ability slots holding the given ability. */
+	abilitiesOf(ability: Ability) {
+		return this.root.getByTestId(`${ability}-ability`);
+	}
+
+	gearImage(gearName: string) {
+		return this.root.getByAltText(gearName, { exact: true });
 	}
 
 	weaponImage(weaponName: string) {

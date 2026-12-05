@@ -2,6 +2,7 @@ import * as v from "valibot";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { DANGEROUS_setVotingActiveOverride } from "~/features/plus-voting/core/voting-time";
+import { clearStationNotifications } from "~/features/tournament-stations/core/stationNotifications.server";
 import * as VoicePresence from "~/features/voice/core/VoicePresence.server";
 import { defineAction } from "~/form/define-action.server";
 import { badRequest } from "~/utils/remix.server";
@@ -24,6 +25,7 @@ export const action = defineAction(
 			Seasons.DANGEROUS_setSeasonEndedOverride(false);
 			DANGEROUS_setVotingActiveOverride(false);
 			VoicePresence.clearAll();
+			clearStationNotifications();
 		}
 
 		await refreshCaches();

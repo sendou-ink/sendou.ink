@@ -1,196 +1,189 @@
-import fs from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8 } from "fflate";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
-import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
+import { expect, impersonate, test } from "./helpers/playwright";
 import { LogInPopover } from "./pages/layout/log-in-popover";
-import { FIXTURE_GAME, fixtureFramePath } from "./pages/scanner/fixture-game";
-import { ScannerPage } from "./pages/scanner/scanner-page";
+import {
+	FIXTURE_GAME,
+	FIXTURE_VOD,
+	fixtureFramePath,
+} from "./pages/scanner/fixture-game";
+import { ScannerCoachPage } from "./pages/scanner/scanner-coach-page";
+import { SCAN_TIMEOUT, ScannerPage } from "./pages/scanner/scanner-page";
 import { NewVodPage } from "./pages/vods/new-vod-page";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-/** One game: its intro on screen 0:03–0:09, then its results screen; built by scripts/scanner/build-e2e-vod.sh */
-const VOD_NAME = "scanner-vod.webm";
-const VOD_PATH = path.join(__dirname, "fixtures", VOD_NAME);
-const SCOREBOARD_SCREENSHOT_PATH = fixtureFramePath("results");
-
 const GAME = FIXTURE_GAME;
+const VOD = FIXTURE_VOD;
 
 /**
- * A game starts at its best intro read, which can come a moment after the
- * intro appears (a still sharpens over the first frames after a keyframe).
+ * Scanning is CPU heavy, so the video is scanned once and everything the scanner offers for a
+ * scanned file is checked off that one scan, and the tests of this file run one at a time.
  */
-const INTRO_SECONDS = { from: 3, to: 9 };
-const INTRO_TIMESTAMP = /^0:0[3-8]$/;
-
-/** Loading the scanner assets and scanning outlast the default timeout. */
-const SCAN_TIMEOUT = 45_000;
-
 test.describe("Scanner", () => {
-	test.describe.configure({ timeout: 90_000 });
+	test.describe.configure({ mode: "default" });
 
 	test("reads a screenshot in the debug view", async ({ page }) => {
+		test.setTimeout(90_000);
 		const scanner = new ScannerPage(page);
 		await scanner.goto();
 
-		await scanner.chooseFile(SCOREBOARD_SCREENSHOT_PATH);
+		await scanner.chooseFile(fixtureFramePath("results"));
 
 		await expect(scanner.locators.main).toContainText(
-			`scores [85,82] · ${GAME.lobby} · ${GAME.mode} · ${GAME.stage}`,
+			`scores [${GAME.scores.join(",")}] · ${GAME.lobby} · ${GAME.mode} · ${GAME.stage}`,
 			{ timeout: SCAN_TIMEOUT },
 		);
 	});
 
-	test("scans a file into a match card that survives a reload", async ({
-		page,
-	}) => {
-		const scanner = new ScannerPage(page);
-		await scanVod(scanner);
-
-		await expectScannedGame(scanner);
-		await scanner.locators.showDetailsButton.click();
-		for (const player of [...GAME.winners, ...GAME.losers]) {
-			await expect(scanner.locators.main).toContainText(player);
-		}
-
-		await scanner.reload();
-		await expectScannedGame(scanner);
-
-		await scanner.goto();
-		await scanner.sessionLink(VOD_NAME).click();
-		await expectScannedGame(scanner);
-	});
-
-	test("exports the scanned matches as CSV", async ({ page }) => {
-		const scanner = new ScannerPage(page);
-		await scanVod(scanner);
-
-		const download = await scanner.downloadMatchesCsv();
-		const [header, row, ...rest] = (
-			await fs.readFile(await download.path(), "utf-8")
-		)
-			.trim()
-			.split(/\r?\n/)
-			.map((line) => line.split(","));
-
-		const game = Object.fromEntries(header.map((key, i) => [key, row[i]]));
-
-		expect(rest).toHaveLength(0);
-		expect(Number(game.t_seconds)).toBeGreaterThanOrEqual(INTRO_SECONDS.from);
-		expect(Number(game.t_seconds)).toBeLessThan(INTRO_SECONDS.to);
-		expect(game).toEqual(
-			expect.objectContaining({
-				source: VOD_NAME,
-				lobby: GAME.lobby,
-				mode: GAME.mode,
-				stage: GAME.stage,
-				result: "WIN",
-				score_for: "85",
-				score_against: "82",
-				weapon: GAME.pov.weapon,
-				ka: String(GAME.pov.ka),
-				d: String(GAME.pov.d),
-				s: String(GAME.pov.s),
-			}),
-		);
-	});
-
-	test("downloads a scanned game's frames and reads as a zip", async ({
-		page,
-	}) => {
-		const scanner = new ScannerPage(page);
-		await scanVod(scanner);
-		await scanner.locators.showDetailsButton.click();
-
-		const files = await gameDataFiles(scanner);
-		const names = Object.keys(files);
-		const events = JSON.parse(strFromU8(files["events.json"]!));
-
-		expect(names).toContain("match.json");
-		expect(
-			names.some((name) =>
-				/^frames\/[^/]+-MapStart-[^/]+\/frame\.webp$/.test(name),
-			),
-		).toBe(true);
-		expect(
-			events.some(
-				(event: { type: string; frame?: string }) =>
-					event.type === "MapStart" &&
-					files[`${event.frame}/expected.json`] !== undefined,
-			),
-		).toBe(true);
-	});
-
-	test("puts the scan's log into a game's zip, also once the scan is reopened", async ({
-		page,
-	}) => {
-		const scanner = new ScannerPage(page);
-		await scanVod(scanner);
-		await scanner.locators.showDetailsButton.click();
-
-		const scanned = await gameDataFiles(scanner);
-		const loggedTimes = new Set(
-			JSON.parse(strFromU8(scanned["scan-log.json"]!)).lanes.flatMap(
-				(lane: { frames: [number][] }) => lane.frames.map(([t]) => t),
-			),
-		);
-		const events: { t: number }[] = JSON.parse(
-			strFromU8(scanned["events.json"]!),
-		);
-
-		expect(events.length).toBeGreaterThan(0);
-		expect(events.every((event) => loggedTimes.has(event.t))).toBe(true);
-
-		await scanner.reload();
-		await scanner.locators.showDetailsButton.click();
-		const reopened = await gameDataFiles(scanner);
-
-		expect(strFromU8(reopened["scan-log.json"]!)).toBe(
-			strFromU8(scanned["scan-log.json"]!),
-		);
-	});
-
-	test("prefills a new VoD from a scanned file", async ({
+	test("scans a video file into a match card with exports, coach mode, a prefilled VoD and deletion", async ({
 		page,
 		factories,
 	}) => {
-		await factories.UserFactory.grant(NZAP_TEST_ID, { roles: ["VIDEO_ADDER"] });
-		await impersonate(page, NZAP_TEST_ID);
+		test.setTimeout(180_000);
 		const scanner = new ScannerPage(page);
-		await scanVod(scanner);
+		const coach = new ScannerCoachPage(page);
 
-		await scanner.locators.addToVodsButton.click();
+		await test.step("Scanning the file shows the game as a match card with every player", async () => {
+			await scanner.goto();
+			await scanner.scanFile(VOD.path);
 
-		const newVodMatch = new NewVodPage(page).match(0);
-		await expect(newVodMatch.locators.startsAt).toHaveValue(INTRO_TIMESTAMP);
-		await expect(newVodMatch.modeRadio(GAME.mode)).toBeChecked();
-		await expect(newVodMatch.locators.stageSelect).toContainText(GAME.stage);
-		await expect(newVodMatch.locators.weaponSelect).toContainText(
-			GAME.pov.weapon,
-		);
-	});
+			await expectScannedGame(scanner);
+			await scanner.locators.showDetailsButton.click();
+			for (const player of [...GAME.winners, ...GAME.losers]) {
+				await expect(scanner.locators.main).toContainText(player);
+			}
+		});
 
-	test("asks a logged out visitor to log in before adding a scanned file to VoDs", async ({
-		page,
-	}) => {
-		const scanner = new ScannerPage(page);
-		await scanVod(scanner);
+		await test.step("The matches export as a CSV row per game", async () => {
+			const rows = await scanner.matchesCsvRows();
 
-		await scanner.locators.addToVodsLoggedOutButton.click();
+			expect(rows).toHaveLength(1);
+			const [game] = rows;
+			expect(Number(game.t_seconds)).toBeGreaterThanOrEqual(
+				VOD.introSeconds.from,
+			);
+			expect(Number(game.t_seconds)).toBeLessThan(VOD.introSeconds.to);
+			expect(game).toEqual(
+				expect.objectContaining({
+					source: VOD.name,
+					lobby: GAME.lobby,
+					mode: GAME.mode,
+					stage: GAME.stage,
+					result: "WIN",
+					score_for: String(GAME.scores[0]),
+					score_against: String(GAME.scores[1]),
+					weapon: GAME.pov.weapon,
+					ka: String(GAME.pov.ka),
+					d: String(GAME.pov.d),
+					s: String(GAME.pov.s),
+				}),
+			);
+		});
 
-		await expect(new LogInPopover(page).locators.logInButton).toBeVisible();
-	});
+		const scanLog =
+			await test.step("A game's data downloads as a zip of its frames, reads and the scan's log", async () => {
+				const files = await scanner.gameDataFiles();
+				const names = Object.keys(files);
+				const events: { type: string; t: number; frame?: string }[] =
+					JSON.parse(strFromU8(files["events.json"]!));
+				const log = strFromU8(files["scan-log.json"]!);
+				const loggedTimes = new Set(
+					JSON.parse(log).lanes.flatMap((lane: { frames: [number][] }) =>
+						lane.frames.map(([t]) => t),
+					),
+				);
 
-	test("deletes a scanned file", async ({ page }) => {
-		const scanner = new ScannerPage(page);
-		await scanVod(scanner);
+				expect(names).toContain("match.json");
+				expect(
+					names.some((name) =>
+						/^frames\/[^/]+-MapStart-[^/]+\/frame\.webp$/.test(name),
+					),
+				).toBe(true);
+				expect(
+					events.some(
+						(event) =>
+							event.type === "MapStart" &&
+							files[`${event.frame}/expected.json`] !== undefined,
+					),
+				).toBe(true);
+				expect(events.every((event) => loggedTimes.has(event.t))).toBe(true);
 
-		await scanner.deleteScan();
+				return log;
+			});
 
-		await expect(scanner.locators.sessionsHeading).toBeVisible();
-		await isNotVisible(scanner.sessionLink(VOD_NAME));
+		await test.step("A logged out visitor is asked to log in before adding the file to VoDs", async () => {
+			await scanner.locators.addToVodsLoggedOutButton.click();
+
+			await expect(new LogInPopover(page).locators.logInButton).toBeVisible();
+			await page.keyboard.press("Escape");
+		});
+
+		await test.step("The game opens in coach mode at its intro, and plays again after a reload once the file is given again", async () => {
+			await scanner.locators.openInCoachModeLink.click();
+
+			await expect(coach.locators.title).toBeVisible();
+			await expect(coach.locators.gamesSummary).toHaveText("1 of 1 games");
+			await expect(coach.locators.noEvents).toBeVisible();
+			await expect
+				.poll(() => coach.currentTime())
+				.toBeGreaterThanOrEqual(VOD.introSeconds.from);
+			const startedAt = await coach.currentTime();
+			expect(startedAt).toBeLessThan(VOD.introSeconds.to);
+
+			await coach.locators.forwardSecondsButton.click();
+			await expect
+				.poll(() => coach.currentTime())
+				.toBeGreaterThan(startedAt + 4);
+
+			await coach.reload();
+			await expect(coach.locators.reopenPrompt).toBeVisible();
+			await coach.openFile(VOD.path);
+			const reopenedAt = await coach.currentTime();
+			await coach.locators.playButton.click();
+			await expect.poll(() => coach.currentTime()).toBeGreaterThan(reopenedAt);
+		});
+
+		await test.step("The scan is kept in the browser: the match card and the scan's log are the same on a later visit", async () => {
+			await scanner.gotoVod(VOD.name);
+			await expectScannedGame(scanner);
+
+			await scanner.locators.showDetailsButton.click();
+			const reopened = await scanner.gameDataFiles();
+			expect(strFromU8(reopened["scan-log.json"]!)).toBe(scanLog);
+
+			await scanner.goto();
+			await scanner.sessionLink(VOD.name).click();
+			await expectScannedGame(scanner);
+		});
+
+		await test.step("A user who can add VoDs gets a new VoD prefilled from the scan", async () => {
+			await factories.UserFactory.grant(NZAP_TEST_ID, {
+				roles: ["VIDEO_ADDER"],
+			});
+			await impersonate(page, NZAP_TEST_ID);
+			await scanner.gotoVod(VOD.name);
+
+			await scanner.locators.addToVodsButton.click();
+
+			const newVodMatch = new NewVodPage(page).match(0);
+			await expect(newVodMatch.locators.startsAt).toHaveValue(
+				VOD.introTimestamp,
+			);
+			await expect(newVodMatch.modeRadio(GAME.mode)).toBeChecked();
+			await expect(newVodMatch.locators.stageSelect).toContainText(GAME.stage);
+			await expect(newVodMatch.locators.weaponSelect).toContainText(
+				GAME.pov.weapon,
+			);
+		});
+
+		await test.step("Deleting the scan empties the sessions list", async () => {
+			await scanner.gotoVod(VOD.name);
+			await expectScannedGame(scanner);
+
+			await scanner.deleteScan();
+
+			await expect(scanner.locators.noSessionsText).toBeVisible();
+			await expect(scanner.sessionLink(VOD.name)).toHaveCount(0);
+		});
 	});
 
 	test("tells when an opened VoD is no longer saved", async ({ page }) => {
@@ -200,16 +193,6 @@ test.describe("Scanner", () => {
 		await expect(scanner.locators.notFound).toBeVisible();
 	});
 });
-
-async function scanVod(scanner: ScannerPage) {
-	await scanner.goto();
-	await scanner.scanFile(VOD_PATH);
-}
-
-async function gameDataFiles(scanner: ScannerPage) {
-	const download = await scanner.downloadGameData();
-	return unzipSync(await fs.readFile(await download.path()));
-}
 
 async function expectScannedGame(scanner: ScannerPage) {
 	for (const text of GAME.card) {

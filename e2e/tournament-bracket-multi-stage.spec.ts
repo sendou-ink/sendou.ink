@@ -2,9 +2,11 @@ import { addHours, subMinutes } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { invariant } from "~/utils/invariant";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
 	createTeams,
+	playMatchesById,
 	ROSTER_SIZE,
 	RR_TO_SE,
 	RR_TO_SE_WITH_UNDERGROUND,
@@ -20,6 +22,7 @@ import { TopRightButtons } from "./pages/layout/top-right-buttons";
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
 import { TournamentAdminRegistrationPage } from "./pages/tournament/tournament-admin-registration-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
+import { TournamentPage } from "./pages/tournament/tournament-page";
 import { TournamentSeedsPage } from "./pages/tournament/tournament-seeds-page";
 import { TournamentTeamsPage } from "./pages/tournament/tournament-teams-page";
 
@@ -57,19 +60,26 @@ test.describe("Tournament bracket multi stage", () => {
 
 		// the checked in teams meet in the underground bracket; score reporting and
 		// starting brackets from the UI are covered by other tests
-		await factories.TournamentFactory.playOut(tournament.id, [2, 1]);
+		const laterMatches = await factories.TournamentFactory.playOut(
+			tournament.id,
+			[2, 1],
+		);
+		const finalStageMatch = laterMatches.find(
+			(played) => played.bracketIdx === 1,
+		);
+		invariant(finalStageMatch, "No match of the final stage was played");
 
-		await brackets.goto(tournament.id);
+		await brackets.goto(tournament.id, 1);
 		const finalizeDialog = await brackets.openFinalizeTournamentDialog();
-		await finalizeDialog.assignBadgesLater();
+		await finalizeDialog.setAssignBadgesLater(true);
 		await finalizeDialog.confirm();
 
 		// after finalizing the tournament, the admin tab disappears so the
 		// reopen action is no longer reachable
-		const match = await brackets.openMatch(11);
-		await isNotVisible(match.locators.adminTab);
+		const match = await brackets.openMatch(finalStageMatch.id);
+		await expect(match.tab("result")).toBeVisible();
+		await isNotVisible(match.tab("admin"));
 		await isNotVisible(match.locators.reopenMatchButton);
-		await match.backToBracket();
 	});
 
 	// https://github.com/sendou-ink/sendou.ink/issues/2607
@@ -77,52 +87,34 @@ test.describe("Tournament bracket multi stage", () => {
 		page,
 		factories,
 	}) => {
-		await impersonate(page);
-		const brackets = new TournamentBracketsPage(page);
-
-		// 4 groups of 4, every team advancing -> 16 team single elimination
-		const topFourTournament = await factories.TournamentFactory.create({
+		// 4 groups of 4, every team advancing -> 16 team single elimination. The seeding rules themselves
+		// are unit tested (Seeding.forFollowUpBracket), this is that the bracket shown is seeded by them
+		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			startTimes: startedTournamentTimes(),
 			bracketProgression: RR_TOP_4_TO_SE,
 		});
-		await createTeams(factories, topFourTournament.id, teamSeeds(16));
-		await factories.TournamentFactory.playOut(topFourTournament.id);
+		await createTeams(factories, tournament.id, teamSeeds(16));
+		await factories.TournamentFactory.playOut(tournament.id);
 
-		await brackets.goto(topFourTournament.id);
+		await impersonate(page);
+		const brackets = new TournamentBracketsPage(page);
+		await brackets.goto(tournament.id);
 		await brackets.selectBracket("Groups stage");
-		const topFourGroups = await brackets.groupStandingsTeamNames(4);
+		let groups: string[][] = [];
+		await expect
+			.poll(async () => {
+				groups = await brackets.groupStandingsTeamNames();
+				return groups.map((group) => group.length);
+			})
+			.toEqual([4, 4, 4, 4]);
 
 		await brackets.selectBracket("Final stage");
-		const topFourLineup = await brackets.firstRoundTeamNames(16);
-
-		expectGroupsSpreadAcrossBracket(topFourLineup, topFourGroups);
-		expectSeedOrderRespected(topFourLineup, topFourGroups);
-
-		// 4 groups of 4, top 2 advancing -> 8 team single elimination
-		const topTwoTournament = await factories.TournamentFactory.create({
-			authorId: ADMIN_ID,
-			startTimes: startedTournamentTimes(),
-			bracketProgression: RR_TO_SE,
-		});
-		await createTeams(factories, topTwoTournament.id, teamSeeds(16));
-		await factories.TournamentFactory.playOut(topTwoTournament.id);
-
-		await brackets.goto(topTwoTournament.id);
-		await brackets.selectBracket("Groups stage");
-		const topTwoGroups = await brackets.groupStandingsTeamNames(4);
-
-		await brackets.selectBracket("Final stage");
-		const topTwoLineup = await brackets.firstRoundTeamNames(8);
-
-		expectGroupsSpreadAcrossBracket(
-			topTwoLineup,
-			topTwoGroups.map((group) => group.slice(0, 2)),
-		);
-		expectSeedOrderRespected(
-			topTwoLineup,
-			topTwoGroups.map((group) => group.slice(0, 2)),
-		);
+		await expect
+			.poll(async () =>
+				seedingFlaws(await brackets.firstRoundTeamNames(), groups),
+			)
+			.toEqual([]);
 	});
 
 	test("shows tournament results on user profile after finalized tournament", async ({
@@ -170,24 +162,18 @@ test.describe("Tournament bracket multi stage", () => {
 		await expect(userResults.matesListItems(0)).toHaveCount(3);
 	});
 
-	test("changes SOS format and progresses with it & adds a member to another team", async ({
+	test("changes SOS format and progresses with it", async ({
 		page,
 		factories,
 	}) => {
-		test.slow();
 		const tournament = await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
 			startTimes: startedTournamentTimes(),
 			bracketProgression: SOS_BRACKETS,
 			mapPoolMaps: TO_MAP_POOL,
 		});
-		// the to-be double registrant plays in Sendou's team; the admin add
-		// flow requires a friend code, which the admin user itself lacks
-		const doubleRegistrant = await factories.UserFactory.create({
-			defaultName: "Duplicate Dave",
-		});
-		const teams = await createTeams(factories, tournament.id, [
-			{ members: [ADMIN_ID, doubleRegistrant.id] },
+		await createTeams(factories, tournament.id, [
+			{ members: [ADMIN_ID] },
 			...teamSeeds(3),
 		]);
 
@@ -201,28 +187,31 @@ test.describe("Tournament bracket multi stage", () => {
 		await eventEdit.pickLastPlacements([3, 4]);
 		await eventEdit.save();
 
+		// the group's matches in round order, the last round's first being the one Sendou's team (Team 1) is not in
+		const groupMatches = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
+		const lastGroupMatch = groupMatches[4];
+		await playMatchesById(
+			factories,
+			tournament.id,
+			groupMatches
+				.filter((match) => match.id !== lastGroupMatch.id)
+				.map((match) => match.id),
+		);
+
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
-		await brackets.finalize();
-
-		// every match of the group but one that Sendou's team is not part of
-		for (const matchId of [1, 2, 3, 4, 6]) {
-			const match = await brackets.openMatch(matchId);
-			await match.openTab("action");
-			await match.reportResult({ mapsToReport: 2 });
-			await match.backToBracket();
-		}
 
 		// Sendou's team has finished its group's matches, the header says so while the last one plays out
 		await expect(
 			new TopRightButtons(page).globalStatus("Waiting for match"),
 		).toBeVisible();
 
-		const lastGroupsMatch = await brackets.openMatch(5);
-		await lastGroupsMatch.openTab("action");
-		await lastGroupsMatch.reportResult({ mapsToReport: 2 });
-		await lastGroupsMatch.backToBracket();
+		await playMatchesById(factories, tournament.id, [lastGroupMatch.id]);
+		await brackets.goto(tournament.id);
 
+		// too few teams placed into the Hammerhead bracket for it to be played, the group's bottom two play the Mako bracket
 		await brackets.selectBracket("Hammerhead");
 		await isNotVisible(brackets.locators.bracketsViewer);
 
@@ -230,19 +219,38 @@ test.describe("Tournament bracket multi stage", () => {
 		await expect(brackets.locators.bracketsViewer).toBeVisible();
 
 		await brackets.finalize();
+		await expect(brackets.locators.matches.first()).toBeVisible();
+	});
 
-		const makoMatch = await brackets.openMatch(7);
-		await expect(makoMatch.locators.backToBracketButton).toBeVisible();
+	test("adds a player of one team to another team's roster as the organizer", async ({
+		page,
+		factories,
+	}) => {
+		const tournament = await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: startedTournamentTimes(),
+		});
+		const doubleRegistrant = await factories.UserFactory.create({
+			defaultName: "Duplicate Dave",
+		});
+		const teams = await createTeams(factories, tournament.id, [
+			{ members: [doubleRegistrant.id] },
+			...teamSeeds(3),
+		]);
+		await factories.TournamentFactory.startBracket(tournament.id);
 
-		// add a player of the first team also to the third team (a team in the Mako bracket)
+		await impersonate(page);
+
+		const teamsPage = new TournamentTeamsPage(page);
+		await teamsPage.goto(tournament.id);
+		await expect(teamsPage.memberNamed("Duplicate Dave")).toHaveCount(1);
+
 		const registration = new TournamentAdminRegistrationPage(page);
 		await registration.gotoEdit(tournament.id, teams[2].id);
 		await registration.addMember("Duplicate Dave");
 		await registration.save();
 
-		const teamsPage = new TournamentTeamsPage(page);
 		await teamsPage.goto(tournament.id);
-
 		await expect(teamsPage.memberNamed("Duplicate Dave")).toHaveCount(2);
 	});
 
@@ -304,10 +312,11 @@ test.describe("Tournament bracket multi stage", () => {
 			"Mako",
 		]) {
 			await brackets.selectBracket(bracketName);
+			await isNotVisible(brackets.locators.matches);
 			await brackets.finalize();
+			// a bracket not started has no matches to open
+			await expect(brackets.locators.matches.first()).toBeVisible();
 		}
-
-		await expect(brackets.match(11)).toBeVisible();
 	});
 
 	test("offers check out until the team's starting bracket starts and drop out after", async ({
@@ -408,7 +417,6 @@ test.describe("Tournament bracket multi stage", () => {
 		page,
 		factories,
 	}) => {
-		test.slow();
 		const organizer = await factories.UserFactory.create(null, {
 			roles: ["TOURNAMENT_ORGANIZER"],
 		});
@@ -444,18 +452,13 @@ test.describe("Tournament bracket multi stage", () => {
 
 		await newTournament.save();
 
-		await expect(page).toHaveURL(/\/to\/\d+/);
-		const tournamentId = Number(page.url().match(/\/to\/(\d+)/)![1]);
+		const tournamentId = await new TournamentPage(page).landedTournamentId();
 
-		await createTeams(factories, tournamentId, teamSeeds(8));
+		const teams = await createTeams(factories, tournamentId, teamSeeds(8));
 		await factories.TournamentFactory.playOut(tournamentId, 0);
 
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournamentId);
-
-		await brackets.selectBracket("Groups");
-		const groups = await brackets.groupStandingsTeamNames(2);
-		const redemptionTeamNames = groups.map((group) => group[2]);
 
 		// the finals can not be started before the redemption bracket has been played out
 		await brackets.selectBracket("Finals");
@@ -466,30 +469,25 @@ test.describe("Tournament bracket multi stage", () => {
 
 		await brackets.selectBracket("Redemption");
 		await brackets.finalize();
+		await expect(brackets.locators.matches.first()).toBeVisible();
 
-		const redemptionMatchId = Number(
-			await brackets.locators.matches.first().getAttribute("data-match-id"),
-		);
-		const redemptionMatch = await brackets.openMatch(redemptionMatchId);
-		await redemptionMatch.openTab("action");
-		await redemptionMatch.reportResultForTeam({
-			teamName: redemptionTeamNames[0],
-			mapsToReport: 3,
-		});
-		await redemptionMatch.backToBracket();
+		// both groups' 3rd placers play each other for the last spot
+		const [redemptionFinal] =
+			await factories.TournamentFactory.playMatches(tournamentId);
+		const redemptionWinner = `Team ${teams.findIndex((team) => team.id === redemptionFinal.winnerTeamId) + 1}`;
 
+		await brackets.goto(tournamentId);
 		await brackets.selectBracket("Finals");
 		await brackets.openTeamsStatus();
-		await expect(brackets.locators.teamsStatusButton).toBeVisible();
+		await expect(brackets.teamsStatusText("5 teams")).toBeVisible();
 		await isNotVisible(brackets.locators.teamsPendingFromSourcesText);
 		await brackets.closeTeamsStatus();
 		await brackets.finalize();
 
 		// the redemption bracket's winner took the last spot in the finals
+		await expect(brackets.locators.matches.first()).toBeVisible();
 		await expect(
-			brackets.locators.bracketsViewer
-				.getByText(redemptionTeamNames[0])
-				.first(),
+			brackets.bracketTeamName(redemptionWinner).first(),
 		).toBeVisible();
 	});
 
@@ -548,39 +546,47 @@ test.describe("Tournament bracket multi stage", () => {
 	});
 });
 
-/* With G groups feeding the bracket, every aligned section of G consecutive round 1
- * slots (quarter for 16 teams from 4 groups, half for 8) should hold one team from
- * each group; group rivals then can't rematch until the last log2(G) rounds. */
-function expectGroupsSpreadAcrossBracket(lineup: string[], groups: string[][]) {
+/**
+ * What is off about a follow-up bracket's first round `lineup` given the `groups` its teams placed in, nothing when
+ * seeded as it should be:
+ * - with G groups feeding the bracket, every aligned section of G consecutive round 1 slots (a quarter of
+ *   16 teams from 4 groups) holds one team from each group, so group rivals can't rematch until the last log2(G) rounds
+ * - group placements still decide the seeds: every round 1 match pits a placement tier against its mirror
+ *   (1st vs 4th, 2nd vs 3rd when four advance) and the two best group winners can only meet in the finals
+ */
+function seedingFlaws(lineup: string[], groups: string[][]) {
+	const flaws: string[] = [];
+	const groupIndexOf = (teamName: string) =>
+		groups.findIndex((group) => group.includes(teamName));
+	const tierOf = (teamName: string) =>
+		groups[groupIndexOf(teamName)]?.indexOf(teamName) + 1;
+
+	if (lineup.length !== groups.flat().length) {
+		return [`${lineup.length} slots for ${groups.flat().length} teams`];
+	}
+
 	for (let i = 0; i < lineup.length; i += groups.length) {
 		const section = lineup.slice(i, i + groups.length);
-		const sectionGroups = section.map((teamName) =>
-			groupIndexOf(groups, teamName),
-		);
-		expect(new Set(sectionGroups).size).toBe(groups.length);
+		if (new Set(section.map(groupIndexOf)).size !== groups.length) {
+			flaws.push(`group rivals share the section ${section.join(", ")}`);
+		}
 	}
-}
 
-/* Group placements must still decide the bracket seeds: every round 1 match pits a
- * placement tier against its mirror (1st vs 4th, 2nd vs 3rd when four advance) and
- * the two best group winners can only meet in the finals. */
-function expectSeedOrderRespected(lineup: string[], groups: string[][]) {
 	const tiersPerGroup = lineup.length / groups.length;
-	const tierOf = (teamName: string) =>
-		groups[groupIndexOf(groups, teamName)].indexOf(teamName) + 1;
-
 	for (let i = 0; i < lineup.length; i += 2) {
-		expect(tierOf(lineup[i]) + tierOf(lineup[i + 1])).toBe(tiersPerGroup + 1);
+		if (tierOf(lineup[i]) + tierOf(lineup[i + 1]) !== tiersPerGroup + 1) {
+			flaws.push(`${lineup[i]} vs ${lineup[i + 1]} is not a mirrored match up`);
+		}
 	}
 
 	// the factory plays higher seeds to a win, so Teams 1 & 2 top their groups
 	// with the best records overall
-	expect(lineup.slice(0, lineup.length / 2)).toContain("Team 1");
-	expect(lineup.slice(lineup.length / 2)).toContain("Team 2");
-}
+	if (
+		!lineup.slice(0, lineup.length / 2).includes("Team 1") ||
+		!lineup.slice(lineup.length / 2).includes("Team 2")
+	) {
+		flaws.push("Team 1 and Team 2 are not in opposite halves");
+	}
 
-function groupIndexOf(groups: string[][], teamName: string) {
-	const index = groups.findIndex((group) => group.includes(teamName));
-	expect(index, `team ${teamName} not found in any group`).toBeGreaterThan(-1);
-	return index;
+	return flaws;
 }

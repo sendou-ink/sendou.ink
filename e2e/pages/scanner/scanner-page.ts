@@ -1,4 +1,6 @@
+import fs from "node:fs/promises";
 import type { Page } from "@playwright/test";
+import { unzipSync } from "fflate";
 import { scannerSearchParams } from "~/features/scanner/scanner-search-params";
 import { SCANNER_PAGE } from "~/utils/urls";
 import { expect, expectIsHydrated, navigate } from "../../helpers/playwright";
@@ -6,8 +8,8 @@ import { expect, expectIsHydrated, navigate } from "../../helpers/playwright";
 /** The settings the scanner keeps in localStorage (`components/settings.ts`). */
 const SETTINGS_STORAGE_KEY = "scanner:settings";
 
-/** Loading the scanner assets and scanning outlast the default timeout. */
-const SCAN_TIMEOUT = 45_000;
+/** Loading the scanner assets and reading a video or a live screen outlast the default timeout. */
+export const SCAN_TIMEOUT = 45_000;
 
 /** `/scanner` */
 export class ScannerPage {
@@ -29,8 +31,9 @@ export class ScannerPage {
 			noCaptureSourceError: main.getByText(
 				"No capture card or OBS Virtual Camera found",
 			),
+			captureError: main.getByTestId("live-capture-error"),
 			fileInput: page.getByLabel(/Drop a video or screenshot here/),
-			sessionsHeading: page.getByRole("heading", { name: "Sessions" }),
+			noSessionsText: main.getByText(/^Your sessions show up here/),
 			deleteButton: main.getByRole("button", { name: "Delete", exact: true }),
 			confirmDeleteButton: page.getByTestId("confirm-button"),
 			csvButton: main.getByRole("button", { name: "CSV" }),
@@ -41,7 +44,6 @@ export class ScannerPage {
 			showDetailsButton: main.getByRole("button", { name: "Show details" }),
 			gameDataButton: main.getByRole("button", { name: "Game data" }),
 			notFound: main.getByText("This VoD is no longer saved."),
-			coachModeLink: main.getByRole("link", { name: "Coach mode" }),
 			openInCoachModeLink: main.getByRole("link", {
 				name: "Open in coach mode",
 			}),
@@ -57,6 +59,7 @@ export class ScannerPage {
 		await navigate({ page: this.page, url: SCANNER_PAGE });
 	}
 
+	/** A scanned file's matches, read from what an earlier scan saved in the browser. */
 	async gotoVod(name: string) {
 		await navigate({
 			page: this.page,
@@ -81,6 +84,23 @@ export class ScannerPage {
 		});
 	}
 
+	/**
+	 * Starts the live capture and waits until it runs. When the page refuses to start it, fails
+	 * right away with the reason the page gives instead of waiting out the timeout.
+	 */
+	async startCapture() {
+		await this.locators.startCaptureButton.click();
+		await expect(
+			this.locators.stopButton.or(this.locators.captureError),
+		).toBeVisible({ timeout: SCAN_TIMEOUT });
+
+		if (await this.locators.captureError.isVisible()) {
+			throw new Error(
+				`Live capture did not start: ${await this.locators.captureError.innerText()}`,
+			);
+		}
+	}
+
 	/** A saved session or VoD in the landing's Sessions list. */
 	sessionLink(name: string) {
 		return this.page.getByRole("link", { name: new RegExp(name) });
@@ -96,16 +116,31 @@ export class ScannerPage {
 		await this.locators.confirmDeleteButton.click();
 	}
 
-	async downloadGameData() {
+	/** The files of a game's "Game data" zip by path. The match card's details must be open. */
+	async gameDataFiles() {
 		const downloadPromise = this.page.waitForEvent("download");
 		await this.locators.gameDataButton.click();
-		return downloadPromise;
+		const download = await downloadPromise;
+
+		return unzipSync(await fs.readFile(await download.path()));
 	}
 
-	async downloadMatchesCsv() {
+	/** The "Matches" CSV export as one record per row, keyed by the header row. */
+	async matchesCsvRows() {
 		await this.locators.csvButton.click();
 		const downloadPromise = this.page.waitForEvent("download");
 		await this.page.getByRole("menuitem", { name: "Matches" }).click();
-		return downloadPromise;
+		const download = await downloadPromise;
+
+		const [header, ...rows] = (
+			await fs.readFile(await download.path(), "utf-8")
+		)
+			.trim()
+			.split(/\r?\n/)
+			.map((line) => line.split(","));
+
+		return rows.map((row) =>
+			Object.fromEntries(header.map((key, i) => [key, row[i]])),
+		);
 	}
 }

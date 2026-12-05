@@ -10,7 +10,6 @@ import {
 import type { MainWeaponId, StageId } from "~/modules/in-game-lists/types";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
-import { SettingsPage } from "./pages/settings/settings-page";
 import { UserEditProfilePage } from "./pages/user/user-edit-profile-page";
 import { UserEditWidgetsPage } from "./pages/user/user-edit-widgets-page";
 import { UserPage } from "./pages/user/user-page";
@@ -83,7 +82,7 @@ test.describe("User page", () => {
 		);
 	});
 
-	test("customize big badge + small badge first page order as supporter", async ({
+	test("customize the big badge and the order of the small badges as supporter", async ({
 		page,
 		factories,
 	}) => {
@@ -111,7 +110,10 @@ test.describe("User page", () => {
 			"width",
 			"125",
 		);
-		await expect(userPage.badgeImage("Badge 2")).toBeVisible();
+		// untouched the small badges would be newest first: Badge 3, Badge 2
+		await expect
+			.poll(() => userPage.badgeOrder())
+			.toEqual(["Badge 1", "Badge 2", "Badge 3"]);
 	});
 
 	test("edits user profile", async ({ page, factories }) => {
@@ -141,32 +143,6 @@ test.describe("User page", () => {
 		await editProfile.setFriendCode("0123-4567-8901");
 
 		await expect(editProfile.friendCodeButton("0123-4567-8901")).toBeVisible();
-	});
-
-	test("customizes theme colors and resets them", async ({
-		page,
-		factories,
-	}) => {
-		// custom theme colors are a supporter perk
-		await factories.UserFactory.grant(ADMIN_ID, { patronTier: 2 });
-
-		await impersonate(page);
-
-		const settings = new SettingsPage(page);
-		await settings.goto("theme");
-
-		await expect(settings.hasCustomTheme()).resolves.toBe(false);
-
-		await settings.setBaseHue("120");
-		await settings.saveTheme();
-		await settings.reload();
-
-		await expect(settings.hasCustomTheme()).resolves.toBe(true);
-
-		await settings.resetTheme();
-		await settings.reload();
-
-		await expect(settings.hasCustomTheme()).resolves.toBe(false);
 	});
 
 	test("exports season summary image as a supporter", async ({
@@ -305,16 +281,43 @@ test.describe("User page", () => {
 
 		await page.context().clearCookies();
 		await resultsPage.goto(ADMIN_ID);
+		await expect(resultsPage.eventName("In The Zone 30")).toBeVisible();
 		await isNotVisible(resultsPage.eventName("Paddling Pool 253"));
 
-		await resultsPage.toggleHighlightsOnly();
+		await resultsPage.setHighlightsOnly(false);
 		await expect(resultsPage.eventName("Paddling Pool 253")).toBeVisible();
 
-		await resultsPage.toggleHighlightsOnly();
+		await resultsPage.setHighlightsOnly(true);
+		await expect(resultsPage.eventName("In The Zone 30")).toBeVisible();
 		await isNotVisible(resultsPage.eventName("Paddling Pool 253"));
 	});
 
-	test("edits profile widgets, lists vods and shows season stats", async ({
+	test("edits the bio widget of the default profile layout", async ({
+		page,
+	}) => {
+		await impersonate(page);
+
+		const userPage = new UserPage(page);
+		await userPage.goto(ADMIN_ID);
+
+		// no team, so the default layout's teams widget has nothing to show
+		await expect(userPage.widgetHeading("Member #")).toBeVisible();
+		await isNotVisible(userPage.widgetHeading("Teams"));
+
+		const editWidgets = await userPage.openEditWidgets();
+		// the default layout is what an untouched profile starts editing from
+		await editWidgets.openWidgetSettings("bio");
+		await editWidgets.fillBio("Reformed Hydra main");
+		await editWidgets.save();
+
+		await expect(userPage.widgetHeading("Bio")).toBeVisible();
+		await expect(userPage.text("Reformed Hydra main")).toBeVisible();
+		await expect(userPage.widgetHeading("Member #")).toBeVisible();
+		// admin is the first user created, so their join order is 1
+		await expect(userPage.exactText("#1")).toBeVisible();
+	});
+
+	test("lists the vods the user is the point of view of", async ({
 		page,
 		factories,
 	}) => {
@@ -324,6 +327,18 @@ test.describe("User page", () => {
 			title: `Ranked grind episode ${index + 1}`,
 		}));
 
+		const userPage = new UserPage(page);
+		await userPage.goto(ADMIN_ID);
+
+		const vodsPage = await userPage.openVods();
+		await expect(vodsPage.vodTitle("Ranked grind episode 1")).toBeVisible();
+		await expect(vodsPage.vodTitle("Ranked grind episode 2")).toBeVisible();
+	});
+
+	test("shows the season's weapon, stage and teammate stats", async ({
+		page,
+		factories,
+	}) => {
 		const mates = await factories.UserFactory.createMany(FULL_GROUP_SIZE - 2);
 		const enemies = await factories.UserFactory.createMany(FULL_GROUP_SIZE);
 		const match = await factories.SQMatchFactory.create(
@@ -349,28 +364,6 @@ test.describe("User page", () => {
 		);
 
 		await impersonate(page);
-
-		const userPage = new UserPage(page);
-		await userPage.goto(ADMIN_ID);
-
-		// no team, so the default layout's teams widget has nothing to show
-		await isNotVisible(userPage.widgetHeading("Teams"));
-
-		const editWidgets = await userPage.openEditWidgets();
-		// the default layout is what an untouched profile starts editing from
-		await editWidgets.openWidgetSettings("bio");
-		await editWidgets.fillBio("Reformed Hydra main");
-		await editWidgets.save();
-
-		await expect(userPage.widgetHeading("Bio")).toBeVisible();
-		await expect(userPage.text("Reformed Hydra main")).toBeVisible();
-		await expect(userPage.widgetHeading("Member #")).toBeVisible();
-		// admin is the first user created, so their join order is 1
-		await expect(userPage.exactText("#1")).toBeVisible();
-
-		const vodsPage = await userPage.openVods();
-		await expect(vodsPage.vodTitle("Ranked grind episode 1")).toBeVisible();
-		await expect(vodsPage.vodTitle("Ranked grind episode 2")).toBeVisible();
 
 		const seasonsPage = new UserSeasonsPage(page);
 		await seasonsPage.goto(ADMIN_ID);
@@ -413,9 +406,7 @@ test.describe("User page", () => {
 		await editWidgets.save();
 
 		const userPage = new UserPage(page);
-		await expect(userPage.widget("bio-md").locator("strong")).toHaveText(
-			"Reformed",
-		);
+		await expect(userPage.widgetBoldText("bio-md")).toHaveText("Reformed");
 	});
 
 	test("redirects to the preferred identifier", async ({ page, factories }) => {
@@ -426,6 +417,7 @@ test.describe("User page", () => {
 
 		await userPage.gotoWithIdentifier(NZAP_TEST_ID);
 		await expect(page).toHaveURL(`/u/${customUrl}`);
+		await expect(userPage.usernameHeading("N-ZAP")).toBeVisible();
 
 		await userPage.gotoWithIdentifier(NZAP_TEST_DISCORD_ID);
 		await expect(page).toHaveURL(`/u/${customUrl}`);
@@ -436,6 +428,7 @@ test.describe("User page", () => {
 		// without a custom URL the user id is the preferred identifier
 		await userPage.gotoWithIdentifier(ADMIN_DISCORD_ID);
 		await expect(page).toHaveURL(`/u/${ADMIN_ID}`);
+		await expect(userPage.usernameHeading("Sendou")).toBeVisible();
 	});
 });
 

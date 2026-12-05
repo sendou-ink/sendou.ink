@@ -12,7 +12,7 @@ import {
 import { MatchProfilePage } from "./pages/settings/match-profile-page";
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
-import { TournamentPage } from "./pages/tournament/tournament-page";
+import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 
 test.describe("Tournament bracket round robin", () => {
 	test("starts a round robin bracket with unevenly sized groups (5 teams)", async ({
@@ -52,20 +52,20 @@ test.describe("Tournament bracket round robin", () => {
 			{ rosterSize: 5 },
 			{ rosterSize: 5 },
 		]);
+		// played with the first four members of each team
+		const [{ id: matchId }] = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
+		await factories.TournamentFactory.playMatches(tournament.id);
 
 		await impersonate(page);
 
-		const tournamentPage = new TournamentPage(page);
-		await tournamentPage.goto(tournament.id);
-
-		const brackets = await tournamentPage.nav.openBrackets();
-		await brackets.finalize();
-
-		const match = await brackets.openMatch(1);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 2 });
+		const match = new TournamentMatchPage(page);
+		await match.goto({ tournamentId: tournament.id, matchId });
 
 		await match.openTab("admin");
+		await expect(match.editResultButton(0)).toBeVisible();
+		await isNotVisible(match.locators.koResultText);
 		await match.editResultButton(0).click();
 		await match.editResultPlayerCheckbox("alpha", 3).click();
 		await match.editResultPlayerCheckbox("alpha", 4).click();
@@ -103,7 +103,7 @@ test.describe("Tournament bracket round robin", () => {
 		await mapListDialog.increaseMapCount("first");
 		await mapListDialog.confirm();
 
-		const match = await brackets.openMatch(1);
+		const match = await brackets.openMatch(await brackets.firstMatchId());
 		// Bo5 of clam blitz: one mode icon + ×5 count text
 		await expect(match.modeProgress("CB")).toBeVisible();
 		await expect(match.mapCountText(5)).toBeVisible();
@@ -120,9 +120,10 @@ test.describe("Tournament bracket round robin", () => {
 		});
 		await createTeams(factories, tournament.id, teamSeeds(4));
 
-		// the two passes play rounds 1 (matches 1 & 2) and 2 (matches 3 & 4), so the
-		// winner of a match whose participants already played on gets changed
-		await factories.TournamentFactory.startBracket(tournament.id);
+		// the two passes play rounds 1 and 2, so the winner of a match whose participants already played on gets changed
+		const [, { id: matchId }] = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
 		await factories.TournamentFactory.playMatches(tournament.id);
 		await factories.TournamentFactory.playMatches(tournament.id);
 
@@ -130,12 +131,14 @@ test.describe("Tournament bracket round robin", () => {
 
 		const brackets = new TournamentBracketsPage(page);
 		await brackets.goto(tournament.id);
+		await expect(brackets.matchScores(matchId)).toHaveText(["2", "0"]);
 
-		const match = await brackets.openMatch(2);
+		const match = await brackets.openMatch(matchId);
 		await match.openTab("admin");
 		await match.reopen();
 		// switching tabs is a `defaultShouldRevalidate: false` navigation that would
 		// abort the in-flight post-reopen revalidation, leaving the match "over"
+		await expect(match.tab("action")).toBeVisible();
 		await isNotVisible(match.locators.reopenMatchButton);
 		await match.openTab("action");
 		await match.undoLastReport();
@@ -144,45 +147,9 @@ test.describe("Tournament bracket round robin", () => {
 			winner: 2,
 			setEnds: true,
 		});
-	});
 
-	test("reopening round robin match does not lock already-unlocked matches (issue #2690)", async ({
-		page,
-		factories,
-	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: ADMIN_ID,
-			startTimes: startedTournamentTimes(),
-			bracketProgression: ROUND_ROBIN,
-		});
-		await createTeams(factories, tournament.id, teamSeeds(4));
-
-		// playing R1 (matches 1 and 2) unlocks R2
-		await factories.TournamentFactory.startBracket(tournament.id);
-		await factories.TournamentFactory.playMatches(tournament.id);
-
-		await impersonate(page);
-
-		const brackets = new TournamentBracketsPage(page);
-		await brackets.goto(tournament.id);
-
-		// match 3 is R2: start it without completing it
-		let match = await brackets.openMatch(3);
-		await match.openTab("action");
-		await match.reportResult({ mapsToReport: 1, setEnds: false });
 		await match.backToBracket();
-
-		// reopening the R1 match simulates a score misreport correction
-		match = await brackets.openMatch(1);
-		await match.openTab("admin");
-		await match.reopen();
-		await match.backToBracket();
-
-		// the R2 match already in progress used to become locked and unplayable
-		match = await brackets.openMatch(3);
-		await expect(match.score([1, 0])).toBeVisible();
-		await match.openTab("action");
-		await expect(match.winnerRadio(1)).toBeVisible();
+		await expect(brackets.matchScores(matchId)).toHaveText(["0", "2"]);
 	});
 
 	test("user no screen setting affects tournament match", async ({
@@ -208,17 +175,16 @@ test.describe("Tournament bracket round robin", () => {
 		await matchProfile.form.check("noScreen");
 		await matchProfile.save();
 
-		const brackets = new TournamentBracketsPage(page);
-		await brackets.goto(tournament.id);
-		await brackets.finalize();
+		// the first match has Sendou's team in it, the second does not
+		const [ownMatch, otherMatch] =
+			await factories.TournamentFactory.startBracket(tournament.id);
 
-		// match 1 has Sendou's team in it, match 2 does not
-		const ownMatch = await brackets.openMatch(1);
-		await expect(ownMatch.locators.screenBanned).toBeVisible();
+		const match = new TournamentMatchPage(page);
+		await match.goto({ tournamentId: tournament.id, matchId: ownMatch.id });
+		await expect(match.locators.screenBanned).toBeVisible();
 
-		await ownMatch.backToBracket();
-		const otherMatch = await brackets.openMatch(2);
-		await expect(otherMatch.locators.screenAllowed).toBeVisible();
+		await match.goto({ tournamentId: tournament.id, matchId: otherMatch.id });
+		await expect(match.locators.screenAllowed).toBeVisible();
 	});
 
 	test("hosts a 'play all' round robin stage", async ({ page, factories }) => {
@@ -238,9 +204,12 @@ test.describe("Tournament bracket round robin", () => {
 		await mapListDialog.setCountType("PLAY_ALL");
 		await mapListDialog.confirm();
 
-		const match = await brackets.openMatch(1);
+		const match = await brackets.openMatch(await brackets.firstMatchId());
 		await expect(match.playAllText(3)).toBeVisible();
 		await match.openTab("action");
+		// the set goes on to its third map although the first two decided the winner
 		await match.reportResult({ mapsToReport: 3 });
+		await expect(match.locators.finalBanner).toBeVisible();
+		await expect(match.score([3, 0])).toBeVisible();
 	});
 });

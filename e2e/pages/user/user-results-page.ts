@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { userResultsPage } from "~/utils/urls";
-import { navigate } from "../../helpers/playwright";
+import { navigate, setSwitch } from "../../helpers/playwright";
 import { UserResultsHighlightsPage } from "./user-results-highlights-page";
 
 /** `/u/:identifier/results` */
@@ -23,11 +23,12 @@ export class UserResultsPage {
 		};
 	}
 
-	/** Flips the highlights only filter, which a logged out visitor may use too. */
-	async toggleHighlightsOnly() {
+	/** Sets the highlights only filter, which a logged out visitor may use too. */
+	async setHighlightsOnly(checked: boolean) {
+		const { highlightsOnlySwitch } = this.locators;
+
 		await this.locators.highlightsFilter.click();
-		// the switch indicator covers its input, like everywhere else this one is clicked
-		await this.locators.highlightsOnlySwitch.click({ force: true });
+		await setSwitch(highlightsOnlySwitch, checked);
 		await this.page.keyboard.press("Escape");
 	}
 

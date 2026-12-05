@@ -2,7 +2,6 @@ import { addDays, addHours, subDays, subHours } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { openSecondUser } from "./helpers/chat";
 import type { Factories } from "./helpers/factories";
 import {
 	expect,
@@ -13,8 +12,7 @@ import {
 } from "./helpers/playwright";
 import {
 	createTeams,
-	DOUBLE_ELIMINATION,
-	ROSTER_SIZE,
+	pickUpTeam,
 	startedTournamentTimes,
 	teamSeeds,
 } from "./helpers/tournament";
@@ -126,7 +124,7 @@ test.describe("Tournament LFG", () => {
 
 			await expect(looking.locators.stayAsSubSwitch).not.toBeChecked();
 
-			await looking.toggleStayAsSub();
+			await looking.setStayAsSub(true);
 
 			await looking.goto(tournament.id);
 			await expect(looking.locators.stayAsSubSwitch).toBeChecked();
@@ -140,7 +138,7 @@ test.describe("Tournament LFG", () => {
 			const [owner, teammate] = await factories.UserFactory.createMany(2);
 			await factories.TournamentTeamFactory.create({
 				tournamentId: tournament.id,
-				team: teamNamed(TEAM_NAME),
+				team: pickUpTeam(TEAM_NAME),
 				memberUserIds: [owner.id, teammate.id],
 			});
 			const player = await createNamedUser(factories, SOLO_NAME);
@@ -281,8 +279,7 @@ test.describe("Tournament LFG", () => {
 	test.describe("Live updates", () => {
 		test("a group joining and leaving the queue shows up for others without a reload", async ({
 			page,
-			browser,
-			workerBaseURL,
+			secondUser,
 			factories,
 		}) => {
 			const tournament = await createOpenTournament(factories);
@@ -295,29 +292,24 @@ test.describe("Tournament LFG", () => {
 
 			await isNotVisible(looking.groupOf(SOLO_NAME));
 
-			const other = await openSecondUser(browser, workerBaseURL, joiner.id);
-			try {
-				const otherLooking = new TournamentLookingPage(other.page);
-				await otherLooking.goto(tournament.id);
+			const other = await secondUser(joiner.id);
+			const otherLooking = new TournamentLookingPage(other.page);
+			await otherLooking.goto(tournament.id);
 
-				await otherLooking.joinQueueForm.fill("note", GROUP_NOTE);
-				await otherLooking.joinQueueForm.submit();
-				await expect(otherLooking.ownGroupCard).toContainText(GROUP_NOTE);
+			await otherLooking.joinQueueForm.fill("note", GROUP_NOTE);
+			await otherLooking.joinQueueForm.submit();
+			await expect(otherLooking.ownGroupCard).toContainText(GROUP_NOTE);
 
-				await expect(looking.groupOf(SOLO_NAME)).toContainText(GROUP_NOTE);
+			await expect(looking.groupOf(SOLO_NAME)).toContainText(GROUP_NOTE);
 
-				await otherLooking.stopLooking();
+			await otherLooking.stopLooking();
 
-				await isNotVisible(looking.groupOf(SOLO_NAME));
-			} finally {
-				await other.close();
-			}
+			await isNotVisible(looking.groupOf(SOLO_NAME));
 		});
 
 		test("an invitation shows up for the invited group without a reload", async ({
 			page,
-			browser,
-			workerBaseURL,
+			secondUser,
 			factories,
 		}) => {
 			const tournament = await createOpenTournament(factories);
@@ -336,28 +328,23 @@ test.describe("Tournament LFG", () => {
 
 			await expect(looking.inviteButtonOf(INVITER_NAME)).toBeVisible();
 
-			const other = await openSecondUser(browser, workerBaseURL, inviter.id);
-			try {
-				const otherLooking = new TournamentLookingPage(other.page);
-				await otherLooking.goto(tournament.id);
+			const other = await secondUser(inviter.id);
+			const otherLooking = new TournamentLookingPage(other.page);
+			await otherLooking.goto(tournament.id);
 
-				await otherLooking.inviteGroupOf(INVITEE_NAME);
+			await otherLooking.inviteGroupOf(INVITEE_NAME);
 
-				await expect(looking.acceptButtonOf(INVITER_NAME)).toBeVisible();
+			await expect(looking.acceptButtonOf(INVITER_NAME)).toBeVisible();
 
-				await otherLooking.undoInvitationOf(INVITEE_NAME);
+			await otherLooking.undoInvitationOf(INVITEE_NAME);
 
-				await expect(looking.inviteButtonOf(INVITER_NAME)).toBeVisible();
-				await isNotVisible(looking.acceptButtonOf(INVITER_NAME));
-			} finally {
-				await other.close();
-			}
+			await expect(looking.inviteButtonOf(INVITER_NAME)).toBeVisible();
+			await isNotVisible(looking.acceptButtonOf(INVITER_NAME));
 		});
 
 		test("accepting an invitation shows the merged group to the inviter without a reload", async ({
 			page,
-			browser,
-			workerBaseURL,
+			secondUser,
 			factories,
 		}) => {
 			const tournament = await createOpenTournament(factories);
@@ -378,17 +365,13 @@ test.describe("Tournament LFG", () => {
 
 			await expect(looking.undoButtonOf(INVITEE_NAME)).toBeVisible();
 
-			const other = await openSecondUser(browser, workerBaseURL, invitee.id);
-			try {
-				const otherLooking = new TournamentLookingPage(other.page);
-				await otherLooking.goto(tournament.id);
+			const other = await secondUser(invitee.id);
+			const otherLooking = new TournamentLookingPage(other.page);
+			await otherLooking.goto(tournament.id);
 
-				await otherLooking.acceptInvitationOf(INVITER_NAME);
+			await otherLooking.acceptInvitationOf(INVITER_NAME);
 
-				await expect(looking.ownGroupCard).toContainText(INVITEE_NAME);
-			} finally {
-				await other.close();
-			}
+			await expect(looking.ownGroupCard).toContainText(INVITEE_NAME);
 		});
 	});
 
@@ -503,7 +486,8 @@ test.describe("Tournament LFG", () => {
 	/**
 	 * Organizers of the tournament take other groups out of the queue and add sub posts for users
 	 * from the admin page: also once players can't add their own, as registration closed before the
-	 * start, and for a player whose team dropped out.
+	 * start, and for a player whose team dropped out (who may be added and who not is covered by the
+	 * unit tests of the action).
 	 */
 	test.describe("Organizer", () => {
 		test("an organizer removes a group from the queue", async ({
@@ -526,38 +510,13 @@ test.describe("Tournament LFG", () => {
 			await isNotVisible(looking.groupOf(SOLO_NAME));
 		});
 
-		test("an organizer adds a sub post for a user from the admin page", async ({
-			page,
-			factories,
-		}) => {
-			const tournament = await createClosedTournament(factories);
-			await createNamedUser(factories, SUB_NAME);
-
-			await impersonate(page, ADMIN_ID);
-			const admin = new TournamentAdminPage(page);
-			await admin.goto(tournament.id);
-
-			await admin.openAddSubDialog();
-			await admin.addSubForm.selectUser("userId", SUB_NAME);
-			await admin.addSubForm.fill("message", SUB_MESSAGE);
-			await admin.addSubForm.submit();
-
-			await expect(admin.locators.addSubDialogHeading).toHaveCount(0);
-
-			const subs = new TournamentSubsPage(page);
-			await subs.goto(tournament.id);
-			await expect(subs.subPostText(SUB_NAME)).toBeVisible();
-			await expect(subs.subPostText(SUB_MESSAGE)).toBeVisible();
-		});
-
 		test("an organizer adds a sub post for a player who can't add their own after registration closed early", async ({
 			page,
 			factories,
 		}) => {
-			const startsAt = addHours(new Date(), 1);
 			const tournament = await factories.TournamentFactory.create({
 				authorId: ADMIN_ID,
-				startTimes: [dateToDatabaseTimestamp(startsAt)],
+				startTimes: [dateToDatabaseTimestamp(addHours(new Date(), 1))],
 				regClosesAt: dateToDatabaseTimestamp(subHours(new Date(), 1)),
 			});
 			const sub = await createNamedUser(factories, SUB_NAME);
@@ -578,6 +537,7 @@ test.describe("Tournament LFG", () => {
 
 				await admin.openAddSubDialog();
 				await admin.addSubForm.selectUser("userId", SUB_NAME);
+				await admin.addSubForm.fill("message", SUB_MESSAGE);
 				await admin.addSubForm.submit();
 
 				await expect(admin.locators.addSubDialogHeading).toHaveCount(0);
@@ -588,51 +548,8 @@ test.describe("Tournament LFG", () => {
 				await subs.goto(tournament.id);
 
 				await expect(subs.subPostText(SUB_NAME)).toBeVisible();
+				await expect(subs.subPostText(SUB_MESSAGE)).toBeVisible();
 			});
-		});
-
-		test("an organizer adds a sub post for a user whose team dropped out", async ({
-			page,
-			factories,
-		}) => {
-			const tournament = await factories.TournamentFactory.create({
-				authorId: ADMIN_ID,
-				startTimes: startedTournamentTimes(),
-				bracketProgression: DOUBLE_ELIMINATION,
-			});
-			const dropout = await createNamedUser(factories, NOT_STAYING_NAME);
-			const teammates = await factories.UserFactory.createMany(ROSTER_SIZE - 1);
-			await factories.TournamentTeamFactory.create(
-				{
-					tournamentId: tournament.id,
-					team: teamNamed(TEAM_NAME),
-					memberUserIds: [dropout.id, ...teammates.map((user) => user.id)],
-				},
-				// the team was recruiting on the LFG page before it dropped out
-				{ isCheckedIn: true, isLooking: true },
-			);
-			// enough opponents that dropping out one team does not end every match
-			await createTeams(factories, tournament.id, teamSeeds(3));
-			await factories.TournamentFactory.startBracket(tournament.id);
-
-			await impersonate(page, ADMIN_ID);
-			const admin = new TournamentAdminPage(page);
-			await admin.goto(tournament.id);
-
-			await admin.searchTeams(TEAM_NAME);
-			await admin.dropOutTeam(0);
-
-			await admin.openAddSubDialog();
-			await admin.addSubForm.selectUser("userId", NOT_STAYING_NAME);
-			await admin.addSubForm.fill("message", SUB_MESSAGE);
-			await admin.addSubForm.submit();
-
-			await expect(admin.locators.addSubDialogHeading).toHaveCount(0);
-
-			const subs = new TournamentSubsPage(page);
-			await subs.goto(tournament.id);
-			await expect(subs.subPostText(NOT_STAYING_NAME)).toBeVisible();
-			await expect(subs.subPostText(SUB_MESSAGE)).toBeVisible();
 		});
 	});
 });
@@ -672,10 +589,6 @@ function createNamedUser(factories: Factories, name: string) {
 	return factories.UserFactory.create({ defaultName: name });
 }
 
-function teamNamed(name: string) {
-	return { name, prefersNotToHost: 0 as const, teamId: null };
-}
-
 /** A registered team in the queue, looking for more members. */
 function createLookingTeam(
 	factories: Factories,
@@ -686,7 +599,7 @@ function createLookingTeam(
 	}: { tournamentId: number; name: string; memberUserIds: number[] },
 ) {
 	return factories.TournamentTeamFactory.create(
-		{ tournamentId, team: teamNamed(name), memberUserIds },
+		{ tournamentId, team: pickUpTeam(name), memberUserIds },
 		{ isLooking: true },
 	);
 }

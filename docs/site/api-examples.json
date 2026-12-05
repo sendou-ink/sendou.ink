@@ -1,5 +1,41 @@
 [
 	{
+		"method": "GET",
+		"path": "/api/user/276",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": {
+			"id": 276,
+			"name": "RoleTarget",
+			"discordId": "223456789012345678",
+			"avatarUrl": null,
+			"url": "https://sendou.ink/u/223456789012345678",
+			"country": null,
+			"inGameName": null,
+			"pronouns": null,
+			"plusServerTier": null,
+			"socials": {
+				"twitch": null,
+				"youtube": null,
+				"bsky": null,
+				"twitter": null
+			},
+			"currentRank": null,
+			"peakXp": null,
+			"weaponPool": [],
+			"badges": [],
+			"teams": []
+		},
+		"test": {
+			"spec": "e2e/admin.spec.ts",
+			"titlePath": [
+				"Admin panel",
+				"grants roles, friend code and API access to a user"
+			],
+			"line": 35
+		}
+	},
+	{
 		"method": "OPTIONS",
 		"path": "/api/tournament/1",
 		"status": 204,
@@ -11,7 +47,7 @@
 				"Public API",
 				"OPTIONS preflight request returns 204 with CORS headers"
 			],
-			"line": 24
+			"line": 37
 		}
 	},
 	{
@@ -26,9 +62,9 @@
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": [
 				"Public API",
-				"GET request includes CORS headers in response"
+				"a request refused for having no token still carries the CORS headers"
 			],
-			"line": 39
+			"line": 52
 		}
 	},
 	{
@@ -47,7 +83,7 @@
 				"Public API",
 				"GET user IDs endpoint works without authentication"
 			],
-			"line": 45
+			"line": 61
 		}
 	},
 	{
@@ -83,7 +119,7 @@
 				"Public API",
 				"creates read API token and calls public endpoint"
 			],
-			"line": 56
+			"line": 72
 		}
 	},
 	{
@@ -100,7 +136,115 @@
 		"test": {
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": ["Public API", "returns active SendouQ match for user"],
-			"line": 80
+			"line": 96
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/user/274",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": {
+			"id": 274,
+			"name": "Sendou",
+			"discordId": "79237403620945920",
+			"avatarUrl": null,
+			"url": "https://sendou.ink/u/79237403620945920",
+			"country": null,
+			"inGameName": null,
+			"pronouns": null,
+			"plusServerTier": null,
+			"socials": {
+				"twitch": null,
+				"youtube": null,
+				"bsky": null,
+				"twitter": null
+			},
+			"currentRank": null,
+			"peakXp": null,
+			"weaponPool": [],
+			"badges": [],
+			"teams": []
+		},
+		"test": {
+			"spec": "e2e/api-public.spec.ts",
+			"titlePath": [
+				"Public API",
+				"every read endpoint responds to a read token"
+			],
+			"line": 122
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/user/274/ids",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": {
+			"id": 274,
+			"discordId": "79237403620945920",
+			"customUrl": null
+		},
+		"test": {
+			"spec": "e2e/api-public.spec.ts",
+			"titlePath": [
+				"Public API",
+				"every read endpoint responds to a read token"
+			],
+			"line": 122
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/user/292/active-match",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": {
+			"matchId": 1,
+			"lobby": "sendouq",
+			"tournamentId": null,
+			"bracketIdx": null
+		},
+		"test": {
+			"spec": "e2e/api-public.spec.ts",
+			"titlePath": [
+				"Public API",
+				"every read endpoint responds to a read token"
+			],
+			"line": 122
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/tournament/1",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": {
+			"name": "Waters Inc",
+			"startTime": "2026-12-05T16:35:14.000Z",
+			"url": "https://sendou.ink/to/1/brackets",
+			"logoUrl": null,
+			"teams": {
+				"checkedInCount": 4,
+				"registeredCount": 4
+			},
+			"brackets": [
+				{
+					"name": "Bracket",
+					"type": "single_elimination",
+					"requiresCheckIn": false
+				}
+			],
+			"organizationId": null,
+			"isFinalized": false
+		},
+		"test": {
+			"spec": "e2e/api-public.spec.ts",
+			"titlePath": [
+				"Public API",
+				"every read endpoint responds to a read token"
+			],
+			"line": 122
 		}
 	},
 	{
@@ -115,6 +259,8 @@
 				"url": "https://sendou.ink/to/1/teams/1",
 				"teamPageUrl": null,
 				"seed": 1,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": 1,
 				"stats": {
 					"setWins": 2,
@@ -122,7 +268,7 @@
 					"mapWins": 4,
 					"mapLosses": 0
 				},
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:14.000Z",
 				"checkedIn": true,
 				"seedingPower": {
 					"ranked": null,
@@ -139,7 +285,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "9592-1909-4032",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 277,
@@ -151,7 +297,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "7660-9946-6404",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 278,
@@ -163,7 +309,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1291-0231-8209",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -175,6 +321,8 @@
 				"url": "https://sendou.ink/to/1/teams/2",
 				"teamPageUrl": null,
 				"seed": 2,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": 2,
 				"stats": {
 					"setWins": 1,
@@ -182,7 +330,7 @@
 					"mapWins": 2,
 					"mapLosses": 2
 				},
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:14.000Z",
 				"checkedIn": true,
 				"seedingPower": {
 					"ranked": null,
@@ -199,7 +347,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "5618-9675-2294",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 281,
@@ -211,7 +359,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "2049-9982-1172",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 282,
@@ -223,7 +371,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1686-1376-3610",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -235,6 +383,8 @@
 				"url": "https://sendou.ink/to/1/teams/3",
 				"teamPageUrl": null,
 				"seed": 3,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": 3,
 				"stats": {
 					"setWins": 0,
@@ -242,7 +392,7 @@
 					"mapWins": 0,
 					"mapLosses": 2
 				},
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:14.000Z",
 				"checkedIn": true,
 				"seedingPower": {
 					"ranked": null,
@@ -259,7 +409,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "4520-4447-5002",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 285,
@@ -271,7 +421,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "6686-7264-3088",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 286,
@@ -286,7 +436,7 @@
 							"object": "them"
 						},
 						"friendCode": "7183-4694-2343",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -297,41 +447,9 @@
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": [
 				"Public API",
-				"returns set wins, map wins and placement of tournament teams"
-			],
-			"line": 104
-		}
-	},
-	{
-		"method": "GET",
-		"path": "/api/tournament/1",
-		"status": 200,
-		"requestBody": null,
-		"responseBody": {
-			"name": "Waters Inc",
-			"startTime": "2026-10-23T09:03:13.000Z",
-			"url": "https://sendou.ink/to/1/brackets",
-			"logoUrl": null,
-			"teams": {
-				"checkedInCount": 4,
-				"registeredCount": 4
-			},
-			"brackets": [
-				{
-					"name": "Bracket",
-					"type": "single_elimination"
-				}
-			],
-			"organizationId": null,
-			"isFinalized": false
-		},
-		"test": {
-			"spec": "e2e/api-public.spec.ts",
-			"titlePath": [
-				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -359,7 +477,7 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -386,7 +504,7 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -401,7 +519,161 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/tournament/1/matches",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": [
+			{
+				"id": 1,
+				"bracketIdx": 0,
+				"bracketName": "Bracket",
+				"roundName": "Semis",
+				"teamOne": {
+					"id": 1,
+					"score": 2
+				},
+				"teamTwo": {
+					"id": 4,
+					"score": 0
+				},
+				"winnerTeamId": 1,
+				"playedMaps": [
+					{
+						"map": {
+							"mode": "SZ",
+							"stage": {
+								"id": 1,
+								"name": "Eeltail Alley"
+							}
+						},
+						"participatedUserIds": [276, 277, 278],
+						"winnerTeamId": 1,
+						"source": "TO",
+						"ko": null,
+						"replays": []
+					},
+					{
+						"map": {
+							"mode": "SZ",
+							"stage": {
+								"id": 2,
+								"name": "Hagglefish Market"
+							}
+						},
+						"participatedUserIds": [276, 277, 278],
+						"winnerTeamId": 1,
+						"source": "TO",
+						"ko": null,
+						"replays": []
+					}
+				],
+				"url": "https://sendou.ink/to/1/matches/1"
+			},
+			{
+				"id": 2,
+				"bracketIdx": 0,
+				"bracketName": "Bracket",
+				"roundName": "Semis",
+				"teamOne": {
+					"id": 2,
+					"score": 2
+				},
+				"teamTwo": {
+					"id": 3,
+					"score": 0
+				},
+				"winnerTeamId": 2,
+				"playedMaps": [
+					{
+						"map": {
+							"mode": "SZ",
+							"stage": {
+								"id": 1,
+								"name": "Eeltail Alley"
+							}
+						},
+						"participatedUserIds": [280, 281, 282],
+						"winnerTeamId": 2,
+						"source": "TO",
+						"ko": null,
+						"replays": []
+					},
+					{
+						"map": {
+							"mode": "SZ",
+							"stage": {
+								"id": 2,
+								"name": "Hagglefish Market"
+							}
+						},
+						"participatedUserIds": [280, 281, 282],
+						"winnerTeamId": 2,
+						"source": "TO",
+						"ko": null,
+						"replays": []
+					}
+				],
+				"url": "https://sendou.ink/to/1/matches/2"
+			},
+			{
+				"id": 3,
+				"bracketIdx": 0,
+				"bracketName": "Bracket",
+				"roundName": "Finals",
+				"teamOne": {
+					"id": 1,
+					"score": 2
+				},
+				"teamTwo": {
+					"id": 2,
+					"score": 0
+				},
+				"winnerTeamId": 1,
+				"playedMaps": [
+					{
+						"map": {
+							"mode": "SZ",
+							"stage": {
+								"id": 1,
+								"name": "Eeltail Alley"
+							}
+						},
+						"participatedUserIds": [276, 277, 278],
+						"winnerTeamId": 1,
+						"source": "TO",
+						"ko": null,
+						"replays": []
+					},
+					{
+						"map": {
+							"mode": "SZ",
+							"stage": {
+								"id": 2,
+								"name": "Hagglefish Market"
+							}
+						},
+						"participatedUserIds": [276, 277, 278],
+						"winnerTeamId": 1,
+						"source": "TO",
+						"ko": null,
+						"replays": []
+					}
+				],
+				"url": "https://sendou.ink/to/1/matches/3"
+			}
+		],
+		"test": {
+			"spec": "e2e/api-public.spec.ts",
+			"titlePath": [
+				"Public API",
+				"every read endpoint responds to a read token"
+			],
+			"line": 122
 		}
 	},
 	{
@@ -420,7 +692,7 @@
 							"consolationFinal": false
 						},
 						"number": 1,
-						"createdAt": 1792753393
+						"createdAt": 1796495714
 					}
 				],
 				"group": [
@@ -491,7 +763,7 @@
 						"groupId": 1,
 						"roundId": 1,
 						"number": 1,
-						"startedAt": 1792753393,
+						"startedAt": 1796495714,
 						"scheduledAt": null,
 						"winnerSide": "opponent1",
 						"opponent1": {
@@ -513,7 +785,7 @@
 						"groupId": 1,
 						"roundId": 1,
 						"number": 2,
-						"startedAt": 1792753393,
+						"startedAt": 1796495714,
 						"scheduledAt": null,
 						"winnerSide": "opponent1",
 						"opponent1": {
@@ -535,7 +807,7 @@
 						"groupId": 1,
 						"roundId": 2,
 						"number": 1,
-						"startedAt": 1792753393,
+						"startedAt": 1796495714,
 						"scheduledAt": null,
 						"winnerSide": "opponent1",
 						"opponent1": {
@@ -573,7 +845,7 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -604,7 +876,7 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -659,18 +931,18 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
 		"method": "GET",
-		"path": "/api/calendar/2026/43",
+		"path": "/api/calendar/2026/49",
 		"status": 200,
 		"requestBody": null,
 		"responseBody": [
 			{
 				"name": "Waters Inc",
-				"startTime": "2026-10-23T09:03:13.000Z",
+				"startTime": "2026-12-05T16:35:14.000Z",
 				"tournamentId": 1,
 				"tournamentUrl": "https://sendou.ink/to/1/brackets"
 			}
@@ -681,7 +953,7 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -701,7 +973,7 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -733,7 +1005,7 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -750,7 +1022,7 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -861,7 +1133,7 @@
 				"Public API",
 				"every read endpoint responds to a read token"
 			],
-			"line": 155
+			"line": 122
 		}
 	},
 	{
@@ -876,9 +1148,11 @@
 				"url": "https://sendou.ink/to/1/teams/1",
 				"teamPageUrl": null,
 				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:14.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -895,7 +1169,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "2242-7219-2766",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 277,
@@ -907,7 +1181,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1581-2899-4129",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 278,
@@ -919,7 +1193,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "3598-2204-8810",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					}
 				],
 				"logoUrl": "http://127.0.0.1:9000/sendou/seed-logo-1.png",
@@ -947,7 +1221,7 @@
 				"Public API",
 				"hides private team fields from a read token that does not organize the tournament"
 			],
-			"line": 221
+			"line": 197
 		}
 	},
 	{
@@ -962,9 +1236,11 @@
 				"url": "https://sendou.ink/to/1/teams/1",
 				"teamPageUrl": null,
 				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:14.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -981,7 +1257,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": null,
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 277,
@@ -993,7 +1269,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": null,
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					},
 					{
 						"userId": 278,
@@ -1005,7 +1281,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": null,
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:14.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1018,7 +1294,7 @@
 				"Public API",
 				"hides private team fields from a read token that does not organize the tournament"
 			],
-			"line": 221
+			"line": 197
 		}
 	},
 	{
@@ -1033,26 +1309,9 @@
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": [
 				"Public API - Write endpoints",
-				"adds member to tournament team via API"
+				"adds a member to a tournament team and removes them again"
 			],
-			"line": 248
-		}
-	},
-	{
-		"method": "POST",
-		"path": "/api/tournament/1/teams/1/add-member",
-		"status": 200,
-		"requestBody": {
-			"userId": 280
-		},
-		"responseBody": null,
-		"test": {
-			"spec": "e2e/api-public.spec.ts",
-			"titlePath": [
-				"Public API - Write endpoints",
-				"removes member from tournament team via API"
-			],
-			"line": 275
+			"line": 224
 		}
 	},
 	{
@@ -1067,9 +1326,9 @@
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": [
 				"Public API - Write endpoints",
-				"removes member from tournament team via API"
+				"adds a member to a tournament team and removes them again"
 			],
-			"line": 275
+			"line": 224
 		}
 	},
 	{
@@ -1086,9 +1345,9 @@
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": [
 				"Public API - Write endpoints",
-				"returns 401 for invalid token"
+				"refuses an invalid token with 401 and a read token with 403"
 			],
-			"line": 313
+			"line": 257
 		}
 	},
 	{
@@ -1105,9 +1364,9 @@
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": [
 				"Public API - Write endpoints",
-				"returns 403 when using read token for write endpoint"
+				"refuses an invalid token with 401 and a read token with 403"
 			],
-			"line": 333
+			"line": 257
 		}
 	},
 	{
@@ -1122,9 +1381,11 @@
 				"url": "https://sendou.ink/to/1/teams/1",
 				"teamPageUrl": null,
 				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1141,7 +1402,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "2242-7219-2766",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 277,
@@ -1153,7 +1414,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1581-2899-4129",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 278,
@@ -1165,7 +1426,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "3598-2204-8810",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1177,9 +1438,11 @@
 				"url": "https://sendou.ink/to/1/teams/2",
 				"teamPageUrl": null,
 				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1196,7 +1459,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "8967-5229-4101",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 281,
@@ -1208,7 +1471,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "4999-8211-7271",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 282,
@@ -1220,7 +1483,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1096-8081-7916",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1232,9 +1495,11 @@
 				"url": "https://sendou.ink/to/1/teams/3",
 				"teamPageUrl": null,
 				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1251,7 +1516,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "5204-4475-0025",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 285,
@@ -1263,7 +1528,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "6339-9484-9776",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 286,
@@ -1275,7 +1540,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1946-0065-6970",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1288,7 +1553,7 @@
 				"Public API - Write endpoints",
 				"updates tournament seeds via API"
 			],
-			"line": 357
+			"line": 284
 		}
 	},
 	{
@@ -1305,7 +1570,7 @@
 				"Public API - Write endpoints",
 				"updates tournament seeds via API"
 			],
-			"line": 357
+			"line": 284
 		}
 	},
 	{
@@ -1320,9 +1585,11 @@
 				"url": "https://sendou.ink/to/1/teams/1",
 				"teamPageUrl": null,
 				"seed": 3,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1339,7 +1606,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "2242-7219-2766",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 277,
@@ -1351,7 +1618,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1581-2899-4129",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 278,
@@ -1363,7 +1630,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "3598-2204-8810",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1375,9 +1642,11 @@
 				"url": "https://sendou.ink/to/1/teams/2",
 				"teamPageUrl": null,
 				"seed": 2,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1394,7 +1663,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "8967-5229-4101",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 281,
@@ -1406,7 +1675,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "4999-8211-7271",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 282,
@@ -1418,7 +1687,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1096-8081-7916",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1430,9 +1699,11 @@
 				"url": "https://sendou.ink/to/1/teams/3",
 				"teamPageUrl": null,
 				"seed": 1,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1449,7 +1720,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "5204-4475-0025",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 285,
@@ -1461,7 +1732,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "6339-9484-9776",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 286,
@@ -1473,7 +1744,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1946-0065-6970",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1486,7 +1757,137 @@
 				"Public API - Write endpoints",
 				"updates tournament seeds via API"
 			],
-			"line": 357
+			"line": 284
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/tournament/1/teams",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": [
+			{
+				"id": 1,
+				"name": "Gusikowski - Baumbach",
+				"url": "https://sendou.ink/to/1/teams/1",
+				"teamPageUrl": null,
+				"seed": null,
+				"startingBracketIdx": 0,
+				"division": "Division 1",
+				"placement": null,
+				"stats": null,
+				"registeredAt": "2026-12-05T18:35:15.000Z",
+				"checkedIn": false,
+				"seedingPower": {
+					"ranked": null,
+					"unranked": null
+				},
+				"members": [
+					{
+						"userId": 276,
+						"name": "Adolfo.Boyer89",
+						"discordId": "1113617910988800003",
+						"avatarUrl": null,
+						"country": null,
+						"captain": true,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "2242-7219-2766",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 277,
+						"name": "Torey.Nader",
+						"discordId": "1113617910988800004",
+						"avatarUrl": null,
+						"country": "FR",
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "1581-2899-4129",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 278,
+						"name": "Eda6",
+						"discordId": "1113617910988800005",
+						"avatarUrl": null,
+						"country": "US",
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "3598-2204-8810",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					}
+				],
+				"logoUrl": null,
+				"mapPool": null
+			},
+			{
+				"id": 2,
+				"name": "Kuhic LLC",
+				"url": "https://sendou.ink/to/1/teams/2",
+				"teamPageUrl": null,
+				"seed": null,
+				"startingBracketIdx": 0,
+				"division": "Division 1",
+				"placement": null,
+				"stats": null,
+				"registeredAt": "2026-12-05T18:35:15.000Z",
+				"checkedIn": false,
+				"seedingPower": {
+					"ranked": null,
+					"unranked": null
+				},
+				"members": [
+					{
+						"userId": 280,
+						"name": "Roberto.Zemlak",
+						"discordId": "1113617910988800007",
+						"avatarUrl": null,
+						"country": null,
+						"captain": true,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "8967-5229-4101",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 281,
+						"name": "Sunny.Buckridge17",
+						"discordId": "1113617910988800008",
+						"avatarUrl": null,
+						"country": null,
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "4999-8211-7271",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 282,
+						"name": "Ellen_Abshire",
+						"discordId": "1113617910988800009",
+						"avatarUrl": null,
+						"country": "MD",
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "1096-8081-7916",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					}
+				],
+				"logoUrl": null,
+				"mapPool": null
+			}
+		],
+		"test": {
+			"spec": "e2e/api-public.spec.ts",
+			"titlePath": [
+				"Public API - Write endpoints",
+				"moves a team to another starting bracket via API"
+			],
+			"line": 311
 		}
 	},
 	{
@@ -1497,7 +1898,7 @@
 			"startingBrackets": [
 				{
 					"tournamentTeamId": 1,
-					"startingBracketIdx": 0
+					"startingBracketIdx": 1
 				}
 			]
 		},
@@ -1506,9 +1907,139 @@
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": [
 				"Public API - Write endpoints",
-				"updates tournament starting brackets via API"
+				"moves a team to another starting bracket via API"
 			],
-			"line": 399
+			"line": 311
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/tournament/1/teams",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": [
+			{
+				"id": 1,
+				"name": "Gusikowski - Baumbach",
+				"url": "https://sendou.ink/to/1/teams/1",
+				"teamPageUrl": null,
+				"seed": null,
+				"startingBracketIdx": 1,
+				"division": "Division 2",
+				"placement": null,
+				"stats": null,
+				"registeredAt": "2026-12-05T18:35:15.000Z",
+				"checkedIn": false,
+				"seedingPower": {
+					"ranked": null,
+					"unranked": null
+				},
+				"members": [
+					{
+						"userId": 276,
+						"name": "Adolfo.Boyer89",
+						"discordId": "1113617910988800003",
+						"avatarUrl": null,
+						"country": null,
+						"captain": true,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "2242-7219-2766",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 277,
+						"name": "Torey.Nader",
+						"discordId": "1113617910988800004",
+						"avatarUrl": null,
+						"country": "FR",
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "1581-2899-4129",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 278,
+						"name": "Eda6",
+						"discordId": "1113617910988800005",
+						"avatarUrl": null,
+						"country": "US",
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "3598-2204-8810",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					}
+				],
+				"logoUrl": null,
+				"mapPool": null
+			},
+			{
+				"id": 2,
+				"name": "Kuhic LLC",
+				"url": "https://sendou.ink/to/1/teams/2",
+				"teamPageUrl": null,
+				"seed": null,
+				"startingBracketIdx": 0,
+				"division": "Division 1",
+				"placement": null,
+				"stats": null,
+				"registeredAt": "2026-12-05T18:35:15.000Z",
+				"checkedIn": false,
+				"seedingPower": {
+					"ranked": null,
+					"unranked": null
+				},
+				"members": [
+					{
+						"userId": 280,
+						"name": "Roberto.Zemlak",
+						"discordId": "1113617910988800007",
+						"avatarUrl": null,
+						"country": null,
+						"captain": true,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "8967-5229-4101",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 281,
+						"name": "Sunny.Buckridge17",
+						"discordId": "1113617910988800008",
+						"avatarUrl": null,
+						"country": null,
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "4999-8211-7271",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 282,
+						"name": "Ellen_Abshire",
+						"discordId": "1113617910988800009",
+						"avatarUrl": null,
+						"country": "MD",
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "1096-8081-7916",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					}
+				],
+				"logoUrl": null,
+				"mapPool": null
+			}
+		],
+		"test": {
+			"spec": "e2e/api-public.spec.ts",
+			"titlePath": [
+				"Public API - Write endpoints",
+				"moves a team to another starting bracket via API"
+			],
+			"line": 311
 		}
 	},
 	{
@@ -1540,7 +2071,7 @@
 				"Public API - Write endpoints",
 				"upserts tournament team registration via API"
 			],
-			"line": 424
+			"line": 349
 		}
 	},
 	{
@@ -1555,9 +2086,11 @@
 				"url": "https://sendou.ink/to/1/teams/1",
 				"teamPageUrl": null,
 				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1574,7 +2107,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "2242-7219-2766",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 277,
@@ -1586,7 +2119,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1581-2899-4129",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 278,
@@ -1598,7 +2131,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "3598-2204-8810",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1610,9 +2143,11 @@
 				"url": "https://sendou.ink/to/1/teams/2",
 				"teamPageUrl": null,
 				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1629,7 +2164,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "8967-5229-4101",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 281,
@@ -1641,7 +2176,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "4999-8211-7271",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 282,
@@ -1653,7 +2188,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1096-8081-7916",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1666,7 +2201,7 @@
 				"Public API - Write endpoints",
 				"upserts tournament team registration via API"
 			],
-			"line": 424
+			"line": 349
 		}
 	},
 	{
@@ -1696,7 +2231,7 @@
 				"Public API - Write endpoints",
 				"upserts tournament team registration via API"
 			],
-			"line": 424
+			"line": 349
 		}
 	},
 	{
@@ -1711,9 +2246,11 @@
 				"url": "https://sendou.ink/to/1/teams/1",
 				"teamPageUrl": null,
 				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1730,7 +2267,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "2242-7219-2766",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 277,
@@ -1742,7 +2279,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1581-2899-4129",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 278,
@@ -1754,7 +2291,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "3598-2204-8810",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1766,9 +2303,11 @@
 				"url": "https://sendou.ink/to/1/teams/2",
 				"teamPageUrl": null,
 				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
 				"placement": null,
 				"stats": null,
-				"registeredAt": "2026-10-23T11:03:13.000Z",
+				"registeredAt": "2026-12-05T18:35:15.000Z",
 				"checkedIn": false,
 				"seedingPower": {
 					"ranked": null,
@@ -1785,7 +2324,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "8967-5229-4101",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 281,
@@ -1797,7 +2336,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "4999-8211-7271",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					},
 					{
 						"userId": 282,
@@ -1809,7 +2348,7 @@
 						"inGameName": null,
 						"pronouns": null,
 						"friendCode": "1096-8081-7916",
-						"joinedAt": "2026-10-23T11:03:13.000Z"
+						"joinedAt": "2026-12-05T18:35:15.000Z"
 					}
 				],
 				"logoUrl": null,
@@ -1822,7 +2361,7 @@
 				"Public API - Write endpoints",
 				"upserts tournament team registration via API"
 			],
-			"line": 424
+			"line": 349
 		}
 	},
 	{
@@ -1849,7 +2388,7 @@
 				"Public API - Write endpoints",
 				"returns 400 with field errors for invalid upsert registration body"
 			],
-			"line": 478
+			"line": 390
 		}
 	},
 	{
@@ -1865,9 +2404,82 @@
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": [
 				"Public API - Write endpoints",
-				"updates member IGN via API"
+				"updates a member's in-game name via API"
 			],
-			"line": 504
+			"line": 411
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/tournament/1/teams",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": [
+			{
+				"id": 1,
+				"name": "Gusikowski - Baumbach",
+				"url": "https://sendou.ink/to/1/teams/1",
+				"teamPageUrl": null,
+				"seed": null,
+				"startingBracketIdx": 0,
+				"division": null,
+				"placement": null,
+				"stats": null,
+				"registeredAt": "2026-12-05T18:35:15.000Z",
+				"checkedIn": false,
+				"seedingPower": {
+					"ranked": null,
+					"unranked": null
+				},
+				"members": [
+					{
+						"userId": 276,
+						"name": "Adolfo.Boyer89",
+						"discordId": "1113617910988800003",
+						"avatarUrl": null,
+						"country": null,
+						"captain": true,
+						"inGameName": "NewName#9999",
+						"pronouns": null,
+						"friendCode": "2242-7219-2766",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 277,
+						"name": "Torey.Nader",
+						"discordId": "1113617910988800004",
+						"avatarUrl": null,
+						"country": "FR",
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "1581-2899-4129",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					},
+					{
+						"userId": 278,
+						"name": "Eda6",
+						"discordId": "1113617910988800005",
+						"avatarUrl": null,
+						"country": "US",
+						"captain": false,
+						"inGameName": null,
+						"pronouns": null,
+						"friendCode": "3598-2204-8810",
+						"joinedAt": "2026-12-05T18:35:15.000Z"
+					}
+				],
+				"logoUrl": null,
+				"mapPool": null
+			}
+		],
+		"test": {
+			"spec": "e2e/api-public.spec.ts",
+			"titlePath": [
+				"Public API - Write endpoints",
+				"updates a member's in-game name via API"
+			],
+			"line": 411
 		}
 	},
 	{
@@ -1884,9 +2496,122 @@
 			"spec": "e2e/api-public.spec.ts",
 			"titlePath": [
 				"Public API - Write endpoints",
-				"returns 400 when user is not the organizer of this tournament"
+				"returns 400 to a write token of a user who does not organize the tournament"
 			],
-			"line": 522
+			"line": 436
+		}
+	},
+	{
+		"method": "POST",
+		"path": "/api/tournament/1/seeds",
+		"status": 400,
+		"requestBody": {
+			"tournamentTeamIds": [1]
+		},
+		"responseBody": {
+			"error": "Not an organizer"
+		},
+		"test": {
+			"spec": "e2e/api-public.spec.ts",
+			"titlePath": [
+				"Public API - Write endpoints",
+				"returns 400 to a write token of a user who does not organize the tournament"
+			],
+			"line": 436
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/chat/rooms",
+		"status": 200,
+		"requestBody": null,
+		"responseBody": {
+			"rooms": [
+				{
+					"id": 1,
+					"type": "SQ_GROUP",
+					"titleParams": {},
+					"url": "/q/looking",
+					"imageUrl": null,
+					"participantUserIds": [276, 277],
+					"participants": [
+						{
+							"id": 276,
+							"username": "Spencer27",
+							"customUrl": null,
+							"avatar": null
+						},
+						{
+							"id": 277,
+							"username": "Sierra.Emmerich48",
+							"customUrl": null,
+							"avatar": null
+						}
+					],
+					"labelByUserId": {},
+					"expiresAt": 1796538941,
+					"inactive": false,
+					"canPost": true,
+					"unreadCount": 0,
+					"latestMessageId": null,
+					"latestMessageAt": null,
+					"voiceJoinable": true
+				}
+			]
+		},
+		"test": {
+			"spec": "e2e/chat.spec.ts",
+			"titlePath": [
+				"Chat",
+				"Leaving a group takes its chat out of the sidebar without a reload"
+			],
+			"line": 252
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/chat/rooms/1/messages",
+		"status": 403,
+		"requestBody": null,
+		"responseBody": null,
+		"test": {
+			"spec": "e2e/chat.spec.ts",
+			"titlePath": [
+				"Chat",
+				"Leaving a group takes its chat out of the sidebar without a reload"
+			],
+			"line": 252
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/chat/rooms/3/messages",
+		"status": 403,
+		"requestBody": null,
+		"responseBody": null,
+		"test": {
+			"spec": "e2e/chat.spec.ts",
+			"titlePath": [
+				"Chat",
+				"A closed room is readable by staff and denied to its participants"
+			],
+			"line": 403
+		}
+	},
+	{
+		"method": "GET",
+		"path": "/api/chat/rooms/1/messages",
+		"status": 403,
+		"requestBody": null,
+		"responseBody": null,
+		"test": {
+			"spec": "e2e/lobbies.spec.ts",
+			"titlePath": [
+				"Lobbies",
+				"Chat",
+				"leaving after playing keeps the lobby's chat, being kicked takes it away"
+			],
+			"line": 1786
 		}
 	}
 ]

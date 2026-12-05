@@ -1,7 +1,12 @@
 import type { Page } from "@playwright/test";
 import { PLANNER_PERSISTENCE_KEY } from "~/features/map-planner/plans-constants";
 import { PLANNER_URL } from "~/utils/urls";
-import { expect, expectIsHydrated, navigate } from "../../helpers/playwright";
+import {
+	dragAndDrop,
+	expect,
+	expectIsHydrated,
+	navigate,
+} from "../../helpers/playwright";
 
 const TLDRAW_DB_NAME = `TLDRAW_DOCUMENT_v2${PLANNER_PERSISTENCE_KEY}`;
 const TLDRAW_RECORDS_STORE = "records";
@@ -113,30 +118,12 @@ export class MapPlannerPage {
 		await this.page.getByText(categoryName, { exact: true }).click();
 	}
 
-	/** Drags via raw mouse events because the weapon buttons are dnd-kit draggables, not native HTML drag sources. */
+	/** Drags a weapon of the open category onto the canvas, a little off its center. */
 	async dragWeaponToCanvas(weaponName: string) {
-		const weaponButton = this.page.getByRole("button", {
-			name: weaponName,
-			exact: true,
+		await dragAndDrop(this.page, {
+			from: this.page.getByRole("button", { name: weaponName, exact: true }),
+			to: this.locators.canvas,
+			at: (box) => ({ x: box.width * 0.6, y: box.height * 0.6 }),
 		});
-		await weaponButton.scrollIntoViewIfNeeded();
-
-		const sourceBox = await weaponButton.boundingBox();
-		const canvasBox = await this.locators.canvas.boundingBox();
-		if (!sourceBox || !canvasBox) {
-			throw new Error("Missing bounding box for drag");
-		}
-
-		await this.page.mouse.move(
-			sourceBox.x + sourceBox.width / 2,
-			sourceBox.y + sourceBox.height / 2,
-		);
-		await this.page.mouse.down();
-		await this.page.mouse.move(
-			canvasBox.x + canvasBox.width * 0.6,
-			canvasBox.y + canvasBox.height * 0.6,
-			{ steps: 10 },
-		);
-		await this.page.mouse.up();
 	}
 }

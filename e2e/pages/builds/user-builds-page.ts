@@ -3,7 +3,6 @@ import {
 	type BuildSort,
 	DEFAULT_BUILD_SORT,
 } from "~/features/user-page/user-page-constants";
-import { invariant } from "~/utils/invariant";
 import { userBuildsPage } from "~/utils/urls";
 import {
 	modalClickConfirmButton,
@@ -43,17 +42,6 @@ export class UserBuildsPage {
 
 	buildCard(nth: number) {
 		return new BuildCard(this.locators.buildCards.nth(nth));
-	}
-
-	/** Id of the nth build, read from its edit link (so only on the author's own page). */
-	async buildId(nth: number) {
-		const href = await this.locators.editBuildLinks
-			.nth(nth)
-			.getAttribute("href");
-		invariant(href, "edit-build link missing href");
-		const match = href.match(/buildId=(\d+)/);
-		invariant(match, `buildId not found in href: ${href}`);
-		return Number(match[1]);
 	}
 
 	/** Opens the nth build in the build form. */

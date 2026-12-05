@@ -40,9 +40,8 @@ test.describe("Weapon parameters", () => {
 
 		await weaponParams.openParamComparison();
 		await expect(weaponParams.locators.comparisonDialog).toBeVisible();
-		expect(
-			await weaponParams.locators.comparisonBars.count(),
-		).toBeGreaterThanOrEqual(2);
+		// a comparison needs at least two weapons' bars
+		await expect(weaponParams.locators.comparisonBars.nth(1)).toBeVisible();
 		await weaponParams.closeParamComparison();
 		await expect(weaponParams.locators.comparisonDialog).not.toBeVisible();
 
@@ -82,11 +81,10 @@ test.describe("Weapon parameters", () => {
 		await expect(page).toHaveURL(/tab=patches/);
 		await expect(patchHistoryTab).toHaveAttribute("aria-selected", "true");
 
-		// Either patch columns are shown or the empty state
 		await expect(weaponParams.locators.patchColumns.first()).toBeVisible();
 
 		await expect(subAndSpecialChangesSwitch).toBeChecked();
-		await weaponParams.toggleSubAndSpecialChanges();
+		await weaponParams.setSubAndSpecialChanges(false);
 		await expect(page).toHaveURL(/kitExtras=false/);
 
 		await weaponParams.reload();

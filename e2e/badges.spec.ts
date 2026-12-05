@@ -1,19 +1,15 @@
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { badgePage } from "~/utils/urls";
-import {
-	expect,
-	impersonate,
-	isNotVisible,
-	navigate,
-	test,
-} from "./helpers/playwright";
+import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
+import { holdRequests, routerInFlight } from "./helpers/request-order";
 import { BadgePage } from "./pages/badges/badge-page";
 import { BadgesPage } from "./pages/badges/badges-page";
 import { NotificationPopover } from "./pages/layout/notification-popover";
 
 const BADGE_NAME = "4v4 Sundaes";
 const OTHER_BADGE_NAME = "In The Zone";
+const MANAGER_NOTIFICATION = `You got manager rights for badge ${BADGE_NAME}`;
 
 test.describe("Badges", () => {
 	/**
@@ -35,14 +31,9 @@ test.describe("Badges", () => {
 			const badges = new BadgesPage(page);
 			await badges.goto();
 
-			await expect(
-				badges.locators.managedBadges.getByRole("img", { name: BADGE_NAME }),
-			).toBeVisible();
-			await expect(
-				badges.locators.otherBadges.getByRole("img", {
-					name: OTHER_BADGE_NAME,
-				}),
-			).toBeVisible();
+			await expect(badges.managedBadge(BADGE_NAME)).toBeVisible();
+			await expect(badges.otherBadge(OTHER_BADGE_NAME)).toBeVisible();
+			await isNotVisible(badges.otherBadge(BADGE_NAME));
 		});
 
 		test("searching narrows the list down by badge name", async ({
@@ -124,13 +115,16 @@ test.describe("Badges", () => {
 
 			await test.step("Sendou is notified and opens the badge from the notification", async () => {
 				await impersonate(page);
-				await navigate({ page, url: "/" });
 
 				const notifications = new NotificationPopover(page);
-				await notifications.open();
+				await notifications.openOnFrontPage();
 				await notifications.openNotification(`New badge (${BADGE_NAME})`);
 
 				await expect(page).toHaveURL(badgePage(badge.id));
+				await expect(badgeDetails.locators.explanation).toHaveText(
+					`Awarded for winning ${BADGE_NAME}`,
+				);
+				await expect(badgeDetails.owner("Sendou")).toBeVisible();
 			});
 		});
 
@@ -223,21 +217,71 @@ test.describe("Badges", () => {
 
 			await test.step("N-ZAP is notified and can edit the owners but not the managers", async () => {
 				await impersonate(page, NZAP_TEST_ID);
-				await navigate({ page, url: "/" });
 
 				const notifications = new NotificationPopover(page);
-				await notifications.open();
-				await notifications.openNotification(
-					`You got manager rights for badge ${BADGE_NAME}`,
-				);
+				await notifications.openOnFrontPage();
+				await notifications.openNotification(MANAGER_NOTIFICATION);
 
 				await expect(page).toHaveURL(badgePage(badge.id));
+				await expect(badgeDetails.creditedUser("N-ZAP")).toBeVisible();
 
 				const badgeEdit = await badgeDetails.openEdit();
 
 				await expect(badgeEdit.locators.ownersEditor).toBeVisible();
 				await isNotVisible(badgeEdit.locators.managersEditor);
 			});
+		});
+
+		// Opening the bell marks its notifications as seen, which reloads the open page's data. That
+		// reload landing while the click's navigation still looks up its route once ended the navigation
+		// on the old page: the URL of the badge with the front page under it (React Router 8.5.0).
+		test("a notification clicked while the bell is still marking it as seen opens the badge", async ({
+			page,
+			factories,
+		}) => {
+			const badge = await factories.BadgeFactory.create(
+				{ displayName: BADGE_NAME },
+				{ managerIds: [NZAP_TEST_ID] },
+			);
+			await factories.NotificationFactory.create({
+				notification: {
+					type: "BADGE_MANAGER_ADDED",
+					meta: { badgeName: BADGE_NAME, badgeId: badge.id },
+				},
+				users: [{ userId: NZAP_TEST_ID }],
+			});
+
+			await impersonate(page, NZAP_TEST_ID);
+			const reloadAfterMarkingSeen = await holdRequests(
+				page,
+				(request, url) =>
+					request.method() === "GET" && url.pathname === "/_.data",
+			);
+			const badgeRouteLookup = await holdRequests(
+				page,
+				(_request, url) =>
+					url.pathname === "/__manifest" &&
+					(url.searchParams.get("paths") ?? "").includes("/badges"),
+			);
+
+			const notifications = new NotificationPopover(page);
+			await notifications.openOnFrontPage();
+			await reloadAfterMarkingSeen.waitForHeld();
+
+			await notifications.openNotification(MANAGER_NOTIFICATION);
+			await expect
+				.poll(() => routerInFlight(page))
+				.toContain(`nav:loading:${badgePage(badge.id)}`);
+			await badgeRouteLookup.waitForHeld();
+
+			reloadAfterMarkingSeen.release();
+			await expect.poll(() => routerInFlight(page)).not.toContain("fetcher");
+			badgeRouteLookup.release();
+
+			const badgeDetails = new BadgePage(page);
+			await expect(badgeDetails.creditedUser("N-ZAP")).toBeVisible();
+			await expect(page).toHaveURL(badgePage(badge.id));
+			await expect(notifications.locators.bellDot).toBeHidden();
 		});
 	});
 });

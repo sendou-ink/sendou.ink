@@ -6,6 +6,8 @@ import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeam
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
+import { action as adminTeamsRouteAction } from "~/features/tournament-admin/actions/to.$id.admin.index.server";
+import type { adminTeamsActionSchema } from "~/features/tournament-admin/tournament-admin-schemas";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import * as TournamentLFGRepository from "../TournamentLFGRepository.server";
@@ -13,6 +15,10 @@ import type { lookingSchema } from "../tournament-lfg-schemas";
 import { action as lookingAction } from "./to.$id.looking.server";
 
 const looking = wrappedAction<typeof lookingSchema>({ action: lookingAction });
+const adminTeams = wrappedAction<typeof adminTeamsActionSchema>({
+	action: adminTeamsRouteAction,
+	isJsonSubmission: true,
+});
 
 const users = UserFactory.pool();
 
@@ -365,6 +371,101 @@ describe("Tournament LFG sub post of a player left in the queue when registratio
 		);
 
 		expect(await subPostUserIds(tournament.id)).toEqual([]);
+	});
+});
+
+describe("Tournament LFG ADD_SUB_FOR_USER", () => {
+	const TEAM_COUNT = 4;
+
+	beforeEach(async () => {
+		await users.create(TEAM_COUNT + 2);
+	});
+
+	const organizerId = () => users.id(TEAM_COUNT + 1);
+	const teamlessPlayerId = () => users.id(TEAM_COUNT + 2);
+
+	const subPostUserIds = async (tournamentId: number) =>
+		(await TournamentLFGRepository.findSubGroups(tournamentId)).flatMap(
+			(group) => group.members.map((member) => member.id),
+		);
+
+	/** One player teams of users 1-4 and a started bracket, enough of them that one dropping out leaves matches to play. */
+	const createStartedTournamentOfSoloTeams = async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			minMembersPerTeam: 1,
+		});
+		const teamIds: number[] = [];
+		for (const userId of users.ids(TEAM_COUNT)) {
+			const team = await TournamentTeamFactory.create(
+				{ tournamentId: tournament.id, memberUserIds: [userId] },
+				{ isCheckedIn: true },
+			);
+			teamIds.push(team.id);
+		}
+		await TournamentFactory.startBracket(tournament.id);
+
+		return { tournament, teamIds };
+	};
+
+	const addSubFor = (tournamentId: number, userId: number) =>
+		looking(
+			{ _action: "ADD_SUB_FOR_USER", userId, message: "can sub" },
+			{ user: organizerId(), params: { id: String(tournamentId) } },
+		);
+
+	test("adds a sub post once registration closed ahead of the start, when the player can't themselves", async () => {
+		const tournament = await createOpenTournament({
+			authorId: organizerId(),
+			regClosesAt: dateToDatabaseTimestamp(subDays(new Date(), 1)),
+		});
+
+		assertResponseErrored(
+			await looking(
+				{ _action: "ADD_SUB", message: "can sub" },
+				{ user: teamlessPlayerId(), params: { id: String(tournament.id) } },
+			),
+		);
+		expect(await subPostUserIds(tournament.id)).toEqual([]);
+
+		await addSubFor(tournament.id, teamlessPlayerId());
+
+		expect(await subPostUserIds(tournament.id)).toEqual([teamlessPlayerId()]);
+	});
+
+	test("errors for a player on a team still in the tournament", async () => {
+		const { tournament } = await createStartedTournamentOfSoloTeams();
+
+		assertResponseErrored(
+			await addSubFor(tournament.id, users.id(1)),
+			"User is already on a team",
+		);
+
+		expect(await subPostUserIds(tournament.id)).toEqual([]);
+	});
+
+	test("adds a sub post for a player whose team dropped out", async () => {
+		const { tournament, teamIds } = await createStartedTournamentOfSoloTeams();
+		await adminTeams(
+			{ _action: "DROP_TEAM_OUT", teamId: teamIds[0] },
+			{ user: organizerId(), params: { id: String(tournament.id) } },
+		);
+
+		await addSubFor(tournament.id, users.id(1));
+
+		expect(await subPostUserIds(tournament.id)).toEqual([users.id(1)]);
+	});
+
+	test("errors for a player who has a sub post already", async () => {
+		const { tournament } = await createStartedTournamentOfSoloTeams();
+		await addSubFor(tournament.id, teamlessPlayerId());
+
+		assertResponseErrored(
+			await addSubFor(tournament.id, teamlessPlayerId()),
+			"User already has a sub post",
+		);
+
+		expect(await subPostUserIds(tournament.id)).toEqual([teamlessPlayerId()]);
 	});
 });
 

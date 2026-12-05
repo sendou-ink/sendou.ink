@@ -16,12 +16,11 @@ import {
 	MOBILE_VIEWPORT,
 	TABLET_VIEWPORT,
 	test,
-	waitForPOSTResponse,
 } from "./helpers/playwright";
+import { createSendouQMatch } from "./helpers/sendouq";
 import {
 	befriend,
 	createNamedUsers,
-	createUserIds,
 	inHours,
 	LOGGED_OUT_FRIENDS_TEXT,
 	NO_FRIENDS_TEXT,
@@ -36,6 +35,7 @@ import { FriendsPage } from "./pages/friends/friends-page";
 import { FrontPage } from "./pages/front-page/front-page";
 import { MobileNav } from "./pages/layout/mobile-nav";
 import { SideNav } from "./pages/layout/side-nav";
+import { SendouQLookingPage } from "./pages/sendouq/sendouq-looking-page";
 
 const CAST_ACCOUNT = "cast_account";
 
@@ -99,9 +99,8 @@ test.describe("Sidebar friends", () => {
 
 		await factories.SQGroupFactory.create({ memberUserIds: [queueing.id] });
 
-		const match = await factories.SQMatchFactory.create({
-			alphaUserIds: [inSendouQMatch.id, ...(await createUserIds(factories, 3))],
-			bravoUserIds: await createUserIds(factories, 4),
+		const { match } = await createSendouQMatch(factories, {
+			alpha: [inSendouQMatch],
 		});
 
 		await impersonate(page, me.id);
@@ -112,6 +111,7 @@ test.describe("Sidebar friends", () => {
 
 		const idleRow = sideNav.friend("IdleFriend");
 		await idleRow.openMenu();
+		await expect(idleRow.menuItem("View user page")).toBeVisible();
 		await expect(idleRow.menuItem("Delete friend")).toHaveCount(0);
 		await idleRow.menuItem("View user page").click();
 		await expect(page).toHaveURL(/\/u\//);
@@ -127,11 +127,11 @@ test.describe("Sidebar friends", () => {
 		await front.goto();
 		const queueingRow = sideNav.friend("QueueFriend");
 		await queueingRow.openMenu();
-		await waitForPOSTResponse(page, () =>
-			queueingRow.menuItem("Join SendouQ").click(),
-		);
+		await queueingRow.joinSendouQ();
 		await expect(page).toHaveURL(SENDOUQ_LOOKING_PAGE);
-		await expectNoErrorPage(page);
+		await expect(new SendouQLookingPage(page).ownGroupCard.members).toHaveCount(
+			1,
+		);
 	});
 
 	test("friend menu actions of tournament friends land on a real page", async ({
@@ -308,7 +308,10 @@ test.describe("Sidebar friend streams", () => {
 			await front.goto();
 			await expect(friendRow.locators.badge).toHaveText("Live");
 			await friendRow.openMenu();
-			expect(await friendRow.watchStreamHref()).toBe(twitchUrl(account));
+			await expect(friendRow.menuItem("Watch stream")).toHaveAttribute(
+				"href",
+				twitchUrl(account),
+			);
 		};
 
 		await factories.LiveStreamFactory.replaceAll([{ userId: friend.id }]);
@@ -370,17 +373,11 @@ test.describe("Sidebar friend streams", () => {
 		await expect(watchStream).toHaveAttribute("target", "_blank");
 		await expect(watchStream).toHaveAttribute("rel", "noreferrer");
 
-		const popupPromise = page
-			.context()
-			.waitForEvent("page", { timeout: 5_000 })
-			.catch(() => null);
+		const popupPromise = page.context().waitForEvent("page");
 		await watchStream.click();
 		const popup = await popupPromise;
 
-		if (popup) {
-			expect(popup.url()).toContain("twitch.tv");
-			await popup.close();
-		}
+		await expect(popup).toHaveURL(twitchUrl(streamAccountOf(friend.id)));
 
 		await expect(page).toHaveURL("/");
 		await expectNoErrorPage(page);
@@ -423,6 +420,7 @@ test.describe("Sidebar friend streams", () => {
 
 		await expect(friendRow.locators.badge).toHaveText("Match");
 		await friendRow.openMenu();
+		await expect(friendRow.menuItem("View match")).toBeVisible();
 		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
 	});
 
@@ -449,6 +447,7 @@ test.describe("Sidebar friend streams", () => {
 		const friendRow = new SideNav(page).friend("StreamFriend");
 		await expect(friendRow.locators.badge).toHaveText("Match");
 		await friendRow.openMenu();
+		await expect(friendRow.menuItem("View match")).toBeVisible();
 		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
 	});
 
@@ -485,13 +484,8 @@ test.describe("Sidebar friend streams", () => {
 		]);
 		await befriend(factories, [friend.id]);
 
-		const match = await factories.SQMatchFactory.create({
-			alphaUserIds: [
-				friend.id,
-				streamer.id,
-				...(await createUserIds(factories, 2)),
-			],
-			bravoUserIds: await createUserIds(factories, 4),
+		const { match } = await createSendouQMatch(factories, {
+			alpha: [friend, streamer],
 		});
 		await factories.LiveStreamFactory.replaceAll([{ userId: streamer.id }]);
 
@@ -502,7 +496,8 @@ test.describe("Sidebar friend streams", () => {
 		const friendRow = new SideNav(page).friend("MatchFriend");
 		await expect(friendRow.locators.badge).toHaveText("Live");
 		await friendRow.openMenu();
-		expect(await friendRow.watchStreamHref()).toBe(
+		await expect(friendRow.menuItem("Watch stream")).toHaveAttribute(
+			"href",
 			twitchUrl(streamAccountOf(streamer.id)),
 		);
 
@@ -511,6 +506,7 @@ test.describe("Sidebar friend streams", () => {
 
 		await expect(friendRow.locators.badge).toHaveText("Match");
 		await friendRow.openMenu();
+		await expect(friendRow.menuItem("View match")).toBeVisible();
 		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
 		await friendRow.menuItem("View match").click();
 
@@ -605,7 +601,8 @@ test.describe("Sidebar form factors", () => {
 		const friendRow = mobileNav.friend("StreamFriend");
 		await expect(friendRow.locators.badge).toHaveText("Live");
 		await friendRow.openMenu();
-		expect(await friendRow.watchStreamHref()).toBe(
+		await expect(friendRow.menuItem("Watch stream")).toHaveAttribute(
+			"href",
 			twitchUrl(streamAccountOf(friend.id)),
 		);
 		await page.keyboard.press("Escape");

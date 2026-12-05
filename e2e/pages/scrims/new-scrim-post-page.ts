@@ -18,7 +18,6 @@ export class NewScrimPostPage {
 		this.page = page;
 		this.form = createFormHelpers(page, scrimsNewFormSchema);
 		this.locators = {
-			schedulePicker: page.getByTestId("scrim-schedule-picker"),
 			scheduleSlots: page.getByTestId("scrim-schedule-slot"),
 			scheduleUnknown: page.getByTestId("scrim-schedule-unknown"),
 			flexibility: page.getByLabel("Start time flexibility"),

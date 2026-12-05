@@ -1,26 +1,9 @@
-import type { Browser, Page } from "@playwright/test";
-import { ADMIN_ID } from "~/features/admin/admin-constants";
+import type { Page } from "@playwright/test";
 import { CHAT_ROOMS_DATA_ROUTE, chatRoomMessagesRoute } from "~/utils/urls";
-import { expect, impersonate } from "./playwright";
+import { expect } from "./playwright";
 
-/** A second logged in browser: impersonating back and forth on one page never shows live delivery, as only one user holds the event stream. */
-export async function openSecondUser(
-	browser: Browser,
-	baseURL: string,
-	userId = ADMIN_ID,
-) {
-	const context = await browser.newContext({ baseURL });
-	// the `context` fixture blocks these for the test's own context only
-	await context.route(
-		/^https:\/\/fonts\.(googleapis|gstatic)\.com\//,
-		(route) => route.abort(),
-	);
-
-	const page = await context.newPage();
-	await impersonate(page, userId);
-
-	return { page, close: () => context.close() };
-}
+/** A first connect of the event stream slower than this counts as late, see `LATE_FIRST_CONNECT_MS` of `events-hooks.ts`. */
+const LATE_FIRST_CONNECT_MS = 2_000;
 
 /** The rooms the API lists for whoever the page is logged in as. */
 export async function fetchChatRooms(page: Page) {
@@ -48,4 +31,27 @@ export async function slowMessageSends(page: Page, ms: number) {
 		await new Promise((resolve) => setTimeout(resolve, ms));
 		await route.continue();
 	});
+}
+
+/**
+ * Holds the page's event stream request back until released, so the page loads with nothing
+ * listening behind it. Call before navigating. Releasing waits until the connect is a late one,
+ * the kind the page catches up after: a quick first connect is taken as part of page load.
+ */
+export async function holdEventStream(page: Page) {
+	const held = Promise.withResolvers<void>();
+	await page.route(/\/sse$/, async (route) => {
+		await held.promise;
+		await route.fallback();
+	});
+
+	return {
+		release: async () => {
+			await page.waitForFunction(
+				(lateMs) => performance.now() > lateMs,
+				LATE_FIRST_CONNECT_MS,
+			);
+			held.resolve();
+		},
+	};
 }

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { LFG_PAGE } from "~/utils/urls";
-import { navigate } from "../../helpers/playwright";
+import { modalClickConfirmButton, navigate } from "../../helpers/playwright";
 import { UserCard } from "../user/user-card";
 import { NewLFGPostPage } from "./new-lfg-post-page";
 
@@ -28,9 +28,16 @@ export class LFGPage {
 		return this.page.getByText(text);
 	}
 
-	/** The languages of a post, rendered as one pill e.g. "JA / KO". */
-	languagePill(languages: string) {
-		return this.page.getByText(languages, { exact: true });
+	/** The whole card of the post with the text: who is looking, its pills and the controls its author gets. */
+	postCard(text: string) {
+		return this.page.locator("[class*='wideLayout']").filter({ hasText: text });
+	}
+
+	/** The languages of a post, rendered as one pill e.g. "JA / KO". Of every post, unless the text of one is given. */
+	languagePill(languages: string, postText?: string) {
+		const root = postText ? this.postCard(postText) : this.page;
+
+		return root.getByText(languages, { exact: true });
 	}
 
 	openUserCard(name: string) {
@@ -40,9 +47,15 @@ export class LFGPage {
 		);
 	}
 
-	async editFirstPost() {
-		await this.page.getByRole("link", { name: "Edit" }).first().click();
+	async editPost(text: string) {
+		await this.postCard(text).getByRole("link", { name: "Edit" }).click();
 		return new NewLFGPostPage(this.page);
+	}
+
+	/** Deletes the viewer's own post with the text, confirming the dialog. */
+	async deletePost(text: string) {
+		await this.postCard(text).getByRole("button", { name: "Delete" }).click();
+		await modalClickConfirmButton(this.page);
 	}
 
 	async addLanguageFilter() {

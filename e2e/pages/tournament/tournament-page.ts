@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { tournamentPage } from "~/utils/urls";
-import { navigate } from "../../helpers/playwright";
+import { expect, navigate } from "../../helpers/playwright";
 import { TournamentNav } from "./tournament-nav";
 import { TournamentRegisterPage } from "./tournament-register-page";
 
@@ -20,6 +20,13 @@ export class TournamentPage {
 
 	async goto(tournamentId: number) {
 		await navigate({ page: this.page, url: tournamentPage(tournamentId) });
+	}
+
+	/** The id of the tournament the viewer landed on, e.g. by saving the tournament creation form. */
+	async landedTournamentId() {
+		await expect(this.page).toHaveURL(/\/to\/\d+/);
+
+		return Number(new URL(this.page.url()).pathname.match(/^\/to\/(\d+)/)?.[1]);
 	}
 
 	heading(name: string) {

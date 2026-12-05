@@ -5,13 +5,8 @@ import { TROPHY_APPROVALS_REQUIRED } from "~/features/trophies/trophies-constant
 import { decompressFromBase64 } from "~/utils/compression";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
-import {
-	expect,
-	impersonate,
-	isNotVisible,
-	navigate,
-	test,
-} from "./helpers/playwright";
+import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
+import { createRosters } from "./helpers/rosters";
 import { NotificationPopover } from "./pages/layout/notification-popover";
 import { OrganizationPage } from "./pages/org/organization-page";
 import { NewTrophyPage } from "./pages/trophies/new-trophy-page";
@@ -21,7 +16,6 @@ import { UserPage } from "./pages/user/user-page";
 const TROPHY_NAME = "Wellstring Wednesday";
 const ORGANIZATION_NAME = "Sendou's Tournaments";
 const TEAM_COUNT = 4;
-const ROSTER_SIZE = 4;
 /** Within the window a trophy's next tournament is highlighted for. */
 const UPCOMING_IN_DAYS = 10;
 
@@ -45,14 +39,10 @@ test.describe("Trophies", () => {
 		const userPage = new UserPage(page);
 		await userPage.goto(ADMIN_ID);
 
-		const display = page.getByTestId("trophy-display");
-		await expect(display).toBeVisible();
-		await display.getByRole("button", { name: TROPHY_NAME }).click();
+		const trophyDialog = await userPage.openTrophy(TROPHY_NAME);
 
-		await expect(page.getByText("View trophy page")).toBeVisible();
-		await expect(
-			page.getByRole("dialog").locator(`a[href^='/to/${tournament.id}']`),
-		).toBeVisible();
+		await expect(trophyDialog.locators.viewTrophyPageLink).toBeVisible();
+		await expect(trophyDialog.tournamentLink(tournament.id)).toBeVisible();
 	});
 
 	test("shows an organization's trophies with their tournament history", async ({
@@ -78,16 +68,10 @@ test.describe("Trophies", () => {
 
 		const organizationPage = new OrganizationPage(page);
 		await organizationPage.goto(organization.slug);
-		await organizationPage.openTrophy(TROPHY_NAME);
+		const trophyDialog = await organizationPage.openTrophy(TROPHY_NAME);
 
-		await expect(
-			organizationPage.locators.trophyDialog.getByText("View trophy page"),
-		).toBeVisible();
-		await expect(
-			organizationPage.locators.trophyDialog.locator(
-				`a[href^='/to/${tournament.id}']`,
-			),
-		).toBeVisible();
+		await expect(trophyDialog.locators.viewTrophyPageLink).toBeVisible();
+		await expect(trophyDialog.tournamentLink(tournament.id)).toBeVisible();
 	});
 
 	test("browses trophy details from the trophies list", async ({
@@ -129,7 +113,8 @@ test.describe("Trophies", () => {
 
 		const trophies = new TrophiesPage(page);
 		await trophies.goto();
-		expect(await trophies.locators.trophyLinks.count()).toBeGreaterThan(1);
+		await expect(trophies.tile(trophy.id)).toBeVisible();
+		await expect(trophies.tile(otherTrophy.id)).toBeVisible();
 
 		await trophies.search("Chris P");
 		await expect(trophies.locators.trophyLinks).toHaveCount(1);
@@ -146,10 +131,8 @@ test.describe("Trophies", () => {
 		await expect(details.locators.ownerLinks.first()).toBeVisible();
 
 		const upcomingRow = details.tournamentRow(upcoming.id);
-		await expect(upcomingRow.getByText("Upcoming")).toBeVisible();
-		await expect(
-			upcomingRow.getByText(`in ${UPCOMING_IN_DAYS} days`),
-		).toBeVisible();
+		await expect(upcomingRow).toContainText("Upcoming");
+		await expect(upcomingRow).toContainText(`in ${UPCOMING_IN_DAYS} days`);
 	});
 
 	test("submits a new trophy after agreeing to terms", async ({
@@ -214,11 +197,9 @@ test.describe("Trophies", () => {
 		await expect(notifications.locators.bellDot).toBeVisible();
 
 		await pending.approve(approvedName);
-		await expect(
-			pending
-				.row(approvedName)
-				.getByText(`1/${TROPHY_APPROVALS_REQUIRED} approvals`),
-		).toBeVisible();
+		await expect(pending.row(approvedName)).toContainText(
+			`1/${TROPHY_APPROVALS_REQUIRED} approvals`,
+		);
 
 		// approving resolved that submission's notification, but the other
 		// submission still waits for a review
@@ -231,16 +212,13 @@ test.describe("Trophies", () => {
 		await expect(notifications.locators.bellDot).toBeHidden();
 
 		const reviewed = await newTrophy.openReviewed();
-		await expect(reviewed.row(declinedName)).toBeVisible();
-		await expect(
-			reviewed.row(declinedName).getByText("Declined by Sendou"),
-		).toBeVisible();
+		await expect(reviewed.row(declinedName)).toContainText(
+			"Declined by Sendou",
+		);
 
 		// declining notified the submitter
 		await impersonate(page, NZAP_TEST_ID);
-		await navigate({ page, url: "/" });
-
-		await notifications.open();
+		await notifications.openOnFrontPage();
 
 		await expect(
 			notifications.notification(`Your trophy ${declinedName} was declined`),
@@ -288,8 +266,8 @@ test.describe("Trophies", () => {
 		await backfill.selectTrophy(TROPHY_NAME);
 		await backfill.selectSeries(seriesName);
 
-		await backfill.toggleTournament(awardedName);
-		await backfill.toggleWinner({
+		await backfill.includeTournament(awardedName);
+		await backfill.excludeWinner({
 			tournamentName: awardedName,
 			username: "Sendou",
 		});
@@ -344,9 +322,7 @@ test.describe("Trophies", () => {
 
 		const userPage = new UserPage(page);
 		await userPage.goto(NZAP_TEST_ID);
-		await expect(
-			userPage.locators.trophyDisplay.getByRole("button"),
-		).toHaveCount(2);
+		await expect(userPage.locators.trophyButtons).toHaveCount(2);
 
 		// reached in both divisions, Takoroka is the one shown
 		await expect(
@@ -356,8 +332,8 @@ test.describe("Trophies", () => {
 			userPage.trophyDivision("3000 X Power Chargers", "Tentatek"),
 		).toBeVisible();
 
-		await userPage.openTrophy("3500 X Power Shooters");
-		await expect(userPage.locators.trophyPlacementRows).toHaveCount(3);
+		const trophyDialog = await userPage.openTrophy("3500 X Power Shooters");
+		await expect(trophyDialog.locators.placementRows).toHaveCount(3);
 	});
 });
 
@@ -369,14 +345,11 @@ async function playTrophyTournament(
 		name = `${TROPHY_NAME} 1`,
 	}: { trophyId?: number; organizationId?: number; name?: string },
 ) {
-	// the top seed wins, so the anchor users are on it and end up owning the trophy
-	const players = await factories.UserFactory.createMany(
-		TEAM_COUNT * ROSTER_SIZE - 2,
-	);
-	const ids = [ADMIN_ID, NZAP_TEST_ID, ...players.map((player) => player.id)];
-	const teamRosters = Array.from({ length: TEAM_COUNT }, (_, i) =>
-		ids.slice(i * ROSTER_SIZE, (i + 1) * ROSTER_SIZE),
-	);
+	// the top seed wins, so the anchor users end up owning the trophy
+	const teamRosters = await createRosters(factories, {
+		teamCount: TEAM_COUNT,
+		anchorUserIds: [ADMIN_ID, NZAP_TEST_ID],
+	});
 
 	return factories.TournamentFactory.createPlayed(
 		{

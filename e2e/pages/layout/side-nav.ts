@@ -140,7 +140,10 @@ export class FriendRow {
 		return this.page.getByRole("menuitem", { name });
 	}
 
-	watchStreamHref() {
-		return this.menuItem("Watch stream").getAttribute("href");
+	/** Joins the SendouQ queue from the open menu, alone, landing where groups like the friend's are listed. */
+	async joinSendouQ() {
+		await waitForPOSTResponse(this.page, () =>
+			this.menuItem("Join SendouQ").click(),
+		);
 	}
 }

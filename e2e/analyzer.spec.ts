@@ -18,13 +18,16 @@ test.describe("Build Analyzer", () => {
 		await analyzer.openStatCategory("movement-category");
 
 		const swimSpeed = analyzer.statCard("swim-speed");
-		const swimSpeedSplattershot = (await swimSpeed.baseValue.textContent())!;
+		const swimSpeedSplattershot = await swimSpeed.baseNumber();
+		expect(swimSpeedSplattershot).toBeGreaterThan(0);
 
 		await analyzer.changeWeapon("Luna Blaster");
 		await analyzer.openStatCategory("movement-category");
 
-		// Luna Blaster is a light weapon so it should have lower base swim speed than Splattershot
-		await expect(swimSpeed.baseValue).not.toHaveText(swimSpeedSplattershot);
+		// Luna Blaster is a lightweight weapon, which swim faster
+		await expect
+			.poll(() => swimSpeed.baseNumber())
+			.toBeGreaterThan(swimSpeedSplattershot);
 
 		await isNotVisible(swimSpeed.buildValueTitle);
 		await analyzer.addAbility("SSU");
@@ -78,12 +81,12 @@ test.describe("Build Analyzer", () => {
 		const dropRoller = analyzer.effectSwitch("Drop Roller");
 
 		await analyzer.addAbility("OG");
-		await analyzer.toggleEffect("Opening Gambit");
+		await analyzer.setEffect("Opening Gambit", true);
 		await expect(openingGambit).toBeChecked();
 
 		await analyzer.selectTab("build2");
 		await analyzer.addAbility("DR");
-		await analyzer.toggleEffect("Drop Roller");
+		await analyzer.setEffect("Drop Roller", true);
 		await expect(dropRoller).toBeChecked();
 
 		await analyzer.addAbility("SSU");

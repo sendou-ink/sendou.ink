@@ -5,9 +5,9 @@ import { sendouQMatchPage } from "~/utils/urls";
 import {
 	expect,
 	navigate,
-	selectWeapon,
 	waitForPOSTResponse,
 } from "../../helpers/playwright";
+import { MatchActionTab } from "../match/match-action-tab";
 import { UserCard } from "../user/user-card";
 
 type Side = "ALPHA" | "BRAVO";
@@ -25,28 +25,33 @@ const MAPS_TO_WIN = Math.ceil(SENDOUQ_BEST_OF / 2);
 /** The loss confirm ignores taps for `CONFIRM_LOSS_MIN_GAP_MS` after arming. */
 const LOSS_CONFIRM_MIN_GAP_MS = 400;
 
-const TEAM_NAMES: Record<Side, string> = {
-	ALPHA: "Group Alpha",
-	BRAVO: "Group Bravo",
-};
+/** The group listed first on the action tab is alpha. */
+const WINNER_OPTIONS = { ALPHA: 1, BRAVO: 2 } as const;
 
+/** A SendouQ match: reporting and confirming its score, canceling it and queueing again after it. */
 export class SendouQMatchPage {
 	private readonly page: Page;
 	readonly locators;
+	/** Reporting the maps while the match is played, and the weapons played on them. */
+	readonly actionTab;
 
 	constructor(page: Page) {
 		this.page = page;
+		this.actionTab = new MatchActionTab(page);
 		this.locators = {
-			reportScoreButton: page.getByTestId("report-score-button"),
-			confirmSetEndButton: page.getByTestId("confirm-set-end-button"),
-			// the weapon reporter's own submit, which has no test id of its own
-			submitWeaponButton: page
-				.getByRole("button", { name: "Submit", exact: true })
-				.last(),
+			/** The set's score on the banner, e.g. "4-1". */
+			score: page.getByTestId("match-score"),
+			/** The banner marking the score as final: the match is locked, nothing about it can be reported anymore. */
+			finalMark: page.getByTestId("match-final"),
 			undoReportButton: page.getByRole("button", { name: "Undo report" }),
-			reportWeaponsButton: page.getByTestId("expand-secondary-action-button"),
-			undoWeaponButton: page.getByRole("button", { name: "Undo weapon" }),
 			confirmScoreButton: page.getByTestId("confirm-score-button"),
+			disputeScoreButton: page.getByRole("button", { name: "Score is wrong" }),
+			disputeSentText: page.getByText(
+				"The other team was informed in the match chat.",
+			),
+			waitingForConfirmationText: page.getByText(
+				"Waiting for the other team to confirm the result",
+			),
 			requestCancelButton: page.getByRole("button", { name: "Request cancel" }),
 			cancelPendingText: page.getByText("Pending other team's confirmation"),
 			cancelPrompt: page.getByText("Accept canceling the set?"),
@@ -61,9 +66,6 @@ export class SendouQMatchPage {
 			votedYes: page.getByLabel("voted yes"),
 			votedNo: page.getByLabel("voted no"),
 			pendingVotes: page.getByLabel("pending"),
-			selectedWinner: page.locator(
-				'[data-testid^="winner-radio-"][data-selected="true"]',
-			),
 		};
 	}
 
@@ -74,8 +76,11 @@ export class SendouQMatchPage {
 		});
 	}
 
-	score(alpha: number, bravo: number) {
-		return this.page.getByText(new RegExp(`${alpha}\\s*-\\s*${bravo}`)).first();
+	/** Opens the match without waiting for the page to hydrate, for a test holding its scripts back. */
+	async gotoWithoutHydrating(matchId: number) {
+		await this.page.goto(sendouQMatchPage(matchId), {
+			waitUntil: "domcontentloaded",
+		});
 	}
 
 	/** The banner of the map being played, when it is one of `maps`. */
@@ -116,52 +121,39 @@ export class SendouQMatchPage {
 
 	/** Reports the winner of every map of the set, `winner` winning all of them. */
 	async reportSweep(winner: Side) {
-		for (let i = 0; i < MAPS_TO_WIN - 1; i++) {
-			await this.reportMapWinner(winner);
-		}
-		await this.reportSetEndingMap(winner);
+		await this.actionTab.reportSweep(WINNER_OPTIONS[winner], MAPS_TO_WIN);
 	}
 
+	/** Reports the winner of the current map, one that doesn't decide the set. */
 	async reportMapWinner(winner: Side) {
-		await this.selectMapWinner(winner);
-		await waitForPOSTResponse(this.page, async () => {
-			await this.locators.reportScoreButton.click();
-		});
-		// waitForPOSTResponse doesn't cover the loader revalidation, which remounts
-		// MatchActionTab (keyed on reportedCount) and the nested WeaponReporter; a
-		// follow-up click landing on the about-to-unmount instance loses its local state
-		await expect(this.locators.selectedWinner).toHaveCount(0);
+		await this.actionTab.reportMapWinner(WINNER_OPTIONS[winner]);
 	}
 
 	/** Reports the map that wins the set for `winner`, through its confirmation screen. */
 	async reportSetEndingMap(winner: Side) {
-		await this.selectMapWinner(winner);
-		await this.locators.reportScoreButton.click();
-		await waitForPOSTResponse(this.page, async () => {
-			await this.locators.confirmSetEndButton.click();
-		});
+		await this.actionTab.reportSetEndingMap(WINNER_OPTIONS[winner]);
 	}
 
+	/** Undoes the latest map report: while the match is played, or the deciding one while the other team hasn't confirmed it. */
 	async undoReport() {
 		await waitForPOSTResponse(this.page, async () => {
 			await this.locators.undoReportButton.click();
 		});
 	}
 
+	/** Reports the weapon the viewer played on the earliest map they have none reported for. */
 	async reportWeapon(name: string) {
-		// The reporter is already expanded when the viewer's preference says so,
-		// and clicking then would collapse it instead.
-		if (await this.locators.reportWeaponsButton.isVisible()) {
-			await waitForPOSTResponse(this.page, async () => {
-				await this.locators.reportWeaponsButton.click();
-			});
-		}
-		await selectWeapon({ page: this.page, name });
+		await this.actionTab.reportWeapon(name);
+	}
+
+	/** Tells the team that reported the score that it is wrong, in the match chat. */
+	async disputeScore() {
 		await waitForPOSTResponse(this.page, async () => {
-			await this.locators.submitWeaponButton.click();
+			await this.locators.disputeScoreButton.click();
 		});
 	}
 
+	/** Confirms the score the other team reported, locking the match. A loss takes a second tap. */
 	async confirmScore() {
 		await expect(this.locators.confirmScoreButton).toBeEnabled({
 			timeout: 10_000,
@@ -241,20 +233,6 @@ export class SendouQMatchPage {
 		await waitForPOSTResponse(this.page, async () => {
 			await this.locators.rejoinQueueButton.click();
 		});
-	}
-
-	private async selectMapWinner(winner: Side) {
-		const teamName = TEAM_NAMES[winner];
-		// the loader revalidation swapping in the next map runs after the POST, so a
-		// previous winner can still be selected; clicking the about-to-unmount label
-		// loses the selection on remount
-		await expect(this.locators.selectedWinner).toHaveCount(0);
-		// the radio's testId sits on the label wrapping its visually hidden input
-		const radio = this.page.locator(
-			`[data-testid^="winner-radio-"]:has(input[aria-label="${teamName}"])`,
-		);
-		await radio.click();
-		await expect(radio).toHaveAttribute("data-selected", "true");
 	}
 
 	private async confirmDialog() {

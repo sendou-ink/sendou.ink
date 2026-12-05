@@ -69,7 +69,7 @@ export function PoolPane() {
 		isPlacingFromPool,
 		isReorderingTiers,
 	} = useTierListState();
-	const { setNodeRef } = useDroppable({ id: DragIds.POOL_ID });
+	const { setNodeRef, isOver } = useDroppable({ id: DragIds.POOL_ID });
 	const [searchText, setSearchText] = useState("");
 	const [isCollapsed, setIsCollapsed] = useState(false);
 	const itemName = useItemName();
@@ -93,6 +93,7 @@ export function PoolPane() {
 				[styles.outOfTheWay]: isPlacingFromPool || isReorderingTiers,
 			})}
 			aria-label={t("tier-list-maker:pool")}
+			data-drag-over={isOver}
 		>
 			<div className={styles.header}>
 				<div className={styles.headerRow}>

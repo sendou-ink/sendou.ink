@@ -1,11 +1,7 @@
 import type { Page } from "@playwright/test";
 import { registerTeamFormSchema } from "~/features/tournament/tournament-register-schemas";
-import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { tournamentRegisterPage } from "~/utils/urls";
-import {
-	counterpickMap,
-	pickCounterpickMaps,
-} from "../../helpers/counterpick-map-pool";
+import { pickCounterpickMaps } from "../../helpers/counterpick-map-pool";
 import {
 	modalClickConfirmButton,
 	navigate,
@@ -32,8 +28,11 @@ export class TournamentRegisterPage {
 				"Registration for this tournament has closed",
 			),
 			leaveTeamButton: page.getByRole("button", { name: "Leave the team" }),
-			deleteMemberButton: page.getByRole("button", { name: "Delete member" }),
+			removeMemberButtons: page.locator('[data-testid^="remove-member-"]'),
 			unregisterButton: page.getByRole("button", { name: "Unregister" }),
+			memberOfTeamAlert: page.getByText(
+				"You are in a team for this event. Only the team captain can edit the registration.",
+			),
 			organizerAddedLeaveExplanation: page.getByText(
 				"You were added to the team by the organizer. Contact the TO to leave the team.",
 			),
@@ -74,8 +73,27 @@ export class TournamentRegisterPage {
 		return this.page.getByTestId(`checkmark-icon-num-${number}`);
 	}
 
-	counterpickMap(mode: ModeShort, stageId: StageId) {
-		return counterpickMap(this.page, mode, stageId);
+	/** The captain's button for removing a member from the roster. */
+	removeMemberButton(userId: number) {
+		return this.page.getByTestId(`remove-member-${userId}`);
+	}
+
+	/** Removes a member from the own team's roster, confirming the dialog. */
+	async removeMember(userId: number) {
+		await this.removeMemberButton(userId).click();
+		await modalClickConfirmButton(this.page);
+	}
+
+	/** Leaves the team the viewer is a member of, confirming the dialog. */
+	async leaveTeam() {
+		await this.locators.leaveTeamButton.click();
+		await modalClickConfirmButton(this.page);
+	}
+
+	/** Takes the own team out of the tournament, confirming the dialog. */
+	async unregister() {
+		await this.locators.unregisterButton.click();
+		await modalClickConfirmButton(this.page);
 	}
 
 	addPlayer() {

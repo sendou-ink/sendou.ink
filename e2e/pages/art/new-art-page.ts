@@ -2,11 +2,7 @@ import type { Page } from "@playwright/test";
 import type { Tables } from "~/db/tables";
 import { artFormSchema } from "~/features/art/art-schemas";
 import { newArtPage } from "~/features/art/art-urls";
-import {
-	navigate,
-	selectUser,
-	waitForPOSTResponse,
-} from "../../helpers/playwright";
+import { navigate, selectUser, setSwitch } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 import { UserArtPage } from "./user-art-page";
 
@@ -55,14 +51,13 @@ export class NewArtPage {
 
 	/** Makes the art the one shown for its artist in the showcase. */
 	async makeShowcase() {
-		// the switch indicator covers its input
-		await this.locators.showcaseSwitch.click({ force: true });
+		await setSwitch(this.locators.showcaseSwitch, true);
 	}
 
 	/** Lands on the uploader's own art page. */
 	async save() {
 		// the upload alone can outlast an assertion's timeout under load
-		await waitForPOSTResponse(this.page, () => this.form.submit());
+		await this.form.submit();
 		return new UserArtPage(this.page);
 	}
 }

@@ -51,6 +51,9 @@ export class BroadcastDashboardPage {
 		this.page = page;
 		this.pageArgs = pageArgs;
 		this.locators = {
+			channelHeading: page.getByRole("heading", {
+				name: `Broadcast · ${pageArgs.slug}`,
+			}),
 			noFeaturedMatch: page.getByText("No match is cast on this channel."),
 			onAirMatchChanged: page.getByText("On air is still"),
 			featuredMatch: page.getByRole("link", { name: /\d–\d/ }),

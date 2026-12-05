@@ -1,8 +1,9 @@
 import type { ShouldRevalidateFunctionArgs } from "react-router";
+import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { isRevalidation } from "~/utils/remix";
 import type { RevalidateScope } from "./chat-types";
 
-const BROADCAST_REVALIDATE_MAX_JITTER_MS = 1_500;
+const BROADCAST_REVALIDATE_MAX_JITTER_MS = IS_E2E_TEST_RUN ? 250 : 1_500;
 // past this a revalidation still counted as in flight is taken to be orphaned, not slow
 const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
 

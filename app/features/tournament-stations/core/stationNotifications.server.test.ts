@@ -10,7 +10,7 @@ import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.
 import { createStartedLanTournament } from "../tests/fixtures";
 import { autoAssignStations } from "./autoAssignStations.server";
 import {
-	clearStationNotificationsForTesting,
+	clearStationNotifications,
 	STATION_NOTIFICATION_DELAY_MS,
 } from "./stationNotifications.server";
 import { tournamentStationsState } from "./tournamentStationsState.server";
@@ -43,12 +43,12 @@ describe("updateStationNotifications", () => {
 	beforeEach(async () => {
 		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
 		clearSentNotificationsForTesting();
-		clearStationNotificationsForTesting();
+		clearStationNotifications();
 		await users.create(17);
 	});
 
 	afterEach(() => {
-		clearStationNotificationsForTesting();
+		clearStationNotifications();
 		vi.useRealTimers();
 	});
 
@@ -229,12 +229,12 @@ describe("updateStationNotifications", () => {
 		await update(tournamentId);
 		await vi.advanceTimersByTimeAsync(STATION_NOTIFICATION_DELAY_MS);
 
-		clearStationNotificationsForTesting();
+		clearStationNotifications();
 		await update(tournamentId);
 		await vi.advanceTimersByTimeAsync(STATION_NOTIFICATION_DELAY_MS);
 		expect(await notificationsOf(firstSemifinalPlayerId())).toHaveLength(1);
 
-		clearStationNotificationsForTesting();
+		clearStationNotifications();
 		await TournamentMatchStationFactory.create({
 			matchId: first,
 			stationId: thirdStationId,
@@ -251,7 +251,7 @@ describe("updateStationNotifications", () => {
 		const { tournamentId } = await createTournament();
 		await update(tournamentId);
 
-		clearStationNotificationsForTesting();
+		clearStationNotifications();
 		await tournamentStationsState(await tournamentFromDB(tournamentId));
 		await vi.advanceTimersByTimeAsync(STATION_NOTIFICATION_DELAY_MS);
 

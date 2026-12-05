@@ -18,15 +18,10 @@ export class ArticlePage {
 		await navigate({ page: this.page, url: articlePage(slug) });
 	}
 
-	/** The article's top level headings of the text, the page's own title first. */
-	headings(title: string) {
+	heading(title: string) {
 		return this.page
 			.getByRole("article")
 			.getByRole("heading", { level: 1, name: title, exact: true });
-	}
-
-	heading(title: string) {
-		return this.headings(title).first();
 	}
 
 	authorLink(name: string) {

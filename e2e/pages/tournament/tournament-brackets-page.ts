@@ -5,11 +5,15 @@ import {
 	expectIsHydrated,
 	modalClickConfirmButton,
 	navigate,
+	setSwitch,
 	submit,
-	waitForPOSTResponse,
+	waitForNavigationRendered,
 } from "../../helpers/playwright";
 import { TournamentMatchPage } from "./tournament-match-page";
 import { TournamentNav } from "./tournament-nav";
+
+/** A followed link's loaders can take longer than the default expect timeout when the full suite is loading all workers. */
+export const LINK_NAVIGATION_TIMEOUT_MS = 15_000;
 
 export class TournamentBracketsPage {
 	private readonly page: Page;
@@ -25,12 +29,12 @@ export class TournamentBracketsPage {
 			hideResultsButton: page.getByRole("button", { name: "Hide results" }),
 			censoredTeamNames: page.getByText("???"),
 			matches: page.locator("[data-match-id]"),
+			matchTimers: page.getByTestId("bracket-match-timer"),
 			rrStandingsTables: page.getByTestId("rr-standings-table"),
 			bracketTabs: page.getByRole("tab"),
 			liveBadges: page.getByTestId("brackets-viewer").getByText("LIVE"),
 			castBadges: page.getByTestId("brackets-viewer").getByText("CAST"),
 			streamPopover: page.getByTestId("stream-popover"),
-			streamPopoverStreams: page.getByTestId("tournament-stream"),
 			finalizeTournamentButton: page.getByTestId("finalize-tournament-button"),
 			finalizeBracketButton: page.getByTestId("finalize-bracket-button"),
 			teamsStatusButton: page.getByTestId("bracket-teams-status"),
@@ -56,6 +60,11 @@ export class TournamentBracketsPage {
 		await this.locators.teamsStatusButton.click();
 	}
 
+	/** The opened teams status chip's line of how many teams the bracket has, e.g. "5 teams". */
+	teamsStatusText(text: string) {
+		return this.page.getByText(text, { exact: true });
+	}
+
 	async closeTeamsStatus() {
 		await this.page.keyboard.press("Escape");
 	}
@@ -63,6 +72,19 @@ export class TournamentBracketsPage {
 	async reload() {
 		await this.page.reload();
 		await expectIsHydrated(this.page);
+	}
+
+	/** Opens the streams of the first match shown as live. */
+	async openMatchStreams() {
+		await this.locators.liveBadges.first().click();
+		await expect(this.locators.streamPopover).toBeVisible();
+	}
+
+	/** A stream listed in the opened streams of a match, by the streamer's or the cast channel's name. */
+	matchStream(name: string) {
+		return this.locators.streamPopover
+			.getByTestId("tournament-stream")
+			.filter({ hasText: name });
 	}
 
 	teamName(name: string) {
@@ -84,6 +106,11 @@ export class TournamentBracketsPage {
 		const tab = this.bracketTab(name);
 		await tab.click();
 		await expect(tab).toHaveAttribute("aria-selected", "true");
+	}
+
+	/** The length of a round's sets in its header, e.g. "Bo5". */
+	bestOfText(count: number) {
+		return this.page.getByText(`Bo${count}`, { exact: true });
 	}
 
 	roundLabel(roundNumber: number) {
@@ -142,6 +169,36 @@ export class TournamentBracketsPage {
 		});
 	}
 
+	/** Id of the match rendered first, i.e. closest to the top left. A bracket not started yet has no matches to give an id of. */
+	async firstMatchId() {
+		return Number(
+			await this.locators.matches.first().getAttribute("data-match-id"),
+		);
+	}
+
+	/** The matches of the bracket shown that the two teams play each other in: more than one if they meet again. */
+	matchesBetween(teamName: string, otherTeamName: string) {
+		return this.locators.matches
+			.filter({ has: this.page.getByText(teamName, { exact: true }) })
+			.filter({ has: this.page.getByText(otherTeamName, { exact: true }) });
+	}
+
+	/** Id of the one match of the bracket shown that the two teams play each other in. */
+	async matchIdBetween(teamName: string, otherTeamName: string) {
+		return Number(
+			await this.matchesBetween(teamName, otherTeamName).getAttribute(
+				"data-match-id",
+			),
+		);
+	}
+
+	/** Ids of the matches shown, in the order they are rendered. Read once: wait for the matches expected (e.g. their count) before. */
+	matchIds() {
+		return this.locators.matches.evaluateAll((matches) =>
+			matches.map((match) => Number(match.getAttribute("data-match-id"))),
+		);
+	}
+
 	/** Id of the match rendered last, i.e. furthest from the top left. */
 	async lastMatchId() {
 		return Number(
@@ -159,20 +216,17 @@ export class TournamentBracketsPage {
 		return this.match(matchId).locator("..").getByTestId("bracket-match-timer");
 	}
 
-	/** Team names of the first round in bracket order, two slots per match, both slots of a BYE
-	 * reading as "". `teamCount` excludes byes. A first round of mostly byes is compacted away by
-	 * the UI, in which case the compacted column is returned instead. */
-	async firstRoundTeamNames(teamCount: number): Promise<string[]> {
-		const firstRound = this.locators.bracketsViewer
-			.locator("[data-round-id]")
-			.first();
-		await expect(firstRound.getByTestId("match-team-name")).toHaveCount(
-			teamCount,
-		);
-
+	/**
+	 * Team names of the first round in bracket order, two slots per match, both slots of a BYE
+	 * reading as "". A first round of mostly byes is compacted away by the UI, in which case the
+	 * compacted column is returned instead. Read once: poll it (`expect.poll`) to assert on it.
+	 */
+	firstRoundTeamNames(): Promise<string[]> {
 		// a BYE renders no match rows at all, so its two slots are filled in here to
 		// keep the returned names aligned with the bracket's slots
-		return firstRound
+		return this.locators.bracketsViewer
+			.locator("[data-round-id]")
+			.first()
 			.locator('[data-testid="match-bye"], [data-testid="match-team-name"]')
 			.evaluateAll((elements) =>
 				elements.flatMap((element) =>
@@ -183,14 +237,15 @@ export class TournamentBracketsPage {
 			);
 	}
 
-	/** Team names of every group's standings table, in placement order per group. */
-	async groupStandingsTeamNames(groupCount: number): Promise<string[][]> {
-		await expect(this.locators.rrStandingsTables).toHaveCount(groupCount);
-		const result: string[][] = [];
-		for (const table of await this.locators.rrStandingsTables.all()) {
-			result.push(await table.locator("td:first-child a").allTextContents());
-		}
-		return result;
+	/** Team names of every group's standings table, in placement order per group. Read once: poll it (`expect.poll`) to assert on it. */
+	groupStandingsTeamNames(): Promise<string[][]> {
+		return this.locators.rrStandingsTables.evaluateAll((tables) =>
+			tables.map((table) =>
+				[...table.querySelectorAll("td:first-child a")].map(
+					(link) => link.textContent ?? "",
+				),
+			),
+		);
 	}
 
 	participantInRound(roundId: number, tournamentTeamId: number) {
@@ -224,15 +279,26 @@ export class TournamentBracketsPage {
 	}
 
 	async openMatch(matchId: number) {
-		await expect(async () => {
-			await this.match(matchId).click();
-			await expect(
-				this.page.getByTestId("back-to-bracket-button"),
-			).toBeVisible();
-		}).toPass();
-		// a click that beat hydration loads the match page as a new document
-		await expectIsHydrated(this.page);
-		return new TournamentMatchPage(this.page);
+		await this.match(matchId).click();
+		await expect(this.page).toHaveURL(new RegExp(`/matches/${matchId}$`), {
+			timeout: LINK_NAVIGATION_TIMEOUT_MS,
+		});
+		await waitForNavigationRendered(this.page);
+
+		const matchPage = new TournamentMatchPage(this.page);
+		await expect(matchPage.locators.backToBracketButton).toBeVisible();
+		return matchPage;
+	}
+
+	/** Reports a whole set from the bracket: opens the match, sweeps it for `winner` and comes back. */
+	async reportMatch(
+		matchId: number,
+		{ mapsToReport, winner = 1 }: { mapsToReport: number; winner?: 1 | 2 },
+	) {
+		const match = await this.openMatch(matchId);
+		await match.openTab("action");
+		await match.reportResult({ mapsToReport, winner });
+		await match.backToBracket();
 	}
 
 	/** Checks the own team in to a bracket that requires a check-in. */
@@ -250,6 +316,21 @@ export class TournamentBracketsPage {
 			.getByTestId("match-exits")
 			.getByText(text, { exact: true })
 			.first();
+	}
+
+	/** Follows a match's exit label to the bracket (and group) it links to, returning the link's address. */
+	async followExit(text: string) {
+		const link = this.exitLabel(text);
+		const href = await link.getAttribute("href");
+		if (!href) throw new Error(`The exit "${text}" is not a link`);
+
+		await link.click();
+		await expect(this.page).toHaveURL(href, {
+			timeout: LINK_NAVIGATION_TIMEOUT_MS,
+		});
+		await waitForNavigationRendered(this.page);
+
+		return href;
 	}
 
 	/** Waits for the group's matches to be shown: until then the previous group's stay on screen. */
@@ -285,12 +366,8 @@ class BracketMapListDialog {
 				"unlink-finals-3rd-place-match-button",
 			),
 			linkFinalsButton: page.getByTestId("link-finals-3rd-place-match-button"),
-			beforeSetText: page.getByText("Before set"),
 			preparedByText: page.getByText(/^Prepared by/),
 			pickBanToggles: page.getByTitle("Toggle counterpick/ban"),
-			setRoundsIndividuallySwitch: page.getByTestId(
-				"set-rounds-individually-switch",
-			),
 			setRoundsIndividuallyInput: page.getByRole("switch", {
 				name: "Set rounds individually",
 			}),
@@ -308,9 +385,9 @@ class BracketMapListDialog {
 		await this.locators.pickBanToggles.first().click();
 	}
 
-	/** Swiss: switches between every round sharing one count and pick/ban and each round having its own. */
-	async toggleRoundsIndividually() {
-		await this.locators.setRoundsIndividuallySwitch.click();
+	/** Swiss: whether each round has its own count and pick/ban instead of every round sharing one. */
+	setRoundsIndividually(checked: boolean) {
+		return setSwitch(this.locators.setRoundsIndividuallyInput, checked);
 	}
 
 	async setCountType(value: string) {
@@ -332,47 +409,14 @@ class BracketMapListDialog {
 	confirm() {
 		return submit(this.page, "confirm-finalize-bracket-button");
 	}
-
-	/** Starts the bracket with a CUSTOM pick/ban flow, written straight into the form's maps
-	 * input as the flow builder UI has no e2e-friendly handles. */
-	confirmWithCustomFlow(customFlow: unknown) {
-		return waitForPOSTResponse(this.page, async () => {
-			await this.page.evaluate((cfStr) => {
-				const input = document.querySelector(
-					'input[name="maps"]',
-				) as HTMLInputElement;
-				const maps = JSON.parse(input.value);
-				const cf = JSON.parse(cfStr);
-				for (const m of maps) {
-					if (m.pickBan === "CUSTOM") {
-						m.customFlow = cf;
-					}
-				}
-				input.value = JSON.stringify(maps);
-
-				const form = input.closest("form")!;
-				const btn = document.createElement("button");
-				btn.type = "submit";
-				btn.name = "_action";
-				btn.value = "START_BRACKET";
-				btn.style.display = "none";
-				form.appendChild(btn);
-				btn.click();
-			}, JSON.stringify(customFlow));
-		});
-	}
 }
 
 /** The dialog behind the finalize tournament button: badge assignment and confirm. */
 class FinalizeTournamentDialog {
 	private readonly page: Page;
-	readonly locators;
 
 	constructor(page: Page) {
 		this.page = page;
-		this.locators = {
-			assignBadgesLaterSwitch: page.getByTestId("assign-badges-later-switch"),
-		};
 	}
 
 	/** Heading of a 1st place team's trophy receiver picker, shown when there are co-winners. */
@@ -387,8 +431,12 @@ class FinalizeTournamentDialog {
 			.selectOption(String(tournamentTeamId));
 	}
 
-	async assignBadgesLater() {
-		await this.locators.assignBadgesLaterSwitch.click();
+	/** Whether the badges are handed out later instead of on finalizing. */
+	setAssignBadgesLater(checked: boolean) {
+		return setSwitch(
+			this.page.getByTestId("assign-badges-later-switch").getByRole("switch"),
+			checked,
+		);
 	}
 
 	confirm() {

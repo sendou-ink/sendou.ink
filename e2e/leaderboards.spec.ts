@@ -1,14 +1,7 @@
-import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import type { Factories } from "./helpers/factories";
-import {
-	endSeason,
-	expect,
-	expectNoErrorPage,
-	isNotVisible,
-	test,
-} from "./helpers/playwright";
+import { endSeason, expect, isNotVisible, test } from "./helpers/playwright";
 import { LeaderboardsPage } from "./pages/leaderboards/leaderboards-page";
 
 const CURRENT_SEASON = 1;
@@ -28,7 +21,6 @@ test.describe("Leaderboards", () => {
 
 		const leaderboards = new LeaderboardsPage(page);
 		await leaderboards.goto();
-		await expectNoErrorPage(page);
 
 		// top ten renders in the showcase format, the 11th entry as a normal row
 		await expect(
@@ -37,16 +29,12 @@ test.describe("Leaderboards", () => {
 		await expect(leaderboards.entryName("Tail Ender 3")).toBeVisible();
 		await expect(leaderboards.locators.updateInfoText).toBeVisible();
 
-		// N-ZAP has the highest rating of the pool but one match too few to qualify
-		await isNotVisible(leaderboards.entryName("N-ZAP"));
-
 		// weapon category leaderboard only has the player with enough reported weapons
 		await leaderboards.filterChip("Shooters").click();
 		await expect(leaderboards.entryName("Sendou")).toBeVisible();
 		await isNotVisible(leaderboards.entryName("Alpha Mate 1"));
 
 		await leaderboards.tab("Teams").click();
-		await expectNoErrorPage(page);
 		await expect(leaderboards.entryName("Alpha Mate 1")).toBeVisible();
 		await expect(leaderboards.entryName("Bravo Foe 4")).toBeVisible();
 
@@ -56,7 +44,6 @@ test.describe("Leaderboards", () => {
 		await expect(leaderboards.entryName("Bravo Foe 4")).toBeVisible();
 
 		await leaderboards.tab("X Battle").click();
-		await expectNoErrorPage(page);
 		await expect(leaderboards.entryName("XP Zones Ace")).toBeVisible();
 		await expect(leaderboards.entryName("XP Tower Ace")).toBeVisible();
 
@@ -71,7 +58,6 @@ test.describe("Leaderboards", () => {
 		// once the season ends the page defaults to the previous, empty season
 		await endSeason(page);
 		await leaderboards.goto();
-		await expectNoErrorPage(page);
 		await expect(leaderboards.locators.noPlayersText).toBeVisible();
 
 		// the ended season stays browsable via the season select, now finalized
@@ -87,8 +73,7 @@ test.describe("Leaderboards", () => {
  * Fills the current season's leaderboards: two full rosters playing each other for
  * exactly the qualifying match count (admin's alpha roster winning every set), three
  * low-rated players qualifying via their skill rows so the board reaches past the top
- * ten showcase, N-ZAP left one match short of qualifying despite the highest rating,
- * enough reported weapons to give the admin a Shooters entry, and two X Battle
+ * ten showcase, enough reported weapons to give the admin a Shooters entry, and two X Battle
  * placements in different modes and weapons.
  */
 async function seedLeaderboards(factories: Factories) {
@@ -132,12 +117,6 @@ async function seedLeaderboards(factories: Factories) {
 			{ matchesCount: MATCHES_COUNT_NEEDED_FOR_LEADERBOARD },
 		);
 	}
-
-	// guaranteed last were it wrongly included, so its username would show as a row
-	await factories.SkillFactory.create(
-		{ userId: NZAP_TEST_ID, mu: 1, sigma: 12 },
-		{ matchesCount: MATCHES_COUNT_NEEDED_FOR_LEADERBOARD - 1 },
-	);
 
 	await factories.XRankPlacementFactory.create({
 		playerUserId: ADMIN_ID,

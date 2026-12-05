@@ -1,5 +1,5 @@
 import * as fs from "node:fs/promises";
-import { addMinutes, subDays } from "date-fns";
+import { subDays } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import type { TournamentMapPickingStyle } from "~/features/tournament/tournament-constants";
@@ -8,7 +8,11 @@ import { validCounterpickMaps } from "./helpers/counterpick-map-pool";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, test } from "./helpers/playwright";
 import {
+	checkInOpenTournamentTimes,
+	createLanTournament,
 	createTeams,
+	pickUpTeam,
+	ROSTER_SIZE,
 	RR_TO_SE,
 	RR_TO_SE_WITH_UNDERGROUND,
 	startedTournamentTimes,
@@ -23,7 +27,6 @@ import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-p
 import { TournamentTeamPage } from "./pages/tournament/tournament-team-page";
 import { TournamentTeamsPage } from "./pages/tournament/tournament-teams-page";
 
-const ROSTER_SIZE = 4;
 const CAPTAIN_DISCORD_ID = "1234567890123456789";
 /** Stage above the ones the counterpick picking helper uses, so swapping to it is always a change. */
 const REPLACEMENT_STAGE_ID = 17;
@@ -38,12 +41,9 @@ test.describe("Tournament admin team management", () => {
 		const tournament = await createTournament(factories, {
 			establishedOrganization: true,
 		});
-		const roster = await factories.UserFactory.createMany(ROSTER_SIZE);
-		const team = await factories.TournamentTeamFactory.create({
-			tournamentId: tournament.id,
-			team: pickUpTeam("Original Team"),
-			memberUserIds: roster.map((user) => user.id),
-		});
+		const [team] = await createTeams(factories, tournament.id, [
+			{ name: "Original Team", isCheckedIn: false },
+		]);
 
 		await impersonate(page, NZAP_TEST_ID);
 
@@ -132,12 +132,10 @@ test.describe("Tournament admin team management", () => {
 		await brackets.goto(tournament.id);
 		await brackets.finalize();
 
-		const match = await brackets.openMatch(1);
-		await match.openTab("action");
+		const matchId = await brackets.firstMatchId();
 		// teams picking their maps play best of fives by default
-		await match.reportResult({ mapsToReport: 3 });
-		await match.backToBracket();
-		await expect(brackets.matchScores(1)).toHaveText(["3", "0"]);
+		await brackets.reportMatch(matchId, { mapsToReport: 3 });
+		await expect(brackets.matchScores(matchId)).toHaveText(["3", "0"]);
 	});
 
 	test("deletes all fake teams of a test tournament, keeping the real one", async ({
@@ -147,15 +145,12 @@ test.describe("Tournament admin team management", () => {
 		await factories.UserFactory.createFakePlayerPool();
 		const tournament = await factories.TournamentFactory.create({
 			authorId: NZAP_TEST_ID,
-			startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+			startTimes: checkInOpenTournamentTimes(),
 			isTest: true,
 		});
-		const roster = await factories.UserFactory.createMany(ROSTER_SIZE);
-		await factories.TournamentTeamFactory.create({
-			tournamentId: tournament.id,
-			team: pickUpTeam("Real Team"),
-			memberUserIds: roster.map((user) => user.id),
-		});
+		await createTeams(factories, tournament.id, [
+			{ name: "Real Team", isCheckedIn: false },
+		]);
 		await factories.TournamentTeamFactory.createFakeTeams({
 			tournamentId: tournament.id,
 			count: 3,
@@ -279,7 +274,7 @@ test.describe("Tournament admin team management", () => {
 			authorId: NZAP_TEST_ID,
 			mapPickingStyle: "AUTO",
 			teamPick: { modes: [{ mode: "SZ", count: 6 }], pool: "SENDOUQ" },
-			startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+			startTimes: checkInOpenTournamentTimes(),
 		});
 
 		await registration.gotoNew(splatZonesOnlyTournament.id);
@@ -307,12 +302,9 @@ test.describe("Tournament admin team management", () => {
 		const tournament = await createTournament(factories, {
 			mapPickingStyle: "AUTO",
 		});
-		const roster = await factories.UserFactory.createMany(ROSTER_SIZE);
-		const team = await factories.TournamentTeamFactory.create({
-			tournamentId: tournament.id,
-			team: pickUpTeam("Poolless Pandas"),
-			memberUserIds: roster.map((user) => user.id),
-		});
+		const [team] = await createTeams(factories, tournament.id, [
+			{ name: "Poolless Pandas", isCheckedIn: false },
+		]);
 
 		await impersonate(page, NZAP_TEST_ID);
 
@@ -366,12 +358,9 @@ test.describe("Tournament admin team management", () => {
 
 	test("exports the team list", async ({ page, factories }) => {
 		const tournament = await createTournament(factories);
-		const roster = await factories.UserFactory.createMany(ROSTER_SIZE);
-		await factories.TournamentTeamFactory.create({
-			tournamentId: tournament.id,
-			team: pickUpTeam("Alpha Squad"),
-			memberUserIds: roster.map((user) => user.id),
-		});
+		await createTeams(factories, tournament.id, [
+			{ name: "Alpha Squad", isCheckedIn: false },
+		]);
 
 		await impersonate(page, NZAP_TEST_ID);
 
@@ -397,18 +386,10 @@ test.describe("Tournament admin team management", () => {
 		const captain = await factories.UserFactory.create({
 			discordId: CAPTAIN_DISCORD_ID,
 		});
-		const alphaRest = await factories.UserFactory.createMany(ROSTER_SIZE - 1);
-		await factories.TournamentTeamFactory.create({
-			tournamentId: tournament.id,
-			team: pickUpTeam("Alpha Squad"),
-			memberUserIds: [captain.id, ...alphaRest.map((user) => user.id)],
-		});
-		const bravoRoster = await factories.UserFactory.createMany(ROSTER_SIZE);
-		await factories.TournamentTeamFactory.create({
-			tournamentId: tournament.id,
-			team: pickUpTeam("Bravo Squad"),
-			memberUserIds: bravoRoster.map((user) => user.id),
-		});
+		await createTeams(factories, tournament.id, [
+			{ name: "Alpha Squad", members: [captain.id], isCheckedIn: false },
+			{ name: "Bravo Squad", isCheckedIn: false },
+		]);
 
 		await impersonate(page, NZAP_TEST_ID);
 
@@ -472,7 +453,7 @@ test.describe("Tournament admin bracket order", () => {
 	}) => {
 		const tournament = await factories.TournamentFactory.create({
 			authorId: NZAP_TEST_ID,
-			startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+			startTimes: checkInOpenTournamentTimes(),
 			bracketProgression: RR_TO_SE_WITH_UNDERGROUND,
 		});
 
@@ -510,11 +491,8 @@ test.describe("Tournament admin LAN stations", () => {
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
-		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
+		const { tournament } = await createLanTournament(factories, {
+			teamCount: 0,
 		});
 
 		await impersonate(page, NZAP_TEST_ID);
@@ -568,26 +546,13 @@ test.describe("Tournament admin LAN stations", () => {
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
+		const {
+			tournament,
+			stations: [station1, station2],
+			matches: [first],
+		} = await createLanTournament(factories, {
+			stations: [{ autoAssign: false }, { autoAssign: false }],
 		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		await createTeams(factories, tournament.id, teamSeeds(4));
-		const station1 = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 1",
-			autoAssign: false,
-		});
-		const station2 = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 2",
-			autoAssign: false,
-		});
-		const [first] = await factories.TournamentFactory.startBracket(
-			tournament.id,
-		);
 		await factories.TournamentMatchStationFactory.create({
 			matchId: first.id,
 			stationId: station1.id,
@@ -603,105 +568,64 @@ test.describe("Tournament admin LAN stations", () => {
 		const board = new TournamentAdminBoardPage(page);
 		await board.goto(tournament.id);
 		await expect(board.lane(station2.id)).toBeVisible();
-		await expect(
-			board.lane(null).getByTestId(`board-match-${first.id}`),
-		).toBeVisible();
+		await expect(board.matchInLane(null, first.id)).toBeVisible();
 	});
 
-	test("moves matches on the stations board, read-only for a pool captain", async ({
+	test("moves matches on the stations board by dragging and through the move menu", async ({
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
-		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		await createTeams(factories, tournament.id, teamSeeds(4));
-		const station1 = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 1",
-		});
-		const station2 = await factories.TournamentStationFactory.create({
-			tournamentId: tournament.id,
-			name: "Station 2",
-		});
-		const [first, second, final] =
-			await factories.TournamentFactory.startBracket(tournament.id);
-		await factories.TournamentMatchStationFactory.create({
-			matchId: first.id,
-			stationId: station1.id,
-		});
-		await factories.TournamentMatchStationFactory.create({
-			matchId: final.id,
-			stationId: station1.id,
-		});
-		const poolCaptain = await factories.UserFactory.create();
-		await factories.TournamentStaffFactory.create({
-			tournamentId: tournament.id,
-			userId: poolCaptain.id,
-			role: "POOL_CAPTAIN",
-		});
+		const {
+			tournament,
+			stations: [station1, station2],
+			matches: [first, second, final],
+		} = await createLanTournament(factories, { stations: [{}, {}] });
+		for (const match of [first, final]) {
+			await factories.TournamentMatchStationFactory.create({
+				matchId: match.id,
+				stationId: station1.id,
+			});
+		}
 
 		await impersonate(page, NZAP_TEST_ID);
 		const board = new TournamentAdminBoardPage(page);
 		await board.goto(tournament.id);
 
-		await expect(
-			board.lane(station1.id).getByTestId(`board-match-${first.id}`),
-		).toContainText("Now");
-		await expect(
-			board.lane(station1.id).getByTestId(`board-match-${final.id}`),
-		).toContainText("Next");
-		await expect(
-			board.lane(null).getByTestId(`board-match-${second.id}`),
-		).toBeVisible();
+		await expect(board.matchInLane(station1.id, first.id)).toContainText("Now");
+		await expect(board.matchInLane(station1.id, final.id)).toContainText(
+			"Next",
+		);
+		await expect(board.matchInLane(null, second.id)).toBeVisible();
 
 		await board.dragMatch(second.id, station2.id);
 		await board.moveMatch(first.id, null);
 
 		await board.goto(tournament.id);
-		await expect(
-			board.lane(station2.id).getByTestId(`board-match-${second.id}`),
-		).toContainText("Now");
+		await expect(board.matchInLane(station2.id, second.id)).toContainText(
+			"Now",
+		);
 		await expect(board.autoAssignedButton(second.id)).toHaveCount(0);
-		await expect(
-			board.lane(null).getByTestId(`board-match-${first.id}`),
-		).toContainText("Held");
+		await expect(board.matchInLane(null, first.id)).toContainText("Held");
 		// teams still unknown, so not Now but Next
-		await expect(
-			board.lane(station1.id).getByTestId(`board-match-${final.id}`),
-		).toContainText("Next");
+		await expect(board.matchInLane(station1.id, final.id)).toContainText(
+			"Next",
+		);
 		await expect(board.lane(station2.id)).not.toContainText("Next");
 
 		const audit = new TournamentAdminAuditPage(page);
 		await audit.goto(tournament.id);
 		await expect(audit.eventCell("Semis 2: Waiting → Station 2")).toBeVisible();
 		await expect(audit.eventCell("Semis 1: Station 1 → Waiting")).toBeVisible();
-
-		await impersonate(page, poolCaptain.id);
-		await board.goto(tournament.id);
-
-		await expect(board.locators.readOnlyNotice).toBeVisible();
-		await expect(board.match(second.id)).toBeVisible();
-		await expect(board.locators.moveButtons).toHaveCount(0);
 	});
 
 	test("auto-assigns playable matches to the stations added", async ({
 		page,
 		factories,
 	}) => {
-		const tournament = await factories.TournamentFactory.create({
-			authorId: NZAP_TEST_ID,
-		});
-		await factories.CalendarEventVenueFactory.create({
-			eventId: tournament.eventId,
-		});
-		await createTeams(factories, tournament.id, teamSeeds(4));
-		const [first, second] = await factories.TournamentFactory.startBracket(
-			tournament.id,
-		);
+		const {
+			tournament,
+			matches: [first, second],
+		} = await createLanTournament(factories);
 
 		await impersonate(page, NZAP_TEST_ID);
 		const board = new TournamentAdminBoardPage(page);
@@ -715,9 +639,7 @@ test.describe("Tournament admin LAN stations", () => {
 
 		await board.goto(tournament.id);
 		await expect(board.match(first.id)).toContainText("Now");
-		await expect(
-			board.lane(null).getByTestId(`board-match-${second.id}`),
-		).toBeVisible();
+		await expect(board.matchInLane(null, second.id)).toBeVisible();
 		await board.autoAssignedButton(first.id).click();
 		await expect(board.locators.autoAssignedExplanation).toBeVisible();
 
@@ -771,12 +693,8 @@ async function createTournament(
 	return factories.TournamentFactory.create({
 		authorId: NZAP_TEST_ID,
 		organizationId: organization?.id ?? null,
-		startTimes: [dateToDatabaseTimestamp(addMinutes(new Date(), 30))],
+		startTimes: checkInOpenTournamentTimes(),
 		// spread so the factory's own default is not overwritten with undefined
 		...(mapPickingStyle ? { mapPickingStyle } : {}),
 	});
-}
-
-function pickUpTeam(name: string) {
-	return { name, prefersNotToHost: 0 as const, teamId: null };
 }

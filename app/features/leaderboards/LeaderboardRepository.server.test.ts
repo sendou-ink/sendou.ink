@@ -474,4 +474,22 @@ describe("LeaderboardRepository.findUserSPLeaderboard", () => {
 
 		expect(leaderboard.map((entry) => entry.id)).toEqual([user.id]);
 	});
+
+	test("leaves out a player one match short of qualifying, however high their rating", async () => {
+		const qualified = await UserFactory.create();
+		const oneMatchShort = await UserFactory.create();
+		await SkillFactory.create(
+			{ userId: qualified.id, season: SEASON, mu: 20 },
+			{ matchesCount: MATCHES_COUNT_NEEDED_FOR_LEADERBOARD },
+		);
+		await SkillFactory.create(
+			{ userId: oneMatchShort.id, season: SEASON, mu: 40 },
+			{ matchesCount: MATCHES_COUNT_NEEDED_FOR_LEADERBOARD - 1 },
+		);
+
+		const leaderboard =
+			await LeaderboardRepository.findUserSPLeaderboard(SEASON);
+
+		expect(leaderboard.map((entry) => entry.id)).toEqual([qualified.id]);
+	});
 });
