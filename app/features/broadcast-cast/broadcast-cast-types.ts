@@ -10,6 +10,7 @@ import type {
 	ProducerState,
 } from "~/features/broadcast/broadcast-types";
 import type { ClipMoment } from "~/features/scanner/core/clips/moments";
+import type { StreamQueueBoardChannel } from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import type {
 	AbilityWithUnknown,
 	MainWeaponId,
@@ -92,6 +93,31 @@ export interface CastBroadcastState
 	team: Record<BroadcastView, BroadcastTeamSpotlight | null>;
 	/** The tournament's other matches being played, what the "elsewhere" ticker shows. */
 	otherMatches: BroadcastOtherMatch[];
+	/** The channel's stream queue as the dashboard shows it next to the featured match. */
+	streamQueue: BroadcastStreamQueue;
+}
+
+export interface BroadcastStreamQueue {
+	/** The match Next match puts on stream, `null` when none. */
+	upNext: BroadcastUpNextMatch | null;
+	/** How many matches wait in the queue after the on-stream one, flagged entries left out. */
+	queuedCount: number;
+	/** Why Next match can't be used right now, `null` when it can. */
+	nextBlockedReason: StreamQueueBoardChannel["nextBlockedReason"];
+	/** Name of the LAN station playing the queue, whose matches go on stream by themselves: no Next match then. */
+	stationName: string | null;
+}
+
+interface BroadcastUpNextMatch {
+	id: number;
+	/** In bracket order, a team not decided yet is the bracket's estimate, `null` when there is none. */
+	teams: [BroadcastUpNextTeam | null, BroadcastUpNextTeam | null];
+}
+
+interface BroadcastUpNextTeam {
+	name: string;
+	/** The bracket's estimate of who plays the match, not decided yet. */
+	isEstimate: boolean;
 }
 
 /** A game of the featured match, what the results scene shows: as the scanner read it, or as reported without one. */

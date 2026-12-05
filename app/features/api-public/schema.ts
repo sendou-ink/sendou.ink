@@ -204,12 +204,12 @@ export type GetTournamentPlayersResponse = Array<{
 /** GET /api/tournament/{tournamentId}/casted */
 
 export interface GetCastedTournamentMatchesResponse {
-	/** Match currently assigned to each casting channel. Stays until the next match is assigned, so it may already be finished. */
+	/** Match on stream on each casting channel. Stays until the channel moves on to the next match, so it may already be finished. */
 	current: Array<{
 		matchId: number;
 		channel: TournamentCastChannel;
 	}>;
-	/** Matches that are locked to be casted. */
+	/** Matches waiting in the channels' stream queues, in queue order. */
 	future: Array<{
 		matchId: number;
 		channel: TournamentCastChannel;

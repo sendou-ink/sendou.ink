@@ -39,8 +39,8 @@ const users = UserFactory.pool();
 
 const connections: AbortController[] = [];
 
-// right after the hub module started, which catches up on an automatic Take due as the server restarted
-const serverStartedAt = Date.now();
+// taken before the imports, so slow imports (CI) can't push the hub's start, whose catch-up window this is, past it
+const serverStartedAt = vi.hoisted(() => Date.now());
 const LONG_AFTER_SERVER_START_MS = 60 * 60_000;
 
 beforeEach(() => {
@@ -123,6 +123,28 @@ describe("BroadcastHub.connect", () => {
 		await vi.advanceTimersByTimeAsync(0);
 
 		expect(client.states()).toHaveLength(1);
+	});
+});
+
+describe("BroadcastHub.refreshTournament", () => {
+	test("rebuilds every broadcast of the tournament at once, leaving other tournaments' be", async () => {
+		const builds = {
+			first: buildOf(snapshot()),
+			second: buildOf(snapshot()),
+			otherTournament: buildOf(snapshot()),
+		};
+		connect({ build: builds.first });
+		connect({ build: builds.second, slug: "second_channel" });
+		connect({ build: builds.otherTournament, tournamentId: 2 });
+		await vi.advanceTimersByTimeAsync(0);
+		for (const build of Object.values(builds)) build.mockClear();
+
+		BroadcastHub.refreshTournament(KEY.tournamentId);
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(builds.first).toHaveBeenCalledOnce();
+		expect(builds.second).toHaveBeenCalledOnce();
+		expect(builds.otherTournament).not.toHaveBeenCalled();
 	});
 });
 

@@ -54,7 +54,7 @@ function CastUnderlay({
 
 /**
  * The view's scene of the view's match (on live the one on air, see `viewState`). A scene showing the match's teams
- * falls back to the break scene while there is none, e.g. as a match got uncast before the first Take. The break's "up
+ * falls back to the break scene while there is none, e.g. before the first Take. The break's "up
  * next" shows the featured match whatever is on air. A scene this code doesn't know, e.g. added by a deploy the page
  * predates, shows nothing.
  */

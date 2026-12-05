@@ -71,7 +71,7 @@ export function matchIsLocked({
 }) {
 	if (scores[0] !== 0 || scores[1] !== 0) return false;
 
-	return tournament.isMatchLockedForCast(matchId);
+	return tournament.isMatchHeldForCast(matchId);
 }
 
 export function pickInfoText({

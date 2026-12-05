@@ -5,6 +5,7 @@ import { dateToDatabaseTimestamp } from "~/utils/dates";
 import type { Factories } from "./helpers/factories";
 import { expect, impersonate, test } from "./helpers/playwright";
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
+import { TournamentAdminStreamPage } from "./pages/tournament/tournament-admin-stream-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentStreamsPage } from "./pages/tournament/tournament-streams-page";
 
@@ -34,6 +35,12 @@ test.describe("Tournament streams", () => {
 		await brackets.goto(tournament.id);
 		await stream.goto(tournament.id);
 
+		// once set the channels are listed, the form behind Edit
+		await expect(stream.locators.accountInputs).toHaveCount(0);
+		await expect(stream.locators.castAccounts).toContainText(CAST_ACCOUNT);
+		await expect(stream.locators.castAccounts).toContainText("another_cast");
+
+		await stream.editAccounts();
 		await expect(stream.accountInput(0)).toHaveValue(CAST_ACCOUNT);
 		await expect(stream.accountInput(1)).toHaveValue("another_cast");
 	});
@@ -128,7 +135,7 @@ test.describe("Tournament streams", () => {
 		await expect(streams.locators.helpDialog).toBeVisible();
 	});
 
-	test("cast stream shows on bracket when match is set as casted", async ({
+	test("cast stream shows on bracket when the match is on stream", async ({
 		page,
 		factories,
 	}) => {
@@ -157,28 +164,158 @@ test.describe("Tournament streams", () => {
 		await match.reportResult({ mapsToReport: 1, setEnds: false });
 
 		await match.openTab("admin");
-		await match.setCastedBy(CAST_ACCOUNT);
-		await match.backToBracket();
+		await match.addToStreamQueue(CAST_ACCOUNT);
+		await stream.goto(tournament.id);
+		await stream.nextMatch(CAST_ACCOUNT);
 
+		await brackets.goto(tournament.id);
 		await expect(brackets.locators.liveBadges.first()).toBeVisible();
+	});
+
+	test("a streamer queues a match and puts it on stream from the Stream tab", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories);
+		await factories.TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await factories.TournamentFactory.startBracket(tournament.id);
+		const streamer = await factories.UserFactory.create();
+		await factories.TournamentStaffFactory.create({
+			tournamentId: tournament.id,
+			userId: streamer.id,
+			role: "STREAMER",
+		});
+
+		await impersonate(page, streamer.id);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+
+		// the channels are the organizers' to edit
+		await expect(stream.locators.accountInputs).toHaveCount(0);
+
+		// with nothing queued Next match says why instead
+		await stream.pressBlockedNextMatch(CAST_ACCOUNT);
+		await expect(stream.locators.nextMatchBlockedInfo).toBeVisible();
+		await page.keyboard.press("Escape");
+
+		await stream.addUpcoming(0, CAST_ACCOUNT);
+		await stream.nextMatch(CAST_ACCOUNT);
+
+		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toBeVisible();
+	});
+
+	test("reorders the queue, lets a held match play and puts a queued match on stream", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories, [
+			"Team Alpha",
+			"Team Bravo",
+			"Team Charlie",
+			"Team Delta",
+		]);
+		const [semifinal, , final] = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
+		// the final queued before it's playable is held, the semifinal queued while playable isn't
+		for (const [matchId, isHeld] of [
+			[final.id, true],
+			[semifinal.id, false],
+		] as const) {
+			await factories.TournamentFactory.queueMatch({
+				tournamentId: tournament.id,
+				matchId,
+				twitchAccount: CAST_ACCOUNT,
+				isHeld,
+			});
+		}
+
+		await impersonate(page, NZAP_TEST_ID);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+		const entries = stream.entries(CAST_ACCOUNT);
+		const heldButton = (nth: number) =>
+			entries.nth(nth).getByTestId("held-button");
+		await expect(heldButton(0)).toBeVisible();
+		await expect(heldButton(1)).toHaveCount(0);
+
+		await stream.moveUp(CAST_ACCOUNT, 1);
+		await expect(heldButton(0)).toHaveCount(0);
+		await expect(heldButton(1)).toBeVisible();
+
+		await stream.letThemPlay(CAST_ACCOUNT, 1);
+		await expect(entries.getByTestId("held-button")).toHaveCount(0);
+		await expect(entries).toHaveCount(2);
+
+		await stream.putOnStream(CAST_ACCOUNT, 0);
+		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toContainText("Semis");
+		await expect(entries).toHaveCount(1);
+		await expect(entries).not.toContainText("Semis");
+	});
+
+	test("upcoming matches show their estimated teams and filter by team and round", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories, [
+			"Team Alpha",
+			"Team Bravo",
+			"Team Charlie",
+			"Team Delta",
+		]);
+		await factories.TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await factories.TournamentFactory.startBracket(tournament.id);
+
+		await impersonate(page, NZAP_TEST_ID);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+
+		await expect(stream.locators.upcomingMatches).toHaveCount(3);
+		// the final's teams aren't known yet, the top seeds are expected to get there
+		await expect(stream.locators.estimatedTeams).toHaveText([
+			"Team Alpha",
+			"Team Bravo",
+		]);
+
+		await stream.locators.teamSearch.fill("charlie");
+		await expect(stream.locators.upcomingMatches).toHaveCount(1);
+		await expect(stream.locators.upcomingMatches).toContainText("Team Charlie");
+
+		await stream.locators.teamSearch.fill("");
+		await stream.filterRound("Finals");
+		await expect(stream.locators.upcomingMatches).toHaveCount(1);
+		await expect(stream.locators.estimatedTeams).toHaveCount(2);
 	});
 });
 
-/** A started-but-bracketless tournament with two checked-in full rosters. */
-async function createStartableTournament(factories: Factories) {
+/** A started-but-bracketless tournament with a checked-in full roster per team name (two unnamed teams by default). */
+async function createStartableTournament(
+	factories: Factories,
+	teamNames: Array<string | undefined> = [undefined, undefined],
+) {
 	const tournament = await factories.TournamentFactory.create({
 		authorId: NZAP_TEST_ID,
 		startTimes: [dateToDatabaseTimestamp(subMinutes(new Date(), 30))],
 	});
-	const players = await factories.UserFactory.createMany(ROSTER_SIZE * 2);
-	for (const roster of [
-		players.slice(0, ROSTER_SIZE),
-		players.slice(ROSTER_SIZE),
-	]) {
+	const players = await factories.UserFactory.createMany(
+		ROSTER_SIZE * teamNames.length,
+	);
+	for (const [idx, name] of teamNames.entries()) {
 		await factories.TournamentTeamFactory.create(
 			{
 				tournamentId: tournament.id,
-				memberUserIds: roster.map((user) => user.id),
+				memberUserIds: players
+					.slice(idx * ROSTER_SIZE, (idx + 1) * ROSTER_SIZE)
+					.map((user) => user.id),
+				...(name
+					? { team: { name, prefersNotToHost: 0 as const, teamId: null } }
+					: {}),
 			},
 			{ isCheckedIn: true },
 		);

@@ -6,7 +6,6 @@ import {
 	findProgram,
 	isBroadcastOngoing,
 } from "~/features/broadcast/broadcast-utils.server";
-import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { adminStreamFormSchemaServer } from "~/features/tournament-admin/tournament-admin-staff-schemas.server";
@@ -15,9 +14,14 @@ import {
 	clearTournamentDataCache,
 	tournamentFromParams,
 } from "~/features/tournament-bracket/core/Tournament.server";
-import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
 import * as Series from "~/features/tournament-organization/core/Series";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
+import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
+import { notifyStationsChanged } from "~/features/tournament-stations/core/notifyStationsChanged.server";
+import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
+import { notifyStreamQueueChanged } from "~/features/tournament-stream-queue/tournament-stream-queue-utils.server";
+import { errorToastIfFalsy } from "~/utils/remix.server";
 import { CAST_PRODUCER_RULES } from "./broadcast-cast-constants";
 import * as CastChannel from "./core/CastChannel";
 import * as TeamShowcase from "./core/TeamShowcase";
@@ -66,7 +70,11 @@ export async function castAccountsBodySchema({
 	});
 }
 
-/** Saves the tournament's cast accounts, opening the broadcast chat room of each of their channels. */
+/**
+ * Saves the tournament's cast accounts, opening the broadcast chat room of each of their channels. The queues of
+ * removed channels go, along with their stations' links: refused with an error toast while a stream station is playing
+ * a match of such a queue.
+ */
 export async function updateCastAccounts({
 	tournament,
 	castAccounts,
@@ -74,13 +82,45 @@ export async function updateCastAccounts({
 	tournament: Tournament;
 	castAccounts: CastAccount[];
 }) {
+	const removedEntries = tournament.ctx.streamQueue.filter(
+		(entry) =>
+			!castAccounts.some((castAccount) =>
+				LiveStream.isSameAccount(castAccount, entry),
+			),
+	);
+
+	if (tournament.isLan && removedEntries.length > 0) {
+		for (const station of await TournamentStationRepository.findAllByTournamentId(
+			tournament.ctx.id,
+		)) {
+			if (!station.castAccount) continue;
+
+			errorToastIfFalsy(
+				!StreamQueue.stationEntry(
+					StreamQueue.ofChannel(removedEntries, station.castAccount),
+				),
+				`${station.name} is playing a match of the channel's stream queue: wait for it to end or move it off the station on the stations board`,
+			);
+		}
+	}
+
 	await TournamentRepository.updateCastAccounts({
 		tournamentId: tournament.ctx.id,
 		castAccounts,
 	});
 
 	clearTournamentDataCache(tournament.ctx.id);
-	ChatSystemMessage.send({ channel: tournamentChannel(tournament.ctx.id) });
+	// the matches the removed channels held are released
+	await notifyStreamQueueChanged(tournament, removedEntries);
+	if (tournament.isLan) {
+		notifyStationsChanged({
+			tournament,
+			matchIds: tournament.ctx.streamQueue.flatMap((entry) =>
+				entry.matchId === null ? [] : [entry.matchId],
+			),
+		});
+		await autoAssignStations(tournament);
+	}
 
 	for (const channel of CastChannel.list(castAccounts)) {
 		await ensureChatRoom({

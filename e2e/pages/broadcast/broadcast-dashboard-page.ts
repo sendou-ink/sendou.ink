@@ -51,8 +51,12 @@ export class BroadcastDashboardPage {
 		this.page = page;
 		this.pageArgs = pageArgs;
 		this.locators = {
-			noFeaturedMatch: page.getByText("No match is cast on this channel."),
-			onAirMatchChanged: page.getByText("On air is still"),
+			noFeaturedMatch: page.getByTestId("broadcast-no-featured-match"),
+			nextMatchBlockedInfo: page.getByTestId(
+				"broadcast-next-match-blocked-info",
+			),
+			upNext: page.getByTestId("broadcast-up-next"),
+			streamQueueDialog: page.getByRole("dialog", { name: "Stream queue" }),
 			featuredMatch: page.getByRole("link", { name: /\d–\d/ }),
 			takeButton: page.getByTestId("broadcast-take-button"),
 			holdButton: page.getByTestId("broadcast-hold-button"),
@@ -124,6 +128,39 @@ export class BroadcastDashboardPage {
 	/** A staged item of the queue in the order they go on air, `0` being next. */
 	queueItem(idx: number) {
 		return this.page.getByTestId(`broadcast-queue-item-${idx}`);
+	}
+
+	/** Opens the channel's stream queue in a dialog, waiting for it to load. */
+	async openStreamQueue() {
+		await this.page.getByTestId("stream-queue-button").click();
+		await this.locators.streamQueueDialog
+			.getByText("On stream", { exact: true })
+			.waitFor();
+	}
+
+	/** Adds the match of the team to the stream queue from the open dialog's upcoming list. */
+	addToStreamQueue(teamName: string) {
+		const dialog = this.locators.streamQueueDialog;
+
+		return waitForPOSTResponse(this.page, async () => {
+			await dialog.getByTestId("upcoming-team-search").fill(teamName);
+			await dialog
+				.getByTestId("upcoming-match")
+				.filter({ hasText: teamName })
+				.first()
+				.getByRole("button", { name: "Add to queue" })
+				.click();
+		});
+	}
+
+	/** Puts the stream queue's next match on stream from the featured match line. */
+	nextMatch() {
+		return submit(this.page, "broadcast-next-match-button");
+	}
+
+	/** Presses Next match when it has nothing to put on stream, which opens why instead. */
+	async pressBlockedNextMatch() {
+		await this.page.getByTestId("broadcast-next-match-button").click();
 	}
 
 	/** Puts next on air. */

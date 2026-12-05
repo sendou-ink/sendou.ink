@@ -51,12 +51,6 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 	);
 	const now = databaseTimestampNow();
 	const streamingParticipantIds = tournament.streamingParticipantIds;
-	const castedMatchIds = new Set(
-		[
-			...(tournament.ctx.castedMatchesInfo?.lockedMatches ?? []),
-			...(tournament.ctx.castedMatchesInfo?.castedMatches ?? []),
-		].map((cast) => cast.matchId),
-	);
 
 	const matches = tournament.brackets.flatMap((bracket, bracketIdx) => {
 		if (bracket.preview || !bracket.hasScheduling) return [];
@@ -114,7 +108,9 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 							now,
 						}) === "UNSCHEDULED",
 					lastResultAt: lastResultAts.get(match.id) ?? null,
-					isCasted: castedMatchIds.has(match.id),
+					isCasted: Boolean(
+						tournament.publicStreamQueueEntryByMatchId(match.id),
+					),
 					isLive:
 						scheduledAt !== null &&
 						LeagueScheduling.isLive({

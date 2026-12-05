@@ -1,7 +1,6 @@
-import type { CastAccount, CastedMatchesInfo } from "~/db/tables-json";
+import type { CastAccount } from "~/db/tables-json";
 import type { BroadcastChannel } from "~/features/broadcast/broadcast-types";
-import * as LiveStream from "~/features/live-streams/core/LiveStream";
-import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { mySlugify } from "~/utils/urls";
 
 /** The tournament's broadcast channels, one per cast account, each with a slug no other channel of the tournament has. */
@@ -32,23 +31,17 @@ export function findBySlug(
 	return list(castAccounts).find((channel) => channel.slug === channelSlug);
 }
 
-// xxx: adding a proper stream queue (an ordered list of upcoming matches per channel) might make sense instead of casted/locked matches
-/** Id of the match the channel features: the one being cast on it, or else the first one locked to be cast on it next. */
+/** Id of the match the channel features: the one on stream on it, `null` before the first Next match. */
 export function featuredMatchId({
-	castedMatchesInfo,
+	streamQueue,
 	channel,
 }: {
-	castedMatchesInfo: CastedMatchesInfo | null;
+	streamQueue: StreamQueue.StreamQueueEntryWithStatus[];
 	channel: Pick<BroadcastChannel, "platform" | "account">;
 }): number | null {
-	const isOfChannel = (match: StreamAccount) =>
-		LiveStream.isSameAccount(match, channel);
+	const entries = StreamQueue.ofChannel(streamQueue, channel);
 
-	return (
-		castedMatchesInfo?.castedMatches.find(isOfChannel)?.matchId ??
-		castedMatchesInfo?.lockedMatches.find(isOfChannel)?.matchId ??
-		null
-	);
+	return entries.find((entry) => entry.isOnStream)?.matchId ?? null;
 }
 
 /** Twitch logins are readable URL keys as is and unique among the cast accounts. */

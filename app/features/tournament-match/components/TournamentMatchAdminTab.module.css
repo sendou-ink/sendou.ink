@@ -29,6 +29,7 @@
 
 .lockRow {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--s-2);
 }
@@ -103,4 +104,12 @@
 		padding: 0 var(--s-2);
 		font-weight: var(--weight-semi);
 	}
+}
+
+.castStatus {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-1);
+	margin: 0;
+	font-size: var(--font-sm);
 }

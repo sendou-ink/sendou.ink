@@ -196,7 +196,7 @@ test.describe("Tournament bracket elimination", () => {
 		);
 	});
 
-	test("locks/unlocks matches & sets match as casted", async ({
+	test("holds a match queued for the stream until it goes on stream", async ({
 		page,
 		factories,
 	}) => {
@@ -229,12 +229,10 @@ test.describe("Tournament bracket elimination", () => {
 		await match.reportResult({ mapsToReport: 2 });
 		await match.backToBracket();
 
-		// match 3 is the winners' final the winner of match 1 waits in
+		// match 3 is the winners' final the winner of match 1 waits in: queued before it is playable, so held
 		match = await brackets.openMatch(3);
 		await match.openTab("admin");
-		// picking a chip auto-submits the cast channel
-		await match.setCastedBy("test");
-		await match.submitCastInfo();
+		await match.addToStreamQueue("test");
 		await match.backToBracket();
 
 		match = await brackets.openMatch(2);
@@ -245,17 +243,20 @@ test.describe("Tournament bracket elimination", () => {
 		await expect(brackets.locators.castBadges.first()).toBeVisible();
 		match = await brackets.openMatch(3);
 		await match.openTab("admin");
-		// the toggle reading "Unlock" is what signals the locked state
-		await expect(match.locators.unlockButton).toBeVisible();
-		// a locked match still shows the pool & room pass so players can join
+		await expect(match.locators.releaseMatchButton).toBeVisible();
+		// a held match still shows the pool & room pass so players can join
 		await expect(match.locators.poolLabel).toBeVisible();
 		await expect(match.locators.roomPass).toBeVisible();
-		await match.submitCastInfo();
-		await expect(match.locators.stageBanner).toBeVisible();
 
-		// the cast channel persists across unlock; the bracket badge flips from CAST to LIVE
-		await match.backToBracket();
+		// going on stream releases it; the bracket badge flips from CAST to LIVE
+		await stream.goto(tournament.id);
+		await stream.nextMatch("test");
+		await expect(stream.onStreamEntry("test")).toBeVisible();
+
+		await brackets.goto(tournament.id);
 		await expect(brackets.locators.liveBadges.first()).toBeVisible();
+		match = await brackets.openMatch(3);
+		await expect(match.locators.stageBanner).toBeVisible();
 	});
 
 	test("resets bracket", async ({ page, factories }) => {

@@ -18,6 +18,7 @@ import {
 } from "~/features/tournament/tournament-utils";
 import type { MatchData } from "~/features/tournament-bracket/core/engine/types";
 import * as Progression from "~/features/tournament-bracket/core/Progression";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { hasPermission } from "~/modules/permissions/utils";
@@ -994,15 +995,42 @@ export class Tournament {
 		throw new Error("Match not found");
 	}
 
-	/** Whether the match is held back from starting until a cast picks it up. Never in a LAN. */
-	isMatchLockedForCast(matchId: number) {
+	/** Whether the match exists but is never played: a bracket reset after the winners bracket team won the grand finals. */
+	matchWillNotBePlayed(matchId: number) {
+		const bracketIdx = this.matchIdToBracketIdx(matchId);
+		const bracket =
+			bracketIdx === null ? undefined : this.bracketByIdx(bracketIdx);
+		if (!bracket) return false;
+
+		return Engine.unneededBracketResetMatchIds(bracket.data).has(matchId);
+	}
+
+	/** The stream queue entry the match is in, if any (flagged ones included). */
+	streamQueueEntryByMatchId(matchId: number) {
+		return this.ctx.streamQueue.find((entry) => entry.matchId === matchId);
+	}
+
+	/** The stream queue entry the match is publicly shown as "to be cast" (or being cast) by, if any. */
+	publicStreamQueueEntryByMatchId(matchId: number) {
+		const entry = this.streamQueueEntryByMatchId(matchId);
+
+		return entry && StreamQueue.isPublic(entry) ? entry : undefined;
+	}
+
+	/** The channel casting the match right now, if any. */
+	castChannelOfMatch(matchId: number): StreamAccount | null {
+		const entry = this.streamQueueEntryByMatchId(matchId);
+
+		return entry?.isOnStream ? entry : null;
+	}
+
+	/** Whether the match is held back from starting until it goes on stream or is released. Never in a LAN. */
+	isMatchHeldForCast(matchId: number) {
 		if (this.isLan) return false;
 
-		return (
-			this.ctx.castedMatchesInfo?.lockedMatches.some(
-				(lm) => lm.matchId === matchId,
-			) ?? false
-		);
+		const entry = this.streamQueueEntryByMatchId(matchId);
+
+		return entry ? StreamQueue.holdsMatch(entry) : false;
 	}
 
 	matchIdToBracketIdx(matchId: number) {
@@ -1225,6 +1253,94 @@ export class Tournament {
 		return bracket.teamsPendingCheckIn.includes(team.id);
 	}
 
+	/** E.g. "Round 1.1" for a match of the bracket, also one of a preview bracket or of a swiss round not generated yet. */
+	roundNameOfMatch(
+		bracket: Bracket,
+		match: Pick<MatchData, "groupId" | "roundId" | "number">,
+	): string | undefined {
+		if (bracket.type === "round_robin") {
+			const group = bracket.data.group.find(
+				(candidate) => candidate.id === match.groupId,
+			);
+			const round = bracket.data.round.find(
+				(candidate) => candidate.id === match.roundId,
+			);
+
+			return `Groups ${group?.number ? groupNumberToLetters(group.number) : ""}${round?.number ?? ""}.${match.number}`;
+		}
+		if (bracket.type === "swiss") {
+			const group = bracket.data.group.find(
+				(candidate) => candidate.id === match.groupId,
+			);
+			const round = bracket.data.round.find(
+				(candidate) => candidate.id === match.roundId,
+			);
+
+			const oneGroupOnly = bracket.data.group.length === 1;
+			const groupPrefix = oneGroupOnly
+				? ""
+				: `Group ${group?.number ? groupNumberToLetters(group.number) : ""} `;
+
+			return `Swiss ${groupPrefix}${round?.number ?? ""}.${match.number}`;
+		}
+		if (isEliminationType(bracket.type)) {
+			const roundsArgs = {
+				bracketData: bracket.data,
+				groupId: match.groupId,
+			};
+			const rounds =
+				bracket.type === "single_elimination"
+					? getRounds({ type: "single", ...roundsArgs })
+					: [
+							...getRounds({ type: "winners", ...roundsArgs }),
+							...getRounds({ type: "losers", ...roundsArgs }),
+						];
+
+			const round = rounds.find((candidate) => candidate.id === match.roundId);
+
+			if (round) {
+				const specifier = () => {
+					if (
+						[
+							TOURNAMENT.ROUND_NAMES.WB_FINALS,
+							TOURNAMENT.ROUND_NAMES.GRAND_FINALS,
+							TOURNAMENT.ROUND_NAMES.BRACKET_RESET,
+							TOURNAMENT.ROUND_NAMES.FINALS,
+							TOURNAMENT.ROUND_NAMES.LB_FINALS,
+							TOURNAMENT.ROUND_NAMES.LB_SEMIS,
+							TOURNAMENT.ROUND_NAMES.THIRD_PLACE_MATCH,
+						].includes(round.name as any)
+					) {
+						return "";
+					}
+
+					const roundNameEndsInDigit = /\d$/.test(round.name);
+
+					if (!roundNameEndsInDigit) {
+						return ` ${match.number}`;
+					}
+
+					return `.${match.number}`;
+				};
+				const group =
+					bracket.data.group.length > 1
+						? bracket.data.group.find(
+								(candidate) => candidate.id === match.groupId,
+							)
+						: undefined;
+				const groupPrefix = group
+					? `Group ${groupNumberToLetters(group.number)} `
+					: "";
+
+				return `${groupPrefix}${round.name}${specifier()}`;
+			}
+		} else {
+			assertUnreachable(bracket.type);
+		}
+
+		return undefined;
+	}
+
 	/** @example matchContextNamesById(123) // { bracketName: "Groups Stage", roundName: "Round 1.1", roundNameWithoutMatchIdentifier: "Round 1" } */
 	matchContextNamesById(matchId: number) {
 		let bracketName: string | undefined;
@@ -1234,86 +1350,7 @@ export class Tournament {
 			for (const match of bracket.data.match) {
 				if (match.id === matchId) {
 					bracketName = bracket.name;
-
-					if (bracket.type === "round_robin") {
-						const group = bracket.data.group.find(
-							(candidate) => candidate.id === match.groupId,
-						);
-						const round = bracket.data.round.find(
-							(candidate) => candidate.id === match.roundId,
-						);
-
-						roundName = `Groups ${group?.number ? groupNumberToLetters(group.number) : ""}${round?.number ?? ""}.${match.number}`;
-					} else if (bracket.type === "swiss") {
-						const group = bracket.data.group.find(
-							(candidate) => candidate.id === match.groupId,
-						);
-						const round = bracket.data.round.find(
-							(candidate) => candidate.id === match.roundId,
-						);
-
-						const oneGroupOnly = bracket.data.group.length === 1;
-						const groupPrefix = oneGroupOnly
-							? ""
-							: `Group ${group?.number ? groupNumberToLetters(group.number) : ""} `;
-
-						roundName = `Swiss ${groupPrefix}${round?.number ?? ""}.${match.number}`;
-					} else if (isEliminationType(bracket.type)) {
-						const roundsArgs = {
-							bracketData: bracket.data,
-							groupId: match.groupId,
-						};
-						const rounds =
-							bracket.type === "single_elimination"
-								? getRounds({ type: "single", ...roundsArgs })
-								: [
-										...getRounds({ type: "winners", ...roundsArgs }),
-										...getRounds({ type: "losers", ...roundsArgs }),
-									];
-
-						const round = rounds.find(
-							(candidate) => candidate.id === match.roundId,
-						);
-
-						if (round) {
-							const specifier = () => {
-								if (
-									[
-										TOURNAMENT.ROUND_NAMES.WB_FINALS,
-										TOURNAMENT.ROUND_NAMES.GRAND_FINALS,
-										TOURNAMENT.ROUND_NAMES.BRACKET_RESET,
-										TOURNAMENT.ROUND_NAMES.FINALS,
-										TOURNAMENT.ROUND_NAMES.LB_FINALS,
-										TOURNAMENT.ROUND_NAMES.LB_SEMIS,
-										TOURNAMENT.ROUND_NAMES.THIRD_PLACE_MATCH,
-									].includes(round.name as any)
-								) {
-									return "";
-								}
-
-								const roundNameEndsInDigit = /\d$/.test(round.name);
-
-								if (!roundNameEndsInDigit) {
-									return ` ${match.number}`;
-								}
-
-								return `.${match.number}`;
-							};
-							const group =
-								bracket.data.group.length > 1
-									? bracket.data.group.find(
-											(candidate) => candidate.id === match.groupId,
-										)
-									: undefined;
-							const groupPrefix = group
-								? `Group ${groupNumberToLetters(group.number)} `
-								: "";
-
-							roundName = `${groupPrefix}${round.name}${specifier()}`;
-						}
-					} else {
-						assertUnreachable(bracket.type);
-					}
+					roundName = this.roundNameOfMatch(bracket, match);
 
 					break search;
 				}
@@ -1378,7 +1415,7 @@ export class Tournament {
 		);
 	}
 
-	/** Null if not participating. e.g. "WAITING_FOR_MATCH", or "WAITING_FOR_CAST" when ready but locked for the cast. */
+	/** Null if not participating. e.g. "WAITING_FOR_MATCH", or "WAITING_FOR_CAST" when ready but held for the cast. */
 	teamMemberOfProgressStatus(user: OptionalIdObject) {
 		const team = this.teamMemberOfByUser(user);
 		if (!team) return null;
@@ -1424,7 +1461,7 @@ export class Tournament {
 						return { type: "WAITING_FOR_MATCH", ...matchLocation } as const;
 					}
 
-					if (this.isMatchLockedForCast(match.id)) {
+					if (this.isMatchHeldForCast(match.id)) {
 						return { type: "WAITING_FOR_CAST", ...matchLocation } as const;
 					}
 

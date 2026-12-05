@@ -83,8 +83,8 @@ export interface BroadcastStoredState<
 	lastItemId: number;
 	/**
 	 * The match on air and how many of its reported results are, so a result reported before the stream showed the
-	 * game doesn't spoil it. Set by a Take (the featured match's) or "show now". `null` after a Take with no match
-	 * featured, and before the first Take, when on air follows the featured match with all of its results.
+	 * game doesn't spoil it. Set by a Take (the featured match's) or "show now". `null` before the first Take and
+	 * after a Take with no match featured: no match is on air.
 	 */
 	liveResults: LiveResults | null;
 	/**
@@ -190,7 +190,7 @@ export interface BroadcastState<
 		/** Name of the organization hosting the tournament, `null` without one. */
 		organizationName: string | null;
 	};
-	/** The match the broadcast features, e.g. the one cast on the channel or the next one locked for it. */
+	/** The match the broadcast features, e.g. the one on stream on its cast channel. */
 	match: BroadcastMatch | null;
 	/**
 	 * What the live view shows in place of `match` and `swapSides` while the featured match changed since the last Take:

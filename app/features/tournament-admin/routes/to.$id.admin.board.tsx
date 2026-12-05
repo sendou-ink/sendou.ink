@@ -26,6 +26,7 @@ import {
 	ArrowRightLeft,
 	GripVertical,
 	MonitorPlay,
+	Tv,
 	WandSparkles,
 } from "lucide-react";
 import * as React from "react";
@@ -35,6 +36,7 @@ import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { SendouPopover } from "~/components/elements/Popover";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { useUser } from "~/features/auth/core/user";
 import { useLiveRevalidation } from "~/features/chat/chat-hooks";
 import { useEventsTopic } from "~/features/events/events-hooks";
@@ -121,9 +123,19 @@ function TopicSubscription({ topic }: { topic: string }) {
 }
 
 function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
-	const { submit } = useActionSubmit(stationsBoardActionSchema);
+	const { t } = useTranslation(["tournament"]);
+	const { submit, state } = useActionSubmit(stationsBoardActionSchema);
+	const [unconfirmedMove, setUnconfirmedMove] = React.useState<{
+		matchId: number;
+		lane: LaneId;
+		index: number;
+		stationName: string;
+		lanes: Lanes;
+	} | null>(null);
+	const [isConfirmOpen, setIsConfirmOpen] = React.useState(false);
 	const [lanes, setLanes] = React.useState(() => lanesOf(data));
 	const [lanesOfData, setLanesOfData] = React.useState(data);
+	const [isMoveUnsettled, setIsMoveUnsettled] = React.useState(false);
 	const [activeMatchId, setActiveMatchId] = React.useState<number | null>(null);
 	const [dragOrigin, setDragOrigin] = React.useState<{
 		lane: LaneId;
@@ -133,6 +145,15 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 	// a revalidation brings the server's board, replacing the optimistic one (but not under a drag)
 	if (lanesOfData !== data && activeMatchId === null) {
 		setLanesOfData(data);
+		setLanes(lanesOf(data));
+	}
+
+	// a rejected move changes nothing on the server, so no new data arrives to undo the optimistic one
+	if (state !== "idle" && !isMoveUnsettled) {
+		setIsMoveUnsettled(true);
+	}
+	if (state === "idle" && isMoveUnsettled && activeMatchId === null) {
+		setIsMoveUnsettled(false);
 		setLanes(lanesOf(data));
 	}
 
@@ -162,7 +183,34 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 		);
 	};
 
-	const moveMatch = (matchId: number, lane: LaneId, index: number) => {
+	/** The match goes to `lane` at `index`, shown there already as `movedLanes`. */
+	const moveMatch = (
+		matchId: number,
+		lane: LaneId,
+		index: number,
+		movedLanes: Lanes,
+	) => {
+		// a stream station is playing the match on stream: taking it off needs a confirmation
+		const playingStreamStation = data.stations.find(
+			(station) =>
+				station.streamChannelName !== null &&
+				stationLaneId(station.id) !== lane &&
+				station.matches.some(
+					(match) => match.id === matchId && match.slot === "NOW",
+				),
+		);
+		if (playingStreamStation) {
+			setUnconfirmedMove({
+				matchId,
+				lane,
+				index,
+				stationName: playingStreamStation.name,
+				lanes: movedLanes,
+			});
+			setIsConfirmOpen(true);
+			return;
+		}
+
 		submit("MOVE_MATCH", {
 			matchId,
 			stationId: stationIdOfLane(lane),
@@ -175,12 +223,13 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 		if (!fromLane || fromLane === lane) return;
 
 		const index = lanes[lane].length;
-		setLanes({
+		const movedLanes = {
 			...lanes,
 			[fromLane]: lanes[fromLane].filter((id) => id !== matchId),
 			[lane]: [...lanes[lane], matchId],
-		});
-		moveMatch(matchId, lane, index);
+		};
+		setLanes(movedLanes);
+		moveMatch(matchId, lane, index, movedLanes);
 	};
 
 	const handleDragStart = ({ active }: DragStartEvent) => {
@@ -238,7 +287,7 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 			(lane === WAITING_LANE || index === dragOrigin.index);
 		if (isUnchanged) return;
 
-		moveMatch(active.id, lane, index);
+		moveMatch(active.id, lane, index, finalLanes);
 	};
 
 	const handleDragCancel = () => {
@@ -313,6 +362,34 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 					/>
 				) : null}
 			</DragOverlay>
+			<FormWithConfirm
+				dialogHeading={t("tournament:stations.board.takeOffStream.heading", {
+					station: unconfirmedMove?.stationName,
+				})}
+				description={t("tournament:stations.board.takeOffStream.description", {
+					station: unconfirmedMove?.stationName,
+				})}
+				submitButtonText={t("tournament:stations.board.takeOffStream.submit")}
+				isOpen={isConfirmOpen}
+				onOpenChange={(isOpen) => {
+					if (isOpen) return;
+
+					setIsConfirmOpen(false);
+					setLanes(lanesOf(data));
+				}}
+				onConfirm={() => {
+					if (!unconfirmedMove) return;
+
+					// closing the dialog put the match back, as cancelling does
+					setLanes(unconfirmedMove.lanes);
+					submit("MOVE_MATCH", {
+						matchId: unconfirmedMove.matchId,
+						stationId: stationIdOfLane(unconfirmedMove.lane),
+						index: unconfirmedMove.index,
+						isConfirmed: true,
+					});
+				}}
+			/>
 		</DndContext>
 	);
 }
@@ -353,10 +430,23 @@ function Lane({
 		>
 			<header className={styles.laneHeader}>
 				<h2 className={styles.laneName}>
+					{station?.streamChannelName ? (
+						<Tv
+							className={styles.streamIcon}
+							aria-label={t("tournament:stations.board.stream")}
+						/>
+					) : null}
 					{station ? station.name : t("tournament:stations.board.waiting")}
 				</h2>
 				{station?.locationNote ? (
 					<div className={styles.laneNote}>{station.locationNote}</div>
+				) : null}
+				{station?.streamChannelName ? (
+					<div className={styles.laneNote}>
+						{t("tournament:stations.board.streamQueueOf", {
+							channel: station.streamChannelName,
+						})}
+					</div>
 				) : null}
 				{!station ? (
 					<div className={styles.laneNote}>
@@ -516,6 +606,16 @@ function MatchCardContent({
 								? t("tournament:stations.board.now")
 								: t("tournament:stations.board.next")}
 						</span>
+					) : null}
+					{match.isOnStream ? (
+						<Tv
+							className={styles.onStreamIcon}
+							role="img"
+							aria-label={t("tournament:streamQueue.onStream")}
+							data-testid="board-match-on-stream"
+						>
+							<title>{t("tournament:streamQueue.onStream")}</title>
+						</Tv>
 					) : null}
 					{match.isAutoAssigned ? <AutoAssignedPopover /> : null}
 					<Link

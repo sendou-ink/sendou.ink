@@ -19,6 +19,7 @@ import { TournamentAdminBoardPage } from "./pages/tournament/tournament-admin-bo
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
 import { TournamentAdminRegistrationPage } from "./pages/tournament/tournament-admin-registration-page";
 import { TournamentAdminStationsPage } from "./pages/tournament/tournament-admin-stations-page";
+import { TournamentAdminStreamPage } from "./pages/tournament/tournament-admin-stream-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentTeamPage } from "./pages/tournament/tournament-team-page";
 import { TournamentTeamsPage } from "./pages/tournament/tournament-teams-page";
@@ -605,6 +606,79 @@ test.describe("Tournament admin LAN stations", () => {
 		await expect(board.lane(station2.id)).toBeVisible();
 		await expect(
 			board.lane(null).getByTestId(`board-match-${first.id}`),
+		).toBeVisible();
+	});
+
+	test("links a station to a cast account, its board column then being the account's stream queue", async ({
+		page,
+		factories,
+	}) => {
+		const tournament = await factories.TournamentFactory.create({
+			authorId: NZAP_TEST_ID,
+		});
+		await factories.CalendarEventVenueFactory.create({
+			eventId: tournament.eventId,
+		});
+		await factories.TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: "lan_cast",
+		});
+		await createTeams(factories, tournament.id, teamSeeds(4));
+		const mainStage = await factories.TournamentStationFactory.create({
+			tournamentId: tournament.id,
+			name: "Main stage",
+			autoAssign: false,
+		});
+		await factories.TournamentStationFactory.create({
+			tournamentId: tournament.id,
+			name: "Station 1",
+			autoAssign: false,
+		});
+		const [first, second] = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
+
+		await impersonate(page, NZAP_TEST_ID);
+		const stations = new TournamentAdminStationsPage(page);
+		await stations.goto(tournament.id);
+		await stations.linkCastAccount(0, "lan_cast (Twitch)");
+		await stations.save();
+
+		const board = new TournamentAdminBoardPage(page);
+		await board.goto(tournament.id);
+		await expect(board.lane(mainStage.id)).toContainText(
+			"Plays the stream queue of lan_cast",
+		);
+		await board.moveMatch(first.id, mainStage.id);
+		await board.moveMatch(second.id, mainStage.id);
+		await expect(
+			board.lane(mainStage.id).getByTestId(`board-match-${first.id}`),
+		).toContainText("Now");
+
+		// the match the station plays is on stream by itself, and stays until it ends
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+		await expect(
+			stream.queue("lan_cast").getByTestId("stream-station-note"),
+		).toContainText("Played on Main stage");
+		await expect(stream.onStreamEntry("lan_cast")).toBeVisible();
+		await expect(stream.entries("lan_cast")).toHaveCount(1);
+		await expect(stream.nextMatchButton("lan_cast")).toBeHidden();
+		await expect(
+			stream.onStreamEntry("lan_cast").getByTestId("on-stream-actions-button"),
+		).toBeHidden();
+
+		// only the board takes it off the station, after a confirmation: the next match then goes on stream
+		await board.goto(tournament.id);
+		await board.moveMatchConfirming(first.id, null);
+		await expect(
+			board.lane(null).getByTestId(`board-match-${first.id}`),
+		).toBeVisible();
+		await expect(
+			board
+				.lane(mainStage.id)
+				.getByTestId(`board-match-${second.id}`)
+				.getByTestId("board-match-on-stream"),
 		).toBeVisible();
 	});
 

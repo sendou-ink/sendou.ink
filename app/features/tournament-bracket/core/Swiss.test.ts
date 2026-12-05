@@ -465,6 +465,8 @@ describe("Swiss", () => {
 		});
 	});
 
+	const PAIR_UP_SEEDS = ["swiss-1-2", "swiss-7-3", "swiss-42-5"];
+
 	const PAIR_UP_TEST_CASES = [
 		RUSH_WEEKEND_3,
 		LOW_INK_AUGUST_2025,
@@ -551,43 +553,46 @@ describe("Swiss", () => {
 	});
 
 	describe("pairUp()", () => {
+		const pairUpWithSeeds = (players: Parameters<typeof Swiss.pairUp>[0]) =>
+			PAIR_UP_SEEDS.map((seed) => Swiss.pairUp(players, { seed }));
+
 		test.for(PAIR_UP_TEST_CASES)(
 			"all teams have matches (pair up test cases idx %#)",
 			(testCase) => {
-				const result = Swiss.pairUp(testCase);
+				for (const result of pairUpWithSeeds(testCase)) {
+					const inputTeams = testCase
+						.map((team) => team.id)
+						.sort((a, b) => a - b);
+					const resultTeams = result
+						.flatMap((match) => [match.opponentOne, match.opponentTwo])
+						.filter((val) => val !== null)
+						.sort((a, b) => a - b);
 
-				const inputTeams = testCase
-					.map((team) => team.id)
-					.sort((a, b) => a - b);
-				const resultTeams = result
-					.flatMap((match) => [match.opponentOne, match.opponentTwo])
-					.filter((val) => val !== null)
-					.sort((a, b) => a - b);
-
-				expect(inputTeams).toEqual(resultTeams);
+					expect(inputTeams).toEqual(resultTeams);
+				}
 			},
 		);
 
 		test.for(PAIR_UP_TEST_CASES)(
 			"every pair is max one set win from each other (pair up test cases idx %#)",
 			(testCase) => {
-				const result = Swiss.pairUp(testCase);
+				for (const result of pairUpWithSeeds(testCase)) {
+					for (const match of result) {
+						if (match.opponentOne === null || match.opponentTwo === null)
+							continue;
 
-				for (const match of result) {
-					if (match.opponentOne === null || match.opponentTwo === null)
-						continue;
+						const opponentOneScore = testCase.find(
+							(t) => t.id === match.opponentOne,
+						)!.score;
+						const opponentTwoScore = testCase.find(
+							(t) => t.id === match.opponentTwo,
+						)!.score;
 
-					const opponentOneScore = testCase.find(
-						(t) => t.id === match.opponentOne,
-					)!.score;
-					const opponentTwoScore = testCase.find(
-						(t) => t.id === match.opponentTwo,
-					)!.score;
-
-					expect(
-						Math.abs(opponentOneScore - opponentTwoScore),
-						`Teams ${match.opponentOne} and ${match.opponentTwo} have too large score difference (${opponentOneScore} vs ${opponentTwoScore})`,
-					).toBeLessThanOrEqual(1);
+						expect(
+							Math.abs(opponentOneScore - opponentTwoScore),
+							`Teams ${match.opponentOne} and ${match.opponentTwo} have too large score difference (${opponentOneScore} vs ${opponentTwoScore})`,
+						).toBeLessThanOrEqual(1);
+					}
 				}
 			},
 		);
@@ -595,75 +600,115 @@ describe("Swiss", () => {
 		test.for(PAIR_UP_TEST_CASES)(
 			"matches perfect records against each other as much as possible (pair up test cases idx %#)",
 			(testCase) => {
-				const result = Swiss.pairUp(testCase);
-
-				const maxScore = testCase.reduce(
-					(max, team) => Math.max(max, team.score),
-					0,
-				);
-				const perfectRecordsCount = testCase.filter(
-					(team) => team.score === maxScore,
-				).length;
-
-				let perfectRecordsPlayingEachOtherCount = 0;
-
-				for (const match of result) {
-					if (match.opponentOne === null || match.opponentTwo === null)
-						continue;
-
-					const oneIsPerfectScore = testCase.some(
-						(team) => team.id === match.opponentOne && team.score === maxScore,
+				for (const result of pairUpWithSeeds(testCase)) {
+					const maxScore = testCase.reduce(
+						(max, team) => Math.max(max, team.score),
+						0,
 					);
-					const twoIsPerfectScore = testCase.some(
-						(team) => team.id === match.opponentTwo && team.score === maxScore,
-					);
+					const perfectRecordsCount = testCase.filter(
+						(team) => team.score === maxScore,
+					).length;
 
-					if (oneIsPerfectScore && twoIsPerfectScore) {
-						perfectRecordsPlayingEachOtherCount++;
+					let perfectRecordsPlayingEachOtherCount = 0;
+
+					for (const match of result) {
+						if (match.opponentOne === null || match.opponentTwo === null)
+							continue;
+
+						const oneIsPerfectScore = testCase.some(
+							(team) =>
+								team.id === match.opponentOne && team.score === maxScore,
+						);
+						const twoIsPerfectScore = testCase.some(
+							(team) =>
+								team.id === match.opponentTwo && team.score === maxScore,
+						);
+
+						if (oneIsPerfectScore && twoIsPerfectScore) {
+							perfectRecordsPlayingEachOtherCount++;
+						}
 					}
-				}
 
-				expect(perfectRecordsPlayingEachOtherCount).toBe(
-					Math.floor(perfectRecordsCount / 2),
-				);
+					expect(perfectRecordsPlayingEachOtherCount).toBe(
+						Math.floor(perfectRecordsCount / 2),
+					);
+				}
 			},
 		);
 
 		test.for(PAIR_UP_TEST_CASES)(
 			"generates max one bye (pair up test cases idx %#)",
 			(testCase) => {
-				const result = Swiss.pairUp(testCase);
+				for (const result of pairUpWithSeeds(testCase)) {
+					let byes = 0;
+					for (const match of result) {
+						if (match.opponentOne === null || match.opponentTwo === null)
+							byes++;
+					}
 
-				let byes = 0;
-				for (const match of result) {
-					if (match.opponentOne === null || match.opponentTwo === null) byes++;
+					expect(byes).toBeLessThanOrEqual(1);
 				}
-
-				expect(byes).toBeLessThanOrEqual(1);
 			},
 		);
 
+		test("pairs the same teams the same way whatever order they are given in", () => {
+			const players = Array.from({ length: 16 }, (_, idx) => ({
+				id: idx + 1,
+				score: idx < 8 ? 1 : 0,
+				avoid: [idx < 8 ? idx + 9 : idx - 7],
+			}));
+			const normalized = (pairs: ReturnType<typeof Swiss.pairUp>) =>
+				pairs
+					.map((pair) =>
+						[pair.opponentOne, pair.opponentTwo ?? -1]
+							.toSorted((a, b) => a - b)
+							.join("-"),
+					)
+					.toSorted()
+					.join(" ");
+
+			expect(
+				normalized(Swiss.pairUp(players.toReversed(), { seed: "swiss-1-2" })),
+			).toBe(normalized(Swiss.pairUp(players, { seed: "swiss-1-2" })));
+		});
+
+		test("pairs a round the same way every time for the same seed", () => {
+			const pairings = Array.from({ length: 5 }, () =>
+				Swiss.pairUp(LOW_INK_AUGUST_2026_ROUND_3, { seed: "swiss-1-3" }),
+			);
+
+			for (const pairing of pairings) {
+				expect(pairing).toEqual(pairings[0]);
+			}
+		});
+
 		test("gives a bye to a lone team", () => {
-			expect(Swiss.pairUp([{ id: 1, score: 2, avoid: [] }])).toEqual([
-				{ opponentOne: 1, opponentTwo: null },
-			]);
+			expect(
+				Swiss.pairUp([{ id: 1, score: 2, avoid: [] }], { seed: "test" }),
+			).toEqual([{ opponentOne: 1, opponentTwo: null }]);
 		});
 
 		test("pairs two teams against each other", () => {
 			expect(
-				Swiss.pairUp([
-					{ id: 1, score: 1, avoid: [] },
-					{ id: 2, score: 1, avoid: [] },
-				]),
+				Swiss.pairUp(
+					[
+						{ id: 1, score: 1, avoid: [] },
+						{ id: 2, score: 1, avoid: [] },
+					],
+					{ seed: "test" },
+				),
 			).toEqual([{ opponentOne: 1, opponentTwo: 2 }]);
 		});
 
 		test("pairs two of three teams and gives the third a bye", () => {
-			const result = Swiss.pairUp([
-				{ id: 1, score: 1, avoid: [] },
-				{ id: 2, score: 1, avoid: [] },
-				{ id: 3, score: 0, avoid: [] },
-			]);
+			const result = Swiss.pairUp(
+				[
+					{ id: 1, score: 1, avoid: [] },
+					{ id: 2, score: 1, avoid: [] },
+					{ id: 3, score: 0, avoid: [] },
+				],
+				{ seed: "test" },
+			);
 
 			expect(result).toHaveLength(2);
 			expect(
@@ -679,12 +724,15 @@ describe("Swiss", () => {
 
 		test("replays if a rematch free pairing does not exist for every team", () => {
 			// only 1 & 2 have not played each other yet
-			const result = Swiss.pairUp([
-				{ id: 1, score: 1, avoid: [3, 4] },
-				{ id: 2, score: 1, avoid: [3, 4] },
-				{ id: 3, score: 1, avoid: [1, 2, 4] },
-				{ id: 4, score: 1, avoid: [1, 2, 3] },
-			]);
+			const result = Swiss.pairUp(
+				[
+					{ id: 1, score: 1, avoid: [3, 4] },
+					{ id: 2, score: 1, avoid: [3, 4] },
+					{ id: 3, score: 1, avoid: [1, 2, 4] },
+					{ id: 4, score: 1, avoid: [1, 2, 3] },
+				],
+				{ seed: "test" },
+			);
 
 			expect(result).toHaveLength(2);
 			expect(includesPair(result, 1, 2)).toBe(true);
@@ -693,12 +741,15 @@ describe("Swiss", () => {
 
 		test("prefers replaying teams that have met the fewest times", () => {
 			// everyone has played everyone, but 1 & 2 have already played twice
-			const result = Swiss.pairUp([
-				{ id: 1, score: 1, avoid: [2, 2, 3, 4] },
-				{ id: 2, score: 1, avoid: [1, 1, 3, 4] },
-				{ id: 3, score: 1, avoid: [1, 2, 4] },
-				{ id: 4, score: 1, avoid: [1, 2, 3] },
-			]);
+			const result = Swiss.pairUp(
+				[
+					{ id: 1, score: 1, avoid: [2, 2, 3, 4] },
+					{ id: 2, score: 1, avoid: [1, 1, 3, 4] },
+					{ id: 3, score: 1, avoid: [1, 2, 4] },
+					{ id: 4, score: 1, avoid: [1, 2, 3] },
+				],
+				{ seed: "test" },
+			);
 
 			expect(includesPair(result, 1, 2)).toBe(false);
 		});
@@ -706,12 +757,15 @@ describe("Swiss", () => {
 		test("floats teams that have floated the fewest times", () => {
 			// one of the 1 win teams has to play the 0 win team, team 1 has floated before
 			for (let i = 0; i < 20; i++) {
-				const result = Swiss.pairUp([
-					{ id: 1, score: 1, avoid: [], floats: 1 },
-					{ id: 2, score: 1, avoid: [] },
-					{ id: 3, score: 1, avoid: [] },
-					{ id: 4, score: 0, avoid: [] },
-				]);
+				const result = Swiss.pairUp(
+					[
+						{ id: 1, score: 1, avoid: [], floats: 1 },
+						{ id: 2, score: 1, avoid: [] },
+						{ id: 3, score: 1, avoid: [] },
+						{ id: 4, score: 0, avoid: [] },
+					],
+					{ seed: `floats-${i}` },
+				);
 
 				expect(includesPair(result, 1, 4)).toBe(false);
 			}
@@ -722,13 +776,16 @@ describe("Swiss", () => {
 			// bye, team 3 in the round right before this one. Teams 1 and 2 have not,
 			// and a rematch free pairing where team 2 (the lowest standing team
 			// without a previous bye) gets the bye exists: 1-4, 3-5
-			const result = Swiss.pairUp([
-				{ id: 1, score: 3, avoid: [3, 5, 2] },
-				{ id: 2, score: 2, avoid: [4, 3, 1] },
-				{ id: 4, score: 2, avoid: [2, 5], receivedBye: true },
-				{ id: 3, score: 1, avoid: [1, 2], receivedBye: true },
-				{ id: 5, score: 1, avoid: [1, 4], receivedBye: true },
-			]);
+			const result = Swiss.pairUp(
+				[
+					{ id: 1, score: 3, avoid: [3, 5, 2] },
+					{ id: 2, score: 2, avoid: [4, 3, 1] },
+					{ id: 4, score: 2, avoid: [2, 5], receivedBye: true },
+					{ id: 3, score: 1, avoid: [1, 2], receivedBye: true },
+					{ id: 5, score: 1, avoid: [1, 4], receivedBye: true },
+				],
+				{ seed: "test" },
+			);
 
 			const bye = result.find((match) => match.opponentTwo === null);
 
@@ -740,7 +797,9 @@ describe("Swiss", () => {
 			// lower groups were even (16 and 6): byeing an undefeated team lets
 			// every match stay within its score group, which the weights preferred:
 			// live this gave the free win to the 2-0 top seed instead of a 0-2 team
-			const result = Swiss.pairUp(LOW_INK_AUGUST_2026_ROUND_3);
+			const result = Swiss.pairUp(LOW_INK_AUGUST_2026_ROUND_3, {
+				seed: "test",
+			});
 
 			const bye = result.find((match) => match.opponentTwo === null);
 			invariant(bye, "bye not found");

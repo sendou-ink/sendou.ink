@@ -19,17 +19,18 @@ export const { create } = defineFactory({
 });
 
 /**
- * Puts the playable matches no one placed on the tournament's free stations, as auto-assignment does after
+ * Puts the playable matches no one placed on the tournament's free stations (stream stations left out), as auto-assignment does after
  * a score report or a bracket start. Sends no notifications. Returns the matches placed.
  */
 export async function autoAssign(tournamentId: number) {
 	const tournament = await tournamentFromDB(tournamentId);
-	const stations =
-		await TournamentStationRepository.findAllByTournamentId(tournamentId);
+	const stationIds = (
+		await TournamentStationRepository.findAllByTournamentId(tournamentId)
+	).flatMap((station) => (station.castAccount ? [] : [station.id]));
 
 	const assignments = StationAutoAssignment.assignments({
 		tournament,
-		stationIds: stations.map((station) => station.id),
+		stationIds,
 		placedMatches:
 			await TournamentStationRepository.findMatchPlacementsByTournamentId(
 				tournamentId,

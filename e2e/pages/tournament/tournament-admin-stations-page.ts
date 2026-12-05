@@ -12,6 +12,7 @@ export class TournamentAdminStationsPage {
 		this.locators = {
 			nameInputs: page.getByRole("textbox", { name: /^Name/ }),
 			locationNoteInputs: page.getByLabel("Location note"),
+			castAccountSelects: page.getByLabel("Cast channel"),
 			autoAssignSwitch: page.getByRole("switch", {
 				name: "Auto-assign stations",
 			}),
@@ -36,6 +37,13 @@ export class TournamentAdminStationsPage {
 		if (locationNote) {
 			await this.locators.locationNoteInputs.nth(nth).fill(locationNote);
 		}
+	}
+
+	/** Makes the station the stream station of the cast account, by its label e.g. "lan_cast (Twitch)". */
+	async linkCastAccount(nth: number, castAccount: string) {
+		await this.locators.castAccountSelects
+			.nth(nth)
+			.selectOption({ label: castAccount });
 	}
 
 	async addStation() {

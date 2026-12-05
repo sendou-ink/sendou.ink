@@ -109,7 +109,7 @@ export const testTournamentData = ({
 				},
 			],
 		},
-		castedMatchesInfo: null,
+		streamQueue: [],
 		permissions: {
 			ADMIN: [1],
 			ORGANIZE: [1],
@@ -147,20 +147,20 @@ export const testTournamentData = ({
 	};
 };
 
-/** A started swiss tournament of two teams with their first match ongoing, optionally locked for a cast or a LAN. */
+/** A started swiss tournament of two teams with their first match ongoing, optionally held in a stream queue or at a LAN. */
 export const runningTournamentWithMatch = ({
 	tournamentId,
 	teamOneUserIds,
 	teamTwoUserIds,
 	isLeague,
-	lockFirstMatchForCast,
+	holdFirstMatchForCast,
 	isLan,
 }: {
 	tournamentId: number;
 	teamOneUserIds: number[];
 	teamTwoUserIds: number[];
 	isLeague?: boolean;
-	lockFirstMatchForCast?: boolean;
+	holdFirstMatchForCast?: boolean;
 	isLan?: boolean;
 }) => {
 	const data = Engine.create({
@@ -177,18 +177,23 @@ export const runningTournamentWithMatch = ({
 				bracketProgression: progressions.swissOneGroup,
 				isLeague,
 			},
-			castedMatchesInfo: lockFirstMatchForCast
-				? {
-						lockedMatches: [
-							{
-								matchId: data.match[0].id,
-								platform: "TWITCH",
-								account: "test",
-							},
-						],
-						castedMatches: [],
-					}
-				: null,
+			streamQueue: holdFirstMatchForCast
+				? [
+						{
+							id: 1,
+							platform: "TWITCH",
+							account: "test",
+							matchId: data.match[0].id,
+							bracketIdx: null,
+							roundNumber: null,
+							teamOneId: null,
+							teamTwoId: null,
+							isHeld: true,
+							isOnStream: false,
+							status: "HELD",
+						},
+					]
+				: [],
 			venue: isLan
 				? {
 						name: "Austin Convention Center",

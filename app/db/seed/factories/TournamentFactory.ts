@@ -4,6 +4,7 @@ import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { CastAccount, TournamentSettings } from "~/db/tables-json";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
+import type { StreamPlatform } from "~/features/live-streams/live-streams-constants";
 import * as Standings from "~/features/tournament/core/Standings";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
@@ -19,6 +20,9 @@ import {
 import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
 import { reportScore } from "~/features/tournament-match/core/reportScore.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
+import type { StreamQueuePair } from "~/features/tournament-stream-queue/core/StreamQueue";
+import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
+import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { actAs } from "../core/actAs";
@@ -90,6 +94,8 @@ type PlayMatchesFilter = {
 	matchIds?: number[];
 	/** Stop after this many maps, leaving unfinished sets in progress. */
 	mapCount?: number;
+	/** Side that wins every set, `opponent1` unless given. */
+	winner?: "opponent1" | "opponent2";
 };
 
 /** Bracket idx(s) in the progression, or `"all"` = every bracket then finalize. */
@@ -263,6 +269,8 @@ export async function startBracket(
 
 	await BracketRepository.insertBracket({
 		tournamentId,
+		bracketIdx,
+		isLan: tournament.isLan,
 		name: bracket.name,
 		bracket: Engine.create({
 			...createInput,
@@ -287,27 +295,33 @@ export async function startBracket(
 	return startedBracket.data.match.map((match) => ({ id: match.id }));
 }
 
-/** Marks a match casted by a Twitch account, adding the account to the cast accounts (and its broadcast chat room) first like the stream page does. */
+/**
+ * Puts a match on stream on a Twitch account's channel (or the account's on `platform`), adding the account to the
+ * cast accounts (and its broadcast chat room) first like the stream page does.
+ */
 export async function castMatch({
 	tournamentId,
 	matchId,
 	twitchAccount,
+	platform,
 }: {
 	tournamentId: number;
 	matchId: number;
 	twitchAccount: string;
+	platform?: StreamPlatform;
 }) {
-	const castAccount = await addCastAccount({ tournamentId, twitchAccount });
-	await TournamentRepository.setMatchAsCasted({
+	const entryId = await queueMatch({
 		tournamentId,
 		matchId,
-		castAccount,
+		twitchAccount,
+		platform,
 	});
+	await TournamentStreamQueueRepository.putOnStreamById(entryId);
 
 	clearTournamentDataCache(tournamentId);
 }
 
-/** Unsets the cast of a match like the match page's "Not casted", the channel featuring no match anymore. */
+/** Takes a match off stream and out of its queue like the match page's "Remove from queue", the channel featuring no match anymore when its queue is empty. */
 export async function uncastMatch({
 	tournamentId,
 	matchId,
@@ -315,29 +329,82 @@ export async function uncastMatch({
 	tournamentId: number;
 	matchId: number;
 }) {
-	await TournamentRepository.setMatchAsCasted({
-		tournamentId,
-		matchId,
-		castAccount: null,
-	});
+	const entry = (await tournamentFromDB(tournamentId)).ctx.streamQueue.find(
+		(queued) => queued.matchId === matchId,
+	);
+	invariant(entry, `Match ${matchId} is not in a stream queue`);
+	await TournamentStreamQueueRepository.deleteById(entry.id);
 
 	clearTournamentDataCache(tournamentId);
 }
 
-/** Holds a match back for a cast by a Twitch account, adding the account to the cast accounts first like the stream page does. */
-export async function lockMatch({
+/**
+ * Adds a match to the end of a Twitch account's stream queue (held: its teams can't start it), adding the account to
+ * the cast accounts first like the stream page does. With `queuedTeamIds` it was queued for those teams, not the ones
+ * it has now (as after a reopened match changed who advanced), which flags its entry. Returns the entry's id.
+ */
+export async function queueMatch({
 	tournamentId,
 	matchId,
 	twitchAccount,
+	platform,
+	isHeld = false,
+	queuedTeamIds,
 }: {
 	tournamentId: number;
 	matchId: number;
 	twitchAccount: string;
+	platform?: StreamPlatform;
+	isHeld?: boolean;
+	queuedTeamIds?: [number, number];
 }) {
-	const castAccount = await addCastAccount({ tournamentId, twitchAccount });
-	await TournamentRepository.lockMatch({ tournamentId, matchId, castAccount });
+	const channel = await addCastAccount({
+		tournamentId,
+		twitchAccount,
+		platform,
+	});
+	const pair = StreamQueueBoard.pairOfMatch(
+		await tournamentFromDB(tournamentId),
+		matchId,
+	);
+	const entryId = await TournamentStreamQueueRepository.insert({
+		tournamentId,
+		channel,
+		matchId,
+		pair:
+			pair && queuedTeamIds
+				? { ...pair, teamOneId: queuedTeamIds[0], teamTwoId: queuedTeamIds[1] }
+				: pair,
+		isHeld,
+	});
 
 	clearTournamentDataCache(tournamentId);
+
+	return entryId;
+}
+
+/** Adds a match not created yet (a preview bracket's, the next swiss round's) by its pair to the end of a Twitch account's stream queue, like the stream page does. Returns the entry's id. */
+export async function queuePair({
+	tournamentId,
+	pair,
+	twitchAccount,
+}: {
+	tournamentId: number;
+	pair: StreamQueuePair;
+	twitchAccount: string;
+}) {
+	const channel = await addCastAccount({ tournamentId, twitchAccount });
+	const entryId = await TournamentStreamQueueRepository.insert({
+		tournamentId,
+		channel,
+		matchId: null,
+		pair,
+		isHeld: false,
+	});
+
+	clearTournamentDataCache(tournamentId);
+
+	return entryId;
 }
 
 /** Bans a map of a "ban 2" set's map list (`mapListIndex` its index) like the match page's ban button, the first ban being the lower seed's. */
@@ -534,9 +601,12 @@ async function generateNextSwissRound(
 		invariant(stageId, `Swiss group ${group.id} has no matches`);
 
 		await BracketRepository.insertRoundMatches({
+			tournamentId,
+			bracketIdx,
 			stageId,
 			round: round.value,
 			hasScheduling: bracket.hasScheduling,
+			isLan: tournament.isLan,
 		});
 		generated = true;
 	}
@@ -609,20 +679,25 @@ function playableMatches(
 					!filter.roundNumbers ||
 					filter.roundNumbers.includes(roundNumbers.get(match.roundId)!),
 			)
-			.flatMap((match) =>
-				match.opponent1?.id && match.opponent2?.id
-					? [
-							{
-								id: match.id,
-								bracketIdx,
-								roundNumber: roundNumbers.get(match.roundId)!,
-								groupNumber: groupNumbers.get(match.groupId)!,
-								winnerTeamId: match.opponent1.id,
-								loserTeamId: match.opponent2.id,
-							},
-						]
-					: [],
-			);
+			.flatMap((match) => {
+				if (!match.opponent1?.id || !match.opponent2?.id) return [];
+
+				const [winnerTeamId, loserTeamId] =
+					filter.winner === "opponent2"
+						? [match.opponent2.id, match.opponent1.id]
+						: [match.opponent1.id, match.opponent2.id];
+
+				return [
+					{
+						id: match.id,
+						bracketIdx,
+						roundNumber: roundNumbers.get(match.roundId)!,
+						groupNumber: groupNumbers.get(match.groupId)!,
+						winnerTeamId,
+						loserTeamId,
+					},
+				];
+			});
 	});
 }
 
@@ -721,7 +796,8 @@ async function playOutMatch(
 	}
 }
 
-async function finalize(tournamentId: number) {
+/** Finalizes a fully played tournament like the organizer's button does, the winners getting its badge prizes and trophy. */
+export async function finalize(tournamentId: number) {
 	const tournament = await tournamentFromDB(tournamentId);
 
 	const event = await CalendarRepository.findById(tournament.ctx.eventId, {
@@ -771,14 +847,16 @@ async function findMatch(matchId: number) {
 export async function addCastAccount({
 	tournamentId,
 	twitchAccount,
+	platform = "TWITCH",
 }: {
 	tournamentId: number;
 	twitchAccount: string;
+	platform?: StreamPlatform;
 }) {
 	const tournament = await TournamentRepository.findById(tournamentId);
 	invariant(tournament, `Tournament ${tournamentId} not found`);
 
-	const castAccount = { platform: "TWITCH" as const, account: twitchAccount };
+	const castAccount = { platform, account: twitchAccount };
 	const castAccounts = tournament.castAccounts ?? [];
 
 	if (
