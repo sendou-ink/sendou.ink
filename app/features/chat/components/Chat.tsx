@@ -3,7 +3,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useUser } from "~/features/auth/core/user";
 import type { CommonUser } from "~/utils/kysely.server";
-import type { ClientChatMessage } from "../chat-types";
+import type { ChatRoomListItem, ClientChatMessage } from "../chat-types";
 import styles from "./Chat.module.css";
 import { Composer } from "./Composer";
 import { MessageLog, MessageLogFallback } from "./MessageLog";
@@ -18,6 +18,8 @@ export interface ChatProps {
 	onMarkRead?: () => void;
 	/** Role labels (e.g. "TO") shown next to the author, keyed by user id. */
 	labelByUserId?: Record<number, string>;
+	/** The viewer's private note sentiments, keyed by user id, shown on the authors' avatars. */
+	noteSentimentByUserId?: ChatRoomListItem["noteSentimentByUserId"];
 	firstUnreadMessageId?: number | null;
 	mentionableUsers?: CommonUser[];
 	className?: string;
@@ -34,6 +36,7 @@ export function Chat({
 	onRetry,
 	onMarkRead,
 	labelByUserId,
+	noteSentimentByUserId,
 	firstUnreadMessageId,
 	mentionableUsers = [],
 	className,
@@ -63,6 +66,7 @@ export function Chat({
 		<MessagesContext
 			value={{
 				usersById: mentionableById,
+				noteSentimentByUserId: noteSentimentByUserId ?? {},
 				ownUserId: user?.id ?? null,
 				messagesById: new Map(
 					messages.flatMap((message) =>

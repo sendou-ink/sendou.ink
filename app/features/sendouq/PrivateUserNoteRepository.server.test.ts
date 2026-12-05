@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { withUserId } from "~/utils/Test";
@@ -88,6 +89,44 @@ describe("PrivateUserNoteRepository", () => {
 			);
 
 			expect(await privateNoteSeenBy(authorId, targetId)).toBeNull();
+		});
+	});
+
+	describe("findSentimentsByTargetIds", () => {
+		test("returns the author's sentiments for the asked targets only", async () => {
+			const [author, otherAuthor, liked, disliked, unasked] =
+				await UserFactory.createMany(5);
+			await PrivateUserNoteFactory.create({
+				authorId: author.id,
+				targetId: liked.id,
+				sentiment: "POSITIVE",
+			});
+			await PrivateUserNoteFactory.create({
+				authorId: author.id,
+				targetId: disliked.id,
+				sentiment: "NEGATIVE",
+			});
+			await PrivateUserNoteFactory.create({
+				authorId: author.id,
+				targetId: unasked.id,
+				sentiment: "NEUTRAL",
+			});
+			await PrivateUserNoteFactory.create({
+				authorId: otherAuthor.id,
+				targetId: liked.id,
+				sentiment: "NEGATIVE",
+			});
+
+			const sentiments =
+				await PrivateUserNoteRepository.findSentimentsByTargetIds({
+					authorId: author.id,
+					targetIds: [liked.id, disliked.id, otherAuthor.id],
+				});
+
+			expect(Object.fromEntries(sentiments)).toEqual({
+				[liked.id]: "POSITIVE",
+				[disliked.id]: "NEGATIVE",
+			});
 		});
 	});
 });
