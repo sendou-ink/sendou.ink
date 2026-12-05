@@ -1,0 +1,138 @@
+/**
+ * The `:shortcode:` picker of the chat box: emojis and site emotes found by name. Typing `:` and a name
+ * suggests the matches; a hand typed `:name:` becomes the emoji or emote's token on send. Where a site
+ * emote and an emoji share a name, the site emote takes it (an emoji is still picked from the list as its
+ * glyph), so a name means the same with or without the lazily loaded emoji data.
+ */
+import * as R from "remeda";
+import * as Emojis from "./Emojis";
+import * as Emotes from "./Emotes";
+
+const SHORTCODE_REGEX = /(?<![\p{L}\p{N}_]):([\p{L}\p{N}_+-]+):/gu;
+const QUERY_REGEX = /(?:^|[^\p{L}\p{N}_]):([\p{L}\p{N}_+-]+)$/u;
+const COMPLETED_SHORTCODE_REGEX = /(?:^|[^\p{L}\p{N}_]):([\p{L}\p{N}_+-]+):$/u;
+const MIN_QUERY_LENGTH = 2;
+const MAX_SUGGESTIONS = 8;
+
+export type Entry =
+	| { kind: "emoji"; emoji: string; shortcodes: string[] }
+	| { kind: "emote"; emote: Emotes.SiteEmote; shortcodes: string[] };
+
+/** The shortcode for a name: lowercased, with `_` between its words (`Ink Saver (Main)` is `ink_saver_main`). */
+export function fromName(name: string) {
+	return name
+		.toLowerCase()
+		.replace(/[^\p{L}\p{N}]+/gu, "_")
+		.replace(/^_|_$/g, "");
+}
+
+/** Entries by each of their shortcodes, an earlier entry keeping a shortcode a later one shares. */
+export function index(entries: Entry[]) {
+	const entryByShortcode = new Map<string, Entry>();
+	for (const entry of entries) {
+		for (const shortcode of entry.shortcodes) {
+			if (!entryByShortcode.has(shortcode)) {
+				entryByShortcode.set(shortcode, entry);
+			}
+		}
+	}
+
+	return entryByShortcode;
+}
+
+/**
+ * Turns the `:shortcode:` text matching a known entry into its token, leaving unknown shortcodes as they
+ * were typed. A shortcode only counts at the start of a word, as with mentions.
+ */
+export function encode(
+	text: string,
+	entryByShortcode: ReadonlyMap<string, Entry>,
+) {
+	return text.replace(SHORTCODE_REGEX, (shortcodeText, shortcode: string) => {
+		const entry = entryByShortcode.get(shortcode.toLowerCase());
+		if (!entry) return shortcodeText;
+
+		return entry.kind === "emoji"
+			? Emojis.token(entry.emoji)
+			: Emotes.token(entry.emote);
+	});
+}
+
+/** The `:query` being typed right before the caret, if any. */
+export function activeQuery(text: string, caret: number) {
+	const match = QUERY_REGEX.exec(text.slice(0, caret));
+	if (!match) return null;
+
+	return { query: match[1], start: caret - match[1].length - 1 };
+}
+
+/**
+ * The emoji whose `:shortcode:` the caret has just closed, with where the shortcode starts, so the closing
+ * `:` can turn it into the glyph. Site emotes stay as text until sent.
+ */
+export function completedEmoji(
+	text: string,
+	caret: number,
+	entryByShortcode: ReadonlyMap<string, Entry>,
+) {
+	const match = COMPLETED_SHORTCODE_REGEX.exec(text.slice(0, caret));
+	if (!match) return null;
+
+	const entry = entryByShortcode.get(match[1].toLowerCase());
+	if (entry?.kind !== "emoji") return null;
+
+	return { start: caret - match[1].length - 2, emoji: entry.emoji };
+}
+
+/**
+ * Entries with a shortcode matching the query: those with a shortcode starting with it first, the shorter
+ * the shortcode the earlier, ties in the order of `entries`. Queries shorter than two characters match
+ * nothing, so `:D` and `:P` stay text.
+ */
+export function suggestions(entries: Entry[], query: string) {
+	if (query.length < MIN_QUERY_LENGTH) return [];
+
+	const normalizedQuery = query.toLowerCase();
+	const matches = entries.flatMap((entry, position) => {
+		const matching = entry.shortcodes.filter((shortcode) =>
+			shortcode.includes(normalizedQuery),
+		);
+		if (matching.length === 0) return [];
+
+		const startingWith = matching.filter((shortcode) =>
+			shortcode.startsWith(normalizedQuery),
+		);
+		const best = startingWith.length > 0 ? startingWith : matching;
+
+		return [
+			{
+				entry,
+				position,
+				startsWith: startingWith.length > 0,
+				length: Math.min(...best.map((shortcode) => shortcode.length)),
+			},
+		];
+	});
+
+	return R.sortBy(
+		matches,
+		[(match) => match.startsWith, "desc"],
+		(match) => match.length,
+		(match) => match.position,
+	)
+		.slice(0, MAX_SUGGESTIONS)
+		.map((match) => match.entry);
+}
+
+/** The shortcode an entry is shown with for a query: the first one starting with it, else containing it, else its first. */
+export function shortcodeFor(entry: Entry, query: string) {
+	const normalizedQuery = query.toLowerCase();
+
+	return (
+		entry.shortcodes.find((shortcode) =>
+			shortcode.startsWith(normalizedQuery),
+		) ??
+		entry.shortcodes.find((shortcode) => shortcode.includes(normalizedQuery)) ??
+		entry.shortcodes[0]
+	);
+}

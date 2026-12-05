@@ -220,6 +220,19 @@
 	background-color: var(--color-bg-accent);
 }
 
+.emoji {
+	font-size: 1.25em;
+	line-height: 1;
+}
+
+.emote {
+	display: inline-block;
+	width: 1.5em;
+	height: 1.5em;
+	object-fit: contain;
+	vertical-align: -0.4em;
+}
+
 .messageMentionsYou {
 	padding-block: var(--s-1);
 	border-inline-start: 2px solid var(--color-fg-second);

@@ -102,6 +102,7 @@
 		"compressorjs": "1.4.0",
 		"date-fns": "4.4.0",
 		"edmonds-blossom-fixed": "1.0.1",
+		"emojibase-data": "18.0.0",
 		"fflate": "0.8.3",
 		"gray-matter": "4.0.3",
 		"i18next": "27.0.1",

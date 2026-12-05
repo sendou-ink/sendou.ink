@@ -484,6 +484,7 @@
 	"chat.mention.suggestions": "Mention suggestions",
 	"chat.mention.unknownUser": "unknown user",
 	"chat.sticker.suggestions": "Sticker suggestions",
+	"chat.emote.suggestions": "Emoji suggestions",
 	"chat.sticker.remove": "Remove sticker",
 	"chat.reply.action": "Reply",
 	"chat.reply.replyingTo": "Replying to {{username}}",

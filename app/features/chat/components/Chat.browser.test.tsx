@@ -12,6 +12,7 @@ import { Config } from "~/config";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
 import type { ChatMessageAuthor, ClientChatMessage } from "../chat-types";
+import { loadEmojiEntries } from "../emoji-data";
 import { Chat } from "./Chat";
 import styles from "./Message.module.css";
 
@@ -822,6 +823,153 @@ describe("Chat", () => {
 				text.element().compareDocumentPosition(sticker.element()) &
 					Node.DOCUMENT_POSITION_FOLLOWING,
 			).toBeTruthy();
+		});
+	});
+
+	describe("emojis and emotes", () => {
+		const renderComposer = async () => {
+			const onSend = vi.fn();
+			const screen = await renderChat([], { onSend });
+			const composer = screen.getByPlaceholder("Press enter to send");
+			await composer.click();
+
+			return { screen, composer, onSend };
+		};
+
+		test("picks an emoji with : and sends it as a token", async () => {
+			const { screen, composer, onSend } = await renderComposer();
+
+			await userEvent.keyboard("gg :thumbs");
+			await expect
+				.element(screen.getByRole("option", { name: ":thumbsup:" }))
+				.toBeVisible();
+			await expect
+				.element(screen.getByRole("listbox"))
+				.toHaveAccessibleName("Emoji suggestions");
+			await userEvent.keyboard("{Enter}");
+			await expect.element(composer).toHaveValue("gg 👍");
+
+			await userEvent.keyboard("{Enter}");
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: "gg <emoji-1f44d>",
+			});
+		});
+
+		test("the closing : turns a known shortcode into its emoji, an unknown one stays text", async () => {
+			await loadEmojiEntries();
+			const { composer, onSend } = await renderComposer();
+
+			await userEvent.keyboard("nice :joy: :nope: ");
+			await expect.element(composer).toHaveValue("nice 😂 :nope: ");
+
+			await userEvent.keyboard("{Enter}");
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: "nice <emoji-1f602> :nope:",
+			});
+		});
+
+		test("a one letter query like :D suggests nothing, so enter still sends", async () => {
+			await loadEmojiEntries();
+			const { screen, onSend } = await renderComposer();
+
+			await userEvent.keyboard("lol :D");
+			expect(screen.getByRole("option").elements()).toHaveLength(0);
+			await userEvent.keyboard("{Enter}");
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: "lol :D",
+			});
+		});
+
+		test(":+ starts an emoji query, not a sticker one", async () => {
+			const { screen } = await renderComposer();
+
+			await userEvent.keyboard(":+");
+			expect(screen.getByRole("option").elements()).toHaveLength(0);
+			await userEvent.keyboard("1");
+			await expect
+				.element(screen.getByRole("option", { name: ":+1:" }))
+				.toBeVisible();
+		});
+
+		test("picks a weapon emote, sending it as a token", async () => {
+			const { screen, composer, onSend } = await renderComposer();
+
+			await userEvent.keyboard("main :splatters");
+			await expect
+				.element(
+					screen.getByRole("option", { name: ":splattershot:", exact: true }),
+				)
+				.toBeVisible();
+			await userEvent.keyboard("{Enter}");
+			await expect.element(composer).toHaveValue("main :splattershot:");
+
+			await userEvent.keyboard("{Enter}");
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: "main <emote-weapon-40>",
+			});
+		});
+
+		test("a page's name typed by hand is its emote, even where an emoji shares the name", async () => {
+			await loadEmojiEntries();
+			const { composer, onSend } = await renderComposer();
+
+			await userEvent.keyboard("see :calendar: ");
+			await expect.element(composer).toHaveValue("see :calendar: ");
+
+			await userEvent.keyboard("{Enter}");
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: "see <emote-nav-calendar>",
+			});
+		});
+
+		test("renders emote tokens as images, named in reply snippets", async () => {
+			const screen = await renderChat([
+				createMessage({ contents: "main <emote-weapon-40>" }),
+				createMessage({
+					id: 2,
+					publicId: "reply",
+					contents: "<reply-1> same",
+				}),
+			]);
+
+			const emote = screen.getByRole("img", { name: ":splattershot:" });
+			await expect.element(emote).toBeInTheDocument();
+			// flows inside the line of text, not on a line of its own
+			expect(getComputedStyle(emote.element()).display).toBe("inline-block");
+			expect(emote.element().getAttribute("src")).toMatch(
+				/main-weapons\/40\.avif$/,
+			);
+			await expect
+				.element(screen.getByText("main :splattershot:", { exact: true }))
+				.toBeInTheDocument();
+		});
+
+		test("renders emoji tokens as emojis, in messages and reply snippets", async () => {
+			const screen = await renderChat([
+				createMessage({ contents: "gg <emoji-1f44d><emoji-2764-fe0f>" }),
+				createMessage({
+					id: 2,
+					publicId: "reply",
+					contents: "<reply-1> <emoji-1f602>",
+				}),
+			]);
+
+			await expect
+				.element(screen.getByText("😂", { exact: true }))
+				.toBeInTheDocument();
+			expect(screen.getByText("👍", { exact: true }).elements()).toHaveLength(
+				1,
+			);
+			expect(screen.getByText("❤️", { exact: true }).elements()).toHaveLength(1);
+			// the message and the reply snippet
+			expect(
+				screen.getByText("gg 👍❤️", { exact: true }).elements(),
+			).toHaveLength(2);
 		});
 	});
 

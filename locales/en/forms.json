@@ -73,6 +73,8 @@
 	"errors.messageTooLong": "Message is too long",
 	"errors.invalidSticker": "Messages can have one sticker",
 	"errors.invalidReply": "Messages can only reply to one message",
+	"errors.invalidEmoji": "Message has an unknown emoji",
+	"errors.invalidEmote": "Message has an unknown emote",
 	"errors.tierListUrlIncomplete": "Tier list URL is incomplete or the tier list is empty",
 	"errors.imageTooLarge": "Image is too large. Try one with a smaller file size.",
 	"errors.imageProcessingFailed": "Couldn't process this image. Try a different one.",

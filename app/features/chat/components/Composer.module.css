@@ -116,3 +116,16 @@
 		text-decoration: underline;
 	}
 }
+
+.emoteSuggestionImage {
+	flex-shrink: 0;
+	object-fit: contain;
+}
+
+.emojiSuggestionGlyph {
+	flex-shrink: 0;
+	width: 24px;
+	font-size: var(--font-lg);
+	line-height: 1;
+	text-align: center;
+}

@@ -16,10 +16,13 @@ import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
 import { useDateTimeFormat } from "../../../hooks/intl/useDateTimeFormat";
 import type { ChatMessageAuthor, ClientChatMessage } from "../chat-types";
+import * as Emojis from "../core/Emojis";
+import * as Emotes from "../core/Emotes";
 import * as Mentions from "../core/Mentions";
 import * as MessageLinks from "../core/MessageLinks";
 import * as Replies from "../core/Replies";
 import * as Stickers from "../core/Stickers";
+import { siteEmoteName, siteEmoteShortcode } from "../site-emotes";
 import styles from "./Message.module.css";
 import { MessagesContext } from "./MessagesContext";
 import { StickerImage } from "./StickerImage";
@@ -164,7 +167,7 @@ function ReplyReference({
 }: {
 	message: ClientChatMessage | undefined;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["common", "weapons", "game-misc"]);
 	const { usersById, onJumpToMessage } = React.use(MessagesContext);
 
 	if (!message) {
@@ -185,7 +188,17 @@ function ReplyReference({
 		.map((part) =>
 			part.type === "mention"
 				? `@${usersById.get(part.userId)?.username ?? t("common:chat.mention.unknownUser")}`
-				: part.text,
+				: Emojis.split(part.text)
+						.flatMap((emojiPart) =>
+							emojiPart.type === "emoji"
+								? emojiPart.emoji
+								: Emotes.split(emojiPart.text).map((emotePart) =>
+										emotePart.type === "emote"
+											? `:${siteEmoteShortcode(emotePart.emote, t)}:`
+											: emotePart.text,
+									),
+						)
+						.join(""),
 		)
 		.join("");
 
@@ -267,8 +280,44 @@ function MessageContents({ text }: { text: string }) {
 		part.type === "mention" ? (
 			<Mention key={i} userId={part.userId} />
 		) : (
+			<TextWithEmojis key={i} text={part.text} />
+		),
+	);
+}
+
+function TextWithEmojis({ text }: { text: string }) {
+	return Emojis.split(text).map((part, i) =>
+		part.type === "emoji" ? (
+			<span key={i} className={styles.emoji}>
+				{part.emoji}
+			</span>
+		) : (
+			<TextWithEmotes key={i} text={part.text} />
+		),
+	);
+}
+
+function TextWithEmotes({ text }: { text: string }) {
+	return Emotes.split(text).map((part, i) =>
+		part.type === "emote" ? (
+			<SiteEmote key={i} emote={part.emote} />
+		) : (
 			<TextWithLinks key={i} text={part.text} />
 		),
+	);
+}
+
+function SiteEmote({ emote }: { emote: Emotes.SiteEmote }) {
+	const { t } = useTranslation(["common", "weapons", "game-misc"]);
+
+	return (
+		<img
+			src={Emotes.imageUrl(emote)}
+			alt={`:${siteEmoteShortcode(emote, t)}:`}
+			title={siteEmoteName(emote, t)}
+			className={styles.emote}
+			draggable="false"
+		/>
 	);
 }
 

@@ -16,9 +16,14 @@ import { MESSAGE_MAX_LENGTH } from "../chat-constants";
 import { sendChatMessageSchema } from "../chat-schemas";
 import type { ClientChatMessage } from "../chat-types";
 import * as Cooldowns from "../core/Cooldowns";
+import * as Emojis from "../core/Emojis";
+import * as Emotes from "../core/Emotes";
 import * as Mentions from "../core/Mentions";
 import * as Replies from "../core/Replies";
+import * as Shortcodes from "../core/Shortcodes";
 import * as Stickers from "../core/Stickers";
+import { loadEmojiEntries, loadedEmojiEntries } from "../emoji-data";
+import { siteEmoteEntries } from "../site-emotes";
 import type { ChatProps } from "./Chat";
 import styles from "./Composer.module.css";
 import {
@@ -33,7 +38,13 @@ const CONNECTION_STATUS_GRACE_MS = 1_500;
 const CHARACTER_COUNT_SHOWN_FROM = MESSAGE_MAX_LENGTH - 40;
 const STICKER_PREVIEW_SIZE = 32;
 const STICKER_SUGGESTION_SIZE = 24;
+const EMOTE_SUGGESTION_SIZE = 24;
 const PHONE_KEYBOARD_QUERY = "(pointer: coarse)";
+const SUGGESTIONS_LABEL = {
+	mention: "common:chat.mention.suggestions",
+	shortcode: "common:chat.emote.suggestions",
+	sticker: "common:chat.sticker.suggestions",
+} as const;
 
 export function Composer({
 	onSend,
@@ -48,7 +59,7 @@ export function Composer({
 	onCancelReply: () => void;
 	inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
-	const { t } = useTranslation(["common", "forms"]);
+	const { t } = useTranslation(["common", "forms", "weapons", "game-misc"]);
 	const { onJumpToMessage } = React.use(MessagesContext);
 	const readyState = useEventsReadyState();
 	const [contents, setContents] = React.useState("");
@@ -64,6 +75,7 @@ export function Composer({
 	const [sticker, setSticker] = React.useState<Stickers.ChatSticker | null>(
 		null,
 	);
+	const [emojiEntries, setEmojiEntries] = React.useState(loadedEmojiEntries);
 	const composerRowRef = React.useRef<HTMLDivElement>(null);
 	const suggestionsId = React.useId();
 	const [connectionStatusShown, setConnectionStatusShown] =
@@ -78,10 +90,16 @@ export function Composer({
 	const showConnectionStatus = sendingDisabled && connectionStatusShown;
 	const isEmpty = contents.trim().length === 0 && !sticker;
 
+	// site emotes first, so they keep a name an emoji shares
+	const shortcodeEntries = () => [
+		...siteEmoteEntries(t),
+		...(emojiEntries ?? []),
+	];
+
 	const activeQuery = isFocused ? composerQuery(contents, caret) : null;
 	const suggestions =
 		activeQuery && activeQuery.start !== dismissedQueryStart
-			? suggestionsFor(activeQuery, mentionCandidates)
+			? suggestionsFor(activeQuery, mentionCandidates, () => shortcodeEntries())
 			: [];
 	const suggestionsOpen = suggestions.length > 0;
 	const activeSuggestion =
@@ -156,8 +174,54 @@ export function Composer({
 		setCaret(before.length);
 	};
 
+	const handleChange = (input: HTMLTextAreaElement) => {
+		if (!emojiEntries && input.value.includes(":")) {
+			loadEmojiEntries().then(setEmojiEntries, () => {});
+		}
+
+		const inputCaret = input.selectionStart ?? input.value.length;
+		const typedColon =
+			input.value.length === contents.length + 1 &&
+			input.value[inputCaret - 1] === ":";
+		const completedEmoji = typedColon
+			? Shortcodes.completedEmoji(
+					input.value,
+					inputCaret,
+					Shortcodes.index(shortcodeEntries()),
+				)
+			: null;
+		const before = completedEmoji
+			? `${input.value.slice(0, completedEmoji.start)}${completedEmoji.emoji}`
+			: input.value.slice(0, inputCaret);
+		const next = before + input.value.slice(inputCaret);
+
+		setPickedMentions(Mentions.shiftPicked(pickedMentions, contents, next));
+		if (completedEmoji) {
+			flushSync(() => setContents(next));
+			input.setSelectionRange(before.length, before.length);
+		} else {
+			setContents(next);
+		}
+		setCaret(before.length);
+		setActiveSuggestionIndex(0);
+		if (composerQuery(next, before.length)?.start !== dismissedQueryStart) {
+			setDismissedQueryStart(null);
+		}
+	};
+
 	const selectSuggestion = (suggestion: Suggestion) => {
 		if (!activeQuery) return;
+
+		if (suggestion.kind === "shortcode") {
+			const { entry } = suggestion;
+			// an emote shows as its shortcode until the box can show images
+			const replacement =
+				entry.kind === "emoji" ? entry.emoji : `:${entry.shortcodes[0]}:`;
+			replaceQuery(activeQuery, replacement, (next) =>
+				setPickedMentions(Mentions.shiftPicked(pickedMentions, contents, next)),
+			);
+			return;
+		}
 
 		if (suggestion.kind === "sticker") {
 			setSticker(suggestion.sticker);
@@ -241,7 +305,12 @@ export function Composer({
 			publicId: shortNanoid(),
 			contents: [
 				replyTo ? Replies.token(replyTo.id) : null,
-				withoutBlankLineRuns(encodedText.trim()),
+				Emojis.encode(
+					Shortcodes.encode(
+						withoutBlankLineRuns(encodedText.trim()),
+						Shortcodes.index(shortcodeEntries()),
+					),
+				),
 				sticker ? Stickers.token(sticker.id) : null,
 			]
 				.filter(Boolean)
@@ -338,21 +407,7 @@ export function Composer({
 						rows={1}
 						className={styles.composerInput}
 						value={contents}
-						onChange={(event) => {
-							const input = event.target;
-							setPickedMentions(
-								Mentions.shiftPicked(pickedMentions, contents, input.value),
-							);
-							setContents(input.value);
-							syncCaret(input);
-							setActiveSuggestionIndex(0);
-							if (
-								composerQuery(input.value, input.selectionStart ?? 0)?.start !==
-								dismissedQueryStart
-							) {
-								setDismissedQueryStart(null);
-							}
-						}}
+						onChange={(event) => handleChange(event.target)}
 						onSelect={(event) => syncCaret(event.currentTarget)}
 						onKeyDown={handleKeyDown}
 						onFocus={() => setIsFocused(true)}
@@ -376,11 +431,7 @@ export function Composer({
 						suggestions={suggestions}
 						activeKey={suggestionsOpen ? activeSuggestion.key : null}
 						onSelect={selectSuggestion}
-						aria-label={t(
-							activeQuery?.kind === "sticker"
-								? "common:chat.sticker.suggestions"
-								: "common:chat.mention.suggestions",
-						)}
+						aria-label={t(SUGGESTIONS_LABEL[activeQuery?.kind ?? "mention"])}
 					/>
 					<SendouButton
 						type="submit"
@@ -400,12 +451,17 @@ export function Composer({
 type Suggestion = ComposerSuggestion &
 	(
 		| { kind: "mention"; user: CommonUser }
+		| { kind: "shortcode"; entry: Shortcodes.Entry }
 		| { kind: "sticker"; sticker: Stickers.ChatSticker }
 	);
 
 function composerQuery(text: string, caret: number) {
 	const mentionQuery = Mentions.activeQuery(text, caret);
 	if (mentionQuery) return { kind: "mention" as const, ...mentionQuery };
+
+	// before stickers, so the + of :+1: isn't taken for a sticker query
+	const shortcodeQuery = Shortcodes.activeQuery(text, caret);
+	if (shortcodeQuery) return { kind: "shortcode" as const, ...shortcodeQuery };
 
 	const stickerQuery = Stickers.activeQuery(text, caret);
 	if (stickerQuery) return { kind: "sticker" as const, ...stickerQuery };
@@ -416,7 +472,36 @@ function composerQuery(text: string, caret: number) {
 function suggestionsFor(
 	query: NonNullable<ReturnType<typeof composerQuery>>,
 	mentionCandidates: CommonUser[],
+	shortcodeEntries: () => Shortcodes.Entry[],
 ): Suggestion[] {
+	if (query.kind === "shortcode") {
+		return Shortcodes.suggestions(shortcodeEntries(), query.query).map(
+			(entry) => ({
+				kind: "shortcode",
+				key:
+					entry.kind === "emoji"
+						? `emoji-${entry.emoji}`
+						: `emote-${Emotes.emoteId(entry.emote)}`,
+				label: `:${Shortcodes.shortcodeFor(entry, query.query)}:`,
+				image:
+					entry.kind === "emoji" ? (
+						<span className={styles.emojiSuggestionGlyph} aria-hidden>
+							{entry.emoji}
+						</span>
+					) : (
+						<img
+							src={Emotes.imageUrl(entry.emote)}
+							alt=""
+							width={EMOTE_SUGGESTION_SIZE}
+							height={EMOTE_SUGGESTION_SIZE}
+							className={styles.emoteSuggestionImage}
+						/>
+					),
+				entry,
+			}),
+		);
+	}
+
 	if (query.kind === "sticker") {
 		return Stickers.suggestions(query.query).map((sticker) => ({
 			kind: "sticker",
