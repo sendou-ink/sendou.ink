@@ -1,40 +1,9 @@
-diff --git a/dist/development/lib/dom-export/hydrated-router.js b/dist/development/lib/dom-export/hydrated-router.js
-index df767ab6665e9a90344275d717bc31de81ff7228..5140b826243bcc00794aad943290bf49b6f30a66 100644
---- a/dist/development/lib/dom-export/hydrated-router.js
-+++ b/dist/development/lib/dom-export/hydrated-router.js
-@@ -149,7 +149,8 @@ function HydratedRouter(props) {
- 	let discoveryState;
- 	if (discoveryRuntime) discoveryState = UNSAFE_useCustomRouteDiscovery(discoveryRuntime, props.onError);
- 	else UNSAFE_useFogOFWarDiscovery(router, ssrInfo.manifest, ssrInfo.routeModules, ssr, ssrInfo.context.routeDiscovery, ssrInfo.context.isSpaMode, fetchImplementation, ssrInfo.context.unstable_apiServerOrigin, ssrInfo.context.unstable_apiOnly === true);
--	return /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, /* @__PURE__ */ React$1.createElement(UNSAFE_FrameworkContext.Provider, { value: {
-+	// patched: a stable value so every <Link> doesn't re-render whenever the location changes
-+	let frameworkContext = React$1.useMemo(() => ({
- 		routeDiscoveryRuntime: discoveryRuntime,
- 		routeDiscoveryState: discoveryState,
- 		manifest: ssrInfo.manifest,
-@@ -161,7 +162,15 @@ function HydratedRouter(props) {
- 		unstable_apiOnly: ssrInfo.context.unstable_apiOnly,
- 		routeDiscovery: ssrInfo.context.routeDiscovery,
- 		unstable_apiServerOrigin: ssrInfo.context.unstable_apiServerOrigin
--	} }, /* @__PURE__ */ React$1.createElement(UNSAFE_RemixErrorBoundary, { location }, /* @__PURE__ */ React$1.createElement(RouterProvider$1, {
-+	}), [
-+		discoveryRuntime,
-+		discoveryState,
-+		ssrInfo.manifest,
-+		ssrInfo.routeModules,
-+		ssrInfo.context,
-+		criticalCss
-+	]);
-+	return /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, /* @__PURE__ */ React$1.createElement(UNSAFE_FrameworkContext.Provider, { value: frameworkContext }, /* @__PURE__ */ React$1.createElement(UNSAFE_RemixErrorBoundary, { location }, /* @__PURE__ */ React$1.createElement(RouterProvider$1, {
- 		router,
- 		useTransitions: props.useTransitions,
- 		onError: props.onError
 diff --git a/dist/development/lib/dom/lib.js b/dist/development/lib/dom/lib.js
-index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fbb8131d6f 100644
+index bb98dff..76ec23d 100644
 --- a/dist/development/lib/dom/lib.js
 +++ b/dist/development/lib/dom/lib.js
-@@ -12,7 +12,7 @@ import { ABSOLUTE_URL_REGEX } from "../router/url.js";
- import { createBrowserHistory, createHashHistory, createPath, invariant, warning } from "../router/history.js";
+@@ -13,7 +13,7 @@ import { createBrowserHistory, createHashHistory, createPath, invariant, warning
+ import { validateDocumentNavigationTarget } from "../router/navigation.js";
  import { ErrorResponseImpl, SUPPORTED_ERROR_TYPES, defaultMapRouteProperties, joinPaths, matchPath, parseToInfo, resolveTo, stripBasename } from "../router/utils.js";
  import { IDLE_FETCHER, createRouter } from "../router/router.js";
 -import { DataRouterNavigationContext, NavigationContext, RouteContext, ViewTransitionContext } from "../context.js";
@@ -42,7 +11,7 @@ index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fb
  import { useBlocker, useCurrentRouteId, useDataRouterContext, useDataRouterFetchers, useDataRouterState, useHref, useLocation, useMatches, useNavigate, useNavigation, useResolvedPath } from "../hooks.js";
  import { escapeHtml } from "./ssr/markup.js";
  import { FrameworkContext, PrefetchPageLinks, mergeRefs, usePrefetchBehavior } from "./ssr/components.js";
-@@ -284,7 +284,7 @@ HistoryRouter.displayName = "unstable_HistoryRouter";
+@@ -285,7 +285,7 @@ HistoryRouter.displayName = "unstable_HistoryRouter";
  * @param {LinkProps.defaultShouldRevalidate} props.defaultShouldRevalidate n/a
  * @param {LinkProps.mask} props.mask [modes: framework, data] n/a
  */
@@ -51,7 +20,7 @@ index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fb
  	let { basename, navigator, useTransitions } = React$1.useContext(NavigationContext);
  	let isAbsolute = typeof to === "string" && ABSOLUTE_URL_REGEX.test(to);
  	let parsed = parseToInfo(to, basename);
-@@ -324,8 +324,54 @@ const Link = React$1.forwardRef(function LinkWithRef({ onClick, discover = "rend
+@@ -327,8 +327,54 @@ const Link = React$1.forwardRef(function LinkWithRef({ onClick, discover = "rend
  		"data-discover": !isAbsolute && discover === "render" ? "true" : void 0
  	});
  	return shouldPrefetch && !isAbsolute ? /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, link, /* @__PURE__ */ React$1.createElement(PrefetchPageLinks, { page: href })) : link;
@@ -104,10 +73,10 @@ index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fb
 +	});
 +	return shouldPrefetch ? /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, link, /* @__PURE__ */ React$1.createElement(PrefetchPageLinks, { page: href })) : link;
 +}
+ const subscribeToNothing = () => () => {};
+ const getClientSpaFallback = () => false;
  /**
- * Wraps {@link Link | `<Link>`} with additional props for styling active and
- * pending states.
-@@ -402,7 +448,8 @@ const NavLink = React$1.forwardRef(function NavLinkWithRef({ "aria-current": ari
+@@ -409,7 +455,8 @@ const NavLink = React$1.forwardRef(function NavLinkWithRef({ "aria-current": ari
  		isTransitioning ? "transitioning" : null
  	].filter(Boolean).join(" ");
  	let style = typeof styleProp === "function" ? styleProp(renderProps) : styleProp;
@@ -118,7 +87,7 @@ index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fb
  		"aria-current": ariaCurrent,
  		className,
 diff --git a/dist/development/lib/dom/ssr/server.js b/dist/development/lib/dom/ssr/server.js
-index 414c796010e78f585f53180c83add0931e766d2b..82815e4a273f401da85315a1f2b8390d9b1c77a0 100644
+index 69cec55..799c0a6 100644
 --- a/dist/development/lib/dom/ssr/server.js
 +++ b/dist/development/lib/dom/ssr/server.js
 @@ -32,7 +32,7 @@ import * as React$1 from "react";
@@ -146,7 +115,7 @@ index 414c796010e78f585f53180c83add0931e766d2b..82815e4a273f401da85315a1f2b8390d
  //#endregion
  export { ServerRouter };
 diff --git a/dist/development/lib/dom/ssr/single-fetch.js b/dist/development/lib/dom/ssr/single-fetch.js
-index 49b10047d7f77a8c91a5eb70226b113b6c2b2ed2..2aeb742475ce678ceed83ba80f4ea1f0729555e0 100644
+index 4801f30..e22d7e1 100644
 --- a/dist/development/lib/dom/ssr/single-fetch.js
 +++ b/dist/development/lib/dom/ssr/single-fetch.js
 @@ -12,11 +12,11 @@ import { ErrorResponseImpl, SUPPORTED_ERROR_TYPES, data, isRouteErrorResponse, r
@@ -213,11 +182,42 @@ index 49b10047d7f77a8c91a5eb70226b113b6c2b2ed2..2aeb742475ce678ceed83ba80f4ea1f0
  //#endregion
 -export { NO_BODY_STATUS_CODES, SingleFetchRedirectSymbol, StreamTransfer, decodeViaTurboStream, getSingleFetchDataStrategyImpl, getTurboStreamSingleFetchDataStrategy, singleFetchUrl, stripIndexParam };
 +export { JSON_TYPE_KEY, NO_BODY_STATUS_CODES, SingleFetchRedirectSymbol, StreamTransfer, decodeViaTurboStream, getSingleFetchDataStrategyImpl, getTurboStreamSingleFetchDataStrategy, singleFetchUrl, stripIndexParam };
+diff --git a/dist/development/lib/dom-export/hydrated-router.js b/dist/development/lib/dom-export/hydrated-router.js
+index a37dde2..d1df328 100644
+--- a/dist/development/lib/dom-export/hydrated-router.js
++++ b/dist/development/lib/dom-export/hydrated-router.js
+@@ -151,7 +151,8 @@ function HydratedRouter(props) {
+ 	let discoveryState;
+ 	if (discoveryRuntime) discoveryState = UNSAFE_useCustomRouteDiscovery(discoveryRuntime, props.onError);
+ 	else UNSAFE_useFogOFWarDiscovery(router, ssrInfo.manifest, ssrInfo.routeModules, ssr, ssrInfo.context.routeDiscovery, ssrInfo.context.isSpaMode, fetchImplementation, ssrInfo.context.unstable_apiServerOrigin, ssrInfo.context.unstable_apiOnly === true);
+-	return /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, /* @__PURE__ */ React$1.createElement(UNSAFE_FrameworkContext.Provider, { value: {
++	// patched: a stable value so every <Link> doesn't re-render whenever the location changes
++	let frameworkContext = React$1.useMemo(() => ({
+ 		routeDiscoveryRuntime: discoveryRuntime,
+ 		routeDiscoveryState: discoveryState,
+ 		manifest: ssrInfo.manifest,
+@@ -163,7 +164,15 @@ function HydratedRouter(props) {
+ 		unstable_apiOnly: ssrInfo.context.unstable_apiOnly,
+ 		routeDiscovery: ssrInfo.context.routeDiscovery,
+ 		unstable_apiServerOrigin: ssrInfo.context.unstable_apiServerOrigin
+-	} }, /* @__PURE__ */ React$1.createElement(UNSAFE_RemixErrorBoundary, { location }, /* @__PURE__ */ React$1.createElement(RouterProvider$1, {
++	}), [
++		discoveryRuntime,
++		discoveryState,
++		ssrInfo.manifest,
++		ssrInfo.routeModules,
++		ssrInfo.context,
++		criticalCss
++	]);
++	return /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, /* @__PURE__ */ React$1.createElement(UNSAFE_FrameworkContext.Provider, { value: frameworkContext }, /* @__PURE__ */ React$1.createElement(UNSAFE_RemixErrorBoundary, { location }, /* @__PURE__ */ React$1.createElement(RouterProvider$1, {
+ 		router,
+ 		useTransitions: props.useTransitions,
+ 		onError: props.onError
 diff --git a/dist/development/lib/hooks.js b/dist/development/lib/hooks.js
-index 3a9d1d0abe4dcb90b1e8162db28fff27db78898c..5fa998f1568c944932b7db80b5b156823a5c0a77 100644
+index 3253ee0..b1d2ba2 100644
 --- a/dist/development/lib/hooks.js
 +++ b/dist/development/lib/hooks.js
-@@ -527,10 +527,11 @@ function useParams() {
+@@ -524,10 +524,11 @@ function useParams() {
  *                         Set to `"path"` to make relative routing operate against path segments.
  * @returns The resolved {@link Path} object with `pathname`, `search`, and `hash`
  */
@@ -231,7 +231,7 @@ index 3a9d1d0abe4dcb90b1e8162db28fff27db78898c..5fa998f1568c944932b7db80b5b15682
  	return React$1.useMemo(() => resolveTo(to, JSON.parse(routePathnamesJson), locationPathname, relative === "path"), [
  		to,
  		routePathnamesJson,
-@@ -681,10 +682,10 @@ var RenderErrorBoundary = class extends React$1.Component {
+@@ -679,10 +680,10 @@ var RenderErrorBoundary = class extends React$1.Component {
  			const decoded = decodeRouteErrorResponseDigest(error.digest);
  			if (decoded) error = decoded;
  		}
@@ -244,7 +244,7 @@ index 3a9d1d0abe4dcb90b1e8162db28fff27db78898c..5fa998f1568c944932b7db80b5b15682
  		if (this.context) return /* @__PURE__ */ React$1.createElement(RSCErrorHandler, { error }, result);
  		return result;
  	}
-@@ -718,7 +719,7 @@ function RSCErrorHandler({ children, error }) {
+@@ -716,7 +717,7 @@ function RSCErrorHandler({ children, error }) {
  function RenderedRoute({ routeContext, match, children }) {
  	let dataRouterContext = React$1.useContext(DataRouterContext);
  	if (dataRouterContext && dataRouterContext.static && dataRouterContext.staticContext && (match.route.errorElement || match.route.ErrorBoundary)) dataRouterContext.staticContext._deepestRenderedBoundaryId = match.route.id;
@@ -254,7 +254,7 @@ index 3a9d1d0abe4dcb90b1e8162db28fff27db78898c..5fa998f1568c944932b7db80b5b15682
  function _renderMatches(matches, parentMatches = [], dataRouterOpts) {
  	let dataRouterState = dataRouterOpts?.state;
 diff --git a/dist/development/lib/router/matcher.js b/dist/development/lib/router/matcher.js
-index 865fabf95800603edec9f8ef546886fb049e7a57..bdbaee27652607050a25f4546780b1a4f0cf2bc9 100644
+index 7702d12..52f6218 100644
 --- a/dist/development/lib/router/matcher.js
 +++ b/dist/development/lib/router/matcher.js
 @@ -8,11 +8,14 @@
@@ -271,17 +271,20 @@ index 865fabf95800603edec9f8ef546886fb049e7a57..bdbaee27652607050a25f4546780b1a4
 +	#branchesByFirstSegment = /* @__PURE__ */ new Map();
 +	#dynamicFirstSegmentBranches = [];
  	#basename;
+ 	#matchCost = 0;
  	constructor(basename) {
- 		this.#basename = basename;
-@@ -20,10 +23,31 @@ var V6RegExMatcher = class {
- 	update(routes) {
+@@ -22,13 +25,34 @@ var V6RegExMatcher = class {
  		this.#routes = routes;
  		this.#branches = flattenAndRankRoutes(routes);
+ 		this.#matchCost = this.#branches.reduce((total, branch) => total + branch.routesMeta.length, 0);
 +		// patched: index branches by their static first segment so a match only scans the branches that can match
 +		let firstSegments = this.#branches.map(staticFirstSegment);
 +		this.#dynamicFirstSegmentBranches = this.#branches.filter((_, i) => firstSegments[i] === null);
 +		this.#branchesByFirstSegment = /* @__PURE__ */ new Map();
 +		for (let segment of new Set(firstSegments)) if (segment !== null) this.#branchesByFirstSegment.set(segment, this.#branches.filter((_, i) => firstSegments[i] === null || firstSegments[i] === segment));
+ 	}
+ 	get matchCost() {
+ 		return this.#matchCost;
  	}
  	match(locationArg, allowPartial = false) {
 -		return matchRoutesImpl(this.#routes, locationArg, this.#basename, allowPartial, this.#branches);
@@ -307,10 +310,10 @@ index 865fabf95800603edec9f8ef546886fb049e7a57..bdbaee27652607050a25f4546780b1a4
  //#endregion
  export { V6RegExMatcher };
 diff --git a/dist/development/lib/router/router.js b/dist/development/lib/router/router.js
-index 96a9def58aa7936a638cb8b2bbc8befbb1022866..a13a417e876dcd042356474445b495f79e650d0e 100644
+index d8956c2..a7b7655 100644
 --- a/dist/development/lib/router/router.js
 +++ b/dist/development/lib/router/router.js
-@@ -2817,7 +2817,7 @@ function processLoaderData(state, matches, results, pendingActionResult, revalid
+@@ -2864,7 +2864,7 @@ function processLoaderData(state, matches, results, pendingActionResult, revalid
  }
  function mergeLoaderData(loaderData, newLoaderData, matches, errors) {
  	let mergedLoaderData = Object.entries(newLoaderData).filter(([, v]) => v !== ResetLoaderDataSymbol).reduce((merged, [k, v]) => {
@@ -319,7 +322,7 @@ index 96a9def58aa7936a638cb8b2bbc8befbb1022866..a13a417e876dcd042356474445b495f7
  		return merged;
  	}, {});
  	let preservedCount = 0;
-@@ -2831,6 +2831,30 @@ function mergeLoaderData(loaderData, newLoaderData, matches, errors) {
+@@ -2878,6 +2878,30 @@ function mergeLoaderData(loaderData, newLoaderData, matches, errors) {
  	}
  	return Object.keys(newLoaderData).length === 0 && preservedCount === Object.keys(loaderData).length ? loaderData : mergedLoaderData;
  }
@@ -351,7 +354,7 @@ index 96a9def58aa7936a638cb8b2bbc8befbb1022866..a13a417e876dcd042356474445b495f7
  	if (!pendingActionResult) return {};
  	return isErrorResult(pendingActionResult[1]) ? { actionData: {} } : { actionData: { [pendingActionResult[0]]: pendingActionResult[1].data } };
 diff --git a/dist/development/lib/server-runtime/crypto.js b/dist/development/lib/server-runtime/crypto.js
-index ba03b7e99e0d126a06b41c3fa50273418a3d073e..9b64f19f9c2cf2e06dc65a4b20bfcd0e5d8b3c7c 100644
+index 81f782d..478aa1e 100644
 --- a/dist/development/lib/server-runtime/crypto.js
 +++ b/dist/development/lib/server-runtime/crypto.js
 @@ -10,7 +10,10 @@
@@ -380,7 +383,7 @@ index ba03b7e99e0d126a06b41c3fa50273418a3d073e..9b64f19f9c2cf2e06dc65a4b20bfcd0e
  	let key = await createKey(secret, ["verify"]);
  	try {
 diff --git a/dist/development/lib/server-runtime/entry.js b/dist/development/lib/server-runtime/entry.js
-index 979f27086e6ce619702a137887e6eae85a07b059..ff2ef6b207f4ac24a74c29962d4b709d3ab4d434 100644
+index 18331f7..642b46e 100644
 --- a/dist/development/lib/server-runtime/entry.js
 +++ b/dist/development/lib/server-runtime/entry.js
 @@ -9,7 +9,14 @@
@@ -399,7 +402,7 @@ index 979f27086e6ce619702a137887e6eae85a07b059..ff2ef6b207f4ac24a74c29962d4b709d
  		let route = manifest[routeId];
  		if (route) memo[routeId] = route.module;
 diff --git a/dist/development/lib/server-runtime/single-fetch.js b/dist/development/lib/server-runtime/single-fetch.js
-index 87bf19e2b18307702e293369c5d0a86a39b1f0e0..2ea2c5b59809c87a1a3b97a0b22cc3e43a1c3abd 100644
+index ef394ad..fed6799 100644
 --- a/dist/development/lib/server-runtime/single-fetch.js
 +++ b/dist/development/lib/server-runtime/single-fetch.js
 @@ -10,8 +10,7 @@
@@ -525,7 +528,7 @@ index 87bf19e2b18307702e293369c5d0a86a39b1f0e0..2ea2c5b59809c87a1a3b97a0b22cc3e4
  //#endregion
  export { SERVER_NO_BODY_STATUS_CODES, encodeViaTurboStream, generateSingleFetchRedirectResponse, singleFetchAction, singleFetchLoaders };
 diff --git a/dist/development/lib/types/route-data.d.ts b/dist/development/lib/types/route-data.d.ts
-index aa9953fd326fcddd44c071ad627113f5d4c4590e..c76e5563e13f1f2c0385f8e7052e7749c356edb2 100644
+index aa9953f..c76e556 100644
 --- a/dist/development/lib/types/route-data.d.ts
 +++ b/dist/development/lib/types/route-data.d.ts
 @@ -7,7 +7,8 @@ import { RouteModule } from "./route-module.js";
@@ -549,7 +552,7 @@ index aa9953fd326fcddd44c071ad627113f5d4c4590e..c76e5563e13f1f2c0385f8e7052e7749
  type IsHydrate<ClientLoader> = ClientLoader extends {
    hydrate: true;
 diff --git a/dist/development/vendor/turbo-stream-v2/flatten.js b/dist/development/vendor/turbo-stream-v2/flatten.js
-index 3466186decd73dac3b1705b213594bb63548293d..56b8c9bdb147cc277e3363af93ca159cf5dd4088 100644
+index 6e546a3..0172908 100644
 --- a/dist/development/vendor/turbo-stream-v2/flatten.js
 +++ b/dist/development/vendor/turbo-stream-v2/flatten.js
 @@ -46,15 +46,16 @@ async function stringify(stack) {
@@ -572,43 +575,12 @@ index 3466186decd73dac3b1705b213594bb63548293d..56b8c9bdb147cc277e3363af93ca159c
  		let error = null;
  		switch (typeof input) {
  			case "boolean":
-diff --git a/dist/production/lib/dom-export/hydrated-router.js b/dist/production/lib/dom-export/hydrated-router.js
-index df767ab6665e9a90344275d717bc31de81ff7228..5140b826243bcc00794aad943290bf49b6f30a66 100644
---- a/dist/production/lib/dom-export/hydrated-router.js
-+++ b/dist/production/lib/dom-export/hydrated-router.js
-@@ -149,7 +149,8 @@ function HydratedRouter(props) {
- 	let discoveryState;
- 	if (discoveryRuntime) discoveryState = UNSAFE_useCustomRouteDiscovery(discoveryRuntime, props.onError);
- 	else UNSAFE_useFogOFWarDiscovery(router, ssrInfo.manifest, ssrInfo.routeModules, ssr, ssrInfo.context.routeDiscovery, ssrInfo.context.isSpaMode, fetchImplementation, ssrInfo.context.unstable_apiServerOrigin, ssrInfo.context.unstable_apiOnly === true);
--	return /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, /* @__PURE__ */ React$1.createElement(UNSAFE_FrameworkContext.Provider, { value: {
-+	// patched: a stable value so every <Link> doesn't re-render whenever the location changes
-+	let frameworkContext = React$1.useMemo(() => ({
- 		routeDiscoveryRuntime: discoveryRuntime,
- 		routeDiscoveryState: discoveryState,
- 		manifest: ssrInfo.manifest,
-@@ -161,7 +162,15 @@ function HydratedRouter(props) {
- 		unstable_apiOnly: ssrInfo.context.unstable_apiOnly,
- 		routeDiscovery: ssrInfo.context.routeDiscovery,
- 		unstable_apiServerOrigin: ssrInfo.context.unstable_apiServerOrigin
--	} }, /* @__PURE__ */ React$1.createElement(UNSAFE_RemixErrorBoundary, { location }, /* @__PURE__ */ React$1.createElement(RouterProvider$1, {
-+	}), [
-+		discoveryRuntime,
-+		discoveryState,
-+		ssrInfo.manifest,
-+		ssrInfo.routeModules,
-+		ssrInfo.context,
-+		criticalCss
-+	]);
-+	return /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, /* @__PURE__ */ React$1.createElement(UNSAFE_FrameworkContext.Provider, { value: frameworkContext }, /* @__PURE__ */ React$1.createElement(UNSAFE_RemixErrorBoundary, { location }, /* @__PURE__ */ React$1.createElement(RouterProvider$1, {
- 		router,
- 		useTransitions: props.useTransitions,
- 		onError: props.onError
 diff --git a/dist/production/lib/dom/lib.js b/dist/production/lib/dom/lib.js
-index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fbb8131d6f 100644
+index bb98dff..76ec23d 100644
 --- a/dist/production/lib/dom/lib.js
 +++ b/dist/production/lib/dom/lib.js
-@@ -12,7 +12,7 @@ import { ABSOLUTE_URL_REGEX } from "../router/url.js";
- import { createBrowserHistory, createHashHistory, createPath, invariant, warning } from "../router/history.js";
+@@ -13,7 +13,7 @@ import { createBrowserHistory, createHashHistory, createPath, invariant, warning
+ import { validateDocumentNavigationTarget } from "../router/navigation.js";
  import { ErrorResponseImpl, SUPPORTED_ERROR_TYPES, defaultMapRouteProperties, joinPaths, matchPath, parseToInfo, resolveTo, stripBasename } from "../router/utils.js";
  import { IDLE_FETCHER, createRouter } from "../router/router.js";
 -import { DataRouterNavigationContext, NavigationContext, RouteContext, ViewTransitionContext } from "../context.js";
@@ -616,7 +588,7 @@ index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fb
  import { useBlocker, useCurrentRouteId, useDataRouterContext, useDataRouterFetchers, useDataRouterState, useHref, useLocation, useMatches, useNavigate, useNavigation, useResolvedPath } from "../hooks.js";
  import { escapeHtml } from "./ssr/markup.js";
  import { FrameworkContext, PrefetchPageLinks, mergeRefs, usePrefetchBehavior } from "./ssr/components.js";
-@@ -284,7 +284,7 @@ HistoryRouter.displayName = "unstable_HistoryRouter";
+@@ -285,7 +285,7 @@ HistoryRouter.displayName = "unstable_HistoryRouter";
  * @param {LinkProps.defaultShouldRevalidate} props.defaultShouldRevalidate n/a
  * @param {LinkProps.mask} props.mask [modes: framework, data] n/a
  */
@@ -625,7 +597,7 @@ index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fb
  	let { basename, navigator, useTransitions } = React$1.useContext(NavigationContext);
  	let isAbsolute = typeof to === "string" && ABSOLUTE_URL_REGEX.test(to);
  	let parsed = parseToInfo(to, basename);
-@@ -324,8 +324,54 @@ const Link = React$1.forwardRef(function LinkWithRef({ onClick, discover = "rend
+@@ -327,8 +327,54 @@ const Link = React$1.forwardRef(function LinkWithRef({ onClick, discover = "rend
  		"data-discover": !isAbsolute && discover === "render" ? "true" : void 0
  	});
  	return shouldPrefetch && !isAbsolute ? /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, link, /* @__PURE__ */ React$1.createElement(PrefetchPageLinks, { page: href })) : link;
@@ -678,10 +650,10 @@ index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fb
 +	});
 +	return shouldPrefetch ? /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, link, /* @__PURE__ */ React$1.createElement(PrefetchPageLinks, { page: href })) : link;
 +}
+ const subscribeToNothing = () => () => {};
+ const getClientSpaFallback = () => false;
  /**
- * Wraps {@link Link | `<Link>`} with additional props for styling active and
- * pending states.
-@@ -402,7 +448,8 @@ const NavLink = React$1.forwardRef(function NavLinkWithRef({ "aria-current": ari
+@@ -409,7 +455,8 @@ const NavLink = React$1.forwardRef(function NavLinkWithRef({ "aria-current": ari
  		isTransitioning ? "transitioning" : null
  	].filter(Boolean).join(" ");
  	let style = typeof styleProp === "function" ? styleProp(renderProps) : styleProp;
@@ -692,7 +664,7 @@ index c64372fc278f3f0e154ce1b47c01a5fbaa2b2e04..f74c78434022bc03d703561379a565fb
  		"aria-current": ariaCurrent,
  		className,
 diff --git a/dist/production/lib/dom/ssr/server.js b/dist/production/lib/dom/ssr/server.js
-index 414c796010e78f585f53180c83add0931e766d2b..82815e4a273f401da85315a1f2b8390d9b1c77a0 100644
+index 69cec55..799c0a6 100644
 --- a/dist/production/lib/dom/ssr/server.js
 +++ b/dist/production/lib/dom/ssr/server.js
 @@ -32,7 +32,7 @@ import * as React$1 from "react";
@@ -720,7 +692,7 @@ index 414c796010e78f585f53180c83add0931e766d2b..82815e4a273f401da85315a1f2b8390d
  //#endregion
  export { ServerRouter };
 diff --git a/dist/production/lib/dom/ssr/single-fetch.js b/dist/production/lib/dom/ssr/single-fetch.js
-index 49b10047d7f77a8c91a5eb70226b113b6c2b2ed2..2aeb742475ce678ceed83ba80f4ea1f0729555e0 100644
+index 4801f30..e22d7e1 100644
 --- a/dist/production/lib/dom/ssr/single-fetch.js
 +++ b/dist/production/lib/dom/ssr/single-fetch.js
 @@ -12,11 +12,11 @@ import { ErrorResponseImpl, SUPPORTED_ERROR_TYPES, data, isRouteErrorResponse, r
@@ -787,11 +759,42 @@ index 49b10047d7f77a8c91a5eb70226b113b6c2b2ed2..2aeb742475ce678ceed83ba80f4ea1f0
  //#endregion
 -export { NO_BODY_STATUS_CODES, SingleFetchRedirectSymbol, StreamTransfer, decodeViaTurboStream, getSingleFetchDataStrategyImpl, getTurboStreamSingleFetchDataStrategy, singleFetchUrl, stripIndexParam };
 +export { JSON_TYPE_KEY, NO_BODY_STATUS_CODES, SingleFetchRedirectSymbol, StreamTransfer, decodeViaTurboStream, getSingleFetchDataStrategyImpl, getTurboStreamSingleFetchDataStrategy, singleFetchUrl, stripIndexParam };
+diff --git a/dist/production/lib/dom-export/hydrated-router.js b/dist/production/lib/dom-export/hydrated-router.js
+index a37dde2..d1df328 100644
+--- a/dist/production/lib/dom-export/hydrated-router.js
++++ b/dist/production/lib/dom-export/hydrated-router.js
+@@ -151,7 +151,8 @@ function HydratedRouter(props) {
+ 	let discoveryState;
+ 	if (discoveryRuntime) discoveryState = UNSAFE_useCustomRouteDiscovery(discoveryRuntime, props.onError);
+ 	else UNSAFE_useFogOFWarDiscovery(router, ssrInfo.manifest, ssrInfo.routeModules, ssr, ssrInfo.context.routeDiscovery, ssrInfo.context.isSpaMode, fetchImplementation, ssrInfo.context.unstable_apiServerOrigin, ssrInfo.context.unstable_apiOnly === true);
+-	return /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, /* @__PURE__ */ React$1.createElement(UNSAFE_FrameworkContext.Provider, { value: {
++	// patched: a stable value so every <Link> doesn't re-render whenever the location changes
++	let frameworkContext = React$1.useMemo(() => ({
+ 		routeDiscoveryRuntime: discoveryRuntime,
+ 		routeDiscoveryState: discoveryState,
+ 		manifest: ssrInfo.manifest,
+@@ -163,7 +164,15 @@ function HydratedRouter(props) {
+ 		unstable_apiOnly: ssrInfo.context.unstable_apiOnly,
+ 		routeDiscovery: ssrInfo.context.routeDiscovery,
+ 		unstable_apiServerOrigin: ssrInfo.context.unstable_apiServerOrigin
+-	} }, /* @__PURE__ */ React$1.createElement(UNSAFE_RemixErrorBoundary, { location }, /* @__PURE__ */ React$1.createElement(RouterProvider$1, {
++	}), [
++		discoveryRuntime,
++		discoveryState,
++		ssrInfo.manifest,
++		ssrInfo.routeModules,
++		ssrInfo.context,
++		criticalCss
++	]);
++	return /* @__PURE__ */ React$1.createElement(React$1.Fragment, null, /* @__PURE__ */ React$1.createElement(UNSAFE_FrameworkContext.Provider, { value: frameworkContext }, /* @__PURE__ */ React$1.createElement(UNSAFE_RemixErrorBoundary, { location }, /* @__PURE__ */ React$1.createElement(RouterProvider$1, {
+ 		router,
+ 		useTransitions: props.useTransitions,
+ 		onError: props.onError
 diff --git a/dist/production/lib/hooks.js b/dist/production/lib/hooks.js
-index 53530d4909ce7df1529dbf52b65eeac5179e19d4..354c1933c06276edb0d453b9845db1304e354413 100644
+index fdacfd6..f8d2af5 100644
 --- a/dist/production/lib/hooks.js
 +++ b/dist/production/lib/hooks.js
-@@ -527,10 +527,11 @@ function useParams() {
+@@ -524,10 +524,11 @@ function useParams() {
  *                         Set to `"path"` to make relative routing operate against path segments.
  * @returns The resolved {@link Path} object with `pathname`, `search`, and `hash`
  */
@@ -805,7 +808,7 @@ index 53530d4909ce7df1529dbf52b65eeac5179e19d4..354c1933c06276edb0d453b9845db130
  	return React$1.useMemo(() => resolveTo(to, JSON.parse(routePathnamesJson), locationPathname, relative === "path"), [
  		to,
  		routePathnamesJson,
-@@ -666,10 +667,10 @@ var RenderErrorBoundary = class extends React$1.Component {
+@@ -664,10 +665,10 @@ var RenderErrorBoundary = class extends React$1.Component {
  			const decoded = decodeRouteErrorResponseDigest(error.digest);
  			if (decoded) error = decoded;
  		}
@@ -818,7 +821,7 @@ index 53530d4909ce7df1529dbf52b65eeac5179e19d4..354c1933c06276edb0d453b9845db130
  		if (this.context) return /* @__PURE__ */ React$1.createElement(RSCErrorHandler, { error }, result);
  		return result;
  	}
-@@ -703,7 +704,7 @@ function RSCErrorHandler({ children, error }) {
+@@ -701,7 +702,7 @@ function RSCErrorHandler({ children, error }) {
  function RenderedRoute({ routeContext, match, children }) {
  	let dataRouterContext = React$1.useContext(DataRouterContext);
  	if (dataRouterContext && dataRouterContext.static && dataRouterContext.staticContext && (match.route.errorElement || match.route.ErrorBoundary)) dataRouterContext.staticContext._deepestRenderedBoundaryId = match.route.id;
@@ -828,7 +831,7 @@ index 53530d4909ce7df1529dbf52b65eeac5179e19d4..354c1933c06276edb0d453b9845db130
  function _renderMatches(matches, parentMatches = [], dataRouterOpts) {
  	let dataRouterState = dataRouterOpts?.state;
 diff --git a/dist/production/lib/router/matcher.js b/dist/production/lib/router/matcher.js
-index 865fabf95800603edec9f8ef546886fb049e7a57..bdbaee27652607050a25f4546780b1a4f0cf2bc9 100644
+index 7702d12..52f6218 100644
 --- a/dist/production/lib/router/matcher.js
 +++ b/dist/production/lib/router/matcher.js
 @@ -8,11 +8,14 @@
@@ -845,17 +848,20 @@ index 865fabf95800603edec9f8ef546886fb049e7a57..bdbaee27652607050a25f4546780b1a4
 +	#branchesByFirstSegment = /* @__PURE__ */ new Map();
 +	#dynamicFirstSegmentBranches = [];
  	#basename;
+ 	#matchCost = 0;
  	constructor(basename) {
- 		this.#basename = basename;
-@@ -20,10 +23,31 @@ var V6RegExMatcher = class {
- 	update(routes) {
+@@ -22,13 +25,34 @@ var V6RegExMatcher = class {
  		this.#routes = routes;
  		this.#branches = flattenAndRankRoutes(routes);
+ 		this.#matchCost = this.#branches.reduce((total, branch) => total + branch.routesMeta.length, 0);
 +		// patched: index branches by their static first segment so a match only scans the branches that can match
 +		let firstSegments = this.#branches.map(staticFirstSegment);
 +		this.#dynamicFirstSegmentBranches = this.#branches.filter((_, i) => firstSegments[i] === null);
 +		this.#branchesByFirstSegment = /* @__PURE__ */ new Map();
 +		for (let segment of new Set(firstSegments)) if (segment !== null) this.#branchesByFirstSegment.set(segment, this.#branches.filter((_, i) => firstSegments[i] === null || firstSegments[i] === segment));
+ 	}
+ 	get matchCost() {
+ 		return this.#matchCost;
  	}
  	match(locationArg, allowPartial = false) {
 -		return matchRoutesImpl(this.#routes, locationArg, this.#basename, allowPartial, this.#branches);
@@ -881,10 +887,10 @@ index 865fabf95800603edec9f8ef546886fb049e7a57..bdbaee27652607050a25f4546780b1a4
  //#endregion
  export { V6RegExMatcher };
 diff --git a/dist/production/lib/router/router.js b/dist/production/lib/router/router.js
-index 96a9def58aa7936a638cb8b2bbc8befbb1022866..a13a417e876dcd042356474445b495f79e650d0e 100644
+index d8956c2..a7b7655 100644
 --- a/dist/production/lib/router/router.js
 +++ b/dist/production/lib/router/router.js
-@@ -2817,7 +2817,7 @@ function processLoaderData(state, matches, results, pendingActionResult, revalid
+@@ -2864,7 +2864,7 @@ function processLoaderData(state, matches, results, pendingActionResult, revalid
  }
  function mergeLoaderData(loaderData, newLoaderData, matches, errors) {
  	let mergedLoaderData = Object.entries(newLoaderData).filter(([, v]) => v !== ResetLoaderDataSymbol).reduce((merged, [k, v]) => {
@@ -893,7 +899,7 @@ index 96a9def58aa7936a638cb8b2bbc8befbb1022866..a13a417e876dcd042356474445b495f7
  		return merged;
  	}, {});
  	let preservedCount = 0;
-@@ -2831,6 +2831,30 @@ function mergeLoaderData(loaderData, newLoaderData, matches, errors) {
+@@ -2878,6 +2878,30 @@ function mergeLoaderData(loaderData, newLoaderData, matches, errors) {
  	}
  	return Object.keys(newLoaderData).length === 0 && preservedCount === Object.keys(loaderData).length ? loaderData : mergedLoaderData;
  }
@@ -925,7 +931,7 @@ index 96a9def58aa7936a638cb8b2bbc8befbb1022866..a13a417e876dcd042356474445b495f7
  	if (!pendingActionResult) return {};
  	return isErrorResult(pendingActionResult[1]) ? { actionData: {} } : { actionData: { [pendingActionResult[0]]: pendingActionResult[1].data } };
 diff --git a/dist/production/lib/server-runtime/crypto.js b/dist/production/lib/server-runtime/crypto.js
-index ba03b7e99e0d126a06b41c3fa50273418a3d073e..9b64f19f9c2cf2e06dc65a4b20bfcd0e5d8b3c7c 100644
+index 81f782d..478aa1e 100644
 --- a/dist/production/lib/server-runtime/crypto.js
 +++ b/dist/production/lib/server-runtime/crypto.js
 @@ -10,7 +10,10 @@
@@ -954,7 +960,7 @@ index ba03b7e99e0d126a06b41c3fa50273418a3d073e..9b64f19f9c2cf2e06dc65a4b20bfcd0e
  	let key = await createKey(secret, ["verify"]);
  	try {
 diff --git a/dist/production/lib/server-runtime/entry.js b/dist/production/lib/server-runtime/entry.js
-index 979f27086e6ce619702a137887e6eae85a07b059..ff2ef6b207f4ac24a74c29962d4b709d3ab4d434 100644
+index 18331f7..642b46e 100644
 --- a/dist/production/lib/server-runtime/entry.js
 +++ b/dist/production/lib/server-runtime/entry.js
 @@ -9,7 +9,14 @@
@@ -973,7 +979,7 @@ index 979f27086e6ce619702a137887e6eae85a07b059..ff2ef6b207f4ac24a74c29962d4b709d
  		let route = manifest[routeId];
  		if (route) memo[routeId] = route.module;
 diff --git a/dist/production/lib/server-runtime/single-fetch.js b/dist/production/lib/server-runtime/single-fetch.js
-index 87bf19e2b18307702e293369c5d0a86a39b1f0e0..2ea2c5b59809c87a1a3b97a0b22cc3e43a1c3abd 100644
+index ef394ad..fed6799 100644
 --- a/dist/production/lib/server-runtime/single-fetch.js
 +++ b/dist/production/lib/server-runtime/single-fetch.js
 @@ -10,8 +10,7 @@
@@ -1099,7 +1105,7 @@ index 87bf19e2b18307702e293369c5d0a86a39b1f0e0..2ea2c5b59809c87a1a3b97a0b22cc3e4
  //#endregion
  export { SERVER_NO_BODY_STATUS_CODES, encodeViaTurboStream, generateSingleFetchRedirectResponse, singleFetchAction, singleFetchLoaders };
 diff --git a/dist/production/lib/types/route-data.d.ts b/dist/production/lib/types/route-data.d.ts
-index aa9953fd326fcddd44c071ad627113f5d4c4590e..c76e5563e13f1f2c0385f8e7052e7749c356edb2 100644
+index aa9953f..c76e556 100644
 --- a/dist/production/lib/types/route-data.d.ts
 +++ b/dist/production/lib/types/route-data.d.ts
 @@ -7,7 +7,8 @@ import { RouteModule } from "./route-module.js";
@@ -1123,7 +1129,7 @@ index aa9953fd326fcddd44c071ad627113f5d4c4590e..c76e5563e13f1f2c0385f8e7052e7749
  type IsHydrate<ClientLoader> = ClientLoader extends {
    hydrate: true;
 diff --git a/dist/production/vendor/turbo-stream-v2/flatten.js b/dist/production/vendor/turbo-stream-v2/flatten.js
-index 3466186decd73dac3b1705b213594bb63548293d..56b8c9bdb147cc277e3363af93ca159cf5dd4088 100644
+index 6e546a3..0172908 100644
 --- a/dist/production/vendor/turbo-stream-v2/flatten.js
 +++ b/dist/production/vendor/turbo-stream-v2/flatten.js
 @@ -46,15 +46,16 @@ async function stringify(stack) {
