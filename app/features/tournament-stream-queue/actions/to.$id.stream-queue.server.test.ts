@@ -7,6 +7,7 @@ import {
 	clearTournamentDataCache,
 	tournamentFromDB,
 } from "~/features/tournament-bracket/core/Tournament.server";
+import * as TournamentMatchVodRepository from "~/features/tournament-bracket/TournamentMatchVodRepository.server";
 import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
@@ -47,6 +48,13 @@ const createTournament = async ({ isLan = false } = {}) => {
 
 const queueOf = async (tournamentId: number) =>
 	(await tournamentFromDB(tournamentId)).ctx.streamQueue;
+
+const castHistoryMatchIds = async (tournamentId: number) =>
+	(
+		await TournamentMatchVodRepository.findCastedMatchHistoryByTournamentId(
+			tournamentId,
+		)
+	).map((entry) => entry.matchId);
 
 const add = (
 	params: { id: string },
@@ -254,6 +262,7 @@ describe("Stream queue actions moving the on-stream match", () => {
 			{ matchId: secondId, isOnStream: false },
 		]);
 		expect(tournament.castChannelOfMatch(firstId)).toMatchObject(channel);
+		expect(await castHistoryMatchIds(tournamentId)).toEqual([finalId, firstId]);
 	});
 
 	test("Next match skips the matches played off stream, which stay flagged", async () => {
@@ -297,6 +306,60 @@ describe("Stream queue actions moving the on-stream match", () => {
 		assertResponseErrored(response, "Nothing queued to put on stream");
 		expect(await queueOf(tournamentId)).toMatchObject([
 			{ matchId: firstId, isOnStream: true },
+		]);
+	});
+
+	test("Put on stream puts the given entry on stream ahead of the queue, releasing it and replacing the on-stream entry", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId, secondId],
+			finalId,
+			params,
+		} = await createTournament();
+		for (const matchId of [firstId, secondId, finalId]) {
+			await add(params, matchId);
+		}
+		await streamQueueAction(
+			{ _action: "NEXT_MATCH", channel },
+			{ user: organizerId(), params },
+		);
+		const final = (await queueOf(tournamentId)).find(
+			(entry) => entry.matchId === finalId,
+		)!;
+
+		await streamQueueAction(
+			{ _action: "PUT_ON_STREAM", entryId: final.id },
+			{ user: organizerId(), params },
+		);
+
+		const tournament = await tournamentFromDB(tournamentId);
+		const [onStream, queued] = R.partition(
+			tournament.ctx.streamQueue,
+			(entry) => entry.isOnStream,
+		);
+		expect(onStream).toMatchObject([{ matchId: finalId, isHeld: false }]);
+		expect(queued).toMatchObject([{ matchId: secondId }]);
+		expect(await castHistoryMatchIds(tournamentId)).toEqual([firstId, finalId]);
+	});
+
+	test("Put on stream refuses a match played off stream", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+			params,
+		} = await createTournament();
+		await add(params, firstId);
+		await TournamentFactory.playMatches(tournamentId, { matchIds: [firstId] });
+		const [entry] = await queueOf(tournamentId);
+
+		const response = await streamQueueAction(
+			{ _action: "PUT_ON_STREAM", entryId: entry.id },
+			{ user: organizerId(), params },
+		);
+
+		assertResponseErrored(response, "The match can't be put on stream");
+		expect(await queueOf(tournamentId)).toMatchObject([
+			{ matchId: firstId, isOnStream: false },
 		]);
 	});
 

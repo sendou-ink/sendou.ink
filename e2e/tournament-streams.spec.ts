@@ -207,6 +207,55 @@ test.describe("Tournament streams", () => {
 		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toBeVisible();
 	});
 
+	test("reorders the queue, lets a held match play and puts a queued match on stream", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories, [
+			"Team Alpha",
+			"Team Bravo",
+			"Team Charlie",
+			"Team Delta",
+		]);
+		const [semifinal, , final] = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
+		// the final queued before it's playable is held, the semifinal queued while playable isn't
+		for (const [matchId, isHeld] of [
+			[final.id, true],
+			[semifinal.id, false],
+		] as const) {
+			await factories.TournamentFactory.queueMatch({
+				tournamentId: tournament.id,
+				matchId,
+				twitchAccount: CAST_ACCOUNT,
+				isHeld,
+			});
+		}
+
+		await impersonate(page, NZAP_TEST_ID);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+		const entries = stream.entries(CAST_ACCOUNT);
+		const heldButton = (nth: number) =>
+			entries.nth(nth).getByTestId("held-button");
+		await expect(heldButton(0)).toBeVisible();
+		await expect(heldButton(1)).toHaveCount(0);
+
+		await stream.moveUp(CAST_ACCOUNT, 1);
+		await expect(heldButton(0)).toHaveCount(0);
+		await expect(heldButton(1)).toBeVisible();
+
+		await stream.letThemPlay(CAST_ACCOUNT, 1);
+		await expect(entries.getByTestId("held-button")).toHaveCount(0);
+		await expect(entries).toHaveCount(2);
+
+		await stream.putOnStream(CAST_ACCOUNT, 0);
+		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toContainText("Semis");
+		await expect(entries).toHaveCount(1);
+		await expect(entries).not.toContainText("Semis");
+	});
+
 	test("upcoming matches show their estimated teams and filter by team and round", async ({
 		page,
 		factories,

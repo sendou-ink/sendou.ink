@@ -352,15 +352,15 @@ describe("resolveGlobalStatus", () => {
 		);
 	});
 
-	test("resolves a match locked for cast as waiting for it, linking to the match in the bracket", async () => {
+	test("resolves a match held for the stream as waiting for the cast, linking to the match in the bracket", async () => {
 		const tournament = runningTournamentWithMatch({
 			tournamentId: 1,
 			teamOneUserIds: userIds([1]),
 			teamTwoUserIds: userIds([2]),
-			lockFirstMatchForCast: true,
+			holdFirstMatchForCast: true,
 		});
 		RunningTournaments.add(tournament);
-		const lockedMatch = tournament.bracketByIdx(0)!.data.match[0];
+		const heldMatch = tournament.bracketByIdx(0)!.data.match[0];
 
 		const status = await resolveGlobalStatus(users.id(1));
 
@@ -369,23 +369,23 @@ describe("resolveGlobalStatus", () => {
 			tournamentBracketsPage({
 				tournamentId: 1,
 				bracketIdx: 0,
-				groupId: lockedMatch.groupId,
+				groupId: heldMatch.groupId,
 			}),
 		);
-		expect(status?.scrollToMatchId).toBe(lockedMatch.id);
+		expect(status?.scrollToMatchId).toBe(heldMatch.id);
 		expect(status?.tournamentName).toBe("test");
 		expect(status?.roundName).toBe(
-			tournament.matchContextNamesById(lockedMatch.id).roundName,
+			tournament.matchContextNamesById(heldMatch.id).roundName,
 		);
 	});
 
-	test("resolves a LAN match locked for cast as an ongoing match", async () => {
+	test("resolves a LAN match queued for the stream as an ongoing match", async () => {
 		RunningTournaments.add(
 			runningTournamentWithMatch({
 				tournamentId: 1,
 				teamOneUserIds: userIds([1]),
 				teamTwoUserIds: userIds([2]),
-				lockFirstMatchForCast: true,
+				holdFirstMatchForCast: true,
 				isLan: true,
 			}),
 		);

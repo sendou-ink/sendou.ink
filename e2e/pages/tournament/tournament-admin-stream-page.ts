@@ -62,6 +62,42 @@ export class TournamentAdminStreamPage {
 		return this.queue(twitchAccount).getByTestId("on-stream-entry");
 	}
 
+	/** The channel's queued matches after the on-stream one, in queue order. */
+	entries(twitchAccount: string) {
+		return this.queue(twitchAccount).getByTestId("stream-queue-entry");
+	}
+
+	moveUp(twitchAccount: string, nth: number) {
+		return submit(
+			this.page,
+			this.entries(twitchAccount).nth(nth).getByTestId("move-up-button"),
+		);
+	}
+
+	/** Lets the teams of the nth queued match, which is held, play it. */
+	async letThemPlay(twitchAccount: string, nth: number) {
+		await this.entries(twitchAccount)
+			.nth(nth)
+			.getByTestId("held-button")
+			.click();
+		await submit(
+			this.page,
+			this.page.getByTestId("release-button").filter({ visible: true }),
+		);
+	}
+
+	/** Puts the nth queued match on stream from its menu. */
+	async putOnStream(twitchAccount: string, nth: number) {
+		await this.entries(twitchAccount)
+			.nth(nth)
+			.getByTestId("entry-actions-button")
+			.click();
+		await submit(
+			this.page,
+			this.page.getByTestId("put-on-stream-button").filter({ visible: true }),
+		);
+	}
+
 	/** Queues the nth listed upcoming match, the tournament having only the channel of this Twitch account. */
 	addUpcoming(nth: number, twitchAccount: string) {
 		return submit(

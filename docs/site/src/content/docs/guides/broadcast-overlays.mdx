@@ -11,9 +11,7 @@ export const cssLimit = BROADCAST_CSS_MAX_LENGTH.toLocaleString("en");
 
 sendou.ink draws a tournament cast's overlays: rosters, map list, scoreboard, results, bracket and hold screens. The streamer controls it from the tournament's **Broadcast** tab, OBS shows what's on air. No other software needed.
 
-One broadcast per cast channel. The match on stream on a channel shows on that channel's overlays, with scores, teams, rosters, maps and bracket filled in from the tournament. Each channel has a stream queue on the **Stream** tab of the tournament admin page (matches can also be added from the match page's admin tab): **Next match** puts the next queued match on stream, **Take off stream** (in the on-stream match's menu) ends it without a next one. Until a match is put on stream, the overlays have no match to show: the dashboard shows the first queued one as up next. A match queued before it can be played is held: its teams can't start it until it goes on stream or someone presses **Let them play** (not at LAN events). Matches can be queued before they exist too: those of a bracket that hasn't started (once both teams are known) and, once every match of a swiss round is reported, those of the next round. They are held from the moment the bracket starts or the round is generated. A queued match that no longer happens (seeding changed, a team dropped out, a result was undone) or that was played off stream stays in the queue marked as not happening until it's removed. To help pick, each match on the Stream tab is rated 1–5 for closeness (how even the teams are by seeding skill, with the favourite's expected win rate) and seed quality (how high both teams are seeded in their division), and a bracket match whose teams aren't known yet shows the teams expected to get there in italics. Each upcoming match also shows when it's expected to become playable, and each queued match when it's expected to go on stream: after the queued matches before it, a few minutes apart. When the teams would be ready well before the stream (or the stream free well before the teams), the queue says by how much. The estimates come from how long sets usually take, given how even the teams are, and a held match pushes back the matches that wait on it. The list can be sorted by when matches become playable or by either rating, filtered by round and searched by team name. Matches more than 90 minutes out are hidden until you press **Show later matches**. At a LAN a station can play a channel's stream queue, see [stream station](/guides/lan-tournaments/#stream-station).
-
-On the broadcast dashboard, under the featured match at the top right, **Up next** names the match **Next match** puts on stream, with the button beside it. Clicking it (**Stream queue** while nothing is up next) opens the channel's queue and the upcoming matches in a dialog, to queue and reorder without leaving the dashboard. Putting the next match on stream doesn't change what's on air: it goes on air with your next Take.
+One broadcast per cast channel. The match on stream on a channel (see [stream queue](#stream-queue)) shows on that channel's overlays, with scores, teams, rosters, maps and bracket filled in from the tournament.
 
 What isn't known yet shows as best it can:
 
@@ -21,6 +19,16 @@ What isn't known yet shows as best it can:
 - A ban 2 set's maps are "To be decided" until both teams have banned.
 - A set won by forfeit, drop-out or the organizer ending it shows the team that advanced as the winner, even if it wasn't ahead on maps.
 - Results shows the scanned game only while it's the latest game, else the last reported one. Unread names are filled from the roster only when it's clear whose they are.
+
+## Stream queue
+
+Each cast channel has a queue of matches to put on stream, managed on the tournament admin page's **Stream** tab (by organizers and streamers) or from the dashboard's **Up next**.
+
+- **Next match** puts the next queued match on stream, **Put on stream** a specific one and **Take off stream** ends it. Queueing a match never changes what's on stream, and a new match goes on air with your next Take.
+- A match queued before it can be played is held: its teams can't start it until it goes on stream or you press **Let them play**. Matches aren't held at LAN events.
+- Matches can be queued before they exist: those of a bracket that hasn't started, and those of the next Swiss round once the current round is over.
+- A queued match that no longer happens or was played off stream stays marked as not happening until removed. **Next match** skips it.
+- At a LAN a station can play a channel's stream queue, see [stream station](/guides/lan-tournaments/#stream-station).
 
 ## Setting up OBS
 

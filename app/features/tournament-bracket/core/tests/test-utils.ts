@@ -147,20 +147,20 @@ export const testTournamentData = ({
 	};
 };
 
-/** A started swiss tournament of two teams with their first match ongoing, optionally locked for a cast or a LAN. */
+/** A started swiss tournament of two teams with their first match ongoing, optionally held in a stream queue or at a LAN. */
 export const runningTournamentWithMatch = ({
 	tournamentId,
 	teamOneUserIds,
 	teamTwoUserIds,
 	isLeague,
-	lockFirstMatchForCast,
+	holdFirstMatchForCast,
 	isLan,
 }: {
 	tournamentId: number;
 	teamOneUserIds: number[];
 	teamTwoUserIds: number[];
 	isLeague?: boolean;
-	lockFirstMatchForCast?: boolean;
+	holdFirstMatchForCast?: boolean;
 	isLan?: boolean;
 }) => {
 	const data = Engine.create({
@@ -177,7 +177,7 @@ export const runningTournamentWithMatch = ({
 				bracketProgression: progressions.swissOneGroup,
 				isLeague,
 			},
-			streamQueue: lockFirstMatchForCast
+			streamQueue: holdFirstMatchForCast
 				? [
 						{
 							id: 1,
