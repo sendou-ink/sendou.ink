@@ -53,6 +53,8 @@ interface ChatContextValue {
 	messagesForRoom: (roomId: number) => ClientChatMessage[];
 	/** What was unread as the room last came into view, for the "new messages" divider. */
 	unreadDividerForRoom: (roomId: number) => UnreadDivider | undefined;
+	/** Marks the room read right away and drops its "new messages" divider. */
+	markAllRead: (roomId: number) => void;
 	/** Fetches the room's history unless it is already loaded or loading. */
 	ensureMessagesLoaded: (roomId: number) => void;
 	/** Sends the message outside the router (no revalidation), rendering it optimistically until the echo or POST response confirms it. */
@@ -287,6 +289,7 @@ function ChatProviderInner({
 			snapshot.messagesByRoomId.get(roomId) ?? EMPTY_MESSAGES,
 		unreadDividerForRoom: (roomId) =>
 			snapshot.unreadDividerByRoomId.get(roomId),
+		markAllRead: chatClient.markAllRead,
 		ensureMessagesLoaded: chatClient.ensureMessagesLoaded,
 		sendMessage,
 		retryMessage: chatClient.retry,

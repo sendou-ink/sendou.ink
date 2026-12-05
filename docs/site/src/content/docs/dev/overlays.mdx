@@ -75,3 +75,4 @@ iOS doesn't shrink the page for the keyboard. It moves the visible part down to 
 
 - keeps covering the whole page while the keyboard is open, and fits only its content to `--visual-viewport-height`, starting at `--visual-viewport-offset-top` (both written by `useVisualViewport`, along with `html[data-keyboard-open]`). The keyboard is translucent and starts a little below the visible part iOS reports, so anything not covered shows through
 - passes `focusWithoutPanning` as its `onTouchEnd`: a tap on a text field that isn't focused yet focuses it with `preventScroll`, so iOS doesn't move the page
+- sets `overscroll-behavior: contain` on itself and on every scroll container shown on it, popovers too (they chain to the page, not to the panel): with the keyboard open the scroll lock doesn't hold, so a scroll reaching their end would move the page

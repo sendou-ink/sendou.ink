@@ -7,24 +7,51 @@
 	overscroll-behavior: contain;
 }
 
-.unseenMessages {
+.newMessagesBar {
 	position: absolute;
+	inset-block-start: 0;
+	inset-inline: 0;
+	z-index: 1;
+	display: flex;
+	height: 28px;
 	font-size: var(--font-2xs);
 	font-weight: var(--weight-bold);
-	border-radius: var(--radius-field);
-	background-color: var(--color-bg-higher);
-	border: none;
-	color: var(--color-text);
-	bottom: 60px;
-	right: 50%;
-	left: 50%;
-	transform: translate(-50%, -50%);
-	height: 25px;
-	width: max-content;
+	background-color: var(--color-fill-accent);
+	color: var(--color-fg-on-accent);
+	border-end-start-radius: var(--radius-field);
+	border-end-end-radius: var(--radius-field);
+	overflow: hidden;
 
-	&:active {
-		transform: translate(-50%, -50%);
+	& button {
+		display: flex;
+		align-items: center;
+		background: none;
+		cursor: pointer;
+
+		&:hover {
+			background-color: color-mix(in srgb, currentColor 15%, transparent);
+		}
+
+		&:focus-visible {
+			outline: 2px solid currentColor;
+			outline-offset: -4px;
+		}
 	}
+}
+
+.newMessagesJump {
+	flex: 1;
+	gap: var(--s-1);
+	border: none;
+	padding-inline: var(--s-3);
+}
+
+.newMessagesMarkRead {
+	justify-content: center;
+	width: 36px;
+	border: none;
+	border-inline-start: 1px solid
+		color-mix(in srgb, currentColor 30%, transparent);
 }
 
 .messagesSizer {
@@ -48,9 +75,14 @@
 	--message-row-gap: 0px;
 }
 
+.messageRowFirstUnread {
+	padding-block-start: 0;
+}
+
 .unreadDivider {
 	display: flex;
 	align-items: center;
+	margin-block: max(var(--message-row-gap), var(--s-1));
 	padding-inline: var(--s-2);
 	pointer-events: none;
 }

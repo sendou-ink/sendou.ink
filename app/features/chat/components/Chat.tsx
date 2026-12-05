@@ -3,7 +3,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useUser } from "~/features/auth/core/user";
 import type { CommonUser } from "~/utils/kysely.server";
-import type { ClientChatMessage } from "../chat-types";
+import type { ChatRoomListItem, ClientChatMessage } from "../chat-types";
 import styles from "./Chat.module.css";
 import { Composer } from "./Composer";
 import { MessageLog, MessageLogFallback } from "./MessageLog";
@@ -14,8 +14,12 @@ export interface ChatProps {
 	/** Hands a validated composer send to the chat client (optimistic append + POST). */
 	onSend: (message: { publicId: string; contents: string }) => void;
 	onRetry?: (publicId: string) => void;
+	/** Marks every message of the room read, from the "new messages" bar. */
+	onMarkRead?: () => void;
 	/** Role labels (e.g. "TO") shown next to the author, keyed by user id. */
 	labelByUserId?: Record<number, string>;
+	/** The viewer's private note sentiments, keyed by user id, shown on the authors' avatars. */
+	noteSentimentByUserId?: ChatRoomListItem["noteSentimentByUserId"];
 	firstUnreadMessageId?: number | null;
 	mentionableUsers?: CommonUser[];
 	className?: string;
@@ -30,7 +34,9 @@ export function Chat({
 	messages,
 	onSend,
 	onRetry,
+	onMarkRead,
 	labelByUserId,
+	noteSentimentByUserId,
 	firstUnreadMessageId,
 	mentionableUsers = [],
 	className,
@@ -60,6 +66,7 @@ export function Chat({
 		<MessagesContext
 			value={{
 				usersById: mentionableById,
+				noteSentimentByUserId: noteSentimentByUserId ?? {},
 				ownUserId: user?.id ?? null,
 				messagesById: new Map(
 					messages.flatMap((message) =>
@@ -89,6 +96,7 @@ export function Chat({
 							labelByUserId={labelByUserId}
 							firstUnreadMessageId={firstUnreadMessageId}
 							onRetry={onRetry}
+							onMarkRead={onMarkRead}
 							className={messagesContainerClassName}
 						/>
 					</React.Suspense>

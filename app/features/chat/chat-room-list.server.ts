@@ -1,4 +1,6 @@
 import * as R from "remeda";
+import type { Tables } from "~/db/tables";
+import * as PrivateUserNoteRepository from "~/features/sendouq/PrivateUserNoteRepository.server";
 import * as VoiceJoin from "~/features/voice/core/VoiceJoin.server";
 import { hasPermission } from "~/modules/permissions/utils";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -27,6 +29,11 @@ export async function roomListItems(
 		rooms.map((room) => room.roomId),
 	);
 	const participantsById = await findParticipantsById(rooms);
+	const noteSentiments =
+		await PrivateUserNoteRepository.findSentimentsByTargetIds({
+			authorId: user.id,
+			targetIds: [...participantsById.keys()],
+		});
 	const statsByRoomId = new Map(messageStats.map((row) => [row.roomId, row]));
 	const voiceJoinableRoomIds = await VoiceJoin.joinableRoomIds(rooms, user.id);
 
@@ -34,6 +41,7 @@ export async function roomListItems(
 		roomListItem(room, {
 			stats: statsByRoomId.get(room.roomId),
 			participantsById,
+			noteSentiments,
 			user,
 			voiceJoinable: voiceJoinableRoomIds.has(room.roomId),
 		}),
@@ -53,11 +61,13 @@ function roomListItem(
 	{
 		stats,
 		participantsById,
+		noteSentiments,
 		user,
 		voiceJoinable,
 	}: {
 		stats: MessageStats | undefined;
 		participantsById: Map<number, CommonUser>;
+		noteSentiments: Map<number, Tables["PrivateUserNote"]["sentiment"]>;
 		user: { id: number };
 		voiceJoinable: boolean;
 	},
@@ -73,6 +83,12 @@ function roomListItem(
 			const participant = participantsById.get(userId);
 			return participant ? [participant] : [];
 		}),
+		noteSentimentByUserId: Object.fromEntries(
+			room.participantUserIds.flatMap((userId) => {
+				const sentiment = noteSentiments.get(userId);
+				return sentiment ? [[userId, sentiment]] : [];
+			}),
+		),
 		labelByUserId: room.labelByUserId,
 		expiresAt: room.expiresAt,
 		inactive: room.inactive,

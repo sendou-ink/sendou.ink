@@ -150,6 +150,13 @@
 	max-width: 110px;
 }
 
+.userCardTrigger {
+	&:hover > .messageUser,
+	&:hover > .mention {
+		text-decoration: underline;
+	}
+}
+
 .messageTime {
 	font-size: var(--font-2xs);
 	color: var(--color-text-high);
@@ -182,10 +189,26 @@
 	border-radius: var(--radius-field);
 }
 
-.roomLink {
+.link {
 	color: var(--color-fg-accent);
 	text-decoration: underline;
 	word-break: break-all;
+}
+
+.sitePillLabel {
+	flex-shrink: 0;
+}
+
+.sitePillPath {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sitePillPathAfterLabel {
+	font-weight: var(--weight-body);
+	color: var(--color-text-high);
 }
 
 .mention {

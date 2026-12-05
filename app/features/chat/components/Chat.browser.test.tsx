@@ -1,9 +1,16 @@
 import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+	createMemoryRouter,
+	type RouteObject,
+	RouterProvider,
+} from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import noteAvatarStyles from "~/components/NoteAvatar.module.css";
+import { Config } from "~/config";
 import type { EventsReadyState } from "~/features/events/events-client";
+import type { UserCardData } from "~/features/user-card/user-card-types";
 import type { ChatMessageAuthor, ClientChatMessage } from "../chat-types";
 import { Chat } from "./Chat";
 import styles from "./Message.module.css";
@@ -84,9 +91,61 @@ function createMessage(
 	};
 }
 
+function userCardData(
+	user: Pick<UserCardData, "id" | "username">,
+	overrides: Partial<UserCardData> = {},
+): UserCardData {
+	return {
+		...user,
+		avatar: null,
+		customUrl: null,
+		pronouns: null,
+		banner: { type: "COLOR", hexCode: "#000000" },
+		shortBio: `Bio of ${user.username}`,
+		isPlaceholder: false,
+		customTheme: null,
+		friendCode: null,
+		freeAgentPostId: null,
+		privateNote: null,
+		stats: [],
+		...overrides,
+	};
+}
+
+// stand-ins for the `/user-card/:id` resource routes a `loadOnOpen` user card fetches
+const userCardRoutes = (cards: UserCardData[], onLoad?: () => void) => [
+	{
+		path: "/user-card/:id",
+		loader: ({ params }: { params: { id?: string } }) => {
+			onLoad?.();
+			return {
+				card: cards.find((card) => card.id === Number(params.id)) ?? null,
+			};
+		},
+	},
+	{
+		path: "/user-card/:id/friendship",
+		loader: () => ({
+			isFriend: false,
+			sentFriendRequest: false,
+			incomingFriendRequestId: null,
+			mutualFriends: [],
+		}),
+	},
+];
+
 function renderChat(
 	messages: ClientChatMessage[],
 	props: Partial<React.ComponentProps<typeof Chat>> = {},
+	{
+		userCards = [],
+		onUserCardLoad,
+		extraRoutes = [],
+	}: {
+		userCards?: UserCardData[];
+		onUserCardLoad?: () => void;
+		extraRoutes?: RouteObject[];
+	} = {},
 ) {
 	const router = createMemoryRouter(
 		[
@@ -98,6 +157,8 @@ function renderChat(
 					</div>
 				),
 			},
+			...userCardRoutes(userCards, onUserCardLoad),
+			...extraRoutes,
 		],
 		{ initialEntries: ["/"] },
 	);
@@ -115,11 +176,23 @@ async function renderChatWithControls(
 
 	function ChatHarness() {
 		const [messages, setMessages] = React.useState(initialMessages);
+		const [firstUnreadMessageId, setFirstUnreadMessageId] = React.useState(
+			props.firstUnreadMessageId ?? null,
+		);
 		controls.addMessage = (msg) => setMessages((prev) => [...prev, msg]);
 
 		return (
 			<div style={{ width: 400 }}>
-				<Chat messages={messages} onSend={() => {}} {...props} />
+				<Chat
+					messages={messages}
+					onSend={() => {}}
+					{...props}
+					firstUnreadMessageId={firstUnreadMessageId}
+					onMarkRead={() => {
+						setFirstUnreadMessageId(null);
+						props.onMarkRead?.();
+					}}
+				/>
 			</div>
 		);
 	}
@@ -143,6 +216,48 @@ function manyMessages(count: number) {
 
 function isScrolledToBottom(element: HTMLElement) {
 	return element.scrollTop + element.clientHeight >= element.scrollHeight - 2;
+}
+
+function scrollLogAsUser(element: HTMLElement, scrollTop: number) {
+	element.dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }));
+	element.scrollTop = scrollTop;
+	element.dispatchEvent(new Event("scroll"));
+}
+
+function distanceFromLogTop(element: Element, log: HTMLElement) {
+	return element.getBoundingClientRect().top - log.getBoundingClientRect().top;
+}
+
+async function renderScrolledAwayFromUnread(
+	scrollBy: number,
+	props: Partial<React.ComponentProps<typeof Chat>> = {},
+) {
+	const { screen, controls } = await renderChatWithControls(manyMessages(100), {
+		firstUnreadMessageId: 31,
+		...props,
+	});
+	const log = screen.getByRole("log").element() as HTMLElement;
+	const divider = screen.getByTestId("chat-unread-divider");
+	await vi.waitFor(() => {
+		expect(distanceFromLogTop(divider.element(), log)).toBeGreaterThanOrEqual(
+			0,
+		);
+	});
+
+	const scrollTop = Math.max(0, log.scrollTop + scrollBy);
+	scrollLogAsUser(log, scrollTop);
+	await vi.waitFor(() => {
+		expect(log.scrollTop).toBe(scrollTop);
+	});
+
+	controls.addMessage(
+		createMessage({ id: 101, publicId: "publicid-new", contents: "Arrived" }),
+	);
+	await expect
+		.element(screen.getByTestId("chat-new-messages-bar"))
+		.toBeInTheDocument();
+
+	return { screen, log, divider };
 }
 
 describe("Chat", () => {
@@ -592,6 +707,31 @@ describe("Chat", () => {
 			});
 		});
 
+		// a scroll lock doesn't hold with the mobile keyboard open, so the list must not hand its scroll over
+		test("scrolling past the end of the suggestions doesn't scroll the page", async () => {
+			const pageContent = document.createElement("div");
+			pageContent.style.height = "300vh";
+			document.body.append(pageContent);
+			try {
+				const { screen } = await renderComposer();
+
+				await userEvent.keyboard("+");
+				const listbox = screen.getByRole("listbox");
+				await expect.element(listbox).toBeVisible();
+				const popover = listbox.element().parentElement!;
+				expect(popover.scrollHeight).toBeGreaterThan(popover.clientHeight);
+
+				await userEvent.wheel(popover, { delta: { y: 2_000 } });
+				await userEvent.wheel(popover, { delta: { y: 2_000 } });
+				await wait(100);
+
+				expect(window.scrollY).toBe(0);
+			} finally {
+				pageContent.remove();
+				window.scrollTo(0, 0);
+			}
+		});
+
 		test("renders a message's sticker below its text", async () => {
 			const screen = await renderChat([
 				createMessage({ contents: "gg all <sticker-booyah>" }),
@@ -738,6 +878,87 @@ describe("Chat", () => {
 		});
 	});
 
+	describe("mini profiles", () => {
+		const BOB = { ...ALICE, id: 2, username: "Bob" };
+
+		test("clicking a ping opens the mentioned user's card", async () => {
+			const screen = await renderChat(
+				[createMessage({ contents: "gg <mention-2>" })],
+				{ mentionableUsers: [BOB] },
+				{ userCards: [userCardData(BOB)] },
+			);
+
+			await screen.getByRole("button", { name: "@Bob" }).click();
+
+			await expect
+				.element(screen.getByRole("dialog").getByText("Bio of Bob"))
+				.toBeVisible();
+		});
+
+		test("the author's avatar and name open their card, fetched once for both", async () => {
+			const onUserCardLoad = vi.fn();
+			const screen = await renderChat(
+				[createMessage()],
+				{},
+				{ userCards: [userCardData(ALICE)], onUserCardLoad },
+			);
+
+			await screen.getByRole("button", { name: "Alice" }).first().click();
+			await expect
+				.element(screen.getByRole("dialog").getByText("Bio of Alice"))
+				.toBeVisible();
+			await userEvent.keyboard("{Escape}");
+			await expect
+				.element(screen.getByText("Bio of Alice"))
+				.not.toBeInTheDocument();
+
+			await screen.getByRole("button", { name: "Alice" }).last().click();
+			await expect
+				.element(screen.getByRole("dialog").getByText("Bio of Alice"))
+				.toBeVisible();
+			expect(onUserCardLoad).toHaveBeenCalledTimes(1);
+		});
+
+		test("the avatar shows the room's note sentiment until the card brings a fresher one", async () => {
+			const screen = await renderChat(
+				[createMessage()],
+				{ noteSentimentByUserId: { [ALICE.id]: "NEGATIVE" } },
+				{
+					userCards: [
+						userCardData(ALICE, {
+							privateNote: {
+								text: "nice",
+								sentiment: "POSITIVE",
+								updatedAt: 1700000000,
+							},
+						}),
+					],
+				},
+			);
+			const avatarTrigger = screen
+				.getByRole("button", { name: "Alice" })
+				.first();
+			await expect
+				.element(
+					avatarTrigger.element().querySelector<HTMLElement>("[aria-hidden]"),
+				)
+				.toHaveClass(noteAvatarStyles.negative);
+
+			await avatarTrigger.click();
+			await expect.element(screen.getByRole("dialog")).toBeVisible();
+
+			await expect
+				.element(
+					screen
+						.getByRole("button", { name: "Alice" })
+						.first()
+						.element()
+						.querySelector<HTMLElement>("[aria-hidden]"),
+				)
+				.toHaveClass(noteAvatarStyles.positive);
+		});
+	});
+
 	test("renders a splatnet room link with its QR code", async () => {
 		const url = "https://s.nintendo.com/av5ja/lobby";
 		const screen = await renderChat([
@@ -747,11 +968,49 @@ describe("Chat", () => {
 		const link = screen.getByRole("link", { name: url });
 		await expect.element(link).toHaveAttribute("href", url);
 		await expect.element(link).toHaveAttribute("target", "_blank");
-		await expect.element(link).toHaveAttribute("rel", "noopener noreferrer");
-		await expect.element(screen.getByRole("img")).toBeInTheDocument();
+		await expect
+			.element(link)
+			.toHaveAttribute("rel", "noopener noreferrer nofollow ugc");
+		await expect
+			.element(document.querySelector<SVGElement>(`.${styles.roomQrCode}`))
+			.toBeInTheDocument();
 		expect(
 			screen.getByTestId("chat-message-row").element().textContent,
 		).toContain("join here");
+	});
+
+	test("renders an external link that opens in a new tab", async () => {
+		const url = "https://example.com/guide?a=1";
+		const screen = await renderChat([
+			createMessage({ contents: `read ${url}.` }),
+		]);
+
+		const link = screen.getByRole("link", { name: url });
+		await expect.element(link).toHaveAttribute("href", url);
+		await expect.element(link).toHaveAttribute("target", "_blank");
+		await expect
+			.element(link)
+			.toHaveAttribute("rel", "noopener noreferrer nofollow ugc");
+	});
+
+	test("renders a same-site link as a page pill that navigates in the app", async () => {
+		const url = `${Config.siteDomain}/builds/splattershot`;
+		const screen = await renderChat(
+			[createMessage({ contents: `our builds ${url}, check them` })],
+			{},
+			{ extraRoutes: [{ path: "/builds/*", element: <h1>Builds page</h1> }] },
+		);
+
+		const pill = screen.getByRole("link", { name: "Builds splattershot" });
+		await expect.element(pill).toHaveAttribute("href", "/builds/splattershot");
+		await expect.element(pill).not.toHaveAttribute("target");
+		await expect.element(pill).toHaveAttribute("title", url);
+
+		await pill.click();
+
+		await expect
+			.element(screen.getByRole("heading", { name: "Builds page" }))
+			.toBeInTheDocument();
 	});
 
 	test("renders a deleted account's message with a fallback name", async () => {
@@ -926,6 +1185,62 @@ describe("Chat", () => {
 			.not.toBeInTheDocument();
 	});
 
+	test("the new messages bar jumps back to the first unread message when it is below the view", async () => {
+		const { screen, log, divider } = await renderScrolledAwayFromUnread(-2000);
+
+		await screen.getByRole("button", { name: "New messages" }).click();
+
+		await vi.waitFor(() => {
+			const dividerTop = distanceFromLogTop(divider.element(), log);
+			expect(dividerTop).toBeGreaterThanOrEqual(0);
+			expect(dividerTop).toBeLessThan(log.clientHeight / 2);
+		});
+		await expect
+			.element(screen.getByTestId("chat-new-messages-bar"))
+			.not.toBeInTheDocument();
+	});
+
+	test("marking read from the new messages bar hides the bar and the divider", async () => {
+		const onMarkRead = vi.fn();
+		const { screen } = await renderScrolledAwayFromUnread(-2000, {
+			onMarkRead,
+		});
+
+		await screen.getByRole("button", { name: "Mark as read" }).click();
+
+		expect(onMarkRead).toHaveBeenCalledOnce();
+		await expect
+			.element(screen.getByTestId("chat-new-messages-bar"))
+			.not.toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("chat-unread-divider"))
+			.not.toBeInTheDocument();
+	});
+
+	test("marking read keeps the messages in view in place when the divider above them goes away", async () => {
+		const { screen, log, divider } = await renderScrolledAwayFromUnread(60);
+		expect(distanceFromLogTop(divider.element(), log)).toBeLessThan(0);
+
+		const topRow = [
+			...log.querySelectorAll('[data-testid="chat-message-row"]'),
+		].find((row) => distanceFromLogTop(row, log) >= 0);
+		const topText = /Message \d+/.exec(topRow?.textContent ?? "")?.[0];
+		if (!topText) throw new Error("no message row in view");
+		const topMessage = screen.getByText(topText, { exact: true });
+		const topBefore = distanceFromLogTop(topMessage.element(), log);
+
+		await screen.getByRole("button", { name: "Mark as read" }).click();
+		await expect
+			.element(screen.getByTestId("chat-unread-divider"))
+			.not.toBeInTheDocument();
+		await wait(100);
+
+		expect(distanceFromLogTop(topMessage.element(), log)).toBeCloseTo(
+			topBefore,
+			0,
+		);
+	});
+
 	test("opens at the unread divider when the unread messages don't fit on screen", async () => {
 		const screen = await renderChat(manyMessages(100), {
 			firstUnreadMessageId: 31,
@@ -964,6 +1279,47 @@ describe("Chat", () => {
 			message.getBoundingClientRect().top,
 		);
 	});
+
+	test.each([
+		{ why: "after another author", authorUserId: 2 },
+		{ why: "inside a batch", authorUserId: ALICE.id },
+	])(
+		"the unread divider sits centered between the messages $why",
+		async ({ authorUserId }) => {
+			const bob: ChatMessageAuthor = { ...ALICE, id: 2, username: "Bob" };
+			const screen = await renderChat(
+				[
+					createMessage({ id: 1, publicId: "p1", contents: "read" }),
+					createMessage({
+						id: 2,
+						publicId: "p2",
+						authorUserId,
+						author: authorUserId === bob.id ? bob : ALICE,
+						contents: "unread",
+					}),
+				],
+				{ firstUnreadMessageId: 2 },
+			);
+
+			const divider = screen.getByTestId("chat-unread-divider");
+			await expect.element(divider).toBeInTheDocument();
+
+			await vi.waitFor(() => {
+				const dividerElement = divider.element() as HTMLElement;
+				const row = dividerElement.parentElement as HTMLElement;
+				const previousRow = row.previousElementSibling as HTMLElement;
+				const message = dividerElement.nextElementSibling as HTMLElement;
+				const dividerRect = dividerElement.getBoundingClientRect();
+
+				const spaceAbove =
+					dividerRect.top - previousRow.getBoundingClientRect().bottom;
+				const spaceBelow =
+					message.getBoundingClientRect().top - dividerRect.bottom;
+				expect(spaceAbove).toBeGreaterThan(0);
+				expect(spaceAbove).toBeCloseTo(spaceBelow, 0);
+			});
+		},
+	);
 
 	test("the unread divider leaves the batch it lands in whole", async () => {
 		const screen = await renderChat(

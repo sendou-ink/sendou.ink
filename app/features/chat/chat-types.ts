@@ -78,6 +78,8 @@ export interface ChatRoomListItem {
 	participantUserIds: number[];
 	/** The participants as users, for mentioning them and naming them in mentions. */
 	participants: CommonUser[];
+	/** The sentiment of the viewer's private note on a participant, keyed by user id, for the avatar badges. */
+	noteSentimentByUserId: Record<number, Tables["PrivateUserNote"]["sentiment"]>;
 	/** Role labels (e.g. "TO", "Stream") shown next to non-participant authors, keyed by user id. */
 	labelByUserId: Record<number, string>;
 	/** databaseTimestamp */
