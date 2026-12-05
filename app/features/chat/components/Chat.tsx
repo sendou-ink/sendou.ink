@@ -14,6 +14,8 @@ export interface ChatProps {
 	/** Hands a validated composer send to the chat client (optimistic append + POST). */
 	onSend: (message: { publicId: string; contents: string }) => void;
 	onRetry?: (publicId: string) => void;
+	/** Marks every message of the room read, from the "new messages" bar. */
+	onMarkRead?: () => void;
 	/** Role labels (e.g. "TO") shown next to the author, keyed by user id. */
 	labelByUserId?: Record<number, string>;
 	firstUnreadMessageId?: number | null;
@@ -30,6 +32,7 @@ export function Chat({
 	messages,
 	onSend,
 	onRetry,
+	onMarkRead,
 	labelByUserId,
 	firstUnreadMessageId,
 	mentionableUsers = [],
@@ -89,6 +92,7 @@ export function Chat({
 							labelByUserId={labelByUserId}
 							firstUnreadMessageId={firstUnreadMessageId}
 							onRetry={onRetry}
+							onMarkRead={onMarkRead}
 							className={messagesContainerClassName}
 						/>
 					</React.Suspense>

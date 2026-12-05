@@ -115,11 +115,23 @@ async function renderChatWithControls(
 
 	function ChatHarness() {
 		const [messages, setMessages] = React.useState(initialMessages);
+		const [firstUnreadMessageId, setFirstUnreadMessageId] = React.useState(
+			props.firstUnreadMessageId ?? null,
+		);
 		controls.addMessage = (msg) => setMessages((prev) => [...prev, msg]);
 
 		return (
 			<div style={{ width: 400 }}>
-				<Chat messages={messages} onSend={() => {}} {...props} />
+				<Chat
+					messages={messages}
+					onSend={() => {}}
+					{...props}
+					firstUnreadMessageId={firstUnreadMessageId}
+					onMarkRead={() => {
+						setFirstUnreadMessageId(null);
+						props.onMarkRead?.();
+					}}
+				/>
 			</div>
 		);
 	}
@@ -143,6 +155,48 @@ function manyMessages(count: number) {
 
 function isScrolledToBottom(element: HTMLElement) {
 	return element.scrollTop + element.clientHeight >= element.scrollHeight - 2;
+}
+
+function scrollLogAsUser(element: HTMLElement, scrollTop: number) {
+	element.dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }));
+	element.scrollTop = scrollTop;
+	element.dispatchEvent(new Event("scroll"));
+}
+
+function distanceFromLogTop(element: Element, log: HTMLElement) {
+	return element.getBoundingClientRect().top - log.getBoundingClientRect().top;
+}
+
+async function renderScrolledAwayFromUnread(
+	scrollBy: number,
+	props: Partial<React.ComponentProps<typeof Chat>> = {},
+) {
+	const { screen, controls } = await renderChatWithControls(manyMessages(100), {
+		firstUnreadMessageId: 31,
+		...props,
+	});
+	const log = screen.getByRole("log").element() as HTMLElement;
+	const divider = screen.getByTestId("chat-unread-divider");
+	await vi.waitFor(() => {
+		expect(distanceFromLogTop(divider.element(), log)).toBeGreaterThanOrEqual(
+			0,
+		);
+	});
+
+	const scrollTop = Math.max(0, log.scrollTop + scrollBy);
+	scrollLogAsUser(log, scrollTop);
+	await vi.waitFor(() => {
+		expect(log.scrollTop).toBe(scrollTop);
+	});
+
+	controls.addMessage(
+		createMessage({ id: 101, publicId: "publicid-new", contents: "Arrived" }),
+	);
+	await expect
+		.element(screen.getByTestId("chat-new-messages-bar"))
+		.toBeInTheDocument();
+
+	return { screen, log, divider };
 }
 
 describe("Chat", () => {
@@ -949,6 +1003,62 @@ describe("Chat", () => {
 		await expect
 			.element(screen.getByText("New messages"))
 			.not.toBeInTheDocument();
+	});
+
+	test("the new messages bar jumps back to the first unread message when it is below the view", async () => {
+		const { screen, log, divider } = await renderScrolledAwayFromUnread(-2000);
+
+		await screen.getByRole("button", { name: "New messages" }).click();
+
+		await vi.waitFor(() => {
+			const dividerTop = distanceFromLogTop(divider.element(), log);
+			expect(dividerTop).toBeGreaterThanOrEqual(0);
+			expect(dividerTop).toBeLessThan(log.clientHeight / 2);
+		});
+		await expect
+			.element(screen.getByTestId("chat-new-messages-bar"))
+			.not.toBeInTheDocument();
+	});
+
+	test("marking read from the new messages bar hides the bar and the divider", async () => {
+		const onMarkRead = vi.fn();
+		const { screen } = await renderScrolledAwayFromUnread(-2000, {
+			onMarkRead,
+		});
+
+		await screen.getByRole("button", { name: "Mark as read" }).click();
+
+		expect(onMarkRead).toHaveBeenCalledOnce();
+		await expect
+			.element(screen.getByTestId("chat-new-messages-bar"))
+			.not.toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("chat-unread-divider"))
+			.not.toBeInTheDocument();
+	});
+
+	test("marking read keeps the messages in view in place when the divider above them goes away", async () => {
+		const { screen, log, divider } = await renderScrolledAwayFromUnread(60);
+		expect(distanceFromLogTop(divider.element(), log)).toBeLessThan(0);
+
+		const topRow = [
+			...log.querySelectorAll('[data-testid="chat-message-row"]'),
+		].find((row) => distanceFromLogTop(row, log) >= 0);
+		const topText = /Message \d+/.exec(topRow?.textContent ?? "")?.[0];
+		if (!topText) throw new Error("no message row in view");
+		const topMessage = screen.getByText(topText, { exact: true });
+		const topBefore = distanceFromLogTop(topMessage.element(), log);
+
+		await screen.getByRole("button", { name: "Mark as read" }).click();
+		await expect
+			.element(screen.getByTestId("chat-unread-divider"))
+			.not.toBeInTheDocument();
+		await wait(100);
+
+		expect(distanceFromLogTop(topMessage.element(), log)).toBeCloseTo(
+			topBefore,
+			0,
+		);
 	});
 
 	test("opens at the unread divider when the unread messages don't fit on screen", async () => {

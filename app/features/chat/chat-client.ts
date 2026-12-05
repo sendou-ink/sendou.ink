@@ -93,6 +93,8 @@ export interface ChatClient {
 	markRead: (roomId: number) => void;
 	/** Posts every debounced read indicator right away, for a page that is going away. */
 	flushReads: () => void;
+	/** Marks the room read, posts it right away and drops its "new messages" divider. */
+	markAllRead: (roomId: number) => void;
 	/** Rooms the user has on screen right now: incoming messages there are read immediately instead of counting unread. */
 	setViewedRoomIds: (roomIds: number[]) => void;
 	/** Viewed rooms that are still out of sight (a background tab of the split view), they count unread messages like closed ones. */
@@ -662,6 +664,17 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 		},
 		markRead,
 		flushReads,
+		markAllRead: (roomId) => {
+			markRead(roomId);
+			flushRead(roomId);
+
+			if (!unreadDividerByRoomId.has(roomId)) return;
+
+			const next = new Map(unreadDividerByRoomId);
+			next.delete(roomId);
+			unreadDividerByRoomId = next;
+			notify();
+		},
 		setViewedRoomIds: (roomIds) => {
 			openRoomIds = new Set(roomIds);
 			updateViewedRoomIds();

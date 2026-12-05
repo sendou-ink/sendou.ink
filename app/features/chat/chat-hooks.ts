@@ -35,7 +35,10 @@ export function useChatAutoScroll(
 	} = {},
 ) {
 	const user = useUser();
-	const [unseenMessages, setUnseenMessages] = React.useState(false);
+	/** The first message that arrived while the user was scrolled up, `null` once they reach the end. */
+	const [firstUnseenMessageId, setFirstUnseenMessageId] = React.useState<
+		number | null
+	>(null);
 	const pinnedToBottomRef = React.useRef(true);
 	/** Where the view is held (the first unread, a jumped-to message) until the user scrolls, while the virtualizer measures the rows above it. */
 	const anchorOffsetRef = React.useRef<(() => number | null) | null>(null);
@@ -51,7 +54,7 @@ export function useChatAutoScroll(
 		pinnedToBottomRef.current = true;
 		anchorOffsetRef.current = null;
 		messagesContainer.scrollTop = messagesContainer.scrollHeight;
-		setUnseenMessages(false);
+		setFirstUnseenMessageId(null);
 	}, [ref]);
 
 	const scrollToAnchor = React.useCallback(() => {
@@ -117,7 +120,7 @@ export function useChatAutoScroll(
 			pinnedToBottomRef.current = isScrolledToBottom;
 			lastStableScrollTopRef.current = messagesContainer.scrollTop;
 			if (isScrolledToBottom) {
-				setUnseenMessages(false);
+				setFirstUnseenMessageId(null);
 			}
 		}
 
@@ -169,6 +172,7 @@ export function useChatAutoScroll(
 
 	const latestMessage = messages.at(-1);
 	const latestMessagePublicId = latestMessage?.publicId;
+	const latestMessageId = latestMessage?.id;
 	const latestMessageIsOwn =
 		user !== undefined && latestMessage?.authorUserId === user.id;
 
@@ -182,18 +186,32 @@ export function useChatAutoScroll(
 
 		if (latestMessageIsOwn || pinnedToBottomRef.current || everyMessageFits) {
 			scrollToBottom();
-		} else {
-			setUnseenMessages(true);
+		} else if (latestMessageId !== undefined) {
+			setFirstUnseenMessageId((previous) => previous ?? latestMessageId);
 		}
-	}, [ref, latestMessagePublicId, latestMessageIsOwn, scrollToBottom]);
+	}, [
+		ref,
+		latestMessagePublicId,
+		latestMessageId,
+		latestMessageIsOwn,
+		scrollToBottom,
+	]);
 
+	const firstUnreadAnchor = React.useCallback(
+		() => firstUnreadOffsetRef.current(),
+		[firstUnreadOffsetRef],
+	);
 	React.useEffect(() => {
-		anchorOffsetRef.current =
-			firstUnreadMessageId !== null
-				? () => firstUnreadOffsetRef.current()
-				: null;
+		if (firstUnreadMessageId === null) {
+			if (anchorOffsetRef.current === firstUnreadAnchor) {
+				anchorOffsetRef.current = null;
+			}
+			return;
+		}
+
+		anchorOffsetRef.current = firstUnreadAnchor;
 		scrollToAnchor();
-	}, [firstUnreadMessageId, scrollToAnchor]);
+	}, [firstUnreadMessageId, firstUnreadAnchor, scrollToAnchor]);
 
 	const scrollToOffset = React.useCallback(
 		(getOffset: () => number | null) => {
@@ -203,10 +221,25 @@ export function useChatAutoScroll(
 		[scrollToAnchor],
 	);
 
+	/** Keeps the row starting at `rowStart()` where it is on screen while the rows above it change height. */
+	const holdRowInView = (rowStart: () => number | null) => {
+		const messagesContainer = ref.current;
+		const startNow = rowStart();
+		if (!messagesContainer || startNow === null) return;
+
+		const distanceFromTop = startNow - messagesContainer.scrollTop;
+		scrollToOffset(() => {
+			const start = rowStart();
+			return start === null ? null : start - distanceFromTop + ANCHOR_MARGIN;
+		});
+	};
+
 	return {
-		unseenMessagesInTheRoom: unseenMessages,
+		firstUnseenMessageId,
+		dismissUnseenMessages: () => setFirstUnseenMessageId(null),
 		scrollToBottom,
 		scrollToOffset,
+		holdRowInView,
 	};
 }
 

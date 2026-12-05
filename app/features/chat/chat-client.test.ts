@@ -927,6 +927,24 @@ describe("createChatClient", () => {
 		expect(harness.postRead).toHaveBeenCalledTimes(1);
 	});
 
+	test("markAllRead drops the divider and posts the read for the newest message right away", async () => {
+		const harness = createHarness();
+		const client = await startedClient(harness);
+		client.ensureMessagesLoaded(1);
+		await flush();
+		harness.emit({
+			kind: "chatMessage",
+			roomId: 1,
+			message: message({ id: 5 }),
+		});
+		client.setViewedRoomIds([1]);
+
+		client.markAllRead(1);
+
+		expect(client.getSnapshot().unreadDividerByRoomId.has(1)).toBe(false);
+		expect(harness.postRead).toHaveBeenCalledWith(1, 5);
+	});
+
 	test("a rooms refetch cannot resurrect the unread count of a locally read room", async () => {
 		const harness = createHarness({
 			rooms: [room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: 1 })],
