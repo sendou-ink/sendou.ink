@@ -64,6 +64,7 @@ afterEach(() => {
 	setReadyState("CONNECTED");
 	currentUser.id = null;
 	localStorage.removeItem("chat__cooldowns");
+	vi.restoreAllMocks();
 });
 
 const ALICE: ChatMessageAuthor = {
@@ -337,6 +338,82 @@ describe("Chat", () => {
 			contents: "hello there",
 		});
 		await expect.element(composer).toHaveValue("");
+	});
+
+	test("grows the composer with the draft up to five lines, then scrolls it", async () => {
+		const screen = await renderChat([createMessage()]);
+		const composer = screen.getByPlaceholder("Press enter to send");
+		const textarea = composer.element() as HTMLTextAreaElement;
+		const sendButton = screen.getByTestId("chat-submit-button").element();
+		const heightOf = (element: Element) =>
+			element.getBoundingClientRect().height;
+		const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight);
+		const singleLineHeight = heightOf(textarea);
+		expect(heightOf(sendButton)).toBeCloseTo(singleLineHeight, 0);
+
+		await composer.fill("word ".repeat(20));
+		await vi.waitFor(() => {
+			expect(heightOf(textarea)).toBeGreaterThan(singleLineHeight + lineHeight);
+		});
+		expect(textarea.scrollHeight).toBe(textarea.clientHeight);
+		expect(heightOf(sendButton)).toBeCloseTo(heightOf(textarea), 0);
+
+		await composer.fill("mm ".repeat(66));
+		await vi.waitFor(() => {
+			expect(textarea.scrollHeight).toBeGreaterThan(textarea.clientHeight);
+		});
+		expect(heightOf(textarea)).toBeCloseTo(
+			singleLineHeight + 4 * lineHeight,
+			0,
+		);
+
+		await composer.fill("");
+		await vi.waitFor(() => {
+			expect(heightOf(textarea)).toBeCloseTo(singleLineHeight, 0);
+		});
+	});
+
+	test("adds a line break on shift+enter and sends with at most one blank line in a row", async () => {
+		const onSend = vi.fn();
+		const screen = await renderChat([createMessage()], { onSend });
+
+		await screen.getByPlaceholder("Press enter to send").click();
+		await userEvent.keyboard(
+			"first{Shift>}{Enter}{Enter}{Enter}{Enter}{/Shift}second",
+		);
+		expect(onSend).not.toHaveBeenCalled();
+
+		await userEvent.keyboard("{Enter}");
+		expect(onSend).toHaveBeenCalledWith({
+			publicId: expect.any(String),
+			contents: "first\n\nsecond",
+		});
+	});
+
+	test("adds a line break on enter with a phone keyboard, leaving sending to the button", async () => {
+		vi.spyOn(window, "matchMedia").mockImplementation(
+			(query) =>
+				({
+					matches: query === "(pointer: coarse)",
+					media: query,
+					addEventListener: () => {},
+					removeEventListener: () => {},
+				}) as unknown as MediaQueryList,
+		);
+		const onSend = vi.fn();
+		const screen = await renderChat([createMessage()], { onSend });
+		const composer = screen.getByPlaceholder("Press enter to send");
+
+		await composer.click();
+		await userEvent.keyboard("first{Enter}second");
+		expect(onSend).not.toHaveBeenCalled();
+		await expect.element(composer).toHaveValue("first\nsecond");
+
+		await screen.getByTestId("chat-submit-button").click();
+		expect(onSend).toHaveBeenCalledWith({
+			publicId: expect.any(String),
+			contents: "first\nsecond",
+		});
 	});
 
 	test("rings the joined composer row while the input or the send button has keyboard focus", async () => {
@@ -977,6 +1054,21 @@ describe("Chat", () => {
 		expect(
 			screen.getByTestId("chat-message-row").element().textContent,
 		).toContain("join here");
+	});
+
+	test("renders a message's line breaks", async () => {
+		const screen = await renderChat([
+			createMessage({ contents: "first line\nsecond line" }),
+		]);
+
+		const contents = screen.getByText("first line", { exact: false });
+		await expect.element(contents).toBeInTheDocument();
+		const element = contents.element();
+		const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+		expect(element.getBoundingClientRect().height).toBeCloseTo(
+			2 * lineHeight,
+			0,
+		);
 	});
 
 	test("renders an external link that opens in a new tab", async () => {

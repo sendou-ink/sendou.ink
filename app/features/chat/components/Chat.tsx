@@ -58,7 +58,7 @@ export function Chat({
 		(mentionable) => mentionable.id !== user?.id,
 	);
 	const [replyTo, setReplyTo] = React.useState<ClientChatMessage | null>(null);
-	const composerInputRef = React.useRef<HTMLInputElement>(null);
+	const composerInputRef = React.useRef<HTMLTextAreaElement>(null);
 	const jumpToMessageRef = React.useRef<(messageId: number) => void>(null);
 	const canPost = !readOnly && !disabled;
 

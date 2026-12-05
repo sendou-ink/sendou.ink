@@ -33,6 +33,7 @@ const CONNECTION_STATUS_GRACE_MS = 1_500;
 const CHARACTER_COUNT_SHOWN_FROM = MESSAGE_MAX_LENGTH - 40;
 const STICKER_PREVIEW_SIZE = 32;
 const STICKER_SUGGESTION_SIZE = 24;
+const PHONE_KEYBOARD_QUERY = "(pointer: coarse)";
 
 export function Composer({
 	onSend,
@@ -45,7 +46,7 @@ export function Composer({
 	mentionCandidates: CommonUser[];
 	replyTo: ClientChatMessage | null;
 	onCancelReply: () => void;
-	inputRef: React.RefObject<HTMLInputElement | null>;
+	inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
 	const { t } = useTranslation(["common", "forms"]);
 	const { onJumpToMessage } = React.use(MessagesContext);
@@ -134,7 +135,7 @@ export function Composer({
 						})
 					: null;
 
-	const syncCaret = (input: HTMLInputElement) =>
+	const syncCaret = (input: HTMLTextAreaElement) =>
 		setCaret(input.selectionStart ?? input.value.length);
 
 	const replaceQuery = (
@@ -175,8 +176,19 @@ export function Composer({
 		);
 	};
 
-	const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+	const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
 		if (!suggestionsOpen) {
+			if (
+				event.key === "Enter" &&
+				!event.shiftKey &&
+				!isComposing(event) &&
+				!matchMedia(PHONE_KEYBOARD_QUERY).matches
+			) {
+				event.preventDefault();
+				event.currentTarget.form?.requestSubmit();
+				return;
+			}
+
 			const removesAttachment =
 				event.key === "Escape" ||
 				(event.key === "Backspace" && contents.length === 0);
@@ -229,7 +241,7 @@ export function Composer({
 			publicId: shortNanoid(),
 			contents: [
 				replyTo ? Replies.token(replyTo.id) : null,
-				encodedText.trim(),
+				withoutBlankLineRuns(encodedText.trim()),
 				sticker ? Stickers.token(sticker.id) : null,
 			]
 				.filter(Boolean)
@@ -321,8 +333,10 @@ export function Composer({
 			</div>
 			<form className={styles.composer} onSubmit={handleSubmit}>
 				<div ref={composerRowRef} className={styles.composerRow}>
-					<input
+					<textarea
 						ref={inputRef}
+						rows={1}
+						className={styles.composerInput}
 						value={contents}
 						onChange={(event) => {
 							const input = event.target;
@@ -420,4 +434,13 @@ function suggestionsFor(
 		image: <Avatar user={user} size="xxxs" />,
 		user,
 	}));
+}
+
+function isComposing(event: React.KeyboardEvent) {
+	// Safari reports the Enter that confirms an IME composition as keyCode 229 after compositionend
+	return event.nativeEvent.isComposing || event.keyCode === 229;
+}
+
+function withoutBlankLineRuns(text: string) {
+	return text.replace(/\n{3,}/g, "\n\n");
 }

@@ -165,6 +165,7 @@
 .messageContents {
 	font-size: var(--font-sm);
 	word-break: break-word;
+	white-space: pre-line;
 }
 
 .messageContentsPending {
