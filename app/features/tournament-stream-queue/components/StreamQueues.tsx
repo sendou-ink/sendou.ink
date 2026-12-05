@@ -299,7 +299,8 @@ function QueuedEntryActions({
 	const showPutOnStream =
 		canPutOnStream &&
 		typeof entry.match?.id === "number" &&
-		entry.status !== "FLAGGED";
+		entry.status !== "FLAGGED" &&
+		entry.status !== "WAITING_FOR_TEAMS";
 
 	return (
 		<div className={styles.rowActions}>
