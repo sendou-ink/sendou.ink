@@ -111,5 +111,48 @@ export async function up(db: Kysely<any>): Promise<void> {
 			.column("imgId")
 			.unique()
 			.execute();
+
+		await trx.schema
+			.createTable("TournamentMatchToRequest")
+			.addColumn("id", "integer", (col) => col.primaryKey().autoIncrement())
+			.addColumn("matchId", "integer", (col) =>
+				col.notNull().references("TournamentMatch.id").onDelete("cascade"),
+			)
+			.addColumn("tournamentTeamId", "integer", (col) =>
+				col.notNull().references("TournamentTeam.id").onDelete("cascade"),
+			)
+			.addColumn("requestedByUserId", "integer", (col) =>
+				col.notNull().references("User.id").onDelete("cascade"),
+			)
+			.addColumn("createdAt", "integer", (col) =>
+				col.notNull().defaultTo(sql`(strftime('%s', 'now'))`),
+			)
+			.addColumn("clearedAt", "integer")
+			.addColumn("clearedByUserId", "integer", (col) =>
+				col.references("User.id").onDelete("set null"),
+			)
+			.modifyEnd(sql`strict`)
+			.execute();
+
+		// one open request per match
+		await trx.schema
+			.createIndex("tournament_match_to_request_open_match_id")
+			.on("TournamentMatchToRequest")
+			.column("matchId")
+			.unique()
+			.where(sql.ref("clearedAt"), "is", null)
+			.execute();
+
+		await trx.schema
+			.createIndex("tournament_match_to_request_match_id")
+			.on("TournamentMatchToRequest")
+			.column("matchId")
+			.execute();
+
+		await trx.schema
+			.createIndex("tournament_match_to_request_tournament_team_id")
+			.on("TournamentMatchToRequest")
+			.column("tournamentTeamId")
+			.execute();
 	});
 }

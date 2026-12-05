@@ -80,8 +80,6 @@
 	"categories.REMOVE_PLAYER.description": "Take someone off your roster",
 	"categories.CHANGE_CAPTAIN.name": "Change captain",
 	"categories.CHANGE_CAPTAIN.description": "Hand your team over to another member",
-	"categories.SCORE_DISPUTE.name": "Score or roster dispute",
-	"categories.SCORE_DISPUTE.description": "A reported score or active roster is wrong",
 	"categories.CHECK_IN_PROBLEM.name": "Check-in problem",
 	"categories.CHECK_IN_PROBLEM.description": "You can't check in for a bracket",
 	"categories.RULES_QUESTION.name": "Rules question",
@@ -116,5 +114,8 @@
 	"oneClick.check.CHECK_IN_CONDITION": "Can't check in: {{reason}}",
 	"oneClick.check.CHECKS_IN_FOR": "Checks the team in for {{bracket}}",
 	"tournament.noteFrom": "A note from the {{tournament}} organizers",
-	"tournament.listEmpty": "You haven't asked the organizers for help yet."
+	"tournament.listEmpty": "You haven't asked the organizers for help yet.",
+	"toRequest.title": "TO request",
+	"toRequest.teams": "{{team}} vs {{opponent}}",
+	"toRequest.requestedBy": "{{user}} of {{team}}"
 }

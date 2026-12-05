@@ -150,6 +150,12 @@ export function MessageLog({
 			case "HELPDESK_REOPENED": {
 				return t("common:chat.systemMsg.helpdeskReopened", { name });
 			}
+			case "TO_REQUESTED": {
+				return t("common:chat.systemMsg.toRequested", { name });
+			}
+			case "TO_REQUEST_TAKEN": {
+				return t("common:chat.systemMsg.toRequestTaken", { name });
+			}
 			default: {
 				return null;
 			}

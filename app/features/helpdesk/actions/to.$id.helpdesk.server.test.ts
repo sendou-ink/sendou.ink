@@ -184,16 +184,6 @@ describe("filing a tournament helpdesk post", () => {
 			field: "member",
 			error: "forms:errors.helpdeskNotTeamMember",
 		},
-		{
-			why: "a match the team doesn't play",
-			request: () => ({
-				category: "SCORE_DISPUTE" as const,
-				match: "999",
-				message: "Wrong score",
-			}),
-			field: "match",
-			error: "forms:errors.helpdeskNotTeamMatch",
-		},
 	])("refuses $why with a field error", async ({ request, field, error }) => {
 		const response = await submitPost(
 			{ message: null, images: [], ...request() },

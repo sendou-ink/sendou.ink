@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as HelpdeskThread from "~/features/helpdesk/HelpdeskThread.server";
+import * as TournamentMatchToRequest from "~/features/tournament-match/TournamentMatchToRequest.server";
 import { defineAction } from "~/form/define-action.server";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
@@ -38,6 +39,7 @@ export const action = defineAction(
 			publicId: body.publicId,
 		});
 		await HelpdeskThread.afterMessage(room, user);
+		await TournamentMatchToRequest.afterMessage(room, user);
 
 		return { message };
 	},

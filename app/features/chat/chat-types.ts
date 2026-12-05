@@ -50,7 +50,9 @@ export type SystemMessageType =
 	| "HELPDESK_UNASSIGNED"
 	| "HELPDESK_RESOLVED"
 	| "HELPDESK_CANCELED"
-	| "HELPDESK_REOPENED";
+	| "HELPDESK_REOPENED"
+	| "TO_REQUESTED"
+	| "TO_REQUEST_TAKEN";
 
 export interface ChatMessageAuthor extends CommonUser {
 	pronouns: Tables["User"]["pronouns"];

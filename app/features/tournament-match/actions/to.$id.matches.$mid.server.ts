@@ -6,6 +6,8 @@ import type {
 	RevalidateScope,
 	SystemMessageType,
 } from "~/features/chat/chat-types";
+import * as TournamentHelpdesk from "~/features/helpdesk/core/TournamentHelpdesk";
+import * as HelpdeskInbox from "~/features/helpdesk/HelpdeskInbox.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { linkStoredMatches } from "~/features/scanner-ingest/core/relink.server";
@@ -55,6 +57,7 @@ import {
 	requireCanReportScore,
 	requireLeagueSetPlayable,
 } from "../core/reportScore.server";
+import * as ToRequest from "../core/ToRequest";
 import type { FindMatchById } from "../TournamentMatchRepository.server";
 import { tournamentMatchChannel } from "../tournament-match-utils";
 
@@ -718,7 +721,7 @@ export const action = defineAction(
 						now: schedule.now,
 					})
 				) {
-					sendLeagueChatMessage(match, "LEAGUE_TIMES_PROPOSED", user.id);
+					sendMatchChatMessage(match, "LEAGUE_TIMES_PROPOSED", user.id);
 				}
 				notify({
 					userIds: team.opponent.memberUserIds,
@@ -779,7 +782,7 @@ export const action = defineAction(
 					setByOrganizer,
 				});
 
-				sendLeagueChatMessage(
+				sendMatchChatMessage(
 					match,
 					setByOrganizer
 						? "LEAGUE_TIME_SET_BY_ORGANIZER"
@@ -809,7 +812,7 @@ export const action = defineAction(
 					});
 				if (deletedCount === 0) break;
 
-				sendLeagueChatMessage(match, "LEAGUE_RESCHEDULE_DECLINED", user.id);
+				sendMatchChatMessage(match, "LEAGUE_RESCHEDULE_DECLINED", user.id);
 
 				emitMatchUpdate = true;
 				emitTournamentUpdate = true;
@@ -829,7 +832,7 @@ export const action = defineAction(
 					setByOrganizer: true,
 				});
 
-				sendLeagueChatMessage(match, "LEAGUE_TIME_SET_BY_ORGANIZER", user.id);
+				sendMatchChatMessage(match, "LEAGUE_TIME_SET_BY_ORGANIZER", user.id);
 				await notifyLeagueMatchScheduled({
 					tournament,
 					match,
@@ -838,6 +841,54 @@ export const action = defineAction(
 
 				emitMatchUpdate = true;
 				emitTournamentUpdate = true;
+
+				break;
+			}
+			case "REQUEST_TO": {
+				const requestingTeamId = teamIdOfPlayer(match, user.id);
+				errorToastIfFalsy(
+					ToRequest.canRequest({
+						helpdeskEnabled: TournamentHelpdesk.settingsOf(
+							tournament.ctx.settings,
+						).enabled,
+						isFinalized: Boolean(tournament.ctx.isFinalized),
+						matchStatus: tournament.matchStatusById(match.id),
+						viewerTeamId: requestingTeamId,
+					}),
+					"Can't request a TO to this match",
+				);
+
+				try {
+					await TournamentMatchRepository.insertToRequest({
+						matchId: match.id,
+						tournamentTeamId: requestingTeamId!,
+					});
+				} catch (error) {
+					// the other team asked first, let their page refresh to pick it up
+					if (errorIsSqliteUniqueConstraintFailure(error)) {
+						return null;
+					}
+					throw error;
+				}
+
+				sendMatchChatMessage(match, "TO_REQUESTED", user.id);
+				HelpdeskInbox.notifyChanged({ tournamentId });
+
+				emitMatchUpdate = true;
+
+				break;
+			}
+			case "CLEAR_TO_REQUEST": {
+				requireTournamentOrganizer(tournament, user);
+
+				const cleared =
+					await TournamentMatchRepository.clearOpenToRequestByMatchId(match.id);
+				if (!cleared) return null;
+
+				sendMatchChatMessage(match, "TO_REQUEST_TAKEN", user.id);
+				HelpdeskInbox.notifyChanged({ tournamentId });
+
+				emitMatchUpdate = true;
 
 				break;
 			}
@@ -978,7 +1029,15 @@ function leagueTeamOfUser(
 	};
 }
 
-function sendLeagueChatMessage(
+/** The team of the match the user plays for, `null` when they play for neither. */
+function teamIdOfPlayer(match: NonNullable<FindMatchById>, userId: number) {
+	return (
+		match.players.find((player) => player.id === userId)?.tournamentTeamId ??
+		null
+	);
+}
+
+function sendMatchChatMessage(
 	match: NonNullable<FindMatchById>,
 	type: SystemMessageType,
 	authorUserId: number,

@@ -29,7 +29,7 @@ describe("helpdeskInboxSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(helpdeskInboxSearchParams, {
 			status: ["OPEN", "ASSIGNED", "RESOLVED"],
-			category: [null, "BUG_REPORT", "SCORE_DISPUTE", "OTHER"],
+			category: [null, "BUG_REPORT", "CHECK_IN_PROBLEM", "OTHER"],
 			post: [null, 1, 1234],
 		});
 	});

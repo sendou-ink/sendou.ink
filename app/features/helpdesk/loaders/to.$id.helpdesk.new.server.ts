@@ -16,9 +16,6 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	if (!settings.enabled) notFound();
 
 	const team = tournament.teamMemberOfByUser(user);
-	const teamMatches = team
-		? TournamentHelpdesk.teamMatchesOf(tournament, team.id)
-		: [];
 
 	return {
 		note: settings.readBeforeAsking
@@ -35,13 +32,10 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 				userId: user.id,
 			}),
 		}),
-		categories: TournamentHelpdesk.categoriesOf({
-			team: team ? { hasMatches: teamMatches.length > 0 } : null,
-		}),
+		categories: TournamentHelpdesk.categoriesOf({ hasTeam: Boolean(team) }),
 		teamMembers: team
 			? await HelpdeskRepository.findAllUsersByIds(team.memberUserIds)
 			: [],
 		teamCaptainId: team?.ownerUserId ?? null,
-		teamMatches,
 	};
 };

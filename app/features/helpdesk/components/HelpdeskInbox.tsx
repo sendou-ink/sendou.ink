@@ -49,12 +49,15 @@ export function HelpdeskInbox({
 	inbox,
 	categories,
 	channel,
+	pinned = [],
 }: {
 	inbox: InboxData;
 	/** The helpdesk's categories, for the filter. */
 	categories: readonly HelpdeskCategory[];
 	/** Channel that broadcasts the inbox's changes. */
 	channel: string;
+	/** Cards listed above the open posts while no category is picked, counted as open, e.g. a tournament's TO requests. */
+	pinned?: Array<{ key: string; card: React.ReactNode }>;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const [params, setParams] = useSearchParamsTyped(helpdeskInboxSearchParams);
@@ -64,6 +67,9 @@ export function HelpdeskInbox({
 	const [isDetailShown, setIsDetailShown] = React.useState(false);
 
 	useTopicRevalidation(channel);
+
+	const shownPinned =
+		params.status === "OPEN" && !params.category ? pinned : [];
 
 	// the detail hides by a container query, which only the DOM can tell
 	React.useEffect(() => {
@@ -112,7 +118,8 @@ export function HelpdeskInbox({
 									<Icon size={14} aria-hidden />
 									{t(`helpdesk:inbox.status.${status}`)}
 									<span className={styles.statusCount}>
-										{inbox.counts[status]}
+										{inbox.counts[status] +
+											(status === "OPEN" ? pinned.length : 0)}
 									</span>
 								</span>
 							</SendouChipRadio>
@@ -141,12 +148,15 @@ export function HelpdeskInbox({
 							))}
 						</select>
 					</div>
-					{inbox.posts.length === 0 ? (
+					{inbox.posts.length === 0 && shownPinned.length === 0 ? (
 						<EmptyState>
 							{t(`helpdesk:inbox.empty.${params.status}`)}
 						</EmptyState>
 					) : (
 						<ul className={styles.cards} data-testid="helpdesk-inbox-posts">
+							{shownPinned.map(({ key, card }) => (
+								<li key={key}>{card}</li>
+							))}
 							{inbox.posts.map((post) => (
 								<li key={post.id}>
 									<PostCard

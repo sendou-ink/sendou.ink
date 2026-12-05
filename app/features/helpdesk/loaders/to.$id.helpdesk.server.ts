@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { notFound } from "~/utils/remix.server";
 import * as HelpdeskPost from "../core/HelpdeskPost";
 import * as TournamentHelpdesk from "../core/TournamentHelpdesk";
@@ -19,7 +20,27 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 	if (user && tournament.isOrganizer(user)) {
 		const inbox = await HelpdeskInbox.load({ request, user, tournamentId });
 
-		return { type: "INBOX" as const, inbox, chatRooms: inbox.chatRooms };
+		// a finalized tournament's matches can't be reopened, its requests are moot
+		const toRequests = tournament.ctx.isFinalized
+			? []
+			: await TournamentMatchRepository.findAllOpenToRequestsByTournamentId(
+					tournamentId,
+				);
+
+		return {
+			type: "INBOX" as const,
+			inbox,
+			toRequests: toRequests.map((toRequest) => ({
+				...toRequest,
+				teamName: tournament.teamById(toRequest.tournamentTeamId)?.name ?? "",
+				match:
+					TournamentHelpdesk.teamMatchesOf(
+						tournament,
+						toRequest.tournamentTeamId,
+					).find((match) => match.matchId === toRequest.matchId) ?? null,
+			})),
+			chatRooms: inbox.chatRooms,
+		};
 	}
 
 	const requester = requireUser();

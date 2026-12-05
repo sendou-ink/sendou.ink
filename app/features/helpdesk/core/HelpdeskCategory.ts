@@ -12,10 +12,9 @@ import type {
 import { HELPDESK_REQUEST_SCHEMAS, type NewPost } from "../helpdesk-schemas";
 
 /** Dynamic select fields whose value is an id, read back as the thing it refers to rather than as text. */
-const ID_SELECT_FIELD_TYPES: Record<string, "USER" | "MATCH"> = {
+const ID_SELECT_FIELD_TYPES: Record<string, "USER"> = {
 	member: "USER",
 	newCaptain: "USER",
-	match: "MATCH",
 };
 
 /** A fact of a post, read from one of its category's fields. `label` is a translation key. */
@@ -23,8 +22,7 @@ export type HelpdeskPostFact =
 	| { label: string; type: "TEXT"; value: string }
 	| { label: string; type: "URL"; value: string }
 	| { label: string; type: "OPTION"; labelKey: string }
-	| { label: string; type: "USER"; userId: number }
-	| { label: string; type: "MATCH"; matchId: number };
+	| { label: string; type: "USER"; userId: number };
 
 /** The request form of a category. */
 export function schemaOf<T extends HelpdeskCategory>(
@@ -66,8 +64,6 @@ export function factsOf(
 			result.push({ label, type: "USER", userId: value });
 		} else if (idSelectType === "USER") {
 			result.push({ label, type: "USER", userId: Number(value) });
-		} else if (idSelectType === "MATCH") {
-			result.push({ label, type: "MATCH", matchId: Number(value) });
 		} else if (metadata.type === "radio-group") {
 			const item = metadata.items.find(
 				(candidate) => candidate.value === value,
@@ -103,16 +99,6 @@ export function userIdsOf(
 	);
 }
 
-/** Ids of the matches a post's fields refer to, e.g. the disputed match of a score dispute. */
-export function matchIdsOf(
-	category: HelpdeskCategory,
-	fields: HelpdeskPostFields,
-): number[] {
-	return factsOf(category, fields).flatMap((fact) =>
-		fact.type === "MATCH" ? [fact.matchId] : [],
-	);
-}
-
 /** What a handler can do for the requester of a post in one press, `null` when its category has no such action. */
 export function oneClickActionOf(
 	category: HelpdeskCategory,
@@ -140,7 +126,6 @@ export function oneClickActionOf(
 		case "MERGE_ACCOUNTS":
 		case "BUG_REPORT":
 		case "QUESTION":
-		case "SCORE_DISPUTE":
 		case "RULES_QUESTION":
 		case "OTHER":
 			return null;

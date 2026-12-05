@@ -261,6 +261,9 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		),
 		canJoin,
 		schedule,
+		toRequest:
+			(await TournamentMatchRepository.findOpenToRequestByMatchId(matchId)) ??
+			null,
 		// LAN only
 		station: matchStation,
 		// the station playing the stream queue the match is in, which puts its matches on stream by itself

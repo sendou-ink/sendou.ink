@@ -8,6 +8,7 @@ import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HelpdeskInbox } from "../components/HelpdeskInbox";
 import { HelpdeskPostList } from "../components/HelpdeskPostList";
+import { HelpdeskToRequestCard } from "../components/HelpdeskToRequestCard";
 import * as TournamentHelpdesk from "../core/TournamentHelpdesk";
 import { tournamentHelpdeskInboxChannel } from "../helpdesk-constants";
 import { tournamentHelpdeskNewPage } from "../helpdesk-urls";
@@ -49,6 +50,10 @@ function OrganizerInbox({
 			inbox={data.inbox}
 			categories={TournamentHelpdesk.categoriesOf()}
 			channel={tournamentHelpdeskInboxChannel(tournament.ctx.id)}
+			pinned={data.toRequests.map((request) => ({
+				key: `to-request-${request.id}`,
+				card: <HelpdeskToRequestCard request={request} />,
+			}))}
 		/>
 	);
 }
