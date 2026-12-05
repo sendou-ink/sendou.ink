@@ -288,6 +288,13 @@ class BracketMapListDialog {
 			beforeSetText: page.getByText("Before set"),
 			preparedByText: page.getByText(/^Prepared by/),
 			pickBanToggles: page.getByTitle("Toggle counterpick/ban"),
+			setRoundsIndividuallySwitch: page.getByTestId(
+				"set-rounds-individually-switch",
+			),
+			setRoundsIndividuallyInput: page.getByRole("switch", {
+				name: "Set rounds individually",
+			}),
+			roundMapCounts: page.getByTestId("round-map-count"),
 		};
 	}
 
@@ -299,6 +306,11 @@ class BracketMapListDialog {
 	 * round, so any round's toggle switches the whole bracket. */
 	async togglePickBan() {
 		await this.locators.pickBanToggles.first().click();
+	}
+
+	/** Swiss: switches between every round sharing one count and pick/ban and each round having its own. */
+	async toggleRoundsIndividually() {
+		await this.locators.setRoundsIndividuallySwitch.click();
 	}
 
 	async setCountType(value: string) {

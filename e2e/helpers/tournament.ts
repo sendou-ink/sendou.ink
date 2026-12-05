@@ -190,6 +190,15 @@ export const SWISS_TO_TOP_CUT: BracketProgression = [
 	},
 ];
 
+export const SWISS_ONLY: BracketProgression = [
+	{
+		type: "swiss",
+		name: "Swiss",
+		requiresCheckIn: false,
+		settings: { groupCount: 1, roundCount: 3 },
+	},
+];
+
 /** Teams advance at 2 wins and are eliminated at 4 losses (roundCount - advanceThreshold + 1). */
 export const SWISS_EARLY_ADVANCE_TO_TOP_CUT: BracketProgression = [
 	{
@@ -265,6 +274,11 @@ export async function createTeams(
 		);
 	}
 	return teams;
+}
+
+/** A start time in the future: brackets can't be started yet but their maps can be prepared. */
+export function upcomingTournamentTimes() {
+	return [dateToDatabaseTimestamp(addHours(new Date(), 2))];
 }
 
 /** A start time in the past: check-in is over and brackets can be started from the UI. */

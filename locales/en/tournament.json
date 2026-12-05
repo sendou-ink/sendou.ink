@@ -81,6 +81,8 @@
 	"mapList.customFlow": "Custom flow",
 	"mapList.realtime": "Play in real time",
 	"mapList.realtimeInfo": "Sets are played right away like in a regular tournament, teams don't schedule them",
+	"mapList.setRoundsIndividually": "Set rounds individually",
+	"mapList.setRoundsIndividuallyInfo": "Give every round its own best of and pick/ban instead of one shared by all rounds",
 	"rules.teamPick.stageRepeat": "A stage can appear in at most {{cap}} modes of a team's picks",
 	"team.label": "Team",
 	"team.teamPage": "Team page",

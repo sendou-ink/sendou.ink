@@ -3,10 +3,12 @@ import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
 	createTeams,
 	SWISS_EARLY_ADVANCE_TO_TOP_CUT,
+	SWISS_ONLY,
 	SWISS_TO_TOP_CUT,
 	startedTournamentTimes,
 	TO_MAP_POOL,
 	teamSeeds,
+	upcomingTournamentTimes,
 } from "./helpers/tournament";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 
@@ -124,5 +126,83 @@ test.describe("Tournament bracket swiss", () => {
 		await brackets.selectBracket("Top Cut");
 		await brackets.finalize();
 		await expect(brackets.match(8)).toBeVisible();
+	});
+
+	test("swiss rounds set individually keep their own best of", async ({
+		page,
+		factories,
+	}) => {
+		const tournament = await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: startedTournamentTimes(),
+			bracketProgression: SWISS_ONLY,
+			mapPoolMaps: TO_MAP_POOL,
+		});
+		await createTeams(factories, tournament.id, teamSeeds(4));
+
+		await impersonate(page);
+
+		const brackets = new TournamentBracketsPage(page);
+		await brackets.goto(tournament.id);
+		const mapListDialog = await brackets.openFinalizeDialog();
+		await mapListDialog.toggleRoundsIndividually();
+		await mapListDialog.increaseMapCount("first");
+		await mapListDialog.confirm();
+
+		await expect(page.getByText("Bo5", { exact: true })).toBeVisible();
+
+		for (const matchId of [1, 2]) {
+			const match = await brackets.openMatch(matchId);
+			await match.openTab("action");
+			await match.reportResult({ mapsToReport: 3 });
+			await match.backToBracket();
+		}
+
+		await brackets.startRound();
+		await expect(brackets.match(3)).toBeVisible();
+		await expect(page.getByText("Bo3", { exact: true })).toBeVisible();
+	});
+
+	test("prepared swiss rounds set individually reopen as such and reset when the switch is turned off", async ({
+		page,
+		factories,
+	}) => {
+		const tournament = await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: upcomingTournamentTimes(),
+			bracketProgression: SWISS_ONLY,
+			mapPoolMaps: TO_MAP_POOL,
+		});
+		await createTeams(factories, tournament.id, teamSeeds(4));
+
+		await impersonate(page);
+
+		const brackets = new TournamentBracketsPage(page);
+		await brackets.goto(tournament.id);
+		const prepareDialog = await brackets.openPrepareMapsDialog();
+		await prepareDialog.toggleRoundsIndividually();
+		await prepareDialog.increaseMapCount("last");
+		await prepareDialog.confirm();
+
+		await brackets.goto(tournament.id);
+		const reopenedDialog = await brackets.openPrepareMapsDialog();
+		await expect(
+			reopenedDialog.locators.setRoundsIndividuallyInput,
+		).toBeChecked();
+		await expect(reopenedDialog.locators.roundMapCounts).toHaveText([
+			"3",
+			"3",
+			"5",
+		]);
+
+		await reopenedDialog.toggleRoundsIndividually();
+		await expect(
+			reopenedDialog.locators.setRoundsIndividuallyInput,
+		).not.toBeChecked();
+		await expect(reopenedDialog.locators.roundMapCounts).toHaveText([
+			"3",
+			"3",
+			"3",
+		]);
 	});
 });

@@ -4,6 +4,11 @@
 	gap: var(--s-5);
 }
 
+.rerollButton {
+	flex-shrink: 0;
+	margin-block-start: var(--s-6);
+}
+
 .pickBanSelect {
 	text-align: start;
 }
