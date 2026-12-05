@@ -356,21 +356,6 @@ function PostFact({
 					</a>
 				</Fact>
 			);
-		case "MATCH": {
-			const match = detail.tournament?.matches.find(
-				(candidate) => candidate.matchId === fact.matchId,
-			);
-			const { tournamentId } = detail.post;
-			return (
-				<Fact label={label}>
-					{match && tournamentId !== null ? (
-						<MatchLink tournamentId={tournamentId} match={match} />
-					) : (
-						`#${fact.matchId}`
-					)}
-				</Fact>
-			);
-		}
 		case "TEXT":
 			return <Fact label={label}>{fact.value}</Fact>;
 	}

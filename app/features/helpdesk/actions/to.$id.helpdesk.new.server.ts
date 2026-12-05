@@ -39,13 +39,10 @@ export const action = defineAction(
 		errorToastIfFalsy(!blockReason, `Can't open a request (${blockReason})`);
 
 		const team = tournament.teamMemberOfByUser(user);
-		const teamMatches = team
-			? TournamentHelpdesk.teamMatchesOf(tournament, team.id)
-			: [];
 		errorToastIfFalsy(
-			TournamentHelpdesk.categoriesOf({
-				team: team ? { hasMatches: teamMatches.length > 0 } : null,
-			}).includes(body.category),
+			TournamentHelpdesk.categoriesOf({ hasTeam: Boolean(team) }).includes(
+				body.category,
+			),
 			"This category isn't available",
 		);
 		const { images, ...request } = HelpdeskCategory.splitRequest(body);

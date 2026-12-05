@@ -59,17 +59,6 @@ export default function TournamentHelpdeskNewPage() {
 							value: String(member.id),
 							label: member.username,
 						})),
-					match: data.teamMatches.map((match) => ({
-						value: String(match.matchId),
-						label: match.roundName
-							? t("helpdesk:post.matchVs", {
-									round: match.roundName,
-									opponent: match.opponentName,
-								})
-							: t("helpdesk:post.matchVsNoRound", {
-									opponent: match.opponentName,
-								}),
-					})),
 				}}
 			/>
 		</div>

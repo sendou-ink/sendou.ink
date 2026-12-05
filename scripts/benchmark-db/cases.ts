@@ -2097,6 +2097,19 @@ export function buildCases(fx: Fixtures): {
 		(matchId) => TournamentMatchRepository.findMatchById(matchId),
 	);
 	add(
+		"TournamentMatchRepository.findOpenToRequestByMatchId",
+		fx.heavyTournamentMatchId,
+		(matchId) => TournamentMatchRepository.findOpenToRequestByMatchId(matchId),
+	);
+	add(
+		"TournamentMatchRepository.findAllOpenToRequestsByTournamentId",
+		fx.heavyTournamentId,
+		(tournamentId) =>
+			TournamentMatchRepository.findAllOpenToRequestsByTournamentId(
+				tournamentId,
+			),
+	);
+	add(
 		"TournamentMatchRepository.findResultById",
 		fx.tournamentMatchGameResultId,
 		(resultId) => TournamentMatchRepository.findResultById(resultId),

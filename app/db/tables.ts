@@ -931,6 +931,20 @@ interface TournamentMatchPickBanEvent {
 	createdAt: Generated<number>;
 }
 
+/** A team asking the tournament's organizers to come to their match. At most one open (`clearedAt` null) per match. */
+interface TournamentMatchToRequest {
+	id: GeneratedAlways<number>;
+	matchId: number;
+	/** The team that asked. */
+	tournamentTeamId: number;
+	requestedByUserId: number;
+	createdAt: Generated<number>;
+	/** Set when an organizer takes it ("I'm on it" or a chat message), or when the match goes back to waiting for a team. */
+	clearedAt: number | null;
+	/** The organizer who took it, `null` while open and when the match going back to waiting cleared it. */
+	clearedByUserId: number | null;
+}
+
 interface TournamentMatchGameResult {
 	createdAt: Generated<number>;
 	id: GeneratedAlways<number>;
@@ -2046,6 +2060,7 @@ export interface DB {
 	TournamentMatch: TournamentMatch;
 	TournamentMatchScheduleProposal: TournamentMatchScheduleProposal;
 	TournamentMatchPickBanEvent: TournamentMatchPickBanEvent;
+	TournamentMatchToRequest: TournamentMatchToRequest;
 	TournamentMatchGameResult: TournamentMatchGameResult;
 	TournamentMatchGameResultParticipant: TournamentMatchGameResultParticipant;
 	TournamentResult: TournamentResult;

@@ -12,6 +12,7 @@ import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
 import { type MatchPageTeam, useMatch } from "../match-page-context";
 import { UndoReportButton } from "./TournamentMatchActionTab";
+import { RequestToButton } from "./TournamentMatchToRequest";
 
 type FromIndicator = NonNullable<PickBanMapOption["picker"]>;
 
@@ -99,7 +100,12 @@ export function TournamentMatchActionPickBanTab({
 			type={sharedActionType}
 			isSubmitting={banPick.state !== "idle"}
 			waitingFor={canPickBan ? undefined : pickingTeam.name}
-			actionButtons={<UndoReportButton scoreSum={scoreSum} />}
+			actionButtons={
+				<>
+					<UndoReportButton scoreSum={scoreSum} />
+					<RequestToButton data={data} />
+				</>
+			}
 			onSubmit={({ map }) => {
 				banPick.submit("BAN_PICK", {
 					mode: map.mode ?? undefined,

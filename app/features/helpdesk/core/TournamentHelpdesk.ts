@@ -62,20 +62,16 @@ export function settingsOf(
 	return settings.helpdesk ?? DEFAULT_SETTINGS;
 }
 
-/**
- * The categories the helpdesk offers, in picker order. With `requester` given, only what fits them:
- * team categories need a team, a score dispute a match of it.
- */
+/** The categories the helpdesk offers, in picker order. With `requester` given, only what fits them: team categories need a team. */
 export function categoriesOf(requester?: {
-	team: { hasMatches: boolean } | null;
+	hasTeam: boolean;
 }): TournamentHelpdeskCategory[] {
-	return TOURNAMENT_HELPDESK_CATEGORIES.filter((category) => {
-		if (!requester) return true;
-		if (!TOURNAMENT_TEAM_CATEGORIES.includes(category)) return true;
-		if (!requester.team) return false;
-
-		return category !== "SCORE_DISPUTE" || requester.team.hasMatches;
-	});
+	return TOURNAMENT_HELPDESK_CATEGORIES.filter(
+		(category) =>
+			!requester ||
+			requester.hasTeam ||
+			!TOURNAMENT_TEAM_CATEGORIES.includes(category),
+	);
 }
 
 /** The started brackets' matches of the team that have both teams set, in bracket order. */

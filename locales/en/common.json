@@ -483,6 +483,8 @@
 	"chat.systemMsg.helpdeskResolved": "{{name}} marked the request resolved",
 	"chat.systemMsg.helpdeskCanceled": "{{name}} canceled the request",
 	"chat.systemMsg.helpdeskReopened": "{{name}} reopened the request",
+	"chat.systemMsg.toRequested": "{{name}} requested a TO",
+	"chat.systemMsg.toRequestTaken": "{{name}} (organizer) responded to the TO request",
 	"chat.newMessages": "New messages",
 	"chat.markAsRead": "Mark as read",
 	"chat.newLabel": "New",

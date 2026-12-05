@@ -18,6 +18,7 @@ import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
 import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
 import { type MatchPageTeam, useMatch } from "../match-page-context";
+import { RequestToButton } from "./TournamentMatchToRequest";
 
 export function TournamentMatchActionTab({
 	data,
@@ -48,6 +49,11 @@ export function TournamentMatchActionTab({
 		return (
 			<SendouTabPanel id={TAB_KEYS.ACTION}>
 				{canUndo ? <UndoReportButton scoreSum={scoreSum} /> : null}
+				{data.matchIsOver ? null : (
+					<div className="stack items-center">
+						<RequestToButton data={data} />
+					</div>
+				)}
 				{weaponReport ? (
 					<WeaponReporter {...weaponReport} standalone={!canUndo} />
 				) : null}
@@ -127,6 +133,7 @@ export function TournamentMatchActionTab({
 				<>
 					<UndoReportButton scoreSum={scoreSum} />
 					{data.schedule.canSeeBoard ? <RescheduleButton /> : null}
+					<RequestToButton data={data} />
 				</>
 			}
 			secondaryAction={

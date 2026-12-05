@@ -84,6 +84,12 @@ export const matchSchema = v.union([
 		_action: _action("END_SET"),
 		winnerTeamId: preprocess(nullLiteraltoNull, v.nullable(id)),
 	}),
+	v.object({
+		_action: _action("REQUEST_TO"),
+	}),
+	v.object({
+		_action: _action("CLEAR_TO_REQUEST"),
+	}),
 	reportWeaponSchema,
 	undoWeaponReportSchema,
 	...leagueScheduleSchemas,

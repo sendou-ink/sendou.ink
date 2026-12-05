@@ -99,7 +99,6 @@ async function tournamentPartOf({
 	const teamMatches = team
 		? TournamentHelpdesk.teamMatchesOf(tournament, team.id)
 		: [];
-	const namedMatchIds = HelpdeskCategory.matchIdsOf(post.category, post.fields);
 
 	return {
 		team: team
@@ -110,10 +109,6 @@ async function tournamentPartOf({
 				}
 			: null,
 		currentMatch: teamMatches.find((match) => match.isOngoing) ?? null,
-		/** The matches the post's fields name. */
-		matches: teamMatches.filter((match) =>
-			namedMatchIds.includes(match.matchId),
-		),
 		oneClickChecks: oneClickAction
 			? await HelpdeskOneClick.checksOf(post, oneClickAction, tournament)
 			: [],
