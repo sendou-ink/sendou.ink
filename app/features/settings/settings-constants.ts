@@ -4,6 +4,7 @@ export const SETTINGS_TAB_SLUGS = [
 	"locale",
 	"theme",
 	"sounds",
+	"chat",
 ] as const;
 
 export type SettingsTabSlug = (typeof SETTINGS_TAB_SLUGS)[number];

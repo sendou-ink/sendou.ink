@@ -1,6 +1,16 @@
 import * as v from "valibot";
-import { hidden, select, stringConstant, toggle } from "~/form/fields";
-import { revalidateRoot, themeInputSchema } from "~/utils/schema";
+import { CUSTOM_STICKER_NAME_MAX_LENGTH } from "~/features/chat/chat-constants";
+import { customStickerImageValue } from "~/features/chat/custom-sticker-image";
+import {
+	customField,
+	hidden,
+	idConstant,
+	select,
+	stringConstant,
+	textField,
+	toggle,
+} from "~/form/fields";
+import { _action, id, revalidateRoot, themeInputSchema } from "~/utils/schema";
 
 export const customThemeSchema = v.object({
 	_action: stringConstant("UPDATE_CUSTOM_THEME"),
@@ -65,6 +75,29 @@ export const weaponReportDefaultOpenSchema = v.object({
 	newValue: v.boolean(),
 });
 
+const chatStickerName = () =>
+	textField({
+		label: "labels.stickerName",
+		maxLength: CUSTOM_STICKER_NAME_MAX_LENGTH,
+	});
+
+export const addChatStickerSchema = v.object({
+	_action: stringConstant("ADD_CHAT_STICKER"),
+	image: customField({ initialValue: null }, customStickerImageValue),
+	name: chatStickerName(),
+});
+
+export const renameChatStickerSchema = v.object({
+	_action: stringConstant("RENAME_CHAT_STICKER"),
+	stickerId: idConstant(),
+	name: chatStickerName(),
+});
+
+const deleteChatStickerSchema = v.object({
+	_action: _action("DELETE_CHAT_STICKER"),
+	stickerId: id,
+});
+
 export const settingsEditSchema = v.union([
 	customThemeSchema,
 	disableBuildAbilitySortingSchema,
@@ -74,4 +107,7 @@ export const settingsEditSchema = v.union([
 	newHomePageSchema,
 	clockFormatSchema,
 	weaponReportDefaultOpenSchema,
+	addChatStickerSchema,
+	renameChatStickerSchema,
+	deleteChatStickerSchema,
 ]);

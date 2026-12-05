@@ -1,4 +1,4 @@
-export type ImageExtension = "webp" | "png" | "jpeg";
+export type ImageExtension = "webp" | "png" | "jpeg" | "gif";
 
 /** Resolves the image format from the file's leading magic bytes; `null` if it is none of the supported formats. */
 export function imageExtensionFromMagicBytes(
@@ -24,5 +24,14 @@ export function imageExtensionFromMagicBytes(
 		return "jpeg";
 	}
 
+	if (bytes.length > 6 && ["GIF87a", "GIF89a"].includes(ascii(0, 6))) {
+		return "gif";
+	}
+
 	return null;
+}
+
+/** Max length of a base64 data URL for `bytes` decoded bytes, prefix included. */
+export function maxDataUrlLength(bytes: number) {
+	return Math.ceil(bytes / 3) * 4 + 32;
 }

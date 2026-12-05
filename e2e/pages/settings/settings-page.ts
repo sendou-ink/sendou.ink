@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
+	addChatStickerSchema,
 	clockFormatSchema,
 	disableBuildAbilitySortingSchema,
 	spoilerFreeModeSchema,
@@ -13,7 +14,7 @@ import {
 } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 
-type SettingsTab = "preferences" | "locale" | "theme" | "sounds";
+type SettingsTab = "preferences" | "locale" | "theme" | "sounds" | "chat";
 
 /** `/settings` preference toggles and the theme tab; the match profile tab has its own page object. */
 export class SettingsPage {
@@ -22,6 +23,7 @@ export class SettingsPage {
 	private readonly buildAbilitySortingForm;
 	private readonly clockFormatForm;
 	private readonly spoilerFreeModeForm;
+	private readonly addChatStickerForm;
 
 	constructor(page: Page) {
 		this.page = page;
@@ -31,6 +33,7 @@ export class SettingsPage {
 		);
 		this.clockFormatForm = createFormHelpers(page, clockFormatSchema);
 		this.spoilerFreeModeForm = createFormHelpers(page, spoilerFreeModeSchema);
+		this.addChatStickerForm = createFormHelpers(page, addChatStickerSchema);
 		this.locators = {
 			buildAbilitySortingToggle: page.getByLabel(
 				this.buildAbilitySortingForm.getLabel("newValue"),
@@ -47,6 +50,11 @@ export class SettingsPage {
 			htmlRoot: page.locator("html"),
 			volumeSlider: page.getByRole("slider"),
 			logOutButton: page.getByRole("button", { name: "Log out" }),
+			customStickers: page.getByTestId("custom-sticker"),
+			stickerFileInput: page.locator('input[type="file"]'),
+			stickerSupporterOnlyText: page.getByText(
+				"Custom stickers are a supporter perk.",
+			),
 		};
 	}
 
@@ -112,6 +120,35 @@ export class SettingsPage {
 		await waitForPOSTResponse(this.page, async () => {
 			await this.locators.themeSelect.selectOption({ label: theme });
 		});
+	}
+
+	/** Picks the image as is (no crop step) and uploads it under `name` on an open chat tab. */
+	async uploadSticker({ filePath, name }: { filePath: string; name: string }) {
+		await this.locators.stickerFileInput.setInputFiles(filePath);
+		await this.locators.stickerFileInput.waitFor({ state: "detached" });
+		await this.addChatStickerForm.fill("name", name);
+		await waitForPOSTResponse(this.page, () =>
+			this.addChatStickerForm.submit(),
+		);
+	}
+
+	async renameSticker({ from, to }: { from: string; to: string }) {
+		await this.page.getByRole("button", { name: `Rename ${from}` }).click();
+		const dialog = this.page.getByRole("dialog");
+		await dialog.getByRole("textbox", { name: "Sticker name" }).fill(to);
+		await waitForPOSTResponse(this.page, () =>
+			dialog.getByRole("button", { name: "Save" }).click(),
+		);
+	}
+
+	async deleteSticker(name: string) {
+		await this.page.getByRole("button", { name: `Delete ${name}` }).click();
+		await waitForPOSTResponse(this.page, () =>
+			this.page
+				.getByRole("dialog")
+				.getByRole("button", { name: "Delete" })
+				.click(),
+		);
 	}
 
 	soundCheckbox(name: string) {

@@ -2,6 +2,7 @@ import {
 	Globe,
 	LogOut,
 	Map as MapIcon,
+	MessageSquare,
 	Palette,
 	RefreshCcw,
 	SlidersHorizontal,
@@ -28,6 +29,7 @@ import {
 	SendouTabs,
 } from "../../../components/elements/Tabs";
 import { action } from "../actions/settings.server";
+import { ChatTab } from "../components/ChatTab";
 import { LocaleTab } from "../components/LocaleTab";
 import { MatchProfileTab } from "../components/MatchProfileTab";
 import { PreferencesTab } from "../components/PreferencesTab";
@@ -129,6 +131,11 @@ export default function SettingsPage() {
 								{t("settings:tabs.sounds")}
 							</SendouTab>
 						) : null}
+						{user ? (
+							<SendouTab id="chat" icon={<MessageSquare />}>
+								{t("settings:tabs.chat")}
+							</SendouTab>
+						) : null}
 					</SendouTabList>
 					{user ? (
 						<SendouTabPanel id="preferences">
@@ -149,6 +156,11 @@ export default function SettingsPage() {
 					{user ? (
 						<SendouTabPanel id="sounds">
 							<SoundsTab />
+						</SendouTabPanel>
+					) : null}
+					{user ? (
+						<SendouTabPanel id="chat">
+							<ChatTab />
 						</SendouTabPanel>
 					) : null}
 				</SendouTabs>

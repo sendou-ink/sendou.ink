@@ -1,5 +1,8 @@
 import { requireUser } from "~/features/auth/core/user.server";
+import * as ChatStickerRepository from "~/features/chat/ChatStickerRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import { CUSTOM_STICKER_MAX_COUNT } from "~/features/chat/chat-constants";
+import { uploadCustomStickerImage } from "~/features/chat/custom-sticker-image.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { cancelActiveGroupLikes } from "~/features/sendouq/core/likes.server";
@@ -16,7 +19,7 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { isSupporter } from "~/modules/permissions/utils";
-import { errorToast } from "~/utils/remix.server";
+import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { assertUnreachable } from "~/utils/types";
 import { settingsActionSchema } from "../settings-schemas.server";
 
@@ -109,6 +112,46 @@ export const action = defineAction(
 				});
 
 				await showMatchProfileToOthers(user.id);
+				break;
+			}
+			case "ADD_CHAT_STICKER": {
+				errorToastIfFalsy(
+					isSupporter(user),
+					"Custom stickers are for supporters only",
+				);
+				errorToastIfFalsy(
+					(await ChatStickerRepository.countByUserId(user.id)) <
+						CUSTOM_STICKER_MAX_COUNT,
+					`You can have at most ${CUSTOM_STICKER_MAX_COUNT} custom stickers`,
+				);
+
+				const fileName = await uploadCustomStickerImage({
+					dataUrl: body.image,
+					userId: user.id,
+				});
+				await ChatStickerRepository.insert({
+					userId: user.id,
+					fileName,
+					name: body.name,
+				});
+				break;
+			}
+			case "RENAME_CHAT_STICKER": {
+				errorToastIfFalsy(
+					await ChatStickerRepository.updateOwnName({
+						id: body.stickerId,
+						name: body.name,
+					}),
+					"Sticker not found",
+				);
+				break;
+			}
+			case "DELETE_CHAT_STICKER": {
+				// XXX: staff moderation of custom stickers (/admin lookup by id, removal hidden from history), see the task note
+				errorToastIfFalsy(
+					await ChatStickerRepository.deleteOwnById(body.stickerId),
+					"Sticker not found",
+				);
 				break;
 			}
 			default: {

@@ -1,6 +1,8 @@
 {
 	"submit": "Submit",
 	"labels.name": "Name",
+	"labels.stickerName": "Sticker name",
+	"labels.stickerImage": "Sticker image",
 	"labels.bio": "Bio",
 	"labels.logo": "Logo",
 	"labels.banner": "Banner",
@@ -77,6 +79,8 @@
 	"errors.invalidEmote": "Message has an unknown emote",
 	"errors.tierListUrlIncomplete": "Tier list URL is incomplete or the tier list is empty",
 	"errors.imageTooLarge": "Image is too large. Try one with a smaller file size.",
+	"errors.stickerTooLarge": "Sticker is too large, it can be at most 512 KB",
+	"errors.stickerFormat": "Sticker must be a GIF, PNG or WebP image",
 	"errors.imageProcessingFailed": "Couldn't process this image. Try a different one.",
 	"errors.invalidTime": "Must be a valid time, e.g. 18:30",
 	"errors.timeRangeIncomplete": "Both a start and an end time are needed",

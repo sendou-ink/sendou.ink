@@ -367,6 +367,19 @@ interface CalendarEventResultTeam {
 	placement: number;
 }
 
+/** A supporter's own chat sticker, sent as `<sticker-<id>>`. Soft deleted so old messages still render it. */
+interface ChatSticker {
+	createdAt: Generated<number>;
+	/** Soft delete marker: the owner can no longer send it, but the file stays in the bucket. */
+	deletedAt: number | null;
+	/** Key of the image in the user submitted image bucket, stored as uploaded (animation kept). */
+	fileName: string;
+	id: GeneratedAlways<number>;
+	/** Shown as its alt text and matched by the `+` sticker picker. */
+	name: string;
+	userId: number;
+}
+
 interface ChatRoom {
 	/** Set by a routine ~a month after `expiresAt`; messages are kept but access narrows to staff and tournament organizers. */
 	closedAt: number | null;
@@ -1859,6 +1872,7 @@ export interface DB {
 	ChatMessage: ChatMessage;
 	ChatMessageReadIndicator: ChatMessageReadIndicator;
 	ChatRoom: ChatRoom;
+	ChatSticker: ChatSticker;
 	ExternalStream: ExternalStream;
 	Group: Group;
 	GroupLike: GroupLike;

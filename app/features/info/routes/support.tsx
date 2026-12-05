@@ -133,6 +133,11 @@ const PERKS = [
 	},
 	{
 		tier: 2,
+		name: "customChatStickers",
+		extraInfo: true,
+	},
+	{
+		tier: 2,
 		name: "seePlusPercentage",
 		extraInfo: true,
 	},

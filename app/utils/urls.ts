@@ -242,6 +242,9 @@ export const soundPath = (fileName: string) =>
 	`${STATIC_ASSETS_URL}/sounds/${fileName}.wav`;
 export const chatStickerUrl = (stickerId: string) =>
 	`${STATIC_ASSETS_URL}/img/chat-stickers/${stickerId}.gif`;
+/** URL of a supporter's custom chat sticker by its file name. */
+export const customChatStickerUrl = (fileName: string) =>
+	userSubmittedImageUrl(fileName);
 
 export const GET_FRIENDS_FOR_ADDING_ROUTE = "/friends-for-adding";
 export const PATRONS_LIST_ROUTE = "/patrons-list";

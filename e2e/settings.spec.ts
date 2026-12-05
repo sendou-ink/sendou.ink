@@ -1,3 +1,5 @@
+import path from "node:path";
+import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import type { BuildAbilitiesTuple } from "~/modules/in-game-lists/types";
@@ -14,6 +16,10 @@ import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-p
 import { TournamentResultsPage } from "./pages/tournament/tournament-results-page";
 
 const LUNA_BLASTER_ID = 200;
+const TEST_IMAGE_PATH = path.join(
+	import.meta.dirname,
+	"fixtures/test-image.png",
+);
 
 // sorted, the main abilities come in the order QR, SSU, ISM
 const UNSORTED_ABILITIES: BuildAbilitiesTuple = [
@@ -354,3 +360,37 @@ async function createFinalizedTournament(factories: Factories) {
 		},
 	);
 }
+
+test.describe("Custom chat stickers", () => {
+	test("a supporter uploads, renames and deletes a sticker", async ({
+		page,
+		factories,
+	}) => {
+		await factories.UserFactory.grant(NZAP_TEST_ID, { patronTier: 2 });
+
+		await impersonate(page, NZAP_TEST_ID);
+		const settings = new SettingsPage(page);
+		await settings.goto("chat");
+
+		await settings.uploadSticker({ filePath: TEST_IMAGE_PATH, name: "Booyah" });
+		await expect(settings.locators.customStickers).toHaveCount(1);
+		await expect(settings.locators.customStickers).toContainText("Booyah");
+
+		await settings.renameSticker({ from: "Booyah", to: "GG" });
+		await expect(settings.locators.customStickers).toContainText("GG");
+
+		await settings.deleteSticker("GG");
+		await expect(settings.locators.customStickers).toHaveCount(0);
+	});
+
+	test("a user who isn't a supporter is shown the perk instead of the upload", async ({
+		page,
+	}) => {
+		await impersonate(page, NZAP_TEST_ID);
+		const settings = new SettingsPage(page);
+		await settings.goto("chat");
+
+		await expect(settings.locators.stickerSupporterOnlyText).toBeVisible();
+		await isNotVisible(settings.locators.stickerFileInput);
+	});
+});

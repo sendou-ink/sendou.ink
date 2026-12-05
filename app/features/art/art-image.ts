@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { maxDataUrlLength } from "~/features/img-upload/image-signature";
 
 /** Unlike the generic `image()` field, art keeps the uploaded format instead of normalizing to webp. */
 const ART_IMAGE_DATA_URL_PREFIX_REGEX = /^data:image\/(png|jpeg|webp);base64,/;
@@ -55,9 +56,4 @@ export function isArtImageTooLarge({
 		dataUrl.length > maxDataUrlLength(ART_IMAGE_MAX_BYTES) ||
 		thumbnailDataUrl.length > maxDataUrlLength(ART_THUMBNAIL_MAX_BYTES)
 	);
-}
-
-/** Max length of a base64 data URL for `bytes` decoded bytes, prefix included. */
-function maxDataUrlLength(bytes: number) {
-	return Math.ceil(bytes / 3) * 4 + 32;
 }

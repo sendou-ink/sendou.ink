@@ -1,5 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
+import * as ChatStickerRepository from "~/features/chat/ChatStickerRepository.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
@@ -15,6 +16,7 @@ export const loader = async (_args: LoaderFunctionArgs) => {
 		return {
 			matchProfile: null,
 			mapResults: null,
+			chatStickers: [],
 			translationProgress,
 		};
 	}
@@ -28,11 +30,9 @@ export const loader = async (_args: LoaderFunctionArgs) => {
 			seasons: winRateSeasons(),
 		});
 
-	return {
-		matchProfile,
-		mapResults,
-		translationProgress,
-	};
+	const chatStickers = await ChatStickerRepository.findAllByUserId(user.id);
+
+	return { matchProfile, mapResults, chatStickers, translationProgress };
 };
 
 function winRateSeasons() {
