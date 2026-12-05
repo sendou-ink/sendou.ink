@@ -129,14 +129,18 @@
 .cards {
 	display: grid;
 	width: 100%;
-	max-width: 60rem;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
+	max-width: 50rem;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: var(--s-2);
 	padding-inline: var(--s-4);
 
-	@container (max-width: 60rem) {
+	@container (max-width: 50rem) {
 		max-width: 36rem;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+
+		& > :last-child:nth-child(odd) {
+			grid-column: 1 / -1;
+		}
 	}
 
 	@container (max-width: 420px) {

@@ -12,6 +12,7 @@ import {
 import { defineAction } from "~/form/define-action.server";
 import {
 	daily,
+	dailyAt15,
 	everyHourAt00,
 	everyHourAt30,
 	everyTwoMinutes,
@@ -26,6 +27,7 @@ const ROUTINE_SCHEDULES = [
 	{ schedule: "Hourly at :00", routines: everyHourAt00 },
 	{ schedule: "Hourly at :30", routines: everyHourAt30 },
 	{ schedule: "Daily", routines: daily },
+	{ schedule: "Daily at 15:00 UTC", routines: dailyAt15 },
 ];
 
 export type DevServerLoaderData = ReturnType<typeof loader>;

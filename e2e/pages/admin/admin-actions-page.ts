@@ -18,7 +18,8 @@ export class AdminActionsPage {
 	}
 
 	async goto() {
-		await navigate({ page: this.page, url: ADMIN_PAGE });
+		// the forms are on the "Actions" tab, the page opens on the helpdesk inbox
+		await navigate({ page: this.page, url: `${ADMIN_PAGE}?tab=ACTIONS` });
 	}
 
 	async updateFriendCode(userName: string, friendCode: string) {

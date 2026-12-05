@@ -1,0 +1,16 @@
+import { requireUser } from "~/features/auth/core/user.server";
+import * as HelpdeskPost from "../core/HelpdeskPost";
+import * as HelpdeskRepository from "../HelpdeskRepository.server";
+
+export const loader = async () => {
+	const user = requireUser();
+
+	return {
+		blockReason: HelpdeskPost.newPostBlockReason({
+			openPostCount: await HelpdeskRepository.countOpenByAuthorId({
+				authorId: user.id,
+				tournamentId: null,
+			}),
+		}),
+	};
+};

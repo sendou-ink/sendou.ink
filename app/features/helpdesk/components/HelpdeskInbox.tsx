@@ -1,0 +1,243 @@
+import clsx from "clsx";
+import {
+	ArrowUpFromLine,
+	CircleCheck,
+	Clock,
+	type LucideIcon,
+	UserCheck,
+} from "lucide-react";
+import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+import { Avatar } from "~/components/Avatar";
+import { EmptyState } from "~/components/EmptyState";
+import {
+	SendouChipRadio,
+	SendouChipRadioGroup,
+} from "~/components/elements/ChipRadio";
+import { Label } from "~/components/Label";
+import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
+import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type * as HelpdeskInboxServer from "../HelpdeskInbox.server";
+import type {
+	HelpdeskCategory,
+	HelpdeskPostStatus,
+} from "../helpdesk-constants";
+import { helpdeskInboxSearchParams } from "../helpdesk-search-params";
+import { helpdeskPostPageOf } from "../helpdesk-urls";
+import { HelpdeskCategoryIcon } from "./HelpdeskCategoryIcon";
+import styles from "./HelpdeskInbox.module.css";
+import { HelpdeskPostDetail } from "./HelpdeskPostDetail";
+import { HelpdeskPostStatusBadge } from "./HelpdeskPostStatusBadge";
+
+type InboxData = Awaited<ReturnType<typeof HelpdeskInboxServer.load>>;
+type InboxPost = InboxData["posts"][number];
+
+const STATUS_CHIPS: Array<{ status: HelpdeskPostStatus; icon: LucideIcon }> = [
+	{ status: "OPEN", icon: Clock },
+	{ status: "ASSIGNED", icon: UserCheck },
+	{ status: "RESOLVED", icon: CircleCheck },
+];
+
+/**
+ * A helpdesk's inbox for its handlers: the posts of a status tab beside the selected post, the first
+ * one until another is picked. Where the detail doesn't fit beside the list, picking a post opens its
+ * own page instead.
+ */
+export function HelpdeskInbox({
+	inbox,
+	categories,
+	channel,
+}: {
+	inbox: InboxData;
+	/** The helpdesk's categories, for the filter. */
+	categories: readonly HelpdeskCategory[];
+	/** Channel that broadcasts the inbox's changes. */
+	channel: string;
+}) {
+	const { t } = useTranslation(["helpdesk"]);
+	const [params, setParams] = useSearchParamsTyped(helpdeskInboxSearchParams);
+	const layoutRef = React.useRef<HTMLDivElement>(null);
+	const detailRef = React.useRef<HTMLDivElement>(null);
+	// out of sight until measured, so a hidden detail never reads its post's messages
+	const [isDetailShown, setIsDetailShown] = React.useState(false);
+
+	useTopicRevalidation(channel);
+
+	// the detail hides by a container query, which only the DOM can tell
+	React.useEffect(() => {
+		const layout = layoutRef.current;
+		const detail = detailRef.current;
+		if (!layout || !detail) return;
+
+		const update = () => setIsDetailShown(detail.checkVisibility());
+		update();
+		const observer = new ResizeObserver(update);
+		observer.observe(layout);
+
+		return () => observer.disconnect();
+	}, []);
+
+	const selectPost = (event: React.MouseEvent, postId: number) => {
+		const opensInNewTab =
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey;
+		if (opensInNewTab || !isDetailShown) return;
+
+		event.preventDefault();
+		setParams({ post: postId });
+	};
+
+	return (
+		<div className={styles.inbox}>
+			<div ref={layoutRef} className={styles.layout}>
+				<div className={styles.list}>
+					<SendouChipRadioGroup
+						wrap
+						aria-label={t("helpdesk:inbox.statusFilter")}
+					>
+						{STATUS_CHIPS.map(({ status, icon: Icon }) => (
+							<SendouChipRadio
+								key={status}
+								name="helpdeskInboxStatus"
+								value={status}
+								checked={params.status === status}
+								onChange={() => setParams({ status })}
+							>
+								<span className={styles.statusChip}>
+									<Icon size={14} aria-hidden />
+									{t(`helpdesk:inbox.status.${status}`)}
+									<span className={styles.statusCount}>
+										{inbox.counts[status]}
+									</span>
+								</span>
+							</SendouChipRadio>
+						))}
+					</SendouChipRadioGroup>
+					<div className={styles.filter}>
+						<Label htmlFor="helpdeskInboxCategory">
+							{t("helpdesk:inbox.category")}
+						</Label>
+						<select
+							id="helpdeskInboxCategory"
+							value={params.category ?? ""}
+							onChange={(event) =>
+								setParams({
+									category: event.target.value
+										? (event.target.value as HelpdeskCategory)
+										: null,
+								})
+							}
+						>
+							<option value="">{t("helpdesk:inbox.allCategories")}</option>
+							{categories.map((category) => (
+								<option key={category} value={category}>
+									{t(`helpdesk:categories.${category}.name`)}
+								</option>
+							))}
+						</select>
+					</div>
+					{inbox.posts.length === 0 ? (
+						<EmptyState>
+							{t(`helpdesk:inbox.empty.${params.status}`)}
+						</EmptyState>
+					) : (
+						<ul className={styles.cards} data-testid="helpdesk-inbox-posts">
+							{inbox.posts.map((post) => (
+								<li key={post.id}>
+									<PostCard
+										post={post}
+										isSelected={
+											isDetailShown && post.id === inbox.selectedPost?.post.id
+										}
+										onClick={(event) => selectPost(event, post.id)}
+									/>
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+				<div ref={detailRef} className={styles.detail}>
+					{inbox.selectedPost ? (
+						<HelpdeskPostDetail
+							key={inbox.selectedPost.post.id}
+							detail={inbox.selectedPost}
+							isOutOfSight={!isDetailShown}
+						/>
+					) : null}
+				</div>
+			</div>
+		</div>
+	);
+}
+
+function PostCard({
+	post,
+	isSelected,
+	onClick,
+}: {
+	post: InboxPost;
+	isSelected: boolean;
+	onClick: (event: React.MouseEvent) => void;
+}) {
+	const { t } = useTranslation(["helpdesk"]);
+	const formatDistanceToNow = useFormatDistanceToNow();
+	const { status } = post;
+	// the selected post's messages are read as they are shown beside the list
+	const unreadCount =
+		isSelected || status === "RESOLVED" ? 0 : post.unreadCount;
+
+	return (
+		<Link
+			to={helpdeskPostPageOf(post)}
+			onClick={onClick}
+			className={clsx(styles.card, { [styles.selected]: isSelected })}
+			aria-current={isSelected ? "true" : undefined}
+			data-testid="helpdesk-inbox-post"
+		>
+			<div className={styles.cardHeader}>
+				<HelpdeskCategoryIcon category={post.category} size="sm" />
+				<span className={styles.cardTitle}>
+					{t(`helpdesk:categories.${post.category}.name`)}
+				</span>
+				<span className={styles.age}>
+					{formatDistanceToNow(post.createdAt, { addSuffix: true })}
+				</span>
+			</div>
+			<div className={styles.requester}>
+				<Avatar user={post.author} size="xxxs" />
+				<span className={styles.username}>{post.author.username}</span>
+			</div>
+			{post.message ? <p className={styles.message}>{post.message}</p> : null}
+			<div className={styles.cardFooter}>
+				{status === "RESOLVED" ? (
+					<HelpdeskPostStatusBadge status={status} outcome={post.outcome} />
+				) : post.assignedUser ? (
+					<span className={styles.assignee}>
+						<Avatar user={post.assignedUser} size="xxxs" />
+						{post.assignedUser.username}
+					</span>
+				) : (
+					<span className={styles.unassigned}>
+						{t("helpdesk:handler.unassigned")}
+					</span>
+				)}
+				{post.isEscalated && status !== "RESOLVED" ? (
+					<span className={styles.escalated}>
+						<ArrowUpFromLine size={12} aria-hidden />
+						{t("helpdesk:post.escalated")}
+					</span>
+				) : null}
+				{unreadCount > 0 ? (
+					<span className={styles.unread}>
+						{t("helpdesk:inbox.unread", { count: unreadCount })}
+					</span>
+				) : null}
+			</div>
+		</Link>
+	);
+}

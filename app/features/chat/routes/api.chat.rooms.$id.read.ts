@@ -1,5 +1,6 @@
 import * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
+import * as HelpdeskThread from "~/features/helpdesk/HelpdeskThread.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { defineAction } from "~/form/define-action.server";
 import { id, idObject } from "~/utils/schema";
@@ -13,7 +14,7 @@ export const action = defineAction(
 	async ({ params: { id: roomId }, body }) => {
 		const user = requireUser();
 
-		await ChatRoomResolver.requireRoom(roomId, "VIEW");
+		const room = await ChatRoomResolver.requireRoom(roomId, "VIEW");
 
 		await ChatRepository.upsertReadIndicator({
 			userId: user.id,
@@ -25,6 +26,7 @@ export const action = defineAction(
 			type: "CHAT_MENTION",
 			meta: { roomId },
 		});
+		await HelpdeskThread.afterRead(room, user.id);
 
 		return null;
 	},

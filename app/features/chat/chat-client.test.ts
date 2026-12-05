@@ -677,6 +677,25 @@ describe("createChatClient", () => {
 		expect(client.getSnapshot().totalUnreadCount).toBe(0);
 	});
 
+	test("an observed room the page embeds counts unread while out of sight, outside the total", async () => {
+		const embedded = room({ id: 50, unreadCount: 2 });
+		const harness = createHarness();
+		const client = await startedClient(harness);
+
+		client.applyRouteRooms([
+			{ autoOpen: false, embedded: true, room: embedded, messages: [] },
+		]);
+		harness.emit({
+			kind: "chatMessage",
+			roomId: 50,
+			message: message({ id: 5, roomId: 50 }),
+		});
+		await flush();
+
+		expect(client.getSnapshot().roomsById.get(50)?.unreadCount).toBe(3);
+		expect(client.getSnapshot().totalUnreadCount).toBe(0);
+	});
+
 	test("a route room already in the user's list stays listed with the list's unread", async () => {
 		const harness = createHarness({ rooms: [room({ id: 1, unreadCount: 4 })] });
 		const client = await startedClient(harness);

@@ -53,9 +53,9 @@
 			"/u/455039198672453645/art"
 		],
 		"Art › uploads art as NZAP, admin approves, art displays on user page": [
+			"/admin",
 			"/art/new",
-			"/u/455039198672453645/art",
-			"/upload/admin"
+			"/u/455039198672453645/art"
 		]
 	},
 	"e2e/associations.spec.ts": {

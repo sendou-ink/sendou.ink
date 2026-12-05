@@ -14,6 +14,7 @@ import front from "../../../locales/en/front.json";
 import gameBadges from "../../../locales/en/game-badges.json";
 import gameMisc from "../../../locales/en/game-misc.json";
 import gear from "../../../locales/en/gear.json";
+import helpdesk from "../../../locales/en/helpdesk.json";
 import lfg from "../../../locales/en/lfg.json";
 import lobbies from "../../../locales/en/lobbies.json";
 import org from "../../../locales/en/org.json";
@@ -53,6 +54,7 @@ const english = {
 	"game-badges": gameBadges,
 	"game-misc": gameMisc,
 	gear,
+	helpdesk,
 	lfg,
 	lobbies,
 	org,

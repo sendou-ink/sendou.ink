@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
+import { HELPDESK_POST } from "~/features/helpdesk/helpdesk-constants";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
@@ -47,6 +48,9 @@ export async function findAllOpenRoomIdsByUserId(
 		isOpenRoom(chatRoomIdColumn, now);
 	const joinedSince = dateToDatabaseTimestamp(
 		subHours(new Date(), SQ_MEMBERSHIP_LOOKBACK_HOURS),
+	);
+	const helpdeskResolvedSince = dateToDatabaseTimestamp(
+		subHours(new Date(), HELPDESK_POST.SIDEBAR_HOURS_AFTER_RESOLVE),
 	);
 
 	// the opponent ids live in JSON, and only literal team ids get the two
@@ -231,6 +235,31 @@ export async function findAllOpenRoomIdsByUserId(
 						.whereRef("Latest.lobbyId", "=", "Lobby.id"),
 				),
 			)
+			.execute(),
+		// the requester's (and their tournament team's) threads, until a while after the post was resolved
+		await db
+			.selectFrom("HelpdeskPost")
+			.select("HelpdeskPost.chatRoomId as id")
+			.where((eb) =>
+				eb.or([
+					eb("HelpdeskPost.authorId", "=", userId),
+					eb(
+						"HelpdeskPost.tournamentTeamId",
+						"in",
+						eb
+							.selectFrom("TournamentTeamMember")
+							.select("TournamentTeamMember.tournamentTeamId")
+							.where("TournamentTeamMember.userId", "=", userId),
+					),
+				]),
+			)
+			.where((eb) =>
+				eb.or([
+					eb("HelpdeskPost.resolvedAt", "is", null),
+					eb("HelpdeskPost.resolvedAt", ">", helpdeskResolvedSince),
+				]),
+			)
+			.where(openRoom("HelpdeskPost.chatRoomId"))
 			.execute(),
 	];
 
@@ -515,7 +544,9 @@ type ChatRoomOwnerColumn =
 	| "ScrimPost.chatRoomId"
 	| "Lobby.chatRoomId"
 	| "LobbySet.alphaChatRoomId"
-	| "LobbySet.bravoChatRoomId";
+	| "LobbySet.bravoChatRoomId"
+	| "HelpdeskPost.chatRoomId"
+	| "HelpdeskPost.internalChatRoomId";
 
 /** The one table that can own a room of each type, and the columns of it that point to the room. */
 const OWNER_COLUMNS_BY_ROOM_TYPE = {
@@ -527,6 +558,8 @@ const OWNER_COLUMNS_BY_ROOM_TYPE = {
 	SCRIM: ["ScrimPost.chatRoomId"],
 	LOBBY: ["Lobby.chatRoomId"],
 	LOBBY_TEAM: ["LobbySet.alphaChatRoomId", "LobbySet.bravoChatRoomId"],
+	HELPDESK_POST: ["HelpdeskPost.chatRoomId"],
+	HELPDESK_NOTES: ["HelpdeskPost.internalChatRoomId"],
 } as const satisfies Record<ChatRoomType, ReadonlyArray<ChatRoomOwnerColumn>>;
 
 function noOwner(

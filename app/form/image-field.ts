@@ -39,6 +39,11 @@ export function existingImage(
 	return imgId && url ? { type: "EXISTING", imgId, url } : null;
 }
 
+/** Max length of a base64 data URL for `bytes` decoded bytes, prefix included. */
+export function maxDataUrlLength(bytes: number) {
+	return Math.ceil(bytes / 3) * 4 + 32;
+}
+
 export type ImageFieldDimensions =
 	| "logo"
 	| "thick-banner"

@@ -42,6 +42,8 @@ export function calendarNewFormValues(
 		enableSubs: true,
 		autonomousSubs: true,
 		requireInGameNames: false,
+		helpdeskEnabled: false,
+		helpdeskReadBeforeAsking: null,
 		isInvitational: false,
 		isTest: false,
 		isLeague: false,

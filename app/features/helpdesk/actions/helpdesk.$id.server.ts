@@ -1,0 +1,133 @@
+import { requireUser } from "~/features/auth/core/user.server";
+import { defineAction } from "~/form/define-action.server";
+import { requirePermission } from "~/modules/permissions/guards.server";
+import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
+import { idObject } from "~/utils/schema";
+import { assertUnreachable } from "~/utils/types";
+import * as HelpdeskInbox from "../HelpdeskInbox.server";
+import * as HelpdeskNotifications from "../HelpdeskNotifications.server";
+import * as HelpdeskOneClick from "../HelpdeskOneClick.server";
+import * as HelpdeskRepository from "../HelpdeskRepository.server";
+import * as HelpdeskThread from "../HelpdeskThread.server";
+import { helpdeskPostActionSchema } from "../helpdesk-schemas";
+
+export const action = defineAction(
+	{ params: idObject, body: helpdeskPostActionSchema },
+	async ({ params: { id }, body }) => {
+		const post = notFoundIfNullish(await HelpdeskRepository.findById(id));
+
+		switch (body._action) {
+			case "CANCEL": {
+				requirePermission(post, "CANCEL");
+				const canceled = await HelpdeskRepository.resolve({
+					id: post.id,
+					outcome: "CANCELED",
+				});
+				if (canceled) {
+					await HelpdeskThread.announceStatusChange(post, "HELPDESK_CANCELED");
+				}
+				break;
+			}
+			case "ADD_FIRST_NOTE": {
+				requirePermission(post, "HANDLE");
+				errorToastIfFalsy(
+					post.resolvedAt === null,
+					"The request is resolved, reopen it to add notes",
+				);
+
+				await HelpdeskThread.addFirstNote({
+					post,
+					contents: body.contents,
+					publicId: body.publicId,
+				});
+				break;
+			}
+			case "ASSIGN_TO_ME": {
+				requirePermission(post, "HANDLE");
+				const assigned = await HelpdeskRepository.assign({
+					id: post.id,
+					userId: requireUser().id,
+				});
+				if (assigned) {
+					await HelpdeskThread.announceStatusChange(post, "HELPDESK_ASSIGNED");
+				}
+				break;
+			}
+			case "UNASSIGN": {
+				requirePermission(post, "HANDLE");
+				if (await HelpdeskRepository.unassign(post.id)) {
+					await HelpdeskThread.announceStatusChange(
+						post,
+						"HELPDESK_UNASSIGNED",
+					);
+				}
+				break;
+			}
+			case "RESOLVE": {
+				requirePermission(post, "HANDLE");
+				const resolved = await HelpdeskRepository.resolve({
+					id: post.id,
+					outcome: "RESOLVED",
+				});
+				if (resolved) await announceResolved(post);
+				break;
+			}
+			case "RUN_ONE_CLICK": {
+				requirePermission(post, "HANDLE");
+				errorToastIfFalsy(
+					post.resolvedAt === null,
+					"The request is already resolved",
+				);
+
+				await HelpdeskOneClick.run(post);
+				if (
+					await HelpdeskRepository.resolve({
+						id: post.id,
+						outcome: "RESOLVED",
+					})
+				) {
+					await announceResolved(post);
+				}
+				break;
+			}
+			case "REOPEN": {
+				requirePermission(post, "HANDLE");
+				if (await HelpdeskRepository.reopen(post.id)) {
+					await HelpdeskThread.announceStatusChange(post, "HELPDESK_REOPENED");
+				}
+				break;
+			}
+			case "ESCALATE":
+			case "DEESCALATE": {
+				requirePermission(post, "HANDLE");
+				errorToastIfFalsy(
+					body._action === "DEESCALATE" || post.tournamentId === null,
+					"Only site requests are escalated",
+				);
+				await HelpdeskRepository.updateIsEscalated({
+					id: post.id,
+					isEscalated: body._action === "ESCALATE",
+				});
+				HelpdeskInbox.notifyChanged(post);
+				break;
+			}
+			default: {
+				assertUnreachable(body);
+			}
+		}
+
+		return null;
+	},
+);
+
+async function announceResolved(post: {
+	id: number;
+	chatRoomId: number | null;
+	tournamentId: number | null;
+}) {
+	await HelpdeskThread.announceStatusChange(post, "HELPDESK_RESOLVED");
+	await HelpdeskNotifications.notifyResolved({
+		post,
+		resolver: requireUser(),
+	});
+}

@@ -1,0 +1,617 @@
+import type { ExpressionBuilder } from "kysely";
+import * as R from "remeda";
+import { db } from "~/db/sql";
+import type { DB, Tables, TablesInsertable } from "~/db/tables";
+import { SITE_STAFF_IDS } from "~/features/admin/admin-constants";
+import { actorId } from "~/features/auth/core/user.server";
+import * as ChatRepository from "~/features/chat/ChatRepository.server";
+import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
+import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
+import { databaseTimestampNow } from "~/utils/dates";
+import {
+	commonUserSelect,
+	concatUserSubmittedImagePrefix,
+	jsonArrayFrom,
+	jsonObjectFrom,
+} from "~/utils/kysely.server";
+import {
+	HELPDESK_CHAT_ROOM_EXPIRES_AT,
+	type HelpdeskCategory,
+	type HelpdeskOutcome,
+	type HelpdeskPostStatus,
+} from "./helpdesk-constants";
+
+const AUTHOR_POSTS_LIMIT = 100;
+const INBOX_RESOLVED_LIMIT = 50;
+
+/**
+ * The post with its requester, assignee and images. Its handlers are the site staff for a site post and
+ * the tournament's organizers for a tournament post. Its requester (and on a tournament post their team),
+ * its handlers and the site staff may view it, and the requester may cancel it while it is unresolved.
+ * The images are never validated, so only show them to who may view the post.
+ */
+export async function findById(id: number) {
+	const row = await db
+		.selectFrom("HelpdeskPost")
+		.select((eb) => [
+			"HelpdeskPost.id",
+			"HelpdeskPost.authorId",
+			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.tournamentTeamId",
+			"HelpdeskPost.category",
+			"HelpdeskPost.fields",
+			"HelpdeskPost.message",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.resolvedAt",
+			"HelpdeskPost.outcome",
+			"HelpdeskPost.isEscalated",
+			"HelpdeskPost.createdAt",
+			"HelpdeskPost.chatRoomId",
+			"HelpdeskPost.internalChatRoomId",
+			jsonObjectFrom(
+				eb
+					.selectFrom("User")
+					.select((userEb) => commonUserSelect(userEb))
+					.whereRef("User.id", "=", "HelpdeskPost.authorId"),
+			).as("author"),
+			jsonObjectFrom(
+				eb
+					.selectFrom("User")
+					.select((userEb) => commonUserSelect(userEb))
+					.whereRef("User.id", "=", "HelpdeskPost.assignedUserId"),
+			).as("assignedUser"),
+			jsonArrayFrom(
+				eb
+					.selectFrom("HelpdeskPostImage")
+					.innerJoin(
+						"UnvalidatedUserSubmittedImage",
+						"UnvalidatedUserSubmittedImage.id",
+						"HelpdeskPostImage.imgId",
+					)
+					.select((imageEb) => [
+						"UnvalidatedUserSubmittedImage.id",
+						concatUserSubmittedImagePrefix(
+							imageEb.ref("UnvalidatedUserSubmittedImage.url"),
+						).as("url"),
+					])
+					.whereRef("HelpdeskPostImage.postId", "=", "HelpdeskPost.id")
+					.orderBy("HelpdeskPostImage.imgId", "asc"),
+			).as("images"),
+			teamMemberIdsQuery(eb).as("teamMemberIds"),
+		])
+		.where("HelpdeskPost.id", "=", id)
+		.executeTakeFirst();
+
+	if (!row?.author) return;
+
+	const { teamMemberIds, ...post } = row;
+	const handlerIds =
+		post.tournamentId === null
+			? SITE_STAFF_IDS
+			: ((
+					await TournamentRepository.findOrganizerPermissionsByTournamentIds([
+						post.tournamentId,
+					])
+				).get(post.tournamentId)?.ORGANIZE ?? []);
+	const requesterIds = R.unique([
+		post.authorId,
+		...teamMemberIds.map((member) => member.userId),
+	]);
+
+	return {
+		...post,
+		author: row.author,
+		permissions: {
+			VIEW: R.unique([...requesterIds, ...handlerIds, ...SITE_STAFF_IDS]),
+			HANDLE: handlerIds,
+			CANCEL: post.resolvedAt === null ? [post.authorId] : [],
+		},
+	};
+}
+
+/**
+ * A helpdesk's posts in one status for its inbox, of one category when `category` is given: the site's
+ * helpdesk when `tournamentId` is `null`. Open and assigned posts come all of them oldest first, resolved
+ * ones the latest resolved first, up to a limit.
+ */
+export async function findAllForInbox({
+	tournamentId,
+	status,
+	category,
+}: {
+	tournamentId: number | null;
+	status: HelpdeskPostStatus;
+	category: HelpdeskCategory | null;
+}) {
+	let query = db
+		.selectFrom("HelpdeskPost")
+		.innerJoin("User", "User.id", "HelpdeskPost.authorId")
+		.select((eb) => [
+			"HelpdeskPost.id",
+			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.category",
+			"HelpdeskPost.message",
+			"HelpdeskPost.isEscalated",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.outcome",
+			"HelpdeskPost.createdAt",
+			"HelpdeskPost.resolvedAt",
+			"HelpdeskPost.chatRoomId",
+			"HelpdeskPost.internalChatRoomId",
+			"User.patronTier as authorPatronTier",
+			jsonObjectFrom(
+				eb
+					.selectFrom("User as Author")
+					.select((userEb) => commonUserSelect(userEb, { alias: "Author" }))
+					.whereRef("Author.id", "=", "HelpdeskPost.authorId"),
+			).as("author"),
+			jsonObjectFrom(
+				eb
+					.selectFrom("User as Assignee")
+					.select((userEb) => commonUserSelect(userEb, { alias: "Assignee" }))
+					.whereRef("Assignee.id", "=", "HelpdeskPost.assignedUserId"),
+			).as("assignedUser"),
+		])
+		.where("HelpdeskPost.tournamentId", "is", tournamentId);
+
+	if (category) {
+		query = query.where("HelpdeskPost.category", "=", category);
+	}
+
+	switch (status) {
+		case "OPEN":
+			query = query
+				.where("HelpdeskPost.resolvedAt", "is", null)
+				.where("HelpdeskPost.assignedUserId", "is", null)
+				.orderBy("HelpdeskPost.createdAt", "asc");
+			break;
+		case "ASSIGNED":
+			query = query
+				.where("HelpdeskPost.resolvedAt", "is", null)
+				.where("HelpdeskPost.assignedUserId", "is not", null)
+				.orderBy("HelpdeskPost.createdAt", "asc");
+			break;
+		case "RESOLVED":
+			// XXX: limit how far back resolved posts are loaded (e.g. the last 30 days), here and in the Resolved count
+			query = query
+				.where("HelpdeskPost.resolvedAt", "is not", null)
+				.orderBy("HelpdeskPost.resolvedAt", "desc")
+				.limit(INBOX_RESOLVED_LIMIT);
+			break;
+	}
+
+	const rows = await query.orderBy("HelpdeskPost.id", "asc").execute();
+
+	return rows.flatMap((row) =>
+		row.author ? [{ ...row, author: row.author }] : [],
+	);
+}
+
+/** How many posts a helpdesk's inbox has in each status, of one category when `category` is given. */
+export async function countAllForInboxByStatus({
+	tournamentId,
+	category,
+}: {
+	tournamentId: number | null;
+	category: HelpdeskCategory | null;
+}): Promise<Record<HelpdeskPostStatus, number>> {
+	let query = db
+		.selectFrom("HelpdeskPost")
+		.select((eb) => [
+			eb.fn
+				.sum<number>(
+					eb
+						.case()
+						.when(
+							eb.and([
+								eb("HelpdeskPost.resolvedAt", "is", null),
+								eb("HelpdeskPost.assignedUserId", "is", null),
+							]),
+						)
+						.then(1)
+						.else(0)
+						.end(),
+				)
+				.as("open"),
+			eb.fn
+				.sum<number>(
+					eb
+						.case()
+						.when(
+							eb.and([
+								eb("HelpdeskPost.resolvedAt", "is", null),
+								eb("HelpdeskPost.assignedUserId", "is not", null),
+							]),
+						)
+						.then(1)
+						.else(0)
+						.end(),
+				)
+				.as("assigned"),
+			eb.fn
+				.sum<number>(
+					eb
+						.case()
+						.when("HelpdeskPost.resolvedAt", "is not", null)
+						.then(1)
+						.else(0)
+						.end(),
+				)
+				.as("resolved"),
+		])
+		.where("HelpdeskPost.tournamentId", "is", tournamentId);
+
+	if (category) {
+		query = query.where("HelpdeskPost.category", "=", category);
+	}
+
+	const row = await query.executeTakeFirstOrThrow();
+
+	return {
+		OPEN: row.open ?? 0,
+		ASSIGNED: row.assigned ?? 0,
+		RESOLVED: row.resolved ?? 0,
+	};
+}
+
+/**
+ * The site helpdesk's unresolved posts for the staff's daily recap, oldest first, each with the latest
+ * message a user (not the system) wrote in its thread.
+ */
+export async function findAllUnresolvedSiteForRecap() {
+	const rows = await db
+		.selectFrom("HelpdeskPost")
+		.select((eb) => [
+			"HelpdeskPost.id",
+			"HelpdeskPost.authorId",
+			"HelpdeskPost.category",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.isEscalated",
+			"HelpdeskPost.createdAt",
+			jsonObjectFrom(
+				eb
+					.selectFrom("ChatMessage")
+					.select(["ChatMessage.authorUserId", "ChatMessage.createdAt"])
+					.whereRef("ChatMessage.roomId", "=", "HelpdeskPost.chatRoomId")
+					.where("ChatMessage.type", "is", null)
+					.orderBy("ChatMessage.id", "desc")
+					.limit(1),
+			).as("lastMessage"),
+		])
+		.where("HelpdeskPost.tournamentId", "is", null)
+		.where("HelpdeskPost.resolvedAt", "is", null)
+		.orderBy("HelpdeskPost.createdAt", "asc")
+		.orderBy("HelpdeskPost.id", "asc")
+		.execute();
+
+	return rows.map((row) => ({ ...row, isEscalated: Boolean(row.isEscalated) }));
+}
+
+/** The user's posts on every helpdesk with the name of a tournament post's tournament, unresolved ones first and newest first within both. */
+export function findAllByAuthorId(authorId: number) {
+	return db
+		.selectFrom("HelpdeskPost")
+		.leftJoin(
+			"CalendarEvent",
+			"CalendarEvent.tournamentId",
+			"HelpdeskPost.tournamentId",
+		)
+		.select([
+			"HelpdeskPost.id",
+			"HelpdeskPost.tournamentId",
+			"CalendarEvent.name as tournamentName",
+			"HelpdeskPost.category",
+			"HelpdeskPost.message",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.resolvedAt",
+			"HelpdeskPost.outcome",
+			"HelpdeskPost.createdAt",
+		])
+		.where("HelpdeskPost.authorId", "=", authorId)
+		.orderBy((eb) => eb("HelpdeskPost.resolvedAt", "is", null), "desc")
+		.orderBy("HelpdeskPost.createdAt", "desc")
+		.orderBy("HelpdeskPost.id", "desc")
+		.limit(AUTHOR_POSTS_LIMIT)
+		.execute();
+}
+
+/**
+ * The posts of a tournament's helpdesk the user may see as a requester: their own and their team's,
+ * unresolved ones first and newest first within both.
+ */
+export function findAllByTournamentIdForRequester({
+	tournamentId,
+	userId,
+	tournamentTeamId,
+}: {
+	tournamentId: number;
+	userId: number;
+	tournamentTeamId: number | null;
+}) {
+	return db
+		.selectFrom("HelpdeskPost")
+		.select([
+			"HelpdeskPost.id",
+			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.category",
+			"HelpdeskPost.message",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.resolvedAt",
+			"HelpdeskPost.outcome",
+			"HelpdeskPost.createdAt",
+		])
+		.where("HelpdeskPost.tournamentId", "=", tournamentId)
+		.where((eb) =>
+			eb.or([
+				eb("HelpdeskPost.authorId", "=", userId),
+				...(tournamentTeamId === null
+					? []
+					: [eb("HelpdeskPost.tournamentTeamId", "=", tournamentTeamId)]),
+			]),
+		)
+		.orderBy((eb) => eb("HelpdeskPost.resolvedAt", "is", null), "desc")
+		.orderBy("HelpdeskPost.createdAt", "desc")
+		.orderBy("HelpdeskPost.id", "desc")
+		.limit(AUTHOR_POSTS_LIMIT)
+		.execute();
+}
+
+/** How many unresolved posts the user has on one helpdesk: the site's when `tournamentId` is `null`. */
+export async function countOpenByAuthorId({
+	authorId,
+	tournamentId,
+}: {
+	authorId: number;
+	tournamentId: number | null;
+}) {
+	const row = await db
+		.selectFrom("HelpdeskPost")
+		.select((eb) => eb.fn.countAll<number>().as("count"))
+		.where("HelpdeskPost.authorId", "=", authorId)
+		.where("HelpdeskPost.resolvedAt", "is", null)
+		.where("HelpdeskPost.tournamentId", "is", tournamentId)
+		.executeTakeFirstOrThrow();
+
+	return row.count;
+}
+
+/** The common fields of the users, for showing the users a post's fields refer to. */
+export function findAllUsersByIds(userIds: number[]) {
+	if (userIds.length === 0) return Promise.resolve([]);
+
+	return db
+		.selectFrom("User")
+		.select((eb) => commonUserSelect(eb))
+		.where("User.id", "in", userIds)
+		.execute();
+}
+
+/**
+ * The posts owning the chat rooms, for resolving the rooms: `chatRoomId` names the thread rooms
+ * and `internalChatRoomId` the notes rooms. Each row's `chatRoomId` is the room it owns of the two.
+ */
+export async function findAllByChatRoomIds(
+	roomIds: number[],
+	column: "chatRoomId" | "internalChatRoomId",
+) {
+	if (roomIds.length === 0) return [];
+
+	const rows = await db
+		.selectFrom("HelpdeskPost")
+		.select((eb) => [
+			"HelpdeskPost.id",
+			"HelpdeskPost.authorId",
+			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.resolvedAt",
+			`HelpdeskPost.${column} as roomId`,
+			teamMemberIdsQuery(eb).as("teamMemberIds"),
+		])
+		.where(`HelpdeskPost.${column}`, "in", roomIds)
+		.execute();
+
+	return rows.flatMap(({ roomId, teamMemberIds, ...row }) =>
+		roomId === null
+			? []
+			: [
+					{
+						...row,
+						chatRoomId: roomId,
+						/** The requester and, on a tournament post, the members of their team. */
+						requesterIds: R.unique([
+							row.authorId,
+							...teamMemberIds.map((member) => member.userId),
+						]),
+					},
+				],
+	);
+}
+
+/**
+ * Files a new post together with its thread, which opens with a "created" line, and its images
+ * (`imageUrls`, file names of uploaded images), which stay unvalidated and out of the validation queue.
+ */
+export async function insert({
+	imageUrls = [],
+	...args
+}: Omit<TablesInsertable["HelpdeskPost"], "fields" | "chatRoomId"> & {
+	fields: Tables["HelpdeskPost"]["fields"];
+	imageUrls?: string[];
+}) {
+	const inserted = await db.transaction().execute(async (trx) => {
+		const room = await ChatRepository.insertRoom(
+			{ type: "HELPDESK_POST", expiresAt: HELPDESK_CHAT_ROOM_EXPIRES_AT },
+			trx,
+		);
+		const post = await trx
+			.insertInto("HelpdeskPost")
+			.values({
+				...args,
+				fields: JSON.stringify(args.fields),
+				chatRoomId: room.id,
+			})
+			.returning(["id", "chatRoomId"])
+			.executeTakeFirstOrThrow();
+		for (const url of imageUrls) {
+			const image = await ImageRepository.insert(
+				{ submitterUserId: args.authorId, url, validatedAt: null },
+				trx,
+			);
+			await trx
+				.insertInto("HelpdeskPostImage")
+				.values({ postId: post.id, imgId: image.id })
+				.execute();
+		}
+		const message = await ChatRepository.insertSystemMessage(
+			{
+				roomId: room.id,
+				type: "HELPDESK_CREATED",
+				authorUserId: args.authorId,
+			},
+			trx,
+		);
+
+		return { id: post.id, chatRoomId: room.id, messageId: message.id };
+	});
+
+	await ChatRepository.upsertReadIndicator({
+		userId: args.authorId,
+		roomId: inserted.chatRoomId,
+		lastSeenMessageId: inserted.messageId,
+	});
+
+	return { id: inserted.id, chatRoomId: inserted.chatRoomId };
+}
+
+/** Gives the post its internal notes room unless it has one, returning the post's notes room id. */
+export async function insertInternalChatRoom(postId: number) {
+	return db.transaction().execute(async (trx) => {
+		const existing = await trx
+			.selectFrom("HelpdeskPost")
+			.select("HelpdeskPost.internalChatRoomId")
+			.where("HelpdeskPost.id", "=", postId)
+			.executeTakeFirstOrThrow();
+		if (existing.internalChatRoomId !== null) {
+			return existing.internalChatRoomId;
+		}
+
+		const room = await ChatRepository.insertRoom(
+			{ type: "HELPDESK_NOTES", expiresAt: HELPDESK_CHAT_ROOM_EXPIRES_AT },
+			trx,
+		);
+		await trx
+			.updateTable("HelpdeskPost")
+			.set({ internalChatRoomId: room.id })
+			.where("HelpdeskPost.id", "=", postId)
+			.execute();
+
+		return room.id;
+	});
+}
+
+/** Resolves an unresolved post with the outcome, recording the actor in `resolvedByUserId`. Resolved posts are left as they are, returning `false`. */
+export async function resolve({
+	id,
+	outcome,
+}: {
+	id: number;
+	outcome: HelpdeskOutcome;
+}) {
+	const result = await db
+		.updateTable("HelpdeskPost")
+		.set({
+			resolvedAt: databaseTimestampNow(),
+			resolvedByUserId: actorId(),
+			outcome,
+		})
+		.where("HelpdeskPost.id", "=", id)
+		.where("HelpdeskPost.resolvedAt", "is", null)
+		.executeTakeFirst();
+
+	return result.numUpdatedRows > 0n;
+}
+
+/**
+ * Assigns the unresolved post to the user, taking it over from its assignee unless `onlyIfUnassigned`.
+ * Returns whether the assignee changed.
+ */
+export async function assign({
+	id,
+	userId,
+	onlyIfUnassigned = false,
+}: {
+	id: number;
+	userId: number;
+	onlyIfUnassigned?: boolean;
+}) {
+	let query = db
+		.updateTable("HelpdeskPost")
+		.set({ assignedUserId: userId })
+		.where("HelpdeskPost.id", "=", id)
+		.where("HelpdeskPost.resolvedAt", "is", null);
+
+	query = onlyIfUnassigned
+		? query.where("HelpdeskPost.assignedUserId", "is", null)
+		: query.where((eb) =>
+				eb.or([
+					eb("HelpdeskPost.assignedUserId", "is", null),
+					eb("HelpdeskPost.assignedUserId", "!=", userId),
+				]),
+			);
+
+	const result = await query.executeTakeFirst();
+
+	return result.numUpdatedRows > 0n;
+}
+
+/** Puts an assigned unresolved post back to waiting for a handler. Returns whether it was assigned. */
+export async function unassign(id: number) {
+	const result = await db
+		.updateTable("HelpdeskPost")
+		.set({ assignedUserId: null })
+		.where("HelpdeskPost.id", "=", id)
+		.where("HelpdeskPost.resolvedAt", "is", null)
+		.where("HelpdeskPost.assignedUserId", "is not", null)
+		.executeTakeFirst();
+
+	return result.numUpdatedRows > 0n;
+}
+
+/** Takes a resolved post back to unresolved, keeping its assignee. Returns whether it was resolved. */
+export async function reopen(id: number) {
+	const result = await db
+		.updateTable("HelpdeskPost")
+		.set({ resolvedAt: null, resolvedByUserId: null, outcome: null })
+		.where("HelpdeskPost.id", "=", id)
+		.where("HelpdeskPost.resolvedAt", "is not", null)
+		.executeTakeFirst();
+
+	return result.numUpdatedRows > 0n;
+}
+
+/** Marks the post as escalated to the admin, or takes the mark off. */
+export async function updateIsEscalated({
+	id,
+	isEscalated,
+}: {
+	id: number;
+	isEscalated: boolean;
+}) {
+	await db
+		.updateTable("HelpdeskPost")
+		.set({ isEscalated: isEscalated ? 1 : 0 })
+		.where("HelpdeskPost.id", "=", id)
+		.execute();
+}
+
+function teamMemberIdsQuery(eb: ExpressionBuilder<DB, "HelpdeskPost">) {
+	return jsonArrayFrom(
+		eb
+			.selectFrom("TournamentTeamMember")
+			.select("TournamentTeamMember.userId")
+			.whereRef(
+				"TournamentTeamMember.tournamentTeamId",
+				"=",
+				"HelpdeskPost.tournamentTeamId",
+			),
+	);
+}

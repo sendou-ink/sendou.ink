@@ -173,6 +173,10 @@ export const action = defineAction(
 			enableSubs: data.enableSubs,
 			requireInGameNames: data.requireInGameNames,
 			autonomousSubs: data.autonomousSubs,
+			helpdesk: {
+				enabled: data.helpdeskEnabled,
+				readBeforeAsking: data.helpdeskReadBeforeAsking,
+			},
 			tournamentToCopyId: data.tournamentToCopyId,
 			regClosesAt:
 				isAddingTournament && !data.isInvitational && data.regClosesAt
