@@ -1,11 +1,10 @@
 /**
  * The `:shortcode:` picker of the chat box: emojis and site emotes found by name. Typing `:` and a name
- * suggests the matches; a hand typed `:name:` becomes the emoji or emote's token on send. Where a site
+ * suggests the matches; a typed `:name:` becomes the emoji or emote once closed or on send. Where a site
  * emote and an emoji share a name, the site emote takes it (an emoji is still picked from the list as its
  * glyph), so a name means the same with or without the lazily loaded emoji data.
  */
 import * as R from "remeda";
-import * as Emojis from "./Emojis";
 import * as Emotes from "./Emotes";
 
 const SHORTCODE_REGEX = /(?<![\p{L}\p{N}_]):([\p{L}\p{N}_+-]+):/gu;
@@ -41,8 +40,9 @@ export function index(entries: Entry[]) {
 }
 
 /**
- * Turns the `:shortcode:` text matching a known entry into its token, leaving unknown shortcodes as they
- * were typed. A shortcode only counts at the start of a word, as with mentions.
+ * Turns the `:shortcode:` text matching a known entry into the emoji's glyph or the emote's token,
+ * leaving unknown shortcodes as they were typed. A shortcode only counts at the start of a word, as with
+ * mentions.
  */
 export function encode(
 	text: string,
@@ -52,9 +52,7 @@ export function encode(
 		const entry = entryByShortcode.get(shortcode.toLowerCase());
 		if (!entry) return shortcodeText;
 
-		return entry.kind === "emoji"
-			? Emojis.token(entry.emoji)
-			: Emotes.token(entry.emote);
+		return entry.kind === "emoji" ? entry.emoji : Emotes.token(entry.emote);
 	});
 }
 
@@ -67,10 +65,10 @@ export function activeQuery(text: string, caret: number) {
 }
 
 /**
- * The emoji whose `:shortcode:` the caret has just closed, with where the shortcode starts, so the closing
- * `:` can turn it into the glyph. Site emotes stay as text until sent.
+ * The entry whose `:shortcode:` the caret has just closed, with where the shortcode starts, so the closing
+ * `:` can turn it into the emoji or emote.
  */
-export function completedEmoji(
+export function completed(
 	text: string,
 	caret: number,
 	entryByShortcode: ReadonlyMap<string, Entry>,
@@ -79,9 +77,9 @@ export function completedEmoji(
 	if (!match) return null;
 
 	const entry = entryByShortcode.get(match[1].toLowerCase());
-	if (entry?.kind !== "emoji") return null;
+	if (!entry) return null;
 
-	return { start: caret - match[1].length - 2, emoji: entry.emoji };
+	return { start: caret - match[1].length - 2, entry };
 }
 
 /**

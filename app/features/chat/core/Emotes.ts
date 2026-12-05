@@ -1,13 +1,15 @@
 /**
- * Site emotes in chat messages: the images of the game's main, sub and special weapons and abilities and of
- * the site's page icons, sent as `<emote-…>` tokens holding the emote's id (`<emote-weapon-40>` is the
+ * Site emotes in chat messages: the images of the game's main, sub and special weapons, abilities and modes
+ * and of the site's page icons, sent as `<emote-…>` tokens holding the emote's id (`<emote-weapon-40>` is the
  * Splattershot, `<emote-nav-builds>` the builds page icon). The ids are stable, the names the picker finds
  * them by are the translated names of the weapon, ability or page.
  */
 import { abilities } from "~/modules/in-game-lists/abilities";
+import { modesShort } from "~/modules/in-game-lists/modes";
 import type {
 	Ability,
 	MainWeaponId,
+	ModeShort,
 	SpecialWeaponId,
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
@@ -19,6 +21,7 @@ import {
 import {
 	abilityImageUrl,
 	mainWeaponImageUrl,
+	modeImageUrl,
 	NAV_ICONS,
 	type NavIcon,
 	navIconUrl,
@@ -33,6 +36,7 @@ export type SiteEmote =
 	| { type: "sub"; id: SubWeaponId }
 	| { type: "special"; id: SpecialWeaponId }
 	| { type: "ability"; id: Ability }
+	| { type: "mode"; id: ModeShort }
 	| { type: "nav"; id: NavIcon };
 
 /** Every site emote, in the order the picker lists them. */
@@ -44,6 +48,7 @@ export const SITE_EMOTES: SiteEmote[] = [
 		type: "ability" as const,
 		id: ability.name,
 	})),
+	...modesShort.map((id) => ({ type: "mode" as const, id })),
 	...NAV_ICONS.map((id) => ({ type: "nav" as const, id })),
 ];
 
@@ -114,6 +119,8 @@ export function imageUrl(emote: SiteEmote) {
 			return `${specialWeaponImageUrl(emote.id)}.avif`;
 		case "ability":
 			return `${abilityImageUrl(emote.id)}.avif`;
+		case "mode":
+			return `${modeImageUrl(emote.id)}.avif`;
 		case "nav":
 			return `${navIconUrl(emote.id)}.avif`;
 	}

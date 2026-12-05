@@ -27,6 +27,7 @@ describe("siteEmoteEntries", () => {
 		expect(shortcodes).toContain("splattershot");
 		expect(shortcodes).toContain("ink_saver_main");
 		expect(shortcodes).toContain("dmg_calc");
+		expect(shortcodes).toContain("splat_zones");
 		expect(new Set(shortcodes).size).toBe(shortcodes.length);
 	});
 });

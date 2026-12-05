@@ -18,7 +18,7 @@ export class FeedPostPage {
 			commentsRegion: comments,
 			comments: comments.getByTestId("chat-message-row"),
 			noCommentsText: page.getByText("No comments yet. Say something nice!"),
-			composer: comments.getByPlaceholder("Press enter to send"),
+			composer: comments.getByRole("combobox", { name: "Message" }),
 			reactButton: page.getByRole("button", { name: "Booyah" }),
 			shareButton: page.getByRole("button", { name: "Share" }),
 		};

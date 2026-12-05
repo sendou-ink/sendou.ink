@@ -88,7 +88,8 @@ class ChatRoom {
 			messages: root.getByTestId("chat-message-row"),
 			/** Sent messages still waiting for the echo or the POST response. */
 			pendingMessages: root.locator("[class*='messageContentsPending']"),
-			composer: root.getByPlaceholder("Press enter to send"),
+			composer: root.getByRole("combobox", { name: "Message" }),
+			sendButton: root.getByTestId("chat-submit-button"),
 			/** Shown to an observer in place of the composer, in a room that is not theirs to post in. */
 			readOnlyNote: root.getByText("Read-only", { exact: true }),
 			/** Shown in place of the composer once the room has closed. */

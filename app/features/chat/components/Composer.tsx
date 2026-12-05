@@ -1,7 +1,6 @@
 import clsx from "clsx";
 import { Reply, SendHorizontal, X } from "lucide-react";
 import * as React from "react";
-import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import * as R from "remeda";
 import * as v from "valibot";
@@ -26,6 +25,7 @@ import { loadEmojiEntries, loadedEmojiEntries } from "../emoji-data";
 import { siteEmoteEntries } from "../site-emotes";
 import type { ChatProps } from "./Chat";
 import styles from "./Composer.module.css";
+import { ComposerInput, type ComposerInputHandle } from "./ComposerInput";
 import {
 	type ComposerSuggestion,
 	ComposerSuggestions,
@@ -57,7 +57,7 @@ export function Composer({
 	mentionCandidates: CommonUser[];
 	replyTo: ClientChatMessage | null;
 	onCancelReply: () => void;
-	inputRef: React.RefObject<HTMLTextAreaElement | null>;
+	inputRef: React.RefObject<ComposerInputHandle | null>;
 }) {
 	const { t } = useTranslation(["common", "forms", "weapons", "game-misc"]);
 	const { onJumpToMessage } = React.use(MessagesContext);
@@ -69,14 +69,12 @@ export function Composer({
 	const [dismissedQueryStart, setDismissedQueryStart] = React.useState<
 		number | null
 	>(null);
-	const [pickedMentions, setPickedMentions] = React.useState<
-		Mentions.PickedMention[]
-	>([]);
 	const [sticker, setSticker] = React.useState<Stickers.ChatSticker | null>(
 		null,
 	);
 	const [emojiEntries, setEmojiEntries] = React.useState(loadedEmojiEntries);
 	const composerRowRef = React.useRef<HTMLDivElement>(null);
+	const formRef = React.useRef<HTMLFormElement>(null);
 	const suggestionsId = React.useId();
 	const [connectionStatusShown, setConnectionStatusShown] =
 		React.useState(false);
@@ -105,11 +103,8 @@ export function Composer({
 	const activeSuggestion =
 		suggestions[Math.min(activeSuggestionIndex, suggestions.length - 1)];
 
-	const encodedText = Mentions.encode(
-		contents,
-		mentionCandidates,
-		pickedMentions,
-	);
+	const encodedText = Mentions.encode(contents, mentionCandidates);
+	const length = visibleLength(contents);
 	const mentionOnCooldown = R.firstBy(
 		Mentions.mentionedUserIds(encodedText).flatMap((userId) => {
 			const until = Cooldowns.until(Cooldowns.mentionKey(userId));
@@ -146,65 +141,65 @@ export function Composer({
 				? t("common:chat.status.stickerCooldown", {
 						seconds: stickerCooldownSecondsLeft,
 					})
-				: contents.length >= CHARACTER_COUNT_SHOWN_FROM
+				: length >= CHARACTER_COUNT_SHOWN_FROM
 					? t("common:chat.status.characterCount", {
-							used: contents.length,
+							used: length,
 							max: MESSAGE_MAX_LENGTH,
 						})
 					: null;
 
-	const syncCaret = (input: HTMLTextAreaElement) =>
-		setCaret(input.selectionStart ?? input.value.length);
+	const replaceQuery = (query: { start: number }, replacement: string) =>
+		inputRef.current?.replace(query.start, caret, replacement);
 
-	const replaceQuery = (
-		query: { start: number },
-		replacement: string,
-		onReplaced?: (next: string) => void,
-	) => {
+	// a picked suggestion is a word of its own, so what is typed next doesn't stick to it
+	const replaceQueryWithWord = (query: { start: number }, word: string) =>
+		replaceQuery(query, /^\s/.test(contents.slice(caret)) ? word : `${word} `);
+
+	// a closing `:` or a character ending a name turns what was typed into the emoji, emote or mention
+	const convertTyped = (draft: string, draftCaret: number, typed: string) => {
 		const input = inputRef.current;
-		if (!input) return;
+		if (!input) return false;
 
-		const before = `${contents.slice(0, query.start)}${replacement}`;
-		const next = before + contents.slice(caret);
-		if (next.length > MESSAGE_MAX_LENGTH) return;
+		if (typed === ":") {
+			const completed = Shortcodes.completed(
+				draft,
+				draftCaret,
+				Shortcodes.index(shortcodeEntries()),
+			);
+			return completed
+				? input.replace(
+						completed.start,
+						draftCaret,
+						shortcodeDraftText(completed.entry),
+					)
+				: false;
+		}
 
-		onReplaced?.(next);
-		flushSync(() => setContents(next));
-		input.setSelectionRange(before.length, before.length);
-		setCaret(before.length);
+		const mention = Mentions.completedAt(draft, draftCaret, mentionCandidates);
+		return mention
+			? input.replace(
+					mention.start,
+					draftCaret,
+					`${Mentions.token(mention.userId)}${typed}`,
+				)
+			: false;
 	};
 
-	const handleChange = (input: HTMLTextAreaElement) => {
-		if (!emojiEntries && input.value.includes(":")) {
+	const handleChange = (
+		draft: string,
+		draftCaret: number,
+		typed: string | null,
+	) => {
+		if (!emojiEntries && draft.includes(":")) {
 			loadEmojiEntries().then(setEmojiEntries, () => {});
 		}
 
-		const inputCaret = input.selectionStart ?? input.value.length;
-		const typedColon =
-			input.value.length === contents.length + 1 &&
-			input.value[inputCaret - 1] === ":";
-		const completedEmoji = typedColon
-			? Shortcodes.completedEmoji(
-					input.value,
-					inputCaret,
-					Shortcodes.index(shortcodeEntries()),
-				)
-			: null;
-		const before = completedEmoji
-			? `${input.value.slice(0, completedEmoji.start)}${completedEmoji.emoji}`
-			: input.value.slice(0, inputCaret);
-		const next = before + input.value.slice(inputCaret);
+		if (typed !== null && convertTyped(draft, draftCaret, typed)) return;
 
-		setPickedMentions(Mentions.shiftPicked(pickedMentions, contents, next));
-		if (completedEmoji) {
-			flushSync(() => setContents(next));
-			input.setSelectionRange(before.length, before.length);
-		} else {
-			setContents(next);
-		}
-		setCaret(before.length);
+		setContents(draft);
+		setCaret(draftCaret);
 		setActiveSuggestionIndex(0);
-		if (composerQuery(next, before.length)?.start !== dismissedQueryStart) {
+		if (composerQuery(draft, draftCaret)?.start !== dismissedQueryStart) {
 			setDismissedQueryStart(null);
 		}
 	};
@@ -213,34 +208,20 @@ export function Composer({
 		if (!activeQuery) return;
 
 		if (suggestion.kind === "shortcode") {
-			const { entry } = suggestion;
-			// an emote shows as its shortcode until the box can show images
-			const replacement =
-				entry.kind === "emoji" ? entry.emoji : `:${entry.shortcodes[0]}:`;
-			replaceQuery(activeQuery, replacement, (next) =>
-				setPickedMentions(Mentions.shiftPicked(pickedMentions, contents, next)),
-			);
+			replaceQueryWithWord(activeQuery, shortcodeDraftText(suggestion.entry));
 			return;
 		}
 
 		if (suggestion.kind === "sticker") {
 			setSticker(suggestion.sticker);
-			replaceQuery(activeQuery, "", (next) =>
-				setPickedMentions(Mentions.shiftPicked(pickedMentions, contents, next)),
-			);
+			replaceQuery(activeQuery, "");
 			return;
 		}
 
-		const { user } = suggestion;
-		replaceQuery(activeQuery, `@${user.username} `, (next) =>
-			setPickedMentions([
-				...Mentions.shiftPicked(pickedMentions, contents, next),
-				{ userId: user.id, username: user.username, start: activeQuery.start },
-			]),
-		);
+		replaceQueryWithWord(activeQuery, Mentions.token(suggestion.user.id));
 	};
 
-	const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+	const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
 		if (!suggestionsOpen) {
 			if (
 				event.key === "Enter" &&
@@ -249,7 +230,7 @@ export function Composer({
 				!matchMedia(PHONE_KEYBOARD_QUERY).matches
 			) {
 				event.preventDefault();
-				event.currentTarget.form?.requestSubmit();
+				formRef.current?.requestSubmit();
 				return;
 			}
 
@@ -298,6 +279,9 @@ export function Composer({
 	};
 
 	const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+		// a form of a mention's user card in the box (its private note) reaches here through React
+		if (event.target !== event.currentTarget) return;
+
 		event.preventDefault();
 		if (sendingDisabled || isEmpty || onCooldown) return;
 
@@ -331,8 +315,7 @@ export function Composer({
 				Cooldowns.STICKER_COOLDOWN_MS,
 			);
 		}
-		setContents("");
-		setPickedMentions([]);
+		inputRef.current?.clear();
 		setSticker(null);
 		onCancelReply();
 		setDismissedQueryStart(null);
@@ -400,23 +383,25 @@ export function Composer({
 			>
 				{status}
 			</div>
-			<form className={styles.composer} onSubmit={handleSubmit}>
+			<form ref={formRef} className={styles.composer} onSubmit={handleSubmit}>
 				<div ref={composerRowRef} className={styles.composerRow}>
-					<textarea
+					<ComposerInput
 						ref={inputRef}
-						rows={1}
-						className={styles.composerInput}
-						value={contents}
-						onChange={(event) => handleChange(event.target)}
-						onSelect={(event) => syncCaret(event.currentTarget)}
+						onChange={handleChange}
+						onCaretChange={setCaret}
+						isAllowed={(draft) => visibleLength(draft) <= MESSAGE_MAX_LENGTH}
+						transformPasted={(text) =>
+							Shortcodes.encode(
+								Mentions.encode(text, mentionCandidates),
+								Shortcodes.index(shortcodeEntries()),
+							)
+						}
 						onKeyDown={handleKeyDown}
 						onFocus={() => setIsFocused(true)}
 						onBlur={() => setIsFocused(false)}
-						placeholder={t("forms:placeholders.chatMessage")}
-						maxLength={MESSAGE_MAX_LENGTH}
 						disabled={sendingDisabled}
-						role="combobox"
-						aria-autocomplete="list"
+						label={t("common:chat.message")}
+						placeholder={t("forms:placeholders.chatMessage")}
 						aria-expanded={suggestionsOpen}
 						aria-controls={suggestionsId}
 						aria-activedescendant={
@@ -524,6 +509,17 @@ function suggestionsFor(
 function isComposing(event: React.KeyboardEvent) {
 	// Safari reports the Enter that confirms an IME composition as keyCode 229 after compositionend
 	return event.nativeEvent.isComposing || event.keyCode === 229;
+}
+
+function shortcodeDraftText(entry: Shortcodes.Entry) {
+	return entry.kind === "emoji" ? entry.emoji : Emotes.token(entry.emote);
+}
+
+/** The length the server holds a message to: a mention, emote or emoji counts as one character. */
+function visibleLength(draft: string) {
+	return Mentions.visibleLength(
+		Emotes.collapseTokens(Emojis.collapseTokens(Emojis.encode(draft))),
+	);
 }
 
 function withoutBlankLineRuns(text: string) {

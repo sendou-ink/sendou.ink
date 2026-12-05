@@ -55,7 +55,7 @@ describe("Shortcodes.encode", () => {
 		{
 			why: "an emoji's shortcode",
 			text: "gg :thumbsup:",
-			expected: "gg <emoji-1f44d>",
+			expected: "gg 👍",
 		},
 		{
 			why: "an emote's shortcode",
@@ -65,12 +65,12 @@ describe("Shortcodes.encode", () => {
 		{
 			why: "a shortcode in other case",
 			text: ":JOY:",
-			expected: "<emoji-1f602>",
+			expected: "😂",
 		},
 		{
 			why: "shortcodes next to each other",
 			text: ":joy::splattershot:",
-			expected: "<emoji-1f602><emote-weapon-40>",
+			expected: "😂<emote-weapon-40>",
 		},
 		{
 			why: "an unknown shortcode stays text",
@@ -85,7 +85,7 @@ describe("Shortcodes.encode", () => {
 		{
 			why: "other tokens stay as they are",
 			text: "<mention-1> :+1:",
-			expected: "<mention-1> <emoji-1f44d>",
+			expected: "<mention-1> 👍",
 		},
 	])("$why", ({ text, expected }) => {
 		expect(Shortcodes.encode(text, ENTRY_BY_SHORTCODE)).toBe(expected);
@@ -112,21 +112,25 @@ describe("Shortcodes.activeQuery", () => {
 	});
 });
 
-describe("Shortcodes.completedEmoji", () => {
+describe("Shortcodes.completed", () => {
 	test.each([
 		{
 			why: "an emoji's shortcode",
 			text: "gg :joy:",
-			expected: { start: 3, emoji: "😂" },
+			expected: { start: 3, entry: emojiEntry("😂", "joy") },
 		},
-		{ why: "an emote's shortcode", text: ":splattershot:", expected: null },
+		{
+			why: "an emote's shortcode",
+			text: ":splattershot:",
+			expected: { start: 0, entry: SPLATTERSHOT },
+		},
 		{ why: "an unknown shortcode", text: "gg :nope:", expected: null },
 		{ why: "inside a word", text: "12:joy:", expected: null },
 		{ why: "not closed", text: ":joy", expected: null },
 	])("$why", ({ text, expected }) => {
-		expect(
-			Shortcodes.completedEmoji(text, text.length, ENTRY_BY_SHORTCODE),
-		).toEqual(expected);
+		expect(Shortcodes.completed(text, text.length, ENTRY_BY_SHORTCODE)).toEqual(
+			expected,
+		);
 	});
 });
 

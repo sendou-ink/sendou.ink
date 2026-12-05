@@ -5,7 +5,7 @@ import {
 	RouterProvider,
 } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { type Locator, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import noteAvatarStyles from "~/components/NoteAvatar.module.css";
 import { Config } from "~/config";
@@ -60,6 +60,15 @@ vi.mock("~/features/events/events-hooks", async (importOriginal) => {
 const setReadyState = (next: EventsReadyState) => readyStateStore.set(next);
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const composerOf = (screen: { getByRole: Locator["getByRole"] }) =>
+	screen.getByRole("combobox", { name: "Message" });
+
+// emotes are images, so they show only as their alt text here
+const draftOf = (composer: Locator) =>
+	Array.from(composer.element().childNodes, (node) =>
+		node instanceof HTMLImageElement ? node.alt : node.textContent,
+	).join("");
 
 afterEach(() => {
 	setReadyState("CONNECTED");
@@ -321,16 +330,14 @@ describe("Chat", () => {
 		const screen = await renderChat([createMessage()], { readOnly: true });
 
 		await expect.element(screen.getByText("Read-only")).toBeInTheDocument();
-		expect(
-			screen.getByPlaceholder("Press enter to send").elements(),
-		).toHaveLength(0);
+		expect(composerOf(screen).elements()).toHaveLength(0);
 	});
 
 	test("sends the draft on enter and clears the composer", async () => {
 		const onSend = vi.fn();
 		const screen = await renderChat([createMessage()], { onSend });
 
-		const composer = screen.getByPlaceholder("Press enter to send");
+		const composer = composerOf(screen);
 		await composer.fill("hello there");
 		await userEvent.keyboard("{Enter}");
 
@@ -338,39 +345,36 @@ describe("Chat", () => {
 			publicId: expect.any(String),
 			contents: "hello there",
 		});
-		await expect.element(composer).toHaveValue("");
+		await expect.poll(() => draftOf(composer)).toBe("");
 	});
 
 	test("grows the composer with the draft up to five lines, then scrolls it", async () => {
 		const screen = await renderChat([createMessage()]);
-		const composer = screen.getByPlaceholder("Press enter to send");
-		const textarea = composer.element() as HTMLTextAreaElement;
+		const composer = composerOf(screen);
+		const input = composer.element();
 		const sendButton = screen.getByTestId("chat-submit-button").element();
 		const heightOf = (element: Element) =>
 			element.getBoundingClientRect().height;
-		const lineHeight = Number.parseFloat(getComputedStyle(textarea).lineHeight);
-		const singleLineHeight = heightOf(textarea);
+		const lineHeight = Number.parseFloat(getComputedStyle(input).lineHeight);
+		const singleLineHeight = heightOf(input);
 		expect(heightOf(sendButton)).toBeCloseTo(singleLineHeight, 0);
 
 		await composer.fill("word ".repeat(20));
 		await vi.waitFor(() => {
-			expect(heightOf(textarea)).toBeGreaterThan(singleLineHeight + lineHeight);
+			expect(heightOf(input)).toBeGreaterThan(singleLineHeight + lineHeight);
 		});
-		expect(textarea.scrollHeight).toBe(textarea.clientHeight);
-		expect(heightOf(sendButton)).toBeCloseTo(heightOf(textarea), 0);
+		expect(input.scrollHeight).toBe(input.clientHeight);
+		expect(heightOf(sendButton)).toBeCloseTo(heightOf(input), 0);
 
 		await composer.fill("mm ".repeat(66));
 		await vi.waitFor(() => {
-			expect(textarea.scrollHeight).toBeGreaterThan(textarea.clientHeight);
+			expect(input.scrollHeight).toBeGreaterThan(input.clientHeight);
 		});
-		expect(heightOf(textarea)).toBeCloseTo(
-			singleLineHeight + 4 * lineHeight,
-			0,
-		);
+		expect(heightOf(input)).toBeCloseTo(singleLineHeight + 4 * lineHeight, 0);
 
 		await composer.fill("");
 		await vi.waitFor(() => {
-			expect(heightOf(textarea)).toBeCloseTo(singleLineHeight, 0);
+			expect(heightOf(input)).toBeCloseTo(singleLineHeight, 0);
 		});
 	});
 
@@ -378,7 +382,7 @@ describe("Chat", () => {
 		const onSend = vi.fn();
 		const screen = await renderChat([createMessage()], { onSend });
 
-		await screen.getByPlaceholder("Press enter to send").click();
+		await composerOf(screen).click();
 		await userEvent.keyboard(
 			"first{Shift>}{Enter}{Enter}{Enter}{Enter}{/Shift}second",
 		);
@@ -403,12 +407,12 @@ describe("Chat", () => {
 		);
 		const onSend = vi.fn();
 		const screen = await renderChat([createMessage()], { onSend });
-		const composer = screen.getByPlaceholder("Press enter to send");
+		const composer = composerOf(screen);
 
 		await composer.click();
 		await userEvent.keyboard("first{Enter}second");
 		expect(onSend).not.toHaveBeenCalled();
-		await expect.element(composer).toHaveValue("first\nsecond");
+		await expect.poll(() => draftOf(composer)).toBe("first\nsecond");
 
 		await screen.getByTestId("chat-submit-button").click();
 		expect(onSend).toHaveBeenCalledWith({
@@ -420,7 +424,7 @@ describe("Chat", () => {
 	test("rings the joined composer row while the input or the send button has keyboard focus", async () => {
 		const screen = await renderChat([createMessage()]);
 
-		const composer = screen.getByPlaceholder("Press enter to send");
+		const composer = composerOf(screen);
 		const row = (composer.element() as HTMLElement).parentElement!;
 		const sendButton = screen.getByTestId("chat-submit-button");
 		expect(getComputedStyle(row).outlineStyle).toBe("none");
@@ -439,7 +443,7 @@ describe("Chat", () => {
 
 	test("shows the character count in the status once close to the limit", async () => {
 		const screen = await renderChat([createMessage()]);
-		const composer = screen.getByPlaceholder("Press enter to send");
+		const composer = composerOf(screen);
 
 		await composer.fill("a".repeat(150));
 		expect(screen.getByRole("status").elements()).toHaveLength(0);
@@ -454,7 +458,7 @@ describe("Chat", () => {
 		const onSend = vi.fn();
 		const screen = await renderChat([createMessage()], { onSend });
 
-		const composer = screen.getByPlaceholder("Press enter to send");
+		const composer = composerOf(screen);
 		await composer.fill("   ");
 		await userEvent.keyboard("{Enter}");
 
@@ -508,9 +512,7 @@ describe("Chat", () => {
 			await expect
 				.element(screen.getByText("Replying to Alice"))
 				.toBeInTheDocument();
-			await expect
-				.element(screen.getByPlaceholder("Press enter to send"))
-				.toHaveFocus();
+			await expect.element(composerOf(screen)).toHaveFocus();
 
 			await userEvent.keyboard("me{Enter}");
 			expect(onSend).toHaveBeenCalledWith({
@@ -693,7 +695,7 @@ describe("Chat", () => {
 		const renderComposer = async () => {
 			const onSend = vi.fn();
 			const screen = await renderChat([], { onSend });
-			const composer = screen.getByPlaceholder("Press enter to send");
+			const composer = composerOf(screen);
 			await composer.click();
 
 			return { screen, composer, onSend };
@@ -708,7 +710,7 @@ describe("Chat", () => {
 				.toBeVisible();
 			await userEvent.keyboard("{Enter}");
 
-			await expect.element(composer).toHaveValue("gg all ");
+			await expect.poll(() => draftOf(composer)).toBe("gg all ");
 			await expect
 				.element(screen.getByText("Booyah", { exact: true }))
 				.toBeVisible();
@@ -830,7 +832,7 @@ describe("Chat", () => {
 		const renderComposer = async () => {
 			const onSend = vi.fn();
 			const screen = await renderChat([], { onSend });
-			const composer = screen.getByPlaceholder("Press enter to send");
+			const composer = composerOf(screen);
 			await composer.click();
 
 			return { screen, composer, onSend };
@@ -847,7 +849,7 @@ describe("Chat", () => {
 				.element(screen.getByRole("listbox"))
 				.toHaveAccessibleName("Emoji suggestions");
 			await userEvent.keyboard("{Enter}");
-			await expect.element(composer).toHaveValue("gg 👍");
+			await expect.poll(() => draftOf(composer)).toBe("gg 👍 ");
 
 			await userEvent.keyboard("{Enter}");
 			expect(onSend).toHaveBeenCalledWith({
@@ -861,7 +863,7 @@ describe("Chat", () => {
 			const { composer, onSend } = await renderComposer();
 
 			await userEvent.keyboard("nice :joy: :nope: ");
-			await expect.element(composer).toHaveValue("nice 😂 :nope: ");
+			await expect.poll(() => draftOf(composer)).toBe("nice 😂 :nope: ");
 
 			await userEvent.keyboard("{Enter}");
 			expect(onSend).toHaveBeenCalledWith({
@@ -904,7 +906,10 @@ describe("Chat", () => {
 				)
 				.toBeVisible();
 			await userEvent.keyboard("{Enter}");
-			await expect.element(composer).toHaveValue("main :splattershot:");
+			await expect
+				.element(composer.getByRole("img", { name: ":splattershot:" }))
+				.toBeVisible();
+			await expect.poll(() => draftOf(composer)).toBe("main :splattershot: ");
 
 			await userEvent.keyboard("{Enter}");
 			expect(onSend).toHaveBeenCalledWith({
@@ -913,12 +918,46 @@ describe("Chat", () => {
 			});
 		});
 
+		test("picks a mode emote", async () => {
+			const { screen, onSend } = await renderComposer();
+
+			await userEvent.keyboard("next :splat_z");
+			await expect
+				.element(
+					screen.getByRole("option", { name: ":splat_zones:", exact: true }),
+				)
+				.toBeVisible();
+			await userEvent.keyboard("{Enter}{Enter}");
+
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: "next <emote-mode-SZ>",
+			});
+		});
+
+		test("adds no second space after a picked suggestion with one already after it", async () => {
+			const { screen, composer } = await renderComposer();
+
+			await userEvent.keyboard(
+				"gg  ok{ArrowLeft}{ArrowLeft}{ArrowLeft}:thumbs",
+			);
+			await expect
+				.element(screen.getByRole("option", { name: ":thumbsup:" }))
+				.toBeVisible();
+			await userEvent.keyboard("{Enter}");
+
+			await expect.poll(() => draftOf(composer)).toBe("gg 👍 ok");
+		});
+
 		test("a page's name typed by hand is its emote, even where an emoji shares the name", async () => {
 			await loadEmojiEntries();
 			const { composer, onSend } = await renderComposer();
 
 			await userEvent.keyboard("see :calendar: ");
-			await expect.element(composer).toHaveValue("see :calendar: ");
+			await expect
+				.element(composer.getByRole("img", { name: ":calendar:" }))
+				.toBeVisible();
+			await expect.poll(() => draftOf(composer)).toBe("see :calendar: ");
 
 			await userEvent.keyboard("{Enter}");
 			expect(onSend).toHaveBeenCalledWith({
@@ -983,7 +1022,7 @@ describe("Chat", () => {
 				onSend,
 				mentionableUsers: [BOB, CAROL],
 			});
-			const composer = screen.getByPlaceholder("Press enter to send");
+			const composer = composerOf(screen);
 			await composer.click();
 
 			return { screen, composer, onSend };
@@ -1009,7 +1048,7 @@ describe("Chat", () => {
 				.element(screen.getByRole("option", { name: "Carol" }))
 				.toBeVisible();
 			await userEvent.keyboard("{Enter}");
-			await expect.element(composer).toHaveValue("hi @Carol ");
+			await expect.poll(() => draftOf(composer)).toBe("hi @Carol ");
 
 			await userEvent.keyboard("gg{Enter}");
 			expect(onSend).toHaveBeenCalledWith({
@@ -1042,7 +1081,7 @@ describe("Chat", () => {
 				onSend,
 				mentionableUsers: [BOB, otherBob],
 			});
-			await screen.getByPlaceholder("Press enter to send").click();
+			await composerOf(screen).click();
 
 			await userEvent.keyboard("@bo");
 			await expect.element(screen.getByRole("listbox")).toBeVisible();
@@ -1062,7 +1101,7 @@ describe("Chat", () => {
 				onSend,
 				mentionableUsers: [dave],
 			});
-			const composer = screen.getByPlaceholder("Press enter to send");
+			const composer = composerOf(screen);
 			await composer.fill("@Dave hi");
 			await userEvent.keyboard("{Enter}");
 			expect(onSend).toHaveBeenCalledTimes(1);
@@ -1098,8 +1137,205 @@ describe("Chat", () => {
 			await userEvent.keyboard("@b");
 			await screen.getByRole("option", { name: "Bob" }).click();
 
-			await expect.element(composer).toHaveValue("@Bob ");
+			await expect.poll(() => draftOf(composer)).toBe("@Bob ");
 			await expect.element(composer).toHaveFocus();
+		});
+	});
+
+	describe("tokens in the chat box", () => {
+		const BOB = { ...ALICE, id: 2, username: "Bob" };
+		const CAROL = { ...ALICE, id: 3, username: "Carol" };
+
+		const renderComposer = async (
+			options: Parameters<typeof renderChat>[2] = {},
+		) => {
+			const onSend = vi.fn();
+			const screen = await renderChat(
+				[],
+				{ onSend, mentionableUsers: [BOB, CAROL] },
+				options,
+			);
+			const composer = composerOf(screen);
+			await composer.click();
+
+			return { screen, composer, onSend };
+		};
+
+		const clipboardEvent = (
+			type: "copy" | "paste",
+			data: Record<string, string> = {},
+		) => {
+			const clipboardData = new DataTransfer();
+			for (const [format, value] of Object.entries(data)) {
+				clipboardData.setData(format, value);
+			}
+			return {
+				event: new ClipboardEvent(type, {
+					clipboardData,
+					bubbles: true,
+					cancelable: true,
+				}),
+				clipboardData,
+			};
+		};
+
+		test("shows a picked mention as a ping", async () => {
+			const { composer } = await renderComposer();
+
+			await userEvent.keyboard("hi @ca{Enter}");
+
+			await expect
+				.element(composer.getByRole("button", { name: "@Carol" }))
+				.toBeVisible();
+			expect(
+				composer.element().querySelector(`.${styles.mention}`),
+			).not.toBeNull();
+		});
+
+		test("turns a typed name into a ping once the name is closed", async () => {
+			const { composer, onSend } = await renderComposer();
+
+			await userEvent.keyboard("hi @carol");
+			expect(composer.getByRole("button").elements()).toHaveLength(0);
+
+			await userEvent.keyboard(", gg");
+			await expect
+				.element(composer.getByRole("button", { name: "@Carol" }))
+				.toBeVisible();
+			await expect.poll(() => draftOf(composer)).toBe("hi @Carol, gg");
+
+			await userEvent.keyboard("{Enter}");
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: "hi <mention-3>, gg",
+			});
+		});
+
+		test("wraps a ping of a long name instead of overflowing the box", async () => {
+			const longName = {
+				...ALICE,
+				id: 9,
+				username: "Maximum length custom name!!!!!!",
+			};
+			const screen = await renderChat([], { mentionableUsers: [longName] });
+			const composer = composerOf(screen);
+			// as narrow as the chat sidebar
+			composer.element().closest("section")!.parentElement!.style.width =
+				"280px";
+			await composer.click();
+
+			await userEvent.keyboard("gg @max{Enter}nice one");
+			await expect
+				.element(
+					composer.getByRole("button", { name: `@${longName.username}` }),
+				)
+				.toBeVisible();
+
+			const input = composer.element();
+			expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
+		});
+
+		test("backspace deletes a ping as a whole", async () => {
+			const { composer, onSend } = await renderComposer();
+
+			await userEvent.keyboard("hi @bo{Enter}");
+			await expect.poll(() => draftOf(composer)).toBe("hi @Bob ");
+
+			await userEvent.keyboard("{Backspace}{Backspace}");
+			await expect.poll(() => draftOf(composer)).toBe("hi ");
+
+			await userEvent.keyboard("all{Enter}");
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: "hi all",
+			});
+		});
+
+		test("clicking a ping in the box opens the user's card", async () => {
+			const { screen, composer } = await renderComposer({
+				userCards: [userCardData(BOB)],
+			});
+
+			await userEvent.keyboard("@bo{Enter}");
+			await composer.getByRole("button", { name: "@Bob" }).click();
+
+			await expect
+				.element(screen.getByRole("dialog").getByText("Bio of Bob"))
+				.toBeVisible();
+		});
+
+		test("undo takes back picking a suggestion, redo brings it back", async () => {
+			const { composer } = await renderComposer();
+
+			await userEvent.keyboard("hi @ca{Enter}");
+			await expect.poll(() => draftOf(composer)).toBe("hi @Carol ");
+
+			await userEvent.keyboard("{Control>}z{/Control}");
+			await expect.poll(() => draftOf(composer)).toBe("hi @ca");
+
+			await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
+			await expect.poll(() => draftOf(composer)).toBe("hi @Carol ");
+			await expect
+				.element(composer.getByRole("button", { name: "@Carol" }))
+				.toBeVisible();
+		});
+
+		test("pastes plain text, turning names and shortcodes into pings and emotes", async () => {
+			const { composer, onSend } = await renderComposer();
+			await userEvent.keyboard("x ");
+
+			const { event } = clipboardEvent("paste", {
+				"text/plain": "@Bob uses :splattershot:",
+				"text/html": "<b>@Bob</b> uses :splattershot:",
+			});
+			composer.element().dispatchEvent(event);
+
+			await expect
+				.element(composer.getByRole("button", { name: "@Bob" }))
+				.toBeVisible();
+			await expect
+				.element(composer.getByRole("img", { name: ":splattershot:" }))
+				.toBeVisible();
+			expect(composer.element().querySelector("b")).toBeNull();
+
+			await userEvent.keyboard("{Enter}");
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: "x <mention-2> uses <emote-weapon-40>",
+			});
+		});
+
+		test("copies pings and emotes as the text they were typed as", async () => {
+			const { composer } = await renderComposer();
+			await userEvent.keyboard("hi @ca{Enter}with :splatters{Enter}");
+			await expect
+				.element(composer.getByRole("img", { name: ":splattershot:" }))
+				.toBeVisible();
+
+			document.getSelection()!.selectAllChildren(composer.element());
+			const { event, clipboardData } = clipboardEvent("copy");
+			composer.element().dispatchEvent(event);
+
+			expect(clipboardData.getData("text/plain")).toBe(
+				"hi @Carol with :splattershot: ",
+			);
+		});
+
+		test("stops typing at the length limit, a ping counting as one character", async () => {
+			const { composer, onSend } = await renderComposer();
+
+			await userEvent.keyboard("@bo{Enter}");
+			await userEvent.keyboard("a".repeat(197));
+			await userEvent.keyboard("bc");
+			await expect
+				.poll(() => draftOf(composer))
+				.toBe(`@Bob ${"a".repeat(197)}b`);
+
+			await userEvent.keyboard("{Enter}");
+			expect(onSend).toHaveBeenCalledWith({
+				publicId: expect.any(String),
+				contents: `<mention-2> ${"a".repeat(197)}b`,
+			});
 		});
 	});
 

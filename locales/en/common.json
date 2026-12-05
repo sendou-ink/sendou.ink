@@ -444,6 +444,7 @@
 	"chat.connecting": "Connecting...",
 	"chat.disconnected": "Disconnected",
 	"chat.send": "Send",
+	"chat.message": "Message",
 	"chat.systemMsg.scoreReported": "{{name}} reported score",
 	"chat.systemMsg.scoreConfirmed": "{{name}} confirmed score. Match is now locked",
 	"chat.systemMsg.scoreDisputed": "{{name}} says the reported score is wrong.",

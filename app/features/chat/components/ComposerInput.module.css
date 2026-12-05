@@ -1,0 +1,52 @@
+.input {
+	--composer-max-lines: 5;
+
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	min-height: var(--field-size);
+	max-height: calc(var(--field-size) + (var(--composer-max-lines) - 1) * 1lh);
+	overflow-y: auto;
+	padding-block: calc((var(--field-size) - 1lh) / 2 - var(--border-width));
+	padding-inline: var(--field-padding);
+	border: var(--border-style);
+	border-inline-end: none;
+	border-start-start-radius: var(--radius-field);
+	border-end-start-radius: var(--radius-field);
+	background-color: var(--color-bg);
+	font-size: var(--font-sm);
+	line-height: var(--line-height);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	outline: none;
+	cursor: text;
+
+	&:hover {
+		background-color: var(--field-hover-bg);
+	}
+
+	&[data-empty]::before {
+		content: attr(data-placeholder);
+		position: absolute;
+		inset-inline: var(--field-padding);
+		color: var(--color-text-high);
+		pointer-events: none;
+	}
+}
+
+.inputDisabled {
+	cursor: not-allowed;
+	opacity: 0.5;
+
+	&:hover {
+		background-color: var(--color-bg);
+	}
+}
+
+.emote {
+	display: inline-block;
+	width: 1.25em;
+	height: 1.25em;
+	object-fit: contain;
+	vertical-align: -0.25em;
+}

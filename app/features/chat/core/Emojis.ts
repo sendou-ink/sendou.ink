@@ -13,7 +13,10 @@ type MessagePart =
 	| { type: "text"; text: string }
 	| { type: "emoji"; emoji: string };
 
-/** The token an emoji is sent as. */
+/**
+ * The token an emoji is sent as.
+ * @internal
+ */
 export function token(emoji: string) {
 	const codePoints = Array.from(emoji, (character) =>
 		character.codePointAt(0)!.toString(16),

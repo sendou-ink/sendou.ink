@@ -74,35 +74,6 @@
 	}
 }
 
-.composerInput {
-	--composer-max-lines: 5;
-
-	flex: 1;
-	min-width: 0;
-	min-height: var(--field-size);
-	max-height: calc(var(--field-size) + (var(--composer-max-lines) - 1) * 1lh);
-	padding-block: calc((var(--field-size) - 1lh) / 2 - var(--border-width));
-	line-height: var(--line-height);
-	field-sizing: content;
-	resize: none;
-	border-inline-end: none;
-	border-start-end-radius: 0;
-	border-end-end-radius: 0;
-
-	&::placeholder {
-		color: var(--color-text-high);
-	}
-
-	&:disabled {
-		cursor: not-allowed;
-		opacity: 0.5;
-	}
-
-	&:focus-within {
-		outline: none;
-	}
-}
-
 .composerAttachmentLink {
 	padding: 0;
 	border: none;

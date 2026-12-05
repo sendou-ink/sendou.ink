@@ -13,7 +13,7 @@ const NAV_ICON_LABEL_KEYS: Partial<Record<NavIcon, string>> = {
 	badges: "common:chat.link.badges",
 };
 
-/** A site emote's name in the viewer's language: the weapon's, ability's or page's. */
+/** A site emote's name in the viewer's language: the weapon's, ability's, mode's or page's. */
 export function siteEmoteName(emote: Emotes.SiteEmote, t: SiteEmoteT) {
 	switch (emote.type) {
 		case "weapon":
@@ -24,6 +24,8 @@ export function siteEmoteName(emote: Emotes.SiteEmote, t: SiteEmoteT) {
 			return t(`weapons:SPECIAL_${emote.id}`);
 		case "ability":
 			return t(`game-misc:ABILITY_${emote.id}`);
+		case "mode":
+			return t(`game-misc:MODE_LONG_${emote.id}`);
 		case "nav":
 			return t(
 				(NAV_ICON_LABEL_KEYS[emote.id] ?? `common:pages.${emote.id}`) as any,

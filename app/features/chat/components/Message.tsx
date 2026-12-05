@@ -321,7 +321,7 @@ function SiteEmote({ emote }: { emote: Emotes.SiteEmote }) {
 	);
 }
 
-function Mention({ userId }: { userId: number }) {
+export function Mention({ userId }: { userId: number }) {
 	const { t } = useTranslation(["common"]);
 	const { usersById, ownUserId } = React.use(MessagesContext);
 

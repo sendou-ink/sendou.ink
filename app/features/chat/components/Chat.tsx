@@ -6,6 +6,7 @@ import type { CommonUser } from "~/utils/kysely.server";
 import type { ChatRoomListItem, ClientChatMessage } from "../chat-types";
 import styles from "./Chat.module.css";
 import { Composer } from "./Composer";
+import type { ComposerInputHandle } from "./ComposerInput";
 import { MessageLog, MessageLogFallback } from "./MessageLog";
 import { MessagesContext } from "./MessagesContext";
 
@@ -58,7 +59,7 @@ export function Chat({
 		(mentionable) => mentionable.id !== user?.id,
 	);
 	const [replyTo, setReplyTo] = React.useState<ClientChatMessage | null>(null);
-	const composerInputRef = React.useRef<HTMLTextAreaElement>(null);
+	const composerInputRef = React.useRef<ComposerInputHandle>(null);
 	const jumpToMessageRef = React.useRef<(messageId: number) => void>(null);
 	const canPost = !readOnly && !disabled;
 
