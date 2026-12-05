@@ -1,4 +1,4 @@
-.stickers {
+.customImages {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
 	gap: var(--s-2);
@@ -7,8 +7,6 @@
 	list-style: none;
 }
 
-.stickerImage {
-	width: 96px;
-	height: 96px;
+.preview {
 	object-fit: contain;
 }

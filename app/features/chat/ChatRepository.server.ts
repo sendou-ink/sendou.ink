@@ -12,7 +12,7 @@ import {
 	userChatNameHue,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
-import * as ChatStickerRepository from "./ChatStickerRepository.server";
+import * as ChatCustomImageRepository from "./ChatCustomImageRepository.server";
 import type { ChatRoomType, SystemMessageType } from "./chat-types";
 
 const MESSAGES_DEFAULT_LIMIT = 500;
@@ -265,7 +265,7 @@ export async function findAllMessagesByRoomId(
 		.limit(limit)
 		.execute();
 
-	return ChatStickerRepository.withCustomStickers(rows.reverse());
+	return ChatCustomImageRepository.withCustomStickers(rows.reverse());
 }
 
 /** Returns a message with its author and custom sticker resolved live. */
@@ -277,7 +277,7 @@ export async function findMessageById(messageId: number) {
 		.executeTakeFirst();
 	if (!row) return undefined;
 
-	const [message] = await ChatStickerRepository.withCustomStickers([row]);
+	const [message] = await ChatCustomImageRepository.withCustomStickers([row]);
 	return message;
 }
 

@@ -1,5 +1,5 @@
 import { badRequestIfFalsy } from "~/utils/remix.server";
-import * as ChatStickerRepository from "./ChatStickerRepository.server";
+import * as ChatCustomImageRepository from "./ChatCustomImageRepository.server";
 import * as Stickers from "./core/Stickers";
 
 /**
@@ -10,5 +10,10 @@ export async function requireSendableCustomSticker(contents: string) {
 	const stickerId = Stickers.customStickerId(contents);
 	if (stickerId === null) return;
 
-	badRequestIfFalsy(await ChatStickerRepository.isSendableByActor(stickerId));
+	badRequestIfFalsy(
+		await ChatCustomImageRepository.isSendableByActor({
+			id: stickerId,
+			kind: "STICKER",
+		}),
+	);
 }

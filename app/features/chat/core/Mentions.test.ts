@@ -179,12 +179,12 @@ describe("Mentions.suggestions", () => {
 		).toEqual(expected);
 	});
 
-	test("lists at most six", () => {
+	test("lists at most eight", () => {
 		const many = Array.from({ length: 10 }, (_, i) => ({
 			username: `User${i}`,
 		}));
 
-		expect(Mentions.suggestions(many, "user")).toHaveLength(6);
+		expect(Mentions.suggestions(many, "user")).toHaveLength(8);
 	});
 });
 

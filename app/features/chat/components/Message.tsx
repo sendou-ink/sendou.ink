@@ -14,7 +14,7 @@ import {
 } from "~/features/user-card/components/UserCard";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { chatStickerUrl, customChatStickerUrl } from "~/utils/urls";
+import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
 import { useDateTimeFormat } from "../../../hooks/intl/useDateTimeFormat";
@@ -268,7 +268,7 @@ function CustomSticker({
 
 	const image = (
 		<StickerImage
-			src={customChatStickerUrl(sticker.fileName)}
+			src={customChatImageUrl(sticker.fileName)}
 			size={STICKER_MESSAGE_SIZE}
 			alt={sticker.name}
 			className={isStaff ? undefined : styles.sticker}

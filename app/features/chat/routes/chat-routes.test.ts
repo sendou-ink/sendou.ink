@@ -1,7 +1,7 @@
 import { subHours } from "date-fns";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import * as ChatStickerFactory from "~/db/seed/factories/ChatStickerFactory";
+import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import { chatRoomChannel, userChannel } from "~/features/events/events-types";
@@ -13,8 +13,8 @@ import {
 import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
 import { withUserId } from "~/utils/Test";
+import * as ChatCustomImageRepository from "../ChatCustomImageRepository.server";
 import * as ChatRepository from "../ChatRepository.server";
-import * as ChatStickerRepository from "../ChatStickerRepository.server";
 import * as Mentions from "../core/Mentions";
 import * as Stickers from "../core/Stickers";
 import { setupSqMatch } from "../tests/fixtures";
@@ -259,7 +259,7 @@ describe("chat messages action, custom stickers", () => {
 	test("sends a supporter's own sticker, resolved in the returned message", async () => {
 		const { match, alphaUserIds } = await setupSqMatch(users);
 		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
-		const sticker = await ChatStickerFactory.create({
+		const sticker = await ChatCustomImageFactory.create({
 			userId: alphaUserIds[0],
 			name: "GG",
 		});
@@ -283,7 +283,7 @@ describe("chat messages action, custom stickers", () => {
 	])("400s $why", async ({ isOwn, isDeleted }) => {
 		const { match, alphaUserIds, bravoUserIds } = await setupSqMatch(users);
 		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
-		const sticker = await ChatStickerFactory.create(
+		const sticker = await ChatCustomImageFactory.create(
 			{ userId: isOwn ? alphaUserIds[0] : bravoUserIds[0] },
 			{ isDeleted },
 		);
@@ -300,7 +300,7 @@ describe("chat messages action, custom stickers", () => {
 
 	test("400s an own sticker once its owner is no longer a supporter", async () => {
 		const { match, alphaUserIds } = await setupSqMatch(users);
-		const sticker = await ChatStickerFactory.create({
+		const sticker = await ChatCustomImageFactory.create({
 			userId: alphaUserIds[0],
 		});
 
@@ -331,10 +331,10 @@ describe("chat messages action, custom stickers", () => {
 	test("history keeps a sticker its owner deleted and hides one a moderator removed", async () => {
 		const { match, alphaUserIds } = await setupSqMatch(users);
 		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
-		const deleted = await ChatStickerFactory.create({
+		const deleted = await ChatCustomImageFactory.create({
 			userId: alphaUserIds[0],
 		});
-		const removed = await ChatStickerFactory.create({
+		const removed = await ChatCustomImageFactory.create({
 			userId: alphaUserIds[0],
 		});
 		for (const [i, sticker] of [deleted, removed].entries()) {
@@ -344,10 +344,13 @@ describe("chat messages action, custom stickers", () => {
 			});
 		}
 		await withUserId(alphaUserIds[0], () =>
-			ChatStickerRepository.deleteOwnById(deleted.id),
+			ChatCustomImageRepository.deleteOwnById({
+				id: deleted.id,
+				kind: "STICKER",
+			}),
 		);
 		await withUserId(alphaUserIds[0], () =>
-			ChatStickerRepository.removeByModerator(removed.id),
+			ChatCustomImageRepository.removeByModerator(removed.id),
 		);
 
 		const { messages } = await loadMessages(alphaUserIds[0], match.chatRoomId!);

@@ -16,7 +16,7 @@ import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
-import { CustomStickerTile } from "~/features/chat/components/CustomStickerTile";
+import { CustomImageTile } from "~/features/chat/components/CustomImageTile";
 import { SendouForm } from "~/form/SendouForm";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
@@ -25,7 +25,7 @@ import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
 import { action } from "../actions/admin.server";
 import {
 	banUserSchema,
-	chatStickerSearchSchema,
+	chatCustomImageSearchSchema,
 	claimPlaceholderSchema,
 	forcePatronSchema,
 	friendCodeSearchSchema,
@@ -72,7 +72,7 @@ export default function AdminPage() {
 				<SendouTabList>
 					<SendouTab id="actions">Actions</SendouTab>
 					<SendouTab id="friend-code-look-up">Friend code look-up</SendouTab>
-					<SendouTab id="chat-stickers">Chat stickers</SendouTab>
+					<SendouTab id="chat-custom-images">Stickers & emotes</SendouTab>
 				</SendouTabList>
 				<SendouTabPanel id="actions">
 					<AdminActions />
@@ -80,8 +80,8 @@ export default function AdminPage() {
 				<SendouTabPanel id="friend-code-look-up">
 					<FriendCodeLookUp />
 				</SendouTabPanel>
-				<SendouTabPanel id="chat-stickers">
-					<ChatStickerLookUp />
+				<SendouTabPanel id="chat-custom-images">
+					<ChatCustomImageLookUp />
 				</SendouTabPanel>
 			</SendouTabs>
 		</Main>
@@ -116,60 +116,65 @@ function FriendCodeLookUp() {
 	);
 }
 
-const STICKER_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+const CUSTOM_IMAGE_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 	dateStyle: "medium",
 	timeStyle: "short",
 };
 
-function ChatStickerLookUp() {
-	const { chatSticker } = useLoaderData<typeof loader>();
-	const [stickerId, setStickerId] = useSearchParam(
+function ChatCustomImageLookUp() {
+	const { chatCustomImage } = useLoaderData<typeof loader>();
+	const [customImageId, setCustomImageId] = useSearchParam(
 		adminSearchParams,
-		"chatSticker",
+		"chatCustomImage",
 	);
 
 	return (
 		<div className="stack lg">
 			<SendouForm
-				schema={chatStickerSearchSchema}
-				title="Custom chat sticker"
-				defaultValues={stickerId ? { stickerId } : undefined}
+				schema={chatCustomImageSearchSchema}
+				title="Custom chat sticker or emote"
+				defaultValues={customImageId ? { customImageId } : undefined}
 				submitButtonText="Look up"
-				onApply={({ stickerId: newStickerId }) => setStickerId(newStickerId)}
+				onApply={({ customImageId: newId }) => setCustomImageId(newId)}
 			>
-				{({ FormField }) => <FormField name="stickerId" />}
+				{({ FormField }) => <FormField name="customImageId" />}
 			</SendouForm>
 			<p className="text-sm text-lighter">
 				Copy a sticker or emote ID by clicking it in chat.
 			</p>
-			{stickerId === null ? null : chatSticker ? (
-				<ChatStickerDetails sticker={chatSticker} />
+			{customImageId === null ? null : chatCustomImage ? (
+				<ChatCustomImageDetails image={chatCustomImage} />
 			) : (
-				<p>No sticker with id {stickerId}</p>
+				<p>No sticker or emote with id {customImageId}</p>
 			)}
 		</div>
 	);
 }
 
-function ChatStickerDetails({
-	sticker,
+function ChatCustomImageDetails({
+	image,
 }: {
-	sticker: NonNullable<Awaited<ReturnType<typeof loader>>["chatSticker"]>;
+	image: NonNullable<Awaited<ReturnType<typeof loader>>["chatCustomImage"]>;
 }) {
-	const isRemoved = sticker.moderatorRemovedAt !== null;
+	const isRemoved = image.moderatorRemovedAt !== null;
+	const kindName = image.kind === "EMOTE" ? "emote" : "sticker";
 
 	return (
-		<div className="stack md items-start" data-testid="admin-chat-sticker">
+		<div className="stack md items-start" data-testid="admin-chat-custom-image">
 			{isRemoved ? null : (
-				<div className={styles.stickerTile}>
-					<CustomStickerTile name={sticker.name} fileName={sticker.fileName}>
+				<div className={styles.customImageTile}>
+					<CustomImageTile
+						kind={image.kind}
+						name={image.name}
+						fileName={image.fileName}
+					>
 						<FormWithConfirm
-							dialogHeading={`Remove sticker "${sticker.name}"?`}
+							dialogHeading={`Remove ${kindName} "${image.name}"?`}
 							description="Its file is deleted and old messages show a placeholder instead. This can't be undone."
 							submitButtonText="Remove"
 							fields={[
-								["_action", "REMOVE_CHAT_STICKER"],
-								["stickerId", sticker.id],
+								["_action", "REMOVE_CHAT_CUSTOM_IMAGE"],
+								["customImageId", image.id],
 							]}
 						>
 							<SendouButton
@@ -180,39 +185,44 @@ function ChatStickerDetails({
 								Remove
 							</SendouButton>
 						</FormWithConfirm>
-					</CustomStickerTile>
+					</CustomImageTile>
 				</div>
 			)}
-			<dl className={styles.stickerFacts}>
+			<dl className={styles.customImageFacts}>
 				<dt>Id</dt>
-				<dd>{sticker.id}</dd>
+				<dd>{image.id}</dd>
+				<dt>Kind</dt>
+				<dd>{image.kind === "EMOTE" ? "Emote" : "Sticker"}</dd>
 				<dt>Name</dt>
-				<dd>{sticker.name}</dd>
+				<dd>{image.name}</dd>
 				<dt>Owner</dt>
 				<dd>
-					<UserLink user={sticker.owner} size="xxs" />
+					<UserLink user={image.owner} size="xxs" />
 				</dd>
 				<dt>Uploaded</dt>
 				<dd>
-					<LocaleTime date={sticker.createdAt} options={STICKER_DATE_OPTIONS} />
+					<LocaleTime
+						date={image.createdAt}
+						options={CUSTOM_IMAGE_DATE_OPTIONS}
+					/>
 				</dd>
 				{isRemoved ? (
 					<>
 						<dt>Removed by a moderator</dt>
 						<dd>
 							<LocaleTime
-								date={sticker.moderatorRemovedAt!}
-								options={STICKER_DATE_OPTIONS}
+								date={image.moderatorRemovedAt!}
+								options={CUSTOM_IMAGE_DATE_OPTIONS}
 							/>
 						</dd>
 					</>
-				) : sticker.deletedAt !== null ? (
+				) : image.deletedAt !== null ? (
 					<>
 						<dt>Deleted by owner</dt>
 						<dd>
 							<LocaleTime
-								date={sticker.deletedAt}
-								options={STICKER_DATE_OPTIONS}
+								date={image.deletedAt}
+								options={CUSTOM_IMAGE_DATE_OPTIONS}
 							/>
 						</dd>
 					</>

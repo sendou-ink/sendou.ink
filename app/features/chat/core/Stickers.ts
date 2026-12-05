@@ -3,6 +3,8 @@
  * sticker's id is its slug (`<sticker-booyah>`), a supporter's custom sticker's id its number
  * (`<sticker-12>`); built-in slugs all have letters, so the two never clash.
  */
+const MAX_SUGGESTIONS = 8;
+
 /** @internal */
 export const CHAT_STICKERS = [
 	{ id: "booyah", name: "Booyah" },
@@ -72,7 +74,7 @@ export function activeQuery(text: string, caret: number) {
 	return { query: match[1], start: caret - match[1].length - 1 };
 }
 
-/** The stickers whose name contains the query: the sender's own custom stickers first, then the built-in ones. */
+/** The stickers whose name contains the query, at most eight: the sender's own custom stickers first, then the built-in ones. */
 export function suggestions<T extends { name: string }>(
 	query: string,
 	customStickers: readonly T[],
@@ -91,7 +93,7 @@ export function suggestions<T extends { name: string }>(
 			type: "builtIn" as const,
 			sticker,
 		})),
-	];
+	].slice(0, MAX_SUGGESTIONS);
 }
 
 function findSticker(stickerId: string | undefined): ChatSticker | null {

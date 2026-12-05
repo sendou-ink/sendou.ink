@@ -5,7 +5,7 @@ import {
 	isImpersonating,
 	requireUser,
 } from "~/features/auth/core/user.server";
-import * as ChatStickerRepository from "~/features/chat/ChatStickerRepository.server";
+import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
 import { forbidden } from "~/utils/remix.server";
@@ -25,16 +25,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 		}
 	}
 
-	const { friendCode, chatSticker } = adminSearchParams.parse(request);
+	const { friendCode, chatCustomImage } = adminSearchParams.parse(request);
 
 	return {
 		isImpersonating: await isImpersonating(request),
 		friendCodeSearchUsers: friendCode
 			? await UserRepository.findByFriendCode(normalizeFriendCode(friendCode))
 			: [],
-		chatSticker:
-			chatSticker !== null && getUser()?.roles.includes("STAFF")
-				? ((await ChatStickerRepository.findByIdWithOwner(chatSticker)) ?? null)
+		chatCustomImage:
+			chatCustomImage !== null && getUser()?.roles.includes("STAFF")
+				? ((await ChatCustomImageRepository.findByIdWithOwner(
+						chatCustomImage,
+					)) ?? null)
 				: null,
 	};
 };

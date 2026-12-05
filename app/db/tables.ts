@@ -367,20 +367,23 @@ interface CalendarEventResultTeam {
 	placement: number;
 }
 
-/** A supporter's own chat sticker, sent as `<sticker-<id>>`. Soft deleted so old messages still render it. */
-interface ChatSticker {
+/** A supporter's own chat sticker (`<sticker-<id>>`) or emote (`<emote-<id>>`), one id sequence for both. Soft deleted so old messages still render it. */
+interface ChatCustomImage {
 	createdAt: Generated<number>;
 	/** Soft delete marker: the owner can no longer send it, but the file stays in the bucket. */
 	deletedAt: number | null;
 	/** Key of the image in the user submitted image bucket, stored as uploaded (animation kept). */
 	fileName: string;
 	id: GeneratedAlways<number>;
+	kind: ChatCustomImageKind;
 	/** Set when a moderator removed it: its file is deleted and old messages show a placeholder instead. Implies `deletedAt`. */
 	moderatorRemovedAt: number | null;
-	/** Shown as its alt text and matched by the `+` sticker picker. */
+	/** A sticker's name is shown as its alt text and matched by the `+` sticker picker. An emote's is its `:shortcode:`, unique among the owner's emotes. */
 	name: string;
 	userId: number;
 }
+
+export type ChatCustomImageKind = "STICKER" | "EMOTE";
 
 interface ChatRoom {
 	/** Set by a routine ~a month after `expiresAt`; messages are kept but access narrows to staff and tournament organizers. */
@@ -549,9 +552,9 @@ interface PrivateUserNote {
 /** History of user written public texts, kept for moderators to review */
 interface ModAuditLog {
 	id: GeneratedAlways<number>;
-	/** `CHAT_STICKER_REMOVED`: a moderator removed a custom chat sticker, the text describes it. */
-	type: "SENDOUQ_PUBLIC_NOTE" | "CHAT_STICKER_REMOVED";
-	/** Author of the text (the moderator for `CHAT_STICKER_REMOVED`) */
+	/** `CHAT_CUSTOM_IMAGE_REMOVED`: a moderator removed a custom chat sticker or emote, the text describes it. */
+	type: "SENDOUQ_PUBLIC_NOTE" | "CHAT_CUSTOM_IMAGE_REMOVED";
+	/** Author of the text (the moderator for `CHAT_CUSTOM_IMAGE_REMOVED`) */
 	userId: number;
 	text: string;
 	createdAt: Generated<number>;
@@ -1872,10 +1875,10 @@ export interface DB {
 	CalendarEventResultPlayer: CalendarEventResultPlayer;
 	CalendarEventResultTeam: CalendarEventResultTeam;
 	CalendarEventVenue: CalendarEventVenue;
+	ChatCustomImage: ChatCustomImage;
 	ChatMessage: ChatMessage;
 	ChatMessageReadIndicator: ChatMessageReadIndicator;
 	ChatRoom: ChatRoom;
-	ChatSticker: ChatSticker;
 	ExternalStream: ExternalStream;
 	Group: Group;
 	GroupLike: GroupLike;

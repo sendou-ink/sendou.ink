@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { STAFF_TEST_ID } from "~/db/seed/constants";
-import * as ChatStickerFactory from "~/db/seed/factories/ChatStickerFactory";
+import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import * as ChatStickerRepository from "~/features/chat/ChatStickerRepository.server";
+import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import { deleteFromS3 } from "~/features/img-upload/s3.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { TestUser } from "~/utils/Test";
@@ -93,9 +93,12 @@ describe("action", () => {
 	);
 });
 
-describe("action, REMOVE_CHAT_STICKER", () => {
-	const removeSticker = (stickerId: number, actor: TestUser) =>
-		adminAction({ _action: "REMOVE_CHAT_STICKER", stickerId }, { user: actor });
+describe("action, REMOVE_CHAT_CUSTOM_IMAGE", () => {
+	const removeSticker = (customImageId: number, actor: TestUser) =>
+		adminAction(
+			{ _action: "REMOVE_CHAT_CUSTOM_IMAGE", customImageId },
+			{ user: actor },
+		);
 
 	beforeEach(async () => {
 		vi.mocked(deleteFromS3).mockClear();
@@ -105,31 +108,39 @@ describe("action, REMOVE_CHAT_STICKER", () => {
 		await UserFactory.createStaff();
 	});
 
-	test("staff remove a sticker, its file deleted from the bucket", async () => {
-		const sticker = await ChatStickerFactory.create({ userId: targetId() });
+	test.each(["STICKER", "EMOTE"] as const)(
+		"staff remove a custom %s, its file deleted from the bucket",
+		async (kind) => {
+			const sticker = await ChatCustomImageFactory.create({
+				userId: targetId(),
+				kind,
+			});
 
-		const response = await removeSticker(sticker.id, STAFF_TEST_ID);
+			const response = await removeSticker(sticker.id, STAFF_TEST_ID);
 
-		expect(response.status).toBe(302);
-		const removed = await ChatStickerRepository.findByIdWithOwner(sticker.id);
-		expect(removed?.moderatorRemovedAt).toEqual(expect.any(Number));
-		expect(deleteFromS3).toHaveBeenCalledWith([removed?.fileName]);
-	});
+			expect(response.status).toBe(302);
+			const removed = await ChatCustomImageRepository.findByIdWithOwner(
+				sticker.id,
+			);
+			expect(removed?.moderatorRemovedAt).toEqual(expect.any(Number));
+			expect(deleteFromS3).toHaveBeenCalledWith([removed?.fileName]);
+		},
+	);
 
 	test("rejects a regular user removing a sticker", async () => {
-		const sticker = await ChatStickerFactory.create({ userId: targetId() });
+		const sticker = await ChatCustomImageFactory.create({ userId: targetId() });
 
 		await expect(removeSticker(sticker.id, "regular")).rejects.toThrow(
 			FORBIDDEN,
 		);
 
-		const kept = await ChatStickerRepository.findByIdWithOwner(sticker.id);
+		const kept = await ChatCustomImageRepository.findByIdWithOwner(sticker.id);
 		expect(kept?.moderatorRemovedAt).toBeNull();
 		expect(deleteFromS3).not.toHaveBeenCalled();
 	});
 
 	test("404s a sticker already removed", async () => {
-		const sticker = await ChatStickerFactory.create(
+		const sticker = await ChatCustomImageFactory.create(
 			{ userId: targetId() },
 			{ isRemovedByModerator: true },
 		);

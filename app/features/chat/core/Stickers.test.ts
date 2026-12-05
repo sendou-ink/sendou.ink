@@ -128,4 +128,19 @@ describe("Stickers.suggestions", () => {
 			["builtIn", "booyah"],
 		]);
 	});
+
+	test("lists at most eight, custom stickers first", () => {
+		const customStickers = [
+			{ id: 1, name: "Booyah!!" },
+			{ id: 2, name: "GG" },
+		];
+
+		const suggestions = Stickers.suggestions("", customStickers);
+
+		expect(suggestions).toHaveLength(8);
+		expect(suggestions.slice(0, 2).map(({ type }) => type)).toEqual([
+			"custom",
+			"custom",
+		]);
+	});
 });

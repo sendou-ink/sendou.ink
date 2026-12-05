@@ -43,6 +43,21 @@ describe("Shortcodes.fromName", () => {
 	});
 });
 
+describe("Shortcodes.isValidCustomName", () => {
+	test.each([
+		{ name: "booyah", expected: true },
+		{ name: "big_smile_2", expected: true },
+		{ name: "Booyah", expected: true },
+		{ name: "イカ", expected: true },
+		{ name: "big smile", expected: false },
+		{ name: "booyah:", expected: false },
+		{ name: "+1", expected: false },
+		{ name: "", expected: false },
+	])("$name", ({ name, expected }) => {
+		expect(Shortcodes.isValidCustomName(name)).toBe(expected);
+	});
+});
+
 describe("Shortcodes.index", () => {
 	test("an earlier entry keeps a shortcode a later one shares", () => {
 		expect(ENTRY_BY_SHORTCODE.get("calendar")).toBe(CALENDAR_PAGE);

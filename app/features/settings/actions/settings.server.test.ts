@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import * as ChatStickerFactory from "~/db/seed/factories/ChatStickerFactory";
+import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as SQGroupLikeFactory from "~/db/seed/factories/SQGroupLikeFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
-import * as ChatStickerRepository from "~/features/chat/ChatStickerRepository.server";
-import { CUSTOM_STICKER_MAX_COUNT } from "~/features/chat/chat-constants";
+import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
+import { CUSTOM_IMAGE_LIMITS } from "~/features/chat/chat-constants";
 import { uploadImmutableToS3 } from "~/features/img-upload/s3.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import {
@@ -168,7 +168,10 @@ describe("settings action: ADD_CHAT_STICKER", () => {
 		expect(upload.contentType).toBe("image/gif");
 		expect(Uint8Array.from(upload.body)).toEqual(GIF_BYTES);
 
-		const stickers = await ChatStickerRepository.findAllByUserId(actorId());
+		const stickers = await ChatCustomImageRepository.findAllByUserId({
+			userId: actorId(),
+			kind: "STICKER",
+		});
 		expect(stickers).toEqual([
 			expect.objectContaining({ name: "Booyah", fileName: upload.key }),
 		]);
@@ -202,28 +205,39 @@ describe("settings action: ADD_CHAT_STICKER", () => {
 
 		expect(isErrorToast(response)).toBe(true);
 		expect(uploadImmutableToS3).not.toHaveBeenCalled();
-		expect(await ChatStickerRepository.countByUserId(actorId())).toBe(0);
+		expect(
+			await ChatCustomImageRepository.countByUserId({
+				userId: actorId(),
+				kind: "STICKER",
+			}),
+		).toBe(0);
 	});
 
 	test("rejects an upload past the limit, deleted stickers not counting", async () => {
 		await users.create(1, null, { patronTier: 2 });
-		for (let i = 0; i < CUSTOM_STICKER_MAX_COUNT; i++) {
-			await ChatStickerFactory.create({ userId: actorId() });
+		for (let i = 0; i < CUSTOM_IMAGE_LIMITS.STICKER.maxCount; i++) {
+			await ChatCustomImageFactory.create({ userId: actorId() });
 		}
 
 		expect(isErrorToast(await addSticker())).toBe(true);
 		expect(uploadImmutableToS3).not.toHaveBeenCalled();
 
-		const [oldest] = await ChatStickerRepository.findAllByUserId(actorId());
+		const [oldest] = await ChatCustomImageRepository.findAllByUserId({
+			userId: actorId(),
+			kind: "STICKER",
+		});
 		await settingsAction(
 			{ _action: "DELETE_CHAT_STICKER", stickerId: oldest.id },
 			{ user: actorId() },
 		);
 
 		expect(isErrorToast(await addSticker())).toBe(false);
-		expect(await ChatStickerRepository.countByUserId(actorId())).toBe(
-			CUSTOM_STICKER_MAX_COUNT,
-		);
+		expect(
+			await ChatCustomImageRepository.countByUserId({
+				userId: actorId(),
+				kind: "STICKER",
+			}),
+		).toBe(CUSTOM_IMAGE_LIMITS.STICKER.maxCount);
 	});
 });
 
@@ -235,28 +249,38 @@ describe("settings action: RENAME_CHAT_STICKER & DELETE_CHAT_STICKER", () => {
 	});
 
 	test("a lapsed supporter can still rename and delete their stickers", async () => {
-		const sticker = await ChatStickerFactory.create({ userId: actorId() });
+		const sticker = await ChatCustomImageFactory.create({ userId: actorId() });
 
 		await settingsAction(
 			{ _action: "RENAME_CHAT_STICKER", stickerId: sticker.id, name: "GG" },
 			{ user: actorId() },
 		);
 		expect(
-			(await ChatStickerRepository.findAllByUserId(actorId()))[0].name,
+			(
+				await ChatCustomImageRepository.findAllByUserId({
+					userId: actorId(),
+					kind: "STICKER",
+				})
+			)[0].name,
 		).toBe("GG");
 
 		await settingsAction(
 			{ _action: "DELETE_CHAT_STICKER", stickerId: sticker.id },
 			{ user: actorId() },
 		);
-		expect(await ChatStickerRepository.countByUserId(actorId())).toBe(0);
+		expect(
+			await ChatCustomImageRepository.countByUserId({
+				userId: actorId(),
+				kind: "STICKER",
+			}),
+		).toBe(0);
 	});
 
 	test.each([
 		{ why: "rename", body: { _action: "RENAME_CHAT_STICKER", name: "GG" } },
 		{ why: "delete", body: { _action: "DELETE_CHAT_STICKER" } },
 	] as const)("can't $why another user's sticker", async ({ body }) => {
-		const sticker = await ChatStickerFactory.create({
+		const sticker = await ChatCustomImageFactory.create({
 			userId: ownerId(),
 			name: "Original",
 		});
@@ -267,8 +291,209 @@ describe("settings action: RENAME_CHAT_STICKER & DELETE_CHAT_STICKER", () => {
 		);
 
 		expect(isErrorToast(response)).toBe(true);
-		expect(await ChatStickerRepository.findAllByUserId(ownerId())).toEqual([
-			expect.objectContaining({ name: "Original" }),
+		expect(
+			await ChatCustomImageRepository.findAllByUserId({
+				userId: ownerId(),
+				kind: "STICKER",
+			}),
+		).toEqual([expect.objectContaining({ name: "Original" })]);
+	});
+});
+
+const addEmote = (name = "booyah", image = dataUrl("image/png", PNG_BYTES)) =>
+	settingsAction(
+		{ _action: "ADD_CHAT_EMOTE", image, name },
+		{ user: actorId() },
+	);
+
+const ownEmotes = () =>
+	ChatCustomImageRepository.findAllByUserId({
+		userId: actorId(),
+		kind: "EMOTE",
+	});
+
+describe("settings action: ADD_CHAT_EMOTE", () => {
+	beforeEach(() => {
+		vi.mocked(uploadImmutableToS3).mockClear();
+	});
+
+	test("stores a supporter's emote as uploaded, its name lowercased", async () => {
+		await users.create(1, null, { patronTier: 2 });
+
+		await addEmote("Booyah");
+
+		const [upload] = vi.mocked(uploadImmutableToS3).mock.calls[0];
+		expect(upload.contentType).toBe("image/png");
+		expect(upload.key).toMatch(/^chat-emote-/);
+		expect(await ownEmotes()).toEqual([
+			expect.objectContaining({ name: "booyah", fileName: upload.key }),
 		]);
+		expect(
+			await ChatCustomImageRepository.countByUserId({
+				userId: actorId(),
+				kind: "STICKER",
+			}),
+		).toBe(0);
+	});
+
+	test.each([
+		{ why: "a space", name: "big smile" },
+		{ why: "a colon", name: "booyah:" },
+		{ why: "one character", name: "b" },
+	])("rejects a name with $why", async ({ name }) => {
+		await users.create(1, null, { patronTier: 2 });
+
+		const response = await addEmote(name);
+
+		expect(response).toHaveProperty("fieldErrors.name");
+		expect(uploadImmutableToS3).not.toHaveBeenCalled();
+	});
+
+	test("rejects a name another of the user's emotes has, a deleted one's is free", async () => {
+		await users.create(1, null, { patronTier: 2 });
+		const deleted = await ChatCustomImageFactory.create(
+			{ userId: actorId(), kind: "EMOTE", name: "gg" },
+			{ isDeleted: true },
+		);
+		await ChatCustomImageFactory.create({
+			userId: actorId(),
+			kind: "EMOTE",
+			name: "booyah",
+		});
+
+		expect(await addEmote("Booyah")).toEqual({
+			fieldErrors: { name: "forms:errors.emoteNameTaken" },
+		});
+		expect(uploadImmutableToS3).not.toHaveBeenCalled();
+
+		await addEmote("gg");
+		expect((await ownEmotes()).map((emote) => emote.name)).toEqual([
+			"booyah",
+			"gg",
+		]);
+		expect((await ownEmotes()).map((emote) => emote.id)).not.toContain(
+			deleted.id,
+		);
+	});
+
+	test("lets the same name be another user's emote or the user's sticker", async () => {
+		await users.create(2, null, { patronTier: 2 });
+		await ChatCustomImageFactory.create({
+			userId: users.id(2),
+			kind: "EMOTE",
+			name: "booyah",
+		});
+		await ChatCustomImageFactory.create({
+			userId: actorId(),
+			name: "booyah",
+		});
+
+		await addEmote("booyah");
+
+		expect(await ownEmotes()).toHaveLength(1);
+	});
+
+	test("rejects a file over the emote size limit", async () => {
+		await users.create(1, null, { patronTier: 2 });
+		const tooLarge = new Uint8Array(CUSTOM_IMAGE_LIMITS.EMOTE.maxBytes + 1);
+		tooLarge.set(PNG_BYTES);
+
+		const response = await addEmote("booyah", dataUrl("image/png", tooLarge));
+
+		expect(isErrorToast(response)).toBe(true);
+		expect(uploadImmutableToS3).not.toHaveBeenCalled();
+	});
+
+	test("is for supporters only", async () => {
+		await users.create(1);
+
+		expect(isErrorToast(await addEmote())).toBe(true);
+		expect(uploadImmutableToS3).not.toHaveBeenCalled();
+	});
+
+	test("rejects an upload past the limit", async () => {
+		await users.create(1, null, { patronTier: 2 });
+		for (let i = 0; i < CUSTOM_IMAGE_LIMITS.EMOTE.maxCount; i++) {
+			await ChatCustomImageFactory.create({
+				userId: actorId(),
+				kind: "EMOTE",
+				name: `emote_${i}`,
+			});
+		}
+
+		expect(isErrorToast(await addEmote())).toBe(true);
+		expect(uploadImmutableToS3).not.toHaveBeenCalled();
+	});
+});
+
+describe("settings action: RENAME_CHAT_EMOTE & DELETE_CHAT_EMOTE", () => {
+	test("renames and deletes the user's emote", async () => {
+		await users.create(1);
+		const emote = await ChatCustomImageFactory.create({
+			userId: actorId(),
+			kind: "EMOTE",
+			name: "booyah",
+		});
+
+		await settingsAction(
+			{ _action: "RENAME_CHAT_EMOTE", emoteId: emote.id, name: "GG" },
+			{ user: actorId() },
+		);
+		expect((await ownEmotes())[0].name).toBe("gg");
+
+		await settingsAction(
+			{ _action: "DELETE_CHAT_EMOTE", emoteId: emote.id },
+			{ user: actorId() },
+		);
+		expect(await ownEmotes()).toEqual([]);
+	});
+
+	test("keeps an emote's own name, rejects another emote's", async () => {
+		await users.create(1);
+		const emote = await ChatCustomImageFactory.create({
+			userId: actorId(),
+			kind: "EMOTE",
+			name: "booyah",
+		});
+		await ChatCustomImageFactory.create({
+			userId: actorId(),
+			kind: "EMOTE",
+			name: "gg",
+		});
+
+		const renameTo = (name: string) =>
+			settingsAction(
+				{ _action: "RENAME_CHAT_EMOTE", emoteId: emote.id, name },
+				{ user: actorId() },
+			);
+
+		expect(await renameTo("booyah")).toBeNull();
+		expect(await renameTo("gg")).toEqual({
+			fieldErrors: { name: "forms:errors.emoteNameTaken" },
+		});
+	});
+
+	test.each([
+		{ why: "rename", body: { _action: "RENAME_CHAT_EMOTE", name: "gg" } },
+		{ why: "delete", body: { _action: "DELETE_CHAT_EMOTE" } },
+	] as const)("can't $why a sticker as an emote", async ({ body }) => {
+		await users.create(1);
+		const sticker = await ChatCustomImageFactory.create({
+			userId: actorId(),
+			name: "Original",
+		});
+
+		const response = await settingsAction(
+			{ ...body, emoteId: sticker.id },
+			{ user: actorId() },
+		);
+
+		expect(isErrorToast(response)).toBe(true);
+		expect(
+			await ChatCustomImageRepository.findAllByUserId({
+				userId: actorId(),
+				kind: "STICKER",
+			}),
+		).toEqual([expect.objectContaining({ name: "Original" })]);
 	});
 });

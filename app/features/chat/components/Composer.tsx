@@ -10,7 +10,7 @@ import { useDebounce } from "~/hooks/useDebounce";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { shortNanoid } from "~/utils/id";
 import type { CommonUser } from "~/utils/kysely.server";
-import { chatStickerUrl, customChatStickerUrl } from "~/utils/urls";
+import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
 import { MESSAGE_MAX_LENGTH } from "../chat-constants";
@@ -513,7 +513,7 @@ function suggestionsFor(
 				name: suggestion.sticker.name,
 				src:
 					suggestion.type === "custom"
-						? customChatStickerUrl(suggestion.sticker.fileName)
+						? customChatImageUrl(suggestion.sticker.fileName)
 						: chatStickerUrl(suggestion.sticker.id),
 			};
 

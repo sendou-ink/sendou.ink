@@ -361,7 +361,7 @@ async function createFinalizedTournament(factories: Factories) {
 	);
 }
 
-test.describe("Custom chat stickers", () => {
+test.describe("Custom chat stickers and emotes", () => {
 	test("a supporter uploads, renames and deletes a sticker", async ({
 		page,
 		factories,
@@ -376,10 +376,10 @@ test.describe("Custom chat stickers", () => {
 		await expect(settings.locators.customStickers).toHaveCount(1);
 		await expect(settings.locators.customStickers).toContainText("Booyah");
 
-		await settings.renameSticker({ from: "Booyah", to: "GG" });
+		await settings.renameCustomImage({ from: "Booyah", to: "GG" });
 		await expect(settings.locators.customStickers).toContainText("GG");
 
-		await settings.deleteSticker("GG");
+		await settings.deleteCustomImage("GG");
 		await expect(settings.locators.customStickers).toHaveCount(0);
 	});
 
@@ -392,5 +392,28 @@ test.describe("Custom chat stickers", () => {
 
 		await expect(settings.locators.stickerSupporterOnlyText).toBeVisible();
 		await isNotVisible(settings.locators.stickerFileInput);
+		await isNotVisible(settings.locators.emoteFileInput);
+	});
+
+	test("a supporter uploads, renames and deletes an emote", async ({
+		page,
+		factories,
+	}) => {
+		await factories.UserFactory.grant(NZAP_TEST_ID, { patronTier: 2 });
+
+		await impersonate(page, NZAP_TEST_ID);
+		const settings = new SettingsPage(page);
+		await settings.goto("chat");
+
+		await settings.uploadEmote({ filePath: TEST_IMAGE_PATH, name: "Booyah" });
+		await expect(settings.locators.customEmotes).toHaveCount(1);
+		await expect(settings.locators.customEmotes).toContainText(":booyah:");
+		await expect(settings.locators.customStickers).toHaveCount(0);
+
+		await settings.renameCustomImage({ from: "booyah", to: "gg" });
+		await expect(settings.locators.customEmotes).toContainText(":gg:");
+
+		await settings.deleteCustomImage("gg");
+		await expect(settings.locators.customEmotes).toHaveCount(0);
 	});
 });

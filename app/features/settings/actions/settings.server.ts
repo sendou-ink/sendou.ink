@@ -1,8 +1,9 @@
+import type { ChatCustomImageKind } from "~/db/tables";
 import { requireUser } from "~/features/auth/core/user.server";
-import * as ChatStickerRepository from "~/features/chat/ChatStickerRepository.server";
+import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
-import { CUSTOM_STICKER_MAX_COUNT } from "~/features/chat/chat-constants";
-import { uploadCustomStickerImage } from "~/features/chat/custom-sticker-image.server";
+import { CUSTOM_IMAGE_LIMITS } from "~/features/chat/chat-constants";
+import { uploadCustomChatImage } from "~/features/chat/custom-chat-image.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { cancelActiveGroupLikes } from "~/features/sendouq/core/likes.server";
@@ -22,6 +23,10 @@ import { isSupporter } from "~/modules/permissions/utils";
 import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { assertUnreachable } from "~/utils/types";
 import { settingsActionSchema } from "../settings-schemas.server";
+
+const EMOTE_NAME_TAKEN = {
+	fieldErrors: { name: "forms:errors.emoteNameTaken" },
+};
 
 export const action = defineAction(
 	{ body: settingsActionSchema },
@@ -119,18 +124,16 @@ export const action = defineAction(
 					isSupporter(user),
 					"Custom stickers are for supporters only",
 				);
-				errorToastIfFalsy(
-					(await ChatStickerRepository.countByUserId(user.id)) <
-						CUSTOM_STICKER_MAX_COUNT,
-					`You can have at most ${CUSTOM_STICKER_MAX_COUNT} custom stickers`,
-				);
+				await requireRoomForCustomImage({ userId: user.id, kind: "STICKER" });
 
-				const fileName = await uploadCustomStickerImage({
+				const fileName = await uploadCustomChatImage({
 					dataUrl: body.image,
 					userId: user.id,
+					kind: "STICKER",
 				});
-				await ChatStickerRepository.insert({
+				await ChatCustomImageRepository.insert({
 					userId: user.id,
+					kind: "STICKER",
 					fileName,
 					name: body.name,
 				});
@@ -138,8 +141,9 @@ export const action = defineAction(
 			}
 			case "RENAME_CHAT_STICKER": {
 				errorToastIfFalsy(
-					await ChatStickerRepository.updateOwnName({
+					await ChatCustomImageRepository.updateOwnName({
 						id: body.stickerId,
+						kind: "STICKER",
 						name: body.name,
 					}),
 					"Sticker not found",
@@ -147,10 +151,73 @@ export const action = defineAction(
 				break;
 			}
 			case "DELETE_CHAT_STICKER": {
-				// XXX: staff moderation of custom stickers (/admin lookup by id, removal hidden from history), see the task note
 				errorToastIfFalsy(
-					await ChatStickerRepository.deleteOwnById(body.stickerId),
+					await ChatCustomImageRepository.deleteOwnById({
+						id: body.stickerId,
+						kind: "STICKER",
+					}),
 					"Sticker not found",
+				);
+				break;
+			}
+			case "ADD_CHAT_EMOTE": {
+				errorToastIfFalsy(
+					isSupporter(user),
+					"Custom emotes are for supporters only",
+				);
+				await requireRoomForCustomImage({ userId: user.id, kind: "EMOTE" });
+				const name = body.name.toLowerCase();
+				if (
+					await ChatCustomImageRepository.isEmoteNameTaken({
+						userId: user.id,
+						name,
+					})
+				) {
+					return EMOTE_NAME_TAKEN;
+				}
+
+				const fileName = await uploadCustomChatImage({
+					dataUrl: body.image,
+					userId: user.id,
+					kind: "EMOTE",
+				});
+				await ChatCustomImageRepository.insert({
+					userId: user.id,
+					kind: "EMOTE",
+					fileName,
+					name,
+				});
+				break;
+			}
+			case "RENAME_CHAT_EMOTE": {
+				const name = body.name.toLowerCase();
+				if (
+					await ChatCustomImageRepository.isEmoteNameTaken({
+						userId: user.id,
+						name,
+						exceptId: body.emoteId,
+					})
+				) {
+					return EMOTE_NAME_TAKEN;
+				}
+
+				errorToastIfFalsy(
+					await ChatCustomImageRepository.updateOwnName({
+						id: body.emoteId,
+						kind: "EMOTE",
+						name,
+					}),
+					"Emote not found",
+				);
+				break;
+			}
+			case "DELETE_CHAT_EMOTE": {
+				errorToastIfFalsy(
+					await ChatCustomImageRepository.deleteOwnById({
+						id: body.emoteId,
+						kind: "EMOTE",
+					}),
+					"Emote not found",
 				);
 				break;
 			}
@@ -162,6 +229,21 @@ export const action = defineAction(
 		return null;
 	},
 );
+
+async function requireRoomForCustomImage({
+	userId,
+	kind,
+}: {
+	userId: number;
+	kind: ChatCustomImageKind;
+}) {
+	const { maxCount } = CUSTOM_IMAGE_LIMITS[kind];
+	errorToastIfFalsy(
+		(await ChatCustomImageRepository.countByUserId({ userId, kind })) <
+			maxCount,
+		`You can have at most ${maxCount} custom ${kind === "EMOTE" ? "emotes" : "stickers"}`,
+	);
+}
 
 /** SendouQ pages serve group members from the in-memory instance, so a match profile change stays invisible to everyone else till it is rebuilt. */
 async function showMatchProfileToOthers(userId: number) {

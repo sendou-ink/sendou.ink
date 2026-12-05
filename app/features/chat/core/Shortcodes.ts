@@ -10,6 +10,7 @@ import * as Emotes from "./Emotes";
 const SHORTCODE_REGEX = /(?<![\p{L}\p{N}_]):([\p{L}\p{N}_+-]+):/gu;
 const QUERY_REGEX = /(?:^|[^\p{L}\p{N}_]):([\p{L}\p{N}_+-]+)$/u;
 const COMPLETED_SHORTCODE_REGEX = /(?:^|[^\p{L}\p{N}_]):([\p{L}\p{N}_+-]+):$/u;
+const CUSTOM_NAME_REGEX = /^[\p{L}\p{N}_]+$/u;
 const MIN_QUERY_LENGTH = 2;
 const MAX_SUGGESTIONS = 8;
 
@@ -23,6 +24,11 @@ export function fromName(name: string) {
 		.toLowerCase()
 		.replace(/[^\p{L}\p{N}]+/gu, "_")
 		.replace(/^_|_$/g, "");
+}
+
+/** Whether a name works as a custom emote's shortcode as is: letters, numbers and `_` only, as a typed `:shortcode:` is matched. */
+export function isValidCustomName(name: string) {
+	return CUSTOM_NAME_REGEX.test(name);
 }
 
 /** Entries by each of their shortcodes, an earlier entry keeping a shortcode a later one shares. */

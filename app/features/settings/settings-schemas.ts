@@ -1,6 +1,11 @@
 import * as v from "valibot";
-import { CUSTOM_STICKER_NAME_MAX_LENGTH } from "~/features/chat/chat-constants";
-import { customStickerImageValue } from "~/features/chat/custom-sticker-image";
+import {
+	CUSTOM_EMOTE_NAME_MAX_LENGTH,
+	CUSTOM_EMOTE_NAME_MIN_LENGTH,
+	CUSTOM_STICKER_NAME_MAX_LENGTH,
+} from "~/features/chat/chat-constants";
+import * as Shortcodes from "~/features/chat/core/Shortcodes";
+import { customImageValue } from "~/features/chat/custom-chat-image";
 import {
 	customField,
 	hidden,
@@ -83,7 +88,7 @@ const chatStickerName = () =>
 
 export const addChatStickerSchema = v.object({
 	_action: stringConstant("ADD_CHAT_STICKER"),
-	image: customField({ initialValue: null }, customStickerImageValue),
+	image: customField({ initialValue: null }, customImageValue("STICKER")),
 	name: chatStickerName(),
 });
 
@@ -98,6 +103,37 @@ const deleteChatStickerSchema = v.object({
 	stickerId: id,
 });
 
+/** Lowercased as typed (and by the action), as shortcodes are matched lowercase. A `toLowerCase` transform would hide the field's errors behind the action union. */
+const chatEmoteName = () =>
+	textField({
+		label: "labels.emoteName",
+		bottomText: "bottomTexts.emoteName",
+		minLength: CUSTOM_EMOTE_NAME_MIN_LENGTH,
+		maxLength: CUSTOM_EMOTE_NAME_MAX_LENGTH,
+		validate: {
+			func: Shortcodes.isValidCustomName,
+			message: "forms:errors.emoteName",
+		},
+		transformValue: (value) => value.toLowerCase(),
+	});
+
+export const addChatEmoteSchema = v.object({
+	_action: stringConstant("ADD_CHAT_EMOTE"),
+	image: customField({ initialValue: null }, customImageValue("EMOTE")),
+	name: chatEmoteName(),
+});
+
+export const renameChatEmoteSchema = v.object({
+	_action: stringConstant("RENAME_CHAT_EMOTE"),
+	emoteId: idConstant(),
+	name: chatEmoteName(),
+});
+
+const deleteChatEmoteSchema = v.object({
+	_action: _action("DELETE_CHAT_EMOTE"),
+	emoteId: id,
+});
+
 export const settingsEditSchema = v.union([
 	customThemeSchema,
 	disableBuildAbilitySortingSchema,
@@ -110,4 +146,7 @@ export const settingsEditSchema = v.union([
 	addChatStickerSchema,
 	renameChatStickerSchema,
 	deleteChatStickerSchema,
+	addChatEmoteSchema,
+	renameChatEmoteSchema,
+	deleteChatEmoteSchema,
 ]);

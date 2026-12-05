@@ -1,7 +1,7 @@
 import { db } from "~/db/sql";
 import type { TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import * as ChatStickerRepository from "~/features/chat/ChatStickerRepository.server";
+import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import type { ChatMessageWithAuthor } from "~/features/chat/chat-types";
 import { commonUserSelect, userChatNameHue } from "~/utils/kysely.server";
 
@@ -26,7 +26,7 @@ export async function findByItemId(
 		.orderBy("FeedComment.id", "asc")
 		.execute();
 
-	return ChatStickerRepository.withCustomStickers(
+	return ChatCustomImageRepository.withCustomStickers(
 		rows.map((row) => ({
 			id: row.id,
 			roomId: 0,

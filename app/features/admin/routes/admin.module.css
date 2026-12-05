@@ -1,8 +1,8 @@
-.stickerTile {
+.customImageTile {
 	width: 8.5rem;
 }
 
-.stickerFacts {
+.customImageFacts {
 	display: grid;
 	grid-template-columns: auto 1fr;
 	gap: var(--s-1) var(--s-4);

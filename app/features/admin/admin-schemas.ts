@@ -20,13 +20,16 @@ export const friendCodeSearchSchema = v.object({
 	friendCode: friendCodeField,
 });
 
-export const chatStickerSearchSchema = v.object({
-	stickerId: numberField({ label: "labels.adminChatStickerId", min: 1 }),
+export const chatCustomImageSearchSchema = v.object({
+	customImageId: numberField({
+		label: "labels.adminChatCustomImageId",
+		min: 1,
+	}),
 });
 
-const removeChatStickerSchema = v.object({
-	_action: stringConstant("REMOVE_CHAT_STICKER"),
-	stickerId: id,
+const removeChatCustomImageSchema = v.object({
+	_action: stringConstant("REMOVE_CHAT_CUSTOM_IMAGE"),
+	customImageId: id,
 });
 
 export const migrateUserSchema = v.object({
@@ -137,7 +140,7 @@ export const adminActionSchema = v.union([
 	banUserSchema,
 	unbanUserSchema,
 	refreshPlusTiersSchema,
-	removeChatStickerSchema,
+	removeChatCustomImageSchema,
 ]);
 
 export const createExternalStreamSchema = v.object({

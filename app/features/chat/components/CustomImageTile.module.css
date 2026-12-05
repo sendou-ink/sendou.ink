@@ -9,10 +9,22 @@
 	background-color: var(--color-bg-high);
 }
 
+.imageBox {
+	display: grid;
+	place-items: center;
+	width: 96px;
+	height: 96px;
+}
+
 .image {
 	width: 96px;
 	height: 96px;
 	object-fit: contain;
+}
+
+.emoteImage {
+	width: 64px;
+	height: 64px;
 }
 
 .name {

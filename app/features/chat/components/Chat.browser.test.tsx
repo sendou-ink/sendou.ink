@@ -806,6 +806,8 @@ describe("Chat", () => {
 				const listbox = screen.getByRole("listbox");
 				await expect.element(listbox).toBeVisible();
 				const popover = listbox.element().parentElement!;
+				// the space left above a mobile keyboard, too short for the eight suggestions
+				popover.style.maxHeight = "120px";
 				expect(popover.scrollHeight).toBeGreaterThan(popover.clientHeight);
 
 				await userEvent.wheel(popover, { delta: { y: 2_000 } });
