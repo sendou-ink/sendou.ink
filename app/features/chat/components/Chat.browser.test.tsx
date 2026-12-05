@@ -1,9 +1,14 @@
 import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+	createMemoryRouter,
+	type RouteObject,
+	RouterProvider,
+} from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import noteAvatarStyles from "~/components/NoteAvatar.module.css";
+import { Config } from "~/config";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
 import type { ChatMessageAuthor, ClientChatMessage } from "../chat-types";
@@ -134,7 +139,12 @@ function renderChat(
 	{
 		userCards = [],
 		onUserCardLoad,
-	}: { userCards?: UserCardData[]; onUserCardLoad?: () => void } = {},
+		extraRoutes = [],
+	}: {
+		userCards?: UserCardData[];
+		onUserCardLoad?: () => void;
+		extraRoutes?: RouteObject[];
+	} = {},
 ) {
 	const router = createMemoryRouter(
 		[
@@ -147,6 +157,7 @@ function renderChat(
 				),
 			},
 			...userCardRoutes(userCards, onUserCardLoad),
+			...extraRoutes,
 		],
 		{ initialEntries: ["/"] },
 	);
@@ -956,13 +967,49 @@ describe("Chat", () => {
 		const link = screen.getByRole("link", { name: url });
 		await expect.element(link).toHaveAttribute("href", url);
 		await expect.element(link).toHaveAttribute("target", "_blank");
-		await expect.element(link).toHaveAttribute("rel", "noopener noreferrer");
+		await expect
+			.element(link)
+			.toHaveAttribute("rel", "noopener noreferrer nofollow ugc");
 		await expect
 			.element(document.querySelector<SVGElement>(`.${styles.roomQrCode}`))
 			.toBeInTheDocument();
 		expect(
 			screen.getByTestId("chat-message-row").element().textContent,
 		).toContain("join here");
+	});
+
+	test("renders an external link that opens in a new tab", async () => {
+		const url = "https://example.com/guide?a=1";
+		const screen = await renderChat([
+			createMessage({ contents: `read ${url}.` }),
+		]);
+
+		const link = screen.getByRole("link", { name: url });
+		await expect.element(link).toHaveAttribute("href", url);
+		await expect.element(link).toHaveAttribute("target", "_blank");
+		await expect
+			.element(link)
+			.toHaveAttribute("rel", "noopener noreferrer nofollow ugc");
+	});
+
+	test("renders a same-site link as a page pill that navigates in the app", async () => {
+		const url = `${Config.siteDomain}/builds/splattershot`;
+		const screen = await renderChat(
+			[createMessage({ contents: `our builds ${url}, check them` })],
+			{},
+			{ extraRoutes: [{ path: "/builds/*", element: <h1>Builds page</h1> }] },
+		);
+
+		const pill = screen.getByRole("link", { name: "Builds splattershot" });
+		await expect.element(pill).toHaveAttribute("href", "/builds/splattershot");
+		await expect.element(pill).not.toHaveAttribute("target");
+		await expect.element(pill).toHaveAttribute("title", url);
+
+		await pill.click();
+
+		await expect
+			.element(screen.getByRole("heading", { name: "Builds page" }))
+			.toBeInTheDocument();
 	});
 
 	test("renders a deleted account's message with a fallback name", async () => {

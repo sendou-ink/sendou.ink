@@ -1,0 +1,27 @@
+.pagePill {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--s-1);
+	max-width: 100%;
+	background-color: var(--color-bg-higher);
+	color: var(--color-text);
+	border-radius: var(--radius-full);
+	padding: 0 var(--s-2);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+	vertical-align: middle;
+	transition: background-color 0.15s ease-out;
+
+	&:hover {
+		background-color: var(--color-bg-high);
+	}
+}
+
+.icon {
+	flex-shrink: 0;
+}
+
+/* 16px tall, the nav icons' size */
+.logo {
+	font-size: 7px;
+}
