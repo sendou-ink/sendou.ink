@@ -44,6 +44,7 @@ import {
 	useAdsShown,
 } from "./components/fuse/Fuse";
 import { Layout, NPROGRESS_ANCHOR_ID } from "./components/layout";
+import { UnreadFavicon } from "./components/layout/UnreadFavicon";
 import { UserProvider } from "./features/auth/core/user";
 import { getUser } from "./features/auth/core/user.server";
 import { userMiddleware } from "./features/auth/core/user-middleware.server";
@@ -319,9 +320,6 @@ function Document({
 				<Links />
 				{preloadLinks}
 				<ThemeHead />
-				{rootData?.devFaviconColors ? (
-					<DevFavicon colors={rootData.devFaviconColors} />
-				) : null}
 				<link rel="manifest" href="/app.webmanifest" />
 				<PWALinks />
 				<Fonts />
@@ -343,6 +341,9 @@ function Document({
 								>
 									{rootData?.user ? <VoiceCallHost /> : null}
 									<NotificationsProvider user={rootData?.user}>
+										<UnreadFavicon
+											baseHref={faviconHref(rootData?.devFaviconColors)}
+										/>
 										<LayoutDataProvider data={rootData}>
 											<GlobalStatusProvider user={rootData?.user}>
 												<Layout data={rootData}>{children}</Layout>
@@ -616,16 +617,12 @@ function devFaviconColors(request: Request) {
 	return DEV_FAVICON_COLORS[subdomain];
 }
 
-function DevFavicon({ colors }: { colors: DevFaviconColors }) {
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${colors.fill}" stroke="${colors.stroke}" stroke-width="4" /></svg>`;
+function faviconHref(devColors?: DevFaviconColors) {
+	if (!devColors) return "/favicon.ico";
 
-	return (
-		<link
-			rel="icon"
-			type="image/svg+xml"
-			href={`data:image/svg+xml,${encodeURIComponent(svg)}`}
-		/>
-	);
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${devColors.fill}" stroke="${devColors.stroke}" stroke-width="4" /></svg>`;
+
+	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 /**

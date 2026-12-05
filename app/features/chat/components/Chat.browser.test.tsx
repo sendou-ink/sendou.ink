@@ -99,6 +99,7 @@ function userCardData(
 		...user,
 		avatar: null,
 		customUrl: null,
+		pronouns: null,
 		banner: { type: "COLOR", hexCode: "#000000" },
 		shortBio: `Bio of ${user.username}`,
 		isPlaceholder: false,
