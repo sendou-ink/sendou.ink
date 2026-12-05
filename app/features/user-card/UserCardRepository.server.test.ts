@@ -77,6 +77,27 @@ describe("UserCardRepository.findAllByUserIds", () => {
 		expect(userCards[users.id(2)]?.stats).toHaveLength(0);
 	});
 
+	test("gives the pronouns set on the profile, null when none are set", async () => {
+		const withPronouns = await UserFactory.create({
+			profile: {
+				pronouns: JSON.stringify({ subject: "they", object: "them" }),
+			},
+		});
+		const withoutPronouns = await UserFactory.create({ profile: null });
+
+		const { userCards } = await withNoUser(() =>
+			UserCardRepository.findAllByUserIds({
+				userIds: [withPronouns.id, withoutPronouns.id],
+			}),
+		);
+
+		expect(userCards[withPronouns.id]?.pronouns).toEqual({
+			subject: "they",
+			object: "them",
+		});
+		expect(userCards[withoutPronouns.id]?.pronouns).toBeNull();
+	});
+
 	test("surfaces self-reported peak XP only when it beats the verified XP", async () => {
 		await insertVerifiedXp(users.id(1), 2500);
 		await withUserId(users.id(1), () =>

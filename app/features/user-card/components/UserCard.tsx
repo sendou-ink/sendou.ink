@@ -393,9 +393,17 @@ function CardContent({
 					<h2 className={clsx(styles.username, "truncate")}>
 						{romanizedUsername ?? data.username}
 					</h2>
-					{data.customUrl ? (
-						<div className={clsx(styles.subtitle, "truncate")}>
-							{data.customUrl}
+					{data.customUrl || data.pronouns ? (
+						<div className={styles.subtitle}>
+							{data.customUrl ? (
+								<span className="truncate">{data.customUrl}</span>
+							) : null}
+							{data.customUrl && data.pronouns ? <span>·</span> : null}
+							{data.pronouns ? (
+								<span className={styles.pronouns}>
+									{data.pronouns.subject}/{data.pronouns.object}
+								</span>
+							) : null}
 						</div>
 					) : null}
 					{data.friendCode ? (

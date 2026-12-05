@@ -88,9 +88,16 @@
 }
 
 .subtitle {
+	display: flex;
+	gap: var(--s-1);
 	max-width: 170px;
 	font-size: var(--font-xs);
 	color: var(--color-text-high);
+}
+
+.pronouns {
+	flex-shrink: 0;
+	white-space: nowrap;
 }
 
 .friendCode {

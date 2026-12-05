@@ -1689,6 +1689,7 @@ const USER_CARD_DATA = {
 	customUrl: "sendou",
 	banner: { type: "STAGE", stageId: 5 },
 	shortBio: "Very show bio goes here maybe max two lines that gets clamped.",
+	pronouns: { subject: "he", object: "him" },
 	isPlaceholder: false,
 	customTheme: null,
 	friendCode: "1234-1234-1234",

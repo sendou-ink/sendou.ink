@@ -38,8 +38,10 @@ const pending = [...versions.keys()].filter(
 
 if (pending.length > 0) {
 	const { status } = spawnSync(
-		path.join(ROOT_DIR, "node_modules/.bin/biome"),
+		process.execPath,
 		[
+			// the launcher itself, the node_modules/.bin shim is a .cmd on Windows that spawnSync can't run
+			path.join(ROOT_DIR, "node_modules/@biomejs/biome/bin/biome"),
 			"lint",
 			"--error-on-warnings",
 			"--only=plugin",

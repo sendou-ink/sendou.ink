@@ -1,5 +1,5 @@
 import type { Tables } from "~/db/tables";
-import type { CustomTheme } from "~/db/tables-json";
+import type { CustomTheme, Pronouns } from "~/db/tables-json";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import type { StageId } from "~/modules/in-game-lists/types";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -8,6 +8,7 @@ import type { TieredSkill } from "../mmr/tiered.server";
 export interface UserCardData extends CommonUser {
 	banner: UserCarBannerData;
 	shortBio: string | null;
+	pronouns: Pronouns | null;
 	/** Player without an account, who can't be befriended, see `User.isPlaceholder`. */
 	isPlaceholder: boolean;
 	customTheme: CustomTheme | null;

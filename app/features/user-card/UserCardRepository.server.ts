@@ -351,6 +351,7 @@ function userCardDataJsonObject(
 	return jsonBuildObject({
 		...commonUserObjectFields(eb),
 		shortBio: eb.ref("User.shortBio"),
+		pronouns: eb.ref("User.pronouns"),
 		isPlaceholder: eb.ref("User.isPlaceholder"),
 		div: eb.ref("User.div"),
 		customTheme: supporterCustomTheme,
@@ -628,6 +629,7 @@ function enrichUserCardData(
 		customUrl: cardData.customUrl,
 		avatar: cardData.avatar,
 		shortBio: cardData.shortBio,
+		pronouns: cardData.pronouns,
 		isPlaceholder: Boolean(cardData.isPlaceholder),
 		customTheme: cardData.customTheme,
 		banner: enrichBanner(cardData.banner),
