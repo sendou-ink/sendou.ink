@@ -2,6 +2,7 @@ import { Pencil } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useLoaderData } from "react-router";
+import { Alert } from "~/components/Alert";
 import { SendouButton } from "~/components/elements/Button";
 import type { CastAccount } from "~/db/tables-json";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
@@ -18,6 +19,7 @@ export { action } from "../actions/to.$id.admin.stream.server";
 export { loader } from "../loaders/to.$id.admin.stream.server";
 
 export default function TournamentAdminStreamPage() {
+	const { t } = useTranslation(["tournament"]);
 	const data = useLoaderData<TournamentAdminStreamLoaderData>();
 
 	return (
@@ -29,6 +31,8 @@ export default function TournamentAdminStreamPage() {
 					now={data.now}
 					topics={data.topics}
 				/>
+			) : !data.canEditChannels ? (
+				<Alert>{t("tournament:streamQueue.noChannels.askOrganizer")}</Alert>
 			) : null}
 			{data.canEditChannels ? <Channels /> : null}
 		</div>

@@ -190,7 +190,7 @@ export interface BroadcastState<
 		/** Name of the organization hosting the tournament, `null` without one. */
 		organizationName: string | null;
 	};
-	/** The match the broadcast features, e.g. the one cast on the channel or the next one locked for it. */
+	/** The match the broadcast features, e.g. the one on stream on its cast channel. */
 	match: BroadcastMatch | null;
 	/**
 	 * What the live view shows in place of `match` and `swapSides` while the featured match changed since the last Take:

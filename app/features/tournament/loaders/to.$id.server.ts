@@ -12,6 +12,7 @@ import {
 	tournamentDataCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentMatchVodRepository from "~/features/tournament-bracket/TournamentMatchVodRepository.server";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { hasPermission } from "~/modules/permissions/utils";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { parseParams } from "~/utils/remix.server";
@@ -58,7 +59,15 @@ export const loader = async ({
 
 	return {
 		tournament: {
-			ctx: tournament.ctx,
+			// queued pairs (e.g. the next swiss round's, before it is published) and flagged entries are for the staff
+			ctx: hasPermission(tournament.ctx, "MANAGE_MATCHES", user)
+				? tournament.ctx
+				: {
+						...tournament.ctx,
+						streamQueue: tournament.ctx.streamQueue.filter(
+							StreamQueue.isPublic,
+						),
+					},
 			bracketsMeta: await bracketsMetaCached(tournamentId),
 		},
 		streamsCount: LiveStream.groupByStreamer(tournament.streams).length,

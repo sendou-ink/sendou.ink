@@ -242,8 +242,9 @@ function MatchHeader({ match, type, roundNumber, group }: MatchProps) {
 		return streamingParticipants.some((p) => matchParticipants.includes(p));
 	};
 	const queueEntry = tournament.publicStreamQueueEntryByMatchId(match.id);
+	// a match put on stream before it can start (a team not known yet) is not live yet
 	const toBeCastOn =
-		!isOver && queueEntry && !queueEntry.isOnStream
+		!isOver && queueEntry && (!queueEntry.isOnStream || !match.startedAt)
 			? (tournament.ctx.castAccounts ?? []).find((castAccount) =>
 					LiveStream.isSameAccount(castAccount, queueEntry),
 				)
@@ -287,13 +288,19 @@ function MatchHeader({ match, type, roundNumber, group }: MatchProps) {
 							className={clsx(
 								styles.matchHeaderBox,
 								styles.matchHeaderBoxButton,
+								styles.matchHeaderCast,
 							)}
+							testId="bracket-match-cast"
 						>
-							{queueEntry?.isHeld ? "🔒" : "📺"} CAST
+							{queueEntry?.isHeld ? "🔒" : "📺"} {t("tournament:matches.cast")}
 						</SendouButton>
 					}
 				>
-					{t("tournament:bracket.toBeCast", { channel: toBeCastOn.name })}
+					{queueEntry?.isHeld
+						? t("tournament:bracket.toBeCastHeld", {
+								channel: toBeCastOn.name,
+							})
+						: t("tournament:bracket.toBeCast", { channel: toBeCastOn.name })}
 				</SendouPopover>
 			) : hasStreams() && match.startedAt ? (
 				<SendouPopover

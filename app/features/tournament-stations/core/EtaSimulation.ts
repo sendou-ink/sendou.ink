@@ -1,10 +1,10 @@
 /**
  * ETA simulation of a tournament: when its unfinished matches are expected to start. A match is ready once the matches
- * feeding it and its teams' earlier matches have ended and its bracket's start time has passed. Without stations every
- * match starts as soon as it is ready. With stations (a LAN) the matches are played out on them: a free station plays
- * the first match of its queue that is ready by then, else the first ready match no one placed in play order
- * ({@link PlayOrder}), the way auto-assignment would fill it. A station needs setup time before each match for the teams
- * to swap places, except for the match played now and the one queued after it: its teams wait by the station.
+ * feeding it and its teams' earlier matches have ended (a started bracket's start time holds nothing back). Without
+ * stations every match starts as soon as it is ready. With stations (a LAN) the matches are played out on them: a free
+ * station plays the first match of its queue that is ready by then, else the first ready match no one placed in play
+ * order ({@link PlayOrder}), the way auto-assignment would fill it. A station needs setup time before each match for the
+ * teams to swap places, except for the match played now and the one queued after it: its teams wait by the station.
  *
  * A set's length comes from the games it has left. In a LAN the simulation runs once with every set ending in a sweep
  * (best case) and once with every set going the distance (worst case), each estimate being the range between the two.
@@ -14,10 +14,10 @@
  * Each estimate is a range around the expected time, wider the further out it is (errors of the sets before it add up).
  *
  * Matches not created yet whose teams are known (stream queue pairs: preview brackets, the next swiss round) are
- * simulated too, starting once their bracket can start. The cast channels' stream queues are played in order: an entry
- * goes on stream once its match is ready and the previous one has ended plus a turnaround. A held entry's match starts
- * only then, which pushes back the matches after it. A LAN's stream station (linked to a channel) plays that channel's
- * queue in order and nothing else.
+ * simulated too, starting once their bracket can start. The cast channels' stream queues are played in order, the
+ * on-stream entry first: an entry goes on stream once its match is ready and the previous one has ended plus a
+ * turnaround. A held entry's match starts only then, which pushes back the matches after it. A LAN's stream station
+ * (linked to a channel) plays that channel's queue in order and nothing else.
  *
  * A bracket yet to start is estimated to start at its start time, or once its source brackets end if later (swiss
  * rounds not generated yet aren't counted).
@@ -65,6 +65,9 @@ const ONLINE_CONSTANTS: OnlineConstants = {
 /** Minutes from a match ending on stream to the next one going on stream. */
 const STREAM_TURNAROUND_MINUTES = 4;
 
+/** Pairs get ids no match can have. */
+const PAIR_ID_OFFSET = -1_000_000_000;
+
 /** @internal */
 export const ETA_CONSTANTS = {
 	MINUTES_PER_GAME,
@@ -102,6 +105,7 @@ export interface StreamQueueSlot {
 export interface StreamQueueOfChannel {
 	/** The LAN station linked to the channel, playing its queue. */
 	stationId: number | null;
+	/** In queue order, the on-stream one is played first wherever it is. */
 	slots: StreamQueueSlot[];
 }
 
@@ -134,7 +138,7 @@ interface SimulatedMatch {
 	bracketIdx: number;
 	/** Matches that have to end before this one can start: its feeders and its teams' previous matches. */
 	dependencyIds: number[];
-	/** Its bracket's start time, or now. */
+	/** Now, or the start time of its bracket yet to start if later. */
 	earliestStart: number;
 	/** From the last of its dependencies ending to it being ready. */
 	followUp: number;
@@ -194,7 +198,7 @@ export function simulate({
 	});
 
 	const channels = streamQueues.map(({ slots }) =>
-		slots.flatMap((slot) => {
+		R.sortBy(slots, (slot) => !slot.isOnStream).flatMap((slot) => {
 			const simulatedId =
 				slot.matchId ??
 				(slot.pairKey !== null ? pairIdByKey.get(slot.pairKey) : undefined);
@@ -326,9 +330,6 @@ export function simulate({
 	};
 }
 
-/** Pairs get ids no match can have. */
-const PAIR_ID_OFFSET = -1_000_000_000;
-
 function isPairId(id: number) {
 	return id <= PAIR_ID_OFFSET;
 }
@@ -413,7 +414,7 @@ function simulatedMatches({
 				bracketIdx: bracket.idx,
 				feederIds: feederIdsByMatchId.get(match.id) ?? [],
 				teamIds: teamIdsOf(match),
-				earliestStart: Math.max(now, bracket.startTime?.getTime() ?? 0),
+				earliestStart: now,
 				followUp,
 				durations: durationsOf({
 					teamIds: [match.opponent1?.id ?? null, match.opponent2?.id ?? null],

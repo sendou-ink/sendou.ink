@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
+import { Placeholder } from "~/components/Placeholder";
 import type { CastAccount } from "~/db/tables-json";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
@@ -52,7 +53,6 @@ function StreamQueueDialogContent({
 }: {
 	channel: Pick<CastAccount, "platform" | "account">;
 }) {
-	const { t } = useTranslation(["common"]);
 	const tournament = useTournament();
 	const fetcher = useFetcher<StreamQueueLoaderData>();
 
@@ -63,9 +63,7 @@ function StreamQueueDialogContent({
 		fetcher.load(tournamentStreamQueueRoute(tournament.ctx.id));
 	}, [fetcher.load, tournament.ctx.id]);
 
-	if (!fetcher.data) {
-		return <p className={styles.loading}>{t("common:actions.loading")}</p>;
-	}
+	if (!fetcher.data) return <Placeholder />;
 
 	return (
 		<StreamQueueManager

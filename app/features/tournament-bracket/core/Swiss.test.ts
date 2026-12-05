@@ -651,6 +651,27 @@ describe("Swiss", () => {
 			},
 		);
 
+		test("pairs the same teams the same way whatever order they are given in", () => {
+			const players = Array.from({ length: 16 }, (_, idx) => ({
+				id: idx + 1,
+				score: idx < 8 ? 1 : 0,
+				avoid: [idx < 8 ? idx + 9 : idx - 7],
+			}));
+			const normalized = (pairs: ReturnType<typeof Swiss.pairUp>) =>
+				pairs
+					.map((pair) =>
+						[pair.opponentOne, pair.opponentTwo ?? -1]
+							.toSorted((a, b) => a - b)
+							.join("-"),
+					)
+					.toSorted()
+					.join(" ");
+
+			expect(
+				normalized(Swiss.pairUp(players.toReversed(), { seed: "swiss-1-2" })),
+			).toBe(normalized(Swiss.pairUp(players, { seed: "swiss-1-2" })));
+		});
+
 		test("pairs a round the same way every time for the same seed", () => {
 			const pairings = Array.from({ length: 5 }, () =>
 				Swiss.pairUp(LOW_INK_AUGUST_2026_ROUND_3, { seed: "swiss-1-3" }),

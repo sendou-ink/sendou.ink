@@ -97,6 +97,8 @@ function streamQueueWithStatuses({
 	if (entries.length === 0) return [];
 
 	const statuses = Engine.matchStatuses(data);
+	const unneededBracketResetMatchIds =
+		Engine.unneededBracketResetMatchIds(data);
 	const matchesById = new Map(data.match.map((match) => [match.id, match]));
 
 	return entries.map((entry) => {
@@ -120,6 +122,7 @@ function streamQueueWithStatuses({
 									match.opponent1?.id ?? null,
 									match.opponent2?.id ?? null,
 								],
+								willNotBePlayed: unneededBracketResetMatchIds.has(match.id),
 							}
 						: null,
 				isLan,

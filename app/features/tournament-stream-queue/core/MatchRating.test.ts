@@ -41,6 +41,17 @@ describe("MatchRating.closeness", () => {
 		);
 	});
 
+	test.each([26, 27, 100, 10_000])(
+		"never expects the favourite to win more than 99% of sets (gap of %s)",
+		(gap) => {
+			expect(MatchRating.closeness([0, gap])).toEqual({
+				rating: 1,
+				favouriteIdx: 1,
+				favouriteWinrate: 0.99,
+			});
+		},
+	);
+
 	test("gives a coin flip with equal skill", () => {
 		expect(MatchRating.closeness([3, 3])?.favouriteWinrate).toBe(0.5);
 	});
@@ -69,6 +80,29 @@ describe("MatchRating.seedQuality", () => {
 			fieldSize: 16,
 			rating: 2,
 		},
+		{ why: "top two of 7", seeds: [1, 2], fieldSize: 7, rating: 5 },
+		{ why: "top two of 4", seeds: [1, 2], fieldSize: 4, rating: 5 },
+		{ why: "top two of 3", seeds: [1, 2], fieldSize: 3, rating: 5 },
+		{ why: "the only two teams", seeds: [2, 1], fieldSize: 2, rating: 5 },
+		{ why: "seeds 1 and 3 of 4", seeds: [1, 3], fieldSize: 4, rating: 3 },
+		{ why: "seeds 2 and 3 of 4", seeds: [2, 3], fieldSize: 4, rating: 2 },
+		{ why: "seeds 1 and 4 of 4", seeds: [1, 4], fieldSize: 4, rating: 2 },
+		{ why: "bottom two of 4", seeds: [3, 4], fieldSize: 4, rating: 1 },
+		{ why: "seeds 2 and 3 of 3", seeds: [2, 3], fieldSize: 3, rating: 2 },
+		{ why: "seeds 2 and 3 of 7", seeds: [2, 3], fieldSize: 7, rating: 3 },
+		{ why: "top two of a field of 1", seeds: [1, 2], fieldSize: 1, rating: 5 },
+		{
+			why: "top two of an empty field",
+			seeds: [1, 2],
+			fieldSize: 0,
+			rating: 5,
+		},
+		{
+			why: "low seeds of an empty field",
+			seeds: [5, 6],
+			fieldSize: 0,
+			rating: 1,
+		},
 	] as const)("rates $why $rating", ({ seeds, fieldSize, rating }) => {
 		expect(
 			MatchRating.seedQuality([
@@ -78,12 +112,19 @@ describe("MatchRating.seedQuality", () => {
 		).toBe(rating);
 	});
 
-	test("counts each team's seed in its own field", () => {
-		expect(
-			MatchRating.seedQuality([
-				{ seed: 1, fieldSize: 4 },
-				{ seed: 2, fieldSize: 32 },
-			]),
-		).toBe(5);
-	});
+	test.each([
+		{ why: "a high seed of a big field", seeds: [1, 2], rating: 5 },
+		{ why: "a low seed of a big field", seeds: [1, 20], rating: 2 },
+		{ why: "the second seed of a small field", seeds: [2, 1], rating: 4 },
+	] as const)(
+		"counts each team's seed in its own field: $why",
+		({ seeds, rating }) => {
+			expect(
+				MatchRating.seedQuality([
+					{ seed: seeds[0], fieldSize: 4 },
+					{ seed: seeds[1], fieldSize: 32 },
+				]),
+			).toBe(rating);
+		},
+	);
 });

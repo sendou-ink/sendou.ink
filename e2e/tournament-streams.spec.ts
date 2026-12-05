@@ -277,12 +277,9 @@ test.describe("Tournament streams", () => {
 		page,
 		factories,
 	}) => {
-		const { tournament } = await createStartableTournament(factories, [
-			"Team Alpha",
-			"Team Bravo",
-			"Team Charlie",
-			"Team Delta",
-		]);
+		const { tournament } = await createStartableTournament(factories, {
+			teamNames: ["Team Alpha", "Team Bravo", "Team Charlie", "Team Delta"],
+		});
 		const [semifinal, , final] = await factories.TournamentFactory.startBracket(
 			tournament.id,
 		);
@@ -303,8 +300,7 @@ test.describe("Tournament streams", () => {
 		const stream = new TournamentAdminStreamPage(page);
 		await stream.goto(tournament.id);
 		const entries = stream.entries(CAST_ACCOUNT);
-		const heldButton = (nth: number) =>
-			entries.nth(nth).getByTestId("held-button");
+		const heldButton = (nth: number) => stream.heldButton(CAST_ACCOUNT, nth);
 		await expect(heldButton(0)).toBeVisible();
 		await expect(heldButton(1)).toHaveCount(0);
 
@@ -313,7 +309,7 @@ test.describe("Tournament streams", () => {
 		await expect(heldButton(1)).toBeVisible();
 
 		await stream.letThemPlay(CAST_ACCOUNT, 1);
-		await expect(entries.getByTestId("held-button")).toHaveCount(0);
+		await expect(stream.heldButtons(CAST_ACCOUNT)).toHaveCount(0);
 		await expect(entries).toHaveCount(2);
 
 		await stream.putOnStream(CAST_ACCOUNT, 0);

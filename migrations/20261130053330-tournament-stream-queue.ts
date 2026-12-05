@@ -95,34 +95,69 @@ export async function up(db: Kysely<any>): Promise<void> {
 				...(info?.lockedMatches ?? []),
 			].map((cast) => cast.matchId);
 		});
-		const startedAtByMatchId = new Map<number, number | null>();
+		const matchById = new Map<
+			number,
+			{ tournamentId: number; startedAt: number | null }
+		>();
 		for (const chunk of chunked(referencedMatchIds, 500)) {
 			const rows = await trx
 				.selectFrom("TournamentMatch")
-				.select(["id", "startedAt"])
-				.where("id", "in", chunk)
+				.innerJoin(
+					"TournamentStage",
+					"TournamentStage.id",
+					"TournamentMatch.stageId",
+				)
+				.select([
+					"TournamentMatch.id",
+					"TournamentMatch.startedAt",
+					"TournamentStage.tournamentId",
+				])
+				.where("TournamentMatch.id", "in", chunk)
 				.execute();
-			for (const row of rows) startedAtByMatchId.set(row.id, row.startedAt);
+			for (const row of rows) matchById.set(row.id, row);
 		}
+
+		const startsAtRows = await trx
+			.selectFrom("CalendarEvent")
+			.innerJoin(
+				"CalendarEventDate",
+				"CalendarEventDate.eventId",
+				"CalendarEvent.id",
+			)
+			.select(({ fn }) => [
+				"CalendarEvent.tournamentId",
+				fn.min("CalendarEventDate.startsAt").as("startsAt"),
+			])
+			.where("CalendarEvent.tournamentId", "is not", null)
+			.groupBy("CalendarEvent.tournamentId")
+			.execute();
+		const startsAtByTournamentId = new Map<number, number>(
+			startsAtRows.map((row) => [row.tournamentId, row.startsAt]),
+		);
 
 		const now = Math.floor(Date.now() / 1000);
 
 		for (const tournament of tournaments) {
 			const info =
 				parsed<LegacyCastedMatchesInfo>(tournament.castedMatchesInfo) ?? {};
-			const castedMatches = info.castedMatches ?? [];
-			const lockedMatches = info.lockedMatches ?? [];
+			// a match of another tournament (or a deleted one) is not migrated
+			const isOwnMatch = (cast: LegacyCast) =>
+				matchById.get(cast.matchId)?.tournamentId === tournament.id;
+			const castedMatches = (info.castedMatches ?? []).filter(isOwnMatch);
+			const lockedMatches = (info.lockedMatches ?? []).filter(isOwnMatch);
 
 			const history = [...(info.castedMatchHistory ?? [])];
 			for (const casted of castedMatches) {
 				if (history.some((entry) => entry.matchId === casted.matchId)) {
 					continue;
 				}
-				if (!startedAtByMatchId.has(casted.matchId)) continue;
 
 				history.push({
 					...casted,
-					timestamp: startedAtByMatchId.get(casted.matchId) ?? now,
+					timestamp:
+						matchById.get(casted.matchId)?.startedAt ??
+						startsAtByTournamentId.get(tournament.id) ??
+						now,
 				});
 			}
 
@@ -138,7 +173,6 @@ export async function up(db: Kysely<any>): Promise<void> {
 					const isOfChannel = (cast: LegacyCast) =>
 						cast.platform === channel.platform &&
 						cast.account === channel.account &&
-						startedAtByMatchId.has(cast.matchId) &&
 						!queuedMatchIds.has(cast.matchId);
 
 					const onStream = castedMatches.find(isOfChannel);

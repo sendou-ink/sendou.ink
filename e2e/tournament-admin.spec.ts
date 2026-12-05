@@ -612,7 +612,7 @@ test.describe("Tournament admin LAN stations", () => {
 		await expect(stream.stationNote("lan_cast")).toContainText(
 			"Played on Main stage",
 		);
-		await expect(stream.queueEntries("lan_cast")).toHaveCount(1);
+		await expect(stream.entries("lan_cast")).toHaveCount(1);
 	});
 
 	test("moves matches on the stations board by dragging and through the move menu", async ({

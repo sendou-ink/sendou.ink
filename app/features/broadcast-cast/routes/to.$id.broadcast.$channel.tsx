@@ -23,6 +23,7 @@ import {
 	Cable,
 	CircleCheck,
 	CircleDashed,
+	EyeOff,
 	Hand,
 	KeyRound,
 	type LucideIcon,
@@ -61,6 +62,7 @@ import {
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { SendouPopover } from "~/components/elements/Popover";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import {
 	SendouTab,
@@ -669,7 +671,7 @@ function ScannerHealth({
 			status={
 				isStale ? "stale" : isConnected ? "ok" : isWaitedFor ? "warning" : "off"
 			}
-			icon={<ScanEye />}
+			icon={isConnected ? <ScanEye /> : <EyeOff />}
 			label={
 				isConnected
 					? t("broadcast:dashboard.health.scannerConnected")
@@ -730,7 +732,10 @@ function FeaturedMatch({ state }: { state: CastBroadcastState }) {
 	if (!state.match) {
 		return (
 			<div className={styles.featured}>
-				<div className={clsx(styles.featuredLine, "text-lighter italic")}>
+				<div
+					className={clsx(styles.featuredLine, "text-lighter italic")}
+					data-testid="broadcast-no-featured-match"
+				>
 					<Tv className={styles.featuredIcon} aria-hidden />
 					{t("broadcast:dashboard.noFeaturedMatch")}
 				</div>
@@ -818,7 +823,7 @@ function StreamQueueControls({ state }: { state: CastBroadcastState }) {
 	const { t } = useTranslation(["broadcast", "tournament"]);
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
-	const { upNext, queuedCount } = state.streamQueue;
+	const { upNext, queuedCount, nextBlockedReason } = state.streamQueue;
 	const [teamOne, teamTwo] = upNext?.teams ?? [];
 	const queuedAfterUpNext = queuedCount - 1;
 
@@ -833,39 +838,61 @@ function StreamQueueControls({ state }: { state: CastBroadcastState }) {
 							{t("broadcast:dashboard.upNext")}:
 						</span>{" "}
 						<UpNextTeam team={teamOne ?? null} />{" "}
-						<span className="text-lighter">
-							{t("tournament:streamQueue.versus")}
-						</span>{" "}
+						<span className="text-lighter">{t("tournament:team.vs")}</span>{" "}
 						<UpNextTeam team={teamTwo ?? null} />
 					</>
 				) : (
 					t("tournament:streamQueue.title")
 				)}
-				{!upNext ? (
-					<span className={styles.queuedMore}>{queuedCount}</span>
-				) : queuedAfterUpNext > 0 ? (
+				{upNext && queuedAfterUpNext > 0 ? (
 					<span className={styles.queuedMore}>+{queuedAfterUpNext}</span>
+				) : !upNext && queuedCount > 0 ? (
+					<span className={styles.queuedMore}>{queuedCount}</span>
 				) : null}
 			</StreamQueueDialog>
 			<span className={styles.queueControlsDivider} aria-hidden />
-			<ActionButton
-				schema={streamQueueActionSchema}
-				action="NEXT_MATCH"
-				fields={{
-					channel: {
-						platform: data.channel.platform,
-						account: data.channel.account,
-					},
-				}}
-				formAction={tournamentStreamQueueRoute(tournament.ctx.id)}
-				size="small"
-				variant="minimal"
-				icon={<SkipForward />}
-				isDisabled={!upNext}
-				testId="broadcast-next-match-button"
-			>
-				{t("tournament:streamQueue.next")}
-			</ActionButton>
+			{upNext && !nextBlockedReason ? (
+				<ActionButton
+					schema={streamQueueActionSchema}
+					action="NEXT_MATCH"
+					fields={{
+						channel: {
+							platform: data.channel.platform,
+							account: data.channel.account,
+						},
+						matchId: upNext.id,
+					}}
+					formAction={tournamentStreamQueueRoute(tournament.ctx.id)}
+					size="small"
+					variant="minimal"
+					icon={<SkipForward />}
+					testId="broadcast-next-match-button"
+				>
+					{t("tournament:streamQueue.next")}
+				</ActionButton>
+			) : (
+				<SendouPopover
+					trigger={
+						<SendouButton
+							size="small"
+							variant="minimal"
+							icon={<SkipForward />}
+							testId="broadcast-next-match-button"
+						>
+							{t("tournament:streamQueue.next")}
+						</SendouButton>
+					}
+				>
+					<p
+						className={styles.nextBlockedInfo}
+						data-testid="broadcast-next-match-blocked-info"
+					>
+						{nextBlockedReason && nextBlockedReason !== "EMPTY"
+							? t(`tournament:streamQueue.nextBlocked.${nextBlockedReason}`)
+							: t("broadcast:dashboard.nothingQueued")}
+					</p>
+				</SendouPopover>
+			)}
 		</div>
 	);
 }

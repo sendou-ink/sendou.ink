@@ -4,6 +4,7 @@ import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFact
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
+import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
 import { wrappedLoader } from "~/utils/Test";
 import {
 	CAST_ACCOUNT,
@@ -21,10 +22,11 @@ const users = UserFactory.pool();
 const organizerId = () => users.id(1);
 const otherUserId = () => users.id(18);
 
-const createTournament = async () => {
+const createTournament = async ({ isLan = false } = {}) => {
 	const { tournamentId } = await createStartedTournament({
 		authorId: organizerId(),
 		teamRosters: R.chunk(users.ids(17).slice(1), 4),
+		isLan,
 	});
 
 	return { tournamentId, params: { id: String(tournamentId) } };
@@ -52,6 +54,19 @@ describe("stream queue loader", () => {
 		]);
 		expect(data.upcoming.length).toBeGreaterThan(0);
 		expect(data.topics).toContain(tournamentChannel(tournamentId));
+	});
+
+	test.each([
+		{ why: "follows the stations at a LAN", isLan: true },
+		{ why: "has no stations to follow online", isLan: false },
+	])("$why", async ({ isLan }) => {
+		const { tournamentId, params } = await createTournament({ isLan });
+
+		const data = await streamQueueLoader({ user: organizerId(), params });
+
+		expect(data.topics.includes(tournamentStationsChannel(tournamentId))).toBe(
+			isLan,
+		);
 	});
 
 	test("forbids a user who isn't an organizer or streamer", async () => {

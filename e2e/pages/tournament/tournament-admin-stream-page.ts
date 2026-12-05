@@ -57,11 +57,6 @@ export class TournamentAdminStreamPage {
 		return this.page.getByTestId(`stream-queue-${twitchAccount}`);
 	}
 
-	/** The queue's entries, the on-stream one included. */
-	queueEntries(twitchAccount: string) {
-		return this.queue(twitchAccount).getByTestId("stream-queue-entry");
-	}
-
 	/** The note naming the LAN station that plays the channel's queue. */
 	stationNote(twitchAccount: string) {
 		return this.queue(twitchAccount).getByTestId("stream-station-note");
@@ -77,6 +72,16 @@ export class TournamentAdminStreamPage {
 		return this.queue(twitchAccount).getByTestId("stream-queue-entry");
 	}
 
+	/** The held marker of the nth queued match, absent unless it is held. */
+	heldButton(twitchAccount: string, nth: number) {
+		return this.entries(twitchAccount).nth(nth).getByTestId("held-button");
+	}
+
+	/** The held markers of every queued match. */
+	heldButtons(twitchAccount: string) {
+		return this.entries(twitchAccount).getByTestId("held-button");
+	}
+
 	moveUp(twitchAccount: string, nth: number) {
 		return submit(
 			this.page,
@@ -86,10 +91,7 @@ export class TournamentAdminStreamPage {
 
 	/** Lets the teams of the nth queued match, which is held, play it. */
 	async letThemPlay(twitchAccount: string, nth: number) {
-		await this.entries(twitchAccount)
-			.nth(nth)
-			.getByTestId("held-button")
-			.click();
+		await this.heldButton(twitchAccount, nth).click();
 		await submit(
 			this.page,
 			this.page.getByTestId("release-button").filter({ visible: true }),

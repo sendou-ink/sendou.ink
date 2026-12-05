@@ -31,6 +31,8 @@ export const streamQueueActionSchema = v.union([
 	v.object({
 		_action: _action("NEXT_MATCH"),
 		channel,
+		// the match shown as next when pressed: a second press, or a queue changed since, skips no match
+		matchId: id,
 	}),
 	v.object({
 		_action: _action("PUT_ON_STREAM"),

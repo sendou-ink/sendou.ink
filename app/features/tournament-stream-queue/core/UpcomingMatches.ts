@@ -6,6 +6,7 @@
  * out too.
  */
 import { minutesToMilliseconds } from "date-fns";
+import { removeDiacritics } from "~/utils/strings";
 import type { UPCOMING_MATCH_SORTS } from "../tournament-stream-queue-search-params";
 import type {
 	StreamQueueUpcomingMatch,
@@ -13,9 +14,22 @@ import type {
 } from "./StreamQueueBoard";
 
 /** Matches expected to become playable further out than this are far off. */
-const FAR_OFF_MINUTES = 90;
+export const FAR_OFF_MINUTES = 90;
+
+/** Sorts a match with no value to sort by last. */
+const UNRATED = Number.MAX_SAFE_INTEGER;
 
 type UpcomingMatchSort = (typeof UPCOMING_MATCH_SORTS)[number];
+
+const COMPARATORS: Record<
+	UpcomingMatchSort,
+	(a: StreamQueueUpcomingMatch, b: StreamQueueUpcomingMatch) => number
+> = {
+	playOrder: () => 0,
+	closeness: (a, b) => favouriteWinrate(a) - favouriteWinrate(b),
+	seedQuality: (a, b) => negatedSeedQuality(a) - negatedSeedQuality(b),
+	eta: (a, b) => etaOf(a) - etaOf(b),
+};
 
 /**
  * The upcoming rounds sorted by `sort`, filtered to `round` (see {@link roundFilterOfBracket}) and the `team` search,
@@ -68,7 +82,7 @@ export function arrange(
 				farOffCount++;
 				return false;
 			})
-			.toSorted(comparators[sort]);
+			.toSorted(COMPARATORS[sort]);
 		if (matches.length === 0) return [];
 
 		return [{ ...upcomingRound, matches }];
@@ -81,18 +95,6 @@ export function arrange(
 export function roundFilterOfBracket(bracketIdx: number) {
 	return `bracket-${bracketIdx}`;
 }
-
-const UNRATED = Number.MAX_SAFE_INTEGER;
-
-const comparators: Record<
-	UpcomingMatchSort,
-	(a: StreamQueueUpcomingMatch, b: StreamQueueUpcomingMatch) => number
-> = {
-	playOrder: () => 0,
-	closeness: (a, b) => favouriteWinrate(a) - favouriteWinrate(b),
-	seedQuality: (a, b) => negatedSeedQuality(a) - negatedSeedQuality(b),
-	eta: (a, b) => etaOf(a) - etaOf(b),
-};
 
 function etaOf(match: StreamQueueUpcomingMatch) {
 	return match.eta ? match.eta.earliest + match.eta.latest : UNRATED;
@@ -107,8 +109,5 @@ function negatedSeedQuality(match: StreamQueueUpcomingMatch) {
 }
 
 function normalized(value: string) {
-	return value
-		.normalize("NFD")
-		.replace(/\p{Diacritic}/gu, "")
-		.toLowerCase();
+	return removeDiacritics(value).toLowerCase();
 }

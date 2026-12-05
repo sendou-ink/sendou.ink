@@ -3,8 +3,8 @@
  * one of them on stream now. An entry queued before its match was playable is held (its teams can't start) until it
  * is released. A match not created yet (its bracket hasn't started, or it is in the next swiss round) is queued as a
  * pair: its bracket and two teams, resolved to the match when it is created. An entry whose match is gone, lost a team
- * of its pair or was played off stream stays in the queue flagged until someone removes it: flagged entries are skipped
- * by Next match and not shown publicly.
+ * of its pair, was played off stream or won't be played (a bracket reset not needed) stays in the queue flagged until
+ * someone removes it: flagged entries are skipped by Next match and not shown publicly.
  */
 import type { CastedMatchesInfo } from "~/db/tables-json";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
@@ -42,7 +42,8 @@ export interface StreamQueuePair {
  * - `PLAYABLE`: the teams can start it
  * - `IN_PROGRESS`: a game has been reported
  * - `FINISHED`: the on-stream match has a winner
- * - `FLAGGED`: its match is gone, lost a team of its pair or was played off stream
+ * - `FLAGGED`: its match is gone, lost a team of its pair, was played off stream or won't be played (a bracket reset
+ *   not needed)
  */
 export type EntryStatus =
 	| "NOT_STARTED"
@@ -76,11 +77,14 @@ export function entryStatus({
 		status: MatchStatus;
 		hasScore: boolean;
 		teamIds: [number | null, number | null];
+		/** The match exists but is never played, see `Engine.unneededBracketResetMatchIds`. */
+		willNotBePlayed?: boolean;
 	} | null;
 	isLan: boolean;
 }): EntryStatus {
 	const pair = pairOf(entry);
 	if (!match) return pair ? "NOT_STARTED" : "FLAGGED";
+	if (match.willNotBePlayed) return "FLAGGED";
 	if (pair && !isSamePair(pair, match.teamIds)) return "FLAGGED";
 
 	switch (match.status) {

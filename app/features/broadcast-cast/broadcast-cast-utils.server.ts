@@ -6,7 +6,6 @@ import {
 	findProgram,
 	isBroadcastOngoing,
 } from "~/features/broadcast/broadcast-utils.server";
-import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { adminStreamFormSchemaServer } from "~/features/tournament-admin/tournament-admin-staff-schemas.server";
@@ -15,11 +14,11 @@ import {
 	clearTournamentDataCache,
 	tournamentFromParams,
 } from "~/features/tournament-bracket/core/Tournament.server";
-import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
 import * as Series from "~/features/tournament-organization/core/Series";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
 import { notifyStationsChanged } from "~/features/tournament-stations/core/notifyStationsChanged.server";
+import { notifyStreamQueueChanged } from "~/features/tournament-stream-queue/tournament-stream-queue-utils.server";
 import { CAST_PRODUCER_RULES } from "./broadcast-cast-constants";
 import * as CastChannel from "./core/CastChannel";
 import * as TeamShowcase from "./core/TeamShowcase";
@@ -79,13 +78,21 @@ export async function updateCastAccounts({
 	tournament: Tournament;
 	castAccounts: CastAccount[];
 }) {
+	const removedEntries = tournament.ctx.streamQueue.filter(
+		(entry) =>
+			!castAccounts.some((castAccount) =>
+				LiveStream.isSameAccount(castAccount, entry),
+			),
+	);
+
 	await TournamentRepository.updateCastAccounts({
 		tournamentId: tournament.ctx.id,
 		castAccounts,
 	});
 
 	clearTournamentDataCache(tournament.ctx.id);
-	ChatSystemMessage.send({ channel: tournamentChannel(tournament.ctx.id) });
+	// the matches the removed channels held are released
+	await notifyStreamQueueChanged(tournament, removedEntries);
 	if (tournament.isLan) {
 		notifyStationsChanged({
 			tournament,

@@ -54,13 +54,15 @@ export class BroadcastDashboardPage {
 			channelHeading: page.getByRole("heading", {
 				name: `Broadcast · ${pageArgs.slug}`,
 			}),
-			noFeaturedMatch: page.getByText("Nothing on stream", { exact: true }),
+			noFeaturedMatch: page.getByTestId("broadcast-no-featured-match"),
+			nextMatchBlockedInfo: page.getByTestId(
+				"broadcast-next-match-blocked-info",
+			),
 			upNext: page.getByTestId("broadcast-up-next"),
 			streamQueueDialog: page.getByRole("dialog", { name: "Stream queue" }),
 			streamQueueEntries: page
 				.getByRole("dialog", { name: "Stream queue" })
 				.getByTestId("stream-queue-entry"),
-			nextMatchButton: page.getByTestId("broadcast-next-match-button"),
 			featuredMatch: page.getByRole("link", { name: /\d–\d/ }),
 			takeButton: page.getByTestId("broadcast-take-button"),
 			holdButton: page.getByTestId("broadcast-hold-button"),
@@ -160,6 +162,11 @@ export class BroadcastDashboardPage {
 	/** Puts the stream queue's next match on stream from the featured match line. */
 	nextMatch() {
 		return submit(this.page, "broadcast-next-match-button");
+	}
+
+	/** Presses Next match when it has nothing to put on stream, which opens why instead. */
+	async pressBlockedNextMatch() {
+		await this.page.getByTestId("broadcast-next-match-button").click();
 	}
 
 	/** Puts next on air. */

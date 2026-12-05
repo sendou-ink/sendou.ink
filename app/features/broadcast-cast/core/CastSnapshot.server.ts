@@ -9,6 +9,7 @@ import type {
 import { matchSides, roundLabel } from "~/features/broadcast/broadcast-utils";
 import * as BroadcastSnapshot from "~/features/broadcast/core/BroadcastSnapshot.server";
 import * as Producer from "~/features/broadcast/core/Producer";
+import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import {
 	type Bracket,
 	createBracket,
@@ -22,6 +23,7 @@ import {
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
+import { streamQueueBoardData } from "~/features/tournament-stream-queue/tournament-stream-queue-utils.server";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { avatarUrl } from "~/utils/urls";
@@ -175,7 +177,7 @@ export async function build({
 			bracket: { live: bracketOf("live"), next: bracketOf("next") },
 			team: teams,
 			otherMatches: elsewhere.matches,
-			streamQueue: streamQueueOf(tournament, channel),
+			streamQueue: await streamQueueOf(tournament, channel),
 		},
 		eventChannels: R.unique([
 			tournamentChannel(tournamentId),
@@ -606,17 +608,24 @@ function pickedTeamId({
 	].team?.id;
 }
 
-function streamQueueOf(
+/** As the Stream tab shows the channel's queue, so Next match is offered and explained the same on both. */
+async function streamQueueOf(
 	tournament: Tournament,
 	channel: Pick<BroadcastChannel, "platform" | "account">,
-): BroadcastStreamQueue {
-	const entries = StreamQueue.ofChannel(tournament.ctx.streamQueue, channel);
-	const upNextMatchId = StreamQueue.nextEntry(entries)?.matchId ?? null;
+): Promise<BroadcastStreamQueue> {
+	const board = await streamQueueBoardData(tournament);
+	const boardChannel = board.channels.find((candidate) =>
+		LiveStream.isSameAccount(candidate, channel),
+	);
+	const upNextMatchId = boardChannel?.nextMatchId ?? null;
 
 	return {
 		upNext:
 			upNextMatchId === null ? null : upNextMatch(tournament, upNextMatchId),
-		queuedCount: entries.filter((entry) => !entry.isOnStream).length,
+		queuedCount: (boardChannel?.queue ?? []).filter(
+			(entry) => entry.status !== "FLAGGED",
+		).length,
+		nextBlockedReason: boardChannel ? boardChannel.nextBlockedReason : "EMPTY",
 	};
 }
 
