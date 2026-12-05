@@ -58,12 +58,15 @@ const simulate = ({
 	stationIds = [],
 	placements = [],
 	streamQueues,
+	startTime,
 }: {
 	data: BracketData;
 	type?: "single_elimination" | "double_elimination" | "round_robin";
 	stationIds?: number[];
 	placements?: Array<{ matchId: number; stationId: number | null }>;
 	streamQueues?: EtaSimulation.StreamQueueOfChannel[];
+	/** Of the bracket, timestamp in milliseconds. */
+	startTime?: number;
 }) =>
 	EtaSimulation.simulate({
 		tournament: testTournament({
@@ -77,6 +80,10 @@ const simulate = ({
 							type,
 							requiresCheckIn: false,
 							settings: {},
+							startTime:
+								startTime === undefined
+									? undefined
+									: dateToDatabaseTimestamp(new Date(startTime)),
 						},
 					],
 				},
@@ -87,6 +94,17 @@ const simulate = ({
 		now: NOW,
 		streamQueues,
 	});
+
+const slot = (
+	matchId: number,
+	{ isHeld = false, isOnStream = false } = {},
+): EtaSimulation.StreamQueueSlot => ({
+	entryId: matchId,
+	matchId,
+	pairKey: null,
+	isHeld,
+	isOnStream,
+});
 
 const withRoundMaps = (
 	data: BracketData,
@@ -157,6 +175,27 @@ describe("EtaSimulation.simulate", () => {
 		);
 		expect(matchStarts.get(final)).toEqual(
 			range(2 * BEST_OF_3.best + 2 * SETUP, 2 * BEST_OF_3.worst + 2 * SETUP),
+		);
+	});
+
+	test("a stream station plays the on-stream match first wherever it is in the queue's order", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+
+		const { matchStarts } = simulate({
+			data,
+			stationIds: [101],
+			streamQueues: [
+				{
+					stationId: 101,
+					slots: [slot(first), slot(second, { isOnStream: true })],
+				},
+			],
+		});
+
+		expect(matchStarts.get(second)).toEqual(range(0));
+		expect(matchStarts.get(first)).toEqual(
+			range(BEST_OF_3.best, BEST_OF_3.worst),
 		);
 	});
 
@@ -308,6 +347,48 @@ describe("EtaSimulation.simulate", () => {
 		expect(matchStarts.get(second)).toEqual(
 			range(setOf(1) + SETUP, setOf(2) + SETUP),
 		);
+	});
+
+	test("starts the playable matches of a started bracket now even if its start time is yet to come", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+
+		const { matchStarts } = simulate({
+			data,
+			startTime: NOW + minutesToMilliseconds(30),
+		});
+
+		expect(matchStarts.get(first)).toEqual(range(0));
+		expect(matchStarts.get(second)).toEqual(range(0));
+	});
+
+	test("starts a pair of a bracket yet to start at the bracket's start time", () => {
+		const startsIn = minutesToMilliseconds(30);
+
+		const { pairStarts } = EtaSimulation.simulate({
+			tournament: testTournament({
+				ctx: {
+					venue: LAN_VENUE,
+					settings: {
+						bracketProgression: [
+							{
+								name: "Main Bracket",
+								type: "single_elimination",
+								requiresCheckIn: false,
+								settings: {},
+								startTime: dateToDatabaseTimestamp(new Date(NOW + startsIn)),
+							},
+						],
+					},
+				},
+			}),
+			stationIds: [],
+			placements: [],
+			now: NOW,
+			pairs: [{ key: "pair", bracketIdx: 0, roundNumber: 1, teamIds: [1, 2] }],
+		});
+
+		expect(pairStarts.get("pair")).toEqual(range(startsIn));
 	});
 
 	test("estimates nothing for finished matches", () => {
@@ -536,17 +617,6 @@ describe("EtaSimulation.simulate online", () => {
 		return (eta.earliest + eta.latest) / 2 - NOW;
 	};
 
-	const slot = (
-		matchId: number,
-		{ isHeld = false, isOnStream = false } = {},
-	): EtaSimulation.StreamQueueSlot => ({
-		entryId: matchId,
-		matchId,
-		pairKey: null,
-		isHeld,
-		isOnStream,
-	});
-
 	test("starts a match once the sets it waits on are expected to end, a little later", () => {
 		const data = singleElimination(4);
 		const [first] = firstRoundIds(data);
@@ -630,6 +700,21 @@ describe("EtaSimulation.simulate online", () => {
 			SET + TURNAROUND,
 		);
 		expect(streamQueueSlots.has(first)).toBe(false);
+	});
+
+	test("plays the on-stream match first wherever it is in the queue's order", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+
+		const { streamQueueSlots } = simulateOnline({
+			data,
+			streamQueues: [[slot(first), slot(second, { isOnStream: true })]],
+		});
+
+		expect(middleOf(streamQueueSlots.get(first)?.onStream)).toBeCloseTo(
+			SET + TURNAROUND,
+		);
+		expect(streamQueueSlots.has(second)).toBe(false);
 	});
 
 	test("starts a held match only when it goes on stream, pushing back the matches after it", () => {

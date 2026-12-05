@@ -180,9 +180,10 @@ test.describe("Broadcast", () => {
 		await dashboard.take();
 		await expect(obs.program.teamName("game", "a")).toHaveText("Team 1");
 		await expect(dashboard.locators.upNext).not.toContainText("Up next");
-		await expect(
-			page.getByTestId("broadcast-next-match-button"),
-		).toBeDisabled();
+		// with nothing queued Next match says why instead
+		await dashboard.pressBlockedNextMatch();
+		await expect(dashboard.locators.nextMatchBlockedInfo).toBeVisible();
+		await page.keyboard.press("Escape");
 
 		await dashboard.openStreamQueue();
 		await dashboard.addToStreamQueue("Team 3");

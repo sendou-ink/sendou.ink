@@ -5,6 +5,7 @@ import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import * as TournamentAuditLogRepository from "~/features/tournament/TournamentAuditLogRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import { DuplicateEntryError } from "~/utils/errors";
 import { toDBBoolean } from "~/utils/sql";
 import * as StreamQueue from "./core/StreamQueue";
 
@@ -19,6 +20,8 @@ export interface QueuedMatch {
  * Appends a match to the end of the channel's queue: an existing one by `matchId`, one not created yet by its `pair`
  * only. The pair of an existing match is stored too when its teams are known. A match queued on the channel's stream
  * station leaves the station it was on. Returns the new entry's id.
+ *
+ * @throws {DuplicateEntryError} if the match is in a queue already.
  */
 export function insert({
 	tournamentId,
@@ -34,6 +37,17 @@ export function insert({
 	isHeld: boolean;
 }) {
 	return db.transaction().execute(async (trx) => {
+		if (matchId !== null) {
+			const existing = await trx
+				.selectFrom("TournamentStreamQueueEntry")
+				.select("TournamentStreamQueueEntry.id")
+				.where("TournamentStreamQueueEntry.matchId", "=", matchId)
+				.executeTakeFirst();
+			if (existing) {
+				throw new DuplicateEntryError("The match is already in a stream queue");
+			}
+		}
+
 		const last = await trx
 			.selectFrom("TournamentStreamQueueEntry")
 			.select(({ fn }) =>
@@ -400,6 +414,30 @@ export async function resolvePairs(
 	}
 }
 
+/**
+ * Takes the entries of the stage's matches (of `roundId` only, when given) off stream and clears their holds, before
+ * the matches are deleted: an entry outlives its match as a pair, queued again once the match is recreated.
+ */
+export async function detachFromMatches(
+	{ stageId, roundId }: { stageId: number; roundId?: number },
+	trx: Transaction<DB>,
+) {
+	await trx
+		.updateTable("TournamentStreamQueueEntry")
+		.set({ isOnStream: 0, isHeld: 0 })
+		.where("TournamentStreamQueueEntry.matchId", "in", (eb) => {
+			const matchIds = eb
+				.selectFrom("TournamentMatch")
+				.select("TournamentMatch.id")
+				.where("TournamentMatch.stageId", "=", stageId);
+
+			return roundId === undefined
+				? matchIds
+				: matchIds.where("TournamentMatch.roundId", "=", roundId);
+		})
+		.execute();
+}
+
 /** Removes the entry from its queue, releasing its match if it was held. */
 export function deleteById(id: number) {
 	return db.transaction().execute((trx) => deleteInTransaction(trx, [id]));
@@ -568,7 +606,7 @@ export function releaseById(id: number) {
 
 /**
  * Clears the hold of the held ones among the entries and restarts their matches' `startedAt`: it drives the match
- * deadline, which must not have run while held (only if it was ever set).
+ * deadline, which must not have run while held (only if it was ever set, and the match wasn't played while held).
  */
 async function releaseHeld(trx: Transaction<DB>, entryIds: number[]) {
 	const heldMatchIds = (
@@ -593,5 +631,20 @@ async function releaseHeld(trx: Transaction<DB>, entryIds: number[]) {
 		.set({ startedAt: databaseTimestampNow() })
 		.where("TournamentMatch.id", "in", heldMatchIds)
 		.where("TournamentMatch.startedAt", "is not", null)
+		.where("TournamentMatch.winnerSide", "is", null)
+		.where((eb) =>
+			eb.not(
+				eb.exists(
+					eb
+						.selectFrom("TournamentMatchGameResult")
+						.select("TournamentMatchGameResult.id")
+						.whereRef(
+							"TournamentMatchGameResult.matchId",
+							"=",
+							"TournamentMatch.id",
+						),
+				),
+			),
+		)
 		.execute();
 }

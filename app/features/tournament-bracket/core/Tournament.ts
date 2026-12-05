@@ -995,6 +995,16 @@ export class Tournament {
 		throw new Error("Match not found");
 	}
 
+	/** Whether the match exists but is never played: a bracket reset after the winners bracket team won the grand finals. */
+	matchWillNotBePlayed(matchId: number) {
+		const bracketIdx = this.matchIdToBracketIdx(matchId);
+		const bracket =
+			bracketIdx === null ? undefined : this.bracketByIdx(bracketIdx);
+		if (!bracket) return false;
+
+		return Engine.unneededBracketResetMatchIds(bracket.data).has(matchId);
+	}
+
 	/** The stream queue entry the match is in, if any (flagged ones included). */
 	streamQueueEntryByMatchId(matchId: number) {
 		return this.ctx.streamQueue.find((entry) => entry.matchId === matchId);

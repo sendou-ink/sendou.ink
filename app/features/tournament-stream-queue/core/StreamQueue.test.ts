@@ -23,8 +23,13 @@ const matchOf = (
 	{
 		hasScore = false,
 		teamIds = [1, 2],
-	}: { hasScore?: boolean; teamIds?: [number | null, number | null] },
-) => ({ status, hasScore, teamIds });
+		willNotBePlayed = false,
+	}: {
+		hasScore?: boolean;
+		teamIds?: [number | null, number | null];
+		willNotBePlayed?: boolean;
+	},
+) => ({ status, hasScore, teamIds, willNotBePlayed });
 
 describe("StreamQueue.entryStatus", () => {
 	test.each([
@@ -119,9 +124,44 @@ describe("StreamQueue.entryStatus", () => {
 			isLan: false,
 			expected: "PLAYABLE",
 		},
+		{
+			why: "a bracket reset that won't be played, held",
+			entry: entryOf({ isHeld: true }),
+			match: matchOf("PENDING", {
+				teamIds: [null, null],
+				willNotBePlayed: true,
+			}),
+			isLan: false,
+			expected: "FLAGGED",
+		},
+		{
+			why: "a bracket reset that won't be played, on stream",
+			entry: entryOf({ isOnStream: true }),
+			match: matchOf("PENDING", {
+				teamIds: [null, null],
+				willNotBePlayed: true,
+			}),
+			isLan: true,
+			expected: "FLAGGED",
+		},
 	] as const)("$why: $expected", ({ entry, match, isLan, expected }) => {
 		expect(StreamQueue.entryStatus({ entry, match, isLan })).toBe(expected);
 	});
+});
+
+describe("StreamQueue.pairOf", () => {
+	test("is the bracket, round and teams the entry was queued as", () => {
+		expect(StreamQueue.pairOf(entryOf({ ...PAIR }))).toEqual(PAIR);
+	});
+
+	test.each(["bracketIdx", "roundNumber", "teamOneId", "teamTwoId"] as const)(
+		"is no pair with only %s missing",
+		(field) => {
+			expect(
+				StreamQueue.pairOf(entryOf({ ...PAIR, [field]: null })),
+			).toBeNull();
+		},
+	);
 });
 
 describe("StreamQueue.pairKey", () => {
@@ -186,6 +226,60 @@ describe("StreamQueue.nextEntry", () => {
 		expect(
 			StreamQueue.nextEntry([queueEntry({ id: 1, isOnStream: true })]),
 		).toBeUndefined();
+	});
+});
+
+describe("StreamQueue.isOnStreamMatchUnfinished", () => {
+	test.each([
+		{ status: "WAITING_FOR_TEAMS", expected: true },
+		{ status: "HELD", expected: true },
+		{ status: "PLAYABLE", expected: true },
+		{ status: "IN_PROGRESS", expected: true },
+		{ status: "FINISHED", expected: false },
+		{ status: "FLAGGED", expected: false },
+	] as const)("on-stream match $status: $expected", ({ status, expected }) => {
+		expect(
+			StreamQueue.isOnStreamMatchUnfinished([
+				queueEntry({ id: 1, status: "IN_PROGRESS" }),
+				queueEntry({ id: 2, isOnStream: true, status }),
+			]),
+		).toBe(expected);
+	});
+
+	test.each([
+		{ why: "an empty queue", entries: [] },
+		{
+			why: "nothing on stream",
+			entries: [queueEntry({ id: 1, status: "IN_PROGRESS" })],
+		},
+	])("is false with $why", ({ entries }) => {
+		expect(StreamQueue.isOnStreamMatchUnfinished(entries)).toBe(false);
+	});
+});
+
+describe("StreamQueue.isPublic", () => {
+	test.each([
+		{ why: "a queued match", entry: { status: "PLAYABLE" }, expected: true },
+		{
+			why: "the on-stream match",
+			entry: { status: "IN_PROGRESS", isOnStream: true },
+			expected: true,
+		},
+		{
+			why: "a match finished on stream",
+			entry: { status: "FINISHED", isOnStream: true },
+			expected: true,
+		},
+		{ why: "a flagged entry", entry: { status: "FLAGGED" }, expected: false },
+		{
+			why: "a pair not created yet",
+			entry: { status: "NOT_STARTED", matchId: null },
+			expected: false,
+		},
+	] as const)("$why: $expected", ({ entry, expected }) => {
+		expect(StreamQueue.isPublic(queueEntry({ id: 1, ...entry }))).toBe(
+			expected,
+		);
 	});
 });
 

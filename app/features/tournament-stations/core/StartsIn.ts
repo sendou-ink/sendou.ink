@@ -8,7 +8,7 @@ import type { EtaRange } from "./EtaSimulation";
 /** Estimates further out than this are not shown, too much can change before. */
 const MAX_SHOWN_MINUTES = 180;
 /** Shown minutes are rounded to multiples of this. */
-const SHOWN_MINUTES_STEP = 5;
+export const SHOWN_MINUTES_STEP = 5;
 /** An estimate this close counts as now, the viewer's clock can be a little behind the one it was made with. */
 const DUE_NOW_MINUTES = 1;
 

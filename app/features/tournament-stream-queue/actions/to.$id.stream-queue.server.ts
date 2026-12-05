@@ -1,25 +1,21 @@
-import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
-import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
-import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
 	clearTournamentDataCache,
-	notifyTournamentStatusChanged,
 	tournamentFromParams,
 } from "~/features/tournament-bracket/core/Tournament.server";
-import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
-import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
 import { autoAssignStations } from "~/features/tournament-stations/core/autoAssignStations.server";
 import { notifyStationsChanged } from "~/features/tournament-stations/core/notifyStationsChanged.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { defineAction } from "~/form/define-action.server";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { DuplicateEntryError } from "~/utils/errors";
+import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { assertUnreachable } from "~/utils/types";
 import * as StreamQueue from "../core/StreamQueue";
 import * as StreamQueueBoard from "../core/StreamQueueBoard";
 import * as TournamentStreamQueueRepository from "../TournamentStreamQueueRepository.server";
 import { streamQueueActionSchema } from "../tournament-stream-queue-schemas";
+import { notifyStreamQueueChanged } from "../tournament-stream-queue-utils.server";
 
 export const action = defineAction(
 	{ body: streamQueueActionSchema },
@@ -45,14 +41,14 @@ export const action = defineAction(
 
 			return entry;
 		};
+		/** The channel as the tournament has it: its queue is matched by the exact account in the database. */
 		const requireChannel = (channel: StreamAccount) => {
-			errorToastIfFalsy(
-				(tournament.ctx.castAccounts ?? []).some((castAccount) =>
-					LiveStream.isSameAccount(castAccount, channel),
-				),
-				"Unknown cast channel",
+			const castAccount = (tournament.ctx.castAccounts ?? []).find(
+				(candidate) => LiveStream.isSameAccount(candidate, channel),
 			);
-			return { platform: channel.platform, account: channel.account };
+			errorToastIfFalsy(castAccount, "Unknown cast channel");
+
+			return { platform: castAccount.platform, account: castAccount.account };
 		};
 
 		/** A stream station plays its channel's on-stream match: it stays on the station, and on stream, until it ends. */
@@ -75,7 +71,7 @@ export const action = defineAction(
 			);
 		};
 
-		/** Entries whose hold may have changed: their teams' match pages and header statuses update. */
+		/** Entries added, removed, released or put on stream: their match pages update, and their teams' header statuses if held. */
 		let changedEntries: StreamQueue.StreamQueueEntry[] = [];
 
 		switch (body._action) {
@@ -91,6 +87,10 @@ export const action = defineAction(
 					"The match is already over",
 				);
 				errorToastIfFalsy(
+					!tournament.matchWillNotBePlayed(body.matchId),
+					"The match won't be played",
+				);
+				errorToastIfFalsy(
 					!tournament.streamQueueEntryByMatchId(body.matchId),
 					"The match is already in a stream queue",
 				);
@@ -100,28 +100,26 @@ export const action = defineAction(
 					isLan: tournament.isLan,
 				});
 				const pair = StreamQueueBoard.pairOfMatch(tournament, body.matchId);
-				const entryId = await TournamentStreamQueueRepository.insert({
+				const entryId = await insertOrDuplicateToast({
 					tournamentId,
 					channel,
 					matchId: body.matchId,
 					pair,
 					isHeld,
 				});
-				if (isHeld) {
-					changedEntries = [
-						{
-							...channel,
-							id: entryId,
-							matchId: body.matchId,
-							bracketIdx: pair?.bracketIdx ?? null,
-							roundNumber: pair?.roundNumber ?? null,
-							teamOneId: pair?.teamOneId ?? null,
-							teamTwoId: pair?.teamTwoId ?? null,
-							isHeld,
-							isOnStream: false,
-						},
-					];
-				}
+				changedEntries = [
+					{
+						...channel,
+						id: entryId,
+						matchId: body.matchId,
+						bracketIdx: pair?.bracketIdx ?? null,
+						roundNumber: pair?.roundNumber ?? null,
+						teamOneId: pair?.teamOneId ?? null,
+						teamTwoId: pair?.teamTwoId ?? null,
+						isHeld,
+						isOnStream: false,
+					},
+				];
 				break;
 			}
 			case "ADD_PAIR_TO_QUEUE": {
@@ -180,25 +178,39 @@ export const action = defineAction(
 					tournament.ctx.streamQueue,
 					channel,
 				);
+				const onStream = channelEntries.find((entry) => entry.isOnStream);
+				// pressed twice, or by two people at once
+				if (onStream?.matchId === body.matchId) return null;
+
 				const next = StreamQueue.nextEntry(channelEntries);
 
 				errorToastIfFalsy(next, "Nothing queued to put on stream");
+				errorToastIfFalsy(
+					next.matchId === body.matchId,
+					"The stream queue changed, check which match is next",
+				);
 				await requireStreamStationFree(channel);
 
 				await TournamentStreamQueueRepository.putOnStreamById(next.id);
-				changedEntries = [next];
+				changedEntries = onStream ? [next, onStream] : [next];
 				break;
 			}
 			case "PUT_ON_STREAM": {
 				const entry = entryById(body.entryId);
+				if (entry.isOnStream) return null;
+
 				errorToastIfFalsy(
 					entry.matchId !== null && entry.status !== "FLAGGED",
 					"The match can't be put on stream",
 				);
 				await requireStreamStationFree(entry);
 
+				const onStream = StreamQueue.ofChannel(
+					tournament.ctx.streamQueue,
+					entry,
+				).find((candidate) => candidate.isOnStream);
 				await TournamentStreamQueueRepository.putOnStreamById(entry.id);
-				changedEntries = [entry];
+				changedEntries = onStream ? [entry, onStream] : [entry];
 				break;
 			}
 			case "RELEASE": {
@@ -212,7 +224,7 @@ export const action = defineAction(
 			}
 		}
 
-		clearTournamentDataCache(tournamentId);
+		clearTournamentDataCache(tournamentId, { keepRosters: true });
 		if (tournament.isLan) {
 			// a stream station's queue is its channel's
 			notifyStationsChanged({
@@ -224,40 +236,21 @@ export const action = defineAction(
 			});
 			await autoAssignStations(tournament);
 		}
-		// the broadcasts feature the queues' matches, at once rather than after the throttled tournament event
-		BroadcastHub.refreshTournament(tournamentId);
-
-		const heldMatchIds = changedEntries.flatMap((entry) =>
-			entry.isHeld && entry.matchId !== null ? [entry.matchId] : [],
-		);
-		await notifyTournamentStatusChanged(
-			tournamentId,
-			heldMatchIds.flatMap((matchId) => memberUserIdsOf(tournament, matchId)),
-		);
-
-		ChatSystemMessage.send([
-			{ channel: tournamentChannel(tournamentId) },
-			...heldMatchIds.map((matchId) => ({
-				channel: tournamentMatchChannel(matchId),
-			})),
-		]);
+		await notifyStreamQueueChanged(tournament, changedEntries);
 
 		return null;
 	},
 );
 
-function memberUserIdsOf(tournament: Tournament, matchId: number) {
-	const bracketIdx = tournament.matchIdToBracketIdx(matchId);
-	const match =
-		bracketIdx !== null
-			? tournament
-					.bracketByIdx(bracketIdx)
-					?.data.match.find((candidate) => candidate.id === matchId)
-			: undefined;
-
-	return [match?.opponent1?.id, match?.opponent2?.id].flatMap((teamId) =>
-		typeof teamId === "number"
-			? (tournament.teamById(teamId)?.memberUserIds ?? [])
-			: [],
-	);
+async function insertOrDuplicateToast(
+	args: Parameters<typeof TournamentStreamQueueRepository.insert>[0],
+) {
+	try {
+		return await TournamentStreamQueueRepository.insert(args);
+	} catch (error) {
+		if (error instanceof DuplicateEntryError) {
+			errorToast("The match is already in a stream queue");
+		}
+		throw error;
+	}
 }

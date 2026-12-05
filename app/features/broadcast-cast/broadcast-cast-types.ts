@@ -10,6 +10,7 @@ import type {
 	ProducerState,
 } from "~/features/broadcast/broadcast-types";
 import type { ClipMoment } from "~/features/scanner/core/clips/moments";
+import type { StreamQueueBoardChannel } from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import type {
 	AbilityWithUnknown,
 	MainWeaponId,
@@ -99,8 +100,10 @@ export interface CastBroadcastState
 export interface BroadcastStreamQueue {
 	/** The match Next match puts on stream, `null` when none. */
 	upNext: BroadcastUpNextMatch | null;
-	/** How many matches wait in the queue after the on-stream one. */
+	/** How many matches wait in the queue after the on-stream one, flagged entries left out. */
 	queuedCount: number;
+	/** Why Next match can't be used right now, `null` when it can. */
+	nextBlockedReason: StreamQueueBoardChannel["nextBlockedReason"];
 }
 
 interface BroadcastUpNextMatch {

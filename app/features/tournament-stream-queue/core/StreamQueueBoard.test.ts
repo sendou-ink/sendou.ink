@@ -3,7 +3,15 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { TournamentSettings } from "~/db/tables-json";
+import * as Engine from "~/features/tournament-bracket/core/engine";
+import type { BracketData } from "~/features/tournament-bracket/core/engine/types";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import {
+	matchesOfRound,
+	reportWinner,
+	teamIds,
+} from "~/features/tournament-bracket/core/tests/bracket-fixtures";
+import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
 import {
@@ -12,6 +20,31 @@ import {
 	createUnstartedTournament,
 } from "../tests/fixtures";
 import * as StreamQueueBoard from "./StreamQueueBoard";
+
+const SWISS: TournamentSettings["bracketProgression"] = [
+	{
+		name: "Swiss",
+		type: "swiss",
+		requiresCheckIn: false,
+		settings: { groupCount: 1, roundCount: 3 },
+	},
+];
+const ROUND_ROBIN: TournamentSettings["bracketProgression"] = [
+	{
+		name: "Groups",
+		type: "round_robin",
+		requiresCheckIn: false,
+		settings: { teamsPerGroup: 4 },
+	},
+];
+const DOUBLE_ELIMINATION: TournamentSettings["bracketProgression"] = [
+	{
+		name: "Main",
+		type: "double_elimination",
+		requiresCheckIn: false,
+		settings: {},
+	},
+];
 
 const users = UserFactory.pool();
 
@@ -112,6 +145,37 @@ describe("StreamQueueBoard.build", () => {
 		});
 	});
 
+	test("says the queue is empty rather than the stream station busy with nothing queued", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [firstId],
+		} = await createStartedLanTournament({
+			authorId: users.id(1),
+			teamRosters: R.chunk(users.ids(17).slice(1), 4),
+			stationNames: ["Main stage"],
+			autoAssign: false,
+			streamAccount: CAST_ACCOUNT,
+		});
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: firstId,
+			twitchAccount: CAST_ACCOUNT,
+		});
+
+		const board = StreamQueueBoard.build(await tournamentFromDB(tournamentId), {
+			stations: {
+				stations:
+					await TournamentStationRepository.findAllByTournamentId(tournamentId),
+				placements: [],
+			},
+		});
+
+		expect(board.channels[0]).toMatchObject({
+			hasNext: false,
+			nextBlockedReason: "EMPTY",
+		});
+	});
+
 	test("lists every unfinished match in play order, a match with a team still TBD included", async () => {
 		const {
 			tournamentId,
@@ -159,6 +223,7 @@ describe("StreamQueueBoard.build", () => {
 		expect(channel.onStream?.match?.id).toBe(firstId);
 		expect(channel.queue.map((entry) => entry.match?.id)).toEqual([secondId]);
 		expect(channel.hasNext).toBe(true);
+		expect(channel.nextMatchId).toBe(secondId);
 	});
 
 	test("has no next match when only matches played off stream are queued", async () => {
@@ -173,6 +238,7 @@ describe("StreamQueueBoard.build", () => {
 
 		expect(channel.queue).toMatchObject([{ status: "FLAGGED" }]);
 		expect(channel.hasNext).toBe(false);
+		expect(channel.nextMatchId).toBeNull();
 	});
 
 	test("estimates when matches become playable", async () => {
@@ -315,7 +381,7 @@ describe("StreamQueueBoard.build, estimated teams and ratings", () => {
 		const { matchById } = await matchesOf(tournamentId);
 
 		expect(matchById.get(firstId)?.ratings?.seedQuality).toBe(2);
-		expect(matchById.get(finalId)?.ratings?.seedQuality).toBe(4);
+		expect(matchById.get(finalId)?.ratings?.seedQuality).toBe(5);
 	});
 
 	test("rates closeness from the teams' seeding skill, the favourite's winrate with it", async () => {
@@ -362,7 +428,7 @@ describe("StreamQueueBoard.build, estimated teams and ratings", () => {
 
 		expect(channels[0].queue[0].match?.ratings).toMatchObject({
 			closeness: { rating: 2 },
-			seedQuality: 4,
+			seedQuality: 5,
 		});
 	});
 
@@ -381,21 +447,14 @@ describe("StreamQueueBoard.build, estimated teams and ratings", () => {
 	});
 });
 
-const SWISS: TournamentSettings["bracketProgression"] = [
-	{
-		name: "Swiss",
-		type: "swiss",
-		requiresCheckIn: false,
-		settings: { groupCount: 1, roundCount: 3 },
-	},
-];
-
+/** `teamCount` (a divisor of 16) teams checked in to a tournament whose bracket hasn't started. */
 const createUnstarted = (
 	bracketProgression?: TournamentSettings["bracketProgression"],
+	teamCount = 4,
 ) =>
 	createUnstartedTournament({
 		authorId: users.id(1),
-		teamRosters: R.chunk(users.ids(17).slice(1), 4),
+		teamRosters: R.chunk(users.ids(17).slice(1), 16 / teamCount),
 		bracketProgression,
 	});
 
@@ -427,6 +486,31 @@ describe("StreamQueueBoard.build, matches not created yet", () => {
 			[first, fourth],
 			[second, third],
 		]);
+	});
+
+	test("points out no idle stream before the tournament has started", async () => {
+		const {
+			id,
+			teamIds: [first, , , fourth],
+		} = await createUnstarted();
+		await TournamentFactory.queuePair({
+			tournamentId: id,
+			pair: {
+				bracketIdx: 0,
+				roundNumber: 1,
+				teamOneId: first,
+				teamTwoId: fourth,
+			},
+			twitchAccount: CAST_ACCOUNT,
+		});
+
+		const tournament = await tournamentFromDB(id);
+		const startsAt = tournament.ctx.startsAt.getTime();
+		const [channel] = StreamQueueBoard.build(tournament, {
+			now: startsAt - 2 * 60 * 60 * 1000,
+		}).channels;
+
+		expect(channel.queue[0].streamEta).toMatchObject({ gap: null });
 	});
 
 	test("leaves a queued pair out of the upcoming list and shows it in its queue", async () => {
@@ -483,6 +567,69 @@ describe("StreamQueueBoard.build, matches not created yet", () => {
 		]);
 	});
 
+	test("flags a queued pair that lost a team and shows no match for it", async () => {
+		const {
+			id,
+			teamIds: [first, , , fourth],
+		} = await createUnstarted();
+		await TournamentFactory.queuePair({
+			tournamentId: id,
+			pair: {
+				bracketIdx: 0,
+				roundNumber: 1,
+				teamOneId: first,
+				teamTwoId: fourth,
+			},
+			twitchAccount: CAST_ACCOUNT,
+		});
+		const tournament = await tournamentFromDB(id);
+		// what deleting the team leaves of the entry
+		tournament.ctx.streamQueue[0].teamOneId = null;
+
+		const [channel] = StreamQueueBoard.build(tournament).channels;
+
+		expect(channel.queue).toMatchObject([{ status: "FLAGGED", match: null }]);
+		expect(channel.nextBlockedReason).toBe("FLAGGED");
+	});
+
+	test("keeps the rounds of a bracket not started yet in play order when a round's first matches are queued", async () => {
+		const { id } = await createUnstarted(ROUND_ROBIN, 8);
+		const groupARoundOne = (await boardOf(id)).upcoming.filter((match) =>
+			match.name.startsWith("Groups A1."),
+		);
+		for (const match of groupARoundOne) {
+			await TournamentFactory.queuePair({
+				tournamentId: id,
+				pair: match.pair!,
+				twitchAccount: CAST_ACCOUNT,
+			});
+		}
+
+		const rounds = StreamQueueBoard.build(await tournamentFromDB(id)).upcoming;
+
+		expect(groupARoundOne).toHaveLength(2);
+		expect(rounds.map((round) => [round.name, round.matches.length])).toEqual([
+			["Round 1", 2],
+			["Round 2", 4],
+			["Round 3", 4],
+		]);
+	});
+
+	test("lists the matches of a round of a bracket not started yet a group at a time", async () => {
+		const { id } = await createUnstarted(ROUND_ROBIN, 8);
+
+		const [roundOne] = StreamQueueBoard.build(
+			await tournamentFromDB(id),
+		).upcoming;
+
+		expect(roundOne.matches.map((match) => match.name)).toEqual([
+			"Groups A1.1",
+			"Groups A1.2",
+			"Groups B1.1",
+			"Groups B1.2",
+		]);
+	});
+
 	test("lists the next swiss round only once every match of the current round is over", async () => {
 		const { id } = await createUnstarted(SWISS);
 		const [firstMatch, secondMatch] = await TournamentFactory.startBracket(id);
@@ -504,15 +651,6 @@ describe("StreamQueueBoard.build, queued counts", () => {
 	beforeEach(async () => {
 		await users.create(17);
 	});
-
-	const ROUND_ROBIN: TournamentSettings["bracketProgression"] = [
-		{
-			name: "Groups",
-			type: "round_robin",
-			requiresCheckIn: false,
-			settings: { teamsPerGroup: 4 },
-		},
-	];
 
 	test("counts per team its matches waiting in the queues, on stream and flagged ones left out", async () => {
 		const { id } = await createUnstarted(ROUND_ROBIN);
@@ -545,7 +683,7 @@ describe("StreamQueueBoard.build, queued counts", () => {
 			matchIds: [playedOffStream.id],
 		});
 		await queue(id, matchOf(a, c));
-		await queue(id, matchOf(a, d));
+		await queue(id, matchOf(b, d));
 
 		const { upcoming } = await boardOf(id);
 		const countByTeamId = new Map(
@@ -557,7 +695,8 @@ describe("StreamQueueBoard.build, queued counts", () => {
 		);
 
 		expect(Object.fromEntries(countByTeamId)).toEqual({
-			[b]: 0,
+			[a]: 1,
+			[b]: 1,
 			[c]: 1,
 			[d]: 1,
 		});
@@ -587,17 +726,7 @@ describe("StreamQueueBoard.build, upcoming rounds", () => {
 		StreamQueueBoard.build(await tournamentFromDB(tournamentId)).upcoming;
 
 	test("groups a round robin round across the bracket's groups", async () => {
-		const id = await createStartedWith(
-			[
-				{
-					name: "Groups",
-					type: "round_robin",
-					requiresCheckIn: false,
-					settings: { teamsPerGroup: 4 },
-				},
-			],
-			2,
-		);
+		const id = await createStartedWith(ROUND_ROBIN, 2);
 
 		const rounds = await roundsOf(id);
 
@@ -609,17 +738,7 @@ describe("StreamQueueBoard.build, upcoming rounds", () => {
 	});
 
 	test("keeps the winners and losers rounds of a double elimination apart", async () => {
-		const id = await createStartedWith(
-			[
-				{
-					name: "Main",
-					type: "double_elimination",
-					requiresCheckIn: false,
-					settings: {},
-				},
-			],
-			4,
-		);
+		const id = await createStartedWith(DOUBLE_ELIMINATION, 4);
 
 		const rounds = await roundsOf(id);
 
@@ -634,17 +753,7 @@ describe("StreamQueueBoard.build, upcoming rounds", () => {
 	});
 
 	test("counts the matches of a round already queued or on stream", async () => {
-		const id = await createStartedWith(
-			[
-				{
-					name: "Groups",
-					type: "round_robin",
-					requiresCheckIn: false,
-					settings: { teamsPerGroup: 4 },
-				},
-			],
-			2,
-		);
+		const id = await createStartedWith(ROUND_ROBIN, 2);
 		const [first, second] = (await roundsOf(id))[0].matches;
 		await TournamentFactory.castMatch({
 			tournamentId: id,
@@ -662,6 +771,350 @@ describe("StreamQueueBoard.build, upcoming rounds", () => {
 			[4, 0],
 			[4, 0],
 		]);
+	});
+});
+
+describe("StreamQueueBoard.build, picked match counts", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	test("leaves the flagged entries of a round out of its picked match count", async () => {
+		const { id } = await createUnstarted(ROUND_ROBIN, 8);
+		await TournamentFactory.startBracket(id);
+		const [onStream, queued, playedOffStream] = (await boardOf(id)).upcoming;
+		await TournamentFactory.castMatch({
+			tournamentId: id,
+			matchId: onStream.id!,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await queue(id, queued.id!);
+		await queue(id, playedOffStream.id!);
+		await TournamentFactory.playMatches(id, {
+			matchIds: [playedOffStream.id!],
+		});
+
+		const [roundOne] = StreamQueueBoard.build(
+			await tournamentFromDB(id),
+		).upcoming;
+
+		expect(roundOne).toMatchObject({ name: "Round 1", pickedMatchCount: 2 });
+		expect(roundOne.matches).toHaveLength(1);
+	});
+
+	test("counts the queued pairs of a round, ones that no longer happen left out", async () => {
+		const { id } = await createUnstarted(ROUND_ROBIN, 8);
+		const [first, second] = (await boardOf(id)).upcoming;
+		for (const pair of [
+			first.pair!,
+			{ ...first.pair!, teamTwoId: second.pair!.teamTwoId },
+		]) {
+			await TournamentFactory.queuePair({
+				tournamentId: id,
+				pair,
+				twitchAccount: CAST_ACCOUNT,
+			});
+		}
+
+		const board = StreamQueueBoard.build(await tournamentFromDB(id));
+
+		expect(board.channels[0].queue).toMatchObject([
+			{ status: "NOT_STARTED" },
+			{ status: "FLAGGED" },
+		]);
+		expect(board.upcoming[0]).toMatchObject({
+			name: "Round 1",
+			pickedMatchCount: 1,
+		});
+		expect(board.upcoming[0].matches).toHaveLength(3);
+	});
+});
+
+describe("StreamQueueBoard.build, bracket reset", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	/** A started double elimination of four teams and the ids of its grand finals and bracket reset. */
+	const createStartedDoubleElimination = async () => {
+		const { id } = await createUnstarted(DOUBLE_ELIMINATION);
+		await TournamentFactory.startBracket(id);
+		const { data } = (await tournamentFromDB(id)).brackets[0];
+
+		return {
+			id,
+			grandFinalsId: matchesOfRound(data, "finals", 1)[0].id,
+			bracketResetId: matchesOfRound(data, "finals", 2)[0].id,
+		};
+	};
+
+	/** Plays every match up to the grand finals, then the grand finals with the given side (1: the winners bracket team) winning. */
+	const playToGrandFinals = async (
+		tournament: Awaited<ReturnType<typeof createStartedDoubleElimination>>,
+		grandFinalsWinner?: "opponent1" | "opponent2",
+	) => {
+		const { data } = (await tournamentFromDB(tournament.id)).brackets[0];
+		const matchIds = data.match
+			.map((match) => match.id)
+			.filter(
+				(matchId) =>
+					matchId !== tournament.grandFinalsId &&
+					matchId !== tournament.bracketResetId,
+			);
+
+		let played = await TournamentFactory.playMatches(tournament.id, {
+			matchIds,
+		});
+		while (played.length > 0) {
+			played = await TournamentFactory.playMatches(tournament.id, { matchIds });
+		}
+		if (grandFinalsWinner) {
+			await TournamentFactory.playMatches(tournament.id, {
+				matchIds: [tournament.grandFinalsId],
+				winner: grandFinalsWinner,
+			});
+		}
+	};
+
+	test("lists the bracket reset while the grand finals are undecided", async () => {
+		const tournament = await createStartedDoubleElimination();
+		await playToGrandFinals(tournament);
+
+		const { upcoming } = await boardOf(tournament.id);
+
+		expect(upcoming.map((match) => match.id)).toEqual([
+			tournament.grandFinalsId,
+			tournament.bracketResetId,
+		]);
+	});
+
+	test("lists no bracket reset once the winners bracket team won the grand finals", async () => {
+		const tournament = await createStartedDoubleElimination();
+		await playToGrandFinals(tournament, "opponent1");
+
+		expect((await boardOf(tournament.id)).upcoming).toEqual([]);
+	});
+
+	test("lists the bracket reset as playable once the losers bracket team won the grand finals", async () => {
+		const tournament = await createStartedDoubleElimination();
+		await playToGrandFinals(tournament, "opponent2");
+
+		expect((await boardOf(tournament.id)).upcoming).toMatchObject([
+			{ id: tournament.bracketResetId, status: "STARTED" },
+		]);
+	});
+
+	test.each([
+		{
+			why: "waits for its teams while the grand finals are undecided",
+			grandFinalsWinner: undefined,
+			status: "WAITING_FOR_TEAMS",
+			isNext: true,
+		},
+		{
+			why: "is flagged once the winners bracket team won the grand finals",
+			grandFinalsWinner: "opponent1",
+			status: "FLAGGED",
+			isNext: false,
+		},
+		{
+			why: "is held once the losers bracket team won the grand finals",
+			grandFinalsWinner: "opponent2",
+			status: "HELD",
+			isNext: true,
+		},
+	] as const)(
+		"a queued bracket reset $why",
+		async ({ grandFinalsWinner, status, isNext }) => {
+			const tournament = await createStartedDoubleElimination();
+			await queue(tournament.id, tournament.bracketResetId, true);
+			await playToGrandFinals(tournament, grandFinalsWinner);
+
+			const loaded = await tournamentFromDB(tournament.id);
+			const [channel] = StreamQueueBoard.build(loaded).channels;
+
+			expect(channel.queue).toMatchObject([{ status }]);
+			expect(channel).toMatchObject({
+				hasNext: isNext,
+				nextMatchId: isNext ? tournament.bracketResetId : null,
+				nextBlockedReason: isNext ? null : "FLAGGED",
+			});
+			expect(loaded.matchWillNotBePlayed(tournament.bracketResetId)).toBe(
+				status === "FLAGGED",
+			);
+			expect(loaded.matchWillNotBePlayed(tournament.grandFinalsId)).toBe(false);
+		},
+	);
+});
+
+describe("StreamQueueBoard.build, rounds of swiss groups on different rounds", () => {
+	const TWO_GROUP_SWISS: TournamentSettings["bracketProgression"] = [
+		{
+			name: "Swiss",
+			type: "swiss",
+			requiresCheckIn: false,
+			settings: { groupCount: 2, roundCount: 3 },
+		},
+	];
+	const swissTournament = (data: BracketData) =>
+		testTournament({
+			data,
+			ctx: { settings: { bracketProgression: TWO_GROUP_SWISS } },
+		});
+	const withRoundPlayed = (
+		data: BracketData,
+		groupId: number,
+		roundNumber: number,
+	) => {
+		const round = data.round.find(
+			(candidate) =>
+				candidate.groupId === groupId && candidate.number === roundNumber,
+		);
+
+		return data.match
+			.filter((match) => match.roundId === round?.id)
+			.reduce(
+				(played, match) => reportWinner(played, match.id, "opponent1"),
+				data,
+			);
+	};
+	/** The group's next round generated like the organizer's advance does. */
+	const withNextRound = (data: BracketData, groupId: number): BracketData => {
+		const bracket = swissTournament(data).brackets[0];
+		const round = Engine.generateRound(data, {
+			groupId,
+			standings: bracket.standings,
+			settings: bracket.settings,
+		});
+		if (!round.ok) throw new Error(round.error);
+		const nextMatchId = Math.max(...data.match.map((match) => match.id)) + 1;
+
+		return {
+			...data,
+			match: [
+				...data.match,
+				...round.value.matches.map((match, idx) => ({
+					...match,
+					id: nextMatchId + idx,
+					stageId: data.stage[0].id,
+					groupId: round.value.groupId,
+					roundId: round.value.roundId,
+					winnerSide: null,
+				})),
+			],
+		};
+	};
+
+	test("lists the next round of a group behind before the round a group ahead is on", () => {
+		const created = Engine.create({
+			type: "swiss",
+			seeding: teamIds(8),
+			settings: TWO_GROUP_SWISS[0].settings,
+		});
+		const [groupAhead, groupBehind] = created.group.map((group) => group.id);
+		let data = withRoundPlayed(created, groupAhead, 1);
+		data = withRoundPlayed(withNextRound(data, groupAhead), groupAhead, 2);
+		data = withRoundPlayed(withNextRound(data, groupAhead), groupBehind, 1);
+
+		const { upcoming } = StreamQueueBoard.build(swissTournament(data));
+
+		expect(
+			upcoming.map((round) => [
+				round.name,
+				round.matches.map((match) => match.status),
+			]),
+		).toEqual([
+			["Round 2", ["NOT_STARTED", "NOT_STARTED"]],
+			["Round 3", ["STARTED", "STARTED"]],
+		]);
+	});
+});
+
+describe("StreamQueueBoard.streamEtaOf", () => {
+	const NOW = Date.UTC(2026, 11, 5, 12);
+	/** An estimate from `earliestMinutes` to `latestMinutes` from now. */
+	const range = (earliestMinutes: number, latestMinutes = earliestMinutes) => ({
+		earliest: NOW + earliestMinutes * 60_000,
+		latest: NOW + latestMinutes * 60_000,
+	});
+
+	test.each([
+		{
+			why: "teams ready and stream free at the same time",
+			teamsReady: range(30),
+			streamFree: range(30),
+			gap: null,
+		},
+		{
+			why: "teams waiting under 10 minutes",
+			teamsReady: range(20.1),
+			streamFree: range(30),
+			gap: null,
+		},
+		{
+			why: "teams waiting exactly 10 minutes",
+			teamsReady: range(20),
+			streamFree: range(30),
+			gap: { kind: "TEAMS_WAITING", minutes: 10 },
+		},
+		{
+			why: "teams waiting 12 minutes, rounded down",
+			teamsReady: range(18),
+			streamFree: range(30),
+			gap: { kind: "TEAMS_WAITING", minutes: 10 },
+		},
+		{
+			why: "teams waiting 13 minutes, rounded up",
+			teamsReady: range(17),
+			streamFree: range(30),
+			gap: { kind: "TEAMS_WAITING", minutes: 15 },
+		},
+		{
+			why: "teams waiting an hour",
+			teamsReady: range(0),
+			streamFree: range(60),
+			gap: { kind: "TEAMS_WAITING", minutes: 60 },
+		},
+		{
+			why: "stream idle under 10 minutes",
+			teamsReady: range(30),
+			streamFree: range(20.1),
+			gap: null,
+		},
+		{
+			why: "stream idle exactly 10 minutes",
+			teamsReady: range(30),
+			streamFree: range(20),
+			gap: { kind: "STREAM_IDLE", minutes: 10 },
+		},
+		{
+			why: "stream idle 23 minutes, rounded up",
+			teamsReady: range(30),
+			streamFree: range(7),
+			gap: { kind: "STREAM_IDLE", minutes: 25 },
+		},
+		{
+			why: "the middles of the estimates 20 minutes apart",
+			teamsReady: range(0, 20),
+			streamFree: range(10, 50),
+			gap: { kind: "TEAMS_WAITING", minutes: 20 },
+		},
+		{
+			why: "estimates overlapping with middles under 10 minutes apart",
+			teamsReady: range(0, 40),
+			streamFree: range(20, 30),
+			gap: null,
+		},
+	] as const)("$why", ({ teamsReady, streamFree, gap }) => {
+		const onStream =
+			teamsReady.earliest + teamsReady.latest >
+			streamFree.earliest + streamFree.latest
+				? teamsReady
+				: streamFree;
+
+		expect(
+			StreamQueueBoard.streamEtaOf({ teamsReady, streamFree, onStream }),
+		).toEqual({ onStream, gap });
 	});
 });
 

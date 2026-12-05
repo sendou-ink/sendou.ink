@@ -11,6 +11,12 @@ import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentMatchChannel } from "~/features/tournament-match/tournament-match-utils";
+import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
+import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
+import {
+	createUnstartedTournament,
+	CAST_ACCOUNT as STREAM_QUEUE_CAST_ACCOUNT,
+} from "~/features/tournament-stream-queue/tests/fixtures";
 import { avatarUrl } from "~/utils/urls";
 import { BROADCAST_FINISHED_SET_SHOWN_MS } from "../broadcast-cast-constants";
 import { CAST_LAYOUT } from "../broadcast-cast-layout.server";
@@ -24,6 +30,16 @@ const CAST_ACCOUNT = {
 };
 
 const AVATAR_HASH = "a1b2c3d4";
+
+/** Slug of the channel the stream queue fixtures' tournaments are cast on. */
+const streamQueueFixtureSlug = () =>
+	CastChannel.list([
+		{
+			platform: "TWITCH",
+			account: STREAM_QUEUE_CAST_ACCOUNT,
+			name: STREAM_QUEUE_CAST_ACCOUNT,
+		},
+	])[0].slug;
 
 const TEAM_COUNT = 16;
 const TEAM_SIZE = 4;
@@ -517,6 +533,7 @@ describe("CastSnapshot.build", () => {
 					],
 				},
 				queuedCount: 1,
+				nextBlockedReason: null,
 			});
 		});
 
@@ -551,6 +568,121 @@ describe("CastSnapshot.build", () => {
 			expect(built?.snapshot.streamQueue).toEqual({
 				upNext: null,
 				queuedCount: 0,
+				nextBlockedReason: "EMPTY",
+			});
+		});
+
+		test("leaves flagged entries and pairs whose round does not exist out of up next and the count", async () => {
+			const { tournamentId, otherMatch } = await broadcasting();
+			await TournamentFactory.queueMatch({
+				tournamentId,
+				matchId: otherMatch.id,
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+			// played off stream, which flags its entry
+			await TournamentFactory.playMatches(tournamentId);
+			await TournamentFactory.queuePair({
+				tournamentId,
+				pair: {
+					bracketIdx: 0,
+					roundNumber: 99,
+					teamOneId: otherMatch.opponent1!.id!,
+					teamTwoId: otherMatch.opponent2!.id!,
+				},
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+			const { matchId: secondRoundMatchId } =
+				await TournamentFactory.firstPlayableMatch(tournamentId);
+			await TournamentFactory.queueMatch({
+				tournamentId,
+				matchId: secondRoundMatchId,
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+
+			const built = await build(tournamentId);
+
+			expect(built?.snapshot.streamQueue).toMatchObject({
+				upNext: { id: secondRoundMatchId },
+				queuedCount: 1,
+				nextBlockedReason: null,
+			});
+		});
+
+		test("says none of the queued matches happen when only flagged entries are left", async () => {
+			const { tournamentId, otherMatch } = await broadcasting();
+			await TournamentFactory.queueMatch({
+				tournamentId,
+				matchId: otherMatch.id,
+				twitchAccount: CAST_ACCOUNT.account,
+			});
+			await TournamentFactory.playMatches(tournamentId);
+
+			const built = await build(tournamentId);
+
+			expect(built?.snapshot.streamQueue).toEqual({
+				upNext: null,
+				queuedCount: 0,
+				nextBlockedReason: "FLAGGED",
+			});
+		});
+
+		test("says the queued matches haven't started while a queued pair waits for its bracket", async () => {
+			const { id: tournamentId } = await createUnstartedTournament({
+				authorId: organizerId(),
+				teamRosters: teamRosters().slice(0, 4),
+			});
+			const [queueable] = StreamQueueBoard.queueablePairs(
+				await tournamentFromDB(tournamentId),
+			);
+			await TournamentFactory.queuePair({
+				tournamentId,
+				pair: queueable.pair,
+				twitchAccount: STREAM_QUEUE_CAST_ACCOUNT,
+			});
+
+			const built = await CastSnapshot.build({
+				tournamentId,
+				slug: streamQueueFixtureSlug(),
+			});
+
+			expect(built?.snapshot.streamQueue).toEqual({
+				upNext: null,
+				queuedCount: 1,
+				nextBlockedReason: "NOT_STARTED",
+			});
+		});
+
+		test("blocks Next match while the channel's stream station is still playing the on-stream match", async () => {
+			const {
+				tournamentId,
+				semifinalIds: [firstId, secondId],
+			} = await createStartedLanTournament({
+				authorId: organizerId(),
+				teamRosters: teamRosters().slice(0, 4),
+				stationNames: ["Main stage"],
+				autoAssign: false,
+				streamAccount: STREAM_QUEUE_CAST_ACCOUNT,
+			});
+			await TournamentFactory.castMatch({
+				tournamentId,
+				matchId: firstId,
+				twitchAccount: STREAM_QUEUE_CAST_ACCOUNT,
+			});
+			await TournamentFactory.queueMatch({
+				tournamentId,
+				matchId: secondId,
+				twitchAccount: STREAM_QUEUE_CAST_ACCOUNT,
+			});
+
+			const built = await CastSnapshot.build({
+				tournamentId,
+				slug: streamQueueFixtureSlug(),
+			});
+
+			expect(built?.snapshot.streamQueue).toMatchObject({
+				upNext: { id: secondId },
+				queuedCount: 1,
+				nextBlockedReason: "STATION_BUSY",
 			});
 		});
 	});

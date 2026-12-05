@@ -51,7 +51,10 @@ export class BroadcastDashboardPage {
 		this.page = page;
 		this.pageArgs = pageArgs;
 		this.locators = {
-			noFeaturedMatch: page.getByText("Nothing on stream", { exact: true }),
+			noFeaturedMatch: page.getByTestId("broadcast-no-featured-match"),
+			nextMatchBlockedInfo: page.getByTestId(
+				"broadcast-next-match-blocked-info",
+			),
 			upNext: page.getByTestId("broadcast-up-next"),
 			streamQueueDialog: page.getByRole("dialog", { name: "Stream queue" }),
 			featuredMatch: page.getByRole("link", { name: /\d–\d/ }),
@@ -153,6 +156,11 @@ export class BroadcastDashboardPage {
 	/** Puts the stream queue's next match on stream from the featured match line. */
 	nextMatch() {
 		return submit(this.page, "broadcast-next-match-button");
+	}
+
+	/** Presses Next match when it has nothing to put on stream, which opens why instead. */
+	async pressBlockedNextMatch() {
+		await this.page.getByTestId("broadcast-next-match-button").click();
 	}
 
 	/** Puts next on air. */

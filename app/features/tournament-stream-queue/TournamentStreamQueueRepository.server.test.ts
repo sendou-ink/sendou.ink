@@ -3,9 +3,15 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
+import * as BracketRepository from "~/features/tournament-bracket/BracketRepository.server";
+import {
+	clearTournamentDataCache,
+	tournamentFromDB,
+} from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
+import { DuplicateEntryError } from "~/utils/errors";
 import * as TournamentStreamQueueRepository from "./TournamentStreamQueueRepository.server";
 import {
 	CAST_ACCOUNT,
@@ -158,6 +164,88 @@ describe("TournamentStreamQueueRepository.deleteById", () => {
 		expect(await startedAtOf(semifinalId)).toBeGreaterThan(
 			startedAtBefore ?? Number.POSITIVE_INFINITY,
 		);
+	});
+
+	test("keeps the start time of a match ended while held", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [semifinalId],
+		} = await createTournament();
+		const entryId = await queue(tournamentId, semifinalId, true);
+		await TournamentFactory.endSets(tournamentId);
+		await TournamentFactory.backdateMatch({
+			matchId: semifinalId,
+			playedAt: new Date("2026-01-01T12:00:00Z"),
+		});
+		const startedAtBefore = await startedAtOf(semifinalId);
+
+		await TournamentStreamQueueRepository.deleteById(entryId);
+
+		expect(await startedAtOf(semifinalId)).toBe(startedAtBefore);
+	});
+});
+
+describe("TournamentStreamQueueRepository.insert", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	test("throws for a match in a queue already", async () => {
+		const { tournamentId, finalId } = await createTournament();
+		await queue(tournamentId, finalId);
+
+		await expect(
+			TournamentStreamQueueRepository.insert({
+				tournamentId,
+				channel: { platform: "TWITCH", account: OTHER_CAST_ACCOUNT },
+				matchId: finalId,
+				pair: null,
+				isHeld: false,
+			}),
+		).rejects.toThrow(DuplicateEntryError);
+	});
+});
+
+describe("BracketRepository.resetBracket with a match on stream", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	const resetWithSemifinalOnStream = async () => {
+		const {
+			tournamentId,
+			semifinalIds: [semifinalId],
+		} = await createTournament();
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: semifinalId,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		const stageId = (await tournamentFromDB(tournamentId)).brackets[0].id;
+
+		await BracketRepository.resetBracket(stageId);
+		clearTournamentDataCache(tournamentId);
+
+		return tournamentId;
+	};
+
+	test("takes the entry off stream, back to a queued pair", async () => {
+		const tournamentId = await resetWithSemifinalOnStream();
+
+		expect(
+			(await TournamentRepository.findById(tournamentId))?.streamQueue,
+		).toMatchObject([{ matchId: null, isOnStream: false, isHeld: false }]);
+	});
+
+	test("links the pair to its new match when the bracket is started again, held and not on stream", async () => {
+		const tournamentId = await resetWithSemifinalOnStream();
+
+		await TournamentFactory.startBracket(tournamentId);
+
+		const [entry] =
+			(await TournamentRepository.findById(tournamentId))?.streamQueue ?? [];
+		expect(entry).toMatchObject({ isOnStream: false, isHeld: true });
+		expect(entry.matchId).not.toBeNull();
 	});
 });
 

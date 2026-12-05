@@ -216,9 +216,10 @@ interface SwissPairingTeam {
 
 /**
  * Maximum weighted matching avoiding rematches if possible and preferring equal scores. A team left
- * over gets a bye. Equally good matchings are picked between by a shuffle of `seed`, so the same
- * round always pairs the same way (a preview of it matches what is generated). Adapted from
- * https://github.com/slashinfty/tournament-pairings
+ * over gets a bye. Equally good matchings are picked between by a shuffle of `seed` over the teams in
+ * id order, so the same teams with the same records pair the same way in whatever order they are given
+ * (a preview of the round matches what is generated even if their standings order changed in between).
+ * Adapted from https://github.com/slashinfty/tournament-pairings
  * @internal
  */
 export function pairUp(
@@ -239,7 +240,7 @@ export function pairUp(
 	// console.log(players);
 
 	const playerArray = seededRandom(seed)
-		.seededShuffle(players)
+		.seededShuffle(players.toSorted((a, b) => a.id - b.id))
 		.map((p, i) => ({ ...p, index: i }));
 	const scoreGroups = [...new Set(playerArray.map((p) => p.score))].sort(
 		(a, b) => a - b,

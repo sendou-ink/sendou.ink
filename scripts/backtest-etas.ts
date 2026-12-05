@@ -11,6 +11,7 @@
  *                                                          any `OnlineConstants` field takes a list,
  *                                                          every combination, one summary line each
  */
+import { isValid } from "date-fns";
 import * as R from "remeda";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentData } from "~/features/tournament-bracket/core/Tournament.server";
@@ -42,6 +43,7 @@ const SUMMARY_MAX_HORIZON_MINUTES = 90;
 const CONSTANT_KEYS = Object.keys(EtaSimulation.ETA_CONSTANTS.ONLINE) as Array<
 	keyof EtaSimulation.OnlineConstants
 >;
+const OPTION_NAMES = ["id", "sample", "since", "step", ...CONSTANT_KEYS];
 const STAT_LABELS = [
 	"bias",
 	"median |err|",
@@ -69,9 +71,7 @@ async function main() {
 		typeof args.id === "number"
 			? [args.id]
 			: seededRandom(SAMPLE_SEED)
-					.seededShuffle(
-						await Queries.onlineTournamentIds(new Date(args.since)),
-					)
+					.seededShuffle(await Queries.onlineTournamentIds(args.since))
 					.slice(0, args.sample)
 					.sort((a, b) => a - b);
 
@@ -93,8 +93,12 @@ async function main() {
 				samplesBySet[setIdx].push(...setSamples);
 			}
 		} catch (error) {
-			failedCount++;
 			if (typeof args.id === "number") throw error;
+
+			failedCount++;
+			logger.error(
+				`Tournament ${tournamentId} failed to replay: ${error instanceof Error ? error.message : String(error)}`,
+			);
 		}
 
 		if ((i + 1) % 25 === 0) logger.info(`${i + 1} / ${tournamentIds.length}`);
@@ -333,6 +337,15 @@ function combinations(args: ReturnType<typeof parseArgs>) {
 }
 
 function parseArgs(argv: string[]) {
+	for (const arg of argv) {
+		const name = arg.match(/^--([^=]+)=/)?.[1];
+		if (!name || !OPTION_NAMES.includes(name)) {
+			throw new Error(
+				`Unknown argument ${arg}, the options are ${OPTION_NAMES.map((option) => `--${option}=`).join(" ")}`,
+			);
+		}
+	}
+
 	const value = (name: string) =>
 		argv.find((arg) => arg.startsWith(`--${name}=`))?.split("=")[1];
 	const positiveInteger = (name: string) => {
@@ -355,11 +368,21 @@ function parseArgs(argv: string[]) {
 		}
 		return parsed;
 	};
+	const date = (name: string) => {
+		const raw = value(name);
+		if (raw === undefined) return undefined;
+
+		const parsed = new Date(raw);
+		if (!isValid(parsed)) {
+			throw new Error(`--${name} must be a date like ${DEFAULT_SINCE}`);
+		}
+		return parsed;
+	};
 
 	return {
 		id: positiveInteger("id"),
 		sample: positiveInteger("sample") ?? DEFAULT_SAMPLE,
-		since: value("since") ?? DEFAULT_SINCE,
+		since: date("since") ?? new Date(DEFAULT_SINCE),
 		step: positiveInteger("step") ?? DEFAULT_STEP_MINUTES,
 		constants: R.mapToObj(CONSTANT_KEYS, (key) => [key, numberList(key)]),
 	};

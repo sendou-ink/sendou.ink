@@ -122,9 +122,10 @@ function TopicSubscription({ topic }: { topic: string }) {
 }
 
 function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
-	const { submit } = useActionSubmit(stationsBoardActionSchema);
+	const { submit, state } = useActionSubmit(stationsBoardActionSchema);
 	const [lanes, setLanes] = React.useState(() => lanesOf(data));
 	const [lanesOfData, setLanesOfData] = React.useState(data);
+	const [isMoveUnsettled, setIsMoveUnsettled] = React.useState(false);
 	const [activeMatchId, setActiveMatchId] = React.useState<number | null>(null);
 	const [dragOrigin, setDragOrigin] = React.useState<{
 		lane: LaneId;
@@ -134,6 +135,15 @@ function Board({ data }: { data: TournamentAdminBoardLoaderData }) {
 	// a revalidation brings the server's board, replacing the optimistic one (but not under a drag)
 	if (lanesOfData !== data && activeMatchId === null) {
 		setLanesOfData(data);
+		setLanes(lanesOf(data));
+	}
+
+	// a rejected move changes nothing on the server, so no new data arrives to undo the optimistic one
+	if (state !== "idle" && !isMoveUnsettled) {
+		setIsMoveUnsettled(true);
+	}
+	if (state === "idle" && isMoveUnsettled && activeMatchId === null) {
+		setIsMoveUnsettled(false);
 		setLanes(lanesOf(data));
 	}
 

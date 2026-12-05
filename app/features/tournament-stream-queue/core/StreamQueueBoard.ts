@@ -3,7 +3,8 @@
  * order) and the matches that can be queued, grouped by round (the matches played at the same time: a round robin or
  * swiss round across the bracket's groups, an elimination round of one side): the ongoing and upcoming matches of the
  * started brackets that are in no queue, in play order, then the pairs of matches not created yet whose teams are known
- * (preview brackets with their teams settled, the next round of a swiss group whose current round is over).
+ * (preview brackets with their teams settled, the next round of a swiss group whose current round is over). A bracket
+ * reset that won't be played is left out, and the rounds of a round robin or swiss bracket stay in round number order.
  * A team not known yet of an elimination match is the bracket's estimate, see {@link Bracket.simulatedMatch}. Every
  * match with both teams (estimated or not) is rated, see {@link MatchRating}.
  *
@@ -91,6 +92,8 @@ export interface StreamQueueBoardChannel {
 	queue: StreamQueueBoardEntry[];
 	/** Whether Next match has an entry to put on stream. */
 	hasNext: boolean;
+	/** The match Next match puts on stream, `null` when it has none. */
+	nextMatchId: number | null;
 	/** Why Next match has nothing to do, see {@link nextMatchBlockedReason}. */
 	nextBlockedReason: ReturnType<typeof nextMatchBlockedReason> | "STATION_BUSY";
 }
@@ -127,6 +130,8 @@ interface MatchRound {
 	key: string;
 	bracketIdx: number;
 	name: string;
+	/** Of a round robin or swiss round, whose bracket plays its rounds in this order. `null` in elimination. */
+	roundNumber: number | null;
 }
 
 /** A match not created yet whose teams are known, queueable by its pair. */
@@ -198,7 +203,12 @@ export function build(
 		const isHeld = StreamQueue.holdsMatch(entry) && !tournament.isLan;
 
 		const slot = etas.streamQueueSlots.get(entry.id);
-		const streamEta = slot ? streamEtaOf(slot) : null;
+		const slotEta = slot ? streamEtaOf(slot) : null;
+		// a stream with nothing to show before the tournament has started is no news
+		const streamEta =
+			slotEta && !tournament.hasStarted && slotEta.gap?.kind === "STREAM_IDLE"
+				? { ...slotEta, gap: null }
+				: slotEta;
 
 		if (entry.matchId !== null) {
 			return {
@@ -231,12 +241,14 @@ export function build(
 		(castAccount): StreamQueueBoardChannel => {
 			const channelEntries = StreamQueue.ofChannel(entries, castAccount);
 			const onStream = channelEntries.find((entry) => entry.isOnStream);
+			const next = StreamQueue.nextEntry(channelEntries);
 			const board = {
 				onStream: onStream ? toBoardEntry(onStream) : null,
 				queue: channelEntries
 					.filter((entry) => !entry.isOnStream)
 					.map(toBoardEntry),
-				hasNext: Boolean(StreamQueue.nextEntry(channelEntries)),
+				hasNext: Boolean(next),
+				nextMatchId: next?.matchId ?? null,
 			};
 			const streamStation = streamStationOf(
 				stations?.stations ?? [],
@@ -250,7 +262,9 @@ export function build(
 				stationName: streamStation?.name ?? null,
 				...board,
 				nextBlockedReason:
-					streamStation && StreamQueue.isOnStreamMatchUnfinished(channelEntries)
+					board.queue.length > 0 &&
+					streamStation &&
+					StreamQueue.isOnStreamMatchUnfinished(channelEntries)
 						? "STATION_BUSY"
 						: nextMatchBlockedReason(board),
 			};
@@ -296,8 +310,9 @@ export function build(
 					(playOrder.get(a.match.id)?.rank ?? 0) -
 					(playOrder.get(b.match.id)?.rank ?? 0),
 			)
-			.flatMap(({ status, match, queueMatch, round }) =>
+			.flatMap(({ status, match, queueMatch, round, willNotBePlayed }) =>
 				status !== "COMPLETED" &&
+				!willNotBePlayed &&
 				!queuedMatchIds.has(match.id) &&
 				match.opponent1 !== null &&
 				match.opponent2 !== null
@@ -327,20 +342,31 @@ export function build(
 		),
 	];
 
-	const rounds = new Map<string, StreamQueueUpcomingRound>();
+	const rounds = new Map<
+		string,
+		{ round: MatchRound; upcomingRound: StreamQueueUpcomingRound }
+	>();
 	for (const { round, match } of upcoming) {
-		const upcomingRound = rounds.get(round.key) ?? {
-			key: round.key,
-			bracketIdx: round.bracketIdx,
-			name: round.name,
-			pickedMatchCount: pickedCountByRoundKey[round.key] ?? 0,
-			matches: [],
+		const listed = rounds.get(round.key) ?? {
+			round,
+			upcomingRound: {
+				key: round.key,
+				bracketIdx: round.bracketIdx,
+				name: round.name,
+				pickedMatchCount: pickedCountByRoundKey[round.key] ?? 0,
+				matches: [],
+			},
 		};
-		upcomingRound.matches.push(match);
-		rounds.set(round.key, upcomingRound);
+		listed.upcomingRound.matches.push(match);
+		rounds.set(round.key, listed);
 	}
 
-	return { channels, upcoming: Array.from(rounds.values()) };
+	return {
+		channels,
+		upcoming: inRoundNumberOrder(Array.from(rounds.values())).map(
+			(listed) => listed.upcomingRound,
+		),
+	};
 }
 
 /**
@@ -403,9 +429,9 @@ export function queueablePairs(tournament: Tournament): QueueablePair[] {
 		if (bracket.preview) {
 			if (!bracket.participantsReady) return [];
 
-			return bracket.data.match
-				.toSorted((a, b) => a.roundId - b.roundId || a.number - b.number)
-				.flatMap((match) => queueablePairOf(tournament, bracket, match));
+			return previewMatchesInPlayOrder(bracket).flatMap((match) =>
+				queueablePairOf(tournament, bracket, match),
+			);
 		}
 
 		if (bracket.type !== "swiss") return [];
@@ -434,8 +460,8 @@ export function queueablePairs(tournament: Tournament): QueueablePair[] {
 /**
  * Why Next match of the channel has no match to put on stream, `null` when it has: `EMPTY` with nothing queued after
  * the on-stream match, `NOT_STARTED` while a queued match isn't created yet (its bracket or round hasn't started), else
- * `FLAGGED` (no queued match happens). `STATION_BUSY` (decided by the caller): the channel's stream station is still
- * playing the on-stream match.
+ * `FLAGGED` (no queued match happens). `STATION_BUSY` (decided by the caller): something is queued but the channel's
+ * stream station is still playing the on-stream match.
  * @internal
  */
 export function nextMatchBlockedReason(
@@ -447,6 +473,32 @@ export function nextMatchBlockedReason(
 	return channel.queue.some((entry) => entry.status === "NOT_STARTED")
 		? "NOT_STARTED"
 		: "FLAGGED";
+}
+
+/**
+ * When the entry goes on stream and the gap worth pointing out between its teams being ready and the stream being free
+ * (the middles of the two estimates apart by {@link SHOWN_GAP_MINUTES} or more), in {@link GAP_MINUTES_STEP} steps.
+ * @internal
+ */
+export function streamEtaOf(slot: EtaSimulation.StreamQueueSlotEta): StreamEta {
+	const middle = (range: EtaSimulation.EtaRange) =>
+		(range.earliest + range.latest) / 2;
+	const teamsWaitingMinutes =
+		(middle(slot.onStream) - middle(slot.teamsReady)) / 60_000;
+	const streamIdleMinutes =
+		(middle(slot.teamsReady) - middle(slot.streamFree)) / 60_000;
+	const rounded = (minutes: number) =>
+		Math.round(minutes / GAP_MINUTES_STEP) * GAP_MINUTES_STEP;
+
+	return {
+		onStream: slot.onStream,
+		gap:
+			teamsWaitingMinutes >= SHOWN_GAP_MINUTES
+				? { kind: "TEAMS_WAITING", minutes: rounded(teamsWaitingMinutes) }
+				: streamIdleMinutes >= SHOWN_GAP_MINUTES
+					? { kind: "STREAM_IDLE", minutes: rounded(streamIdleMinutes) }
+					: null,
+	};
 }
 
 /** The pair an existing match is queued as, `null` while a team of it is not known. */
@@ -461,29 +513,40 @@ export function pairOfMatch(
 	const match = bracket?.data.match.find(
 		(candidate) => candidate.id === matchId,
 	);
-	const teamOneId = match?.opponent1?.id;
-	const teamTwoId = match?.opponent2?.id;
-	const roundNumber =
-		bracket && match ? roundNumberOf(bracket, match) : undefined;
-	if (
-		typeof teamOneId !== "number" ||
-		typeof teamTwoId !== "number" ||
-		roundNumber === undefined
-	) {
-		return null;
-	}
 
-	return { bracketIdx, roundNumber, teamOneId, teamTwoId };
+	return bracket && match ? pairOfBracketMatch(bracket, match) : null;
 }
 
 function queueablePairOf(
 	tournament: Tournament,
 	bracket: Bracket,
-	match: Pick<MatchData, "groupId" | "roundId" | "number"> & {
-		opponent1: { id: number | null } | null;
-		opponent2: { id: number | null } | null;
-	},
+	match: BracketMatch & Pick<MatchData, "groupId" | "number">,
 ): QueueablePair[] {
+	const pair = pairOfBracketMatch(bracket, match);
+	if (!pair) return [];
+
+	return [
+		{
+			pair,
+			round: roundOf(tournament, bracket, match),
+			match: toQueueMatch(tournament, {
+				id: null,
+				name: matchName(tournament, bracket, match),
+				teamIds: [pair.teamOneId, pair.teamTwoId],
+			}),
+		},
+	];
+}
+
+type BracketMatch = Pick<MatchData, "roundId"> & {
+	opponent1: { id: number | null } | null;
+	opponent2: { id: number | null } | null;
+};
+
+function pairOfBracketMatch(
+	bracket: Bracket,
+	match: BracketMatch,
+): StreamQueue.StreamQueuePair | null {
 	const teamOneId = match.opponent1?.id;
 	const teamTwoId = match.opponent2?.id;
 	const roundNumber = roundNumberOf(bracket, match);
@@ -492,20 +555,61 @@ function queueablePairOf(
 		typeof teamTwoId !== "number" ||
 		roundNumber === undefined
 	) {
-		return [];
+		return null;
 	}
 
-	return [
-		{
-			pair: { bracketIdx: bracket.idx, roundNumber, teamOneId, teamTwoId },
-			round: roundOf(tournament, bracket, match),
-			match: toQueueMatch(tournament, {
-				id: null,
-				name: matchName(tournament, bracket, match),
-				teamIds: [teamOneId, teamTwoId],
-			}),
-		},
-	];
+	return { bracketIdx: bracket.idx, roundNumber, teamOneId, teamTwoId };
+}
+
+/**
+ * The matches of a bracket not started yet in the order they are played: round robin and swiss a round at a time across
+ * the groups (round ids run a group at a time there), elimination as created.
+ */
+function previewMatchesInPlayOrder(bracket: Bracket) {
+	if (isEliminationType(bracket.type)) {
+		return bracket.data.match.toSorted(
+			(a, b) => a.roundId - b.roundId || a.number - b.number,
+		);
+	}
+
+	const roundNumberById = new Map(
+		bracket.data.round.map((round) => [round.id, round.number]),
+	);
+	const groupNumberById = new Map(
+		bracket.data.group.map((group) => [group.id, group.number]),
+	);
+
+	return R.sortBy(
+		bracket.data.match,
+		(match) => roundNumberById.get(match.roundId) ?? 0,
+		(match) => groupNumberById.get(match.groupId) ?? 0,
+		(match) => match.number,
+	);
+}
+
+/**
+ * The rounds with those of each round robin or swiss bracket put in round number order among themselves (its groups can
+ * be on different rounds, and a round is listed where its first match not queued is). Other rounds keep their place.
+ */
+function inRoundNumberOrder<T extends { round: MatchRound }>(listed: T[]): T[] {
+	const numberedByBracketIdx = R.mapValues(
+		R.groupBy(
+			listed.filter(({ round }) => round.roundNumber !== null),
+			({ round }) => round.bracketIdx,
+		),
+		(ofBracket) => R.sortBy(ofBracket, ({ round }) => round.roundNumber ?? 0),
+	);
+	const placedCountByBracketIdx = new Map<number, number>();
+
+	return listed.map((entry) => {
+		const { bracketIdx, roundNumber } = entry.round;
+		if (roundNumber === null) return entry;
+
+		const placedCount = placedCountByBracketIdx.get(bracketIdx) ?? 0;
+		placedCountByBracketIdx.set(bracketIdx, placedCount + 1);
+
+		return numberedByBracketIdx[bracketIdx][placedCount];
+	});
 }
 
 /** Per team id: its matches in the channels' queues waiting to go on stream, flagged ones left out. */
@@ -553,6 +657,7 @@ function matchesById(
 			match: MatchData;
 			queueMatch: StreamQueueMatch & { id: number };
 			round: MatchRound;
+			willNotBePlayed: boolean;
 		}
 	>();
 
@@ -560,6 +665,9 @@ function matchesById(
 		if (bracket.preview) continue;
 
 		const statuses = bracket.matchStatuses();
+		const unneededBracketResetMatchIds = Engine.unneededBracketResetMatchIds(
+			bracket.data,
+		);
 		for (const match of bracket.data.match) {
 			const status = statuses.get(match.id);
 			if (!status) continue;
@@ -573,6 +681,7 @@ function matchesById(
 			result.set(match.id, {
 				status,
 				match,
+				willNotBePlayed: unneededBracketResetMatchIds.has(match.id),
 				round: roundOf(tournament, bracket, match),
 				queueMatch: toQueueMatch(tournament, {
 					id: match.id,
@@ -619,6 +728,7 @@ function roundOf(
 			key: `${bracket.idx}`,
 			bracketIdx: bracket.idx,
 			name: withBracketName(bracket.name),
+			roundNumber: null,
 		};
 	}
 
@@ -627,6 +737,7 @@ function roundOf(
 			key: `${bracket.idx}:${round.number}`,
 			bracketIdx: bracket.idx,
 			name: withBracketName(`Round ${round.number}`),
+			roundNumber: round.number,
 		};
 	}
 
@@ -646,6 +757,7 @@ function roundOf(
 		key: `${bracket.idx}:${round.section}:${round.number}`,
 		bracketIdx: bracket.idx,
 		name: withBracketName(roundName ?? `Round ${round.number}`),
+		roundNumber: null,
 	};
 }
 
@@ -753,25 +865,4 @@ function streamStationOf<T extends Pick<BoardStation, "castAccount">>(
 			station.castAccount !== null &&
 			LiveStream.isSameAccount(station.castAccount, channel),
 	);
-}
-
-function streamEtaOf(slot: EtaSimulation.StreamQueueSlotEta): StreamEta {
-	const middle = (range: EtaSimulation.EtaRange) =>
-		(range.earliest + range.latest) / 2;
-	const teamsWaitingMinutes =
-		(middle(slot.onStream) - middle(slot.teamsReady)) / 60_000;
-	const streamIdleMinutes =
-		(middle(slot.teamsReady) - middle(slot.streamFree)) / 60_000;
-	const rounded = (minutes: number) =>
-		Math.round(minutes / GAP_MINUTES_STEP) * GAP_MINUTES_STEP;
-
-	return {
-		onStream: slot.onStream,
-		gap:
-			teamsWaitingMinutes >= SHOWN_GAP_MINUTES
-				? { kind: "TEAMS_WAITING", minutes: rounded(teamsWaitingMinutes) }
-				: streamIdleMinutes >= SHOWN_GAP_MINUTES
-					? { kind: "STREAM_IDLE", minutes: rounded(streamIdleMinutes) }
-					: null,
-	};
 }

@@ -3,9 +3,11 @@ import {
 	ArrowDown,
 	ArrowUp,
 	ChevronRight,
+	CircleAlert,
 	CirclePlay,
 	CircleStop,
 	Clock,
+	Info,
 	Lock,
 	LockOpen,
 	Medal,
@@ -37,11 +39,13 @@ import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPla
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
 import type { EtaRange } from "~/features/tournament-stations/core/EtaSimulation";
+import { SHOWN_MINUTES_STEP } from "~/features/tournament-stations/core/StartsIn";
 import {
 	useFormatStartsIn,
 	useStartsInMinutes,
 } from "~/features/tournament-stations/tournament-stations-hooks";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useHydrated } from "~/hooks/useHydrated";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { tournamentMatchPage } from "~/utils/urls";
 import type * as MatchRating from "../core/MatchRating";
@@ -61,6 +65,14 @@ import {
 } from "../tournament-stream-queue-search-params";
 import { tournamentStreamQueueRoute } from "../tournament-stream-queue-urls";
 import styles from "./StreamQueues.module.css";
+
+const ALL_ROUNDS_KEY = "all";
+/** Statuses of a queued match whose teams can play it the moment it goes on stream. */
+const READY_FOR_STREAM_STATUSES: StreamQueue.EntryStatus[] = [
+	"HELD",
+	"PLAYABLE",
+	"IN_PROGRESS",
+];
 
 type Channel = Pick<StreamQueueBoardChannel, "platform" | "account" | "name">;
 
@@ -115,6 +127,7 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 		platform: channel.platform,
 		account: channel.account,
 	};
+	const nextMatchId = channel.nextBlockedReason ? null : channel.nextMatchId;
 
 	return (
 		<section
@@ -127,7 +140,7 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 					className={styles.platformIcon}
 				/>
 				<h2 className={styles.channelName}>{channel.name}</h2>
-				{channel.nextBlockedReason ? (
+				{nextMatchId === null ? (
 					<SendouPopover
 						trigger={
 							<SendouButton
@@ -144,7 +157,7 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 							data-testid="next-match-blocked-info"
 						>
 							{t(
-								`tournament:streamQueue.nextBlocked.${channel.nextBlockedReason}`,
+								`tournament:streamQueue.nextBlocked.${channel.nextBlockedReason ?? "EMPTY"}`,
 							)}
 						</p>
 					</SendouPopover>
@@ -152,7 +165,7 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 					<ActionButton
 						schema={streamQueueActionSchema}
 						action="NEXT_MATCH"
-						fields={{ channel: channelFields }}
+						fields={{ channel: channelFields, matchId: nextMatchId }}
 						formAction={formAction}
 						size="small"
 						icon={<SkipForward />}
@@ -213,7 +226,7 @@ function ChannelQueue({ channel }: { channel: StreamQueueBoardChannel }) {
 function OnStreamEntryActions({ entryId }: { entryId: number }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
-	const { submit } = useActionSubmit(streamQueueActionSchema, {
+	const { submit, state } = useActionSubmit(streamQueueActionSchema, {
 		action: tournamentStreamQueueRoute(tournament.ctx.id),
 	});
 
@@ -227,6 +240,8 @@ function OnStreamEntryActions({ entryId }: { entryId: number }) {
 						variant="minimal"
 						shape="square"
 						icon={<MoreHorizontal />}
+						className={styles.rowActionButton}
+						isPending={state !== "idle"}
 						aria-label={t("tournament:streamQueue.moreActions")}
 						testId="on-stream-actions-button"
 					/>
@@ -260,7 +275,7 @@ function QueuedEntryActions({
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const formAction = tournamentStreamQueueRoute(tournament.ctx.id);
-	const { submit } = useActionSubmit(streamQueueActionSchema, {
+	const { submit, state } = useActionSubmit(streamQueueActionSchema, {
 		action: formAction,
 	});
 
@@ -275,6 +290,7 @@ function QueuedEntryActions({
 				variant="minimal"
 				shape="square"
 				icon={<ArrowUp />}
+				className={styles.rowActionButton}
 				isDisabled={isFirst}
 				aria-label={t("tournament:streamQueue.moveUp")}
 				testId="move-up-button"
@@ -288,6 +304,7 @@ function QueuedEntryActions({
 				variant="minimal"
 				shape="square"
 				icon={<ArrowDown />}
+				className={styles.rowActionButton}
 				isDisabled={isLast}
 				aria-label={t("tournament:streamQueue.moveDown")}
 				testId="move-down-button"
@@ -300,6 +317,8 @@ function QueuedEntryActions({
 						variant="minimal"
 						shape="square"
 						icon={<MoreHorizontal />}
+						className={styles.rowActionButton}
+						isPending={state !== "idle"}
 						aria-label={t("tournament:streamQueue.moreActions")}
 						testId="entry-actions-button"
 					/>
@@ -337,21 +356,14 @@ function EntrySummary({
 	showRatings?: boolean;
 }) {
 	const { t } = useTranslation(["tournament"]);
+	const tournament = useTournament();
 	const isHeld =
 		entry.isHeld &&
 		(entry.status === "HELD" || entry.status === "WAITING_FOR_TEAMS");
-	const statusText =
+	const hasStatusText =
 		entry.status === "FINISHED" ||
 		entry.status === "FLAGGED" ||
-		entry.status === "NOT_STARTED"
-			? t(`tournament:streamQueue.status.${entry.status}`)
-			: null;
-	const statusInfo =
-		entry.status === "FLAGGED"
-			? t("tournament:streamQueue.status.flaggedInfo")
-			: entry.status === "NOT_STARTED"
-				? t("tournament:streamQueue.status.notStartedInfo")
-				: undefined;
+		entry.status === "NOT_STARTED";
 
 	return (
 		<div className={styles.summary}>
@@ -370,20 +382,41 @@ function EntrySummary({
 			{showRatings && entry.match?.ratings && entry.status !== "FLAGGED" ? (
 				<MatchRatings match={entry.match} className={styles.entryRatings} />
 			) : null}
-			{isHeld || statusText || entry.streamEta ? (
+			{isHeld || hasStatusText || entry.streamEta ? (
 				<div className={styles.statusLine}>
 					{isHeld ? <HeldBadge entryId={entry.id} /> : null}
-					{entry.streamEta ? <StreamEta streamEta={entry.streamEta} /> : null}
-					{statusText ? (
+					{entry.streamEta ? (
+						<StreamEta
+							streamEta={entry.streamEta}
+							isReady={READY_FOR_STREAM_STATUSES.includes(entry.status)}
+						/>
+					) : null}
+					{entry.status === "FINISHED" ? (
 						<span
-							className={clsx(styles.status, {
-								[styles.statusFlagged]: entry.status === "FLAGGED",
-							})}
-							title={statusInfo}
+							className={styles.status}
 							data-testid="stream-queue-entry-status"
 						>
-							{statusText}
+							{t("tournament:streamQueue.status.FINISHED")}
 						</span>
+					) : null}
+					{entry.status === "FLAGGED" ? (
+						<StatusBadge
+							icon={<CircleAlert />}
+							label={t("tournament:streamQueue.status.FLAGGED")}
+							info={t("tournament:streamQueue.status.flaggedInfo")}
+							isFlagged
+						/>
+					) : null}
+					{entry.status === "NOT_STARTED" ? (
+						<StatusBadge
+							icon={<Info />}
+							label={t("tournament:streamQueue.status.NOT_STARTED")}
+							info={
+								tournament.isLan
+									? t("tournament:streamQueue.status.notStartedInfoLan")
+									: t("tournament:streamQueue.status.notStartedInfo")
+							}
+						/>
 					) : null}
 				</div>
 			) : null}
@@ -391,28 +424,76 @@ function EntrySummary({
 	);
 }
 
+/** An entry's status that needs explaining, the explanation in a popover. */
+function StatusBadge({
+	icon,
+	label,
+	info,
+	isFlagged = false,
+}: {
+	icon: React.JSX.Element;
+	label: string;
+	info: string;
+	isFlagged?: boolean;
+}) {
+	return (
+		<SendouPopover
+			trigger={
+				<SendouButton
+					size="miniscule"
+					variant="minimal"
+					icon={icon}
+					className={clsx(styles.statusButton, {
+						[styles.statusFlagged]: isFlagged,
+					})}
+					testId="stream-queue-entry-status"
+				>
+					{label}
+				</SendouButton>
+			}
+		>
+			<p className={styles.statusInfo} data-testid="stream-queue-entry-info">
+				{info}
+			</p>
+		</SendouPopover>
+	);
+}
+
 /**
  * When the entry is expected to go on stream, and how long its teams wait for the stream (or the stream for them) when
- * that's a while.
+ * that's a while. Before hydration an empty line of the same height, so the rows don't grow once the time is known.
  */
 function StreamEta({
 	streamEta,
+	isReady,
 }: {
 	streamEta: NonNullable<StreamQueueBoardEntry["streamEta"]>;
+	/** Whether the match's teams can play it now. One that can't isn't said to be ready however old the estimate. */
+	isReady: boolean;
 }) {
 	const { t } = useTranslation(["tournament"]);
+	const isHydrated = useHydrated();
 	const formatStartsIn = useFormatStartsIn();
 	const minutes = useStartsInMinutes(streamEta.onStream);
 
+	if (!isHydrated) {
+		return <span className={styles.streamEta}>{"\u200b"}</span>;
+	}
 	if (!minutes) return null;
+
+	const isDue = minutes.max === 0;
 
 	return (
 		<span className={styles.streamEta} data-testid="stream-eta">
 			<Tv className={styles.etaIcon} aria-hidden />
-			{minutes.max === 0
+			{isDue && isReady
 				? t("tournament:streamQueue.onStreamNow")
 				: t("tournament:streamQueue.onStreamIn", {
-						time: formatStartsIn(minutes),
+						time: formatStartsIn(
+							isDue
+								? { min: SHOWN_MINUTES_STEP, max: SHOWN_MINUTES_STEP }
+								: minutes,
+						),
 					})}
 			{streamEta.gap ? (
 				<span className={styles.gap} data-testid="stream-eta-gap">
@@ -486,10 +567,15 @@ function UpcomingMatches({
 	const roundFilter = roundFilters.some((filter) => filter.key === params.round)
 		? params.round
 		: null;
+	const filters = { ...params, round: roundFilter, now };
 	const { rounds: shownRounds, farOffCount } = UpcomingMatchesView.arrange(
 		rounds,
-		{ ...params, round: roundFilter, showAll: params.all, now },
+		{ ...filters, showAll: params.all },
 	);
+	const shownFarOffCount = params.all
+		? UpcomingMatchesView.arrange(rounds, { ...filters, showAll: false })
+				.farOffCount
+		: 0;
 	const isSearching = params.team.trim() !== "";
 	const matchCount = R.sumBy(shownRounds, (round) => round.matches.length);
 
@@ -539,7 +625,9 @@ function UpcomingMatches({
 			) : shownRounds.length === 0 ? (
 				<p className={styles.note}>
 					{farOffCount > 0
-						? t("tournament:streamQueue.allFarOff")
+						? t("tournament:streamQueue.allFarOff", {
+								minutes: UpcomingMatchesView.FAR_OFF_MINUTES,
+							})
 						: t("tournament:streamQueue.noFilteredUpcoming")}
 				</p>
 			) : (
@@ -549,7 +637,9 @@ function UpcomingMatches({
 					const isOpen =
 						toggled && toggled.pickedMatchCount === round.pickedMatchCount
 							? toggled.isOpen
-							: round.pickedMatchCount === 0 || isSearching;
+							: round.pickedMatchCount === 0 ||
+								isSearching ||
+								roundFilter === round.key;
 
 					return (
 						<UpcomingRound
@@ -570,7 +660,7 @@ function UpcomingMatches({
 					);
 				})
 			)}
-			{farOffCount > 0 || params.all ? (
+			{farOffCount > 0 || shownFarOffCount > 0 ? (
 				<SendouButton
 					variant="minimal"
 					size="small"
@@ -649,8 +739,6 @@ function RoundFilterSelect({
 	);
 }
 
-const ALL_ROUNDS_KEY = "all";
-
 function UpcomingRound({
 	round,
 	channels,
@@ -707,9 +795,16 @@ function UpcomingRound({
 								showScore={hasScore(match)}
 								queuedCounts={match.queuedCounts}
 							/>
-							<PlayableEta eta={match.eta} />
-							<MatchRatings match={match} className={styles.upcomingRatings} />
-							<AddToQueue match={match} channels={channels} />
+							<div className={styles.upcomingMeta}>
+								<PlayableEta eta={match.eta} />
+								<MatchRatings
+									match={match}
+									className={styles.upcomingRatings}
+								/>
+							</div>
+							<div className={styles.addCell}>
+								<AddToQueue match={match} channels={channels} />
+							</div>
 						</li>
 					))}
 				</ol>
@@ -728,7 +823,7 @@ function AddToQueue({
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const formAction = tournamentStreamQueueRoute(tournament.ctx.id);
-	const { submit } = useActionSubmit(streamQueueActionSchema, {
+	const { submit, state } = useActionSubmit(streamQueueActionSchema, {
 		action: formAction,
 	});
 	const channelFields = (channel: Channel) => ({
@@ -790,6 +885,7 @@ function AddToQueue({
 					size="miniscule"
 					variant="minimal"
 					icon={<Plus />}
+					isPending={state !== "idle"}
 					testId="add-to-queue-button"
 				>
 					{t("tournament:streamQueue.add")}
@@ -836,9 +932,7 @@ function MatchLink({
 						{match.score[0]}–{match.score[1]}
 					</span>
 				) : (
-					<span className={styles.versus}>
-						{t("tournament:streamQueue.versus")}
-					</span>
+					<span className={styles.versus}>{t("tournament:team.vs")}</span>
 				)}
 				<TeamName team={teamTwo} queuedCount={queuedCounts[1]} />
 			</span>
@@ -879,11 +973,13 @@ function TeamName({
 				[styles.estimatedTeam]: team?.isEstimate,
 			})}
 			title={
-				team?.isEstimate ? t("tournament:streamQueue.estimatedTeam") : undefined
+				team?.isEstimate
+					? t("tournament:streamQueue.estimatedTeam")
+					: team?.name
 			}
 			data-testid={team?.isEstimate ? "estimated-team" : undefined}
 		>
-			{team?.name ?? t("tournament:streamQueue.teamTbd")}
+			{team?.name ?? t("tournament:match.tbd")}
 		</span>
 	);
 

@@ -14,12 +14,15 @@ const match = ({
 	winrate = null,
 	seedQuality = null,
 	etaMinutes = 0,
+	etaRangeMinutes = 10,
 }: {
 	teams?: [string, string | null];
 	winrate?: number | null;
 	seedQuality?: 1 | 2 | 3 | 4 | 5 | null;
 	/** From now until the match is playable, the range's earliest end. `null` for no estimate. */
 	etaMinutes?: number | null;
+	/** From the range's earliest end to its latest. */
+	etaRangeMinutes?: number;
 }): StreamQueueUpcomingMatch => {
 	const id = nextMatchId++;
 
@@ -35,7 +38,7 @@ const match = ({
 				? null
 				: {
 						earliest: NOW + etaMinutes * MINUTE,
-						latest: NOW + (etaMinutes + 10) * MINUTE,
+						latest: NOW + (etaMinutes + etaRangeMinutes) * MINUTE,
 					},
 		teams: [
 			{ id: id * 10, name: teams[0], isEstimate: false },
@@ -99,6 +102,36 @@ describe("UpcomingMatches.arrange", () => {
 			expect(
 				namesOf(UpcomingMatches.arrange(rounds, { ...DEFAULTS, sort }).rounds),
 			).toEqual([expected.map((upcomingMatch) => upcomingMatch.name)]);
+		},
+	);
+
+	test("sorts by the middle of the estimate, not its earliest end", () => {
+		const wideRange = match({ etaMinutes: 10, etaRangeMinutes: 60 });
+		const narrowRange = match({ etaMinutes: 20, etaRangeMinutes: 10 });
+
+		expect(
+			namesOf(
+				UpcomingMatches.arrange([round("0:1", 0, [wideRange, narrowRange])], {
+					...DEFAULTS,
+					sort: "eta",
+				}).rounds,
+			),
+		).toEqual([[narrowRange.name, wideRange.name]]);
+	});
+
+	test.each(["eta", "closeness", "seedQuality"] as const)(
+		"keeps play order between matches the %s sort ranks the same",
+		(sort) => {
+			const tied = [1, 2, 3].map(() => match({ seedQuality: 3, winrate: 0.6 }));
+
+			expect(
+				namesOf(
+					UpcomingMatches.arrange([round("0:1", 0, tied)], {
+						...DEFAULTS,
+						sort,
+					}).rounds,
+				),
+			).toEqual([tied.map((upcomingMatch) => upcomingMatch.name)]);
 		},
 	);
 
@@ -192,6 +225,36 @@ describe("UpcomingMatches.arrange", () => {
 			rounds: etaRounds,
 			farOffCount: 0,
 		});
+	});
+
+	test.each([
+		{ why: "exactly 90 minutes out", etaMinutes: 90, isLeftOut: false },
+		{
+			why: "a second past 90 minutes",
+			etaMinutes: 90 + 1 / 60,
+			isLeftOut: true,
+		},
+		{ why: "playable already", etaMinutes: -30, isLeftOut: false },
+	])("far off, $why: left out $isLeftOut", ({ etaMinutes, isLeftOut }) => {
+		const upcomingMatch = match({ etaMinutes });
+
+		expect(
+			UpcomingMatches.arrange([round("0:1", 0, [upcomingMatch])], {
+				...DEFAULTS,
+				showAll: false,
+			}).farOffCount,
+		).toBe(isLeftOut ? 1 : 0);
+	});
+
+	test("goes by the earliest end of the estimate for far off", () => {
+		const upcomingMatch = match({ etaMinutes: 80, etaRangeMinutes: 120 });
+
+		expect(
+			UpcomingMatches.arrange([round("0:1", 0, [upcomingMatch])], {
+				...DEFAULTS,
+				showAll: false,
+			}).farOffCount,
+		).toBe(0);
 	});
 
 	test("counts only far off matches the other filters let through", () => {

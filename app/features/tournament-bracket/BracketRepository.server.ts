@@ -554,22 +554,34 @@ export async function insertRoundMatches(
 }
 
 /** DELETEs a round's matches (swiss unadvance). */
-export async function deleteRoundMatches(args: {
+export function deleteRoundMatches(args: {
 	stageId: number;
 	groupId: number;
 	roundId: number;
 }): Promise<void> {
-	await db
-		.deleteFrom("TournamentMatch")
-		.where("stageId", "=", args.stageId)
-		.where("groupId", "=", args.groupId)
-		.where("roundId", "=", args.roundId)
-		.execute();
+	return db.transaction().execute(async (trx) => {
+		await TournamentStreamQueueRepository.detachFromMatches(
+			{ stageId: args.stageId, roundId: args.roundId },
+			trx,
+		);
+
+		await trx
+			.deleteFrom("TournamentMatch")
+			.where("stageId", "=", args.stageId)
+			.where("groupId", "=", args.groupId)
+			.where("roundId", "=", args.roundId)
+			.execute();
+	});
 }
 
 /** Deletes the whole stage subtree (matches, rounds, groups, stage). */
 export function resetBracket(tournamentStageId: number) {
 	return db.transaction().execute(async (trx) => {
+		await TournamentStreamQueueRepository.detachFromMatches(
+			{ stageId: tournamentStageId },
+			trx,
+		);
+
 		await trx
 			.deleteFrom("TournamentMatch")
 			.where("stageId", "=", tournamentStageId)

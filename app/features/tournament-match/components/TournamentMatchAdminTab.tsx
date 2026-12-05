@@ -1,5 +1,13 @@
 import { roundToNearestHours } from "date-fns";
-import { Ban, ListPlus, LockOpen, RotateCcw, SquarePen, X } from "lucide-react";
+import {
+	Ban,
+	CirclePlay,
+	ListPlus,
+	LockOpen,
+	RotateCcw,
+	SquarePen,
+	X,
+} from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Form, useFetcher } from "react-router";
@@ -111,6 +119,7 @@ function AdminScheduleSection({
 
 function AdminCastSection({ matchId }: { matchId: number }) {
 	const { t } = useTranslation(["tournament"]);
+	const user = useUser();
 	const tournament = useTournament();
 
 	const castAccounts = tournament.ctx.castAccounts ?? [];
@@ -125,16 +134,18 @@ function AdminCastSection({ matchId }: { matchId: number }) {
 	return (
 		<section className={styles.castSection}>
 			<div className={styles.castLabelRow}>
-				<Label spaced={false}>{t("tournament:match.admin.cast")}</Label>
+				<Label spaced={false}>{t("tournament:match.admin.streamQueue")}</Label>
 				<InfoPopover tiny>
 					{tournament.isLan
-						? t("tournament:match.admin.castInfoLan")
-						: t("tournament:match.admin.castInfo")}
+						? t("tournament:match.admin.streamQueueInfoLan")
+						: t("tournament:match.admin.streamQueueInfo")}
 				</InfoPopover>
 			</div>
 			{castAccounts.length === 0 ? (
 				<p className={styles.castEmptyHint}>
-					{t("tournament:match.admin.castConfigureHint")}
+					{tournament.isOrganizer(user)
+						? t("tournament:match.admin.streamQueueConfigureHint")
+						: t("tournament:match.admin.streamQueueAskOrganizerHint")}
 				</p>
 			) : entry ? (
 				<>
@@ -153,6 +164,19 @@ function AdminCastSection({ matchId }: { matchId: number }) {
 						) : null}
 					</p>
 					<div className={styles.lockRow}>
+						{!entry.isOnStream && entry.status !== "FLAGGED" ? (
+							<ActionButton
+								schema={streamQueueActionSchema}
+								action="PUT_ON_STREAM"
+								fields={{ entryId: entry.id }}
+								formAction={streamQueueRoute}
+								size="small"
+								icon={<CirclePlay size={16} />}
+								testId="put-on-stream-button"
+							>
+								{t("tournament:streamQueue.putOnStream")}
+							</ActionButton>
+						) : null}
 						{tournament.isMatchHeldForCast(matchId) ? (
 							<ActionButton
 								schema={streamQueueActionSchema}

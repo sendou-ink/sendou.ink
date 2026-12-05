@@ -60,6 +60,10 @@
 	height: 18.86px;
 }
 
+.matchHeaderCast {
+	text-transform: uppercase;
+}
+
 .matchTimer {
 	position: absolute;
 	top: 50%;

@@ -248,18 +248,29 @@
 	line-height: 1.2;
 	width: 100%;
 	height: var(--banner-height);
+	padding-inline: var(--s-3);
 	border-radius: var(--radius-box);
 	background-color: var(--color-bg-higher);
+
+	/* the join info sits at the bottom, a wrapped subtitle stays above it */
+	@container (width < 30rem) {
+		&:has(.joinInfo) {
+			padding-block-end: var(--s-10);
+		}
+	}
 }
 
 .iconBannerHeader {
 	font-size: var(--font-md);
 	font-weight: var(--weight-bold);
+	text-align: center;
 }
 
 .iconBannerSubtitle {
 	font-size: var(--font-xs);
 	color: var(--color-text-high);
+	text-align: center;
+	text-wrap: balance;
 }
 
 .iconBannerBottomRight {

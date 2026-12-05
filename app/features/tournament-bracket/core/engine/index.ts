@@ -10,6 +10,7 @@ export {
 export {
 	eliminationRoundCounts,
 	losersRoundOfWinnersRound,
+	unneededBracketResetMatchIds,
 } from "./elimination-rounds";
 export { matchHasResultDownstream } from "./propagation/downstream-result";
 export { endDroppedTeamMatches } from "./propagation/dropped-teams";

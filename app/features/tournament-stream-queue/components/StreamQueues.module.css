@@ -1,11 +1,15 @@
 .queues {
 	display: grid;
 	align-items: start;
+	/* as wide as the upcoming matches under it */
+	max-width: 62rem;
 	gap: var(--s-8);
-	grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 30rem));
+	grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
 }
 
 .channel {
+	container-type: inline-size;
+
 	/* queued entries' text starts after their position number, the on-stream row's at the same spot */
 	--position-width: 1.25rem;
 	--entry-indent: calc(var(--position-width) + var(--s-2));
@@ -67,7 +71,7 @@
 		inset-block: var(--radius-box);
 		left: 0;
 		width: 4px;
-		background-color: var(--color-accent);
+		background-color: var(--color-fg-accent);
 		border-radius: 0 4px 4px 0;
 	}
 
@@ -126,6 +130,14 @@
 	display: flex;
 	flex-shrink: 0;
 	align-items: center;
+	gap: var(--s-1);
+}
+
+/* phone width: big enough to hit with a thumb */
+.rowActionButton {
+	@container (width < 26rem) {
+		height: var(--field-size-sm);
+	}
 }
 
 .matchLink {
@@ -141,18 +153,21 @@
 	}
 }
 
+/* a team per line once the two don't fit side by side, so a name is only cut when it alone is too long */
 .teams {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
 	min-width: 0;
 	font-size: var(--font-sm);
 	font-weight: var(--weight-semi);
-	gap: var(--s-1-5);
+	gap: 0 var(--s-1-5);
 }
 
 .teamName {
 	overflow: hidden;
 	min-width: 0;
+	max-width: 100%;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -161,6 +176,7 @@
 	display: flex;
 	align-items: center;
 	min-width: 0;
+	max-width: 100%;
 	gap: var(--s-1);
 }
 
@@ -230,9 +246,18 @@
 	font-size: var(--font-xs);
 }
 
-.statusFlagged {
-	color: var(--color-error);
-	font-weight: var(--weight-semi);
+.statusButton {
+	color: var(--color-text-high);
+
+	&.statusFlagged {
+		color: var(--color-error);
+	}
+}
+
+.statusInfo {
+	max-width: 16rem;
+	margin: 0;
+	font-size: var(--font-sm);
 }
 
 .heldButton {
@@ -314,7 +339,7 @@
 	}
 
 	&:focus-visible {
-		outline: 2px solid var(--color-fg-accent);
+		outline: var(--focus-ring);
 		outline-offset: 2px;
 	}
 }
@@ -374,20 +399,34 @@
 		border-block-start: 1px solid var(--color-border);
 	}
 
-	& > :first-child {
+	& > .matchLink {
 		grid-area: match;
-	}
-
-	& > :last-child {
-		grid-area: add;
 	}
 
 	@container (width < 34rem) {
 		grid-template-areas:
-			"match match add"
-			"ratings eta add";
-		grid-template-columns: auto minmax(0, 1fr) auto;
+			"match add"
+			"meta add";
+		grid-template-columns: minmax(0, 1fr) auto;
 	}
+}
+
+/* the ratings and the estimate: a column each when wide, one wrapping line under the teams when narrow */
+.upcomingMeta {
+	display: contents;
+
+	@container (width < 34rem) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		grid-area: meta;
+		min-width: 0;
+		gap: var(--s-1) var(--s-3);
+	}
+}
+
+.addCell {
+	grid-area: add;
 }
 
 .playableEta {
@@ -402,7 +441,12 @@
 	white-space: nowrap;
 
 	@container (width < 34rem) {
+		order: 1;
 		min-width: 0;
+
+		&:empty {
+			display: none;
+		}
 	}
 }
 
@@ -511,6 +555,8 @@
 }
 
 .estimatedTeam {
+	/* room for the slant of the last letter, which overflow: hidden would cut */
+	padding-inline-end: 2px;
 	color: var(--color-text-high);
 	font-style: italic;
 }
