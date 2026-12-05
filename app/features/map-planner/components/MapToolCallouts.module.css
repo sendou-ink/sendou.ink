@@ -1,0 +1,100 @@
+.overlay {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	touch-action: none;
+	user-select: none;
+
+	&:focus-visible {
+		outline: 2px solid var(--color-fg-accent);
+		outline-offset: -2px;
+	}
+}
+
+.callout {
+	font-family: Lexend, sans-serif;
+	font-size: 13px;
+	font-weight: bold;
+	text-anchor: middle;
+	dominant-baseline: central;
+	fill: #fff;
+	stroke: #000;
+	stroke-width: 3.6px;
+	stroke-linejoin: round;
+	paint-order: stroke;
+	cursor: grab;
+
+	&[data-dimmed="true"] {
+		opacity: 0.4;
+	}
+
+	&[data-selected="true"] {
+		fill: var(--color-fg-accent);
+	}
+}
+
+.rail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-3);
+}
+
+.hint {
+	font-size: var(--font-2xs);
+	color: var(--color-text-high);
+}
+
+.editor {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	padding: var(--s-2);
+	border: var(--border-style);
+	border-radius: var(--radius-field);
+
+	& textarea {
+		width: 100%;
+		height: 3.5rem;
+		min-height: 0;
+		resize: vertical;
+	}
+}
+
+.modes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--s-2);
+
+	& label {
+		display: flex;
+		gap: var(--s-1);
+		align-items: center;
+	}
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-0-5);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	& button {
+		width: 100%;
+		padding: var(--s-0-5) var(--s-1);
+		border: 0;
+		border-radius: var(--radius-field);
+		background: none;
+		font-size: var(--font-xs);
+		text-align: left;
+		color: var(--color-text);
+		cursor: pointer;
+
+		&[aria-pressed="true"] {
+			background-color: var(--color-bg-higher);
+			color: var(--color-fg-accent);
+		}
+	}
+}

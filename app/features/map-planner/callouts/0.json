@@ -1,0 +1,68 @@
+[
+	{
+		"text": "CLIFF",
+		"at": [659, 680]
+	},
+	{
+		"text": "CHOKE",
+		"at": [757, 517]
+	},
+	{
+		"text": "SPAWN",
+		"at": [568, 899]
+	},
+	{
+		"text": "PIT",
+		"at": [840, 400]
+	},
+	{
+		"text": "SUMMIT",
+		"at": [648, 867]
+	},
+	{
+		"text": "RAMP",
+		"at": [832, 509],
+		"modes": ["TC", "RM", "CB"]
+	},
+	{
+		"text": "STREET",
+		"at": [698, 794]
+	},
+	{
+		"text": "SNIPE",
+		"at": [810, 583]
+	},
+	{
+		"text": "COURT",
+		"at": [784, 690]
+	},
+	{
+		"text": "BATS",
+		"at": [782, 832]
+	},
+	{
+		"text": "PLAT",
+		"at": [873, 670]
+	},
+	{
+		"text": "LEFT MID",
+		"at": [924, 457]
+	},
+	{
+		"text": "BRIDGE",
+		"at": [917, 591],
+		"modes": ["TW", "RM", "CB"]
+	},
+	{
+		"text": "TOP MID",
+		"at": [956, 538]
+	},
+	{
+		"text": "RIGHT MID",
+		"at": [1011, 627]
+	},
+	{
+		"text": "DROP",
+		"at": [964, 740]
+	}
+]

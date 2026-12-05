@@ -1,0 +1,59 @@
+.actionBar {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--s-1);
+	padding: var(--s-1);
+	border: var(--border-style);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-high);
+}
+
+.collapsible {
+	display: contents;
+}
+
+.action {
+	flex-direction: column;
+	gap: var(--s-0-5);
+	width: 100%;
+	height: auto;
+	aspect-ratio: auto;
+	padding: var(--s-1) var(--s-0-5);
+
+	& > svg {
+		margin: 0;
+	}
+}
+
+.label {
+	font-size: var(--font-3xs);
+	font-weight: var(--weight-semi);
+	line-height: 1;
+	color: var(--color-text-high);
+}
+
+/* picked: an outlined button under the pointer */
+.toggle[aria-pressed="true"] {
+	background-color: var(--color-bg-accent-subtle);
+	box-shadow: inset 0 0 0 var(--border-width) var(--color-fg-accent);
+	color: var(--color-fg-accent);
+
+	& .label {
+		color: inherit;
+	}
+}
+
+.expandButton {
+	display: none;
+}
+
+@container planner (width < 48rem) or (height < 32rem) {
+	.expandButton {
+		display: flex;
+	}
+
+	.actionBar[data-expanded="false"] .collapsible {
+		display: none;
+	}
+}

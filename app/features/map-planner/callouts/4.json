@@ -1,0 +1,69 @@
+[
+	{
+		"text": "RAMP",
+		"at": [674, 689]
+	},
+	{
+		"text": "DROP",
+		"at": [850, 535]
+	},
+	{
+		"text": "BUS",
+		"at": [664, 739]
+	},
+	{
+		"text": "COURT",
+		"at": [760, 627]
+	},
+	{
+		"text": "SNIPE",
+		"at": [853, 650]
+	},
+	{
+		"text": "TOP MID",
+		"at": [962, 576]
+	},
+	{
+		"text": "MID",
+		"at": [989, 558]
+	},
+	{
+		"text": "LOW SPAWN",
+		"at": [769, 831],
+		"modes": ["TW", "SZ", "CB"]
+	},
+	{
+		"text": "GOAL",
+		"at": [724, 841],
+		"modes": ["TC", "RM"]
+	},
+	{
+		"text": "HIGH SPAWN",
+		"at": [680, 904]
+	},
+	{
+		"text": "PLAT",
+		"at": [855, 727]
+	},
+	{
+		"text": "BRIDGE",
+		"at": [942, 688],
+		"modes": ["TW", "SZ", "RM", "CB"]
+	},
+	{
+		"text": "TRUCK",
+		"at": [994, 638]
+	},
+	{
+		"text": "PIT",
+		"at": [989, 718]
+	},
+	{
+		"text": "GRATES",
+		"at": [926, 860]
+	},
+	{
+		"text": "ELBOW",
+		"at": [975, 783]
+	}
+]

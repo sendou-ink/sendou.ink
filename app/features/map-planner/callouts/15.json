@@ -1,0 +1,54 @@
+[
+	{
+		"text": "CUBBY",
+		"at": [789, 618]
+	},
+	{
+		"text": "TOP MID",
+		"at": [956, 550]
+	},
+	{
+		"text": "COURT",
+		"at": [858, 598]
+	},
+	{
+		"text": "PIT",
+		"at": [740, 662]
+	},
+	{
+		"text": "SANDBAGS/BAGS",
+		"at": [1081, 588]
+	},
+	{
+		"text": "BRIDGE",
+		"at": [749, 690]
+	},
+	{
+		"text": "ZONE",
+		"at": [972, 606]
+	},
+	{
+		"text": "TRENCH",
+		"at": [960, 657]
+	},
+	{
+		"text": "CHOKE",
+		"at": [888, 713]
+	},
+	{
+		"text": "DOME",
+		"at": [945, 699]
+	},
+	{
+		"text": "SPAWN",
+		"at": [699, 822]
+	},
+	{
+		"text": "PLAT",
+		"at": [842, 777]
+	},
+	{
+		"text": "GRATE",
+		"at": [991, 721]
+	}
+]

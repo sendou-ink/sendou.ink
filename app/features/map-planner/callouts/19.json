@@ -1,0 +1,66 @@
+[
+	{
+		"text": "ELBOW",
+		"at": [816, 469]
+	},
+	{
+		"text": "LEFT MID",
+		"at": [913, 451]
+	},
+	{
+		"text": "SNIPE",
+		"at": [681, 585]
+	},
+	{
+		"text": "COURT",
+		"at": [839, 609]
+	},
+	{
+		"text": "TRENCH",
+		"at": [763, 687]
+	},
+	{
+		"text": "MID",
+		"at": [963, 534]
+	},
+	{
+		"text": "SPAWN",
+		"at": [593, 823]
+	},
+	{
+		"text": "DROP",
+		"at": [680, 768]
+	},
+	{
+		"text": "PLAT",
+		"at": [817, 747]
+	},
+	{
+		"text": "RAMP",
+		"at": [971, 631]
+	},
+	{
+		"text": "PIT",
+		"at": [901, 718]
+	},
+	{
+		"text": "RIGHT MID",
+		"at": [1038, 628]
+	},
+	{
+		"text": "BRIDGE",
+		"at": [928, 751]
+	},
+	{
+		"text": "SNEAKY",
+		"at": [1017, 755]
+	},
+	{
+		"text": "SPONGE",
+		"at": [898, 837]
+	},
+	{
+		"text": "LOOKOUT",
+		"at": [801, 865]
+	}
+]

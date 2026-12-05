@@ -33,6 +33,14 @@ const devOnlyRoutes =
 				),
 				route("/feed-sources", "features/feed/routes/feed-sources.tsx"),
 				route(
+					"/plans/map-tool",
+					"features/map-planner/routes/plans.map-tool.tsx",
+				),
+				route(
+					"/plans/map-gallery",
+					"features/map-planner/routes/plans.map-gallery.tsx",
+				),
+				route(
 					"/lobbies/weapon-roll-test",
 					"features/lobbies/routes/lobbies.weapon-roll-test.tsx",
 				),
@@ -196,6 +204,7 @@ export default [
 	route("/upload/admin", "features/img-upload/routes/upload.admin.tsx"),
 
 	route("/plans", "features/map-planner/routes/plans.tsx"),
+	route("/plans/next", "features/map-planner/routes/plans.next.tsx"),
 
 	route("/analyzer", "features/build-analyzer/routes/analyzer.tsx"),
 
