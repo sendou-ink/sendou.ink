@@ -49,8 +49,8 @@ export async function findAllOpenRoomIdsByUserId(
 		subHours(new Date(), SQ_MEMBERSHIP_LOOKBACK_HOURS),
 	);
 
-	// the opponent ids live in JSON, and only literal team ids get the two
-	// expression indexes over them picked, so they are fetched first
+	// the opponent ids live in JSON, and only a list of team ids (not a subquery over the
+	// memberships) gets the expression indexes over them picked, so they are fetched first
 	const tournamentTeamIds = (
 		await db
 			.selectFrom("TournamentTeamMember")
@@ -59,13 +59,20 @@ export async function findAllOpenRoomIdsByUserId(
 			.execute()
 	).map((row) => row.tournamentTeamId);
 
+	// one JSON parameter instead of a placeholder per team keeps the SQL the same for every user
 	const tournamentMatchRooms = async (column: "opponentOne" | "opponentTwo") =>
 		tournamentTeamIds.length === 0
 			? []
 			: db
 					.selectFrom("TournamentMatch")
 					.select("TournamentMatch.chatRoomId as id")
-					.where(opponentTeamId(column), "in", tournamentTeamIds)
+					.where(
+						opponentTeamId(column),
+						"in",
+						sql<number>`(select "value" from json_each(${JSON.stringify(tournamentTeamIds)}))`,
+					)
+					// only the matches with a room are in the opponent + room indexes
+					.where("TournamentMatch.chatRoomId", "is not", null)
 					.where(openRoom("TournamentMatch.chatRoomId"))
 					.execute();
 
@@ -108,6 +115,8 @@ export async function findAllOpenRoomIdsByUserId(
 			)
 			.select("TournamentTeam.chatRoomId as id")
 			.where("TournamentTeamMember.userId", "=", userId)
+			// only the teams with a room are in the id + room index
+			.where("TournamentTeam.chatRoomId", "is not", null)
 			.where(openRoom("TournamentTeam.chatRoomId"))
 			.execute(),
 		// open broadcast rooms are few, so unlike the others this starts from them; mirrors

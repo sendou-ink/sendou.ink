@@ -42,6 +42,7 @@ import * as SkillRepository from "~/features/mmr/SkillRepository.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
 import * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
 import * as PlusVotingRepository from "~/features/plus-voting/PlusVotingRepository.server";
+import * as ReplayCodes from "~/features/scanner-ingest/core/ReplayCodes";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
 import * as ScrimMapListRepository from "~/features/scrims/ScrimMapListRepository.server";
 import * as ScrimMapRepository from "~/features/scrims/ScrimMapRepository.server";
@@ -1495,9 +1496,10 @@ export function buildCases(fx: Fixtures): {
 		"ScannerIngestRepository.findReplayCodesByTournamentId",
 		fx.scannerIngest,
 		(ingest) =>
-			ScannerIngestRepository.findReplayCodesByTournamentId(
-				ingest.tournamentId,
-			),
+			ScannerIngestRepository.findReplayCodesByTournamentId({
+				tournamentId: ingest.tournamentId,
+				uploadedAfter: ReplayCodes.viewableUploadedAfter(new Date()),
+			}),
 	);
 	add(
 		"ScannerIngestRepository.gamesInGroupMatch",

@@ -428,47 +428,62 @@ export async function findScoreboardsByTournamentMatchIds(
 	});
 }
 
-/** Replay codes of a tournament's game results' linked ingests with their POV user, earliest link first per game; `createdAt` tells whether the code still opens (`ReplayCodes.isViewable`). Ingests without a POV user are left out. */
-export function findReplayCodesByTournamentId(tournamentId: number) {
-	return db
-		.selectFrom("IngestedMatchLink")
-		.innerJoin(
-			"IngestedMatch",
-			"IngestedMatch.id",
-			"IngestedMatchLink.ingestedMatchId",
-		)
-		.innerJoin(
-			"TournamentMatchGameResult",
-			"TournamentMatchGameResult.id",
-			"IngestedMatchLink.tournamentMatchGameResultId",
-		)
-		.innerJoin(
-			"TournamentMatch",
-			"TournamentMatch.id",
-			"TournamentMatchGameResult.matchId",
-		)
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
-		.select([
-			"IngestedMatchLink.tournamentMatchGameResultId as matchGameResultId",
-			"IngestedMatch.povUserId",
-			replayCode.as("replayCode"),
-			"IngestedMatch.createdAt",
-		])
-		.where("TournamentStage.tournamentId", "=", tournamentId)
-		.where(replayCode, "is not", null)
-		.where("IngestedMatch.povUserId", "is not", null)
-		.orderBy("IngestedMatchLink.createdAt", "asc")
-		.orderBy("IngestedMatchLink.id", "asc")
-		.$narrowType<{
-			matchGameResultId: number;
-			povUserId: number;
-			replayCode: string;
-		}>()
-		.execute();
+/**
+ * Replay codes of a tournament's game results' linked ingests uploaded after `uploadedAfter` with their POV user,
+ * earliest link first per game; `createdAt` tells whether the code still opens (`ReplayCodes.isViewable`).
+ * Ingests without a POV user are left out.
+ */
+export function findReplayCodesByTournamentId({
+	tournamentId,
+	uploadedAfter,
+}: {
+	tournamentId: number;
+	/** Database timestamp, see `ReplayCodes.viewableUploadedAfter`. */
+	uploadedAfter: number;
+}) {
+	return (
+		db
+			.selectFrom("IngestedMatchLink")
+			.innerJoin(
+				"IngestedMatch",
+				"IngestedMatch.id",
+				"IngestedMatchLink.ingestedMatchId",
+			)
+			.innerJoin(
+				"TournamentMatchGameResult",
+				"TournamentMatchGameResult.id",
+				"IngestedMatchLink.tournamentMatchGameResultId",
+			)
+			.innerJoin(
+				"TournamentMatch",
+				"TournamentMatch.id",
+				"TournamentMatchGameResult.matchId",
+			)
+			.innerJoin(
+				"TournamentStage",
+				"TournamentStage.id",
+				"TournamentMatch.stageId",
+			)
+			.select([
+				"IngestedMatchLink.tournamentMatchGameResultId as matchGameResultId",
+				"IngestedMatch.povUserId",
+				replayCode.as("replayCode"),
+				"IngestedMatch.createdAt",
+			])
+			.where("TournamentStage.tournamentId", "=", tournamentId)
+			.where(replayCode, "is not", null)
+			// with the replay code, seeks the index of recent replay codes: those few, not the tournament's games, are read
+			.where("IngestedMatch.createdAt", ">", uploadedAfter)
+			.where("IngestedMatch.povUserId", "is not", null)
+			.orderBy("IngestedMatchLink.createdAt", "asc")
+			.orderBy("IngestedMatchLink.id", "asc")
+			.$narrowType<{
+				matchGameResultId: number;
+				povUserId: number;
+				replayCode: string;
+			}>()
+			.execute()
+	);
 }
 
 /** A SendouQ match's ingested scoreboards with 0-based map indexes, derived from each map's linked ingests. */

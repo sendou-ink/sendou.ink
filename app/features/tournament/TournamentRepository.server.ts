@@ -234,9 +234,7 @@ export async function findById(id: number) {
 									"TournamentTeamMember.tournamentTeamId",
 									"=",
 									"TournamentTeam.id",
-								)
-								.orderBy(sql`"TournamentTeamMember"."role" = 'OWNER'`, "desc")
-								.orderBy("TournamentTeamMember.createdAt", "asc"),
+								),
 						).as("members"),
 						jsonArrayFrom(
 							innerEb
@@ -291,7 +289,12 @@ export async function findById(id: number) {
 				typeof team.avgSeedingSkillOrdinal === "number"
 					? Math.round(team.avgSeedingSkillOrdinal * 100) / 100
 					: null,
-			memberUserIds: members.map((member) => member.userId),
+			// sorted here, an `order by` in the members subquery builds a sorter per team
+			memberUserIds: R.sortBy(
+				members,
+				(member) => (member.role === "OWNER" ? 0 : 1),
+				(member) => member.createdAt,
+			).map((member) => member.userId),
 			ownerUserId:
 				members.find((member) => member.role === "OWNER")?.userId ?? null,
 		})),

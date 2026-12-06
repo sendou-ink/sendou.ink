@@ -317,13 +317,28 @@ export async function deleteTeamSkip(args: {
 }
 
 export async function findSeasonsParticipatedInByUserId(userId: number) {
+	// the distinct seasons come off the index alone, so each season's rows are only read until
+	// one counts instead of reading every one of a veteran's thousands of rows
 	const rows = await db
-		.selectFrom("Skill")
-		.select("season")
-		.where("userId", "=", userId)
-		.where((eb) => skillCountsAsSeasonSet(eb, userId))
-		.groupBy("season")
-		.orderBy("season", "desc")
+		.selectFrom((eb) =>
+			eb
+				.selectFrom("Skill")
+				.select("Skill.season")
+				.distinct()
+				.where("Skill.userId", "=", userId)
+				.as("UserSeason"),
+		)
+		.select("UserSeason.season")
+		.where(({ exists, selectFrom }) =>
+			exists(
+				selectFrom("Skill")
+					.select("Skill.id")
+					.where("Skill.userId", "=", userId)
+					.whereRef("Skill.season", "=", "UserSeason.season")
+					.where((eb) => skillCountsAsSeasonSet(eb, userId)),
+			),
+		)
+		.orderBy("UserSeason.season", "desc")
 		.execute();
 
 	return rows.map((row) => row.season);

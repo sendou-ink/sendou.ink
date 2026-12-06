@@ -126,7 +126,10 @@ async function viewableReplays(tournamentId: number) {
 	>();
 
 	for (const row of await ScannerIngestRepository.findReplayCodesByTournamentId(
-		tournamentId,
+		{
+			tournamentId,
+			uploadedAfter: ReplayCodes.viewableUploadedAfter(now),
+		},
 	)) {
 		const replayCode = row.replayCode.trim();
 		if (!replayCode) continue;

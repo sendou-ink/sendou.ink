@@ -72,21 +72,28 @@ export function insert(
 		.executeTakeFirstOrThrow();
 }
 
-/** Every badge with its managers and author, for the list of `/badges`. */
+/** Every badge with who may manage it, for the list of `/badges`. */
 export async function findAll() {
 	const rows = await db
 		.selectFrom("Badge")
 		.select(({ eb }) => [
-			"id",
-			"displayName",
-			"code",
-			"hue",
-			withManagers(eb),
-			withAuthor(eb),
+			"Badge.id",
+			"Badge.displayName",
+			"Badge.code",
+			"Badge.hue",
+			jsonArrayFrom(
+				eb
+					.selectFrom("BadgeManager")
+					.select("BadgeManager.userId")
+					.whereRef("BadgeManager.badgeId", "=", "Badge.id"),
+			).as("managers"),
 		])
 		.execute();
 
-	return rows.map(addPermissions);
+	return rows.map(({ managers, ...badge }) => ({
+		...badge,
+		permissions: { MANAGE: managers.map((manager) => manager.userId) },
+	}));
 }
 
 /** The badge with its author, managers and owners (one row per user, their copies summed into `count`, most copies first). */

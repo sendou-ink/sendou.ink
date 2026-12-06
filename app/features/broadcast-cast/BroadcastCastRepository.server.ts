@@ -230,8 +230,9 @@ async function memberResults({
 		])
 		.$narrowType<{ userId: NotNull }>()
 		.where("CalendarEventResultPlayer.userId", "in", userIds)
-		// a tournament of the site reports its own results, read above
-		.where("CalendarEvent.tournamentId", "is", null)
+		// a tournament of the site reports its own results, read above. The unary `+` keeps the
+		// planner off the tournament id index, which would walk every reported event of the site
+		.where(sql`+${sql.ref("CalendarEvent.tournamentId")}`, "is", null)
 		.where((eb) => reported(eb))
 		.groupBy(["CalendarEventResultPlayer.userId", "CalendarEventResultTeam.id"])
 		.execute();
