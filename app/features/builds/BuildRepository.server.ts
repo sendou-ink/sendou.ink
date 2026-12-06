@@ -61,12 +61,7 @@ export async function findAllByUserId(
 		.orderBy("Build.updatedAt", "desc")
 		.execute();
 
-	return rows.map((row) => ({
-		...buildRowToResult(row, false),
-		permissions: {
-			EDIT: [userId],
-		},
-	}));
+	return rows.map((row) => ownBuildRowToResult(row, userId, false));
 }
 
 interface CreateArgs {
@@ -93,16 +88,7 @@ export async function insert(args: CreateArgs) {
 			.insertInto("Build")
 			.values({
 				ownerId: args.ownerId,
-				title: args.title,
-				description: args.description,
-				modes: serializeModes(args.modes),
-				headGearSplId: args.headGearSplId,
-				clothesGearSplId: args.clothesGearSplId,
-				shoesGearSplId: args.shoesGearSplId,
-				isPrivate: args.isPrivate,
-				abilities: JSON.stringify(args.abilities),
-				abilitiesSignature: computed.abilitiesSignature,
-				updatedAt,
+				...buildColumns({ args, computed, updatedAt }),
 			})
 			.returning("id")
 			.executeTakeFirstOrThrow();
@@ -131,18 +117,7 @@ export async function update(args: CreateArgs & { id: number }) {
 
 		await trx
 			.updateTable("Build")
-			.set({
-				title: args.title,
-				description: args.description,
-				modes: serializeModes(args.modes),
-				headGearSplId: args.headGearSplId,
-				clothesGearSplId: args.clothesGearSplId,
-				shoesGearSplId: args.shoesGearSplId,
-				isPrivate: args.isPrivate,
-				abilities: JSON.stringify(args.abilities),
-				abilitiesSignature: computed.abilitiesSignature,
-				updatedAt,
-			})
+			.set(buildColumns({ args, computed, updatedAt }))
 			.where("id", "=", args.id)
 			.execute();
 
@@ -503,12 +478,9 @@ export async function findPageByUserId({
 	});
 
 	return {
-		builds: items.map((row) => ({
-			...buildRowToResult(row, shouldSortAbilities),
-			permissions: {
-				EDIT: [userId],
-			},
-		})),
+		builds: items.map((row) =>
+			ownBuildRowToResult(row, userId, shouldSortAbilities),
+		),
 		totalCount,
 	};
 }
@@ -826,6 +798,11 @@ function bestRankedFirst<O>(query: SelectQueryBuilder<DB, "BuildWeapon", O>) {
 		.orderBy("BuildWeapon.buildId", "asc");
 }
 
+function buildRowsByIds(ids: number[]) {
+	return buildRowsQuery().where("Build.id", "in", ids);
+}
+
+/** A build's listed fields with its weapons in order, for `buildRowToResult`. */
 function buildRowsQuery() {
 	return db
 		.selectFrom("Build")
@@ -848,10 +825,6 @@ function buildRowsQuery() {
 					.whereRef("BuildWeapon.buildId", "=", "Build.id"),
 			).as("weapons"),
 		]);
-}
-
-function buildRowsByIds(ids: number[]) {
-	return buildRowsQuery().where("Build.id", "in", ids);
 }
 
 interface BuildRowToResultInput {
@@ -882,6 +855,43 @@ function buildRowToResult<T extends BuildRowToResultInput>(
 			weaponSplId: w.weaponSplId,
 			isTop500: toDBBoolean(BuildRanking.isTop500(w.sortValue)),
 		})),
+	};
+}
+
+function ownBuildRowToResult<T extends BuildRowToResultInput>(
+	row: T,
+	userId: number,
+	shouldSortAbilities: boolean,
+) {
+	return {
+		...buildRowToResult(row, shouldSortAbilities),
+		permissions: {
+			EDIT: [userId],
+		},
+	};
+}
+
+/** The `Build` columns written by both `insert` and `update`. */
+function buildColumns({
+	args,
+	computed,
+	updatedAt,
+}: {
+	args: CreateArgs;
+	computed: ComputedBuildData;
+	updatedAt: number;
+}) {
+	return {
+		title: args.title,
+		description: args.description,
+		modes: serializeModes(args.modes),
+		headGearSplId: args.headGearSplId,
+		clothesGearSplId: args.clothesGearSplId,
+		shoesGearSplId: args.shoesGearSplId,
+		isPrivate: args.isPrivate,
+		abilities: JSON.stringify(args.abilities),
+		abilitiesSignature: computed.abilitiesSignature,
+		updatedAt,
 	};
 }
 

@@ -59,25 +59,13 @@ export function insert(args: CreateArgs) {
 }
 
 export async function findBySlug(slug: string) {
-	const organization = await db
-		.selectFrom("TournamentOrganization")
-		.leftJoin(
-			"UserSubmittedImage",
-			"UserSubmittedImage.id",
-			"TournamentOrganization.avatarImgId",
-		)
+	const organization = await organizationQuery()
 		.select(({ eb }) => [
-			"TournamentOrganization.id",
-			"TournamentOrganization.name",
 			"TournamentOrganization.description",
 			"TournamentOrganization.socials",
-			"TournamentOrganization.slug",
 			"TournamentOrganization.isEstablished",
 			"TournamentOrganization.isArchived",
 			"TournamentOrganization.avatarImgId",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"avatarUrl",
-			),
 			jsonArrayFrom(
 				eb
 					.selectFrom("TournamentOrganizationMember")
@@ -223,21 +211,7 @@ export function searchByName({
 	query: string;
 	limit: number;
 }) {
-	return db
-		.selectFrom("TournamentOrganization")
-		.leftJoin(
-			"UserSubmittedImage",
-			"UserSubmittedImage.id",
-			"TournamentOrganization.avatarImgId",
-		)
-		.select(({ eb }) => [
-			"TournamentOrganization.id",
-			"TournamentOrganization.name",
-			"TournamentOrganization.slug",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"avatarUrl",
-			),
-		])
+	return organizationQuery()
 		.where(({ ref }) =>
 			containsIgnoringCase(
 				sql`unaccent(${ref("TournamentOrganization.name")})`,
@@ -251,21 +225,7 @@ export function searchByName({
 }
 
 export function findOneById(id: number) {
-	return db
-		.selectFrom("TournamentOrganization")
-		.leftJoin(
-			"UserSubmittedImage",
-			"UserSubmittedImage.id",
-			"TournamentOrganization.avatarImgId",
-		)
-		.select(({ eb }) => [
-			"TournamentOrganization.id",
-			"TournamentOrganization.name",
-			"TournamentOrganization.slug",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"avatarUrl",
-			),
-		])
+	return organizationQuery()
 		.where("TournamentOrganization.id", "=", id)
 		.where("TournamentOrganization.isArchived", "=", 0)
 		.executeTakeFirst();
@@ -301,111 +261,6 @@ interface FindEventsByMonthArgs {
 	organizationId: number;
 }
 
-const findEventsBaseQuery = (organizationId: number) =>
-	db
-		.selectFrom("CalendarEvent")
-		.innerJoin(
-			"CalendarEventDate",
-			"CalendarEventDate.eventId",
-			"CalendarEvent.id",
-		)
-		.select(({ eb }) => [
-			"CalendarEvent.id as eventId",
-			"CalendarEvent.name",
-			"CalendarEvent.tournamentId",
-			eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
-			tournamentLogoWithDefault(eb).as("logoUrl"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentResult")
-					.innerJoin(
-						"TournamentTeam",
-						"TournamentTeam.id",
-						"TournamentResult.tournamentTeamId",
-					)
-					.leftJoin("AllTeam", "TournamentTeam.teamId", "AllTeam.id")
-					.leftJoin("UserSubmittedImage as u1", "AllTeam.avatarImgId", "u1.id")
-					.leftJoin(
-						"UserSubmittedImage as u2",
-						"TournamentTeam.avatarImgId",
-						"u2.id",
-					)
-					.select(({ eb: innerEb }) => [
-						"TournamentTeam.id",
-						"TournamentTeam.name",
-						concatUserSubmittedImagePrefix(
-							innerEb.fn.coalesce("u1.url", "u2.url"),
-						).as("avatarUrl"),
-						jsonArrayFrom(
-							innerEb
-								.selectFrom("TournamentResult as WinnerResult")
-								.innerJoin("User", "User.id", "WinnerResult.userId")
-								.select((winnerEb) => commonUserSelect(winnerEb))
-								.whereRef(
-									"WinnerResult.tournamentTeamId",
-									"=",
-									"TournamentTeam.id",
-								)
-								.where("WinnerResult.placement", "=", 1)
-								.orderBy("User.id", "asc"),
-						).as("members"),
-					])
-					.whereRef(
-						"TournamentResult.tournamentId",
-						"=",
-						"CalendarEvent.tournamentId",
-					)
-					.where("TournamentResult.placement", "=", 1)
-					.groupBy("TournamentTeam.id")
-					.orderBy("TournamentTeam.id", "asc"),
-			).as("tournamentWinners"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("CalendarEventResultTeam")
-					.select(({ eb: innerEb }) => [
-						"CalendarEventResultTeam.id",
-						"CalendarEventResultTeam.name",
-						sql<null>`null`.as("avatarUrl"),
-						jsonArrayFrom(
-							innerEb
-								.selectFrom("CalendarEventResultPlayer")
-								.innerJoin(
-									"User",
-									"User.id",
-									"CalendarEventResultPlayer.userId",
-								)
-								.select((playerEb) => commonUserSelect(playerEb))
-								.whereRef(
-									"CalendarEventResultPlayer.teamId",
-									"=",
-									"CalendarEventResultTeam.id",
-								)
-								.orderBy("User.id", "asc"),
-						).as("members"),
-					])
-					.whereRef("CalendarEventResultTeam.eventId", "=", "CalendarEvent.id")
-					.where("CalendarEventResultTeam.placement", "=", 1)
-					.orderBy("CalendarEventResultTeam.id", "asc"),
-			).as("eventWinners"),
-		])
-		.where("CalendarEvent.organizationId", "=", organizationId)
-		.where("CalendarEvent.hidden", "=", 0)
-		.groupBy("CalendarEvent.id");
-
-const mapEvent = <
-	T extends {
-		tournamentId: number | null;
-		logoUrl: string;
-	},
->(
-	event: T,
-) => {
-	return {
-		...event,
-		logoUrl: !event.tournamentId ? null : event.logoUrl,
-	};
-};
-
 export async function findEventsByMonth({
 	month,
 	year,
@@ -418,7 +273,7 @@ export async function findEventsByMonth({
 	firstDayOfTheMonth.setUTCDate(firstDayOfTheMonth.getUTCDate() - 1);
 	firstDayOfTheNextMonth.setUTCDate(firstDayOfTheNextMonth.getUTCDate() + 1);
 
-	const events = await findEventsBaseQuery(organizationId)
+	const events = await eventsWithWinnersQuery(organizationId)
 		.where(
 			"CalendarEventDate.startsAt",
 			">=",
@@ -501,23 +356,14 @@ export async function findPaginatedEventsBySeries({
 }) {
 	// the page is resolved by id first: with the limit on the full read, the winners
 	// of every event of the series would be aggregated before it applies
-	const pageEventIds = db
-		.selectFrom("CalendarEvent")
-		.innerJoin(
-			"CalendarEventDate",
-			"CalendarEventDate.eventId",
-			"CalendarEvent.id",
-		)
+	const pageEventIds = organizationEventsQuery(organizationId)
 		.select("CalendarEvent.id")
-		.where("CalendarEvent.organizationId", "=", organizationId)
-		.where("CalendarEvent.hidden", "=", 0)
 		.where(calendarEventNameMatchesSeries(substringMatches))
-		.groupBy("CalendarEvent.id")
 		.orderBy(({ fn }) => fn.min("CalendarEventDate.startsAt"), "desc")
 		.limit(TOURNAMENT_SERIES_EVENTS_PER_PAGE)
 		.offset((page - 1) * TOURNAMENT_SERIES_EVENTS_PER_PAGE);
 
-	const events = await findEventsBaseQuery(organizationId)
+	const events = await eventsWithWinnersQuery(organizationId)
 		.where("CalendarEvent.id", "in", pageEventIds)
 		.orderBy("CalendarEventDate.startsAt", "desc")
 		.execute();
@@ -536,23 +382,14 @@ export async function findAllEventsBySeries({
 	organizationId: number;
 	substringMatches: string[];
 }) {
-	const events = await db
-		.selectFrom("CalendarEvent")
-		.innerJoin(
-			"CalendarEventDate",
-			"CalendarEventDate.eventId",
-			"CalendarEvent.id",
-		)
+	const events = await organizationEventsQuery(organizationId)
 		.select(({ eb }) => [
 			"CalendarEvent.id as eventId",
 			"CalendarEvent.tournamentId",
 			eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
 			tournamentLogoWithDefault(eb).as("logoUrl"),
 		])
-		.where("CalendarEvent.organizationId", "=", organizationId)
-		.where("CalendarEvent.hidden", "=", 0)
 		.where(calendarEventNameMatchesSeries(substringMatches))
-		.groupBy("CalendarEvent.id")
 		.orderBy("CalendarEventDate.startsAt", "desc")
 		.execute();
 
@@ -1067,4 +904,128 @@ export async function updateSeriesTierHistory({
 		.set({ tierHistory: JSON.stringify(newTierHistory) })
 		.where("id", "=", matchingSeries.id)
 		.execute();
+}
+
+/** Organizations with their logo as `avatarUrl`. */
+function organizationQuery() {
+	return db
+		.selectFrom("TournamentOrganization")
+		.leftJoin(
+			"UserSubmittedImage",
+			"UserSubmittedImage.id",
+			"TournamentOrganization.avatarImgId",
+		)
+		.select(({ eb }) => [
+			"TournamentOrganization.id",
+			"TournamentOrganization.name",
+			"TournamentOrganization.slug",
+			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
+				"avatarUrl",
+			),
+		]);
+}
+
+/** Visible events of the organization joined with their dates, grouped to one row per event. */
+function organizationEventsQuery(organizationId: number) {
+	return db
+		.selectFrom("CalendarEvent")
+		.innerJoin(
+			"CalendarEventDate",
+			"CalendarEventDate.eventId",
+			"CalendarEvent.id",
+		)
+		.where("CalendarEvent.organizationId", "=", organizationId)
+		.where("CalendarEvent.hidden", "=", 0)
+		.groupBy("CalendarEvent.id");
+}
+
+/** Events of the organization with their winners, one row per event. */
+function eventsWithWinnersQuery(organizationId: number) {
+	return organizationEventsQuery(organizationId).select(({ eb }) => [
+		"CalendarEvent.id as eventId",
+		"CalendarEvent.name",
+		"CalendarEvent.tournamentId",
+		eb.fn.min("CalendarEventDate.startsAt").as("startsAt"),
+		tournamentLogoWithDefault(eb).as("logoUrl"),
+		jsonArrayFrom(
+			eb
+				.selectFrom("TournamentResult")
+				.innerJoin(
+					"TournamentTeam",
+					"TournamentTeam.id",
+					"TournamentResult.tournamentTeamId",
+				)
+				.leftJoin("AllTeam", "TournamentTeam.teamId", "AllTeam.id")
+				.leftJoin("UserSubmittedImage as u1", "AllTeam.avatarImgId", "u1.id")
+				.leftJoin(
+					"UserSubmittedImage as u2",
+					"TournamentTeam.avatarImgId",
+					"u2.id",
+				)
+				.select(({ eb: innerEb }) => [
+					"TournamentTeam.id",
+					"TournamentTeam.name",
+					concatUserSubmittedImagePrefix(
+						innerEb.fn.coalesce("u1.url", "u2.url"),
+					).as("avatarUrl"),
+					jsonArrayFrom(
+						innerEb
+							.selectFrom("TournamentResult as WinnerResult")
+							.innerJoin("User", "User.id", "WinnerResult.userId")
+							.select((winnerEb) => commonUserSelect(winnerEb))
+							.whereRef(
+								"WinnerResult.tournamentTeamId",
+								"=",
+								"TournamentTeam.id",
+							)
+							.where("WinnerResult.placement", "=", 1)
+							.orderBy("User.id", "asc"),
+					).as("members"),
+				])
+				.whereRef(
+					"TournamentResult.tournamentId",
+					"=",
+					"CalendarEvent.tournamentId",
+				)
+				.where("TournamentResult.placement", "=", 1)
+				.groupBy("TournamentTeam.id")
+				.orderBy("TournamentTeam.id", "asc"),
+		).as("tournamentWinners"),
+		jsonArrayFrom(
+			eb
+				.selectFrom("CalendarEventResultTeam")
+				.select(({ eb: innerEb }) => [
+					"CalendarEventResultTeam.id",
+					"CalendarEventResultTeam.name",
+					sql<null>`null`.as("avatarUrl"),
+					jsonArrayFrom(
+						innerEb
+							.selectFrom("CalendarEventResultPlayer")
+							.innerJoin("User", "User.id", "CalendarEventResultPlayer.userId")
+							.select((playerEb) => commonUserSelect(playerEb))
+							.whereRef(
+								"CalendarEventResultPlayer.teamId",
+								"=",
+								"CalendarEventResultTeam.id",
+							)
+							.orderBy("User.id", "asc"),
+					).as("members"),
+				])
+				.whereRef("CalendarEventResultTeam.eventId", "=", "CalendarEvent.id")
+				.where("CalendarEventResultTeam.placement", "=", 1)
+				.orderBy("CalendarEventResultTeam.id", "asc"),
+		).as("eventWinners"),
+	]);
+}
+
+function mapEvent<
+	T extends {
+		tournamentId: number | null;
+		logoUrl: string;
+	},
+>(event: T) {
+	return {
+		...event,
+		logoUrl: !event.tournamentId ? null : event.logoUrl,
+	};
 }

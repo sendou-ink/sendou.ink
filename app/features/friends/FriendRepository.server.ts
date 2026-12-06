@@ -1,5 +1,5 @@
 import { addDays, sub } from "date-fns";
-import { type SelectQueryBuilder, sql } from "kysely";
+import { type ExpressionBuilder, type SelectQueryBuilder, sql } from "kysely";
 import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean } from "~/db/tables";
@@ -24,32 +24,7 @@ interface WithActivityParams {
 
 const friendsWithActivityQuery = precompileSelect(
 	({ userId, now, lfgShownUntil }: WithActivityParams) =>
-		withLfgJoins(
-			db
-				.selectFrom("Friendship")
-				.innerJoin("User", (join) =>
-					join.on((eb) =>
-						eb.or([
-							eb.and([
-								eb("Friendship.userOneId", "=", userId),
-								eb("User.id", "=", eb.ref("Friendship.userTwoId")),
-							]),
-							eb.and([
-								eb("Friendship.userTwoId", "=", userId),
-								eb("User.id", "=", eb.ref("Friendship.userOneId")),
-							]),
-						]),
-					),
-				)
-				.where((eb) =>
-					eb.or([
-						eb("Friendship.userOneId", "=", userId),
-						eb("Friendship.userTwoId", "=", userId),
-					]),
-				),
-			now,
-			lfgShownUntil,
-		)
+		withLfgJoins(friendsQuery(userId), now, lfgShownUntil)
 			.select((eb) => [
 				"Friendship.id as friendshipId",
 				"Friendship.createdAt as friendshipCreatedAt",
@@ -102,75 +77,6 @@ export async function findByUserIdWithActivity(userId: number) {
 			isPinned: 0 as DBBoolean,
 		})),
 	];
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function withLfgJoins<QB extends SelectQueryBuilder<any, any, any>>(
-	qb: QB,
-	nowTimestamp: number,
-	lfgShownUntilTimestamp: number,
-) {
-	// only the tables the callers select from: with `keyof DB` type checking the joins took ~5s
-	const baseQuery = qb as SelectQueryBuilder<
-		DB,
-		"User" | "Friendship",
-		Record<string, never>
-	>;
-
-	return baseQuery
-		.leftJoin("TournamentTeamMember", (join) =>
-			join
-				.onRef("TournamentTeamMember.userId", "=", "User.id")
-				.on("TournamentTeamMember.isLooking", "=", 1)
-				.on((eb) =>
-					eb.exists(
-						eb
-							.selectFrom("TournamentTeam as LookingTeam")
-							.innerJoin(
-								"Tournament as LookingTournament",
-								"LookingTournament.id",
-								"LookingTeam.tournamentId",
-							)
-							.select("LookingTeam.id")
-							.whereRef(
-								"LookingTeam.id",
-								"=",
-								"TournamentTeamMember.tournamentTeamId",
-							)
-							.where(
-								sql<number>`coalesce(
-									"LookingTournament"."settings" ->> 'regClosesAt',
-									${lookingTournamentStartsAt}
-								)`,
-								">",
-								nowTimestamp,
-							)
-							.where(lookingTournamentStartsAt, "<=", lfgShownUntilTimestamp),
-					),
-				),
-		)
-		.leftJoin(
-			"TournamentTeam",
-			"TournamentTeam.id",
-			"TournamentTeamMember.tournamentTeamId",
-		)
-		.leftJoin("Tournament", "Tournament.id", "TournamentTeam.tournamentId")
-		.leftJoin("CalendarEvent", "CalendarEvent.tournamentId", "Tournament.id")
-		.select((eb) => [
-			...commonUserSelect(eb),
-			"CalendarEvent.name as tournamentName",
-			"TournamentTeam.tournamentId",
-			sql<
-				number | null
-			>`(SELECT COUNT(*) FROM "TournamentTeamMember" "ttm" WHERE "ttm"."tournamentTeamId" = "TournamentTeam"."id")`.as(
-				"teamMemberCount",
-			),
-			sql<
-				number | null
-			>`json_extract("Tournament"."settings", '$.minMembersPerTeam')`.as(
-				"tournamentMinTeamSize",
-			),
-		]);
 }
 
 export async function findPendingSentRequests(senderId: number) {
@@ -259,12 +165,7 @@ export async function deleteOwnFriendshipById(id: number) {
 	return db
 		.deleteFrom("Friendship")
 		.where("Friendship.id", "=", id)
-		.where((eb) =>
-			eb.or([
-				eb("Friendship.userOneId", "=", userId),
-				eb("Friendship.userTwoId", "=", userId),
-			]),
-		)
+		.where(isPartOfFriendship(userId))
 		.execute();
 }
 
@@ -296,12 +197,7 @@ export async function updateOwnFriendshipPinned({
 				.end(),
 		}))
 		.where("Friendship.id", "=", friendshipId)
-		.where((eb) =>
-			eb.or([
-				eb("Friendship.userOneId", "=", userId),
-				eb("Friendship.userTwoId", "=", userId),
-			]),
-		)
+		.where(isPartOfFriendship(userId))
 		.execute();
 }
 
@@ -461,28 +357,7 @@ export async function countPendingSentRequests(
 }
 
 export async function findFriendsByUserId(userId: number) {
-	return db
-		.selectFrom("Friendship")
-		.innerJoin("User", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb.and([
-						eb("Friendship.userOneId", "=", userId),
-						eb("User.id", "=", eb.ref("Friendship.userTwoId")),
-					]),
-					eb.and([
-						eb("Friendship.userTwoId", "=", userId),
-						eb("User.id", "=", eb.ref("Friendship.userOneId")),
-					]),
-				]),
-			),
-		)
-		.where((eb) =>
-			eb.or([
-				eb("Friendship.userOneId", "=", userId),
-				eb("Friendship.userTwoId", "=", userId),
-			]),
-		)
+	return friendsQuery(userId)
 		.select((eb) => commonUserSelect(eb))
 		.orderBy("User.username", "asc")
 		.execute();
@@ -500,12 +375,7 @@ export async function findFriendIds(userId: number): Promise<number[]> {
 				.end()
 				.as("friendId"),
 		)
-		.where((eb) =>
-			eb.or([
-				eb("Friendship.userOneId", "=", userId),
-				eb("Friendship.userTwoId", "=", userId),
-			]),
-		)
+		.where(isPartOfFriendship(userId))
 		.execute();
 
 	return rows.map((row) => row.friendId);
@@ -527,4 +397,102 @@ export async function findFriendship({
 		.where("Friendship.userOneId", "=", minId)
 		.where("Friendship.userTwoId", "=", maxId)
 		.executeTakeFirst();
+}
+
+/** Friendships of the user joined with the other user of each as `User`. */
+function friendsQuery(userId: number) {
+	return db
+		.selectFrom("Friendship")
+		.innerJoin("User", (join) =>
+			join.on((eb) =>
+				eb.or([
+					eb.and([
+						eb("Friendship.userOneId", "=", userId),
+						eb("User.id", "=", eb.ref("Friendship.userTwoId")),
+					]),
+					eb.and([
+						eb("Friendship.userTwoId", "=", userId),
+						eb("User.id", "=", eb.ref("Friendship.userOneId")),
+					]),
+				]),
+			),
+		)
+		.where(isPartOfFriendship(userId));
+}
+
+function isPartOfFriendship(userId: number) {
+	return (eb: ExpressionBuilder<DB, "Friendship">) =>
+		eb.or([
+			eb("Friendship.userOneId", "=", userId),
+			eb("Friendship.userTwoId", "=", userId),
+		]);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function withLfgJoins<QB extends SelectQueryBuilder<any, any, any>>(
+	qb: QB,
+	nowTimestamp: number,
+	lfgShownUntilTimestamp: number,
+) {
+	// only the tables the callers select from: with `keyof DB` type checking the joins took ~5s
+	const baseQuery = qb as SelectQueryBuilder<
+		DB,
+		"User" | "Friendship",
+		Record<string, never>
+	>;
+
+	return baseQuery
+		.leftJoin("TournamentTeamMember", (join) =>
+			join
+				.onRef("TournamentTeamMember.userId", "=", "User.id")
+				.on("TournamentTeamMember.isLooking", "=", 1)
+				.on((eb) =>
+					eb.exists(
+						eb
+							.selectFrom("TournamentTeam as LookingTeam")
+							.innerJoin(
+								"Tournament as LookingTournament",
+								"LookingTournament.id",
+								"LookingTeam.tournamentId",
+							)
+							.select("LookingTeam.id")
+							.whereRef(
+								"LookingTeam.id",
+								"=",
+								"TournamentTeamMember.tournamentTeamId",
+							)
+							.where(
+								sql<number>`coalesce(
+									"LookingTournament"."settings" ->> 'regClosesAt',
+									${lookingTournamentStartsAt}
+								)`,
+								">",
+								nowTimestamp,
+							)
+							.where(lookingTournamentStartsAt, "<=", lfgShownUntilTimestamp),
+					),
+				),
+		)
+		.leftJoin(
+			"TournamentTeam",
+			"TournamentTeam.id",
+			"TournamentTeamMember.tournamentTeamId",
+		)
+		.leftJoin("Tournament", "Tournament.id", "TournamentTeam.tournamentId")
+		.leftJoin("CalendarEvent", "CalendarEvent.tournamentId", "Tournament.id")
+		.select((eb) => [
+			...commonUserSelect(eb),
+			"CalendarEvent.name as tournamentName",
+			"TournamentTeam.tournamentId",
+			sql<
+				number | null
+			>`(SELECT COUNT(*) FROM "TournamentTeamMember" "ttm" WHERE "ttm"."tournamentTeamId" = "TournamentTeam"."id")`.as(
+				"teamMemberCount",
+			),
+			sql<
+				number | null
+			>`json_extract("Tournament"."settings", '$.minMembersPerTeam')`.as(
+				"tournamentMinTeamSize",
+			),
+		]);
 }

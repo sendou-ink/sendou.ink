@@ -1,4 +1,12 @@
-import { type Insertable, type NotNull, sql, type Transaction } from "kysely";
+import {
+	type Expression,
+	type ExpressionBuilder,
+	type Insertable,
+	type Kysely,
+	type NotNull,
+	sql,
+	type Transaction,
+} from "kysely";
 import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
@@ -30,13 +38,7 @@ const opponentTwoScore = sql<
 export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 	if (chatRoomIds.length === 0) return [];
 
-	return db
-		.selectFrom("TournamentMatch")
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
+	return matchWithStageQuery()
 		.innerJoin(
 			"CalendarEvent",
 			"CalendarEvent.tournamentId",
@@ -58,13 +60,7 @@ export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 
 export type FindMatchById = NonNullable<Unwrapped<typeof findMatchById>>;
 export function findMatchById(id: number) {
-	return db
-		.selectFrom("TournamentMatch")
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
+	return matchWithStageQuery()
 		.innerJoin(
 			"TournamentRound",
 			"TournamentRound.id",
@@ -287,13 +283,7 @@ export interface AllMatchResult {
 export async function findAllResultsByTournamentId(
 	tournamentId: number,
 ): Promise<AllMatchResult[]> {
-	const rows = await db
-		.selectFrom("TournamentMatch")
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
+	const rows = await matchWithStageQuery()
 		.innerJoin(
 			"TournamentRound",
 			"TournamentRound.id",
@@ -308,12 +298,8 @@ export async function findAllResultsByTournamentId(
 		.select(({ eb }) => [
 			opponentOneId.as("opponentOneId"),
 			opponentTwoId.as("opponentTwoId"),
-			sql<number>`"TournamentMatch"."opponentOne" ->> '$.score'`.as(
-				"opponentOneScore",
-			),
-			sql<number>`"TournamentMatch"."opponentTwo" ->> '$.score'`.as(
-				"opponentTwoScore",
-			),
+			opponentOneScore.$castTo<number>().as("opponentOneScore"),
+			opponentTwoScore.$castTo<number>().as("opponentTwoScore"),
 			"TournamentMatch.winnerSide",
 			"TournamentRound.maps as roundMaps",
 			"Team1.droppedOut as opponentOneDroppedOut",
@@ -322,19 +308,13 @@ export async function findAllResultsByTournamentId(
 			"Team2.activeRosterUserIds as opponentTwoActiveRoster",
 			// participants are fetched flat below: nesting made SQLite build and re-parse a JSON document per game
 			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentMatchGameResult")
+				gameResultsOfMatch(eb)
 					.select([
 						"TournamentMatchGameResult.id",
 						"TournamentMatchGameResult.stageId",
 						"TournamentMatchGameResult.mode",
 						"TournamentMatchGameResult.winnerTeamId",
 					])
-					.whereRef(
-						"TournamentMatchGameResult.matchId",
-						"=",
-						"TournamentMatch.id",
-					)
 					.orderBy("TournamentMatchGameResult.number", "asc"),
 			).as("maps"),
 		])
@@ -542,16 +522,7 @@ export function findByTournamentTeamId(tournamentTeamId: number) {
 		)
 		.innerJoin("TournamentTeam as otherTeam", (join) =>
 			join.on((eb) =>
-				eb.or([
-					eb.and([
-						eb(opponentOneId, "!=", tournamentTeamId),
-						eb(opponentOneId, "=", eb.ref("otherTeam.id")),
-					]),
-					eb.and([
-						eb(opponentTwoId, "!=", tournamentTeamId),
-						eb(opponentTwoId, "=", eb.ref("otherTeam.id")),
-					]),
-				]),
+				isOtherOpponent(eb, tournamentTeamId, eb.ref("otherTeam.id")),
 			),
 		)
 		.select(({ eb }) => [
@@ -568,8 +539,7 @@ export function findByTournamentTeamId(tournamentTeamId: number) {
 			"TournamentRound.stageId",
 			"TournamentRound.section",
 			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentMatchGameResult")
+				gameResultsOfMatch(eb)
 					.select([
 						"TournamentMatchGameResult.mode",
 						"TournamentMatchGameResult.stageId",
@@ -578,11 +548,6 @@ export function findByTournamentTeamId(tournamentTeamId: number) {
 							"wasWinner",
 						),
 					])
-					.whereRef(
-						"TournamentMatchGameResult.matchId",
-						"=",
-						"TournamentMatch.id",
-					)
 					.orderBy("TournamentMatchGameResult.number", "asc"),
 			).as("matches"),
 			jsonArrayFrom(
@@ -624,16 +589,7 @@ export function findByTournamentTeamId(tournamentTeamId: number) {
 		)
 		.where("TournamentMatch.winnerSide", "is not", null)
 		.where((eb) =>
-			eb.exists(
-				eb
-					.selectFrom("TournamentMatchGameResult")
-					.select("TournamentMatchGameResult.id")
-					.whereRef(
-						"TournamentMatchGameResult.matchId",
-						"=",
-						"TournamentMatch.id",
-					),
-			),
+			eb.exists(gameResultsOfMatch(eb).select("TournamentMatchGameResult.id")),
 		)
 		.orderBy("TournamentRound.stageId", "asc")
 		.orderBy("TournamentGroup.number", "asc")
@@ -708,24 +664,12 @@ export function findAllOpenToRequestsByTournamentId(tournamentId: number) {
 
 /** Per match of the tournament, when its last game was reported. */
 export function findLastResultAtsByTournamentId(tournamentId: number) {
-	return db
-		.selectFrom("TournamentMatch")
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
+	return matchWithStageQuery()
 		.select((eb) => [
 			"TournamentMatch.id",
-			eb
-				.selectFrom("TournamentMatchGameResult")
+			gameResultsOfMatch(eb)
 				.select(({ fn }) =>
 					fn.max("TournamentMatchGameResult.createdAt").as("lastResultAt"),
-				)
-				.whereRef(
-					"TournamentMatchGameResult.matchId",
-					"=",
-					"TournamentMatch.id",
 				)
 				.as("lastResultAt"),
 		])
@@ -745,16 +689,9 @@ export function findScheduledByUserIds({
 }) {
 	if (userIds.length === 0) return Promise.resolve([]);
 
-	return scheduledMatchesQuery()
-		.innerJoin(
-			"TournamentTeamMember",
-			"TournamentTeamMember.tournamentTeamId",
-			"TournamentTeam.id",
-		)
+	return scheduledMemberMatchesQuery({ startsAt, endsAt })
 		.select(["TournamentTeamMember.userId", "CalendarEvent.name"])
 		.where("TournamentTeamMember.userId", "in", userIds)
-		.where("TournamentMatch.scheduledAt", ">=", startsAt)
-		.where("TournamentMatch.scheduledAt", "<", endsAt)
 		.execute();
 }
 
@@ -766,24 +703,14 @@ interface ScheduledByUserIdArgs {
 
 const scheduledByUserIdQuery = precompileSelect(
 	({ userId, startsAt, endsAt }: ScheduledByUserIdArgs) =>
-		scheduledMatchesQuery()
-			.innerJoin(
-				"TournamentTeamMember",
-				"TournamentTeamMember.tournamentTeamId",
-				"TournamentTeam.id",
-			)
+		scheduledMemberMatchesQuery({ startsAt, endsAt })
 			.innerJoin("TournamentTeam as Opponent", (join) =>
 				join.on((eb) =>
-					eb.or([
-						eb.and([
-							eb(opponentOneId, "!=", eb.ref("TournamentTeam.id")),
-							eb(opponentOneId, "=", eb.ref("Opponent.id")),
-						]),
-						eb.and([
-							eb(opponentTwoId, "!=", eb.ref("TournamentTeam.id")),
-							eb(opponentTwoId, "=", eb.ref("Opponent.id")),
-						]),
-					]),
+					isOtherOpponent(
+						eb,
+						eb.ref("TournamentTeam.id"),
+						eb.ref("Opponent.id"),
+					),
 				),
 			)
 			.select((eb) => [
@@ -793,8 +720,6 @@ const scheduledByUserIdQuery = precompileSelect(
 				"Opponent.name as opponentTeamName",
 			])
 			.where("TournamentTeamMember.userId", "=", userId)
-			.where("TournamentMatch.scheduledAt", ">=", startsAt)
-			.where("TournamentMatch.scheduledAt", "<", endsAt)
 			.orderBy("TournamentMatch.scheduledAt", "asc"),
 );
 
@@ -811,13 +736,7 @@ export function findScheduledBetween({
 	startsAt: number;
 	endsAt: number;
 }) {
-	return db
-		.selectFrom("TournamentMatch")
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
+	return matchWithStageQuery()
 		.innerJoin("TournamentTeam as TeamOne", (join) =>
 			join.on(opponentOneId, "=", sql.ref("TeamOne.id")),
 		)
@@ -862,48 +781,25 @@ export function findScheduledBetween({
 		.execute();
 }
 
+interface ScheduleProposalsArgs {
+	matchId: number;
+	tournamentTeamId: number;
+	authorId: number;
+	proposedAts: Array<number>;
+}
+
 /**
  * Puts the candidate times on the set's board; ones the team already has there are skipped.
  * @internal
  */
-export function insertScheduleProposals({
-	matchId,
-	tournamentTeamId,
-	authorId,
-	proposedAts,
-}: {
-	matchId: number;
-	tournamentTeamId: number;
-	authorId: number;
-	proposedAts: Array<number>;
-}) {
-	return db
-		.insertInto("TournamentMatchScheduleProposal")
-		.values(
-			proposedAts.map((proposedAt) => ({
-				matchId,
-				tournamentTeamId,
-				authorId,
-				proposedAt,
-			})),
-		)
-		.onConflict((oc) => oc.doNothing())
-		.returning("id")
-		.execute();
+export function insertScheduleProposals(args: ScheduleProposalsArgs) {
+	return insertScheduleProposalRows(db, args);
 }
 
 /** Makes `proposedAts` the team's candidates on the set's board: missing ones are added, ones not listed are taken off. Returns the added rows. */
-export function replaceScheduleProposals({
-	matchId,
-	tournamentTeamId,
-	authorId,
-	proposedAts,
-}: {
-	matchId: number;
-	tournamentTeamId: number;
-	authorId: number;
-	proposedAts: Array<number>;
-}) {
+export function replaceScheduleProposals(args: ScheduleProposalsArgs) {
+	const { matchId, tournamentTeamId, proposedAts } = args;
+
 	return db.transaction().execute(async (trx) => {
 		await trx
 			.deleteFrom("TournamentMatchScheduleProposal")
@@ -924,19 +820,7 @@ export function replaceScheduleProposals({
 
 		if (proposedAts.length === 0) return [];
 
-		return trx
-			.insertInto("TournamentMatchScheduleProposal")
-			.values(
-				proposedAts.map((proposedAt) => ({
-					matchId,
-					tournamentTeamId,
-					authorId,
-					proposedAt,
-				})),
-			)
-			.onConflict((oc) => oc.doNothing())
-			.returning("id")
-			.execute();
+		return insertScheduleProposalRows(trx, args);
 	});
 }
 
@@ -1043,15 +927,43 @@ export async function clearOpenToRequestsByMatchIds(
 		.execute();
 }
 
-/** Undecided matches with an agreed time and one of their teams joined as `TournamentTeam`. */
-function scheduledMatchesQuery() {
+/** `TournamentMatch` joined with the `TournamentStage` it belongs to. */
+function matchWithStageQuery() {
 	return db
 		.selectFrom("TournamentMatch")
 		.innerJoin(
 			"TournamentStage",
 			"TournamentStage.id",
 			"TournamentMatch.stageId",
-		)
+		);
+}
+
+/** Undecided matches with an agreed time inside the window [startsAt, endsAt). */
+function scheduledInWindowQuery({
+	startsAt,
+	endsAt,
+}: {
+	startsAt: number;
+	endsAt: number;
+}) {
+	return matchWithStageQuery()
+		.select([
+			"TournamentMatch.id",
+			"TournamentMatch.scheduledAt",
+			"TournamentStage.tournamentId",
+		])
+		.where("TournamentMatch.winnerSide", "is", null)
+		.where("TournamentMatch.scheduledAt", ">=", startsAt)
+		.where("TournamentMatch.scheduledAt", "<", endsAt)
+		.$narrowType<{ scheduledAt: NotNull }>();
+}
+
+/** {@link scheduledInWindowQuery} with one of the match's teams joined as `TournamentTeam` and its members. */
+function scheduledMemberMatchesQuery(window: {
+	startsAt: number;
+	endsAt: number;
+}) {
+	return scheduledInWindowQuery(window)
 		.innerJoin(
 			"CalendarEvent",
 			"CalendarEvent.tournamentId",
@@ -1065,12 +977,54 @@ function scheduledMatchesQuery() {
 				]),
 			),
 		)
-		.select([
-			"TournamentMatch.id",
-			"TournamentMatch.scheduledAt",
-			"TournamentStage.tournamentId",
-			"TournamentTeam.id as tournamentTeamId",
-		])
-		.where("TournamentMatch.winnerSide", "is", null)
-		.$narrowType<{ scheduledAt: NotNull }>();
+		.innerJoin(
+			"TournamentTeamMember",
+			"TournamentTeamMember.tournamentTeamId",
+			"TournamentTeam.id",
+		)
+		.select("TournamentTeam.id as tournamentTeamId");
+}
+
+/** Game results of the `TournamentMatch` in scope. */
+function gameResultsOfMatch(eb: ExpressionBuilder<DB, "TournamentMatch">) {
+	return eb
+		.selectFrom("TournamentMatchGameResult")
+		.whereRef("TournamentMatchGameResult.matchId", "=", "TournamentMatch.id");
+}
+
+/** Join condition: `otherTeamId` is the match's opponent that isn't `teamId`. */
+function isOtherOpponent(
+	eb: ExpressionBuilder<DB, "TournamentMatch">,
+	teamId: number | Expression<number>,
+	otherTeamId: Expression<number>,
+) {
+	return eb.or([
+		eb.and([
+			eb(opponentOneId, "!=", teamId),
+			eb(opponentOneId, "=", otherTeamId),
+		]),
+		eb.and([
+			eb(opponentTwoId, "!=", teamId),
+			eb(opponentTwoId, "=", otherTeamId),
+		]),
+	]);
+}
+
+function insertScheduleProposalRows(
+	executor: Kysely<DB>,
+	{ matchId, tournamentTeamId, authorId, proposedAts }: ScheduleProposalsArgs,
+) {
+	return executor
+		.insertInto("TournamentMatchScheduleProposal")
+		.values(
+			proposedAts.map((proposedAt) => ({
+				matchId,
+				tournamentTeamId,
+				authorId,
+				proposedAt,
+			})),
+		)
+		.onConflict((oc) => oc.doNothing())
+		.returning("id")
+		.execute();
 }

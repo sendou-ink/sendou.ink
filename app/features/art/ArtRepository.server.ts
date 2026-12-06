@@ -3,7 +3,12 @@
  * (`ArtUserMetadata`). Listings only see art whose image a moderator has approved, as they read
  * the validated images view (`UserSubmittedImage`).
  */
-import { type ExpressionBuilder, sql, type Transaction } from "kysely";
+import {
+	type ExpressionBuilder,
+	type InferResult,
+	sql,
+	type Transaction,
+} from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
@@ -40,145 +45,57 @@ function getDailySeed() {
  * their latest. Shuffled with a seed that changes daily.
  */
 export async function findShowcaseArts(): Promise<ListedArt[]> {
-	const arts = await db
-		.selectFrom((eb) =>
-			eb
-				// each author's most recent art (showcase first) via SQLite's max() + bare column rule,
-				// packed into one integer since createdAt always stays below the isShowcase component
-				.selectFrom("Art")
-				.innerJoin("User", "User.id", "Art.authorId")
-				.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
-				.select(({ fn }) => [
-					"Art.id as artId",
-					fn
-						.max(
-							sql<number>`"Art"."isShowcase" * 10000000000 + "Art"."createdAt"`,
-						)
-						.as("packedShowcaseCreatedAt"),
-				])
-				.groupBy("Art.authorId")
-				.as("BestOfAuthor"),
-		)
-		.innerJoin("Art", "Art.id", "BestOfAuthor.artId")
+	const bestOfAuthor = db
+		// each author's most recent art (showcase first) via SQLite's max() + bare column rule,
+		// packed into one integer since createdAt always stays below the isShowcase component
+		.selectFrom("Art")
 		.innerJoin("User", "User.id", "Art.authorId")
 		.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
-		.select((eb) => [
-			"Art.id",
-			"Art.createdAt",
-			"Art.isShowcase",
-			...commonUserSelect(eb, { idAs: "userId" }),
-			"User.commissionsOpen",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"url",
-			),
-			linkedUsersSubquery(eb).as("linkedUsers"),
+		.select(({ fn }) => [
+			"Art.id as artId",
+			fn
+				.max(sql<number>`"Art"."isShowcase" * 10000000000 + "Art"."createdAt"`)
+				.as("packedShowcaseCreatedAt"),
 		])
+		.groupBy("Art.authorId")
+		.as("BestOfAuthor");
+
+	const arts = await listedArtsQuery()
+		.innerJoin(bestOfAuthor, "BestOfAuthor.artId", "Art.id")
+		.select((eb) => linkedUsersSubquery(eb).as("linkedUsers"))
 		.orderBy("Art.isShowcase", "desc")
 		.orderBy("Art.createdAt", "desc")
 		.orderBy("User.id", "asc")
 		.execute();
 
-	const mappedArts = arts.map((a) => ({
-		id: a.id,
-		createdAt: a.createdAt,
-		url: a.url,
-		isShowcase: Boolean(a.isShowcase),
-		author: {
-			commissionsOpen: a.commissionsOpen,
-			avatar: a.avatar,
-			id: a.userId,
-			username: a.username,
-		},
-		permissions: artPermissions({
-			authorId: a.userId,
-			linkedUsers: a.linkedUsers,
-		}),
-	}));
-
 	const { seededShuffle } = seededRandom(getDailySeed());
-	return seededShuffle(mappedArts);
+	return seededShuffle(arts.map(mapListedArt));
 }
 
 /** The latest art of each artist having the tag, an artist's showcase art first if it has it. */
 export async function findShowcaseArtsByTag(
 	tagId: Tables["ArtTag"]["id"],
 ): Promise<ListedArt[]> {
-	const arts = await db
-		.selectFrom("TaggedArt")
-		.innerJoin("Art", "Art.id", "TaggedArt.artId")
-		.innerJoin("User", "User.id", "Art.authorId")
-		.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
-		.select((eb) => [
-			"Art.id",
-			"Art.createdAt",
-			"Art.isShowcase",
-			...commonUserSelect(eb, { idAs: "userId" }),
-			"User.commissionsOpen",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"url",
-			),
-			linkedUsersSubquery(eb).as("linkedUsers"),
-		])
+	const arts = await listedArtsQuery()
+		.innerJoin("TaggedArt", "TaggedArt.artId", "Art.id")
+		.select((eb) => linkedUsersSubquery(eb).as("linkedUsers"))
 		.where("TaggedArt.tagId", "=", tagId)
 		.orderBy("Art.isShowcase", "desc")
 		.orderBy("Art.createdAt", "desc")
 		.execute();
 
-	return R.uniqueBy(arts, (row) => row.userId).map((a) => ({
-		id: a.id,
-		createdAt: a.createdAt,
-		url: a.url,
-		isShowcase: Boolean(a.isShowcase),
-		author: {
-			commissionsOpen: a.commissionsOpen,
-			avatar: a.avatar,
-			id: a.userId,
-			username: a.username,
-		},
-		permissions: artPermissions({
-			authorId: a.userId,
-			linkedUsers: a.linkedUsers,
-		}),
-	}));
+	return R.uniqueBy(arts, (row) => row.userId).map(mapListedArt);
 }
 
 /** The 100 most recently uploaded art pieces, latest first. */
 export async function findRecentlyUploadedArts(): Promise<ListedArt[]> {
-	const arts = await db
-		.selectFrom("Art")
-		.innerJoin("User", "User.id", "Art.authorId")
-		.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
-		.select((eb) => [
-			"Art.id",
-			"Art.createdAt",
-			"Art.isShowcase",
-			...commonUserSelect(eb, { idAs: "userId" }),
-			"User.commissionsOpen",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"url",
-			),
-			linkedUsersSubquery(eb).as("linkedUsers"),
-		])
+	const arts = await listedArtsQuery()
+		.select((eb) => linkedUsersSubquery(eb).as("linkedUsers"))
 		.orderBy("Art.createdAt", "desc")
 		.limit(100)
 		.execute();
 
-	return arts.map((a) => ({
-		id: a.id,
-		createdAt: a.createdAt,
-		url: a.url,
-		isShowcase: Boolean(a.isShowcase),
-		author: {
-			commissionsOpen: a.commissionsOpen,
-			avatar: a.avatar,
-			id: a.userId,
-			username: a.username,
-		},
-		permissions: artPermissions({
-			authorId: a.userId,
-			linkedUsers: a.linkedUsers,
-		}),
-	}));
+	return arts.map(mapListedArt);
 }
 
 /** Every tag any artist has created. */
@@ -229,121 +146,30 @@ export async function findArtsByUserId(
 	{ includeAuthored = true, includeTagged = true } = {},
 ): Promise<ListedArt[]> {
 	const taggedButNotAuthored = includeTagged
-		? await db
-				.selectFrom("Art")
+		? await userArtsQuery()
 				.innerJoin("ArtUserMetadata", "ArtUserMetadata.artId", "Art.id")
-				.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
-				.innerJoin("User", "User.id", "Art.authorId")
-				.select(({ eb }) => [
-					"Art.id",
-					"Art.description",
-					"Art.createdAt",
-					"Art.isShowcase",
-					concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-						"url",
-					),
-					...commonUserSelect(eb, { idAs: "userId" }),
-					"User.commissionsOpen",
-					jsonArrayFrom(
-						eb
-							.selectFrom("TaggedArt")
-							.innerJoin("ArtTag", "ArtTag.id", "TaggedArt.tagId")
-							.select(["ArtTag.id", "ArtTag.name"])
-							.whereRef("TaggedArt.artId", "=", "Art.id"),
-					).as("tags"),
-					jsonArrayFrom(
-						eb
-							.selectFrom("ArtUserMetadata")
-							.innerJoin(
-								"User as LinkedUser",
-								"LinkedUser.id",
-								"ArtUserMetadata.userId",
-							)
-							.select((linkedEb) =>
-								commonUserSelect(linkedEb, { alias: "LinkedUser" }),
-							)
-							.whereRef("ArtUserMetadata.artId", "=", "Art.id"),
-					).as("linkedUsers"),
-				])
 				.where("ArtUserMetadata.userId", "=", userId)
 				.where("Art.authorId", "!=", userId)
 				.execute()
 		: [];
 
 	const authored = includeAuthored
-		? await db
-				.selectFrom("Art")
-				.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
-				.select(({ eb }) => [
-					"Art.id",
-					"Art.description",
-					"Art.createdAt",
-					"Art.isShowcase",
-					concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-						"url",
-					),
-					jsonArrayFrom(
-						eb
-							.selectFrom("TaggedArt")
-							.innerJoin("ArtTag", "ArtTag.id", "TaggedArt.tagId")
-							.select(["ArtTag.id", "ArtTag.name"])
-							.whereRef("TaggedArt.artId", "=", "Art.id"),
-					).as("tags"),
-					jsonArrayFrom(
-						eb
-							.selectFrom("ArtUserMetadata")
-							.innerJoin(
-								"User as LinkedUser",
-								"LinkedUser.id",
-								"ArtUserMetadata.userId",
-							)
-							.select((linkedEb) =>
-								commonUserSelect(linkedEb, { alias: "LinkedUser" }),
-							)
-							.whereRef("ArtUserMetadata.artId", "=", "Art.id"),
-					).as("linkedUsers"),
-				])
-				.where("Art.authorId", "=", userId)
-				.execute()
+		? await userArtsQuery().where("Art.authorId", "=", userId).execute()
 		: [];
 
-	const combined = [
-		...taggedButNotAuthored.map((row) => ({
-			id: row.id,
-			url: row.url,
-			description: row.description ?? undefined,
-			createdAt: row.createdAt,
-			isShowcase: Boolean(row.isShowcase),
-			tags: row.tags.length > 0 ? row.tags : undefined,
-			linkedUsers: row.linkedUsers.length > 0 ? row.linkedUsers : undefined,
-			author: {
-				id: row.userId,
-				username: row.username,
-				avatar: row.avatar,
-				commissionsOpen: row.commissionsOpen,
-			},
-			permissions: artPermissions({
-				authorId: row.userId,
-				linkedUsers: row.linkedUsers,
-			}),
-		})),
-		...authored.map((row) => ({
-			id: row.id,
-			url: row.url,
-			description: row.description ?? undefined,
-			createdAt: row.createdAt,
-			isShowcase: Boolean(row.isShowcase),
-			tags: row.tags.length > 0 ? row.tags : undefined,
-			linkedUsers: row.linkedUsers.length > 0 ? row.linkedUsers : undefined,
-			author: undefined,
-			permissions: artPermissions({
-				authorId: userId,
-				linkedUsers: row.linkedUsers,
-			}),
-		})),
-	];
+	return [...taggedButNotAuthored, ...authored]
+		.map((row) => {
+			const listedArt = mapListedArt(row);
 
-	return combined.sort((a, b) => b.createdAt - a.createdAt);
+			return {
+				...listedArt,
+				description: row.description ?? undefined,
+				tags: row.tags.length > 0 ? row.tags : undefined,
+				linkedUsers: row.linkedUsers.length > 0 ? row.linkedUsers : undefined,
+				author: row.userId === userId ? undefined : listedArt.author,
+			};
+		})
+		.sort((a, b) => b.createdAt - a.createdAt);
 }
 
 /** Deletes the art, its image staying in storage. */
@@ -491,6 +317,72 @@ async function insertTags(
 		.insertInto("TaggedArt")
 		.values(tagIds.map((tagId) => ({ artId, tagId })))
 		.execute();
+}
+
+function listedArtsQuery() {
+	return db
+		.selectFrom("Art")
+		.innerJoin("User", "User.id", "Art.authorId")
+		.innerJoin("UserSubmittedImage", "UserSubmittedImage.id", "Art.imgId")
+		.select((eb) => [
+			"Art.id",
+			"Art.createdAt",
+			"Art.isShowcase",
+			...commonUserSelect(eb, { idAs: "userId" }),
+			"User.commissionsOpen",
+			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
+				"url",
+			),
+		]);
+}
+
+function userArtsQuery() {
+	return listedArtsQuery().select((eb) => [
+		"Art.description",
+		jsonArrayFrom(
+			eb
+				.selectFrom("TaggedArt")
+				.innerJoin("ArtTag", "ArtTag.id", "TaggedArt.tagId")
+				.select(["ArtTag.id", "ArtTag.name"])
+				.whereRef("TaggedArt.artId", "=", "Art.id"),
+		).as("tags"),
+		jsonArrayFrom(
+			eb
+				.selectFrom("ArtUserMetadata")
+				.innerJoin(
+					"User as LinkedUser",
+					"LinkedUser.id",
+					"ArtUserMetadata.userId",
+				)
+				.select((linkedEb) =>
+					commonUserSelect(linkedEb, { alias: "LinkedUser" }),
+				)
+				.whereRef("ArtUserMetadata.artId", "=", "Art.id"),
+		).as("linkedUsers"),
+	]);
+}
+
+function mapListedArt(
+	row: InferResult<ReturnType<typeof listedArtsQuery>>[number] & {
+		linkedUsers: Array<{ id: number }>;
+	},
+): ListedArt {
+	return {
+		id: row.id,
+		createdAt: row.createdAt,
+		url: row.url,
+		isShowcase: Boolean(row.isShowcase),
+		author: {
+			commissionsOpen: row.commissionsOpen,
+			avatar: row.avatar,
+			id: row.userId,
+			username: row.username,
+		},
+		permissions: artPermissions({
+			authorId: row.userId,
+			linkedUsers: row.linkedUsers,
+		}),
+	};
 }
 
 function linkedUsersSubquery(eb: ExpressionBuilder<DB, "Art">) {

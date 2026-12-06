@@ -14,25 +14,8 @@ export type VodsByTournamentId = Awaited<
 	ReturnType<typeof findVodsByTournamentId>
 >;
 export function findVodsByTournamentId(tournamentId: number) {
-	return db
-		.selectFrom("TournamentMatchVod")
-		.innerJoin(
-			"TournamentMatch",
-			"TournamentMatch.id",
-			"TournamentMatchVod.matchId",
-		)
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
+	return tournamentVodsQuery(tournamentId)
 		.select((eb) => [
-			"TournamentMatchVod.matchId",
-			"TournamentMatchVod.userId",
-			"TournamentMatchVod.platform",
-			"TournamentMatchVod.account",
-			"TournamentMatchVod.platformVideoId",
-			"TournamentMatchVod.timestampSeconds",
 			"TournamentMatchVod.viewCount",
 			jsonObjectFrom(
 				eb
@@ -53,12 +36,9 @@ export function findVodsByTournamentId(tournamentId: number) {
 					"=",
 					"TournamentMatchVod.userId",
 				)
-				.where(
-					sql<boolean>`"TournamentTeam"."id" in (json_extract("TournamentMatch"."opponentOne", '$.id'), json_extract("TournamentMatch"."opponentTwo", '$.id'))`,
-				)
+				.where(isOpponentOfMatch("TournamentTeam.id"))
 				.as("teamName"),
 		])
-		.where("TournamentStage.tournamentId", "=", tournamentId)
 		.orderBy("TournamentMatchVod.viewCount", "desc")
 		.execute();
 }
@@ -69,30 +49,13 @@ export function findVodsByTournamentId(tournamentId: number) {
  * won (`null` for casts).
  */
 export async function findAllForDownloadByTournamentId(tournamentId: number) {
-	const vods = await db
-		.selectFrom("TournamentMatchVod")
-		.innerJoin(
-			"TournamentMatch",
-			"TournamentMatch.id",
-			"TournamentMatchVod.matchId",
-		)
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
+	const vods = await tournamentVodsQuery(tournamentId)
 		.innerJoin(
 			"TournamentRound",
 			"TournamentRound.id",
 			"TournamentMatch.roundId",
 		)
 		.select((eb) => [
-			"TournamentMatchVod.matchId",
-			"TournamentMatchVod.platform",
-			"TournamentMatchVod.account",
-			"TournamentMatchVod.userId",
-			"TournamentMatchVod.platformVideoId",
-			"TournamentMatchVod.timestampSeconds",
 			"TournamentMatch.startedAt",
 			"TournamentStage.type as stageType",
 			"TournamentRound.number as roundNumber",
@@ -116,27 +79,17 @@ export async function findAllForDownloadByTournamentId(tournamentId: number) {
 					"=",
 					"TournamentMatchVod.userId",
 				)
-				.where(
-					sql<boolean>`"TournamentTeamMember"."tournamentTeamId" in (json_extract("TournamentMatch"."opponentOne", '$.id'), json_extract("TournamentMatch"."opponentTwo", '$.id'))`,
-				)
+				.where(isOpponentOfMatch("TournamentTeamMember.tournamentTeamId"))
 				.as("povTeamId"),
 		])
-		.where("TournamentStage.tournamentId", "=", tournamentId)
 		.orderBy("TournamentMatchVod.matchId", "asc")
 		.execute();
-	const finishedMatches = await db
-		.selectFrom("TournamentMatch")
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
+	const finishedMatches = await tournamentMatchesQuery(tournamentId)
 		.select([
 			"TournamentMatch.opponentOne",
 			"TournamentMatch.opponentTwo",
 			"TournamentMatch.winnerSide",
 		])
-		.where("TournamentStage.tournamentId", "=", tournamentId)
 		.where("TournamentMatch.winnerSide", "is not", null)
 		.execute();
 
@@ -315,13 +268,7 @@ export function findStreamersByTournamentId(tournamentId: number) {
 }
 
 export function findMatchesWithStartedAt(tournamentId: number) {
-	return db
-		.selectFrom("TournamentMatch")
-		.innerJoin(
-			"TournamentStage",
-			"TournamentStage.id",
-			"TournamentMatch.stageId",
-		)
+	return tournamentMatchesQuery(tournamentId)
 		.innerJoin(
 			"TournamentRound",
 			"TournamentRound.id",
@@ -350,7 +297,6 @@ export function findMatchesWithStartedAt(tournamentId: number) {
 					.groupBy("TournamentMatchGameResultParticipant.userId"),
 			).as("participants"),
 		])
-		.where("TournamentStage.tournamentId", "=", tournamentId)
 		.where("TournamentMatch.startedAt", "is not", null)
 		.execute();
 }
@@ -365,4 +311,46 @@ export async function findCastedMatchHistoryByTournamentId(
 		.executeTakeFirst();
 
 	return result?.castedMatchesInfo?.castedMatchHistory ?? [];
+}
+
+/** The tournament's VoDs joined with their match and its stage, with the VoD's own columns selected. */
+function tournamentVodsQuery(tournamentId: number) {
+	return db
+		.selectFrom("TournamentMatchVod")
+		.innerJoin(
+			"TournamentMatch",
+			"TournamentMatch.id",
+			"TournamentMatchVod.matchId",
+		)
+		.innerJoin(
+			"TournamentStage",
+			"TournamentStage.id",
+			"TournamentMatch.stageId",
+		)
+		.select([
+			"TournamentMatchVod.matchId",
+			"TournamentMatchVod.userId",
+			"TournamentMatchVod.platform",
+			"TournamentMatchVod.account",
+			"TournamentMatchVod.platformVideoId",
+			"TournamentMatchVod.timestampSeconds",
+		])
+		.where("TournamentStage.tournamentId", "=", tournamentId);
+}
+
+/** The tournament's matches joined with their stage. */
+function tournamentMatchesQuery(tournamentId: number) {
+	return db
+		.selectFrom("TournamentMatch")
+		.innerJoin(
+			"TournamentStage",
+			"TournamentStage.id",
+			"TournamentMatch.stageId",
+		)
+		.where("TournamentStage.tournamentId", "=", tournamentId);
+}
+
+/** Whether the team id `column` is one of the in-scope `TournamentMatch`'s opponents. */
+function isOpponentOfMatch(column: string) {
+	return sql<boolean>`${sql.ref(column)} in (json_extract("TournamentMatch"."opponentOne", '$.id'), json_extract("TournamentMatch"."opponentTwo", '$.id'))`;
 }

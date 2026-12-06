@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { subDays } from "date-fns";
-import { sql, type Transaction } from "kysely";
+import {
+	type ExpressionBuilder,
+	type Kysely,
+	sql,
+	type Transaction,
+} from "kysely";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import { LOBBY_SIDE_TEAM_ID } from "~/features/lobbies/lobbies-constants";
@@ -37,6 +42,13 @@ const UNLINKED_MATCHES_LIMIT = 100;
 
 /** Most stored matches of one capture loaded to fit a console clock offset: a long battle log browse. */
 const CAPTURED_MATCHES_LIMIT = 100;
+
+const LINKED_INGEST_COLUMNS = [
+	"IngestedMatch.data",
+	"IngestedMatch.timelines",
+	"IngestedMatch.povUserId",
+	"IngestedMatch.createdAt",
+] as const;
 
 const LINKABLE_LOBBIES = SCANNER_LOBBIES.filter((lobby) =>
 	isLinkableLobby(lobby),
@@ -357,23 +369,7 @@ export async function findScoreboardsByTournamentMatchIds(
 ) {
 	if (tournamentMatchIds.length === 0) return [];
 
-	const rows = await db
-		.selectFrom("IngestedMatchLink")
-		.innerJoin(
-			"IngestedMatch",
-			"IngestedMatch.id",
-			"IngestedMatchLink.ingestedMatchId",
-		)
-		.innerJoin(
-			"TournamentMatchGameResult",
-			"TournamentMatchGameResult.id",
-			"IngestedMatchLink.tournamentMatchGameResultId",
-		)
-		.innerJoin(
-			"TournamentMatch",
-			"TournamentMatch.id",
-			"TournamentMatchGameResult.matchId",
-		)
+	const rows = await linkedTournamentIngestsQuery()
 		.select([
 			"TournamentMatchGameResult.id as matchGameResultId",
 			"TournamentMatchGameResult.matchId",
@@ -381,10 +377,7 @@ export async function findScoreboardsByTournamentMatchIds(
 			"TournamentMatchGameResult.winnerTeamId",
 			opponentOneId.as("opponentOneId"),
 			opponentTwoId.as("opponentTwoId"),
-			"IngestedMatch.data",
-			"IngestedMatch.timelines",
-			"IngestedMatch.povUserId",
-			"IngestedMatch.createdAt",
+			...LINKED_INGEST_COLUMNS,
 		])
 		.where("TournamentMatchGameResult.matchId", "in", tournamentMatchIds)
 		.orderBy("TournamentMatchGameResult.matchId", "asc")
@@ -393,39 +386,22 @@ export async function findScoreboardsByTournamentMatchIds(
 		.orderBy("IngestedMatchLink.id", "asc")
 		.execute();
 
-	const byGame = new Map<number, typeof rows>();
-	for (const row of rows) {
-		const gameRows = byGame.get(row.matchGameResultId) ?? [];
-		gameRows.push(row);
-		byGame.set(row.matchGameResultId, gameRows);
-	}
-
-	const now = new Date();
-	return [...byGame.values()].flatMap((gameRows) => {
-		const first = gameRows[0]!;
-		const loserTeamId =
-			first.winnerTeamId === first.opponentOneId
-				? first.opponentTwoId
-				: first.winnerTeamId === first.opponentTwoId
-					? first.opponentOneId
-					: null;
-
-		const data = Scoreboards.deriveScoreboardData({
-			linked: gameRows.map((row) => ({
-				data: StoredMatches.fromStored(row),
-				povUserId: row.povUserId,
-				createdAt: row.createdAt,
-			})),
+	return scoreboardsByGame(
+		rows,
+		(row) => row.matchGameResultId,
+		(first) => ({
 			winnerTeamId: first.winnerTeamId,
-			loserTeamId,
-			now,
-		});
-		if (!data) return [];
-
-		return [
-			{ tournamentMatchId: first.matchId, mapIndex: first.number - 1, data },
-		];
-	});
+			loserTeamId: loserOf(
+				first.winnerTeamId,
+				first.opponentOneId,
+				first.opponentTwoId,
+			),
+		}),
+	).map(({ first, data }) => ({
+		tournamentMatchId: first.matchId,
+		mapIndex: first.number - 1,
+		data,
+	}));
 }
 
 /**
@@ -442,23 +418,7 @@ export function findReplayCodesByTournamentId({
 	uploadedAfter: number;
 }) {
 	return (
-		db
-			.selectFrom("IngestedMatchLink")
-			.innerJoin(
-				"IngestedMatch",
-				"IngestedMatch.id",
-				"IngestedMatchLink.ingestedMatchId",
-			)
-			.innerJoin(
-				"TournamentMatchGameResult",
-				"TournamentMatchGameResult.id",
-				"IngestedMatchLink.tournamentMatchGameResultId",
-			)
-			.innerJoin(
-				"TournamentMatch",
-				"TournamentMatch.id",
-				"TournamentMatchGameResult.matchId",
-			)
+		linkedTournamentIngestsQuery()
 			.innerJoin(
 				"TournamentStage",
 				"TournamentStage.id",
@@ -488,13 +448,7 @@ export function findReplayCodesByTournamentId({
 
 /** A SendouQ match's ingested scoreboards with 0-based map indexes, derived from each map's linked ingests. */
 export async function findScoreboardsByGroupMatchId(groupMatchId: number) {
-	const rows = await db
-		.selectFrom("IngestedMatchLink")
-		.innerJoin(
-			"IngestedMatch",
-			"IngestedMatch.id",
-			"IngestedMatchLink.ingestedMatchId",
-		)
+	const rows = await linkedIngestsQuery()
 		.innerJoin(
 			"GroupMatchMap",
 			"GroupMatchMap.id",
@@ -507,10 +461,7 @@ export async function findScoreboardsByGroupMatchId(groupMatchId: number) {
 			"GroupMatchMap.winnerGroupId",
 			"GroupMatch.alphaGroupId",
 			"GroupMatch.bravoGroupId",
-			"IngestedMatch.data",
-			"IngestedMatch.timelines",
-			"IngestedMatch.povUserId",
-			"IngestedMatch.createdAt",
+			...LINKED_INGEST_COLUMNS,
 		])
 		.where("GroupMatchMap.matchId", "=", groupMatchId)
 		.where("GroupMatchMap.winnerGroupId", "is not", null)
@@ -519,47 +470,25 @@ export async function findScoreboardsByGroupMatchId(groupMatchId: number) {
 		.orderBy("IngestedMatchLink.id", "asc")
 		.execute();
 
-	const byMap = new Map<number, typeof rows>();
-	for (const row of rows) {
-		const mapRows = byMap.get(row.groupMatchMapId) ?? [];
-		mapRows.push(row);
-		byMap.set(row.groupMatchMapId, mapRows);
-	}
-
-	const now = new Date();
-	return [...byMap.values()].flatMap((mapRows) => {
-		const first = mapRows[0]!;
-		const winnerGroupId = first.winnerGroupId!;
-		const loserGroupId =
-			winnerGroupId === first.alphaGroupId
-				? first.bravoGroupId
-				: first.alphaGroupId;
-
-		const data = Scoreboards.deriveScoreboardData({
-			linked: mapRows.map((row) => ({
-				data: StoredMatches.fromStored(row),
-				povUserId: row.povUserId,
-				createdAt: row.createdAt,
-			})),
-			winnerTeamId: winnerGroupId,
-			loserTeamId: loserGroupId,
-			now,
-		});
-		if (!data) return [];
-
-		return [{ mapIndex: first.mapIndex, data }];
-	});
+	return scoreboardsByGame(
+		rows,
+		(row) => row.groupMatchMapId,
+		(first) => {
+			const winnerGroupId = first.winnerGroupId!;
+			return {
+				winnerTeamId: winnerGroupId,
+				loserTeamId:
+					winnerGroupId === first.alphaGroupId
+						? first.bravoGroupId
+						: first.alphaGroupId,
+			};
+		},
+	).map(({ first, data }) => ({ mapIndex: first.mapIndex, data }));
 }
 
 /** The lobby's ingested scoreboards per set and 0-based map index, derived from each map's linked ingests. */
 export async function findScoreboardsByLobbyId(lobbyId: number) {
-	const rows = await db
-		.selectFrom("IngestedMatchLink")
-		.innerJoin(
-			"IngestedMatch",
-			"IngestedMatch.id",
-			"IngestedMatchLink.ingestedMatchId",
-		)
+	const rows = await linkedIngestsQuery()
 		.innerJoin("LobbyGame", "LobbyGame.id", "IngestedMatchLink.lobbyGameId")
 		.innerJoin("LobbySet", "LobbySet.id", "LobbyGame.setId")
 		.select([
@@ -567,10 +496,7 @@ export async function findScoreboardsByLobbyId(lobbyId: number) {
 			"LobbyGame.setId as lobbySetId",
 			"LobbyGame.index as mapIndex",
 			"LobbyGame.winnerSide",
-			"IngestedMatch.data",
-			"IngestedMatch.timelines",
-			"IngestedMatch.povUserId",
-			"IngestedMatch.createdAt",
+			...LINKED_INGEST_COLUMNS,
 		])
 		.where("LobbySet.lobbyId", "=", lobbyId)
 		.where("LobbyGame.winnerSide", "is not", null)
@@ -579,33 +505,22 @@ export async function findScoreboardsByLobbyId(lobbyId: number) {
 		.orderBy("IngestedMatchLink.id", "asc")
 		.execute();
 
-	const byGame = new Map<number, typeof rows>();
-	for (const row of rows) {
-		const gameRows = byGame.get(row.lobbyGameId) ?? [];
-		gameRows.push(row);
-		byGame.set(row.lobbyGameId, gameRows);
-	}
-
-	const now = new Date();
-	return [...byGame.values()].flatMap((gameRows) => {
-		const first = gameRows[0]!;
-		const winnerSide = first.winnerSide!;
-
-		const data = Scoreboards.deriveScoreboardData({
-			linked: gameRows.map((row) => ({
-				data: StoredMatches.fromStored(row),
-				povUserId: row.povUserId,
-				createdAt: row.createdAt,
-			})),
-			winnerTeamId: LOBBY_SIDE_TEAM_ID[winnerSide],
-			loserTeamId:
-				LOBBY_SIDE_TEAM_ID[winnerSide === "ALPHA" ? "BRAVO" : "ALPHA"],
-			now,
-		});
-		if (!data) return [];
-
-		return [{ lobbySetId: first.lobbySetId, mapIndex: first.mapIndex, data }];
-	});
+	return scoreboardsByGame(
+		rows,
+		(row) => row.lobbyGameId,
+		(first) => {
+			const winnerSide = first.winnerSide!;
+			return {
+				winnerTeamId: LOBBY_SIDE_TEAM_ID[winnerSide],
+				loserTeamId:
+					LOBBY_SIDE_TEAM_ID[winnerSide === "ALPHA" ? "BRAVO" : "ALPHA"],
+			};
+		},
+	).map(({ first, data }) => ({
+		lobbySetId: first.lobbySetId,
+		mapIndex: first.mapIndex,
+		data,
+	}));
 }
 
 /**
@@ -758,20 +673,7 @@ export async function findUnlinkedMatchesByHint({
 		})
 		.where("IngestedMatch.povUserId", "in", povUserIds)
 		.where("IngestedMatch.playedAt", ">=", playedSince)
-		.where((eb) =>
-			eb.not(
-				eb.exists(
-					eb
-						.selectFrom("IngestedMatchLink")
-						.select("IngestedMatchLink.id")
-						.whereRef(
-							"IngestedMatchLink.ingestedMatchId",
-							"=",
-							"IngestedMatch.id",
-						),
-				),
-			),
-		)
+		.where(isUnlinked)
 		.orderBy("IngestedMatch.playedAt", "asc")
 		.limit(UNLINKED_MATCHES_LIMIT)
 		.execute();
@@ -858,20 +760,7 @@ export function deleteUnlinkedMatchesCreatedBefore(
 		.where((eb) =>
 			eb.or([eb(lobby, "is", null), eb(lobby, "in", LINKABLE_LOBBIES)]),
 		)
-		.where((eb) =>
-			eb.not(
-				eb.exists(
-					eb
-						.selectFrom("IngestedMatchLink")
-						.select("IngestedMatchLink.id")
-						.whereRef(
-							"IngestedMatchLink.ingestedMatchId",
-							"=",
-							"IngestedMatch.id",
-						),
-				),
-			),
-		)
+		.where(isUnlinked)
 		.where((eb) =>
 			eb.not(
 				eb.exists(
@@ -1227,12 +1116,11 @@ async function tournamentGames({
 	);
 
 	return rows.map((row) => {
-		const loserTeamId =
-			row.winnerTeamId === row.opponentOneId
-				? row.opponentTwoId
-				: row.winnerTeamId === row.opponentTwoId
-					? row.opponentOneId
-					: null;
+		const loserTeamId = loserOf(
+			row.winnerTeamId,
+			row.opponentOneId,
+			row.opponentTwoId,
+		);
 
 		const winnerRoster = rostersByTeamId.get(row.winnerTeamId);
 		const loserRoster =
@@ -1289,10 +1177,7 @@ async function teamRosters(teamIds: Array<number | null>) {
 	const result = new Map<number, Roster>();
 	for (const member of members) {
 		const roster = result.get(member.tournamentTeamId) ?? emptyRoster();
-		roster.userIds.push(member.userId);
-		if (member.inGameName) {
-			roster.inGameNameByUserId.set(member.userId, member.inGameName);
-		}
+		addRosterMember(roster, member);
 		result.set(member.tournamentTeamId, roster);
 	}
 
@@ -1301,6 +1186,16 @@ async function teamRosters(teamIds: Array<number | null>) {
 
 function emptyRoster(): Roster {
 	return { userIds: [], inGameNameByUserId: new Map() };
+}
+
+function addRosterMember(
+	roster: Roster,
+	member: { userId: number; inGameName: string | null },
+) {
+	roster.userIds.push(member.userId);
+	if (member.inGameName) {
+		roster.inGameNameByUserId.set(member.userId, member.inGameName);
+	}
 }
 
 /** Each game's active rosters: the user ids who played it, keyed by game result id, then by tournament team id. */
@@ -1391,12 +1286,11 @@ async function sendouqGames({
 	);
 
 	return rows.map((row) => {
-		const loserGroupId =
-			row.winnerGroupId === row.alphaGroupId
-				? row.bravoGroupId
-				: row.winnerGroupId === row.bravoGroupId
-					? row.alphaGroupId
-					: null;
+		const loserGroupId = loserOf(
+			row.winnerGroupId,
+			row.alphaGroupId,
+			row.bravoGroupId,
+		);
 
 		const winnerRoster =
 			row.winnerGroupId !== null
@@ -1441,10 +1335,7 @@ async function groupRosters(groupIds: number[]) {
 	const result = new Map<number, Roster>();
 	for (const member of members) {
 		const roster = result.get(member.groupId) ?? emptyRoster();
-		roster.userIds.push(member.userId);
-		if (member.inGameName) {
-			roster.inGameNameByUserId.set(member.userId, member.inGameName);
-		}
+		addRosterMember(roster, member);
 		result.set(member.groupId, roster);
 	}
 
@@ -1459,13 +1350,7 @@ async function linkedPlayerNamesByTarget(
 	const result = new Map<number, string[]>();
 	if (targetIds.length === 0) return result;
 
-	const rows = await db
-		.selectFrom("IngestedMatchLink")
-		.innerJoin(
-			"IngestedMatch",
-			"IngestedMatch.id",
-			"IngestedMatchLink.ingestedMatchId",
-		)
+	const rows = await linkedIngestsQuery()
 		.select([`IngestedMatchLink.${column} as targetId`, "IngestedMatch.data"])
 		.where(`IngestedMatchLink.${column}`, "in", targetIds)
 		.orderBy("IngestedMatchLink.createdAt", "asc")
@@ -1492,27 +1377,7 @@ async function isLinkedToGame(
 		.selectFrom("IngestedMatchLink")
 		.select("IngestedMatchLink.id")
 		.where("IngestedMatchLink.ingestedMatchId", "=", ingestedMatchId)
-		.where((eb) => {
-			const { target } = game;
-			switch (target.type) {
-				case "tournament":
-					return eb(
-						"IngestedMatchLink.tournamentMatchGameResultId",
-						"=",
-						target.matchGameResultId,
-					);
-				case "sendouq":
-					return eb(
-						"IngestedMatchLink.groupMatchMapId",
-						"=",
-						target.groupMatchMapId,
-					);
-				case "lobby":
-					return eb("IngestedMatchLink.lobbyGameId", "=", target.lobbyGameId);
-				default:
-					assertUnreachable(target);
-			}
-		})
+		.where(linksToGame(game))
 		.executeTakeFirst();
 
 	return existing !== undefined;
@@ -1526,35 +1391,9 @@ async function isGameLinkedByAnotherMatch(
 ) {
 	if (povUserId === null) return false;
 
-	const existing = await trx
-		.selectFrom("IngestedMatchLink")
-		.innerJoin(
-			"IngestedMatch",
-			"IngestedMatch.id",
-			"IngestedMatchLink.ingestedMatchId",
-		)
+	const existing = await linkedIngestsQuery(trx)
 		.select("IngestedMatchLink.id")
-		.where((eb) => {
-			const { target } = game;
-			switch (target.type) {
-				case "tournament":
-					return eb(
-						"IngestedMatchLink.tournamentMatchGameResultId",
-						"=",
-						target.matchGameResultId,
-					);
-				case "sendouq":
-					return eb(
-						"IngestedMatchLink.groupMatchMapId",
-						"=",
-						target.groupMatchMapId,
-					);
-				case "lobby":
-					return eb("IngestedMatchLink.lobbyGameId", "=", target.lobbyGameId);
-				default:
-					assertUnreachable(target);
-			}
-		})
+		.where(linksToGame(game))
 		.where("IngestedMatch.povUserId", "=", povUserId)
 		.where("IngestedMatchLink.ingestedMatchId", "!=", ingestedMatchId)
 		.executeTakeFirst();
@@ -1717,13 +1556,7 @@ async function lobbySetRosters(setIds: number[]) {
 			ALPHA: emptyRoster(),
 			BRAVO: emptyRoster(),
 		};
-		rosters[member.side].userIds.push(member.userId);
-		if (member.inGameName) {
-			rosters[member.side].inGameNameByUserId.set(
-				member.userId,
-				member.inGameName,
-			);
-		}
+		addRosterMember(rosters[member.side], member);
 		result.set(member.setId, rosters);
 	}
 
@@ -1734,4 +1567,109 @@ function storedColumns(match: ScannerMatch) {
 	const { data, timelines } = StoredMatches.toStored(match);
 
 	return { data: JSON.stringify(data), timelines };
+}
+
+function linkedIngestsQuery(executor: Kysely<DB> = db) {
+	return executor
+		.selectFrom("IngestedMatchLink")
+		.innerJoin(
+			"IngestedMatch",
+			"IngestedMatch.id",
+			"IngestedMatchLink.ingestedMatchId",
+		);
+}
+
+function linkedTournamentIngestsQuery() {
+	return linkedIngestsQuery()
+		.innerJoin(
+			"TournamentMatchGameResult",
+			"TournamentMatchGameResult.id",
+			"IngestedMatchLink.tournamentMatchGameResultId",
+		)
+		.innerJoin(
+			"TournamentMatch",
+			"TournamentMatch.id",
+			"TournamentMatchGameResult.matchId",
+		);
+}
+
+/** Groups linked ingest rows by game (in row order) and derives each game's scoreboard, leaving out games without one. */
+function scoreboardsByGame<Row extends LinkedIngestRow>(
+	rows: Row[],
+	gameIdOf: (row: Row) => number,
+	teamsOf: (first: Row) => { winnerTeamId: number; loserTeamId: number | null },
+) {
+	const byGame = new Map<number, Row[]>();
+	for (const row of rows) {
+		const gameRows = byGame.get(gameIdOf(row)) ?? [];
+		gameRows.push(row);
+		byGame.set(gameIdOf(row), gameRows);
+	}
+
+	const now = new Date();
+	return [...byGame.values()].flatMap((gameRows) => {
+		const first = gameRows[0]!;
+		const data = Scoreboards.deriveScoreboardData({
+			linked: gameRows.map((row) => ({
+				data: StoredMatches.fromStored(row),
+				povUserId: row.povUserId,
+				createdAt: row.createdAt,
+			})),
+			...teamsOf(first),
+			now,
+		});
+		if (!data) return [];
+
+		return [{ first, data }];
+	});
+}
+
+type LinkedIngestRow = Parameters<typeof StoredMatches.fromStored>[0] & {
+	povUserId: number | null;
+	createdAt: number;
+};
+
+/** The side that isn't the winner, or null when the winner is neither. */
+function loserOf<T extends number | null>(
+	winnerId: T | null,
+	sideA: T,
+	sideB: T,
+) {
+	if (winnerId === sideA) return sideB;
+	if (winnerId === sideB) return sideA;
+	return null;
+}
+
+function isUnlinked(eb: ExpressionBuilder<DB, "IngestedMatch">) {
+	return eb.not(
+		eb.exists(
+			eb
+				.selectFrom("IngestedMatchLink")
+				.select("IngestedMatchLink.id")
+				.whereRef("IngestedMatchLink.ingestedMatchId", "=", "IngestedMatch.id"),
+		),
+	);
+}
+
+function linksToGame({ target }: IngestableGame) {
+	return (eb: ExpressionBuilder<DB, "IngestedMatchLink">) => {
+		switch (target.type) {
+			case "tournament":
+				return eb(
+					"IngestedMatchLink.tournamentMatchGameResultId",
+					"=",
+					target.matchGameResultId,
+				);
+			case "sendouq":
+				return eb(
+					"IngestedMatchLink.groupMatchMapId",
+					"=",
+					target.groupMatchMapId,
+				);
+			case "lobby":
+				return eb("IngestedMatchLink.lobbyGameId", "=", target.lobbyGameId);
+			default:
+				assertUnreachable(target);
+		}
+	};
 }
