@@ -26,6 +26,13 @@ export class MapPlannerPage {
 		return this.page.getByTestId(`plan-slot-${slot}`);
 	}
 
+	/** The picked map's image on the stage picker button. */
+	pickedStageImage(stageName: string) {
+		return this.locators.stagePickerButton.getByRole("img", {
+			name: stageName,
+		});
+	}
+
 	/** Picks the map to plan on in the stage picker. */
 	async pickStage(stageId: StageId) {
 		await this.page.getByTestId(`plan-stage-${stageId}`).click();

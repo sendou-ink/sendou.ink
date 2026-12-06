@@ -44,7 +44,7 @@ export const action = defineAction(
 				}
 				if (body.visibility.type === "TEAM") {
 					const { teamId } = body.visibility;
-					const teams = await TeamRepository.findAllMemberOfByUserId(user.id);
+					const teams = await TeamRepository.findAllByMemberUserId(user.id);
 					errorToastIfFalsy(
 						teams.some((team) => team.id === teamId),
 						"You can only share notes with a team you are on",

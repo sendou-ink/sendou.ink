@@ -7,7 +7,7 @@ export const loader = async () => {
 	return {
 		/** Teams the viewer can share a map note with. */
 		noteTeams: user
-			? (await TeamRepository.findAllMemberOfByUserId(user.id)).map((team) => ({
+			? (await TeamRepository.findAllByMemberUserId(user.id)).map((team) => ({
 					id: team.id,
 					name: team.name,
 				}))

@@ -57,11 +57,7 @@ test.describe("Map Planner", () => {
 			"aria-label",
 			"Add player",
 		);
-		await expect(
-			planner.locators.stagePickerButton.getByRole("img", {
-				name: "Museum d'Alfonsino",
-			}),
-		).toBeVisible();
+		await expect(planner.pickedStageImage("Museum d'Alfonsino")).toBeVisible();
 	});
 
 	test("restores a downloaded plan file when it is opened", async ({
