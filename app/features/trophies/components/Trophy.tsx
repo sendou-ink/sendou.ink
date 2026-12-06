@@ -169,7 +169,8 @@ export function TrophyGrid({
 export function Trophy({
 	model,
 	code,
-	preview,
+	preview: previewProp,
+	liveOnInteract,
 	paused,
 	tier,
 	tentativeTier,
@@ -186,6 +187,8 @@ export function Trophy({
 	model: string;
 	code?: string | null;
 	preview?: boolean;
+	/** Shows the static preview until hovered, or on touch screens until its rotate button is pressed. */
+	liveOnInteract?: boolean;
 	/** Freezes on the current frame. Unlike toggling `preview`, keeps the viewer so the canvas never blanks. */
 	paused?: boolean;
 	tier?: number | null;
@@ -233,9 +236,13 @@ export function Trophy({
 	// on touch screens the canvas would swallow the swipes that scroll the page, so rotating is opt-in
 	const isCoarsePointer = useMediaQuery("(pointer: coarse)");
 	const [touchRotateOn, setTouchRotateOn] = useState(false);
-	const hasCameraControls = !preview && !disableCameraControls;
+	const [isHovered, setIsHovered] = useState(false);
+	const preview =
+		previewProp || (liveOnInteract && !isHovered && !touchRotateOn);
+	const hasCameraControls =
+		(!preview || liveOnInteract) && !disableCameraControls;
 	const cameraControlsOn =
-		hasCameraControls && (!isCoarsePointer || touchRotateOn);
+		hasCameraControls && !preview && (!isCoarsePointer || touchRotateOn);
 	const cameraControlsOnRef = useLatestRef(cameraControlsOn);
 
 	useEffect(() => {
@@ -414,6 +421,27 @@ export function Trophy({
 		setDrawn(true);
 		setEverDrawn(true);
 	};
+	const hoverHandlers = liveOnInteract
+		? {
+				onPointerEnter: (event: React.PointerEvent) => {
+					if (event.pointerType === "mouse") setIsHovered(true);
+				},
+				onPointerLeave: () => setIsHovered(false),
+			}
+		: undefined;
+	const rotateToggle =
+		hasCameraControls && isCoarsePointer && everDrawn ? (
+			<SendouButton
+				className={style.rotateToggle}
+				variant={touchRotateOn ? "primary" : "outlined"}
+				size="small"
+				shape="circle"
+				icon={<Rotate3d />}
+				aria-label={t("common:trophies.rotate")}
+				aria-pressed={touchRotateOn}
+				onClick={() => setTouchRotateOn(!touchRotateOn)}
+			/>
+		) : null;
 	const finishSwap = () => {
 		if (swapping) setActive({ model, code });
 	};
@@ -424,6 +452,7 @@ export function Trophy({
 				className={style.container}
 				style={containerStyle}
 				aria-busy={!drawn}
+				{...hoverHandlers}
 			>
 				<img
 					key={contextGeneration}
@@ -434,6 +463,7 @@ export function Trophy({
 					onLoad={markDrawn}
 					onTransitionEnd={finishSwap}
 				/>
+				{rotateToggle}
 				{tierPill}
 				{cornerPill}
 			</div>
@@ -484,7 +514,12 @@ export function Trophy({
 	const showsPlaceholderImage = Boolean(previewImage && !drawn && !swapping);
 
 	return (
-		<div className={style.container} style={containerStyle} aria-busy={!drawn}>
+		<div
+			className={style.container}
+			style={containerStyle}
+			aria-busy={!drawn}
+			{...hoverHandlers}
+		>
 			{deferred ||
 			isLoadingSharedContext ||
 			isLoadingXpState ||
@@ -523,18 +558,7 @@ export function Trophy({
 					<div className={style.spinner} />
 				</div>
 			)}
-			{hasCameraControls && isCoarsePointer && everDrawn ? (
-				<SendouButton
-					className={style.rotateToggle}
-					variant={touchRotateOn ? "primary" : "outlined"}
-					size="small"
-					shape="circle"
-					icon={<Rotate3d />}
-					aria-label={t("common:trophies.rotate")}
-					aria-pressed={touchRotateOn}
-					onClick={() => setTouchRotateOn(!touchRotateOn)}
-				/>
-			) : null}
+			{rotateToggle}
 			{tierPill}
 			{cornerPill}
 		</div>

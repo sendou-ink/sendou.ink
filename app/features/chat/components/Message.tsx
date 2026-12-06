@@ -31,6 +31,7 @@ import * as MessageLinks from "../core/MessageLinks";
 import * as Replies from "../core/Replies";
 import * as Stickers from "../core/Stickers";
 import { siteEmoteName, siteEmoteShortcode } from "../site-emotes";
+import { LinkEmbedCards } from "./LinkEmbedCards";
 import styles from "./Message.module.css";
 import { MessagesContext } from "./MessagesContext";
 import { StickerImage } from "./StickerImage";
@@ -150,6 +151,7 @@ export function Message({
 						/>
 					) : null}
 				</div>
+				{text ? <LinkEmbedCards text={text} /> : null}
 				{message.failed && onRetry ? (
 					<SendouButton
 						variant="minimal-destructive"

@@ -148,17 +148,22 @@ type TournamentVisibilityCtx = Pick<
  *
  * @throws {Response} 404 if the tournament is a draft the user is not an organizer of
  */
-export function requireTournamentVisible({
+export function requireTournamentVisible(args: {
+	ctx: TournamentVisibilityCtx;
+	user: OptionalIdObject;
+}) {
+	if (!isTournamentVisible(args)) notFound();
+}
+
+/** Whether the user may see the tournament at all: anyone, unless it's a draft they don't organize. */
+export function isTournamentVisible({
 	ctx,
 	user,
 }: {
 	ctx: TournamentVisibilityCtx;
 	user: OptionalIdObject;
 }) {
-	if (!ctx.settings.isDraft) return;
-	if (hasPermission(ctx, "ORGANIZE", user)) return;
-
-	notFound();
+	return !ctx.settings.isDraft || hasPermission(ctx, "ORGANIZE", user);
 }
 
 type TournamentFriendCodeCtx = Pick<

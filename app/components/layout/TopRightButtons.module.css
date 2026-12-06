@@ -125,7 +125,7 @@
 	flex-shrink: 0;
 	position: relative;
 
-	@media screen and (min-width: 1000px) {
+	@media screen and (min-width: 1100px) {
 		display: block;
 	}
 
@@ -139,7 +139,7 @@
 	flex-shrink: 0;
 	position: relative;
 
-	@media screen and (min-width: 600px) and (max-width: 999px) {
+	@media screen and (min-width: 600px) and (max-width: 1099px) {
 		display: block;
 	}
 
@@ -186,7 +186,7 @@
 	max-width: none;
 	max-height: none;
 	height: calc(100% - var(--layout-nav-height));
-	width: var(--layout-sidenav-width);
+	width: var(--layout-chat-sidebar-width);
 	border: none;
 	border-left: 1.5px solid var(--color-border);
 	background-color: var(--color-bg-nav);

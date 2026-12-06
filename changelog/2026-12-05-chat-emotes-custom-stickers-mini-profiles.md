@@ -10,6 +10,8 @@ Chat improvements
 - The chat box shows embeds pings and emotes
 - Messages can have line breaks (Shift+Enter, or Enter on phones)
 - Links are clickable, and links to sendou.ink pages show up as pills with the page's icon
+- Links to sendou.ink pages show a preview card under the message, with quick links to the page: users (their season rank and latest results too), teams, organizations, tournaments (a team, match or bracket of one too), SendouQ matches, scrims, lobbies, articles, VODs, badges, trophies and builds in the analyzer
+- The chat sidebar is wider
 - The "New messages" button is now a bar at the top of the chat, with a checkmark to mark as read
 - The browser tab icon shows how many unread chat messages and notifications you have
 - Fixed the "New" divider hugging the message below it instead of sitting evenly between messages

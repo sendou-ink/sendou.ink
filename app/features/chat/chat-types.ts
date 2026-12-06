@@ -1,4 +1,7 @@
 import type { Tables } from "~/db/tables";
+import type { TierName } from "~/features/mmr/mmr-constants";
+import type { UserCardData } from "~/features/user-card/user-card-types";
+import type { MainWeaponId, ModeShort } from "~/modules/in-game-lists/types";
 import type { CommonUser } from "~/utils/kysely.server";
 
 export type ChatRoomType =
@@ -71,6 +74,173 @@ export interface CustomChatImage {
 export type MessageCustomImage =
 	| (CustomChatImage & { removed: false })
 	| { id: number; removed: true };
+
+/** What a link embed's card shows, for the link kinds loaded from `/link-embed/*` (see `LinkEmbeds`). */
+export type LinkEmbedData =
+	| { type: "user"; card: UserCardData }
+	| {
+			type: "tournament";
+			name: string;
+			logoUrl: string;
+			/** databaseTimestamp */
+			startsAt: number;
+			teamsCount: number;
+			status: LinkEmbedStatus;
+	  }
+	| {
+			type: "tournamentTeam";
+			name: string;
+			logoUrl: string;
+			seed: number | null;
+			tournamentName: string;
+			members: CommonUser[];
+	  }
+	| {
+			type: "tournamentMatch";
+			tournamentName: string;
+			logoUrl: string;
+			roundName: string | null;
+			bracketName: string;
+			status: LinkEmbedStatus;
+			teams: [LinkEmbedMatchTeam, LinkEmbedMatchTeam];
+	  }
+	| {
+			type: "team";
+			name: string;
+			avatarUrl: string | null;
+			members: CommonUser[];
+	  }
+	| {
+			type: "tournamentBracket";
+			tournamentName: string;
+			logoUrl: string;
+			bracketName: string;
+			bracketType: Tables["TournamentStage"]["type"];
+			/** Sets played out of every set of the bracket (those still waiting for their teams included), byes left out. */
+			setsDone: number;
+			setsTotal: number;
+			status: LinkEmbedStatus;
+	  }
+	| {
+			type: "userSeasons";
+			user: CommonUser;
+			/** `null` when the user has played no ranked season. */
+			season: number | null;
+			/** `null` when not ranked in the season (yet). */
+			rank: {
+				tier: { name: TierName; isPlus: boolean };
+				sp: number;
+				leaderboardPlacement: number | null;
+			} | null;
+	  }
+	| {
+			type: "userResults";
+			user: CommonUser;
+			results: Array<{
+				eventName: string;
+				placement: number;
+				participantCount: number | null;
+				/** databaseTimestamp */
+				startsAt: number;
+				logoUrl: string | null;
+			}>;
+	  }
+	| {
+			type: "organization";
+			name: string;
+			avatarUrl: string | null;
+			nextEvent: {
+				name: string;
+				tournamentId: number | null;
+				eventId: number;
+				/** databaseTimestamp */
+				startsAt: number;
+				logoUrl: string;
+			} | null;
+	  }
+	| {
+			type: "sendouqMatch";
+			matchId: number;
+			/** databaseTimestamp */
+			createdAt: number;
+			status: "ONGOING" | "REPORTED" | "CONFIRMED" | "CANCELED";
+			groups: [LinkEmbedSendouQGroup, LinkEmbedSendouQGroup];
+	  }
+	| {
+			type: "scrim";
+			/** databaseTimestamp */
+			startsAt: number;
+			status: "BOOKED" | "PLAYED" | "CANCELED";
+			sides: [LinkEmbedScrimSide, LinkEmbedScrimSide];
+	  }
+	| {
+			type: "lobby";
+			name: string;
+			hostUsername: string;
+			label: Tables["Lobby"]["label"];
+			modes: ModeShort[];
+			/** databaseTimestamp */
+			startsAt: number;
+			playerCount: number;
+			roomSize: number;
+			status: LinkEmbedStatus;
+	  }
+	| {
+			type: "article";
+			slug: string;
+			title: string;
+			description: string | null;
+			authors: string[];
+			/** milliseconds */
+			date: number;
+	  }
+	| {
+			type: "vod";
+			title: string;
+			youtubeId: string;
+			/** databaseTimestamp */
+			publishedAt: number;
+			pov: CommonUser | string | null;
+			weapons: MainWeaponId[];
+	  }
+	| {
+			type: "badge";
+			displayName: string;
+			code: string;
+			hue: number | null;
+			ownerCount: number;
+			author: CommonUser | null;
+	  }
+	| {
+			type: "trophy";
+			name: string;
+			model: string;
+			code: string | null;
+			ownerCount: number;
+			organizationName: string | null;
+	  };
+
+type LinkEmbedStatus = "UPCOMING" | "ONGOING" | "FINISHED";
+
+interface LinkEmbedSendouQGroup {
+	teamName: string | null;
+	members: CommonUser[];
+	score: number;
+	isWinner: boolean;
+}
+
+interface LinkEmbedScrimSide {
+	name: string;
+	avatarUrl: string | null;
+	members: CommonUser[];
+}
+
+interface LinkEmbedMatchTeam {
+	name: string;
+	logoUrl: string | null;
+	score: number;
+	isWinner: boolean;
+}
 
 export interface UnreadDivider {
 	unreadCount: number;

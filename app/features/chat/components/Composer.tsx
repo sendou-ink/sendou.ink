@@ -1,9 +1,10 @@
 import clsx from "clsx";
-import { Reply, SendHorizontal, X } from "lucide-react";
+import { Link2, Reply, SendHorizontal, X } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import * as R from "remeda";
 import * as v from "valibot";
+import { Config } from "~/config";
 import { useEventsReadyState } from "~/features/events/events-hooks";
 import { useCooldown } from "~/hooks/useCooldown";
 import { useDebounce } from "~/hooks/useDebounce";
@@ -20,6 +21,7 @@ import type { ClientChatMessage, CustomChatImage } from "../chat-types";
 import * as Cooldowns from "../core/Cooldowns";
 import * as Emojis from "../core/Emojis";
 import * as Emotes from "../core/Emotes";
+import * as LinkEmbeds from "../core/LinkEmbeds";
 import * as Mentions from "../core/Mentions";
 import * as Replies from "../core/Replies";
 import * as Shortcodes from "../core/Shortcodes";
@@ -381,6 +383,20 @@ export function Composer({
 						}}
 						className={styles.composerAttachmentRemove}
 					/>
+				</div>
+			) : null}
+			{LinkEmbeds.countForText(contents, Config.siteDomain) >
+			LinkEmbeds.MAX_EMBEDS_PER_MESSAGE ? (
+				<div
+					className={styles.composerAttachment}
+					data-testid="chat-embed-limit-notice"
+				>
+					<Link2 size={18} className={styles.composerAttachmentIcon} />
+					<span className={clsx(styles.composerAttachmentLabel, "truncate")}>
+						{t("common:chat.embed.limitNotice", {
+							max: LinkEmbeds.MAX_EMBEDS_PER_MESSAGE,
+						})}
+					</span>
 				</div>
 			) : null}
 			<div

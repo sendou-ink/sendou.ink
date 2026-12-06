@@ -459,6 +459,7 @@ export default [
 		"/api/chat/custom-images",
 		"features/chat/routes/api.chat.custom-images.ts",
 	),
+	route("/link-embed/*", "features/chat/routes/link-embed.$.ts"),
 	route("/api/voice/rooms/:id", "features/voice/routes/api.voice.rooms.$id.ts"),
 	route("/api/voice/telemetry", "features/voice/routes/api.voice.telemetry.ts"),
 	route("/api/voice/webhook", "features/voice/routes/api.voice.webhook.ts"),

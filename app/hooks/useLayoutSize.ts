@@ -2,7 +2,8 @@ import { useMediaQuery } from "./useMediaQuery";
 
 /** Below this the mobile tab bar layout applies; keep in sync with the `600px` media queries of the layout CSS. */
 export const MOBILE_LAYOUT_QUERY = "(width < 600px)";
-export const DESKTOP_LAYOUT_QUERY = "(width >= 1000px)";
+/** From this the side navs are always shown; keep in sync with the `1100px` media queries of the layout CSS. */
+export const DESKTOP_LAYOUT_QUERY = "(width >= 1100px)";
 
 export type LayoutSize = "mobile" | "tablet" | "desktop";
 

@@ -362,6 +362,32 @@ export class Tournament {
 		return this.bracketsMeta[idx] ?? null;
 	}
 
+	/**
+	 * The bracket the brackets page shows: `idx` when it's one of the division's visible brackets,
+	 * else the first bracket, or the second once the first is over (unless it's an underground bracket).
+	 */
+	resolveBracketIdx(idx: number | null, divisionIdx: number | null) {
+		const visibleBrackets = this.visibleBracketsMetaOfDivision(divisionIdx);
+		const isVisible = (bracketIdx: number) =>
+			visibleBrackets.some((bracket) => bracket.idx === bracketIdx);
+
+		if (idx !== null && isVisible(idx)) {
+			return idx;
+		}
+
+		const brackets = this.bracketsMetaOfDivision(divisionIdx);
+		const defaultBracket =
+			brackets.length <= 1 ||
+			brackets[1].isUnderground ||
+			!brackets[0].everyMatchOver
+				? brackets[0]
+				: brackets[1];
+
+		return defaultBracket && isVisible(defaultBracket.idx)
+			? defaultBracket.idx
+			: (visibleBrackets[0]?.idx ?? 0);
+	}
+
 	private builtBracketByIdx(bracketIdx: number): Bracket {
 		const memoized = this._brackets[bracketIdx];
 		if (memoized) return memoized;

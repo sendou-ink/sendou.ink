@@ -11,7 +11,11 @@ import noteAvatarStyles from "~/components/NoteAvatar.module.css";
 import { Config } from "~/config";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
-import type { ChatMessageAuthor, ClientChatMessage } from "../chat-types";
+import type {
+	ChatMessageAuthor,
+	ClientChatMessage,
+	LinkEmbedData,
+} from "../chat-types";
 import { loadEmojiEntries } from "../emoji-data";
 import { Chat } from "./Chat";
 import styles from "./Message.module.css";
@@ -1741,6 +1745,191 @@ describe("Chat", () => {
 		await expect
 			.element(screen.getByRole("heading", { name: "Builds page" }))
 			.toBeInTheDocument();
+	});
+
+	describe("link embeds", () => {
+		const embedRoute = (
+			embed: LinkEmbedData | null,
+			{ onLoad, until }: { onLoad?: () => void; until?: Promise<void> } = {},
+		): RouteObject => ({
+			path: "/link-embed/*",
+			loader: async () => {
+				onLoad?.();
+				await until;
+				return { embed };
+			},
+		});
+
+		const MATCH_EMBED: LinkEmbedData = {
+			type: "tournamentMatch",
+			tournamentName: "Squid Sprint 18",
+			logoUrl: "",
+			roundName: "WR2",
+			bracketName: "Main bracket",
+			status: "ONGOING",
+			teams: [
+				{ name: "Moonlit Tide", logoUrl: null, score: 2, isWinner: true },
+				{ name: "Kraken Crew", logoUrl: null, score: 1, isWinner: false },
+			],
+		};
+
+		test("a tournament match link gets a card with a header, the scoreboard and a footer link", async () => {
+			const screen = await renderChat(
+				[
+					createMessage({
+						contents: `score? ${Config.siteDomain}/to/1/matches/2`,
+					}),
+				],
+				{},
+				{ extraRoutes: [embedRoute(MATCH_EMBED)] },
+			);
+
+			const embeds = screen.getByTestId("chat-link-embeds");
+			await expect
+				.element(embeds.getByRole("link", { name: "Squid Sprint 18" }))
+				.toHaveAttribute("href", "/to/1/matches/2");
+			await expect.element(embeds).toHaveTextContent("WR2 · Main bracket");
+			await expect
+				.element(embeds.getByRole("listitem").first())
+				.toHaveTextContent("Moonlit Tide2");
+			await expect
+				.element(embeds.getByRole("listitem").last())
+				.toHaveTextContent("Kraken Crew1");
+			await expect.element(embeds).toHaveTextContent("In progress");
+			await expect
+				.element(embeds.getByRole("link", { name: "Open match" }))
+				.toHaveAttribute("href", "/to/1/matches/2");
+		});
+
+		test("a match card takes the same space loading as loaded", async () => {
+			let finishLoading = () => {};
+			const until = new Promise<void>((resolve) => {
+				finishLoading = resolve;
+			});
+			const screen = await renderChat(
+				[createMessage({ contents: `${Config.siteDomain}/to/3/matches/4` })],
+				{},
+				{ extraRoutes: [embedRoute(MATCH_EMBED, { until })] },
+			);
+
+			const embeds = screen.getByTestId("chat-link-embeds");
+			await expect.element(embeds).toBeInTheDocument();
+			const loadingHeight = embeds.element().getBoundingClientRect().height;
+
+			finishLoading();
+
+			await expect
+				.element(screen.getByRole("link", { name: "Open match" }))
+				.toBeVisible();
+			expect(embeds.element().getBoundingClientRect().height).toBe(
+				loadingHeight,
+			);
+		});
+
+		test("a team card lists its first members and how many more there are", async () => {
+			const members = Array.from({ length: 10 }, (_, idx) => ({
+				id: idx + 1,
+				username: `Member ${idx + 1}`,
+				customUrl: null,
+				avatar: null,
+			}));
+			const screen = await renderChat(
+				[createMessage({ contents: `${Config.siteDomain}/t/team-olive` })],
+				{},
+				{
+					extraRoutes: [
+						embedRoute({
+							type: "team",
+							name: "Team Olive",
+							avatarUrl: null,
+							members,
+						}),
+					],
+				},
+			);
+
+			const embeds = screen.getByTestId("chat-link-embeds");
+			await expect.element(embeds.getByText("10 members")).toBeVisible();
+			await expect.element(embeds.getByText("Member 8")).toBeVisible();
+			await expect.element(embeds.getByText("+2 more")).toBeVisible();
+			expect(embeds.getByText("Member 9").elements()).toHaveLength(0);
+		});
+
+		test("a user link's card opens their mini profile from its footer", async () => {
+			const bob = userCardData({ id: 2, username: "Bob" });
+			const screen = await renderChat(
+				[createMessage({ contents: `ask ${Config.siteDomain}/u/bob` })],
+				{},
+				{ extraRoutes: [embedRoute({ type: "user", card: bob })] },
+			);
+
+			const embeds = screen.getByTestId("chat-link-embeds");
+			await expect.element(embeds.getByText("Bio of Bob")).toBeVisible();
+			await expect
+				.element(embeds.getByRole("link", { name: "Profile" }))
+				.toHaveAttribute("href", "/u/bob");
+
+			await embeds.getByRole("button", { name: "Profile card" }).click();
+
+			await expect
+				.element(screen.getByRole("dialog").getByText("Bio of Bob"))
+				.toBeVisible();
+		});
+
+		test("an analyzer link gets a build card without loading anything", async () => {
+			const onLoad = vi.fn();
+			const path =
+				"/analyzer?weapon=40&build=CB,ISM,ISM,SSU,NS,SSU,SSU,ISM,SJ,QR,QR,RSU";
+			const screen = await renderChat(
+				[createMessage({ contents: `${Config.siteDomain}${path}` })],
+				{},
+				{ extraRoutes: [embedRoute(null, { onLoad })] },
+			);
+
+			const embeds = screen.getByTestId("chat-link-embeds");
+			await expect
+				.element(embeds.getByRole("link", { name: "Splattershot" }))
+				.toBeVisible();
+			await expect
+				.element(embeds.getByRole("img", { name: "Comeback" }))
+				.toBeInTheDocument();
+			await expect
+				.element(embeds.getByRole("link", { name: "Open in analyzer" }))
+				.toHaveAttribute("href", path);
+			expect(onLoad).not.toHaveBeenCalled();
+		});
+
+		test("the chat box says only the first two links get embedded once it holds more", async () => {
+			const screen = await renderChat([createMessage()]);
+			const composer = composerOf(screen);
+			const notice = screen.getByTestId("chat-embed-limit-notice");
+
+			await composer.fill(
+				`${Config.siteDomain}/u/a ${Config.siteDomain}/u/a/builds ${Config.siteDomain}/to/1`,
+			);
+			await expect.element(notice).not.toBeInTheDocument();
+
+			await composer.fill(
+				`${Config.siteDomain}/u/a ${Config.siteDomain}/to/1 ${Config.siteDomain}/badges/2`,
+			);
+			await expect
+				.element(notice)
+				.toHaveTextContent("Only the first 2 links will be embedded");
+		});
+
+		test("a link with nothing to show gets no card", async () => {
+			const onLoad = vi.fn();
+			const screen = await renderChat(
+				[createMessage({ contents: `${Config.siteDomain}/to/404` })],
+				{},
+				{ extraRoutes: [embedRoute(null, { onLoad })] },
+			);
+
+			await expect.poll(() => onLoad).toHaveBeenCalled();
+			await expect
+				.element(screen.getByTestId("chat-link-embeds"))
+				.toBeEmptyDOMElement();
+		});
 	});
 
 	test("renders a deleted account's message with a fallback name", async () => {

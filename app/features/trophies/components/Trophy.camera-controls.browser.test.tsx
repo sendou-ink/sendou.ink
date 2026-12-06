@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { compressTrophyModel } from "../trophies-utils";
 import { clearTrophyPreviews } from "../trophy-preview-cache";
@@ -135,8 +136,48 @@ describe("Trophy", () => {
 			}
 		},
 	);
+
+	test("with liveOnInteract on a mouse, stays a preview until hovered", async () => {
+		// keeps the trophy away from where an earlier test left the pointer
+		const screen = await render(
+			<>
+				<div style={{ height: 400 }} />
+				<Trophy model={MODEL} liveOnInteract />
+			</>,
+		);
+
+		await expect.poll(() => viewers.length).toBeGreaterThan(0);
+		await expect
+			.element(screen.getByRole("button", { name: ROTATE_LABEL }))
+			.not.toBeInTheDocument();
+		expect(cameraControlsEnabledCount()).toBe(0);
+
+		await userEvent.hover(screen.container.querySelector("[aria-busy]")!);
+
+		await expect.poll(cameraControlsEnabledCount).toBeGreaterThan(0);
+	});
+
+	test("with liveOnInteract on a touch screen, stays a preview until the rotate button is pressed", async () => {
+		isCoarsePointer = true;
+		const screen = await render(<Trophy model={MODEL} liveOnInteract />);
+		const button = screen.getByRole("button", { name: ROTATE_LABEL });
+
+		await expect.element(button).toHaveAttribute("aria-pressed", "false");
+		expect(cameraControlsEnabledCount()).toBe(0);
+
+		await button.click();
+
+		await expect.element(button).toHaveAttribute("aria-pressed", "true");
+		await expect.poll(cameraControlsEnabledCount).toBeGreaterThan(0);
+	});
 });
 
 function liveViewer() {
 	return viewers.findLast((viewer) => !viewer.disposed);
+}
+
+function cameraControlsEnabledCount() {
+	return viewers.filter(
+		(viewer) => viewer.enableCameraControls.mock.calls.length > 0,
+	).length;
 }
