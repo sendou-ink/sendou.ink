@@ -1,4 +1,4 @@
-import type { ExpressionBuilder, NotNull } from "kysely";
+import type { ExpressionBuilder, NotNull, Transaction } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -43,7 +43,9 @@ import { bskyUrl, twitchUrl, youtubeUrl } from "~/utils/urls";
 import {
 	DEFAULT_WIDGETS,
 	findWidgetById,
+	trophySettingsWithReplacedIds,
 	widgetsAvailableTo,
+	withTrophyWidget,
 } from "./core/widgets/portfolio";
 import { WIDGET_LOADERS } from "./core/widgets/portfolio-loaders.server";
 import type { LoadedWidget } from "./core/widgets/types";
@@ -249,8 +251,6 @@ export function findEditableProfileById(userId: number) {
 			"User.inGameName",
 			"User.customName",
 			"User.pronouns",
-			"User.favoriteTrophyIds",
-			"User.hiddenTrophyIds",
 			"User.customAvatarImgId",
 			concatUserSubmittedImagePrefix(
 				eb
@@ -267,20 +267,75 @@ export async function upsertWidgets(
 	userId: number,
 	widgets: Array<Tables["UserWidget"]["widget"]>,
 ) {
-	return db.transaction().execute(async (trx) => {
-		await trx.deleteFrom("UserWidget").where("userId", "=", userId).execute();
+	return db
+		.transaction()
+		.execute((trx) => replaceWidgets(trx, userId, widgets));
+}
+
+/**
+ * Adds the trophy widget to the saved layouts of the given users where it fits (see {@link withTrophyWidget}).
+ * Users on the default layout have nothing saved and are left alone, the default already has it.
+ */
+export async function addTrophyWidgetIfRoom(
+	userIds: number[],
+	trx: Transaction<DB>,
+) {
+	if (userIds.length === 0) return;
+
+	const rows = await trx
+		.selectFrom("UserWidget")
+		.innerJoin("User", "User.id", "UserWidget.userId")
+		.select(["UserWidget.userId", "UserWidget.widget", "User.patronTier"])
+		.where("UserWidget.userId", "in", userIds)
+		.orderBy("UserWidget.userId", "asc")
+		.orderBy("UserWidget.index", "asc")
+		.execute();
+
+	for (const userRows of Object.values(R.groupBy(rows, (row) => row.userId))) {
+		const { userId, patronTier } = userRows[0];
+		const widgets = withTrophyWidget(
+			userRows.map((row) => row.widget),
+			isSupporter({ patronTier }),
+		);
+		if (!widgets) continue;
+
+		await replaceWidgets(trx, userId, widgets);
+	}
+}
+
+/**
+ * Swaps trophy ids in the favorite and hidden trophies of the given users' trophy widgets
+ * (see {@link trophySettingsWithReplacedIds}), e.g. when an X Power trophy moves to another milestone.
+ */
+export async function replaceTrophyWidgetTrophyIds(
+	replacementsByUserId: ReadonlyMap<number, ReadonlyMap<number, number>>,
+	trx: Transaction<DB>,
+) {
+	if (replacementsByUserId.size === 0) return;
+
+	const rows = await trx
+		.selectFrom("UserWidget")
+		.select(["UserWidget.userId", "UserWidget.index", "UserWidget.widget"])
+		.where("UserWidget.userId", "in", [...replacementsByUserId.keys()])
+		.where(sql<string>`"UserWidget"."widget" ->> '$.id'`, "=", "trophies-owned")
+		.execute();
+
+	for (const { userId, index, widget } of rows) {
+		if (widget.id !== "trophies-owned") continue;
+
+		const settings = trophySettingsWithReplacedIds(
+			widget.settings,
+			replacementsByUserId.get(userId)!,
+		);
+		if (!settings) continue;
 
 		await trx
-			.insertInto("UserWidget")
-			.values(
-				widgets.map((widget, index) => ({
-					userId,
-					index,
-					widget: JSON.stringify(widget),
-				})),
-			)
+			.updateTable("UserWidget")
+			.set({ widget: JSON.stringify({ ...widget, settings }) })
+			.where("userId", "=", userId)
+			.where("index", "=", index)
 			.execute();
-	});
+	}
 }
 
 export async function findStoredWidgetsByUserId(
@@ -1341,8 +1396,6 @@ type UpdateProfileArgs = Pick<
 	| "commissionText"
 	| "commissionsOpen"
 > & {
-	favoriteTrophyIds?: number[] | null;
-	hiddenTrophyIds?: number[] | null;
 	customAvatarImgId?: number | null;
 };
 export function updateOwnProfile(args: UpdateProfileArgs) {
@@ -1373,12 +1426,6 @@ export function updateOwnProfile(args: UpdateProfileArgs) {
 				customName: args.customName,
 				pronouns: args.pronouns,
 				inGameName: args.inGameName,
-				favoriteTrophyIds: args.favoriteTrophyIds
-					? JSON.stringify(args.favoriteTrophyIds)
-					: null,
-				hiddenTrophyIds: args.hiddenTrophyIds
-					? JSON.stringify(args.hiddenTrophyIds)
-					: null,
 				commissionText: args.commissionText,
 				commissionsOpen: args.commissionsOpen,
 				commissionsOpenedAt:
@@ -1655,6 +1702,25 @@ export function findIdsByStreamAccounts({
 					? [eb("User.youtubeId", "in", youtubeIds)]
 					: []),
 			]),
+		)
+		.execute();
+}
+
+async function replaceWidgets(
+	trx: Transaction<DB>,
+	userId: number,
+	widgets: Array<Tables["UserWidget"]["widget"]>,
+) {
+	await trx.deleteFrom("UserWidget").where("userId", "=", userId).execute();
+
+	await trx
+		.insertInto("UserWidget")
+		.values(
+			widgets.map((widget, index) => ({
+				userId,
+				index,
+				widget: JSON.stringify(widget),
+			})),
 		)
 		.execute();
 }

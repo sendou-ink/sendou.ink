@@ -8,7 +8,14 @@ const DANGEROUS_HTML_TAGS_REGEX =
 
 const CSS_URL_REGEX = /url\s*\([^)]*\)/gi;
 
-export function Markdown({ children }: { children: string }) {
+export function Markdown({
+	children,
+	overrides,
+}: {
+	children: string;
+	/** Tags rendered by a component of the caller, e.g. a macro. Without one a tag outside the allowlist is unwrapped. Keep the components stable (module level), a new one every render remounts it. */
+	overrides?: MarkdownToJSX.Overrides;
+}) {
 	const sanitized = children
 		.replace(DANGEROUS_HTML_TAGS_REGEX, "")
 		.replace(/style\s*=\s*("[^"]*"|'[^']*')/gi, (_match, value) => {
@@ -20,6 +27,7 @@ export function Markdown({ children }: { children: string }) {
 	const options: MarkdownToJSX.Options = {
 		wrapper: React.Fragment,
 		createElement: createAllowlistedElement,
+		overrides,
 	};
 
 	try {

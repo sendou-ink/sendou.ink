@@ -64,6 +64,7 @@ export const calendarFiltersSearchParamsSchema = v.object({
 	tagsExcluded: v.fallback(calendarFilterTagsArr, []),
 	isSendou: v.fallback(v.boolean(), false),
 	isRanked: v.fallback(v.boolean(), false),
+	hasTrophy: v.fallback(v.boolean(), false),
 	orgsIncluded: v.fallback(calendarFiltersPlainStringArr, []),
 	orgsExcluded: v.fallback(calendarFiltersPlainStringArr, []),
 	authorIdsExcluded: v.fallback(calendarFiltersIdsArr, []),

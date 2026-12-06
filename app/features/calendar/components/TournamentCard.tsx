@@ -413,11 +413,11 @@ function PrizesPill({
 			}
 		>
 			{trophyId !== null ? (
-				trophyFetcher.data ? (
-					<Trophy model={trophyFetcher.data.model} />
-				) : (
-					<div className={styles.trophyLoading} aria-busy />
-				)
+				<div className={styles.trophySlot} aria-busy={!trophyFetcher.data}>
+					{trophyFetcher.data ? (
+						<Trophy model={trophyFetcher.data.model} />
+					) : null}
+				</div>
 			) : badges ? (
 				<BadgeDisplay badges={badges} showText={false} compact />
 			) : null}

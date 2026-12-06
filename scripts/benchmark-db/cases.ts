@@ -2419,7 +2419,13 @@ export function buildCases(fx: Fixtures): {
 		TrophyRepository.findById(trophy.heavyTrophyId),
 	);
 	add("TrophyRepository.findByOwnerUserId", fx.trophy, (trophy) =>
-		TrophyRepository.findByOwnerUserId(trophy.ownerUserId),
+		TrophyRepository.findByOwnerUserId(trophy.ownerUserId, {
+			favoriteTrophyIds: [],
+			hiddenTrophyIds: [],
+		}),
+	);
+	add("TrophyRepository.findByCreatorUserId", fx.trophyCreatorId, (userId) =>
+		TrophyRepository.findByCreatorUserId(userId),
 	);
 	add("TrophyRepository.findTournamentsByTrophyId", fx.trophy, (trophy) =>
 		TrophyRepository.findTournamentsByTrophyId(trophy.heavyTrophyId),

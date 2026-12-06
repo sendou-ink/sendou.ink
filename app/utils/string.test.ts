@@ -102,6 +102,12 @@ describe("removeMarkdown()", () => {
 		);
 	});
 
+	test("Drops the trophy macro", () => {
+		expect(removeMarkdown("Win this <trophy /> and glory")).toBe(
+			"Win this and glory",
+		);
+	});
+
 	test("Decodes numeric HTML entities", () => {
 		expect(removeMarkdown("caf&#233; &#x26; tea")).toBe("café & tea");
 	});

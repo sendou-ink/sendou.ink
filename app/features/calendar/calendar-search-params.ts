@@ -92,6 +92,10 @@ export const calendarSearchParams = SearchParams.define({
 		default: FILTER_DEFAULTS.isRanked,
 		loader: true,
 	}),
+	hasTrophy: SP.param(v.boolean(), {
+		default: FILTER_DEFAULTS.hasTrophy,
+		loader: true,
+	}),
 	minTeamCount: SP.param(v.pipe(v.number(), v.integer(), v.minValue(0)), {
 		default: FILTER_DEFAULTS.minTeamCount,
 		loader: true,

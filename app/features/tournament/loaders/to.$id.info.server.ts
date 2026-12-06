@@ -1,9 +1,11 @@
 import type { LoaderFunctionArgs } from "react-router";
 import * as TournamentDuration from "~/features/availability/core/TournamentDuration.server";
+import * as TrophyMacro from "~/features/tournament/core/TrophyMacro";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
+import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 
@@ -15,8 +17,12 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		},
 	);
 
-	const description =
+	const { description, trophyId } =
 		await TournamentRepository.findDescriptionById(tournamentId);
+	const trophyModel =
+		trophyId !== null && description && TrophyMacro.isUsedIn(description)
+			? await TrophyRepository.findModelById(trophyId)
+			: null;
 	const endsAt =
 		(await estimatedEnd(tournament)?.catch((error) => {
 			logger.error("Failed to estimate the tournament's end", error);
@@ -24,7 +30,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		})) ?? null;
 
 	if (!user) {
-		return { isSaved: false, description, endsAt };
+		return { isSaved: false, description, trophyModel, endsAt };
 	}
 
 	return {
@@ -33,6 +39,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 			tournamentId,
 		}),
 		description,
+		trophyModel,
 		endsAt,
 	};
 };

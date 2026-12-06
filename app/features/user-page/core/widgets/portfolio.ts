@@ -1,8 +1,9 @@
+import * as R from "remeda";
 import type * as v from "valibot";
 import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import { USER } from "~/features/user-page/user-page-constants";
 import type { FormObjectSchema } from "~/form/types";
-import type { StoredWidget, WidgetId } from "./types";
+import type { ExtractWidgetSettings, StoredWidget, WidgetId } from "./types";
 import {
 	artSchema,
 	badgesOwnedSchema,
@@ -22,6 +23,8 @@ import {
 	sensSchema,
 	tierListSchema,
 	timezoneSchema,
+	trophiesAuthoredSchema,
+	trophiesOwnedSchema,
 	weaponPoolWidgetSchema,
 	xRankPeaksSchema,
 } from "./widget-form-schemas";
@@ -116,7 +119,20 @@ export const ALL_WIDGETS = {
 		}),
 	],
 	trophies: [
-		defineWidget({ id: "trophies-owned", slot: "main", navItem: "trophies" }),
+		defineWidget({
+			id: "trophies-owned",
+			slot: "main",
+			navItem: "trophies",
+			schema: trophiesOwnedSchema,
+			defaultSettings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+		}),
+		defineWidget({
+			id: "trophies-authored",
+			slot: "main",
+			navItem: "trophies",
+			schema: trophiesAuthoredSchema,
+			defaultSettings: { favoriteTrophyIds: [] },
+		}),
 	],
 	badges: [
 		defineWidget({
@@ -271,7 +287,10 @@ export const ALL_WIDGETS = {
 export const DEFAULT_WIDGETS: StoredWidget[] = [
 	{ id: "weapon-pool", settings: { weaponPool: [] } },
 	{ id: "x-rank-peaks", settings: { division: "both" } },
-	{ id: "badges-owned", settings: { favoriteBadgeIds: [] } },
+	{
+		id: "trophies-owned",
+		settings: { favoriteTrophyIds: [], hiddenTrophyIds: [] },
+	},
 	{ id: "bio", settings: { bio: null } },
 	{ id: "teams" },
 	{
@@ -328,6 +347,56 @@ export function widgetsAvailableTo(
 	}
 
 	return result;
+}
+
+/**
+ * A saved layout with the trophy widget added for a new trophy winner: right above the badge widget,
+ * else after the last main slot widget. `null` when it's already there or the main slot is full.
+ * Mirrors the placement of the `20261129204500-trophy-profile-widget` migration.
+ */
+export function withTrophyWidget(
+	widgets: StoredWidget[],
+	isSupporter: boolean,
+): StoredWidget[] | null {
+	if (widgets.some((widget) => widget.id === "trophies-owned")) return null;
+
+	const mainIndexes = widgets.flatMap((widget, index) =>
+		findWidgetById(widget.id)?.slot === "main" ? [index] : [],
+	);
+	if (mainIndexes.length >= maxWidgetsPerSlot(isSupporter).main) return null;
+
+	const badgesIndex = widgets.findIndex(
+		(widget) => widget.id === "badges-owned",
+	);
+	const insertAt =
+		badgesIndex !== -1 ? badgesIndex : (R.last(mainIndexes) ?? -1) + 1;
+
+	return [
+		...widgets.slice(0, insertAt),
+		defaultStoredWidget("trophies-owned"),
+		...widgets.slice(insertAt),
+	];
+}
+
+/**
+ * The trophy widget's settings with trophy ids swapped by `replacements` (old id → new id), so a favorite or
+ * hidden X Power trophy stays that way when its owner moves to another milestone. `null` when nothing changed.
+ */
+export function trophySettingsWithReplacedIds(
+	settings: ExtractWidgetSettings<"trophies-owned">,
+	replacements: ReadonlyMap<number, number>,
+): ExtractWidgetSettings<"trophies-owned"> | null {
+	const replace = (trophyIds: number[]) =>
+		R.unique(
+			trophyIds.map((trophyId) => replacements.get(trophyId) ?? trophyId),
+		);
+
+	const result = {
+		favoriteTrophyIds: replace(settings.favoriteTrophyIds),
+		hiddenTrophyIds: replace(settings.hiddenTrophyIds),
+	};
+
+	return R.isDeepEqual(result, settings) ? null : result;
 }
 
 function defineWidget<

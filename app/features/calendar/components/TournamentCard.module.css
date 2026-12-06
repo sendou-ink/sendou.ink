@@ -231,7 +231,7 @@
 	height: var(--selector-size);
 }
 
-.trophyLoading {
+.trophySlot {
 	width: 20rem;
 	max-width: 100%;
 	aspect-ratio: 1 / 1;

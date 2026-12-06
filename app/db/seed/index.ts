@@ -5,7 +5,7 @@ import { withoutInfoLogs } from "~/utils/logger";
 import { resetFactories } from "./core/defineFactory";
 import { resetFaker } from "./core/faker";
 import { seedAvailability } from "./dev/availability";
-import { seedBadges } from "./dev/badges";
+import { seedBadgeOwnerWidgets, seedBadges } from "./dev/badges";
 import { seedBuilds } from "./dev/builds";
 import { seedCalendarEvents } from "./dev/calendar";
 import { seedResultHighlights } from "./dev/highlights";
@@ -49,6 +49,7 @@ export async function seed() {
 	await runModule(() => seedVods(users));
 	const misc = await runModule(() => seedMisc({ users, sendouq, tournaments }));
 	await runModule(() => seedSpecialTrophies());
+	await runModule(() => seedBadgeOwnerWidgets());
 	await runModule(() =>
 		seedAvailability({ users, teams, tournaments, scrims, misc }),
 	);

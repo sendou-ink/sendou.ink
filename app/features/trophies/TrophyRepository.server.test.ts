@@ -6,6 +6,8 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
 import { db } from "~/db/sql";
 import type { TournamentTierNumber } from "~/features/tournament/core/tiering";
+import type { StoredWidget } from "~/features/user-page/core/widgets/types";
+import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
@@ -320,6 +322,130 @@ describe("findModelById", () => {
 	});
 });
 
+describe("findByCreatorUserId", () => {
+	const users = UserFactory.pool();
+	const creatorId = () => users.id(1);
+	const otherCreatorId = () => users.id(2);
+
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	test("returns only the trophies the user created", async () => {
+		await TrophyFactory.create({ name: "Mine", creatorId: creatorId() });
+		await TrophyFactory.create({ name: "Theirs", creatorId: otherCreatorId() });
+		await TrophyFactory.create({ name: "Nobody's" });
+
+		const trophies = await TrophyRepository.findByCreatorUserId(creatorId());
+
+		expect(trophies.map((trophy) => trophy.name)).toEqual(["Mine"]);
+	});
+
+	test("returns an empty list for a user who created no trophies", async () => {
+		expect(await TrophyRepository.findByCreatorUserId(creatorId())).toEqual([]);
+	});
+
+	test("lists the highest tier first and X Power trophies last", async () => {
+		const xp = await TrophyFactory.create({
+			name: "X Power",
+			code: XpTrophy.code({ category: "shooters", milestone: 3000 }),
+			creatorId: creatorId(),
+		});
+		const untiered = await TrophyFactory.create({
+			name: "Untiered",
+			creatorId: creatorId(),
+		});
+		const lowTier = await TrophyFactory.create({
+			name: "Low tier",
+			creatorId: creatorId(),
+		});
+		const highTier = await TrophyFactory.create({
+			name: "High tier",
+			creatorId: creatorId(),
+		});
+		await createTrophyTournament(lowTier.id, 5);
+		await createTrophyTournament(highTier.id, 2);
+
+		const trophies = await TrophyRepository.findByCreatorUserId(creatorId());
+
+		expect(
+			trophies.map((trophy) => [trophy.id, trophy.tier, trophy.code]),
+		).toEqual([
+			[highTier.id, 2, null],
+			[lowTier.id, 5, null],
+			[untiered.id, null, null],
+			[xp.id, null, XpTrophy.code({ category: "shooters", milestone: 3000 })],
+		]);
+	});
+
+	describe("favorites", () => {
+		const createdIds = async (favoriteTrophyIds: number[]) =>
+			(
+				await TrophyRepository.findByCreatorUserId(
+					creatorId(),
+					favoriteTrophyIds,
+				)
+			).map((trophy) => trophy.id);
+
+		let trophyIds: number[];
+		let othersTrophyId: number;
+
+		beforeEach(async () => {
+			trophyIds = [];
+			for (let i = 0; i < 3; i++) {
+				trophyIds.push(
+					(await TrophyFactory.create({ creatorId: creatorId() })).id,
+				);
+			}
+			othersTrophyId = (
+				await TrophyFactory.create({ creatorId: otherCreatorId() })
+			).id;
+		});
+
+		test("puts a supporter's favorites first in the order they picked", async () => {
+			await UserFactory.grant(creatorId(), {
+				patronTier: SUPPORTER_MIN_PATRON_TIER,
+			});
+
+			expect(await createdIds([trophyIds[2], trophyIds[1]])).toEqual([
+				trophyIds[2],
+				trophyIds[1],
+				trophyIds[0],
+			]);
+		});
+
+		test("ignores favorites the user didn't create", async () => {
+			await UserFactory.grant(creatorId(), {
+				patronTier: SUPPORTER_MIN_PATRON_TIER,
+			});
+
+			expect(await createdIds([othersTrophyId, trophyIds[2]])).toEqual([
+				trophyIds[2],
+				trophyIds[0],
+				trophyIds[1],
+			]);
+		});
+
+		test("gives a non-supporter's favorites no boost", async () => {
+			expect(await createdIds([trophyIds[2]])).toEqual(trophyIds);
+		});
+	});
+
+	function createTrophyTournament(
+		trophyId: number,
+		tier: TournamentTierNumber,
+	) {
+		return TournamentFactory.create(
+			{
+				authorId: otherCreatorId(),
+				startTimes: [dateToDatabaseTimestamp(daysFromNow(-7))],
+				trophyId,
+			},
+			{ tier },
+		);
+	}
+});
+
 describe("existsByName", () => {
 	let ownerId: number;
 	let approverIds: number[];
@@ -545,6 +671,126 @@ describe("backfill", () => {
 	});
 });
 
+const WEAPON_POOL_WIDGET: StoredWidget = {
+	id: "weapon-pool",
+	settings: { weaponPool: [] },
+};
+const BADGES_WIDGET: StoredWidget = {
+	id: "badges-owned",
+	settings: { favoriteBadgeIds: [] },
+};
+const BIO_WIDGET: StoredWidget = { id: "bio", settings: { bio: null } };
+const LAYOUT_WITH_BADGES = [
+	WEAPON_POOL_WIDGET,
+	BADGES_WIDGET,
+	BIO_WIDGET,
+	{ id: "teams" },
+] satisfies StoredWidget[];
+const FULL_LAYOUT = [
+	WEAPON_POOL_WIDGET,
+	BADGES_WIDGET,
+	BIO_WIDGET,
+	{ id: "builds" },
+	{ id: "teams" },
+] satisfies StoredWidget[];
+
+const storedWidgetIds = async (userId: number) =>
+	(await UserRepository.findStoredWidgetsByUserId(userId)).map(
+		(widget) => widget.id,
+	);
+
+const hasStoredWidgets = async (userId: number) =>
+	Boolean(
+		await db
+			.selectFrom("UserWidget")
+			.select("userId")
+			.where("userId", "=", userId)
+			.executeTakeFirst(),
+	);
+
+describe("trophy widget of a first tournament trophy", () => {
+	const users = UserFactory.pool();
+	const winnerId = () => users.id(1);
+
+	beforeEach(async () => {
+		await users.create(8);
+	});
+
+	const awardTrophy = async () => {
+		const trophy = await TrophyFactory.create();
+		const tournament = await TournamentFactory.createPlayed(
+			{ authorId: users.id(8) },
+			{
+				teamRosters: [users.ids(4), users.ids(8).slice(4)],
+				playedOut: "all",
+			},
+		);
+
+		await TrophyRepository.backfill({
+			trophyId: trophy.id,
+			awards: [
+				{
+					tournamentId: tournament.id,
+					tournamentTeamId: tournament.teams[0].id,
+					userIds: [winnerId()],
+				},
+			],
+		});
+	};
+
+	test("adds the trophy widget right above the badge widget", async () => {
+		await UserFactory.grant(winnerId(), { widgets: LAYOUT_WITH_BADGES });
+
+		await awardTrophy();
+
+		expect(await storedWidgetIds(winnerId())).toEqual([
+			"weapon-pool",
+			"trophies-owned",
+			"badges-owned",
+			"bio",
+			"teams",
+		]);
+	});
+
+	test("a later trophy does not bring back a trophy widget the user removed", async () => {
+		await awardTrophy();
+		await UserFactory.grant(winnerId(), { widgets: LAYOUT_WITH_BADGES });
+
+		await awardTrophy();
+
+		expect(await storedWidgetIds(winnerId())).toEqual(
+			LAYOUT_WITH_BADGES.map((widget) => widget.id),
+		);
+	});
+
+	test("adds nothing when the main slot is full", async () => {
+		await UserFactory.grant(winnerId(), { widgets: FULL_LAYOUT });
+
+		await awardTrophy();
+
+		expect(await storedWidgetIds(winnerId())).toEqual(
+			FULL_LAYOUT.map((widget) => widget.id),
+		);
+	});
+
+	test("adds it to a supporter's layout that would be full for others", async () => {
+		await UserFactory.grant(winnerId(), {
+			widgets: FULL_LAYOUT,
+			patronTier: SUPPORTER_MIN_PATRON_TIER,
+		});
+
+		await awardTrophy();
+
+		expect(await storedWidgetIds(winnerId())).toContain("trophies-owned");
+	});
+
+	test("leaves a user on the default layout without saved widgets", async () => {
+		await awardTrophy();
+
+		expect(await hasStoredWidgets(winnerId())).toBe(false);
+	});
+});
+
 describe("X Power trophies", () => {
 	const SPLATTERSHOT = 40;
 	const SPLASH_O_MATIC = 20;
@@ -680,7 +926,10 @@ describe("X Power trophies", () => {
 			});
 			await TrophyRepository.syncSpecialTrophies();
 
-			const trophies = await TrophyRepository.findByOwnerUserId(playerId());
+			const trophies = await TrophyRepository.findByOwnerUserId(playerId(), {
+				favoriteTrophyIds: [],
+				hiddenTrophyIds: [],
+			});
 
 			expect(
 				trophies
@@ -700,10 +949,19 @@ describe("X Power trophies", () => {
 		const rollersId = () => trophyIdByCode.get("xp-rollers-3000")!;
 		const chargersId = () => trophyIdByCode.get("xp-chargers-3000")!;
 
-		const ownedIds = async () =>
-			(await TrophyRepository.findByOwnerUserId(playerId())).map(
-				(trophy) => trophy.id,
-			);
+		const ownedIds = async ({
+			favoriteTrophyIds = [],
+			hiddenTrophyIds = [],
+		}: {
+			favoriteTrophyIds?: number[];
+			hiddenTrophyIds?: number[];
+		}) =>
+			(
+				await TrophyRepository.findByOwnerUserId(playerId(), {
+					favoriteTrophyIds,
+					hiddenTrophyIds,
+				})
+			).map((trophy) => trophy.id);
 
 		beforeEach(async () => {
 			for (const weaponSplId of [
@@ -717,11 +975,9 @@ describe("X Power trophies", () => {
 		});
 
 		test("leaves out hidden trophies, which the including hidden variant still returns", async () => {
-			await UserFactory.updateProfile(playerId(), {
-				hiddenTrophyIds: [rollersId()],
-			});
-
-			expect(await ownedIds()).not.toContain(rollersId());
+			expect(await ownedIds({ hiddenTrophyIds: [rollersId()] })).not.toContain(
+				rollersId(),
+			);
 			expect(
 				(
 					await TrophyRepository.findByOwnerUserIdIncludingHidden(playerId())
@@ -733,26 +989,20 @@ describe("X Power trophies", () => {
 			await UserFactory.grant(playerId(), {
 				patronTier: SUPPORTER_MIN_PATRON_TIER,
 			});
-			await UserFactory.updateProfile(playerId(), {
-				favoriteTrophyIds: [shootersId(), chargersId()],
-			});
 
-			expect(await ownedIds()).toEqual([
-				shootersId(),
-				chargersId(),
-				rollersId(),
-			]);
+			expect(
+				await ownedIds({ favoriteTrophyIds: [shootersId(), chargersId()] }),
+			).toEqual([shootersId(), chargersId(), rollersId()]);
 		});
 
 		test("gives a non-supporter's favorites no boost", async () => {
 			const newestFirst = [shootersId(), rollersId(), chargersId()].toSorted(
 				(a, b) => b - a,
 			);
-			await UserFactory.updateProfile(playerId(), {
-				favoriteTrophyIds: [newestFirst[2]],
-			});
 
-			expect(await ownedIds()).toEqual(newestFirst);
+			expect(await ownedIds({ favoriteTrophyIds: [newestFirst[2]] })).toEqual(
+				newestFirst,
+			);
 		});
 	});
 
@@ -791,6 +1041,122 @@ describe("X Power trophies", () => {
 				{ weaponSplId: SPLATTERSHOT, ownerCount: 2 },
 				{ weaponSplId: SPLASH_O_MATIC, ownerCount: 1 },
 			]);
+		});
+	});
+
+	describe("trophy widget settings of a new milestone", () => {
+		const trophySettings = async (userId: number) =>
+			(await UserRepository.findStoredWidgetsByUserId(userId)).find(
+				(widget) => widget.id === "trophies-owned",
+			)?.settings;
+
+		const reachMilestone = async (power: number) => {
+			await place({ userId: playerId(), weaponSplId: SPLATTERSHOT, power });
+			await TrophyRepository.syncSpecialTrophies();
+		};
+
+		const id = (code: string) => trophyIdByCode.get(code)!;
+
+		const grantTrophySettings = (settings: {
+			favoriteTrophyIds: number[];
+			hiddenTrophyIds: number[];
+		}) =>
+			UserFactory.grant(playerId(), {
+				widgets: [WEAPON_POOL_WIDGET, { id: "trophies-owned", settings }],
+			});
+
+		test("keeps a hidden trophy hidden at the higher milestone", async () => {
+			await reachMilestone(3100);
+			await grantTrophySettings({
+				favoriteTrophyIds: [],
+				hiddenTrophyIds: [id("xp-shooters-3000")],
+			});
+
+			await reachMilestone(3300);
+
+			expect(await trophySettings(playerId())).toEqual({
+				favoriteTrophyIds: [],
+				hiddenTrophyIds: [id("xp-shooters-3200")],
+			});
+		});
+
+		test("keeps a favorite trophy a favorite at the higher milestone", async () => {
+			await reachMilestone(3100);
+			await grantTrophySettings({
+				favoriteTrophyIds: [id("xp-chargers-3000"), id("xp-shooters-3000")],
+				hiddenTrophyIds: [],
+			});
+
+			await reachMilestone(3300);
+
+			expect(await trophySettings(playerId())).toEqual({
+				favoriteTrophyIds: [id("xp-chargers-3000"), id("xp-shooters-3200")],
+				hiddenTrophyIds: [],
+			});
+		});
+
+		test("leaves the settings of other players alone", async () => {
+			await reachMilestone(3100);
+			await UserFactory.grant(otherPlayerId(), {
+				widgets: [
+					{
+						id: "trophies-owned",
+						settings: {
+							favoriteTrophyIds: [],
+							hiddenTrophyIds: [id("xp-shooters-3000")],
+						},
+					},
+				],
+			});
+
+			await reachMilestone(3300);
+
+			expect(await trophySettings(otherPlayerId())).toEqual({
+				favoriteTrophyIds: [],
+				hiddenTrophyIds: [id("xp-shooters-3000")],
+			});
+		});
+	});
+
+	describe("trophy widget of a first X Power trophy", () => {
+		test("adds the trophy widget right above the badge widget", async () => {
+			await UserFactory.grant(playerId(), { widgets: LAYOUT_WITH_BADGES });
+			await place({
+				userId: playerId(),
+				weaponSplId: SPLATTERSHOT,
+				power: 3100,
+			});
+
+			await TrophyRepository.syncSpecialTrophies();
+
+			expect(await storedWidgetIds(playerId())).toEqual([
+				"weapon-pool",
+				"trophies-owned",
+				"badges-owned",
+				"bio",
+				"teams",
+			]);
+		});
+
+		test("moving up a milestone does not bring back a trophy widget the user removed", async () => {
+			await place({
+				userId: playerId(),
+				weaponSplId: SPLATTERSHOT,
+				power: 3100,
+			});
+			await TrophyRepository.syncSpecialTrophies();
+			await UserFactory.grant(playerId(), { widgets: LAYOUT_WITH_BADGES });
+
+			await place({
+				userId: playerId(),
+				weaponSplId: SPLATTERSHOT,
+				power: 3300,
+			});
+			await TrophyRepository.syncSpecialTrophies();
+
+			expect(await storedWidgetIds(playerId())).toEqual(
+				LAYOUT_WITH_BADGES.map((widget) => widget.id),
+			);
 		});
 	});
 });

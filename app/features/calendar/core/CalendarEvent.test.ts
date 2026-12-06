@@ -70,6 +70,25 @@ describe("CalendarEvent.applyFilters", () => {
 		expect(result[0].events.hidden).toHaveLength(2);
 	});
 
+	test("filters by hasTrophy", () => {
+		const events = [
+			{
+				at: 123,
+				events: [
+					makeEvent({ id: 1, trophyId: 5 }),
+					makeEvent({ id: 2, trophyId: null }),
+				],
+			},
+		];
+		const filters: CalendarFilters = {
+			...CalendarEvent.defaultFilters(),
+			hasTrophy: true,
+		};
+		const result = CalendarEvent.applyFilters(events, filters);
+		expect(result[0].events.shown.map((event) => event.id)).toEqual([1]);
+		expect(result[0].events.hidden.map((event) => event.id)).toEqual([2]);
+	});
+
 	test.each([
 		{ why: "included", key: "tagsIncluded", shown: [1], hidden: [2] },
 		{ why: "excluded", key: "tagsExcluded", shown: [2], hidden: [1] },

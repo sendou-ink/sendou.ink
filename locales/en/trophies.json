@@ -17,6 +17,7 @@
 	"new.form.limitReached": "You have reached the limit of {{limit}} pending trophies. Delete or wait for an existing submission to be reviewed before submitting another.",
 	"new.form.preview.light": "Light mode",
 	"new.form.preview.dark": "Dark mode",
+	"new.form.preview.unsupported": "The preview needs WebGL, which your browser can't use right now. Turn on hardware acceleration and WebGL in your browser settings to see how the trophy looks.",
 	"new.specs.required": "Required",
 	"new.specs.recommended": "Recommended",
 	"new.specs.cameraTarget": "Camera target X and Z must be 0",

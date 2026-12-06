@@ -1,5 +1,4 @@
 import { BADGE } from "~/features/badges/badges-constants";
-import { DEFAULT_WIDGETS } from "~/features/user-page/core/widgets/portfolio";
 import type { StoredWidget } from "~/features/user-page/core/widgets/types";
 import { faker } from "../core/faker";
 import badges from "../data/badges.json";
@@ -59,6 +58,11 @@ export async function seedBadges(users: SeededUsers): Promise<SeededBadges> {
 	return { ids };
 }
 
+/** Badge owners still on the default layout keep the badge widget, like the trophy widget migration left them. Runs once every badge and trophy is handed out. */
+export async function seedBadgeOwnerWidgets() {
+	await UserFactory.keepBadgeWidgetForDefaultLayout();
+}
+
 function fakeOwnerIds({
 	index,
 	users,
@@ -98,7 +102,9 @@ function fakeOwnerIds({
 async function seedFavoriteBadges(users: SeededUsers, badgeIds: number[]) {
 	for (const [i, userId] of users.favoriteBadgeUserIds.entries()) {
 		await UserFactory.grant(userId, {
-			widgets: withFavoriteBadges(DEFAULT_WIDGETS, [badgeIds[i % 3]]),
+			widgets: withFavoriteBadges(UserFactory.defaultWidgetsWithBadges(), [
+				badgeIds[i % 3],
+			]),
 		});
 	}
 

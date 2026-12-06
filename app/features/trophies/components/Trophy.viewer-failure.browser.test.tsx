@@ -4,7 +4,10 @@ import { compressTrophyModel } from "../trophies-utils";
 import { Trophy, TrophyContextProvider } from "./Trophy";
 
 vi.mock("picocad2-web", () => ({
-	PicoCAD2Context: class {},
+	PicoCAD2Context: class {
+		canvas = new EventTarget();
+		gl = { isContextLost: () => false };
+	},
 	PicoCAD2Viewer: class {
 		constructor() {
 			throw new Error("Could not get 2D canvas context");

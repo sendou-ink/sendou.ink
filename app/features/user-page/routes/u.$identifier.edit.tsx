@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useLoaderData } from "react-router";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
-import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import { existingImage } from "~/form/image-field";
 import { SendouForm } from "~/form/SendouForm";
 import { useCountryOptions } from "~/hooks/useCountryOptions";
@@ -29,13 +28,6 @@ export default function UserEditPage() {
 
 	const countryOptions = useCountryOptions();
 
-	const trophyOptions = data.ownedTrophies.map((trophy) => ({
-		id: trophy.id,
-		name: trophy.name,
-		model: trophy.model,
-		tier: trophy.tier,
-	}));
-
 	const defaultValues = {
 		customAvatar: existingImage(
 			data.user.customAvatarImgId,
@@ -46,8 +38,6 @@ export default function UserEditPage() {
 		inGameName: data.user.inGameName ?? "",
 		pronouns: pronounsDefaultValue(data.user.pronouns),
 		country: data.user.country ?? null,
-		favoriteTrophyIds: data.user.favoriteTrophyIds ?? [],
-		hiddenTrophyIds: data.user.hiddenTrophyIds ?? [],
 		commissionsOpen: Boolean(layoutData.user.commissionsOpen),
 		commissionText: layoutData.user.commissionText ?? "",
 	};
@@ -75,16 +65,6 @@ export default function UserEditPage() {
 							<FormField name="inGameName" />
 							<FormField name="pronouns" />
 							<FormField name="country" options={countryOptions} />
-							{isSupporter && data.ownedTrophies.length >= 2 ? (
-								<FormField
-									name="favoriteTrophyIds"
-									options={trophyOptions}
-									maxCount={SMALL_TROPHIES_PER_DISPLAY_PAGE}
-								/>
-							) : null}
-							{data.ownedTrophies.length >= 1 ? (
-								<FormField name="hiddenTrophyIds" options={trophyOptions} />
-							) : null}
 							{isArtist ? (
 								<>
 									<FormField name="commissionsOpen" />

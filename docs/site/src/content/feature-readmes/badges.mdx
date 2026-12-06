@@ -36,7 +36,7 @@ Splatoon 3 XP badges are handed out anew on every link or unlink of an X Rank pl
 - `/badges`: every badge, the ones the viewer manages first, searchable by name.
 - `/badges/:id`: a badge with what it is awarded for, its managers, author and owners. The edit dialog (`/badges/:id/edit`) is where managers set the owners and staff the managers.
 
-On their user page, users choose through the widget system whether to show their trophies (the `trophies-owned` widget), their badges or both. The badge widgets are the badges a user owns (`badges-owned`, their favorites first, see `user-page/core/badge-sorting.server.ts`), drew (`badges-authored`) and manages (`badges-managed`), all rendered by `components/BadgeDisplay.tsx`.
+On their user page, users choose through the widget system whether to show their trophies (the ones they own, `trophies-owned`, and the ones they created, `trophies-authored`), their badges or both. The badge widgets are the badges a user owns (`badges-owned`, their favorites first, see `user-page/core/badge-sorting.server.ts`), drew (`badges-authored`) and manages (`badges-managed`), all rendered by `components/BadgeDisplay.tsx`.
 
 ## Where to start reading
 

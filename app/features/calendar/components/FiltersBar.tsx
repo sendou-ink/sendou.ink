@@ -70,6 +70,9 @@ export function FiltersBar() {
 		if (filters.isRanked) {
 			parts.push(t("calendar:filterBar.ranked"));
 		}
+		if (filters.hasTrophy) {
+			parts.push(t("calendar:filterBar.trophy"));
+		}
 
 		return parts.length > 0 ? parts.join(" · ") : null;
 	};
@@ -180,6 +183,7 @@ export function FiltersBar() {
 							preferredVersus: defaults.preferredVersus,
 							isSendou: false,
 							isRanked: false,
+							hasTrophy: false,
 						}),
 					testId: "event-type-filter",
 					popover: (
@@ -225,6 +229,12 @@ export function FiltersBar() {
 								onChange={(isRanked) => writeFilters({ isRanked })}
 							>
 								{t("calendar:filter.isRanked")}
+							</SendouSwitch>
+							<SendouSwitch
+								isSelected={filters.hasTrophy}
+								onChange={(hasTrophy) => writeFilters({ hasTrophy })}
+							>
+								{t("calendar:filter.hasTrophy")}
 							</SendouSwitch>
 						</div>
 					),

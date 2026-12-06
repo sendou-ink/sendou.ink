@@ -116,7 +116,13 @@ export function Widget({
 			case "trophies-owned":
 				return widget.data.length === 0 ? null : (
 					<React.Suspense fallback={null}>
-						<TrophyDisplay trophies={widget.data} userId={user.id} />
+						<TrophyDisplay trophies={widget.data} ownerUserId={user.id} />
+					</React.Suspense>
+				);
+			case "trophies-authored":
+				return widget.data.length === 0 ? null : (
+					<React.Suspense fallback={null}>
+						<TrophyDisplay trophies={widget.data} />
 					</React.Suspense>
 				);
 			case "badges-owned":

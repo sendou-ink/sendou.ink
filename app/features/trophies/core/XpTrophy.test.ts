@@ -109,6 +109,56 @@ describe("XpTrophy.awards", () => {
 	});
 });
 
+describe("XpTrophy.milestoneChanges", () => {
+	test.each([
+		{
+			why: "a higher milestone in the same category",
+			previous: [{ userId: 1, code: "xp-shooters-3000" }],
+			next: [{ userId: 1, code: "xp-shooters-3200" }],
+			expected: [
+				{ userId: 1, fromCode: "xp-shooters-3000", toCode: "xp-shooters-3200" },
+			],
+		},
+		{
+			why: "a lower milestone in the same category",
+			previous: [{ userId: 1, code: "xp-shooters-3500" }],
+			next: [{ userId: 1, code: "xp-shooters-3000" }],
+			expected: [
+				{ userId: 1, fromCode: "xp-shooters-3500", toCode: "xp-shooters-3000" },
+			],
+		},
+		{
+			why: "nothing for an unchanged milestone",
+			previous: [{ userId: 1, code: "xp-shooters-3000" }],
+			next: [{ userId: 1, code: "xp-shooters-3000" }],
+			expected: [],
+		},
+		{
+			why: "nothing for a first trophy in a category",
+			previous: [{ userId: 1, code: "xp-shooters-3000" }],
+			next: [
+				{ userId: 1, code: "xp-shooters-3000" },
+				{ userId: 1, code: "xp-chargers-3200" },
+			],
+			expected: [],
+		},
+		{
+			why: "nothing for another user's trophy in the category",
+			previous: [{ userId: 2, code: "xp-shooters-3000" }],
+			next: [{ userId: 1, code: "xp-shooters-3200" }],
+			expected: [],
+		},
+		{
+			why: "nothing for a lost trophy",
+			previous: [{ userId: 1, code: "xp-shooters-3000" }],
+			next: [],
+			expected: [],
+		},
+	])("$why", ({ previous, next, expected }) => {
+		expect(XpTrophy.milestoneChanges(previous, next)).toEqual(expected);
+	});
+});
+
 describe("XpTrophy.division", () => {
 	const SPLATTERSHOT = 40;
 	const SPLAT_CHARGER = 2010;

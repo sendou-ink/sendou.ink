@@ -22,6 +22,10 @@ const LUNA_BLASTER: MainWeaponId = 200;
 const SCORCH_GORGE: StageId = 0;
 /** Maps of a seeded concluded match that get played: alpha wins them all straight. */
 const PLAYED_MAPS_COUNT = Math.ceil(SENDOUQ_BEST_OF / 2);
+/** The default layout has no badge widget. */
+const BADGE_WIDGETS = [
+	{ id: "badges-owned" as const, settings: { favoriteBadgeIds: [] } },
+];
 
 test.describe("User page", () => {
 	test("uses badge pagination", async ({ page, factories }) => {
@@ -35,6 +39,9 @@ test.describe("User page", () => {
 			(index) => ({ displayName: `Badge ${index + 1}` }),
 			{ ownerIds: [ADMIN_ID] },
 		);
+		for (const userId of [NZAP_TEST_ID, ADMIN_ID]) {
+			await factories.UserFactory.grant(userId, { widgets: BADGE_WIDGETS });
+		}
 
 		const userPage = new UserPage(page);
 		await userPage.goto(NZAP_TEST_ID);
@@ -64,6 +71,9 @@ test.describe("User page", () => {
 			(index) => ({ displayName: `Badge ${index + 1}` }),
 			{ ownerIds: [NZAP_TEST_ID] },
 		);
+		await factories.UserFactory.grant(NZAP_TEST_ID, {
+			widgets: BADGE_WIDGETS,
+		});
 
 		await impersonate(page, NZAP_TEST_ID);
 
@@ -91,7 +101,10 @@ test.describe("User page", () => {
 			(index) => ({ displayName: `Badge ${index + 1}` }),
 			{ ownerIds: [ADMIN_ID] },
 		);
-		await factories.UserFactory.grant(ADMIN_ID, { patronTier: 2 });
+		await factories.UserFactory.grant(ADMIN_ID, {
+			patronTier: 2,
+			widgets: BADGE_WIDGETS,
+		});
 
 		await impersonate(page);
 

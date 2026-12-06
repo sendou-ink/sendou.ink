@@ -5,6 +5,7 @@ import { BADGE } from "~/features/badges/badges-constants";
 import { TIMEZONES } from "~/features/lfg/lfg-constants";
 import * as TierList from "~/features/tier-list-maker/core/TierList";
 import { tierListMakerSearchParams } from "~/features/tier-list-maker/tier-list-maker-search-params";
+import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import {
 	array,
 	badges,
@@ -21,6 +22,7 @@ import {
 	textAreaOptional,
 	textField,
 	toggle,
+	trophies,
 	weaponPool,
 	weaponSelect,
 } from "~/form/fields";
@@ -201,6 +203,23 @@ export const badgesOwnedSchema = v.object({
 	}),
 });
 
+export const trophiesOwnedSchema = v.object({
+	favoriteTrophyIds: trophies({
+		label: "labels.profileFavoriteTrophies",
+		maxCount: SMALL_TROPHIES_PER_DISPLAY_PAGE,
+	}),
+	hiddenTrophyIds: trophies({
+		label: "labels.profileHiddenTrophies",
+	}),
+});
+
+export const trophiesAuthoredSchema = v.object({
+	favoriteTrophyIds: trophies({
+		label: "labels.profileFavoriteTrophies",
+		maxCount: SMALL_TROPHIES_PER_DISPLAY_PAGE,
+	}),
+});
+
 const gameBadgeId = v.pipe(
 	v.string(),
 	v.check((val) => (GAME_BADGE_IDS as readonly string[]).includes(val)),
@@ -263,6 +282,8 @@ const WIDGET_FORM_SCHEMAS: Record<string, FormObjectSchema> = {
 	art: artSchema,
 	links: linksSchema,
 	"tier-list": tierListSchema,
+	"trophies-owned": trophiesOwnedSchema,
+	"trophies-authored": trophiesAuthoredSchema,
 	"badges-owned": badgesOwnedSchema,
 	"game-badges": gameBadgesSchema,
 	"game-badges-small": gameBadgesSmallSchema,

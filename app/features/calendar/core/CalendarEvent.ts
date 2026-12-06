@@ -32,6 +32,7 @@ export const FILTERS_KEYS = [
 	"tagsExcluded",
 	"isSendou",
 	"isRanked",
+	"hasTrophy",
 	"games",
 	"orgsIncluded",
 	"orgsExcluded",
@@ -174,6 +175,13 @@ function matchesFilter(
 			}
 
 			return event.isRanked === true;
+		}
+		case "hasTrophy": {
+			if (filters[key] !== true) {
+				return true;
+			}
+
+			return event.trophyId !== null;
 		}
 		case "tagsIncluded": {
 			const tags = filters[key];
