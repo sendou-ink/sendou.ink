@@ -13,14 +13,16 @@ import {
 import { ModeImage } from "~/components/Image";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { Main } from "~/components/Main";
+import { Pagination } from "~/components/Pagination";
 import { topSearchPage } from "~/features/top-search/top-search-urls";
+import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
 import { DivisionImage } from "../components/DivisionImage";
-import { PlacementsTable } from "../components/Placements";
+import { LeaderboardPlacementsTable } from "../components/Placements";
 import { loader } from "../loaders/xsearch.server";
 import { topSearchSearchParams } from "../top-search-search-params";
 import { type MonthYear, monthYearToSpan } from "../top-search-utils";
@@ -50,6 +52,11 @@ export const meta: MetaFunction = (args) => {
 
 export default function XSearchPage() {
 	const data = useLoaderData<typeof loader>();
+	const pagination = useSearchParamPagination({
+		definition: topSearchSearchParams,
+		currentPage: data.currentPage,
+		pagesCount: data.pagesCount,
+	});
 
 	return (
 		<Main halfWidth className="stack lg">
@@ -58,7 +65,8 @@ export default function XSearchPage() {
 				<ModeFilter />
 				<DivisionFilter />
 			</div>
-			<PlacementsTable placements={data.placements} />
+			<LeaderboardPlacementsTable placements={data.placements} />
+			{data.pagesCount > 1 ? <Pagination {...pagination} /> : null}
 		</Main>
 	);
 }

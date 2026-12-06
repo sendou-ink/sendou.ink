@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
 	errorToast,
 	paginate,
+	paginateItems,
 	safeReturnTo,
 	successToast,
 	successToastWithRedirect,
@@ -22,6 +23,40 @@ const captureRedirect = (fn: () => void) => {
 
 const redirectLocation = (fn: () => void) =>
 	captureRedirect(fn)!.headers.get("Location")!;
+
+describe("paginateItems()", () => {
+	test.each([
+		{ why: "first page", page: 1, expected: [1, 2] },
+		{ why: "middle page", page: 2, expected: [3, 4] },
+		{ why: "partial last page", page: 3, expected: [5] },
+	])("slices the $why", ({ page, expected }) => {
+		const result = paginateItems({
+			url: buildUrl(`https://sendou.ink/xsearch?page=${page}`),
+			page,
+			pageSize: 2,
+			items: [1, 2, 3, 4, 5],
+		});
+
+		expect(result).toEqual({
+			items: expected,
+			currentPage: page,
+			pagesCount: 3,
+		});
+	});
+
+	test("redirects to the last page when page exceeds pagesCount", () => {
+		expect(
+			redirectLocation(() =>
+				paginateItems({
+					url: buildUrl("https://sendou.ink/xsearch?page=9"),
+					page: 9,
+					pageSize: 2,
+					items: [1, 2, 3],
+				}),
+			),
+		).toBe("/xsearch?page=2");
+	});
+});
 
 describe("paginate()", () => {
 	test("returns the page count rounded up", () => {

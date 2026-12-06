@@ -15,7 +15,7 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, userPage } from "~/utils/urls";
 import { action } from "../actions/xsearch.player.$id.server";
 import { HowToLinkPopover } from "../components/HowToLinkPopover";
-import { PlacementsTable } from "../components/Placements";
+import { PlayerPlacementsTable } from "../components/Placements";
 import { loader } from "../loaders/xsearch.player.$id.server";
 
 export { action, loader };
@@ -101,7 +101,7 @@ export default function XSearchPlayerPage() {
 				</div>
 				{!hasUserLinked(placementUser) ? <HowToLinkPopover /> : null}
 			</div>
-			<PlacementsTable placements={data.placements} type="MODE_INFO" />
+			<PlayerPlacementsTable placements={data.placements} />
 			{isLinkedToCurrentUser ? <UnlinkFormWithButton /> : null}
 		</Main>
 	);

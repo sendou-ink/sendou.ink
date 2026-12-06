@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { paginate, parseParams } from "~/utils/remix.server";
+import { paginateItems, parseParams } from "~/utils/remix.server";
 import * as TranslationCatalog from "../core/TranslationCatalog.server";
 import * as TranslationEntries from "../core/TranslationEntries.server";
 import * as TranslationUnits from "../core/TranslationUnits";
@@ -33,17 +33,18 @@ export const loader = async ({ request, params, url }: LoaderFunctionArgs) => {
 							(status === "translated"),
 				);
 
-	const pagination = paginate({
+	const { items, currentPage, pagesCount } = paginateItems({
 		url,
 		page,
 		pageSize: TRANSLATE.PAGE_SIZE,
-		totalCount: filtered.length,
+		items: filtered,
 	});
 
 	return {
-		entries: filtered
-			.slice((page - 1) * TRANSLATE.PAGE_SIZE, page * TRANSLATE.PAGE_SIZE)
-			.map((unit) => TranslationEntries.toEntry(unit, translations)),
-		...pagination,
+		entries: items.map((unit) =>
+			TranslationEntries.toEntry(unit, translations),
+		),
+		currentPage,
+		pagesCount,
 	};
 };

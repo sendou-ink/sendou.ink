@@ -12,6 +12,7 @@ describe("topSearchSearchParams", () => {
 			region: ["WEST", "JPN"],
 			month: [null, 1, 6, 12],
 			year: [null, 2023, 2026],
+			page: [1, 2, 5],
 		});
 	});
 
@@ -26,5 +27,10 @@ describe("topSearchSearchParams", () => {
 			["abc"],
 		]);
 		assertDecodesToDefault(topSearchSearchParams, "year", [["2022"], ["nope"]]);
+		assertDecodesToDefault(topSearchSearchParams, "page", [
+			["0"],
+			["11"],
+			["1.5"],
+		]);
 	});
 });

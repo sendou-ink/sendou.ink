@@ -6,7 +6,7 @@ import {
 } from "~/features/tournament-bracket/core/Tournament.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { SerializeFrom } from "~/utils/remix";
-import { paginate } from "~/utils/remix.server";
+import { paginateItems } from "~/utils/remix.server";
 import { tournamentTeamsSearchParams } from "../tournament-search-params";
 import {
 	getBracketProgressionLabel,
@@ -27,17 +27,16 @@ export const loader = async ({ request, params, url }: LoaderFunctionArgs) => {
 	const teams = await tournamentTeamsFullInSeedOrder({ tournament, user });
 	const seedInfoByTeamId = teamSeedInfo(tournament);
 
-	const { currentPage, pagesCount } = paginate({
+	const {
+		items: pageTeams,
+		currentPage,
+		pagesCount,
+	} = paginateItems({
 		url,
 		page,
 		pageSize: TEAMS_PAGE_SIZE,
-		totalCount: teams.length,
+		items: teams,
 	});
-
-	const pageTeams = teams.slice(
-		(currentPage - 1) * TEAMS_PAGE_SIZE,
-		currentPage * TEAMS_PAGE_SIZE,
-	);
 
 	return {
 		...(await UserCardRepository.findAllByUserIdsCached({

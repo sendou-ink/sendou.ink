@@ -112,10 +112,20 @@ function xRankPlacementsQueryBase() {
 		.select(["SplatoonPlayer.userId", "User.customUrl"]);
 }
 
+/** The leaderboard of one month, mode and division, ordered by rank. Only what the leaderboard table shows. */
 export async function findPlacementsOfMonth(
 	args: Pick<Tables["XRankPlacement"], "mode" | "region" | "month" | "year">,
 ) {
-	return await xRankPlacementsQueryBase()
+	return await db
+		.selectFrom("XRankPlacement")
+		.select([
+			"XRankPlacement.id",
+			"XRankPlacement.weaponSplId",
+			"XRankPlacement.name",
+			"XRankPlacement.power",
+			"XRankPlacement.rank",
+			"XRankPlacement.playerId",
+		])
 		.where("XRankPlacement.mode", "=", args.mode)
 		.where("XRankPlacement.region", "=", args.region)
 		.where("XRankPlacement.month", "=", args.month)
@@ -217,6 +227,10 @@ export async function findPeaksByUserId(
 
 export type FindPlacement = InferResult<
 	ReturnType<typeof xRankPlacementsQueryBase>
+>[number];
+
+export type FindMonthPlacement = Awaited<
+	ReturnType<typeof findPlacementsOfMonth>
 >[number];
 
 export async function refreshAllPeakXp() {

@@ -18,65 +18,80 @@ import type * as XRankPlacementRepository from "../XRankPlacementRepository.serv
 import { DivisionImage } from "./DivisionImage";
 import styles from "./Placements.module.css";
 
-interface PlacementsTableProps {
-	placements: Array<XRankPlacementRepository.FindPlacement>;
-	type?: "PLAYER_NAME" | "MODE_INFO";
+/** One month's leaderboard: rank, weapon, name and power, each row linking to the player's placements. */
+export function LeaderboardPlacementsTable({
+	placements,
+}: {
+	placements: Array<XRankPlacementRepository.FindMonthPlacement>;
+}) {
+	return (
+		<RankTable>
+			{placements.map((placement, i) => (
+				<RankTableRow
+					to={topSearchPlayerPage(placement.playerId)}
+					key={placement.id}
+					testId={`placement-row-${i}`}
+				>
+					<RankTableInnerRow>
+						<RankTableRank>{placement.rank}</RankTableRank>
+						<RankTableWeaponImage weaponSplId={placement.weaponSplId} />
+						<div>{placement.name}</div>
+					</RankTableInnerRow>
+					<PlacementPower power={placement.power} />
+				</RankTableRow>
+			))}
+		</RankTable>
+	);
 }
 
-export function PlacementsTable({
+/** One player's placements: division, mode and season of each, each row linking to its leaderboard. */
+export function PlayerPlacementsTable({
 	placements,
-	type = "PLAYER_NAME",
-}: PlacementsTableProps) {
+}: {
+	placements: Array<XRankPlacementRepository.FindPlacement>;
+}) {
 	const { t } = useTranslation(["game-misc", "common"]);
 
 	return (
 		<RankTable>
 			{placements.map((placement, i) => (
 				<RankTableRow
-					to={
-						type === "MODE_INFO"
-							? topSearchPage(placement)
-							: topSearchPlayerPage(placement.playerId)
-					}
+					to={topSearchPage(placement)}
 					key={placement.id}
 					testId={`placement-row-${i}`}
 				>
 					<RankTableInnerRow>
 						<RankTableRank>{placement.rank}</RankTableRank>
-						{type === "MODE_INFO" ? (
-							<>
-								<div className={styles.tableMode}>
-									<DivisionImage
-										region={placement.region}
-										alt={t(`common:divisions.${placement.region}`)}
-										size={24}
-									/>
-								</div>
-
-								<div className={styles.tableMode}>
-									<Image
-										alt={t(`game-misc:MODE_LONG_${placement.mode}`)}
-										path={modeImageUrl(placement.mode)}
-										width={24}
-										height={24}
-									/>
-								</div>
-							</>
-						) : null}
-						<RankTableWeaponImage weaponSplId={placement.weaponSplId} />
-						{type === "PLAYER_NAME" ? <div>{placement.name}</div> : null}
-						{type === "MODE_INFO" ? (
-							<PlacementSeasonSpan
-								placement={placement}
-								className={styles.time}
+						<div className={styles.tableMode}>
+							<DivisionImage
+								region={placement.region}
+								alt={t(`common:divisions.${placement.region}`)}
+								size={24}
 							/>
-						) : null}
+						</div>
+						<div className={styles.tableMode}>
+							<Image
+								alt={t(`game-misc:MODE_LONG_${placement.mode}`)}
+								path={modeImageUrl(placement.mode)}
+								width={24}
+								height={24}
+							/>
+						</div>
+						<RankTableWeaponImage weaponSplId={placement.weaponSplId} />
+						<PlacementSeasonSpan
+							placement={placement}
+							className={styles.time}
+						/>
 					</RankTableInnerRow>
-					<div className={styles.power}>{placement.power.toFixed(1)}</div>
+					<PlacementPower power={placement.power} />
 				</RankTableRow>
 			))}
 		</RankTable>
 	);
+}
+
+function PlacementPower({ power }: { power: number }) {
+	return <div className={styles.power}>{power.toFixed(1)}</div>;
 }
 
 function PlacementSeasonSpan({

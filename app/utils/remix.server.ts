@@ -72,6 +72,34 @@ export function paginate({
 	return { currentPage: page, pagesCount };
 }
 
+/** `paginate` for a list the loader already holds whole: also returns the current page's slice of `items`. */
+export function paginateItems<T>({
+	url,
+	page,
+	pageSize,
+	items,
+}: {
+	url: URL;
+	page: number;
+	pageSize: number;
+	items: T[];
+}): { items: T[]; currentPage: number; pagesCount: number } {
+	const pagination = paginate({
+		url,
+		page,
+		pageSize,
+		totalCount: items.length,
+	});
+
+	return {
+		items: items.slice(
+			(pagination.currentPage - 1) * pageSize,
+			pagination.currentPage * pageSize,
+		),
+		...pagination,
+	};
+}
+
 /** Parse params with the given schema. Throws HTTP 404 response if fails. */
 export function parseParams<T extends AnySyncSchema>({
 	params,
