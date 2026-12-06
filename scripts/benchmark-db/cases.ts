@@ -2190,6 +2190,12 @@ export function buildCases(fx: Fixtures): {
 	add("TournamentOrganizationRepository.findBySlug", fx.heavyOrg, (org) =>
 		TournamentOrganizationRepository.findBySlug(org.slug),
 	);
+	add(
+		"TournamentOrganizationRepository.findHelpdeskWebhookUrlsById",
+		fx.heavyOrg,
+		(org) =>
+			TournamentOrganizationRepository.findHelpdeskWebhookUrlsById(org.id),
+	);
 	add("TournamentOrganizationRepository.findByUserId", fx.heavyOrg, (org) =>
 		TournamentOrganizationRepository.findByUserId(org.memberUserId),
 	);

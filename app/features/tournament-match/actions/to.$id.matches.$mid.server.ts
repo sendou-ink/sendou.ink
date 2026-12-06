@@ -5,6 +5,7 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import type { SystemMessageType } from "~/features/chat/chat-types";
 import * as TournamentHelpdesk from "~/features/helpdesk/core/TournamentHelpdesk";
 import * as HelpdeskInbox from "~/features/helpdesk/HelpdeskInbox.server";
+import * as HelpdeskTournamentWebhook from "~/features/helpdesk/HelpdeskTournamentWebhook.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { linkStoredMatches } from "~/features/scanner-ingest/core/relink.server";
@@ -860,6 +861,12 @@ export const action = defineAction(
 
 				sendMatchChatMessage(match, "TO_REQUESTED", user.id);
 				HelpdeskInbox.notifyChanged({ tournamentId });
+				await HelpdeskTournamentWebhook.sendToRequest({
+					tournament,
+					matchId: match.id,
+					tournamentTeamId: requestingTeamId!,
+					requester: user,
+				});
 
 				emitMatchUpdate = true;
 

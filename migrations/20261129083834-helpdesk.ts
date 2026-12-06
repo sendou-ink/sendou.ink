@@ -154,5 +154,15 @@ export async function up(db: Kysely<any>): Promise<void> {
 			.on("TournamentMatchToRequest")
 			.column("tournamentTeamId")
 			.execute();
+
+		for (const table of [
+			"TournamentOrganization",
+			"TournamentOrganizationSeries",
+		]) {
+			await trx.schema
+				.alterTable(table)
+				.addColumn("helpdeskWebhookUrl", "text")
+				.execute();
+		}
 	});
 }
