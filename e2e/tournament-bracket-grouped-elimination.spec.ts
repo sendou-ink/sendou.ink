@@ -104,11 +104,6 @@ test.describe("Tournament bracket grouped elimination", () => {
 		const coWinnerUserIds = [teams[0], teams[1]].map(
 			(team) => team.memberUserIds[0],
 		);
-		for (const userId of coWinnerUserIds) {
-			await factories.UserFactory.grant(userId, {
-				widgets: [{ id: "trophies-owned" }],
-			});
-		}
 
 		await impersonate(page);
 		const brackets = new TournamentBracketsPage(page);
