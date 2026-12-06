@@ -9,6 +9,7 @@ import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRe
 import { refreshUserSkills } from "~/features/mmr/tiered.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { clearAllTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
+import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/utils.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
@@ -156,6 +157,7 @@ export const action = defineAction(
 					userId: body.user,
 					playerId: body.playerId,
 				});
+				clearXPLeaderboardCaches();
 
 				message = "Linked user and player";
 				break;

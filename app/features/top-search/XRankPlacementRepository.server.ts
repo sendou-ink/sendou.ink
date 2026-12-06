@@ -62,6 +62,16 @@ export function deleteAllByMonthYear(
 		.execute();
 }
 
+/** Id of the newest placement. Ids are never reused, so it changes with every import. */
+export async function findLatestId() {
+	const row = await db
+		.selectFrom("XRankPlacement")
+		.select(({ fn }) => fn.max("XRankPlacement.id").as("id"))
+		.executeTakeFirst();
+
+	return row?.id ?? null;
+}
+
 export function unlinkPlayerByUserId(userId: number) {
 	return db
 		.updateTable("SplatoonPlayer")

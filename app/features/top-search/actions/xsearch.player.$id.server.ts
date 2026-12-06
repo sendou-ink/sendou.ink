@@ -1,6 +1,7 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
+import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/utils.server";
 import { defineAction } from "~/form/define-action.server";
 import { logger } from "~/utils/logger";
 import {
@@ -30,6 +31,7 @@ export const action = defineAction(
 		});
 
 		await XRankPlacementRepository.unlinkPlayerByUserId(user.id);
+		clearXPLeaderboardCaches();
 
 		await BadgeRepository.syncXPBadges();
 		await TrophyRepository.syncSpecialTrophies();

@@ -13,6 +13,7 @@ import {
 } from "~/features/tournament-bracket/core/Tournament.server";
 import { refreshTentativeTiersCache } from "~/features/tournament-organization/core/tentativeTiers.server";
 import { clearUserCardCache } from "~/features/user-card/UserCardRepository.server";
+import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/utils.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { cache } from "~/utils/cache.server";
 
@@ -25,6 +26,7 @@ export async function refreshCaches() {
 	clearDefaultMapWeightsCache();
 	SplatoonRotationRepository.clearCache();
 	UserRepository.clearFriendCodesCache();
+	clearXPLeaderboardCaches();
 	cache.clear();
 	FeedCache.clear();
 	await Bans.refresh();

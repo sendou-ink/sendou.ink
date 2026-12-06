@@ -516,12 +516,14 @@ function AbilityIcon({
 		<div
 			className={clsx(styles.ability, { [styles.abilityMain]: isMain })}
 			data-testid={`${ability}-ability`}
+			title={name}
 		>
-			<Image
+			<img
 				alt={name}
-				title={name}
-				path={abilityImageUrl(ability)}
+				src={`${abilityImageUrl(ability)}.avif`}
 				className={styles.abilityImage}
+				draggable="false"
+				loading="lazy"
 			/>
 		</div>
 	);
