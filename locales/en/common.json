@@ -465,6 +465,7 @@
 	"mapNotes.description": "You'll find it on the match page when a stage of it is played, in any mode.",
 	"mapNotes.placeholder": "Text to go with the tab (optional)",
 	"mapNotes.deleteConfirm": "Delete this note?",
+	"mapNotes.openInPlanner": "Open in planner",
 	"mapNotes.visibility.private": "Only me",
 	"mapNotes.visibility.team": "Members of {{name}}",
 	"mapNotes.visibility.public": "Public",

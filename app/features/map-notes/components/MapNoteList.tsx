@@ -1,8 +1,11 @@
-import { Globe, Pause, Play, Trash2, Users } from "lucide-react";
+import clsx from "clsx";
+import { ExternalLink, Globe, Pause, Play, Trash2, Users } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import { ActionButton } from "~/components/ActionButton";
+import { LinkButton } from "~/components/elements/Button";
+import { SendouModal } from "~/components/elements/Dialog";
 import { Spinner } from "~/components/elements/Spinner";
 import { ModeImage, WeaponImage } from "~/components/Image";
 import { UserLink } from "~/components/UserLink";
@@ -18,6 +21,10 @@ const PREVIEW_MAX_LENGTH = 240;
 
 type MapNote = MapNotesLoaderData["notes"][number];
 type MapNoteTab = MapNote["tabs"][number];
+type PlaybackSpot = Pick<
+	ReturnType<PlanPlayback.PlanPlayback["getState"]>,
+	"tabIndex" | "isPlaying"
+>;
 
 /**
  * The notes of a stage in any mode the logged in user sees (their own and their teams'), loaded when shown. A note plays its tabs on the map one
@@ -62,29 +69,33 @@ function Note({ note }: { note: MapNote }) {
 		playback.getState,
 		playback.getState,
 	);
+	const [enlargedFrom, setEnlargedFrom] = React.useState<PlaybackSpot | null>(
+		null,
+	);
 	const [onlyTab] = note.tabs;
 	const hasManyTabs = note.tabs.length > 1;
 
 	return (
 		<article className={styles.note} data-testid="map-note">
 			<div className={styles.figure}>
-				<NoteBoard plans={plans} playback={playback} />
+				<NoteBoard
+					plans={plans}
+					playback={playback}
+					onEnlarge={() => setEnlargedFrom(playback.getState())}
+				/>
+				{enlargedFrom ? (
+					<NoteLightbox
+						plans={plans}
+						from={enlargedFrom}
+						onClose={(spot) => {
+							setEnlargedFrom(null);
+							goOnFrom(playback, spot);
+						}}
+					/>
+				) : null}
 				<div className={styles.controls}>
 					{hasManyTabs ? (
-						<button
-							type="button"
-							className={styles.player}
-							aria-label={isPlaying ? "Pause" : "Play"}
-							onClick={() =>
-								isPlaying ? playback.hold(tabIndex) : playback.play()
-							}
-							data-testid="map-note-play-button"
-						>
-							{isPlaying ? <Pause /> : <Play />}
-							<span>
-								{tabIndex + 1} / {note.tabs.length}
-							</span>
-						</button>
+						<PlayButton playback={playback} tabCount={note.tabs.length} />
 					) : null}
 					{isOwn ? (
 						<ActionButton
@@ -240,13 +251,114 @@ function TabContent({ tab }: { tab: MapNoteTab }) {
 	);
 }
 
+function PlayButton({
+	playback,
+	tabCount,
+}: {
+	playback: PlanPlayback.PlanPlayback;
+	tabCount: number;
+}) {
+	const { tabIndex, isPlaying } = React.useSyncExternalStore(
+		playback.subscribe,
+		playback.getState,
+		playback.getState,
+	);
+
+	return (
+		<button
+			type="button"
+			className={styles.player}
+			aria-label={isPlaying ? "Pause" : "Play"}
+			onClick={() => (isPlaying ? playback.hold(tabIndex) : playback.play())}
+			data-testid="map-note-play-button"
+		>
+			{isPlaying ? <Pause /> : <Play />}
+			<span>
+				{tabIndex + 1} / {tabCount}
+			</span>
+		</button>
+	);
+}
+
+/**
+ * The note's map as big as the screen allows, playing on from where the small one was and
+ * handing back where it got to when closed, with a link opening the note in the planner.
+ */
+function NoteLightbox({
+	plans,
+	from,
+	onClose,
+}: {
+	plans: string[];
+	from: PlaybackSpot;
+	onClose: (spot: PlaybackSpot) => void;
+}) {
+	const { t } = useTranslation(["common"]);
+	const dialogRef = React.useRef<HTMLDialogElement>(null);
+	const [playback] = React.useState(() => {
+		const created = PlanPlayback.create({ tabCount: plans.length });
+		goOnFrom(created, from);
+		return created;
+	});
+	const plannerPath = usePlannerPath(plans);
+
+	const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+		if ((event.target as HTMLElement).closest("a, button")) return;
+
+		dialogRef.current?.close();
+	};
+
+	return (
+		<SendouModal
+			ref={dialogRef}
+			className={styles.lightbox}
+			blurredBackdrop
+			onClose={() => onClose(playback.getState())}
+			aria-label="Map note"
+		>
+			{/* biome-ignore lint/a11y/noStaticElementInteractions: click-anywhere to close, Escape is handled by the dialog */}
+			<div
+				className={styles.lightboxBody}
+				onClick={handleClick}
+				data-testid="map-note-lightbox"
+			>
+				<NoteBoard
+					plans={plans}
+					playback={playback}
+					className={styles.boardLarge}
+				/>
+				<div className={styles.lightboxControls}>
+					{plans.length > 1 ? (
+						<PlayButton playback={playback} tabCount={plans.length} />
+					) : null}
+					{plannerPath ? (
+						<LinkButton
+							to={plannerPath}
+							isExternal
+							size="small"
+							icon={<ExternalLink />}
+							testId="map-note-planner-link"
+						>
+							{t("common:mapNotes.openInPlanner")}
+						</LinkButton>
+					) : null}
+				</div>
+			</div>
+		</SendouModal>
+	);
+}
+
 /** The note's plan on the planner's canvas, which is loaded only once a note is shown. */
 function NoteBoard({
 	plans,
 	playback,
+	onEnlarge,
+	className,
 }: {
 	plans: string[];
 	playback: PlanPlayback.PlanPlayback;
+	onEnlarge?: () => void;
+	className?: string;
 }) {
 	const containerRef = React.useRef<HTMLDivElement>(null);
 	const [hasFailed, setHasFailed] = React.useState(false);
@@ -274,15 +386,56 @@ function NoteBoard({
 	}, [plans, playback]);
 
 	return (
-		<div className={styles.board}>
+		<div className={clsx(styles.board, className)}>
 			<div ref={containerRef} className={styles.canvas} />
 			{hasFailed ? (
 				<p className={styles.boardError}>
 					The plan couldn't be drawn, reload the page and try again
 				</p>
+			) : onEnlarge ? (
+				<button
+					type="button"
+					className={styles.enlarge}
+					aria-label="Enlarge map"
+					onClick={onEnlarge}
+					data-testid="map-note-enlarge-button"
+				/>
 			) : null}
 		</div>
 	);
+}
+
+/** The link opening the plans in the planner, its code loaded only once needed. `null` until then and for plans too big for a link. */
+function usePlannerPath(plans: string[]) {
+	const [path, setPath] = React.useState<string | null>(null);
+
+	React.useEffect(() => {
+		let isCancelled = false;
+		plannerPathOf(plans)
+			.then((loadedPath) => {
+				if (!isCancelled) setPath(loadedPath);
+			})
+			.catch(() => {});
+
+		return () => {
+			isCancelled = true;
+		};
+	}, [plans]);
+
+	return path;
+}
+
+async function plannerPathOf(plans: string[]) {
+	const MapNote = await import("../core/MapNote");
+	const { planLinkPath } = await import("~/features/map-planner/plans-urls");
+	const plan = MapNote.planOf(plans);
+
+	return plan ? planLinkPath(plan) : null;
+}
+
+function goOnFrom(playback: PlanPlayback.PlanPlayback, spot: PlaybackSpot) {
+	playback.hold(spot.tabIndex);
+	if (spot.isPlaying) playback.play();
 }
 
 function hasWeapons(tab: MapNoteTab) {

@@ -2,7 +2,11 @@ import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { UserProvider } from "~/features/auth/core/user";
+import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import type { PlanPlayback } from "~/features/map-planner/core/PlanPlayback";
+import { planLinkPath } from "~/features/map-planner/plans-urls";
+import { planOf, typicalPlan } from "~/features/map-planner/tests/fixtures";
+import * as MapNote from "../core/MapNote";
 import { MAP_NOTES_URL } from "../map-notes-urls";
 import type { MapNotesLoaderData } from "../routes/map-notes";
 import { MapNoteList } from "./MapNoteList";
@@ -28,8 +32,8 @@ vi.mock("~/features/map-planner/canvas/PlanViewer", () => ({
 	},
 }));
 
-type MapNote = MapNotesLoaderData["notes"][number];
-type MapNoteTab = MapNote["tabs"][number];
+type ListedNote = MapNotesLoaderData["notes"][number];
+type MapNoteTab = ListedNote["tabs"][number];
 
 let nextTabId = 1;
 
@@ -43,7 +47,7 @@ const tabOf = (overrides: Partial<MapNoteTab> = {}): MapNoteTab => ({
 	...overrides,
 });
 
-const noteOf = (id: number, ...tabs: MapNoteTab[]): MapNote => ({
+const noteOf = (id: number, ...tabs: MapNoteTab[]): ListedNote => ({
 	id,
 	createdAt: 0,
 	visibility: "PRIVATE",
@@ -60,7 +64,10 @@ afterEach(() => {
  * The list of a stage with the notes as what the server has, deleting taking them from it.
  * The server answers once `answered` settles.
  */
-async function renderList(savedNotes: MapNote[], answered = Promise.resolve()) {
+async function renderList(
+	savedNotes: ListedNote[],
+	answered = Promise.resolve(),
+) {
 	let notes = savedNotes;
 	const loaded: string[] = [];
 	const router = createBrowserRouter([
@@ -321,5 +328,58 @@ describe("MapNoteList note of many tabs", () => {
 		await expect
 			.element(stepButton(1))
 			.toHaveAttribute("aria-expanded", "false");
+	});
+});
+
+describe("MapNoteList enlarged map", () => {
+	test("the map pressed opens big with a link opening the note's tabs in the planner", async () => {
+		const plan = planOf(
+			typicalPlan(),
+			PlanDocument.empty({ stageId: 9, mode: "TC" }),
+		);
+		const { screen } = await renderList([
+			noteOf(
+				1,
+				...MapNote.draftsOf(plan, {}).map((draft) =>
+					tabOf({ plan: draft.plan }),
+				),
+			),
+		]);
+
+		await screen.getByTestId("map-note-enlarge-button").click();
+
+		const link = screen.getByTestId("map-note-planner-link");
+		await expect.element(link).toHaveAttribute("href", planLinkPath(plan));
+		await expect.element(link).toHaveAttribute("target", "_blank");
+	});
+
+	test("has no planner link for a note whose plan can't be read", async () => {
+		const { screen } = await renderList([noteOf(1, tabOf())]);
+
+		await screen.getByTestId("map-note-enlarge-button").click();
+
+		await expect.element(screen.getByTestId("map-note-lightbox")).toBeVisible();
+		await expect
+			.element(screen.getByTestId("map-note-planner-link"))
+			.not.toBeInTheDocument();
+	});
+
+	test("goes on from the tab the small map held and hands back where it got to when closed", async () => {
+		const { screen } = await renderList([noteOf(1, tabOf(), tabOf(), tabOf())]);
+		await screen.getByTestId("map-note-tab-2").getByRole("button").click();
+
+		await screen.getByTestId("map-note-enlarge-button").click();
+		const lightbox = screen.getByTestId("map-note-lightbox");
+		const bigPlayButton = lightbox.getByTestId("map-note-play-button");
+		await expect.element(bigPlayButton).toHaveTextContent("2 / 3");
+		await expect.element(bigPlayButton).toHaveAccessibleName("Play");
+
+		await bigPlayButton.click();
+		await lightbox.click();
+
+		await expect.element(lightbox).not.toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("map-note-play-button"))
+			.toHaveAccessibleName("Pause");
 	});
 });

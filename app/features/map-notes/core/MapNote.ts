@@ -70,6 +70,17 @@ export function contentOf(draft: MapNoteTabDraft): MapNoteTabContent | null {
 	};
 }
 
+/** The note's tabs (their `plan` texts) back as one plan, leaving out those it can't read. `null` when none is left. */
+export function planOf(encodedPlans: string[]): Plan | null {
+	const tabs = encodedPlans.flatMap((encodedPlan) => {
+		const tab = tabOf(encodedPlan);
+		return tab ? [tab] : [];
+	});
+	if (tabs.length === 0) return null;
+
+	return { tabs };
+}
+
 /**
  * The tab a note's tab was saved from, `null` when its plan isn't one tab of a plan this code reads.
  * @internal

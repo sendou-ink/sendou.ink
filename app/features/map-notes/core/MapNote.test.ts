@@ -108,3 +108,25 @@ describe("MapNote.contentOf", () => {
 		expect(MapNote.contentOf({ plan, text: null })).toBeNull();
 	});
 });
+
+describe("MapNote.planOf", () => {
+	test("joins the note's tabs back into the plan they were saved from", () => {
+		const plan = twoTabs();
+		const plans = MapNote.draftsOf(plan, {}).map((draft) => draft.plan);
+
+		expect(MapNote.planOf(plans)).toEqual(plan);
+	});
+
+	test("leaves out a tab it can't read", () => {
+		const plan = twoTabs();
+		const [first] = MapNote.draftsOf(plan, {});
+
+		expect(MapNote.planOf([first.plan, "plan"])).toEqual({
+			tabs: [plan.tabs[0]],
+		});
+	});
+
+	test("nothing when no tab can be read", () => {
+		expect(MapNote.planOf(["plan"])).toBeNull();
+	});
+});

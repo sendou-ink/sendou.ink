@@ -58,9 +58,91 @@
 	background-color: var(--color-bg);
 }
 
+.boardLarge {
+	--board-large-max-height: calc(
+		100dvh -
+		2 *
+		var(--s-4) -
+		var(--lightbox-controls-height)
+	);
+
+	width: min(calc(100vw - 2 * var(--s-4)), var(--board-large-max-height));
+	max-height: none;
+	background-color: transparent;
+	animation: lightbox-zoom-in 200ms ease-out;
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
 .canvas {
 	width: 100%;
 	height: 100%;
+}
+
+.enlarge {
+	position: absolute;
+	inset: 0;
+	padding: 0;
+	border: none;
+	border-radius: inherit;
+	background: none;
+	cursor: zoom-in;
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+}
+
+.lightbox {
+	--lightbox-controls-height: 3rem;
+
+	width: 100vw;
+	height: 100dvh;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: #fff;
+	outline: none;
+	overflow: hidden;
+}
+
+.lightboxBody {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--s-2);
+	width: 100%;
+	height: 100%;
+	padding: var(--s-4);
+	cursor: zoom-out;
+}
+
+.lightboxControls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: var(--s-2);
+	min-height: calc(var(--lightbox-controls-height) - var(--s-2));
+	cursor: auto;
+}
+
+@keyframes lightbox-zoom-in {
+	from {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
 }
 
 .boardError {
