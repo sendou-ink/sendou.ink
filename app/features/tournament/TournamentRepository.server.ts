@@ -508,6 +508,12 @@ export async function findTeamsFullByTournamentId(tournamentId: number) {
 			"TournamentTeam.avatarImgId",
 			"PickupAvatar.id",
 		)
+		.leftJoin("AllTeam", "AllTeam.id", "TournamentTeam.teamId")
+		.leftJoin(
+			"UserSubmittedImage as TeamLogo",
+			"AllTeam.avatarImgId",
+			"TeamLogo.id",
+		)
 		.select((eb) => [
 			"TournamentTeam.id",
 			"TournamentTeam.name",
@@ -523,81 +529,10 @@ export async function findTeamsFullByTournamentId(tournamentId: number) {
 			concatUserSubmittedImagePrefix(eb.ref("PickupAvatar.url")).as(
 				"pickupAvatarUrl",
 			),
-			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentTeamMember")
-					.innerJoin("User", "TournamentTeamMember.userId", "User.id")
-					.leftJoin("SeedingSkill", (join) =>
-						join
-							.onRef("User.id", "=", "SeedingSkill.userId")
-							.on("SeedingSkill.type", "=", seedingSkillType(tournamentId)),
-					)
-					.select((memberEb) => [
-						...commonUserSelect(memberEb, {
-							idAs: "userId",
-							inTournament: true,
-						}),
-						"User.discordId",
-						"User.country",
-						"User.tournamentName",
-						"User.isPlaceholder",
-						"User.isFakePlayer",
-						"SeedingSkill.ordinal",
-						"TournamentTeamMember.role",
-						"TournamentTeamMember.createdAt",
-						"TournamentTeamMember.isSub",
-						"TournamentTeamMember.isOrganizerAdded",
-						sql<string | null> /*sql*/`coalesce(
-              "TournamentTeamMember"."inGameName",
-              "User"."inGameName"
-            )`.as("inGameName"),
-					])
-					.whereRef(
-						"TournamentTeamMember.tournamentTeamId",
-						"=",
-						"TournamentTeam.id",
-					)
-					.orderBy(sql`"TournamentTeamMember"."role" = 'OWNER'`, "desc")
-					.orderBy("TournamentTeamMember.createdAt", "asc"),
-			).as("members"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentTeamCheckIn")
-					.select([
-						"TournamentTeamCheckIn.bracketIdx",
-						"TournamentTeamCheckIn.checkedInAt",
-						"TournamentTeamCheckIn.isCheckOut",
-					])
-					.whereRef(
-						"TournamentTeamCheckIn.tournamentTeamId",
-						"=",
-						"TournamentTeam.id",
-					),
-			).as("checkIns"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("MapPoolMap")
-					.whereRef("MapPoolMap.tournamentTeamId", "=", "TournamentTeam.id")
-					.select(["MapPoolMap.stageId", "MapPoolMap.mode"]),
-			).as("mapPool"),
-			jsonObjectFrom(
-				eb
-					.selectFrom("AllTeam")
-					.leftJoin(
-						"UserSubmittedImage",
-						"AllTeam.avatarImgId",
-						"UserSubmittedImage.id",
-					)
-					.whereRef("AllTeam.id", "=", "TournamentTeam.teamId")
-					.select((teamEb) => [
-						"AllTeam.id",
-						"AllTeam.customUrl",
-						concatUserSubmittedImagePrefix(
-							teamEb.ref("UserSubmittedImage.url"),
-						).as("logoUrl"),
-						"AllTeam.deletedAt",
-					]),
-			).as("team"),
+			"AllTeam.id as teamId",
+			"AllTeam.customUrl as teamCustomUrl",
+			concatUserSubmittedImagePrefix(eb.ref("TeamLogo.url")).as("teamLogoUrl"),
+			"AllTeam.deletedAt as teamDeletedAt",
 		])
 		.where("TournamentTeam.tournamentId", "=", tournamentId)
 		.where("TournamentTeam.isPlaceholder", "=", 0)
@@ -606,20 +541,124 @@ export async function findTeamsFullByTournamentId(tournamentId: number) {
 		.orderBy("TournamentTeam.id", "asc")
 		.execute();
 
-	return teams.map((team) => ({
-		...team,
-		members: team.members.map(({ ordinal: _, discordId, ...member }) => ({
-			...member,
-			isFreshAccount:
-				discordId !== null && accountCreatedInTheLastSixMonths(discordId),
-		})),
-		avgSeedingSkillOrdinal:
-			R.mean(
-				team.members
-					.map((member) => member.ordinal)
-					.filter((memberOrdinal) => typeof memberOrdinal === "number"),
-			) ?? null,
-	}));
+	const members = await db
+		.selectFrom("TournamentTeam")
+		.innerJoin(
+			"TournamentTeamMember",
+			"TournamentTeamMember.tournamentTeamId",
+			"TournamentTeam.id",
+		)
+		.innerJoin("User", "TournamentTeamMember.userId", "User.id")
+		.leftJoin("SeedingSkill", (join) =>
+			join
+				.onRef("User.id", "=", "SeedingSkill.userId")
+				.on("SeedingSkill.type", "=", seedingSkillType(tournamentId)),
+		)
+		.select((eb) => [
+			"TournamentTeamMember.tournamentTeamId",
+			...commonUserSelect(eb, { idAs: "userId", inTournament: true }),
+			"User.discordId",
+			"User.country",
+			"User.tournamentName",
+			"User.isPlaceholder",
+			"User.isFakePlayer",
+			"SeedingSkill.ordinal",
+			"TournamentTeamMember.role",
+			"TournamentTeamMember.createdAt",
+			"TournamentTeamMember.isSub",
+			"TournamentTeamMember.isOrganizerAdded",
+			sql<string | null> /*sql*/`coalesce(
+				"TournamentTeamMember"."inGameName",
+				"User"."inGameName"
+			)`.as("inGameName"),
+		])
+		.where("TournamentTeam.tournamentId", "=", tournamentId)
+		.where("TournamentTeam.isPlaceholder", "=", 0)
+		.execute();
+
+	const checkIns = await db
+		.selectFrom("TournamentTeam")
+		.innerJoin(
+			"TournamentTeamCheckIn",
+			"TournamentTeamCheckIn.tournamentTeamId",
+			"TournamentTeam.id",
+		)
+		.select([
+			"TournamentTeamCheckIn.tournamentTeamId",
+			"TournamentTeamCheckIn.bracketIdx",
+			"TournamentTeamCheckIn.checkedInAt",
+			"TournamentTeamCheckIn.isCheckOut",
+		])
+		.where("TournamentTeam.tournamentId", "=", tournamentId)
+		.where("TournamentTeam.isPlaceholder", "=", 0)
+		.execute();
+
+	const mapPoolMaps = await db
+		.selectFrom("TournamentTeam")
+		.innerJoin("MapPoolMap", "MapPoolMap.tournamentTeamId", "TournamentTeam.id")
+		.select([
+			"MapPoolMap.tournamentTeamId",
+			"MapPoolMap.stageId",
+			"MapPoolMap.mode",
+		])
+		.where("TournamentTeam.tournamentId", "=", tournamentId)
+		.where("TournamentTeam.isPlaceholder", "=", 0)
+		.execute();
+
+	const membersByTeamId = R.groupBy(
+		members,
+		(member) => member.tournamentTeamId,
+	);
+	const checkInsByTeamId = R.groupBy(
+		checkIns,
+		(checkIn) => checkIn.tournamentTeamId,
+	);
+	const mapPoolByTeamId = R.groupBy(
+		mapPoolMaps,
+		(map) => map.tournamentTeamId!,
+	);
+
+	return teams.map(
+		({ teamId, teamCustomUrl, teamLogoUrl, teamDeletedAt, ...team }) => {
+			const teamMembers = R.sortBy(
+				membersByTeamId[team.id] ?? [],
+				(member) => (member.role === "OWNER" ? 0 : 1),
+				(member) => member.createdAt,
+			);
+
+			return {
+				...team,
+				members: teamMembers.map(
+					({ ordinal: _, discordId, tournamentTeamId: __, ...member }) => ({
+						...member,
+						isFreshAccount:
+							discordId !== null && accountCreatedInTheLastSixMonths(discordId),
+					}),
+				),
+				checkIns: (checkInsByTeamId[team.id] ?? []).map(
+					({ tournamentTeamId: _, ...checkIn }) => checkIn,
+				),
+				mapPool: (mapPoolByTeamId[team.id] ?? []).map(
+					({ tournamentTeamId: _, ...map }) => map,
+				),
+				team:
+					teamId === null
+						? null
+						: {
+								id: teamId,
+								customUrl: teamCustomUrl!,
+								logoUrl: teamLogoUrl,
+								deletedAt: teamDeletedAt,
+							},
+				avgSeedingSkillOrdinal:
+					R.mean(
+						teamMembers
+							.map((member) => member.ordinal)
+							.filter((memberOrdinal) => typeof memberOrdinal === "number"),
+					) ?? null,
+			};
+		},
+	);
 }
 
 /**
