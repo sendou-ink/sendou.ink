@@ -374,6 +374,18 @@ describe("MapPlanner stage and mode controls", () => {
 		await expect.element(button).toHaveAttribute("aria-pressed", "false");
 	});
 
+	test("the clear button empties the map once confirmed", async () => {
+		const screen = await renderWithPlan();
+
+		await screen.getByTestId("plan-clear-button").click();
+		await screen.getByTestId("confirm-button").click();
+
+		await expect
+			.element(screen.getByTestId("plan-slot-0"))
+			.toHaveAttribute("aria-label", "Add player");
+		await vi.waitFor(() => expect(autosavedPlan()?.drawings).toEqual([]));
+	});
+
 	test("the Rainmaker and clam buttons are only there in their mode", async () => {
 		const screen = await renderPlanner("?stage=0&mode=TC");
 

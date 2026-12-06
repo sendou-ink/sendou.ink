@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import {
+	BrushCleaning,
 	Download,
 	EllipsisVertical,
 	FileDown,
@@ -22,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { toastQueue } from "~/components/elements/Toast";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { downloadBlob } from "~/utils/download";
 import { logger } from "~/utils/logger";
 import * as PlanCallouts from "../core/PlanCallouts";
@@ -103,6 +105,7 @@ export function ActionBar({
 }) {
 	const { t } = useTranslation(["plans", "common"]);
 	const [isExpanded, setIsExpanded] = React.useState(false);
+	const [isConfirmingClear, setIsConfirmingClear] = React.useState(false);
 	const fullScreenLabel = fullScreen.isFullScreen
 		? t("plans:exitFullScreen")
 		: t("plans:fullScreen");
@@ -290,6 +293,19 @@ export function ActionBar({
 				>
 					<span className={styles.label}>{t("plans:actionLabel.hotkeys")}</span>
 				</SendouButton>
+				<SendouButton
+					variant="minimal"
+					shape="square"
+					icon={<BrushCleaning />}
+					aria-label={t("plans:clear.title")}
+					title={t("plans:clear.title")}
+					className={styles.action}
+					onClick={() => setIsConfirmingClear(true)}
+					isDisabled={!isMapShown}
+					testId="plan-clear-button"
+				>
+					<span className={styles.label}>{t("plans:actionLabel.clear")}</span>
+				</SendouButton>
 				<LinkButton
 					to="/"
 					variant="minimal"
@@ -301,6 +317,16 @@ export function ActionBar({
 					<span className={styles.label}>{t("plans:actionLabel.leave")}</span>
 				</LinkButton>
 			</div>
+			<FormWithConfirm
+				isOpen={isConfirmingClear}
+				onOpenChange={setIsConfirmingClear}
+				dialogHeading={t("plans:clear.heading")}
+				description={t("plans:clear.description")}
+				submitButtonText={t("common:actions.clear")}
+				onConfirm={() =>
+					editor.apply(PlanCommands.clearBoard(editor.getDocument()))
+				}
+			/>
 		</div>
 	);
 }

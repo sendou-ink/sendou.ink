@@ -119,6 +119,32 @@ export function switchPhase(document: PlanDocument): PlanOperation[] {
 }
 
 /**
+ * Takes everything off the board: players, markers, drawings, ink and the objective's state. The
+ * map, mode, layout and team colours stay. Nothing when the board is already empty.
+ */
+export function clearBoard(document: PlanDocument): PlanOperation[] {
+	const objective = emptyObjective(document.objective.mode);
+
+	return [
+		...document.markers.map(
+			(marker): PlanOperation => ({ type: "removeMarker", id: marker.id }),
+		),
+		...document.drawings.map(
+			(drawing): PlanOperation => ({ type: "removeDrawing", id: drawing.id }),
+		),
+		...document.slots.flatMap((player, index): PlanOperation[] =>
+			player
+				? [{ type: "setPlayer", slot: index as SlotIndex, player: null }]
+				: [],
+		),
+		...clearedInk(document),
+		...(R.isDeepEqual(document.objective, objective)
+			? []
+			: [{ type: "setObjective", objective } satisfies PlanOperation]),
+	];
+}
+
+/**
  * Switches the mode, which resets the objective's state, and the layout to the standard one when
  * the stage hasn't the plan's in the new mode. Nothing when the mode is the same.
  */

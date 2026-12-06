@@ -122,6 +122,46 @@ describe("PlanCommands.switchMap", () => {
 	);
 });
 
+describe("PlanCommands.clearBoard", () => {
+	test("leaves an empty board of the same map and team colours", () => {
+		const plan = typicalPlan();
+		plan.teams = [{ color: "#111111" }, { color: "#222222" }];
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.clearBoard(editor.getDocument()));
+
+		expect(editor.getDocument()).toEqual({
+			...PlanDocument.empty({ stageId: plan.stageId, mode: "SZ" }),
+			teams: plan.teams,
+		});
+	});
+
+	test("keeps the layout variant", () => {
+		const plan = { ...typicalPlan(), variant: "lowTide" as const };
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.clearBoard(editor.getDocument()));
+
+		expect(editor.getDocument().variant).toBe("lowTide");
+	});
+
+	test("is undone in one step", () => {
+		const editor = PlanEditor.create(typicalPlan());
+
+		editor.apply(PlanCommands.clearBoard(editor.getDocument()));
+		editor.undo();
+
+		expect(editor.getDocument()).toEqual(typicalPlan());
+		expect(editor.canUndo()).toBe(false);
+	});
+
+	test("changes nothing on an empty board", () => {
+		expect(
+			PlanCommands.clearBoard(PlanDocument.empty({ stageId: 3, mode: "RM" })),
+		).toEqual([]);
+	});
+});
+
 describe("PlanCommands.switchMode", () => {
 	test("resets only the objective", () => {
 		const plan = typicalPlan();
