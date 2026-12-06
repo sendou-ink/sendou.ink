@@ -8,12 +8,18 @@ export const ART_TABS = {
 } as const;
 
 export const artSearchParams = SearchParams.define({
-	tag: SP.param(v.nullable(v.string()), { loader: true }),
+	page: SP.page(),
+	tag: SP.param(v.nullable(v.string()), { loader: true, resets: ["page"] }),
 	tab: SP.param(v.picklist([ART_TABS.RECENTLY_UPLOADED, ART_TABS.SHOWCASE]), {
 		default: ART_TABS.RECENTLY_UPLOADED,
-		loader: false,
+		loader: true,
+		resets: ["page"],
 	}),
-	open: SP.param(v.boolean(), { default: false, loader: false }),
+	open: SP.param(v.boolean(), {
+		default: false,
+		loader: true,
+		resets: ["page"],
+	}),
 });
 
 export const artGridSearchParams = SearchParams.define({

@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSwitch } from "~/components/elements/Switch";
@@ -15,7 +15,8 @@ import {
 } from "~/components/elements/Tabs";
 import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
-import { artPage } from "~/features/art/art-urls";
+import { artPage, artTagsPage } from "~/features/art/art-urls";
+import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
@@ -25,10 +26,10 @@ import {
 	type SerializeFrom,
 } from "../../../utils/remix";
 import { ART_TABS, artSearchParams } from "../art-search-params";
-import { ArtGrid } from "../components/ArtGrid";
+import { ArtGridPage } from "../components/ArtGrid";
 import { TagSelect } from "../components/TagSelect";
-import * as ArtListing from "../core/ArtListing";
 import { loader } from "../loaders/art.server";
+import type { ArtTagsLoaderData } from "./art.tags";
 
 export { loader };
 
@@ -66,14 +67,25 @@ export default function ArtPage() {
 		setParams,
 	] = useSearchParamsTyped(artSearchParams);
 	const switchId = React.useId();
+	const tagsFetcher = useFetcher<ArtTagsLoaderData>();
+	const pagination = useSearchParamPagination({
+		definition: artSearchParams,
+		currentPage: data.currentPage,
+		pagesCount: data.pagesCount,
+	});
 
-	const showcaseArts = showOpenCommissions
-		? ArtListing.withCommissionsOpen(data.showcaseArts)
-		: data.showcaseArts;
+	const loadTags = () => {
+		if (tagsFetcher.data || tagsFetcher.state !== "idle") return;
+		tagsFetcher.load(artTagsPage());
+	};
 
-	const recentlyUploadedArts = showOpenCommissions
-		? ArtListing.withCommissionsOpen(data.recentlyUploadedArts)
-		: data.recentlyUploadedArts;
+	const artGrid = (
+		<ArtGridPage
+			arts={data.arts}
+			showUploadDate={selectedTab === ART_TABS.RECENTLY_UPLOADED}
+			pagination={data.pagesCount > 1 ? pagination : null}
+		/>
+	);
 
 	return (
 		<Main className="stack lg">
@@ -88,14 +100,20 @@ export default function ArtPage() {
 						{t("forms:labels.profileCommissionsOpen")}
 					</Label>
 				</div>
+				{/* biome-ignore lint/a11y/noStaticElementInteractions: only warms the tag list ahead of the select opening, the select inside is what is interacted with */}
 				<div
 					className={clsx({
 						invisible: selectedTab !== ART_TABS.SHOWCASE,
 					})}
+					onPointerEnter={loadTags}
+					onFocus={loadTags}
 				>
 					<TagSelect
 						key={filteredTag}
-						tags={data.allTags}
+						tags={tagsFetcher.data?.tags ?? []}
+						onOpenChange={(isOpen) => {
+							if (isOpen) loadTags();
+						}}
 						onSelectionChange={(tagName) => {
 							setParams({ tag: tagName as string });
 						}}
@@ -134,15 +152,15 @@ export default function ArtPage() {
 					<SendouTab id={ART_TABS.SHOWCASE}>{t("art:tabs.showcase")}</SendouTab>
 				</SendouTabList>
 				<SendouTabPanel id={ART_TABS.RECENTLY_UPLOADED}>
-					<ArtGrid arts={recentlyUploadedArts} showUploadDate />
+					{artGrid}
 				</SendouTabPanel>
 				<SendouTabPanel id={ART_TABS.SHOWCASE}>
-					{filteredTag && showcaseArts.length === 0 ? (
+					{filteredTag && data.arts.length === 0 ? (
 						<EmptyState navItem="art">
 							{t("art:noArtForTag", { tag: filteredTag })}
 						</EmptyState>
 					) : (
-						<ArtGrid arts={showcaseArts} />
+						artGrid
 					)}
 				</SendouTabPanel>
 			</SendouTabs>

@@ -385,6 +385,7 @@ export default [
 	...prefix("/art", [
 		index("features/art/routes/art.tsx"),
 		route("new", "features/art/routes/art.new.tsx"),
+		route("tags", "features/art/routes/art.tags.ts"),
 	]),
 
 	...prefix("/q", [

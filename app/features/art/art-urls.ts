@@ -11,6 +11,8 @@ import type { ArtSource } from "./art-types";
 export const artPage = (tag?: string) =>
 	artSearchParams.href("/art", { tag: tag ?? null });
 
+export const artTagsPage = () => "/art/tags";
+
 export const userArtPage = (
 	user: UserLinkArgs,
 	source?: ArtSource,

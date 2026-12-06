@@ -36,6 +36,7 @@ const preloadedImageUrls = new Set<string>();
 
 const SWIPE_MIN_DISTANCE_PX = 50;
 
+/** The art grid of a whole list, paginated on the client. A shared `?big=` link opens the page holding that art. */
 export function ArtGrid({
 	arts,
 	enablePreview = false,
@@ -70,26 +71,56 @@ export function ArtGrid({
 			{bigArt ? (
 				<BigImageDialog close={() => setBigArtId(null)} art={bigArt} />
 			) : null}
+			<ArtGridPage
+				arts={itemsToDisplay}
+				enablePreview={enablePreview}
+				showUploadDate={showUploadDate}
+				onArtClick={enablePreview ? setBigArtId : undefined}
+				pagination={
+					everythingVisible
+						? null
+						: { currentPage, pagesCount, nextPage, previousPage, setPage }
+				}
+			/>
+		</>
+	);
+}
+
+/** One page of art, already sliced (by the loader, say), with `pagination` leading to the other pages. */
+export function ArtGridPage({
+	arts,
+	pagination,
+	enablePreview = false,
+	showUploadDate = false,
+	onArtClick,
+}: {
+	arts: ListedArt[];
+	/** `null` when there are no other pages */
+	pagination: React.ComponentProps<typeof Pagination> | null;
+	enablePreview?: boolean;
+	showUploadDate?: boolean;
+	onArtClick?: (artId: number) => void;
+}) {
+	const isHydrated = useHydrated();
+
+	if (!isHydrated) return null;
+
+	return (
+		<>
 			<ResponsiveMasonry>
-				{itemsToDisplay.map((art) => (
+				{arts.map((art) => (
 					<ImagePreview
 						key={art.id}
 						art={art}
 						enablePreview={enablePreview}
 						showUploadDate={showUploadDate}
-						onClick={enablePreview ? () => setBigArtId(art.id) : undefined}
+						onClick={onArtClick ? () => onArtClick(art.id) : undefined}
 					/>
 				))}
 			</ResponsiveMasonry>
-			{!everythingVisible ? (
+			{pagination ? (
 				<div className="mt-6">
-					<Pagination
-						currentPage={currentPage}
-						pagesCount={pagesCount}
-						nextPage={nextPage}
-						previousPage={previousPage}
-						setPage={setPage}
-					/>
+					<Pagination {...pagination} />
 				</div>
 			) : null}
 		</>

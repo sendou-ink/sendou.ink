@@ -15,12 +15,14 @@ describe("artSearchParams", () => {
 			tag: ["cat", "some tag"],
 			tab: ["recently-uploaded", "showcase"],
 			open: [true, false],
+			page: [1, 2, 60],
 		});
 	});
 
 	test("garbage decodes to default", () => {
 		assertDecodesToDefault(artSearchParams, "tab", [["not-a-tab"]]);
 		assertDecodesToDefault(artSearchParams, "open", [["yes"], ["1"]]);
+		assertDecodesToDefault(artSearchParams, "page", [["0"], ["abc"], ["1.5"]]);
 	});
 });
 
