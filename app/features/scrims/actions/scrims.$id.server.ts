@@ -45,6 +45,20 @@ export const action = defineAction(
 
 				await ScrimPostRepository.cancelScrim(id, body.reason);
 
+				const relistedPostId =
+					Scrim.sideOfUser(post, user.id) === "BRAVO"
+						? await ScrimPostRepository.relist(id)
+						: null;
+				if (relistedPostId !== null) {
+					notify({
+						userIds: post.users.map((m) => m.id),
+						notification: {
+							type: "SCRIM_RELISTED",
+							meta: { id: relistedPostId },
+						},
+					});
+				}
+
 				if (post.chatRoomId) {
 					ChatSystemMessage.notifyRoomsChangedByRoomIds([post.chatRoomId]);
 				}

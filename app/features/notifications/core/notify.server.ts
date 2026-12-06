@@ -51,6 +51,7 @@ const NOTIFICATION_URGENCY: Record<Notification["type"], Urgency> = {
 	TO_MATCH_STATION_ASSIGNED: "high",
 	TO_MATCH_STATION_MOVED: "high",
 	SCRIM_AUTO_DELETED: "normal",
+	SCRIM_RELISTED: "normal",
 	COMMISSIONS_CLOSED: "normal",
 	NO_SCREEN_REENABLE: "normal",
 	FRIEND_REQUEST_RECEIVED: "normal",

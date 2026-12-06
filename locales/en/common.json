@@ -143,6 +143,8 @@
 	"notifications.text.SCRIM_AUTO_DELETED": "Your scrim post was automatically removed because you booked a scrim around that time (± 1 hour)",
 	"notifications.title.NO_SCREEN_REENABLE": "Splattercolor Screen Setting Changed",
 	"notifications.text.NO_SCREEN_REENABLE": "Read the new disclaimer and enable \"Avoid Splattercolor Screen\" again, or it turns off",
+	"notifications.title.SCRIM_RELISTED": "Scrim Post Relisted",
+	"notifications.text.SCRIM_RELISTED": "The other team canceled, so your scrim post is listed again",
 	"notifications.title.COMMISSIONS_CLOSED": "Commissions Closed",
 	"notifications.text.COMMISSIONS_CLOSED": "If your commissions are still open, please re-enable them",
 	"notifications.title.FRIEND_REQUEST_RECEIVED": "Friend Request",

@@ -637,6 +637,114 @@ describe("cancelScrim", () => {
 	});
 });
 
+describe("relist", () => {
+	beforeEach(async () => {
+		await users.create(3);
+	});
+
+	const rawPost = (id: number) =>
+		db
+			.selectFrom("ScrimPost")
+			.selectAll()
+			.where("id", "=", id)
+			.executeTakeFirstOrThrow();
+
+	const visibilityRows = (scrimPostId: number) =>
+		db
+			.selectFrom("ContentVisibility")
+			.select([
+				"visibleFrom",
+				"associationId",
+				"plusTier",
+				"friendsOfUserId",
+				"isPublic",
+			])
+			.where("scrimPostId", "=", scrimPostId)
+			.orderBy("id", "asc")
+			.execute();
+
+	test("copies the post's fields, users and visibility to a new open post", async () => {
+		const team = await TeamFactory.create({ memberUserIds: [users.id(1)] });
+		const association = await AssociationFactory.create({
+			userId: users.id(1),
+		});
+		const { id: postId } = await ScrimPostFactory.create(
+			{
+				startsAt: dbTs(BOOKED_AT),
+				teamId: team.id,
+				text: "Looking for a scrim",
+				maxDiv: 1,
+				minDiv: 5,
+				maps: "SZ",
+				managedByAnyone: true,
+				isScheduledForFuture: true,
+				visibility: {
+					forAssociation: association.id,
+					notFoundInstructions: [
+						{ at: dbTs(sub(BOOKED_AT, { hours: 2 })), forAssociation: null },
+					],
+				},
+				users: [
+					{ userId: users.id(1), isOwner: 1 },
+					{ userId: users.id(2), isOwner: 0 },
+				],
+			},
+			{
+				requests: [
+					{ users: [{ userId: users.id(3), isOwner: 1 }], isAccepted: true },
+				],
+				canceledByUserId: users.id(3),
+			},
+		);
+
+		const newPostId = await ScrimPostRepository.relist(postId);
+
+		const original = await rawPost(postId);
+		const relisted = await rawPost(newPostId!);
+		expect(relisted).toMatchObject({
+			startsAt: original.startsAt,
+			rangeEndsAt: null,
+			teamId: team.id,
+			text: "Looking for a scrim",
+			maxDiv: 1,
+			minDiv: 5,
+			maps: "SZ",
+			managedByAnyone: 1,
+			isScheduledForFuture: 1,
+			chatRoomId: null,
+			canceledAt: null,
+		});
+		expect(original.canceledAt).not.toBeNull();
+
+		const newPost = await ScrimPostRepository.findById(newPostId!);
+		expect(newPost?.requests).toEqual([]);
+		expect(newPost?.users.map(({ id, isOwner }) => ({ id, isOwner }))).toEqual([
+			{ id: users.id(1), isOwner: true },
+			{ id: users.id(2), isOwner: false },
+		]);
+		expect(await visibilityRows(newPostId!)).toEqual(
+			await visibilityRows(postId),
+		);
+	});
+
+	test("cuts a flexible post that already opened to the starts still ahead", async () => {
+		const { id: postId } = await createBookedRangeScrim({
+			windowOpensInMinutes: -60,
+			bookedInMinutes: 30,
+		});
+
+		const newPostId = await ScrimPostRepository.relist(postId);
+
+		const original = await rawPost(postId);
+		const relisted = await rawPost(newPostId!);
+		expect(relisted.startsAt).toBeGreaterThanOrEqual(dbTs(new Date()));
+		expect(relisted.startsAt).toBeLessThanOrEqual(
+			dbTs(add(new Date(), { minutes: 30 })),
+		);
+		expect(relisted.rangeEndsAt).toBe(original.rangeEndsAt);
+	});
+});
+
 describe("findAllRelevant visibility", () => {
 	const ownerId = () => users.id(1);
 	const viewerId = () => users.id(2);
