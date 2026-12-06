@@ -10,6 +10,7 @@ import * as HelpdeskPost from "../core/HelpdeskPost";
 import * as TournamentHelpdesk from "../core/TournamentHelpdesk";
 import * as HelpdeskInbox from "../HelpdeskInbox.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
+import * as HelpdeskTournamentWebhook from "../HelpdeskTournamentWebhook.server";
 import { uploadPostImages } from "../helpdesk-images.server";
 import { NEW_POST_MAX_BODY_BYTES } from "../helpdesk-schemas";
 import { newTournamentPostSchemaServer } from "../helpdesk-schemas.server";
@@ -55,6 +56,16 @@ export const action = defineAction(
 		});
 		HelpdeskInbox.notifyChanged({ tournamentId });
 		if (team) ChatSystemMessage.notifyRoomsChanged(team.memberUserIds);
+		await HelpdeskTournamentWebhook.sendNewPost({
+			tournament,
+			post: {
+				id: postId,
+				category: request.category,
+				message: request.message,
+				tournamentTeamId: team?.id ?? null,
+			},
+			requester: user,
+		});
 
 		return redirect(tournamentHelpdeskPostPage(tournamentId, postId));
 	},

@@ -1167,6 +1167,8 @@ interface TournamentOrganization {
 	socials: JSONColumnTypeNullable<string[]>;
 	avatarImgId: number | null;
 	isEstablished: Generated<DBBoolean>;
+	/** Discord webhook the tournament helpdesk's new posts and TO requests go to, for tournaments outside a series that has its own. Secret: only for the organization's admins. */
+	helpdeskWebhookUrl: string | null;
 }
 
 interface TournamentOrganizationMember {
@@ -1189,6 +1191,8 @@ interface TournamentOrganizationSeries {
 	substringMatches: JSONColumnType<string[]>;
 	showLeaderboard: Generated<DBBoolean>;
 	tierHistory: JSONColumnTypeNullable<TournamentTierNumber[]>;
+	/** Discord webhook the series' tournament helpdesk messages go to, overriding the organization's. Secret: only for the organization's admins. */
+	helpdeskWebhookUrl: string | null;
 }
 
 interface TournamentBracketProgressionOverride {
