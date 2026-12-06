@@ -55,7 +55,6 @@
 	aspect-ratio: 1 / 1;
 	overflow: hidden;
 	border-radius: var(--radius-box);
-	background-color: var(--color-bg);
 }
 
 .boardLarge {
@@ -68,7 +67,6 @@
 
 	width: min(calc(100vw - 2 * var(--s-4)), var(--board-large-max-height));
 	max-height: none;
-	background-color: transparent;
 	animation: lightbox-zoom-in 200ms ease-out;
 
 	@media (prefers-reduced-motion: reduce) {
