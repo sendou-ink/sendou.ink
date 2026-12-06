@@ -29,6 +29,7 @@ import {
 	plannerInkMaskUrl,
 	plannerZoneHatchingUrl,
 } from "../plans-urls";
+import * as AimLayer from "./AimLayer";
 import * as BoardView from "./BoardView";
 import * as CalloutLayer from "./CalloutLayer";
 import * as ClamLayer from "./ClamLayer";
@@ -550,6 +551,12 @@ export function create({
 		onContextMenu: (slot, clientPoint) =>
 			onContextMenu({ type: "player", slot }, clientPoint),
 	});
+	const aimLayer = AimLayer.create({
+		parent: pieceLayer,
+		editor,
+		view,
+		canGrab: canGrabPieces,
+	});
 
 	/** The map point under a point of the page, `null` off the canvas or off the map. */
 	const clientToMap = ([clientX, clientY]: Point): Point | null => {
@@ -751,6 +758,7 @@ export function create({
 			radiusLayer.destroy();
 			markerLayer.destroy();
 			tokenLayer.destroy();
+			aimLayer.destroy();
 			view.destroy();
 			stage.destroy();
 		},

@@ -1,9 +1,14 @@
 import { describe, expect, test, vi } from "vitest";
+import {
+	BOOYAH_BOMB_ID,
+	TRIZOOKA_ID,
+} from "~/modules/in-game-lists/weapon-ids";
 import { typicalPlan } from "../tests/fixtures";
 import * as PlanCommands from "./PlanCommands";
 import * as PlanDocument from "./PlanDocument";
 import * as PlanEditor from "./PlanEditor";
 import * as PlanMap from "./PlanMap";
+import * as PlanReach from "./PlanReach";
 
 /** Every other map has no cutout, so its bounds are the whole render. RM reaches further left. */
 vi.mock("../map-cutouts.json", () => ({
@@ -332,8 +337,10 @@ describe("PlanCommands.setStatus", () => {
 
 describe("PlanCommands.toggleSpecial", () => {
 	test("a placed special drops its marker next to the token", () => {
-		// Splat Roller: Big Bubbler
-		const editor = PlanEditor.create(typicalPlan());
+		// Splattershot Pro FRZ-N: Tenta Missiles
+		const plan = typicalPlan();
+		plan.slots[1] = { ...plan.slots[1]!, weaponId: 72 };
+		const editor = PlanEditor.create(plan);
 
 		editor.apply(PlanCommands.toggleSpecial(editor.getDocument(), 1));
 
@@ -343,6 +350,16 @@ describe("PlanCommands.toggleSpecial", () => {
 		expect(
 			distance(marker!.position, editor.getDocument().slots[1]!.position!),
 		).toBeCloseTo(70, 0);
+	});
+
+	test("Big Bubbler, put down where the player is, drops no marker", () => {
+		// Splat Roller: Big Bubbler
+		const editor = PlanEditor.create(typicalPlan());
+
+		editor.apply(PlanCommands.toggleSpecial(editor.getDocument(), 1));
+
+		expect(editor.getDocument().slots[1]?.specialActive).toBe(true);
+		expect(editor.getDocument().markers).toEqual(typicalPlan().markers);
 	});
 
 	test("a special used where the player is drops no marker", () => {
@@ -505,7 +522,97 @@ describe("PlanCommands.moveMarker", () => {
 			[],
 		);
 	});
+
+	test("keeps a thrown special within its throw", () => {
+		const plan = withThrownSpecial();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.moveMarker(plan, "booyah01", [1900, 300]));
+
+		const thrower = plan.slots[0]!.position!;
+		expect(
+			distance(editor.getDocument().markers[0].position, thrower),
+		).toBeCloseTo(
+			PlanReach.reachOf(BOOYAH_BOMB_ID)!.maxDistance *
+				PlanMap.scaleOf(PlanMap.keyOfPlan(plan)),
+			0,
+		);
+	});
+
+	test("moves a thrown special anywhere within its throw", () => {
+		const plan = withThrownSpecial();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.moveMarker(plan, "booyah01", [420, 330]));
+
+		expect(editor.getDocument().markers[0].position).toEqual([420, 330]);
+	});
 });
+
+describe("PlanCommands.placePlayer thrown specials", () => {
+	test("a thrown special too far from the token's new place comes along, one undo step", () => {
+		const plan = withThrownSpecial();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.placePlayer(plan, 0, [1400, 300]));
+
+		const reach =
+			PlanReach.reachOf(BOOYAH_BOMB_ID)!.maxDistance *
+			PlanMap.scaleOf(PlanMap.keyOfPlan(plan));
+		expect(
+			distance(editor.getDocument().markers[0].position, [1400, 300]),
+		).toBeCloseTo(reach, 0);
+		editor.undo();
+		expect(editor.getDocument().markers).toEqual(plan.markers);
+	});
+
+	test("a thrown special still within the throw stays where it landed", () => {
+		const plan = withThrownSpecial();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.placePlayer(plan, 0, [420, 320]));
+
+		expect(editor.getDocument().markers).toEqual(plan.markers);
+	});
+});
+
+describe("PlanCommands.aimSpecial", () => {
+	test("aims the special used from the player, as far as it reaches", () => {
+		// Splattershot: Trizooka
+		const plan = typicalPlan();
+		plan.slots[0] = { ...plan.slots[0]!, specialActive: true };
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.aimSpecial(plan, 0, [400, -5000]));
+
+		const reach =
+			PlanReach.reachOf(TRIZOOKA_ID)!.maxDistance *
+			PlanMap.scaleOf(PlanMap.keyOfPlan(plan));
+		expect(editor.getDocument().slots[0]?.specialAim).toEqual([
+			0,
+			-Math.round(reach),
+		]);
+	});
+
+	test("changes nothing out of special", () => {
+		expect(PlanCommands.aimSpecial(typicalPlan(), 0, [400, 0])).toEqual([]);
+	});
+});
+
+function withThrownSpecial() {
+	// Aerospray RG: Booyah Bomb
+	const plan = typicalPlan();
+	plan.slots[0] = {
+		...PlanDocument.newPlayer(31),
+		position: [400, 300],
+		specialActive: true,
+	};
+	plan.markers = [
+		{ id: "booyah01", kind: "special", owner: 0, position: [450, 300] },
+	];
+
+	return plan;
+}
 
 describe("PlanCommands.moveDrawings", () => {
 	test("moves every drawing by the same delta from where they were", () => {

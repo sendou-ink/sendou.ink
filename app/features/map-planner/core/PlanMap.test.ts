@@ -122,6 +122,16 @@ describe("map data files", () => {
 		expect(v.safeParse(PlanMap.MAP_DATA_SCHEMA, data).issues).toBeUndefined();
 	});
 
+	test.each(Object.entries(mapDataFiles))(
+		"scale of %s is its projection's",
+		(path, data) => {
+			const key = PlanMap.parseKey(path.match(/([^/]+)\.json$/)![1]);
+			const { projection } = v.parse(PlanMap.MAP_DATA_SCHEMA, data);
+
+			expect(PlanMap.scaleOf(PlanMap.keyOf(key!))).toBe(projection?.scale);
+		},
+	);
+
 	test.each(Object.entries(cutouts))(
 		"cutout of %s is inside the render",
 		(key, cutout) => {

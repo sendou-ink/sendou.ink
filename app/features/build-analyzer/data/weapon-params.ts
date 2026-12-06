@@ -3179,15 +3179,7 @@ export const weaponParams = {
 				},
 			],
 			DirectDamage: 2200,
-			Range_SpawnSpeed: 1.125,
-			Range_GoStraightStateEndMaxSpeed: 1,
-			Range_GoStraightToBrakeStateFrame: 16,
-			Range_FreeGravity: 0.0190565,
-			Range_FreeAirResist: 0.01985,
-			Range_BrakeAirResist: 0.09,
-			Range_BrakeGravity: 0.09,
-			Range_BrakeToFreeStateFrame: 10,
-			Range_BrakeToFreeVelocityY: -0.1,
+			Range_Distance: 32.49,
 			Range_BlastRadius: 4,
 		},
 		"2": {
@@ -3203,6 +3195,7 @@ export const weaponParams = {
 					Mid: 16896,
 				},
 			},
+			Reach_AreaRadius: 7.5,
 		},
 		"3": {
 			overwrites: {
@@ -3228,6 +3221,11 @@ export const weaponParams = {
 				},
 			],
 			Range_Radius: 35,
+			Reach_ThrowMinDistance: 3,
+			Reach_HookBlastRadius: 6,
+			Reach_HookBlastShortRate: 0.714,
+			Reach_HookBlastShortLength: 6,
+			Reach_HookBlastFullLength: 15,
 		},
 		"4": {
 			overwrites: {
@@ -3256,6 +3254,7 @@ export const weaponParams = {
 					Distance: 4.25,
 				},
 			],
+			Reach_AreaRadius: 7.75,
 		},
 		"5": {
 			overwrites: {
@@ -3271,6 +3270,9 @@ export const weaponParams = {
 				},
 			},
 			TickDamage: 4,
+			Reach_ThrowDistance: 17.12,
+			Reach_DriftRadius: 10,
+			Reach_DriftDistance: 27.9,
 		},
 		"6": {
 			ArmorHP: 4700,
@@ -3282,8 +3284,9 @@ export const weaponParams = {
 				},
 			},
 			TickDamage: 33,
-			Range_Distance: 27,
+			Range_Distance: 34.94,
 			Range_BlastRadius: 12.6,
+			Reach_ThrowDistance: 34.94,
 		},
 		"7": {
 			GeneratorHP: 4800,
@@ -3302,6 +3305,7 @@ export const weaponParams = {
 			DirectDamage: 300,
 			WaveDamage: 450,
 			Range_Radius: 20,
+			Reach_ThrowDistance: 11.68,
 		},
 		"8": {
 			overwrites: {
@@ -3329,6 +3333,9 @@ export const weaponParams = {
 				},
 			],
 			InhaleDamage: 20,
+			Reach_ConeLength: 15,
+			Reach_ConeStartRadius: 0.8,
+			Reach_ConeEndRadius: 3.3,
 		},
 		"9": {
 			overwrites: {
@@ -3411,8 +3418,9 @@ export const weaponParams = {
 				},
 			],
 			ThrowDirectDamage: 2200,
-			Range_Distance: 24,
+			Range_Distance: 27.2,
 			Range_BlastRadius: 8,
+			Reach_ThrowDistance: 27.2,
 		},
 		"12": {
 			ArmorHP: 5000,
@@ -3482,6 +3490,8 @@ export const weaponParams = {
 			],
 			BumpDamage: 2200,
 			Range_Radius: 9,
+			Range_BlastRadius: 12.7,
+			Reach_TravelDistance: 21.87,
 		},
 		"14": {
 			overwrites: {
@@ -3492,8 +3502,9 @@ export const weaponParams = {
 				},
 			},
 			TickDamage: 75,
-			Range_Distance: 28,
+			Range_Distance: 32,
 			Range_BlastRadius: 7.7,
+			Reach_ThrowDistance: 32,
 		},
 		"15": {
 			overwrites: {
@@ -3503,6 +3514,8 @@ export const weaponParams = {
 					Mid: 1155,
 				},
 			},
+			Reach_ThrowDistance: 19.13,
+			Reach_AreaRadius: 7,
 		},
 		"16": {
 			overwrites: {
@@ -3539,8 +3552,12 @@ export const weaponParams = {
 					Distance: 6,
 				},
 			],
-			Range_Distance: 30,
+			Range_Distance: 35,
 			Range_BlastRadius: 6,
+			Reach_ThrowDistance: 35,
+			Reach_ThrowMinDistance: 18,
+			Reach_SpreadSideRadius: 18,
+			Reach_SpreadDepthRadius: 10,
 		},
 		"17": {
 			overwrites: {
@@ -3592,6 +3609,9 @@ export const weaponParams = {
 				},
 			},
 			DirectDamage: 400,
+			Reach_ThrowDistance: 20.1,
+			Reach_WallHalfWidth: 11.2,
+			Reach_WallDistance: 18.82,
 		},
 	},
 } as const;

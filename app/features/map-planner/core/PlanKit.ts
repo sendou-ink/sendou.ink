@@ -1,6 +1,6 @@
 // What a player's weapon brings with it: the other kits of the same weapon,
 // its sub and special, which specials leave something on the map and the
-// range circles to draw, in map coordinates.
+// range circles to draw, in game units (`PlanReach` draws them on the map).
 
 import {
 	mainWeaponParams,
@@ -14,7 +14,6 @@ import type {
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
 import {
-	BIG_BUBBLER_ID,
 	BOOYAH_BOMB_ID,
 	canonicalWeaponSplId,
 	INK_STORM_ID,
@@ -29,17 +28,10 @@ import {
 	weaponIdToBaseWeaponId,
 	weaponIdToType,
 } from "~/modules/in-game-lists/weapon-ids";
-import { MAP_SIZE, type PlanMarker, type PlanPlayer } from "./PlanDocument";
-
-/**
- * Map coordinates per game distance unit, from map planner v1 drawing the MINI render 1127 px wide
- * at 4.4 px per unit. The same for every map: their renders are drawn at one scale.
- */
-const MAP_UNITS_PER_GAME_UNIT = (4.4 * MAP_SIZE.width) / 1127;
+import type { PlanPlayer } from "./PlanDocument";
 
 /** Specials that are placed, thrown or aimed somewhere away from the player, see {@link isPlacedSpecial}. */
 const PLACED_SPECIAL_IDS: ReadonlySet<SpecialWeaponId> = new Set([
-	BIG_BUBBLER_ID,
 	TENTA_MISSILES_ID,
 	INK_STORM_ID,
 	BOOYAH_BOMB_ID,
@@ -51,12 +43,12 @@ const PLACED_SPECIAL_IDS: ReadonlySet<SpecialWeaponId> = new Set([
 	SPLATTERCOLOR_SCREEN_ID,
 ]);
 
-/** Ranges of players in game units by weapon and whether in special, as simulating a main weapon's shot takes a while. */
+/** Ranges of players by weapon and whether in special, as simulating a main weapon's shot takes a while. */
 const playerRangesCache = new Map<string, RangeCircle[]>();
 
 /** A range circle around a token or marker. */
 export interface RangeCircle {
-	/** In map coordinates, game units in {@link playerRangesCache}. */
+	/** In game units. */
 	radius: number;
 	/** `reach` is how far the weapon gets, `blast` the explosion around where it lands. */
 	kind: "reach" | "blast";
@@ -112,39 +104,22 @@ export function rangesOfPlayer(
 		playerRangesCache.set(key, ranges);
 	}
 
-	return ranges.map((range) => ({
-		...range,
-		radius: range.radius * MAP_UNITS_PER_GAME_UNIT,
-	}));
+	return ranges;
 }
 
-/**
- * Range circle around a marker of `owner`: a sub's blast, or the area of a placed special (Wave
- * Breaker's waves, Booyah Bomb's blast…). Empty when the game data has none.
- */
-export function rangesOfMarker(
-	marker: Pick<PlanMarker, "kind">,
+/** Blast circle around a thrown sub of `owner`, empty when the sub doesn't explode. */
+export function rangesOfSub(
 	owner: Pick<PlanPlayer, "weaponId">,
 ): RangeCircle[] {
-	const radius =
-		marker.kind === "sub"
-			? subBlastRadius(subOf(owner.weaponId))
-			: placedSpecialRadius(specialOf(owner.weaponId));
+	const radius = subBlastRadius(subOf(owner.weaponId));
 	if (!radius) return [];
 
-	return [{ radius: radius * MAP_UNITS_PER_GAME_UNIT, kind: "blast" }];
+	return [{ radius, kind: "blast" }];
 }
 
 function mainWeaponRange(weaponId: MainWeaponId) {
 	const range = WeaponRange.ofMainWeapon(weaponId);
 	return range.rangeType === "unsupported" ? null : range;
-}
-
-function placedSpecialRadius(specialWeaponId: SpecialWeaponId) {
-	const range = SpecialWeaponRange.ofSpecial(specialWeaponId);
-	if (!range) return null;
-
-	return range.rangeType === "radius" ? range.range : range.blastRadius;
 }
 
 /** Farthest distance any explosion of the sub still deals damage. */

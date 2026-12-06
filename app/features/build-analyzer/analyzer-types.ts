@@ -256,6 +256,39 @@ export type SpecialWeaponParams = SpecialWeaponParamsObject[SpecialWeaponId] & {
 	Range_BrakeGravity?: number;
 	Range_BrakeToFreeStateFrame?: number;
 	Range_BrakeToFreeVelocityY?: number;
+
+	// Map planner reach params, at 0 AP of Special Power Up (populated by scripts/create-analyzer-json.ts).
+	/** Farthest a thrown special lands from the thrower on flat ground */
+	Reach_ThrowDistance?: number;
+	/** Nearest a thrown special (or Zipcaster's hook) lands from the player */
+	Reach_ThrowMinDistance?: number;
+	/** How far Reefslider rides before it bursts */
+	Reach_TravelDistance?: number;
+	/** Area a placed special covers around where it lands (Big Bubbler's bubble, Tacticooler's serving area…) */
+	Reach_AreaRadius?: number;
+	/** Super Chump's decoys land within an ellipse this far across the throw */
+	Reach_SpreadSideRadius?: number;
+	/** …and this far along it */
+	Reach_SpreadDepthRadius?: number;
+	/** Ink Storm's cloud */
+	Reach_DriftRadius?: number;
+	/** How far Ink Storm's cloud drifts on in the direction it was thrown */
+	Reach_DriftDistance?: number;
+	/** Splattercolor Screen's wall, to each side */
+	Reach_WallHalfWidth?: number;
+	/** How far Splattercolor Screen's wall moves on in the direction it was thrown */
+	Reach_WallDistance?: number;
+	/** Ink Vac's suction */
+	Reach_ConeLength?: number;
+	Reach_ConeStartRadius?: number;
+	Reach_ConeEndRadius?: number;
+	/** Zipcaster's blast where its hook lands, at its full size */
+	Reach_HookBlastRadius?: number;
+	/** …only this much of it after a zip up to Reach_HookBlastShortLength long */
+	Reach_HookBlastShortRate?: number;
+	Reach_HookBlastShortLength?: number;
+	/** …growing to its full size after a zip this long */
+	Reach_HookBlastFullLength?: number;
 };
 
 export type ParamsJson = {

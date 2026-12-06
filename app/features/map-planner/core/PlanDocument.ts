@@ -92,6 +92,11 @@ export interface PlanPlayer {
 	hidden: boolean;
 	/** `null` while not yet placed on the map. */
 	position: Point | null;
+	/**
+	 * Where a special used from the player (Trizooka, Reefslider…) is aimed, as an offset from the
+	 * token. Left out for the farthest it reaches towards the enemy's side, see `PlanReach`.
+	 */
+	specialAim?: Point;
 }
 
 /** A thrown sub or a placed special of the player in slot `owner`, the weapon read from the player's kit. */

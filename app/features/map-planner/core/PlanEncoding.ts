@@ -110,6 +110,8 @@ const storedPlayerSchema = v.object({
 	/** {@link PLAYER_FLAGS} */
 	f: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(7))),
 	p: v.optional(storedPoint),
+	/** {@link PlanPlayer.specialAim} */
+	a: v.optional(storedPoint),
 });
 
 const storedDrawingSchema = v.variant("t", [
@@ -403,6 +405,7 @@ function toStoredPlayer(player: PlanPlayer): StoredPlayer {
 	if (flags) stored.f = flags;
 
 	if (player.position) stored.p = roundPoint(player.position);
+	if (player.specialAim) stored.a = roundPoint(player.specialAim);
 
 	return stored;
 }
@@ -536,6 +539,7 @@ function toPlayer(stored: StoredPlayer): PlanPlayer {
 		radiusShown: Boolean(flags & PLAYER_FLAGS.radiusShown),
 		hidden: Boolean(flags & PLAYER_FLAGS.hidden),
 		position: stored.p ?? null,
+		...(stored.a ? { specialAim: stored.a } : {}),
 	};
 }
 

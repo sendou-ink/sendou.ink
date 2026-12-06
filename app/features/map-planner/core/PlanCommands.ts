@@ -32,6 +32,7 @@ import * as PlanInk from "./PlanInk";
 import * as PlanKit from "./PlanKit";
 import * as PlanMap from "./PlanMap";
 import type { PlanOperation } from "./PlanOperation";
+import * as PlanReach from "./PlanReach";
 
 /** Distance from the map's left (team A) or right (team B) edge of tokens placed without a position. */
 const TEAM_SIDE_INSET = 60;
@@ -212,28 +213,19 @@ export function placePlayer(
 	const player = document.slots[slot];
 	if (!player) return [];
 
-	if (position) {
-		return [
-			{
-				type: "updatePlayer",
-				slot,
-				patch: { position: clampedToMap(document, position), hidden: false },
-			},
-		];
-	}
-	if (player.position && !player.hidden) return [];
+	if (!position && player.position && !player.hidden) return [];
 
+	const placed = position
+		? clampedToMap(document, position)
+		: (player.position ??
+			teamSidePosition(slot, PlanMap.boundsOfPlan(document)));
 	return [
 		{
 			type: "updatePlayer",
 			slot,
-			patch: {
-				position:
-					player.position ??
-					teamSidePosition(slot, PlanMap.boundsOfPlan(document)),
-				hidden: false,
-			},
+			patch: { position: placed, hidden: false },
 		},
+		...thrownMarkersFollowing(document, slot, placed),
 	];
 }
 
@@ -288,7 +280,10 @@ export function toggleSpecial(
 		];
 	}
 
-	const markerPosition = nextMarkerPosition(document, slot);
+	const nextPosition = nextMarkerPosition(document, slot);
+	const markerPosition =
+		nextPosition &&
+		clampedToMap(document, PlanReach.withinThrow(document, slot, nextPosition));
 	const dropsMarker =
 		PlanKit.isPlacedSpecial(PlanKit.specialOf(player.weaponId)) &&
 		specialMarkers.length === 0 &&
@@ -350,19 +345,49 @@ export function toggleHidden(
 	];
 }
 
-/** Moves a marker to `position`, clamped to the map. */
+/**
+ * Moves a marker to `position`, clamped to the map. A thrown special's marker stays where the
+ * special can be thrown from its player's token.
+ */
 export function moveMarker(
 	document: PlanDocument,
 	id: string,
 	position: Point,
 ): PlanOperation[] {
-	if (!document.markers.some((marker) => marker.id === id)) return [];
+	const marker = document.markers.find((candidate) => candidate.id === id);
+	if (!marker) return [];
+
+	const landing =
+		marker.kind === "special"
+			? PlanReach.withinThrow(document, marker.owner, position)
+			: position;
 
 	return [
 		{
 			type: "updateMarker",
 			id,
-			patch: { position: clampedToMap(document, position) },
+			patch: { position: clampedToMap(document, landing) },
+		},
+	];
+}
+
+/**
+ * Aims the special the player uses from their token (Trizooka, Reefslider…) at `point`, as near
+ * it as the special reaches. Nothing when the player isn't using such a special.
+ */
+export function aimSpecial(
+	document: PlanDocument,
+	slot: SlotIndex,
+	point: Point,
+): PlanOperation[] {
+	const aim = PlanReach.aimTowards(document, slot, point);
+	if (!aim) return [];
+
+	return [
+		{
+			type: "updatePlayer",
+			slot,
+			patch: { specialAim: [Math.round(aim[0]), Math.round(aim[1])] },
 		},
 	];
 }
@@ -783,6 +808,37 @@ function clampedToMap(document: PlanDocument, [x, y]: Point): Point {
 		Math.round(Math.min(Math.max(x, bounds.x), bounds.x + bounds.width)),
 		Math.round(Math.min(Math.max(y, bounds.y), bounds.y + bounds.height)),
 	];
+}
+
+/** The slot's thrown specials brought back within the throw of their player moving to `position`. */
+function thrownMarkersFollowing(
+	document: PlanDocument,
+	slot: SlotIndex,
+	position: Point,
+): PlanOperation[] {
+	const player = document.slots[slot];
+	if (!player) return [];
+
+	const moved: PlanDocument = {
+		...document,
+		slots: document.slots.map((other, index) =>
+			index === slot ? { ...player, position, hidden: false } : other,
+		),
+	};
+	return document.markers
+		.filter((marker) => marker.owner === slot && marker.kind === "special")
+		.flatMap((marker): PlanOperation[] => {
+			const landing = PlanReach.withinThrow(moved, slot, marker.position);
+			if (landing === marker.position) return [];
+
+			return [
+				{
+					type: "updateMarker",
+					id: marker.id,
+					patch: { position: clampedToMap(moved, landing) },
+				},
+			];
+		});
 }
 
 function removedMarkersOf(

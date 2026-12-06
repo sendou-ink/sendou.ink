@@ -82,6 +82,20 @@ describe("PlanEncoding.encode", () => {
 		});
 	});
 
+	test("round trips where a player aims their special, rounded", () => {
+		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		plan.slots[0] = {
+			...PlanDocument.newPlayer(40),
+			position: [100, 200],
+			specialActive: true,
+			specialAim: [120.4, -40.6],
+		};
+
+		expect(decoded(encodedBoard(plan)).slots[0]?.specialAim).toEqual([
+			120, -41,
+		]);
+	});
+
 	test("rounds coordinates to whole map pixels", () => {
 		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
 		plan.slots[0] = {

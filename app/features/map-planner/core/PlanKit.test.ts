@@ -25,9 +25,9 @@ import * as PlanKit from "./PlanKit";
 describe("PlanKit.isPlacedSpecial", () => {
 	test.each([
 		{
-			why: "Big Bubbler is placed",
+			why: "Big Bubbler is put down where the player is",
 			specialWeaponId: BIG_BUBBLER_ID,
-			expected: true,
+			expected: false,
 		},
 		{
 			why: "Tenta Missiles are aimed",
@@ -139,16 +139,13 @@ describe("PlanKit.rangesOfPlayer", () => {
 		expect(inSpecial[1].radius).toBeGreaterThan(inSpecial[0].radius);
 	});
 
-	test("is as long, against the render, as in map planner v1", () => {
-		// v1 drew the MINI render 1127 px wide at 4.4 px per game unit
+	test("is the main weapon's range in game units", () => {
 		const [reach] = PlanKit.rangesOfPlayer({
 			weaponId: 40,
 			specialActive: false,
 		});
 
-		expect(reach.radius / 1920).toBeCloseTo(
-			(WeaponRange.ofMainWeapon(40).range * 4.4) / 1127,
-		);
+		expect(reach.radius).toBeCloseTo(WeaponRange.ofMainWeapon(40).range);
 	});
 
 	test("is empty for a special without a range", () => {
@@ -159,26 +156,17 @@ describe("PlanKit.rangesOfPlayer", () => {
 	});
 });
 
-describe("PlanKit.rangesOfMarker", () => {
+describe("PlanKit.rangesOfSub", () => {
 	test("is the blast of the owner's sub", () => {
 		// Splattershot: Suction Bomb
-		const [blast] = PlanKit.rangesOfMarker({ kind: "sub" }, { weaponId: 40 });
+		const [blast] = PlanKit.rangesOfSub({ weaponId: 40 });
 
 		expect(blast.kind).toBe("blast");
 		expect(blast.radius).toBeGreaterThan(0);
 	});
 
-	test("is the area of a placed special", () => {
-		// Dualie Squelchers: Wave Breaker
-		expect(
-			PlanKit.rangesOfMarker({ kind: "special" }, { weaponId: 5030 }),
-		).toHaveLength(1);
-	});
-
 	test("is empty for a sub without a blast", () => {
 		// Snipewriter 5H: Sprinkler
-		expect(PlanKit.rangesOfMarker({ kind: "sub" }, { weaponId: 2070 })).toEqual(
-			[],
-		);
+		expect(PlanKit.rangesOfSub({ weaponId: 2070 })).toEqual([]);
 	});
 });

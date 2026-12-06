@@ -10,8 +10,15 @@ import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds, stagesObj } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import cutouts from "../map-cutouts.json";
+import scales from "../map-scales.json";
 import { MAP_SIZE, type MapVariant, type PlanDocument } from "./PlanDocument";
 import type { Box } from "./PlanGeometry";
+
+/**
+ * Render pixels per game distance unit of a map without a data file, as map planner v1 drew its
+ * renders: 1127 px wide at 4.4 px per unit.
+ */
+const FALLBACK_SCALE = (4.4 * MAP_SIZE.width) / 1127;
 
 /** The whole render, the bounds of a map without a cutout. */
 const RENDER_BOX: Box = {
@@ -253,6 +260,15 @@ export async function loadData(key: MapKey): Promise<MapData | null> {
 	if (!load) return null;
 
 	return v.parse(MAP_DATA_SCHEMA, await load());
+}
+
+/**
+ * Render pixels per game distance unit on the map, its minimap camera's (`MapProjection`) scale,
+ * which differs from map to map. `../map-scales.json` holds them at hand before the map's data
+ * file has loaded.
+ */
+export function scaleOf(key: MapKey): number {
+	return (scales as Partial<Record<string, number>>)[key] ?? FALLBACK_SCALE;
 }
 
 /** Where the map's cutout image sits in the render, its size being the image's. `null` before one is exported. */

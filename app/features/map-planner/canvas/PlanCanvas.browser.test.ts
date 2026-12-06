@@ -7,6 +7,7 @@ import * as PlanCommands from "../core/PlanCommands";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
 import * as PlanMap from "../core/PlanMap";
+import * as PlanReach from "../core/PlanReach";
 import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTools from "../core/PlanTools";
 import { planOf } from "../tests/fixtures";
@@ -585,41 +586,31 @@ describe("PlanCanvas objectives", () => {
 		await drag([ringOf(1)]);
 		expect(whole()).toEqual({ mode: "CB", openBasket: null });
 	});
+});
 
-	/** Konva's own drags follow mouse events on the window. */
-	async function dragWithMouse(
-		from: PlanDocument.Point,
-		to: PlanDocument.Point,
-	) {
-		await nextFrame();
-		const container =
-			document.querySelector<HTMLElement>(".konvajs-content")!.parentElement!;
-		const rect = container.getBoundingClientRect();
-		const at = ([mapX, mapY]: PlanDocument.Point, buttons = 1) => ({
-			bubbles: true,
-			cancelable: true,
-			button: 0,
-			buttons,
-			clientX: rect.left + mapX / MAP_TO_CONTAINER,
-			clientY: rect.top + mapY / MAP_TO_CONTAINER,
-		});
-		konvaContent(container).dispatchEvent(
-			new MouseEvent("mousedown", at(from)),
-		);
-		for (const share of [0.25, 0.5, 0.75, 1]) {
-			window.dispatchEvent(
-				new MouseEvent(
-					"mousemove",
-					at([
-						from[0] + (to[0] - from[0]) * share,
-						from[1] + (to[1] - from[1]) * share,
-					]),
-				),
-			);
-		}
-		window.dispatchEvent(new MouseEvent("mouseup", at(to, 0)));
-		await nextFrame();
-	}
+describe("PlanCanvas special aim", () => {
+	test("dragging the aim's handle aims the special within its reach, one undo step", async () => {
+		// Splattershot: Trizooka
+		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		plan.slots[0] = {
+			...PlanDocument.newPlayer(40),
+			position: [600, 500],
+			specialActive: true,
+			radiusShown: true,
+		};
+		const { editor } = setUp(plan);
+		const handle = PlanReach.aimTargetOf(plan, 0)!;
+
+		await dragWithMouse(handle, [600, 450]);
+
+		// within a pixel of the container, Konva keeping where in the handle it was grabbed
+		const [aimX, aimY] = editor.getDocument().slots[0]!.specialAim!;
+		expect(Math.abs(aimX)).toBeLessThanOrEqual(MAP_TO_CONTAINER);
+		expect(Math.abs(aimY + 50)).toBeLessThanOrEqual(MAP_TO_CONTAINER);
+		editor.undo();
+		expect(editor.getDocument().slots[0]?.specialAim).toBeUndefined();
+		expect(editor.canUndo()).toBe(false);
+	});
 });
 
 describe("PlanCanvas zones", () => {
@@ -1453,4 +1444,34 @@ function nextFrame() {
 /** Longer than a press has to be held to count as a long press. */
 function waitForLongPress() {
 	return new Promise((resolve) => setTimeout(resolve, 600));
+}
+
+/** Konva's own drags follow mouse events on the window. */
+async function dragWithMouse(from: PlanDocument.Point, to: PlanDocument.Point) {
+	await nextFrame();
+	const container =
+		document.querySelector<HTMLElement>(".konvajs-content")!.parentElement!;
+	const rect = container.getBoundingClientRect();
+	const at = ([mapX, mapY]: PlanDocument.Point, buttons = 1) => ({
+		bubbles: true,
+		cancelable: true,
+		button: 0,
+		buttons,
+		clientX: rect.left + mapX / MAP_TO_CONTAINER,
+		clientY: rect.top + mapY / MAP_TO_CONTAINER,
+	});
+	konvaContent(container).dispatchEvent(new MouseEvent("mousedown", at(from)));
+	for (const share of [0.25, 0.5, 0.75, 1]) {
+		window.dispatchEvent(
+			new MouseEvent(
+				"mousemove",
+				at([
+					from[0] + (to[0] - from[0]) * share,
+					from[1] + (to[1] - from[1]) * share,
+				]),
+			),
+		);
+	}
+	window.dispatchEvent(new MouseEvent("mouseup", at(to, 0)));
+	await nextFrame();
 }
