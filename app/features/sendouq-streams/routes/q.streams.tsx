@@ -44,6 +44,11 @@ export default function SendouQStreamsPage() {
 						key={streamedMatch.user.id}
 						streamer={streamedMatch}
 						title={<StreamCardUser user={streamedMatch.user} />}
+						screenLegal={
+							data.showsScreenLegality
+								? !streamedMatch.match.noScreen
+								: undefined
+						}
 						aside={
 							<div className="stack horizontal sm">
 								{streamedMatch.weaponSplId ? (

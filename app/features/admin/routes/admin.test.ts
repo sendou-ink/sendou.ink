@@ -449,3 +449,34 @@ describe("Claiming a placeholder", () => {
 		);
 	});
 });
+
+describe("Turning off avoiding Splattercolor Screen", () => {
+	beforeEach(async () => {
+		await createUsers(2);
+	});
+
+	const turnOffAction = (userId: number) =>
+		adminAction(
+			{ _action: "TURN_OFF_NO_SCREEN", user: userId },
+			{ user: "admin" },
+		);
+
+	test("turns off the setting the user can't turn off themselves", async () => {
+		await UserFactory.grant(users.id(2), { noScreen: "ENABLED" });
+
+		await turnOffAction(users.id(2));
+
+		expect(await MatchProfileRepository.hasNoScreenByUserId(users.id(2))).toBe(
+			false,
+		);
+	});
+
+	test("says when the user does not have it on", async () => {
+		const response = await turnOffAction(users.id(2));
+
+		assertResponseErrored(
+			response,
+			"The user is not avoiding Splattercolor Screen",
+		);
+	});
+});

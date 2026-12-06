@@ -171,11 +171,11 @@ test.describe("SendouQ", () => {
 		// the challenge is now pending and can be undone
 		await expect(looking.locators.undoButtons).toHaveCount(1);
 
-		// Changing a matchmaking preference (noScreen) last second must undo the
+		// Changing a matchmaking preference (a mode preference) last second must undo the
 		// pending request so it can't be matched on terms the challenger never saw
 		const matchProfile = new MatchProfilePage(page);
 		await matchProfile.goto();
-		await matchProfile.form.check("noScreen");
+		await matchProfile.maps.setModePreference("TW", "Avoid");
 		await matchProfile.save();
 
 		// the pending challenge has been undone, the other group is there to challenge again

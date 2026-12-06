@@ -11,6 +11,8 @@ export class TournamentStreamsPage {
 		this.page = page;
 		this.locators = {
 			streams: page.getByTestId("tournament-stream"),
+			screenBannedMarks: page.getByTestId("stream-screen-banned"),
+			screenAllowedMarks: page.getByTestId("stream-screen-allowed"),
 			helpButton: page.getByRole("button", { name: "Stream not showing up?" }),
 			helpDialog: page.getByRole("dialog", {
 				name: "Getting your stream shown",

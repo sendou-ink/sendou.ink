@@ -5,7 +5,6 @@ import {
 	customField,
 	radioGroup,
 	stringConstant,
-	toggle,
 	weaponPool,
 } from "~/form/fields";
 import { languagesUnified } from "~/modules/i18n/config";
@@ -67,8 +66,9 @@ export const updateMatchProfileSchema = v.object({
 		label: "labels.languages",
 		items: LANGUAGE_OPTIONS,
 	}),
-	noScreen: toggle({
-		label: "labels.noScreen",
-		bottomText: "bottomTexts.noScreen",
-	}),
+});
+
+/** Enables avoiding Splattercolor Screen. Sent by confirming the acknowledgement, after which only staff can turn it off. */
+export const enableNoScreenSchema = v.object({
+	_action: stringConstant("ENABLE_NO_SCREEN"),
 });

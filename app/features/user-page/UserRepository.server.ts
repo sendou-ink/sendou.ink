@@ -25,6 +25,7 @@ import {
 } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
+	avoidsScreen,
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
 	containsIgnoringCase,
@@ -1611,9 +1612,9 @@ export async function anyUserPrefersNoScreen(
 
 	const result = await db
 		.selectFrom("User")
-		.select("User.noScreen")
+		.select("User.id")
 		.where("User.id", "in", userIds)
-		.where("User.noScreen", "=", 1)
+		.where(avoidsScreen(), "=", 1)
 		.executeTakeFirst();
 
 	return Boolean(result);

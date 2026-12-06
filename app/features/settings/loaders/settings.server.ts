@@ -12,7 +12,11 @@ export const loader = async (_args: LoaderFunctionArgs) => {
 	const translationProgress = TranslationCatalog.progressByLanguage();
 
 	if (!user) {
-		return { matchProfile: null, mapResults: null, translationProgress };
+		return {
+			matchProfile: null,
+			mapResults: null,
+			translationProgress,
+		};
 	}
 
 	const matchProfile = await MatchProfileRepository.findSettingsByUserId(
@@ -24,7 +28,11 @@ export const loader = async (_args: LoaderFunctionArgs) => {
 			seasons: winRateSeasons(),
 		});
 
-	return { matchProfile, mapResults, translationProgress };
+	return {
+		matchProfile,
+		mapResults,
+		translationProgress,
+	};
 };
 
 function winRateSeasons() {

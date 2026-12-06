@@ -10,6 +10,8 @@ export class QStreamsPage {
 		this.page = page;
 		this.locators = {
 			noStreamsText: page.getByText("No streamed matches currently"),
+			screenBannedMarks: page.getByTestId("stream-screen-banned"),
+			screenAllowedMarks: page.getByTestId("stream-screen-allowed"),
 		};
 	}
 

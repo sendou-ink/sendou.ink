@@ -52,6 +52,8 @@ type Options = {
 	roles?: Array<Role>;
 	/** SendouQ match profile, submitted as the user themselves. */
 	matchProfile?: Partial<MatchProfileArgs>;
+	/** Avoids Splattercolor Screen: enabled the way the settings do it, or `OLD` for the setting it replaces left on. */
+	noScreen?: "ENABLED" | "OLD";
 	/** Ban as an admin lays one down: `1` for good, or the date it lifts on. */
 	ban?: Omit<Parameters<typeof AdminRepository.banUser>[0], "userId">;
 	/** Division the user played their last season in. */
@@ -90,7 +92,6 @@ const EMPTY_MATCH_PROFILE: MatchProfileArgs = {
 	vc: "NO",
 	languages: [],
 	weaponPool: [],
-	noScreen: 0,
 };
 
 const GRANT_ROLE: Record<Role, (userId: number) => Promise<unknown>> = {
@@ -376,6 +377,7 @@ export async function grant(
 		patronTier,
 		roles,
 		matchProfile,
+		noScreen,
 		ban,
 		div,
 		divSeason,
@@ -415,6 +417,17 @@ export async function grant(
 				...matchProfile,
 			}),
 		);
+	}
+
+	if (noScreen === "ENABLED") {
+		await actAs(userId, () => MatchProfileRepository.enableOwnNoScreen());
+	} else if (noScreen === "OLD") {
+		// nothing in the app writes the old setting anymore
+		await db
+			.updateTable("User")
+			.set({ noScreen: 1 })
+			.where("User.id", "=", userId)
+			.execute();
 	}
 
 	if (ban) {

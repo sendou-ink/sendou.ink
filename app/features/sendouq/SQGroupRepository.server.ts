@@ -15,6 +15,7 @@ import { CANCELED_MATCH_SEASON } from "~/features/mmr/mmr-constants";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
+	avoidsScreen,
 	commonUserMembersAgg,
 	commonUserSelect,
 	jsonArrayFrom,
@@ -108,7 +109,7 @@ export async function findCurrentGroups() {
 				"GroupMatch.id as matchId",
 				commonUserMembersAgg(eb, {
 					mapModePreferences: eb.ref("User.mapModePreferences"),
-					noScreen: eb.ref("User.noScreen"),
+					noScreen: avoidsScreen(),
 					note: eb.ref("GroupMember.note"),
 					weapons: matchProfileWeapons(eb),
 					languages: eb.ref("User.languages"),

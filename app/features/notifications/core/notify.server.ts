@@ -52,6 +52,7 @@ const NOTIFICATION_URGENCY: Record<Notification["type"], Urgency> = {
 	TO_MATCH_STATION_MOVED: "high",
 	SCRIM_AUTO_DELETED: "normal",
 	COMMISSIONS_CLOSED: "normal",
+	NO_SCREEN_REENABLE: "normal",
 	FRIEND_REQUEST_RECEIVED: "normal",
 	TEAM_EVENT_ADDED: "normal",
 	SCHEDULE_TEAM_REMINDER: "normal",

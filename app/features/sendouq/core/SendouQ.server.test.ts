@@ -883,9 +883,7 @@ describe("SendouQ", () => {
 			});
 
 			test("flags a full group as avoiding Splattercolor Screen when one of its members does", async () => {
-				await UserFactory.grant(users.id(6), {
-					matchProfile: { noScreen: 1 },
-				});
+				await UserFactory.grant(users.id(6), { noScreen: "ENABLED" });
 				await createGroup([1, 2, 3, 4]);
 				await createGroup([5, 6, 7, 8]);
 				await refreshSendouQInstance();

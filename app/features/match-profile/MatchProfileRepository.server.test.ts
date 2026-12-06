@@ -27,7 +27,6 @@ const updateProfile = (
 			vc: "NO",
 			languages: [],
 			weaponPool: [],
-			noScreen: 0,
 			...args,
 		}),
 	);
@@ -35,21 +34,13 @@ const updateProfile = (
 describe("updateOwnMatchProfile", () => {
 	beforeEach(async () => {
 		await users.create(1, null, {
-			matchProfile: { mapModePreferences: PREFERENCES, noScreen: 0 },
+			matchProfile: { mapModePreferences: PREFERENCES },
 		});
 	});
 
 	test("reports no change when nothing matchmaking-relevant changed", async () => {
 		const result = await updateProfile({ vc: "YES", languages: ["en"] });
 
-		expect(result.mapModePreferencesChanged).toBe(false);
-		expect(result.noScreenChanged).toBe(false);
-	});
-
-	test("detects a noScreen change", async () => {
-		const result = await updateProfile({ noScreen: 1 });
-
-		expect(result.noScreenChanged).toBe(true);
 		expect(result.mapModePreferencesChanged).toBe(false);
 	});
 
@@ -59,6 +50,121 @@ describe("updateOwnMatchProfile", () => {
 		});
 
 		expect(result.mapModePreferencesChanged).toBe(true);
-		expect(result.noScreenChanged).toBe(false);
+	});
+
+	test("leaves avoiding Splattercolor Screen as it is", async () => {
+		await UserFactory.grant(users.id(1), { noScreen: "ENABLED" });
+
+		await updateProfile({ vc: "YES" });
+
+		expect(await noScreenOf(users.id(1))).toEqual({
+			noScreen: 0,
+			noScreenNew: 1,
+		});
 	});
 });
+
+describe("enableOwnNoScreen", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	const enable = () =>
+		withUserId(users.id(1), () => MatchProfileRepository.enableOwnNoScreen());
+
+	test("enables the setting", async () => {
+		await enable();
+
+		expect(await noScreenOf(users.id(1))).toEqual({
+			noScreen: 0,
+			noScreenNew: 1,
+		});
+	});
+
+	test("leaves the old setting it replaces as it is", async () => {
+		await UserFactory.grant(users.id(1), { noScreen: "OLD" });
+
+		await enable();
+
+		expect(await noScreenOf(users.id(1))).toEqual({
+			noScreen: 1,
+			noScreenNew: 1,
+		});
+	});
+});
+
+describe("disableNoScreenByUserId", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test.each([
+		{ why: "the setting", noScreen: "ENABLED" as const },
+		{ why: "the old setting", noScreen: "OLD" as const },
+	])("turns off avoiding by $why", async ({ noScreen }) => {
+		await UserFactory.grant(users.id(1), { noScreen });
+
+		const wasOn = await MatchProfileRepository.disableNoScreenByUserId(
+			users.id(1),
+		);
+
+		expect(wasOn).toBe(true);
+		expect(await noScreenOf(users.id(1))).toEqual({
+			noScreen: 0,
+			noScreenNew: 0,
+		});
+	});
+
+	test("reports a user who did not have it on", async () => {
+		expect(
+			await MatchProfileRepository.disableNoScreenByUserId(users.id(1)),
+		).toBe(false);
+	});
+});
+
+describe("findAllOldNoScreenUserIds", () => {
+	beforeEach(async () => {
+		await users.create(4);
+	});
+
+	test("finds those avoiding only by the old setting", async () => {
+		await UserFactory.grant(users.id(1), { noScreen: "OLD" });
+		await UserFactory.grant(users.id(2), { noScreen: "ENABLED" });
+		await UserFactory.grant(users.id(3), { noScreen: "OLD" });
+		await withUserId(users.id(3), () =>
+			MatchProfileRepository.enableOwnNoScreen(),
+		);
+
+		expect(await MatchProfileRepository.findAllOldNoScreenUserIds()).toEqual([
+			users.id(1),
+		]);
+	});
+});
+
+describe("hasNoScreenByUserId", () => {
+	beforeEach(async () => {
+		await users.create(3);
+	});
+
+	test("counts both the setting and the old one it replaces", async () => {
+		await UserFactory.grant(users.id(1), { noScreen: "ENABLED" });
+		await UserFactory.grant(users.id(2), { noScreen: "OLD" });
+
+		expect(await MatchProfileRepository.hasNoScreenByUserId(users.id(1))).toBe(
+			true,
+		);
+		expect(await MatchProfileRepository.hasNoScreenByUserId(users.id(2))).toBe(
+			true,
+		);
+		expect(await MatchProfileRepository.hasNoScreenByUserId(users.id(3))).toBe(
+			false,
+		);
+	});
+});
+
+async function noScreenOf(userId: number) {
+	const { noScreen, noScreenNew } =
+		await MatchProfileRepository.findSettingsByUserId(userId);
+
+	return { noScreen, noScreenNew };
+}

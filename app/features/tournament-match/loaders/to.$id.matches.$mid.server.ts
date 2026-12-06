@@ -1,5 +1,3 @@
-import cachified from "@epic-web/cachified";
-import { hoursToMilliseconds } from "date-fns";
 import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import type { WindowSchedule } from "~/features/availability/availability-types";
@@ -26,10 +24,7 @@ import { matchPageParamsSchema } from "~/features/tournament-bracket/tournament-
 import { showsOneGroupAtATime } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentStationsState } from "~/features/tournament-stations/core/tournamentStationsState.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
-import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { cache, ttl } from "~/utils/cache.server";
 import { databaseTimestampNow } from "~/utils/dates";
-import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import type { SerializeFrom } from "~/utils/remix";
 import { notFound, notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { executeRoll } from "../core/executeRoll.server";
@@ -38,6 +33,7 @@ import {
 	mapListFromResults,
 	resolveMatchMapList,
 } from "../core/mapList.server";
+import { cachedMatchNoScreen } from "../core/matchNoScreen.server";
 import type { FindMatchById } from "../TournamentMatchRepository.server";
 import * as TournamentMatchRepository from "../TournamentMatchRepository.server";
 
@@ -118,19 +114,13 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		}
 	}
 
-	// cached so a noScreen preference change doesn't change the selection once the match has started
 	const noScreen =
 		match.opponentOne?.id && match.opponentTwo?.id
-			? await cachified({
-					key: `no-screen-mid-${matchId}-${match.opponentOne.id}-${match.opponentTwo.id}`,
-					cache,
-					// avoid preferences from other test runs leaking in
-					ttl: IS_E2E_TEST_RUN ? -1 : ttl(hoursToMilliseconds(48)),
-					async getFreshValue() {
-						return UserRepository.anyUserPrefersNoScreen(
-							match.players.map((p) => p.id),
-						);
-					},
+			? await cachedMatchNoScreen({
+					matchId,
+					opponentOneId: match.opponentOne.id,
+					opponentTwoId: match.opponentTwo.id,
+					playerIds: match.players.map((p) => p.id),
 				})
 			: null;
 

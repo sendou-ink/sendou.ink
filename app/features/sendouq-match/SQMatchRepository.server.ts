@@ -30,6 +30,7 @@ import {
 } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
+	avoidsScreen,
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
 	groupMemberOfSeasonSql,
@@ -347,7 +348,7 @@ function groupWithTeamAndMembers(
 							"User.inGameName",
 							"User.vc",
 							"User.languages",
-							"User.noScreen",
+							avoidsScreen().as("noScreen"),
 							matchProfileWeapons(arrayEb).as("weapons"),
 							"User.mapModePreferences",
 							"GroupMatchContinueVote.isContinuing",
@@ -1040,7 +1041,7 @@ export function insert({
 			.innerJoin("User", "User.id", "GroupMember.userId")
 			.select("User.id")
 			.where("GroupMember.groupId", "in", [alphaGroupId, bravoGroupId])
-			.where("User.noScreen", "=", 1)
+			.where(avoidsScreen(), "=", 1)
 			.executeTakeFirst();
 
 		const chatRoom = await ChatRepository.insertRoom(

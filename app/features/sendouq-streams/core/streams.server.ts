@@ -102,6 +102,7 @@ function streamedMatches({
 			match: {
 				id: player.groupMatchId,
 				createdAt: player.groupMatchCreatedAt,
+				noScreen: Boolean(player.groupMatchNoScreen),
 			},
 			user: player.user,
 			weaponSplId: leaderboardEntry?.weaponSplId,

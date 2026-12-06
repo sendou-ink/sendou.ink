@@ -53,6 +53,7 @@ const RESOLUTION_TRIGGERS = {
 	TO_MATCH_STATION_MOVED: "visits the match page",
 	SCRIM_AUTO_DELETED: null,
 	COMMISSIONS_CLOSED: null,
+	NO_SCREEN_REENABLE: "enables avoiding Splattercolor Screen again",
 	FRIEND_REQUEST_RECEIVED:
 		"accepts or declines the request, or the sender cancels it",
 	TEAM_EVENT_ADDED: "visits the team's schedule page",

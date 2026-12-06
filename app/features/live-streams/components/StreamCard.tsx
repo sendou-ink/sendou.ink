@@ -1,9 +1,12 @@
 import clsx from "clsx";
-import { User } from "lucide-react";
+import { Check, User, X } from "lucide-react";
 import type * as React from "react";
+import { useTranslation } from "react-i18next";
 import * as R from "remeda";
 import { Avatar } from "~/components/Avatar";
+import { SpecialWeaponImage } from "~/components/Image";
 import { UserCard } from "~/features/user-card/components/UserCard";
+import { SPLATTERCOLOR_SCREEN_ID } from "~/modules/in-game-lists/weapon-ids";
 import * as LiveStream from "../core/LiveStream";
 import {
 	STREAM_PLATFORM_NAMES,
@@ -29,6 +32,7 @@ type CardStream = StreamAccount & {
 /**
  * A streamer's live streams: thumbnail of the most viewed one with a link per platform and the viewer count
  * over it, `title` and `aside` side by side below. Without the thumbnail the links and viewer count go below.
+ * `screenLegal` marks the thumbnail with whether Splattercolor Screen can be played in the streamed match.
  */
 export function StreamCard({
 	streamer,
@@ -36,6 +40,7 @@ export function StreamCard({
 	aside,
 	footer,
 	withThumbnail = true,
+	screenLegal,
 	testId,
 }: {
 	streamer: LiveStream.StreamerStreams<CardStream>;
@@ -43,6 +48,7 @@ export function StreamCard({
 	aside?: React.ReactNode;
 	footer?: React.ReactNode;
 	withThumbnail?: boolean;
+	screenLegal?: boolean;
 	testId?: string;
 }) {
 	const mostViewed = streamer.streams[0];
@@ -88,6 +94,9 @@ export function StreamCard({
 						count={streamer.viewerCount}
 						className={clsx(styles.overlay, styles.overlayViewerCount)}
 					/>
+					{screenLegal !== undefined ? (
+						<ScreenLegality screenLegal={screenLegal} />
+					) : null}
 				</div>
 			) : null}
 			<div className={styles.info}>
@@ -121,6 +130,38 @@ export function StreamCardUser({
 				<span className="truncate">{user.username}</span>
 			</span>
 		</UserCard>
+	);
+}
+
+function ScreenLegality({ screenLegal }: { screenLegal: boolean }) {
+	const { t } = useTranslation(["common", "weapons"]);
+
+	const label = t(
+		screenLegal
+			? "common:streams.screen.allowed"
+			: "common:streams.screen.banned",
+		{ special: t("weapons:SPECIAL_19") },
+	);
+	const Icon = screenLegal ? Check : X;
+
+	return (
+		<span
+			className={clsx(styles.overlay, styles.screenLegality)}
+			title={label}
+			data-testid={
+				screenLegal ? "stream-screen-allowed" : "stream-screen-banned"
+			}
+		>
+			<SpecialWeaponImage
+				specialWeaponId={SPLATTERCOLOR_SCREEN_ID}
+				size={18}
+				alt={label}
+			/>
+			<Icon
+				className={screenLegal ? styles.screenLegal : styles.screenBanned}
+				aria-hidden
+			/>
+		</span>
 	);
 }
 

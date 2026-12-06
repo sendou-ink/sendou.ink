@@ -90,6 +90,28 @@
 	}
 }
 
+.screenLegality {
+	top: var(--s-2);
+	right: var(--s-2);
+	bottom: auto;
+	gap: var(--s-0-5);
+	padding-inline: var(--s-1-5);
+
+	& > svg {
+		width: 1rem;
+		height: 1rem;
+		stroke-width: 3;
+	}
+}
+
+.screenLegal {
+	color: var(--color-success);
+}
+
+.screenBanned {
+	color: var(--color-error);
+}
+
 /* both columns get their full width when they fit, otherwise the longer one is truncated first */
 .info {
 	display: grid;

@@ -83,6 +83,73 @@ test.describe("Tournament streams", () => {
 		).toBeVisible();
 	});
 
+	test("streams tell a viewer avoiding Splattercolor Screen whether it is banned in the match", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament, streamer } = await createStartableTournament(factories);
+		await factories.UserFactory.grant(streamer.id, {
+			noScreen: "ENABLED",
+		});
+		await factories.LiveStreamFactory.replaceAll([
+			{ userId: streamer.id, viewerCount: STREAM_VIEWER_COUNT },
+		]);
+		await factories.TournamentFactory.startBracket(tournament.id);
+
+		const streams = new TournamentStreamsPage(page);
+		await streams.goto(tournament.id);
+
+		// only told to those who avoid it themselves
+		await expect(streams.locators.streams.first()).toBeVisible();
+		await isNotVisible(streams.locators.screenBannedMarks);
+
+		await factories.UserFactory.grant(NZAP_TEST_ID, {
+			noScreen: "ENABLED",
+		});
+		await impersonate(page, NZAP_TEST_ID);
+		await streams.goto(tournament.id);
+
+		await expect(streams.locators.screenBannedMarks).toBeVisible();
+	});
+
+	test("a cast stream tells a viewer avoiding Splattercolor Screen whether it is banned in the casted match", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament, streamer: screenAvoider } =
+			await createStartableTournament(factories, {
+				castAccounts: [CAST_ACCOUNT],
+			});
+		await factories.UserFactory.grant(screenAvoider.id, {
+			noScreen: "ENABLED",
+		});
+		await factories.UserFactory.grant(NZAP_TEST_ID, { noScreen: "ENABLED" });
+		await factories.LiveStreamFactory.replaceAll([
+			{ userId: null, account: CAST_ACCOUNT },
+		]);
+		const [match] = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
+		await playFirstMap(factories, tournament.id, match.id);
+
+		await impersonate(page, NZAP_TEST_ID);
+
+		// the cast is live but shows no match yet
+		const streams = new TournamentStreamsPage(page);
+		await streams.goto(tournament.id);
+		await expect(streams.locators.streams).toHaveCount(1);
+		await isNotVisible(streams.locators.screenBannedMarks);
+
+		const matchPage = new TournamentMatchPage(page);
+		await matchPage.goto({ tournamentId: tournament.id, matchId: match.id });
+		await matchPage.openTab("admin");
+		await matchPage.setCastedBy(CAST_ACCOUNT);
+
+		await streams.goto(tournament.id);
+
+		await expect(streams.locators.screenBannedMarks).toBeVisible();
+	});
+
 	test("streamer live on both platforms shows as one card with a link per platform", async ({
 		page,
 		factories,
@@ -165,7 +232,11 @@ async function createStartableTournament(
 	{ castAccounts = [] }: { castAccounts?: string[] } = {},
 ) {
 	const tournament = await factories.TournamentFactory.create(
-		{ authorId: NZAP_TEST_ID, startTimes: startedTournamentTimes() },
+		{
+			authorId: NZAP_TEST_ID,
+			startTimes: startedTournamentTimes(),
+			enableNoScreenToggle: true,
+		},
 		{
 			castAccounts: castAccounts.map((account) => ({
 				platform: "TWITCH",

@@ -32,6 +32,7 @@ import {
 	linkPlayerSchema,
 	migrateUserSchema,
 	refreshPlusTiersSchema,
+	turnOffNoScreenSchema,
 	unbanUserSchema,
 	updateFriendCodeSchema,
 } from "../admin-schemas";
@@ -121,6 +122,7 @@ function AdminActions() {
 			{isAdmin ? <GiveTournamentOrganizer /> : null}
 			{isAdmin ? <GiveApiAccess /> : null}
 			{isStaff ? <UpdateFriendCode /> : null}
+			{isStaff ? <TurnOffNoScreen /> : null}
 			{isStaff ? <MigrateUser /> : null}
 			{isStaff ? <ClaimPlaceholder /> : null}
 			{isAdmin ? <ForcePatron /> : null}
@@ -279,6 +281,18 @@ function GiveApiAccess() {
 			schema={giveApiAccessSchema}
 			title="Give API access"
 			submitButtonText="Grant API access"
+		>
+			{({ FormField }) => <FormField name="user" />}
+		</SendouForm>
+	);
+}
+
+function TurnOffNoScreen() {
+	return (
+		<SendouForm
+			schema={turnOffNoScreenSchema}
+			title="Turn off avoiding Splattercolor Screen"
+			submitButtonText="Turn off"
 		>
 			{({ FormField }) => <FormField name="user" />}
 		</SendouForm>

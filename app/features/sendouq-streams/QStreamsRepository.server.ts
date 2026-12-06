@@ -29,6 +29,7 @@ export function findAllActiveMatchPlayers() {
 		.select((eb) => [
 			"GroupMatch.id as groupMatchId",
 			"GroupMatch.createdAt as groupMatchCreatedAt",
+			"GroupMatch.noScreen as groupMatchNoScreen",
 			"LiveStream.platform as streamPlatform",
 			"LiveStream.account as streamAccount",
 			"LiveStream.videoId as streamVideoId",

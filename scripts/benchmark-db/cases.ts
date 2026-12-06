@@ -1345,6 +1345,9 @@ export function buildCases(fx: Fixtures): {
 	add("MatchProfileRepository.findSettingsByUserId", fx.heavyUser, (user) =>
 		MatchProfileRepository.findSettingsByUserId(user.id),
 	);
+	add("MatchProfileRepository.hasNoScreenByUserId", fx.heavyUser, (user) =>
+		MatchProfileRepository.hasNoScreenByUserId(user.id),
+	);
 	add(
 		"MatchProfileRepository.findMapModePreferencesByUserId",
 		fx.heavyUser,

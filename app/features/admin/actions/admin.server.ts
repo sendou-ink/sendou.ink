@@ -5,13 +5,16 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as LinkedRoles from "~/features/discord/core/LinkedRoles.server";
 import { clearCachedTeamLeaderboards } from "~/features/leaderboards/core/leaderboards.server";
+import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { refreshUserSkills } from "~/features/mmr/tiered.server";
+import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { clearAllTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import {
 	errorToast,
+	errorToastIfFalsy,
 	notFoundIfNullish,
 	successToast,
 } from "~/utils/remix.server";
@@ -221,6 +224,22 @@ export const action = defineAction(
 				});
 
 				message = "Friend code updated";
+				break;
+			}
+			case "TURN_OFF_NO_SCREEN": {
+				requireRole("STAFF");
+
+				const wasOn = await MatchProfileRepository.disableNoScreenByUserId(
+					body.user,
+				);
+				errorToastIfFalsy(
+					wasOn,
+					"The user is not avoiding Splattercolor Screen",
+				);
+
+				await refreshSendouQInstance();
+
+				message = "Avoiding Splattercolor Screen turned off";
 				break;
 			}
 			case "API_ACCESS": {

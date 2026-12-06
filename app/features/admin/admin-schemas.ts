@@ -71,6 +71,11 @@ export const updateFriendCodeSchema = v.object({
 	friendCode: friendCodeField,
 });
 
+export const turnOffNoScreenSchema = v.object({
+	_action: stringConstant("TURN_OFF_NO_SCREEN"),
+	user: userField,
+});
+
 export const forcePatronSchema = v.object({
 	_action: stringConstant("FORCE_PATRON"),
 	user: userField,
@@ -118,6 +123,7 @@ export const adminActionSchema = v.union([
 	giveTournamentOrganizerSchema,
 	giveApiAccessSchema,
 	updateFriendCodeSchema,
+	turnOffNoScreenSchema,
 	forcePatronSchema,
 	banUserSchema,
 	unbanUserSchema,

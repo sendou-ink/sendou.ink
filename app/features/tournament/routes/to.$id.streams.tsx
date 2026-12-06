@@ -25,6 +25,7 @@ export default function TournamentStreamsPage() {
 				<TournamentStream
 					key={LiveStream.key(streamer.streams[0])}
 					streamer={streamer}
+					screenLegal={streamer.streams[0].screenLegal}
 				/>
 			))}
 		</StreamsPage>

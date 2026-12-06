@@ -1,6 +1,7 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
+import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { cancelActiveGroupLikes } from "~/features/sendouq/core/likes.server";
 import {
 	refreshSendouQInstance,
@@ -16,7 +17,6 @@ import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { isSupporter } from "~/modules/permissions/utils";
 import { errorToast } from "~/utils/remix.server";
-import { toDBBoolean } from "~/utils/sql";
 import { assertUnreachable } from "~/utils/types";
 import { settingsActionSchema } from "../settings-schemas.server";
 
@@ -83,24 +83,32 @@ export const action = defineAction(
 				break;
 			}
 			case "UPDATE_MATCH_PROFILE": {
-				const { mapModePreferencesChanged, noScreenChanged } =
+				const { mapModePreferencesChanged } =
 					await MatchProfileRepository.updateOwnMatchProfile({
 						mapModePreferences: body.mapModePreferences,
 						vc: body.vc,
 						languages: body.languages,
 						weaponPool: body.weaponPool,
-						noScreen: toDBBoolean(body.noScreen),
 					});
 
 				// challenges are based on the preferences shown at the time, so changing them undoes pending ones
-				const likesCancelled =
-					mapModePreferencesChanged || noScreenChanged
-						? await cancelActiveGroupLikes(user.id)
-						: false;
+				const likesCancelled = mapModePreferencesChanged
+					? await cancelActiveGroupLikes(user.id)
+					: false;
 
 				if (!likesCancelled) {
 					await showMatchProfileToOthers(user.id);
 				}
+				break;
+			}
+			case "ENABLE_NO_SCREEN": {
+				await MatchProfileRepository.enableOwnNoScreen();
+				await resolveNotifications({
+					userIds: [user.id],
+					type: "NO_SCREEN_REENABLE",
+				});
+
+				await showMatchProfileToOthers(user.id);
 				break;
 			}
 			default: {

@@ -1,6 +1,7 @@
 import { Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLoaderData, useLocation } from "react-router";
+import { Divider } from "~/components/Divider";
 import { LinkButton } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
 import type { UserMapModePreferences } from "~/db/tables-json";
@@ -13,6 +14,7 @@ import {
 	MapModePreferencesField,
 	preferencesFromRaw,
 } from "./MapModePreferencesField";
+import { NoScreenSetting } from "./NoScreenSetting";
 
 export function MatchProfileTab() {
 	const { t } = useTranslation(["user", "settings"]);
@@ -47,7 +49,6 @@ export function MatchProfileTab() {
 					})),
 					vc: matchProfile.vc ?? "NO",
 					languages: matchProfile.languages ?? [],
-					noScreen: Boolean(matchProfile.noScreen),
 				}}
 				revalidateRoot
 				fullWidth
@@ -74,10 +75,11 @@ export function MatchProfileTab() {
 						</div>
 						<FormField name="vc" />
 						<FormField name="languages" />
-						<FormField name="noScreen" />
 					</>
 				)}
 			</SendouForm>
+			<Divider className="my-2" />
+			<NoScreenSetting isEnabled={Boolean(matchProfile.noScreenNew)} />
 		</div>
 	);
 }

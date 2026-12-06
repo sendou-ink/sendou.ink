@@ -181,12 +181,21 @@ describe("LobbyProgression.advance", () => {
 	);
 
 	test.each([
-		{ why: "a player avoids it", noScreen: 1 as const, expected: 1 },
-		{ why: "nobody avoids it", noScreen: 0 as const, expected: 0 },
+		{
+			why: "a player avoids it",
+			noScreen: "ENABLED" as const,
+			expected: 1,
+		},
+		{
+			why: "a player avoids it by the old setting",
+			noScreen: "OLD" as const,
+			expected: 1,
+		},
+		{ why: "nobody avoids it", noScreen: undefined, expected: 0 },
 	])(
 		"a set bans Splattercolor Screen as it starts when $why",
 		async ({ noScreen, expected }) => {
-			await UserFactory.grant(users.id(5), { matchProfile: { noScreen } });
+			await UserFactory.grant(users.id(5), { noScreen });
 
 			const lobbyId = await startedLobby({ checkedInCount: 8 });
 

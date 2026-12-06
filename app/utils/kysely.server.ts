@@ -19,7 +19,7 @@ import {
 	selectionOutputName,
 } from "~/db/json-selections";
 import { db } from "~/db/sql";
-import type { DB, Tables } from "~/db/tables";
+import type { DB, DBBoolean, Tables } from "~/db/tables";
 import type { CustomTheme } from "~/db/tables-json";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
@@ -608,6 +608,13 @@ export function tournamentUsername(alias = "User") {
 	return sql<string>`coalesce(${sql.ref(`${alias}.tournamentName`)}, ${sql.ref(
 		`${alias}.username`,
 	)})`;
+}
+
+/** Whether the user avoids Splattercolor Screen: by the setting (`noScreenNew`) or, until it is dropped, the old one it replaces (`noScreen`). */
+export function avoidsScreen(alias = "User") {
+	return sql<DBBoolean>`(${sql.ref(`${alias}.noScreen`)} = 1 or ${sql.ref(
+		`${alias}.noScreenNew`,
+	)} = 1)`;
 }
 
 /** Whether the `LiveStream` row is on one of the user's connected Twitch/YouTube accounts. */

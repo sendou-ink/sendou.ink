@@ -10,6 +10,7 @@ import {
 	EVENTS_PAGE,
 	FRIENDS_PAGE,
 	lobbyPage,
+	MATCH_PROFILE_PAGE,
 	NEW_TROPHY_PAGE,
 	PLUS_VOTING_PAGE,
 	SENDOUQ_PAGE,
@@ -96,6 +97,8 @@ export const notificationNavIcon = (type: Notification["type"]) => {
 			return "calendar";
 		case "CHAT_MENTION":
 			return "u";
+		case "NO_SCREEN_REENABLE":
+			return "settings";
 		case "LOBBY_CHECK_IN_OPENED":
 		case "LOBBY_STARTED":
 		case "LOBBY_PROMOTED":
@@ -175,6 +178,9 @@ export const notificationLink = (
 		}
 		case "FRIEND_REQUEST_RECEIVED": {
 			return FRIENDS_PAGE;
+		}
+		case "NO_SCREEN_REENABLE": {
+			return MATCH_PROFILE_PAGE;
 		}
 		case "TO_LIKE_RECEIVED":
 		case "TO_LIKE_ACCEPTED": {

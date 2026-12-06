@@ -1,5 +1,6 @@
 import type { MetaFunction } from "react-router";
 import { Main } from "~/components/Main";
+import { NO_SCREEN_RULES_ID } from "~/features/match-profile/match-profile-constants";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import { BANNING_POLICY_DOC_LINK } from "~/utils/urls";
 
@@ -62,6 +63,34 @@ export default function SendouqRules() {
 				switch to the allowed variant of the weapon. For example had a player
 				picked Foil Squeezer they need to play regular Squeezer in the replay.
 				If they do not have the other kit of the weapon they will take the loss.
+			</div>
+			<h2 className="text-lg mt-4" id={NO_SCREEN_RULES_ID}>
+				Splattercolor Screen
+			</h2>
+			<div>
+				Players for whom Splattercolor Screen causes headaches or other physical
+				symptoms can avoid it in their settings. When any player of a match does
+				so, the match page shows Splattercolor Screen as banned and nobody in
+				the match can play a weapon that has it. In such a match it is not
+				allowed to:
+				<ol>
+					<li>
+						Ask in the chat if Splattercolor Screen can be played after all (for
+						example "can I play Screen?")
+					</li>
+					<li>
+						Tell others that it can be played (for example "you can play Screen,
+						I just have it banned")
+					</li>
+					<li>
+						Play a weapon with Splattercolor Screen, even if you do not intend
+						to use the special
+					</li>
+				</ol>
+				The first time someone plays a weapon with Splattercolor Screen, the map
+				is replayed with everyone on the same weapons and gear, except that this
+				player switches to another kit of the weapon. The second time, their
+				team loses the match.
 			</div>
 			<h2 className="text-lg mt-4">Subs</h2>
 			<div>

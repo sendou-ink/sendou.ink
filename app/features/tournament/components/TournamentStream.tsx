@@ -13,9 +13,12 @@ import { tournamentTeamPage } from "~/utils/urls";
 export function TournamentStream({
 	streamer,
 	withThumbnail = true,
+	screenLegal,
 }: {
 	streamer: LiveStream.StreamerStreams<TournamentStreamType>;
 	withThumbnail?: boolean;
+	/** Whether Splattercolor Screen can be played in the match the stream shows, for a viewer who avoids it. */
+	screenLegal?: boolean;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
@@ -33,6 +36,7 @@ export function TournamentStream({
 		<StreamCard
 			streamer={streamer}
 			withThumbnail={withThumbnail}
+			screenLegal={screenLegal}
 			testId="tournament-stream"
 			title={
 				mostViewed.user ? (

@@ -1005,6 +1005,23 @@ export class Tournament {
 		);
 	}
 
+	/** The match the team can play right now: both teams known and no winner yet. */
+	startedMatchByTeamId(teamId: number) {
+		for (const bracket of this.brackets) {
+			if (bracket.preview) continue;
+
+			const statuses = bracket.matchStatuses();
+			const startedMatch = bracket.data.match.find(
+				(match) =>
+					(match.opponent1?.id === teamId || match.opponent2?.id === teamId) &&
+					statuses.get(match.id) === "STARTED",
+			);
+			if (startedMatch) return startedMatch;
+		}
+
+		return null;
+	}
+
 	matchIdToBracketIdx(matchId: number) {
 		const idx = this.brackets.findIndex(
 			(bracket) =>

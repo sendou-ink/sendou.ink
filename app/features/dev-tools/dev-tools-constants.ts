@@ -149,6 +149,7 @@ export const SAMPLE_NOTIFICATIONS: {
 	},
 	SCRIM_AUTO_DELETED: { type: "SCRIM_AUTO_DELETED", meta: { at: Date.now() } },
 	COMMISSIONS_CLOSED: { type: "COMMISSIONS_CLOSED" },
+	NO_SCREEN_REENABLE: { type: "NO_SCREEN_REENABLE" },
 	FRIEND_REQUEST_RECEIVED: {
 		type: "FRIEND_REQUEST_RECEIVED",
 		meta: { senderId: ADMIN_ID, senderUsername: "Sendou" },

@@ -1,6 +1,13 @@
+import { ADMIN_ID } from "~/features/admin/admin-constants";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { sendouQMatchPage } from "~/utils/urls";
-import { expect, expectNoErrorPage, test } from "./helpers/playwright";
+import {
+	expect,
+	expectNoErrorPage,
+	impersonate,
+	isNotVisible,
+	test,
+} from "./helpers/playwright";
 import { createSendouQMatch } from "./helpers/sendouq";
 import { createNamedUsers } from "./helpers/sidebar";
 import { QInfoPage } from "./pages/sendouq/q-info-page";
@@ -47,6 +54,35 @@ test.describe("SendouQ pages", () => {
 			LiveStream.url({ platform: "TWITCH", account: STREAMER_TWITCH }),
 		);
 		await expect(streamsPage.viewerCount(STREAM_VIEWER_COUNT)).toBeVisible();
+	});
+
+	test("streams tell a viewer avoiding Splattercolor Screen whether it is banned in the match", async ({
+		page,
+		factories,
+	}) => {
+		const [streamer] = await createNamedUsers(factories, ["QStreamer"], {
+			twitch: STREAMER_TWITCH,
+		});
+		await factories.UserFactory.grant(streamer.id, {
+			noScreen: "ENABLED",
+		});
+		await createSendouQMatch(factories, { alpha: [streamer] });
+		await factories.LiveStreamFactory.replaceAll([
+			{ userId: streamer.id, account: STREAMER_TWITCH },
+		]);
+
+		const streamsPage = new QStreamsPage(page);
+		await streamsPage.goto();
+
+		// only told to those who avoid it themselves
+		await expect(streamsPage.streamer("QStreamer")).toBeVisible();
+		await isNotVisible(streamsPage.locators.screenBannedMarks);
+
+		await factories.UserFactory.grant(ADMIN_ID, { noScreen: "ENABLED" });
+		await impersonate(page, ADMIN_ID);
+		await streamsPage.goto();
+
+		await expect(streamsPage.locators.screenBannedMarks).toBeVisible();
 	});
 
 	test("rules, info and tiers pages render their content", async ({ page }) => {

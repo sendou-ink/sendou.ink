@@ -1188,7 +1188,10 @@ interface User {
 	mapModePreferences: JSONColumnTypeNullable<UserMapModePreferences>;
 	weaponPool: JSONColumnTypeNullable<WeaponPoolEntry[]>;
 	plusSkippedForSeasonNth: number | null;
+	/** Avoids Splattercolor Screen by the old setting, which `noScreenNew` replaces. Both count until this is dropped, read them through `avoidsScreen()` */
 	noScreen: Generated<DBBoolean>;
+	/** Avoids Splattercolor Screen: it is banned in every match the user plays. Enabled by acknowledging what it is for, after which only staff can turn it off. Takes the name `noScreen` once that is dropped */
+	noScreenNew: Generated<DBBoolean>;
 	buildSorting: JSONColumnTypeNullable<BuildSort[]>;
 	preferences: JSONColumnTypeNullable<UserPreferences>;
 	/** Can be null because we did not always save this. */

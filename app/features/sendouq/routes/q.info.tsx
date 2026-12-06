@@ -217,10 +217,13 @@ function BeforeJoining() {
 			<h3>Avoiding Splattercolor Screen</h3>
 			<p>
 				You can select to avoid Splattercolor Screen. This option exists for
-				accessibility reasons. Toggling this option means screen will be banned
-				in all sets you play. But also note that groups challenging your group
-				will see that screen would be banned in your set so it&apos;s not
-				advised to select this option unnecessarily.
+				accessibility reasons: for those who get headaches or other physical
+				symptoms from the special. Having it on means Splattercolor Screen is
+				banned in all sets you play, for you, your teammates and your opponents,
+				and groups challenging your group see it before the set. Enabling it is
+				one-way: to have it turned off, you need to ask the staff. See the{" "}
+				<Link to={SENDOUQ_RULES_PAGE}>rules</Link> for what applies in a set
+				where it is banned.
 			</p>
 			<h3>Bio</h3>
 			<p>

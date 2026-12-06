@@ -1328,3 +1328,127 @@ describe("canAddNewSubPostAsOrganizer", () => {
 		expect(tournament.canAddNewSubPost).toBe(forPlayers);
 	});
 });
+
+describe("startedMatchByTeamId", () => {
+	const fourTeamBracket = () =>
+		Engine.create({
+			type: "single_elimination",
+			seeding: [1, 2, 3, 4],
+			settings: null,
+		});
+
+	const withWinner = (
+		data: ReturnType<typeof fourTeamBracket>,
+		winnerTeamId: number,
+	) => {
+		const match = data.match.find(
+			(candidate) =>
+				candidate.opponent1?.id === winnerTeamId ||
+				candidate.opponent2?.id === winnerTeamId,
+		)!;
+		const winnerSide =
+			match.opponent1?.id === winnerTeamId ? "opponent1" : "opponent2";
+
+		return Engine.reportResult(data, {
+			matchId: match.id,
+			scores: winnerSide === "opponent1" ? [2, 0] : [0, 2],
+			winnerSide,
+		}).data;
+	};
+
+	const singleElimination = (data: ReturnType<typeof fourTeamBracket>) =>
+		testTournament({
+			data,
+			ctx: { settings: { bracketProgression: progressions.singleElimination } },
+		});
+
+	const teamIdsOf = (match: ReturnType<Tournament["startedMatchByTeamId"]>) => [
+		match?.opponent1?.id,
+		match?.opponent2?.id,
+	];
+
+	test("returns the match the team can play right now", () => {
+		const tournament = singleElimination(fourTeamBracket());
+
+		expect(teamIdsOf(tournament.startedMatchByTeamId(1))).toContain(1);
+	});
+
+	test("returns nothing while the winner waits for their next opponent", () => {
+		const tournament = singleElimination(withWinner(fourTeamBracket(), 1));
+
+		expect(tournament.startedMatchByTeamId(1)).toBeNull();
+	});
+
+	test("returns nothing for a team that was knocked out", () => {
+		const data = fourTeamBracket();
+		const firstMatchOfTeamOne = singleElimination(data).startedMatchByTeamId(1);
+		const [loserTeamId] = teamIdsOf(firstMatchOfTeamOne).filter(
+			(teamId) => teamId !== 1,
+		);
+
+		const tournament = singleElimination(withWinner(data, 1));
+
+		expect(tournament.startedMatchByTeamId(loserTeamId!)).toBeNull();
+	});
+
+	test("returns the next match once both of its teams are known", () => {
+		const tournament = singleElimination(
+			withWinner(withWinner(fourTeamBracket(), 1), 2),
+		);
+
+		expect(teamIdsOf(tournament.startedMatchByTeamId(1))).toEqual(
+			expect.arrayContaining([1, 2]),
+		);
+	});
+
+	test("returns nothing for a team that is in no match", () => {
+		const tournament = singleElimination(fourTeamBracket());
+
+		expect(tournament.startedMatchByTeamId(99)).toBeNull();
+	});
+
+	test("ignores the preview of a bracket that has not started", () => {
+		const tournament = testTournament({
+			ctx: {
+				teams: [1, 2, 3, 4].map((teamId) => tournamentCtxTeam(teamId)),
+				settings: { bracketProgression: progressions.singleElimination },
+			},
+		});
+
+		expect(tournament.brackets[0].preview).toBe(true);
+		expect(tournament.startedMatchByTeamId(1)).toBeNull();
+	});
+
+	test("finds the match in a later bracket when the earlier one is over", () => {
+		let groups = Engine.create({
+			type: "round_robin",
+			seeding: [1, 2],
+			settings: { teamsPerGroup: 2 },
+		});
+		for (const match of groups.match) {
+			groups = Engine.reportResult(groups, {
+				matchId: match.id,
+				scores: [2, 0],
+				winnerSide: "opponent1",
+			}).data;
+		}
+		const finals = Engine.create({
+			type: "single_elimination",
+			seeding: [1, 2],
+			settings: null,
+		});
+
+		const tournament = testTournament({
+			data: mergeStages(groups, finals),
+			ctx: {
+				settings: {
+					bracketProgression: progressions.roundRobinToSingleElimination,
+				},
+			},
+		});
+
+		const match = tournament.startedMatchByTeamId(1);
+		expect(match).not.toBeNull();
+		expect(tournament.matchIdToBracketIdx(match!.id)).toBe(1);
+	});
+});

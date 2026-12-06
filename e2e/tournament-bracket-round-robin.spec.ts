@@ -172,8 +172,7 @@ test.describe("Tournament bracket round robin", () => {
 
 		const matchProfile = new MatchProfilePage(page);
 		await matchProfile.goto();
-		await matchProfile.form.check("noScreen");
-		await matchProfile.save();
+		await matchProfile.enableNoScreen();
 
 		// the first match has Sendou's team in it, the second does not
 		const [ownMatch, otherMatch] =
