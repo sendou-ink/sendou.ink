@@ -80,7 +80,6 @@ export async function findAllByChatRoomIds(chatRoomIds: number[]) {
 		.execute();
 }
 
-// xxx: do we want to show country?
 /** Members of the teams with their top weapons (favorites first, then the pool's order), owner first then in joining order. */
 export function findAllPlayersByTournamentTeamIds(tournamentTeamIds: number[]) {
 	if (tournamentTeamIds.length === 0) return Promise.resolve([]);
