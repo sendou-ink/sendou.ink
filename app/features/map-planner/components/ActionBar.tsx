@@ -25,12 +25,14 @@ import { toastQueue } from "~/components/elements/Toast";
 import { downloadBlob } from "~/utils/download";
 import { logger } from "~/utils/logger";
 import * as PlanCallouts from "../core/PlanCallouts";
+import * as PlanChrome from "../core/PlanChrome";
 import * as PlanCommands from "../core/PlanCommands";
-import type { PlanDocument, TeamIndex } from "../core/PlanDocument";
+import type { TeamIndex } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanEncoding from "../core/PlanEncoding";
 import * as PlanMap from "../core/PlanMap";
 import * as PlanTabs from "../core/PlanTabs";
+import { useDerived } from "../hooks/useDerived";
 import type { useFullScreen } from "../hooks/useFullScreen";
 import { planLinkPath } from "../plans-urls";
 import { planFileName } from "../plans-utils";
@@ -60,7 +62,6 @@ const RAINMAKER_COUNT_LABELS = {
 /** Map choice, view controls, sharing and files, on the right of the map. */
 export function ActionBar({
 	editor,
-	document,
 	isMapShown,
 	onMapPicked,
 	isStagePickerOpen,
@@ -79,7 +80,6 @@ export function ActionBar({
 	className,
 }: {
 	editor: PlanEditor;
-	document: PlanDocument;
 	/** `false` while no map has been picked yet: the map is blank and the stage picker starts open. */
 	isMapShown: boolean;
 	onMapPicked: () => void;
@@ -106,13 +106,13 @@ export function ActionBar({
 	const fullScreenLabel = fullScreen.isFullScreen
 		? t("common:plans.exitFullScreen")
 		: t("common:plans.fullScreen");
-	const hasCallouts = PlanCallouts.hasCallouts(document.stageId);
+	const map = useDerived(() => PlanChrome.map(editor));
+	const hasCallouts = PlanCallouts.hasCallouts(map.stageId);
 	const calloutsLabel = hasCallouts
 		? t("common:plans.callouts.toggle")
 		: t("common:plans.callouts.none");
-	const mode = document.objective.mode;
-	const hasPhases =
-		PlanMap.variantsOf(document.stageId, document.objective.mode).length > 0;
+	const { mode } = map;
+	const hasPhases = PlanMap.variantsOf(map.stageId, mode).length > 0;
 	const rainmakerCountLabel =
 		RAINMAKER_COUNT_LABELS[rainmakerCountTeam ?? "none"];
 
@@ -123,7 +123,7 @@ export function ActionBar({
 		>
 			<StagePicker
 				editor={editor}
-				document={document}
+				map={map}
 				isMapShown={isMapShown}
 				onMapPicked={onMapPicked}
 				isOpen={isStagePickerOpen}
@@ -195,7 +195,9 @@ export function ActionBar({
 						aria-label={NEXT_PHASE_LABEL}
 						title={NEXT_PHASE_LABEL}
 						className={styles.action}
-						onClick={() => editor.apply(PlanCommands.switchPhase(document))}
+						onClick={() =>
+							editor.apply(PlanCommands.switchPhase(editor.getDocument()))
+						}
 						isDisabled={!isMapShown}
 						testId="plan-next-phase-button"
 					>

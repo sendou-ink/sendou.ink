@@ -5,8 +5,9 @@ import { Image, ModeImage, StageImage } from "~/components/Image";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import { modeImageUrl } from "~/utils/urls";
+import type * as PlanChrome from "../core/PlanChrome";
 import * as PlanCommands from "../core/PlanCommands";
-import type { MapVariant, PlanDocument } from "../core/PlanDocument";
+import type { MapVariant } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanMap from "../core/PlanMap";
 import styles from "./StagePicker.module.css";
@@ -25,14 +26,15 @@ const WATER_LEVELS = [
  */
 export function StagePicker({
 	editor,
-	document,
+	map,
 	isMapShown,
 	onMapPicked,
 	isOpen,
 	onOpenChange,
 }: {
 	editor: PlanEditor;
-	document: PlanDocument;
+	/** The map of the tab shown. */
+	map: PlanChrome.MapShown;
 	/** `false` while no map has been picked yet. */
 	isMapShown: boolean;
 	onMapPicked: () => void;
@@ -40,7 +42,7 @@ export function StagePicker({
 	onOpenChange: (isOpen: boolean) => void;
 }) {
 	const { t } = useTranslation(["common", "game-misc"]);
-	const mode = document.objective.mode;
+	const { mode } = map;
 
 	return (
 		<SendouPopover
@@ -56,7 +58,7 @@ export function StagePicker({
 					data-testid="plan-stage-picker-button"
 				>
 					{isMapShown ? (
-						<StageImage stageId={document.stageId} width={64} />
+						<StageImage stageId={map.stageId} width={64} />
 					) : (
 						<span className={styles.triggerPlaceholder}>
 							<MapIcon />
@@ -75,7 +77,9 @@ export function StagePicker({
 							className={styles.segment}
 							aria-pressed={optionMode === mode}
 							onClick={() =>
-								editor.apply(PlanCommands.switchMode(document, optionMode))
+								editor.apply(
+									PlanCommands.switchMode(editor.getDocument(), optionMode),
+								)
 							}
 							data-testid={`plan-mode-${optionMode}`}
 						>
@@ -89,20 +93,18 @@ export function StagePicker({
 						</button>
 					))}
 				</div>
-				{PlanMap.variantsOf(document.stageId, document.objective.mode).includes(
-					"lowTide",
-				) ? (
+				{PlanMap.variantsOf(map.stageId, mode).includes("lowTide") ? (
 					<div className={styles.segments}>
 						{WATER_LEVELS.map(({ variant, labelKey }) => (
 							<button
 								key={labelKey}
 								type="button"
 								className={styles.segment}
-								aria-pressed={document.variant === variant}
+								aria-pressed={map.variant === variant}
 								onClick={() =>
 									editor.apply(
-										PlanCommands.switchMap(document, {
-											stageId: document.stageId,
+										PlanCommands.switchMap(editor.getDocument(), {
+											stageId: map.stageId,
 											variant,
 										}),
 									)
@@ -119,9 +121,11 @@ export function StagePicker({
 							key={stageId}
 							type="button"
 							className={styles.stage}
-							aria-pressed={isMapShown && stageId === document.stageId}
+							aria-pressed={isMapShown && stageId === map.stageId}
 							onClick={() => {
-								editor.apply(PlanCommands.switchMap(document, { stageId }));
+								editor.apply(
+									PlanCommands.switchMap(editor.getDocument(), { stageId }),
+								);
 								onMapPicked();
 								onOpenChange(false);
 							}}

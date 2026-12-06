@@ -15,6 +15,7 @@ import * as Hotkeys from "../canvas/Hotkeys";
 import * as PlanCanvas from "../canvas/PlanCanvas";
 import * as PlanAutosave from "../core/PlanAutosave";
 import * as PlanCallouts from "../core/PlanCallouts";
+import * as PlanChrome from "../core/PlanChrome";
 import * as PlanCommands from "../core/PlanCommands";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
@@ -23,6 +24,7 @@ import * as PlanHotkeys from "../core/PlanHotkeys";
 import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTabs from "../core/PlanTabs";
 import * as PlanTools from "../core/PlanTools";
+import { useDerived } from "../hooks/useDerived";
 import { useFullScreen } from "../hooks/useFullScreen";
 import { autosavedPlanPersisted } from "../plans-persisted";
 import { plansSearchParams } from "../plans-search-params";
@@ -50,15 +52,7 @@ export function MapPlanner() {
 	const editor = opened.editor;
 	const [selection] = React.useState(() => PlanSelection.create());
 	const [tools] = React.useState(() => PlanTools.create());
-	const document = React.useSyncExternalStore(
-		editor.subscribe,
-		editor.getDocument,
-	);
-	const plan = React.useSyncExternalStore(editor.subscribe, editor.getPlan);
-	const activeTabId = React.useSyncExternalStore(
-		editor.subscribe,
-		editor.getActiveTabId,
-	);
+	const { stageId } = useDerived(() => PlanChrome.map(editor));
 	const [renamingTabId, setRenamingTabId] = React.useState<string | null>(null);
 	const [isMapShown, setIsMapShown] = React.useState(opened.isMapShown);
 	const [isStagePickerOpen, setIsStagePickerOpen] = React.useState(
@@ -259,7 +253,6 @@ export function MapPlanner() {
 			<div className={styles.layout} data-note-mode={isNoteMode && isMapShown}>
 				<SlotBar
 					editor={editor}
-					document={document}
 					selection={selection}
 					pickerSlot={pickerSlot}
 					onPickerSlotChange={setPickerSlot}
@@ -287,9 +280,7 @@ export function MapPlanner() {
 					className={styles.canvas}
 					data-testid="plan-canvas"
 				/>
-				{areCalloutsShown &&
-				isMapShown &&
-				PlanCallouts.hasCallouts(document.stageId) ? (
+				{areCalloutsShown && isMapShown && PlanCallouts.hasCallouts(stageId) ? (
 					<p className={styles.calloutsCredit}>
 						{t("common:plans.callouts.credit")}{" "}
 						<a href={PlanCallouts.CREDIT.url} target="_blank" rel="noreferrer">
@@ -299,7 +290,6 @@ export function MapPlanner() {
 				) : null}
 				<ActionBar
 					editor={editor}
-					document={document}
 					isMapShown={isMapShown}
 					onMapPicked={() => setIsMapShown(true)}
 					isStagePickerOpen={isStagePickerOpen}
@@ -320,8 +310,6 @@ export function MapPlanner() {
 				{isNoteMode && isMapShown ? (
 					<NotePanel
 						editor={editor}
-						plan={plan}
-						activeTabId={activeTabId}
 						texts={noteTexts}
 						onTextsChange={setNoteTexts}
 						saving={noteSaving}
@@ -331,8 +319,6 @@ export function MapPlanner() {
 				) : null}
 				<TabBar
 					editor={editor}
-					plan={plan}
-					activeTabId={activeTabId}
 					isMapShown={isMapShown}
 					renamingTabId={renamingTabId}
 					onRenamingTabIdChange={setRenamingTabId}
@@ -348,8 +334,6 @@ export function MapPlanner() {
 			{contextMenu ? (
 				<PlanContextMenu
 					editor={editor}
-					plan={plan}
-					document={document}
 					target={contextMenu.target}
 					clientPoint={contextMenu.clientPoint}
 					onClose={() => setContextMenu(null)}

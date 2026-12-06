@@ -16,7 +16,7 @@ import {
 	Waves,
 	X,
 } from "lucide-react";
-import type * as React from "react";
+import * as React from "react";
 import { useTranslation } from "react-i18next";
 import {
 	SendouContextMenu,
@@ -60,8 +60,6 @@ export type PlanContextMenuTarget =
 /** The menu of a player, a marker, drawings, a zone or a tab, opened by a right click or a long press on it or a player's slot. */
 export function PlanContextMenu({
 	editor,
-	plan,
-	document,
 	target,
 	clientPoint,
 	onClose,
@@ -69,8 +67,6 @@ export function PlanContextMenu({
 	onRenameTab,
 }: {
 	editor: PlanEditor;
-	plan: Plan;
-	document: PlanDocument;
 	target: PlanContextMenuTarget;
 	clientPoint: Point;
 	onClose: () => void;
@@ -79,6 +75,11 @@ export function PlanContextMenu({
 	/** Starts typing the name of the tab. */
 	onRenameTab: (id: string) => void;
 }) {
+	const plan = React.useSyncExternalStore(editor.subscribe, editor.getPlan);
+	const document = React.useSyncExternalStore(
+		editor.subscribe,
+		editor.getDocument,
+	);
 	const point = { x: clientPoint[0], y: clientPoint[1] };
 
 	if (target.type === "tab") {

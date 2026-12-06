@@ -94,7 +94,14 @@ export function create({
 		if (isShown) load();
 		parent.batchDraw();
 	};
-	const unsubscribe = editor.subscribe(render);
+	const unsubscribe = editor.subscribe(({ document, previous }) => {
+		if (
+			document.stageId !== previous.stageId ||
+			document.objective.mode !== previous.objective.mode
+		) {
+			render();
+		}
+	});
 
 	return {
 		setShown: (shown) => {

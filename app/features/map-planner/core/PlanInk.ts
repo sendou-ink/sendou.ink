@@ -6,6 +6,7 @@
  * Framework-free.
  */
 
+import * as R from "remeda";
 import {
 	INK_CELL_SIZE,
 	INK_GRID,
@@ -27,6 +28,15 @@ const SAMPLE_SIZE = INK_CELL_SIZE / SAMPLES_PER_CELL;
 /** How far the cells are blurred into each other, in samples. */
 const BLUR_SIGMA = 3;
 const BLUR_RADIUS = Math.ceil(BLUR_SIGMA * 3);
+/** The neighbours a forward pass of {@link distancesFrom} looks back at: column and row step back, and its length. */
+const CHAMFER_STEPS = [
+	[1, 0, 1],
+	[0, 1, 1],
+	[1, 1, Math.SQRT2],
+	[-1, 1, Math.SQRT2],
+] as const;
+/** Cells on each side of a sample's own that the blur reaches. */
+const PHASE_REACH = Math.ceil(BLUR_RADIUS / SAMPLES_PER_CELL);
 /** Cells of empty field kept around the inked ones, so every outline closes. */
 const FIELD_PADDING_CELLS = Math.ceil((BLUR_RADIUS + 1) / SAMPLES_PER_CELL);
 /** Blurred coverage where ink begins, under ½ so thin lines don't vanish. */
@@ -145,35 +155,19 @@ export function outlinesOf(
 	const area = inkedArea(ink);
 	if (!area) return [[], []];
 
-	const width = (area.columns + FIELD_PADDING_CELLS * 2) * SAMPLES_PER_CELL;
-	const height = (area.rows + FIELD_PADDING_CELLS * 2) * SAMPLES_PER_CELL;
-	const firstColumn = area.column - FIELD_PADDING_CELLS;
-	const firstRow = area.row - FIELD_PADDING_CELLS;
-
-	/** Blurred, rows then columns. The rows of samples of one row of cells are alike, so each is blurred once. */
-	const coverage = (isCovered: (index: number) => boolean) => {
-		const rowsBlurred = new Float32Array(width * height);
-		const line = new Float32Array(width);
-		for (let y = 0; y < height; y += SAMPLES_PER_CELL) {
-			const row = firstRow + y / SAMPLES_PER_CELL;
-			if (row < 0 || row >= INK_GRID.rows) continue;
-
-			line.fill(0);
-			for (let x = 0; x < width; x++) {
-				const column = firstColumn + Math.floor(x / SAMPLES_PER_CELL);
-				if (column < 0 || column >= INK_GRID.columns) continue;
-				if (isCovered(row * INK_GRID.columns + column)) line[x] = 1;
-			}
-			const blurredLine = blurredRow(line);
-			for (let subrow = 0; subrow < SAMPLES_PER_CELL; subrow++) {
-				rowsBlurred.set(blurredLine, (y + subrow) * width);
-			}
-		}
-		return blurredColumns(rowsBlurred, width, height);
+	const box: FieldBox = {
+		firstColumn: area.column - FIELD_PADDING_CELLS,
+		firstRow: area.row - FIELD_PADDING_CELLS,
+		columns: area.columns + FIELD_PADDING_CELLS * 2,
+		rows: area.rows + FIELD_PADDING_CELLS * 2,
 	};
-	const mapCoverage = mask ? coverage((index) => mask[index] === 1) : null;
+	const { firstColumn, firstRow } = box;
+	const width = box.columns * SAMPLES_PER_CELL;
+	const height = box.rows * SAMPLES_PER_CELL;
+
+	const mapCoverage = mask ? maskCoverage(mask, box) : null;
 	const coverageOfMap = (value: InkCell) => {
-		const field = coverage((index) => ink[index] === value);
+		const field = coverage(box, (index) => ink[index] === value);
 		if (!mapCoverage) return field;
 
 		for (let i = 0; i < field.length; i++) {
@@ -220,6 +214,7 @@ export function crawl(
 	to: InkCell[],
 ): (progress: number) => InkCell[] {
 	const turnsAt = new Float32Array(to.length);
+	const turningAt: number[] = [];
 	let isChanging = false;
 
 	for (const value of [0, 1, 2] as const) {
@@ -241,16 +236,25 @@ export function crawl(
 		);
 		for (const index of turning) {
 			turnsAt[index] = farthest === 0 ? 1 : distances[index] / farthest;
+			turningAt.push(turnsAt[index]);
 		}
 	}
 	if (!isChanging) return () => to;
 
+	// the same cells turned give the very same grid, so it isn't traced again
+	turningAt.sort((a, b) => a - b);
+	let last: { turned: number; ink: InkCell[] } | null = null;
 	return (progress) => {
 		if (progress >= 1) return to;
 
-		return to.map((cell, index) =>
+		const turned = R.sortedIndex(turningAt, progress);
+		if (last?.turned === turned) return last.ink;
+
+		const ink = to.map((cell, index) =>
 			cell === from[index] || turnsAt[index] < progress ? cell : from[index],
 		);
+		last = { turned, ink };
+		return ink;
 	};
 }
 
@@ -326,52 +330,133 @@ function inkedArea(ink: InkCell[]) {
 	};
 }
 
-let cachedKernel: Float32Array | null = null;
-function blurKernel() {
-	if (!cachedKernel) {
+/** Cells of the grid, the box's top left one first, sampled {@link SAMPLES_PER_CELL} times per side. */
+interface FieldBox {
+	firstColumn: number;
+	firstRow: number;
+	columns: number;
+	rows: number;
+}
+
+/**
+ * The samples of the box blurred, from `1` where the cells `isCovered` holds for are, cells off
+ * the grid and beyond the box counting as uncovered. Every sample of a cell starts out alike, so
+ * the blur weighs whole cells, by the share of the kernel falling on each (see
+ * {@link phaseKernels}), and skips rows without any.
+ */
+function coverage(box: FieldBox, isCovered: (index: number) => boolean) {
+	const width = box.columns * SAMPLES_PER_CELL;
+	const kernels = phaseKernels();
+	const taps = PHASE_REACH * 2 + 1;
+
+	const rowsBlurred = new Float32Array(box.rows * width);
+	const isRowCovered = new Uint8Array(box.rows);
+	const cells = new Uint8Array(box.columns);
+	for (let boxRow = 0; boxRow < box.rows; boxRow++) {
+		const row = box.firstRow + boxRow;
+		if (row < 0 || row >= INK_GRID.rows) continue;
+
+		let hasCells = false;
+		for (let boxColumn = 0; boxColumn < box.columns; boxColumn++) {
+			const column = box.firstColumn + boxColumn;
+			const covered =
+				column >= 0 &&
+				column < INK_GRID.columns &&
+				isCovered(row * INK_GRID.columns + column);
+			cells[boxColumn] = covered ? 1 : 0;
+			hasCells ||= covered;
+		}
+		if (!hasCells) continue;
+
+		isRowCovered[boxRow] = 1;
+		const offset = boxRow * width;
+		for (let boxColumn = 0; boxColumn < box.columns; boxColumn++) {
+			for (let phase = 0; phase < SAMPLES_PER_CELL; phase++) {
+				const kernel = kernels[phase];
+				let sum = 0;
+				for (let tap = 0; tap < taps; tap++) {
+					const source = boxColumn + tap - PHASE_REACH;
+					if (source >= 0 && source < box.columns && cells[source] === 1) {
+						sum += kernel[tap];
+					}
+				}
+				rowsBlurred[offset + boxColumn * SAMPLES_PER_CELL + phase] = sum;
+			}
+		}
+	}
+
+	const result = new Float32Array(width * box.rows * SAMPLES_PER_CELL);
+	for (let boxRow = 0; boxRow < box.rows; boxRow++) {
+		for (let phase = 0; phase < SAMPLES_PER_CELL; phase++) {
+			const kernel = kernels[phase];
+			const offset = (boxRow * SAMPLES_PER_CELL + phase) * width;
+			for (let tap = 0; tap < taps; tap++) {
+				const source = boxRow + tap - PHASE_REACH;
+				const weight = kernel[tap];
+				if (source < 0 || source >= box.rows) continue;
+				if (weight === 0 || isRowCovered[source] === 0) continue;
+
+				const sourceOffset = source * width;
+				for (let x = 0; x < width; x++) {
+					result[offset + x] += weight * rowsBlurred[sourceOffset + x];
+				}
+			}
+		}
+	}
+	return result;
+}
+
+const maskCoverages = new WeakMap<InkMask, Float32Array>();
+/** {@link coverage} of the mask over the box, blurred over the whole grid once per mask. */
+function maskCoverage(mask: InkMask, box: FieldBox) {
+	const whole: FieldBox = {
+		firstColumn: -FIELD_PADDING_CELLS,
+		firstRow: -FIELD_PADDING_CELLS,
+		columns: INK_GRID.columns + FIELD_PADDING_CELLS * 2,
+		rows: INK_GRID.rows + FIELD_PADDING_CELLS * 2,
+	};
+	let field = maskCoverages.get(mask);
+	if (!field) {
+		field = coverage(whole, (index) => mask[index] === 1);
+		maskCoverages.set(mask, field);
+	}
+
+	const wholeWidth = whole.columns * SAMPLES_PER_CELL;
+	const width = box.columns * SAMPLES_PER_CELL;
+	const left = (box.firstColumn - whole.firstColumn) * SAMPLES_PER_CELL;
+	const top = (box.firstRow - whole.firstRow) * SAMPLES_PER_CELL;
+	const cropped = new Float32Array(width * box.rows * SAMPLES_PER_CELL);
+	for (let y = 0; y < box.rows * SAMPLES_PER_CELL; y++) {
+		const start = (top + y) * wholeWidth + left;
+		cropped.set(field.subarray(start, start + width), y * width);
+	}
+	return cropped;
+}
+
+let cachedPhaseKernels: Float32Array[] | null = null;
+/**
+ * The Gaussian kernel summed per cell: for a sample `phase` samples into its cell, the weight of
+ * each cell from {@link PHASE_REACH} before it to as many after it.
+ */
+function phaseKernels() {
+	if (!cachedPhaseKernels) {
 		const weights = Array.from({ length: BLUR_RADIUS * 2 + 1 }, (_, i) =>
 			Math.exp(-((i - BLUR_RADIUS) ** 2) / (2 * BLUR_SIGMA ** 2)),
 		);
 		const sum = weights.reduce((total, weight) => total + weight, 0);
-		cachedKernel = Float32Array.from(weights, (weight) => weight / sum);
-	}
-	return cachedKernel;
-}
-
-/** Gaussian blur of one row, taken as zero beyond its ends. */
-function blurredRow(line: Float32Array) {
-	const kernel = blurKernel();
-	const result = new Float32Array(line.length);
-	for (let x = 0; x < line.length; x++) {
-		let sum = 0;
-		for (let k = -BLUR_RADIUS; k <= BLUR_RADIUS; k++) {
-			const sx = x + k;
-			if (sx >= 0 && sx < line.length) {
-				sum += line[sx] * kernel[k + BLUR_RADIUS];
-			}
-		}
-		result[x] = sum;
-	}
-	return result;
-}
-
-/** Gaussian blur of every column, taken as zero beyond the field's top and bottom. */
-function blurredColumns(field: Float32Array, width: number, height: number) {
-	const kernel = blurKernel();
-	const result = new Float32Array(field.length);
-	for (let y = 0; y < height; y++) {
-		for (let x = 0; x < width; x++) {
-			let sum = 0;
-			for (let k = -BLUR_RADIUS; k <= BLUR_RADIUS; k++) {
-				const sy = y + k;
-				if (sy >= 0 && sy < height) {
-					sum += field[sy * width + x] * kernel[k + BLUR_RADIUS];
+		cachedPhaseKernels = Array.from(
+			{ length: SAMPLES_PER_CELL },
+			(_, phase) => {
+				const kernel = new Float32Array(PHASE_REACH * 2 + 1);
+				for (let k = -BLUR_RADIUS; k <= BLUR_RADIUS; k++) {
+					const cell = Math.floor((phase + k) / SAMPLES_PER_CELL);
+					kernel[cell + PHASE_REACH] += weights[k + BLUR_RADIUS] / sum;
 				}
-			}
-			result[y * width + x] = sum;
-		}
+				return kernel;
+			},
+		);
 	}
-	return result;
+	return cachedPhaseKernels;
 }
 
 /**
@@ -387,20 +472,32 @@ function traceOutlines(field: Float32Array, width: number, height: number) {
 		horizontal: (x: number, y: number) => y * width + x,
 		vertical: (x: number, y: number) => horizontalEdges + y * width + x,
 	};
-	const next = new Int32Array(horizontalEdges * 2).fill(-1);
-	const points = new Float32Array(horizontalEdges * 4);
+	/** Only the edges the lines cross, few next to the field's samples. */
+	const next = new Map<number, number>();
+	const points = new Map<number, Point>();
 
 	const value = (x: number, y: number) => field[y * width + x];
 	const setPoint = (edge: number, a: Point, b: Point) => {
 		const va = value(a[0], a[1]);
 		const vb = value(b[0], b[1]);
 		const t = va / (va - vb);
-		points[edge * 2] = a[0] + (b[0] - a[0]) * t;
-		points[edge * 2 + 1] = a[1] + (b[1] - a[1]) * t;
+		points.set(edge, [
+			Math.fround(a[0] + (b[0] - a[0]) * t),
+			Math.fround(a[1] + (b[1] - a[1]) * t),
+		]);
 	};
 
 	for (let y = 0; y + 1 < height; y++) {
 		for (let x = 0; x + 1 < width; x++) {
+			const isTopLeftInside = field[y * width + x] > 0;
+			if (
+				isTopLeftInside === field[y * width + x + 1] > 0 &&
+				isTopLeftInside === field[(y + 1) * width + x + 1] > 0 &&
+				isTopLeftInside === field[(y + 1) * width + x] > 0
+			) {
+				continue;
+			}
+
 			const corners: Point[] = [
 				[x, y],
 				[x + 1, y],
@@ -432,22 +529,21 @@ function traceOutlines(field: Float32Array, width: number, height: number) {
 				if (!crossings[i].isExit) continue;
 				const offset = isCenterInside ? 1 : crossings.length - 1;
 				const entry = crossings[(i + offset) % crossings.length];
-				next[crossings[i].edge] = entry.edge;
+				next.set(crossings[i].edge, entry.edge);
 			}
 		}
 	}
 
 	const outlines: Point[][] = [];
-	for (let start = 0; start < next.length; start++) {
-		if (next[start] === -1) continue;
-
+	for (const start of [...next.keys()].sort((a, b) => a - b)) {
 		const polygon: Point[] = [];
 		let edge = start;
-		while (next[edge] !== -1) {
-			polygon.push([points[edge * 2], points[edge * 2 + 1]]);
-			const following = next[edge];
-			next[edge] = -1;
+		let following = next.get(edge);
+		while (following !== undefined) {
+			polygon.push(points.get(edge)!);
+			next.delete(edge);
 			edge = following;
+			following = next.get(edge);
 		}
 		if (polygon.length >= 3) outlines.push(polygon);
 	}
@@ -485,15 +581,9 @@ function distancesFrom(isSource: (index: number) => boolean) {
 		isSource(index) ? 0 : Number.POSITIVE_INFINITY,
 	);
 	const relax = (index: number, column: number, row: number, step: 1 | -1) => {
-		const neighbours = [
-			[step, 0, 1],
-			[0, step, 1],
-			[step, step, Math.SQRT2],
-			[-step, step, Math.SQRT2],
-		] as const;
-		for (const [columnStep, rowStep, length] of neighbours) {
-			const neighbourColumn = column - columnStep;
-			const neighbourRow = row - rowStep;
+		for (const [columnStep, rowStep, length] of CHAMFER_STEPS) {
+			const neighbourColumn = column - columnStep * step;
+			const neighbourRow = row - rowStep * step;
 			if (
 				neighbourColumn < 0 ||
 				neighbourColumn >= columns ||

@@ -111,7 +111,7 @@ export function create({
 				isTabSwitchFrame ||
 				document.objective !== previous.objective ||
 				document.teams !== previous.teams ||
-				document.slots !== previous.slots
+				(document.slots !== previous.slots && document.objective.mode === "RM")
 			) {
 				render(document);
 			}

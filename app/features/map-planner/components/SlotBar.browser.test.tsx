@@ -18,16 +18,11 @@ async function renderSlotBar(
 	const labelInputs = { current: new Map() };
 
 	function Harness() {
-		const document = React.useSyncExternalStore(
-			editor.subscribe,
-			editor.getDocument,
-		);
 		const [pickerSlot, setPickerSlot] =
 			React.useState<PlanDocument.SlotIndex | null>(null);
 		return (
 			<SlotBar
 				editor={editor}
-				document={document}
 				selection={selection}
 				pickerSlot={pickerSlot}
 				onPickerSlotChange={setPickerSlot}

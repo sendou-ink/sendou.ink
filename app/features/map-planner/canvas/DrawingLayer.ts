@@ -191,8 +191,19 @@ export function create({
 		}
 	};
 
+	/** What was drawn last, so a change of anything else (a token dragged, ink painted) leaves the drawings be. */
+	let rendered: { drawings: PlanDrawing[]; hiddenId: string | null } | null =
+		null;
 	const render = () => {
 		const document = editor.getDocument();
+		if (
+			rendered?.drawings === document.drawings &&
+			rendered.hiddenId === hiddenId
+		) {
+			return;
+		}
+		rendered = { drawings: document.drawings, hiddenId };
+
 		const existingIds = new Set(document.drawings.map((drawing) => drawing.id));
 
 		for (const [id, node] of nodes) {

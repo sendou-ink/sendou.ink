@@ -18,6 +18,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import * as Hotkeys from "../canvas/Hotkeys";
+import * as PlanChrome from "../core/PlanChrome";
 import * as PlanCommands from "../core/PlanCommands";
 import {
 	DRAWING_SIZES,
@@ -28,6 +29,7 @@ import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTools from "../core/PlanTools";
+import { useDerived } from "../hooks/useDerived";
 import styles from "./ToolSidebar.module.css";
 
 const TOOL_ICONS: Record<PlanTools.Tool, LucideIcon> = {
@@ -79,9 +81,9 @@ export function ToolSidebar({
 	const [isMac] = React.useState(Hotkeys.isMac);
 	const canUndo = React.useSyncExternalStore(editor.subscribe, editor.canUndo);
 	const canRedo = React.useSyncExternalStore(editor.subscribe, editor.canRedo);
-	const document = React.useSyncExternalStore(
-		editor.subscribe,
-		editor.getDocument,
+	const teamColors = useDerived(() => PlanChrome.teamColors(editor));
+	const shown = useDerived(() =>
+		PlanChrome.drawingStyle({ editor, selection, tools }),
 	);
 	const toolState = React.useSyncExternalStore(tools.subscribe, tools.get);
 	const currentSelection = React.useSyncExternalStore(
@@ -90,11 +92,6 @@ export function ToolSidebar({
 	);
 
 	const selectedIds = PlanSelection.selectedDrawingIds(currentSelection);
-	const shown = PlanTools.shownStyle({
-		document,
-		selection: currentSelection,
-		toolState,
-	});
 
 	const applyStyle = (style: { color?: string; size?: DrawingSize }) =>
 		PlanTools.applyStyle({ tools, editor, selection }, style);
@@ -151,7 +148,7 @@ export function ToolSidebar({
 								style={
 									{
 										"--swatch-color":
-											value === 0 ? undefined : document.teams[value - 1].color,
+											value === 0 ? undefined : teamColors[value - 1],
 									} as React.CSSProperties
 								}
 								aria-label={t(`common:plans.ink.${name}`)}

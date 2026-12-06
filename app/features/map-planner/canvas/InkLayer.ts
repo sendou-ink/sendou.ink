@@ -104,9 +104,16 @@ export function create({
 		}
 
 		const canvas = masked?.canvas ?? window.document.createElement("canvas");
-		canvas.width = image.naturalWidth;
-		canvas.height = image.naturalHeight;
 		const context = canvas.getContext("2d")!;
+		if (
+			canvas.width === image.naturalWidth &&
+			canvas.height === image.naturalHeight
+		) {
+			context.clearRect(0, 0, canvas.width, canvas.height);
+		} else {
+			canvas.width = image.naturalWidth;
+			canvas.height = image.naturalHeight;
+		}
 		context.save();
 		context.scale(canvas.width / box.width, canvas.height / box.height);
 		context.translate(-box.x, -box.y);

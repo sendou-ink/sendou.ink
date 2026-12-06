@@ -1,4 +1,3 @@
-import * as React from "react";
 import { describe, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import * as PlanDocument from "../core/PlanDocument";
@@ -15,30 +14,16 @@ async function renderMenu(
 	const onSwitchWeapon = vi.fn();
 	const onRenameTab = vi.fn();
 
-	function Harness() {
-		const document = React.useSyncExternalStore(
-			editor.subscribe,
-			editor.getDocument,
-		);
-		const shownPlan = React.useSyncExternalStore(
-			editor.subscribe,
-			editor.getPlan,
-		);
-		return (
-			<PlanContextMenu
-				editor={editor}
-				plan={shownPlan}
-				document={document}
-				target={target}
-				clientPoint={[100, 100]}
-				onClose={onClose}
-				onSwitchWeapon={onSwitchWeapon}
-				onRenameTab={onRenameTab}
-			/>
-		);
-	}
-
-	const screen = await render(<Harness />);
+	const screen = await render(
+		<PlanContextMenu
+			editor={editor}
+			target={target}
+			clientPoint={[100, 100]}
+			onClose={onClose}
+			onSwitchWeapon={onSwitchWeapon}
+			onRenameTab={onRenameTab}
+		/>,
+	);
 	await expect.element(screen.getByTestId("plan-context-menu")).toBeVisible();
 	return { screen, editor, onClose, onSwitchWeapon, onRenameTab };
 }

@@ -76,7 +76,15 @@ export function create({
 		shape.getLayer()?.batchDraw();
 	};
 
-	const unsubscribe = view.subscribe(render);
+	const unsubscribe = view.subscribe(({ document, previous }) => {
+		if (
+			document.slots !== previous.slots ||
+			document.markers !== previous.markers ||
+			document.teams !== previous.teams
+		) {
+			render();
+		}
+	});
 	render();
 
 	return {

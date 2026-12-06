@@ -6,16 +6,16 @@ import { SendouButton } from "~/components/elements/Button";
 import { useLatestRef } from "~/hooks/useLatestRef";
 import * as Hotkeys from "../canvas/Hotkeys";
 import * as LongPress from "../canvas/LongPress";
+import * as PlanChrome from "../core/PlanChrome";
 import {
 	MAX_TABS,
-	type Plan,
-	type PlanTab,
 	type Point,
 	TAB_NAME_MAX_LENGTH,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import * as PlanTabs from "../core/PlanTabs";
+import { useDerived } from "../hooks/useDerived";
 import styles from "./TabBar.module.css";
 
 /**
@@ -24,8 +24,6 @@ import styles from "./TabBar.module.css";
  */
 export function TabBar({
 	editor,
-	plan,
-	activeTabId,
 	isMapShown,
 	renamingTabId,
 	onRenamingTabIdChange,
@@ -33,8 +31,6 @@ export function TabBar({
 	className,
 }: {
 	editor: PlanEditor;
-	plan: Plan;
-	activeTabId: string;
 	/** `false` while no map has been picked yet, when there is nothing to copy into a new tab. */
 	isMapShown: boolean;
 	/** The tab whose name is being typed. */
@@ -46,7 +42,12 @@ export function TabBar({
 }) {
 	const { t } = useTranslation(["common"]);
 	const [isMac] = React.useState(Hotkeys.isMac);
-	const isFull = plan.tabs.length >= MAX_TABS;
+	const tabs = useDerived(() => PlanChrome.tabs(editor));
+	const activeTabId = React.useSyncExternalStore(
+		editor.subscribe,
+		editor.getActiveTabId,
+	);
+	const isFull = tabs.length >= MAX_TABS;
 	const addLabel = isFull
 		? t("common:plans.tabs.full", { max: MAX_TABS })
 		: `${t("common:plans.tabs.add")} (${PlanHotkeys.hint({ type: "addTab" }, { isMac })})`;
@@ -59,7 +60,7 @@ export function TabBar({
 			aria-label={t("common:plans.tabs.title")}
 		>
 			<div className={styles.tabs}>
-				{plan.tabs.map((tab, index) => (
+				{tabs.map((tab, index) => (
 					<Tab
 						key={tab.id}
 						tab={tab}
@@ -104,7 +105,7 @@ export function TabBar({
 					icon={<Trash2 />}
 					aria-label={deleteLabel}
 					title={deleteLabel}
-					isDisabled={plan.tabs.length <= 1}
+					isDisabled={tabs.length <= 1}
 					onClick={() =>
 						editor.applyToPlan(
 							PlanTabs.removeTab(editor.getPlan(), editor.getActiveTabId()),
@@ -127,7 +128,7 @@ function Tab({
 	onRenamed,
 	onContextMenu,
 }: {
-	tab: PlanTab;
+	tab: PlanChrome.TabShown;
 	/** Its place in the tab bar from 1, what an unnamed tab is known by. */
 	number: number;
 	isActive: boolean;

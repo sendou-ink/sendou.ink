@@ -178,7 +178,18 @@ export function create({
 		if (selected !== null) tokens.get(selected)?.group.moveToTop();
 	};
 
-	const unsubscribeView = view.subscribe(({ document }) => render(document));
+	const unsubscribeView = view.subscribe(
+		({ document, previous, isTabSwitchFrame }) => {
+			if (
+				isTabSwitchFrame ||
+				document.slots !== previous.slots ||
+				document.teams !== previous.teams ||
+				document.objective !== previous.objective
+			) {
+				render(document);
+			}
+		},
+	);
 	const unsubscribeSelection = selection.subscribe(() => render());
 	render();
 

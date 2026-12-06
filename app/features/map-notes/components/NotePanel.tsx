@@ -5,8 +5,9 @@ import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import { toastQueue } from "~/components/elements/Toast";
 import { ModeImage } from "~/components/Image";
-import type { Plan, PlanTab } from "~/features/map-planner/core/PlanDocument";
+import * as PlanChrome from "~/features/map-planner/core/PlanChrome";
 import type { PlanEditor } from "~/features/map-planner/core/PlanEditor";
+import { useDerived } from "~/features/map-planner/hooks/useDerived";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useLatestRef } from "~/hooks/useLatestRef";
 import * as MapNote from "../core/MapNote";
@@ -26,8 +27,6 @@ export type NoteTexts = Record<string, string>;
  */
 export function NotePanel({
 	editor,
-	plan,
-	activeTabId,
 	texts,
 	onTextsChange,
 	saving,
@@ -35,8 +34,6 @@ export function NotePanel({
 	className,
 }: {
 	editor: PlanEditor;
-	plan: Plan;
-	activeTabId: string;
 	texts: NoteTexts;
 	onTextsChange: (texts: NoteTexts) => void;
 	saving: MapNoteSaving;
@@ -44,6 +41,11 @@ export function NotePanel({
 	className?: string;
 }) {
 	const { t } = useTranslation(["common"]);
+	const tabs = useDerived(() => PlanChrome.tabs(editor));
+	const activeTabId = React.useSyncExternalStore(
+		editor.subscribe,
+		editor.getActiveTabId,
+	);
 
 	return (
 		<section
@@ -66,7 +68,7 @@ export function NotePanel({
 			</div>
 			<p className={styles.description}>{t("common:mapNotes.description")}</p>
 			<div className={styles.notes}>
-				{plan.tabs.map((tab, index) => (
+				{tabs.map((tab, index) => (
 					<TabNote
 						key={tab.id}
 						tab={tab}
@@ -144,7 +146,7 @@ function TabNote({
 	onTextChange,
 	onSelect,
 }: {
-	tab: PlanTab;
+	tab: PlanChrome.TabShown;
 	/** Its place in the tab bar from 1. */
 	number: number;
 	isActive: boolean;
@@ -167,8 +169,8 @@ function TabNote({
 			>
 				<span className={styles.noteTabName}>{tabLabel}</span>
 				<span className={styles.noteMap}>
-					<ModeImage mode={tab.board.objective.mode} size={16} />
-					{t(`game-misc:STAGE_${tab.board.stageId}`)}
+					<ModeImage mode={tab.mode} size={16} />
+					{t(`game-misc:STAGE_${tab.stageId}`)}
 				</span>
 			</button>
 			<textarea

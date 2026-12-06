@@ -9,20 +9,19 @@ import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
 import { useLatestRef } from "~/hooks/useLatestRef";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import * as LongPress from "../canvas/LongPress";
+import * as PlanChrome from "../core/PlanChrome";
 import * as PlanCommands from "../core/PlanCommands";
 import {
 	PLAYER_LABEL_MAX_LENGTH,
-	type PlanDocument,
-	type PlanPlayer,
 	type PlayerStatus,
 	type Point,
-	rainmakerCarrier,
 	SLOTS_PER_TEAM,
 	type SlotIndex,
 	type TeamIndex,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
+import { useDerived } from "../hooks/useDerived";
 import rainmakerUrl from "../rainmaker.avif";
 import styles from "./SlotBar.module.css";
 import { WeaponPicker } from "./WeaponPicker";
@@ -84,7 +83,6 @@ const STATUS_BADGE_ICONS: Record<
  */
 export function SlotBar({
 	editor,
-	document,
 	selection,
 	pickerSlot,
 	onPickerSlotChange,
@@ -95,7 +93,6 @@ export function SlotBar({
 	className,
 }: {
 	editor: PlanEditor;
-	document: PlanDocument;
 	selection: PlanSelection.PlanSelection;
 	/** The slot whose weapon picker is open. */
 	pickerSlot: SlotIndex | null;
@@ -124,7 +121,9 @@ export function SlotBar({
 		onPickerSlotChange(null);
 		selection.set({ type: "player", slot });
 	};
-	const carrier = rainmakerCarrier(document);
+	const { players, teamColors, rainmakerCarrier } = useDerived(() =>
+		PlanChrome.slots(editor),
+	);
 
 	return (
 		<div className={clsx(styles.slotBar, className)}>
@@ -132,11 +131,11 @@ export function SlotBar({
 				<div
 					key={team}
 					className={styles.team}
-					style={{ "--team-color": document.teams[team].color }}
+					style={{ "--team-color": teamColors[team] }}
 				>
 					{R.range(0, SLOTS_PER_TEAM).map((index) => {
 						const slot = (team * SLOTS_PER_TEAM + index) as SlotIndex;
-						const player = document.slots[slot];
+						const player = players[slot];
 
 						return (
 							<SendouPopover
@@ -154,7 +153,7 @@ export function SlotBar({
 											<FilledSlot
 												slot={slot}
 												player={player}
-												carriesRainmaker={carrier === slot}
+												carriesRainmaker={rainmakerCarrier === slot}
 												isSelected={selectedSlot === slot}
 												onClick={() => onPlayerClick(slot)}
 												onDoubleClick={() => onPickerSlotChange(slot)}
@@ -252,7 +251,7 @@ function FilledSlot({
 	labelInputRef,
 }: {
 	slot: SlotIndex;
-	player: PlanPlayer;
+	player: PlanChrome.SlotPlayer;
 	carriesRainmaker: boolean;
 	isSelected: boolean;
 	onClick: () => void;
@@ -268,7 +267,6 @@ function FilledSlot({
 	const [longPress] = React.useState(() =>
 		LongPress.create((clientPoint) => onContextMenuRef.current(clientPoint)),
 	);
-	const isOnMap = player.position !== null && !player.hidden;
 	const badgeStatus =
 		player.status === "sharking" || player.status === "jumping"
 			? player.status
@@ -282,7 +280,7 @@ function FilledSlot({
 					className={styles.slot}
 					aria-pressed={isSelected}
 					data-status={player.status}
-					data-on-map={isOnMap}
+					data-on-map={player.isOnMap}
 					onClick={() => {
 						if (!longPress.didFire()) onClick();
 					}}
