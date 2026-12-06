@@ -1,0 +1,76 @@
+[
+	{
+		"text": "LOOKOUT",
+		"at": [564, 544]
+	},
+	{
+		"text": "BUNKER",
+		"at": [628, 367]
+	},
+	{
+		"text": "STEPS",
+		"at": [611, 578]
+	},
+	{
+		"text": "SPAWN",
+		"at": [431, 832]
+	},
+	{
+		"text": "ALLEY",
+		"at": [677, 460]
+	},
+	{
+		"text": "SLICK",
+		"at": [751, 361]
+	},
+	{
+		"text": "DIP",
+		"at": [662, 693]
+	},
+	{
+		"text": "SPINNER",
+		"at": [755, 479]
+	},
+	{
+		"text": "PLAT",
+		"at": [818, 519]
+	},
+	{
+		"text": "RAMP",
+		"at": [842, 390],
+		"modes": ["TW", "SZ", "RM", "CB"]
+	},
+	{
+		"text": "PIT",
+		"at": [890, 334]
+	},
+	{
+		"text": "ELBOW",
+		"at": [747, 728]
+	},
+	{
+		"text": "CORNER",
+		"at": [807, 625]
+	},
+	{
+		"text": "BLOCK",
+		"at": [898, 408],
+		"modes": ["TC"]
+	},
+	{
+		"text": "SCREEN",
+		"at": [866, 682]
+	},
+	{
+		"text": "MID",
+		"at": [952, 514]
+	},
+	{
+		"text": "TOP MID",
+		"at": [959, 554]
+	},
+	{
+		"text": "DROP",
+		"at": [967, 791]
+	}
+]

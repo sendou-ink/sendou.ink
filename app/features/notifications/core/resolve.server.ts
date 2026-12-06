@@ -52,6 +52,7 @@ const RESOLUTION_TRIGGERS = {
 	TO_MATCH_STATION_ASSIGNED: "visits the match page",
 	TO_MATCH_STATION_MOVED: "visits the match page",
 	SCRIM_AUTO_DELETED: null,
+	SCRIM_RELISTED: null,
 	COMMISSIONS_CLOSED: null,
 	NO_SCREEN_REENABLE: "enables avoiding Splattercolor Screen again",
 	FRIEND_REQUEST_RECEIVED:

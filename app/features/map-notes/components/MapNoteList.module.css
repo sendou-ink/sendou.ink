@@ -1,0 +1,374 @@
+.notes {
+	container-type: inline-size;
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-6);
+	width: 100%;
+	min-height: 16rem;
+}
+
+.loading {
+	display: grid;
+	flex: 1;
+	place-items: center;
+	color: var(--color-text-high);
+}
+
+.spinner {
+	width: 2rem;
+	height: 2rem;
+}
+
+.note {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--s-4);
+	align-items: start;
+
+	& + & {
+		padding-top: var(--s-6);
+		border-top: var(--border-style);
+	}
+
+	@container (width < 40rem) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.figure {
+	position: sticky;
+	top: var(--layout-sticky-top);
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	min-width: 0;
+
+	@container (width < 40rem) {
+		position: static;
+	}
+}
+
+.board {
+	position: relative;
+	width: 100%;
+	max-height: 32rem;
+	aspect-ratio: 1 / 1;
+	overflow: hidden;
+	border-radius: var(--radius-box);
+}
+
+.boardLarge {
+	--board-large-max-height: calc(
+		100dvh -
+		2 *
+		var(--s-4) -
+		var(--lightbox-controls-height)
+	);
+
+	width: min(calc(100vw - 2 * var(--s-4)), var(--board-large-max-height));
+	max-height: none;
+	animation: lightbox-zoom-in 200ms ease-out;
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+.canvas {
+	width: 100%;
+	height: 100%;
+}
+
+.enlarge {
+	position: absolute;
+	inset: 0;
+	padding: 0;
+	border: none;
+	border-radius: inherit;
+	background: none;
+	cursor: zoom-in;
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+}
+
+.lightbox {
+	--lightbox-controls-height: 3rem;
+
+	width: 100vw;
+	height: 100dvh;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: #fff;
+	outline: none;
+	overflow: hidden;
+}
+
+.lightboxBody {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--s-2);
+	width: 100%;
+	height: 100%;
+	padding: var(--s-4);
+	cursor: zoom-out;
+}
+
+.lightboxControls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: var(--s-2);
+	min-height: calc(var(--lightbox-controls-height) - var(--s-2));
+	cursor: auto;
+}
+
+@keyframes lightbox-zoom-in {
+	from {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: scale(1);
+	}
+}
+
+.boardError {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding: var(--s-4);
+	font-size: var(--font-xs);
+	color: var(--color-text-high);
+	text-align: center;
+}
+
+.controls {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+}
+
+.delete {
+	margin-inline-start: auto;
+}
+
+.player {
+	display: flex;
+	align-items: center;
+	gap: var(--s-1);
+	padding: var(--s-1) var(--s-2);
+	border: var(--border-style);
+	border-radius: var(--radius-full);
+	background: none;
+	color: var(--color-text);
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-semi);
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+
+	&:hover {
+		background-color: var(--color-bg-higher);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
+	}
+
+	& svg {
+		width: 0.75rem;
+		height: 0.75rem;
+	}
+}
+
+.sharing {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--s-2);
+	font-size: var(--font-xs);
+}
+
+.audience {
+	display: flex;
+	align-items: center;
+	gap: var(--s-1);
+	color: var(--color-text-high);
+
+	& svg {
+		width: 0.875rem;
+		height: 0.875rem;
+	}
+}
+
+.body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	min-width: 0;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+}
+
+.title {
+	font-size: var(--font-md);
+	font-weight: var(--weight-bold);
+}
+
+.steps {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.step {
+	border-radius: var(--radius-box);
+
+	&:hover {
+		background-color: var(--color-bg-higher);
+	}
+
+	&[data-open="true"] {
+		background-color: var(--color-bg);
+	}
+}
+
+.stepButton {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--s-2);
+	width: 100%;
+	padding: var(--s-2);
+	border: none;
+	border-radius: var(--radius-box);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+}
+
+.stepNumber {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	border-radius: 50%;
+	background-color: var(--color-bg-higher);
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-bold);
+	font-variant-numeric: tabular-nums;
+
+	.step:hover:not([data-open="true"]) & {
+		background-color: var(--color-bg-high);
+	}
+
+	/* picked: an outlined button under the pointer */
+	.step[data-open="true"] & {
+		background-color: var(--color-bg-accent-subtle);
+		color: var(--color-fg-accent);
+	}
+}
+
+.modeIcon {
+	flex: none;
+	margin-block: 0.125rem;
+}
+
+.stepSummary {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 1.5rem;
+	justify-content: center;
+}
+
+.stepName {
+	overflow: hidden;
+	font-size: var(--font-sm);
+	font-weight: var(--weight-semi);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.stepPreview {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}
+
+.stepContent {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	padding: 0 var(--s-2) var(--s-2);
+}
+
+.weapons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--s-1) var(--s-3);
+}
+
+.team {
+	display: flex;
+	gap: var(--s-0-5);
+
+	&:empty {
+		display: none;
+	}
+
+	&:not(:empty) + &:not(:empty) {
+		padding-left: var(--s-3);
+		border-left: var(--border-style);
+	}
+}
+
+/* a text can be tens of thousands of characters: it scrolls in place, the map and the other tabs staying where they are */
+.text {
+	max-height: 28rem;
+	overflow-y: auto;
+	padding-block-end: var(--s-4);
+	padding-inline-end: var(--s-1);
+	mask-image: linear-gradient(
+		to bottom,
+		#000 calc(100% - var(--s-4)),
+		transparent
+	);
+	font-size: var(--font-sm);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+	scrollbar-width: thin;
+	scrollbar-color: var(--color-border-high) transparent;
+}

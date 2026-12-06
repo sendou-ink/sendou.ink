@@ -293,7 +293,6 @@ function useDefaultValues() {
 		brackets,
 		progression: bracketProgressionValues.progression,
 		isRanked: settings?.isRanked ?? true,
-		enableNoScreenToggle: settings?.enableNoScreenToggle ?? true,
 		enableSubs: settings?.enableSubs ?? true,
 		autonomousSubs: settings?.autonomousSubs ?? true,
 		requireInGameNames: settings?.requireInGameNames ?? false,
@@ -461,29 +460,21 @@ function TournamentSteps() {
 				<div className={styles.stepColumn}>
 					<SendouSection
 						gap="lg"
-						title={t("calendar:newTournament.section.teamSize")}
+						title={t("calendar:newTournament.section.rosters")}
 					>
 						<div className="stack md">
 							<MemberCountFields />
+							<FormField name="requireInGameNames" />
 						</div>
 					</SendouSection>
 					<SendouSection
 						gap="lg"
-						title={t("calendar:newTournament.section.registration")}
+						title={t("calendar:newTournament.section.registrationAndSubs")}
 					>
 						<div className="stack md">
 							<FormField name="isInvitational" />
-							<FormField name="requireInGameNames" />
 							{isInvitational ? null : <FormField name="enableSubs" />}
-						</div>
-					</SendouSection>
-					<SendouSection
-						gap="lg"
-						title={t("calendar:newTournament.section.duringTournament")}
-					>
-						<div className="stack md">
 							<FormField name="autonomousSubs" />
-							<FormField name="enableNoScreenToggle" />
 						</div>
 					</SendouSection>
 					<SendouSection
@@ -600,8 +591,8 @@ function TournamentReview() {
 		teams: [
 			`${playersCount}v${playersCount}`,
 			...enabledToggleLabels([
-				"isInvitational",
 				"requireInGameNames",
+				"isInvitational",
 				isInvitational ? null : "enableSubs",
 				"autonomousSubs",
 				"isRanked",

@@ -109,6 +109,7 @@ export type Notification =
 	| NotificationItem<"TO_MATCH_STATION_ASSIGNED", StationNotificationMeta>
 	| NotificationItem<"TO_MATCH_STATION_MOVED", StationNotificationMeta>
 	| NotificationItem<"SCRIM_AUTO_DELETED", { at: number }>
+	| NotificationItem<"SCRIM_RELISTED", { id: number }>
 	| NotificationItem<"COMMISSIONS_CLOSED">
 	| NotificationItem<"NO_SCREEN_REENABLE">
 	| NotificationItem<

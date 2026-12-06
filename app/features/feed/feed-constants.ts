@@ -514,7 +514,6 @@ export const FEED_ITEM_TYPES = {
 		isHiddenInPwa: true,
 		isNotice: true,
 	},
-	// xxx: ONBOARDING, a pinned checklist for new users (set weapon pool, add 3 friends, play a first set or tournament) that also fills an empty feed
 	SITE_UPDATE: {
 		name: "sendou.ink update",
 		category: "COMMUNITY",
@@ -685,7 +684,6 @@ export interface FeedAnnouncement {
 	endsAt: string;
 }
 
-// xxx: let the site admin set the announcement on the site (e.g. the admin page) instead of editing this list
 /** Announcements pinned to the top of everyone's feed while they're active */
 export const FEED_ANNOUNCEMENTS: FeedAnnouncement[] = [];
 

@@ -16,8 +16,6 @@ import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { SPLATOON_3_INK } from "~/utils/urls";
 import styles from "./FeedSidebar.module.css";
 
-// xxx: this would not belong to feed feature
-
 type Rotation = Awaited<
 	ReturnType<typeof SplatoonRotationRepository.findAll>
 >[number];

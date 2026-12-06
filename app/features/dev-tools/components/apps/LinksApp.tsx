@@ -22,6 +22,7 @@ const DEV_ONLY_PAGES = [
 	{ label: "Bracket test", url: "/bracket-test" },
 	{ label: "Match page test", url: "/match-page-test" },
 	{ label: "Weapon roll test", url: "/lobbies/weapon-roll-test" },
+	{ label: "Map planner map tool", url: "/plans/map-tool" },
 ] as const;
 
 function LinksApp() {

@@ -1,0 +1,60 @@
+[
+	{
+		"text": "MID",
+		"at": [960, 536]
+	},
+	{
+		"text": "STREET",
+		"at": [865, 602]
+	},
+	{
+		"text": "BUNKER",
+		"at": [708, 706]
+	},
+	{
+		"text": "PERCH",
+		"at": [844, 676]
+	},
+	{
+		"text": "PIT",
+		"at": [800, 730]
+	},
+	{
+		"text": "SNIPE",
+		"at": [1045, 640]
+	},
+	{
+		"text": "STEPS",
+		"at": [739, 764],
+		"modes": ["RM"]
+	},
+	{
+		"text": "GOAL OR\nSPAWN",
+		"at": [682, 854]
+	},
+	{
+		"text": "COURT",
+		"at": [923, 716]
+	},
+	{
+		"text": "BOX",
+		"at": [834, 776],
+		"modes": ["TW", "SZ", "RM"]
+	},
+	{
+		"text": "CORNER",
+		"at": [1054, 737]
+	},
+	{
+		"text": "GLASS",
+		"at": [830, 846]
+	},
+	{
+		"text": "ATTIC",
+		"at": [838, 894]
+	},
+	{
+		"text": "LOOKOUT",
+		"at": [955, 867]
+	}
+]

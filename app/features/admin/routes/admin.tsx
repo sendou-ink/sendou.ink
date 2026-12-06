@@ -31,6 +31,7 @@ import {
 	friendCodeSearchSchema,
 	giveApiAccessSchema,
 	giveArtistSchema,
+	givePublicMapNoteAdderSchema,
 	giveTournamentOrganizerSchema,
 	giveVideoAdderSchema,
 	linkPlayerSchema,
@@ -244,6 +245,7 @@ function AdminActions() {
 			{isStaff ? <LinkPlayer /> : null}
 			{isStaff ? <GiveArtist /> : null}
 			{isStaff ? <GiveVideoAdder /> : null}
+			{isStaff ? <GivePublicMapNoteAdder /> : null}
 			{isAdmin ? <GiveTournamentOrganizer /> : null}
 			{isAdmin ? <GiveApiAccess /> : null}
 			{isStaff ? <UpdateFriendCode /> : null}
@@ -382,6 +384,18 @@ function GiveVideoAdder() {
 			schema={giveVideoAdderSchema}
 			title="Give video adder"
 			submitButtonText="Add as video adder"
+		>
+			{({ FormField }) => <FormField name="user" />}
+		</SendouForm>
+	);
+}
+
+function GivePublicMapNoteAdder() {
+	return (
+		<SendouForm
+			schema={givePublicMapNoteAdderSchema}
+			title="Give public map note adder"
+			submitButtonText="Add as public map note adder"
 		>
 			{({ FormField }) => <FormField name="user" />}
 		</SendouForm>

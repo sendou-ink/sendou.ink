@@ -1,9 +1,11 @@
 import { stageIds, stagesObj } from "~/modules/in-game-lists/stage-ids";
+import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { expect, expectNoErrorPage, test } from "./helpers/playwright";
 import { MapListGeneratorPage } from "./pages/maps/map-list-generator-page";
 import { MapPlannerPage } from "./pages/plans/map-planner-page";
 
 const GENERATED_MAP_LIST_LENGTH = stageIds.length * 2;
+const SPLATTERSHOT_ID: MainWeaponId = 40;
 
 test.describe("Map List Generator", () => {
 	test("generates a map list from a custom map pool", async ({ page }) => {
@@ -39,42 +41,23 @@ test.describe("Map List Generator", () => {
 });
 
 test.describe("Map Planner", () => {
-	test("sets a stage background and adds a weapon to the canvas", async ({
+	test("puts a player on a picked map and restores the plan after a reload", async ({
 		page,
 	}) => {
 		const planner = new MapPlannerPage(page);
 		await planner.goto();
 		await expectNoErrorPage(page);
 
-		await expect(planner.locators.imageShapes).toHaveCount(0);
+		await planner.pickStage(stagesObj.MUSEUM_D_ALFONSINO);
+		await planner.addPlayer(0, SPLATTERSHOT_ID);
 
-		await planner.setBackground("Museum d'Alfonsino");
-		await expect(planner.locators.imageShapes).toHaveCount(1);
+		await planner.reload();
 
-		await planner.openWeaponCategory("Shooters");
-		await planner.dragWeaponToCanvas("Splattershot");
-		await expect(planner.locators.imageShapes).toHaveCount(2);
-	});
-
-	test("restores the plan and the selected stage after a reload", async ({
-		page,
-	}) => {
-		const planner = new MapPlannerPage(page);
-		await planner.goto();
-
-		await planner.setBackground("Museum d'Alfonsino");
-		await expect(page).toHaveURL(/stage=/);
-
-		await planner.openWeaponCategory("Shooters");
-		await planner.dragWeaponToCanvas("Splattershot");
-		await expect(planner.locators.imageShapes).toHaveCount(2);
-
-		await planner.reloadWithPersistedPlan(2);
-
-		await expect(planner.locators.imageShapes).toHaveCount(2);
-		await expect(planner.locators.stageSelect).toHaveValue(
-			String(stagesObj.MUSEUM_D_ALFONSINO),
+		await expect(planner.slot(0)).not.toHaveAttribute(
+			"aria-label",
+			"Add player",
 		);
+		await expect(planner.pickedStageImage("Museum d'Alfonsino")).toBeVisible();
 	});
 
 	test("restores a downloaded plan file when it is opened", async ({
@@ -83,40 +66,41 @@ test.describe("Map Planner", () => {
 		const planner = new MapPlannerPage(page);
 		await planner.goto();
 
-		await planner.setBackground("Museum d'Alfonsino");
-		await planner.openWeaponCategory("Shooters");
-		await planner.dragWeaponToCanvas("Splattershot");
-		await expect(planner.locators.imageShapes).toHaveCount(2);
+		await planner.pickStage(stagesObj.MUSEUM_D_ALFONSINO);
+		await planner.addPlayer(0, SPLATTERSHOT_ID);
 
 		const download = await planner.downloadPlanFile();
-		expect(download.suggestedFilename()).toBe("plan.tldr");
+		expect(download.suggestedFilename()).toMatch(
+			/^plan-museum-d-alfonsino-[A-Z]{2}-\d{4}-\d{2}-\d{2}\.json$/,
+		);
 
-		await planner.dragWeaponToCanvas("Splattershot");
-		await expect(planner.locators.imageShapes).toHaveCount(3);
-
+		await planner.removePlayer(0);
 		await planner.openPlanFile(await download.path());
 
-		await expect(planner.locators.imageShapes).toHaveCount(2);
-		await expect(planner.locators.openFileErrorToast).toHaveCount(0);
+		await expect(planner.slot(0)).not.toHaveAttribute(
+			"aria-label",
+			"Add player",
+		);
+		await expect(planner.locators.notAPlanToast).toHaveCount(0);
 	});
 
-	test("shows an error when the opened plan file is invalid", async ({
-		page,
-	}) => {
+	test("shows an error when the opened file isn't a plan", async ({ page }) => {
 		const planner = new MapPlannerPage(page);
 		await planner.goto();
-
-		await planner.setBackground("Museum d'Alfonsino");
-		await expect(planner.locators.imageShapes).toHaveCount(1);
+		await planner.pickStage(stagesObj.MUSEUM_D_ALFONSINO);
+		await planner.addPlayer(0, SPLATTERSHOT_ID);
 
 		await planner.openPlanFile({
-			name: "plan.tldr",
+			name: "plan.json",
 			mimeType: "application/json",
 			buffer: Buffer.from("not a plan"),
 		});
 
 		// toasts render hidden in e2e runs
-		await expect(planner.locators.openFileErrorToast).toBeAttached();
-		await expect(planner.locators.imageShapes).toHaveCount(1);
+		await expect(planner.locators.notAPlanToast).toBeAttached();
+		await expect(planner.slot(0)).not.toHaveAttribute(
+			"aria-label",
+			"Add player",
+		);
 	});
 });

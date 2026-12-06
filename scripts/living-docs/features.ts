@@ -40,6 +40,7 @@ const NAV_ICONS: Record<string, string> = {
 	links: "links",
 	lobbies: "lobbies",
 	"map-list-generator": "maps",
+	"map-notes": "plans",
 	"map-planner": "plans",
 	"object-damage-calculator": "object-damage-calculator",
 	"plus-suggestions": "plus",

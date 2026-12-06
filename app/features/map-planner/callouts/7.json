@@ -1,0 +1,108 @@
+[
+	{
+		"text": "ISLANDS",
+		"at": [757, 407]
+	},
+	{
+		"text": "SPAWN",
+		"at": [510, 780]
+	},
+	{
+		"text": "FLOOD",
+		"at": [812, 437],
+		"modes": ["TW", "SZ", "RM", "CB"]
+	},
+	{
+		"text": "JUMP",
+		"at": [740, 582]
+	},
+	{
+		"text": "COURT",
+		"at": [672, 733],
+		"modes": ["TC", "RM", "CB"]
+	},
+	{
+		"text": "BLOCK",
+		"at": [882, 539],
+		"modes": ["TC", "RM", "CB"]
+	},
+	{
+		"text": "SLICK",
+		"at": [852, 640]
+	},
+	{
+		"text": "MID",
+		"at": [954, 559],
+		"modes": ["TC", "RM", "CB"]
+	},
+	{
+		"text": "PLAT",
+		"at": [826, 692],
+		"modes": ["TC", "RM", "CB"]
+	},
+	{
+		"text": "RAMP",
+		"at": [990, 662],
+		"modes": ["RM", "CB"]
+	},
+	{
+		"text": "PERCH",
+		"at": [760, 872],
+		"modes": ["RM", "CB"]
+	},
+	{
+		"text": "BUNKER",
+		"at": [826, 491],
+		"modes": ["TW", "SZ"]
+	},
+	{
+		"text": "COURT",
+		"at": [691, 670],
+		"modes": ["TW", "SZ"]
+	},
+	{
+		"text": "PLAT",
+		"at": [799, 668],
+		"modes": ["TW", "SZ"]
+	},
+	{
+		"text": "SNIPE",
+		"at": [897, 618],
+		"modes": ["TW", "SZ"]
+	},
+	{
+		"text": "ZONE",
+		"at": [958, 556],
+		"modes": ["SZ"]
+	},
+	{
+		"text": "PERCH",
+		"at": [796, 743],
+		"modes": ["TW", "SZ"]
+	},
+	{
+		"text": "CORNER",
+		"at": [970, 690],
+		"modes": ["TW", "SZ"]
+	},
+	{
+		"text": "DROP",
+		"at": [894, 624],
+		"modes": ["TC"]
+	},
+	{
+		"text": "PERCH",
+		"at": [804, 816],
+		"modes": ["TC"]
+	},
+	{
+		"text": "STREET",
+		"at": [1007, 667],
+		"modes": ["TC"]
+	},
+	{
+		"text": "FLOOD",
+		"at": [1088, 694],
+		"modes": ["TC"]
+	}
+]

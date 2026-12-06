@@ -144,6 +144,14 @@ export const action = defineAction(
 				message = "VoD adder permissions given";
 				break;
 			}
+			case "PUBLIC_MAP_NOTE_ADDER": {
+				requireRole("STAFF");
+
+				await AdminRepository.makePublicMapNoteAdderByUserId(body.user);
+
+				message = "Public map note permissions given";
+				break;
+			}
 			case "TOURNAMENT_ORGANIZER": {
 				requireRole("ADMIN");
 

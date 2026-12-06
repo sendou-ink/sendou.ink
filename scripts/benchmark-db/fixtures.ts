@@ -124,6 +124,8 @@ export interface Fixtures {
 		atMs: number;
 		sinceTimestamp: number;
 	} | null;
+	/** The map the benchmark's actor (`heavyUser`) has the most map note tabs of. */
+	heavyMapNoteStageId: StageId | null;
 	lfgPostId: number | null;
 	lfgTournament: { tournamentId: number; teamId: number } | null;
 	auditTournamentId: number | null;
@@ -269,6 +271,7 @@ export async function resolveFixtures(): Promise<Fixtures> {
 		heavyAssociation: await resolveHeavyAssociation(),
 		lfgAuthorId: await resolveLfgAuthorId(),
 		heavyLobby: await resolveHeavyLobby(),
+		heavyMapNoteStageId: await resolveHeavyMapNoteStageId(heavyUser),
 		lfgPostId: await resolveLfgPostId(),
 		lfgTournament: await resolveLfgTournament(),
 		auditTournamentId: (await resolveAuditTournamentId()) ?? heavyTournamentId,
@@ -1941,4 +1944,23 @@ async function resolveCalendarFeedToken() {
 		.executeTakeFirst();
 
 	return row?.token ?? null;
+}
+
+async function resolveHeavyMapNoteStageId(heavyUser: { id: number } | null) {
+	if (!heavyUser) return null;
+
+	const row = await db
+		.selectFrom("MapNoteTab")
+		.innerJoin("MapNote", "MapNote.id", "MapNoteTab.noteId")
+		.select(({ fn }) => [
+			"MapNoteTab.stageId",
+			fn.countAll<number>().as("count"),
+		])
+		.where("MapNote.authorId", "=", heavyUser.id)
+		.groupBy("MapNoteTab.stageId")
+		.orderBy("count", "desc")
+		.limit(1)
+		.executeTakeFirst();
+
+	return row?.stageId ?? null;
 }

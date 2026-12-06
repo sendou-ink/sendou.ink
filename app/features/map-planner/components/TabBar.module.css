@@ -1,0 +1,108 @@
+.tabBar {
+	display: flex;
+	align-items: center;
+	gap: var(--s-1);
+	max-width: 100%;
+	padding: var(--s-1);
+	border: var(--border-style);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-high);
+}
+
+.tabs {
+	display: flex;
+	gap: var(--s-1);
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.tab {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: 1.75rem;
+	border-radius: var(--radius-field);
+	color: var(--color-text-high);
+
+	&:hover,
+	&:focus-within {
+		background-color: var(--color-bg-higher);
+	}
+
+	&[data-active="true"] {
+		background-color: var(--color-bg-higher);
+		color: var(--color-text);
+	}
+}
+
+.tabButton {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--s-1-5);
+	height: 100%;
+	min-width: 1.75rem;
+	padding: 0 var(--s-2);
+	border: none;
+	border-radius: var(--radius-field);
+	background: none;
+	color: inherit;
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+	cursor: pointer;
+	-webkit-touch-callout: none;
+	user-select: none;
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+}
+
+.number {
+	font-variant-numeric: tabular-nums;
+
+	.tab[data-active="true"] & {
+		color: var(--color-fg-accent);
+	}
+
+	/* beside the field while the name is typed */
+	.tab > & {
+		padding-left: var(--s-2);
+		font-size: var(--font-xs);
+		font-weight: var(--weight-semi);
+	}
+}
+
+.name {
+	max-width: 10rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.nameInput {
+	width: 8rem;
+	height: 1.25rem;
+	margin: 0 var(--s-1-5);
+	padding: 0 var(--s-1);
+	border: none;
+	border-radius: var(--radius-field);
+	background-color: var(--color-bg);
+	color: var(--color-text);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+
+	&::placeholder {
+		color: var(--color-text-high);
+	}
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	gap: var(--s-1);
+	padding-left: var(--s-1);
+	border-left: var(--border-style);
+}

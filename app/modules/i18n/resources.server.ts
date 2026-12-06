@@ -18,6 +18,7 @@ import lfg from "../../../locales/en/lfg.json";
 import lobbies from "../../../locales/en/lobbies.json";
 import org from "../../../locales/en/org.json";
 import params from "../../../locales/en/params.json";
+import plans from "../../../locales/en/plans.json";
 import q from "../../../locales/en/q.json";
 import scheduleEn from "../../../locales/en/schedule.json";
 import scrimsEn from "../../../locales/en/scrims.json";
@@ -57,6 +58,7 @@ const english = {
 	lobbies,
 	org,
 	params,
+	plans,
 	q,
 	schedule: scheduleEn,
 	scrims: scrimsEn,

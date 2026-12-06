@@ -88,6 +88,7 @@ export const notificationNavIcon = (type: Notification["type"]) => {
 		case "SCRIM_CANCELED":
 		case "SCRIM_STARTING_SOON":
 		case "SCRIM_AUTO_DELETED":
+		case "SCRIM_RELISTED":
 			return "scrims";
 		case "FRIEND_REQUEST_RECEIVED":
 			return "sendou_love";
@@ -165,7 +166,8 @@ export const notificationLink = (
 		case "TO_TEAM_MEMBER_LEFT":
 			return tournamentRegisterPage(notification.meta.tournamentId);
 		case "SCRIM_NEW_REQUEST":
-		case "SCRIM_AUTO_DELETED": {
+		case "SCRIM_AUTO_DELETED":
+		case "SCRIM_RELISTED": {
 			return scrimsPage();
 		}
 		case "SCRIM_CANCELED":

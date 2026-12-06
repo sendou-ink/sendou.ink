@@ -11,8 +11,6 @@ interface BroadcastPageArgs {
 	slug: string;
 }
 
-// xxx: just put to global urls.ts or not?
-
 export const tournamentBroadcastsPage = (tournamentId: number) =>
 	`/to/${tournamentId}/broadcast`;
 

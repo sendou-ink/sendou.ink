@@ -1,0 +1,72 @@
+[
+	{
+		"text": "ZOOM",
+		"at": [827, 434]
+	},
+	{
+		"text": "SNEAKY",
+		"at": [730, 506],
+		"modes": ["RM", "CB"]
+	},
+	{
+		"text": "DROP",
+		"at": [823, 517]
+	},
+	{
+		"text": "SNIPE",
+		"at": [628, 561]
+	},
+	{
+		"text": "MID",
+		"at": [962, 524]
+	},
+	{
+		"text": "FAN",
+		"at": [863, 597]
+	},
+	{
+		"text": "BRIDGE",
+		"at": [625, 696]
+	},
+	{
+		"text": "PLAT",
+		"at": [765, 638]
+	},
+	{
+		"text": "GRATE",
+		"at": [903, 638]
+	},
+	{
+		"text": "PIT",
+		"at": [686, 657]
+	},
+	{
+		"text": "RAIL",
+		"at": [561, 696]
+	},
+	{
+		"text": "ALLEY",
+		"at": [887, 681]
+	},
+	{
+		"text": "SLICK",
+		"at": [746, 715],
+		"modes": ["TW", "SZ", "RM", "CB"]
+	},
+	{
+		"text": "DITCH",
+		"at": [1020, 692]
+	},
+	{
+		"text": "WINDOW",
+		"at": [907, 732]
+	},
+	{
+		"text": "LOOKOUT",
+		"at": [819, 758]
+	},
+	{
+		"text": "SPAWN",
+		"at": [717, 898]
+	}
+]

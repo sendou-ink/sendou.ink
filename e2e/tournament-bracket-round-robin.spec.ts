@@ -161,7 +161,6 @@ test.describe("Tournament bracket round robin", () => {
 			startTimes: startedTournamentTimes(),
 			bracketProgression: ROUND_ROBIN,
 			mapPoolMaps: TO_MAP_POOL,
-			enableNoScreenToggle: true,
 		});
 		await createTeams(factories, tournament.id, [
 			{ members: [ADMIN_ID] },

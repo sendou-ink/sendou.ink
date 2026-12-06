@@ -235,7 +235,6 @@ async function createStartableTournament(
 		{
 			authorId: NZAP_TEST_ID,
 			startTimes: startedTournamentTimes(),
-			enableNoScreenToggle: true,
 		},
 		{
 			castAccounts: castAccounts.map((account) => ({

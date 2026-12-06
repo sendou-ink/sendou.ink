@@ -3,24 +3,19 @@ import {
 	assertDecodesToDefault,
 	assertRoundTrips,
 } from "~/modules/persisted-state/persisted-state-test-utils";
-import { importedPlansPersisted } from "./plans-persisted";
+import * as PlanEncoding from "./core/PlanEncoding";
+import { autosavedPlanPersisted } from "./plans-persisted";
+import { planOf, typicalPlan } from "./tests/fixtures";
 
-describe("importedPlansPersisted", () => {
+describe("autosavedPlanPersisted", () => {
 	test("round-trips", () => {
-		assertRoundTrips(importedPlansPersisted, [
+		assertRoundTrips(autosavedPlanPersisted, [
 			null,
-			{
-				background: "data:image/webp;base64,AQID",
-				allies: [0, 10],
-				enemies: [40],
-			},
+			PlanEncoding.encode(planOf(typicalPlan())),
 		]);
 	});
 
 	test("malformed values decode to the default", () => {
-		assertDecodesToDefault(importedPlansPersisted, [
-			"not json",
-			'{"background":"x","allies":[999999],"enemies":[]}',
-		]);
+		assertDecodesToDefault(autosavedPlanPersisted, ["1", "[]"]);
 	});
 });

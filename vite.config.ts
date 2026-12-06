@@ -99,7 +99,7 @@ export default defineConfig((config) => {
 				"@epic-web/cachified",
 				"@react-router/node",
 				"@sapphi-red/web-noise-suppressor",
-				"@tldraw/tldraw",
+				"konva",
 				"@zumer/snapdom",
 				"clsx",
 				"compressorjs",

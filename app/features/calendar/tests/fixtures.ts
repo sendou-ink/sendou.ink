@@ -38,7 +38,6 @@ export function calendarNewFormValues(
 		pool: new MapPool({ TW: [], SZ: [1], TC: [], RM: [], CB: [] }).serialized,
 		...defaultBracketsFormValues(),
 		isRanked: true,
-		enableNoScreenToggle: true,
 		enableSubs: true,
 		autonomousSubs: true,
 		requireInGameNames: false,

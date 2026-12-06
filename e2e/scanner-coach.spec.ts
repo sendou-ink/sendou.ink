@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import * as EventVersion from "~/features/scanner/core/event-version";
 import type { DetectedEvent } from "~/features/scanner/core/events";
 import { expect, test } from "./helpers/playwright";
+import { MapPlannerPage } from "./pages/plans/map-planner-page";
 import { ScannerCoachPage } from "./pages/scanner/scanner-coach-page";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -77,5 +78,29 @@ test.describe("Scanner coach mode", () => {
 		await coach.castTeam({ game: 2, team: "Bravo" }).click();
 		await expect(coach.eventEntry("Opening won")).not.toHaveCount(0);
 		await expect(coach.eventEntry("Opening lost")).toHaveCount(0);
+	});
+
+	test("opens the paused moment of a game in the map planner", async ({
+		page,
+	}) => {
+		const coach = new ScannerCoachPage(page);
+		await coach.goto(COACH_VOD_NAME);
+		await expect(coach.locators.notFound).toBeVisible();
+		await coach.seedScan({ name: COACH_VOD_NAME, events: COACH_EVENTS });
+		await coach.reload();
+		await coach.openFile(COACH_VOD_PATH);
+
+		await coach.selectCategory("Zone");
+		await coach.locators.nextEventButton.click();
+		const plannerPagePromise = page.context().waitForEvent("page");
+		await coach.locators.plannerButton.click();
+
+		const planner = new MapPlannerPage(await plannerPagePromise);
+		for (const slot of [0, 4]) {
+			await expect(planner.slot(slot)).not.toHaveAttribute(
+				"aria-label",
+				"Add player",
+			);
+		}
 	});
 });

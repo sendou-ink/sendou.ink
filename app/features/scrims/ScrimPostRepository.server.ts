@@ -37,6 +37,7 @@ import {
 	getPostRequestCensor,
 	listedPostsCutoff,
 	parseLutiDiv,
+	relistedTimes,
 } from "./scrims-utils";
 
 const CHAT_ROOM_LIFESPAN_HOURS = 24;
@@ -702,6 +703,74 @@ export function cancelScrim(id: number, reason: string) {
 			true,
 			trx,
 		);
+	});
+}
+
+/**
+ * Lists a copy of the post as a new open one: the same users, team, text, divisions, maps and visibility, its time
+ * the post's own (not the booked one) cut down to what is still ahead. The post itself and its requests stay as they
+ * are. Returns the new post's id, or null when none of its starts is left.
+ */
+export function relist(scrimPostId: number) {
+	return db.transaction().execute(async (trx) => {
+		const post = await trx
+			.selectFrom("ScrimPost")
+			.select([
+				"ScrimPost.startsAt",
+				"ScrimPost.rangeEndsAt",
+				"ScrimPost.maxDiv",
+				"ScrimPost.minDiv",
+				"ScrimPost.teamId",
+				"ScrimPost.text",
+				"ScrimPost.maps",
+				"ScrimPost.mapsTournamentId",
+				"ScrimPost.managedByAnyone",
+				"ScrimPost.isScheduledForFuture",
+			])
+			.where("ScrimPost.id", "=", scrimPostId)
+			.executeTakeFirstOrThrow();
+
+		const times = relistedTimes({ post, now: databaseTimestampNow() });
+		if (!times) return null;
+
+		const newPost = await trx
+			.insertInto("ScrimPost")
+			.values({ ...post, ...times })
+			.returning("id")
+			.executeTakeFirstOrThrow();
+
+		const users = await trx
+			.selectFrom("ScrimPostUser")
+			.select(["ScrimPostUser.userId", "ScrimPostUser.isOwner"])
+			.where("ScrimPostUser.scrimPostId", "=", scrimPostId)
+			.execute();
+		await trx
+			.insertInto("ScrimPostUser")
+			.values(users.map((user) => ({ ...user, scrimPostId: newPost.id })))
+			.execute();
+
+		const visibilityRows = await trx
+			.selectFrom("ContentVisibility")
+			.select([
+				"ContentVisibility.visibleFrom",
+				"ContentVisibility.associationId",
+				"ContentVisibility.plusTier",
+				"ContentVisibility.friendsOfUserId",
+				"ContentVisibility.isPublic",
+			])
+			.where("ContentVisibility.scrimPostId", "=", scrimPostId)
+			.orderBy("ContentVisibility.id", "asc")
+			.execute();
+		if (visibilityRows.length > 0) {
+			await trx
+				.insertInto("ContentVisibility")
+				.values(
+					visibilityRows.map((row) => ({ ...row, scrimPostId: newPost.id })),
+				)
+				.execute();
+		}
+
+		return newPost.id;
 	});
 }
 

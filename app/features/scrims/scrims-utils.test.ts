@@ -6,6 +6,7 @@ import {
 	parseLutiDivFromName,
 	parseLutiSeasonFromName,
 	postSpan,
+	relistedTimes,
 	requestStarts,
 } from "./scrims-utils";
 
@@ -328,6 +329,52 @@ describe("requestStarts", () => {
 			at("20:00"),
 			at("20:30"),
 		]);
+	});
+});
+
+describe("relistedTimes", () => {
+	const at = (time: string) =>
+		dateToDatabaseTimestamp(new Date(`2025-01-15T${time}:00`));
+
+	test.each([
+		{
+			why: "keeps a post that hasn't started",
+			post: { startsAt: at("19:00"), rangeEndsAt: at("20:30") },
+			now: at("12:00"),
+			expected: { startsAt: at("19:00"), rangeEndsAt: at("20:30") },
+		},
+		{
+			why: "keeps a post with no flexibility that hasn't started",
+			post: { startsAt: at("19:00"), rangeEndsAt: null },
+			now: at("12:00"),
+			expected: { startsAt: at("19:00"), rangeEndsAt: null },
+		},
+		{
+			why: "cuts an opened flexible post to the next half hour",
+			post: { startsAt: at("19:00"), rangeEndsAt: at("20:30") },
+			now: at("19:45"),
+			expected: { startsAt: at("20:00"), rangeEndsAt: at("20:30") },
+		},
+		{
+			why: "drops the flexibility when only the last start is left",
+			post: { startsAt: at("19:00"), rangeEndsAt: at("20:30") },
+			now: at("20:15"),
+			expected: { startsAt: at("20:30"), rangeEndsAt: null },
+		},
+		{
+			why: "returns null for a flexible post past its last start",
+			post: { startsAt: at("19:00"), rangeEndsAt: at("20:30") },
+			now: at("20:45"),
+			expected: null,
+		},
+		{
+			why: "returns null for a started post with no flexibility",
+			post: { startsAt: at("19:00"), rangeEndsAt: null },
+			now: at("19:15"),
+			expected: null,
+		},
+	])("$why", ({ post, now, expected }) => {
+		expect(relistedTimes({ post, now })).toEqual(expected);
 	});
 });
 

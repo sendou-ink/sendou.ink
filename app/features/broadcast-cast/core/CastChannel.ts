@@ -32,7 +32,6 @@ export function findBySlug(
 	return list(castAccounts).find((channel) => channel.slug === channelSlug);
 }
 
-// xxx: adding a proper stream queue (an ordered list of upcoming matches per channel) might make sense instead of casted/locked matches
 /** Id of the match the channel features: the one being cast on it, or else the first one locked to be cast on it next. */
 export function featuredMatchId({
 	castedMatchesInfo,

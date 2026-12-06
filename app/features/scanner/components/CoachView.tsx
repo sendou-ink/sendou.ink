@@ -17,12 +17,13 @@ import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import { toastQueue } from "~/components/elements/Toast";
 import { GameTimeline } from "~/components/GameTimeline";
 import { WeaponImage } from "~/components/Image";
-import * as PlanImport from "~/features/map-planner/core/PlanImport";
+import { planLinkPath } from "~/features/map-planner/plans-urls";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { logger } from "~/utils/logger";
 import { SCANNER_PAGE } from "~/utils/urls";
 import * as CoachEvents from "../core/CoachEvents";
 import * as CoachFilters from "../core/CoachFilters";
+import * as CoachPlan from "../core/CoachPlan";
 import * as CoachPlayback from "../core/CoachPlayback";
 import { povDeathTimes } from "../core/clips/scoring";
 import { formatClock, formatPosition } from "../core/format";
@@ -316,9 +317,8 @@ function CoachSession({
 	const swapMapAndVideo =
 		url && (minimap || isMapBig) ? () => setIsMapBig(!isMapBig) : undefined;
 	const openPlanner =
-		url && isMapBig && isPaused && minimap && currentGame
-			? () =>
-					openInPlanner(minimap.image, currentGame.match, teamOf(currentGame))
+		isPaused && currentGame && currentGame.match.stage !== null
+			? () => openInPlanner(currentGame.match, teamOf(currentGame), currentTime)
 			: undefined;
 	const minimapView = (
 		<CoachMinimap
@@ -729,30 +729,25 @@ function stepsAlong<T>(
 	return { previous: jumpFor("previous"), next: jumpFor("next") };
 }
 
-/** The map frame with the coached team's weapons as allies. */
+/** The game at `t` as a plan, the coached team as team A. */
 function openInPlanner(
-	background: Blob,
 	match: ScannerMatch,
 	allyTeam: CoachEvents.Team,
+	t: number,
 ) {
-	const weaponsOf = (team: ScannerMatch["teams"][number]) =>
-		team.players.flatMap((player) =>
-			player.weaponId === null ? [] : [player.weaponId],
-		);
-
-	PlanImport.openInNewTab({
-		background,
-		allies: weaponsOf(match.teams[allyTeam]),
-		enemies: weaponsOf(match.teams[allyTeam === 0 ? 1 : 0]),
-		stageId: match.stage,
-		mode: match.mode,
-	}).catch((error) => {
-		logger.error("Opening the map in the planner failed", error);
-		toastQueue.add({
-			message: `Opening the map in the planner failed: ${error}`,
-			variant: "error",
+	CoachPlan.planAt({ match, allyTeam, t })
+		.then((plan) => {
+			const path = plan ? planLinkPath(plan) : null;
+			if (!path) throw new Error("The game has no plan to open");
+			window.open(path, "_blank", "noopener");
+		})
+		.catch((error) => {
+			logger.error("Opening the game in the planner failed", error);
+			toastQueue.add({
+				message: `Opening the game in the planner failed: ${error}`,
+				variant: "error",
+			});
 		});
-	});
 }
 
 /** Entries are rebuilt with the scan's events, so selection goes by their fields. */

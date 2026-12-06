@@ -432,6 +432,7 @@ export async function findLeanById(id: number) {
 			"User.isVideoAdder",
 			"User.isTournamentOrganizer",
 			"User.isApiAccesser",
+			"User.isPublicMapNoteAdder",
 			"User.patronTier",
 			"User.languages",
 			"User.inGameName",
@@ -474,6 +475,7 @@ export async function findLeanById(id: number) {
 			"isVideoAdder",
 			"isTournamentOrganizer",
 			"isApiAccesser",
+			"isPublicMapNoteAdder",
 		]),
 		roles: userRoles(user),
 	};

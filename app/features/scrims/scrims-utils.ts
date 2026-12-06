@@ -111,6 +111,30 @@ export function requestStarts({
 	return upcoming.length > 0 ? upcoming : starts;
 }
 
+/** Start and flexibility of a post listed again: its own when it hasn't started yet, else cut down to the first start still ahead (its flexibility dropped when that is the last one). Null when no start is left. */
+export function relistedTimes({
+	post,
+	now,
+}: {
+	post: Pick<ScrimPost, "startsAt" | "rangeEndsAt">;
+	now: number;
+}): Pick<ScrimPost, "startsAt" | "rangeEndsAt"> | null {
+	if (post.startsAt >= now) {
+		return { startsAt: post.startsAt, rangeEndsAt: post.rangeEndsAt };
+	}
+	if (!post.rangeEndsAt) return null;
+
+	const firstUpcoming = requestStarts({ post, now }).find(
+		(startsAt) => startsAt >= now,
+	);
+	if (firstUpcoming === undefined) return null;
+
+	return {
+		startsAt: firstUpcoming,
+		rangeEndsAt: firstUpcoming < post.rangeEndsAt ? post.rangeEndsAt : null,
+	};
+}
+
 /** The whole span the scrim could take up: earliest start still on offer to the end of a scrim from the latest one. */
 export function postSpan({
 	post,

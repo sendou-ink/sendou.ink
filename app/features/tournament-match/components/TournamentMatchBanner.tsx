@@ -113,10 +113,7 @@ export function TournamentMatchBanner({
 	const pickBanBanner = resolvePickBanBanner(data, tournament, t);
 
 	const screenLegal =
-		tournament.ctx.settings.enableNoScreenToggle &&
-		typeof data.noScreen === "boolean"
-			? !data.noScreen
-			: undefined;
+		typeof data.noScreen === "boolean" ? !data.noScreen : undefined;
 
 	// players of a LAN meet at the station, no room to join
 	const joinInfo = tournament.isLan

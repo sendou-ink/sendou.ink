@@ -148,6 +148,7 @@ export const SAMPLE_NOTIFICATIONS: {
 		},
 	},
 	SCRIM_AUTO_DELETED: { type: "SCRIM_AUTO_DELETED", meta: { at: Date.now() } },
+	SCRIM_RELISTED: { type: "SCRIM_RELISTED", meta: { id: 1 } },
 	COMMISSIONS_CLOSED: { type: "COMMISSIONS_CLOSED" },
 	NO_SCREEN_REENABLE: { type: "NO_SCREEN_REENABLE" },
 	FRIEND_REQUEST_RECEIVED: {

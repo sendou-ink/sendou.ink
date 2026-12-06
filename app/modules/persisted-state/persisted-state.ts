@@ -242,25 +242,6 @@ export function writeMapEntry<T>(
 	return isStored;
 }
 
-/** Removes one entry of a persisted map and notifies this tab's subscribers (other tabs sync via the `storage` event). */
-export function removeMapEntry<T>(
-	definition: PersistedMapDefinition<T>,
-	entryKey: string,
-) {
-	try {
-		storageOf(definition.storage).removeItem(
-			`${definition.keyPrefix}${entryKey}`,
-		);
-	} catch {
-		// web storage may be unavailable
-	}
-	const unstored = { ...unstoredMapEntries.get(definition) };
-	delete unstored[entryKey];
-	unstoredMapEntries.set(definition, unstored);
-	mapCaches.delete(definition);
-	notify(definition);
-}
-
 /** Subscribes to changes of any entry of a persisted map, from both this tab's writes and other tabs via the `storage` event. */
 export function subscribeMap<T>(
 	definition: PersistedMapDefinition<T>,
