@@ -4,11 +4,13 @@
  * rails), each kind of which can be hidden, drawn over the ink in the plan's
  * team colours: a sponge or a bunker without what the stage stands in front
  * of, the Rainmaker checkpoints of a team the plan has as cleared drawn shut,
- * the basket it has as open without its barrier. What each looks like is
+ * the basket it has as open without its barrier. During a tab switch a mark
+ * that looks otherwise on the tab shown fades into its new look. What each looks like is
  * `MapMarks`'s to say; the spawner's picture is `../spawner.png`, made from
  * the game's model. Plain Konva and DOM, no React.
  */
 import Konva from "konva";
+import * as R from "remeda";
 import * as MapMarks from "../core/MapMarks";
 import type { Projection } from "../core/MapProjection";
 import {
@@ -41,6 +43,13 @@ export interface MarkLayer {
 	destroy: () => void;
 }
 
+/** A mark's shapes for one objective, `state` telling its looks apart. */
+interface DrawnMark {
+	shapes: MapMarks.MarkShape[];
+	hidden?: Point[][];
+	state: string;
+}
+
 /** Adds the marks to `parent`, a layer over the ink. */
 export function create({
 	parent,
@@ -54,41 +63,40 @@ export function create({
 		checkpointIds: Array<string | null>;
 		projection: Projection;
 	} | null = null;
-	/** The shapes of the marks, worked out again only when the objective, the kinds shown or the map change. */
-	let drawn: {
-		objective: PlanDocument["objective"];
-		marks: Array<{ shapes: MapMarks.MarkShape[]; hidden?: Point[][] }>;
-	} | null = null;
+	/** The shapes of the marks by objective, worked out again only when the kinds shown or the map change. */
+	let drawn = new WeakMap<PlanDocument["objective"], DrawnMark[]>();
 	let isShown = true;
 	const hiddenKinds = new Set<PlanMap.MapMark["kind"]>();
 
-	const shapesFor = (objective: PlanDocument["objective"]) => {
+	const marksFor = (objective: PlanDocument["objective"]) => {
 		if (!map) return [];
-		if (drawn?.objective !== objective) {
-			const { projection } = map;
-			const shown = map.marks.filter((mark) => !hiddenKinds.has(mark.kind));
-			drawn = {
-				objective,
-				// rails last: they hang over what stands on the floor
-				marks: [
-					...shown.filter((mark) => mark.kind !== "rail"),
-					...shown.filter((mark) => mark.kind === "rail"),
-				].map((mark) => ({
-					shapes: MapMarks.shapesOf(mark, projection, {
-						isCleared:
-							objective.mode === "RM" &&
-							MapMarks.hasClearedCheckpoint(
-								objective.clearedCheckpoints,
-								mark.team,
-							),
-						isOpen:
-							objective.mode === "CB" && objective.openBasket === mark.team,
-					}),
-					hidden: mark.hidden,
-				})),
+		const cached = drawn.get(objective);
+		if (cached) return cached;
+
+		const { projection } = map;
+		const shown = map.marks.filter((mark) => !hiddenKinds.has(mark.kind));
+		// rails last: they hang over what stands on the floor
+		const marks = [
+			...shown.filter((mark) => mark.kind !== "rail"),
+			...shown.filter((mark) => mark.kind === "rail"),
+		].map((mark): DrawnMark => {
+			const state = {
+				isCleared:
+					objective.mode === "RM" &&
+					MapMarks.hasClearedCheckpoint(
+						objective.clearedCheckpoints,
+						mark.team,
+					),
+				isOpen: objective.mode === "CB" && objective.openBasket === mark.team,
 			};
-		}
-		return drawn.marks;
+			return {
+				shapes: MapMarks.shapesOf(mark, projection, state),
+				hidden: mark.hidden,
+				state: `${state.isCleared} ${state.isOpen}`,
+			};
+		});
+		drawn.set(objective, marks);
+		return marks;
 	};
 	/** The mark of a kind whose ring a map point is in. */
 	const reachedMark = (kind: PlanMap.MapMark["kind"], [x, y]: Point) =>
@@ -160,6 +168,28 @@ export function create({
 		context.stroke();
 	};
 
+	const drawMark = (
+		context: Konva.Context,
+		{ shapes, hidden }: DrawnMark,
+		colours: string[],
+		alpha: number,
+	) => {
+		context.save();
+		context.globalAlpha = alpha;
+		if (hidden) {
+			// drawn everywhere but where the stage stands in front of it
+			context.beginPath();
+			context.rect(0, 0, MAP_SIZE.width, MAP_SIZE.height);
+			for (const line of hidden) {
+				tracePath(context, line);
+				context.closePath();
+			}
+			context.clip("evenodd");
+		}
+		for (const piece of shapes) drawPiece(context, piece, colours);
+		context.restore();
+	};
+
 	const shape = new Konva.Shape({
 		listening: false,
 		sceneFunc: (context) => {
@@ -167,25 +197,26 @@ export function create({
 
 			const document = view.getDocument();
 			const colours = document.teams.map((team) => team.color);
+			const leaving = view.leaving();
+			const leftColours =
+				leaving?.document.teams.map((team) => team.color) ?? colours;
+			const leftMarks = leaving ? marksFor(leaving.document.objective) : [];
 			context.lineJoin = "round";
 			context.lineCap = "round";
-			for (const { shapes, hidden } of shapesFor(document.objective)) {
-				if (!hidden) {
-					for (const piece of shapes) drawPiece(context, piece, colours);
+			for (const [index, mark] of marksFor(document.objective).entries()) {
+				const left = leftMarks[index];
+				if (
+					!leaving ||
+					!left ||
+					(left.state === mark.state && R.isDeepEqual(leftColours, colours))
+				) {
+					drawMark(context, mark, colours, 1);
 					continue;
 				}
 
-				// drawn everywhere but where the stage stands in front of it
-				context.save();
-				context.beginPath();
-				context.rect(0, 0, MAP_SIZE.width, MAP_SIZE.height);
-				for (const line of hidden) {
-					tracePath(context, line);
-					context.closePath();
-				}
-				context.clip("evenodd");
-				for (const piece of shapes) drawPiece(context, piece, colours);
-				context.restore();
+				// the look left stays whole under the new one coming in, like a zone changing hands
+				drawMark(context, left, leftColours, 1);
+				drawMark(context, mark, colours, leaving.progress);
 			}
 		},
 	});
@@ -208,7 +239,7 @@ export function create({
 			map = projection
 				? { marks, checkpointIds: MapMarks.checkpointIds(marks), projection }
 				: null;
-			drawn = null;
+			drawn = new WeakMap();
 			parent.batchDraw();
 		},
 		setShown: (shown) => {
@@ -221,7 +252,7 @@ export function create({
 			} else {
 				hiddenKinds.add(kind);
 			}
-			drawn = null;
+			drawn = new WeakMap();
 			parent.batchDraw();
 		},
 		checkpointAt: (point) => {

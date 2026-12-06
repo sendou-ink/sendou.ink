@@ -1,8 +1,8 @@
 /** biome-ignore-all lint/suspicious/noConsole: CLI script output */
 /**
  * Cuts every map out of its MINI render again with its settings in
- * app/features/map-planner/map-cutout-settings.json: the cutouts into public/planner-cutouts/,
- * where each sits in app/features/map-planner/map-cutouts.json and the outlines into
+ * app/features/map-planner/map-cutout-settings.json: the cutouts into the assets checkout
+ * (see `writePlannerImage`), where each sits in app/features/map-planner/map-cutouts.json and the outlines into
  * app/features/map-planner/maps/. For after a change to the cutting itself; one map's settings
  * are changed, and its files written, on the map tool's page (/plans/map-tool).
  *

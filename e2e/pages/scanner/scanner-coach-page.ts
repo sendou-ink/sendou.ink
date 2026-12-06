@@ -41,6 +41,7 @@ export class ScannerCoachPage {
 				.and(page.locator('[aria-haspopup="listbox"]')),
 			castPicker: main.getByText("Cast · coaching"),
 			notFound: main.getByText("This VoD is no longer saved."),
+			plannerButton: main.getByRole("button", { name: "Planner" }),
 		};
 	}
 

@@ -184,32 +184,38 @@ function VisibilitySelect({
 			id: teamKey(team.id),
 			label: t("common:mapNotes.visibility.team", { name: team.name }),
 		})),
-		// XXX: offer again once public notes are shown to others
-		// {
-		// 	id: PUBLIC_KEY,
-		// 	label: canMakePublic
-		// 		? t("common:mapNotes.visibility.public")
-		// 		: t("common:mapNotes.visibility.publicSupportersOnly"),
-		// },
+		{
+			id: PUBLIC_KEY,
+			label: canMakePublic
+				? t("common:mapNotes.visibility.public")
+				: t("common:mapNotes.visibility.publicSupportersOnly"),
+		},
 	];
 
 	return (
-		<SendouSelect
-			label={t("forms:labels.visibility")}
-			items={options}
-			selectedKey={keyOf(visibility)}
-			onSelectionChange={(key) => {
-				if (key !== null) onVisibilityChange(visibilityOf(key));
-			}}
-			disabledKeys={canMakePublic ? [] : [PUBLIC_KEY]}
-			data-testid="map-note-visibility-select"
-		>
-			{(option) => (
-				<SendouSelectItem key={option.id} id={option.id}>
-					{option.label}
-				</SendouSelectItem>
-			)}
-		</SendouSelect>
+		<div>
+			<SendouSelect
+				label={t("forms:labels.visibility")}
+				items={options}
+				selectedKey={keyOf(visibility)}
+				onSelectionChange={(key) => {
+					if (key !== null) onVisibilityChange(visibilityOf(key));
+				}}
+				disabledKeys={canMakePublic ? [] : [PUBLIC_KEY]}
+				data-testid="map-note-visibility-select"
+			>
+				{(option) => (
+					<SendouSelectItem key={option.id} id={option.id}>
+						{option.label}
+					</SendouSelectItem>
+				)}
+			</SendouSelect>
+			{visibility.type === "PUBLIC" ? (
+				<p className={styles.description}>
+					{t("common:mapNotes.visibility.publicHint")}
+				</p>
+			) : null}
+		</div>
 	);
 }
 
@@ -231,8 +237,8 @@ function TabNote({
 }) {
 	const { t } = useTranslation(["common", "game-misc"]);
 	const tabLabel = tab.name
-		? t("common:plans.tabs.named", { number, name: tab.name })
-		: t("common:plans.tabs.numbered", { number });
+		? t("common:tabNamed", { number, name: tab.name })
+		: t("common:tabNumbered", { number });
 
 	return (
 		<div className={styles.note} data-active={isActive}>

@@ -35,6 +35,7 @@ const ALL_NAMESPACES = [
 	"settings",
 	"trophies",
 	"params",
+	"plans",
 	"welcome",
 ] as const;
 assertType<Namespace, (typeof ALL_NAMESPACES)[number]>();

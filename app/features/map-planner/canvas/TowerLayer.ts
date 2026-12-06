@@ -3,10 +3,12 @@
  * checkpoints with the counts the game shows at them (on arrival and once
  * cleared, `79-67`), and the tower itself, dragged along the track with the
  * select tool, snapping to the checkpoints and to where it starts and
- * clearing the checkpoints it is pushed past. What the counts are is
- * `MapTower`'s to say. Plain Konva and DOM, no React.
+ * clearing the checkpoints it is pushed past. During a tab switch the tower
+ * glides along the track and a checkpoint cleared on one tab only fades. What
+ * the counts are is `MapTower`'s to say. Plain Konva and DOM, no React.
  */
 import Konva from "konva";
+import * as R from "remeda";
 import * as MapProjection from "../core/MapProjection";
 import * as MapTower from "../core/MapTower";
 import * as PlanCommands from "../core/PlanCommands";
@@ -40,6 +42,8 @@ const CHECKPOINT = {
 const TOWER_ICON_HEIGHT = 28;
 /** Dragged this near a checkpoint or its start, in map pixels, the tower stops right at it. */
 const SNAP_DISTANCE = 9;
+
+type TrackCheckpoint = MapTower.Track["checkpoints"][number];
 
 /** See {@link create}. */
 export interface TowerLayer {
@@ -115,25 +119,25 @@ export function create({
 			context.font = `${TEXT_FONT_WEIGHT} ${CHECKPOINT.fontSize}px ${TEXT_FONT_FAMILY}`;
 			context.textAlign = "center";
 			context.textBaseline = "middle";
+			const leaving = view.leaving();
 			for (const checkpoint of shown.track.checkpoints) {
-				const isCleared = objective.clearedCheckpoints.includes(checkpoint.id);
-				const [x, y] = pointAt(checkpoint.fraction);
-				context.beginPath();
-				context.arc(x, y, CHECKPOINT.radius, 0, Math.PI * 2, false);
-				context.fillStyle = isCleared
-					? CHECKPOINT.clearedColor
-					: teams[checkpoint.team].color;
-				context.fill();
-				context.strokeStyle = "#ffffff";
-				context.lineWidth = CHECKPOINT.ringWidth;
-				context.stroke();
+				const look = checkpointLook(objective, teams, checkpoint);
+				const leftLook = leaving
+					? checkpointLook(
+							leaving.document.objective,
+							leaving.document.teams,
+							checkpoint,
+						)
+					: look;
+				const at = pointAt(checkpoint.fraction);
+				if (!leaving || R.isDeepEqual(leftLook, look)) {
+					drawCheckpoint(context, checkpoint, at, look, 1);
+					continue;
+				}
 
-				const count = `${checkpoint.countOnArrival}-${checkpoint.countOnceCleared}`;
-				context.lineWidth = CHECKPOINT.fontSize * CHECKPOINT.outlineWidth;
-				context.strokeStyle = "#000000";
-				context.strokeText(count, x, y - CHECKPOINT.labelOffset);
-				context.fillStyle = isCleared ? "#b9b9c2" : "#ffffff";
-				context.fillText(count, x, y - CHECKPOINT.labelOffset);
+				// the look left stays whole under the new one coming in, like a zone changing hands
+				drawCheckpoint(context, checkpoint, at, leftLook, 1);
+				drawCheckpoint(context, checkpoint, at, look, leaving.progress);
 			}
 		},
 	});
@@ -144,21 +148,33 @@ export function create({
 		const shown = shownMap();
 		tower.setVisible(shown !== null);
 		if (shown && document.objective.mode === "TC") {
-			const fraction = document.objective.tower ?? shown.track.startFraction;
+			const fractionOf = ({ objective }: PlanDocument) =>
+				objective.mode === "TC"
+					? (objective.tower ?? shown.track.startFraction)
+					: shown.track.startFraction;
+			const leaving = view.leaving();
+			const end = fractionOf(document);
+			const fraction = leaving
+				? fractionOf(leaving.document) +
+					(end - fractionOf(leaving.document)) * leaving.progress
+				: end;
 			tower.place(pointAt(fraction));
 
-			// the team pushing the tower has the lower count
+			// the team pushing the tower has the lower count, the tab left's checkpoints counting until it is in place
+			const counted = leaving?.document ?? document;
 			const counts = MapTower.countsAt(
 				shown.track,
 				fraction,
-				document.objective.clearedCheckpoints,
+				counted.objective.mode === "TC"
+					? counted.objective.clearedCheckpoints
+					: [],
 			);
 			const pusher =
 				counts[0] < counts[1] ? 0 : counts[1] < counts[0] ? 1 : null;
 			tower.setLook(
 				pusher === null
 					? null
-					: { color: document.teams[pusher].color, count: counts[pusher] },
+					: { color: counted.teams[pusher].color, count: counts[pusher] },
 			);
 		}
 		parent.batchDraw();
@@ -257,4 +273,46 @@ export function create({
 			tower.destroy();
 		},
 	};
+}
+
+/** What a checkpoint looks like on a board: its disc's colour and whether it is cleared. */
+function checkpointLook(
+	objective: PlanDocument["objective"],
+	teams: PlanDocument["teams"],
+	checkpoint: TrackCheckpoint,
+) {
+	const isCleared =
+		objective.mode === "TC" &&
+		objective.clearedCheckpoints.includes(checkpoint.id);
+
+	return {
+		isCleared,
+		color: isCleared ? CHECKPOINT.clearedColor : teams[checkpoint.team].color,
+	};
+}
+
+function drawCheckpoint(
+	context: Konva.Context,
+	checkpoint: TrackCheckpoint,
+	[x, y]: Point,
+	look: ReturnType<typeof checkpointLook>,
+	alpha: number,
+) {
+	context.save();
+	context.globalAlpha = alpha;
+	context.beginPath();
+	context.arc(x, y, CHECKPOINT.radius, 0, Math.PI * 2, false);
+	context.fillStyle = look.color;
+	context.fill();
+	context.strokeStyle = "#ffffff";
+	context.lineWidth = CHECKPOINT.ringWidth;
+	context.stroke();
+
+	const count = `${checkpoint.countOnArrival}-${checkpoint.countOnceCleared}`;
+	context.lineWidth = CHECKPOINT.fontSize * CHECKPOINT.outlineWidth;
+	context.strokeStyle = "#000000";
+	context.strokeText(count, x, y - CHECKPOINT.labelOffset);
+	context.fillStyle = look.isCleared ? "#b9b9c2" : "#ffffff";
+	context.fillText(count, x, y - CHECKPOINT.labelOffset);
+	context.restore();
 }

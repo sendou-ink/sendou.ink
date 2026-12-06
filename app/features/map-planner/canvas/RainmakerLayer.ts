@@ -4,7 +4,9 @@
  * and back onto where it starts, which it snaps to. It shows the count of
  * the team ahead with it there, once the map's floor has loaded (the count
  * layer's to say). A Rainmaker a player carries is not drawn here, their
- * token showing it instead. Plain Konva and DOM, no React.
+ * token showing it instead. During a tab switch it glides from its place on
+ * the tab left, or fades when only one of the tabs has it on the map. Plain
+ * Konva and DOM, no React.
  */
 import type Konva from "konva";
 import * as MapProjection from "../core/MapProjection";
@@ -66,8 +68,21 @@ export function create({
 	};
 
 	const render = (document: PlanDocument = view.getDocument()) => {
-		const place = isShown ? placeOf(document) : null;
+		const leaving = view.leaving();
+		const arriving = isShown ? placeOf(document) : null;
+		const departing = leaving && isShown ? placeOf(leaving.document) : null;
+		const place =
+			leaving && arriving && departing
+				? between(departing, arriving, leaving.progress)
+				: (arriving ?? departing);
 		piece.setVisible(place !== null);
+		piece.setOpacity(
+			!leaving || (arriving && departing)
+				? 1
+				: arriving
+					? leaving.progress
+					: 1 - leaving.progress,
+		);
 		if (place) {
 			piece.place(place);
 
@@ -136,4 +151,11 @@ export function create({
 			piece.destroy();
 		},
 	};
+}
+
+function between(from: Point, to: Point, progress: number): Point {
+	return [
+		from[0] + (to[0] - from[0]) * progress,
+		from[1] + (to[1] - from[1]) * progress,
+	];
 }

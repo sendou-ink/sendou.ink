@@ -717,17 +717,16 @@ describe("MapPlanner note saving", () => {
 		});
 	});
 
-	// XXX: bring back with the public option of NotePanel's visibility select
-	// test("offers a public note only to a user with the role", async () => {
-	// 	const { screen } = await renderLoggedIn([typicalPlan()]);
-	//
-	// 	await screen.getByTestId("plan-notes-button").click();
-	// 	await screen.getByTestId("map-note-visibility-select").click();
-	//
-	// 	await expect
-	// 		.element(screen.getByRole("option", { name: "Public (supporters only)" }))
-	// 		.toHaveAttribute("aria-disabled", "true");
-	// });
+	test("offers a public note only to a user with the role", async () => {
+		const { screen } = await renderLoggedIn([typicalPlan()]);
+
+		await screen.getByTestId("plan-notes-button").click();
+		await screen.getByTestId("map-note-visibility-select").click();
+
+		await expect
+			.element(screen.getByRole("option", { name: "Public (supporters only)" }))
+			.toHaveAttribute("aria-disabled", "true");
+	});
 
 	test("shows the tab of the text being written", async () => {
 		const { screen } = await renderLoggedIn([

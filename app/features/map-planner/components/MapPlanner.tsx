@@ -40,9 +40,9 @@ import { ToolSidebar } from "./ToolSidebar";
 const INITIAL_MAP = { stageId: 0, mode: "SZ" } as const;
 
 const LINK_ERROR_KEYS = {
-	invalid: "common:plans.link.invalid",
-	tldraw: "common:plans.link.invalid",
-	unsupportedVersion: "common:plans.newerVersion",
+	invalid: "plans:link.invalid",
+	tldraw: "plans:link.invalid",
+	unsupportedVersion: "plans:newerVersion",
 } as const;
 
 export function MapPlanner({
@@ -51,7 +51,7 @@ export function MapPlanner({
 	/** Teams the viewer can share a map note with. */
 	noteTeams: NoteTeam[];
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 	const user = useUser();
 	const [linkParams, setLinkParams] = useSearchParamsTyped(plansSearchParams);
 	const [opened] = React.useState(() => openPlan(linkParams));
@@ -291,7 +291,7 @@ export function MapPlanner({
 				/>
 				{areCalloutsShown && isMapShown && PlanCallouts.hasCallouts(stageId) ? (
 					<p className={styles.calloutsCredit}>
-						{t("common:plans.callouts.credit")}{" "}
+						{t("plans:callouts.credit")}{" "}
 						<a href={PlanCallouts.CREDIT.url} target="_blank" rel="noreferrer">
 							{PlanCallouts.CREDIT.name}
 						</a>

@@ -159,7 +159,6 @@ export function create({
 	const mapImage = new Konva.Image({ image: undefined });
 	mapLayer.add(mapImage);
 	const inkLayer = new Konva.Layer({ listening: false });
-	// XXX: what the objective step adds here (checkpoints, baskets, tower, rainmaker) changes with the tab switch like the zones do: fading by `view.leaving()`, the tower and a dropped rainmaker gliding like tokens (`BoardView`'s in-between board)
 	/** Over the ink, so the objective's state always shows. */
 	const objectiveLayer = new Konva.Layer();
 	const drawingLayer = new Konva.Layer();

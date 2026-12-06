@@ -1,26 +1,27 @@
 import { lazy } from "react";
-import type { MetaFunction } from "react-router";
+import { type MetaFunction, useLoaderData } from "react-router";
 import { Placeholder } from "~/components/Placeholder";
 import { useHydrated } from "~/hooks/useHydrated";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, PLANNER_URL } from "~/utils/urls";
+import { loader } from "../loaders/plans.server";
 
-import "../plans-global.css";
+export { loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
 		title: "Map Planner",
 		ogTitle: "Splatoon 3 Map planner",
 		description:
-			"Make perfect Splatoon 3 battle plans by drawing on maps and adding weapon images",
+			"Plan Splatoon 3 battles on the map with both teams' weapons, ranges and drawings",
 		image: ogPageImage("plans"),
 		location: args.location,
 	});
 };
 
 export const handle: SendouRouteHandle = {
-	i18n: ["weapons"],
+	i18n: ["plans"],
 	breadcrumb: () => ({
 		imgPath: navIconUrl("plans"),
 		href: PLANNER_URL,
@@ -28,16 +29,17 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-const Planner = lazy(() =>
-	import("~/features/map-planner/components/Planner").then((module) => ({
-		default: module.Planner,
+const MapPlanner = lazy(() =>
+	import("~/features/map-planner/components/MapPlanner").then((module) => ({
+		default: module.MapPlanner,
 	})),
 );
 
 export default function MapPlannerPage() {
+	const data = useLoaderData<typeof loader>();
 	const isHydrated = useHydrated();
 
 	if (!isHydrated) return <Placeholder />;
 
-	return <Planner />;
+	return <MapPlanner noteTeams={data.noteTeams} />;
 }

@@ -13,8 +13,8 @@ import * as PlanMap from "../core/PlanMap";
 import styles from "./StagePicker.module.css";
 
 const WATER_LEVELS = [
-	{ variant: undefined, labelKey: "common:plans.waterLevel.up" },
-	{ variant: "lowTide", labelKey: "common:plans.waterLevel.down" },
+	{ variant: undefined, labelKey: "plans:waterLevel.up" },
+	{ variant: "lowTide", labelKey: "plans:waterLevel.down" },
 ] as const satisfies Array<{
 	variant: MapVariant | undefined;
 	labelKey: string;
@@ -41,7 +41,7 @@ export function StagePicker({
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 }) {
-	const { t } = useTranslation(["common", "game-misc"]);
+	const { t } = useTranslation(["plans", "common", "game-misc"]);
 	const { mode } = map;
 
 	return (
@@ -54,7 +54,7 @@ export function StagePicker({
 				<button
 					type="button"
 					className={styles.trigger}
-					aria-label={t("common:plans.changeMap")}
+					aria-label={t("plans:changeMap")}
 					data-testid="plan-stage-picker-button"
 				>
 					{isMapShown ? (

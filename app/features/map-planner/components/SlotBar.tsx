@@ -22,8 +22,8 @@ import {
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
 import { useDerived } from "../hooks/useDerived";
+import { plannerRainmakerUrl } from "../plans-urls";
 import { isComposing } from "../plans-utils";
-import rainmakerUrl from "../rainmaker.avif";
 import styles from "./SlotBar.module.css";
 import { WeaponPicker } from "./WeaponPicker";
 
@@ -217,7 +217,7 @@ function EmptySlot({
 	slot: SlotIndex;
 	onClick: () => void;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 
 	return (
 		<>
@@ -226,8 +226,8 @@ function EmptySlot({
 					type="button"
 					className={styles.slot}
 					onClick={onClick}
-					aria-label={t("common:plans.addPlayer")}
-					title={t("common:plans.addPlayer")}
+					aria-label={t("plans:addPlayer")}
+					title={t("plans:addPlayer")}
 					data-testid={`plan-slot-${slot}`}
 				>
 					<SlotShape />
@@ -263,7 +263,7 @@ function FilledSlot({
 	onLabelChange: (label: string) => void;
 	labelInputRef: React.RefCallback<HTMLInputElement>;
 }) {
-	const { t } = useTranslation(["common", "game-misc"]);
+	const { t } = useTranslation(["plans", "common", "game-misc"]);
 	const onContextMenuRef = useLatestRef(onContextMenu);
 	const [longPress] = React.useState(() =>
 		LongPress.create((clientPoint) => onContextMenuRef.current(clientPoint)),
@@ -301,7 +301,7 @@ function FilledSlot({
 						<span className={styles.inSpecial}>
 							{carriesRainmaker ? (
 								<img
-									src={rainmakerUrl}
+									src={plannerRainmakerUrl()}
 									alt={t("game-misc:MODE_LONG_RM")}
 									title={t("game-misc:MODE_LONG_RM")}
 									width={BIG_IMAGE_SIZE}
@@ -333,20 +333,20 @@ function FilledSlot({
 					{player.status === "dead" ? (
 						<X
 							className={styles.deadCross}
-							aria-label={t("common:plans.status.dead")}
+							aria-label={t("plans:status.dead")}
 						/>
 					) : null}
 				</button>
 				{badgeStatus ? (
 					<StatusBadge
 						status={badgeStatus}
-						title={t(`common:plans.status.${badgeStatus}`)}
+						title={t(`plans:status.${badgeStatus}`)}
 					/>
 				) : null}
 				{player.hidden ? (
 					<span
 						className={clsx(styles.badge, styles.hiddenBadge)}
-						title={t("common:plans.hidden")}
+						title={t("plans:hidden")}
 					>
 						<EyeOff className={styles.badgeIcon} />
 					</span>
@@ -355,8 +355,8 @@ function FilledSlot({
 					type="button"
 					className={styles.removeButton}
 					onClick={onRemove}
-					aria-label={t("common:plans.removePlayer")}
-					title={t("common:plans.removePlayer")}
+					aria-label={t("plans:removePlayer")}
+					title={t("plans:removePlayer")}
 					data-testid={`plan-slot-${slot}-remove`}
 				>
 					<X />
@@ -368,8 +368,8 @@ function FilledSlot({
 				className={styles.label}
 				defaultValue={player.label}
 				maxLength={PLAYER_LABEL_MAX_LENGTH}
-				placeholder={t("common:plans.playerLabel")}
-				aria-label={t("common:plans.playerLabel")}
+				placeholder={t("plans:playerLabel")}
+				aria-label={t("plans:playerLabel")}
 				onBlur={(event) => {
 					const label = event.currentTarget.value.trim();
 					if (label !== player.label) onLabelChange(label);

@@ -60,9 +60,13 @@ async function setUp(
 		...PlanDocument.empty({ stageId: 0, mode: objective.mode }),
 		objective,
 	};
+	const shown: {
+		document: PlanDocument.PlanDocument;
+		leaving: ReturnType<BoardView["leaving"]>;
+	} = { document, leaving: null };
 	const view: BoardView = {
-		getDocument: () => document,
-		leaving: () => null,
+		getDocument: () => shown.document,
+		leaving: () => shown.leaving,
 		landing: () => null,
 		subscribe: () => () => {},
 		settle: () => {},
@@ -82,7 +86,7 @@ async function setUp(
 		return { red, green, blue, alpha };
 	};
 
-	return { layer, pixelAt };
+	return { layer, pixelAt, shown };
 }
 
 /** Team B's default yellow, give or take the shading. */
@@ -139,6 +143,53 @@ describe("MarkLayer", () => {
 		expect(isYellow(collar)).toBe(false);
 		expect(collar.red).toBe(collar.blue);
 		expect(pixelAt(CENTRE[0] + 50.5, CENTRE[1]).alpha).toBe(0);
+	});
+
+	test("a checkpoint cleared on the tab switched to fades from its team's colour to its cleared look", async () => {
+		const uncleared = PlanDocument.emptyObjective("RM");
+		const cleared: PlanDocument.PlanObjective = {
+			mode: "RM",
+			clearedCheckpoints: ["1-0"],
+			rainmaker: null,
+		};
+		const { pixelAt, shown } = await setUp(
+			[markAtCentre("checkpoint")],
+			uncleared,
+		);
+		const collar = () => pixelAt(CENTRE[0] + 15, CENTRE[1]);
+		const left = shown.document;
+		const start = collar();
+
+		shown.document = { ...left, objective: cleared };
+		shown.leaving = { document: left, progress: 0.5 };
+		const halfway = collar();
+		shown.leaving = null;
+		const end = collar();
+
+		expect(end).not.toEqual(start);
+		expect(halfway.alpha).toBe(255);
+		for (const channel of ["red", "green", "blue"] as const) {
+			const [low, high] = [start[channel], end[channel]].sort((a, b) => a - b);
+			expect(halfway[channel]).toBeGreaterThanOrEqual(low);
+			expect(halfway[channel]).toBeLessThanOrEqual(high);
+		}
+		expect(halfway).not.toEqual(start);
+		expect(halfway).not.toEqual(end);
+	});
+
+	test("draws a mark looking the same on both tabs as it is, all through the switch", async () => {
+		const { pixelAt, shown } = await setUp([markAtCentre("checkpoint")]);
+		const start = pixelAt(CENTRE[0] + 15, CENTRE[1]);
+
+		shown.leaving = {
+			document: {
+				...shown.document,
+				objective: PlanDocument.emptyObjective("RM"),
+			},
+			progress: 0.5,
+		};
+
+		expect(pixelAt(CENTRE[0] + 15, CENTRE[1])).toEqual(start);
 	});
 
 	test("finds the basket whose ring a point is in, in Clam Blitz only", async () => {

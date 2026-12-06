@@ -195,7 +195,7 @@ function NoteStep({
 	const { t } = useTranslation(["common"]);
 	const preview = isOpen ? null : tab.text?.slice(0, PREVIEW_MAX_LENGTH);
 	const name =
-		tab.title ?? (preview ? null : t("common:plans.tabs.numbered", { number }));
+		tab.title ?? (preview ? null : t("common:tabNumbered", { number }));
 
 	return (
 		<li

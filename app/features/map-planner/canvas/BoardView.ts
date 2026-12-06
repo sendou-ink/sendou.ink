@@ -3,7 +3,8 @@
  * on the same map, when it is on its way from the tab left to the tab shown, in two steps. First
  * the tokens glide to their new places (matched by slot), still looking as they did on the tab
  * left, and the ink crawls over the map to where the tab shown has it, while the layers fade what
- * can't move (objective state, tokens only one of the tabs has) by {@link BoardView.leaving}.
+ * can't move (objective state, tokens only one of the tabs has) and glide the tower and the
+ * Rainmaker by {@link BoardView.leaving}.
  * Then, in place, the tokens change to their new state (dead,
  * in special, another weapon…), which the token layer lands on them by {@link BoardView.landing}.
  * A step with nothing to show is left out. A view concern only: the editor and the chrome are on

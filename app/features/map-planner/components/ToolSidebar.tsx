@@ -76,7 +76,7 @@ export function ToolSidebar({
 	tools: PlanTools.PlanTools;
 	className?: string;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 	const [isExpanded, setIsExpanded] = React.useState(false);
 	const [isMac] = React.useState(Hotkeys.isMac);
 	const canUndo = React.useSyncExternalStore(editor.subscribe, editor.canUndo);
@@ -104,8 +104,8 @@ export function ToolSidebar({
 				variant="minimal"
 				shape="square"
 				icon={<ToolInHandIcon />}
-				aria-label={t("common:plans.drawingTools")}
-				title={t("common:plans.drawingTools")}
+				aria-label={t("plans:drawingTools")}
+				title={t("plans:drawingTools")}
 				aria-expanded={isExpanded}
 				className={styles.expandButton}
 				onClick={() => setIsExpanded(!isExpanded)}
@@ -114,7 +114,7 @@ export function ToolSidebar({
 			<div className={clsx(styles.group, styles.collapsible)}>
 				{PlanTools.TOOLS.map((tool) => {
 					const Icon = TOOL_ICONS[tool];
-					const name = t(`common:plans.tool.${tool}`);
+					const name = t(`plans:tool.${tool}`);
 					return (
 						<SendouButton
 							key={tool}
@@ -151,8 +151,8 @@ export function ToolSidebar({
 											value === 0 ? undefined : teamColors[value - 1],
 									} as React.CSSProperties
 								}
-								aria-label={t(`common:plans.ink.${name}`)}
-								title={`${t(`common:plans.ink.${name}`)} (${PlanHotkeys.hint({ type: "nextInk" }, { isMac })})`}
+								aria-label={t(`plans:ink.${name}`)}
+								title={`${t(`plans:ink.${name}`)} (${PlanHotkeys.hint({ type: "nextInk" }, { isMac })})`}
 								aria-pressed={toolState.ink === value}
 								onClick={() => tools.set({ ink: value })}
 								data-testid={`plan-ink-${name}`}
@@ -168,8 +168,8 @@ export function ToolSidebar({
 								type="button"
 								className={styles.swatch}
 								style={{ "--swatch-color": color } as React.CSSProperties}
-								aria-label={t(`common:plans.color.${COLOR_NAMES[color]}`)}
-								title={t(`common:plans.color.${COLOR_NAMES[color]}`)}
+								aria-label={t(`plans:color.${COLOR_NAMES[color]}`)}
+								title={t(`plans:color.${COLOR_NAMES[color]}`)}
 								aria-pressed={shown.color === color}
 								onMouseDown={keepFocus}
 								onClick={() => applyStyle({ color })}
@@ -184,8 +184,8 @@ export function ToolSidebar({
 								type="button"
 								className={styles.size}
 								data-size={size}
-								aria-label={t(`common:plans.size.${size}`)}
-								title={t(`common:plans.size.${size}`)}
+								aria-label={t(`plans:size.${size}`)}
+								title={t(`plans:size.${size}`)}
 								aria-pressed={shown.size === size}
 								onMouseDown={keepFocus}
 								onClick={() => applyStyle({ size })}
@@ -200,8 +200,8 @@ export function ToolSidebar({
 					variant="minimal"
 					shape="square"
 					icon={<Undo2 />}
-					aria-label={t("common:plans.undo")}
-					title={`${t("common:plans.undo")} (${PlanHotkeys.hint({ type: "undo" }, { isMac })})`}
+					aria-label={t("plans:undo")}
+					title={`${t("plans:undo")} (${PlanHotkeys.hint({ type: "undo" }, { isMac })})`}
 					isDisabled={!canUndo}
 					onClick={editor.undo}
 					testId="plan-undo-button"
@@ -210,8 +210,8 @@ export function ToolSidebar({
 					variant="minimal"
 					shape="square"
 					icon={<Redo2 />}
-					aria-label={t("common:plans.redo")}
-					title={`${t("common:plans.redo")} (${PlanHotkeys.hint({ type: "redo" }, { isMac })})`}
+					aria-label={t("plans:redo")}
+					title={`${t("plans:redo")} (${PlanHotkeys.hint({ type: "redo" }, { isMac })})`}
 					isDisabled={!canRedo}
 					onClick={editor.redo}
 					testId="plan-redo-button"
@@ -220,8 +220,8 @@ export function ToolSidebar({
 					variant="minimal-destructive"
 					shape="square"
 					icon={<Trash2 />}
-					aria-label={t("common:plans.deleteSelected")}
-					title={t("common:plans.deleteSelected")}
+					aria-label={t("plans:deleteSelected")}
+					title={t("plans:deleteSelected")}
 					isDisabled={selectedIds.length === 0}
 					onClick={() =>
 						editor.apply(

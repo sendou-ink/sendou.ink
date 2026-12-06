@@ -1,9 +1,10 @@
 import Konva from "konva";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Projection } from "../core/MapProjection";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
 import * as PlanMap from "../core/PlanMap";
+import { planOf } from "../tests/fixtures";
 import * as BoardView from "./BoardView";
 import * as RainmakerLayer from "./RainmakerLayer";
 
@@ -27,17 +28,53 @@ const at = (dx: number, dy: number): PlanDocument.Point => [
 
 let cleanup: (() => void) | null = null;
 
+/** How long a tab switch glides, see `BoardView`. */
+const MOVE_MS = 360;
+
+const boardWith = (
+	rainmaker: PlanDocument.RainmakerState,
+): PlanDocument.PlanDocument => {
+	const board = PlanDocument.empty({ stageId: 0, mode: "RM" });
+	board.slots[0] = { ...PlanDocument.newPlayer(0), position: at(200, 100) };
+	board.objective = { mode: "RM", clearedCheckpoints: [], rainmaker };
+	return board;
+};
+
 afterEach(() => {
 	cleanup?.();
 	cleanup = null;
+	vi.restoreAllMocks();
 });
+
+/** Animation frames run by the test: `at` runs the frame requested, if any, at a time in milliseconds. */
+function fakeFrames() {
+	let requested: FrameRequestCallback | null = null;
+	vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+		requested = callback;
+		return 1;
+	});
+	vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {
+		requested = null;
+	});
+
+	return {
+		at: (time: number) => {
+			const callback = requested;
+			requested = null;
+			callback?.(time);
+		},
+	};
+}
 
 function setUp({
 	objective = PlanDocument.emptyObjective("RM"),
 	counts = null,
+	tabs,
 }: {
 	objective?: PlanDocument.PlanObjective;
 	counts?: [number, number] | null;
+	/** Boards of a plan whose tab switches glide, in place of one board of `objective`. */
+	tabs?: PlanDocument.PlanDocument[];
 } = {}) {
 	const container = window.document.createElement("div");
 	Object.assign(container.style, { position: "fixed", left: "0", top: "0" });
@@ -50,11 +87,15 @@ function setUp({
 	const parent = new Konva.Layer();
 	stage.add(parent);
 
-	const editor = PlanEditor.create({
-		...PlanDocument.empty({ stageId: 0, mode: objective.mode }),
-		objective,
-	});
-	const view = BoardView.create({ editor, isAnimated: () => false });
+	const editor = PlanEditor.create(
+		tabs
+			? planOf(...tabs)
+			: {
+					...PlanDocument.empty({ stageId: 0, mode: objective.mode }),
+					objective,
+				},
+	);
+	const view = BoardView.create({ editor, isAnimated: () => Boolean(tabs) });
 	const layer = RainmakerLayer.create({
 		parent,
 		editor,
@@ -156,6 +197,42 @@ describe("RainmakerLayer.create", () => {
 			expect(shownCount()).toBe(count);
 		},
 	);
+
+	test("in a tab switch the Rainmaker glides from its place on the tab left", () => {
+		const frames = fakeFrames();
+		const { editor, parent } = setUp({
+			tabs: [boardWith(null), boardWith({ position: at(120, -60) })],
+		});
+		const piece = parent.findOne("Group")!;
+
+		editor.setActiveTab("tab00002");
+		frames.at(1000);
+		frames.at(1000 + MOVE_MS / 2);
+		expect([piece.x(), piece.y()]).toEqual(at(60, -30));
+		expect(piece.opacity()).toBe(1);
+
+		frames.at(1000 + MOVE_MS);
+		expect([piece.x(), piece.y()]).toEqual(at(120, -60));
+	});
+
+	test("in a tab switch a Rainmaker only the tab shown has on the map fades in", () => {
+		const frames = fakeFrames();
+		const { editor, parent } = setUp({
+			tabs: [boardWith({ carrier: 0 }), boardWith({ position: at(120, -60) })],
+		});
+		const piece = parent.findOne("Group")!;
+		expect(piece.isVisible()).toBe(false);
+
+		editor.setActiveTab("tab00002");
+		frames.at(1000);
+		frames.at(1000 + MOVE_MS / 2);
+		expect(piece.isVisible()).toBe(true);
+		expect([piece.x(), piece.y()]).toEqual(at(120, -60));
+		expect(piece.opacity()).toBe(0.5);
+
+		frames.at(1000 + MOVE_MS);
+		expect(piece.opacity()).toBe(1);
+	});
 
 	test("is not there outside Rainmaker, while hidden or on a map without a start", () => {
 		const outside = setUp({ objective: PlanDocument.emptyObjective("TC") });

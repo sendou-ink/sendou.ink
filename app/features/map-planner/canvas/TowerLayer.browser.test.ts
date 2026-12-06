@@ -1,9 +1,10 @@
 import Konva from "konva";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Projection } from "../core/MapProjection";
 import type { MapTowerData } from "../core/MapTower";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEditor from "../core/PlanEditor";
+import { planOf } from "../tests/fixtures";
 import * as BoardView from "./BoardView";
 import * as TowerLayer from "./TowerLayer";
 
@@ -35,20 +36,54 @@ const TRACK: MapTowerData = [
 ];
 const START: PlanDocument.Point = [200, 100];
 const CHECKPOINT_OF_TEAM_A: PlanDocument.Point = [280, 100];
+const CHECKPOINT_OF_TEAM_B: PlanDocument.Point = [120, 100];
+/** How long a tab switch glides, see `BoardView`. */
+const MOVE_MS = 360;
+
+const boardWith = (
+	objective: Partial<Extract<PlanDocument.PlanObjective, { mode: "TC" }>>,
+): PlanDocument.PlanDocument => ({
+	...PlanDocument.empty({ stageId: 0, mode: "TC" }),
+	objective: { mode: "TC", clearedCheckpoints: [], tower: null, ...objective },
+});
 
 let cleanup: (() => void) | null = null;
 
 afterEach(() => {
 	cleanup?.();
 	cleanup = null;
+	vi.restoreAllMocks();
 });
+
+/** Animation frames run by the test: `at` runs the frame requested, if any, at a time in milliseconds. */
+function fakeFrames() {
+	let requested: FrameRequestCallback | null = null;
+	vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+		requested = callback;
+		return 1;
+	});
+	vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {
+		requested = null;
+	});
+
+	return {
+		at: (time: number) => {
+			const callback = requested;
+			requested = null;
+			callback?.(time);
+		},
+	};
+}
 
 function setUp({
 	mode = "TC",
 	canGrab = true,
+	tabs,
 }: {
 	mode?: PlanDocument.PlanDocument["objective"]["mode"];
 	canGrab?: boolean;
+	/** Boards of a plan whose tab switches glide, in place of one empty board. */
+	tabs?: PlanDocument.PlanDocument[];
 } = {}) {
 	const container = window.document.createElement("div");
 	Object.assign(container.style, { position: "fixed", left: "0", top: "0" });
@@ -57,8 +92,10 @@ function setUp({
 	const parent = new Konva.Layer();
 	stage.add(parent);
 
-	const editor = PlanEditor.create(PlanDocument.empty({ stageId: 0, mode }));
-	const view = BoardView.create({ editor, isAnimated: () => false });
+	const editor = PlanEditor.create(
+		tabs ? planOf(...tabs) : PlanDocument.empty({ stageId: 0, mode }),
+	);
+	const view = BoardView.create({ editor, isAnimated: () => Boolean(tabs) });
 	const layer = TowerLayer.create({
 		parent,
 		editor,
@@ -97,7 +134,18 @@ function setUp({
 		return objective.mode === "TC" ? objective.tower : undefined;
 	};
 
-	return { layer, editor, drag, tower };
+	const pixelAt = ([x, y]: PlanDocument.Point) => {
+		parent.draw();
+		const canvas = container.querySelector("canvas")!;
+		const scale = canvas.width / stage.width();
+		const [red, green, blue] = canvas
+			.getContext("2d")!
+			.getImageData(x * scale, y * scale, 1, 1).data;
+		return [red, green, blue];
+	};
+	const towerX = () => parent.findOne("Group")!.x();
+
+	return { layer, editor, drag, tower, pixelAt, towerX };
 }
 
 describe("TowerLayer.create", () => {
@@ -182,9 +230,49 @@ describe("TowerLayer.create", () => {
 		expect(editor.canUndo()).toBe(false);
 	});
 
+	test("in a tab switch the tower glides along its track to its place on the tab shown", () => {
+		const frames = fakeFrames();
+		const { editor, towerX } = setUp({
+			tabs: [boardWith({}), boardWith({ tower: 24 / 32 })],
+		});
+		expect(towerX()).toBe(START[0]);
+
+		editor.setActiveTab("tab00002");
+		frames.at(1000);
+		frames.at(1000 + MOVE_MS / 2);
+		expect(towerX()).toBeCloseTo((START[0] + CHECKPOINT_OF_TEAM_A[0]) / 2, 3);
+
+		frames.at(1000 + MOVE_MS);
+		expect(towerX()).toBeCloseTo(CHECKPOINT_OF_TEAM_A[0], 3);
+	});
+
+	test("in a tab switch a checkpoint cleared on the tab shown only fades from one look to the other", () => {
+		const frames = fakeFrames();
+		const { editor, pixelAt } = setUp({
+			tabs: [boardWith({}), boardWith({ clearedCheckpoints: ["1-0"] })],
+		});
+		const start = pixelAt(CHECKPOINT_OF_TEAM_B);
+
+		editor.setActiveTab("tab00002");
+		frames.at(1000);
+		frames.at(1000 + MOVE_MS / 2);
+		const halfway = pixelAt(CHECKPOINT_OF_TEAM_B);
+		frames.at(1000 + MOVE_MS);
+		const end = pixelAt(CHECKPOINT_OF_TEAM_B);
+
+		expect(end).not.toEqual(start);
+		for (const channel of [0, 1, 2]) {
+			const [low, high] = [start[channel], end[channel]].sort((a, b) => a - b);
+			expect(halfway[channel]).toBeGreaterThanOrEqual(low);
+			expect(halfway[channel]).toBeLessThanOrEqual(high);
+		}
+		expect(halfway).not.toEqual(start);
+		expect(halfway).not.toEqual(end);
+	});
+
 	test.each([
 		{ why: "team A's", point: CHECKPOINT_OF_TEAM_A, id: "0-0" },
-		{ why: "team B's", point: [120, 100], id: "1-0" },
+		{ why: "team B's", point: CHECKPOINT_OF_TEAM_B, id: "1-0" },
 		{ why: "one a few pixels off", point: [288, 108], id: "0-0" },
 		{ why: "none on the bare track", point: [240, 100], id: null },
 	] as const)("finds the checkpoint at a point: $why", ({ point, id }) => {

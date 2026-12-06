@@ -14,8 +14,7 @@ import {
 } from "~/utils/urls";
 import type { PlanPlayer } from "../core/PlanDocument";
 import * as PlanKit from "../core/PlanKit";
-// XXX: before merge move rainmaker.avif to the assets repo and use its URL here, in SlotBar and in PlanContextMenu
-import rainmakerUrl from "../rainmaker.avif";
+import { plannerRainmakerUrl } from "../plans-urls";
 
 /** Width and height of a token's weapon image in map coordinates. */
 const TOKEN_IMAGE_SIZE = 56;
@@ -268,7 +267,7 @@ export function update(
 	const weaponUrl = `${outlinedMainWeaponImageUrl(player.weaponId)}.avif`;
 	const loading = showImage(parts.image, {
 		url: carriesRainmaker
-			? rainmakerUrl
+			? plannerRainmakerUrl()
 			: player.specialActive
 				? `${specialWeaponImageUrl(PlanKit.specialOf(player.weaponId))}.avif`
 				: weaponUrl,

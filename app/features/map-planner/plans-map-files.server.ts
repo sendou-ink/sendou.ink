@@ -1,11 +1,12 @@
 /**
- * Reads and writes the map planner's map files in the checkout: each map's
- * data and cutout image, the cutouts manifest, the cutout settings and the
- * callouts. Development only, for the map tool's page and the cutout script;
- * paths are relative to the checkout, where both run.
+ * Reads and writes the map planner's map files: each map's data, the cutouts
+ * manifest, the cutout settings and the callouts in the checkout, the images
+ * in the assets checkout (served from the CDN, see `plannerImageUrl`).
+ * Development only, for the map tool's page
+ * and the map scripts; paths are relative to the checkout, where they run.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import sharp from "sharp";
 import * as v from "valibot";
 import type { StageId } from "~/modules/in-game-lists/types";
@@ -21,8 +22,9 @@ const MAPS_DIR = join(FEATURE_DIR, "maps");
 const CALLOUTS_DIR = join(FEATURE_DIR, "callouts");
 const CUTOUTS_MANIFEST_PATH = join(FEATURE_DIR, "map-cutouts.json");
 const CUTOUT_SETTINGS_PATH = join(FEATURE_DIR, "map-cutout-settings.json");
-/** Served from public/ while the map planner is developed. */
-const CUTOUTS_OUTPUT_DIR = resolve("public/planner-cutouts");
+/** The planner's folder of the sibling assets checkout, `PLANNER_ASSETS_DIR` overriding it. */
+const IMAGES_DIR =
+	process.env.PLANNER_ASSETS_DIR ?? resolve("../assets/assets/planner");
 /** AVIF quality of the cutouts, the renders being soft already. */
 const CUTOUT_QUALITY = 70;
 /** How far the stored outline may stray from the cutout's edge, in render pixels. */
@@ -77,8 +79,8 @@ export function readCutoutSettings(key: PlanMap.MapKey): MapCutout.Settings {
 
 /**
  * Cuts the map out of its 1920×1080 MINI render with the settings and writes everything that
- * follows from them: the settings themselves, the cutout as `<key>.avif` in public/planner-cutouts/
- * (cropped to the map), its box in the cutouts manifest and its outline in the map's data file.
+ * follows from them: the settings themselves, the cutout as `cutouts/<key>.avif` (see
+ * {@link writePlannerImage}, cropped to the map), its box in the cutouts manifest and its outline in the map's data file.
  * Returns the box, `null` when the settings leave nothing of the render.
  */
 export async function exportCutout({
@@ -123,8 +125,7 @@ export async function exportCutout({
 		})
 		.avif({ quality: CUTOUT_QUALITY })
 		.toBuffer();
-	mkdirSync(CUTOUTS_OUTPUT_DIR, { recursive: true });
-	writeFileSync(join(CUTOUTS_OUTPUT_DIR, `${key}.avif`), image);
+	writePlannerImage(`cutouts/${key}.avif`, image);
 	writeCutoutEntry(key, cutout.box);
 
 	writeMapData(key, {
@@ -132,6 +133,13 @@ export async function exportCutout({
 		outline: outlineOf(cutout.mask, info.width, info.height),
 	});
 	return cutout.box;
+}
+
+/** Writes one of the planner's images into the assets checkout, `name` being its path under the planner's folder (e.g. `cutouts/0-SZ.avif`). */
+export function writePlannerImage(name: string, image: Buffer) {
+	const path = join(IMAGES_DIR, name);
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, image);
 }
 
 /** The stage's callouts, none for a stage without a file. */

@@ -45,9 +45,9 @@ const TOAST_TIMEOUT_MS = 5000;
 
 /** Why a plan file couldn't be opened, as the translation key telling the user. */
 const PLAN_OPEN_ERROR_KEYS = {
-	invalid: "common:plans.file.notAPlan",
-	tldraw: "common:plans.file.tldraw",
-	unsupportedVersion: "common:plans.newerVersion",
+	invalid: "plans:file.notAPlan",
+	tldraw: "plans:file.tldraw",
+	unsupportedVersion: "plans:newerVersion",
 } as const;
 
 const NEXT_PHASE_LABEL = "Next phase of the stage";
@@ -101,16 +101,16 @@ export function ActionBar({
 	fileActions: PlanFileActions;
 	className?: string;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 	const [isExpanded, setIsExpanded] = React.useState(false);
 	const fullScreenLabel = fullScreen.isFullScreen
-		? t("common:plans.exitFullScreen")
-		: t("common:plans.fullScreen");
+		? t("plans:exitFullScreen")
+		: t("plans:fullScreen");
 	const map = useDerived(() => PlanChrome.map(editor));
 	const hasCallouts = PlanCallouts.hasCallouts(map.stageId);
 	const calloutsLabel = hasCallouts
-		? t("common:plans.callouts.toggle")
-		: t("common:plans.callouts.none");
+		? t("plans:callouts.toggle")
+		: t("plans:callouts.none");
 	const { mode } = map;
 	const hasPhases = PlanMap.variantsOf(map.stageId, mode).length > 0;
 	const rainmakerCountLabel =
@@ -133,8 +133,8 @@ export function ActionBar({
 				variant="minimal"
 				shape="square"
 				icon={<EllipsisVertical />}
-				aria-label={t("common:plans.moreActions")}
-				title={t("common:plans.moreActions")}
+				aria-label={t("plans:moreActions")}
+				title={t("plans:moreActions")}
 				aria-expanded={isExpanded}
 				className={styles.expandButton}
 				onClick={() => setIsExpanded(!isExpanded)}
@@ -145,15 +145,13 @@ export function ActionBar({
 					variant="minimal"
 					shape="square"
 					icon={<Scan />}
-					aria-label={t("common:plans.fitView")}
-					title={t("common:plans.fitView")}
+					aria-label={t("plans:fitView")}
+					title={t("plans:fitView")}
 					className={styles.action}
 					onClick={onFitView}
 					testId="plan-fit-view-button"
 				>
-					<span className={styles.label}>
-						{t("common:plans.actionLabel.fitView")}
-					</span>
+					<span className={styles.label}>{t("plans:actionLabel.fitView")}</span>
 				</SendouButton>
 				{fullScreen.isSupported ? (
 					<SendouButton
@@ -167,7 +165,7 @@ export function ActionBar({
 						testId="plan-full-screen-button"
 					>
 						<span className={styles.label}>
-							{t("common:plans.actionLabel.fullScreen")}
+							{t("plans:actionLabel.fullScreen")}
 						</span>
 					</SendouButton>
 				) : null}
@@ -184,7 +182,7 @@ export function ActionBar({
 					testId="plan-callouts-button"
 				>
 					<span className={styles.label}>
-						{t("common:plans.actionLabel.callouts")}
+						{t("plans:actionLabel.callouts")}
 					</span>
 				</SendouButton>
 				{hasPhases ? (
@@ -202,7 +200,7 @@ export function ActionBar({
 						testId="plan-next-phase-button"
 					>
 						<span className={styles.label}>
-							{t("common:plans.actionLabel.nextPhase")}
+							{t("plans:actionLabel.nextPhase")}
 						</span>
 					</SendouButton>
 				) : null}
@@ -228,7 +226,7 @@ export function ActionBar({
 						testId="plan-rainmaker-count-button"
 					>
 						<span className={styles.label}>
-							{t("common:plans.actionLabel.rainmakerCount")}
+							{t("plans:actionLabel.rainmakerCount")}
 						</span>
 					</SendouButton>
 				) : null}
@@ -246,7 +244,7 @@ export function ActionBar({
 						testId="plan-clam-spawns-button"
 					>
 						<span className={styles.label}>
-							{t("common:plans.actionLabel.clamSpawns")}
+							{t("plans:actionLabel.clamSpawns")}
 						</span>
 					</SendouButton>
 				) : null}
@@ -254,16 +252,14 @@ export function ActionBar({
 					variant="minimal"
 					shape="square"
 					icon={<Link2 />}
-					aria-label={t("common:plans.link.copy")}
-					title={t("common:plans.link.copy")}
+					aria-label={t("plans:link.copy")}
+					title={t("plans:link.copy")}
 					className={styles.action}
 					onClick={fileActions.copyLink}
 					isDisabled={!isMapShown}
 					testId="plan-copy-link-button"
 				>
-					<span className={styles.label}>
-						{t("common:plans.actionLabel.link")}
-					</span>
+					<span className={styles.label}>{t("plans:actionLabel.link")}</span>
 				</SendouButton>
 				<PlanFileMenu isMapShown={isMapShown} fileActions={fileActions} />
 				{noteMode ? (
@@ -279,36 +275,30 @@ export function ActionBar({
 						isDisabled={!isMapShown}
 						testId="plan-notes-button"
 					>
-						<span className={styles.label}>
-							{t("common:plans.actionLabel.notes")}
-						</span>
+						<span className={styles.label}>{t("plans:actionLabel.notes")}</span>
 					</SendouButton>
 				) : null}
 				<SendouButton
 					variant="minimal"
 					shape="square"
 					icon={<Keyboard />}
-					aria-label={t("common:plans.hotkeys.title")}
-					title={t("common:plans.hotkeys.title")}
+					aria-label={t("plans:hotkeys.title")}
+					title={t("plans:hotkeys.title")}
 					className={styles.action}
 					onClick={onShowHotkeys}
 					testId="plan-hotkeys-button"
 				>
-					<span className={styles.label}>
-						{t("common:plans.actionLabel.hotkeys")}
-					</span>
+					<span className={styles.label}>{t("plans:actionLabel.hotkeys")}</span>
 				</SendouButton>
 				<LinkButton
 					to="/"
 					variant="minimal"
 					shape="square"
 					icon={<LogOut />}
-					aria-label={t("common:plans.leave")}
+					aria-label={t("plans:leave")}
 					className={styles.action}
 				>
-					<span className={styles.label}>
-						{t("common:plans.actionLabel.leave")}
-					</span>
+					<span className={styles.label}>{t("plans:actionLabel.leave")}</span>
 				</LinkButton>
 			</div>
 		</div>
@@ -333,14 +323,14 @@ export function usePlanFileActions({
 	/** A plan file replaced the plan. */
 	onPlanOpened: () => void;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 	const fileInputRef = React.useRef<HTMLInputElement>(null);
 
 	const copyLink = () => {
 		const path = planLinkPath(editor.getPlan());
 		if (!path) {
 			toastQueue.add({
-				message: t("common:plans.link.tooBig"),
+				message: t("plans:link.tooBig"),
 				variant: "error",
 			});
 			return;
@@ -351,7 +341,7 @@ export function usePlanFileActions({
 			.then(
 				() =>
 					toastQueue.add(
-						{ message: t("common:plans.link.copied"), variant: "success" },
+						{ message: t("plans:link.copied"), variant: "success" },
 						{ timeout: TOAST_TIMEOUT_MS },
 					),
 				(error) => {
@@ -373,7 +363,7 @@ export function usePlanFileActions({
 		} catch (error) {
 			logger.error("Failed to export plan as image", error);
 			toastQueue.add({
-				message: t("common:plans.file.imageError"),
+				message: t("plans:file.imageError"),
 				variant: "error",
 			});
 		}
@@ -438,7 +428,7 @@ function PlanFileMenu({
 	isMapShown: boolean;
 	fileActions: PlanFileActions;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 
 	return (
 		<>
@@ -449,14 +439,12 @@ function PlanFileMenu({
 						icon={<Download />}
 						variant="minimal"
 						shape="square"
-						aria-label={t("common:plans.file.menu")}
-						title={t("common:plans.file.menu")}
+						aria-label={t("plans:file.menu")}
+						title={t("plans:file.menu")}
 						className={styles.action}
 						testId="plan-file-menu-button"
 					>
-						<span className={styles.label}>
-							{t("common:plans.actionLabel.file")}
-						</span>
+						<span className={styles.label}>{t("plans:actionLabel.file")}</span>
 					</SendouButton>
 				}
 			>
@@ -466,7 +454,7 @@ function PlanFileMenu({
 					isDisabled={!isMapShown}
 					data-testid="plan-download-image"
 				>
-					{t("common:plans.file.downloadImage")}
+					{t("plans:file.downloadImage")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<FileDown />}
@@ -474,14 +462,14 @@ function PlanFileMenu({
 					isDisabled={!isMapShown}
 					data-testid="plan-download-file"
 				>
-					{t("common:plans.file.downloadFile")}
+					{t("plans:file.downloadFile")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<FolderOpen />}
 					onAction={fileActions.openFile}
 					data-testid="plan-open-file"
 				>
-					{t("common:plans.file.open")}
+					{t("plans:file.open")}
 				</SendouMenuItem>
 			</SendouMenu>
 			{fileActions.fileInput}

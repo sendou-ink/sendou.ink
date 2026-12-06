@@ -28,6 +28,8 @@ export interface ObjectivePiece {
 	/** The colour of its disc and the count over it, `null` for no team's and none. */
 	setLook: (look: { color: string; count: number } | null) => void;
 	setVisible: (visible: boolean) => void;
+	/** 0–1, e.g. fading in or out during a tab switch. */
+	setOpacity: (opacity: number) => void;
 	/** Settles once its picture has loaded, or failed to. */
 	ready: Promise<void>;
 	destroy: () => void;
@@ -132,6 +134,9 @@ export function create({
 		},
 		setVisible: (visible) => {
 			group.visible(visible);
+		},
+		setOpacity: (opacity) => {
+			group.opacity(opacity);
 		},
 		ready,
 		destroy: () => group.destroy(),

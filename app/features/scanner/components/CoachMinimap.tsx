@@ -65,7 +65,7 @@ export function CoachMinimap({
 				<button
 					type="button"
 					className={styles.planner}
-					title="Open the map in the map planner in a new tab"
+					title="Open this moment of the game in the map planner in a new tab"
 					onClick={onOpenPlanner}
 				>
 					<Image path={navIconUrl("plans")} alt="" size={20} />

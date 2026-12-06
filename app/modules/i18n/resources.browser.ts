@@ -16,6 +16,7 @@ import lfg from "../../../locales/en/lfg.json";
 import lobbies from "../../../locales/en/lobbies.json";
 import org from "../../../locales/en/org.json";
 import params from "../../../locales/en/params.json";
+import plans from "../../../locales/en/plans.json";
 import q from "../../../locales/en/q.json";
 import schedule from "../../../locales/en/schedule.json";
 import scrims from "../../../locales/en/scrims.json";
@@ -48,6 +49,7 @@ export const resources = {
 		lobbies,
 		org,
 		params,
+		plans,
 		q,
 		schedule,
 		scrims,

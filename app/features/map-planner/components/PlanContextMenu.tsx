@@ -41,7 +41,7 @@ import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanKit from "../core/PlanKit";
 import type { PlanOperation } from "../core/PlanOperation";
 import * as PlanTabs from "../core/PlanTabs";
-import rainmakerUrl from "../rainmaker.avif";
+import { plannerRainmakerUrl } from "../plans-urls";
 
 const ITEM_IMAGE_SIZE = 18;
 
@@ -158,7 +158,7 @@ function PlayerMenu({
 	onClose: () => void;
 	onSwitchWeapon: (slot: SlotIndex) => void;
 }) {
-	const { t } = useTranslation(["common", "weapons"]);
+	const { t } = useTranslation(["plans", "common", "weapons"]);
 	const player = document.slots[slot];
 	if (!player) return null;
 
@@ -186,9 +186,7 @@ function PlayerMenu({
 					onAction={() => apply(PlanCommands.toggleHidden)}
 					data-testid="plan-menu-hide"
 				>
-					{isOnMap
-						? t("common:actions.hide")
-						: t("common:plans.menu.showOnMap")}
+					{isOnMap ? t("common:actions.hide") : t("plans:menu.showOnMap")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<Radius />}
@@ -202,24 +200,24 @@ function PlayerMenu({
 					}
 					data-testid="plan-menu-radius"
 				>
-					{t("common:plans.menu.showRadius")}
+					{t("plans:menu.showRadius")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<Repeat />}
 					onAction={() => apply(PlanCommands.switchKit)}
 					data-testid="plan-menu-switch-kit"
 				>
-					{t("common:plans.menu.switchKit")}
+					{t("plans:menu.switchKit")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<ArrowLeftRight />}
 					onAction={() => onSwitchWeapon(slot)}
 					data-testid="plan-menu-switch-weapon"
 				>
-					{t("common:plans.menu.switchWeapon")}
+					{t("plans:menu.switchWeapon")}
 				</SendouMenuItem>
 			</SendouMenuSection>
-			<SendouMenuSection headerText={t("common:plans.menu.status")}>
+			<SendouMenuSection headerText={t("plans:menu.status")}>
 				{PLAYER_STATUSES.map((status) => {
 					const Icon = STATUS_ICONS[status];
 
@@ -235,7 +233,7 @@ function PlayerMenu({
 							}
 							data-testid={`plan-menu-status-${status}`}
 						>
-							{t(`common:plans.status.${status}`)}
+							{t(`plans:status.${status}`)}
 						</SendouMenuItem>
 					);
 				})}
@@ -253,8 +251,8 @@ function PlayerMenu({
 					data-testid="plan-menu-special"
 				>
 					{player.specialActive
-						? t("common:plans.menu.endSpecial")
-						: t("common:plans.menu.enableSpecial")}
+						? t("plans:menu.endSpecial")
+						: t("plans:menu.enableSpecial")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={
@@ -267,13 +265,13 @@ function PlayerMenu({
 					onAction={() => apply(PlanCommands.throwSub)}
 					data-testid="plan-menu-throw-sub"
 				>
-					{t("common:plans.menu.throwSub")}
+					{t("plans:menu.throwSub")}
 				</SendouMenuItem>
 				{document.objective.mode === "RM" ? (
 					<SendouMenuItem
 						icon={
 							<img
-								src={rainmakerUrl}
+								src={plannerRainmakerUrl()}
 								alt=""
 								width={ITEM_IMAGE_SIZE}
 								height={ITEM_IMAGE_SIZE}
@@ -285,8 +283,8 @@ function PlayerMenu({
 						data-testid="plan-menu-rainmaker"
 					>
 						{carriesRainmaker
-							? t("common:plans.menu.dropRainmaker")
-							: t("common:plans.menu.carryRainmaker")}
+							? t("plans:menu.dropRainmaker")
+							: t("plans:menu.carryRainmaker")}
 					</SendouMenuItem>
 				) : null}
 			</SendouMenuSection>
@@ -307,7 +305,7 @@ function MarkerMenu({
 	clientPoint: { x: number; y: number };
 	onClose: () => void;
 }) {
-	const { t } = useTranslation(["common", "weapons"]);
+	const { t } = useTranslation(["plans", "common", "weapons"]);
 	const marker = document.markers.find((candidate) => candidate.id === id);
 	const owner = marker ? document.slots[marker.owner] : null;
 	if (!marker || !owner) return null;
@@ -351,7 +349,7 @@ function DrawingsMenu({
 	clientPoint: { x: number; y: number };
 	onClose: () => void;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 	const toFront = PlanCommands.reorderDrawings(document, ids, "front");
 	const toBack = PlanCommands.reorderDrawings(document, ids, "back");
 
@@ -373,7 +371,7 @@ function DrawingsMenu({
 					}
 					data-testid="plan-menu-bring-to-front"
 				>
-					{t("common:plans.menu.bringToFront")}
+					{t("plans:menu.bringToFront")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<SendToBack />}
@@ -385,7 +383,7 @@ function DrawingsMenu({
 					}
 					data-testid="plan-menu-send-to-back"
 				>
-					{t("common:plans.menu.sendToBack")}
+					{t("plans:menu.sendToBack")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<Trash2 />}
@@ -417,7 +415,7 @@ function TabMenu({
 	onClose: () => void;
 	onRename: () => void;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 
 	return (
 		<SendouContextMenu
@@ -432,7 +430,7 @@ function TabMenu({
 					onAction={onRename}
 					data-testid="plan-menu-rename-tab"
 				>
-					{t("common:plans.tabs.rename")}
+					{t("plans:tabs.rename")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<Copy />}
@@ -442,7 +440,7 @@ function TabMenu({
 					}
 					data-testid="plan-menu-duplicate-tab"
 				>
-					{t("common:plans.tabs.duplicate")}
+					{t("plans:tabs.duplicate")}
 				</SendouMenuItem>
 				<SendouMenuItem
 					icon={<Trash2 />}
@@ -453,7 +451,7 @@ function TabMenu({
 					}
 					data-testid="plan-menu-delete-tab"
 				>
-					{t("common:plans.tabs.delete")}
+					{t("plans:tabs.delete")}
 				</SendouMenuItem>
 			</SendouMenuSection>
 		</SendouContextMenu>
@@ -473,7 +471,7 @@ function ZoneMenu({
 	clientPoint: { x: number; y: number };
 	onClose: () => void;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 	if (document.objective.mode !== "SZ") return null;
 
 	const owner = document.objective.zones[id] ?? null;
@@ -488,17 +486,17 @@ function ZoneMenu({
 		<SendouContextMenu
 			clientPoint={clientPoint}
 			onClose={onClose}
-			aria-label={t("common:plans.zone.title")}
+			aria-label={t("plans:zone.title")}
 			data-testid="plan-context-menu"
 		>
-			<SendouMenuSection headerText={t("common:plans.zone.title")}>
+			<SendouMenuSection headerText={t("plans:zone.title")}>
 				<SendouMenuItem
 					icon={<CircleOff />}
 					isActive={owner === null}
 					onAction={() => setOwner(null)}
 					data-testid="plan-menu-zone-neutral"
 				>
-					{t("common:plans.zone.neutral")}
+					{t("plans:zone.neutral")}
 				</SendouMenuItem>
 				{teams.map(({ team, name }) => {
 					const color = document.teams[team].color;
@@ -511,7 +509,7 @@ function ZoneMenu({
 							onAction={() => setOwner(team)}
 							data-testid={`plan-menu-zone-${name}`}
 						>
-							{t(`common:plans.zone.${name}`)}
+							{t(`plans:zone.${name}`)}
 						</SendouMenuItem>
 					);
 				})}

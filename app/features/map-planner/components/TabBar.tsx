@@ -41,7 +41,7 @@ export function TabBar({
 	onTabContextMenu: (id: string, clientPoint: Point) => void;
 	className?: string;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 	const [isMac] = React.useState(Hotkeys.isMac);
 	const tabs = useDerived(() => PlanChrome.tabs(editor));
 	const activeTabId = React.useSyncExternalStore(
@@ -50,9 +50,9 @@ export function TabBar({
 	);
 	const isFull = tabs.length >= MAX_TABS;
 	const addLabel = isFull
-		? t("common:plans.tabs.full", { max: MAX_TABS })
-		: `${t("common:plans.tabs.add")} (${PlanHotkeys.hint({ type: "addTab" }, { isMac })})`;
-	const deleteLabel = `${t("common:plans.tabs.delete")} (${PlanHotkeys.hint({ type: "removeTab" }, { isMac })})`;
+		? t("plans:tabs.full", { max: MAX_TABS })
+		: `${t("plans:tabs.add")} (${PlanHotkeys.hint({ type: "addTab" }, { isMac })})`;
+	const deleteLabel = `${t("plans:tabs.delete")} (${PlanHotkeys.hint({ type: "removeTab" }, { isMac })})`;
 
 	return (
 		<div
@@ -140,15 +140,15 @@ function Tab({
 	onRenamed: (name: string | null) => void;
 	onContextMenu: (clientPoint: Point) => void;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["plans", "common"]);
 	const onContextMenuRef = useLatestRef(onContextMenu);
 	const [longPress] = React.useState(() =>
 		LongPress.create((clientPoint) => onContextMenuRef.current(clientPoint)),
 	);
 	const isCancelledRef = React.useRef(false);
 	const label = tab.name
-		? t("common:plans.tabs.named", { number, name: tab.name })
-		: t("common:plans.tabs.numbered", { number });
+		? t("common:tabNamed", { number, name: tab.name })
+		: t("common:tabNumbered", { number });
 
 	return (
 		<div
@@ -163,8 +163,8 @@ function Tab({
 						className={styles.nameInput}
 						defaultValue={tab.name}
 						maxLength={TAB_NAME_MAX_LENGTH}
-						placeholder={t("common:plans.tabs.name")}
-						aria-label={t("common:plans.tabs.name")}
+						placeholder={t("plans:tabs.name")}
+						aria-label={t("plans:tabs.name")}
 						// biome-ignore lint/a11y/noAutofocus: opened by the user to type the name
 						autoFocus
 						onFocus={(event) => {

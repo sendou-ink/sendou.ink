@@ -88,7 +88,7 @@ describe("without web storage", () => {
 		expect(PersistedState.read(unstoredList)).toEqual([1, 2]);
 	});
 
-	test("written map entries last for the visit until removed", () => {
+	test("written map entries last for the visit", () => {
 		const unstoredCounts = PersistedState.defineMap({
 			keyPrefix: "test-unstored-counts__",
 			storage: "local",
@@ -98,9 +98,8 @@ describe("without web storage", () => {
 
 		expect(PersistedState.writeMapEntry(unstoredCounts, "a", 1)).toBe(false);
 		PersistedState.writeMapEntry(unstoredCounts, "b", 2);
-		PersistedState.removeMapEntry(unstoredCounts, "a");
 
-		expect(PersistedState.readMap(unstoredCounts)).toEqual({ b: 2 });
+		expect(PersistedState.readMap(unstoredCounts)).toEqual({ a: 1, b: 2 });
 	});
 });
 

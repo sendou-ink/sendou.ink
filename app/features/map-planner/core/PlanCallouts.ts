@@ -12,8 +12,7 @@ import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 
 /** Who made the callouts, credited wherever they are shown. */
 export const CREDIT = {
-	// XXX: confirm the credit's name and link with the callout list's authors (the map planner epic's note has it as "to be filled in")
-	name: "Squid School's Community Callouts List",
+	name: "Community Callouts List",
 	url: "https://drive.google.com/drive/folders/1qJ2j1VtQnHWvJEqf0Qv0L0WiLHADV0Bv",
 } as const;
 

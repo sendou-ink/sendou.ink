@@ -6,6 +6,7 @@
  * drawing.
  */
 import { nanoid } from "nanoid";
+import { BROADCAST_INK_COLORS } from "~/features/broadcast/broadcast-constants";
 import type {
 	MainWeaponId,
 	ModeShort,
@@ -53,9 +54,15 @@ export const DRAWING_SIZES = ["S", "M", "L"] as const;
 /** How far a text label can be shrunk or grown from its size's font. */
 export const TEXT_SCALE_LIMITS = { min: 0.25, max: 8 } as const;
 
-/** Default team colours: blue and yellow, a pair told apart with every kind of colour blindness. */
-// XXX: take the pair from the game's ink colour pairs (`BROADCAST_INK_COLORS` of the broadcast feature), one fixed pair or rotating per plan
-export const DEFAULT_TEAM_COLORS = ["#3d63f5", "#f5c518"] as const;
+const DEFAULT_INK_PAIR = BROADCAST_INK_COLORS.find(
+	(pair) => pair.key === "lockOrangeBlue",
+)!;
+
+/** Default team colours: the game's colour lock pair, blue for team A and orange for team B, told apart with every kind of colour blindness. */
+export const DEFAULT_TEAM_COLORS = [
+	DEFAULT_INK_PAIR.b.toLowerCase(),
+	DEFAULT_INK_PAIR.a.toLowerCase(),
+] as const;
 
 /** A position in map coordinates. */
 export type Point = [x: number, y: number];
