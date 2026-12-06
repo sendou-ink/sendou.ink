@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
+import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
 import * as EventBus from "../core/EventBus.server";
 import * as SseConnections from "../core/SseConnections.server";
@@ -44,6 +45,7 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 				clearInterval(heartbeat);
 				stopOnShutdown();
 				SseConnections.unregister(connectionId);
+				PresenceStore.disconnect(user.id);
 				resubscribe.abort();
 				try {
 					controller.close();
@@ -51,6 +53,7 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 					// stream already closed by the client
 				}
 			};
+			PresenceStore.connect(user.id, user.presenceChoice);
 			if (request.signal.aborted) {
 				close();
 				return;

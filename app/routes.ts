@@ -86,6 +86,7 @@ export default [
 		"/sse/:connectionId/topics",
 		"features/events/routes/sse.$connectionId.topics.ts",
 	),
+	route("/presence/activity", "features/presence/routes/presence.activity.ts"),
 
 	route("/notifications", "features/notifications/routes/notifications.tsx"),
 	route(

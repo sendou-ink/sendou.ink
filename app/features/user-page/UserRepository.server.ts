@@ -439,6 +439,7 @@ const findLeanByIdQuery = precompileSelect(({ id }: { id: number }) =>
 			"User.languages",
 			"User.inGameName",
 			"User.preferences",
+			"User.presenceChoice",
 			"PlusTier.tier as plusTier",
 			eb
 				.selectFrom("UserFriendCode")

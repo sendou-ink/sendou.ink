@@ -1,5 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
+import { PRESENCE } from "~/features/presence/presence-constants";
 import { withUserId } from "~/utils/Test";
 import * as EventBus from "../core/EventBus.server";
 import { HEARTBEAT_INTERVAL_MS, userChannel } from "../events-types";
@@ -59,6 +61,25 @@ describe("sse loader", () => {
 		await expect(stream.ended()).resolves.toBe(true);
 		expect(await putTopicsStatus(11, hello.connectionId, ["sq-looking"])).toBe(
 			404,
+		);
+	});
+});
+
+describe("sse presence", () => {
+	test("keeps the user present while the stream is open and takes them offline after it closes", async () => {
+		PresenceStore.clear();
+		const stream = openStream(11);
+		await stream.nextEvent();
+
+		expect(PresenceStore.sweep(Date.now() + PRESENCE.OFFLINE_GRACE_MS)).toEqual(
+			[],
+		);
+
+		stream.abort();
+		await stream.ended();
+
+		expect(PresenceStore.sweep(Date.now() + PRESENCE.OFFLINE_GRACE_MS)).toEqual(
+			[{ userId: 11, status: "OFFLINE" }],
 		);
 	});
 });

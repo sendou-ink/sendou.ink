@@ -1,0 +1,10 @@
+export const PRESENCE = {
+	/** How long without input before an Online user shows as idle. */
+	IDLE_AFTER_MS: 10 * 60 * 1000,
+	/** How long a user still shows as present after their last connection closed, so reloads and reconnects don't flicker. */
+	OFFLINE_GRACE_MS: 30 * 1000,
+	/** How often idle and offline transitions are checked for. */
+	SWEEP_INTERVAL_MS: 10 * 1000,
+	/** Least time between two activity pings of one tab. */
+	ACTIVITY_PING_THROTTLE_MS: 60 * 1000,
+} as const;
