@@ -422,27 +422,15 @@ export function safeJSONParse(value: unknown): unknown {
 	}
 }
 
-const EMPTY_CHARACTERS = [
-	"\u00AD",
-	"\u200B",
-	"\u200C",
-	"\u200D",
-	"\u200E",
-	"\u200F",
-	"󠀠",
-	"\u2800",
-	"\u3164",
-	"\u115F",
-	"\u1160",
-	"\uFEFF",
-	"\u2060",
-	"[\\uFE00-\\uFE0F]",
-];
-const EMOJI_PART = "\\p{Extended_Pictographic}(?:\\uFE0F|\\p{Emoji_Modifier})?";
+/** Characters that render as nothing: invisible formatting and bidi controls, fillers, variation selectors, braille blank, interlinear annotation marks and control characters other than tab and line breaks. */
+const EMPTY_CHARACTER =
+	"\\p{Default_Ignorable_Code_Point}|\\u2800|[\\uFFF9-\\uFFFB]|(?![\\t\\n\\r])\\p{Cc}";
+const EMOJI_TAG_SEQUENCE = "[\\u{E0020}-\\u{E007E}]+\\u{E007F}";
+const EMOJI_PART = `\\p{Extended_Pictographic}(?:${EMOJI_TAG_SEQUENCE}|\\uFE0F|\\p{Emoji_Modifier})?`;
 const EMOJI_SEQUENCE = `${EMOJI_PART}(?:\\u200D${EMOJI_PART})*`;
 const KEYCAP_SEQUENCE = "[0-9#*]\\uFE0F?\\u20E3";
 const EMOJI_SEQUENCE_OR_EMPTY_CHARACTER_REGEX = new RegExp(
-	`(${EMOJI_SEQUENCE}|${KEYCAP_SEQUENCE})|${EMPTY_CHARACTERS.join("|")}`,
+	`(${EMOJI_SEQUENCE}|${KEYCAP_SEQUENCE})|${EMPTY_CHARACTER}`,
 	"gu",
 );
 
@@ -485,10 +473,7 @@ export const safeNullableStringSchema = ({
 		),
 	);
 
-/**
- * Non-empty string with invisible characters cleaned out, or null.
- * @internal
- */
+/** Non-empty string with invisible characters cleaned out, or null. */
 export function actuallyNonEmptyStringOrNull(value: unknown) {
 	if (typeof value !== "string") return value;
 

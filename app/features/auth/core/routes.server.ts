@@ -243,7 +243,10 @@ export const createLogInLinkAction = defineAction(async ({ request }) => {
 
 	const user = await UserRepository.upsert({
 		discordId: data.discordId,
-		defaultName: data.discordName,
+		defaultName: DiscordLogIn.defaultName({
+			displayName: data.discordName,
+			handle: data.discordUniqueName,
+		}),
 		discordUniqueName: data.discordUniqueName,
 	});
 

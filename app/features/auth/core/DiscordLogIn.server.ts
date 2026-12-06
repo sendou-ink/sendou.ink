@@ -6,6 +6,7 @@ import { add } from "date-fns";
 import * as v from "valibot";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { logger } from "~/utils/logger";
+import { actuallyNonEmptyStringOrNull } from "~/utils/schema";
 import * as DiscordAvatar from "./DiscordAvatar.server";
 import * as DiscordOAuth from "./DiscordOAuth.server";
 
@@ -89,7 +90,10 @@ export async function upsertUser({ user, connections }: DiscordProfile) {
 
 	const userFromDb = await UserRepository.upsert({
 		discordId: user.id,
-		defaultName: user.global_name ?? user.username,
+		defaultName: defaultName({
+			displayName: user.global_name,
+			handle: user.username,
+		}),
 		discordUniqueName: user.global_name ? user.username : null,
 		...parseConnections(connections),
 	});
@@ -101,6 +105,22 @@ export async function upsertUser({ user, connections }: DiscordProfile) {
 	});
 
 	return userFromDb.id;
+}
+
+/**
+ * Name a Discord user is shown under: their display name with invisible characters removed, or
+ * their handle when nothing visible is left of it.
+ */
+export function defaultName({
+	displayName,
+	handle,
+}: {
+	displayName: string | null | undefined;
+	handle: string;
+}) {
+	const cleaned = actuallyNonEmptyStringOrNull(displayName);
+
+	return typeof cleaned === "string" ? cleaned : handle;
 }
 
 function parseConnections(
