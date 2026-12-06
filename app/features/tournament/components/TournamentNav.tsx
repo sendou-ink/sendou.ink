@@ -86,7 +86,7 @@ export function TournamentNav({
 	const { t } = useTranslation(["tournament"]);
 	const navItems = useNavItems({ tournament, streamsCount });
 	const { visibleCount, containerRef, measureRef } = useNavOverflow(
-		navItems.length,
+		navItems.map((item) => item.key).join(),
 	);
 	const [overflowOpen, setOverflowOpen] = React.useState(false);
 
@@ -371,8 +371,9 @@ const HAMBURGER_WIDTH = 36;
 /**
  * How many items fit before the hamburger, `null` until measured: the server render (and the first one in
  * the browser) leaves it to CSS, which wraps what does not fit out of view and shows a stand-in hamburger.
+ * Measured again whenever the set of items (`itemKeys`) changes, the nav or an item resizes or fonts load.
  */
-function useNavOverflow(totalItems: number) {
+function useNavOverflow(itemKeys: string) {
 	const containerRef = React.useRef<HTMLDivElement>(null);
 	const measureRef = React.useRef<HTMLUListElement>(null);
 	const [visibleCount, setVisibleCount] = React.useState<number | null>(null);
@@ -382,9 +383,9 @@ function useNavOverflow(totalItems: number) {
 		const list = measureRef.current;
 		if (!container || !list) return;
 
-		const slots = Array.from(list.children) as HTMLElement[];
-
 		const computeVisible = () => {
+			// read fresh: items swapped for others (another tournament, same count) are new elements
+			const slots = Array.from(list.children) as HTMLElement[];
 			const containerWidth = container.getBoundingClientRect().width;
 			const gap = Number.parseFloat(getComputedStyle(list).columnGap) || 0;
 			// summed from widths, the unmeasured list wraps so the slots' positions can't be used
@@ -416,12 +417,17 @@ function useNavOverflow(totalItems: number) {
 
 		const observer = new ResizeObserver(() => computeVisible());
 		observer.observe(container);
-		for (const slot of slots) {
+		for (const slot of Array.from(list.children)) {
 			observer.observe(slot);
 		}
 
-		return () => observer.disconnect();
-	}, [totalItems]);
+		document.fonts.addEventListener("loadingdone", computeVisible);
+
+		return () => {
+			observer.disconnect();
+			document.fonts.removeEventListener("loadingdone", computeVisible);
+		};
+	}, [itemKeys]);
 
 	return { visibleCount, containerRef, measureRef };
 }
