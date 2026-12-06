@@ -233,7 +233,7 @@ function ContextMenuAtPoint({
 				ref={popoverRef}
 				popover="manual"
 				tabIndex={-1}
-				className={styles.popover}
+				className={clsx(styles.popover, styles.contextMenu)}
 				onKeyDown={onKeyDown}
 				onBlur={onBlur}
 				data-testid={rest["data-testid"]}

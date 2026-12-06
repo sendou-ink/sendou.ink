@@ -29,6 +29,12 @@
 	overflow-y: auto;
 }
 
+.contextMenu {
+	max-height: var(--floating-available-height, 100vh);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
 .itemsContainer {
 	display: flex;
 	flex-direction: column;

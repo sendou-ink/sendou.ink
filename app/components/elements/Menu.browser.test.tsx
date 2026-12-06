@@ -117,7 +117,13 @@ describe("SendouMenu", () => {
 	});
 });
 
-function ContextMenu({ onPick }: { onPick?: () => void }) {
+function ContextMenu({
+	onPick,
+	fillerCount = 0,
+}: {
+	onPick?: () => void;
+	fillerCount?: number;
+}) {
 	const [point, setPoint] = React.useState<{ x: number; y: number } | null>(
 		null,
 	);
@@ -129,9 +135,16 @@ function ContextMenu({ onPick }: { onPick?: () => void }) {
 			</button>
 			<button type="button">Outside</button>
 			{point ? (
-				<SendouContextMenu clientPoint={point} onClose={() => setPoint(null)}>
+				<SendouContextMenu
+					clientPoint={point}
+					onClose={() => setPoint(null)}
+					data-testid="context-menu"
+				>
 					<SendouMenuItem onAction={onPick}>Pick</SendouMenuItem>
 					<SendouMenuItem>Other</SendouMenuItem>
+					{Array.from({ length: fillerCount }, (_, index) => (
+						<SendouMenuItem key={index}>{`Filler ${index}`}</SendouMenuItem>
+					))}
 				</SendouContextMenu>
 			) : null}
 		</>
@@ -187,5 +200,19 @@ describe("SendouContextMenu", () => {
 		await screen.getByRole("button", { name: "Outside" }).click();
 
 		await expect.element(screen.getByRole("menu")).not.toBeInTheDocument();
+	});
+
+	test("scrolls inside the viewport when its items don't fit", async () => {
+		const screen = await render(<ContextMenu fillerCount={100} />);
+
+		await openContextMenu(screen);
+
+		const popover = screen.getByTestId("context-menu").element();
+		await vi.waitFor(() => {
+			const rect = popover.getBoundingClientRect();
+			expect(rect.top).toBeGreaterThanOrEqual(0);
+			expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
+		});
+		expect(popover.scrollHeight).toBeGreaterThan(popover.clientHeight);
 	});
 });
