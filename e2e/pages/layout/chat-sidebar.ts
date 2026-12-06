@@ -125,4 +125,22 @@ class ChatRoom {
 		await this.root.getByRole("option", { name, exact: true }).click();
 		await this.locators.sendButton.click();
 	}
+
+	/** A custom or site emote shown in a message, by its shortcode. */
+	emote(shortcode: string) {
+		return this.locators.messages.getByAltText(`:${shortcode}:`, {
+			exact: true,
+		});
+	}
+
+	/** Sends `text` after an emote picked by its shortcode from the `:` suggestions. */
+	async sendEmote(shortcode: string, text: string) {
+		await this.locators.composer.click();
+		await this.locators.composer.pressSequentially(`:${shortcode}`);
+		await this.root
+			.getByRole("option", { name: `:${shortcode}:`, exact: true })
+			.click();
+		await this.locators.composer.pressSequentially(text);
+		await this.locators.sendButton.click();
+	}
 }

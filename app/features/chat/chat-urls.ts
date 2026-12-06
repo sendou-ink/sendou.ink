@@ -8,4 +8,4 @@ export const chatOpenedPage = ({
 	roomId: number;
 }) => chatSearchParams.href(pageUrl, { chat: roomId });
 
-export const CHAT_STICKERS_API_URL = "/api/chat/stickers";
+export const CHAT_CUSTOM_IMAGES_API_URL = "/api/chat/custom-images";

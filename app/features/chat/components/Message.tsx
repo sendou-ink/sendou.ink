@@ -18,11 +18,11 @@ import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
 import { useDateTimeFormat } from "../../../hooks/intl/useDateTimeFormat";
-import { useOwnCustomStickers } from "../chat-hooks";
+import { useOwnCustomImages } from "../chat-hooks";
 import type {
 	ChatMessageAuthor,
 	ClientChatMessage,
-	MessageCustomSticker,
+	MessageCustomImage,
 } from "../chat-types";
 import * as Emojis from "../core/Emojis";
 import * as Emotes from "../core/Emotes";
@@ -132,7 +132,9 @@ export function Message({
 						[styles.messageContentsPending]: message.pending,
 					})}
 				>
-					{text ? <MessageContents text={text} /> : null}
+					{text ? (
+						<MessageContents text={text} customEmotes={message.customEmotes} />
+					) : null}
 					{sticker ? (
 						<StickerImage
 							src={chatStickerUrl(sticker.id)}
@@ -197,6 +199,13 @@ function ReplyReference({
 	const { text, sticker, customStickerId } = Stickers.split(
 		Replies.split(message.contents ?? "").rest,
 	);
+	const customEmoteSnippet = (id: number) => {
+		const customEmote = message.customEmotes?.find((emote) => emote.id === id);
+
+		return customEmote && !customEmote.removed
+			? `:${customEmote.name}:`
+			: t("common:chat.emote.removed");
+	};
 	const snippet = Mentions.split(text)
 		.map((part) =>
 			part.type === "mention"
@@ -208,7 +217,9 @@ function ReplyReference({
 								: Emotes.split(emojiPart.text).map((emotePart) =>
 										emotePart.type === "emote"
 											? `:${siteEmoteShortcode(emotePart.emote, t)}:`
-											: emotePart.text,
+											: emotePart.type === "customEmote"
+												? customEmoteSnippet(emotePart.id)
+												: emotePart.text,
 									),
 						)
 						.join(""),
@@ -248,10 +259,10 @@ function CustomSticker({
 	resolved,
 }: {
 	id: number;
-	resolved: MessageCustomSticker | undefined;
+	resolved: MessageCustomImage | undefined;
 }) {
 	const { t } = useTranslation(["common"]);
-	const ownStickers = useOwnCustomStickers().stickers;
+	const ownStickers = useOwnCustomImages().stickers;
 	const isStaff = useHasRole("STAFF");
 
 	const ownSticker = ownStickers?.find((own) => own.id === id);
@@ -278,22 +289,11 @@ function CustomSticker({
 
 	if (!isStaff) return image;
 
-	// staff look a sticker up by its id on the admin page to remove it
-	const copyId = async () => {
-		try {
-			await navigator.clipboard.writeText(String(id));
-			toastQueue.add(
-				{ message: `Sticker id ${id} copied`, variant: "success" },
-				{ timeout: 3000 },
-			);
-		} catch {}
-	};
-
 	return (
 		<button
 			type="button"
 			className={clsx(styles.sticker, styles.stickerCopyButton)}
-			onClick={copyId}
+			onClick={() => copyCustomImageId(id, "Sticker")}
 			aria-label={`Copy sticker id ${id}`}
 		>
 			{image}
@@ -354,36 +354,121 @@ export function SystemMessage({
 	);
 }
 
-function MessageContents({ text }: { text: string }) {
+type ResolvedCustomEmotes = ClientChatMessage["customEmotes"];
+
+function MessageContents({
+	text,
+	customEmotes,
+}: {
+	text: string;
+	customEmotes: ResolvedCustomEmotes;
+}) {
 	return Mentions.split(text).map((part, i) =>
 		part.type === "mention" ? (
 			<Mention key={i} userId={part.userId} />
 		) : (
-			<TextWithEmojis key={i} text={part.text} />
+			<TextWithEmojis key={i} text={part.text} customEmotes={customEmotes} />
 		),
 	);
 }
 
-function TextWithEmojis({ text }: { text: string }) {
+function TextWithEmojis({
+	text,
+	customEmotes,
+}: {
+	text: string;
+	customEmotes: ResolvedCustomEmotes;
+}) {
 	return Emojis.split(text).map((part, i) =>
 		part.type === "emoji" ? (
 			<span key={i} className={styles.emoji}>
 				{part.emoji}
 			</span>
 		) : (
-			<TextWithEmotes key={i} text={part.text} />
+			<TextWithEmotes key={i} text={part.text} customEmotes={customEmotes} />
 		),
 	);
 }
 
-function TextWithEmotes({ text }: { text: string }) {
+function TextWithEmotes({
+	text,
+	customEmotes,
+}: {
+	text: string;
+	customEmotes: ResolvedCustomEmotes;
+}) {
 	return Emotes.split(text).map((part, i) =>
 		part.type === "emote" ? (
 			<SiteEmote key={i} emote={part.emote} />
+		) : part.type === "customEmote" ? (
+			<CustomEmote
+				key={i}
+				id={part.id}
+				resolved={customEmotes?.find((emote) => emote.id === part.id)}
+			/>
 		) : (
 			<TextWithLinks key={i} text={part.text} />
 		),
 	);
+}
+
+/** A custom emote, resolved by the server, or from the sender's own emotes while their send is pending. */
+function CustomEmote({
+	id,
+	resolved,
+}: {
+	id: number;
+	resolved: MessageCustomImage | undefined;
+}) {
+	const { t } = useTranslation(["common"]);
+	const ownEmotes = useOwnCustomImages().emotes;
+	const isStaff = useHasRole("STAFF");
+
+	const ownEmote = ownEmotes?.find((own) => own.id === id);
+	const emote =
+		resolved ?? (ownEmote ? { ...ownEmote, removed: false } : undefined);
+
+	if (!emote || emote.removed) {
+		return (
+			<span className={styles.emoteRemoved}>
+				{t("common:chat.emote.removed")}
+			</span>
+		);
+	}
+
+	const image = (
+		<img
+			src={customChatImageUrl(emote.fileName)}
+			alt={`:${emote.name}:`}
+			title={`:${emote.name}:`}
+			className={styles.emote}
+			draggable="false"
+		/>
+	);
+
+	if (!isStaff) return image;
+
+	return (
+		<button
+			type="button"
+			className={styles.emoteCopyButton}
+			onClick={() => copyCustomImageId(id, "Emote")}
+			aria-label={`Copy emote id ${id}`}
+		>
+			{image}
+		</button>
+	);
+}
+
+// staff look a custom sticker or emote up by its id on the admin page to remove it
+async function copyCustomImageId(id: number, kind: "Sticker" | "Emote") {
+	try {
+		await navigator.clipboard.writeText(String(id));
+		toastQueue.add(
+			{ message: `${kind} id ${id} copied`, variant: "success" },
+			{ timeout: 3000 },
+		);
+	} catch {}
 }
 
 function SiteEmote({ emote }: { emote: Emotes.SiteEmote }) {

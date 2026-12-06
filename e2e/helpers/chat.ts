@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { CHAT_STICKERS_API_URL } from "~/features/chat/chat-urls";
+import { CHAT_CUSTOM_IMAGES_API_URL } from "~/features/chat/chat-urls";
 import { CHAT_ROOMS_DATA_ROUTE, chatRoomMessagesRoute } from "~/utils/urls";
 import { expect } from "./playwright";
 
@@ -57,16 +57,20 @@ export async function holdEventStream(page: Page) {
 	};
 }
 
-/** Ids of the custom stickers whoever the page is logged in as can send. */
-export async function fetchOwnCustomStickerIds(page: Page) {
-	const response = await page.request.get(CHAT_STICKERS_API_URL);
+/** Ids of the custom stickers and emotes whoever the page is logged in as can send. */
+export async function fetchOwnCustomImageIds(page: Page) {
+	const response = await page.request.get(CHAT_CUSTOM_IMAGES_API_URL);
 	expect(response.ok()).toBe(true);
 
-	const { stickers } = (await response.json()) as {
+	const { stickers, emotes } = (await response.json()) as {
 		stickers: Array<{ id: number }>;
+		emotes: Array<{ id: number }>;
 	};
 
-	return stickers.map((sticker) => sticker.id);
+	return {
+		stickerIds: stickers.map((sticker) => sticker.id),
+		emoteIds: emotes.map((emote) => emote.id),
+	};
 }
 
 /** Status of posting a message straight to the API, for contents the chat box would never send. */

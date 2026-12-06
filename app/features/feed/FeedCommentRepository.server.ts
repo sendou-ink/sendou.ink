@@ -5,7 +5,7 @@ import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepos
 import type { ChatMessageWithAuthor } from "~/features/chat/chat-types";
 import { commonUserSelect, userChatNameHue } from "~/utils/kysely.server";
 
-/** The comments of the post as chat messages with their custom stickers resolved, oldest first. */
+/** The comments of the post as chat messages with their custom stickers and emotes resolved, oldest first. */
 export async function findByItemId(
 	itemId: string,
 ): Promise<ChatMessageWithAuthor[]> {
@@ -26,7 +26,7 @@ export async function findByItemId(
 		.orderBy("FeedComment.id", "asc")
 		.execute();
 
-	return ChatCustomImageRepository.withCustomStickers(
+	return ChatCustomImageRepository.withCustomImages(
 		rows.map((row) => ({
 			id: row.id,
 			roomId: 0,

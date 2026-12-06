@@ -15,6 +15,7 @@ import * as NotificationRepository from "~/features/notifications/NotificationRe
 import { withUserId } from "~/utils/Test";
 import * as ChatCustomImageRepository from "../ChatCustomImageRepository.server";
 import * as ChatRepository from "../ChatRepository.server";
+import * as Emotes from "../core/Emotes";
 import * as Mentions from "../core/Mentions";
 import * as Stickers from "../core/Stickers";
 import { setupSqMatch } from "../tests/fixtures";
@@ -356,6 +357,117 @@ describe("chat messages action, custom stickers", () => {
 		const { messages } = await loadMessages(alphaUserIds[0], match.chatRoomId!);
 
 		expect(messages.map((message) => message.customSticker)).toEqual([
+			expect.objectContaining({ id: deleted.id, removed: false }),
+			{ id: removed.id, removed: true },
+		]);
+	});
+});
+
+describe("chat messages action, custom emotes", () => {
+	const emoteOf = (userId: number, name = "moon") =>
+		ChatCustomImageFactory.create({ userId, kind: "EMOTE", name });
+
+	test("sends a supporter's own emotes, resolved in the returned message", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+		const moon = await emoteOf(alphaUserIds[0], "moon");
+		const star = await emoteOf(alphaUserIds[0], "star");
+
+		const message = await sendMessageOk(alphaUserIds[0], match.chatRoomId!, {
+			publicId: "eeeeeeeee1",
+			contents: `gg ${Emotes.customToken(moon.id)} ${Emotes.customToken(star.id)}`,
+		});
+
+		expect(message.customEmotes).toEqual([
+			{
+				id: moon.id,
+				name: "moon",
+				fileName: expect.any(String),
+				removed: false,
+			},
+			{
+				id: star.id,
+				name: "star",
+				fileName: expect.any(String),
+				removed: false,
+			},
+		]);
+	});
+
+	test.each([
+		{
+			why: "another user's emote",
+			isOwn: false,
+			isDeleted: false,
+			kind: "EMOTE",
+		},
+		{
+			why: "an emote its owner deleted",
+			isOwn: true,
+			isDeleted: true,
+			kind: "EMOTE",
+		},
+		{
+			why: "an own sticker as an emote",
+			isOwn: true,
+			isDeleted: false,
+			kind: "STICKER",
+		},
+	] as const)("400s $why", async ({ isOwn, isDeleted, kind }) => {
+		const { match, alphaUserIds, bravoUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+		const own = await emoteOf(alphaUserIds[0]);
+		const emote = await ChatCustomImageFactory.create(
+			{ userId: isOwn ? alphaUserIds[0] : bravoUserIds[0], kind, name: "x" },
+			{ isDeleted },
+		);
+
+		expect(
+			await statusOf(
+				sendMessage(alphaUserIds[0], match.chatRoomId!, {
+					publicId: "eeeeeeeee2",
+					contents: `${Emotes.customToken(own.id)} ${Emotes.customToken(emote.id)}`,
+				}),
+			),
+		).toBe(400);
+	});
+
+	test("400s an own emote once its owner is no longer a supporter", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		const emote = await emoteOf(alphaUserIds[0]);
+
+		expect(
+			await statusOf(
+				sendMessage(alphaUserIds[0], match.chatRoomId!, {
+					publicId: "eeeeeeeee3",
+					contents: Emotes.customToken(emote.id),
+				}),
+			),
+		).toBe(400);
+	});
+
+	test("history keeps an emote its owner deleted and hides one a moderator removed", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+		const deleted = await emoteOf(alphaUserIds[0], "deleted");
+		const removed = await emoteOf(alphaUserIds[0], "removed");
+		await sendMessageOk(alphaUserIds[0], match.chatRoomId!, {
+			publicId: "eeeeeeeee4",
+			contents: `${Emotes.customToken(deleted.id)}${Emotes.customToken(removed.id)}`,
+		});
+		await withUserId(alphaUserIds[0], () =>
+			ChatCustomImageRepository.deleteOwnById({
+				id: deleted.id,
+				kind: "EMOTE",
+			}),
+		);
+		await withUserId(alphaUserIds[0], () =>
+			ChatCustomImageRepository.removeByModerator(removed.id),
+		);
+
+		const { messages } = await loadMessages(alphaUserIds[0], match.chatRoomId!);
+
+		expect(messages.at(-1)?.customEmotes).toEqual([
 			expect.objectContaining({ id: deleted.id, removed: false }),
 			{ id: removed.id, removed: true },
 		]);

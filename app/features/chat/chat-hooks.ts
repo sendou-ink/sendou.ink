@@ -13,8 +13,8 @@ import {
 } from "~/features/events/events-hooks";
 import { useLatestRef } from "~/hooks/useLatestRef";
 import { useUser } from "../auth/core/user";
-import type { ClientChatMessage, CustomChatSticker } from "./chat-types";
-import { CHAT_STICKERS_API_URL } from "./chat-urls";
+import type { ClientChatMessage, CustomChatImage } from "./chat-types";
+import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";
 import * as Attention from "./core/Attention";
 import {
 	holdRevalidations,
@@ -318,20 +318,24 @@ function isMutationMethod(formMethod: string | undefined) {
 }
 
 /**
- * The custom stickers the logged in user can send, `null` until `load` fetched them. One fetch shared
- * by every chat of the page, refreshed after actions like a loader (an upload in the settings).
+ * The custom stickers and emotes the logged in user can send, `null` until `load` fetched them. One fetch
+ * shared by every chat of the page, refreshed after actions like a loader (an upload in the settings).
  */
-export function useOwnCustomStickers() {
-	const fetcher = useFetcher<{ stickers: CustomChatSticker[] }>({
-		key: "chat-own-custom-stickers",
+export function useOwnCustomImages() {
+	const fetcher = useFetcher<{
+		stickers: CustomChatImage[];
+		emotes: CustomChatImage[];
+	}>({
+		key: "chat-own-custom-images",
 	});
 
 	return {
 		stickers: fetcher.data?.stickers ?? null,
+		emotes: fetcher.data?.emotes ?? null,
 		load: () => {
 			if (fetcher.data || fetcher.state !== "idle") return;
 
-			fetcher.load(CHAT_STICKERS_API_URL);
+			fetcher.load(CHAT_CUSTOM_IMAGES_API_URL);
 		},
 	};
 }

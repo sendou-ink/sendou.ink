@@ -1,10 +1,12 @@
 /**
- * The `:shortcode:` picker of the chat box: emojis and site emotes found by name. Typing `:` and a name
- * suggests the matches; a typed `:name:` becomes the emoji or emote once closed or on send. Where a site
- * emote and an emoji share a name, the site emote takes it (an emoji is still picked from the list as its
- * glyph), so a name means the same with or without the lazily loaded emoji data.
+ * The `:shortcode:` picker of the chat box: emojis, site emotes and the sender's own custom emotes found by
+ * name. Typing `:` and a name suggests the matches; a typed `:name:` becomes the emoji or emote once closed or
+ * on send. Where entries share a name, the earlier one takes it: the sender's custom emotes come first, then
+ * site emotes, then emojis (an emoji is still picked from the list as its glyph), so a site emote's name
+ * means the same with or without the lazily loaded emoji data.
  */
 import * as R from "remeda";
+import type { CustomChatImage } from "../chat-types";
 import * as Emotes from "./Emotes";
 
 const SHORTCODE_REGEX = /(?<![\p{L}\p{N}_]):([\p{L}\p{N}_+-]+):/gu;
@@ -16,7 +18,8 @@ const MAX_SUGGESTIONS = 8;
 
 export type Entry =
 	| { kind: "emoji"; emoji: string; shortcodes: string[] }
-	| { kind: "emote"; emote: Emotes.SiteEmote; shortcodes: string[] };
+	| { kind: "emote"; emote: Emotes.SiteEmote; shortcodes: string[] }
+	| { kind: "customEmote"; emote: CustomChatImage; shortcodes: string[] };
 
 /** The shortcode for a name: lowercased, with `_` between its words (`Ink Saver (Main)` is `ink_saver_main`). */
 export function fromName(name: string) {
@@ -58,8 +61,25 @@ export function encode(
 		const entry = entryByShortcode.get(shortcode.toLowerCase());
 		if (!entry) return shortcodeText;
 
-		return entry.kind === "emoji" ? entry.emoji : Emotes.token(entry.emote);
+		return draftText(entry);
 	});
+}
+
+/** What an entry is written as in a message: an emoji's glyph, an emote's token. */
+export function draftText(entry: Entry) {
+	switch (entry.kind) {
+		case "emoji":
+			return entry.emoji;
+		case "emote":
+			return Emotes.token(entry.emote);
+		case "customEmote":
+			return Emotes.customToken(entry.emote.id);
+	}
+}
+
+/** A supporter's custom emote as an entry, its name being its shortcode. */
+export function customEmoteEntry(emote: CustomChatImage): Entry {
+	return { kind: "customEmote", emote, shortcodes: [emote.name] };
 }
 
 /** The `:query` being typed right before the caret, if any. */
@@ -89,9 +109,9 @@ export function completed(
 }
 
 /**
- * Entries with a shortcode matching the query: those with a shortcode starting with it first, the shorter
- * the shortcode the earlier, ties in the order of `entries`. Queries shorter than two characters match
- * nothing, so `:D` and `:P` stay text.
+ * Entries with a shortcode matching the query: those with a shortcode starting with it first, among them the
+ * sender's custom emotes first, then the shorter the shortcode the earlier, ties in the order of `entries`.
+ * Queries shorter than two characters match nothing, so `:D` and `:P` stay text.
  */
 export function suggestions(entries: Entry[], query: string) {
 	if (query.length < MIN_QUERY_LENGTH) return [];
@@ -121,6 +141,7 @@ export function suggestions(entries: Entry[], query: string) {
 	return R.sortBy(
 		matches,
 		[(match) => match.startsWith, "desc"],
+		[(match) => match.entry.kind === "customEmote", "desc"],
 		(match) => match.length,
 		(match) => match.position,
 	)

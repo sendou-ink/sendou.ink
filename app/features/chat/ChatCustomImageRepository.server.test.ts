@@ -207,7 +207,7 @@ describe("ChatCustomImageRepository.deleteOwnById", () => {
 	});
 });
 
-describe("ChatCustomImageRepository.isSendableByActor", () => {
+describe("ChatCustomImageRepository.areSendableByActor", () => {
 	beforeEach(async () => {
 		await UserFactory.grant(ownerId(), { patronTier: 2 });
 	});
@@ -218,8 +218,8 @@ describe("ChatCustomImageRepository.isSendableByActor", () => {
 
 		expect(
 			await withUserId(ownerId(), () =>
-				ChatCustomImageRepository.isSendableByActor({
-					id: sticker.id,
+				ChatCustomImageRepository.areSendableByActor({
+					ids: [sticker.id],
 					kind: "STICKER",
 				}),
 			),
@@ -248,8 +248,8 @@ describe("ChatCustomImageRepository.isSendableByActor", () => {
 
 		expect(
 			await withUserId(ownerId(), () =>
-				ChatCustomImageRepository.isSendableByActor({
-					id: sticker.id,
+				ChatCustomImageRepository.areSendableByActor({
+					ids: [sticker.id],
 					kind: "STICKER",
 				}),
 			),
@@ -257,7 +257,39 @@ describe("ChatCustomImageRepository.isSendableByActor", () => {
 	});
 });
 
-describe("ChatCustomImageRepository.isSendableByActor, kinds", () => {
+describe("ChatCustomImageRepository.areSendableByActor, several", () => {
+	beforeEach(async () => {
+		await UserFactory.grant(ownerId(), { patronTier: 2 });
+	});
+
+	const emote = (userId: number) =>
+		ChatCustomImageFactory.create({ userId, kind: "EMOTE", name: "booyah" });
+
+	const areSendable = (ids: number[]) =>
+		withUserId(ownerId(), () =>
+			ChatCustomImageRepository.areSendableByActor({ ids, kind: "EMOTE" }),
+		);
+
+	test("is true for no ids", async () => {
+		expect(await areSendable([])).toBe(true);
+	});
+
+	test("is true for own emotes, one of them repeated", async () => {
+		const first = await emote(ownerId());
+		const second = await emote(ownerId());
+
+		expect(await areSendable([first.id, second.id, first.id])).toBe(true);
+	});
+
+	test("is false when one of them is another user's", async () => {
+		const own = await emote(ownerId());
+		const others = await emote(otherUserId());
+
+		expect(await areSendable([own.id, others.id])).toBe(false);
+	});
+});
+
+describe("ChatCustomImageRepository.areSendableByActor, kinds", () => {
 	test("is false for an own emote sent as a sticker", async () => {
 		await UserFactory.grant(ownerId(), { patronTier: 2 });
 		const emote = await ChatCustomImageFactory.create({
@@ -268,7 +300,7 @@ describe("ChatCustomImageRepository.isSendableByActor, kinds", () => {
 
 		const isSendableAs = (kind: "STICKER" | "EMOTE") =>
 			withUserId(ownerId(), () =>
-				ChatCustomImageRepository.isSendableByActor({ id: emote.id, kind }),
+				ChatCustomImageRepository.areSendableByActor({ ids: [emote.id], kind }),
 			);
 
 		expect(await isSendableAs("STICKER")).toBe(false);
@@ -276,7 +308,7 @@ describe("ChatCustomImageRepository.isSendableByActor, kinds", () => {
 	});
 });
 
-describe("ChatCustomImageRepository.withCustomStickers", () => {
+describe("ChatCustomImageRepository.withCustomImages", () => {
 	test("doesn't resolve an emote's id in a sticker token", async () => {
 		const emote = await ChatCustomImageFactory.create({
 			userId: ownerId(),
@@ -285,9 +317,9 @@ describe("ChatCustomImageRepository.withCustomStickers", () => {
 		});
 		const messages = [{ contents: `<sticker-${emote.id}>` }];
 
-		expect(
-			await ChatCustomImageRepository.withCustomStickers(messages),
-		).toEqual(messages);
+		expect(await ChatCustomImageRepository.withCustomImages(messages)).toEqual(
+			messages,
+		);
 	});
 
 	test("resolves each message's custom sticker, a deleted one too, and leaves the rest as is", async () => {
@@ -302,9 +334,7 @@ describe("ChatCustomImageRepository.withCustomStickers", () => {
 			{ contents: "<sticker-424242>" },
 		];
 
-		expect(
-			await ChatCustomImageRepository.withCustomStickers(messages),
-		).toEqual([
+		expect(await ChatCustomImageRepository.withCustomImages(messages)).toEqual([
 			{
 				...messages[0],
 				customSticker: {
@@ -326,11 +356,40 @@ describe("ChatCustomImageRepository.withCustomStickers", () => {
 			{ isRemovedByModerator: true },
 		);
 
-		const [message] = await ChatCustomImageRepository.withCustomStickers([
+		const [message] = await ChatCustomImageRepository.withCustomImages([
 			{ contents: `<sticker-${sticker.id}>` },
 		]);
 
 		expect(message.customSticker).toEqual({ id: sticker.id, removed: true });
+	});
+
+	test("resolves each message's custom emotes, a deleted one too, leaving out unknown ids", async () => {
+		const emote = await ChatCustomImageFactory.create(
+			{ userId: ownerId(), kind: "EMOTE", name: "moon" },
+			{ isDeleted: true },
+		);
+		const removed = await ChatCustomImageFactory.create(
+			{ userId: ownerId(), kind: "EMOTE", name: "gone" },
+			{ isRemovedByModerator: true },
+		);
+		const sticker = await ChatCustomImageFactory.create({ userId: ownerId() });
+
+		const [message] = await ChatCustomImageRepository.withCustomImages([
+			{
+				contents: `<emote-${emote.id}> <emote-${removed.id}> <emote-424242> <emote-${sticker.id}> <emote-${emote.id}> <sticker-${sticker.id}>`,
+			},
+		]);
+
+		expect(message.customEmotes).toEqual([
+			{
+				id: emote.id,
+				name: "moon",
+				fileName: expect.any(String),
+				removed: false,
+			},
+			{ id: removed.id, removed: true },
+		]);
+		expect(message.customSticker).toMatchObject({ id: sticker.id });
 	});
 });
 

@@ -5,7 +5,8 @@ import * as ModAuditLogRepository from "~/features/admin/ModAuditLogRepository.s
 import { actorId } from "~/features/auth/core/user.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { commonUserJsonObject, userIsSupporter } from "~/utils/kysely.server";
-import type { MessageCustomSticker } from "./chat-types";
+import type { MessageCustomImage } from "./chat-types";
+import * as Emotes from "./core/Emotes";
 import * as Stickers from "./core/Stickers";
 
 /** The user's custom stickers or emotes that aren't deleted, oldest first. */
@@ -92,41 +93,62 @@ export function findByIdWithOwner(id: number) {
 		.executeTakeFirst();
 }
 
-/** Whether the logged in user may put the sticker or emote in a message: it is theirs, not deleted, and they are a supporter. */
-export async function isSendableByActor({
-	id,
+/**
+ * Whether the logged in user may put all these stickers or emotes in a message: they are theirs, not
+ * deleted, and they are a supporter. `true` for no ids.
+ */
+export async function areSendableByActor({
+	ids,
 	kind,
 }: {
-	id: number;
+	ids: number[];
 	kind: ChatCustomImageKind;
 }) {
-	const row = await db
+	const uniqueIds = R.unique(ids);
+	if (uniqueIds.length === 0) return true;
+
+	const rows = await db
 		.selectFrom("ChatCustomImage")
 		.innerJoin("User", "User.id", "ChatCustomImage.userId")
 		.select("ChatCustomImage.id")
-		.where("ChatCustomImage.id", "=", id)
+		.where("ChatCustomImage.id", "in", uniqueIds)
 		.where("ChatCustomImage.kind", "=", kind)
 		.where("ChatCustomImage.userId", "=", actorId())
 		.where("ChatCustomImage.deletedAt", "is", null)
 		.where(userIsSupporter)
-		.executeTakeFirst();
+		.execute();
 
-	return Boolean(row);
+	return rows.length === uniqueIds.length;
 }
 
 /**
- * The messages with their custom sticker resolved as `customSticker`, also when its owner deleted it,
- * so history keeps showing it. One a moderator removed comes without its name and file.
+ * The messages with their custom sticker resolved as `customSticker` and their custom emotes as
+ * `customEmotes`, also when their owner deleted them, so history keeps showing them. One a moderator
+ * removed comes without its name and file. One query for all the messages.
  */
-export async function withCustomStickers<T extends { contents: string | null }>(
+export async function withCustomImages<T extends { contents: string | null }>(
 	messages: T[],
-): Promise<Array<T & { customSticker?: MessageCustomSticker }>> {
-	const stickerIdOf = (message: T) =>
-		message.contents === null
-			? null
-			: Stickers.customStickerId(message.contents);
+): Promise<
+	Array<
+		T & {
+			customSticker?: MessageCustomImage;
+			customEmotes?: MessageCustomImage[];
+		}
+	>
+> {
+	const idsOf = (message: T) => ({
+		stickerId:
+			message.contents === null
+				? null
+				: Stickers.customStickerId(message.contents),
+		emoteIds:
+			message.contents === null ? [] : Emotes.customEmoteIds(message.contents),
+	});
 	const ids = R.unique(
-		messages.map(stickerIdOf).filter((id): id is number => id !== null),
+		messages.flatMap((message) => {
+			const { stickerId, emoteIds } = idsOf(message);
+			return stickerId === null ? emoteIds : [stickerId, ...emoteIds];
+		}),
 	);
 	if (ids.length === 0) return messages;
 
@@ -134,27 +156,43 @@ export async function withCustomStickers<T extends { contents: string | null }>(
 		.selectFrom("ChatCustomImage")
 		.select([
 			"ChatCustomImage.id",
+			"ChatCustomImage.kind",
 			"ChatCustomImage.name",
 			"ChatCustomImage.fileName",
 			"ChatCustomImage.moderatorRemovedAt",
 		])
 		.where("ChatCustomImage.id", "in", ids)
-		.where("ChatCustomImage.kind", "=", "STICKER")
 		.execute();
-	const stickersById = new Map(
-		rows.map((row): [number, MessageCustomSticker] => [
-			row.id,
-			row.moderatorRemovedAt === null
-				? { id: row.id, name: row.name, fileName: row.fileName, removed: false }
-				: { id: row.id, removed: true },
-		]),
-	);
+	const imagesById = (kind: ChatCustomImageKind) =>
+		new Map(
+			rows
+				.filter((row) => row.kind === kind)
+				.map((row): [number, MessageCustomImage] => [
+					row.id,
+					row.moderatorRemovedAt === null
+						? {
+								id: row.id,
+								name: row.name,
+								fileName: row.fileName,
+								removed: false,
+							}
+						: { id: row.id, removed: true },
+				]),
+		);
+	const stickersById = imagesById("STICKER");
+	const emotesById = imagesById("EMOTE");
 
 	return messages.map((message) => {
-		const id = stickerIdOf(message);
-		const customSticker = id === null ? undefined : stickersById.get(id);
+		const { stickerId, emoteIds } = idsOf(message);
+		const customSticker =
+			stickerId === null ? undefined : stickersById.get(stickerId);
+		const customEmotes = emoteIds.flatMap((id) => emotesById.get(id) ?? []);
 
-		return customSticker ? { ...message, customSticker } : message;
+		return {
+			...message,
+			...(customSticker ? { customSticker } : {}),
+			...(customEmotes.length > 0 ? { customEmotes } : {}),
+		};
 	});
 }
 

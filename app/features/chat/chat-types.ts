@@ -55,19 +55,21 @@ export interface ChatMessageWithAuthor {
 	createdAt: number;
 	author: ChatMessageAuthor | null;
 	/** The custom sticker of a message with a `<sticker-<id>>` token, resolved whether its owner deleted it or not. Absent when its id is unknown. */
-	customSticker?: MessageCustomSticker;
+	customSticker?: MessageCustomImage;
+	/** The custom emotes of the message's `<emote-<id>>` tokens, resolved whether their owner deleted them or not. Absent when it has none, an unknown id left out. */
+	customEmotes?: MessageCustomImage[];
 }
 
-/** A supporter's custom sticker, as their sticker picker lists it. */
-export interface CustomChatSticker {
+/** A supporter's custom sticker or emote, as their picker lists it. */
+export interface CustomChatImage {
 	id: number;
 	name: string;
 	fileName: string;
 }
 
-/** A custom sticker as a message shows it: only its id once a moderator removed it (file deleted). */
-export type MessageCustomSticker =
-	| (CustomChatSticker & { removed: false })
+/** A custom sticker or emote as a message shows it: only its id once a moderator removed it (file deleted). */
+export type MessageCustomImage =
+	| (CustomChatImage & { removed: false })
 	| { id: number; removed: true };
 
 export interface UnreadDivider {

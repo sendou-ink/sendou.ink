@@ -252,7 +252,7 @@ export async function findAllOpenRoomIdsByUserId(
 	);
 }
 
-/** Returns the latest `limit` messages of a room, oldest first, authors and custom stickers resolved live. */
+/** Returns the latest `limit` messages of a room, oldest first, authors and custom stickers and emotes resolved live. */
 export async function findAllMessagesByRoomId(
 	roomId: number,
 	{ limit = MESSAGES_DEFAULT_LIMIT }: { limit?: number } = {},
@@ -265,10 +265,10 @@ export async function findAllMessagesByRoomId(
 		.limit(limit)
 		.execute();
 
-	return ChatCustomImageRepository.withCustomStickers(rows.reverse());
+	return ChatCustomImageRepository.withCustomImages(rows.reverse());
 }
 
-/** Returns a message with its author and custom sticker resolved live. */
+/** Returns a message with its author and custom sticker and emotes resolved live. */
 export async function findMessageById(messageId: number) {
 	const row = await db
 		.selectFrom("ChatMessage")
@@ -277,7 +277,7 @@ export async function findMessageById(messageId: number) {
 		.executeTakeFirst();
 	if (!row) return undefined;
 
-	const [message] = await ChatCustomImageRepository.withCustomStickers([row]);
+	const [message] = await ChatCustomImageRepository.withCustomImages([row]);
 	return message;
 }
 

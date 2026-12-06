@@ -5,7 +5,7 @@ import { sendouQMatchPage } from "~/utils/urls";
 import {
 	chatHistoryStatus,
 	fetchChatRooms,
-	fetchOwnCustomStickerIds,
+	fetchOwnCustomImageIds,
 	holdEventStream,
 	postChatMessageStatus,
 	slowMessageSends,
@@ -90,11 +90,52 @@ test.describe("Chat", () => {
 			new ChatSidebar(other.page).chat().sticker("Splatted"),
 		).toBeVisible();
 
-		const [stickerId] = await fetchOwnCustomStickerIds(page);
+		const {
+			stickerIds: [stickerId],
+		} = await fetchOwnCustomImageIds(page);
 		expect(
 			await postChatMessageStatus(other.page, {
 				roomId: match.chatRoomId!,
 				contents: `<sticker-${stickerId}>`,
+			}),
+		).toBe(400);
+	});
+
+	test("Custom emote: a supporter sends their own, another user can't send it", async ({
+		page,
+		secondUser,
+		factories,
+	}) => {
+		const { match, alpha, bravo } = await createSendouQMatch(factories);
+		await factories.UserFactory.grant(alpha[0].id, { patronTier: 2 });
+		await factories.UserFactory.grant(bravo[0].id, { patronTier: 2 });
+
+		await impersonate(page, alpha[0].id);
+		const settings = new SettingsPage(page);
+		await settings.goto("chat");
+		await settings.uploadEmote({
+			filePath: TEST_IMAGE_PATH,
+			name: "splatted",
+		});
+		await expect(settings.locators.customEmotes).toHaveCount(1);
+
+		await new SendouQMatchPage(page).goto(match.id);
+		const other = await secondUser(bravo[0].id);
+		await new SendouQMatchPage(other.page).goto(match.id);
+
+		await new ChatSidebar(page).chat().sendEmote("splatted", "got em");
+
+		const otherChat = new ChatSidebar(other.page).chat();
+		await expect(otherChat.emote("splatted")).toBeVisible();
+		await expect(otherChat.message("got em")).toBeVisible();
+
+		const {
+			emoteIds: [emoteId],
+		} = await fetchOwnCustomImageIds(page);
+		expect(
+			await postChatMessageStatus(other.page, {
+				roomId: match.chatRoomId!,
+				contents: `hi <emote-${emoteId}>`,
 			}),
 		).toBe(400);
 	});

@@ -826,10 +826,10 @@ describe("Chat", () => {
 				{ id: 5, name: "Booyah wow", fileName: "chat-sticker-1-1-a.gif" },
 				{ id: 6, name: "Party", fileName: "chat-sticker-1-2-b.png" },
 			];
-			// stand-in for the `/api/chat/stickers` resource route the picker loads on focus
+			// stand-in for the `/api/chat/custom-images` resource route the picker loads on focus
 			const ownStickersRoute = {
-				path: "/api/chat/stickers",
-				loader: () => ({ stickers: OWN_STICKERS }),
+				path: "/api/chat/custom-images",
+				loader: () => ({ stickers: OWN_STICKERS, emotes: [] }),
 			};
 
 			test("a supporter's own stickers are listed first and sent by their id", async () => {
@@ -1090,6 +1090,156 @@ describe("Chat", () => {
 			await expect
 				.element(screen.getByText("main :splattershot:", { exact: true }))
 				.toBeInTheDocument();
+		});
+
+		describe("custom emotes", () => {
+			const OWN_EMOTES = [
+				{ id: 5, name: "splat_party", fileName: "chat-emote-1-1-party.png" },
+				{ id: 6, name: "joy", fileName: "chat-emote-1-2-joy.png" },
+			];
+			// stand-in for the `/api/chat/custom-images` resource route the pickers load on focus
+			const ownEmotesRoute = {
+				path: "/api/chat/custom-images",
+				loader: () => ({ stickers: [], emotes: OWN_EMOTES }),
+			};
+
+			const renderAsSupporter = async () => {
+				currentUser.id = ALICE.id;
+				currentUser.roles = ["SUPPORTER"];
+				const onSend = vi.fn();
+				const screen = await renderChat(
+					[],
+					{ onSend },
+					{ extraRoutes: [ownEmotesRoute] },
+				);
+				const composer = composerOf(screen);
+				await composer.click();
+
+				return { screen, composer, onSend };
+			};
+
+			test("a supporter's own emotes are listed first, shown in the box and sent by their id", async () => {
+				const { screen, composer, onSend } = await renderAsSupporter();
+
+				await userEvent.keyboard("gg :splat");
+				const options = screen.getByRole("option");
+				await expect
+					.element(
+						screen.getByRole("option", { name: ":splattershot:", exact: true }),
+					)
+					.toBeVisible();
+				await expect
+					.element(options.first())
+					.toHaveTextContent(":splat_party:");
+				await userEvent.keyboard("{Enter}");
+				const emote = composer.getByRole("img", { name: ":splat_party:" });
+				await expect.element(emote).toBeVisible();
+				expect(emote.element().getAttribute("src")).toMatch(
+					/chat-emote-1-1-party\.png$/,
+				);
+
+				await userEvent.keyboard("{Enter}");
+				expect(onSend).toHaveBeenCalledWith({
+					publicId: expect.any(String),
+					contents: "gg <emote-5>",
+				});
+			});
+
+			test("an own emote's name typed by hand is the emote, even where an emoji shares the name", async () => {
+				await loadEmojiEntries();
+				const { screen, composer, onSend } = await renderAsSupporter();
+
+				await userEvent.keyboard("lol :jo");
+				await expect
+					.poll(() =>
+						screen
+							.getByRole("option")
+							.first()
+							.element()
+							.querySelector("img")
+							?.getAttribute("src"),
+					)
+					.toMatch(/chat-emote-1-2-joy\.png$/);
+				await userEvent.keyboard("y: ");
+				await expect
+					.element(composer.getByRole("img", { name: ":joy:" }))
+					.toBeVisible();
+
+				await userEvent.keyboard("{Enter}");
+				expect(onSend).toHaveBeenCalledWith({
+					publicId: expect.any(String),
+					contents: "lol <emote-6>",
+				});
+			});
+
+			test("someone who isn't a supporter gets no custom emotes", async () => {
+				currentUser.id = ALICE.id;
+				const screen = await renderChat(
+					[],
+					{},
+					{ extraRoutes: [ownEmotesRoute] },
+				);
+				await composerOf(screen).click();
+
+				await userEvent.keyboard(":splat");
+				await expect
+					.element(
+						screen.getByRole("option", { name: ":splattershot:", exact: true }),
+					)
+					.toBeVisible();
+				expect(
+					screen.getByRole("option", { name: ":splat_party:" }).elements(),
+				).toHaveLength(0);
+			});
+
+			test("renders a message's custom emotes, a placeholder for a removed one, and names them in reply snippets", async () => {
+				const screen = await renderChat([
+					createMessage({
+						contents: "gg <emote-5> <emote-7>",
+						customEmotes: [
+							{ ...OWN_EMOTES[0], removed: false },
+							{ id: 7, removed: true },
+						],
+					}),
+					createMessage({
+						id: 2,
+						publicId: "reply",
+						contents: "<reply-1> same",
+					}),
+				]);
+
+				const emote = screen.getByRole("img", { name: ":splat_party:" });
+				await expect.element(emote).toBeInTheDocument();
+				expect(getComputedStyle(emote.element()).display).toBe("inline-block");
+				await expect
+					.element(screen.getByText("Emote removed", { exact: true }))
+					.toBeInTheDocument();
+				await expect
+					.element(
+						screen.getByText("gg :splat_party: Emote removed", {
+							exact: true,
+						}),
+					)
+					.toBeInTheDocument();
+			});
+
+			test("staff copy a custom emote's id by clicking it", async () => {
+				currentUser.id = ALICE.id;
+				currentUser.roles = ["STAFF"];
+				const writeText = vi
+					.spyOn(navigator.clipboard, "writeText")
+					.mockResolvedValue();
+				const screen = await renderChat([
+					createMessage({
+						contents: "gg <emote-5>",
+						customEmotes: [{ ...OWN_EMOTES[0], removed: false }],
+					}),
+				]);
+
+				await screen.getByRole("button", { name: "Copy emote id 5" }).click();
+
+				expect(writeText).toHaveBeenCalledWith("5");
+			});
 		});
 
 		test("renders emoji tokens as emojis, in messages and reply snippets", async () => {

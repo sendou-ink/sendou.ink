@@ -10,7 +10,7 @@ import * as ChatMentionNotification from "../ChatMentionNotification.server";
 import * as ChatRepository from "../ChatRepository.server";
 import * as ChatRoomResolver from "../ChatRoomResolver.server";
 import { sendChatMessageSchema } from "../chat-schemas";
-import { requireSendableCustomSticker } from "../custom-stickers.server";
+import { requireSendableCustomImages } from "../custom-chat-image.server";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
 	requireUser();
@@ -31,7 +31,7 @@ export const action = defineAction(
 		const user = requireUser();
 
 		const room = await ChatRoomResolver.requireRoom(roomId, "POST");
-		await requireSendableCustomSticker(body.contents);
+		await requireSendableCustomImages(body.contents);
 
 		const inserted = await ChatRepository.insertMessage({
 			roomId,

@@ -22,6 +22,12 @@ const CALENDAR_PAGE: Shortcodes.Entry = {
 	shortcodes: ["calendar"],
 };
 
+const CUSTOM_JOY = Shortcodes.customEmoteEntry({
+	id: 12,
+	name: "joy",
+	fileName: "chat-emote-1-joy.png",
+});
+
 const ENTRY_BY_SHORTCODE = Shortcodes.index([
 	SPLATTERSHOT,
 	CALENDAR_PAGE,
@@ -65,7 +71,40 @@ describe("Shortcodes.index", () => {
 	});
 });
 
+describe("Shortcodes.customEmoteEntry", () => {
+	test("is found by the emote's name", () => {
+		expect(CUSTOM_JOY.shortcodes).toEqual(["joy"]);
+	});
+});
+
+describe("Shortcodes.draftText", () => {
+	test.each([
+		{ why: "an emoji's glyph", entry: emojiEntry("😂", "joy"), expected: "😂" },
+		{
+			why: "a site emote's token",
+			entry: SPLATTERSHOT,
+			expected: "<emote-weapon-40>",
+		},
+		{
+			why: "a custom emote's token",
+			entry: CUSTOM_JOY,
+			expected: "<emote-12>",
+		},
+	])("$why", ({ entry, expected }) => {
+		expect(Shortcodes.draftText(entry)).toBe(expected);
+	});
+});
+
 describe("Shortcodes.encode", () => {
+	test("a custom emote listed first takes the name of an emoji", () => {
+		expect(
+			Shortcodes.encode(
+				"lol :joy: :thumbsup:",
+				Shortcodes.index([CUSTOM_JOY, ...ENTRY_BY_SHORTCODE.values()]),
+			),
+		).toBe("lol <emote-12> 👍");
+	});
+
 	test.each([
 		{
 			why: "an emoji's shortcode",
@@ -163,6 +202,33 @@ describe("Shortcodes.suggestions", () => {
 				(entry) => entry.kind === "emoji" && entry.emoji,
 			),
 		).toEqual(["😄", "😏", "😺", "🙂"]);
+	});
+
+	test("puts custom emotes first among those starting with the query", () => {
+		const customSmirk = Shortcodes.customEmoteEntry({
+			id: 3,
+			name: "smirking_squid",
+			fileName: "chat-emote-1-squid.png",
+		});
+		const customWithin = Shortcodes.customEmoteEntry({
+			id: 4,
+			name: "big_smile",
+			fileName: "chat-emote-1-big.png",
+		});
+
+		expect(
+			Shortcodes.suggestions(
+				[...ENTRIES, customWithin, customSmirk],
+				"smi",
+			).map((entry) => entry.shortcodes[0]),
+		).toEqual([
+			"smirking_squid",
+			"smile",
+			"smirk",
+			"smiley_cat",
+			"big_smile",
+			"slightly_smiling_face",
+		]);
 	});
 
 	test("puts the shortest matching shortcode first", () => {

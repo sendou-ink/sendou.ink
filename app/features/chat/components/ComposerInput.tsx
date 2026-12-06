@@ -3,6 +3,8 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useLatestRef } from "~/hooks/useLatestRef";
+import { customChatImageUrl } from "~/utils/urls";
+import type { CustomChatImage } from "../chat-types";
 import {
 	attachComposerEditor,
 	type ComposerEditor,
@@ -28,6 +30,7 @@ export interface ComposerInputHandle {
  */
 export function ComposerInput({
 	ref,
+	customEmotes,
 	onChange,
 	onCaretChange,
 	isAllowed,
@@ -43,6 +46,8 @@ export function ComposerInput({
 	"aria-activedescendant": ariaActiveDescendant,
 }: {
 	ref: React.Ref<ComposerInputHandle>;
+	/** The sender's own custom emotes, the only ones the box can hold. */
+	customEmotes: CustomChatImage[];
 	onChange: ComposerEditorCallbacks["onChange"];
 	onCaretChange: (caret: number) => void;
 	isAllowed: (draft: string) => boolean;
@@ -79,7 +84,7 @@ export function ComposerInput({
 			),
 		isAllowed,
 		transformPasted,
-		createAtom: (token) => createAtom(token, usersById, t),
+		createAtom: (token) => createAtom(token, { usersById, customEmotes, t }),
 	});
 
 	React.useEffect(() => {
@@ -142,8 +147,15 @@ let atomCount = 0;
 
 function createAtom(
 	token: string,
-	usersById: Map<number, { username: string }>,
-	t: Parameters<typeof siteEmoteName>[1],
+	{
+		usersById,
+		customEmotes,
+		t,
+	}: {
+		usersById: Map<number, { username: string }>;
+		customEmotes: CustomChatImage[];
+		t: Parameters<typeof siteEmoteName>[1];
+	},
 ) {
 	const [part] = Mentions.split(token);
 	if (part?.type === "mention") {
@@ -156,16 +168,43 @@ function createAtom(
 
 	const [emotePart] = Emotes.split(token);
 	if (emotePart?.type === "emote") {
-		const atom = document.createElement("img");
-		const shortcode = `:${siteEmoteShortcode(emotePart.emote, t)}:`;
-		atom.src = Emotes.imageUrl(emotePart.emote);
-		atom.alt = shortcode;
-		atom.title = siteEmoteName(emotePart.emote, t);
-		atom.draggable = false;
-		atom.className = styles.emote;
-		atom.dataset.text = shortcode;
-		return atom;
+		return emoteAtom({
+			src: Emotes.imageUrl(emotePart.emote),
+			shortcode: `:${siteEmoteShortcode(emotePart.emote, t)}:`,
+			title: siteEmoteName(emotePart.emote, t),
+		});
+	}
+
+	const customEmote =
+		emotePart?.type === "customEmote"
+			? customEmotes.find((emote) => emote.id === emotePart.id)
+			: undefined;
+	if (customEmote) {
+		return emoteAtom({
+			src: customChatImageUrl(customEmote.fileName),
+			shortcode: `:${customEmote.name}:`,
+			title: `:${customEmote.name}:`,
+		});
 	}
 
 	return null;
+}
+
+function emoteAtom({
+	src,
+	shortcode,
+	title,
+}: {
+	src: string;
+	shortcode: string;
+	title: string;
+}) {
+	const atom = document.createElement("img");
+	atom.src = src;
+	atom.alt = shortcode;
+	atom.title = title;
+	atom.draggable = false;
+	atom.className = styles.emote;
+	atom.dataset.text = shortcode;
+	return atom;
 }

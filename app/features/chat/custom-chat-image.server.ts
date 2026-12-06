@@ -2,8 +2,11 @@ import type { ChatCustomImageKind } from "~/db/tables";
 import { dataUrlToImageBuffer } from "~/features/img-upload/image-bytes.server";
 import { uploadImmutableToS3 } from "~/features/img-upload/s3.server";
 import { shortNanoid } from "~/utils/id";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { badRequestIfFalsy, errorToastIfFalsy } from "~/utils/remix.server";
+import * as ChatCustomImageRepository from "./ChatCustomImageRepository.server";
 import { CUSTOM_IMAGE_LIMITS } from "./chat-constants";
+import * as Emotes from "./core/Emotes";
+import * as Stickers from "./core/Stickers";
 
 const ALLOWED_CUSTOM_IMAGE_EXTENSIONS = ["gif", "png", "webp"] as const;
 
@@ -38,4 +41,27 @@ export async function uploadCustomChatImage({
 	});
 
 	return fileName;
+}
+
+/**
+ * Bad request unless every custom sticker and emote of the message may be sent by the logged in user: a
+ * supporter sending their own that they haven't deleted.
+ */
+export async function requireSendableCustomImages(contents: string) {
+	const stickerId = Stickers.customStickerId(contents);
+	if (stickerId !== null) {
+		badRequestIfFalsy(
+			await ChatCustomImageRepository.areSendableByActor({
+				ids: [stickerId],
+				kind: "STICKER",
+			}),
+		);
+	}
+
+	badRequestIfFalsy(
+		await ChatCustomImageRepository.areSendableByActor({
+			ids: Emotes.customEmoteIds(contents),
+			kind: "EMOTE",
+		}),
+	);
 }

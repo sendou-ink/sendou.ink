@@ -1,4 +1,4 @@
-import { requireSendableCustomSticker } from "~/features/chat/custom-stickers.server";
+import { requireSendableCustomImages } from "~/features/chat/custom-chat-image.server";
 import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { assertUnreachable } from "~/utils/types";
@@ -17,7 +17,7 @@ export const action = defineAction(
 
 		switch (body._action) {
 			case "COMMENT": {
-				await requireSendableCustomSticker(body.contents);
+				await requireSendableCustomImages(body.contents);
 				await FeedCommentRepository.insert({
 					itemId: params.id,
 					publicId: body.publicId,

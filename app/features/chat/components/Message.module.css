@@ -233,6 +233,25 @@
 	vertical-align: -0.4em;
 }
 
+.emoteCopyButton {
+	all: unset;
+	cursor: copy;
+	border-radius: var(--radius-field);
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+	}
+}
+
+.emoteRemoved {
+	padding-inline: var(--s-1);
+	border: 1px dashed var(--color-border);
+	border-radius: var(--radius-field);
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-style: italic;
+}
+
 .messageMentionsYou {
 	padding-block: var(--s-1);
 	border-inline-start: 2px solid var(--color-fg-second);

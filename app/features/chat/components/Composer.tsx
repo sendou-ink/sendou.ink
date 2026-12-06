@@ -14,9 +14,9 @@ import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
 import { MESSAGE_MAX_LENGTH } from "../chat-constants";
-import { useOwnCustomStickers } from "../chat-hooks";
+import { useOwnCustomImages } from "../chat-hooks";
 import { sendChatMessageSchema } from "../chat-schemas";
-import type { ClientChatMessage, CustomChatSticker } from "../chat-types";
+import type { ClientChatMessage, CustomChatImage } from "../chat-types";
 import * as Cooldowns from "../core/Cooldowns";
 import * as Emojis from "../core/Emojis";
 import * as Emotes from "../core/Emotes";
@@ -74,7 +74,7 @@ export function Composer({
 	>(null);
 	const [sticker, setSticker] = React.useState<PickedSticker | null>(null);
 	const isSupporter = useHasRole("SUPPORTER");
-	const ownStickers = useOwnCustomStickers();
+	const ownImages = useOwnCustomImages();
 	const [emojiEntries, setEmojiEntries] = React.useState(loadedEmojiEntries);
 	const composerRowRef = React.useRef<HTMLDivElement>(null);
 	const formRef = React.useRef<HTMLFormElement>(null);
@@ -91,8 +91,9 @@ export function Composer({
 	const showConnectionStatus = sendingDisabled && connectionStatusShown;
 	const isEmpty = contents.trim().length === 0 && !sticker;
 
-	// site emotes first, so they keep a name an emoji shares
+	// own custom emotes first, then site emotes, so they keep a name a later entry shares
 	const shortcodeEntries = () => [
+		...(ownImages.emotes ?? []).map(Shortcodes.customEmoteEntry),
 		...siteEmoteEntries(t),
 		...(emojiEntries ?? []),
 	];
@@ -104,7 +105,7 @@ export function Composer({
 					activeQuery,
 					mentionCandidates,
 					() => shortcodeEntries(),
-					ownStickers.stickers ?? [],
+					ownImages.stickers ?? [],
 				)
 			: [];
 	const suggestionsOpen = suggestions.length > 0;
@@ -178,7 +179,7 @@ export function Composer({
 				? input.replace(
 						completed.start,
 						draftCaret,
-						shortcodeDraftText(completed.entry),
+						Shortcodes.draftText(completed.entry),
 					)
 				: false;
 		}
@@ -216,7 +217,7 @@ export function Composer({
 		if (!activeQuery) return;
 
 		if (suggestion.kind === "shortcode") {
-			replaceQueryWithWord(activeQuery, shortcodeDraftText(suggestion.entry));
+			replaceQueryWithWord(activeQuery, Shortcodes.draftText(suggestion.entry));
 			return;
 		}
 
@@ -395,6 +396,7 @@ export function Composer({
 				<div ref={composerRowRef} className={styles.composerRow}>
 					<ComposerInput
 						ref={inputRef}
+						customEmotes={ownImages.emotes ?? []}
 						onChange={handleChange}
 						onCaretChange={setCaret}
 						isAllowed={(draft) => visibleLength(draft) <= MESSAGE_MAX_LENGTH}
@@ -407,7 +409,7 @@ export function Composer({
 						onKeyDown={handleKeyDown}
 						onFocus={() => {
 							setIsFocused(true);
-							if (isSupporter) ownStickers.load();
+							if (isSupporter) ownImages.load();
 						}}
 						onBlur={() => setIsFocused(false)}
 						disabled={sendingDisabled}
@@ -476,16 +478,13 @@ function suggestionsFor(
 	query: NonNullable<ReturnType<typeof composerQuery>>,
 	mentionCandidates: CommonUser[],
 	shortcodeEntries: () => Shortcodes.Entry[],
-	ownStickers: CustomChatSticker[],
+	ownStickers: CustomChatImage[],
 ): Suggestion[] {
 	if (query.kind === "shortcode") {
 		return Shortcodes.suggestions(shortcodeEntries(), query.query).map(
 			(entry) => ({
 				kind: "shortcode",
-				key:
-					entry.kind === "emoji"
-						? `emoji-${entry.emoji}`
-						: `emote-${Emotes.emoteId(entry.emote)}`,
+				key: shortcodeSuggestionKey(entry),
 				label: `:${Shortcodes.shortcodeFor(entry, query.query)}:`,
 				image:
 					entry.kind === "emoji" ? (
@@ -494,7 +493,11 @@ function suggestionsFor(
 						</span>
 					) : (
 						<img
-							src={Emotes.imageUrl(entry.emote)}
+							src={
+								entry.kind === "emote"
+									? Emotes.imageUrl(entry.emote)
+									: customChatImageUrl(entry.emote.fileName)
+							}
 							alt=""
 							width={EMOTE_SUGGESTION_SIZE}
 							height={EMOTE_SUGGESTION_SIZE}
@@ -538,13 +541,20 @@ function suggestionsFor(
 	}));
 }
 
+function shortcodeSuggestionKey(entry: Shortcodes.Entry) {
+	switch (entry.kind) {
+		case "emoji":
+			return `emoji-${entry.emoji}`;
+		case "emote":
+			return `emote-${Emotes.emoteId(entry.emote)}`;
+		case "customEmote":
+			return `custom-emote-${entry.emote.id}`;
+	}
+}
+
 function isComposing(event: React.KeyboardEvent) {
 	// Safari reports the Enter that confirms an IME composition as keyCode 229 after compositionend
 	return event.nativeEvent.isComposing || event.keyCode === 229;
-}
-
-function shortcodeDraftText(entry: Shortcodes.Entry) {
-	return entry.kind === "emoji" ? entry.emoji : Emotes.token(entry.emote);
 }
 
 /** The length the server holds a message to: a mention, emote or emoji counts as one character. */

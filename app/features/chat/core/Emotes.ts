@@ -1,8 +1,9 @@
 /**
- * Site emotes in chat messages: the images of the game's main, sub and special weapons, abilities and modes
- * and of the site's page icons, sent as `<emote-…>` tokens holding the emote's id (`<emote-weapon-40>` is the
- * Splattershot, `<emote-nav-builds>` the builds page icon). The ids are stable, the names the picker finds
- * them by are the translated names of the weapon, ability or page.
+ * Emotes in chat messages, sent as `<emote-…>` tokens holding the emote's id. Site emotes are the images of
+ * the game's main, sub and special weapons, abilities and modes and of the site's page icons
+ * (`<emote-weapon-40>` is the Splattershot, `<emote-nav-builds>` the builds page icon), their ids stable and
+ * the names the picker finds them by the translated names of the weapon, ability or page. A supporter's
+ * custom emote's id is its number (`<emote-12>`); site emote ids all have letters, so the two never clash.
  */
 import { abilities } from "~/modules/in-game-lists/abilities";
 import { modesShort } from "~/modules/in-game-lists/modes";
@@ -30,6 +31,7 @@ import {
 } from "~/utils/urls";
 
 const EMOTE_TOKEN_REGEX = /<emote-([A-Za-z0-9-]+)>/g;
+const CUSTOM_EMOTE_ID_REGEX = /^[1-9]\d*$/;
 
 export type SiteEmote =
 	| { type: "weapon"; id: MainWeaponId }
@@ -58,11 +60,17 @@ const SITE_EMOTE_BY_ID = new Map(
 
 type MessagePart =
 	| { type: "text"; text: string }
-	| { type: "emote"; emote: SiteEmote };
+	| { type: "emote"; emote: SiteEmote }
+	| { type: "customEmote"; id: number };
 
 /** The token a site emote is sent as. */
 export function token(emote: SiteEmote) {
 	return `<emote-${emoteId(emote)}>`;
+}
+
+/** The token a custom emote is sent as. */
+export function customToken(id: number) {
+	return `<emote-${id}>`;
 }
 
 /** A site emote's id, the payload of its token, e.g. `weapon-40`. */
@@ -70,7 +78,10 @@ export function emoteId(emote: SiteEmote) {
 	return `${emote.type}-${emote.id}`;
 }
 
-/** Splits message text into plain text and site emotes, an unknown emote token staying text. */
+/**
+ * Splits message text into plain text, site emotes and custom emote ids, an unknown site emote token staying
+ * text. Whether a custom emote exists is up to the server.
+ */
 export function split(contents: string): MessagePart[] {
 	const parts: MessagePart[] = [];
 	let lastIndex = 0;
@@ -83,8 +94,13 @@ export function split(contents: string): MessagePart[] {
 			});
 		}
 		const emote = SITE_EMOTE_BY_ID.get(match[1]);
+		const customEmoteId = customId(match[1]);
 		parts.push(
-			emote ? { type: "emote", emote } : { type: "text", text: match[0] },
+			emote
+				? { type: "emote", emote }
+				: customEmoteId !== null
+					? { type: "customEmote", id: customEmoteId }
+					: { type: "text", text: match[0] },
 		);
 		lastIndex = match.index + match[0].length;
 	}
@@ -101,10 +117,22 @@ export function collapseTokens(contents: string) {
 	return contents.replace(EMOTE_TOKEN_REGEX, "e");
 }
 
-/** Whether every emote token of a message is a known site emote. */
+/** The ids of the message's custom emotes, each once. */
+export function customEmoteIds(contents: string) {
+	const ids = Array.from(contents.matchAll(EMOTE_TOKEN_REGEX), (match) =>
+		customId(match[1]),
+	).filter((id) => id !== null);
+
+	return Array.from(new Set(ids));
+}
+
+/**
+ * Whether every emote token of a message is a known site emote or a well-formed custom emote id. Whether the
+ * custom emotes exist and may be sent is up to the server.
+ */
 export function hasValid(contents: string) {
-	return Array.from(contents.matchAll(EMOTE_TOKEN_REGEX)).every((match) =>
-		SITE_EMOTE_BY_ID.has(match[1]),
+	return Array.from(contents.matchAll(EMOTE_TOKEN_REGEX)).every(
+		(match) => SITE_EMOTE_BY_ID.has(match[1]) || customId(match[1]) !== null,
 	);
 }
 
@@ -124,4 +152,11 @@ export function imageUrl(emote: SiteEmote) {
 		case "nav":
 			return `${navIconUrl(emote.id)}.avif`;
 	}
+}
+
+function customId(tokenPayload: string) {
+	if (!CUSTOM_EMOTE_ID_REGEX.test(tokenPayload)) return null;
+
+	const id = Number(tokenPayload);
+	return Number.isSafeInteger(id) ? id : null;
 }

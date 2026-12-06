@@ -40,6 +40,19 @@ describe("Emotes.split", () => {
 			contents: "<emote-weapon-99999>",
 			expected: [{ type: "text", text: "<emote-weapon-99999>" }],
 		},
+		{
+			why: "a custom emote by its id",
+			contents: "hi <emote-12>",
+			expected: [
+				{ type: "text", text: "hi " },
+				{ type: "customEmote", id: 12 },
+			],
+		},
+		{
+			why: "a malformed custom emote id stays text",
+			contents: "<emote-012>",
+			expected: [{ type: "text", text: "<emote-012>" }],
+		},
 	])("$why", ({ contents, expected }) => {
 		expect(Emotes.split(contents)).toEqual(expected);
 	});
@@ -68,9 +81,44 @@ describe("Emotes.hasValid", () => {
 			expected: false,
 		},
 		{ why: "an unknown kind", contents: "<emote-gear-1>", expected: false },
-		{ why: "a bare number", contents: "<emote-12>", expected: false },
+		{
+			why: "site and custom emotes",
+			contents: "<emote-weapon-40><emote-12>",
+			expected: true,
+		},
+		{
+			why: "a custom id with a leading zero",
+			contents: "<emote-012>",
+			expected: false,
+		},
+		{ why: "a custom id of zero", contents: "<emote-0>", expected: false },
+		{
+			why: "a custom id past the safe integers",
+			contents: "<emote-99999999999999999999>",
+			expected: false,
+		},
 	])("$why", ({ contents, expected }) => {
 		expect(Emotes.hasValid(contents)).toBe(expected);
+	});
+});
+
+describe("Emotes.customToken", () => {
+	test("is the id in an emote token", () => {
+		expect(Emotes.customToken(12)).toBe("<emote-12>");
+	});
+});
+
+describe("Emotes.customEmoteIds", () => {
+	test.each([
+		{ why: "no emotes", contents: "hi", expected: [] },
+		{
+			why: "custom ones among site emotes, each once",
+			contents: "<emote-12> <emote-weapon-40> <emote-3><emote-12>",
+			expected: [12, 3],
+		},
+		{ why: "a malformed id", contents: "<emote-012>", expected: [] },
+	])("$why", ({ contents, expected }) => {
+		expect(Emotes.customEmoteIds(contents)).toEqual(expected);
 	});
 });
 
