@@ -1,4 +1,4 @@
-// A plan: up to eight tabs, each the board of a 4v4 game on one map (the
+// A plan: up to six tabs, each the board of a 4v4 game on one map (the
 // `PlanDocument`). Positions are in map coordinates, i.e. pixels of the
 // 1920×1080 map render, never screen pixels. Only what the user decided is
 // stored: a weapon is its id, ranges, images and map data are derived when
@@ -38,7 +38,7 @@ export const PLAYER_STATUSES = [
 export const PLAYER_LABEL_MAX_LENGTH = 16;
 
 /** Most tabs a plan holds. */
-export const MAX_TABS = 8;
+export const MAX_TABS = 6;
 
 /** Longest name of a tab. */
 export const TAB_NAME_MAX_LENGTH = 24;

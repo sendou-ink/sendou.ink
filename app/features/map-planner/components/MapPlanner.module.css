@@ -20,6 +20,14 @@
 	padding-right: max(var(--s-2), env(safe-area-inset-right));
 	padding-bottom: max(var(--s-2), env(safe-area-inset-bottom));
 	padding-left: max(var(--s-2), env(safe-area-inset-left));
+
+	&[data-note-mode="true"] {
+		grid-template:
+			"slots slots slots slots" auto
+			"tools map notes actions" minmax(0, 1fr)
+			"tabs tabs tabs tabs" auto
+			/ auto minmax(0, 1fr) auto auto;
+	}
 }
 
 html[data-fuse="true"] .planner {
@@ -50,6 +58,12 @@ body:has(.planner) :is(nav, header, footer) {
 	align-self: start;
 }
 
+.notePanel {
+	grid-area: notes;
+	align-self: start;
+	max-height: 100%;
+}
+
 .tabBar {
 	grid-area: tabs;
 	justify-self: center;
@@ -70,13 +84,23 @@ body:has(.planner) :is(nav, header, footer) {
 
 /* the bars float over the map's corners instead of taking columns of their own */
 @container planner (width < 48rem) or (height < 32rem) {
-	.layout {
+	.layout,
+	.layout[data-note-mode="true"] {
 		grid-template:
 			"slots" auto
 			"map" minmax(0, 1fr)
 			"tabs" auto
 			/ minmax(0, 1fr);
 		gap: var(--s-1);
+	}
+
+	/* over the bars and the bottom of the map */
+	.notePanel {
+		z-index: 2;
+		grid-area: map;
+		align-self: end;
+		width: 100%;
+		max-height: 60%;
 	}
 
 	.toolSidebar,

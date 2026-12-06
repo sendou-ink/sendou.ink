@@ -1,0 +1,263 @@
+import { Pause, Play, Trash2 } from "lucide-react";
+import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { useFetcher } from "react-router";
+import { ActionButton } from "~/components/ActionButton";
+import { Spinner } from "~/components/elements/Spinner";
+import { ModeImage, WeaponImage } from "~/components/Image";
+import * as PlanPlayback from "~/features/map-planner/core/PlanPlayback";
+import type { StageId } from "~/modules/in-game-lists/types";
+import { mapNotesActionSchema } from "../map-notes-schemas";
+import { MAP_NOTES_URL, mapNotesPath } from "../map-notes-urls";
+import type { MapNotesLoaderData } from "../routes/map-notes";
+import styles from "./MapNoteList.module.css";
+
+const PREVIEW_MAX_LENGTH = 240;
+
+type MapNote = MapNotesLoaderData["notes"][number];
+type MapNoteTab = MapNote["tabs"][number];
+
+/**
+ * The logged in user's notes of a stage in any mode, loaded when shown. A note plays its tabs on the map one
+ * after another beside a preview of each one's text, until a tab is picked to be read in full.
+ */
+export function MapNoteList({ stageId }: { stageId: StageId }) {
+	const fetcher = useFetcher<MapNotesLoaderData>();
+	const path = mapNotesPath(stageId);
+
+	React.useEffect(() => {
+		fetcher.load(path);
+	}, [fetcher.load, path]);
+
+	return (
+		<div className={styles.notes} aria-busy={!fetcher.data}>
+			{fetcher.data ? (
+				fetcher.data.notes.map((note) => <Note key={note.id} note={note} />)
+			) : (
+				<div
+					className={styles.loading}
+					role="status"
+					aria-label="Loading notes"
+					data-testid="map-notes-loading"
+				>
+					<Spinner className={styles.spinner} />
+				</div>
+			)}
+		</div>
+	);
+}
+
+function Note({ note }: { note: MapNote }) {
+	const { t } = useTranslation(["common"]);
+	const [playback] = React.useState(() =>
+		PlanPlayback.create({ tabCount: note.tabs.length }),
+	);
+	const [plans] = React.useState(() => note.tabs.map((tab) => tab.plan));
+	const { tabIndex, isPlaying } = React.useSyncExternalStore(
+		playback.subscribe,
+		playback.getState,
+		playback.getState,
+	);
+	const [onlyTab] = note.tabs;
+	const hasManyTabs = note.tabs.length > 1;
+
+	return (
+		<article className={styles.note} data-testid="map-note">
+			<div className={styles.figure}>
+				<NoteBoard plans={plans} playback={playback} />
+				<div className={styles.controls}>
+					{hasManyTabs ? (
+						<button
+							type="button"
+							className={styles.player}
+							aria-label={isPlaying ? "Pause" : "Play"}
+							onClick={() =>
+								isPlaying ? playback.hold(tabIndex) : playback.play()
+							}
+							data-testid="map-note-play-button"
+						>
+							{isPlaying ? <Pause /> : <Play />}
+							<span>
+								{tabIndex + 1} / {note.tabs.length}
+							</span>
+						</button>
+					) : null}
+					<ActionButton
+						schema={mapNotesActionSchema}
+						action="DELETE_NOTE"
+						fields={{ noteId: note.id }}
+						formAction={MAP_NOTES_URL}
+						variant="minimal-destructive"
+						size="small"
+						icon={<Trash2 />}
+						className={styles.delete}
+						testId="map-note-delete-button"
+						confirm={{
+							dialogHeading: t("common:mapNotes.deleteConfirm"),
+							submitButtonText: t("common:actions.delete"),
+							submitButtonVariant: "destructive",
+						}}
+					>
+						{t("common:actions.delete")}
+					</ActionButton>
+				</div>
+			</div>
+			<div className={styles.body}>
+				{hasManyTabs ? (
+					<ol className={styles.steps}>
+						{note.tabs.map((tab, index) => {
+							const isOpen = index === tabIndex && !isPlaying;
+
+							return (
+								<NoteStep
+									key={tab.id}
+									tab={tab}
+									number={index + 1}
+									isOpen={isOpen}
+									onPress={() =>
+										isOpen ? playback.play() : playback.hold(index)
+									}
+								/>
+							);
+						})}
+					</ol>
+				) : onlyTab ? (
+					<>
+						<div className={styles.header}>
+							<ModeImage mode={onlyTab.mode} size={20} />
+							{onlyTab.title ? (
+								<h3 className={styles.title}>{onlyTab.title}</h3>
+							) : null}
+						</div>
+						<TabContent tab={onlyTab} />
+					</>
+				) : null}
+			</div>
+		</article>
+	);
+}
+
+/** One tab of a note: its name and a preview of its text, or all of it while the tab is the one held on the map. */
+function NoteStep({
+	tab,
+	number,
+	isOpen,
+	onPress,
+}: {
+	tab: MapNoteTab;
+	/** Its place among the note's tabs shown, from 1. */
+	number: number;
+	isOpen: boolean;
+	onPress: () => void;
+}) {
+	const { t } = useTranslation(["common"]);
+	const preview = isOpen ? null : tab.text?.slice(0, PREVIEW_MAX_LENGTH);
+	const name =
+		tab.title ?? (preview ? null : t("common:plans.tabs.numbered", { number }));
+
+	return (
+		<li
+			className={styles.step}
+			data-open={isOpen}
+			data-testid={`map-note-tab-${number}`}
+		>
+			<button
+				type="button"
+				className={styles.stepButton}
+				aria-expanded={isOpen}
+				onClick={onPress}
+			>
+				<span className={styles.stepNumber}>{number}</span>
+				<ModeImage mode={tab.mode} size={20} className={styles.stepMode} />
+				<span className={styles.stepSummary}>
+					{name ? <span className={styles.stepName}>{name}</span> : null}
+					{preview ? (
+						<span className={styles.stepPreview}>{preview}</span>
+					) : null}
+				</span>
+			</button>
+			{isOpen && hasContent(tab) ? (
+				<div className={styles.stepContent}>
+					<TabContent tab={tab} />
+				</div>
+			) : null}
+		</li>
+	);
+}
+
+function TabContent({ tab }: { tab: MapNoteTab }) {
+	return (
+		<>
+			{hasWeapons(tab) ? (
+				<div className={styles.weapons}>
+					{tab.weapons.map((team, teamIndex) => (
+						<div key={teamIndex} className={styles.team}>
+							{team.map((weaponSplId, slot) => (
+								<WeaponImage
+									key={slot}
+									weaponSplId={weaponSplId}
+									variant="badge"
+									size={28}
+								/>
+							))}
+						</div>
+					))}
+				</div>
+			) : null}
+			{tab.text ? <p className={styles.text}>{tab.text}</p> : null}
+		</>
+	);
+}
+
+/** The note's plan on the planner's canvas, which is loaded only once a note is shown. */
+function NoteBoard({
+	plans,
+	playback,
+}: {
+	plans: string[];
+	playback: PlanPlayback.PlanPlayback;
+}) {
+	const containerRef = React.useRef<HTMLDivElement>(null);
+	const [hasFailed, setHasFailed] = React.useState(false);
+
+	React.useEffect(() => {
+		const container = containerRef.current;
+		if (!container) return;
+
+		let isCancelled = false;
+		let viewer: { destroy: () => void } | null = null;
+		import("~/features/map-planner/canvas/PlanViewer")
+			.then((PlanViewer) => {
+				if (isCancelled) return;
+
+				viewer = PlanViewer.create({ container, plans, playback });
+			})
+			.catch(() => {
+				if (!isCancelled) setHasFailed(true);
+			});
+
+		return () => {
+			isCancelled = true;
+			viewer?.destroy();
+		};
+	}, [plans, playback]);
+
+	return (
+		<div className={styles.board}>
+			<div ref={containerRef} className={styles.canvas} />
+			{hasFailed ? (
+				<p className={styles.boardError}>
+					The plan couldn't be drawn, reload the page and try again
+				</p>
+			) : null}
+		</div>
+	);
+}
+
+function hasWeapons(tab: MapNoteTab) {
+	return tab.weapons.some((team) => team.length > 0);
+}
+
+function hasContent(tab: MapNoteTab) {
+	return hasWeapons(tab) || Boolean(tab.text);
+}

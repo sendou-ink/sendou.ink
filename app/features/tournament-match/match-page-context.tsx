@@ -132,6 +132,7 @@ export function MatchPageProvider({
 		canReportWeapons:
 			isParticipant && tournament.weaponReportingOpen && hasReportedMaps,
 		hasCurrentMap: Boolean(currentMap),
+		hasMapNotes: data.hasMapNotes && Boolean(teamOne && teamTwo),
 		hasMissingActiveRoster: teamsMissingActiveRoster.length > 0,
 		hasReportedMaps,
 		hasPickBanEvents: data.pickBanEventCount > 0,
@@ -182,6 +183,7 @@ function resolveVisibleTabs({
 	canReportScore,
 	canReportWeapons,
 	hasCurrentMap,
+	hasMapNotes,
 	hasMissingActiveRoster,
 	hasReportedMaps,
 	hasPickBanEvents,
@@ -195,6 +197,8 @@ function resolveVisibleTabs({
 	canReportScore: boolean;
 	canReportWeapons: boolean;
 	hasCurrentMap: boolean;
+	/** The viewer has map notes of the current map. */
+	hasMapNotes: boolean;
 	hasMissingActiveRoster: boolean;
 	hasReportedMaps: boolean;
 	hasPickBanEvents: boolean;
@@ -221,6 +225,9 @@ function resolveVisibleTabs({
 			canReportWeapons)
 	) {
 		tabs.push(TAB_KEYS.ACTION);
+	}
+	if (hasMapNotes && hasCurrentMap) {
+		tabs.push(TAB_KEYS.NOTES);
 	}
 	if (isAdminEligible) {
 		tabs.push(TAB_KEYS.ADMIN);

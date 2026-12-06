@@ -13,6 +13,7 @@ describe("matchPageSearchParams", () => {
 				"rosters",
 				"schedule",
 				"action",
+				"notes",
 				"result",
 				"stats",
 				"leaderboard",

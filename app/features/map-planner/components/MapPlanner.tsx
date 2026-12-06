@@ -1,6 +1,12 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { toastQueue } from "~/components/elements/Toast";
+import { useUser } from "~/features/auth/core/user";
+import {
+	NotePanel,
+	type NoteTexts,
+	useMapNoteSaving,
+} from "~/features/map-notes/components/NotePanel";
 import { useLatestRef } from "~/hooks/useLatestRef";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
@@ -38,6 +44,7 @@ const LINK_ERROR_KEYS = {
 
 export function MapPlanner() {
 	const { t } = useTranslation(["common"]);
+	const user = useUser();
 	const [linkParams, setLinkParams] = useSearchParamsTyped(plansSearchParams);
 	const [opened] = React.useState(() => openPlan(linkParams));
 	const editor = opened.editor;
@@ -62,6 +69,15 @@ export function MapPlanner() {
 	const [rainmakerCountTeam, setRainmakerCountTeam] =
 		React.useState<PlanDocument.TeamIndex | null>(null);
 	const [areClamSpawnsShown, setAreClamSpawnsShown] = React.useState(false);
+	const [isNoteMode, setIsNoteMode] = React.useState(false);
+	const [noteTexts, setNoteTexts] = React.useState<NoteTexts>({});
+	const noteSaving = useMapNoteSaving({
+		editor,
+		onSaved: () => {
+			setIsNoteMode(false);
+			setNoteTexts({});
+		},
+	});
 	const fullScreen = useFullScreen();
 	const [pickerSlot, setPickerSlot] =
 		React.useState<PlanDocument.SlotIndex | null>(null);
@@ -240,7 +256,7 @@ export function MapPlanner() {
 
 	return (
 		<div className={styles.planner}>
-			<div className={styles.layout}>
+			<div className={styles.layout} data-note-mode={isNoteMode && isMapShown}>
 				<SlotBar
 					editor={editor}
 					document={document}
@@ -296,10 +312,23 @@ export function MapPlanner() {
 					onRainmakerCountTeamChange={setRainmakerCountTeam}
 					areClamSpawnsShown={areClamSpawnsShown}
 					onClamSpawnsShownChange={setAreClamSpawnsShown}
+					noteMode={user ? { isOn: isNoteMode, onChange: setIsNoteMode } : null}
 					onShowHotkeys={() => setIsHotkeySheetOpen(true)}
 					fileActions={fileActions}
 					className={styles.actionBar}
 				/>
+				{isNoteMode && isMapShown ? (
+					<NotePanel
+						editor={editor}
+						plan={plan}
+						activeTabId={activeTabId}
+						texts={noteTexts}
+						onTextsChange={setNoteTexts}
+						saving={noteSaving}
+						onClose={() => setIsNoteMode(false)}
+						className={styles.notePanel}
+					/>
+				) : null}
 				<TabBar
 					editor={editor}
 					plan={plan}

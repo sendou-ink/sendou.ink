@@ -45,6 +45,7 @@ import * as RainmakerLayer from "./RainmakerLayer";
 import * as TextEditor from "./TextEditor";
 import * as TokenGhost from "./TokenGhost";
 import * as TokenLayer from "./TokenLayer";
+import * as TokenLook from "./TokenLook";
 import * as TowerLayer from "./TowerLayer";
 import * as ZoneLayer from "./ZoneLayer";
 
@@ -64,6 +65,14 @@ const TOOL_CURSORS: Record<Tool, string> = {
 	rectangle: "crosshair",
 	ellipse: "crosshair",
 	ink: "crosshair",
+};
+
+/** The pointer input of a canvas that isn't interactive: none. */
+const NO_POINTER_INPUT: ReturnType<typeof listenToPointerInput> = {
+	isPanning: () => false,
+	updateCursor: () => {},
+	cancelToolGesture: () => false,
+	remove: () => {},
 };
 
 /** What a context menu opened on the map is about. */
@@ -107,7 +116,7 @@ export interface PlanCanvas {
 	 * The whole map with everything on it as a PNG of the map's box in the render at its pixels,
 	 * whatever the zoom, transparent outside the cutout. A label being typed is saved first, the
 	 * selection is left out, the callouts are in it when shown. Only the tab shown, as it is once
-	 * a tab switch under way has ended.
+	 * a tab switch under way has ended and its images have loaded.
 	 */
 	exportImage: () => Promise<Blob>;
 	/** Removes the stage and every listener from the page. */
@@ -121,6 +130,7 @@ export function create({
 	selection,
 	tools,
 	isMapShown: initialIsMapShown = true,
+	isInteractive = true,
 	onContextMenu,
 }: {
 	container: HTMLDivElement;
@@ -129,6 +139,8 @@ export function create({
 	tools: PlanTools;
 	/** `false` leaves the map blank (and its image unloaded) until {@link PlanCanvas.setMapShown}. */
 	isMapShown?: boolean;
+	/** `false` makes it a picture to look at: no press, wheel or key reaches the canvas, e.g. a saved note played back. */
+	isInteractive?: boolean;
 	/** A token, marker, drawing or zone was right clicked or long pressed at a point of the page. */
 	onContextMenu: (target: ContextMenuTarget, clientPoint: Point) => void;
 }): PlanCanvas {
@@ -137,6 +149,10 @@ export function create({
 		width: container.clientWidth,
 		height: container.clientHeight,
 	});
+	if (!isInteractive) {
+		container.style.pointerEvents = "none";
+		stage.listening(false);
+	}
 	const mapLayer = new Konva.Layer({ listening: false });
 	const mapImage = new Konva.Image({ image: undefined });
 	mapLayer.add(mapImage);
@@ -355,26 +371,28 @@ export function create({
 		toMap: (point) => PlanCamera.toMap(camera, point),
 		zoom: () => camera.scale,
 	};
-	const pointerInput = listenToPointerInput({
-		container,
-		getCamera: () => camera,
-		setCamera: (next) => setCamera(PlanCamera.clamp(next, viewport())),
-		viewport,
-		toolCursor: () => TOOL_CURSORS[tools.get().tool],
-		startToolGesture: (point, event) => {
-			if (tools.get().tool === "select") {
-				const [x, y] = point;
-				if (
-					drawings?.isOnHandle(point) ||
-					pieceLayer.getIntersection({ x, y }) !== null ||
-					objectiveLayer.getIntersection({ x, y }) !== null
-				) {
-					return null;
-				}
-			}
-			return DrawingTools.startGesture(toolContext, point, event);
-		},
-	});
+	const pointerInput = !isInteractive
+		? NO_POINTER_INPUT
+		: listenToPointerInput({
+				container,
+				getCamera: () => camera,
+				setCamera: (next) => setCamera(PlanCamera.clamp(next, viewport())),
+				viewport,
+				toolCursor: () => TOOL_CURSORS[tools.get().tool],
+				startToolGesture: (point, event) => {
+					if (tools.get().tool === "select") {
+						const [x, y] = point;
+						if (
+							drawings?.isOnHandle(point) ||
+							pieceLayer.getIntersection({ x, y }) !== null ||
+							objectiveLayer.getIntersection({ x, y }) !== null
+						) {
+							return null;
+						}
+					}
+					return DrawingTools.startGesture(toolContext, point, event);
+				},
+			});
 	/** What was under way or selected on the tab left doesn't carry over, but for a player the new tab has too. */
 	const leaveTab = (document: PlanDocument) => {
 		pointerInput.cancelToolGesture();
@@ -668,6 +686,7 @@ export function create({
 			await rainmaker.ready;
 			await rainmakerCount.ready();
 			await callouts.ready();
+			await TokenLook.imagesLoaded();
 
 			const bounds = PlanMap.boundsOf(mapKey);
 			overlayLayer.visible(false);

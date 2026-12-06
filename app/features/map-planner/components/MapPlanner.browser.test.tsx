@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { toastQueue } from "~/components/elements/Toast";
+import { UserProvider } from "~/features/auth/core/user";
+import type { MapNoteTabDraft } from "~/features/map-notes/core/MapNote";
+import { MAP_NOTES_URL } from "~/features/map-notes/map-notes-urls";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as PlanDocument from "../core/PlanDocument";
 import * as PlanEncoding from "../core/PlanEncoding";
@@ -36,6 +39,11 @@ function autosavedTabs() {
 /** The board of the first tab of the autosaved plan. */
 function autosavedPlan() {
 	return autosavedTabs()?.[0].board ?? null;
+}
+
+function planStageId(encoded: string) {
+	const decoded = PlanEncoding.decode(encoded);
+	return decoded.ok ? decoded.plan.tabs[0].board.stageId : null;
 }
 
 function linkedPlan() {
@@ -509,7 +517,7 @@ describe("MapPlanner tabs", () => {
 			.not.toBeInTheDocument();
 	});
 
-	test("a plan with eight tabs can't get another", async () => {
+	test("a plan with the most tabs can't get another", async () => {
 		PersistedState.write(
 			autosavedPlanPersisted,
 			PlanEncoding.encode(
@@ -523,7 +531,9 @@ describe("MapPlanner tabs", () => {
 
 		const screen = await renderPlanner();
 
-		await expect.element(screen.getByTestId("plan-tab-8")).toBeVisible();
+		await expect
+			.element(screen.getByTestId(`plan-tab-${PlanDocument.MAX_TABS}`))
+			.toBeVisible();
 		await expect
 			.element(screen.getByTestId("plan-add-tab-button"))
 			.toBeDisabled();
@@ -601,6 +611,109 @@ describe("MapPlanner tabs", () => {
 		expect(writeText).toHaveBeenCalledWith(
 			new URL(path, window.location.origin).href,
 		);
+	});
+});
+
+describe("MapPlanner note saving", () => {
+	beforeEach(async () => {
+		await page.viewport(1280, 800);
+	});
+
+	/** The planner as a logged in user sees it, with what gets sent to be saved. */
+	async function renderLoggedIn(boards: PlanDocument.PlanDocument[]) {
+		PersistedState.write(
+			autosavedPlanPersisted,
+			PlanEncoding.encode(planOf(...boards)),
+		);
+		const saved: unknown[] = [];
+		const router = createBrowserRouter([
+			{ path: "*", element: <MapPlanner /> },
+			{
+				path: MAP_NOTES_URL,
+				action: async ({ request }) => {
+					// biome-ignore lint/plugin: stub action standing in for the route's, recording what is sent
+					saved.push(await request.json());
+					return { noteId: 1 };
+				},
+			},
+		]);
+		const screen = await render(
+			<UserProvider
+				user={{ id: 1 } as React.ComponentProps<typeof UserProvider>["user"]}
+			>
+				<RouterProvider router={router} />
+			</UserProvider>,
+		);
+
+		return { screen, saved };
+	}
+
+	test("is not offered to a logged out user", async () => {
+		const screen = await renderWithPlan();
+
+		await expect
+			.element(screen.getByTestId("plan-copy-link-button"))
+			.toBeVisible();
+		await expect
+			.element(screen.getByTestId("plan-notes-button"))
+			.not.toBeInTheDocument();
+	});
+
+	test("saves the plan as a note with the text written for each tab", async () => {
+		const secondBoard = PlanDocument.empty({ stageId: 7, mode: "RM" });
+		const { screen, saved } = await renderLoggedIn([
+			typicalPlan(),
+			secondBoard,
+		]);
+
+		await screen.getByTestId("plan-notes-button").click();
+		await screen.getByTestId("map-note-text-2").fill("Push right first");
+		await screen.getByTestId("map-note-save-button").click();
+
+		await expect
+			.element(screen.getByTestId("map-note-panel"))
+			.not.toBeInTheDocument();
+		expect(saved).toHaveLength(1);
+		const { _action, tabs } = saved[0] as {
+			_action: string;
+			tabs: MapNoteTabDraft[];
+		};
+		expect(_action).toBe("SAVE_NOTE");
+		expect(tabs.map((tab) => tab.text)).toEqual([null, "Push right first"]);
+		expect(tabs.map((tab) => planStageId(tab.plan))).toEqual([
+			typicalPlan().stageId,
+			7,
+		]);
+	});
+
+	test("shows the tab of the text being written", async () => {
+		const { screen } = await renderLoggedIn([
+			typicalPlan(),
+			PlanDocument.empty({ stageId: 7, mode: "RM" }),
+		]);
+
+		await screen.getByTestId("plan-notes-button").click();
+		await screen.getByTestId("map-note-text-2").click();
+
+		await expect
+			.element(screen.getByTestId("plan-tab-2"))
+			.toHaveAttribute("aria-pressed", "true");
+	});
+
+	test("keeps the texts when the panel is closed without saving", async () => {
+		const { screen } = await renderLoggedIn([typicalPlan()]);
+
+		await screen.getByTestId("plan-notes-button").click();
+		await screen.getByTestId("map-note-text-1").fill("Hold mid");
+		await screen.getByTestId("plan-notes-button").click();
+		await expect
+			.element(screen.getByTestId("map-note-panel"))
+			.not.toBeInTheDocument();
+		await screen.getByTestId("plan-notes-button").click();
+
+		await expect
+			.element(screen.getByTestId("map-note-text-1"))
+			.toHaveValue("Hold mid");
 	});
 });
 

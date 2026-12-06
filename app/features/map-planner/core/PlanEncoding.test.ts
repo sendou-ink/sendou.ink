@@ -213,13 +213,13 @@ describe("PlanEncoding.encode", () => {
 		expect(PlanEncoding.toUrlParam(planOf(plan)).length).toBe(1595);
 	});
 
-	test("keeps a plan of eight tabs alike small in a link", () => {
+	test("keeps a plan of the most tabs alike small in a link", () => {
 		const plan = planOf(
 			...Array.from({ length: PlanDocument.MAX_TABS }, () => typicalPlan()),
 		);
 
-		expect(PlanEncoding.encode(plan).length).toBe(21021);
-		expect(PlanEncoding.toUrlParam(plan).length).toBe(1872);
+		expect(PlanEncoding.encode(plan).length).toBe(15769);
+		expect(PlanEncoding.toUrlParam(plan).length).toBe(1803);
 	});
 
 	test("keeps a map fully painted in blobs small", () => {

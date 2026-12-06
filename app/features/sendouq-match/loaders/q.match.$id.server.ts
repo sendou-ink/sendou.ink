@@ -2,6 +2,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import type { RouteChatRoomInput } from "~/features/chat/chat-types";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
+import * as MapNoteRepository from "~/features/map-notes/MapNoteRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
@@ -78,6 +79,11 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		match,
 		reportedWeapons,
 		ingestedScoreboards,
+		// of the map played next, which gives the viewer the notes tab
+		hasMapNotes:
+			match.currentMap && !match.isLocked
+				? await MapNoteRepository.existsOwnByStageId(match.currentMap.stageId)
+				: false,
 		isOffSeason: Seasons.current() === null,
 		chatRooms: await RouteChatRooms.resolve(user, routeChatRoomInputs()),
 	};

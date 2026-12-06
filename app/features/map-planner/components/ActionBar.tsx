@@ -11,6 +11,7 @@ import {
 	Link2,
 	LogOut,
 	Minimize,
+	NotebookPen,
 	Scan,
 	Shell,
 	Signpost,
@@ -72,6 +73,7 @@ export function ActionBar({
 	onRainmakerCountTeamChange,
 	areClamSpawnsShown,
 	onClamSpawnsShownChange,
+	noteMode,
 	onShowHotkeys,
 	fileActions,
 	className,
@@ -92,6 +94,8 @@ export function ActionBar({
 	onRainmakerCountTeamChange: (team: TeamIndex | null) => void;
 	areClamSpawnsShown: boolean;
 	onClamSpawnsShownChange: (shown: boolean) => void;
+	/** The mode saving the tabs as notes, `null` for a user who can't save any (not logged in). */
+	noteMode: { isOn: boolean; onChange: (isOn: boolean) => void } | null;
 	/** Opens the cheat sheet of the keyboard shortcuts. */
 	onShowHotkeys: () => void;
 	fileActions: PlanFileActions;
@@ -260,6 +264,24 @@ export function ActionBar({
 					</span>
 				</SendouButton>
 				<PlanFileMenu isMapShown={isMapShown} fileActions={fileActions} />
+				{noteMode ? (
+					<SendouButton
+						variant="minimal"
+						shape="square"
+						icon={<NotebookPen />}
+						aria-label={t("common:mapNotes.title")}
+						title={t("common:mapNotes.title")}
+						aria-pressed={noteMode.isOn}
+						className={clsx(styles.action, styles.toggle)}
+						onClick={() => noteMode.onChange(!noteMode.isOn)}
+						isDisabled={!isMapShown}
+						testId="plan-notes-button"
+					>
+						<span className={styles.label}>
+							{t("common:plans.actionLabel.notes")}
+						</span>
+					</SendouButton>
+				) : null}
 				<SendouButton
 					variant="minimal"
 					shape="square"

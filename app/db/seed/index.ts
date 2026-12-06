@@ -10,6 +10,7 @@ import { seedBuilds } from "./dev/builds";
 import { seedCalendarEvents } from "./dev/calendar";
 import { seedResultHighlights } from "./dev/highlights";
 import { seedLobbies } from "./dev/lobbies";
+import { seedMapNotes } from "./dev/map-notes";
 import { seedMisc } from "./dev/misc";
 import { seedOrganizations } from "./dev/organizations";
 import { seedPlus } from "./dev/plus";
@@ -44,6 +45,7 @@ export async function seed() {
 	const sendouq = await runModule(() => seedSendouQ(users, teams));
 	await runModule(() => seedPlus(users));
 	await runModule(() => seedBuilds(users));
+	await runModule(() => seedMapNotes(users));
 	const scrims = await runModule(() => seedScrimsAndLFG(users, teams));
 	await runModule(() => seedLobbies(users));
 	await runModule(() => seedVods(users));

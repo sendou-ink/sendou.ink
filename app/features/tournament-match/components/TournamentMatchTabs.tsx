@@ -3,6 +3,7 @@ import {
 	resolveTimelineScoreboard,
 	resolveTimelineWeapons,
 } from "~/components/match-page/ingested-scoreboard";
+import { MatchNotesTab } from "~/components/match-page/MatchNotesTab";
 import { MatchResultTab } from "~/components/match-page/MatchResultTab";
 import { MatchRosterTab } from "~/components/match-page/MatchRosterTab";
 import { MatchTabs, TAB_KEYS } from "~/components/match-page/MatchTabs";
@@ -37,6 +38,7 @@ export function TournamentMatchTabs({
 		teams: [teamOne, teamTwo],
 		scores,
 		tabs,
+		currentMap,
 		turnOfResult,
 		isPickBanStep,
 	} = useMatch();
@@ -99,6 +101,9 @@ export function TournamentMatchTabs({
 				) : (
 					<TournamentMatchActionTab data={data} ownTeamId={userTeamId} />
 				)
+			) : null}
+			{tabs.includes(TAB_KEYS.NOTES) && currentMap ? (
+				<MatchNotesTab stageId={currentMap.stageId} />
 			) : null}
 			{tabs.includes(TAB_KEYS.ADMIN) ? (
 				<TournamentMatchAdminTab data={data} />

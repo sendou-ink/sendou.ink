@@ -5,6 +5,7 @@ import * as Availability from "~/features/availability/core/Availability";
 import * as Schedules from "~/features/availability/core/Schedules.server";
 import type { RouteChatRoomInput } from "~/features/chat/chat-types";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
+import * as MapNoteRepository from "~/features/map-notes/MapNoteRepository.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
@@ -135,6 +136,12 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 				mapPoolByTeamId: (teamId) => teamFullById(teamId)?.mapPool ?? [],
 			});
 
+	const currentMap = matchIsOver
+		? undefined
+		: mapList?.filter((map) => !map.bannedByTournamentTeamId)[
+				(match.opponentOne?.score ?? 0) + (match.opponentTwo?.score ?? 0)
+			];
+
 	const endedEarly = matchIsOver
 		? matchEndedEarly({
 				opponentOne: match.opponentOne,
@@ -215,6 +222,10 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 				: null,
 		ingestedScoreboards,
 		mapList,
+		// of the map played next, which gives the viewer the notes tab
+		hasMapNotes: currentMap
+			? await MapNoteRepository.existsOwnByStageId(currentMap.stageId)
+			: false,
 		teams: [match.opponentOne?.id, match.opponentTwo?.id].flatMap(
 			(tournamentTeamId) => {
 				const team = tournamentTeamId ? teamFullById(tournamentTeamId) : null;

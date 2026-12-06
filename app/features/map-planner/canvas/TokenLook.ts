@@ -282,6 +282,20 @@ export function loadImage(url: string) {
 	return image;
 }
 
+/** Settles once every image asked for so far has loaded or failed, e.g. before the canvas is exported. */
+export function imagesLoaded() {
+	return Promise.all(
+		[...images.values()].map((image) =>
+			image.complete
+				? null
+				: new Promise<void>((resolve) => {
+						image.addEventListener("load", () => resolve(), { once: true });
+						image.addEventListener("error", () => resolve(), { once: true });
+					}),
+		),
+	);
+}
+
 /**
  * How big and how opaque a mark is `progress` (0–1) into being slapped on: it comes down faster
  * and faster from {@link SLAP_START_SCALE}, hits, squashes a little and springs back.

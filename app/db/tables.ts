@@ -56,6 +56,7 @@ import type {
 	LobbySide,
 	LobbyWeaponRandomizer,
 } from "~/features/lobbies/lobbies-constants";
+import type { MapNoteWeapons } from "~/features/map-notes/map-notes-types";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import type { SkillTeamIdentifier } from "~/features/mmr/mmr-utils";
 import type { Notification as NotificationValue } from "~/features/notifications/notifications-types";
@@ -529,6 +530,31 @@ interface PrivateUserNote {
 	text: string | null;
 	sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE";
 	updatedAt: Generated<number>;
+}
+
+/** A map planner plan saved by a user with a text for each tab, shown to them on the match page when a map of its tabs is played. */
+interface MapNote {
+	id: GeneratedAlways<number>;
+	authorId: number;
+	createdAt: Generated<number>;
+}
+
+/** One tab of a `MapNote`, with the text written for it. */
+interface MapNoteTab {
+	id: GeneratedAlways<number>;
+	noteId: number;
+	/** Its place among the note's tabs from 0. */
+	position: number;
+	stageId: StageId;
+	mode: ModeShort;
+	/** The weapons of the tab's players, for finding notes by them. */
+	weapons: JSONColumnType<MapNoteWeapons>;
+	/** The tab's name, `null` for a tab without one. */
+	title: string | null;
+	/** `null` for a tab saved without a text. */
+	text: string | null;
+	/** The tab as a plan of its own, `PlanEncoding.encode` text. */
+	plan: string;
 }
 
 /** History of user written public texts, kept for moderators to review */
@@ -1874,6 +1900,8 @@ export interface DB {
 	IngestedMatch: IngestedMatch;
 	IngestedMatchLink: IngestedMatchLink;
 	PrivateUserNote: PrivateUserNote;
+	MapNote: MapNote;
+	MapNoteTab: MapNoteTab;
 	LogInLink: LogInLink;
 	LFGPost: LFGPost;
 	MapPoolMap: MapPoolMap;
