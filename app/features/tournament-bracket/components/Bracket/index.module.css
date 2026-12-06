@@ -22,9 +22,11 @@
 		margin-inline: auto;
 	}
 
-	&:has(:global([data-canvas-controls])) .scrollingBracket {
-		padding-inline-end: var(--canvas-controls-width, 0px);
-		padding-block-end: var(--canvas-controls-height, 0px);
+	@media screen and (min-width: 600px) {
+		&:has(:global([data-canvas-controls])) .scrollingBracket {
+			padding-inline-end: var(--canvas-controls-width, 0px);
+			padding-block-end: var(--canvas-controls-height, 0px);
+		}
 	}
 }
 

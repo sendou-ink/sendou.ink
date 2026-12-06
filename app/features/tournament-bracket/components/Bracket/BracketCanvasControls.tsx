@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
+import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
+import { useMediaQuery } from "~/hooks/useMediaQuery";
 import styles from "./BracketCanvasControls.module.css";
 
 const MINIMAP_MAX_WIDTH = 180;
@@ -15,8 +17,8 @@ const OVERFLOW_SLACK_PX = 8;
 
 /**
  * Zoom buttons and a minimap floating over the bottom right corner of the bracket canvas, the buttons left out for a
- * bracket shown whole at 100% until zoomed, the minimap only while the bracket doesn't fit. Hidden below 600px,
- * where there is no canvas.
+ * bracket shown whole at 100% until zoomed, the minimap only while the bracket doesn't fit. Not there at all below
+ * 600px, where there is no canvas: the room they get past the bracket's end would squeeze the rounds out of view.
  */
 export function BracketCanvasControls({
 	zoom,
@@ -36,14 +38,21 @@ export function BracketCanvasControls({
 	contentRef: React.RefObject<HTMLElement | null>;
 }) {
 	const isHydrated = useHydrated();
-	const minimapLayout = useMinimapLayout(scrollerRef, contentRef);
+	const isMobile = useMediaQuery(MOBILE_LAYOUT_QUERY);
+	const minimapLayout = useMinimapLayout({
+		scrollerRef,
+		contentRef,
+		isEnabled: !isMobile,
+	});
 	// once there, they stay: zooming back to a 100% that fits doesn't pull them from under the pointer
 	const [isShown, setIsShown] = React.useState(false);
-	if (!isShown && (minimapLayout || zoom !== 1)) setIsShown(true);
+	if (!isMobile && !isShown && (minimapLayout || zoom !== 1)) {
+		setIsShown(true);
+	}
 
 	return (
 		<div className={styles.controls}>
-			{isHydrated && isShown ? (
+			{isHydrated && isShown && !isMobile ? (
 				<BracketCanvasControlsContent
 					zoom={zoom}
 					onZoomIn={onZoomIn}
@@ -173,6 +182,12 @@ function usePublishControlsClearance(
 		const publish = () => {
 			const controlsRect = controls.getBoundingClientRect();
 			const scrollerRect = scroller.getBoundingClientRect();
+			// not laid out (hidden): measured from the corner of the page it would claim the whole box
+			if (controlsRect.width === 0 && controlsRect.height === 0) {
+				scroller.style.removeProperty("--canvas-controls-width");
+				scroller.style.removeProperty("--canvas-controls-height");
+				return;
+			}
 			setIfChanged(
 				"--canvas-controls-width",
 				scrollerRect.right - controlsRect.left + CONTROLS_CLEARANCE_GAP_PX,
@@ -195,18 +210,26 @@ function usePublishControlsClearance(
 	}, [controlsRef, scrollerRef]);
 }
 
-/** Where the matches are in the bracket at 100%, `null` while all of it is in view. */
-function useMinimapLayout(
-	scrollerRef: React.RefObject<HTMLElement | null>,
-	contentRef: React.RefObject<HTMLElement | null>,
-) {
+/** Where the matches are in the bracket at 100%, `null` while all of it is in view or when not `isEnabled`. */
+function useMinimapLayout({
+	scrollerRef,
+	contentRef,
+	isEnabled,
+}: {
+	scrollerRef: React.RefObject<HTMLElement | null>;
+	contentRef: React.RefObject<HTMLElement | null>;
+	isEnabled: boolean;
+}) {
 	const [layout, setLayout] = React.useState<MinimapLayout | null>(null);
 
 	// before paint, so the controls and the room they get show in the same frame as the bracket
 	useIsomorphicLayoutEffect(() => {
 		const scroller = scrollerRef.current;
 		const content = contentRef.current;
-		if (!scroller || !content) return;
+		if (!isEnabled || !scroller || !content) {
+			setLayout(null);
+			return;
+		}
 
 		const measure = () => {
 			// the room past the bracket's end for scrolling a match out from under the controls doesn't count
@@ -250,7 +273,7 @@ function useMinimapLayout(
 		resizeObserver.observe(content);
 
 		return () => resizeObserver.disconnect();
-	}, [scrollerRef, contentRef]);
+	}, [scrollerRef, contentRef, isEnabled]);
 
 	return layout;
 }

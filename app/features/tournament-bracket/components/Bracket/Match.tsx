@@ -63,6 +63,7 @@ export function Match(props: MatchProps) {
 			<div
 				className={clsx(styles.matchBye, styles.matchWrapper)}
 				data-testid="match-bye"
+				data-flip-id={props.match.id}
 			>
 				<MatchLine
 					lineType={props.lineType}
@@ -78,6 +79,7 @@ export function Match(props: MatchProps) {
 		<div
 			className={styles.matchWrapper}
 			data-testid="match-wrapper"
+			data-flip-id={props.match.id}
 			data-minimap-match={minimapState({
 				match: props.match,
 				ownTeamId,

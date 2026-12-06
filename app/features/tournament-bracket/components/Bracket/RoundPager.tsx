@@ -6,17 +6,18 @@ import { useLatestRef } from "~/hooks/useLatestRef";
 import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
+import * as Flip from "~/utils/flip";
 
 /** Scroll events stop coming this long before a swipe counts as settled, where `scrollend` isn't supported. */
 const SETTLE_DELAY_MS = 150;
-const MATCH_SELECTOR =
-	"[data-testid='match-wrapper'], [data-testid='match-bye']";
+const HEIGHT_ANIMATION_ID = "round-pager-height";
 
 /**
  * Below 600px the rounds of a bracket side are a strip two rounds wide, swiped through a round at a time with
  * scroll snapping (see `BracketColumns.module.css`). The round at the left edge once a swipe settles is the one in
- * focus: the tree lines up from it, packed tight, the matches gliding to their new spots. If the page was scrolled
- * past the start of the side, it goes back there. Opens at `initialIdx`.
+ * focus: the tree lines up from it, packed tight, the matches gliding to their new spots and the side's height along
+ * with them, so what is below it slides too. If the page was scrolled past the start of the side, it goes back there.
+ * Opens at `initialIdx`.
  */
 export function useRoundPager({
 	sideRef,
@@ -64,44 +65,21 @@ export function useRoundPager({
 	const focusOn = (idx: number) => {
 		if (idx === shownFocusIdx) return;
 
-		const update = () => {
-			flushSync(() => setFocusIdx(idx));
-			revealStartOf(sideRef.current);
-		};
-
 		const side = sideRef.current;
 		const strip = stripRef.current;
-		if (
-			prefersReducedMotion ||
-			!side ||
-			!strip ||
-			!document.startViewTransition
-		) {
-			update();
+		if (prefersReducedMotion || !side || !strip) {
+			flushSync(() => setFocusIdx(idx));
+			revealStartOf(side, "instant");
 			return;
 		}
 
-		// a named element is drawn above the page while it glides, out of the strip's clipping: only the matches in
-		// view glide, one leaving the view fades out where it was, the rest come and go with the page
-		const matchesInView = Array.from(
-			side.querySelectorAll<HTMLElement>(MATCH_SELECTOR),
-		).filter((match) => isInside(match, strip));
-		for (const [i, match] of matchesInView.entries()) {
-			match.style.viewTransitionName = `bracket-match-${i}`;
-		}
-		const clearNames = () => {
-			for (const match of matchesInView) match.style.viewTransitionName = "";
-		};
-
-		const transition = document.startViewTransition(() => {
-			update();
-			for (const match of matchesInView) {
-				if (!isInside(match, strip)) match.style.viewTransitionName = "";
-			}
-		});
-		// skipped when the other side of the bracket starts its own at the same time
-		transition.ready.catch(() => {});
-		transition.finished.finally(clearNames);
+		// in-page animations, unlike a view transition, stay under the sticky ad and nav and leave the rest of the page as is
+		const matchesBefore = Flip.snapshot(side);
+		const heightBefore = strip.getBoundingClientRect().height;
+		flushSync(() => setFocusIdx(idx));
+		Flip.play(side, matchesBefore);
+		glideHeight(strip, heightBefore);
+		revealStartOf(side, "smooth");
 	};
 
 	const latestFocusOn = useLatestRef(focusOn);
@@ -156,25 +134,44 @@ export function useRoundPager({
 	return { isEnabled, focusIdx: shownFocusIdx };
 }
 
-function isInside(element: HTMLElement, strip: HTMLElement) {
-	const rect = element.getBoundingClientRect();
-	const stripRect = strip.getBoundingClientRect();
-
-	return (
-		rect.right > stripRect.left + 1 &&
-		rect.left < stripRect.right - 1 &&
-		rect.bottom > stripRect.top + 1 &&
-		rect.top < stripRect.bottom - 1
-	);
-}
-
 function roundWidth(strip: HTMLElement) {
 	return strip.querySelector<HTMLElement>("[data-round-id]")?.offsetWidth ?? 0;
 }
 
-function revealStartOf(side: HTMLElement | null) {
+function revealStartOf(side: HTMLElement | null, behavior: ScrollBehavior) {
 	if (!side) return;
 
 	const top = side.getBoundingClientRect().top;
-	if (top < 0) window.scrollBy({ top, behavior: "instant" });
+	if (top < 0) window.scrollBy({ top, behavior });
+}
+
+/**
+ * Takes the strip from the height it had (mid-glide the one it shows) to the one it has now in step with the matches
+ * gliding, so what is below it slides instead of jumping. Shrinking, it keeps room at its bottom for the matches gliding
+ * up from there; growing, it is cut off at its old height. Either way nothing pokes out of it.
+ */
+function glideHeight(strip: HTMLElement, from: number) {
+	for (const animation of strip.getAnimations()) {
+		if (animation.id === HEIGHT_ANIMATION_ID) Flip.cancel(animation);
+	}
+
+	const to = strip.getBoundingClientRect().height;
+	if (Math.abs(to - from) < 1) return;
+
+	const options = {
+		id: HEIGHT_ANIMATION_ID,
+		duration: Flip.MOVE_DURATION_MS,
+		easing: Flip.EASING,
+	};
+	if (to < from) {
+		Flip.animate(
+			strip,
+			{ paddingBlockEnd: [`${from - to}px`, "0px"] },
+			options,
+		);
+		return;
+	}
+
+	// smaller than its rounds the strip clips them, its grid row keeping their height (no room to stretch them into)
+	Flip.animate(strip, { height: [`${from}px`, `${to}px`] }, options);
 }

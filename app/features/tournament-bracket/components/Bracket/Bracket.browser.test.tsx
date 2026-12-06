@@ -1214,6 +1214,29 @@ describe("Bracket canvas", () => {
 		await expect.element(zoomLabel).toHaveTextContent("100%");
 	});
 
+	test("below 600px no controls show even when the bracket pokes out of its box", async () => {
+		await page.viewport(375, 800);
+		const bracket = createMockBracket(
+			"single_elimination",
+			createLargeSingleEliminationData(),
+		);
+
+		const screen = await renderCanvas(bracket);
+		const scroller = screen.getByTestId("brackets-viewer").element();
+		const content = scroller.querySelector<HTMLElement>("[data-bracket-zoom]")!;
+		content.style.marginBlockEnd = "-400px";
+		await new Promise((resolve) =>
+			requestAnimationFrame(() => requestAnimationFrame(resolve)),
+		);
+
+		await expect
+			.element(screen.getByTestId("bracket-canvas-controls"))
+			.not.toBeInTheDocument();
+		expect(
+			roundStrip(screen.container).getBoundingClientRect().width,
+		).toBeGreaterThan(200);
+	});
+
 	test("restores the zoom the bracket was left at", async () => {
 		await page.viewport(1280, 280);
 		const bracket = createMockBracket(

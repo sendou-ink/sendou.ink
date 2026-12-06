@@ -1,8 +1,12 @@
+import { toKebabCase } from "remeda";
+
 const FLIP_ID_ATTRIBUTE = "data-flip-id";
 const MOVE_ANIMATION_ID = "flip-move";
-const MOVE_DURATION_MS = 250;
+/** How long an item glides to its new spot, for animating what moves along with the items in step. */
+export const MOVE_DURATION_MS = 250;
 const MIN_MOVE_PX = 0.5;
-const EASING = "ease";
+/** Timing function of the glide, see `MOVE_DURATION_MS`. */
+export const EASING = "ease";
 
 interface FlipItem {
 	element: HTMLElement;
@@ -70,6 +74,49 @@ export function play(
 	}
 }
 
+/**
+ * `element.animate` from the first value of each property to the second, the first held as an inline style until the
+ * animation ends: WebKit paints the first animation of a page a frame late, which would show that frame the element
+ * at its end state, jumping back to the start the frame after. Stop it with {@link cancel}, which lets go of the held
+ * style at once.
+ */
+export function animate(
+	element: HTMLElement,
+	keyframes: Record<string, [string, string]>,
+	options: KeyframeAnimationOptions,
+) {
+	const held = Object.entries(keyframes).map(([property, [from]]) => {
+		const name = toKebabCase(property);
+		const previous = element.style.getPropertyValue(name);
+		element.style.setProperty(name, from);
+		return { name, previous };
+	});
+
+	let isReleased = false;
+	const release = () => {
+		if (isReleased) return;
+		isReleased = true;
+		for (const { name, previous } of held) {
+			if (previous) element.style.setProperty(name, previous);
+			else element.style.removeProperty(name);
+		}
+	};
+
+	const animation = element.animate(keyframes, options);
+	heldStyleReleases.set(animation, release);
+	animation.finished.then(release, release);
+
+	return animation;
+}
+
+/** Cancels an animation, one started with {@link animate} letting go of its held style right away. */
+export function cancel(animation: Animation) {
+	animation.cancel();
+	heldStyleReleases.get(animation)?.();
+}
+
+const heldStyleReleases = new WeakMap<Animation, () => void>();
+
 function flipElements(root: ParentNode) {
 	return root.querySelectorAll<HTMLElement>(`[${FLIP_ID_ATTRIBUTE}]`);
 }
@@ -83,14 +130,15 @@ function slide(item: FlipItem, from: DOMRect) {
 	const dy = from.top - to.top;
 	if (Math.abs(dx) < MIN_MOVE_PX && Math.abs(dy) < MIN_MOVE_PX) return;
 
-	item.element.animate(
+	animate(
+		item.element,
 		{ translate: [`${dx}px ${dy}px`, "0 0"] },
 		{ id: MOVE_ANIMATION_ID, duration: MOVE_DURATION_MS, easing: EASING },
 	);
 }
 
 function fadeIn(element: HTMLElement, duration: number) {
-	element.animate({ opacity: [0, 1] }, { duration, easing: EASING });
+	animate(element, { opacity: ["0", "1"] }, { duration, easing: EASING });
 }
 
 /** Puts the removed element back as an inert, absolutely positioned ghost for the length of its fade. */
@@ -131,7 +179,7 @@ function fadeOutInPlace(item: FlipItem, duration: number) {
 
 function cancelMoveAnimations(element: HTMLElement) {
 	for (const animation of element.getAnimations()) {
-		if (animation.id === MOVE_ANIMATION_ID) animation.cancel();
+		if (animation.id === MOVE_ANIMATION_ID) cancel(animation);
 	}
 }
 
