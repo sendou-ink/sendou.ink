@@ -1,5 +1,5 @@
 import type { LoaderFunctionArgs } from "react-router";
-import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
+import { tournamentPlayersCached } from "~/features/tournament-bracket/core/Tournament.server";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import type { GetTournamentPlayersResponse } from "../schema";
@@ -11,9 +11,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	});
 
 	const participants: GetTournamentPlayersResponse =
-		await TournamentMatchRepository.findUserParticipationByTournamentId(
-			tournamentId,
-		);
+		await tournamentPlayersCached(tournamentId);
 
 	return Response.json(participants);
 };

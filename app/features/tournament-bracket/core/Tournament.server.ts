@@ -11,6 +11,7 @@ import { clearCombinedStreamsCache } from "~/features/core/streams/streams.serve
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import * as BracketRepository from "~/features/tournament-bracket/BracketRepository.server";
+import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { getTentativeTier } from "~/features/tournament-organization/core/tentativeTiers.server";
 import { LRUCache } from "~/modules/cache";
 import { hasPermission } from "~/modules/permissions/utils";
@@ -536,12 +537,58 @@ function censoredTeams({
 	});
 }
 
+type TournamentPlayersCacheEntry = {
+	storedAt: number;
+	players: ReturnType<
+		typeof TournamentMatchRepository.findUserParticipationByTournamentId
+	>;
+};
+
+const tournamentPlayersCache = new LRUCache<
+	number,
+	TournamentPlayersCacheEntry
+>({
+	max: TOURNAMENT_DATA_CACHE_MAX_ENTRIES,
+});
+
+/** Users who played in the tournament with the ids of their matches. Own cache slice, cleared along with the rest of the tournament's caches. */
+export async function tournamentPlayersCached(tournamentId: number) {
+	if (ServerConfig.disableCache) {
+		return TournamentMatchRepository.findUserParticipationByTournamentId(
+			tournamentId,
+		);
+	}
+
+	const cached = tournamentPlayersCache.get(tournamentId);
+	if (cached && Date.now() - cached.storedAt < TOURNAMENT_DATA_CACHE_TTL_MS) {
+		return cached.players;
+	}
+
+	const entry: TournamentPlayersCacheEntry = {
+		storedAt: Date.now(),
+		players:
+			TournamentMatchRepository.findUserParticipationByTournamentId(
+				tournamentId,
+			),
+	};
+	entry.players.catch(() => {
+		if (tournamentPlayersCache.get(tournamentId) === entry) {
+			tournamentPlayersCache.delete(tournamentId);
+		}
+	});
+
+	tournamentPlayersCache.set(tournamentId, entry);
+
+	return entry.players;
+}
+
 /** `keepRosters` for writes that leave every team's members, check-ins, active roster and map pool as they were e.g. score reports. */
 export function clearTournamentDataCache(
 	tournamentId: number,
 	{ keepRosters = false }: { keepRosters?: boolean } = {},
 ) {
 	tournamentDataCache.delete(tournamentId);
+	tournamentPlayersCache.delete(tournamentId);
 	if (!keepRosters) {
 		tournamentTeamsCache.delete(tournamentId);
 	}
@@ -550,6 +597,7 @@ export function clearTournamentDataCache(
 export function clearAllTournamentDataCache() {
 	tournamentDataCache.clear();
 	tournamentTeamsCache.clear();
+	tournamentPlayersCache.clear();
 }
 
 const RUNNING_TOURNAMENT_MAX_AGE_HOURS = 6;

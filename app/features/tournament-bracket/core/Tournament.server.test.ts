@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
+import { reportScore } from "~/features/tournament-match/core/reportScore.server";
+import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as Engine from "./engine";
 import { RunningTournaments } from "./RunningTournaments.server";
@@ -11,6 +14,8 @@ import {
 	evictStaleRunningTournaments,
 	refreshTournamentCache,
 	serializeBracket,
+	tournamentFromDB,
+	tournamentPlayersCached,
 	tournamentSharedCached,
 	tournamentTeamsFullCached,
 } from "./Tournament.server";
@@ -252,5 +257,41 @@ describe("clearTournamentDataCache", () => {
 		clearTournamentDataCache(tournamentId);
 
 		expect(await tournamentTeamsFullCached({ tournamentId })).toHaveLength(2);
+	});
+
+	test("drops the players even with keepRosters", async () => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: users.id(1),
+			minMembersPerTeam: 1,
+		});
+		for (const userId of [users.id(2), users.id(3)]) {
+			await TournamentTeamFactory.create(
+				{ tournamentId, memberUserIds: [userId] },
+				{ isCheckedIn: true },
+			);
+		}
+		const [final] = await TournamentFactory.startBracket(tournamentId);
+		await tournamentPlayersCached(tournamentId);
+
+		const tournament = await tournamentFromDB(tournamentId);
+		const match = (await TournamentMatchRepository.findMatchById(final.id))!;
+		await reportScore({
+			match,
+			tournament,
+			mapList: await resolveMatchMapList({ match, tournament }),
+			user: { id: users.id(1) },
+			position: 0,
+			winnerTeamId: match.opponentOne!.id!,
+			ko: false,
+		});
+
+		expect(await tournamentPlayersCached(tournamentId)).toEqual([]);
+
+		clearTournamentDataCache(tournamentId, { keepRosters: true });
+
+		expect(await tournamentPlayersCached(tournamentId)).toEqual([
+			{ userId: users.id(2), matchIds: [final.id] },
+			{ userId: users.id(3), matchIds: [final.id] },
+		]);
 	});
 });

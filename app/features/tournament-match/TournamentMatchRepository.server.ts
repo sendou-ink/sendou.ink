@@ -435,33 +435,52 @@ async function findFinishedMatchParticipantsByTournamentId(
 	return result;
 }
 
+/** Every user who played at least one map of the tournament with the ids of the matches they played in, ordered by user id. */
 export async function findUserParticipationByTournamentId(
 	tournamentId: number,
 ) {
-	return db
-		.with("playerMatches", (cte) =>
-			cte
-				.selectFrom("TournamentMatchGameResultParticipant as Participant")
+	// deduplicating users per match keeps each temp B-tree small, one over every participant row of a big tournament is twice as slow
+	const matches = await db
+		.selectFrom("TournamentMatch as Match")
+		.innerJoin("TournamentStage as Stage", "Stage.id", "Match.stageId")
+		.select((eb) => [
+			"Match.id as matchId",
+			eb
+				.selectFrom("TournamentMatchGameResult as GameResult")
 				.innerJoin(
-					"TournamentMatchGameResult as GameResult",
-					"GameResult.id",
+					"TournamentMatchGameResultParticipant as Participant",
 					"Participant.matchGameResultId",
+					"GameResult.id",
 				)
-				.innerJoin("TournamentMatch as Match", "Match.id", "GameResult.matchId")
-				.innerJoin("TournamentStage as Stage", "Stage.id", "Match.stageId")
-				.select(["Participant.userId", "GameResult.matchId"])
-				.where("Stage.tournamentId", "=", tournamentId)
-				.distinct(),
-		)
-		.selectFrom("playerMatches")
-		.select(({ fn, ref }) => [
-			"playerMatches.userId",
-			fn
-				.agg<number[]>("json_group_array", [ref("playerMatches.matchId")])
-				.as("matchIds"),
+				.select(({ fn }) =>
+					fn
+						.agg<number[]>("json_group_array", ["Participant.userId"])
+						.distinct()
+						.as("userIds"),
+				)
+				.whereRef("GameResult.matchId", "=", "Match.id")
+				.as("userIds"),
 		])
-		.groupBy("playerMatches.userId")
+		.where("Stage.tournamentId", "=", tournamentId)
+		.$narrowType<{ userIds: NotNull }>()
 		.execute();
+
+	const matchIdsByUserId = new Map<number, number[]>();
+	for (const { matchId, userIds } of matches) {
+		for (const userId of userIds) {
+			const matchIds = matchIdsByUserId.get(userId);
+			if (matchIds) {
+				matchIds.push(matchId);
+			} else {
+				matchIdsByUserId.set(userId, [matchId]);
+			}
+		}
+	}
+
+	return Array.from(matchIdsByUserId, ([userId, matchIds]) => ({
+		userId,
+		matchIds,
+	})).sort((a, b) => a.userId - b.userId);
 }
 
 export type FindByTournamentTeamIdItem = Unwrapped<
