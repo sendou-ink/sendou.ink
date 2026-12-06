@@ -2,19 +2,19 @@ import { addDays } from "date-fns";
 import {
 	sql as kyselySql,
 	type NotNull,
-	type RawBuilder,
+	type SelectQueryBuilder,
 	type Transaction,
 } from "kysely";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
-import { jsonArrayFrom } from "~/utils/kysely.server";
 import { matchStatuses } from "./core/engine/status";
 import type {
 	BracketData,
 	EngineResult,
 	GeneratedRound,
+	MatchData,
 	ParticipantResult,
 } from "./core/engine/types";
 
@@ -32,110 +32,136 @@ export async function findByTournamentId(
 ): Promise<BracketData> {
 	const executor = trx ?? db;
 
-	const { stage, group, round, match } = await executor
-		.selectNoFrom((eb) => [
-			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentStage")
-					.select([
-						"TournamentStage.id",
-						"TournamentStage.name",
-						"TournamentStage.type",
-						"TournamentStage.settings",
-						"TournamentStage.number",
-						"TournamentStage.createdAt",
-					])
-					.where("TournamentStage.tournamentId", "=", tournamentId)
-					.orderBy("TournamentStage.id", "asc"),
-			).as("stage"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentGroup")
-					.innerJoin(
-						"TournamentStage",
-						"TournamentStage.id",
-						"TournamentGroup.stageId",
-					)
-					.select([
-						"TournamentGroup.id",
-						"TournamentGroup.stageId",
-						"TournamentGroup.number",
-					])
-					.where("TournamentStage.tournamentId", "=", tournamentId)
-					.orderBy("TournamentGroup.stageId", "asc")
-					.orderBy("TournamentGroup.id", "asc"),
-			).as("group"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentRound")
-					.innerJoin(
-						"TournamentStage",
-						"TournamentStage.id",
-						"TournamentRound.stageId",
-					)
-					.select([
-						"TournamentRound.id",
-						"TournamentRound.stageId",
-						"TournamentRound.groupId",
-						"TournamentRound.section",
-						"TournamentRound.number",
-						"TournamentRound.maps",
-						"TournamentRound.isPlayableAt",
-					])
-					.where("TournamentStage.tournamentId", "=", tournamentId)
-					.orderBy("TournamentRound.stageId", "asc")
-					.orderBy("TournamentRound.id", "asc"),
-			).as("round"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("TournamentMatch")
-					.innerJoin(
-						"TournamentStage",
-						"TournamentStage.id",
-						"TournamentMatch.stageId",
-					)
-					.select([
-						"TournamentMatch.id",
-						"TournamentMatch.stageId",
-						"TournamentMatch.groupId",
-						"TournamentMatch.roundId",
-						"TournamentMatch.number",
-						"TournamentMatch.startedAt",
-						"TournamentMatch.scheduledAt",
-						"TournamentMatch.winnerSide",
-						// totalKos is never persisted, it is aggregated fresh from the game results
-						serializedOpponentWithKos("opponentOne").as("opponent1"),
-						serializedOpponentWithKos("opponentTwo").as("opponent2"),
-					])
-					.where("TournamentStage.tournamentId", "=", tournamentId)
-					.orderBy("TournamentMatch.stageId", "asc")
-					.orderBy("TournamentMatch.id", "asc"),
-			).as("match"),
+	// an IN list is walked in key order, so the (stageId) indexes also give the (stageId, id) order without a sort
+	const stageIds = executor
+		.selectFrom("TournamentStage")
+		.select("TournamentStage.id")
+		.where("TournamentStage.tournamentId", "=", tournamentId);
+
+	const stage = await executor
+		.selectFrom("TournamentStage")
+		.select(["id", "name", "type", "settings", "number", "createdAt"])
+		.where("tournamentId", "=", tournamentId)
+		.orderBy("id", "asc")
+		.execute();
+
+	const group = await executor
+		.selectFrom("TournamentGroup")
+		.select(["id", "stageId", "number"])
+		.where("stageId", "in", stageIds)
+		.orderBy("stageId", "asc")
+		.orderBy("id", "asc")
+		.execute();
+
+	const round = await executor
+		.selectFrom("TournamentRound")
+		.select([
+			"id",
+			"stageId",
+			"groupId",
+			"section",
+			"number",
+			"maps",
+			"isPlayableAt",
 		])
-		.executeTakeFirstOrThrow();
+		.where("stageId", "in", stageIds)
+		.orderBy("stageId", "asc")
+		.orderBy("id", "asc")
+		.execute();
+
+	const matchRows = await executor
+		.selectFrom("TournamentMatch")
+		.select([
+			"id",
+			"stageId",
+			"groupId",
+			"roundId",
+			"number",
+			"startedAt",
+			"scheduledAt",
+			"winnerSide",
+			"opponentOne",
+			"opponentTwo",
+		])
+		.where("stageId", "in", stageIds)
+		.orderBy("stageId", "asc")
+		.orderBy("id", "asc")
+		.execute();
+
+	const koCountByMatchIdAndTeamId = await findKoCounts(stageIds, executor);
+	const withTotalKos = (
+		matchId: number,
+		opponent: ParticipantResult | null,
+	): ParticipantResult | null => {
+		if (!opponent) return null;
+
+		const totalKos =
+			opponent.id === null
+				? 0
+				: (koCountByMatchIdAndTeamId.get(matchId)?.get(opponent.id) ?? 0);
+
+		// freshly parsed per read, so setting it in place is safe
+		opponent.totalKos = totalKos;
+		return opponent;
+	};
+
+	const match = matchRows.map(
+		(row): MatchData => ({
+			id: row.id,
+			stageId: row.stageId,
+			groupId: row.groupId,
+			roundId: row.roundId,
+			number: row.number,
+			startedAt: row.startedAt,
+			scheduledAt: row.scheduledAt,
+			winnerSide: row.winnerSide,
+			// totalKos is never persisted, it is aggregated fresh from the game results
+			opponent1: withTotalKos(row.id, row.opponentOne),
+			opponent2: withTotalKos(row.id, row.opponentTwo),
+		}),
+	);
 
 	return { stage, group, round, match };
 }
 
-/** Opponent JSON with `totalKos` counted over the match's game results, `null` for BYEs. */
-function serializedOpponentWithKos(
-	column: "opponentOne" | "opponentTwo",
-): RawBuilder<ParticipantResult | null> {
-	const opponent = kyselySql.ref(`TournamentMatch.${column}`);
-
-	// a correlated count is answered by the (matchId, winnerTeamId, ko) index alone; the
-	// left join + group by it replaces read every game result row of the tournament
-	return kyselySql<ParticipantResult | null>`json_set(
-		${opponent},
-		'$.totalKos',
-		(
-			select count(*)
-			from "TournamentMatchGameResult"
-			where "TournamentMatchGameResult"."matchId" = "TournamentMatch"."id"
-				and "TournamentMatchGameResult"."winnerTeamId" = ${opponent} ->> '$.id'
-				and "TournamentMatchGameResult"."ko" = 1
+/** KO wins per match and team, in one grouped pass instead of a correlated count per opponent. */
+async function findKoCounts(
+	stageIds: SelectQueryBuilder<DB, "TournamentStage", { id: number }>,
+	executor: Transaction<DB> | typeof db,
+) {
+	const rows = await executor
+		.selectFrom("TournamentMatchGameResult")
+		.select(({ fn }) => [
+			"TournamentMatchGameResult.matchId",
+			"TournamentMatchGameResult.winnerTeamId",
+			fn.countAll<number>().as("koCount"),
+		])
+		.where("TournamentMatchGameResult.ko", "=", 1)
+		.where(
+			"TournamentMatchGameResult.matchId",
+			"in",
+			executor
+				.selectFrom("TournamentMatch")
+				.select("TournamentMatch.id")
+				.where("TournamentMatch.stageId", "in", stageIds),
 		)
-	)`;
+		.groupBy([
+			"TournamentMatchGameResult.matchId",
+			"TournamentMatchGameResult.winnerTeamId",
+		])
+		.execute();
+
+	const result = new Map<number, Map<number, number>>();
+	for (const row of rows) {
+		let byTeamId = result.get(row.matchId);
+		if (!byTeamId) {
+			byTeamId = new Map();
+			result.set(row.matchId, byTeamId);
+		}
+		byTeamId.set(row.winnerTeamId, row.koCount);
+	}
+
+	return result;
 }
 
 /** Persists Engine.create output, translating local ids to row ids. Stage number follows the existing stages. */
