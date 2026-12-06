@@ -4,6 +4,7 @@ import { toastQueue } from "~/components/elements/Toast";
 import { useUser } from "~/features/auth/core/user";
 import {
 	NotePanel,
+	type NoteTeam,
 	type NoteTexts,
 	useMapNoteSaving,
 } from "~/features/map-notes/components/NotePanel";
@@ -44,7 +45,12 @@ const LINK_ERROR_KEYS = {
 	unsupportedVersion: "common:plans.newerVersion",
 } as const;
 
-export function MapPlanner() {
+export function MapPlanner({
+	noteTeams,
+}: {
+	/** Teams the viewer can share a map note with. */
+	noteTeams: NoteTeam[];
+}) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
 	const [linkParams, setLinkParams] = useSearchParamsTyped(plansSearchParams);
@@ -312,6 +318,7 @@ export function MapPlanner() {
 						editor={editor}
 						texts={noteTexts}
 						onTextsChange={setNoteTexts}
+						teams={noteTeams}
 						saving={noteSaving}
 						onClose={() => setIsNoteMode(false)}
 						className={styles.notePanel}

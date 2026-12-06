@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as MapNoteFactory from "~/db/seed/factories/MapNoteFactory";
+import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import * as PlanEncoding from "~/features/map-planner/core/PlanEncoding";
@@ -32,6 +33,8 @@ const saveAction = wrappedAction<typeof mapNotesActionSchema>({
 	action,
 	isJsonSubmission: true,
 });
+
+const PRIVATE = { type: "PRIVATE" } as const;
 
 const users = UserFactory.pool();
 const authorId = () => users.id(1);
@@ -139,11 +142,11 @@ describe("shouldRevalidate", () => {
 describe("map notes route: SAVE_NOTE", () => {
 	const ownNotes = (map: typeof MAP | typeof OTHER_MAP) =>
 		withUserId(authorId(), () =>
-			MapNoteRepository.findAllOwnByStageId(map.stageId),
+			MapNoteRepository.findAllVisibleByStageId(map.stageId),
 		);
 
 	beforeEach(async () => {
-		await users.create(1);
+		await users.create(2);
 	});
 
 	test("saves the tabs as one note, each found by its stage with its text", async () => {
@@ -153,6 +156,7 @@ describe("map notes route: SAVE_NOTE", () => {
 			{
 				_action: "SAVE_NOTE",
 				tabs: MapNote.draftsOf(plan, { tab00001: "push left" }),
+				visibility: PRIVATE,
 			},
 			{ user: authorId() },
 		);
@@ -181,7 +185,11 @@ describe("map notes route: SAVE_NOTE", () => {
 		);
 
 		const response = await saveAction(
-			{ _action: "SAVE_NOTE", tabs: [readable, { plan, text: null }] },
+			{
+				_action: "SAVE_NOTE",
+				tabs: [readable, { plan, text: null }],
+				visibility: PRIVATE,
+			},
 			{ user: authorId() },
 		);
 
@@ -194,7 +202,60 @@ describe("map notes route: SAVE_NOTE", () => {
 			saveAction({
 				_action: "SAVE_NOTE",
 				tabs: MapNote.draftsOf(planOf(typicalPlan()), {}),
+				visibility: PRIVATE,
 			}),
 		).rejects.toThrow("401");
+	});
+
+	describe("visibility", () => {
+		const saveAs = (visibility: MapNote.Visibility) =>
+			saveAction(
+				{
+					_action: "SAVE_NOTE",
+					tabs: MapNote.draftsOf(planOf(PlanDocument.empty(MAP)), {}),
+					visibility,
+				},
+				{ user: authorId() },
+			);
+
+		test("saves a note shared with a team the author is on", async () => {
+			const team = await TeamFactory.create({ memberUserIds: [authorId()] });
+
+			await saveAs({ type: "TEAM", teamId: team.id });
+
+			const [note] = await ownNotes(MAP);
+			expect(note).toMatchObject({ visibility: "TEAM", teamName: team.name });
+		});
+
+		test("saves nothing shared with a team the author isn't on", async () => {
+			const team = await TeamFactory.create({
+				memberUserIds: [otherUserId()],
+			});
+
+			const response = await saveAs({ type: "TEAM", teamId: team.id });
+
+			assertResponseErrored(response);
+			expect(await ownNotes(MAP)).toEqual([]);
+		});
+
+		test("turns away a public note of a user without the role", async () => {
+			await expect(saveAs({ type: "PUBLIC" })).rejects.toThrow("403");
+			expect(await ownNotes(MAP)).toEqual([]);
+		});
+
+		test.each<{ why: string; grant: Parameters<typeof UserFactory.grant>[1] }>([
+			{
+				why: "the public map note adder role",
+				grant: { roles: ["PUBLIC_MAP_NOTE_ADDER"] },
+			},
+			{ why: "a supporter's patronage", grant: { patronTier: 2 } },
+		])("saves a public note of a user with $why", async ({ grant }) => {
+			await UserFactory.grant(authorId(), grant);
+
+			await saveAs({ type: "PUBLIC" });
+
+			const [note] = await ownNotes(MAP);
+			expect(note.visibility).toBe("PUBLIC");
+		});
 	});
 });

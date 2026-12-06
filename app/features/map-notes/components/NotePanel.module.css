@@ -1,7 +1,7 @@
 .panel {
 	display: flex;
 	flex-direction: column;
-	gap: var(--s-2);
+	gap: var(--s-3);
 	width: 20rem;
 	max-width: 100%;
 	min-height: 0;

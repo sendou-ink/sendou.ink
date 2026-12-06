@@ -849,6 +849,14 @@ export function makeApiAccesserByUserId(userId: number) {
 		.execute();
 }
 
+export function makePublicMapNoteAdderByUserId(userId: number) {
+	return db
+		.updateTable("User")
+		.set({ isPublicMapNoteAdder: 1 })
+		.where("User.id", "=", userId)
+		.execute();
+}
+
 export async function linkUserAndPlayer({
 	userId,
 	playerId,

@@ -13,6 +13,8 @@ type InsertArgs = {
 		name?: string;
 		text?: string;
 	}>;
+	/** Who besides the author sees it, private unless told otherwise. */
+	visibility?: MapNote.Visibility;
 };
 
 /** A map note: a map planner plan saved with texts, of one empty tab unless told otherwise. */
@@ -20,7 +22,11 @@ export const { create } = defineFactory({
 	defaults: () => ({
 		tabs: [{ board: PlanDocument.empty({ stageId: 0, mode: "SZ" }) }],
 	}),
-	insert: async ({ authorId, tabs }: InsertArgs) => {
+	insert: async ({
+		authorId,
+		tabs,
+		visibility = { type: "PRIVATE" },
+	}: InsertArgs) => {
 		const planTabs = tabs.map((tab) => ({
 			id: PlanDocument.newId(),
 			name: tab.name ?? "",
@@ -39,7 +45,7 @@ export const { create } = defineFactory({
 		);
 
 		const id = await actAs(authorId, () =>
-			MapNoteRepository.insertOwn(contents),
+			MapNoteRepository.insertOwn(contents, visibility),
 		);
 
 		return { id };

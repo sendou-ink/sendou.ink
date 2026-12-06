@@ -1,12 +1,15 @@
 import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { UserProvider } from "~/features/auth/core/user";
 import type { PlanPlayback } from "~/features/map-planner/core/PlanPlayback";
 import { MAP_NOTES_URL } from "../map-notes-urls";
 import type { MapNotesLoaderData } from "../routes/map-notes";
 import { MapNoteList } from "./MapNoteList";
 
 const UNDRAWABLE_PLAN = "undrawable";
+const VIEWER = { id: 1, username: "Viewer", customUrl: null, avatar: null };
+const TEAMMATE = { id: 2, username: "Teammate", customUrl: null, avatar: null };
 
 vi.mock("../routes/map-notes", () => ({}));
 /** The canvas left out: a viewer whose plan is on screen at once. */
@@ -43,6 +46,9 @@ const tabOf = (overrides: Partial<MapNoteTab> = {}): MapNoteTab => ({
 const noteOf = (id: number, ...tabs: MapNoteTab[]): MapNote => ({
 	id,
 	createdAt: 0,
+	visibility: "PRIVATE",
+	teamName: null,
+	author: VIEWER,
 	tabs,
 });
 
@@ -84,7 +90,17 @@ async function renderList(savedNotes: MapNote[], answered = Promise.resolve()) {
 		},
 	]);
 
-	return { screen: await render(<RouterProvider router={router} />), loaded };
+	const screen = await render(
+		<UserProvider
+			user={
+				{ id: VIEWER.id } as React.ComponentProps<typeof UserProvider>["user"]
+			}
+		>
+			<RouterProvider router={router} />
+		</UserProvider>,
+	);
+
+	return { screen, loaded };
 }
 
 describe("MapNoteList", () => {
@@ -163,6 +179,37 @@ describe("MapNoteList", () => {
 		await expect
 			.element(screen.getByText("Push right first"))
 			.not.toBeInTheDocument();
+	});
+
+	test("shows the author and team of a teammate's note, which can't be deleted", async () => {
+		const { screen } = await renderList([
+			{
+				...noteOf(1, tabOf()),
+				author: TEAMMATE,
+				visibility: "TEAM",
+				teamName: "Alpha",
+			},
+		]);
+		const sharing = screen.getByTestId("map-note-sharing");
+
+		await expect.element(sharing.getByText("Teammate")).toBeVisible();
+		await expect.element(sharing.getByText("Alpha")).toBeVisible();
+		await expect
+			.element(screen.getByTestId("map-note-delete-button"))
+			.not.toBeInTheDocument();
+	});
+
+	test("shows who the viewer's own shared note is shared with but not its author", async () => {
+		const { screen } = await renderList([
+			{ ...noteOf(1, tabOf()), visibility: "TEAM", teamName: "Alpha" },
+		]);
+		const sharing = screen.getByTestId("map-note-sharing");
+
+		await expect.element(sharing.getByText("Alpha")).toBeVisible();
+		await expect.element(sharing.getByText("Viewer")).not.toBeInTheDocument();
+		await expect
+			.element(screen.getByTestId("map-note-delete-button"))
+			.toBeVisible();
 	});
 });
 

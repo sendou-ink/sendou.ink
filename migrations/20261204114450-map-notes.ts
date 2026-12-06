@@ -11,6 +11,12 @@ export async function up(db: Kysely<any>): Promise<void> {
 			.addColumn("createdAt", "integer", (col) =>
 				col.notNull().defaultTo(sql`(strftime('%s', 'now'))`),
 			)
+			.addColumn("visibility", "text", (col) =>
+				col.notNull().defaultTo("PRIVATE"),
+			)
+			.addColumn("teamId", "integer", (col) =>
+				col.references("AllTeam.id").onDelete("set null"),
+			)
 			.modifyEnd(sql`strict`)
 			.execute();
 
@@ -18,6 +24,20 @@ export async function up(db: Kysely<any>): Promise<void> {
 			.createIndex("map_note_author_id")
 			.on("MapNote")
 			.column("authorId")
+			.execute();
+
+		await trx.schema
+			.createIndex("map_note_team_id")
+			.on("MapNote")
+			.column("teamId")
+			.where(sql.ref("teamId"), "is not", null)
+			.execute();
+
+		await trx.schema
+			.alterTable("User")
+			.addColumn("isPublicMapNoteAdder", "integer", (col) =>
+				col.notNull().defaultTo(0),
+			)
 			.execute();
 
 		await trx.schema

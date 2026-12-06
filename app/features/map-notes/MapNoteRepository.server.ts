@@ -4,7 +4,8 @@ import type { DB, Tables } from "~/db/tables";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import type { StageId } from "~/modules/in-game-lists/types";
 import { LimitReachedError } from "~/utils/errors";
-import { jsonArrayFrom } from "~/utils/kysely.server";
+import { commonUserJsonObject, jsonArrayFrom } from "~/utils/kysely.server";
+import type * as MapNote from "./core/MapNote";
 import { MAP_NOTE } from "./map-notes-constants";
 
 type InsertTabArgs = Pick<
@@ -13,15 +14,23 @@ type InsertTabArgs = Pick<
 >;
 
 /**
- * The logged in user's notes with a tab on the stage (in any mode), newest first, each with its
- * tabs on the stage in tab order. At most `MAP_NOTE.MAX_LISTED`.
+ * The notes with a tab on the stage (in any mode) the logged in user sees: their own and those shared
+ * with a team they are a member of. Newest first, each with its tabs on the stage in tab order. At
+ * most `MAP_NOTE.MAX_LISTED`.
  */
-export function findAllOwnByStageId(stageId: StageId) {
+export function findAllVisibleByStageId(stageId: StageId) {
+	const viewerId = actorId();
+
 	return db
 		.selectFrom("MapNote")
+		.innerJoin("User", "User.id", "MapNote.authorId")
+		.leftJoin("Team", "Team.id", "MapNote.teamId")
 		.select((eb) => [
 			"MapNote.id",
 			"MapNote.createdAt",
+			"MapNote.visibility",
+			"Team.name as teamName",
+			commonUserJsonObject(eb).as("author"),
 			jsonArrayFrom(
 				tabsOfStage(eb, stageId)
 					.select([
@@ -35,7 +44,7 @@ export function findAllOwnByStageId(stageId: StageId) {
 					.orderBy("MapNoteTab.position", "asc"),
 			).as("tabs"),
 		])
-		.where("MapNote.authorId", "=", actorId())
+		.where((eb) => visibleTo(eb, viewerId))
 		.where((eb) => eb.exists(tabsOfStage(eb, stageId).select("MapNoteTab.id")))
 		.orderBy("MapNote.createdAt", "desc")
 		.orderBy("MapNote.id", "desc")
@@ -43,15 +52,15 @@ export function findAllOwnByStageId(stageId: StageId) {
 		.execute();
 }
 
-/** Whether the viewer has a note with a tab on the stage, `false` for an anonymous one. */
-export async function existsOwnByStageId(stageId: StageId) {
-	const authorId = actorIdOrNull();
-	if (authorId === null) return false;
+/** Whether the viewer sees a note with a tab on the stage (see `findAllVisibleByStageId`), `false` for an anonymous one. */
+export async function existsVisibleByStageId(stageId: StageId) {
+	const viewerId = actorIdOrNull();
+	if (viewerId === null) return false;
 
 	const row = await db
 		.selectFrom("MapNote")
 		.select("MapNote.id")
-		.where("MapNote.authorId", "=", authorId)
+		.where((eb) => visibleTo(eb, viewerId))
 		.where((eb) => eb.exists(tabsOfStage(eb, stageId).select("MapNoteTab.id")))
 		.limit(1)
 		.executeTakeFirst();
@@ -60,16 +69,24 @@ export async function existsOwnByStageId(stageId: StageId) {
 }
 
 /**
- * Saves the tabs, in this order, as one note of the logged in user (`authorId`), returning its id.
- * Throws `LimitReachedError` (and saves nothing) if they would have more than `MAP_NOTE.MAX_PER_USER` notes.
+ * Saves the tabs, in this order, as one note of the logged in user (`authorId`) seen by whom `visibility` says,
+ * returning its id. Throws `LimitReachedError` (and saves nothing) if they would have more than
+ * `MAP_NOTE.MAX_PER_USER` notes.
  */
-export function insertOwn(tabs: InsertTabArgs[]) {
+export function insertOwn(
+	tabs: InsertTabArgs[],
+	visibility: MapNote.Visibility,
+) {
 	const authorId = actorId();
 
 	return db.transaction().execute(async (trx) => {
 		const note = await trx
 			.insertInto("MapNote")
-			.values({ authorId })
+			.values({
+				authorId,
+				visibility: visibility.type,
+				teamId: visibility.type === "TEAM" ? visibility.teamId : null,
+			})
 			.returning("MapNote.id")
 			.executeTakeFirstOrThrow();
 
@@ -109,6 +126,23 @@ export function deleteOwnById(id: number) {
 		.where("MapNote.id", "=", id)
 		.where("MapNote.authorId", "=", actorId())
 		.execute();
+}
+
+function visibleTo(eb: ExpressionBuilder<DB, "MapNote">, viewerId: number) {
+	return eb.or([
+		eb("MapNote.authorId", "=", viewerId),
+		eb.and([
+			eb("MapNote.visibility", "=", "TEAM"),
+			eb(
+				"MapNote.teamId",
+				"in",
+				eb
+					.selectFrom("TeamMemberWithSecondary")
+					.select("TeamMemberWithSecondary.teamId")
+					.where("TeamMemberWithSecondary.userId", "=", viewerId),
+			),
+		]),
+	]);
 }
 
 function tabsOfStage(eb: ExpressionBuilder<DB, "MapNote">, stageId: StageId) {

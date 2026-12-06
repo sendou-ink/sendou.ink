@@ -13,7 +13,12 @@ import {
 import * as PlanEncoding from "~/features/map-planner/core/PlanEncoding";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { MAP_NOTE } from "../map-notes-constants";
-import type { MapNoteWeapons } from "../map-notes-types";
+import type { MapNoteVisibilityType, MapNoteWeapons } from "../map-notes-types";
+
+/** Who besides its author sees a note, a `"TEAM"` one shared with the team of `teamId`. */
+export type Visibility =
+	| { type: Exclude<MapNoteVisibilityType, "TEAM"> }
+	| { type: "TEAM"; teamId: number };
 
 /** One tab of a note as the planner sends it to be saved. */
 export interface MapNoteTabDraft {

@@ -1,10 +1,12 @@
-import { Pause, Play, Trash2 } from "lucide-react";
+import { Globe, Pause, Play, Trash2, Users } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useFetcher } from "react-router";
 import { ActionButton } from "~/components/ActionButton";
 import { Spinner } from "~/components/elements/Spinner";
 import { ModeImage, WeaponImage } from "~/components/Image";
+import { UserLink } from "~/components/UserLink";
+import { useUser } from "~/features/auth/core/user";
 import * as PlanPlayback from "~/features/map-planner/core/PlanPlayback";
 import type { StageId } from "~/modules/in-game-lists/types";
 import { mapNotesActionSchema } from "../map-notes-schemas";
@@ -18,7 +20,7 @@ type MapNote = MapNotesLoaderData["notes"][number];
 type MapNoteTab = MapNote["tabs"][number];
 
 /**
- * The logged in user's notes of a stage in any mode, loaded when shown. A note plays its tabs on the map one
+ * The notes of a stage in any mode the logged in user sees (their own and their teams'), loaded when shown. A note plays its tabs on the map one
  * after another beside a preview of each one's text, until a tab is picked to be read in full.
  */
 export function MapNoteList({ stageId }: { stageId: StageId }) {
@@ -49,6 +51,8 @@ export function MapNoteList({ stageId }: { stageId: StageId }) {
 
 function Note({ note }: { note: MapNote }) {
 	const { t } = useTranslation(["common"]);
+	const user = useUser();
+	const isOwn = note.author.id === user?.id;
 	const [playback] = React.useState(() =>
 		PlanPlayback.create({ tabCount: note.tabs.length }),
 	);
@@ -82,27 +86,30 @@ function Note({ note }: { note: MapNote }) {
 							</span>
 						</button>
 					) : null}
-					<ActionButton
-						schema={mapNotesActionSchema}
-						action="DELETE_NOTE"
-						fields={{ noteId: note.id }}
-						formAction={MAP_NOTES_URL}
-						variant="minimal-destructive"
-						size="small"
-						icon={<Trash2 />}
-						className={styles.delete}
-						testId="map-note-delete-button"
-						confirm={{
-							dialogHeading: t("common:mapNotes.deleteConfirm"),
-							submitButtonText: t("common:actions.delete"),
-							submitButtonVariant: "destructive",
-						}}
-					>
-						{t("common:actions.delete")}
-					</ActionButton>
+					{isOwn ? (
+						<ActionButton
+							schema={mapNotesActionSchema}
+							action="DELETE_NOTE"
+							fields={{ noteId: note.id }}
+							formAction={MAP_NOTES_URL}
+							variant="minimal-destructive"
+							size="small"
+							icon={<Trash2 />}
+							className={styles.delete}
+							testId="map-note-delete-button"
+							confirm={{
+								dialogHeading: t("common:mapNotes.deleteConfirm"),
+								submitButtonText: t("common:actions.delete"),
+								submitButtonVariant: "destructive",
+							}}
+						>
+							{t("common:actions.delete")}
+						</ActionButton>
+					) : null}
 				</div>
 			</div>
 			<div className={styles.body}>
+				<NoteSharing note={note} isOwn={isOwn} />
 				{hasManyTabs ? (
 					<ol className={styles.steps}>
 						{note.tabs.map((tab, index) => {
@@ -134,6 +141,30 @@ function Note({ note }: { note: MapNote }) {
 				) : null}
 			</div>
 		</article>
+	);
+}
+
+/** Who wrote the note when it isn't the viewer and who it is shared with, nothing for the viewer's private note. */
+function NoteSharing({ note, isOwn }: { note: MapNote; isOwn: boolean }) {
+	const { t } = useTranslation(["common"]);
+
+	if (isOwn && note.visibility === "PRIVATE") return null;
+
+	return (
+		<div className={styles.sharing} data-testid="map-note-sharing">
+			{isOwn ? null : <UserLink user={note.author} size="xxs" />}
+			{note.visibility === "TEAM" && note.teamName ? (
+				<span className={styles.audience}>
+					<Users />
+					{note.teamName}
+				</span>
+			) : note.visibility === "PUBLIC" ? (
+				<span className={styles.audience}>
+					<Globe />
+					{t("common:mapNotes.visibility.public")}
+				</span>
+			) : null}
+		</div>
 	);
 }
 

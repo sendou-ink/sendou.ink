@@ -1,10 +1,13 @@
 import { lazy } from "react";
-import type { MetaFunction } from "react-router";
+import { type MetaFunction, useLoaderData } from "react-router";
 import { Placeholder } from "~/components/Placeholder";
 import { useHydrated } from "~/hooks/useHydrated";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, PLANNER_URL } from "~/utils/urls";
+import { loader } from "../loaders/plans.next.server";
+
+export { loader };
 
 // XXX: serve the new planner at /plans in place of the tldraw one (last step of the map planner epic)
 
@@ -35,9 +38,10 @@ const MapPlanner = lazy(() =>
 );
 
 export default function MapPlannerNextPage() {
+	const data = useLoaderData<typeof loader>();
 	const isHydrated = useHydrated();
 
 	if (!isHydrated) return <Placeholder />;
 
-	return <MapPlanner />;
+	return <MapPlanner noteTeams={data.noteTeams} />;
 }

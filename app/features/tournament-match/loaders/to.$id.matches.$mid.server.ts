@@ -224,7 +224,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		mapList,
 		// of the map played next, which gives the viewer the notes tab
 		hasMapNotes: currentMap
-			? await MapNoteRepository.existsOwnByStageId(currentMap.stageId)
+			? await MapNoteRepository.existsVisibleByStageId(currentMap.stageId)
 			: false,
 		teams: [match.opponentOne?.id, match.opponentTwo?.id].flatMap(
 			(tournamentTeamId) => {

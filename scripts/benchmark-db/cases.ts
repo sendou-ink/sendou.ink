@@ -1343,11 +1343,15 @@ export function buildCases(fx: Fixtures): {
 		LiveStreamRepository.findXRankStreams(Seasons.currentOrPrevious()!.nth),
 	);
 
-	add("MapNoteRepository.findAllOwnByStageId", fx.heavyMapNoteStageId, (id) =>
-		MapNoteRepository.findAllOwnByStageId(id),
+	add(
+		"MapNoteRepository.findAllVisibleByStageId",
+		fx.heavyMapNoteStageId,
+		(id) => MapNoteRepository.findAllVisibleByStageId(id),
 	);
-	add("MapNoteRepository.existsOwnByStageId", fx.heavyMapNoteStageId, (id) =>
-		MapNoteRepository.existsOwnByStageId(id),
+	add(
+		"MapNoteRepository.existsVisibleByStageId",
+		fx.heavyMapNoteStageId,
+		(id) => MapNoteRepository.existsVisibleByStageId(id),
 	);
 
 	add("MatchProfileRepository.findSettingsByUserId", fx.heavyUser, (user) =>

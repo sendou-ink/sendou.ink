@@ -82,7 +82,9 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		// of the map played next, which gives the viewer the notes tab
 		hasMapNotes:
 			match.currentMap && !match.isLocked
-				? await MapNoteRepository.existsOwnByStageId(match.currentMap.stageId)
+				? await MapNoteRepository.existsVisibleByStageId(
+						match.currentMap.stageId,
+					)
 				: false,
 		isOffSeason: Seasons.current() === null,
 		chatRooms: await RouteChatRooms.resolve(user, routeChatRoomInputs()),

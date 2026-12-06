@@ -22,7 +22,9 @@ afterEach(() => {
 
 async function renderPlanner(search = "") {
 	window.history.replaceState(null, "", `${window.location.pathname}${search}`);
-	const router = createBrowserRouter([{ path: "*", element: <MapPlanner /> }]);
+	const router = createBrowserRouter([
+		{ path: "*", element: <MapPlanner noteTeams={[]} /> },
+	]);
 
 	return render(<RouterProvider router={router} />);
 }
@@ -620,14 +622,17 @@ describe("MapPlanner note saving", () => {
 	});
 
 	/** The planner as a logged in user sees it, with what gets sent to be saved. */
-	async function renderLoggedIn(boards: PlanDocument.PlanDocument[]) {
+	async function renderLoggedIn(
+		boards: PlanDocument.PlanDocument[],
+		noteTeams: React.ComponentProps<typeof MapPlanner>["noteTeams"] = [],
+	) {
 		PersistedState.write(
 			autosavedPlanPersisted,
 			PlanEncoding.encode(planOf(...boards)),
 		);
 		const saved: unknown[] = [];
 		const router = createBrowserRouter([
-			{ path: "*", element: <MapPlanner /> },
+			{ path: "*", element: <MapPlanner noteTeams={noteTeams} /> },
 			{
 				path: MAP_NOTES_URL,
 				action: async ({ request }) => {
@@ -639,7 +644,11 @@ describe("MapPlanner note saving", () => {
 		]);
 		const screen = await render(
 			<UserProvider
-				user={{ id: 1 } as React.ComponentProps<typeof UserProvider>["user"]}
+				user={
+					{ id: 1, roles: [] } as unknown as React.ComponentProps<
+						typeof UserProvider
+					>["user"]
+				}
 			>
 				<RouterProvider router={router} />
 			</UserProvider>,
@@ -674,16 +683,49 @@ describe("MapPlanner note saving", () => {
 			.element(screen.getByTestId("map-note-panel"))
 			.not.toBeInTheDocument();
 		expect(saved).toHaveLength(1);
-		const { _action, tabs } = saved[0] as {
+		const { _action, tabs, visibility } = saved[0] as {
 			_action: string;
 			tabs: MapNoteTabDraft[];
+			visibility: unknown;
 		};
 		expect(_action).toBe("SAVE_NOTE");
+		expect(visibility).toEqual({ type: "PRIVATE" });
 		expect(tabs.map((tab) => tab.text)).toEqual([null, "Push right first"]);
 		expect(tabs.map((tab) => planStageId(tab.plan))).toEqual([
 			typicalPlan().stageId,
 			7,
 		]);
+	});
+
+	test("saves the note shared with the team picked", async () => {
+		const { screen, saved } = await renderLoggedIn(
+			[typicalPlan()],
+			[{ id: 7, name: "Alpha" }],
+		);
+
+		await screen.getByTestId("plan-notes-button").click();
+		await screen.getByTestId("map-note-visibility-select").click();
+		await screen.getByRole("option", { name: "Members of Alpha" }).click();
+		await screen.getByTestId("map-note-save-button").click();
+
+		await expect
+			.element(screen.getByTestId("map-note-panel"))
+			.not.toBeInTheDocument();
+		expect((saved[0] as { visibility: unknown }).visibility).toEqual({
+			type: "TEAM",
+			teamId: 7,
+		});
+	});
+
+	test("offers a public note only to a user with the role", async () => {
+		const { screen } = await renderLoggedIn([typicalPlan()]);
+
+		await screen.getByTestId("plan-notes-button").click();
+		await screen.getByTestId("map-note-visibility-select").click();
+
+		await expect
+			.element(screen.getByRole("option", { name: "Public (supporters only)" }))
+			.toHaveAttribute("aria-disabled", "true");
 	});
 
 	test("shows the tab of the text being written", async () => {

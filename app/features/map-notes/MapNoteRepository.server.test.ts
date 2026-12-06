@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as MapNoteFactory from "~/db/seed/factories/MapNoteFactory";
+import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import { planOf } from "~/features/map-planner/tests/fixtures";
@@ -16,11 +17,12 @@ const OTHER_MAP = { stageId: 3, mode: "TC" } as const;
 const users = UserFactory.pool();
 const authorId = () => users.id(1);
 const otherUserId = () => users.id(2);
+const teammateId = () => users.id(3);
 
-/** The texts of the tabs of each note the user has on the map's stage. */
+/** The texts of the tabs of each note the user sees on the map's stage. */
 const ownTexts = (userId: number, map: typeof MAP | typeof OTHER_MAP = MAP) =>
 	withUserId(userId, async () =>
-		(await MapNoteRepository.findAllOwnByStageId(map.stageId)).map((note) =>
+		(await MapNoteRepository.findAllVisibleByStageId(map.stageId)).map((note) =>
 			note.tabs.map((tab) => tab.text),
 		),
 	);
@@ -32,14 +34,15 @@ const saveNote = () =>
 			MapNote.draftsOf(planOf(PlanDocument.empty(MAP)), {}).map(
 				(draft) => MapNote.contentOf(draft)!,
 			),
+			{ type: "PRIVATE" },
 		),
 	);
 
 beforeEach(async () => {
-	await users.create(2);
+	await users.create(3);
 });
 
-describe("findAllOwnByStageId", () => {
+describe("findAllVisibleByStageId", () => {
 	test("lists only the acting user's notes of the stage", async () => {
 		await MapNoteFactory.create({
 			authorId: authorId(),
@@ -57,6 +60,57 @@ describe("findAllOwnByStageId", () => {
 		});
 
 		expect(await ownTexts(authorId())).toEqual([["mine"]]);
+	});
+
+	test.each([
+		{ why: "a member of the team", viewer: teammateId, expected: [["team"]] },
+		{ why: "a user not on the team", viewer: otherUserId, expected: [] },
+	])(
+		"lists a note shared with a team to $why",
+		async ({ viewer, expected }) => {
+			const team = await TeamFactory.create({
+				memberUserIds: [authorId(), teammateId()],
+			});
+			await MapNoteFactory.create({
+				authorId: authorId(),
+				tabs: [{ board: PlanDocument.empty(MAP), text: "team" }],
+				visibility: { type: "TEAM", teamId: team.id },
+			});
+
+			expect(await ownTexts(viewer())).toEqual(expected);
+		},
+	);
+
+	test("leaves out others' public notes", async () => {
+		await MapNoteFactory.create({
+			authorId: otherUserId(),
+			tabs: [{ board: PlanDocument.empty(MAP), text: "public" }],
+			visibility: { type: "PUBLIC" },
+		});
+
+		expect(await ownTexts(authorId())).toEqual([]);
+	});
+
+	test("reads a note back with its author and who it is shared with", async () => {
+		const team = await TeamFactory.create({
+			name: "Alpha",
+			memberUserIds: [authorId(), teammateId()],
+		});
+		await MapNoteFactory.create({
+			authorId: authorId(),
+			tabs: [{ board: PlanDocument.empty(MAP) }],
+			visibility: { type: "TEAM", teamId: team.id },
+		});
+
+		const [note] = await withUserId(teammateId(), () =>
+			MapNoteRepository.findAllVisibleByStageId(MAP.stageId),
+		);
+
+		expect(note).toMatchObject({
+			author: { id: authorId() },
+			visibility: "TEAM",
+			teamName: "Alpha",
+		});
 	});
 
 	test("lists the notes of the stage in every mode", async () => {
@@ -84,7 +138,7 @@ describe("findAllOwnByStageId", () => {
 		});
 
 		const [note] = await withUserId(authorId(), () =>
-			MapNoteRepository.findAllOwnByStageId(MAP.stageId),
+			MapNoteRepository.findAllVisibleByStageId(MAP.stageId),
 		);
 
 		expect(note.tabs).toMatchObject([
@@ -129,14 +183,14 @@ describe("findAllOwnByStageId", () => {
 		const secondId = await saveNote();
 
 		const notes = await withUserId(authorId(), () =>
-			MapNoteRepository.findAllOwnByStageId(MAP.stageId),
+			MapNoteRepository.findAllVisibleByStageId(MAP.stageId),
 		);
 
 		expect(notes.map((note) => note.id)).toEqual([secondId, firstId]);
 	});
 });
 
-describe("existsOwnByStageId", () => {
+describe("existsVisibleByStageId", () => {
 	beforeEach(async () => {
 		await MapNoteFactory.create({
 			authorId: authorId(),
@@ -157,22 +211,41 @@ describe("existsOwnByStageId", () => {
 	] as const)("$why", async ({ stageId, expected }) => {
 		expect(
 			await withUserId(authorId(), () =>
-				MapNoteRepository.existsOwnByStageId(stageId),
+				MapNoteRepository.existsVisibleByStageId(stageId),
 			),
 		).toBe(expected);
+	});
+
+	test("a member of the team the note is shared with has one", async () => {
+		const team = await TeamFactory.create({
+			memberUserIds: [otherUserId(), teammateId()],
+		});
+		await MapNoteFactory.create({
+			authorId: otherUserId(),
+			tabs: [{ board: PlanDocument.empty(MAP) }],
+			visibility: { type: "TEAM", teamId: team.id },
+		});
+
+		expect(
+			await withUserId(teammateId(), () =>
+				MapNoteRepository.existsVisibleByStageId(MAP.stageId),
+			),
+		).toBe(true);
 	});
 
 	test("another user has none", async () => {
 		expect(
 			await withUserId(otherUserId(), () =>
-				MapNoteRepository.existsOwnByStageId(MAP.stageId),
+				MapNoteRepository.existsVisibleByStageId(MAP.stageId),
 			),
 		).toBe(false);
 	});
 
 	test("an anonymous viewer has none", async () => {
 		expect(
-			await withNoUser(() => MapNoteRepository.existsOwnByStageId(MAP.stageId)),
+			await withNoUser(() =>
+				MapNoteRepository.existsVisibleByStageId(MAP.stageId),
+			),
 		).toBe(false);
 	});
 });
