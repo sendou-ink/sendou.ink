@@ -2,8 +2,8 @@
 // disc), dragged anywhere on the map with the select tool
 // and back onto where it starts, which it snaps to. It shows the count of
 // the team ahead with it there, once the map's floor has loaded (the count
-// layer's to say). A Rainmaker a player carries is drawn at that player's
-// token. Plain Konva and DOM, no React.
+// layer's to say). A Rainmaker a player carries is not drawn here, their
+// token showing it instead. Plain Konva and DOM, no React.
 
 import type Konva from "konva";
 import * as MapProjection from "../core/MapProjection";
@@ -19,8 +19,6 @@ const FULL_COUNT = 100;
 const ICON_HEIGHT = 28;
 /** Dragged this near where it starts, in map pixels, the Rainmaker is back on its pedestal. */
 const SNAP_DISTANCE = 9;
-/** Where a carried Rainmaker is drawn from its carrier's token, in map pixels. */
-const CARRIED_OFFSET: Point = [16, -16];
 
 /** See {@link create}. */
 export interface RainmakerLayer {
@@ -62,12 +60,8 @@ export function create({
 
 		const { rainmaker } = document.objective;
 		if (!rainmaker) return start;
-		if ("position" in rainmaker) return rainmaker.position;
 
-		const carrier = document.slots[rainmaker.carrier]?.position;
-		return carrier
-			? [carrier[0] + CARRIED_OFFSET[0], carrier[1] + CARRIED_OFFSET[1]]
-			: start;
+		return "position" in rainmaker ? rainmaker.position : null;
 	};
 
 	const render = (document: PlanDocument = view.getDocument()) => {

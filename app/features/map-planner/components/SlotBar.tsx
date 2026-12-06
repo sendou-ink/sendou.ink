@@ -16,16 +16,19 @@ import {
 	type PlanPlayer,
 	type PlayerStatus,
 	type Point,
+	rainmakerCarrier,
 	SLOTS_PER_TEAM,
 	type SlotIndex,
 	type TeamIndex,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
+import rainmakerUrl from "../rainmaker.avif";
 import styles from "./SlotBar.module.css";
 import { WeaponPicker } from "./WeaponPicker";
 
 const TEAMS: TeamIndex[] = [0, 1];
+const BIG_IMAGE_SIZE = 36;
 
 /** The house shape of a slot, in pixels of its 3.5rem × 4rem box, inset so the thickest outline fits. */
 const SLOT_SHAPE = {
@@ -121,6 +124,7 @@ export function SlotBar({
 		onPickerSlotChange(null);
 		selection.set({ type: "player", slot });
 	};
+	const carrier = rainmakerCarrier(document);
 
 	return (
 		<div className={clsx(styles.slotBar, className)}>
@@ -150,6 +154,7 @@ export function SlotBar({
 											<FilledSlot
 												slot={slot}
 												player={player}
+												carriesRainmaker={carrier === slot}
 												isSelected={selectedSlot === slot}
 												onClick={() => onPlayerClick(slot)}
 												onDoubleClick={() => onPickerSlotChange(slot)}
@@ -237,6 +242,7 @@ function EmptySlot({
 function FilledSlot({
 	slot,
 	player,
+	carriesRainmaker,
 	isSelected,
 	onClick,
 	onDoubleClick,
@@ -247,6 +253,7 @@ function FilledSlot({
 }: {
 	slot: SlotIndex;
 	player: PlanPlayer;
+	carriesRainmaker: boolean;
 	isSelected: boolean;
 	onClick: () => void;
 	/** Opens the weapon picker to switch the weapon. */
@@ -256,7 +263,7 @@ function FilledSlot({
 	onLabelChange: (label: string) => void;
 	labelInputRef: React.RefCallback<HTMLInputElement>;
 }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["common", "game-misc"]);
 	const onContextMenuRef = useLatestRef(onContextMenu);
 	const [longPress] = React.useState(() =>
 		LongPress.create((clientPoint) => onContextMenuRef.current(clientPoint)),
@@ -291,14 +298,25 @@ function FilledSlot({
 					data-testid={`plan-slot-${slot}`}
 				>
 					<SlotShape />
-					{player.specialActive ? (
+					{carriesRainmaker || player.specialActive ? (
 						<span className={styles.inSpecial}>
-							<SpecialWeaponImage
-								specialWeaponId={
-									mainWeaponParams(player.weaponId).specialWeaponId
-								}
-								size={36}
-							/>
+							{carriesRainmaker ? (
+								<img
+									src={rainmakerUrl}
+									alt={t("game-misc:MODE_LONG_RM")}
+									title={t("game-misc:MODE_LONG_RM")}
+									width={BIG_IMAGE_SIZE}
+									height={BIG_IMAGE_SIZE}
+									data-testid={`plan-slot-${slot}-rainmaker`}
+								/>
+							) : (
+								<SpecialWeaponImage
+									specialWeaponId={
+										mainWeaponParams(player.weaponId).specialWeaponId
+									}
+									size={BIG_IMAGE_SIZE}
+								/>
+							)}
 							<WeaponImage
 								weaponSplId={player.weaponId}
 								variant="badge"

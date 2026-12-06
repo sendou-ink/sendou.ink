@@ -99,6 +99,27 @@ describe("PlanContextMenu", () => {
 		expect(editor.getDocument().slots[2]?.hidden).toBe(true);
 	});
 
+	test("Carry Rainmaker gives the player the Rainmaker", async () => {
+		const plan = typicalPlan();
+		plan.objective = { mode: "RM", clearedCheckpoints: [], rainmaker: null };
+		const { screen, editor } = await renderMenu(
+			{ type: "player", slot: 2 },
+			planOf(plan),
+		);
+
+		await screen.getByTestId("plan-menu-rainmaker").click();
+
+		expect(PlanDocument.rainmakerCarrier(editor.getDocument())).toBe(2);
+	});
+
+	test("Carry Rainmaker is only offered in Rainmaker", async () => {
+		const { screen } = await renderMenu({ type: "player", slot: 2 });
+
+		await expect
+			.element(screen.getByTestId("plan-menu-rainmaker"))
+			.not.toBeInTheDocument();
+	});
+
 	test("Switch weapon opens the slot's weapon picker", async () => {
 		const { screen, onSwitchWeapon } = await renderMenu({
 			type: "player",

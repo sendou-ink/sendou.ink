@@ -5,8 +5,8 @@ import * as TokenLook from "./TokenLook";
 const PLAYER = PlanDocument.newPlayer(40);
 
 function updated(
-	player: PlanDocument.PlanPlayer,
-	slap?: { previous: PlanDocument.PlanPlayer; progress: number },
+	player: TokenLook.TokenPlayer,
+	slap?: { previous: TokenLook.TokenPlayer; progress: number },
 ) {
 	const parts = TokenLook.createParts();
 	TokenLook.update(parts, {
@@ -45,6 +45,7 @@ describe("TokenLook.update", () => {
 	test.each([
 		{ why: "the special", change: { specialActive: true } },
 		{ why: "another weapon", change: { weaponId: 50 } as const },
+		{ why: "the Rainmaker", change: { carriesRainmaker: true } },
 	])("slaps the image on when the player got $why", ({ change }) => {
 		const parts = updated(
 			{ ...PLAYER, ...change },
@@ -67,6 +68,14 @@ describe("TokenLook.update", () => {
 		expect(stillDead.cross.opacity()).toBe(1);
 		expect(alive.image.scaleX()).toBe(1);
 		expect(alive.image.opacity()).toBe(1);
+	});
+
+	test("the Rainmaker carrier's token shows the Rainmaker, their weapon small beside it", () => {
+		const carrier = updated({ ...PLAYER, carriesRainmaker: true });
+		const player = updated(PLAYER);
+
+		expect(carrier.weaponBadge.isVisible()).toBe(true);
+		expect(player.weaponBadge.isVisible()).toBe(false);
 	});
 
 	test("draws everything at its size when nothing is slapped on", () => {

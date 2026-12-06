@@ -284,6 +284,14 @@ export function teamOfSlot(slot: SlotIndex): TeamIndex {
 	return slot < SLOTS_PER_TEAM ? 0 : 1;
 }
 
+/** The slot of the player carrying the Rainmaker, `null` when nobody is or outside Rainmaker. */
+export function rainmakerCarrier(document: PlanDocument): SlotIndex | null {
+	const { objective } = document;
+	if (objective.mode !== "RM" || !objective.rainmaker) return null;
+
+	return "carrier" in objective.rainmaker ? objective.rainmaker.carrier : null;
+}
+
 function emptyInk(): InkCell[] {
 	return Array.from({ length: INK_GRID.columns * INK_GRID.rows }, () => 0);
 }

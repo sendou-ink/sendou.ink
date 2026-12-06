@@ -1094,6 +1094,111 @@ describe("PlanCommands.moveRainmaker", () => {
 	});
 });
 
+describe("PlanCommands.toggleRainmaker", () => {
+	const rainmakerPlan = (
+		rainmaker: PlanDocument.RainmakerState = null,
+	): PlanDocument.PlanDocument => ({
+		...typicalPlan(),
+		objective: { mode: "RM", clearedCheckpoints: ["0-0"], rainmaker },
+	});
+	const carrierOf = (document: PlanDocument.PlanDocument) =>
+		PlanDocument.rainmakerCarrier(document);
+
+	test("gives the Rainmaker to the player, taking it from whoever carried it", () => {
+		const editor = PlanEditor.create(rainmakerPlan({ carrier: 0 }));
+
+		editor.apply(PlanCommands.toggleRainmaker(editor.getDocument(), 2));
+
+		expect(editor.getDocument().objective).toEqual({
+			mode: "RM",
+			clearedCheckpoints: ["0-0"],
+			rainmaker: { carrier: 2 },
+		});
+	});
+
+	test("drops the Rainmaker where the player carrying it stands", () => {
+		const editor = PlanEditor.create(rainmakerPlan({ carrier: 2 }));
+
+		editor.apply(PlanCommands.toggleRainmaker(editor.getDocument(), 2));
+
+		expect(editor.getDocument().objective).toMatchObject({
+			rainmaker: { position: editor.getDocument().slots[2]!.position },
+		});
+	});
+
+	test.each([
+		{ why: "dead", slot: 6, patch: { status: "normal" } },
+		{ why: "in special", slot: 5, patch: { specialActive: false } },
+	] as const)(
+		"taking the Rainmaker brings the player back to carrying it: $why",
+		({ slot, patch }) => {
+			const editor = PlanEditor.create(rainmakerPlan());
+
+			editor.apply(PlanCommands.toggleRainmaker(editor.getDocument(), slot));
+
+			expect(carrierOf(editor.getDocument())).toBe(slot);
+			expect(editor.getDocument().slots[slot]).toMatchObject(patch);
+		},
+	);
+
+	test("does nothing outside Rainmaker or for a token off the map", () => {
+		const hidden = rainmakerPlan();
+		hidden.slots[1] = { ...hidden.slots[1]!, hidden: true };
+
+		expect(PlanCommands.toggleRainmaker(typicalPlan(), 1)).toEqual([]);
+		expect(PlanCommands.toggleRainmaker(hidden, 1)).toEqual([]);
+	});
+
+	test.each([
+		{
+			why: "dies",
+			command: (document: PlanDocument.PlanDocument) =>
+				PlanCommands.setStatus(document, 2, "dead"),
+		},
+		{
+			why: "jumps",
+			command: (document: PlanDocument.PlanDocument) =>
+				PlanCommands.setStatus(document, 2, "jumping"),
+		},
+		{
+			why: "starts the special",
+			command: (document: PlanDocument.PlanDocument) =>
+				PlanCommands.toggleSpecial(document, 2),
+		},
+		{
+			why: "is hidden",
+			command: (document: PlanDocument.PlanDocument) =>
+				PlanCommands.toggleHidden(document, 2),
+		},
+		{
+			why: "is removed",
+			command: (document: PlanDocument.PlanDocument) =>
+				PlanCommands.emptySlot(document, 2),
+		},
+	])(
+		"the carrier drops the Rainmaker where they stand when they $why",
+		({ command }) => {
+			const plan = rainmakerPlan({ carrier: 2 });
+			const editor = PlanEditor.create(plan);
+
+			editor.apply(command(editor.getDocument()));
+
+			expect(editor.getDocument().objective).toMatchObject({
+				rainmaker: { position: plan.slots[2]!.position },
+			});
+		},
+	);
+
+	test("the carrier keeps the Rainmaker while sharking or moving", () => {
+		const editor = PlanEditor.create(rainmakerPlan({ carrier: 2 }));
+
+		editor.apply(PlanCommands.setStatus(editor.getDocument(), 2, "sharking"));
+		editor.apply(PlanCommands.placePlayer(editor.getDocument(), 2, [800, 500]));
+
+		expect(carrierOf(editor.getDocument())).toBe(2);
+	});
+});
+
 describe("PlanCommands.toggleBasket", () => {
 	const openBasketOf = (document: PlanDocument.PlanDocument) =>
 		document.objective.mode === "CB"

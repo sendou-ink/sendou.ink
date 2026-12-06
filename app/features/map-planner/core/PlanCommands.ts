@@ -20,6 +20,7 @@ import {
 	type PlanMarker,
 	type PlayerStatus,
 	type Point,
+	rainmakerCarrier,
 	SLOTS_PER_TEAM,
 	type SlotIndex,
 	TEXT_SCALE_LIMITS,
@@ -42,6 +43,8 @@ const MARKER_DISTANCE = 70;
 const MARKER_ANGLE_STEP = Math.PI / 5;
 /** A team painting over a zone takes it once its ink covers this share of the zone's area. */
 const ZONE_INKED_SHARE = 0.5;
+/** Statuses a player can carry the Rainmaker in, any other dropping it. */
+const RAINMAKER_STATUSES: PlayerStatus[] = ["normal", "sharking"];
 
 /**
  * Moves the plan to another map, or another layout of the same stage. The players stay in their
@@ -179,7 +182,10 @@ export function setWeapon(
 	];
 }
 
-/** Empties the slot, taking the token and everything it threw or placed off the map. */
+/**
+ * Empties the slot, taking the token and everything it threw or placed off the map. A Rainmaker
+ * the player carried is dropped where they stood.
+ */
 export function emptySlot(
 	document: PlanDocument,
 	slot: SlotIndex,
@@ -188,6 +194,7 @@ export function emptySlot(
 
 	return [
 		...removedMarkersOf(document, slot),
+		...droppedRainmakerOf(document, slot),
 		{ type: "setPlayer", slot, player: null },
 	];
 }
@@ -232,7 +239,8 @@ export function placePlayer(
 
 /**
  * Puts the player in `status`. Any status but normal ends the special, the special's marker
- * staying where it was placed. Nothing when it already is.
+ * staying where it was placed, and dead or jumping drops the Rainmaker where they stand. Nothing
+ * when it already is.
  */
 export function setStatus(
 	document: PlanDocument,
@@ -243,6 +251,9 @@ export function setStatus(
 	if (!player || player.status === status) return [];
 
 	return [
+		...(RAINMAKER_STATUSES.includes(status)
+			? []
+			: droppedRainmakerOf(document, slot)),
 		{
 			type: "updatePlayer",
 			slot,
@@ -253,9 +264,10 @@ export function setStatus(
 }
 
 /**
- * Starts or ends the player's special. Starting it brings the player back to normal status and,
- * for a special placed away from the player (see `PlanKit.isPlacedSpecial`), drops its marker
- * next to the token. Ending it takes that marker off the map.
+ * Starts or ends the player's special. Starting it brings the player back to normal status, drops
+ * the Rainmaker they carry and, for a special placed away from the player (see
+ * `PlanKit.isPlacedSpecial`), drops its marker next to the token. Ending it takes that marker off
+ * the map.
  */
 export function toggleSpecial(
 	document: PlanDocument,
@@ -283,6 +295,7 @@ export function toggleSpecial(
 		markerPosition;
 
 	return [
+		...droppedRainmakerOf(document, slot),
 		{
 			type: "updatePlayer",
 			slot,
@@ -320,8 +333,8 @@ export function switchKit(
 }
 
 /**
- * Takes the token off the map, the slot keeping everything else, or puts a token that is off
- * the map back on it (see {@link placePlayer}).
+ * Takes the token off the map, the slot keeping everything else but the Rainmaker, dropped where
+ * the token was, or puts a token that is off the map back on it (see {@link placePlayer}).
  */
 export function toggleHidden(
 	document: PlanDocument,
@@ -331,7 +344,10 @@ export function toggleHidden(
 	if (!player) return [];
 	if (!isOnMap(document, slot)) return placePlayer(document, slot);
 
-	return [{ type: "updatePlayer", slot, patch: { hidden: true } }];
+	return [
+		...droppedRainmakerOf(document, slot),
+		{ type: "updatePlayer", slot, patch: { hidden: true } },
+	];
 }
 
 /** Moves a marker to `position`, clamped to the map. */
@@ -676,6 +692,40 @@ export function moveRainmaker(
 	return [{ type: "updateObjective", patch: { mode: "RM", rainmaker } }];
 }
 
+/**
+ * Gives the Rainmaker to the player, taking it from whoever carried it, or drops it where they
+ * stand when they carry it already. Taking it ends their special and brings them back to normal
+ * status from dead or jumping. Nothing outside Rainmaker or while the token is off the map.
+ */
+export function toggleRainmaker(
+	document: PlanDocument,
+	slot: SlotIndex,
+): PlanOperation[] {
+	const player = document.slots[slot];
+	if (document.objective.mode !== "RM" || !player || !isOnMap(document, slot)) {
+		return [];
+	}
+	if (rainmakerCarrier(document) === slot) {
+		return droppedRainmakerOf(document, slot);
+	}
+
+	const patch = {
+		...(player.specialActive ? { specialActive: false } : {}),
+		...(RAINMAKER_STATUSES.includes(player.status)
+			? {}
+			: { status: "normal" as const }),
+	};
+	return [
+		{
+			type: "updateObjective",
+			patch: { mode: "RM", rainmaker: { carrier: slot } },
+		},
+		...(R.isEmpty(patch)
+			? []
+			: [{ type: "updatePlayer", slot, patch } satisfies PlanOperation]),
+	];
+}
+
 /** Opens a team's Clam Blitz basket, which shuts the other team's, or shuts it again. Nothing outside Clam Blitz. */
 export function toggleBasket(
 	document: PlanDocument,
@@ -742,6 +792,24 @@ function removedMarkersOf(
 	return document.markers
 		.filter((marker) => marker.owner === slot)
 		.map((marker): PlanOperation => ({ type: "removeMarker", id: marker.id }));
+}
+
+/** Drops the Rainmaker where the slot's token stands if they carry it, back where it starts if the token is off the map. */
+function droppedRainmakerOf(
+	document: PlanDocument,
+	slot: SlotIndex,
+): PlanOperation[] {
+	if (rainmakerCarrier(document) !== slot) return [];
+
+	const position = isOnMap(document, slot)
+		? document.slots[slot]?.position
+		: null;
+	return [
+		{
+			type: "updateObjective",
+			patch: { mode: "RM", rainmaker: position ? { position } : null },
+		},
+	];
 }
 
 function clearedInk(document: PlanDocument): PlanOperation[] {

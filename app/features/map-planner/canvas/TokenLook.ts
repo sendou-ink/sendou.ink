@@ -1,5 +1,5 @@
-// How a token looks: the weapon (or the special while in special, the weapon
-// small at its bottom right), plain for team A and tinted red for team B, the enemy, with a ▼ above it while
+// How a token looks: the weapon (or the special while in special and the
+// Rainmaker while carrying it, the weapon small at its bottom right), plain for team A and tinted red for team B, the enemy, with a ▼ above it while
 // selected and its status on top: greyed with a cross when dead, dimmed over
 // an ink ripple when sharking, a badge when jumping. A state the player just
 // got (at the end of a tab switch) is slapped on: its mark comes down onto the
@@ -13,6 +13,8 @@ import {
 } from "~/utils/urls";
 import type { PlanPlayer } from "../core/PlanDocument";
 import * as PlanKit from "../core/PlanKit";
+// XXX: before merge move rainmaker.avif to the assets repo and use its URL here, in SlotBar and in PlanContextMenu
+import rainmakerUrl from "../rainmaker.avif";
 
 /** Width and height of a token's weapon image in map coordinates. */
 const TOKEN_IMAGE_SIZE = 56;
@@ -54,6 +56,9 @@ const SLAP_OPAQUE_AT = 0.3;
 
 /** Loaded images by url, shared so a token drawn anywhere finds its image already loaded. */
 const images = new Map<string, HTMLImageElement>();
+
+/** A player as their token shows them. */
+export type TokenPlayer = PlanPlayer & { carriesRainmaker?: boolean };
 
 /** The Konva nodes of one token, centered on (0, 0), see {@link createParts}. */
 export interface TokenParts {
@@ -212,25 +217,27 @@ export function update(
 		teamColor,
 		slap,
 	}: {
-		player: PlanPlayer;
+		player: TokenPlayer;
 		isEnemy: boolean;
 		isSelected: boolean;
 		/** `#rrggbb` of the player's team, for the ripple and the badge. */
 		teamColor: string;
 		/**
 		 * The player as the token showed them until now and how far (0–1) what they got since is in
-		 * being slapped on: the mark of a new status, the special's icon, another weapon.
+		 * being slapped on: the mark of a new status, the special's icon, the Rainmaker, another weapon.
 		 */
-		slap?: { previous: PlanPlayer; progress: number };
+		slap?: { previous: TokenPlayer; progress: number };
 	},
 ): HTMLImageElement | null {
 	const isDead = player.status === "dead";
+	const carriesRainmaker = player.carriesRainmaker ?? false;
 	const gotStatus = (status: PlanPlayer["status"]) =>
 		player.status === status && slap?.previous.status !== status;
 	const gotImage =
 		slap !== undefined &&
 		(slap.previous.weaponId !== player.weaponId ||
-			(player.specialActive && !slap.previous.specialActive));
+			(player.specialActive && !slap.previous.specialActive) ||
+			(carriesRainmaker && !slap.previous.carriesRainmaker));
 	const land = (node: Konva.Shape, isSlapped: boolean, restingOpacity = 1) => {
 		const look =
 			isSlapped && slap ? slapLook(slap.progress) : { scale: 1, opacity: 1 };
@@ -253,18 +260,21 @@ export function update(
 			? SHARKING_OPACITY
 			: 1;
 	land(parts.image, gotImage, opacity);
-	parts.weaponBadge.visible(player.specialActive);
+	const hasBadge = carriesRainmaker || player.specialActive;
+	parts.weaponBadge.visible(hasBadge);
 	parts.weaponBadge.opacity(opacity);
 
 	const weaponUrl = `${outlinedMainWeaponImageUrl(player.weaponId)}.avif`;
 	const loading = showImage(parts.image, {
-		url: player.specialActive
-			? `${specialWeaponImageUrl(PlanKit.specialOf(player.weaponId))}.avif`
-			: weaponUrl,
+		url: carriesRainmaker
+			? rainmakerUrl
+			: player.specialActive
+				? `${specialWeaponImageUrl(PlanKit.specialOf(player.weaponId))}.avif`
+				: weaponUrl,
 		isEnemy,
 		isDead,
 	});
-	const badgeLoading = player.specialActive
+	const badgeLoading = hasBadge
 		? showImage(parts.weaponBadge, { url: weaponUrl, isEnemy, isDead })
 		: null;
 	return loading ?? badgeLoading;

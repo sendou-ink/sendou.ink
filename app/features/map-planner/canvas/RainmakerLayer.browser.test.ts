@@ -124,28 +124,21 @@ describe("RainmakerLayer.create", () => {
 		expect(rainmaker()).toBeNull();
 	});
 
-	test("a Rainmaker a player carries is drawn at that player's token, a drag taking it from them", () => {
-		const { editor, parent, drag, rainmaker } = setUp();
-		const carrier = at(200, 100);
+	test("a Rainmaker a player carries is left to their token", () => {
+		const { editor, parent } = setUp();
 		editor.apply([
 			{
 				type: "setPlayer",
 				slot: 0,
-				player: { ...PlanDocument.newPlayer(0), position: carrier },
+				player: { ...PlanDocument.newPlayer(0), position: at(200, 100) },
 			},
 			{
 				type: "updateObjective",
 				patch: { mode: "RM", rainmaker: { carrier: 0 } },
 			},
 		]);
-		const piece = parent.findOne<Konva.Group>("Group")!;
-		expect(
-			Math.hypot(piece.x() - carrier[0], piece.y() - carrier[1]),
-		).toBeLessThan(30);
 
-		drag([[piece.x(), piece.y()], at(150, 60), at(100, 20)]);
-
-		expect(rainmaker()).toEqual({ position: at(100, 20) });
+		expect(parent.findOne("Group")!.isVisible()).toBe(false);
 	});
 
 	test.each([

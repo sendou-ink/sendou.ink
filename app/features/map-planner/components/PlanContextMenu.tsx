@@ -33,6 +33,7 @@ import {
 	type PlanDocument,
 	type PlayerStatus,
 	type Point,
+	rainmakerCarrier,
 	type SlotIndex,
 	type TeamIndex,
 } from "../core/PlanDocument";
@@ -40,6 +41,7 @@ import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanKit from "../core/PlanKit";
 import type { PlanOperation } from "../core/PlanOperation";
 import * as PlanTabs from "../core/PlanTabs";
+import rainmakerUrl from "../rainmaker.avif";
 
 const ITEM_IMAGE_SIZE = 18;
 
@@ -160,6 +162,7 @@ function PlayerMenu({
 	if (!player) return null;
 
 	const isOnMap = PlanCommands.isOnMap(document, slot);
+	const carriesRainmaker = rainmakerCarrier(document) === slot;
 	const weaponName = t(`weapons:MAIN_${player.weaponId}`);
 	const apply = (
 		command: (document: PlanDocument, slot: SlotIndex) => PlanOperation[],
@@ -265,6 +268,26 @@ function PlayerMenu({
 				>
 					{t("common:plans.menu.throwSub")}
 				</SendouMenuItem>
+				{document.objective.mode === "RM" ? (
+					<SendouMenuItem
+						icon={
+							<img
+								src={rainmakerUrl}
+								alt=""
+								width={ITEM_IMAGE_SIZE}
+								height={ITEM_IMAGE_SIZE}
+							/>
+						}
+						isActive={carriesRainmaker}
+						isDisabled={!isOnMap}
+						onAction={() => apply(PlanCommands.toggleRainmaker)}
+						data-testid="plan-menu-rainmaker"
+					>
+						{carriesRainmaker
+							? t("common:plans.menu.dropRainmaker")
+							: t("common:plans.menu.carryRainmaker")}
+					</SendouMenuItem>
+				) : null}
 			</SendouMenuSection>
 		</SendouContextMenu>
 	);

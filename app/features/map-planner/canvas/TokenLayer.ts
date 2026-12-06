@@ -9,6 +9,7 @@ import * as PlanCommands from "../core/PlanCommands";
 import {
 	type PlanDocument,
 	type Point,
+	rainmakerCarrier,
 	type SlotIndex,
 	teamOfSlot,
 } from "../core/PlanDocument";
@@ -196,6 +197,10 @@ function playerOnMap(document: PlanDocument, slot: SlotIndex) {
 	const player = document.slots[slot];
 
 	return player?.position && !player.hidden
-		? { ...player, position: player.position }
+		? {
+				...player,
+				position: player.position,
+				carriesRainmaker: rainmakerCarrier(document) === slot,
+			}
 		: null;
 }

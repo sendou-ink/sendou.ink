@@ -166,4 +166,21 @@ describe("SlotBar", () => {
 		).toBe(false);
 		expect(selection.get()).toBeNull();
 	});
+
+	test("the player carrying the Rainmaker shows it in their slot", async () => {
+		const plan = typicalPlan();
+		plan.objective = {
+			mode: "RM",
+			clearedCheckpoints: [],
+			rainmaker: { carrier: 1 },
+		};
+		const { screen } = await renderSlotBar(plan);
+
+		await expect
+			.element(screen.getByTestId("plan-slot-1-rainmaker"))
+			.toBeVisible();
+		await expect
+			.element(screen.getByTestId("plan-slot-2-rainmaker"))
+			.not.toBeInTheDocument();
+	});
 });
