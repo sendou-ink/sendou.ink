@@ -36,6 +36,7 @@ import * as LFGRepository from "~/features/lfg/LFGRepository.server";
 import * as LiveStreamRepository from "~/features/live-streams/LiveStreamRepository.server";
 import * as LobbyMatchRepository from "~/features/lobbies/LobbyMatchRepository.server";
 import * as LobbyRepository from "~/features/lobbies/LobbyRepository.server";
+import * as MapNoteRepository from "~/features/map-notes/MapNoteRepository.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SkillRepository from "~/features/mmr/SkillRepository.server";
@@ -1340,6 +1341,17 @@ export function buildCases(fx: Fixtures): {
 	);
 	addStatic("LiveStreamRepository.findXRankStreams", () =>
 		LiveStreamRepository.findXRankStreams(Seasons.currentOrPrevious()!.nth),
+	);
+
+	add(
+		"MapNoteRepository.findAllVisibleByStageId",
+		fx.heavyMapNoteStageId,
+		(id) => MapNoteRepository.findAllVisibleByStageId(id),
+	);
+	add(
+		"MapNoteRepository.existsVisibleByStageId",
+		fx.heavyMapNoteStageId,
+		(id) => MapNoteRepository.existsVisibleByStageId(id),
 	);
 
 	add("MatchProfileRepository.findSettingsByUserId", fx.heavyUser, (user) =>

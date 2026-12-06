@@ -55,6 +55,11 @@ export const giveVideoAdderSchema = v.object({
 	user: userField,
 });
 
+export const givePublicMapNoteAdderSchema = v.object({
+	_action: stringConstant("PUBLIC_MAP_NOTE_ADDER"),
+	user: userField,
+});
+
 export const giveTournamentOrganizerSchema = v.object({
 	_action: stringConstant("TOURNAMENT_ORGANIZER"),
 	user: userField,
@@ -120,6 +125,7 @@ export const adminActionSchema = v.union([
 	linkPlayerSchema,
 	giveArtistSchema,
 	giveVideoAdderSchema,
+	givePublicMapNoteAdderSchema,
 	giveTournamentOrganizerSchema,
 	giveApiAccessSchema,
 	updateFriendCodeSchema,

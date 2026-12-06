@@ -6,6 +6,7 @@ const MATCH_PAGE_TABS = [
 	"rosters",
 	"schedule",
 	"action",
+	"notes",
 	"result",
 	"stats",
 	"leaderboard",

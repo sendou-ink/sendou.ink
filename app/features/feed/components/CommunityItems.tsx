@@ -27,8 +27,6 @@ import {
 } from "./FeedParts";
 import partsStyles from "./FeedParts.module.css";
 
-// xxx: i18n (other files too)
-
 export function communityItemContent(
 	item: FeedItem,
 	_now: number,

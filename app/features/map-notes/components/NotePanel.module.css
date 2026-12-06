@@ -1,0 +1,109 @@
+.panel {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-3);
+	width: 20rem;
+	max-width: 100%;
+	min-height: 0;
+	padding: var(--s-2);
+	border: var(--border-style);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-high);
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--s-2);
+}
+
+.title {
+	font-size: var(--font-sm);
+	font-weight: var(--weight-bold);
+}
+
+.description {
+	font-size: var(--font-2xs);
+	color: var(--color-text-high);
+}
+
+.notes {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.note {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--s-1);
+	padding: var(--s-1);
+	border-radius: var(--radius-field);
+	box-shadow: inset 0 0 0 var(--border-width) var(--color-border);
+
+	&[data-active="true"] {
+		background-color: var(--color-bg-higher);
+		box-shadow: inset 0 0 0 var(--border-width) var(--color-border-high);
+	}
+}
+
+.noteTab {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--s-2);
+	padding: var(--s-0-5) var(--s-1);
+	border: none;
+	border-radius: var(--radius-field);
+	background: none;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+	text-align: left;
+	cursor: pointer;
+
+	&:hover {
+		color: var(--color-text);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+
+	.note[data-active="true"] & {
+		color: var(--color-text);
+	}
+}
+
+.noteTabName {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.noteMap {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--s-1);
+	font-size: var(--font-2xs);
+	color: var(--color-text-high);
+}
+
+.text {
+	min-height: 5rem;
+	font-size: var(--font-xs);
+	resize: vertical;
+
+	/* grows with a long text while it is the one being written */
+	.note[data-active="true"] & {
+		max-height: 24rem;
+		field-sizing: content;
+	}
+}

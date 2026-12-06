@@ -43,7 +43,12 @@ type MatchProfileArgs = Parameters<
 	typeof MatchProfileRepository.updateOwnMatchProfile
 >[0];
 
-type Role = "ARTIST" | "VIDEO_ADDER" | "TOURNAMENT_ORGANIZER" | "API_ACCESSER";
+type Role =
+	| "ARTIST"
+	| "VIDEO_ADDER"
+	| "TOURNAMENT_ORGANIZER"
+	| "API_ACCESSER"
+	| "PUBLIC_MAP_NOTE_ADDER";
 
 type Options = {
 	plusTier?: Tables["PlusTier"]["tier"];
@@ -99,6 +104,7 @@ const GRANT_ROLE: Record<Role, (userId: number) => Promise<unknown>> = {
 	VIDEO_ADDER: AdminRepository.makeVideoAdderByUserId,
 	TOURNAMENT_ORGANIZER: AdminRepository.makeTournamentOrganizerByUserId,
 	API_ACCESSER: AdminRepository.makeApiAccesserByUserId,
+	PUBLIC_MAP_NOTE_ADDER: AdminRepository.makePublicMapNoteAdderByUserId,
 };
 
 /** Columns outside `UserRepository.upsert` (patron status, plus tier, match profile) are set by their owning repository function. */

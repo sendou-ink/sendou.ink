@@ -2,6 +2,13 @@
 	display: contents;
 }
 
+.contextMenuAnchor {
+	position: fixed;
+	width: 1px;
+	height: 1px;
+	pointer-events: none;
+}
+
 .popover {
 	position: absolute;
 	margin: 0;
@@ -20,6 +27,12 @@
 .scrolling {
 	max-height: min(300px, var(--floating-available-height, 100vh));
 	overflow-y: auto;
+}
+
+.contextMenu {
+	max-height: var(--floating-available-height, 100vh);
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
 .itemsContainer {

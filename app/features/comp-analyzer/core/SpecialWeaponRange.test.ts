@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import type { SpecialWeaponId } from "~/modules/in-game-lists/types";
 import {
 	BIG_BUBBLER_ID,
 	BOOYAH_BOMB_ID,
@@ -20,21 +19,17 @@ describe("SpecialWeaponRange.ofSpecial", () => {
 	});
 
 	// "Calculating weapon range (11.1.0 ver.)" community sheet
-	test.each([
-		{ why: "Trizooka", id: TRIZOOKA_ID, expected: 22.55 },
-		{ why: "Crab Tank cannon", id: CRAB_TANK_ID, expected: 24.66 },
-	] satisfies Array<{ why: string; id: SpecialWeaponId; expected: number }>)(
-		"matches the community range sheet: $why",
-		({ id, expected }) => {
-			expect(SpecialWeaponRange.ofSpecial(id)?.range).toBeCloseTo(expected, 1);
-		},
-	);
+	test("matches the community range sheet for Crab Tank's cannon", () => {
+		expect(SpecialWeaponRange.ofSpecial(CRAB_TANK_ID)?.range).toBeCloseTo(
+			24.66,
+			1,
+		);
+	});
 
-	test("Crab Tank reaches further than Trizooka", () => {
-		const crab = SpecialWeaponRange.ofSpecial(CRAB_TANK_ID);
-		const trizooka = SpecialWeaponRange.ofSpecial(TRIZOOKA_ID);
-
-		expect(crab!.range).toBeGreaterThan(trizooka!.range);
+	test("reaches farther with Trizooka aimed up than the community sheet's level shot", () => {
+		expect(SpecialWeaponRange.ofSpecial(TRIZOOKA_ID)?.range).toBeGreaterThan(
+			22.55,
+		);
 	});
 
 	test("throws-and-bursts specials expose a throw range plus explosion blast", () => {

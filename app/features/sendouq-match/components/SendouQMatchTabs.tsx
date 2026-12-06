@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { MatchNotesTab } from "~/components/match-page/MatchNotesTab";
 import { MatchResultTab } from "~/components/match-page/MatchResultTab";
 import { MatchRosterTab } from "~/components/match-page/MatchRosterTab";
 import { MatchTabs } from "~/components/match-page/MatchTabs";
@@ -75,8 +76,11 @@ export function SendouQMatchTabs({ data }: { data: SendouQMatchLoaderData }) {
 		reporterSide !== null &&
 		reporterSide !== userSide;
 
-	const tabs: Array<"rosters" | "action" | "result"> = ["rosters"];
+	const notesMap = data.hasMapNotes ? currentMap : undefined;
+
+	const tabs: Array<"rosters" | "action" | "notes" | "result"> = ["rosters"];
 	if (showActionTab) tabs.push("action");
+	if (notesMap) tabs.push("notes");
 	if (isLocked || hasReportedMaps) tabs.push("result");
 
 	const alertTabs: Array<"action"> | undefined = viewerMustConfirmScore
@@ -114,6 +118,7 @@ export function SendouQMatchTabs({ data }: { data: SendouQMatchLoaderData }) {
 					viewerSide={userSide}
 				/>
 			) : null}
+			{notesMap ? <MatchNotesTab stageId={notesMap.stageId} /> : null}
 			{isLocked || hasReportedMaps ? (
 				<MatchResultTab
 					teams={resolveTimelineTeams(data.match, t)}

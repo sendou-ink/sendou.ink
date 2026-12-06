@@ -13,6 +13,7 @@ export function userRoles(
 		| "isTournamentOrganizer"
 		| "isVideoAdder"
 		| "isApiAccesser"
+		| "isPublicMapNoteAdder"
 		| "patronTier"
 	>,
 ) {
@@ -60,6 +61,10 @@ export function userRoles(
 
 	if (isAdmin(user) || isDev(user) || isSupporter(user)) {
 		result.push("LOBBY_ADDER");
+	}
+
+	if (user.isPublicMapNoteAdder || isSupporter(user)) {
+		result.push("PUBLIC_MAP_NOTE_ADDER");
 	}
 
 	if (isAdmin(user) || isDev(user)) {

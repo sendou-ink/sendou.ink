@@ -1,16 +1,9 @@
 import type { Page } from "@playwright/test";
-import { PLANNER_PERSISTENCE_KEY } from "~/features/map-planner/plans-constants";
+import type { MainWeaponId, StageId } from "~/modules/in-game-lists/types";
 import { PLANNER_URL } from "~/utils/urls";
-import {
-	dragAndDrop,
-	expect,
-	expectIsHydrated,
-	navigate,
-} from "../../helpers/playwright";
+import { expect, expectIsHydrated, navigate } from "../../helpers/playwright";
 
-const TLDRAW_DB_NAME = `TLDRAW_DOCUMENT_v2${PLANNER_PERSISTENCE_KEY}`;
-const TLDRAW_RECORDS_STORE = "records";
-
+/** `/plans`, the map planner */
 export class MapPlannerPage {
 	private readonly page: Page;
 	readonly locators;
@@ -18,112 +11,73 @@ export class MapPlannerPage {
 	constructor(page: Page) {
 		this.page = page;
 		this.locators = {
-			canvas: page.locator(".tl-canvas"),
-			imageShapes: page.locator(".tl-shape[data-shape-type='image']"),
-			stageSelect: page.getByLabel("Select stage"),
-			setBackgroundButton: page.getByRole("button", {
-				name: "Set background",
-			}),
-			planFileMenuButton: page.getByRole("button", {
-				name: "Download or open plan",
-			}),
-			openFileErrorToast: page.getByText("Couldn't open the plan file"),
+			canvas: page.getByTestId("plan-canvas"),
+			stagePickerButton: page.getByTestId("plan-stage-picker-button"),
+			fileMenuButton: page.getByTestId("plan-file-menu-button"),
+			notAPlanToast: page.getByText("This file isn't a plan"),
 		};
 	}
 
 	async goto() {
 		await navigate({ page: this.page, url: PLANNER_URL });
+	}
+
+	slot(slot: number) {
+		return this.page.getByTestId(`plan-slot-${slot}`);
+	}
+
+	/** The picked map's image on the stage picker button. */
+	pickedStageImage(stageName: string) {
+		return this.locators.stagePickerButton.getByRole("img", {
+			name: stageName,
+		});
+	}
+
+	/** Picks the map to plan on in the stage picker. */
+	async pickStage(stageId: StageId) {
+		await this.page.getByTestId(`plan-stage-${stageId}`).click();
 		await expect(this.locators.canvas).toBeVisible();
 	}
 
-	async setBackground(stageName: string) {
-		await this.locators.stageSelect.selectOption({ label: stageName });
-		await this.locators.setBackgroundButton.click();
+	/** Gives the player of an empty slot their weapon. */
+	async addPlayer(slot: number, weaponId: MainWeaponId) {
+		await this.slot(slot).click();
+		await this.page.getByTestId(`plan-weapon-${weaponId}`).click();
+		await expect(this.slot(slot)).not.toHaveAttribute(
+			"aria-label",
+			"Add player",
+		);
 	}
 
-	/** Reloads once the plan reached IndexedDB, tldraw throttling its writes. */
-	async reloadWithPersistedPlan(expectedImageShapeCount: number) {
-		await expect
-			.poll(
-				() =>
-					this.page.evaluate(
-						({ dbName, storeName }) =>
-							new Promise<number>((resolve) => {
-								const openRequest = indexedDB.open(dbName);
-								openRequest.onerror = () => resolve(0);
-								openRequest.onsuccess = () => {
-									const db = openRequest.result;
-									if (!db.objectStoreNames.contains(storeName)) {
-										db.close();
-										resolve(0);
-										return;
-									}
+	/** Takes the player out of their slot. */
+	async removePlayer(slot: number) {
+		await this.page.getByTestId(`plan-slot-${slot}-remove`).click();
+		await expect(this.slot(slot)).toHaveAttribute("aria-label", "Add player");
+	}
 
-									const getAllRequest = db
-										.transaction(storeName)
-										.objectStore(storeName)
-										.getAll();
-									getAllRequest.onerror = () => {
-										db.close();
-										resolve(0);
-									};
-									getAllRequest.onsuccess = () => {
-										db.close();
-										resolve(
-											(
-												getAllRequest.result as {
-													typeName?: string;
-													type?: string;
-												}[]
-											).filter(
-												(record) =>
-													record.typeName === "shape" &&
-													record.type === "image",
-											).length,
-										);
-									};
-								};
-							}),
-						{ dbName: TLDRAW_DB_NAME, storeName: TLDRAW_RECORDS_STORE },
-					),
-				{ timeout: 15_000 },
-			)
-			.toBe(expectedImageShapeCount);
-
+	/** Reloads the page, the plan saving itself as the page goes. */
+	async reload() {
 		await this.page.reload();
 		await expectIsHydrated(this.page);
 		await expect(this.locators.canvas).toBeVisible();
 	}
 
+	/** Downloads the plan as a file from the file menu. */
 	async downloadPlanFile() {
-		await this.locators.planFileMenuButton.click();
+		await this.locators.fileMenuButton.click();
 		const downloadPromise = this.page.waitForEvent("download");
-		await this.page
-			.getByRole("menuitem", { name: "Download plan file" })
-			.click();
+		await this.page.getByTestId("plan-download-file").click();
 		return downloadPromise;
 	}
 
+	/** Opens a plan file from the file menu. */
 	async openPlanFile(
 		file: string | { name: string; mimeType: string; buffer: Buffer },
 	) {
-		await this.locators.planFileMenuButton.click();
+		await this.locators.fileMenuButton.click();
 		const fileChooserPromise = this.page.waitForEvent("filechooser");
-		await this.page.getByRole("menuitem", { name: "Open plan file" }).click();
+		await this.page.getByTestId("plan-open-file").click();
 		const fileChooser = await fileChooserPromise;
 		await fileChooser.setFiles(file);
-	}
-
-	async openWeaponCategory(categoryName: string) {
-		await this.page.getByText(categoryName, { exact: true }).click();
-	}
-
-	/** Drags a weapon of the open category onto the canvas, a little off its center. */
-	async dragWeaponToCanvas(weaponName: string) {
-		await dragAndDrop(this.page, {
-			from: this.page.getByRole("button", { name: weaponName, exact: true }),
-			to: this.locators.canvas,
-			at: (box) => ({ x: box.width * 0.6, y: box.height * 0.6 }),
-		});
 	}
 }

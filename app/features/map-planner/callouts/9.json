@@ -1,0 +1,79 @@
+[
+	{
+		"text": "SCAFFOLD",
+		"at": [695, 499]
+	},
+	{
+		"text": "WINDOW",
+		"at": [704, 583]
+	},
+	{
+		"text": "BATS",
+		"at": [612, 683]
+	},
+	{
+		"text": "GRATES",
+		"at": [811, 584]
+	},
+	{
+		"text": "BOT MID",
+		"at": [1011, 538]
+	},
+	{
+		"text": "TOP MID",
+		"at": [964, 558]
+	},
+	{
+		"text": "BRIDGE",
+		"at": [894, 604]
+	},
+	{
+		"text": "PLAT",
+		"at": [688, 704]
+	},
+	{
+		"text": "COURT",
+		"at": [792, 669]
+	},
+	{
+		"text": "SNIPE",
+		"at": [862, 660]
+	},
+	{
+		"text": "SPAWN",
+		"at": [584, 833]
+	},
+	{
+		"text": "SPONGE",
+		"at": [823, 742],
+		"modes": ["SZ", "TC"]
+	},
+	{
+		"text": "RAMP",
+		"at": [939, 699]
+	},
+	{
+		"text": "MAIN",
+		"at": [1042, 639]
+	},
+	{
+		"text": "ELBOW",
+		"at": [704, 827]
+	},
+	{
+		"text": "SPOOLS",
+		"at": [963, 742]
+	},
+	{
+		"text": "GATE",
+		"at": [834, 787]
+	},
+	{
+		"text": "PIT",
+		"at": [1069, 712]
+	},
+	{
+		"text": "CUT",
+		"at": [881, 820]
+	}
+]

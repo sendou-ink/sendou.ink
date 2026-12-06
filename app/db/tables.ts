@@ -56,6 +56,10 @@ import type {
 	LobbySide,
 	LobbyWeaponRandomizer,
 } from "~/features/lobbies/lobbies-constants";
+import type {
+	MapNoteVisibilityType,
+	MapNoteWeapons,
+} from "~/features/map-notes/map-notes-types";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import type { SkillTeamIdentifier } from "~/features/mmr/mmr-utils";
 import type { Notification as NotificationValue } from "~/features/notifications/notifications-types";
@@ -529,6 +533,35 @@ interface PrivateUserNote {
 	text: string | null;
 	sentiment: "POSITIVE" | "NEUTRAL" | "NEGATIVE";
 	updatedAt: Generated<number>;
+}
+
+/** A map planner plan saved by a user with a text for each tab, shown on the match page when a map of its tabs is played. */
+interface MapNote {
+	id: GeneratedAlways<number>;
+	authorId: number;
+	createdAt: Generated<number>;
+	/** Who besides the author sees the note. */
+	visibility: Generated<MapNoteVisibilityType>;
+	/** The team a `"TEAM"` note is shared with, otherwise `null`. A `"TEAM"` note whose team row is gone is seen by its author only. */
+	teamId: number | null;
+}
+
+/** One tab of a `MapNote`, with the text written for it. */
+interface MapNoteTab {
+	id: GeneratedAlways<number>;
+	noteId: number;
+	/** Its place among the note's tabs from 0. */
+	position: number;
+	stageId: StageId;
+	mode: ModeShort;
+	/** The weapons of the tab's players, for finding notes by them. */
+	weapons: JSONColumnType<MapNoteWeapons>;
+	/** The tab's name, `null` for a tab without one. */
+	title: string | null;
+	/** `null` for a tab saved without a text. */
+	text: string | null;
+	/** The tab as a plan of its own, `PlanEncoding.encode` text. */
+	plan: string;
 }
 
 /** History of user written public texts, kept for moderators to review */
@@ -1171,6 +1204,8 @@ interface User {
 	isVideoAdder: Generated<DBBoolean>;
 	isTournamentOrganizer: Generated<DBBoolean>;
 	isApiAccesser: Generated<DBBoolean>;
+	/** May make public map notes without being a supporter. */
+	isPublicMapNoteAdder: Generated<DBBoolean>;
 	/** Player without an account, added by a LAN tournament's organizer to a team. Belongs to that one tournament only, can't log in and is left out of searches, leaderboards and notifications until an admin merges it into the real user's account. */
 	isPlaceholder: Generated<DBBoolean>;
 	/** One of the fixed pool of placeholder players (always `isPlaceholder` too) that fill the fake teams of test tournaments. Shared by every test tournament, so it is never claimed into an account. */
@@ -1874,6 +1909,8 @@ export interface DB {
 	IngestedMatch: IngestedMatch;
 	IngestedMatchLink: IngestedMatchLink;
 	PrivateUserNote: PrivateUserNote;
+	MapNote: MapNote;
+	MapNoteTab: MapNoteTab;
 	LogInLink: LogInLink;
 	LFGPost: LFGPost;
 	MapPoolMap: MapPoolMap;
