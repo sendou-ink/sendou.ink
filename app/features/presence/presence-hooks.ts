@@ -1,6 +1,9 @@
 import * as React from "react";
+import { useUser } from "~/features/auth/core/user";
 import { PRESENCE_ACTIVITY_ROUTE } from "~/utils/urls";
+import { presenceClient } from "./presence-client";
 import { PRESENCE } from "./presence-constants";
+import type { PresenceStatus } from "./presence-types";
 
 const INPUT_EVENTS = [
 	"pointerdown",
@@ -43,4 +46,39 @@ export function usePresenceActivityPings() {
 			document.removeEventListener("visibilitychange", ping);
 		};
 	}, []);
+}
+
+/**
+ * Live status of the user, watched while mounted. `undefined` until the server has told it, and
+ * always for a logged out viewer, who gets no statuses.
+ */
+export function usePresence(
+	userId: number | undefined,
+): PresenceStatus | undefined {
+	const isLoggedIn = Boolean(useUser());
+	const watchedUserId = isLoggedIn ? userId : undefined;
+
+	React.useEffect(() => {
+		if (watchedUserId === undefined) return;
+
+		return presenceClient.watch(watchedUserId);
+	}, [watchedUserId]);
+
+	return React.useSyncExternalStore(
+		presenceClient.subscribe,
+		() =>
+			watchedUserId === undefined
+				? undefined
+				: presenceClient.getSnapshot().statuses.get(watchedUserId),
+		() => undefined,
+	);
+}
+
+/** The logged in user's own status and choice as the server sees them, `null` until it has told them. */
+export function useOwnPresence() {
+	return React.useSyncExternalStore(
+		presenceClient.subscribe,
+		() => presenceClient.getSnapshot().own,
+		() => null,
+	);
 }

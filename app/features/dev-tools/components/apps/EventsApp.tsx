@@ -5,6 +5,12 @@ import { SendouSection } from "~/components/elements/Section";
 import { useUser } from "~/features/auth/core/user";
 import { eventsClient } from "~/features/events/events-client";
 import type { ServerEvent } from "~/features/events/events-types";
+import { presenceClient } from "~/features/presence/presence-client";
+import {
+	useOwnPresence,
+	usePresence,
+} from "~/features/presence/presence-hooks";
+import type { PresenceStatus } from "~/features/presence/presence-types";
 import { postDev } from "../../core/dev-api";
 import * as EventsRecorder from "../../core/EventsRecorder";
 import type { DevApp } from "../../dev-tools-types";
@@ -30,6 +36,13 @@ const READY_STATE_TONE = {
 	CONNECTED: "success",
 	CONNECTING: "warning",
 	CLOSED: "neutral",
+} as const;
+
+const PRESENCE_STATUS_TONE = {
+	FREE_TO_PLAY: "info",
+	ONLINE: "success",
+	IDLE: "warning",
+	OFFLINE: "neutral",
 } as const;
 
 function EventsApp() {
@@ -99,6 +112,8 @@ function EventsApp() {
 				</div>
 			</SendouSection>
 
+			{user ? <PresenceSection /> : null}
+
 			<SendouSection
 				title="Received"
 				action={
@@ -163,6 +178,62 @@ function EventsApp() {
 	);
 }
 
+function PresenceSection() {
+	const own = useOwnPresence();
+	const { statuses } = React.useSyncExternalStore(
+		presenceClient.subscribe,
+		presenceClient.getSnapshot,
+		presenceClient.getSnapshot,
+	);
+
+	return (
+		<SendouSection title="Presence">
+			<div className={styles.topics}>
+				<span className="text-xs text-lighter">You:</span>
+				{own ? (
+					<>
+						<PresenceStatusChip status={own.status} />
+						<span className="text-xs text-lighter">
+							picked {own.choice.toLowerCase().replaceAll("_", " ")}
+						</span>
+					</>
+				) : (
+					<span className="text-xs text-lighter">not told yet</span>
+				)}
+			</div>
+			<div className={styles.topics}>
+				<span className="text-xs text-lighter">Watched users:</span>
+				{statuses.size === 0 ? (
+					<span className="text-xs text-lighter">none</span>
+				) : (
+					[...statuses.keys()].map((userId) => (
+						<WatchedUser key={userId} userId={userId} />
+					))
+				)}
+			</div>
+		</SendouSection>
+	);
+}
+
+function WatchedUser({ userId }: { userId: number }) {
+	const status = usePresence(userId);
+
+	return (
+		<span className="stack horizontal xs items-center">
+			<code>#{userId}</code>
+			{status ? <PresenceStatusChip status={status} /> : null}
+		</span>
+	);
+}
+
+function PresenceStatusChip({ status }: { status: PresenceStatus }) {
+	return (
+		<DevChip tone={PRESENCE_STATUS_TONE[status]}>
+			{status.toLowerCase().replaceAll("_", " ")}
+		</DevChip>
+	);
+}
+
 function useTopics() {
 	const [topics, setTopics] = React.useState(eventsClient.getTopics);
 
@@ -186,6 +257,8 @@ function describeEvent(event: ServerEvent) {
 			return event.scope ? JSON.stringify(event.scope) : "whole page";
 		case "voicePresence":
 			return `room ${event.roomId}, ${event.userIds.length} in call`;
+		case "presenceChanged":
+			return `user ${event.userId}: ${event.status.toLowerCase()}`;
 		default:
 			return "";
 	}

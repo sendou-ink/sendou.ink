@@ -1,7 +1,15 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+	type AuthenticatedUser,
+	userAsyncLocalStorage,
+} from "~/features/auth/core/user-context.server";
+import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
+import * as PresenceWatchers from "~/features/presence/core/PresenceWatchers.server";
 import { PRESENCE } from "~/features/presence/presence-constants";
+import type { PresenceChoice } from "~/features/presence/presence-types";
+import { action as watchAction } from "~/features/presence/routes/sse.$connectionId.presence";
 import { withUserId } from "~/utils/Test";
 import * as EventBus from "../core/EventBus.server";
 import { HEARTBEAT_INTERVAL_MS, userChannel } from "../events-types";
@@ -28,7 +36,7 @@ describe("sse loader", () => {
 
 	test("delivers events published to the user's own channel", async () => {
 		const stream = openStream(11);
-		await stream.nextEvent();
+		await stream.ready();
 
 		EventBus.publish([userChannel(11)], {
 			kind: "notificationsChanged",
@@ -39,7 +47,7 @@ describe("sse loader", () => {
 
 	test("does not deliver another user's channel events", async () => {
 		const stream = openStream(11);
-		await stream.nextEvent();
+		await stream.ready();
 
 		EventBus.publish([userChannel(12)], {
 			kind: "notificationsChanged",
@@ -51,7 +59,7 @@ describe("sse loader", () => {
 
 	test("closes the stream and unregisters the connection on abort", async () => {
 		const stream = openStream(11);
-		const hello = await stream.nextEvent();
+		const hello = await stream.ready();
 
 		stream.abort();
 
@@ -66,10 +74,14 @@ describe("sse loader", () => {
 });
 
 describe("sse presence", () => {
-	test("keeps the user present while the stream is open and takes them offline after it closes", async () => {
+	beforeEach(() => {
 		PresenceStore.clear();
+		PresenceWatchers.clear();
+	});
+
+	test("keeps the user present while the stream is open and takes them offline after it closes", async () => {
 		const stream = openStream(11);
-		await stream.nextEvent();
+		await stream.ready();
 
 		expect(PresenceStore.sweep(Date.now() + PRESENCE.OFFLINE_GRACE_MS)).toEqual(
 			[],
@@ -84,6 +96,111 @@ describe("sse presence", () => {
 	});
 });
 
+describe("sse presence watching", () => {
+	beforeEach(() => {
+		PresenceStore.clear();
+		PresenceWatchers.clear();
+	});
+
+	test.each([
+		{ choice: "ONLINE", status: "ONLINE" },
+		{ choice: "FREE_TO_PLAY", status: "FREE_TO_PLAY" },
+		{ choice: "INVISIBLE", status: "OFFLINE" },
+	] as const)(
+		"tells a user who picked $choice their own status after hello",
+		async ({ choice, status }) => {
+			const stream = openStream(11, choice);
+			await stream.nextEvent();
+
+			expect(await stream.nextEvent()).toEqual({
+				kind: "presenceChanged",
+				userId: 11,
+				status,
+				choice,
+			});
+		},
+	);
+
+	test("responds with the current status of each watched user", async () => {
+		await openStream(12).ready();
+		await openStream(13, "INVISIBLE").ready();
+		const stream = openStream(11);
+		const hello = await stream.ready();
+
+		expect(await putWatched(11, hello.connectionId, [12, 13, 14])).toEqual({
+			status: 200,
+			body: { statuses: { 12: "ONLINE", 13: "OFFLINE", 14: "OFFLINE" } },
+		});
+	});
+
+	test("tells only the connections watching a user of their status change", async () => {
+		const watching = openStream(11);
+		const watchingHello = await watching.ready();
+		const notWatching = openStream(13);
+		await notWatching.ready();
+		await putWatched(11, watchingHello.connectionId, [12]);
+
+		await openStream(12).ready();
+		EventBus.publish([userChannel(13)], { kind: "roomsChanged" });
+
+		expect(await watching.nextEvent()).toEqual({
+			kind: "presenceChanged",
+			userId: 12,
+			status: "ONLINE",
+		});
+		expect(await notWatching.nextEvent()).toEqual({ kind: "roomsChanged" });
+	});
+
+	test("tells the user's own connections of their status change, with their choice", async () => {
+		const stream = openStream(11);
+		await stream.ready();
+
+		for (const change of PresenceStore.sweep(
+			Date.now() + PRESENCE.IDLE_AFTER_MS,
+		)) {
+			PresenceEvents.publish(change);
+		}
+
+		expect(await stream.nextEvent()).toEqual({
+			kind: "presenceChanged",
+			userId: 11,
+			status: "IDLE",
+			choice: "ONLINE",
+		});
+	});
+
+	test("stops the connection watching once it closes", async () => {
+		const stream = openStream(11);
+		const hello = await stream.ready();
+		await putWatched(11, hello.connectionId, [12]);
+
+		stream.abort();
+		await stream.ended();
+
+		expect(PresenceWatchers.connectionsWatching(12)).toEqual([]);
+	});
+
+	test("404s for another user's connection", async () => {
+		const stream = openStream(11);
+		const hello = await stream.ready();
+
+		expect((await putWatched(12, hello.connectionId, [13])).status).toBe(404);
+	});
+
+	test("400s more users than a connection can watch", async () => {
+		const stream = openStream(11);
+		const hello = await stream.ready();
+		const userIds = Array.from(
+			{ length: PRESENCE.MAX_WATCHED_USERS + 1 },
+			(_, i) => i + 1,
+		);
+
+		expect((await putWatched(11, hello.connectionId, userIds)).status).toBe(
+			400,
+		);
+	});
+});
+
 describe("sse heartbeat", () => {
 	afterEach(() => {
 		vi.useRealTimers();
@@ -92,6 +209,7 @@ describe("sse heartbeat", () => {
 	test("writes a heartbeat event every interval", async () => {
 		vi.useFakeTimers();
 		const stream = openStream(11);
+		await stream.nextChunk();
 		await stream.nextChunk();
 
 		await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS);
@@ -103,6 +221,7 @@ describe("sse heartbeat", () => {
 		vi.useFakeTimers();
 		const idleTimerCount = vi.getTimerCount();
 		const stream = openStream(11);
+		await stream.nextChunk();
 		await stream.nextChunk();
 		expect(vi.getTimerCount()).toBe(idleTimerCount + 1);
 
@@ -117,7 +236,7 @@ describe("sse heartbeat", () => {
 describe("sse topics action", () => {
 	test("subscribes the connection to the sent topics", async () => {
 		const stream = openStream(11);
-		const hello = await stream.nextEvent();
+		const hello = await stream.ready();
 
 		expect(
 			await putTopicsStatus(11, hello.connectionId, ["tournament__5"]),
@@ -133,7 +252,7 @@ describe("sse topics action", () => {
 
 	test("replaces the topic set wholesale", async () => {
 		const stream = openStream(11);
-		const hello = await stream.nextEvent();
+		const hello = await stream.ready();
 
 		await putTopicsStatus(11, hello.connectionId, ["tournament__5"]);
 		await vi.waitFor(() => {
@@ -166,7 +285,7 @@ describe("sse topics action", () => {
 
 	test("404s for another user's connection", async () => {
 		const stream = openStream(11);
-		const hello = await stream.nextEvent();
+		const hello = await stream.ready();
 
 		expect(await putTopicsStatus(12, hello.connectionId, ["sq-looking"])).toBe(
 			404,
@@ -177,7 +296,7 @@ describe("sse topics action", () => {
 		"403s a $topic topic",
 		async ({ topic }) => {
 			const stream = openStream(11);
-			const hello = await stream.nextEvent();
+			const hello = await stream.ready();
 
 			expect(await putTopicsStatus(11, hello.connectionId, [topic])).toBe(403);
 		},
@@ -206,12 +325,13 @@ describe("sse topics action", () => {
 	});
 });
 
-function openStream(userId: number) {
+function openStream(userId: number, presenceChoice: PresenceChoice = "ONLINE") {
 	const controller = new AbortController();
 	const request = new Request("http://app.com/sse", {
 		signal: controller.signal,
 	});
-	const response = withUserId(userId, () =>
+	const user = { id: userId, presenceChoice } as AuthenticatedUser;
+	const response = userAsyncLocalStorage.run({ user }, () =>
 		loader({
 			request,
 			params: {},
@@ -227,33 +347,41 @@ function openStream(userId: number) {
 	let buffer = "";
 	const pendingEvents: any[] = [];
 
-	return {
-		nextEvent: async (timeoutMs = 1000) => {
-			while (pendingEvents.length === 0) {
-				const result = await Promise.race([
-					reader.read(),
-					new Promise<never>((_, reject) =>
-						setTimeout(
-							() => reject(new Error("timed out waiting for an SSE event")),
-							timeoutMs,
-						),
+	const nextEvent = async (timeoutMs = 1000) => {
+		while (pendingEvents.length === 0) {
+			const result = await Promise.race([
+				reader.read(),
+				new Promise<never>((_, reject) =>
+					setTimeout(
+						() => reject(new Error("timed out waiting for an SSE event")),
+						timeoutMs,
 					),
-				]);
-				if (result.done) {
-					throw new Error("stream ended while waiting for an SSE event");
-				}
-
-				buffer += decoder.decode(result.value, { stream: true });
-				const frames = buffer.split("\n\n");
-				buffer = frames.pop() ?? "";
-				for (const frame of frames) {
-					if (frame.startsWith("data: ")) {
-						pendingEvents.push(JSON.parse(frame.slice("data: ".length)));
-					}
-				}
+				),
+			]);
+			if (result.done) {
+				throw new Error("stream ended while waiting for an SSE event");
 			}
 
-			return pendingEvents.shift();
+			buffer += decoder.decode(result.value, { stream: true });
+			const frames = buffer.split("\n\n");
+			buffer = frames.pop() ?? "";
+			for (const frame of frames) {
+				if (frame.startsWith("data: ")) {
+					pendingEvents.push(JSON.parse(frame.slice("data: ".length)));
+				}
+			}
+		}
+
+		return pendingEvents.shift();
+	};
+
+	return {
+		nextEvent,
+		/** Reads the hello and the own presence event following it, returns the hello. */
+		ready: async () => {
+			const hello = await nextEvent();
+			await nextEvent();
+			return hello;
 		},
 		/** Raw stream text of the next chunk, comment frames included. */
 		nextChunk: async () => {
@@ -294,6 +422,34 @@ function putTopicsStatus(
 			} as ActionFunctionArgs),
 		),
 	);
+}
+
+async function putWatched(
+	userId: number,
+	connectionId: string,
+	userIds: number[],
+) {
+	const request = new Request(`http://app.com/sse/${connectionId}/presence`, {
+		method: "PUT",
+		body: JSON.stringify({ userIds }),
+		headers: [["Content-Type", "application/json"]],
+	});
+
+	try {
+		const body = await withUserId(userId, () =>
+			watchAction({
+				request,
+				params: { connectionId },
+				context: {} as any,
+				pattern: "",
+				url: new URL(request.url),
+			} as ActionFunctionArgs),
+		);
+		return { status: 200, body };
+	} catch (thrown) {
+		if (thrown instanceof Response) return { status: thrown.status };
+		throw thrown;
+	}
 }
 
 async function statusOf(promise: Promise<unknown>) {

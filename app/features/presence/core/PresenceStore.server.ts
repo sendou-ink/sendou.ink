@@ -2,10 +2,9 @@
  * In-memory presence of the users who have the site open (or did a moment ago), fed by their
  * event stream connections and activity pings. Nothing is written to the database: the choice is
  * read once when a connection opens, so a status is computed without a read. Each change reports
- * the users whose effective status changed, the ones others need to hear about. A sweep on an
- * interval moves users to idle and, once their grace period ends, offline.
+ * the users whose effective status changed, the ones others need to hear about. A sweep, run on an
+ * interval by `PresenceEvents`, moves users to idle and, once their grace period ends, offline.
  */
-import { PRESENCE } from "../presence-constants";
 import type { PresenceChoice, PresenceStatus } from "../presence-types";
 import * as Presence from "./Presence";
 
@@ -14,28 +13,18 @@ interface PresenceEntry extends Presence.PresenceState {
 	status: PresenceStatus;
 }
 
-interface PresenceChange {
+export interface PresenceChange {
 	userId: number;
 	status: PresenceStatus;
 }
 
 declare global {
 	var __presenceEntries: Map<number, PresenceEntry> | undefined;
-	var __presenceSweepInterval: ReturnType<typeof setInterval> | undefined;
 }
 
 // on globalThis so presence survives the dev server re-evaluating this module, like the connections it mirrors
 globalThis.__presenceEntries ??= new Map();
 const entries = globalThis.__presenceEntries;
-
-if (globalThis.__presenceSweepInterval) {
-	clearInterval(globalThis.__presenceSweepInterval);
-}
-globalThis.__presenceSweepInterval = setInterval(
-	() => sweep(Date.now()),
-	PRESENCE.SWEEP_INTERVAL_MS,
-);
-globalThis.__presenceSweepInterval.unref?.();
 
 /** Registers an opened connection of the user. `choice` is their saved choice, read as the connection opened. */
 export function connect(
@@ -91,10 +80,24 @@ export function recordActivity(
 	return update(userId, entry, now);
 }
 
+/** The status others currently see for the user. */
+export function statusOf(userId: number): PresenceStatus {
+	return entries.get(userId)?.status ?? "OFFLINE";
+}
+
+/** The user's status along with their choice, for their own eyes. `null` while they don't have the site open. */
+export function ownPresenceOf(
+	userId: number,
+): { status: PresenceStatus; choice: PresenceChoice } | null {
+	const entry = entries.get(userId);
+	if (!entry) return null;
+
+	return { status: entry.status, choice: entry.choice };
+}
+
 /**
  * Recomputes every user's status, moving them to idle or offline as time passes, and forgets the
  * users who went offline.
- * @internal
  */
 export function sweep(now = Date.now()): PresenceChange[] {
 	const changes: PresenceChange[] = [];

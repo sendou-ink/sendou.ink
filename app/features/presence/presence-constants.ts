@@ -7,4 +7,6 @@ export const PRESENCE = {
 	SWEEP_INTERVAL_MS: 10 * 1000,
 	/** Least time between two activity pings of one tab. */
 	ACTIVITY_PING_THROTTLE_MS: 60 * 1000,
+	/** Most users one connection can watch the presence of. */
+	MAX_WATCHED_USERS: 500,
 } as const;

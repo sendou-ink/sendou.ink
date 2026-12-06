@@ -147,3 +147,33 @@ describe("PresenceStore.sweep", () => {
 		});
 	});
 });
+
+describe("PresenceStore.statusOf", () => {
+	test.each([
+		{ why: "online", choice: "ONLINE", expected: "ONLINE" },
+		{ why: "invisible", choice: "INVISIBLE", expected: "OFFLINE" },
+	] as const)("tells an $why user's status", ({ choice, expected }) => {
+		PresenceStore.connect(USER_ID, choice, NOW);
+
+		expect(PresenceStore.statusOf(USER_ID)).toBe(expected);
+	});
+
+	test("tells an unknown user as offline", () => {
+		expect(PresenceStore.statusOf(USER_ID)).toBe("OFFLINE");
+	});
+});
+
+describe("PresenceStore.ownPresenceOf", () => {
+	test("tells an invisible user their choice next to the status others see", () => {
+		PresenceStore.connect(USER_ID, "INVISIBLE", NOW);
+
+		expect(PresenceStore.ownPresenceOf(USER_ID)).toEqual({
+			status: "OFFLINE",
+			choice: "INVISIBLE",
+		});
+	});
+
+	test("is null for a user without the site open", () => {
+		expect(PresenceStore.ownPresenceOf(USER_ID)).toBeNull();
+	});
+});
