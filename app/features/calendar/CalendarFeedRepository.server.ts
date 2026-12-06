@@ -1,3 +1,7 @@
+/**
+ * Personal calendar feeds (`UserCalendarFeed`): the secret token in a user's `/events.ics` URL, which lets calendar apps
+ * fetch their events without logging in. One token per user, resetting it replaces the old one.
+ */
 import { nanoid } from "nanoid";
 import { db } from "~/db/sql";
 import { actorId } from "~/features/auth/core/user.server";

@@ -1,21 +1,19 @@
+/**
+ * The week the calendar page shows, Monday first, and the weeks its previous and next buttons move to. Days are
+ * `DayMonthYear`s of the viewer's own calendar, so a week starts on their Monday wherever they are.
+ */
+
 import { addDays, addWeeks, startOfWeek, subWeeks } from "date-fns";
 import {
 	dayMonthYearToLocalDate,
 	localDateToDayMonthYear,
 } from "~/utils/dates";
 import type { DayMonthYear } from "~/utils/schema";
-import { DAYS_SHOWN_AT_A_TIME } from "./calendar-constants";
-import type { CalendarEvent } from "./calendar-types";
+import { DAYS_SHOWN_AT_A_TIME } from "../calendar-constants";
 
-export const calendarEventMinDate = () => new Date(Date.UTC(2015, 4, 28));
-export const calendarEventMaxDate = () => {
-	const result = new Date();
-	result.setFullYear(result.getFullYear() + 1);
-	return result;
-};
-
-export function daysForCalendar(currentDate: DayMonthYear) {
-	const anchor = dayMonthYearToLocalDate(currentDate);
+/** The days of the week `date` falls in (`shown`) and of the weeks before and after it, with `date` itself as `current`. */
+export function around(date: DayMonthYear) {
+	const anchor = dayMonthYearToLocalDate(date);
 	const weekStart = startOfWeek(anchor, { weekStartsOn: 1 });
 
 	return {
@@ -30,8 +28,4 @@ function weekDays(weekStart: Date): Array<DayMonthYear> {
 	return Array.from({ length: DAYS_SHOWN_AT_A_TIME }, (_, i) =>
 		localDateToDayMonthYear(addDays(weekStart, i)),
 	);
-}
-
-export function calendarEventSorter(a: CalendarEvent, b: CalendarEvent) {
-	return b.normalizedTeamCount - a.normalizedTeamCount;
 }

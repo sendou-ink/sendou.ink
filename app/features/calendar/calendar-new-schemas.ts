@@ -41,7 +41,6 @@ import {
 	validateBracketProgressionFormValues,
 } from "./calendar-progression-form";
 import type { CalendarEventTag } from "./calendar-types";
-import { calendarEventMaxDate, calendarEventMinDate } from "./calendar-utils";
 import * as CalendarEvent from "./core/CalendarEvent";
 
 /** The `tags` field as rendered for tournaments, their team size tag is derived from their settings instead. */
@@ -57,8 +56,8 @@ export const tournamentTagsField = checkboxGroup({
 /** Single date row of the {@link calendarNewBaseSchema} `date` array (calendar events). */
 const calendarEventDateField = datetime({
 	label: "labels.date",
-	min: calendarEventMinDate,
-	max: calendarEventMaxDate,
+	min: CalendarEvent.earliestDate,
+	max: CalendarEvent.latestDate,
 });
 
 // extracted so the literal item values don't widen to `string` in the object's inferred value type
@@ -142,8 +141,8 @@ export const calendarNewBaseSchema = v.object({
 	startTime: datetimeOptional({
 		label: "labels.date",
 		bottomText: "bottomTexts.tournamentStartTime",
-		min: calendarEventMinDate,
-		max: calendarEventMaxDate,
+		min: CalendarEvent.earliestDate,
+		max: CalendarEvent.latestDate,
 	}),
 	bracketUrl: textFieldOptional({
 		label: "labels.bracketUrl",
@@ -170,8 +169,8 @@ export const calendarNewBaseSchema = v.object({
 	regClosesAt: datetimeOptional({
 		label: "labels.regClosesAt",
 		bottomText: "bottomTexts.regClosesAtDate",
-		min: calendarEventMinDate,
-		max: calendarEventMaxDate,
+		min: CalendarEvent.earliestDate,
+		max: CalendarEvent.latestDate,
 	}),
 	minMembersPerTeam: radioGroup({
 		label: "labels.playersCount",

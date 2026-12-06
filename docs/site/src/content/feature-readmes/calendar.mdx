@@ -1,0 +1,50 @@
+import Mermaid from "../../components/Mermaid.astro";
+
+The calendar (`/calendar`) lists the competitive Splatoon events of a week: tournaments run on sendou.ink and events hosted elsewhere that their organizers add to the calendar. Filters narrow it down, the same filters can be subscribed to as an iCal feed, and the LAN map (`/calendar/lan-map`) shows where the in-person events are held.
+
+The new event form (`/calendar/new`) adds both kinds of event, so tournaments are created here too. The feature also serves the user's own events page (`/events`, its availability editor being the `availability` feature) and their personal iCal feed of it (`/events.ics`).
+
+## Vocabulary
+
+- **Event** (`CalendarEvent`): anything on the calendar. A **calendar event** is hosted elsewhere and links to its bracket, it has a page of its own (`/calendar/:id`). A **tournament** is an event with a `Tournament` row, run on sendou.ink: its calendar page redirects to the tournament (`/to/:id`).
+- **Day** (`CalendarEventDate`): an event has a start time per day and is listed on the calendar on each of them. A tournament has one, its later brackets having start times of their own.
+- **Tag** (`CalendarEventTag`): what kind of event it is, e.g. `SPECIAL` or `MONEY`. Most are picked by the organizer, some are **derived** and never stored (`CalendarEvent.isDerivedTag`): `LEAGUE` from a tournament's league setting and `LAN` from having a venue. A tournament's team size (`DUOS`…) is derived from its settings, a calendar event's is picked.
+- **Hosted on sendou.ink**: a tournament. Only those can be **ranked** (`isRanked`), which is `null` for a calendar event. Draft and test tournaments are `hidden` and left off every listing.
+- **Filters** (`CalendarFilters`, `calendar-search-params.ts`): what the calendar shows. They live in the URL, and a user can save theirs as the default (`defaultCalendarFilters` of their preferences). An event the filters leave out is **hidden**, not dropped, behind a toggle at its start time.
+- **Venue** (`CalendarEventVenue`): where a LAN is held, picked by searching an address (`core/VenueSearch.server.ts`). Its timezone is the one the event's times are entered and shown in.
+- **Results** (`CalendarEventResultTeam`, `CalendarEventResultPlayer`): the teams that placed in a calendar event, reported by its author. A tournament's results come from its bracket instead.
+- **Badge prizes** and **trophy**: what the winners of the event get, picked from the badges the author manages or the trophies of its organization.
+
+## A calendar event
+
+<Mermaid code={`stateDiagram-v2
+	[*] --> Upcoming: added on /calendar/new
+	Upcoming --> Upcoming: edited by the author
+	Upcoming --> [*]: deleted by the author
+	Upcoming --> Started: first day starts
+	Started --> Started: edited by the author
+	Started --> Reportable: every day has started
+	Reportable --> Reported: winners reported
+	Reported --> Reported: results reported again`} />
+
+Who may do what is the `permissions` object `CalendarRepository.findById` builds, and the rules are listed under Behaviour below, each with the tests that establish it. A tournament's event goes by the tournament's own permissions instead, and can't be edited once its bracket has started.
+
+## Where an event shows
+
+<Mermaid code={`flowchart LR
+	form["/calendar/new"] --> event[("CalendarEvent + its days")]
+	form -- "a tournament (also shows)" --> tournament[("Tournament")]
+	event --> calendar["/calendar: the week, filtered"]
+	event --> feed["/calendar.ics: the feed, filtered"]
+	event -- "with a venue" --> lanMap["/calendar/lan-map"]
+	event --> page["/calendar/:id"]
+	tournament --> toPage["/to/:id"]
+	tournament --> events["/events and /events.ics of the users involved"]`} />
+
+## Where to start reading
+
+- `routes/calendar.tsx` with `loaders/calendar.server.ts`: the week, read through `CalendarRepository.findAllBetweenTwoTimestamps` and split by `CalendarEvent.applyFilters`. The filter bar is `components/FiltersBar.tsx`, the cards `components/TournamentCard.tsx`, and `CalendarWeek` the days shown.
+- `routes/calendar.new.tsx`, `loaders/calendar.new.server.ts` and `actions/calendar.new.server.ts`: the new event form, for both kinds of event. Its schema is `calendar-new-schemas.ts`, a tournament's format the builder of `components/BracketProgressionBuilder.tsx` working through `core/BracketBuilder.ts`, its form values turned into a bracket progression by `calendar-progression-form.ts`.
+- `CalendarRepository.server.ts`: reading and writing events, the tournament tables of a new tournament included.
+- `core/UserEvents.server.ts` and `core/ICal.server.ts`: the events page's categories and both iCal feeds.
+- `core/LanVenue.ts` and `components/LanMap.tsx`: the LAN map.

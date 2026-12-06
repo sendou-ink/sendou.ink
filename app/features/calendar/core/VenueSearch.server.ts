@@ -1,3 +1,9 @@
+/**
+ * The venue address search of the new event form (`/calendar/venue-search`): a LAN's organizer types an address or
+ * place name and picks one of the results, which gives the venue its coordinates (the LAN map's marker) and
+ * timezone (the times of the event are entered and shown in it). Backed by Photon, a free OpenStreetMap geocoder,
+ * so it is cached and rate limited to stay within its fair use.
+ */
 import tzLookup from "@photostructure/tz-lookup";
 import { minutesToMilliseconds } from "date-fns";
 import * as R from "remeda";
@@ -48,6 +54,7 @@ const E2E_PHOTON_RESPONSE = {
 	],
 };
 
+/** One place found, what picking it fills the venue fields of the form with. */
 export interface VenueSearchResult {
 	/** Derived from the place, so the same place has the same id in every response. */
 	id: number;

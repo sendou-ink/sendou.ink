@@ -20,7 +20,7 @@ import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalend
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import type { ViewFilter } from "../calendar-search-params";
 
-export type ByCategory = Record<ViewFilter, Array<SidebarEvent>>;
+type ByCategory = Record<ViewFilter, Array<SidebarEvent>>;
 
 /** The user's upcoming events split into the views of the events page, each sorted by start time. */
 export async function byCategory(userId: number): Promise<ByCategory> {

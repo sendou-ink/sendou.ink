@@ -1,3 +1,11 @@
+/**
+ * The format builder of the new tournament form: brackets as cards on a board, laid out in columns from left to
+ * right, and lines between them sending teams of one bracket on to the next. A **starting bracket** (column 0) gets
+ * its teams from sign-up, a **follow-up** from the placements of the brackets its lines come from: the top 4 of
+ * the groups, or the teams knocked out in the first rounds of an elimination bracket. Works on the `brackets` +
+ * `progression` form values (`calendar-progression-form.ts`), which the action validates into a
+ * `Progression` of the tournament bracket feature.
+ */
 import * as R from "remeda";
 import type { SkippableRound } from "~/db/tables-json";
 import * as Engine from "~/features/tournament-bracket/core/engine";
@@ -573,6 +581,7 @@ interface Point {
 	y: number;
 }
 
+/** Where everything of the board goes, see {@link boardLayout}. */
 export interface BoardLayout {
 	/** Top left corner and height of each bracket's card */
 	cards: Array<Point & { height: number }>;

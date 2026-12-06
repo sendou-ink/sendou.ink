@@ -1,6 +1,119 @@
-import { describe, expect, test } from "vitest";
+import { addDays } from "date-fns";
+import { beforeEach, describe, expect, test } from "vitest";
+import * as SavedCalendarEventFactory from "~/db/seed/factories/SavedCalendarEventFactory";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
+import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
+import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
+import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import type { SidebarEvent } from "~/features/sidebar/core/sidebar.server";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as UserEvents from "./UserEvents.server";
+
+type ByCategory = Awaited<ReturnType<typeof UserEvents.byCategory>>;
+
+const users = UserFactory.pool();
+const viewerId = () => users.id(1);
+const otherOrganizerId = () => users.id(2);
+
+describe("UserEvents.byCategory", () => {
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	const inDays = (days: number) => [
+		dateToDatabaseTimestamp(addDays(new Date(), days)),
+	];
+
+	const byCategoryOfViewer = () => {
+		// the showcase tournaments are cached across requests
+		ShowcaseTournaments.clearCachedTournaments();
+		ShowcaseTournaments.clearParticipationInfoMap();
+
+		return UserEvents.byCategory(viewerId());
+	};
+
+	test("lists a tournament the user registered to under registered", async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: otherOrganizerId(),
+			startTimes: inDays(3),
+		});
+		await TournamentTeamFactory.create({
+			tournamentId: tournament.id,
+			memberUserIds: [viewerId()],
+		});
+
+		const events = await byCategoryOfViewer();
+
+		expect(events.registered.map((event) => event.id)).toEqual([tournament.id]);
+		expect(events.hosting).toEqual([]);
+	});
+
+	test("lists a tournament the user created under hosting", async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: viewerId(),
+			startTimes: inDays(3),
+		});
+
+		const events = await byCategoryOfViewer();
+
+		expect(events.hosting.map((event) => event.id)).toEqual([tournament.id]);
+	});
+
+	test("lists a saved tournament under saved", async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: otherOrganizerId(),
+			startTimes: inDays(3),
+		});
+		await SavedCalendarEventFactory.create({
+			userId: viewerId(),
+			tournamentId: tournament.id,
+		});
+
+		const events = await byCategoryOfViewer();
+
+		expect(events.saved.map((event) => event.id)).toEqual([tournament.id]);
+	});
+
+	test("lists the tournaments of the user's organizations under organization", async () => {
+		const organization = await TournamentOrganizationFactory.create({
+			ownerId: viewerId(),
+		});
+		const tournament = await TournamentFactory.create({
+			authorId: otherOrganizerId(),
+			organizationId: organization.id,
+			startTimes: inDays(3),
+		});
+		await TournamentFactory.create({
+			authorId: otherOrganizerId(),
+			startTimes: inDays(3),
+		});
+
+		const events = await byCategoryOfViewer();
+
+		expect(events.organization.map((event) => event.id)).toEqual([
+			tournament.id,
+		]);
+	});
+
+	test("sorts each view soonest first", async () => {
+		const later = await TournamentFactory.create({
+			authorId: viewerId(),
+			startTimes: inDays(5),
+		});
+		const sooner = await TournamentFactory.create({
+			authorId: viewerId(),
+			startTimes: inDays(2),
+		});
+
+		const events = await byCategoryOfViewer();
+
+		expect(events.hosting.map((event) => event.id)).toEqual([
+			sooner.id,
+			later.id,
+		]);
+	});
+});
 
 describe("UserEvents.goingTo", () => {
 	test("leaves out scrim posts not yet booked and organization tournaments", () => {
@@ -52,9 +165,7 @@ describe("UserEvents.goingTo", () => {
 	});
 });
 
-function byCategory(
-	overrides: Partial<UserEvents.ByCategory>,
-): UserEvents.ByCategory {
+function byCategory(overrides: Partial<ByCategory>): ByCategory {
 	return {
 		registered: [],
 		hosting: [],

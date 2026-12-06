@@ -1,3 +1,11 @@
+/**
+ * Events of the calendar (`CalendarEvent`): one row per event, a calendar event or the event of a tournament
+ * (`tournamentId` set, the tournament's own tables written alongside it). Each has a start time per day
+ * (`CalendarEventDate`), and optionally badge prizes (`CalendarEventBadge`), a map pool (`MapPoolMap`), a venue for
+ * a LAN (`CalendarEventVenue`) and, for a calendar event, results its author reports
+ * (`CalendarEventResultTeam` with its `CalendarEventResultPlayer`s). Draft and test tournaments are `hidden`,
+ * left off every listing.
+ */
 import { sub } from "date-fns";
 import type {
 	Expression,
@@ -50,7 +58,6 @@ import type {
 	CalendarEventTag,
 	CalendarEvent as CalendarEventType,
 } from "./calendar-types";
-import { calendarEventSorter } from "./calendar-utils";
 
 const RECENT_TOURNAMENTS_SHOWN = 10;
 /** How long a LAN stays on the LAN map after its last day (or a tournament's last bracket) started. */
@@ -133,6 +140,11 @@ interface FindAllBetweenTwoTimestampsArgs {
 	endTime: Date;
 }
 
+/**
+ * The calendar's events with a day starting between the two times, grouped by start time (rounded to the closest
+ * half hour) and biggest first within a time. A multi-day event is listed once per day in range. Tags include the
+ * virtual ones (LEAGUE, a tournament's team size), `isRanked` is `null` for an event not hosted on sendou.ink.
+ */
 export async function findAllBetweenTwoTimestamps(
 	args: FindAllBetweenTwoTimestampsArgs,
 ) {
@@ -320,7 +332,9 @@ function findAllBetweenTwoTimestampsMapped(
 	const dates = Object.keys(grouped)
 		.map((dbTimestamp) => ({
 			at: databaseTimestampToDate(Number(dbTimestamp)).getTime(),
-			events: grouped[Number(dbTimestamp)].sort(calendarEventSorter),
+			events: grouped[Number(dbTimestamp)].sort(
+				CalendarEvent.compareByTeamCount,
+			),
 		}))
 		.sort((a, b) => a.at - b.at);
 
@@ -412,6 +426,11 @@ export async function findAllUpcomingWithVenue() {
 	}));
 }
 
+/**
+ * The event with its start times (soonest first), venue and organization, `null` if there is none. Its
+ * `permissions`: the author can always edit it, delete it only before it starts and report its winners only once
+ * every day has started. A tournament's event is checked against the tournament's permissions instead.
+ */
 export async function findById(
 	id: number,
 	{
@@ -600,6 +619,7 @@ export async function findRecentTournamentsByOrganizerUserId(userId: number) {
 	);
 }
 
+/** The reported results of a calendar event, best placement first, each team with its players. */
 export async function findResultsByEventId(eventId: number) {
 	return db
 		.selectFrom("CalendarEventResultTeam")
@@ -687,6 +707,11 @@ type CreateArgs = Pick<
 	tournamentToCopyId?: number | null;
 	avatarImgId?: number;
 };
+/**
+ * Adds an event, with a tournament when `isFullTournament`, copying the staff of `tournamentToCopyId` (bar the
+ * author). A test or draft tournament is hidden from the listings. Returns the new ids, `tournamentId` `null` for
+ * a calendar event.
+ */
 export async function insert(args: CreateArgs) {
 	const copiedStaff = args.tournamentToCopyId
 		? await db
@@ -760,6 +785,10 @@ export async function insert(args: CreateArgs) {
 type UpdateArgs = Omit<CreateArgs, "isFullTournament"> & {
 	eventId: number;
 };
+/**
+ * Replaces the event's details, dates, badge prizes and map pool, and its tournament's settings if it has one. The
+ * venue is left as is when `venue` is left out.
+ */
 export async function update(args: UpdateArgs) {
 	return db.transaction().execute(async (trx) => {
 		const { tournamentId } = await trx
@@ -1002,6 +1031,10 @@ function insertBadges(
 		.execute();
 }
 
+/**
+ * Replaces the reported results and participant count of a calendar event. Players who highlighted the result on
+ * their profile keep the highlight if they are still in the results.
+ */
 export function upsertReportedScores(args: {
 	eventId: number;
 	participantCount: number;

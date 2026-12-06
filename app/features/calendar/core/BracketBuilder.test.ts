@@ -754,3 +754,165 @@ describe("BracketBuilder.boardLayout", () => {
 		expect(mainToFinals?.labelAt).toEqual({ x: 190, y: 35 });
 	});
 });
+
+describe("BracketBuilder.isStartingBracket", () => {
+	test("the first bracket always is one, whatever its progression says", () => {
+		const values = progressionOf([{ name: "Main", sources: [[1, "1-2"]] }]);
+
+		expect(BracketBuilder.isStartingBracket(values, 0)).toBe(true);
+	});
+
+	test("a bracket teams join from sign-up is one", () => {
+		const values = progressionOf([{ name: "Main" }, { name: "Side" }]);
+
+		expect(BracketBuilder.isStartingBracket(values, 1)).toBe(true);
+	});
+
+	test("a follow-up isn't, even before it has any lines", () => {
+		const values = progressionOf([
+			{ name: "Main" },
+			{ name: "Later", sources: [] },
+		]);
+
+		expect(BracketBuilder.isStartingBracket(values, 1)).toBe(false);
+	});
+});
+
+describe("BracketBuilder.connections", () => {
+	test("lists a line per source of every follow-up", () => {
+		const values = progressionOf([
+			{ name: "Groups", type: "round_robin" },
+			{ name: "Upper", sources: [[0, "1-2"]] },
+			{ name: "Lower", sources: [[0, "3-4"]] },
+			{
+				name: "Finals",
+				sources: [
+					[1, "1"],
+					[2, "1"],
+				],
+			},
+		]);
+
+		expect(BracketBuilder.connections(values)).toEqual([
+			{ fromIdx: 0, toIdx: 1, sourceIdx: 0, placements: "1-2" },
+			{ fromIdx: 0, toIdx: 2, sourceIdx: 0, placements: "3-4" },
+			{ fromIdx: 1, toIdx: 3, sourceIdx: 0, placements: "1" },
+			{ fromIdx: 2, toIdx: 3, sourceIdx: 1, placements: "1" },
+		]);
+	});
+
+	test.each([
+		{ why: "a bracket that doesn't exist", bracketIdx: 5 },
+		{ why: "the bracket itself", bracketIdx: 1 },
+	])("leaves out a source pointing to $why", ({ bracketIdx }) => {
+		const values = progressionOf([
+			{ name: "Main" },
+			{ name: "Follow-up", sources: [[bracketIdx, "1-2"]] },
+		]);
+
+		expect(BracketBuilder.connections(values)).toEqual([]);
+	});
+});
+
+describe("BracketBuilder.connectError", () => {
+	test("is null for a line to a later column", () => {
+		const values = progressionOf([
+			{ name: "Main" },
+			{ name: "Later", sources: [] },
+		]);
+
+		expect(BracketBuilder.connectError(values, 0, 1)).toBeNull();
+	});
+
+	test("refuses a line back to a bracket feeding the source, which is always further left", () => {
+		const values = progressionOf([
+			{ name: "Main" },
+			{ name: "Second", sources: [[0, "1-2"]] },
+			{ name: "Third", sources: [[1, "1-2"]] },
+		]);
+
+		expect(BracketBuilder.connectError(values, 2, 1)).toBe("EARLIER_BRACKET");
+	});
+});
+
+describe("BracketBuilder.disconnect", () => {
+	test("removes the line, the destination staying a follow-up", () => {
+		const values = progressionOf([
+			{ name: "Main" },
+			{ name: "Follow-up", sources: [[0, "1-2"]] },
+		]);
+
+		const result = BracketBuilder.disconnect(values, 1, 0);
+
+		expect(result.progression[1]).toEqual({ source: "BRACKET", sources: [] });
+		expect(BracketBuilder.isStartingBracket(result, 1)).toBe(false);
+	});
+
+	test("keeps the destination's other lines", () => {
+		const values = progressionOf([
+			{ name: "Upper" },
+			{ name: "Lower" },
+			{
+				name: "Finals",
+				sources: [
+					[0, "1"],
+					[1, "1"],
+				],
+			},
+		]);
+
+		const result = BracketBuilder.disconnect(values, 2, 0);
+
+		expect(result.progression[2].sources).toEqual([
+			{ bracketIdx: "1", placements: "1" },
+		]);
+	});
+
+	test("leaves a starting bracket as is", () => {
+		const values = progressionOf([{ name: "Main" }, { name: "Side" }]);
+
+		expect(BracketBuilder.disconnect(values, 1, 0)).toBe(values);
+	});
+});
+
+describe("BracketBuilder.isGrouped", () => {
+	test.each([
+		{
+			why: "elimination split into groups",
+			type: "single_elimination",
+			groups: "2",
+			expected: true,
+		},
+		{
+			why: "elimination in one group",
+			type: "double_elimination",
+			groups: "1",
+			expected: false,
+		},
+		{
+			why: "round robin, grouped by nature",
+			type: "round_robin",
+			groups: "2",
+			expected: false,
+		},
+	] as const)("$why → $expected", ({ type, groups, expected }) => {
+		expect(
+			BracketBuilder.isGrouped(
+				bracketValue({ type, eliminationGroupCount: groups }),
+			),
+		).toBe(expected);
+	});
+});
+
+describe("BracketBuilder.knockedOutRoundOptions", () => {
+	test.each([
+		{ type: "single_elimination", expected: [1, 2, 3] },
+		{ type: "double_elimination", expected: [1, 2, 3] },
+		{ type: "round_robin", expected: [] },
+		{ type: "swiss", expected: [] },
+	] as const)("$type → $expected", ({ type, expected }) => {
+		expect(
+			BracketBuilder.knockedOutRoundOptions(bracketValue({ type })),
+		).toEqual(expected);
+	});
+});

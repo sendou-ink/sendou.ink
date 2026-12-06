@@ -1,5 +1,5 @@
 import * as React from "react";
-import { calendarEventSorter } from "~/features/calendar/calendar-utils";
+import * as CalendarEvent from "~/features/calendar/core/CalendarEvent";
 import type { CalendarLoaderData } from "~/features/calendar/loaders/calendar.server";
 
 interface CollapsedEvents {
@@ -49,7 +49,7 @@ export function useCollapsableEvents(
 		eventsResult.push({
 			eventsShown: hiddenShown
 				? [...eventTime.events.shown, ...eventTime.events.hidden].sort(
-						calendarEventSorter,
+						CalendarEvent.compareByTeamCount,
 					)
 				: eventTime.events.shown,
 			date,

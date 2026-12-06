@@ -81,6 +81,34 @@ describe("ICal.fromSidebarEvent", () => {
 	});
 });
 
+describe("ICal.fromCalendarEvent", () => {
+	test("lasts three hours from the day's start", () => {
+		const at = Date.UTC(2026, 9, 24, 16);
+
+		const event = ICal.fromCalendarEvent(makeCalendarEvent({ at }));
+
+		expect(event.startsAt).toBe(at);
+		expect(event.endsAt).toBe(Date.UTC(2026, 9, 24, 19));
+	});
+
+	test("categorizes the event by its tags", () => {
+		const event = ICal.fromCalendarEvent(
+			makeCalendarEvent({ tags: ["SPECIAL", "LAN"] }),
+		);
+
+		expect(event.categories).toEqual(["SPECIAL", "LAN"]);
+	});
+
+	test("keeps the event's name and page", () => {
+		const event = ICal.fromCalendarEvent(
+			makeCalendarEvent({ name: "In The Zone", url: "/calendar/5" }),
+		);
+
+		expect(event.title).toBe("In The Zone");
+		expect(event.url).toBe("/calendar/5");
+	});
+});
+
 function makeSidebarEvent(overrides: Partial<SidebarEvent> = {}): SidebarEvent {
 	return {
 		id: 1,

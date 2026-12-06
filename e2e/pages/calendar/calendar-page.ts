@@ -31,11 +31,13 @@ export class CalendarPage {
 			todayHeader: page.getByTestId("today-header"),
 			eventTypeFilterPill: page.getByTestId("event-type-filter"),
 			addFilterButton: page.getByTestId("add-filter-button"),
+			logInToFilterPrompt: page.getByText("Log in to use this"),
 			saveFiltersAsDefaultButton: page.getByTestId(
 				"save-filters-as-default-button",
 			),
 			navigateButtons: page.getByTestId("calendar-navigate-button"),
 			lanMapButton: page.getByTestId("lan-map-button"),
+			icalButton: page.getByRole("button", { name: "iCal" }),
 		};
 	}
 
@@ -44,6 +46,7 @@ export class CalendarPage {
 		await navigate({ page: this.page, url: calendarPage({ dayMonthYear }) });
 	}
 
+	/** The card of an event, calendar events and tournaments alike. */
 	tournamentCard(name: string) {
 		return this.locators.tournamentCards.filter({ hasText: name });
 	}
@@ -56,6 +59,7 @@ export class CalendarPage {
 		return this.tournamentCard(tournamentName).getByTestId("confirmed-tier");
 	}
 
+	/** Reloads the page, keeping its URL and so the filters in it. */
 	async reload() {
 		await this.page.reload();
 		await expectIsHydrated(this.page);
@@ -88,9 +92,15 @@ export class CalendarPage {
 		await this.locators.hiddenEventsButtons.first().click();
 	}
 
-	/** Fetches the iCal feed directly, the way a subscribed calendar app does. */
-	async fetchICalFeed() {
-		const url = new URL(calendarIcalFeed());
+	/** Opens the iCal popover and reads the feed URL it offers to copy. */
+	async icalFeedUrl() {
+		await this.locators.icalButton.click();
+		return this.page.getByRole("dialog").getByRole("textbox").inputValue();
+	}
+
+	/** Fetches the iCal feed directly, the way a subscribed calendar app does. Unfiltered unless given the URL of one. */
+	async fetchICalFeed(feedUrl = calendarIcalFeed()) {
+		const url = new URL(feedUrl);
 		const response = await this.page.request.get(url.pathname + url.search);
 		return { status: response.status(), body: await response.text() };
 	}

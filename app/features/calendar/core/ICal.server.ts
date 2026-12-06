@@ -18,6 +18,7 @@ const DURATION_HOURS: Record<SidebarEvent["type"], number> = {
 	lobby: 2,
 };
 
+/** An event of a feed, built from a calendar event or a user's event. */
 export interface Event {
 	/** Stable across fetches so calendar apps update the event instead of duplicating it. */
 	uid: string;

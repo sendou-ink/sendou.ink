@@ -2,6 +2,7 @@ import {
 	addDays,
 	addHours,
 	format,
+	nextWednesday,
 	set,
 	startOfHour,
 	subDays,
@@ -15,6 +16,7 @@ import {
 	localDateToDayMonthYear,
 } from "~/utils/dates";
 import { calendarEventPage } from "~/utils/urls";
+import type { Factories } from "./helpers/factories";
 import { TEST_IMAGE_PATH } from "./helpers/fixtures";
 import {
 	datetimeLocalValue,
@@ -29,6 +31,7 @@ import { CalendarNewEventPage } from "./pages/calendar/calendar-new-event-page";
 import { CalendarPage } from "./pages/calendar/calendar-page";
 import { LanMapPage } from "./pages/calendar/lan-map-page";
 import { ReportWinnersPage } from "./pages/calendar/report-winners-page";
+import { ErrorPage } from "./pages/layout/error-page";
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentInfoPage } from "./pages/tournament/tournament-info-page";
@@ -37,32 +40,102 @@ import { TournamentRulesPage } from "./pages/tournament/tournament-rules-page";
 
 const SENDOU_INK_TOURNAMENTS_COUNT = 3;
 const EXTERNAL_EVENTS_COUNT = 2;
+const EVENT_NAME = "In The Zone";
 const AM_PM = /AM|PM|a\.m\.|p\.m\./i;
 const VENUE_TIMEZONE = "America/Chicago";
 
-test.describe("Calendar", () => {
-	test("applies filters and operates hidden events toggle", async ({
+/**
+ * The calendar shows a week at a time, Monday to Sunday, each event under the time it starts at, written the
+ * way the viewer's locale writes times. An event of several days is listed on each of them.
+ */
+test.describe("Browsing the calendar", () => {
+	test("moves a week back and forward", async ({ page }) => {
+		const calendar = new CalendarPage(page);
+		await calendar.goto();
+		await expect(calendar.locators.todayHeader).toBeVisible();
+
+		await calendar.navigatePrevious();
+
+		await isNotVisible(calendar.locators.todayHeader);
+
+		await calendar.navigateNext();
+
+		await expect(calendar.locators.todayHeader).toBeVisible();
+	});
+
+	test("lists an event of several days on each of its days", async ({
 		page,
 		factories,
 	}) => {
-		// all of them at the same time so they share one clock header and its toggle
+		// a Wednesday and the Thursday after it, so both days are in the same week
+		const firstDay = set(nextWednesday(addDays(new Date(), 28)), {
+			hours: 12,
+			minutes: 0,
+			seconds: 0,
+			milliseconds: 0,
+		});
+		await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			name: EVENT_NAME,
+			startTimes: [
+				dateToDatabaseTimestamp(firstDay),
+				dateToDatabaseTimestamp(addDays(firstDay, 1)),
+			],
+		});
+
+		const calendar = new CalendarPage(page);
+		await calendar.goto(localDateToDayMonthYear(firstDay));
+
+		await expect(calendar.tournamentCard(EVENT_NAME)).toHaveCount(2);
+	});
+
+	test("writes the start times the way the browser's locale does", async ({
+		openContext,
+		factories,
+	}) => {
 		const now = new Date();
-		const startTimes = [dateToDatabaseTimestamp(now)];
-		for (let i = 0; i < SENDOU_INK_TOURNAMENTS_COUNT; i++) {
-			await factories.TournamentFactory.create({
-				authorId: ADMIN_ID,
-				startTimes,
-			});
-		}
-		for (let i = 0; i < EXTERNAL_EVENTS_COUNT; i++) {
-			await factories.CalendarEventFactory.create({
-				authorId: ADMIN_ID,
-				startTimes,
-			});
-		}
+		await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: [dateToDatabaseTimestamp(now)],
+		});
 
+		const clockHeaderTimeIn = async (locale: string) => {
+			const context = await openContext({ locale });
+			const calendar = new CalendarPage(await context.newPage());
+			await calendar.goto(localDateToDayMonthYear(now));
+
+			return calendar.locators.clockHeaderTimes.first();
+		};
+
+		await expect(await clockHeaderTimeIn("en-CA")).toHaveText(AM_PM);
+
+		const gbTime = await clockHeaderTimeIn("en-GB");
+		await expect(gbTime).toHaveText(/\d{1,2}:\d{2}/);
+		await expect(gbTime).not.toHaveText(AM_PM);
+	});
+});
+
+/**
+ * Filtering needs logging in. Filters hide events instead of dropping them: a start time with hidden events gets
+ * a toggle showing them. The filters are kept in the URL, and can be saved as the user's default, which then
+ * applies whenever the calendar is opened without filters of its own. The iCal feed link carries the filters too.
+ */
+test.describe("Filters", () => {
+	test("asks a logged out user to log in to filter", async ({ page }) => {
+		const calendar = new CalendarPage(page);
+		await calendar.goto();
+
+		await calendar.locators.addFilterButton.click();
+
+		await expect(calendar.locators.logInToFilterPrompt).toBeVisible();
+	});
+
+	test("hides the events a filter leaves out behind a toggle", async ({
+		page,
+		factories,
+	}) => {
+		const now = await sendouInkAndExternalEventsStartingAt(factories);
 		await impersonate(page, NZAP_TEST_ID);
-
 		const calendar = new CalendarPage(page);
 		await calendar.goto(localDateToDayMonthYear(now));
 		await expect(calendar.locators.tournamentCards).toHaveCount(
@@ -71,13 +144,6 @@ test.describe("Calendar", () => {
 
 		await calendar.addEventTypeFilter("isSendou");
 
-		await expect(calendar.locators.tournamentCards).toHaveCount(
-			SENDOU_INK_TOURNAMENTS_COUNT,
-		);
-
-		await calendar.reload();
-
-		// remembers selection via search params
 		await expect(calendar.locators.tournamentCards).toHaveCount(
 			SENDOU_INK_TOURNAMENTS_COUNT,
 		);
@@ -95,7 +161,27 @@ test.describe("Calendar", () => {
 		);
 	});
 
-	test("sets default filters", async ({ page, factories }) => {
+	test("keeps the filters over a reload", async ({ page, factories }) => {
+		const now = await sendouInkAndExternalEventsStartingAt(factories);
+		await impersonate(page, NZAP_TEST_ID);
+		const calendar = new CalendarPage(page);
+		await calendar.goto(localDateToDayMonthYear(now));
+		await calendar.addEventTypeFilter("isSendou");
+		await expect(calendar.locators.tournamentCards).toHaveCount(
+			SENDOU_INK_TOURNAMENTS_COUNT,
+		);
+
+		await calendar.reload();
+
+		await expect(calendar.locators.tournamentCards).toHaveCount(
+			SENDOU_INK_TOURNAMENTS_COUNT,
+		);
+	});
+
+	test("applies the saved default filters until they are changed", async ({
+		page,
+		factories,
+	}) => {
 		// not hosted on sendou.ink, so the ranked filter hides it
 		const now = new Date();
 		await factories.CalendarEventFactory.create({
@@ -135,97 +221,271 @@ test.describe("Calendar", () => {
 		await isNotVisible(calendar.locators.hiddenEventsButtons);
 	});
 
-	test("moves to the previous week and back with the navigation buttons", async ({
+	test("the iCal feed has only the events the filters show", async ({
 		page,
-	}) => {
-		const calendar = new CalendarPage(page);
-		await calendar.goto();
-		await expect(calendar.locators.todayHeader).toBeVisible();
-
-		await calendar.navigatePrevious();
-
-		await isNotVisible(calendar.locators.todayHeader);
-
-		await calendar.navigateNext();
-
-		await expect(calendar.locators.todayHeader).toBeVisible();
-	});
-
-	test("renders clock header times in the browser locale", async ({
-		openContext,
 		factories,
 	}) => {
 		const now = new Date();
-		await factories.CalendarEventFactory.create({
+		await factories.TournamentFactory.create({
 			authorId: ADMIN_ID,
+			name: "Hosted Here",
 			startTimes: [dateToDatabaseTimestamp(now)],
 		});
+		await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			name: "Hosted Elsewhere",
+			startTimes: [dateToDatabaseTimestamp(now)],
+		});
+		await impersonate(page, NZAP_TEST_ID);
+		const calendar = new CalendarPage(page);
+		await calendar.goto(localDateToDayMonthYear(now));
 
-		const clockHeaderTimeIn = async (locale: string) => {
-			const context = await openContext({ locale });
-			const calendar = new CalendarPage(await context.newPage());
-			await calendar.goto(localDateToDayMonthYear(now));
+		await calendar.addEventTypeFilter("isSendou");
+		await expect(calendar.locators.hiddenEventsButtons.first()).toBeVisible();
+		const feed = await calendar.fetchICalFeed(await calendar.icalFeedUrl());
 
-			return calendar.locators.clockHeaderTimes.first();
-		};
-
-		await expect(await clockHeaderTimeIn("en-CA")).toHaveText(AM_PM);
-
-		const gbTime = await clockHeaderTimeIn("en-GB");
-		await expect(gbTime).toHaveText(/\d{1,2}:\d{2}/);
-		await expect(gbTime).not.toHaveText(AM_PM);
+		expect(feed.body).toContain("Hosted Here");
+		expect(feed.body).not.toContain("Hosted Elsewhere");
 	});
+});
 
-	test("creates, edits and deletes a calendar event", async ({ page }) => {
+/**
+ * Any user whose Discord account is at least three months old can add an event hosted elsewhere to the calendar,
+ * linking to its bracket. Only its author can edit it, and delete it only before it starts.
+ */
+test.describe("Calendar events", () => {
+	test("adds an event, which is then on the calendar on its day", async ({
+		page,
+	}) => {
 		await impersonate(page);
 
 		const newEvent = new CalendarNewEventPage(page);
 		await newEvent.goto();
 
-		await newEvent.form.fill("name", "Test Calendar Event");
-		await newEvent.setFirstDate(upcomingDate({ inDays: 30, hour: 17 }));
+		await newEvent.form.fill("name", EVENT_NAME);
+		const startTime = upcomingDate({ inDays: 30, hour: 17 });
+		await newEvent.setFirstDate(startTime);
 		await newEvent.form.fill("bracketUrl", "https://sendou.ink/test-bracket");
-
 		await newEvent.form.submit();
 
 		await expect(page).toHaveURL(/\/calendar\/\d+/);
-		const eventId = Number(page.url().match(/\/calendar\/(\d+)/)?.[1]);
 
+		const calendar = new CalendarPage(page);
+		await calendar.goto(localDateToDayMonthYear(startTime));
+
+		await expect(calendar.tournamentCard(EVENT_NAME)).toBeVisible();
+	});
+
+	test("a user whose Discord account is newer than three months can't add events", async ({
+		page,
+		factories,
+	}) => {
+		const newcomer = await factories.UserFactory.create({
+			discordId: factories.UserFactory.discordIdCreatedAt(
+				subDays(new Date(), 30),
+			),
+		});
+		await impersonate(page, newcomer.id);
+
+		const errorPage = new ErrorPage(page);
+		await new CalendarNewEventPage(page).goto();
+
+		await expect(errorPage.heading("Error 403 Forbidden")).toBeVisible();
+	});
+
+	test("the author renames the event and moves it to another day", async ({
+		page,
+		factories,
+	}) => {
+		const event = await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			name: EVENT_NAME,
+			startTimes: [
+				dateToDatabaseTimestamp(upcomingDate({ inDays: 30, hour: 17 })),
+			],
+		});
+		const movedTo = upcomingDate({ inDays: 35, hour: 18 });
+		await impersonate(page);
 		const calendarEvent = new CalendarEventPage(page);
-		const editedDate = upcomingDate({ inDays: 35, hour: 18 });
+		await calendarEvent.goto(event.id);
 
 		const editEvent = await calendarEvent.openEdit();
 		await editEvent.form.fill("name", "Renamed Calendar Event");
-		await editEvent.setFirstDate(editedDate);
+		await editEvent.setFirstDate(movedTo);
 		await editEvent.save();
 
-		await expect(page).toHaveURL(calendarEventPage(eventId));
-		await expect(calendarEvent.startTime(editedDate)).toBeVisible();
+		await expect(page).toHaveURL(calendarEventPage(event.id));
+		await expect(calendarEvent.startTime(movedTo)).toBeVisible();
 
 		const calendar = new CalendarPage(page);
-		const editedDateWeek = localDateToDayMonthYear(editedDate);
-		await calendar.goto(editedDateWeek);
+		await calendar.goto(localDateToDayMonthYear(movedTo));
 
 		await expect(
 			calendar.tournamentCard("Renamed Calendar Event"),
 		).toBeVisible();
+	});
 
-		await calendarEvent.goto(eventId);
+	test("the author deletes an upcoming event, removing it from the calendar", async ({
+		page,
+		factories,
+	}) => {
+		const startTime = upcomingDate({ inDays: 30, hour: 17 });
+		const event = await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			name: EVENT_NAME,
+			startTimes: [dateToDatabaseTimestamp(startTime)],
+		});
+		await impersonate(page);
+		const calendarEvent = new CalendarEventPage(page);
+		await calendarEvent.goto(event.id);
+
 		await calendarEvent.delete();
 
 		await expect(page).toHaveURL(/\/calendar$/);
 
-		await calendar.goto(editedDateWeek);
+		const calendar = new CalendarPage(page);
+		await calendar.goto(localDateToDayMonthYear(startTime));
 
 		await expect(calendar.locators.navigateButtons.first()).toBeVisible();
-		await isNotVisible(calendar.tournamentCard("Renamed Calendar Event"));
+		await isNotVisible(calendar.tournamentCard(EVENT_NAME));
 	});
 
-	test("creates a new tournament with a map pool and follow-up bracket", async ({
+	test("an event that has started can be edited but not deleted", async ({
 		page,
 		factories,
 	}) => {
-		// tournaments can only be added by an organizer, unlike calendar events
+		const event = await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 1))],
+		});
+		await impersonate(page);
+
+		const calendarEvent = new CalendarEventPage(page);
+		await calendarEvent.goto(event.id);
+
+		await expect(calendarEvent.locators.editButton).toBeVisible();
+		await isNotVisible(calendarEvent.locators.deleteButton);
+	});
+
+	test("another user can neither edit nor delete the event", async ({
+		page,
+		factories,
+	}) => {
+		const event = await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+		});
+		await impersonate(page, NZAP_TEST_ID);
+
+		const calendarEvent = new CalendarEventPage(page);
+		await calendarEvent.goto(event.id);
+
+		await isNotVisible(calendarEvent.locators.editButton);
+		await isNotVisible(calendarEvent.locators.deleteButton);
+	});
+});
+
+/**
+ * Once an event has started its author can report the teams that placed in it, with how many took part. Each
+ * team needs a player, either a sendou.ink user or a name typed in for a player without an account. The results
+ * are shown on the event's page.
+ */
+test.describe("Reporting winners", () => {
+	test("reported results show on the event's page and load back into the form", async ({
+		page,
+		factories,
+	}) => {
+		const event = await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 1))],
+		});
+		const reportWinners = new ReportWinnersPage(page);
+		const calendarEvent = new CalendarEventPage(page);
+
+		await test.step("Sendou reports the winning team", async () => {
+			await impersonate(page);
+			await calendarEvent.goto(event.id);
+			await calendarEvent.locators.reportWinnersButton.click();
+
+			await reportWinners.locators.participantCountInput.fill("50");
+			await reportWinners.locators.teamNameInput.fill("Team Olive");
+			await reportWinners.locators.placingInput.fill("1");
+			await reportWinners.selectPlayer(1, "N-ZAP");
+			await reportWinners.fillPlayerAsText(2, "Player Without Account");
+			await reportWinners.submit();
+
+			await expect(page).toHaveURL(calendarEventPage(event.id));
+			await expect(calendarEvent.resultRow("Team Olive")).toContainText(
+				"Player Without Account",
+			);
+		});
+
+		await test.step("Opening the form again shows what was reported", async () => {
+			await reportWinners.goto(event.id);
+
+			await expect(reportWinners.locators.participantCountInput).toHaveValue(
+				"50",
+			);
+			await expect(reportWinners.locators.teamNameInput).toHaveValue(
+				"Team Olive",
+			);
+			await expect(reportWinners.locators.placingInput).toHaveValue("1");
+			await expect(reportWinners.player(1)).toContainText("N-ZAP");
+			await expect(reportWinners.player(2)).toHaveValue(
+				"Player Without Account",
+			);
+		});
+	});
+
+	test("a team without any players can't be reported", async ({
+		page,
+		factories,
+	}) => {
+		const event = await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 1))],
+		});
+		await impersonate(page);
+		const reportWinners = new ReportWinnersPage(page);
+		await reportWinners.goto(event.id);
+
+		await reportWinners.locators.participantCountInput.fill("50");
+		await reportWinners.locators.teamNameInput.fill("Team Olive");
+		await reportWinners.locators.placingInput.fill("1");
+		await reportWinners.locators.submitButton.click();
+
+		await expect(reportWinners.locators.emptyTeamError).toBeVisible();
+	});
+
+	test("winners can't be reported before the event starts", async ({
+		page,
+		factories,
+	}) => {
+		const event = await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 1))],
+		});
+		await impersonate(page);
+
+		const calendarEvent = new CalendarEventPage(page);
+		await calendarEvent.goto(event.id);
+
+		await expect(calendarEvent.locators.editButton).toBeVisible();
+		await isNotVisible(calendarEvent.locators.reportWinnersButton);
+	});
+});
+
+/**
+ * Tournament organizers add tournaments hosted on sendou.ink with the same form, in steps (basics, teams, maps,
+ * format and prizes) the browser's back button moves between. The maps are either picked by the organizer, any
+ * map pool going, or by the teams from a pool with at least one stage more per mode than each team picks.
+ * The format is built from brackets, follow-ups getting the teams of the brackets before them.
+ */
+test.describe("Adding tournaments", () => {
+	test("adds a tournament with a logo, an organizer picked map pool and a follow-up bracket", async ({
+		page,
+		factories,
+	}) => {
 		const organizer = await factories.UserFactory.create(null, {
 			roles: ["TOURNAMENT_ORGANIZER"],
 		});
@@ -255,7 +515,6 @@ test.describe("Calendar", () => {
 		await newTournament.goToStep("teams");
 		await newTournament.form.check("requireInGameNames");
 
-		// "Organizer picked" allows an arbitrary map pool, unlike the validated team pick pools
 		await newTournament.goToStep("maps");
 		await newTournament.form.checkItems("mapPickingStyle", ["TO"]);
 		await newTournament.pickMapPool(mapPool);
@@ -307,41 +566,7 @@ test.describe("Calendar", () => {
 		).toBeChecked();
 	});
 
-	test("browser back returns to the previous step of the tournament form", async ({
-		page,
-		factories,
-	}) => {
-		const organizer = await factories.UserFactory.create(null, {
-			roles: ["TOURNAMENT_ORGANIZER"],
-		});
-
-		await impersonate(page, organizer.id);
-
-		const newTournament = new CalendarNewEventPage(page);
-		await newTournament.gotoNewTournament();
-
-		await newTournament.form.fill("name", "Test Tournament");
-		await newTournament.form.fill("discordInviteCode", "test-invite");
-		await newTournament.goToStep("teams");
-		await expect(newTournament.stepButton("teams")).toHaveAttribute(
-			"aria-current",
-			"step",
-		);
-		await expect(page).toHaveURL(/step=teams/);
-
-		await page.goBack();
-
-		await expect(newTournament.stepButton("basics")).toHaveAttribute(
-			"aria-current",
-			"step",
-		);
-		await expect(newTournament.locators.nameInput).toHaveValue(
-			"Test Tournament",
-		);
-		await isNotVisible(newTournament.locators.discardChangesButton);
-	});
-
-	test("creates a team picked tournament with a custom map pool", async ({
+	test("adds a team picked tournament with a custom map pool", async ({
 		page,
 		factories,
 	}) => {
@@ -370,7 +595,6 @@ test.describe("Calendar", () => {
 			{ stage, mode: "Tower Control" },
 		]);
 
-		// every mode needs one stage more than the teams pick in it
 		await newTournament.pickMapPool(
 			customPool.filter((map) => map.stage !== "Hagglefish Market"),
 		);
@@ -404,156 +628,157 @@ test.describe("Calendar", () => {
 		}
 	});
 
-	test("copies a tournament keeping its follow-up bracket the same time after the start", async ({
+	test("browser back returns to the previous step of the form", async ({
 		page,
 		factories,
 	}) => {
 		const organizer = await factories.UserFactory.create(null, {
 			roles: ["TOURNAMENT_ORGANIZER"],
 		});
-		const copiedStartTime = startOfHour(subDays(new Date(), 7));
-		const copied = await factories.TournamentFactory.create({
-			authorId: organizer.id,
-			startTimes: [dateToDatabaseTimestamp(copiedStartTime)],
-			mapPickingStyle: "AUTO",
-			bracketProgression: [
-				{
-					name: "Groups",
-					type: "round_robin",
-					requiresCheckIn: false,
-					settings: { teamsPerGroup: 4 },
-				},
-				{
-					name: "Final Stage",
-					type: "single_elimination",
-					requiresCheckIn: true,
-					startTime: dateToDatabaseTimestamp(addHours(copiedStartTime, 24)),
-					settings: {},
-					sources: [{ bracketIdx: 0, placements: [1, 2] }],
-				},
-			],
-		});
 
 		await impersonate(page, organizer.id);
 
 		const newTournament = new CalendarNewEventPage(page);
 		await newTournament.gotoNewTournament();
-		await newTournament.copyTournament(copied.eventId);
 
-		await newTournament.form.fill("name", "Copied Tournament");
-		const startTime = await newTournament.tournamentStartTime();
-		const followUpStartTime = addHours(startTime, 24);
-
-		// starting on another day than the tournament, the card shows the date too
-		await newTournament.goToStep("format");
-		await expect(newTournament.bracketCard("Final Stage")).toContainText(
-			new Intl.DateTimeFormat("en-US", {
-				month: "short",
-				day: "numeric",
-			}).format(followUpStartTime),
+		await newTournament.form.fill("name", "Test Tournament");
+		await newTournament.form.fill("discordInviteCode", "test-invite");
+		await newTournament.goToStep("teams");
+		await expect(newTournament.stepButton("teams")).toHaveAttribute(
+			"aria-current",
+			"step",
 		);
+		await expect(page).toHaveURL(/step=teams/);
 
-		await newTournament.selectBracket(1);
-		await expect(newTournament.locators.bracketStartTimeInput).toHaveValue(
-			datetimeLocalValue(followUpStartTime),
+		await page.goBack();
+
+		await expect(newTournament.stepButton("basics")).toHaveAttribute(
+			"aria-current",
+			"step",
 		);
-
-		await newTournament.save();
-
-		await expect(page).toHaveURL(/\/to\/\d+/);
+		await expect(newTournament.locators.nameInput).toHaveValue(
+			"Test Tournament",
+		);
+		await isNotVisible(newTournament.locators.discardChangesButton);
 	});
 
-	test("copies a tournament keeping registration open until the same time before the new start", async ({
-		page,
-		factories,
-	}) => {
-		const organizer = await factories.UserFactory.create(null, {
-			roles: ["TOURNAMENT_ORGANIZER"],
+	/**
+	 * An organizer can fill the form in from one of their earlier tournaments. Times of the copy keep their
+	 * distance to the start: a follow-up bracket starting a day after the start still does, and registration
+	 * closing an hour before it still does when the copy gets a new start time.
+	 */
+	test.describe("Copying a tournament", () => {
+		test("keeps a follow-up bracket the same time after the start", async ({
+			page,
+			factories,
+		}) => {
+			const organizer = await factories.UserFactory.create(null, {
+				roles: ["TOURNAMENT_ORGANIZER"],
+			});
+			const copiedStartTime = startOfHour(subDays(new Date(), 7));
+			const copied = await factories.TournamentFactory.create({
+				authorId: organizer.id,
+				startTimes: [dateToDatabaseTimestamp(copiedStartTime)],
+				mapPickingStyle: "AUTO",
+				bracketProgression: [
+					{
+						name: "Groups",
+						type: "round_robin",
+						requiresCheckIn: false,
+						settings: { teamsPerGroup: 4 },
+					},
+					{
+						name: "Final Stage",
+						type: "single_elimination",
+						requiresCheckIn: true,
+						startTime: dateToDatabaseTimestamp(addHours(copiedStartTime, 24)),
+						settings: {},
+						sources: [{ bracketIdx: 0, placements: [1, 2] }],
+					},
+				],
+			});
+
+			await impersonate(page, organizer.id);
+
+			const newTournament = new CalendarNewEventPage(page);
+			await newTournament.gotoNewTournament();
+			await newTournament.copyTournament(copied.eventId);
+
+			await newTournament.form.fill("name", "Copied Tournament");
+			const startTime = await newTournament.tournamentStartTime();
+			const followUpStartTime = addHours(startTime, 24);
+
+			// starting on another day than the tournament, the card shows the date too
+			await newTournament.goToStep("format");
+			await expect(newTournament.bracketCard("Final Stage")).toContainText(
+				new Intl.DateTimeFormat("en-US", {
+					month: "short",
+					day: "numeric",
+				}).format(followUpStartTime),
+			);
+
+			await newTournament.selectBracket(1);
+			await expect(newTournament.locators.bracketStartTimeInput).toHaveValue(
+				datetimeLocalValue(followUpStartTime),
+			);
+
+			await newTournament.save();
+
+			await expect(page).toHaveURL(/\/to\/\d+/);
 		});
-		const copiedStartTime = startOfHour(subDays(new Date(), 7));
-		const copied = await factories.TournamentFactory.create({
-			authorId: organizer.id,
-			startTimes: [dateToDatabaseTimestamp(copiedStartTime)],
-			mapPickingStyle: "AUTO",
-			regClosesAt: dateToDatabaseTimestamp(subHours(copiedStartTime, 1)),
+
+		test("keeps registration open until the same time before the new start", async ({
+			page,
+			factories,
+		}) => {
+			const organizer = await factories.UserFactory.create(null, {
+				roles: ["TOURNAMENT_ORGANIZER"],
+			});
+			const copiedStartTime = startOfHour(subDays(new Date(), 7));
+			const copied = await factories.TournamentFactory.create({
+				authorId: organizer.id,
+				startTimes: [dateToDatabaseTimestamp(copiedStartTime)],
+				mapPickingStyle: "AUTO",
+				regClosesAt: dateToDatabaseTimestamp(subHours(copiedStartTime, 1)),
+			});
+
+			await impersonate(page, organizer.id);
+
+			const newTournament = new CalendarNewEventPage(page);
+			await newTournament.gotoNewTournament();
+			await newTournament.copyTournament(copied.eventId);
+
+			await expect(newTournament.locators.copiedNotice).toBeVisible();
+			await expect(newTournament.locators.nameInput).toBeFocused();
+
+			await newTournament.form.fill("name", "Copied Tournament");
+			const startTime = await newTournament.tournamentStartTime();
+			await newTournament.setFirstDate(addDays(startTime, 7));
+			await newTournament.save();
+
+			await expect(page).toHaveURL(/\/to\/\d+/);
+			const tournamentId = Number(page.url().match(/\/to\/(\d+)/)?.[1]);
+
+			const register = new TournamentRegisterPage(page);
+			await register.goto(tournamentId);
+
+			await expect(register.locators.saveTeamButton).toBeVisible();
+			await isNotVisible(register.locators.registrationClosedAlert);
 		});
-
-		await impersonate(page, organizer.id);
-
-		const newTournament = new CalendarNewEventPage(page);
-		await newTournament.gotoNewTournament();
-		await newTournament.copyTournament(copied.eventId);
-
-		await expect(newTournament.locators.copiedNotice).toBeVisible();
-		await expect(newTournament.locators.nameInput).toBeFocused();
-
-		await newTournament.form.fill("name", "Copied Tournament");
-		const startTime = await newTournament.tournamentStartTime();
-		await newTournament.setFirstDate(addDays(startTime, 7));
-		await newTournament.save();
-
-		await expect(page).toHaveURL(/\/to\/\d+/);
-		const tournamentId = Number(page.url().match(/\/to\/(\d+)/)?.[1]);
-
-		const register = new TournamentRegisterPage(page);
-		await register.goto(tournamentId);
-
-		await expect(register.locators.saveTeamButton).toBeVisible();
-		await isNotVisible(register.locators.registrationClosedAlert);
-	});
-
-	test("reports winners of a past event", async ({ page, factories }) => {
-		const event = await factories.CalendarEventFactory.create({
-			authorId: ADMIN_ID,
-			startTimes: [dateToDatabaseTimestamp(subDays(new Date(), 1))],
-		});
-
-		await impersonate(page);
-
-		const reportWinners = new ReportWinnersPage(page);
-		await reportWinners.goto(event.id);
-
-		await reportWinners.locators.participantCountInput.fill("50");
-		await reportWinners.locators.teamNameInput.fill("Team Olive");
-		await reportWinners.locators.placingInput.fill("1");
-
-		// a team without any players can't be reported
-		await reportWinners.locators.submitButton.click();
-		await expect(reportWinners.locators.emptyTeamError).toBeVisible();
-
-		await reportWinners.selectPlayer(1, "N-ZAP");
-		await reportWinners.fillPlayerAsText(2, "Player Without Account");
-
-		await reportWinners.submit();
-
-		await expect(page).toHaveURL(calendarEventPage(event.id));
-
-		const calendarEvent = new CalendarEventPage(page);
-		await expect(calendarEvent.resultRow("Team Olive")).toContainText(
-			"Player Without Account",
-		);
-
-		// reported results are loaded back into the form for editing
-		await reportWinners.goto(event.id);
-
-		await expect(reportWinners.locators.participantCountInput).toHaveValue(
-			"50",
-		);
-		await expect(reportWinners.locators.teamNameInput).toHaveValue(
-			"Team Olive",
-		);
-		await expect(reportWinners.locators.placingInput).toHaveValue("1");
-		await expect(reportWinners.player(1)).toContainText("N-ZAP");
-		await expect(reportWinners.player(2)).toHaveValue("Player Without Account");
 	});
 });
 
+/**
+ * An event or tournament with a venue is a LAN. The LAN map has a marker for each upcoming LAN, opening a card
+ * linking to its page, and of the LANs held at the same venue only the next one is shown. A LAN's times are
+ * entered and shown in the venue's timezone.
+ */
 test.describe("LAN map", () => {
 	test.describe("LAN calendar event", () => {
 		// the venue is in Austin, so the form tells a viewer elsewhere its times are in the venue's zone
 		test.use({ timezoneId: "Europe/Helsinki" });
 
-		test("creates a LAN calendar event, its date entered and shown in venue time and the event on the LAN map", async ({
+		test("adds a LAN calendar event, its date entered and shown in venue time and the event on the LAN map", async ({
 			page,
 			factories,
 		}) => {
@@ -708,6 +933,26 @@ test.describe("LAN map", () => {
 		await isNotVisible(lanMap.locators.map);
 	});
 });
+
+/** Sendou.ink tournaments and events hosted elsewhere, all starting now so they share one start time and its toggle. Returns the time. */
+async function sendouInkAndExternalEventsStartingAt(factories: Factories) {
+	const now = new Date();
+	const startTimes = [dateToDatabaseTimestamp(now)];
+	for (let i = 0; i < SENDOU_INK_TOURNAMENTS_COUNT; i++) {
+		await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			startTimes,
+		});
+	}
+	for (let i = 0; i < EXTERNAL_EVENTS_COUNT; i++) {
+		await factories.CalendarEventFactory.create({
+			authorId: ADMIN_ID,
+			startTimes,
+		});
+	}
+
+	return now;
+}
 
 /** A time of day some days from now: far enough ahead to stay upcoming, and never a fixed date that turns into the past. */
 function upcomingDate({ inDays, hour }: { inDays: number; hour: number }) {

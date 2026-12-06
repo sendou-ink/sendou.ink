@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import * as CalendarFeedFactory from "~/db/seed/factories/CalendarFeedFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { withUserId } from "~/utils/Test";
 import * as CalendarFeedRepository from "./CalendarFeedRepository.server";
@@ -65,5 +66,26 @@ describe("findUserIdByToken", () => {
 		expect(
 			await CalendarFeedRepository.findUserIdByToken("unknown"),
 		).toBeUndefined();
+	});
+});
+
+describe("findOwnToken", () => {
+	test("is undefined before the user creates a feed", async () => {
+		expect(
+			await withUserId(users.id(1), () =>
+				CalendarFeedRepository.findOwnToken(),
+			),
+		).toBeUndefined();
+	});
+
+	test("returns the user's own token, not another user's", async () => {
+		const { token } = await CalendarFeedFactory.create({ userId: users.id(1) });
+		await CalendarFeedFactory.create({ userId: users.id(2) });
+
+		expect(
+			await withUserId(users.id(1), () =>
+				CalendarFeedRepository.findOwnToken(),
+			),
+		).toBe(token);
 	});
 });

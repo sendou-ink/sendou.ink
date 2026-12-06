@@ -37,9 +37,9 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { DayMonthYear } from "~/utils/schema";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
 import { action } from "../actions/calendar";
-import { daysForCalendar } from "../calendar-utils";
 import { FiltersBar } from "../components/FiltersBar";
 import { TournamentCard } from "../components/TournamentCard";
+import * as CalendarWeek from "../core/CalendarWeek";
 import { type CalendarLoaderData, loader } from "../loaders/calendar.server";
 import styles from "./calendar.module.css";
 
@@ -74,7 +74,7 @@ export default function CalendarPage() {
 		timeZone ? new TZDate(date, timeZone) : new Date(date);
 	const today = localDateToDayMonthYear(inViewerZone(Date.now()));
 
-	const { previous, shown, next, current } = daysForCalendar(
+	const { previous, shown, next, current } = CalendarWeek.around(
 		data.dateViewed ?? today,
 	);
 
@@ -160,7 +160,7 @@ function NavigateButton({
 }: {
 	icon: SendouButtonProps["icon"];
 	children: React.ReactNode;
-	daysInterval: ReturnType<typeof daysForCalendar>["shown"];
+	daysInterval: ReturnType<typeof CalendarWeek.around>["shown"];
 }) {
 	const dayHref = useCalendarDayHref();
 

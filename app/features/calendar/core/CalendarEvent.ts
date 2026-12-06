@@ -1,3 +1,9 @@
+/**
+ * Events as the calendar lists them (`CalendarEvent` of `calendar-types.ts`): calendar events and tournaments alike,
+ * each start time of a multi-day event its own entry. Their tags (some picked by the organizer, some derived),
+ * the calendar's filters splitting them into shown and hidden, their order within a time and the dates an event can
+ * be given.
+ */
 import { TZDate } from "@date-fns/tz";
 import { isWeekend } from "date-fns";
 import * as R from "remeda";
@@ -26,6 +32,7 @@ const MEMBERS_PER_TEAM_BY_VERSUS_TAG = {
 
 type VersusTag = keyof typeof MEMBERS_PER_TEAM_BY_VERSUS_TAG;
 
+/** Every filter of the calendar, the keys of `CalendarFilters`. */
 export const FILTERS_KEYS = [
 	"preferredStartTime",
 	"tagsIncluded",
@@ -72,6 +79,23 @@ export function versusTag(minMembersPerTeam: number): VersusTag | null {
 	}
 
 	return null;
+}
+
+/** Biggest first: sorts events by their team count weighted by team size, so a 4v4 of 16 teams beats a 1v1 of 32 players. */
+export function compareByTeamCount(a: CalendarEvent, b: CalendarEvent) {
+	return b.normalizedTeamCount - a.normalizedTeamCount;
+}
+
+/** Earliest date an event can be given: the release of Splatoon, the first game. */
+export function earliestDate() {
+	return new Date(Date.UTC(2015, 4, 28));
+}
+
+/** Latest date an event can be given: a year from now. */
+export function latestDate() {
+	const result = new Date();
+	result.setFullYear(result.getFullYear() + 1);
+	return result;
 }
 
 /** Default empty calendar filters, the fallbacks of {@link calendarFiltersSearchParamsSchema}. */
