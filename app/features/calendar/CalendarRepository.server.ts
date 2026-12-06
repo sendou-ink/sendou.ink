@@ -699,7 +699,6 @@ type CreateArgs = Pick<
 	isLeague?: boolean;
 	isDraft?: boolean;
 	isInvitational?: boolean;
-	enableNoScreenToggle?: boolean;
 	enableSubs?: boolean;
 	autonomousSubs?: boolean;
 	regClosesAt?: number;
@@ -982,7 +981,6 @@ function buildTournamentSettings(
 		isLeague: args.isLeague,
 		isDraft: args.isDraft,
 		isInvitational: args.isInvitational,
-		enableNoScreenToggle: args.enableNoScreenToggle,
 		enableSubs: args.enableSubs,
 		autonomousSubs: args.autonomousSubs,
 		regClosesAt: args.regClosesAt,

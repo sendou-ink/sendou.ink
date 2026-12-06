@@ -169,7 +169,6 @@ export const action = defineAction(
 			isLeague: data.isLeague,
 			isDraft: data.isDraft,
 			isInvitational: data.isInvitational,
-			enableNoScreenToggle: data.enableNoScreenToggle,
 			enableSubs: data.enableSubs,
 			requireInGameNames: data.requireInGameNames,
 			autonomousSubs: data.autonomousSubs,

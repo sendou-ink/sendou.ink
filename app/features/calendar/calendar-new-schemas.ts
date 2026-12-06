@@ -197,10 +197,6 @@ export const calendarNewBaseSchema = v.object({
 		label: "labels.ranked",
 		bottomText: "bottomTexts.ranked",
 	}),
-	enableNoScreenToggle: toggle({
-		label: "labels.splattercolorScreenToggle",
-		bottomText: "bottomTexts.splattercolorScreen",
-	}),
 	enableSubs: toggle({
 		label: "labels.lfgTab",
 		bottomText: "bottomTexts.lfgTab",
@@ -263,11 +259,10 @@ export const TOURNAMENT_FORM_STEPS: ReadonlyArray<
 		fields: [
 			"minMembersPerTeam",
 			"maxMembersPerTeam",
-			"isInvitational",
 			"requireInGameNames",
+			"isInvitational",
 			"enableSubs",
 			"autonomousSubs",
-			"enableNoScreenToggle",
 			"isRanked",
 			"isLeague",
 			"isTest",

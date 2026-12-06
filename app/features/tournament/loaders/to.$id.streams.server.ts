@@ -23,10 +23,9 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 
 	const streams = await fetchTournamentStreams(tournamentId);
 
-	const showsScreenLegality =
-		tournament.ctx.settings.enableNoScreenToggle && user
-			? await MatchProfileRepository.hasNoScreenByUserId(user.id)
-			: false;
+	const showsScreenLegality = user
+		? await MatchProfileRepository.hasNoScreenByUserId(user.id)
+		: false;
 
 	return {
 		streams: showsScreenLegality
