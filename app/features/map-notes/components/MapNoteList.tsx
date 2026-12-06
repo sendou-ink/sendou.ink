@@ -142,7 +142,11 @@ function Note({ note }: { note: MapNote }) {
 				) : onlyTab ? (
 					<>
 						<div className={styles.header}>
-							<ModeImage mode={onlyTab.mode} size={20} />
+							<ModeImage
+								mode={onlyTab.mode}
+								size={20}
+								containerClassName={styles.modeIcon}
+							/>
 							{onlyTab.title ? (
 								<h3 className={styles.title}>{onlyTab.title}</h3>
 							) : null}
@@ -210,7 +214,11 @@ function NoteStep({
 				onClick={onPress}
 			>
 				<span className={styles.stepNumber}>{number}</span>
-				<ModeImage mode={tab.mode} size={20} className={styles.stepMode} />
+				<ModeImage
+					mode={tab.mode}
+					size={20}
+					containerClassName={styles.modeIcon}
+				/>
 				<span className={styles.stepSummary}>
 					{name ? <span className={styles.stepName}>{name}</span> : null}
 					{preview ? (

@@ -2,13 +2,16 @@ import { boldMarkdown, stripBold } from "./shared.mjs";
 
 /** The changelog entry as a 1200x675 card: nav icon in the OG ring, NEW pill, title, headline, bullets. */
 export const changelogCard = {
-	html({ kicker = "NEW", title, headline, bullets = [] }, { iconSrc }) {
+	html(
+		{ kicker = "NEW", title, headline, bullets = [], compact = false },
+		{ iconSrc },
+	) {
 		return `
-		<div class="iconArea">
+		<div class="iconArea${compact ? " compact" : ""}">
 			<div class="ring"></div>
 			<img class="icon" src="${iconSrc}" alt="">
 		</div>
-		<div class="text">
+		<div class="text${compact ? " compact" : ""}">
 			<div class="kicker"><span class="new">${kicker}</span><span class="wordmark">sendou.ink</span></div>
 			<h1>${title}</h1>
 			<div class="headline">${headline}</div>
@@ -42,5 +45,14 @@ export const changelogCard = {
 .changelog-card li::before { content: ""; position: absolute; left: 0; top: 7px; width: 15px; height: 13px;
 	border-radius: 58% 42% 55% 45% / 48% 60% 40% 52%; background: var(--accent); }
 .changelog-card li:nth-child(even)::before { background: var(--second); }
+
+.changelog-card .iconArea.compact { width: 340px; }
+.changelog-card .iconArea.compact .ring { left: 40px; width: 270px; height: 270px; }
+.changelog-card .iconArea.compact .icon { left: 70px; width: 210px; }
+.changelog-card .text.compact h1 { font-size: 64px; }
+.changelog-card .text.compact .headline { margin-top: 8px; font-size: 24px; }
+.changelog-card .text.compact ul { margin-top: 16px; gap: 6px; }
+.changelog-card .text.compact li { font-size: 17px; line-height: 1.28; padding-left: 26px; }
+.changelog-card .text.compact li::before { top: 5px; width: 13px; height: 11px; }
 `,
 };

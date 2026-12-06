@@ -25,10 +25,10 @@ export const columnsTemplate = {
 	},
 	altText({ title, columns }) {
 		return [
-			`${title}, ${columns.length} columns with screenshots.`,
+			`${title}, ${columns.length === 1 ? "with a screenshot" : `${columns.length} columns with screenshots`}.`,
 			...columns.map(
 				(column) =>
-					`- ${stripHtml(column.title)}: ${stripHtml(stripBold(column.text))}${column.alt ? ` ${column.alt}` : ""}`,
+					`- ${stripHtml(column.title)}${column.text ? `: ${stripHtml(stripBold(column.text))}` : "."}${column.alt ? ` ${column.alt}` : ""}`,
 			),
 		].join("\n");
 	},
@@ -74,7 +74,7 @@ function columnHtml(column, frameWidth, { shotDataUri, shotCssWidth }) {
 	<div class="col">
 		<div>
 			<h2>${column.title}</h2>
-			<p>${boldMarkdown(column.text)}</p>
+			${column.text ? `<p>${boldMarkdown(column.text)}</p>` : ""}
 		</div>
 		<div class="frame"${frameWidth ? ` style="width:${frameWidth}px"` : ""}>${crops.join("")}</div>
 	</div>`;
