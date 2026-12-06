@@ -1,10 +1,11 @@
-// The Rainmaker over the map, looking like the tower (the game's anchor on a
-// disc), dragged anywhere on the map with the select tool
-// and back onto where it starts, which it snaps to. It shows the count of
-// the team ahead with it there, once the map's floor has loaded (the count
-// layer's to say). A Rainmaker a player carries is not drawn here, their
-// token showing it instead. Plain Konva and DOM, no React.
-
+/**
+ * The Rainmaker over the map, looking like the tower (the game's anchor on a
+ * disc), dragged anywhere on the map with the select tool
+ * and back onto where it starts, which it snaps to. It shows the count of
+ * the team ahead with it there, once the map's floor has loaded (the count
+ * layer's to say). A Rainmaker a player carries is not drawn here, their
+ * token showing it instead. Plain Konva and DOM, no React.
+ */
 import type Konva from "konva";
 import * as MapProjection from "../core/MapProjection";
 import * as PlanCommands from "../core/PlanCommands";

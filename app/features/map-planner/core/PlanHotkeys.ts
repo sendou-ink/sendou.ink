@@ -1,8 +1,9 @@
-// Every keyboard shortcut of the planner in one table: which keys, what they
-// do and where they apply. The key handler matches presses against it and the
-// cheat sheet lists it, so the two can't drift apart. Framework-free: a press
-// is anything shaped like a `KeyboardEvent`.
-
+/**
+ * Every keyboard shortcut of the planner in one table: which keys, what they
+ * do and where they apply. The key handler matches presses against it and the
+ * cheat sheet lists it, so the two can't drift apart. Framework-free: a press
+ * is anything shaped like a `KeyboardEvent`.
+ */
 import * as R from "remeda";
 import * as PlanCommands from "./PlanCommands";
 import {

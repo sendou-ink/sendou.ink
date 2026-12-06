@@ -1,7 +1,8 @@
-// The live plan being edited: applies operations, keeps the undo and redo
-// history, knows which tab is shown and tells subscribers (the canvas, the
-// chrome) about every change. Framework-free, the UI subscribes to it.
-
+/**
+ * The live plan being edited: applies operations, keeps the undo and redo
+ * history, knows which tab is shown and tells subscribers (the canvas, the
+ * chrome) about every change. Framework-free, the UI subscribes to it.
+ */
 import type { Plan, PlanDocument } from "./PlanDocument";
 import type * as PlanOperation from "./PlanOperation";
 import * as PlanTabs from "./PlanTabs";

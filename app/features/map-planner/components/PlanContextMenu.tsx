@@ -359,7 +359,7 @@ function DrawingsMenu({
 		<SendouContextMenu
 			clientPoint={clientPoint}
 			onClose={onClose}
-			aria-label={t("common:plans.menu.drawings")}
+			aria-label="Drawings"
 			data-testid="plan-context-menu"
 		>
 			<SendouMenuSection>
@@ -423,7 +423,7 @@ function TabMenu({
 		<SendouContextMenu
 			clientPoint={clientPoint}
 			onClose={onClose}
-			aria-label={t("common:plans.tabs.menu")}
+			aria-label="Tab"
 			data-testid="plan-context-menu"
 		>
 			<SendouMenuSection>

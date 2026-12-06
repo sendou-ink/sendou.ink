@@ -1,8 +1,9 @@
-// Reads and writes the map planner's map files in the checkout: each map's
-// data and cutout image, the cutouts manifest, the cutout settings and the
-// callouts. Development only, for the map tool's page and the cutout script;
-// paths are relative to the checkout, where both run.
-
+/**
+ * Reads and writes the map planner's map files in the checkout: each map's
+ * data and cutout image, the cutouts manifest, the cutout settings and the
+ * callouts. Development only, for the map tool's page and the cutout script;
+ * paths are relative to the checkout, where both run.
+ */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import sharp from "sharp";
@@ -180,8 +181,11 @@ function writeCutoutSettings(
 ) {
 	const file = readCutoutSettingsFile();
 	const stored = MapCutout.storedOf(settings);
-	if (stored) file[key] = stored;
-	else delete file[key];
+	if (stored) {
+		file[key] = stored;
+	} else {
+		delete file[key];
+	}
 
 	writeFileSync(CUTOUT_SETTINGS_PATH, formatJson(inMapOrder(file)));
 }
@@ -193,8 +197,11 @@ function writeCutoutEntry(key: PlanMap.MapKey, box: Box | null) {
 	)
 		? JSON.parse(readFileSync(CUTOUTS_MANIFEST_PATH, "utf8"))
 		: {};
-	if (box) manifest[key] = [box.x, box.y, box.width, box.height];
-	else delete manifest[key];
+	if (box) {
+		manifest[key] = [box.x, box.y, box.width, box.height];
+	} else {
+		delete manifest[key];
+	}
 
 	writeFileSync(CUTOUTS_MANIFEST_PATH, formatJson(inMapOrder(manifest)));
 }

@@ -1,6 +1,7 @@
-// User actions expressed as the operations they apply, often on more than one
-// object. Applied together through the editor they are one undo step.
-
+/**
+ * User actions expressed as the operations they apply, often on more than one
+ * object. Applied together through the editor they are one undo step.
+ */
 import * as R from "remeda";
 import type {
 	MainWeaponId,
@@ -498,7 +499,7 @@ export function styleDrawings(
 				? { size: style.size }
 				: {}),
 		};
-		if (Object.keys(patch).length === 0) return [];
+		if (R.isEmpty(patch)) return [];
 
 		return [{ type: "updateDrawing", id: drawing.id, patch }];
 	});

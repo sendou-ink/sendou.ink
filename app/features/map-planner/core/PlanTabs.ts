@@ -32,7 +32,7 @@ export function single(board: PlanDocument): Plan {
 /**
  * Applies an operation to a plan without mutating it. Returns the new plan and the operation
  * undoing it. Like `PlanOperation.apply`, an operation that can't apply or changes nothing (a
- * tab that is gone, a ninth tab, removing the last tab, the name it already has) leaves the plan
+ * tab that is gone, a tab past `MAX_TABS`, removing the last tab, the name it already has) leaves the plan
  * as it is and has no inverse.
  */
 export function apply(

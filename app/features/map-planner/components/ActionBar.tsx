@@ -354,7 +354,13 @@ export function usePlanFileActions({
 						{ message: t("common:plans.link.copied"), variant: "success" },
 						{ timeout: TOAST_TIMEOUT_MS },
 					),
-				() => {},
+				(error) => {
+					logger.error("Failed to copy the plan's link", error);
+					toastQueue.add({
+						message: "Couldn't copy the link",
+						variant: "error",
+					});
+				},
 			);
 	};
 
@@ -390,7 +396,10 @@ export function usePlanFileActions({
 		const result: PlanEncoding.DecodeResult =
 			file.size > MAX_PLAN_FILE_BYTES
 				? { ok: false, error: "invalid" }
-				: PlanEncoding.decode(await file.text());
+				: await file.text().then(PlanEncoding.decode, () => ({
+						ok: false as const,
+						error: "invalid" as const,
+					}));
 		if (!result.ok) {
 			toastQueue.add({
 				message: t(PLAN_OPEN_ERROR_KEYS[result.error]),

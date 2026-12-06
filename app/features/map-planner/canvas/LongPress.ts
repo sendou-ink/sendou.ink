@@ -1,7 +1,8 @@
-// A finger held still on something, which opens its context menu on touch
-// screens where there is no right click (iOS never fires `contextmenu`).
-// Fed pointer events by whoever listens, a Konva node or a DOM element.
-
+/**
+ * A finger held still on something, which opens its context menu on touch
+ * screens where there is no right click (iOS never fires `contextmenu`).
+ * Fed pointer events by whoever listens, a Konva node or a DOM element.
+ */
 import type { Point } from "../core/PlanDocument";
 
 const LONG_PRESS_MS = 500;

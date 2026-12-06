@@ -1,7 +1,8 @@
-// Thrown subs and placed specials: the owner's sub or special on a dark disc
-// ringed in their team's colour. Dragged like tokens, one undo step per drag; a right
-// click or a long press opens the marker's context menu. Plain Konva, no React.
-
+/**
+ * Thrown subs and placed specials: the owner's sub or special on a dark disc
+ * ringed in their team's colour. Dragged like tokens, one undo step per drag; a right
+ * click or a long press opens the marker's context menu. Plain Konva, no React.
+ */
 import Konva from "konva";
 import { specialWeaponImageUrl, subWeaponImageUrl } from "~/utils/urls";
 import * as PlanCommands from "../core/PlanCommands";

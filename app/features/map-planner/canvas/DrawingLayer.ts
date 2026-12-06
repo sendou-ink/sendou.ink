@@ -1,9 +1,10 @@
-// The plan's drawings as `DrawingLook` draws them, in the plan's order, plus
-// what the drawing tools show while they work: the drawing being drawn, the
-// selection box, outlines of the selected drawings and handles resizing a
-// single selected rectangle, ellipse or text. Answers what is under a point
-// or inside a box for the tools. Plain Konva, no React.
-
+/**
+ * The plan's drawings as `DrawingLook` draws them, in the plan's order, plus
+ * what the drawing tools show while they work: the drawing being drawn, the
+ * selection box, outlines of the selected drawings and handles resizing a
+ * single selected rectangle, ellipse or text. Answers what is under a point
+ * or inside a box for the tools. Plain Konva, no React.
+ */
 import Konva from "konva";
 import * as PlanCommands from "../core/PlanCommands";
 import type { PlanDrawing, Point } from "../core/PlanDocument";

@@ -1,11 +1,12 @@
-// How a token looks: the weapon (or the special while in special and the
-// Rainmaker while carrying it, the weapon small at its bottom right), plain for team A and tinted red for team B, the enemy, with a ▼ above it while
-// selected and its status on top: greyed with a cross when dead, dimmed over
-// an ink ripple when sharking, a badge when jumping. A state the player just
-// got (at the end of a tab switch) is slapped on: its mark comes down onto the
-// token from big to its size. Shared by the token layer and the ghost dragged
-// onto the map, so both draw exactly the same pixels. Plain Konva, no React.
-
+/**
+ * How a token looks: the weapon (or the special while in special and the
+ * Rainmaker while carrying it, the weapon small at its bottom right), plain for team A and tinted red for team B, the enemy, with a ▼ above it while
+ * selected and its status on top: greyed with a cross when dead, dimmed over
+ * an ink ripple when sharking, a badge when jumping. A state the player just
+ * got (at the end of a tab switch) is slapped on: its mark comes down onto the
+ * token from big to its size. Shared by the token layer and the ghost dragged
+ * onto the map, so both draw exactly the same pixels. Plain Konva, no React.
+ */
 import Konva from "konva";
 import {
 	outlinedMainWeaponImageUrl,

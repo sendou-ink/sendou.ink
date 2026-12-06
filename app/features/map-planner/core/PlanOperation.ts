@@ -1,7 +1,8 @@
-// Every edit of a plan is one of these operations on one object, plain data so
-// that it can be stored, sent over the wire for multiplayer later and inverted
-// for undo. `apply` is the only way a plan changes.
-
+/**
+ * Every edit of a plan is one of these operations on one object, plain data so
+ * that it can be stored, sent over the wire for multiplayer later and inverted
+ * for undo. `apply` is the only way a plan changes.
+ */
 import * as R from "remeda";
 import type {
 	InkCell,
@@ -16,17 +17,17 @@ import type {
 } from "./PlanDocument";
 
 /** The map a plan is on, `variant: undefined` going back to the standard layout. The mode is part of {@link PlanObjective}. */
-export type BoardPatch = Partial<Pick<PlanDocument, "stageId" | "variant">>;
+type BoardPatch = Partial<Pick<PlanDocument, "stageId" | "variant">>;
 
 /** Properties of the current mode's objective, `mode` naming which one it is meant for. */
-export type ObjectivePatch = {
+type ObjectivePatch = {
 	[Mode in PlanObjective["mode"]]: { mode: Mode } & Partial<
 		Omit<Extract<PlanObjective, { mode: Mode }>, "mode">
 	>;
 }[PlanObjective["mode"]];
 
 /** Properties of one kind of drawing, its `id` and `type` fixed. */
-export type DrawingPatch = PatchOf<PlanDrawing>;
+type DrawingPatch = PatchOf<PlanDrawing>;
 
 type PatchOf<Drawing> = Drawing extends unknown
 	? Partial<Omit<Drawing, "id" | "type">>

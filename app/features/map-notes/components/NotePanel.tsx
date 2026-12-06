@@ -184,12 +184,13 @@ function VisibilitySelect({
 			id: teamKey(team.id),
 			label: t("common:mapNotes.visibility.team", { name: team.name }),
 		})),
-		{
-			id: PUBLIC_KEY,
-			label: canMakePublic
-				? t("common:mapNotes.visibility.public")
-				: t("common:mapNotes.visibility.publicSupportersOnly"),
-		},
+		// XXX: offer again once public notes are shown to others
+		// {
+		// 	id: PUBLIC_KEY,
+		// 	label: canMakePublic
+		// 		? t("common:mapNotes.visibility.public")
+		// 		: t("common:mapNotes.visibility.publicSupportersOnly"),
+		// },
 	];
 
 	return (

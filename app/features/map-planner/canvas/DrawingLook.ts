@@ -1,8 +1,9 @@
-// How a drawing looks: the Konva node of each kind, its stroke widths and
-// font sizes in map coordinates. Texts are bold with an outline in the
-// contrasting colour so they read on any part of the map. Shared by the
-// drawing layer and the text editor. Plain Konva, no React.
-
+/**
+ * How a drawing looks: the Konva node of each kind, its stroke widths and
+ * font sizes in map coordinates. Texts are bold with an outline in the
+ * contrasting colour so they read on any part of the map. Shared by the
+ * drawing layer and the text editor. Plain Konva, no React.
+ */
 import Konva from "konva";
 import type {
 	DrawingSize,

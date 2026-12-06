@@ -1,10 +1,11 @@
-// Draws a plan on a Konva stage inside a container element and redraws it
-// on every change of the editor's document. Plain Konva and DOM, no React,
-// so any UI framework can host it. Owns the camera (wheel and pinch zoom,
-// pans with Space, the middle button or two fingers, never past the map's
-// edges) and hands every other press to the drawing tool in hand. A switch
-// between tabs on the same map is animated (see `BoardView`).
-
+/**
+ * Draws a plan on a Konva stage inside a container element and redraws it
+ * on every change of the editor's document. Plain Konva and DOM, no React,
+ * so any UI framework can host it. Owns the camera (wheel and pinch zoom,
+ * pans with Space, the middle button or two fingers, never past the map's
+ * edges) and hands every other press to the drawing tool in hand. A switch
+ * between tabs on the same map is animated (see `BoardView`).
+ */
 import Konva from "konva";
 import * as R from "remeda";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
@@ -158,8 +159,8 @@ export function create({
 	const mapImage = new Konva.Image({ image: undefined });
 	mapLayer.add(mapImage);
 	const inkLayer = new Konva.Layer({ listening: false });
-	/** Over the ink, so the objective's state always shows. */
 	// XXX: what the objective step adds here (checkpoints, baskets, tower, rainmaker) changes with the tab switch like the zones do: fading by `view.leaving()`, the tower and a dropped rainmaker gliding like tokens (`BoardView`'s in-between board)
+	/** Over the ink, so the objective's state always shows. */
 	const objectiveLayer = new Konva.Layer();
 	const drawingLayer = new Konva.Layer();
 	/** Radii, markers and tokens, in this order. Only markers and tokens listen. */
@@ -968,8 +969,11 @@ function listenToPointerInput({
 		if (toolPress?.pointerId === event.pointerId) {
 			const { gesture } = toolPress;
 			toolPress = null;
-			if (event.type === "pointerup") gesture.end(localPoint(container, event));
-			else gesture.cancel();
+			if (event.type === "pointerup") {
+				gesture.end(localPoint(container, event));
+			} else {
+				gesture.cancel();
+			}
 			return;
 		}
 

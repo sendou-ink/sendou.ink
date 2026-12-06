@@ -33,6 +33,7 @@ const claims = new Map<string, ImportedPlan | null>();
  * what was there. Call from a user gesture. Rejects, opening nothing, when the
  * plan can't be stashed (e.g. storage full).
  */
+// XXX: give the handoff a target in the new planner before the tldraw one is deleted, the scanner's coach view (`openInPlanner` of CoachView.tsx) opens its map frame and weapons through this
 export async function openInNewTab({
 	background,
 	allies,

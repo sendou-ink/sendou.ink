@@ -37,8 +37,11 @@ export function isoContours(
 			[b, a],
 		]) {
 			const list = links.get(from);
-			if (list) list.push(to);
-			else links.set(from, [to]);
+			if (list) {
+				list.push(to);
+			} else {
+				links.set(from, [to]);
+			}
 		}
 	};
 	const pointOn = (
@@ -205,8 +208,9 @@ function simplifyOpen(points: Point[], tolerance: number): Point[] {
 		}
 	}
 
-	if (farthestDistance <= tolerance)
+	if (farthestDistance <= tolerance) {
 		return [points[0], points[points.length - 1]];
+	}
 
 	const left = simplifyOpen(points.slice(0, farthest + 1), tolerance);
 	const right = simplifyOpen(points.slice(farthest), tolerance);

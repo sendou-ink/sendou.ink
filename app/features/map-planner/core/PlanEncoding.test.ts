@@ -304,6 +304,12 @@ describe("PlanEncoding.decode", () => {
 			}),
 		},
 		{
+			why: "a layout variant the stage doesn't have",
+			text: withStored((stored) => {
+				stored.a = "lowTide";
+			}),
+		},
+		{
 			why: "ink runs longer than the grid",
 			text: withStored((stored) => {
 				stored.i = "Azzzz";

@@ -13,3 +13,10 @@ export function planFileName(document: PlanDocument, date: Date) {
 
 	return `plan-${stage}-${document.objective.mode}-${format(date, "yyyy-MM-dd")}`;
 }
+
+/** Whether the key press belongs to an IME composition, e.g. the Enter confirming Japanese text. */
+export function isComposing(
+	event: Pick<KeyboardEvent, "isComposing" | "keyCode">,
+) {
+	return event.isComposing || event.keyCode === 229;
+}

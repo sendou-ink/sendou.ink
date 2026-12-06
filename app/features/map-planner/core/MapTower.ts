@@ -62,7 +62,7 @@ const SHARE_DECIMALS = 4;
 /** The map's track with its checkpoints and what the count needs worked out once. */
 export function trackOf(data: MapTowerData): Track {
 	// team B pushes to the goal in team A's base: its way backwards, then team A's
-	const points = [...data[1].path].reverse().concat(data[0].path.slice(1));
+	const points = data[1].path.toReversed().concat(data[0].path.slice(1));
 	const distances = [0];
 	for (let index = 1; index < points.length; index++) {
 		distances.push(

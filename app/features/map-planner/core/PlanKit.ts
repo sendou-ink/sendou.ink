@@ -1,7 +1,8 @@
-// What a player's weapon brings with it: the other kits of the same weapon,
-// its sub and special, which specials leave something on the map and the
-// range circles to draw, in game units (`PlanReach` draws them on the map).
-
+/**
+ * What a player's weapon brings with it: the other kits of the same weapon,
+ * its sub and special, which specials leave something on the map and the
+ * range circles to draw, in game units (`PlanReach` draws them on the map).
+ */
 import {
 	mainWeaponParams,
 	weaponParams,

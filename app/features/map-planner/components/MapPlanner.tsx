@@ -123,8 +123,11 @@ export function MapPlanner({
 		switch (command.type) {
 			case "escape":
 				if (canvas?.cancelGesture()) return;
-				if (selected) selection.set(null);
-				else tools.set({ tool: "select" });
+				if (selected) {
+					selection.set(null);
+				} else {
+					tools.set({ tool: "select" });
+				}
 				return;
 			case "cheatSheet":
 				setIsHotkeySheetOpen(true);

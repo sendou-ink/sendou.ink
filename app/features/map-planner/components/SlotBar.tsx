@@ -22,6 +22,7 @@ import {
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
 import { useDerived } from "../hooks/useDerived";
+import { isComposing } from "../plans-utils";
 import rainmakerUrl from "../rainmaker.avif";
 import styles from "./SlotBar.module.css";
 import { WeaponPicker } from "./WeaponPicker";
@@ -374,6 +375,8 @@ function FilledSlot({
 					if (label !== player.label) onLabelChange(label);
 				}}
 				onKeyDown={(event) => {
+					if (isComposing(event.nativeEvent)) return;
+
 					if (event.key === "Escape") {
 						event.currentTarget.value = player.label;
 					}

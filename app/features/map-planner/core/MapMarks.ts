@@ -591,7 +591,7 @@ function prismFaces(
 			const [nextX, nextZ] = outline[(index + 1) % outline.length];
 			return sum + x * nextZ - nextX * z;
 		}, 0) > 0;
-	const corners = turnsTheOtherWay ? [...outline].reverse() : outline;
+	const corners = turnsTheOtherWay ? outline.toReversed() : outline;
 	const ring = (height: number) =>
 		corners.map(([x, z]): WorldPoint => [x, height, z]);
 	const lower = ring(bottom);

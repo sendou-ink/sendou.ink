@@ -1,10 +1,11 @@
-// Typing a text label: a text field laid over the map exactly where the label
-// is drawn, at the map's zoom, in the label's colour and font. Enter or
-// clicking elsewhere saves it, Shift+Enter starts a new line and Escape
-// throws the edit away. A label being edited is selected, so picking a
-// colour or size restyles it; a new one takes the tools' style as it changes.
-// Plain DOM, no React.
-
+/**
+ * Typing a text label: a text field laid over the map exactly where the label
+ * is drawn, at the map's zoom, in the label's colour and font. Enter or
+ * clicking elsewhere saves it, Shift+Enter starts a new line and Escape
+ * throws the edit away. A label being edited is selected, so picking a
+ * colour or size restyles it; a new one takes the tools' style as it changes.
+ * Plain DOM, no React.
+ */
 import type * as PlanCamera from "../core/PlanCamera";
 import * as PlanCommands from "../core/PlanCommands";
 import {
@@ -16,6 +17,7 @@ import {
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
 import type { PlanTools } from "../core/PlanTools";
+import { isComposing } from "../plans-utils";
 import * as DrawingLook from "./DrawingLook";
 
 const EDITING_OUTLINE = "1px dashed #38bdf8";
@@ -141,6 +143,8 @@ export function create({
 		field.addEventListener("input", () => fitToText(field));
 		field.addEventListener("blur", () => finish(true));
 		field.addEventListener("keydown", (event) => {
+			if (isComposing(event)) return;
+
 			if (event.key === "Escape") {
 				event.preventDefault();
 				finish(false);

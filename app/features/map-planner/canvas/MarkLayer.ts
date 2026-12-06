@@ -1,12 +1,13 @@
-// What stands on a map besides the stage (the spawners, the Rainmaker's
-// checkpoints and goals, the Clam Blitz baskets, sponges, bunkers and ink
-// rails), each kind of which can be hidden, drawn over the ink in the plan's
-// team colours: a sponge or a bunker without what the stage stands in front
-// of, the Rainmaker checkpoints of a team the plan has as cleared drawn shut,
-// the basket it has as open without its barrier. What each looks like is
-// `MapMarks`'s to say; the spawner's picture is `../spawner.png`, made from
-// the game's model. Plain Konva and DOM, no React.
-
+/**
+ * What stands on a map besides the stage (the spawners, the Rainmaker's
+ * checkpoints and goals, the Clam Blitz baskets, sponges, bunkers and ink
+ * rails), each kind of which can be hidden, drawn over the ink in the plan's
+ * team colours: a sponge or a bunker without what the stage stands in front
+ * of, the Rainmaker checkpoints of a team the plan has as cleared drawn shut,
+ * the basket it has as open without its barrier. What each looks like is
+ * `MapMarks`'s to say; the spawner's picture is `../spawner.png`, made from
+ * the game's model. Plain Konva and DOM, no React.
+ */
 import Konva from "konva";
 import * as MapMarks from "../core/MapMarks";
 import type { Projection } from "../core/MapProjection";
@@ -215,8 +216,11 @@ export function create({
 			parent.batchDraw();
 		},
 		setKindShown: (kind, shown) => {
-			if (shown) hiddenKinds.delete(kind);
-			else hiddenKinds.add(kind);
+			if (shown) {
+				hiddenKinds.delete(kind);
+			} else {
+				hiddenKinds.add(kind);
+			}
 			drawn = null;
 			parent.batchDraw();
 		},
@@ -246,7 +250,10 @@ export function create({
 
 function tracePath(context: Konva.Context, points: Point[]) {
 	for (const [index, [x, y]] of points.entries()) {
-		if (index === 0) context.moveTo(x, y);
-		else context.lineTo(x, y);
+		if (index === 0) {
+			context.moveTo(x, y);
+		} else {
+			context.lineTo(x, y);
+		}
 	}
 }

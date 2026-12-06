@@ -230,8 +230,11 @@ export function finish(
 		const soft = feathered(alpha, width, height, settings.feather);
 		const reach = dilated(mask, width, height, 1);
 		for (let i = 0; i < size; i++) {
-			if (!reach[i]) alpha[i] = 0;
-			else if (!isInterior(mask, width, height, i)) alpha[i] = soft[i];
+			if (!reach[i]) {
+				alpha[i] = 0;
+			} else if (!isInterior(mask, width, height, i)) {
+				alpha[i] = soft[i];
+			}
 		}
 	}
 
@@ -480,9 +483,13 @@ function hsvOf(red: number, green: number, blue: number) {
 	const spread = max - Math.min(red, green, blue);
 	let hue = 0;
 	if (spread > 0) {
-		if (max === red) hue = 60 * (((green - blue) / spread) % 6);
-		else if (max === green) hue = 60 * ((blue - red) / spread + 2);
-		else hue = 60 * ((red - green) / spread + 4);
+		if (max === red) {
+			hue = 60 * (((green - blue) / spread) % 6);
+		} else if (max === green) {
+			hue = 60 * ((blue - red) / spread + 2);
+		} else {
+			hue = 60 * ((red - green) / spread + 4);
+		}
 		if (hue < 0) hue += 360;
 	}
 	return [hue, max === 0 ? 0 : (spread / max) * 255, max] as const;

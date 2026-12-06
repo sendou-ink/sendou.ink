@@ -1,10 +1,11 @@
-// The Splat Zones, drawn over the ink so they always show: each zone's
-// dotted hatching (an image of its own per zone, made with the map's) and its
-// anchor icon (`../zone-anchor.png`, the game's). A neutral zone is hatched
-// in the game's neutral colour, a zone a team controls in the team's colour
-// with its anchor shaded in it. During a tab switch a zone changing hands
-// fades from one look to the other. Plain Konva and DOM, no React.
-
+/**
+ * The Splat Zones, drawn over the ink so they always show: each zone's
+ * dotted hatching (an image of its own per zone, made with the map's) and its
+ * anchor icon (`../zone-anchor.png`, the game's). A neutral zone is hatched
+ * in the game's neutral colour, a zone a team controls in the team's colour
+ * with its anchor shaded in it. During a tab switch a zone changing hands
+ * fades from one look to the other. Plain Konva and DOM, no React.
+ */
 import Konva from "konva";
 import type { PlanDocument, Point } from "../core/PlanDocument";
 import * as PlanGeometry from "../core/PlanGeometry";

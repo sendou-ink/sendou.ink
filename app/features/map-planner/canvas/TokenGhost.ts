@@ -1,8 +1,9 @@
-// A token following the pointer while it is dragged onto the map, drawn over
-// the whole page so it shows above the slot bar too. A small Konva stage of
-// its own drawing the token with `TokenLook`, at the zoom of the map, so it
-// has exactly the pixels the token will have once dropped.
-
+/**
+ * A token following the pointer while it is dragged onto the map, drawn over
+ * the whole page so it shows above the slot bar too. A small Konva stage of
+ * its own drawing the token with `TokenLook`, at the zoom of the map, so it
+ * has exactly the pixels the token will have once dropped.
+ */
 import Konva from "konva";
 import type { PlanPlayer, Point } from "../core/PlanDocument";
 import * as TokenLook from "./TokenLook";

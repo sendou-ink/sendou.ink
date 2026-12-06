@@ -16,6 +16,7 @@ import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanHotkeys from "../core/PlanHotkeys";
 import * as PlanTabs from "../core/PlanTabs";
 import { useDerived } from "../hooks/useDerived";
+import { isComposing } from "../plans-utils";
 import styles from "./TabBar.module.css";
 
 /**
@@ -57,7 +58,7 @@ export function TabBar({
 		<div
 			className={clsx(styles.tabBar, className)}
 			role="toolbar"
-			aria-label={t("common:plans.tabs.title")}
+			aria-label="Tabs"
 		>
 			<div className={styles.tabs}>
 				{tabs.map((tab, index) => (
@@ -176,6 +177,7 @@ function Tab({
 							)
 						}
 						onKeyDown={(event) => {
+							if (isComposing(event.nativeEvent)) return;
 							if (event.key !== "Enter" && event.key !== "Escape") return;
 
 							isCancelledRef.current = event.key === "Escape";

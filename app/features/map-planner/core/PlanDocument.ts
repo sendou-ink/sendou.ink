@@ -1,9 +1,10 @@
-// A plan: up to six tabs, each the board of a 4v4 game on one map (the
-// `PlanDocument`). Positions are in map coordinates, i.e. pixels of the
-// 1920×1080 map render, never screen pixels. Only what the user decided is
-// stored: a weapon is its id, ranges, images and map data are derived when
-// drawing.
-
+/**
+ * A plan: up to six tabs, each the board of a 4v4 game on one map (the
+ * `PlanDocument`). Positions are in map coordinates, i.e. pixels of the
+ * 1920×1080 map render, never screen pixels. Only what the user decided is
+ * stored: a weapon is its id, ranges, images and map data are derived when
+ * drawing.
+ */
 import { nanoid } from "nanoid";
 import type {
 	MainWeaponId,
@@ -70,9 +71,6 @@ export type PlayerStatus = (typeof PLAYER_STATUSES)[number];
 
 /** See {@link DRAWING_SIZES}. */
 export type DrawingSize = (typeof DRAWING_SIZES)[number];
-
-/** `null` neutral, otherwise the team owning it. */
-export type Owner = TeamIndex | null;
 
 /** What a team looks like, its players being slots of {@link PlanDocument.slots}. */
 export interface PlanTeam {

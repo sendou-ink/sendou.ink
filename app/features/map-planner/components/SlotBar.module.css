@@ -21,7 +21,7 @@
 		order: 1;
 		width: 1.5rem;
 		height: 3px;
-		border-radius: 999px;
+		border-radius: var(--radius-full);
 		background-color: transparent;
 	}
 
@@ -140,7 +140,7 @@
 	width: 1.25rem;
 	height: 1.25rem;
 	border: var(--border-style);
-	border-radius: 999px;
+	border-radius: var(--radius-full);
 	background-color: var(--color-bg);
 	color: var(--color-text);
 	pointer-events: none;
@@ -166,7 +166,7 @@
 	height: 1.25rem;
 	padding: 0;
 	border: var(--border-style);
-	border-radius: 999px;
+	border-radius: var(--radius-full);
 	background-color: var(--color-bg);
 	color: var(--color-text-high);
 	opacity: 0;
@@ -240,6 +240,6 @@
 
 	.label {
 		height: 1rem;
-		font-size: 0.6rem;
+		font-size: var(--font-3xs);
 	}
 }

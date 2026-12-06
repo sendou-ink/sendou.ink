@@ -1,8 +1,9 @@
-// What part of the map the viewport shows. Never past the map's edges (its
-// cutout's box in the render): at the smallest zoom the whole map fits, an
-// axis shorter than the viewport is centered and a longer one can't scroll
-// past the map. Framework-free.
-
+/**
+ * What part of the map the viewport shows. Never past the map's edges (its
+ * cutout's box in the render): at the smallest zoom the whole map fits, an
+ * axis shorter than the viewport is centered and a longer one can't scroll
+ * past the map. Framework-free.
+ */
 import type { Point } from "./PlanDocument";
 import type { Box } from "./PlanGeometry";
 

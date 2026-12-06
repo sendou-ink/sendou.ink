@@ -1,9 +1,10 @@
-// How far the players reach, in the team's colour, as `PlanReach` lays it
-// out: range circles around a living player's token when their radius is
-// shown, around a thrown sub along with its owner's, dotted lines to where a
-// special is thrown or aimed and what a special does there.
-// Plain Konva, no React.
-
+/**
+ * How far the players reach, in the team's colour, as `PlanReach` lays it
+ * out: range circles around a living player's token when their radius is
+ * shown, around a thrown sub along with its owner's, dotted lines to where a
+ * special is thrown or aimed and what a special does there.
+ * Plain Konva, no React.
+ */
 import Konva from "konva";
 import type { Point } from "../core/PlanDocument";
 import * as PlanReach from "../core/PlanReach";

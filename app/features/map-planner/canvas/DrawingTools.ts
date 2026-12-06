@@ -1,9 +1,10 @@
-// What a press on the map does with the tool in hand, from pointer down to
-// up: select (click, Shift+click, box) and move drawings, draw with the pen,
-// erase whole drawings, span arrows, lines and shapes, place a text, paint
-// ink. New drawings are only previewed until the pointer goes up, then added
-// as one operation. Plain Konva and DOM, no React.
-
+/**
+ * What a press on the map does with the tool in hand, from pointer down to
+ * up: select (click, Shift+click, box) and move drawings, draw with the pen,
+ * erase whole drawings, span arrows, lines and shapes, place a text, paint
+ * ink. New drawings are only previewed until the pointer goes up, then added
+ * as one operation. Plain Konva and DOM, no React.
+ */
 import * as PlanCommands from "../core/PlanCommands";
 import {
 	type InkCell,
@@ -241,8 +242,9 @@ function eraserGesture(context: ToolContext, start: Point): Gesture {
 
 	const eraseAt = (point: Point) => {
 		const id = drawings.drawingAt(point);
-		if (id)
+		if (id) {
 			editor.apply(PlanCommands.removeDrawings(editor.getDocument(), [id]));
+		}
 	};
 
 	editor.beginGroup();

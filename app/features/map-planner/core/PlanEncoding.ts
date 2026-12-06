@@ -1,10 +1,11 @@
-// The plan as stored in files, the browser and the URL: JSON with short keys,
-// a list of tabs each with its board, defaults left out, coordinates rounded
-// to whole map pixels, strokes simplified and the ink grid run-length
-// encoded. The URL form is the same JSON deflated into base64url. Decoding
-// validates everything and turns away anything that isn't a plan of a
-// version this code knows.
-
+/**
+ * The plan as stored in files, the browser and the URL: JSON with short keys,
+ * a list of tabs each with its board, defaults left out, coordinates rounded
+ * to whole map pixels, strokes simplified and the ink grid run-length
+ * encoded. The URL form is the same JSON deflated into base64url. Decoding
+ * validates everything and turns away anything that isn't a plan of a
+ * version this code knows.
+ */
 import * as R from "remeda";
 import * as v from "valibot";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
@@ -34,10 +35,12 @@ import {
 	TEXT_SCALE_LIMITS,
 	type TeamIndex,
 } from "./PlanDocument";
+import * as PlanMap from "./PlanMap";
 
 /**
  * Bumped on every change old code couldn't read; decoding an older version would migrate it.
  * Version 1, a single board, was never released and isn't read.
+ * @internal
  */
 export const PLAN_FORMAT_VERSION = 2;
 
@@ -210,6 +213,11 @@ const storedBoardSchema = v.pipe(
 			),
 		"Objective state of another mode",
 	),
+	v.check(
+		(stored) =>
+			!stored.a || PlanMap.variantsOf(stored.s, stored.m).includes(stored.a),
+		"Variant of another map",
+	),
 	v.rawTransform(({ dataset, addIssue, NEVER }) => {
 		const ink = decodeInk(dataset.value.i ?? "");
 		if (!ink) {
@@ -344,7 +352,14 @@ function toStoredBoard(document: PlanDocument): StoredBoard {
 		p: document.slots.map((player) => (player ? toStoredPlayer(player) : 0)),
 	};
 
-	if (document.variant) stored.a = document.variant;
+	if (
+		document.variant &&
+		PlanMap.variantsOf(document.stageId, document.objective.mode).includes(
+			document.variant,
+		)
+	) {
+		stored.a = document.variant;
+	}
 
 	const teamColors = [
 		normalizedColor(document.teams[0].color, DEFAULT_TEAM_COLORS[0]),

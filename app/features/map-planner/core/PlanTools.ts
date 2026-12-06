@@ -1,7 +1,8 @@
-// The drawing tool in hand and the style new drawings get. View state of one
-// user like the selection, not part of the plan: shared by the canvas and the
-// chrome, framework-free.
-
+/**
+ * The drawing tool in hand and the style new drawings get. View state of one
+ * user like the selection, not part of the plan: shared by the canvas and the
+ * chrome, framework-free.
+ */
 import * as PlanCommands from "./PlanCommands";
 import type { DrawingSize, InkCell, PlanDocument } from "./PlanDocument";
 import type { PlanEditor } from "./PlanEditor";

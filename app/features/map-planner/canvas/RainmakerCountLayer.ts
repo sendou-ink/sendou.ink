@@ -1,13 +1,14 @@
-// The Rainmaker count all over the map, shown on demand for one team: what
-// the game would show with that team's carrier standing on each piece of
-// floor, as colours from just under the full count (cold) down to 1 at the
-// goal (hot) with the number written here and there, not under the map's
-// marks, and not on floor ink doesn't stick to. Follows the plan's cleared
-// checkpoints, the count being another before a team has broken one. The
-// counts are read out of the map's count image (see `MapRainmaker`), loaded
-// when a count is first needed. It also tells the count at a single spot, for
-// a Rainmaker dropped on the map. Plain Konva and DOM, no React.
-
+/**
+ * The Rainmaker count all over the map, shown on demand for one team: what
+ * the game would show with that team's carrier standing on each piece of
+ * floor, as colours from just under the full count (cold) down to 1 at the
+ * goal (hot) with the number written here and there, not under the map's
+ * marks, and not on floor ink doesn't stick to. Follows the plan's cleared
+ * checkpoints, the count being another before a team has broken one. The
+ * counts are read out of the map's count image (see `MapRainmaker`), loaded
+ * when a count is first needed. It also tells the count at a single spot, for
+ * a Rainmaker dropped on the map. Plain Konva and DOM, no React.
+ */
 import Konva from "konva";
 import * as MapMarks from "../core/MapMarks";
 import type * as MapProjection from "../core/MapProjection";

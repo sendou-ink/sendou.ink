@@ -1,7 +1,8 @@
-// Keeps a saved copy of the plan being edited, written a moment after the
-// last change so a drag or a brush stroke isn't saved a hundred times.
-// Where it is saved to is up to the host (the browser's storage today).
-
+/**
+ * Keeps a saved copy of the plan being edited, written a moment after the
+ * last change so a drag or a brush stroke isn't saved a hundred times.
+ * Where it is saved to is up to the host (the browser's storage today).
+ */
 import type { Plan } from "./PlanDocument";
 import type { PlanEditor } from "./PlanEditor";
 

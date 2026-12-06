@@ -1,10 +1,11 @@
-// Tower Control's objective over the map: the tower's track, each team's
-// checkpoints with the counts the game shows at them (on arrival and once
-// cleared, `79-67`), and the tower itself, dragged along the track with the
-// select tool, snapping to the checkpoints and to where it starts and
-// clearing the checkpoints it is pushed past. What the counts are is
-// `MapTower`'s to say. Plain Konva and DOM, no React.
-
+/**
+ * Tower Control's objective over the map: the tower's track, each team's
+ * checkpoints with the counts the game shows at them (on arrival and once
+ * cleared, `79-67`), and the tower itself, dragged along the track with the
+ * select tool, snapping to the checkpoints and to where it starts and
+ * clearing the checkpoints it is pushed past. What the counts are is
+ * `MapTower`'s to say. Plain Konva and DOM, no React.
+ */
 import Konva from "konva";
 import * as MapProjection from "../core/MapProjection";
 import * as MapTower from "../core/MapTower";
@@ -100,8 +101,11 @@ export function create({
 			] as const) {
 				context.beginPath();
 				for (const [index, [x, y]] of shown.line.entries()) {
-					if (index === 0) context.moveTo(x, y);
-					else context.lineTo(x, y);
+					if (index === 0) {
+						context.moveTo(x, y);
+					} else {
+						context.lineTo(x, y);
+					}
 				}
 				context.strokeStyle = color;
 				context.lineWidth = width;

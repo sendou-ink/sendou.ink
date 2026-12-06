@@ -1,8 +1,9 @@
-// Geometry of drawings in map coordinates: moving them, keeping them on the
-// map and telling whether a selection box touches them, or a point is inside
-// an area of the map. Framework-free, the sizes the renderer decides (stroke
-// widths, text extents) are left to it.
-
+/**
+ * Geometry of drawings in map coordinates: moving them, keeping them on the
+ * map and telling whether a selection box touches them, or a point is inside
+ * an area of the map. Framework-free, the sizes the renderer decides (stroke
+ * widths, text extents) are left to it.
+ */
 import type { PlanDrawing, Point } from "./PlanDocument";
 
 /** Corners of the polygon standing in for an ellipse's outline. */
@@ -171,8 +172,11 @@ function segmentCrossesBox([ax, ay]: Point, [bx, by]: Point, box: Box) {
 		}
 
 		const t = q / p;
-		if (p < 0) start = Math.max(start, t);
-		else end = Math.min(end, t);
+		if (p < 0) {
+			start = Math.max(start, t);
+		} else {
+			end = Math.min(end, t);
+		}
 		if (start > end) return false;
 	}
 

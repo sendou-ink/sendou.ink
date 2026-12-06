@@ -1,6 +1,7 @@
-// What the user has selected. View state of one user, not part of the plan:
-// shared by the canvas and the chrome, framework-free like the editor.
-
+/**
+ * What the user has selected. View state of one user, not part of the plan:
+ * shared by the canvas and the chrome, framework-free like the editor.
+ */
 import type { SlotIndex } from "./PlanDocument";
 
 /** The selected player or drawings, `null` for nothing. A selection never mixes the two. */
