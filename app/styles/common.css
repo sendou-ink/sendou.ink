@@ -709,14 +709,14 @@ html[data-keyboard-open] body {
 }
 
 @media screen and (max-width: 599px) {
-	body:not(:has(.planner)) .publift-widget-sticky_footer-container {
+	.publift-widget-sticky_footer-container {
 		bottom: var(--mobile-nav-height) !important;
 	}
 }
 
 /* the consent dialog is drawn outside the top layer, where the tab bar would cover its buttons */
 @media screen and (max-width: 599px) {
-	body:not(:has(.planner)) #qc-cmp2-container .qc-cmp-cleanslate {
+	#qc-cmp2-container .qc-cmp-cleanslate {
 		bottom: var(--mobile-nav-height);
 		height: auto;
 	}

@@ -34,8 +34,13 @@ html[data-fuse="true"] .planner {
 	bottom: var(--layout-fuse-bottom-height);
 }
 
-body:has(.planner) :is(nav, header, footer) {
-	display: none;
+/* with the tab bar hidden the sticky footer ad and the consent dialog have nothing to stay above */
+body:has(.planner) {
+	--mobile-nav-height: 0px;
+
+	& :is(nav, header, footer) {
+		display: none;
+	}
 }
 
 .slotBar {
