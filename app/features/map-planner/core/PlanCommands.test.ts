@@ -534,6 +534,73 @@ describe("PlanCommands.throwSub", () => {
 			0,
 		);
 	});
+
+	test("replaces the oldest sub marker once the player has two", () => {
+		const editor = PlanEditor.create(typicalPlan());
+
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		const [first, second] = editor
+			.getDocument()
+			.markers.filter((marker) => marker.owner === 2);
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+
+		const subs = editor
+			.getDocument()
+			.markers.filter((marker) => marker.owner === 2);
+		expect(subs).toHaveLength(2);
+		expect(subs[0]).toEqual(second);
+		expect([first.id, second.id]).not.toContain(subs[1].id);
+		expect(
+			Math.hypot(
+				subs[1].position[0] - first.position[0],
+				subs[1].position[1] - first.position[1],
+			),
+		).toBeGreaterThan(20);
+	});
+
+	test("lands the replacing sub away from the player's other markers", () => {
+		const editor = PlanEditor.create(typicalPlan());
+
+		for (const _ of [1, 2, 3, 4]) {
+			editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		}
+
+		const [older, newer] = editor
+			.getDocument()
+			.markers.filter((marker) => marker.owner === 2);
+		expect(older.position).not.toEqual(newer.position);
+	});
+
+	test("leaves the other players' subs and the player's special marker", () => {
+		const editor = PlanEditor.create(typicalPlan());
+
+		for (const _ of [1, 2, 3]) {
+			editor.apply(PlanCommands.throwSub(editor.getDocument(), 5));
+		}
+
+		const markers = editor.getDocument().markers;
+		expect(markers.filter((marker) => marker.owner === 5)).toMatchObject([
+			{ kind: "special" },
+			{ kind: "sub" },
+			{ kind: "sub" },
+		]);
+		expect(markers.find((marker) => marker.owner === 0)).toEqual(
+			typicalPlan().markers[0],
+		);
+	});
+
+	test("replacing the oldest is undone in one step", () => {
+		const editor = PlanEditor.create(typicalPlan());
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		const withTwo = editor.getDocument();
+
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		editor.undo();
+
+		expect(editor.getDocument()).toEqual(withTwo);
+	});
 });
 
 describe("PlanCommands.switchKit", () => {

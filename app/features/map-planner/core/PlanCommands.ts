@@ -44,6 +44,10 @@ const PLACED_TOKEN_SPACING = 140;
 const MARKER_DISTANCE = 70;
 /** Angle between the markers of one player, so a new one doesn't land on the last. */
 const MARKER_ANGLE_STEP = Math.PI / 5;
+/** A marker this close to a spot round the token takes it, the next marker going a step further. */
+const MARKER_SPOT_RADIUS = 20;
+/** Most sub markers a player has on the map, a new throw replacing the oldest. */
+const MAX_SUBS_PER_PLAYER = 2;
 /** A team painting over a zone takes it once its ink covers this share of the zone's area. */
 const ZONE_INKED_SHARE = 0.5;
 /** Seats beside the tower, rings around its middle in map pixels, the inner one filled first. Six tokens fit the inner ring side by side. */
@@ -343,17 +347,28 @@ export function toggleSpecial(
 }
 
 /**
- * Drops a marker of the player's sub next to the token, within its throw. Nothing while the token
- * is off the map.
+ * Drops a marker of the player's sub next to the token, within its throw, replacing their oldest
+ * sub marker when they already have {@link MAX_SUBS_PER_PLAYER} on the map. Nothing while the
+ * token is off the map.
  */
 export function throwSub(
 	document: PlanDocument,
 	slot: SlotIndex,
 ): PlanOperation[] {
+	const subMarkers = document.markers.filter(
+		(marker) => marker.owner === slot && marker.kind === "sub",
+	);
+	const replaced = subMarkers.slice(
+		0,
+		Math.max(0, subMarkers.length - MAX_SUBS_PER_PLAYER + 1),
+	);
 	const position = nextMarkerPosition(document, slot);
 	if (!position) return [];
 
 	return [
+		...replaced.map(
+			(marker): PlanOperation => ({ type: "removeMarker", id: marker.id }),
+		),
 		newMarker({
 			kind: "sub",
 			owner: slot,
@@ -1076,8 +1091,8 @@ function clearedInk(document: PlanDocument): PlanOperation[] {
 }
 
 /**
- * Around the token, starting towards the enemy's side and turning a step further for every
- * marker the player already has. `null` while the token is off the map.
+ * Around the token, starting towards the enemy's side, at the first step no marker of the player
+ * sits near. `null` while the token is off the map.
  */
 function nextMarkerPosition(
 	document: PlanDocument,
@@ -1086,16 +1101,26 @@ function nextMarkerPosition(
 	const position = document.slots[slot]?.position;
 	if (!position || !isOnMap(document, slot)) return null;
 
-	const markerCount = document.markers.filter(
-		(marker) => marker.owner === slot,
-	).length;
+	const ownMarkers = document.markers.filter((marker) => marker.owner === slot);
 	const towardsEnemy = teamOfSlot(slot) === 0 ? 0 : Math.PI;
-	const angle = towardsEnemy + markerCount * MARKER_ANGLE_STEP;
+	const spotAt = (step: number) => {
+		const angle = towardsEnemy + step * MARKER_ANGLE_STEP;
+		return clampedToMap(document, [
+			position[0] + Math.cos(angle) * MARKER_DISTANCE,
+			position[1] + Math.sin(angle) * MARKER_DISTANCE,
+		]);
+	};
+	const isTaken = (spot: Point) =>
+		ownMarkers.some(
+			(marker) =>
+				Math.hypot(marker.position[0] - spot[0], marker.position[1] - spot[1]) <
+				MARKER_SPOT_RADIUS,
+		);
 
-	return clampedToMap(document, [
-		position[0] + Math.cos(angle) * MARKER_DISTANCE,
-		position[1] + Math.sin(angle) * MARKER_DISTANCE,
-	]);
+	const freeStep = R.range(0, ownMarkers.length).find(
+		(step) => !isTaken(spotAt(step)),
+	);
+	return spotAt(freeStep ?? ownMarkers.length);
 }
 
 function drawingOf(document: PlanDocument, id: string) {
