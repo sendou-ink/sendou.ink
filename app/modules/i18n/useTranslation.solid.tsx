@@ -28,24 +28,37 @@ interface I18nContextValue {
 	version: Accessor<number>;
 }
 
+type FixedT = (...args: unknown[]) => unknown;
+
 const I18nContext = createContext<I18nContextValue>();
 
-/** Provides the i18next instance; in the browser readers of `t` update on language changes and loads. */
+interface TranslationState {
+	/** Option-less translations per namespace scope, the same strings are asked for across components and (server) requests. */
+	scopes: Map<string, Map<string, string>>;
+	/** Namespaces read before they loaded: their arrival is the only load that changes a rendered text. */
+	awaitedNamespaces: Set<string>;
+}
+
+const translationStates = new WeakMap<i18n, TranslationState>();
+
+/** Provides the i18next instance; in the browser readers of `t` update on language changes and on loads of namespaces they read too early. */
 export function I18nProvider(props: { instance: i18n; children: JSX.Element }) {
 	const [version, setVersion] = createSignal(0);
 
 	onSettled(() => {
 		if (isServer) return;
 
+		const state = translationState(props.instance);
 		const bump = () => setVersion((current) => current + 1);
+		const bumpIfAwaited = (_language: string, namespace: string) => {
+			if (state.awaitedNamespaces.delete(namespace)) bump();
+		};
 		props.instance.on("languageChanged", bump);
-		props.instance.on("loaded", bump);
-		props.instance.store.on("added", bump);
+		props.instance.store.on("added", bumpIfAwaited);
 
 		return () => {
 			props.instance.off("languageChanged", bump);
-			props.instance.off("loaded", bump);
-			props.instance.store.off("added", bump);
+			props.instance.store.off("added", bumpIfAwaited);
 		};
 	});
 
@@ -69,34 +82,93 @@ export function useTranslation<
 >(namespaces?: N, options?: { keyPrefix?: TKPrefix }) {
 	const context = useContext(I18nContext);
 
-	const t = ((...args: unknown[]) => {
-		context.version();
-		const getFixedT = context.instance.getFixedT as unknown as (
-			this: i18n,
-			language: null,
-			namespace: Namespace | null,
-			keyPrefix?: string,
-		) => (...rest: unknown[]) => string;
-		const fixed = getFixedT.call(
-			context.instance,
-			null,
-			(namespaces ?? null) as Namespace | null,
-			options?.keyPrefix as string | undefined,
-		);
+	const keyPrefix = options?.keyPrefix as string | undefined;
+	const namespaceKey =
+		typeof namespaces === "string" ? namespaces : (namespaces?.join(",") ?? "");
+	const scopeKey = keyPrefix
+		? `${namespaceKey}\u0000${keyPrefix}`
+		: namespaceKey;
+	let cache: Map<string, string> | undefined;
+	let fixed: FixedT | undefined;
+	let fixedVersion = -1;
+	const fixedT = (version: number) => {
+		if (!fixed || version !== fixedVersion) {
+			const getFixedT = context.instance.getFixedT as unknown as (
+				this: i18n,
+				language: null,
+				namespace: Namespace | null,
+				keyPrefix?: string,
+			) => FixedT;
+			fixed = getFixedT.call(
+				context.instance,
+				null,
+				(namespaces ?? null) as Namespace | null,
+				keyPrefix,
+			);
+			fixedVersion = version;
+		}
 
-		return fixed(...args);
+		return fixed;
+	};
+
+	const isLoaded = (key: unknown) => {
+		const firstKey = Array.isArray(key) ? key[0] : key;
+		if (isServer || typeof firstKey !== "string") return true;
+
+		const separatorIndex = firstKey.indexOf(":");
+		const namespace =
+			separatorIndex > 0
+				? firstKey.slice(0, separatorIndex)
+				: ([namespaces ?? []].flat()[0] ??
+					[context.instance.options.defaultNS ?? []].flat()[0]);
+		if (
+			!namespace ||
+			context.instance.hasResourceBundle(context.instance.language, namespace)
+		) {
+			return true;
+		}
+
+		translationState(context.instance).awaitedNamespaces.add(namespace);
+		return false;
+	};
+
+	const t = ((...args: unknown[]) => {
+		const version = context.version();
+		const [key] = args;
+		if (args.length !== 1 || typeof key !== "string") {
+			isLoaded(key);
+			return fixedT(version)(...args);
+		}
+
+		cache ??= scopedTranslationCache(context.instance, scopeKey);
+		const cached = cache.get(key);
+		if (cached !== undefined) return cached;
+
+		const translated = fixedT(version)(key);
+		if (typeof translated === "string" && isLoaded(key)) {
+			cache.set(key, translated);
+		}
+
+		return translated;
 	}) as unknown as TFunction<FallbackNs<N>, TKPrefix>;
 
-	const instance = new Proxy(context.instance, {
-		get(target, property) {
-			context.version();
-			const value = Reflect.get(target, property, target);
+	let instance: i18n | undefined;
 
-			return typeof value === "function" ? value.bind(target) : value;
+	return {
+		t,
+		get i18n() {
+			instance ??= new Proxy(context.instance, {
+				get(target, property) {
+					context.version();
+					const value = Reflect.get(target, property, target);
+
+					return typeof value === "function" ? value.bind(target) : value;
+				},
+			});
+
+			return instance;
 		},
-	});
-
-	return { t, i18n: instance };
+	};
 }
 
 /**
@@ -135,4 +207,33 @@ function splitTags(text: string) {
 	if (lastIndex < text.length) result.push(text.slice(lastIndex));
 
 	return result;
+}
+
+function translationState(instance: i18n) {
+	let state = translationStates.get(instance);
+	if (!state) {
+		const created: TranslationState = {
+			scopes: new Map(),
+			awaitedNamespaces: new Set(),
+		};
+		// a game language switch reloads namespaces and then emits languageChanged
+		instance.on("languageChanged", () => {
+			for (const scope of created.scopes.values()) scope.clear();
+		});
+		translationStates.set(instance, created);
+		state = created;
+	}
+
+	return state;
+}
+
+function scopedTranslationCache(instance: i18n, scopeKey: string) {
+	const { scopes } = translationState(instance);
+	let scope = scopes.get(scopeKey);
+	if (!scope) {
+		scope = new Map();
+		scopes.set(scopeKey, scope);
+	}
+
+	return scope;
 }
