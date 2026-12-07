@@ -75,6 +75,7 @@ export function StagePicker({
 							key={optionMode}
 							type="button"
 							className={styles.segment}
+							title={t(`game-misc:MODE_LONG_${optionMode}`)}
 							aria-pressed={optionMode === mode}
 							onClick={() =>
 								editor.apply(
@@ -89,7 +90,9 @@ export function StagePicker({
 								size={20}
 								className={styles.segmentIcon}
 							/>
-							{t(`game-misc:MODE_LONG_${optionMode}`)}
+							<span className={styles.modeName}>
+								{t(`game-misc:MODE_LONG_${optionMode}`)}
+							</span>
 						</button>
 					))}
 				</div>

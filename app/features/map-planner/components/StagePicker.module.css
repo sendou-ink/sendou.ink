@@ -7,6 +7,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--s-2);
+	container-type: inline-size;
 }
 
 .trigger {
@@ -50,6 +51,8 @@
 .segments {
 	display: flex;
 	align-self: center;
+	max-width: 100%;
+	overflow-x: auto;
 	gap: var(--s-0-5);
 	padding: var(--s-0-5);
 	border: var(--border-style);
@@ -105,6 +108,21 @@
 	.segment:hover & {
 		filter: none;
 		opacity: 1;
+	}
+}
+
+@container (width < 40rem) {
+	.modeName {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.segment:has(.modeName) {
+		padding: var(--s-1-5) var(--s-4);
 	}
 }
 
