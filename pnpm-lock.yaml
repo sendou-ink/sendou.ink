@@ -9,6 +9,8 @@ overrides:
 
 patchedDependencies:
   '@react-router/serve@8.1.0': f7425beb70a2ce35ca7235672d8df524901983a27c25aa7de489bc559d54d7f1
+  '@solidjs/vite-plugin@3.0.1': 45d6ef869e6385f9c6470c8b1dc0d9dda6f233f929c6a922f5d3203ebe3c7519
+  '@solidjs/web@2.0.5': 41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0
   i18next@27.0.1: 6959e80e043ebfc22eed9c7aa799500797c0068b700dc20657bd7c3999856d43
   kysely@0.29.0: c4db877b7832e81d7eb0b710c902cee526020b0bcd4f577c696f0935a2fd1364
   react-i18next@17.0.11: 1f928881d134daf116e494299036454a3c311fe6fb81f60ef8d158f27466a269
@@ -65,13 +67,13 @@ importers:
         version: 0.4.2
       '@solidjs/meta':
         specifier: 2.0.0
-        version: 2.0.0(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
+        version: 2.0.0(@solidjs/web@2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5))(solid-js@2.0.5)
       '@solidjs/router':
         specifier: 2.0.1
-        version: 2.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
+        version: 2.0.1(@solidjs/web@2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5))(solid-js@2.0.5)
       '@solidjs/web':
         specifier: 2.0.5
-        version: 2.0.5(solid-js@2.0.5)
+        version: 2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5)
       '@zumer/snapdom':
         specifier: 3.8.3
         version: 3.8.3
@@ -210,10 +212,10 @@ importers:
         version: 8.5.3(@react-router/serve@8.1.0(patch_hash=f7425beb70a2ce35ca7235672d8df524901983a27c25aa7de489bc559d54d7f1)(react-router@8.5.3(patch_hash=7d1eba0c050fa71054121e2753a761ea410ac0c1582d7ed450b03cdb97150a0a)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2))(react-router@8.5.3(patch_hash=7d1eba0c050fa71054121e2753a761ea410ac0c1582d7ed450b03cdb97150a0a)(@types/react-dom@19.3.0(@types/react@19.3.1))(@types/react@19.3.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@7.0.2)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0)(yaml@2.9.1))
       '@solidjs/diagnostics':
         specifier: 2.0.5
-        version: 2.0.5(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vitest@4.1.12)
+        version: 2.0.5(@solidjs/web@2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5))(solid-js@2.0.5)(vitest@4.1.12)
       '@solidjs/vite-plugin':
         specifier: 3.0.1
-        version: 3.0.1(@babel/core@7.29.7)(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0)(yaml@2.9.1))
+        version: 3.0.1(patch_hash=45d6ef869e6385f9c6470c8b1dc0d9dda6f233f929c6a922f5d3203ebe3c7519)(@babel/core@7.29.7)(@solidjs/web@2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0)(yaml@2.9.1))
       '@types/node':
         specifier: 26.6.10
         version: 26.6.10
@@ -7316,31 +7318,31 @@ snapshots:
       '@solidjs/compiler-wasm32-wasi': 2.0.3
       '@solidjs/compiler-win32-x64-msvc': 2.0.3
 
-  '@solidjs/diagnostics@2.0.5(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vitest@4.1.12)':
+  '@solidjs/diagnostics@2.0.5(@solidjs/web@2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5))(solid-js@2.0.5)(vitest@4.1.12)':
     dependencies:
       '@solidjs/signals': 2.0.5
-      '@solidjs/web': 2.0.5(solid-js@2.0.5)
+      '@solidjs/web': 2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5)
       solid-js: 2.0.5
     optionalDependencies:
       vitest: 4.1.12(@types/node@26.6.10)(@vitest/browser-playwright@4.1.12)(@vitest/ui@4.1.12)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0)(yaml@2.9.1))
 
-  '@solidjs/meta@2.0.0(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)':
+  '@solidjs/meta@2.0.0(@solidjs/web@2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5))(solid-js@2.0.5)':
     dependencies:
-      '@solidjs/web': 2.0.5(solid-js@2.0.5)
+      '@solidjs/web': 2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5)
       solid-js: 2.0.5
 
-  '@solidjs/router@2.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)':
+  '@solidjs/router@2.0.1(@solidjs/web@2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5))(solid-js@2.0.5)':
     dependencies:
-      '@solidjs/web': 2.0.5(solid-js@2.0.5)
+      '@solidjs/web': 2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5)
       solid-js: 2.0.5
 
   '@solidjs/signals@2.0.5': {}
 
-  '@solidjs/vite-plugin@3.0.1(@babel/core@7.29.7)(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0)(yaml@2.9.1))':
+  '@solidjs/vite-plugin@3.0.1(patch_hash=45d6ef869e6385f9c6470c8b1dc0d9dda6f233f929c6a922f5d3203ebe3c7519)(@babel/core@7.29.7)(@solidjs/web@2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.3.8(@types/node@26.6.10)(jiti@2.7.0)(yaml@2.9.1))':
     dependencies:
       '@ampproject/remapping': 2.3.0
       '@solidjs/compiler': 2.0.3
-      '@solidjs/web': 2.0.5(solid-js@2.0.5)
+      '@solidjs/web': 2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5)
       magic-string: 0.30.21
       merge-anything: 5.1.7
       solid-js: 2.0.5
@@ -7349,7 +7351,7 @@ snapshots:
     optionalDependencies:
       '@babel/core': 7.29.7
 
-  '@solidjs/web@2.0.5(solid-js@2.0.5)':
+  '@solidjs/web@2.0.5(patch_hash=41006b23d0e586f7a30ede5498c47c68ac0b122f5383c8f5cda9dd5b11ce06d0)(solid-js@2.0.5)':
     dependencies:
       csstype: 3.2.3
       seroval: 1.8.5

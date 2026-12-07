@@ -1,0 +1,214 @@
+diff --git a/dist/server.dev.js b/dist/server.dev.js
+index a33f762640800279edef6415f59041f062cba696..38dc4b284afcfb9f01ccc30aaba5b20075714a39 100644
+--- a/dist/server.dev.js
++++ b/dist/server.dev.js
+@@ -1249,7 +1249,7 @@ function appendEntryLinkHeader(assets, noScripts) {
+     if (!existing.includes(target)) links.push(`${target}; ${params}`);
+   };
+   for (let i = 0; i < assets.css.length; i++) add(assets.css[i], "rel=preload; as=style");
+-  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=preload; as=script; crossorigin");
++  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=modulepreload");
+   if (links.length) headers.append("link", links.join(", "));
+ }
+ function createAssetTracking(lowPriorityPreloads) {
+diff --git a/dist/server.js b/dist/server.js
+index 4e7bff11513b78ac12d1d0b52bf804ea3b1b5850..d5b2c708b7d76a26ff82ffe72073a0d0501c46a8 100644
+--- a/dist/server.js
++++ b/dist/server.js
+@@ -1064,7 +1064,7 @@ function appendEntryLinkHeader(assets, noScripts) {
+     if (!existing.includes(target)) links.push(`${target}; ${params}`);
+   };
+   for (let i = 0; i < assets.css.length; i++) add(assets.css[i], "rel=preload; as=style");
+-  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=preload; as=script; crossorigin");
++  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=modulepreload");
+   if (links.length) headers.append("link", links.join(", "));
+ }
+ function createAssetTracking(lowPriorityPreloads) {
+@@ -2114,7 +2114,7 @@ function renderToStream(code, options = {}) {
+       }
+     },
+     shell(shellHtml, meta) {
+-      buffer.write(withShellEnd(assembleDocument(shellHtml, meta.preloads, meta.preloadLinks, meta.inlineStyles, meta.tasks.length ? meta.tasks : "", nonce, meta.head, onHead, tracking.lowModules), context, renderId, nonce, noScripts));
++      buffer.write(assembleDocument(shellHtml, meta.preloads, meta.preloadLinks, meta.inlineStyles, meta.tasks.length ? meta.tasks : "", nonce, meta.head, onHead, tracking.lowModules, { ...options.document, bodyEnd: shellEndMarker(context, renderId, nonce, noScripts) }));
+     },
+     ...options.sink
+   };
+@@ -2265,6 +2265,9 @@ function renderToStream(code, options = {}) {
+   let context;
+   let writable;
+   let tmp = "";
++  let tmpParts = null;
++  const takeTmp = () => tmpParts ? tmpParts.join("") : tmp;
++  const takeResult = () => tmpParts ? new DocumentParts(tmpParts) : tmp;
+   let tasks = "";
+   let firstFlushed = false;
+   let completed = false;
+@@ -2326,7 +2329,11 @@ function renderToStream(code, options = {}) {
+   }
+   let buffer = {
+     write(payload) {
+-      tmp += payload;
++      if (tmpParts) {
++        if (Array.isArray(payload)) tmpParts.push(...payload);else tmpParts.push(payload);
++      } else if (Array.isArray(payload)) {
++        tmpParts = tmp ? [tmp, ...payload] : payload;
++      } else tmp += payload;
+     }
+   };
+   const tracking = createAssetTracking(options.lowPriorityPreloads);
+@@ -2780,7 +2787,7 @@ function renderToStream(code, options = {}) {
+               resolve();
+             });
+           });
+-          buffer.write(tmp);
++          buffer.write(takeTmp());
+           buffer.flush();
+           firstFlushed = true;
+           if (completed) {
+@@ -2805,7 +2812,7 @@ function renderToStream(code, options = {}) {
+         function complete() {
+           freezeHead();
+           dispose();
+-          resolve(tmp);
++          resolve(takeResult());
+         }
+         if (onCompleteAll) {
+           let ogComplete = onCompleteAll;
+@@ -2814,7 +2821,7 @@ function renderToStream(code, options = {}) {
+             complete();
+           };
+         } else onCompleteAll = complete;
+-        onFailure(() => cancelled ? reject(signal.reason) : resolve(tmp));
++        onFailure(() => cancelled ? reject(signal.reason) : resolve(takeResult()));
+         function flush() {
+           allSettled(blockingPromises).then(awaited => {
+             scheduleFlush(() => {
+@@ -2857,7 +2864,7 @@ function renderToStream(code, options = {}) {
+             if (claim()) return abandon();
+             const sink = guardSink(w);
+             buffer = writable = coalesceWrites(sink.write, sink.end);
+-            buffer.write(tmp);
++            buffer.write(takeTmp());
+             buffer.flush();
+             firstFlushed = true;
+             if (completed) {
+@@ -4270,15 +4277,60 @@ function withShellEnd(html, context, renderId, nonce, noScripts) {
+   const at = html.indexOf("</body>", html.length - 512);
+   return at < 0 ? html + marker : html.slice(0, at) + marker + html.slice(at);
+ }
+-function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scripts, nonce, headTags, onHead, lowModules) {
++function shellEndMarker(context, renderId, nonce, noScripts) {
++  if (noScripts || !context || !context.bootstrap) return "";
++  const id = JSON.stringify(renderId).replace(/</g, "\\u003C");
++  return `<script${nonceAttr(nonce, "script")}>_$HY.s[${id}]=1,_$HY.sw&&_$HY.sw(${id})</script>`;
++}
++class DocumentParts {
++  constructor(parts) {
++    this.parts = parts;
++  }
++}
++function documentPartsStream(parts) {
++  return new ReadableStream({
++    start(controller) {
++      const encoder = new TextEncoder();
++      for (let i = 0; i < parts.length; i++) if (parts[i]) controller.enqueue(encoder.encode(parts[i]));
++      controller.close();
++    }
++  });
++}
++function composeDocument(html, prefix, inserts, scriptTag, bodyEnd, asParts) {
++  if (scriptTag) {
++    const xs = html.indexOf("<!--xs-->");
++    inserts.push([xs === -1 ? html.length : xs, scriptTag]);
++  }
++  if (bodyEnd) {
++    const at = html.lastIndexOf("</body>");
++    inserts.push([at === -1 ? html.length : at, bodyEnd]);
++  }
++  if (!prefix && !inserts.length) return html;
++  inserts.sort((a, b) => a[0] - b[0]);
++  const parts = [prefix];
++  let pos = 0;
++  for (const [at, text] of inserts) {
++    parts.push(html.slice(pos, at), text);
++    pos = at;
++  }
++  parts.push(html.slice(pos));
++  return asParts ? parts : parts.join("");
++}
++function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scripts, nonce, headTags, onHead, lowModules, extras) {
++  const prefix = extras && extras.prefix || "";
++  const headEnd = extras && extras.headEnd || "";
++  const bodyEnd = extras && extras.bodyEnd || "";
+   const scriptTag = scripts ? `<script${nonceAttr(nonce, "script")}>${scripts}</script>` : "";
+   const title = headTags ? headTags.title : null;
+   let headTagsHtml = headTags ? headTags.html : "";
+   const headPrelude = headTags ? headTags.prelude : "";
++  const inserts = [];
+   if (!onHead && title == null && !headTagsHtml && !headPrelude && !(emittedAssets && emittedAssets.size) && !preloadLinks && !(inlineStyles && inlineStyles.size)) {
+-    if (!scriptTag) return html;
+-    const xs = html.indexOf("<!--xs-->");
+-    return xs === -1 ? html + scriptTag : html.slice(0, xs) + scriptTag + html.slice(xs);
++    if (headEnd) {
++      const at = html.indexOf("</head>");
++      if (at !== -1) inserts.push([at, headEnd]);
++    }
++    return composeDocument(html, prefix, inserts, scriptTag, bodyEnd, extras && extras.parts);
+   }
+   if (headPrelude) {
+     const open = html.match(/<head(?:\s[^>]*)?>/);
+@@ -4296,9 +4348,7 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+       }
+       onHead(headPrelude + headTagsHtml + titleHtml + renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules));
+     }
+-    if (!scriptTag) return html;
+-    const xs = html.indexOf("<!--xs-->");
+-    return xs === -1 ? html + scriptTag : html.slice(0, xs) + scriptTag + html.slice(xs);
++    return composeDocument(html, prefix, inserts, scriptTag, bodyEnd, extras && extras.parts);
+   }
+   if (title != null) {
+     const winner = escape(title);
+@@ -4315,10 +4365,8 @@ function assembleDocument(html, emittedAssets, preloadLinks, inlineStyles, scrip
+     }
+   }
+   const head = headTagsHtml + renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules);
+-  if (!scriptTag) return html.slice(0, headIdx) + head + html.slice(headIdx);
+-  const xsIdx = html.indexOf("<!--xs-->");
+-  if (xsIdx === -1) return html.slice(0, headIdx) + head + html.slice(headIdx) + scriptTag;
+-  return xsIdx < headIdx ? html.slice(0, xsIdx) + scriptTag + html.slice(xsIdx, headIdx) + head + html.slice(headIdx) : html.slice(0, headIdx) + head + html.slice(headIdx, xsIdx) + scriptTag + html.slice(xsIdx);
++  inserts.push([headIdx, head + headEnd]);
++  return composeDocument(html, prefix, inserts, scriptTag, bodyEnd, extras && extras.parts);
+ }
+ function renderHeadAssets(emittedAssets, preloadLinks, inlineStyles, nonce, lowModules) {
+   let head = "";
+@@ -4814,7 +4862,7 @@ function createSSRResponse(result, event, options = {}) {
+     transformChunk
+   } = options;
+   const nonce = normalizeNonce(options.nonce);
+-  if (typeof result === "string") {
++  if (typeof result === "string" || result instanceof DocumentParts) {
+     if (stub) commitResponseStub(stub, {
+       event
+     });
+@@ -4828,7 +4876,7 @@ function createSSRResponse(result, event, options = {}) {
+     if (!head.headers.has("content-type")) {
+       head.headers.set("content-type", "text/html; charset=utf-8");
+     }
+-    return new Response(transformChunk ? transformChunk(result) : result, {
++    return new Response(result instanceof DocumentParts ? documentPartsStream(result.parts) : transformChunk ? transformChunk(result) : result, {
+       status: head.status,
+       statusText: head.statusText,
+       headers: head.headers
+diff --git a/dist/server.observe.js b/dist/server.observe.js
+index 235911d5101a8a288e957046c6be8deeea0afc2f..b23c4573e7f579fefb4ac9e70dbbce90744f8340 100644
+--- a/dist/server.observe.js
++++ b/dist/server.observe.js
+@@ -1160,7 +1160,7 @@ function appendEntryLinkHeader(assets, noScripts) {
+     if (!existing.includes(target)) links.push(`${target}; ${params}`);
+   };
+   for (let i = 0; i < assets.css.length; i++) add(assets.css[i], "rel=preload; as=style");
+-  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=preload; as=script; crossorigin");
++  if (!noScripts) for (let i = 0; i < assets.js.length; i++) add(assets.js[i], "rel=modulepreload");
+   if (links.length) headers.append("link", links.join(", "));
+ }
+ function createAssetTracking(lowPriorityPreloads) {

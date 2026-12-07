@@ -1,0 +1,22 @@
+diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
+index a99b132dcc91141b87fe0aa7045aae9b9683d8d0..8c342538573e611daaa0cd8aa381e8dd9d6e8910 100644
+--- a/dist/esm/index.mjs
++++ b/dist/esm/index.mjs
+@@ -2232,7 +2232,7 @@ function startServe(options, internal = {}) {
+ 			`}`
+ 		].join("\n");
+ 		const { app } = requireEntries();
+-		const streamOptions = `{ manifest, nonce: getRequestEvent()?.nonce, signal: getRequestEvent()?.request.signal${serverComponents ? ", plugins: [ServerComponentPlugin]" : ""} }`;
++		const streamOptions = `{ manifest, nonce: getRequestEvent()?.nonce, signal: getRequestEvent()?.request.signal, document: getRequestEvent()?.documentShell${serverComponents ? ", plugins: [ServerComponentPlugin]" : ""} }`;
+ 		return [
+ 			`import { renderToStream, getRequestEvent } from '@solidjs/web';`,
+ 			...serverComponents ? [`import { configureServerFunctionsServer } from '@solidjs/web/server-functions';`, `import { frameTransformDirectResult, ServerComponentPlugin } from '@solidjs/web/frames';`] : [],
+@@ -2405,7 +2405,7 @@ function startServe(options, internal = {}) {
+ 			`    event.nonce = undefined;`,
+ 			`  }`,
+ 			`  const nonce = undefined;`
+-		] : [`  const nonce = assertNonce(event.nonce, 'event.nonce');`], `  consumed.rendered = true;`, `  consumed.nonce = event.nonce;`, `  consumed.renderMode = event.renderMode;`, `  const renderContext = { clientEntry, ...options.context };`, `  if (nonce !== undefined) renderContext.nonce = nonce;`, `  let result = entry.render(request, renderContext);`, `  if (result && typeof result.pipe !== 'function' && typeof result.then === 'function') {`, `    result = await result;`, `  }`, ...serverRenderSetupPath ? [`  if (result && result.${STREAM_BOX}) result = result.${STREAM_BOX};`] : [], `  if (renderMode === 'async' && result && typeof result.then === 'function') {`, `    result = await result;`, `  }`, `  if (result instanceof Response) return result;`, `  return createSSRResponse(result, event, {`, `    responseInit: options.responseInit,`, `    nonce: destinationNonce(nonce, 'script') || null,`, `    transformChunk: createHtmlChunkTransform(clientEntry, options.devHead, nonce),`, `  });`, `}`, ``);
++		] : [`  const nonce = assertNonce(event.nonce, 'event.nonce');`], `  consumed.rendered = true;`, `  consumed.nonce = event.nonce;`, `  consumed.renderMode = event.renderMode;`, `  const renderContext = { clientEntry, ...options.context };`, `  if (nonce !== undefined) renderContext.nonce = nonce;`, ...isBuild && !clientMode && generated ? [`  event.documentShell = { prefix: '<!DOCTYPE html>', parts: true, headEnd: (destinationNonce(nonce, 'style') ? '<meta property="csp-nonce"' + nonceAttribute(destinationNonce(nonce, 'style')) + '>' : '') + (clientEntry ? '<script type="module"' + nonceAttribute(destinationNonce(nonce, 'script')) + ' src="' + clientEntry + '" async></' + 'script>' : '') };`] : [], `  let result = entry.render(request, renderContext);`, `  if (result && typeof result.pipe !== 'function' && typeof result.then === 'function') {`, `    result = await result;`, `  }`, ...serverRenderSetupPath ? [`  if (result && result.${STREAM_BOX}) result = result.${STREAM_BOX};`] : [], `  if (renderMode === 'async' && result && typeof result.then === 'function') {`, `    result = await result;`, `  }`, `  if (result instanceof Response) return result;`, `  return createSSRResponse(result, event, {`, `    responseInit: options.responseInit,`, `    nonce: destinationNonce(nonce, 'script') || null,`, `    transformChunk: event.documentShell ? undefined : createHtmlChunkTransform(clientEntry, options.devHead, nonce),`, `  });`, `}`, ``);
+ 		lines.push(...isBuild ? [
+ 			`function containFailure(error, event) {`,
+ 			`  try {`,
