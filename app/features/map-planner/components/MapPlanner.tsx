@@ -258,7 +258,13 @@ export function MapPlanner({
 	}, [editor, isMapShown]);
 
 	return (
-		<div className={styles.planner}>
+		// biome-ignore lint/a11y/noStaticElementInteractions: only cancels the browser's native drag of the planner's UI
+		<div
+			className={styles.planner}
+			onDragStart={(event) => {
+				if (!isTextField(event.target)) event.preventDefault();
+			}}
+		>
 			<div className={styles.layout} data-note-mode={isNoteMode && isMapShown}>
 				<SlotBar
 					editor={editor}
@@ -420,4 +426,10 @@ function startAutosave(editor: PlanEditor.PlanEditor) {
 		window.document.removeEventListener("visibilitychange", onVisibilityChange);
 		autosave.stop();
 	};
+}
+
+function isTextField(target: EventTarget) {
+	return (
+		target instanceof Element && target.closest("input, textarea") !== null
+	);
 }

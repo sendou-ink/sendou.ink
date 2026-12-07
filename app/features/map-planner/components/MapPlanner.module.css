@@ -4,6 +4,13 @@
 	inset: 0;
 	z-index: 10;
 	background-color: var(--color-bg);
+	user-select: none;
+	-webkit-user-select: none;
+
+	& :is(input, textarea) {
+		user-select: text;
+		-webkit-user-select: text;
+	}
 }
 
 .layout {
