@@ -27,10 +27,10 @@ import {
 	CLIP_MIN_KILLS_OPTIONS,
 	canPlaySourceAudio,
 	updateSettings,
-	useScannerSettings,
 } from "./settings";
 import { isLoggedIn } from "./upload";
 import { useDebug } from "./use-debug";
+import { useScannerSettings } from "./useScannerSettings";
 
 /** a step of one frame-ish: fine enough to tune by ear, coarse enough to reach a second in a few clicks */
 const AUDIO_OFFSET_STEP_MS = 25;

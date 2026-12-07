@@ -18,6 +18,7 @@ import { tournamentOrganizationPage } from "~/features/tournament-organization/t
 import { useDebounce } from "~/hooks/useDebounce";
 import { useHydrated } from "~/hooks/useHydrated";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import {
@@ -29,9 +30,9 @@ import {
 } from "~/utils/urls";
 import styles from "./GlobalSearch.module.css";
 import {
+	recentWeaponsPersisted,
 	saveRecentWeapon,
 	searchTypePersisted,
-	useRecentWeapons,
 } from "./global-search-persisted";
 import {
 	globalSearchSearchParams,
@@ -216,7 +217,7 @@ function GlobalSearchContent({
 	};
 
 	const fetcher = useFetcher<SearchLoaderData>();
-	const recentWeaponIds = useRecentWeapons();
+	const [recentWeaponIds] = usePersistedState(recentWeaponsPersisted);
 
 	React.useEffect(() => {
 		if (!selectedWeapon) {

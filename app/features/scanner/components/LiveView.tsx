@@ -32,8 +32,8 @@ import { SessionView } from "./SessionView";
 import { SettingsPopover, sessionLabel } from "./SettingsPopover";
 import { matchContaining } from "./sendou-ingest";
 import type { ScanEvent } from "./session-data";
-import { useScannerSettings } from "./settings";
 import { sendLive } from "./upload";
+import { useScannerSettings } from "./useScannerSettings";
 
 export function LiveView() {
 	const live = useLiveSession();

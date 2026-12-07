@@ -1,0 +1,517 @@
+import { useLocation } from "@solidjs/router";
+import { isServer, type JSX } from "@solidjs/web";
+import {
+	type Accessor,
+	createContext,
+	createEffect,
+	createMemo,
+	createSignal,
+	deep,
+	isHydrating,
+	onSettled,
+	Show,
+	useContext,
+} from "solid-js";
+import { eventsClient } from "~/features/events/events-client";
+import {
+	useEventStreamCatchUp,
+	useEventsConnection,
+} from "~/features/events/events-hooks";
+import { chatRoomChannel } from "~/features/events/events-types";
+import { useMatches } from "~/glue/matches";
+import { useHydrated } from "~/hooks/useHydrated";
+import { useLayoutSize } from "~/hooks/useLayoutSize";
+import { useSearchParam } from "~/modules/search-params/hooks";
+import type { LoggedInUser } from "~/root";
+import {
+	type ChatSnapshot,
+	chatClient,
+	snapshotFromLoaderData,
+} from "./chat-client";
+import { useIsAttending, useServerRevalidationEvents } from "./chat-hooks";
+import { chatSearchParams } from "./chat-search-params";
+import type {
+	ChatRoomListItem,
+	ClientChatMessage,
+	RouteChatRoom,
+	UnreadDivider,
+} from "./chat-types";
+
+const EMPTY_MESSAGES: ClientChatMessage[] = [];
+const EMPTY_ROOM_LIST: ChatRoomListItem[] = [];
+const EMPTY_ROUTE_ROOMS: RouteChatRoom[] = [];
+
+const SERVER_SNAPSHOT: ChatSnapshot = {
+	roomsLoaded: false,
+	rooms: [],
+	roomsById: new Map(),
+	observedRoomIds: new Set(),
+	totalUnreadCount: 0,
+	messagesByRoomId: new Map(),
+	unreadDividerByRoomId: new Map(),
+};
+
+/** The chat state of the app shell; values that change are accessors, the lookups read reactively too. */
+interface ChatContextValue {
+	/** False until the first rooms fetch has landed. */
+	roomsLoaded: Accessor<boolean>;
+	rooms: Accessor<ChatRoomListItem[]>;
+	/** Looks a room up from the list or the route-opened observed rooms (observer access). */
+	roomForId: (roomId: number) => ChatRoomListItem | undefined;
+	messagesForRoom: (roomId: number) => ClientChatMessage[];
+	/** What was unread as the room last came into view, for the "new messages" divider. */
+	unreadDividerForRoom: (roomId: number) => UnreadDivider | undefined;
+	/** Fetches the room's history unless it is already loaded or loading. */
+	ensureMessagesLoaded: (roomId: number) => void;
+	/** Sends the message outside the router (no revalidation), rendering it optimistically until the echo or POST response confirms it. */
+	sendMessage: (
+		roomId: number,
+		message: { publicId: string; contents: string },
+	) => void;
+	retryMessage: (roomId: number, publicId: string) => void;
+	/** Active rooms out of sight (a background tab of the split view). */
+	setHiddenRoomIds: (roomIds: number[]) => void;
+	totalUnreadCount: Accessor<number>;
+	chatOpen: Accessor<boolean>;
+	setChatOpen: (open: boolean) => void;
+	/** Rooms on screen: none, one, or several (split view, the first being primary). */
+	activeRoomIds: Accessor<number[]>;
+	setActiveRoomIds: (roomIds: number[]) => void;
+	/** The split view's selected tab, remembered while the chat is closed. Can name a room no longer active. */
+	selectedTabRoomId: Accessor<number | null>;
+	setSelectedTabRoomId: (roomId: number) => void;
+	chatOpenRequest: Accessor<number>;
+}
+
+const ChatContext = createContext<ChatContextValue | null>(null);
+
+/** The chat state, `null` for a logged out user (no provider below the root). */
+export function useChatContext(): ChatContextValue | null {
+	return useContext(ChatContext);
+}
+
+export function ChatProvider(props: {
+	user?: LoggedInUser | null;
+	/** The user's rooms as the root loader served them. */
+	roomList?: ChatRoomListItem[];
+	children: JSX.Element;
+}) {
+	return (
+		<Show when={props.user} fallback={props.children}>
+			{(user) => (
+				<ChatProviderInner
+					user={user()}
+					roomList={props.roomList ?? EMPTY_ROOM_LIST}
+				>
+					{props.children}
+				</ChatProviderInner>
+			)}
+		</Show>
+	);
+}
+
+function ChatProviderInner(props: {
+	user: LoggedInUser;
+	roomList: ChatRoomListItem[];
+	children: JSX.Element;
+}) {
+	const userId = createMemo(() => props.user.id);
+	useEventsConnection(() => true);
+	useServerRevalidationEvents(userId);
+
+	const hydrated = useHydrated();
+	const layoutSize = useLayoutSize();
+	const routeRooms = useCurrentRouteChatRooms();
+	// the root loader data is a store, the chat client takes plain data
+	const roomList = createMemo(() => deep(props.roomList));
+
+	const [storeSnapshot, setStoreSnapshot] = createSignal<ChatSnapshot>(
+		isServer || isHydrating() ? SERVER_SNAPSHOT : chatClient.getSnapshot(),
+	);
+	onSettled(() => {
+		const sync = () => setStoreSnapshot(() => chatClient.getSnapshot());
+		sync();
+
+		return chatClient.subscribe(sync);
+	});
+	// the loader data stands in until the live client holds it, so the page
+	// arrives with its chat the way it will stay
+	const loaderSnapshot = createMemo(() =>
+		snapshotFromLoaderData(roomList(), routeRooms()),
+	);
+	const chatSnapshot = createMemo(() =>
+		storeSnapshot().roomsLoaded ? storeSnapshot() : loaderSnapshot(),
+	);
+
+	createEffect(roomList, (list) => {
+		chatClient.applyRoomList(list);
+	});
+
+	createEffect(routeRooms, (list) => {
+		chatClient.applyRouteRooms(list);
+	});
+
+	createEffect(userId, (id) => {
+		chatClient.start(id);
+		return () => chatClient.stop();
+	});
+
+	// a page being left never reaches `stop()`, so the debounced read indicators
+	// are posted while the document is still there to post them
+	onSettled(() => {
+		const flushReadsWhenHidden = () => {
+			if (document.visibilityState === "visible") return;
+
+			chatClient.flushReads();
+		};
+
+		window.addEventListener("pagehide", chatClient.flushReads);
+		document.addEventListener("visibilitychange", flushReadsWhenHidden);
+		return () => {
+			window.removeEventListener("pagehide", chatClient.flushReads);
+			document.removeEventListener("visibilitychange", flushReadsWhenHidden);
+		};
+	});
+
+	useEventStreamCatchUp({
+		enabled: () => true,
+		onCatchUp: () => chatClient.catchUp(),
+		// the loader data is at most as old as the navigation that fetched it
+		heldSince: performance.timeOrigin,
+	});
+
+	const autoOpenRoomIdsKey = createMemo(() =>
+		routeRooms()
+			.filter((room) => room.autoOpen)
+			.map((room) => room.room.id)
+			.join(","),
+	);
+	// null until the route sync has settled it
+	const [chatOpenState, setChatOpenState] = createSignal<boolean | null>(null);
+	// seeded from the route once, the route sync takes it from there
+	const [activeRoomIds, setActiveRoomIds] = createSignal<number[]>(
+		(previous) => previous ?? roomIdsFromKey(autoOpenRoomIdsKey()),
+	);
+	const [selectedTabRoomId, setSelectedTabRoomId] = createSignal<number | null>(
+		null,
+	);
+	// the server renders a route's rooms open as the desktop layout has them
+	// (smaller layouts hide the rail) and keeps them so until the route sync
+	// settles it, sparing the desktop rail an unmount and remount on hydration
+	const chatOpen = () =>
+		chatOpenState() ??
+		(autoOpenRoomIdsKey().length > 0 && layoutSize() === "desktop");
+
+	// messages arriving to a room on screen are read immediately instead of
+	// counting unread, but only while the user pays attention to the tab (it is
+	// visible, focused and not idle). This also reads the rooms as they open or
+	// as the user comes back, minus the ones a view mounting in the same commit
+	// has hidden (a background tab)
+	const attending = useIsAttending();
+	createEffect(
+		(): number[] => (chatOpenState() && attending() ? activeRoomIds() : []),
+		(roomIds) => {
+			chatClient.setViewedRoomIds(roomIds);
+		},
+	);
+
+	const rooms = () => chatSnapshot().rooms;
+
+	// a room that vanished from the list is one the user lost access to (e.g.
+	// left the group) — close its open view. Only ever-listed rooms count: a
+	// just-created room the loader knows before the list does must not have
+	// the view it just opened closed underneath it.
+	let previouslyListedRoomIds = new Set<number>();
+	createEffect(
+		() => ({
+			roomsLoaded: chatSnapshot().roomsLoaded,
+			listed: rooms(),
+			active: activeRoomIds(),
+		}),
+		({ roomsLoaded, listed, active }) => {
+			if (!roomsLoaded) return;
+
+			const listedRoomIds = new Set(listed.map((room) => room.id));
+			const previouslyListed = previouslyListedRoomIds;
+			previouslyListedRoomIds = listedRoomIds;
+
+			const keptActiveRoomIds = active.filter(
+				(roomId) => !previouslyListed.has(roomId) || listedRoomIds.has(roomId),
+			);
+			if (keptActiveRoomIds.length !== active.length) {
+				setActiveRoomIds(keptActiveRoomIds);
+			}
+		},
+	);
+
+	const setChatOpen = (open: boolean) => {
+		setChatOpenState(open);
+		const currentRooms = rooms();
+		if (!open || activeRoomIds().length > 0 || currentRooms.length !== 1) {
+			return;
+		}
+
+		setActiveRoomIds([currentRooms[0].id]);
+		chatClient.ensureMessagesLoaded(currentRooms[0].id);
+	};
+
+	useChatRouteSync({
+		userId,
+		hydrated,
+		layoutSize,
+		chatSnapshot,
+		routeRooms,
+		autoOpenRoomIdsKey,
+		setActiveRoomIds,
+		setChatOpenState,
+	});
+
+	const [chatOpenRequest, setChatOpenRequest] = createSignal(0);
+	useOpenChatFromSearchParam({
+		hydrated,
+		chatSnapshot,
+		autoOpenRoomIdsKey,
+		openChat: (roomIds, selectedRoomId) => {
+			for (const roomId of roomIds) {
+				chatClient.ensureMessagesLoaded(roomId);
+			}
+			setActiveRoomIds(roomIds);
+			setSelectedTabRoomId(selectedRoomId);
+			setChatOpenState(true);
+			setChatOpenRequest((request) => request + 1);
+		},
+	});
+
+	const sendMessage = (
+		roomId: number,
+		message: { publicId: string; contents: string },
+	) => {
+		chatClient.send(roomId, {
+			...message,
+			author: {
+				id: props.user.id,
+				username: props.user.username,
+				customUrl: props.user.customUrl ?? null,
+				avatar: props.user.avatar ?? null,
+				pronouns: null,
+				chatNameHue: null,
+			},
+		});
+	};
+
+	const contextValue: ChatContextValue = {
+		roomsLoaded: () => chatSnapshot().roomsLoaded,
+		rooms,
+		roomForId: (roomId) => chatSnapshot().roomsById.get(roomId),
+		messagesForRoom: (roomId) =>
+			chatSnapshot().messagesByRoomId.get(roomId) ?? EMPTY_MESSAGES,
+		unreadDividerForRoom: (roomId) =>
+			chatSnapshot().unreadDividerByRoomId.get(roomId),
+		ensureMessagesLoaded: chatClient.ensureMessagesLoaded,
+		sendMessage,
+		retryMessage: chatClient.retry,
+		setHiddenRoomIds: chatClient.setHiddenRoomIds,
+		totalUnreadCount: () => chatSnapshot().totalUnreadCount,
+		chatOpen,
+		setChatOpen,
+		activeRoomIds,
+		setActiveRoomIds: (roomIds) => setActiveRoomIds(roomIds),
+		selectedTabRoomId,
+		setSelectedTabRoomId: (roomId) => setSelectedTabRoomId(roomId),
+		chatOpenRequest,
+	};
+
+	return <ChatContext value={contextValue}>{props.children}</ChatContext>;
+}
+
+function useOpenChatFromSearchParam(options: {
+	hydrated: Accessor<boolean>;
+	chatSnapshot: Accessor<ChatSnapshot>;
+	autoOpenRoomIdsKey: Accessor<string>;
+	openChat: (roomIds: number[], selectedRoomId: number) => void;
+}) {
+	const [chatRoomId, setChatRoomId] = useSearchParam(chatSearchParams, "chat");
+
+	// declared after the route sync so the room opened here is not replaced by the route's own
+	createEffect(
+		() => ({
+			roomId: chatRoomId(),
+			roomsLoaded: options.chatSnapshot().roomsLoaded,
+			roomsById: options.chatSnapshot().roomsById,
+			isHydrated: options.hydrated(),
+			autoOpenRoomIdsKey: options.autoOpenRoomIdsKey(),
+		}),
+		({ roomId, roomsLoaded, roomsById, isHydrated, autoOpenRoomIdsKey }) => {
+			if (roomId === null || !roomsLoaded || !isHydrated) return;
+
+			setChatRoomId(null);
+			if (!roomsById.has(roomId)) return;
+
+			const autoOpenRoomIds = roomIdsFromKey(autoOpenRoomIdsKey);
+			options.openChat(
+				autoOpenRoomIds.includes(roomId) ? autoOpenRoomIds : [roomId],
+				roomId,
+			);
+		},
+	);
+}
+
+function useChatRouteSync(options: {
+	userId: Accessor<number>;
+	hydrated: Accessor<boolean>;
+	layoutSize: Accessor<"mobile" | "tablet" | "desktop">;
+	chatSnapshot: Accessor<ChatSnapshot>;
+	routeRooms: Accessor<RouteChatRoom[]>;
+	autoOpenRoomIdsKey: Accessor<string>;
+	setActiveRoomIds: (
+		update: number[] | ((previous: number[]) => number[]),
+	) => void;
+	setChatOpenState: (
+		update: boolean | null | ((previous: boolean | null) => boolean | null),
+	) => void;
+}) {
+	// keys rather than the arrays themselves: a route revalidation hands over
+	// equal-but-new loader data that must not re-run the effects
+	const routeRoomIdsKey = createMemo(() =>
+		options
+			.routeRooms()
+			.map((room) => room.room.id)
+			.join(","),
+	);
+	const location = useLocation();
+	let previousRouteRoomIdsKey: string | null = null;
+	let previousPathname: string | null = null;
+
+	// revalidate broadcasts for the page's rooms (e.g. a score report on the
+	// match the user is viewing) arrive on the rooms' topic channels
+	createEffect(routeRoomIdsKey, (key) => {
+		const unsubscribes = roomIdsFromKey(key).map((roomId) =>
+			eventsClient.subscribeTopic(chatRoomChannel(roomId)),
+		);
+		return () => {
+			for (const unsubscribe of unsubscribes) {
+				unsubscribe();
+			}
+		};
+	});
+
+	createEffect(
+		() => ({
+			isHydrated: options.hydrated(),
+			roomsLoaded: options.chatSnapshot().roomsLoaded,
+			rooms: options.chatSnapshot().rooms,
+			observedRoomIds: options.chatSnapshot().observedRoomIds,
+			routeRoomIdsKey: routeRoomIdsKey(),
+			autoOpenRoomIdsKey: options.autoOpenRoomIdsKey(),
+			routeRooms: options.routeRooms(),
+			pathname: location.pathname,
+			userId: options.userId(),
+			layoutSize: options.layoutSize(),
+		}),
+		(current) => {
+			// the hydration render's layout size is the server's guess, so a room
+			// opening on arrival waits for the real one
+			if (!current.roomsLoaded || !current.isHydrated) return;
+
+			options.setChatOpenState((open) => open ?? false);
+
+			// route sync opens its own rooms directly: going through the context's
+			// `setChatOpen` would read the stale `activeRoomIds` and auto-pick the
+			// user's only listed room over the route's rooms
+			const openChatForRooms = (roomIds: number[]) => {
+				options.setActiveRoomIds(roomIds);
+				options.setChatOpenState(true);
+			};
+
+			const autoOpenRoomIds = roomIdsFromKey(current.autoOpenRoomIdsKey);
+			const routeRoomIdsChanged =
+				previousRouteRoomIdsKey !== current.routeRoomIdsKey;
+			previousRouteRoomIdsKey = current.routeRoomIdsKey;
+
+			if (routeRoomIdsChanged) {
+				// an observed room is only reachable from the route that surfaced it (an
+				// admin reading a chat they are not in), so leaving that route closes it
+				// and returns to the room list
+				const routeRoomIds = new Set(roomIdsFromKey(current.routeRoomIdsKey));
+				options.setActiveRoomIds((openRoomIds) => {
+					const kept = openRoomIds.filter(
+						(roomId) =>
+							routeRoomIds.has(roomId) || !current.observedRoomIds.has(roomId),
+					);
+					return kept.length === openRoomIds.length ? openRoomIds : kept;
+				});
+
+				// the loader can know about a just-created room of the user's own before
+				// the room list does: refetched so it gets listed rather than merely observed
+				const unlistedOwnRoom = current.routeRooms.find(
+					(entry) =>
+						entry.room.participantUserIds.includes(current.userId) &&
+						!current.rooms.some((room) => room.id === entry.room.id),
+				);
+				if (unlistedOwnRoom) {
+					void chatClient.refreshRooms();
+				}
+			}
+
+			if (autoOpenRoomIds.length > 0) {
+				if (!routeRoomIdsChanged) return;
+
+				options.setActiveRoomIds(autoOpenRoomIds);
+				// a room opening on arrival brings its history along; one that did not
+				// (an older loader response) is fetched
+				for (const entry of current.routeRooms) {
+					if (entry.autoOpen && entry.messages === null) {
+						chatClient.ensureMessagesLoaded(entry.room.id);
+					}
+				}
+				if (current.layoutSize === "desktop") {
+					openChatForRooms(autoOpenRoomIds);
+				}
+				return;
+			}
+
+			const pathnameChanged = previousPathname !== current.pathname;
+			previousPathname = current.pathname;
+			if (!pathnameChanged) return;
+
+			const matchedRoom = current.rooms.find(
+				(room) =>
+					room.url === current.pathname &&
+					room.participantUserIds.includes(current.userId),
+			);
+			if (!matchedRoom) return;
+
+			options.setActiveRoomIds([matchedRoom.id]);
+			chatClient.ensureMessagesLoaded(matchedRoom.id);
+			if (current.layoutSize === "desktop") {
+				openChatForRooms([matchedRoom.id]);
+			}
+		},
+	);
+}
+
+/**
+ * Chat rooms the current route surfaces (loader `chatRooms`). `autoOpen` ones open for the viewer
+ * (a SendouQ match opens match chat and group chat as one split view); the rest are only listed
+ * for the viewer to open (staff reading group chats of a match they are not in). An accessor.
+ */
+export function useCurrentRouteChatRooms(): Accessor<RouteChatRoom[]> {
+	const matches = useMatches();
+
+	return createMemo(() => {
+		for (const match of matches()) {
+			const matchData = match.loaderData as
+				| { chatRooms?: RouteChatRoom[] }
+				| undefined;
+			if (matchData?.chatRooms && matchData.chatRooms.length > 0) {
+				return deep(matchData.chatRooms);
+			}
+		}
+
+		return EMPTY_ROUTE_ROOMS;
+	});
+}
+
+function roomIdsFromKey(key: string) {
+	return key ? key.split(",").map(Number) : [];
+}

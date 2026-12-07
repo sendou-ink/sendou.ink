@@ -1,7 +1,6 @@
 import * as v from "valibot";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { mainWeaponIds } from "~/modules/in-game-lists/weapon-ids";
-import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { numericEnum } from "~/utils/schema";
 import { GLOBAL_SEARCH_TYPES } from "./global-search-search-params";
@@ -15,19 +14,12 @@ export const searchTypePersisted = PersistedState.define({
 	default: "weapons",
 });
 
-/** @internal */
 export const recentWeaponsPersisted = PersistedState.define({
 	key: "command-palette-recent-weapons",
 	storage: "local",
 	schema: v.array(numericEnum(mainWeaponIds)),
 	default: [],
 });
-
-export function useRecentWeapons(): MainWeaponId[] {
-	const [recentWeapons] = usePersistedState(recentWeaponsPersisted);
-
-	return recentWeapons;
-}
 
 export function saveRecentWeapon(weaponId: MainWeaponId) {
 	PersistedState.write(

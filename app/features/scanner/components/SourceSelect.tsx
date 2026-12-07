@@ -20,11 +20,8 @@ import {
 } from "../capture/sampler";
 import { useLiveSession } from "./live-session";
 import styles from "./SourceSelect.module.css";
-import {
-	type AudioSource,
-	updateSettings,
-	useScannerSettings,
-} from "./settings";
+import { type AudioSource, updateSettings } from "./settings";
+import { useScannerSettings } from "./useScannerSettings";
 
 const NO_INPUTS: MediaInputs = { video: [], audio: [] };
 

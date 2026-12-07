@@ -1,0 +1,191 @@
+import type { JSX } from "@solidjs/web";
+import clsx from "clsx";
+import { children, omit } from "solid-js";
+import type { CommonUser } from "~/utils/kysely.server";
+import { smallImageUrl } from "~/utils/urls";
+import { Avatar } from "./Avatar";
+import styles from "./ListItem.module.css";
+
+export function ListLink(props: {
+	children: JSX.Element;
+	to: string;
+	isActive?: boolean;
+	icon?: JSX.Element;
+	imageUrl?: string;
+	overlayIconUrl?: string;
+	user?: Pick<CommonUser, "id" | "avatar">;
+	subtitle?: JSX.Element;
+	badge?: JSX.Element;
+	badgeVariant?: "default" | "warning";
+}) {
+	return (
+		<a
+			href={props.to}
+			class={styles.listLink}
+			aria-current={props.isActive ? "page" : undefined}
+		>
+			<ListItemContent
+				icon={props.icon}
+				user={props.user}
+				imageUrl={props.imageUrl}
+				overlayIconUrl={props.overlayIconUrl}
+				subtitle={props.subtitle}
+				badge={props.badge}
+				badgeVariant={props.badgeVariant}
+			>
+				{props.children}
+			</ListItemContent>
+		</a>
+	);
+}
+
+export function ListButton(
+	props: {
+		children: JSX.Element;
+		user?: Pick<CommonUser, "id" | "avatar">;
+		subtitle?: string | null;
+		badge?: string | null;
+		badgeVariant?: "default" | "warning";
+	} & Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "children">,
+) {
+	const rest = omit(
+		props,
+		"children",
+		"user",
+		"subtitle",
+		"badge",
+		"badgeVariant",
+	);
+
+	return (
+		<button type="button" class={styles.listButton} {...rest}>
+			<ListItemContent
+				user={props.user}
+				subtitle={props.subtitle}
+				badge={props.badge}
+				badgeVariant={props.badgeVariant}
+			>
+				{props.children}
+			</ListItemContent>
+		</button>
+	);
+}
+
+export function ListItemButton(props: {
+	children: JSX.Element;
+	class?: string;
+	onClick: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			class={clsx(styles.listButton, props.class)}
+			onClick={() => props.onClick()}
+		>
+			{props.children}
+		</button>
+	);
+}
+
+export function ListItemImage(props: { src: string }) {
+	return (
+		<img
+			src={smallImageUrl(props.src)}
+			alt=""
+			class={styles.listLinkImage}
+			loading="lazy"
+		/>
+	);
+}
+
+export function ListItemTexts(props: { children: JSX.Element }) {
+	return <div class={styles.listLinkContent}>{props.children}</div>;
+}
+
+export function ListItemTitle(props: {
+	children: JSX.Element;
+	class?: string;
+}) {
+	return (
+		<span class={clsx(styles.listLinkTitle, "truncate", props.class)}>
+			{props.children}
+		</span>
+	);
+}
+
+export function ListItemSubtitle(props: { children: JSX.Element }) {
+	return (
+		<span class={clsx(styles.listLinkSubtitle, "truncate")}>
+			{props.children}
+		</span>
+	);
+}
+
+function ListItemContent(props: {
+	children: JSX.Element;
+	/** Custom leading visual, takes precedence over `user` and `imageUrl` */
+	icon?: JSX.Element;
+	user?: Pick<CommonUser, "id" | "avatar">;
+	imageUrl?: string;
+	overlayIconUrl?: string;
+	subtitle?: JSX.Element;
+	badge?: JSX.Element;
+	badgeVariant?: "default" | "warning";
+}) {
+	const icon = children(() => props.icon);
+	const subtitle = children(() => props.subtitle);
+	const badge = children(() => props.badge);
+
+	return (
+		<>
+			{icon() ? (
+				icon()
+			) : props.user ? (
+				<Avatar user={props.user} size="xxsm" />
+			) : props.imageUrl ? (
+				<div class={styles.listLinkImageContainer}>
+					<img
+						src={smallImageUrl(props.imageUrl)}
+						alt=""
+						class={styles.listLinkImage}
+						loading="lazy"
+					/>
+					{props.overlayIconUrl ? (
+						<img
+							src={props.overlayIconUrl}
+							alt=""
+							class={styles.listLinkOverlayIcon}
+							loading="lazy"
+						/>
+					) : null}
+				</div>
+			) : null}
+			<div class={styles.listLinkContent}>
+				<span class={clsx(styles.listLinkTitle, "truncate")}>
+					{props.children}
+				</span>
+				{subtitle() || badge() ? (
+					<div class={styles.listLinkSubtitleRow}>
+						{subtitle() ? (
+							<span class={clsx(styles.listLinkSubtitle, "truncate")}>
+								{subtitle()}
+							</span>
+						) : null}
+						{typeof badge() === "string" ? (
+							<span
+								class={clsx(styles.listLinkBadge, {
+									[styles.listLinkBadgeWarning]:
+										props.badgeVariant === "warning",
+								})}
+							>
+								{badge()}
+							</span>
+						) : (
+							badge()
+						)}
+					</div>
+				) : null}
+			</div>
+		</>
+	);
+}
