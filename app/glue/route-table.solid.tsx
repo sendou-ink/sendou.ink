@@ -1,0 +1,188 @@
+/**
+ * Turns the app's routes into Solid router definitions while keeping React Router's per-route
+ * loader/action/handle/meta contract: `page()` wires a route module's `loader` (through its
+ * `"use server"` remote module) into a cached `query` and preloads it on navigation and link intent.
+ * The data itself is read top-down by the root layout, see `matches.solid.tsx`.
+ */
+import { query, type RouteDefinition } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import type { ParentComponent } from "solid-js";
+import { RouteScope } from "./matches.solid";
+import type { RemoteActionInput, RemoteLoaderInput } from "./types";
+
+export type RouteModule = {
+	default: ParentComponent;
+	handle?: unknown;
+	meta?: unknown;
+};
+
+export type LazyRouteModule = (() => Promise<RouteModule>) & {
+	preload: () => Promise<RouteModule>;
+	peek: () => RouteModule | undefined;
+};
+
+type RemoteModule = {
+	load?: (input: RemoteLoaderInput) => Promise<unknown>;
+	act?: (input: RemoteActionInput) => Promise<unknown>;
+};
+
+/** Which search params a route's loader reads: none, all, or the given keys. */
+export type LoaderSearch = "none" | "all" | { keys: readonly string[] };
+
+export interface PageRouteInfo {
+	id: string;
+	/** The full path pattern of the route, parents included. */
+	pattern: string;
+	module?: LazyRouteModule;
+	loaderQuery?: (input: RemoteLoaderInput) => Promise<unknown>;
+	act?: (input: RemoteActionInput) => Promise<unknown>;
+	search: LoaderSearch;
+}
+
+declare module "@solidjs/router" {
+	interface RouteInfo {
+		page?: PageRouteInfo;
+	}
+}
+
+interface PageOptions {
+	id: string;
+	path?: string;
+	pattern: string;
+	module: LazyRouteModule;
+	component: ParentComponent;
+	remote?: RemoteModule;
+	search?: LoaderSearch;
+	children?: RouteDefinition[];
+}
+
+/** A page route whose module is ported to Solid. */
+export function page(options: PageOptions): RouteDefinition {
+	const info: PageRouteInfo = {
+		id: options.id,
+		pattern: options.pattern,
+		module: options.module,
+		loaderQuery: options.remote?.load
+			? query(options.remote.load, options.id)
+			: undefined,
+		act: options.remote?.act,
+		search: options.search ?? "all",
+	};
+	const RouteComponent = options.component;
+
+	return {
+		path: options.path,
+		info: { page: info },
+		children: options.children,
+		preload: ({ params, location }) => {
+			void options.module.preload();
+			if (info.loaderQuery) {
+				void info.loaderQuery(loaderInput(info, params, location.search));
+			}
+		},
+		component: (props: { children?: JSX.Element }) => (
+			<RouteScope id={info.id}>
+				<RouteComponent>{props.children}</RouteComponent>
+			</RouteScope>
+		),
+	};
+}
+
+/** The search params a route's loader reads, the `loader: true` params of its definition. */
+export function searchKeys(definition: {
+	keys: string[];
+	shape: Record<string, { loader: boolean }>;
+}): LoaderSearch {
+	return {
+		keys: definition.keys.filter((key) => definition.shape[key].loader),
+	};
+}
+
+/** A route not yet ported to Solid: renders a notice in the layout. */
+export function placeholder(options: {
+	id: string;
+	path?: string;
+	pattern?: string;
+	children?: RouteDefinition[];
+}): RouteDefinition {
+	return {
+		path: options.path,
+		info: {
+			page: {
+				id: options.id,
+				pattern: options.pattern ?? options.path ?? "",
+				search: "none",
+			},
+		},
+		children: options.children,
+		component: (props: { children?: JSX.Element }) => (
+			<>
+				<main data-testid="unported-route" style={{ padding: "1rem" }}>
+					Not yet available in this build ({options.id})
+				</main>
+				{props.children}
+			</>
+		),
+	};
+}
+
+/** The input the route's loader is called with for the given params and search. */
+export function loaderInput(
+	info: Pick<PageRouteInfo, "pattern" | "search">,
+	allParams: Record<string, string | undefined>,
+	search: string,
+): RemoteLoaderInput {
+	const params: Record<string, string> = {};
+	for (const name of patternParamNames(info.pattern)) {
+		const value = allParams[name];
+		if (value !== undefined) params[name] = value;
+	}
+
+	return {
+		params,
+		pathname: fillPattern(info.pattern, params),
+		search: loaderSearch(info.search, search),
+	};
+}
+
+function patternParamNames(pattern: string) {
+	return [...pattern.matchAll(/:([A-Za-z0-9_]+)\??/g)].map((match) => match[1]);
+}
+
+function fillPattern(pattern: string, params: Record<string, string>) {
+	const filled = pattern
+		.split("/")
+		.map((segment) => {
+			const param = segment.match(/^:([A-Za-z0-9_]+)(\?)?$/);
+			if (!param) return segment;
+
+			const value = params[param[1]];
+			return value === undefined ? null : encodeURIComponent(value);
+		})
+		.filter((segment) => segment !== null)
+		.join("/");
+
+	return filled === "" ? "/" : filled;
+}
+
+function loaderSearch(spec: LoaderSearch, search: string) {
+	if (spec === "none") return "";
+	if (spec === "all") return normalizeSearch(new URLSearchParams(search));
+
+	const all = new URLSearchParams(search);
+	const picked = new URLSearchParams();
+	for (const key of spec.keys) {
+		for (const value of all.getAll(key)) picked.append(key, value);
+	}
+
+	return normalizeSearch(picked);
+}
+
+function normalizeSearch(searchParams: URLSearchParams) {
+	searchParams.delete("__error");
+	searchParams.delete("__success");
+	searchParams.sort();
+	const asString = searchParams.toString();
+
+	return asString ? `?${asString}` : "";
+}

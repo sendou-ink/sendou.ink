@@ -1,0 +1,21 @@
+import type { StartMiddleware } from "@solidjs/vite-plugin";
+import { userMiddleware } from "./features/auth/core/user-middleware.server";
+import { sessionIdMiddleware } from "./features/session-id/session-id-middleware.server";
+import { timezoneMiddleware } from "./features/timezone/timezone-middleware.server";
+import { cacheControlMiddleware } from "./glue/cache-control-middleware.server";
+import { fromRouterMiddleware } from "./glue/middleware.server";
+import { resourceRouteMiddleware } from "./glue/resource-routes.server";
+import { i18nMiddleware } from "./modules/i18n/i18next.server";
+import { redirectsMiddleware } from "./modules/redirects/redirects-middleware.server";
+import { requestContextMiddleware } from "./utils/request-context-middleware.server";
+
+export default [
+	cacheControlMiddleware,
+	fromRouterMiddleware(redirectsMiddleware),
+	fromRouterMiddleware(requestContextMiddleware),
+	fromRouterMiddleware(sessionIdMiddleware),
+	fromRouterMiddleware(userMiddleware),
+	fromRouterMiddleware(i18nMiddleware),
+	fromRouterMiddleware(timezoneMiddleware),
+	resourceRouteMiddleware,
+] satisfies StartMiddleware[];

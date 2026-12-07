@@ -1,0 +1,664 @@
+/**
+ * The Solid app: the router and its root layout, the counterpart of `root.tsx`. The root layout
+ * renders the whole document (`<html>`, head and body) inside the router so the head and the html
+ * element can follow the matched routes (meta tags, `bare` routes, custom themes).
+ */
+import {
+	createRouter,
+	intentPreload,
+	useIsRouting,
+	useLocation,
+	useNavigate,
+} from "@solidjs/router";
+import {
+	getRequestEvent,
+	HydrationScript,
+	isServer,
+	type JSX,
+} from "@solidjs/web";
+import generalI18next from "i18next";
+import NProgress from "nprogress";
+import { isDeepEqual } from "remeda";
+import {
+	createEffect,
+	createMemo,
+	createProjection,
+	Errored,
+	For,
+	onSettled,
+	Show,
+} from "solid-js";
+import { Config } from "~/config";
+import type { CustomTheme } from "~/db/tables-json";
+import {
+	isOnAirPath,
+	isOverlayPath,
+} from "~/features/broadcast/broadcast-urls";
+import { BroadcastOnAirGuard } from "~/features/broadcast/components/BroadcastOnAirGuard";
+import { useDebounce } from "~/hooks/useDebounce";
+import lexendLatinUrl from "~/styles/fonts/lexend-latin.woff2?url";
+import type { SendouRouteHandle } from "~/utils/remix.server";
+import { SendouToastRegion, toastQueue } from "./components/elements/Toast";
+import {
+	FusePageInit,
+	SimulatedStickyFooterAd,
+	useAdsShown,
+} from "./components/fuse/Fuse";
+import { Layout, NPROGRESS_ANCHOR_ID } from "./components/layout";
+import { UserProvider } from "./features/auth/core/user";
+import { ChatProvider } from "./features/chat/ChatProvider";
+import { GlobalStatusProvider } from "./features/global-status/GlobalStatusProvider";
+import { LayoutDataProvider } from "./features/layout/LayoutDataProvider";
+import { NotificationsProvider } from "./features/notifications/NotificationsProvider";
+import {
+	isTheme,
+	ThemeHead,
+	ThemeProvider,
+	useTheme,
+} from "./features/theme/core/provider";
+import { TranslationPreview } from "./features/translate/components/TranslationPreview";
+import { VoiceCallHost } from "./features/voice/components/VoiceCallHost";
+import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
+import { pendingFetchers } from "./glue/fetcher.solid";
+import { RouteMatchesProvider, useMatches } from "./glue/matches.solid";
+import { Meta } from "./glue/meta.solid";
+import "./glue/request-locals";
+import { rootInput, rootQuery } from "./glue/root-data.solid";
+import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
+import { useHydrated } from "./hooks/useHydrated";
+import {
+	ALWAYS_LOADED_NAMESPACES,
+	DEFAULT_LANGUAGE,
+} from "./modules/i18n/config";
+import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
+import { I18nProvider, useTranslation } from "./modules/i18n/useTranslation";
+import { SearchParamsProvider } from "./modules/search-params/hooks";
+import type { RootLoaderData } from "./root-loader.server";
+import { routes } from "./routes.solid";
+import { IS_E2E_TEST_RUN } from "./utils/e2e";
+import { allI18nNamespaces } from "./utils/i18n";
+import { metaTags } from "./utils/remix";
+import { APP_ICON_URL, pwaSplashScreenImageUrl } from "./utils/urls";
+import "~/styles/fonts.css";
+import "~/styles/vars.css";
+import "~/styles/normalize.css";
+import "~/styles/common.css";
+import "~/styles/scrollbar.css";
+import "~/styles/utils.css";
+import "~/styles/flags.css";
+import "nprogress/nprogress.css";
+
+const PRELOAD_TRANSLATION_TIMEOUT_MS = 3000;
+
+const ROOT_HANDLE: SendouRouteHandle = {
+	i18n: [...ALWAYS_LOADED_NAMESPACES],
+};
+
+// anchors the loading bar to the header (between the sidebars)
+NProgress.configure({ parent: `#${NPROGRESS_ANCHOR_ID}` });
+
+type DevFaviconColors = { fill: string; stroke: string };
+
+export const Router = createRouter({
+	routes,
+	preloadLinks: intentPreload(),
+});
+
+export default function App() {
+	return <Router>{(props) => <Root>{props.children}</Root>}</Router>;
+}
+
+function rootMeta(args: { location: { pathname: string } }) {
+	return metaTags({
+		title: "sendou.ink",
+		ogTitle: "sendou.ink - Competitive Splatoon Hub",
+		location: args.location as Parameters<typeof metaTags>[0]["location"],
+		description:
+			"Sendou.ink is the home of competitive Splatoon featuring daily tournaments and a seasonal ladder. Variety of tools and the largest collection of builds by top players allow you to level up your skill in Splatoon 3.",
+	}) as Array<Record<string, unknown>>;
+}
+
+function Root(props: { children: JSX.Element }) {
+	const location = useLocation();
+	const input = createMemo(() => rootInput(location.search), {
+		equals: isDeepEqual,
+	});
+	const rootData = createProjection<Record<string, unknown>>(
+		() => rootQuery(input()) as Promise<Record<string, unknown>>,
+		{},
+	) as unknown as RootLoaderData;
+
+	const i18nInstance = isServer
+		? (getRequestEvent()?.locals.i18n ?? generalI18next)
+		: generalI18next;
+
+	return (
+		<I18nProvider instance={i18nInstance}>
+			<RouteMatchesProvider
+				rootData={rootData as unknown as Record<string, unknown>}
+				rootHandle={ROOT_HANDLE}
+			>
+				<ThemeProvider
+					specifiedTheme={isTheme(rootData.theme) ? rootData.theme : null}
+					themeSource="user-preference"
+				>
+					<Document data={rootData}>{props.children}</Document>
+				</ThemeProvider>
+			</RouteMatchesProvider>
+		</I18nProvider>
+	);
+}
+
+function Document(props: { children: JSX.Element; data: RootLoaderData }) {
+	const theme = useTheme();
+	const { i18n } = useTranslation();
+	const location = useLocation();
+	const locale = () => props.data.locale ?? DEFAULT_LANGUAGE;
+	const gameLanguage = () => props.data.gameLanguage ?? DEFAULT_LANGUAGE;
+	const customThemeStyle = useCustomThemeVars();
+	const adsShown = useAdsShown(() => props.data.user);
+	const isBare = useIsBareRoute();
+	const i18nNamespaces = initialI18nNamespaces();
+
+	useChangeLanguage({ locale, gameLanguage });
+	usePreloadTranslation();
+	useLoadingIndicator();
+	useTriggerToasts();
+
+	const preloadLinks = () => (
+		<For each={props.data.i18nPreloadUrls ?? []}>
+			{(url) => (
+				<link rel="preload" as="fetch" crossorigin="anonymous" href={url} />
+			)}
+		</For>
+	);
+
+	const htmlStyle = (): JSX.CSSProperties | undefined => {
+		const style = {
+			...Object.fromEntries(customThemeStyle()),
+			...(props.data.user?.roles.includes("MINOR_SUPPORT")
+				? { "--layout-fuse-bottom-height": "0px" }
+				: {}),
+		};
+
+		return Object.keys(style).length > 0 ? style : undefined;
+	};
+
+	return (
+		<Show
+			when={!isBare()}
+			fallback={
+				<html
+					lang={locale()}
+					data-game-language={gameLanguage()}
+					data-i18n-namespaces={i18nNamespaces}
+					dir={i18n.dir()}
+					style={{ "color-scheme": "light" }}
+				>
+					<head>
+						<meta charset="utf-8" />
+						<meta
+							name="viewport"
+							content="width=device-width, initial-scale=1"
+						/>
+						<Meta rootMeta={rootMeta} />
+						{preloadLinks()}
+						<Fonts />
+						<HydrationScript />
+					</head>
+					<body style={{ background: "transparent" }}>
+						{isOnAirPath(location.pathname) ? <BroadcastOnAirGuard /> : null}
+						{IS_E2E_TEST_RUN ? <HydrationTestIndicator /> : null}
+						<UserProvider user={props.data.user}>
+							<ServerIntlProvider value={props.data.intl}>
+								<SearchParamsProvider>{props.children}</SearchParamsProvider>
+							</ServerIntlProvider>
+						</UserProvider>
+					</body>
+				</html>
+			}
+		>
+			<html
+				lang={locale()}
+				data-game-language={gameLanguage()}
+				data-i18n-namespaces={i18nNamespaces}
+				dir={i18n.dir()}
+				class={theme.htmlThemeClass()}
+				style={htmlStyle()}
+				data-fuse={adsShown() ? "true" : undefined}
+			>
+				<head>
+					<meta charset="utf-8" />
+					{Config.fuseEnabled &&
+					!props.data.user?.roles.includes("MINOR_SUPPORT") ? (
+						<script
+							async
+							src="https://cdn.fuseplatform.net/publift/tags/2/4242/fuse.js"
+						/>
+					) : null}
+					<meta
+						name="viewport"
+						content="initial-scale=1, viewport-fit=cover, user-scalable=no"
+					/>
+					<meta
+						name="apple-mobile-web-app-status-bar-style"
+						content="black-translucent"
+					/>
+					<meta name="apple-mobile-web-app-capable" content="yes" />
+					<meta name="mobile-web-app-capable" content="yes" />
+					<meta name="theme-color" content="#010115" />
+					<Meta rootMeta={rootMeta} />
+					{preloadLinks()}
+					<ThemeHead />
+					{props.data.devFaviconColors ? (
+						<DevFavicon colors={props.data.devFaviconColors} />
+					) : null}
+					<link rel="manifest" href="/app.webmanifest" />
+					<PWALinks />
+					<Fonts />
+					<HydrationScript />
+				</head>
+				<body>
+					{IS_E2E_TEST_RUN ? <HydrationTestIndicator /> : null}
+					<UserProvider user={props.data.user}>
+						<ServerIntlProvider value={props.data.intl}>
+							<SearchParamsProvider>
+								<SendouToastRegion />
+								<UnsavedChangesGuard />
+								<TranslationPreview />
+								<MyFuse data={props.data} />
+								<ChatProvider
+									user={props.data.user}
+									roomList={props.data.chatRoomList}
+								>
+									{props.data.user ? <VoiceCallHost /> : null}
+									<NotificationsProvider user={props.data.user}>
+										<LayoutDataProvider data={props.data}>
+											<GlobalStatusProvider user={props.data.user}>
+												<Layout data={props.data}>{props.children}</Layout>
+											</GlobalStatusProvider>
+										</LayoutDataProvider>
+									</NotificationsProvider>
+								</ChatProvider>
+							</SearchParamsProvider>
+						</ServerIntlProvider>
+					</UserProvider>
+				</body>
+			</html>
+		</Show>
+	);
+}
+
+/** Namespaces the server rendered with, so the client loads them before hydrating (see client-setup). */
+function initialI18nNamespaces() {
+	if (isServer) {
+		return getRequestEvent()?.locals.i18nNamespaces?.join(",") ?? "";
+	}
+
+	return document.documentElement.dataset.i18nNamespaces ?? "";
+}
+
+function useTriggerToasts() {
+	const location = useLocation();
+	const navigate = useNavigate();
+	const scrollBeforeToast = useScrollBeforeToast();
+
+	const toast = createMemo(
+		() => {
+			const searchParams = new URLSearchParams(location.search);
+			return {
+				error: searchParams.get("__error"),
+				success: searchParams.get("__success"),
+				rest: searchWithoutToastParams(searchParams),
+			};
+		},
+		{ equals: isDeepEqual },
+	);
+
+	createEffect(toast, ({ error, success, rest }) => {
+		if (isServer || (!error && !success)) return;
+
+		if (error) {
+			toastQueue.add({
+				message: error,
+				variant: "error",
+			});
+		} else if (success) {
+			toastQueue.add(
+				{
+					message: success,
+					variant: "success",
+				},
+				{
+					timeout: 5000,
+				},
+			);
+		}
+
+		if (scrollBeforeToast.pathname === window.location.pathname) {
+			window.scrollTo(0, scrollBeforeToast.y);
+		}
+
+		navigate(`${window.location.pathname}${rest}${window.location.hash}`, {
+			replace: true,
+			scroll: false,
+		});
+	});
+}
+
+function searchWithoutToastParams(searchParams: URLSearchParams) {
+	const rest = new URLSearchParams(searchParams);
+	rest.delete("__error");
+	rest.delete("__success");
+
+	const asString = rest.toString();
+
+	return asString ? `?${asString}` : "";
+}
+
+/** Latest scroll position and the page it was scrolled on, to undo the scroll reset of a toast's redirect. */
+function useScrollBeforeToast() {
+	const position = { pathname: "", y: 0 };
+
+	onSettled(() => {
+		const onScroll = () => {
+			position.pathname = window.location.pathname;
+			position.y = window.scrollY;
+		};
+
+		window.addEventListener("scroll", onScroll, { passive: true });
+
+		return () => window.removeEventListener("scroll", onScroll);
+	});
+
+	return position;
+}
+
+function useLoadingIndicator() {
+	const isRouting = useIsRouting();
+
+	useDebounce(
+		() => {
+			if (isRouting()) {
+				NProgress.start();
+			} else {
+				NProgress.done();
+			}
+		},
+		150,
+		() => isRouting(),
+	);
+}
+
+function usePreloadTranslation() {
+	onSettled(() => {
+		const loadAll = () =>
+			void generalI18next.loadNamespaces(allI18nNamespaces());
+
+		if (typeof window.requestIdleCallback !== "function") {
+			const timeoutId = window.setTimeout(
+				loadAll,
+				PRELOAD_TRANSLATION_TIMEOUT_MS,
+			);
+			return () => window.clearTimeout(timeoutId);
+		}
+
+		const idleId = window.requestIdleCallback(loadAll, {
+			timeout: PRELOAD_TRANSLATION_TIMEOUT_MS,
+		});
+		return () => window.cancelIdleCallback(idleId);
+	});
+}
+
+function useCustomThemeVars() {
+	const matches = useMatches();
+
+	return createMemo(() => {
+		const styles: Map<string, number> = new Map();
+
+		for (const match of matches()) {
+			const customTheme = (
+				match.loaderData as { customTheme?: CustomTheme } | undefined
+			)?.customTheme;
+			if (!customTheme) continue;
+
+			for (const [key, value] of Object.entries(customTheme)) {
+				// Skips size and border variables for themes that arent the user's own
+				if (
+					match.id !== "root" &&
+					(key.includes("--_size") || key.includes("--_border"))
+				)
+					continue;
+				if (value === null) continue;
+
+				styles.set(key, value);
+			}
+		}
+
+		return styles;
+	});
+}
+
+function useIsBareRoute() {
+	const matches = useMatches();
+	const location = useLocation();
+
+	return () =>
+		isOverlayPath(location.pathname) ||
+		matches().some((match) => match.handle?.bare);
+}
+
+function HydrationTestIndicator() {
+	const isHydrated = useHydrated();
+	const isRouting = useIsRouting();
+	const location = useLocation();
+
+	const busy = () =>
+		[
+			isRouting() ? `nav:loading:${location.pathname}` : null,
+			pendingFetchers() > 0 ? `fetchers:${pendingFetchers()}` : null,
+		].filter(Boolean);
+
+	return (
+		<Show when={isHydrated()}>
+			<div
+				style={{ display: "none" }}
+				data-testid="hydrated"
+				data-router-idle={busy().length === 0 ? "true" : undefined}
+				data-router-busy={busy().length === 0 ? undefined : busy().join(" | ")}
+				data-location-search={location.search}
+				data-location-pathname={location.pathname}
+			/>
+		</Show>
+	);
+}
+
+function DevFavicon(props: { colors: DevFaviconColors }) {
+	const svg = () =>
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${props.colors.fill}" stroke="${props.colors.stroke}" stroke-width="4" /></svg>`;
+
+	return (
+		<link
+			rel="icon"
+			type="image/svg+xml"
+			href={`data:image/svg+xml,${encodeURIComponent(svg())}`}
+		/>
+	);
+}
+
+function Fonts() {
+	return (
+		<link
+			rel="preload"
+			href={lexendLatinUrl}
+			as="font"
+			type="font/woff2"
+			crossorigin="anonymous"
+		/>
+	);
+}
+
+const PWA_SPLASH_SCREENS: Array<[media: string, image: string]> = [
+	[
+		"screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)",
+		"iPhone_14_Pro_Max_landscape.png",
+	],
+	[
+		"screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)",
+		"iPhone_14_Pro_landscape.png",
+	],
+	[
+		"screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)",
+		"iPhone_14_Plus__iPhone_13_Pro_Max__iPhone_12_Pro_Max_landscape.png",
+	],
+	[
+		"screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)",
+		"iPhone_14__iPhone_13_Pro__iPhone_13__iPhone_12_Pro__iPhone_12_landscape.png",
+	],
+	[
+		"screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)",
+		"iPhone_13_mini__iPhone_12_mini__iPhone_11_Pro__iPhone_XS__iPhone_X_landscape.png",
+	],
+	[
+		"screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)",
+		"iPhone_11_Pro_Max__iPhone_XS_Max_landscape.png",
+	],
+	[
+		"screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"iPhone_11__iPhone_XR_landscape.png",
+	],
+	[
+		"screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: landscape)",
+		"iPhone_8_Plus__iPhone_7_Plus__iPhone_6s_Plus__iPhone_6_Plus_landscape.png",
+	],
+	[
+		"screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"iPhone_8__iPhone_7__iPhone_6s__iPhone_6__4.7__iPhone_SE_landscape.png",
+	],
+	[
+		"screen and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"4__iPhone_SE__iPod_touch_5th_generation_and_later_landscape.png",
+	],
+	[
+		"screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"12.9__iPad_Pro_landscape.png",
+	],
+	[
+		"screen and (device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"11__iPad_Pro__10.5__iPad_Pro_landscape.png",
+	],
+	[
+		"screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"10.9__iPad_Air_landscape.png",
+	],
+	[
+		"screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"10.5__iPad_Air_landscape.png",
+	],
+	[
+		"screen and (device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"10.2__iPad_landscape.png",
+	],
+	[
+		"screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"9.7__iPad_Pro__7.9__iPad_mini__9.7__iPad_Air__9.7__iPad_landscape.png",
+	],
+	[
+		"screen and (device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)",
+		"8.3__iPad_Mini_landscape.png",
+	],
+	[
+		"screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)",
+		"iPhone_14_Pro_Max_portrait.png",
+	],
+	[
+		"screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)",
+		"iPhone_14_Pro_portrait.png",
+	],
+	[
+		"screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)",
+		"iPhone_14_Plus__iPhone_13_Pro_Max__iPhone_12_Pro_Max_portrait.png",
+	],
+	[
+		"screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)",
+		"iPhone_14__iPhone_13_Pro__iPhone_13__iPhone_12_Pro__iPhone_12_portrait.png",
+	],
+	[
+		"screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)",
+		"iPhone_13_mini__iPhone_12_mini__iPhone_11_Pro__iPhone_XS__iPhone_X_portrait.png",
+	],
+	[
+		"screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)",
+		"iPhone_11_Pro_Max__iPhone_XS_Max_portrait.png",
+	],
+	[
+		"screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"iPhone_11__iPhone_XR_portrait.png",
+	],
+	[
+		"screen and (device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)",
+		"iPhone_8_Plus__iPhone_7_Plus__iPhone_6s_Plus__iPhone_6_Plus_portrait.png",
+	],
+	[
+		"screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"iPhone_8__iPhone_7__iPhone_6s__iPhone_6__4.7__iPhone_SE_portrait.png",
+	],
+	[
+		"screen and (device-width: 320px) and (device-height: 568px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"4__iPhone_SE__iPod_touch_5th_generation_and_later_portrait.png",
+	],
+	[
+		"screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"12.9__iPad_Pro_portrait.png",
+	],
+	[
+		"screen and (device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"11__iPad_Pro__10.5__iPad_Pro_portrait.png",
+	],
+	[
+		"screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"10.9__iPad_Air_portrait.png",
+	],
+	[
+		"screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"10.5__iPad_Air_portrait.png",
+	],
+	[
+		"screen and (device-width: 810px) and (device-height: 1080px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"10.2__iPad_portrait.png",
+	],
+	[
+		"screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"9.7__iPad_Pro__7.9__iPad_mini__9.7__iPad_Air__9.7__iPad_portrait.png",
+	],
+	[
+		"screen and (device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)",
+		"8.3__iPad_Mini_portrait.png",
+	],
+];
+
+function PWALinks() {
+	return (
+		<>
+			<link rel="apple-touch-icon" href={APP_ICON_URL} />
+			{PWA_SPLASH_SCREENS.map(([media, image]) => (
+				<link
+					rel="apple-touch-startup-image"
+					media={media}
+					href={pwaSplashScreenImageUrl(image)}
+				/>
+			))}
+		</>
+	);
+}
+
+function MyFuse(props: { data: RootLoaderData }) {
+	return (
+		<Show when={!props.data.user?.roles.includes("MINOR_SUPPORT")}>
+			<Errored fallback={null}>
+				<FusePageInit />
+				<SimulatedStickyFooterAd />
+			</Errored>
+		</Show>
+	);
+}

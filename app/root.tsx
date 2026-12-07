@@ -3,7 +3,7 @@ import NProgress from "nprogress";
 import * as React from "react";
 import { ErrorBoundary as ClientErrorBoundary } from "react-error-boundary";
 import { useTranslation } from "react-i18next";
-import type { LoaderFunctionArgs, MetaFunction } from "react-router";
+import type { MetaFunction } from "react-router";
 import {
 	Links,
 	Meta,
@@ -30,7 +30,6 @@ import {
 } from "~/features/broadcast/broadcast-urls";
 import { BroadcastOnAirGuard } from "~/features/broadcast/components/BroadcastOnAirGuard";
 import { devToolsServerHooks } from "~/features/dev-tools/dev-tools-server-hooks.server";
-import { resolveLayoutData } from "~/features/layout/core/layout.server";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import lexendLatinUrl from "~/styles/fonts/lexend-latin.woff2?url";
@@ -45,13 +44,10 @@ import {
 } from "./components/fuse/Fuse";
 import { Layout, NPROGRESS_ANCHOR_ID } from "./components/layout";
 import { UserProvider } from "./features/auth/core/user";
-import { getUser } from "./features/auth/core/user.server";
 import { userMiddleware } from "./features/auth/core/user-middleware.server";
 import { ChatProvider } from "./features/chat/ChatProvider";
-import { resolveRoomList } from "./features/chat/chat-room-list.server";
 import { isBroadcastRevalidation } from "./features/chat/revalidation-scope";
 import { GlobalStatusProvider } from "./features/global-status/GlobalStatusProvider";
-import { getSidenavSession } from "./features/layout/core/sidenav-session.server";
 import { LayoutDataProvider } from "./features/layout/LayoutDataProvider";
 import { NotificationsProvider } from "./features/notifications/NotificationsProvider";
 import { sessionIdMiddleware } from "./features/session-id/session-id-middleware.server";
@@ -62,8 +58,6 @@ import {
 	ThemeProvider,
 	useTheme,
 } from "./features/theme/core/provider";
-import { getThemeSession } from "./features/theme/core/theme-session.server";
-import { getViewerTimezone } from "./features/timezone/timezone-context.server";
 import { timezoneMiddleware } from "./features/timezone/timezone-middleware.server";
 import { TranslationPreview } from "./features/translate/components/TranslationPreview";
 import { VoiceCallHost } from "./features/voice/components/VoiceCallHost";
@@ -75,20 +69,18 @@ import {
 	DEFAULT_LANGUAGE,
 } from "./modules/i18n/config";
 import { languageSearchParams } from "./modules/i18n/i18n-search-params";
-import {
-	getGameLanguage,
-	getLocale,
-	i18nMiddleware,
-} from "./modules/i18n/i18next.server";
-import * as LanguageDetection from "./modules/i18n/LanguageDetection";
-import { localePreloadUrls } from "./modules/i18n/locale-preload.server";
+import { i18nMiddleware } from "./modules/i18n/i18next.server";
 import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
-import { isSupporter } from "./modules/permissions/utils";
 import { redirectsMiddleware } from "./modules/redirects/redirects-middleware.server";
 import { SearchParamsProvider } from "./modules/search-params/hooks";
+import {
+	type LoggedInUser,
+	loader,
+	type RootLoaderData,
+} from "./root-loader.server";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
 import { allI18nNamespaces } from "./utils/i18n";
-import { isRevalidation, metaTags, type SerializeFrom } from "./utils/remix";
+import { isRevalidation, metaTags } from "./utils/remix";
 import { requestContextMiddleware } from "./utils/request-context-middleware.server";
 import { APP_ICON_URL, pwaSplashScreenImageUrl } from "./utils/urls";
 import "~/styles/fonts.css";
@@ -126,14 +118,6 @@ NProgress.configure({ parent: `#${NPROGRESS_ANCHOR_ID}` });
 
 type DevFaviconColors = { fill: string; stroke: string };
 
-// tints the favicon per local dev instance so the browser tabs of parallel
-// worktrees are told apart, matching each one's VS Code (Peacock) colors
-const DEV_FAVICON_COLORS: Record<string, DevFaviconColors | undefined> = {
-	yellow: { fill: "#eae4c8", stroke: "#dcd2a3" },
-	pink: { fill: "#eac8dd", stroke: "#dca3c6" },
-	cyan: { fill: "#c8e3ea", stroke: "#a3d0dc" },
-};
-
 export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
 	if (isBroadcastRevalidation(args)) return false;
 	if (isRevalidation(args)) return true;
@@ -159,52 +143,8 @@ export const meta: MetaFunction = (args) => {
 	});
 };
 
-export type RootLoaderData = SerializeFrom<typeof loader>;
-export type LoggedInUser = NonNullable<RootLoaderData["user"]>;
-
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-	const user = getUser();
-	const locale = getLocale();
-	const gameLanguage = getGameLanguage();
-	const themeSession = await getThemeSession(request);
-	const sidenavSession = await getSidenavSession(request);
-
-	const layoutData = await resolveLayoutData(user);
-
-	return {
-		locale,
-		gameLanguage,
-		chatRoomList: user ? await resolveRoomList(user) : [],
-		i18nPreloadUrls: localePreloadUrls({ locale, gameLanguage }),
-		theme: themeSession.getTheme(),
-		intl: {
-			timezone: getViewerTimezone(),
-			acceptedLanguages: LanguageDetection.acceptedLanguages(
-				request.headers.get("Accept-Language"),
-			),
-		},
-		sidenavCollapsed: sidenavSession.getCollapsed(),
-		user: user
-			? {
-					username: user.username,
-					id: user.id,
-					customUrl: user.customUrl,
-					avatar: user.avatar,
-					inGameName: user.inGameName,
-					friendCode: user.friendCode,
-					preferences: user.preferences ?? {},
-					languages: user.languages ?? [],
-					plusTier: user.plusTier,
-					roles: user.roles,
-					createdAt: user.createdAt,
-					team: user.team,
-				}
-			: undefined,
-		customTheme: isSupporter(user) ? user?.customTheme : undefined,
-		devFaviconColors: devFaviconColors(request),
-		...layoutData,
-	};
-};
+export type { LoggedInUser, RootLoaderData };
+export { loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: [...ALWAYS_LOADED_NAMESPACES],
@@ -606,14 +546,6 @@ function HydrationTestIndicator() {
 			data-location-pathname={location.pathname}
 		/>
 	);
-}
-
-function devFaviconColors(request: Request) {
-	if (process.env.NODE_ENV !== "development") return;
-
-	const [subdomain] = new URL(request.url).hostname.split(".");
-
-	return DEV_FAVICON_COLORS[subdomain];
 }
 
 function DevFavicon({ colors }: { colors: DevFaviconColors }) {
