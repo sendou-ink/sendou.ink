@@ -84,17 +84,26 @@ function BuildCards(props: { data: SerializeFrom<typeof loader> }) {
 
 	const groups = createMemo(() => groupByOwner(props.data.builds));
 
-	const card = (build: () => LoaderBuild) => (stackToggle: JSX.Element) => (
-		<BuildCard
-			build={{
-				...build(),
-				weapons: viewedWeaponFirst(build().weapons, props.data.weaponId),
-			}}
-			owner={{ ...build().owner, plusTier: build().plusTier }}
-			ownerAction={stackToggle}
-			canEdit={false}
-		/>
-	);
+	const card = (build: () => LoaderBuild) => (stackToggle: JSX.Element) => {
+		// spread once per change: an inline literal is rebuilt on every prop read
+		const cardBuild = createMemo(() => ({
+			...build(),
+			weapons: viewedWeaponFirst(build().weapons, props.data.weaponId),
+		}));
+		const owner = createMemo(() => ({
+			...build().owner,
+			plusTier: build().plusTier,
+		}));
+
+		return (
+			<BuildCard
+				build={cardBuild()}
+				owner={owner()}
+				ownerAction={stackToggle}
+				canEdit={false}
+			/>
+		);
+	};
 
 	return (
 		<Flipper flipKey={expandedOwnerIds()} class={styles.buildsContainer}>
