@@ -3,7 +3,7 @@
  * renders (e.g. a button styling its `icon` prop) through {@link IconClassContext}.
  */
 import type { JSX } from "@solidjs/web";
-import { type Accessor, createContext, For, omit, useContext } from "solid-js";
+import { type Accessor, createContext, omit, useContext } from "solid-js";
 
 interface IconData {
 	name: string;
@@ -33,6 +33,16 @@ export function useIconClass() {
 
 /** Creates an icon component from Lucide icon data. */
 export function createIcon(data: IconData): LucideIcon {
+	const baseClass = [
+		"lucide",
+		`lucide-${data.name}`,
+		...(data.aliases ?? []).map((alias) => `lucide-${alias}`),
+	].join(" ");
+	// static markup: no component or reactive node per path, the icon data never changes
+	const innerMarkup = data.node
+		.map(([tag, attrs]) => nodeMarkup(tag, attrs))
+		.join("");
+
 	return (props) => {
 		const iconClass = useContext(IconClassContext);
 		const rest = omit(
@@ -63,44 +73,21 @@ export function createIcon(data: IconData): LucideIcon {
 				stroke-width={props.strokeWidth ?? 2}
 				stroke-linecap="round"
 				stroke-linejoin="round"
-				class={mergeClasses(
-					"lucide",
-					`lucide-${data.name}`,
-					...(data.aliases ?? []).map((alias) => `lucide-${alias}`),
-					props.class,
-					iconClass(),
-				)}
+				class={mergeClasses(baseClass, props.class, iconClass())}
 				aria-hidden={hasA11yProp() ? undefined : "true"}
 				{...rest}
-			>
-				<For each={data.node}>
-					{([tag, attrs]) => <IconNode tag={tag} attrs={attrs} />}
-				</For>
-				{props.children}
-			</svg>
+				innerHTML={innerMarkup}
+			/>
 		);
 	};
 }
 
-function IconNode(props: { tag: string; attrs: Record<string, string> }) {
-	switch (props.tag) {
-		case "path":
-			return <path {...props.attrs} />;
-		case "circle":
-			return <circle {...props.attrs} />;
-		case "rect":
-			return <rect {...props.attrs} />;
-		case "line":
-			return <line {...props.attrs} />;
-		case "polyline":
-			return <polyline {...props.attrs} />;
-		case "polygon":
-			return <polygon {...props.attrs} />;
-		case "ellipse":
-			return <ellipse {...props.attrs} />;
-		default:
-			throw new Error(`Unknown icon element ${props.tag}`);
-	}
+function nodeMarkup(tag: string, attrs: Record<string, string>) {
+	const attributes = Object.entries(attrs)
+		.map(([name, value]) => `${name}="${value.replaceAll('"', "&quot;")}"`)
+		.join(" ");
+
+	return `<${tag} ${attributes}></${tag}>`;
 }
 
 function mergeClasses(...classes: Array<string | null | undefined>) {
