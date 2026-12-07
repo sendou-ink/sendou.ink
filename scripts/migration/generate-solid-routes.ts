@@ -300,6 +300,9 @@ function searchSpec(routeFile: string, source: string) {
 	if (
 		/shouldRevalidate\s*=\s*SearchParams\.skipSearchOnlyRevalidation/.test(
 			source,
+		) ||
+		/export const shouldRevalidate(?::\s*ShouldRevalidateFunction)?\s*=\s*\(\)\s*=>\s*false/.test(
+			source,
 		)
 	) {
 		return `"none"`;
