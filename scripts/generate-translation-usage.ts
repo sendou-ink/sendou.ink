@@ -306,7 +306,11 @@ function listSourceFiles(dir: string): string[] {
 			(file) =>
 				SOURCE_EXTENSIONS.includes(path.extname(file)) &&
 				!file.includes(".test.") &&
-				!file.endsWith(".d.ts"),
+				!file.endsWith(".d.ts") &&
+				// Solid migration twins use their React originals' keys and are outside tsconfig.json
+				!file.includes(".solid.") &&
+				!file.startsWith("glue/") &&
+				!file.endsWith(".remote.ts"),
 		)
 		.map((file) => file.split(path.sep).join("/"));
 }

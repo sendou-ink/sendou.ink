@@ -14,8 +14,13 @@ export function cssModulesLayer(): Plugin {
 	return {
 		name: "css-modules-layer",
 		enforce: "pre",
-		transform(code, id) {
+		transform(code, idWithQuery) {
+			const [id, query] = idWithQuery.split("?");
 			if (!id.endsWith(".module.css")) return;
+			// the Solid dev server inlines CSS through `?direct` requests; other queries (`?raw`, `?url`) are not CSS
+			if (query !== undefined && !new URLSearchParams(query).has("direct")) {
+				return;
+			}
 			const layerOrder =
 				"@layer reset, base, elements, components, features, utilities;";
 			const layer = cssModuleLayer(id);

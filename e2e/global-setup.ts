@@ -16,7 +16,11 @@ const SEAWEEDFS_MARKER_FILE = ".e2e-seaweedfs-started";
 const STORAGE_BUCKET = "sendou";
 /** Marker object the container writes once the bucket exists; reading it back proves object reads work. */
 const SEAWEEDFS_READY_URL = `http://127.0.0.1:9000/${STORAGE_BUCKET}/.ready`;
-const BUILD_MARKER_FILE = ".e2e-build-marker";
+/** `E2E_TARGET=solid` runs the suite against the Solid build (migration in progress). */
+const IS_SOLID_TARGET = process.env.E2E_TARGET === "solid";
+const BUILD_MARKER_FILE = IS_SOLID_TARGET
+	? ".e2e-build-marker-solid"
+	: ".e2e-build-marker";
 const BUILD_INPUTS = [
 	"app",
 	"public",
@@ -24,11 +28,13 @@ const BUILD_INPUTS = [
 	"package.json",
 	"pnpm-lock.yaml",
 	"tsconfig.json",
-	"vite.config.ts",
+	IS_SOLID_TARGET ? "vite.solid.config.ts" : "vite.config.ts",
 	"vite-css-plugins.ts",
 ];
 /** What the command line of a worker's server contains, telling a leftover of an earlier run from anything else on the ports. */
-const SERVER_ENTRY = "./build/server/index.js";
+const SERVER_ENTRY = IS_SOLID_TARGET
+	? "./dist/server/node.js"
+	: "./build/server/index.js";
 const SERVER_LOG_TAIL_LINES = 30;
 
 declare global {
@@ -179,7 +185,7 @@ function logTail(logPath: string) {
 function isBuildFresh(): boolean {
 	if (process.env.E2E_FORCE_BUILD === "true") return false;
 	if (!fs.existsSync(BUILD_MARKER_FILE)) return false;
-	if (!fs.existsSync("build/server/index.js")) return false;
+	if (!fs.existsSync(SERVER_ENTRY)) return false;
 
 	try {
 		const marker = JSON.parse(fs.readFileSync(BUILD_MARKER_FILE, "utf8"));
@@ -189,7 +195,7 @@ function isBuildFresh(): boolean {
 	}
 
 	const markerMtime = fs.statSync(BUILD_MARKER_FILE).mtimeMs;
-	if (fs.statSync("build/server/index.js").mtimeMs > markerMtime) return false;
+	if (fs.statSync(SERVER_ENTRY).mtimeMs > markerMtime) return false;
 
 	try {
 		const changedInput = execSync(
@@ -220,7 +226,7 @@ async function globalSetup(config: FullConfig) {
 		// biome-ignore lint/suspicious/noConsole: CLI script output
 		console.log("Building the application...");
 		fs.rmSync(BUILD_MARKER_FILE, { force: true });
-		execSync("pnpm run build", {
+		execSync(IS_SOLID_TARGET ? "pnpm run build:solid" : "pnpm run build", {
 			stdio: "inherit",
 			env: {
 				...process.env,
@@ -267,7 +273,9 @@ async function globalSetup(config: FullConfig) {
 		// above already migrated, making the script's `migrate up` step redundant
 		const serverProcess = spawn(
 			process.execPath,
-			["./node_modules/@react-router/serve/bin.cjs", SERVER_ENTRY],
+			IS_SOLID_TARGET
+				? [SERVER_ENTRY]
+				: ["./node_modules/@react-router/serve/bin.cjs", SERVER_ENTRY],
 			{
 				env: {
 					...process.env,

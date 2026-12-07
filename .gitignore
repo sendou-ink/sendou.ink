@@ -3,6 +3,7 @@ package-lock.json
 
 /.cache*
 /build
+/dist
 /public/build
 .react-router/
 .env
@@ -33,6 +34,7 @@ dump
 **/__screenshots__/**/*-[0-9].png
 .e2e-seaweedfs-started
 .e2e-build-marker
+.e2e-build-marker-solid
 
 notepad.txt
 

@@ -1,6 +1,14 @@
 const config = {
 	tags: ["-lintignore"],
-	ignoreBinaries: ["ffmpeg", "ffprobe", "yt-dlp"],
+	ignoreBinaries: ["ffmpeg", "ffprobe", "yt-dlp", "diff"],
+	// Solid migration: knip can't resolve `~/x` to its `x.solid.tsx` twin, so the Solid build's files and
+	// the packages only they import are left out until cutover
+	ignore: ["app/**/*.solid.{ts,tsx}", "app/**/*.remote.ts", "app/glue/**"],
+	ignoreDependencies: [
+		"@solidjs/router",
+		"@solidjs/meta",
+		"@solidjs/diagnostics",
+	],
 	astro: {
 		config: ["docs/site/astro.config.ts"],
 		entry: [

@@ -1,6 +1,13 @@
 {
 	"include": ["**/*.ts", "**/*.tsx", ".react-router/types/**/*"],
-	"exclude": ["docs/**/*"],
+	"exclude": [
+		"docs/**/*",
+		"app/glue/**/*",
+		"**/*.solid.ts",
+		"**/*.solid.tsx",
+		"app/routes.solid.ts",
+		"vite.solid.config.ts"
+	],
 	"compilerOptions": {
 		"types": ["@react-router/node", "vite/client"],
 		"rootDirs": [".", "./.react-router/types"],

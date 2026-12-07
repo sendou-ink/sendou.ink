@@ -524,7 +524,9 @@ export async function navigate({ page, url }: { page: Page; url: string }) {
 
 /** Whether the page's scripts execute, which a `javaScriptEnabled: false` test has turned off. */
 function scriptsRan(page: Page) {
-	return page.evaluate(() => "__reactRouterContext" in window);
+	return page.evaluate(
+		() => "__reactRouterContext" in window || "_$HY" in window,
+	);
 }
 
 /**
@@ -727,7 +729,9 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 }
 
 function isDataRequest(url: string) {
-	return new URL(url).pathname.endsWith(".data");
+	const { pathname } = new URL(url);
+
+	return pathname.endsWith(".data") || pathname.startsWith("/_server");
 }
 
 /** Records whether the router turns busy: a fast action holds the marker for a frame or two, which a polled wait misses. */

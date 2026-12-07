@@ -1,0 +1,39 @@
+{
+	"include": [
+		"app/App.solid.tsx",
+		"app/Document.solid.tsx",
+		"app/middleware.server.solid.ts",
+		"app/server-setup.server.solid.ts",
+		"app/client-setup.solid.ts",
+		"app/server-render-setup.server.solid.tsx",
+		"app/routes.solid.ts",
+		"app/**/*.solid.ts",
+		"app/**/*.solid.tsx",
+		"app/glue/**/*.ts",
+		"types/**/*.d.ts",
+		"node_modules/@solidjs/vite-plugin/virtual-modules.d.ts"
+	],
+	"compilerOptions": {
+		"types": ["vite/client", "node"],
+		"paths": {
+			"~/*": ["./app/*"]
+		},
+		"moduleSuffixes": [".solid", ""],
+		"target": "ES2024",
+		"lib": ["DOM", "DOM.Iterable", "ES2024"],
+		"module": "preserve",
+		"moduleResolution": "bundler",
+		"jsx": "preserve",
+		"jsxImportSource": "@solidjs/web",
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"verbatimModuleSyntax": true,
+		"noUnusedLocals": true,
+		"noUnusedParameters": true,
+		"noImplicitReturns": true,
+		"noImplicitOverride": true,
+		"noFallthroughCasesInSwitch": true,
+		"strict": true,
+		"skipLibCheck": true
+	}
+}
