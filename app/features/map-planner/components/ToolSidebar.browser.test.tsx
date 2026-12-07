@@ -86,9 +86,34 @@ describe("ToolSidebar", () => {
 			.getDocument()
 			.drawings.filter((drawing) => drawing.id.startsWith("arrow"))
 			.map((drawing) => drawing.color);
-		expect(colors).toEqual(["#3ddc84", "#3ddc84", "#ff4d4d", "#ff4d4d"]);
+		expect(colors).toEqual([
+			"#3ddc84",
+			"#3ddc84",
+			"#ff4d4d",
+			"#ff4d4d",
+			"#ffffff",
+		]);
 		editor.undo();
 		expect(editor.getDocument()).toEqual(typicalPlan());
+	});
+
+	test("shows the selected drawings' line style and dashes them", async () => {
+		const { screen, editor, selection, tools } = await renderSidebar();
+		selection.set({ type: "drawings", ids: ["arrow004"] });
+
+		await expect
+			.element(screen.getByTestId("plan-line-style-dashed"))
+			.toHaveAttribute("aria-pressed", "true");
+
+		selection.set({ type: "drawings", ids: ["arrow000"] });
+		await screen.getByTestId("plan-line-style-dotted").click();
+
+		expect(
+			editor
+				.getDocument()
+				.drawings.find((drawing) => drawing.id === "arrow000"),
+		).toMatchObject({ lineStyle: "dotted" });
+		expect(tools.get().lineStyle).toBe("dotted");
 	});
 
 	test("picking a colour or size leaves the focus in a label being typed", async () => {

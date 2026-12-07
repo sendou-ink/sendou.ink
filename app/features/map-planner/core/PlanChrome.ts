@@ -8,7 +8,6 @@ import * as R from "remeda";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import * as Derived from "./Derived";
 import {
-	type DrawingSize,
 	type MapVariant,
 	type PlanPlayer,
 	rainmakerCarrier,
@@ -109,7 +108,7 @@ export function teamColors(
 	});
 }
 
-/** The colour and size the style choices show pressed, see `PlanTools.shownStyle`. */
+/** The colour, size and line style the style choices show pressed, see `PlanTools.shownStyle`. */
 export function drawingStyle({
 	editor,
 	selection,
@@ -118,7 +117,7 @@ export function drawingStyle({
 	editor: PlanEditor;
 	selection: PlanSelection;
 	tools: PlanTools.PlanTools;
-}): Derived.Derived<{ color: string | null; size: DrawingSize | null }> {
+}): Derived.Derived<ReturnType<typeof PlanTools.shownStyle>> {
 	return Derived.create({
 		sources: [editor, selection, tools],
 		compute: () =>

@@ -4,7 +4,8 @@
  * an area of the map. Framework-free, the sizes the renderer decides (stroke
  * widths, text extents) are left to it.
  */
-import type { PlanDrawing, Point } from "./PlanDocument";
+import * as PlanArrows from "./PlanArrows";
+import type { PlanDocument, PlanDrawing, Point } from "./PlanDocument";
 
 /** Corners of the polygon standing in for an ellipse's outline. */
 const ELLIPSE_OUTLINE_POINTS = 32;
@@ -54,16 +55,21 @@ export function anchorsOf(drawing: PlanDrawing): Point[] {
 }
 
 /**
- * The line a drawing is drawn along, closed shapes ending where they start. `null` for a text,
- * whose extent only the renderer knows.
+ * The line a drawing is drawn along, closed shapes ending where they start, an arrow along its
+ * curve and to the pieces it is attached to. `null` for a text, whose extent only the renderer
+ * knows.
  */
-export function outlineOf(drawing: PlanDrawing): Point[] | null {
+export function outlineOf(
+	document: PlanDocument,
+	drawing: PlanDrawing,
+): Point[] | null {
 	switch (drawing.type) {
 		case "text":
 			return null;
 		case "stroke":
 			return drawing.points;
 		case "arrow":
+			return PlanArrows.pathOf(document, drawing);
 		case "line":
 			return [drawing.from, drawing.to];
 		case "rectangle":

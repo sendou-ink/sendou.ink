@@ -15,7 +15,8 @@ const WEAPON_IDS = [40, 1010, 2070, 7010, 210, 310, 4020, 8000] as const;
 
 /**
  * A plan as one would be after a few minutes of planning: every slot filled and placed, a
- * few thrown subs, strokes and arrows, a text, some ink of both teams and a zone taken.
+ * few thrown subs, strokes and arrows (one bent, dashed and attached to a token and a marker),
+ * a dotted stroke, a text, some ink of both teams and a zone taken.
  * Coordinates are whole pixels and strokes are already simplified, so it round trips exactly.
  */
 export function typicalPlan(): PlanDocument.PlanDocument {
@@ -42,6 +43,8 @@ export function typicalPlan(): PlanDocument.PlanDocument {
 	plan.drawings = [
 		...Array.from({ length: 6 }, (_, index) =>
 			handDrawnStroke(`stroke0${index}`, 300 + index * 200, 200 + index * 90),
+		).map((stroke, index) =>
+			index === 5 ? { ...stroke, lineStyle: "dotted" as const } : stroke,
 		),
 		...Array.from(
 			{ length: 4 },
@@ -54,6 +57,18 @@ export function typicalPlan(): PlanDocument.PlanDocument {
 				to: [900 + index * 80, 500 - index * 30],
 			}),
 		),
+		{
+			id: "arrow004",
+			type: "arrow",
+			color: "#ffffff",
+			size: "L",
+			lineStyle: "dashed",
+			from: [400, 300],
+			to: [1380, 600],
+			bend: -120,
+			fromPiece: { type: "player", slot: 0 },
+			toPiece: { type: "marker", id: "mrk00002" },
+		},
 		{
 			id: "rect0001",
 			type: "rectangle",

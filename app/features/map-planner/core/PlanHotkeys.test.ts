@@ -341,6 +341,23 @@ describe("PlanHotkeys.runOnPlan", () => {
 		expect(tools.get().color).toBe(next);
 	});
 
+	test("the next line style cycles solid, dashed and dotted, restyling the selected drawings", () => {
+		const { editor, selection, tools, run } = setUp();
+		selection.set({ type: "drawings", ids: ["arrow000"] });
+
+		const lineStyles = [1, 2, 3].map(() => {
+			run({ type: "nextLineStyle" });
+			return tools.get().lineStyle;
+		});
+
+		expect(lineStyles).toEqual(["dashed", "dotted", "solid"]);
+		expect(
+			editor
+				.getDocument()
+				.drawings.find((drawing) => drawing.id === "arrow000"),
+		).toMatchObject({ lineStyle: undefined });
+	});
+
 	test("the next ink takes the ink tool and cycles team A, team B and neutral", () => {
 		const { tools, run } = setUp();
 		tools.set({ tool: "pen" });

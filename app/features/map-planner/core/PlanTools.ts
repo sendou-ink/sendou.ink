@@ -4,7 +4,12 @@
  * chrome, framework-free.
  */
 import * as PlanCommands from "./PlanCommands";
-import type { DrawingSize, InkCell, PlanDocument } from "./PlanDocument";
+import type {
+	DrawingSize,
+	InkCell,
+	LineStyle,
+	PlanDocument,
+} from "./PlanDocument";
 import type { PlanEditor } from "./PlanEditor";
 import * as PlanSelection from "./PlanSelection";
 
@@ -39,6 +44,7 @@ interface ToolState {
 	tool: Tool;
 	color: string;
 	size: DrawingSize;
+	lineStyle: LineStyle;
 	/** What the ink brush paints, `0` being neutral, i.e. erasing ink. */
 	ink: InkCell;
 }
@@ -57,6 +63,7 @@ export function create(): PlanTools {
 		tool: "select",
 		color: DRAWING_COLORS[0],
 		size: "M",
+		lineStyle: "solid",
 		ink: 1,
 	};
 	const listeners = new Set<() => void>();
@@ -69,6 +76,7 @@ export function create(): PlanTools {
 				next.tool === state.tool &&
 				next.color === state.color &&
 				next.size === state.size &&
+				next.lineStyle === state.lineStyle &&
 				next.ink === state.ink
 			) {
 				return;
@@ -90,8 +98,9 @@ export function nextInk(ink: InkCell): InkCell {
 }
 
 /**
- * The colour and size the palette shows: those of the selected drawings, `null` where they
- * differ, or the tools' when no drawing is selected.
+ * The colour, size and line style the palette shows: those of the selected drawings, `null`
+ * where they differ (or for the line style, when only texts are selected), or the tools' when no
+ * drawing is selected.
  */
 export function shownStyle({
 	document,
@@ -101,24 +110,38 @@ export function shownStyle({
 	document: PlanDocument;
 	selection: PlanSelection.Selection;
 	toolState: ToolState;
-}): { color: string | null; size: DrawingSize | null } {
+}): {
+	color: string | null;
+	size: DrawingSize | null;
+	lineStyle: LineStyle | null;
+} {
 	const ids = PlanSelection.selectedDrawingIds(selection);
 	const selected = document.drawings.filter((drawing) =>
 		ids.includes(drawing.id),
 	);
 	if (selected.length === 0) {
-		return { color: toolState.color, size: toolState.size };
+		return {
+			color: toolState.color,
+			size: toolState.size,
+			lineStyle: toolState.lineStyle,
+		};
 	}
 
 	const colors = new Set(selected.map((drawing) => drawing.color));
 	const sizes = new Set(selected.map((drawing) => drawing.size));
+	const lineStyles = new Set(
+		selected.flatMap((drawing): LineStyle[] =>
+			drawing.type === "text" ? [] : [drawing.lineStyle ?? "solid"],
+		),
+	);
 	return {
 		color: colors.size === 1 ? selected[0].color : null,
 		size: sizes.size === 1 ? selected[0].size : null,
+		lineStyle: lineStyles.size === 1 ? [...lineStyles][0] : null,
 	};
 }
 
-/** Makes the colour or size the tools' and restyles the selected drawings with it. */
+/** Makes the colour, size or line style the tools' and restyles the selected drawings with it. */
 export function applyStyle(
 	{
 		tools,
@@ -129,7 +152,7 @@ export function applyStyle(
 		editor: PlanEditor;
 		selection: PlanSelection.PlanSelection;
 	},
-	style: { color?: string; size?: DrawingSize },
+	style: { color?: string; size?: DrawingSize; lineStyle?: LineStyle },
 ) {
 	tools.set(style);
 	editor.apply(

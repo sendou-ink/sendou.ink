@@ -1,12 +1,16 @@
 /**
- * How a drawing looks: the Konva node of each kind, its stroke widths and
- * font sizes in map coordinates. Texts are bold with an outline in the
- * contrasting colour so they read on any part of the map. Shared by the
+ * How a drawing looks: the Konva node of each kind, its stroke widths, dash
+ * patterns and font sizes in map coordinates. Arrows are drawn along their
+ * curve, to the pieces they are attached to. Texts are bold with an outline in
+ * the contrasting colour so they read on any part of the map. Shared by the
  * drawing layer and the text editor. Plain Konva, no React.
  */
 import Konva from "konva";
+import * as PlanArrows from "../core/PlanArrows";
 import type {
 	DrawingSize,
+	LinedDrawing,
+	PlanDocument,
 	PlanDrawing,
 	TextDrawing,
 } from "../core/PlanDocument";
@@ -17,6 +21,14 @@ const FONT_SIZES: Record<DrawingSize, number> = { S: 28, M: 40, L: 64 };
 /** Of a text's font size. */
 const TEXT_OUTLINE_RATIO = 0.14;
 const TEXT_LINE_HEIGHT = 1.1;
+/**
+ * Dash and gap lengths in stroke widths. Round caps (every lined drawing has them, shapes too)
+ * grow each dash by half a width at both ends, so a dot is a dash of (next to) nothing.
+ */
+const DASH_PATTERNS = {
+	dashed: [2.5, 2.5],
+	dotted: [0.001, 2],
+} as const;
 export const TEXT_FONT_FAMILY = "Lexend, sans-serif";
 export const TEXT_FONT_WEIGHT = "bold";
 
@@ -32,9 +44,14 @@ export function createNode(drawing: PlanDrawing): Konva.Shape {
 			return new Konva.Arrow({ ...common, points: [] });
 		// hollow: without fill disabled Konva's hit test counts the inside too
 		case "rectangle":
-			return new Konva.Rect({ lineJoin: "round", fillEnabled: false });
+			return new Konva.Rect({ ...common, fillEnabled: false });
 		case "ellipse":
-			return new Konva.Ellipse({ radiusX: 0, radiusY: 0, fillEnabled: false });
+			return new Konva.Ellipse({
+				...common,
+				radiusX: 0,
+				radiusY: 0,
+				fillEnabled: false,
+			});
 		case "text":
 			return new Konva.Text({
 				fontFamily: TEXT_FONT_FAMILY,
@@ -46,9 +63,17 @@ export function createNode(drawing: PlanDrawing): Konva.Shape {
 	}
 }
 
-/** Gives a node made by {@link createNode} for the same kind of drawing the drawing's shape and style. */
-export function update(node: Konva.Shape, drawing: PlanDrawing) {
+/**
+ * Gives a node made by {@link createNode} for the same kind of drawing the drawing's shape and
+ * style, an arrow attached to pieces reaching them where they are on `document`.
+ */
+export function update(
+	node: Konva.Shape,
+	drawing: PlanDrawing,
+	document: PlanDocument,
+) {
 	const strokeWidth = STROKE_WIDTHS[drawing.size];
+	if (drawing.type !== "text") node.setAttrs(dashOf(drawing));
 
 	switch (drawing.type) {
 		case "stroke": {
@@ -73,7 +98,7 @@ export function update(node: Konva.Shape, drawing: PlanDrawing) {
 			return;
 		case "arrow":
 			node.setAttrs({
-				points: [...drawing.from, ...drawing.to],
+				points: PlanArrows.pathOf(document, drawing).flat(),
 				stroke: drawing.color,
 				fill: drawing.color,
 				strokeWidth,
@@ -144,6 +169,18 @@ export function textStyle(drawing: Pick<TextDrawing, "size" | "color">) {
 /** Width of the line drawn for a drawing of `size`, in map coordinates. */
 export function strokeWidthOf(size: DrawingSize) {
 	return STROKE_WIDTHS[size];
+}
+
+function dashOf(drawing: LinedDrawing) {
+	if (!drawing.lineStyle) return { dash: [], dashEnabled: false };
+
+	const strokeWidth = STROKE_WIDTHS[drawing.size];
+	return {
+		dash: DASH_PATTERNS[drawing.lineStyle].map(
+			(length) => length * strokeWidth,
+		),
+		dashEnabled: true,
+	};
 }
 
 /** Black for light colours, white for dark ones. */

@@ -43,6 +43,7 @@
 }
 
 .sizes,
+.lineStyles,
 .inks {
 	grid-template-columns: repeat(3, auto);
 }
@@ -117,6 +118,36 @@
 	&[data-size="L"]::before {
 		width: 0.875rem;
 		height: 0.875rem;
+	}
+}
+
+.lineStyle {
+	display: grid;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	padding: 0;
+	border: 2px solid transparent;
+	border-radius: var(--radius-field);
+	background: none;
+	cursor: pointer;
+
+	&[aria-pressed="true"] {
+		border-color: var(--color-fg-accent);
+	}
+
+	&::before {
+		content: "";
+		width: 0.875rem;
+		border-top: 2px solid var(--color-text);
+	}
+
+	&[data-line-style="dashed"]::before {
+		border-top-style: dashed;
+	}
+
+	&[data-line-style="dotted"]::before {
+		border-top-style: dotted;
 	}
 }
 

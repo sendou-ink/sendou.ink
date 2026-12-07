@@ -8,11 +8,14 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
+import * as PlanArrows from "./PlanArrows";
 import {
+	type ArrowDrawing,
 	DRAWING_TEXT_MAX_LENGTH,
 	type DrawingSize,
 	emptyObjective,
 	type InkCell,
+	type LineStyle,
 	type MapVariant,
 	newId,
 	newPlayer,
@@ -59,6 +62,8 @@ const TOWER_SEAT_RINGS = [
 const TOWER_SEAT_SPACING = 50;
 /** Statuses a player can carry the Rainmaker in, any other dropping it. */
 const RAINMAKER_STATUSES: PlayerStatus[] = ["normal", "sharking"];
+/** A bent arrow straightens when its middle is dragged nearer than this to the straight line, in map pixels. */
+const STRAIGHT_ARROW_SNAP = 12;
 
 /**
  * Moves the plan to another map, or another layout of the same stage. The players stay in their
@@ -466,20 +471,24 @@ export function aimSpecial(
 /**
  * Moves drawings by `delta` from where they were in `originals` (e.g. at the start of a drag),
  * the same delta for all so they keep their arrangement, shortened so that none of them leaves
- * the map.
+ * `area`, where drawings are kept (see `PlanCamera.drawingArea`).
  */
 export function moveDrawings(
 	document: PlanDocument,
 	originals: PlanDrawing[],
 	delta: Point,
+	area: PlanGeometry.Box,
 ): PlanOperation[] {
+	const placed = originals.map((original) =>
+		original.type === "arrow" ? detachedArrow(document, original) : original,
+	);
 	const [dx, dy] = PlanGeometry.deltaKeepingInBox(
-		originals.flatMap(PlanGeometry.anchorsOf),
+		placed.flatMap(PlanGeometry.anchorsOf),
 		delta,
-		PlanMap.boundsOfPlan(document),
+		area,
 	);
 
-	return originals.map((original): PlanOperation => {
+	return placed.map((original): PlanOperation => {
 		const moved = PlanGeometry.translated(original, [
 			Math.round(dx),
 			Math.round(dy),
@@ -498,6 +507,18 @@ export function moveDrawings(
 					id: moved.id,
 					patch: { position: moved.position },
 				};
+			case "arrow":
+				return {
+					type: "updateDrawing",
+					id: moved.id,
+					patch: {
+						from: moved.from,
+						to: moved.to,
+						bend: moved.bend,
+						fromPiece: undefined,
+						toPiece: undefined,
+					},
+				};
 			default:
 				return {
 					type: "updateDrawing",
@@ -506,6 +527,74 @@ export function moveDrawings(
 				};
 		}
 	});
+}
+
+/**
+ * Bends an arrow so that the middle of its curve is as near `point` as it gets, straightening
+ * it when that is close to the straight line between its ends.
+ */
+export function bendArrow(
+	document: PlanDocument,
+	id: string,
+	point: Point,
+): PlanOperation[] {
+	const drawing = drawingOf(document, id);
+	if (drawing?.type !== "arrow") return [];
+
+	const bend = Math.round(PlanArrows.bendTowards(document, drawing, point));
+
+	return [
+		{
+			type: "updateDrawing",
+			id,
+			patch: {
+				bend: Math.abs(bend) < STRAIGHT_ARROW_SNAP ? undefined : bend,
+			},
+		},
+	];
+}
+
+/**
+ * Moves one end of an arrow or a line to `point`, kept in `area`. An arrow's end let go on a
+ * token or a marker (other than the one its other end is attached to) is attached to that piece,
+ * anywhere else it is no longer attached to any.
+ */
+export function moveDrawingEnd(
+	document: PlanDocument,
+	id: string,
+	end: PlanArrows.ArrowEnd,
+	point: Point,
+	area: PlanGeometry.Box,
+): PlanOperation[] {
+	const drawing = drawingOf(document, id);
+	if (drawing?.type === "line") {
+		return [
+			{
+				type: "updateDrawing",
+				id,
+				patch: { [end]: clampedToBox(area, point) },
+			},
+		];
+	}
+	if (drawing?.type !== "arrow") return [];
+
+	const pieceKey = end === "from" ? "fromPiece" : "toPiece";
+	const otherPiece = end === "from" ? drawing.toPiece : drawing.fromPiece;
+	const piece = PlanArrows.pieceAt(document, point);
+	const piecePosition =
+		piece && !PlanArrows.isSamePiece(piece, otherPiece)
+			? PlanArrows.pieceOnMap(document, piece)
+			: null;
+
+	return [
+		{
+			type: "updateDrawing",
+			id,
+			patch: piecePosition
+				? { [end]: clampedToBox(area, piecePosition), [pieceKey]: piece }
+				: { [end]: clampedToBox(area, point), [pieceKey]: undefined },
+		},
+	];
 }
 
 /** Removes the drawings of `ids` that exist. */
@@ -552,21 +641,30 @@ export function reorderDrawings(
 	]);
 }
 
-/** Gives the drawings of `ids` a colour or size, leaving out those already having it. */
+/**
+ * Gives the drawings of `ids` a colour, size or line style, leaving out those already having it.
+ * Texts have no line to style.
+ */
 export function styleDrawings(
 	document: PlanDocument,
 	ids: string[],
-	style: { color?: string; size?: DrawingSize },
+	style: { color?: string; size?: DrawingSize; lineStyle?: LineStyle },
 ): PlanOperation[] {
 	return document.drawings.flatMap((drawing): PlanOperation[] => {
 		if (!ids.includes(drawing.id)) return [];
 
+		const lineStyle = style.lineStyle === "solid" ? undefined : style.lineStyle;
 		const patch = {
 			...(style.color && style.color !== drawing.color
 				? { color: style.color }
 				: {}),
 			...(style.size && style.size !== drawing.size
 				? { size: style.size }
+				: {}),
+			...(style.lineStyle &&
+			drawing.type !== "text" &&
+			lineStyle !== drawing.lineStyle
+				? { lineStyle }
 				: {}),
 		};
 		if (R.isEmpty(patch)) return [];
@@ -591,11 +689,12 @@ export function setText(
 	return [{ type: "updateDrawing", id, patch: { text: nextText } }];
 }
 
-/** Spans a rectangle or an ellipse over `box`, kept on the map. */
+/** Spans a rectangle or an ellipse over `box`, kept in `area`. */
 export function resizeShape(
 	document: PlanDocument,
 	id: string,
 	box: PlanGeometry.Box,
+	area: PlanGeometry.Box,
 ): PlanOperation[] {
 	const drawing = drawingOf(document, id);
 	if (drawing?.type !== "rectangle" && drawing?.type !== "ellipse") return [];
@@ -605,18 +704,22 @@ export function resizeShape(
 			type: "updateDrawing",
 			id,
 			patch: {
-				from: clampedToMap(document, [box.x, box.y]),
-				to: clampedToMap(document, [box.x + box.width, box.y + box.height]),
+				from: clampedToBox(area, [box.x, box.y]),
+				to: clampedToBox(area, [box.x + box.width, box.y + box.height]),
 			},
 		},
 	];
 }
 
-/** Moves a text drawing's top left corner to `position` and resizes it by `scale`, within {@link TEXT_SCALE_LIMITS}. */
+/**
+ * Moves a text drawing's top left corner to `position`, kept in `area`, and resizes it by
+ * `scale`, within {@link TEXT_SCALE_LIMITS}.
+ */
 export function scaleText(
 	document: PlanDocument,
 	id: string,
 	{ position, scale }: { position: Point; scale: number },
+	area: PlanGeometry.Box,
 ): PlanOperation[] {
 	const drawing = drawingOf(document, id);
 	if (drawing?.type !== "text") return [];
@@ -626,7 +729,7 @@ export function scaleText(
 			type: "updateDrawing",
 			id,
 			patch: {
-				position: clampedToMap(document, position),
+				position: clampedToBox(area, position),
 				scale: Math.min(
 					Math.max(scale, TEXT_SCALE_LIMITS.min),
 					TEXT_SCALE_LIMITS.max,
@@ -952,16 +1055,48 @@ function teamSidePosition(slot: SlotIndex, bounds: PlanGeometry.Box): Point {
 	];
 }
 
-function clampedToMap(document: PlanDocument, point: Point): Point {
-	const [x, y] = keptInMap(document, point);
+/** The arrow where it is drawn now, its ends no longer attached to pieces, its curve kept. */
+function detachedArrow(
+	document: PlanDocument,
+	arrow: ArrowDrawing,
+): ArrowDrawing {
+	if (!arrow.fromPiece && !arrow.toPiece) return arrow;
 
+	const path = PlanArrows.pathOf(document, arrow);
+	const middle = PlanArrows.middleOf(document, arrow);
+	const detached: ArrowDrawing = {
+		...arrow,
+		from: roundedPoint(path[0]),
+		to: roundedPoint(path[path.length - 1]),
+		fromPiece: undefined,
+		toPiece: undefined,
+	};
+	if (!arrow.bend) return detached;
+
+	return {
+		...detached,
+		bend: Math.round(PlanArrows.bendTowards(document, detached, middle)),
+	};
+}
+
+function roundedPoint([x, y]: Point): Point {
 	return [Math.round(x), Math.round(y)];
 }
 
-/** Like {@link clampedToMap} but unrounded, so a token moved along by many small steps doesn't drift from what moves it. */
-function keptInMap(document: PlanDocument, [x, y]: Point): Point {
-	const bounds = PlanMap.boundsOfPlan(document);
+function clampedToMap(document: PlanDocument, point: Point): Point {
+	return clampedToBox(PlanMap.boundsOfPlan(document), point);
+}
 
+/** Like {@link clampedToMap} but unrounded, so a token moved along by many small steps doesn't drift from what moves it. */
+function keptInMap(document: PlanDocument, point: Point): Point {
+	return keptInBox(PlanMap.boundsOfPlan(document), point);
+}
+
+function clampedToBox(bounds: PlanGeometry.Box, point: Point): Point {
+	return roundedPoint(keptInBox(bounds, point));
+}
+
+function keptInBox(bounds: PlanGeometry.Box, [x, y]: Point): Point {
 	return [
 		Math.min(Math.max(x, bounds.x), bounds.x + bounds.width),
 		Math.min(Math.max(y, bounds.y), bounds.y + bounds.height),

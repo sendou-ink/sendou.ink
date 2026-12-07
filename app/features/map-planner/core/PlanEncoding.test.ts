@@ -87,6 +87,44 @@ describe("PlanEncoding.encode", () => {
 		});
 	});
 
+	test("stores a bent, dashed, attached arrow in short keys and a plain one without them", () => {
+		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		const arrow: Omit<PlanDocument.ArrowDrawing, "id"> = {
+			type: "arrow",
+			color: "#ffffff",
+			size: "M",
+			from: [10, 20],
+			to: [300, 40],
+		};
+		plan.drawings = [
+			{
+				...arrow,
+				id: "bent",
+				lineStyle: "dotted",
+				bend: -40.4,
+				fromPiece: { type: "player", slot: 3 },
+				toPiece: { type: "marker", id: "mrk00001" },
+			},
+			{ ...arrow, id: "plain" },
+		];
+
+		const stored = JSON.parse(encodedBoard(plan)).t[0].b.d;
+
+		expect(stored).toEqual([
+			{
+				i: "bent",
+				c: "#ffffff",
+				t: "a",
+				y: "dotted",
+				p: [10, 20, 300, 40],
+				b: -40,
+				f: 3,
+				g: "mrk00001",
+			},
+			{ i: "plain", c: "#ffffff", t: "a", p: [10, 20, 300, 40] },
+		]);
+	});
+
 	test("round trips where a player aims their special, rounded", () => {
 		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
 		plan.slots[0] = {
@@ -234,8 +272,8 @@ describe("PlanEncoding.encode", () => {
 	test("keeps a typical plan small", () => {
 		const plan = typicalPlan();
 
-		expect(encodedBoard(plan).length).toBe(2639);
-		expect(PlanEncoding.toUrlParam(planOf(plan)).length).toBe(1595);
+		expect(encodedBoard(plan).length).toBe(2765);
+		expect(PlanEncoding.toUrlParam(planOf(plan)).length).toBe(1656);
 	});
 
 	test("keeps a plan of the most tabs alike small in a link", () => {
@@ -243,8 +281,8 @@ describe("PlanEncoding.encode", () => {
 			...Array.from({ length: PlanDocument.MAX_TABS }, () => typicalPlan()),
 		);
 
-		expect(PlanEncoding.encode(plan).length).toBe(15769);
-		expect(PlanEncoding.toUrlParam(plan).length).toBe(1803);
+		expect(PlanEncoding.encode(plan).length).toBe(16525);
+		expect(PlanEncoding.toUrlParam(plan).length).toBe(1871);
 	});
 
 	test("keeps a map fully painted in blobs small", () => {
@@ -335,6 +373,26 @@ describe("PlanEncoding.decode", () => {
 		{
 			why: "a stroke with half a point",
 			text: withStored((stored) => stored.d[0].p.push(5)),
+		},
+		{
+			why: "an unknown line style",
+			text: withStored((stored) => {
+				stored.d[0].y = "wavy";
+			}),
+		},
+		{
+			why: "an arrow attached to a slot that doesn't exist",
+			text: withStored((stored) => {
+				stored.d.find((drawing: { i: string }) => drawing.i === "arrow004").f =
+					9;
+			}),
+		},
+		{
+			why: "an arrow attached to a marker without an id",
+			text: withStored((stored) => {
+				stored.d.find((drawing: { i: string }) => drawing.i === "arrow004").g =
+					"";
+			}),
 		},
 		{
 			why: "no tabs",

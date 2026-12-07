@@ -13,15 +13,13 @@ import {
 	outlinedMainWeaponImageUrl,
 	specialWeaponImageUrl,
 } from "~/utils/urls";
-import type { PlanPlayer } from "../core/PlanDocument";
+import { type PlanPlayer, TOKEN_RADIUS } from "../core/PlanDocument";
 import * as PlanKit from "../core/PlanKit";
 import { plannerRainmakerUrl } from "../plans-urls";
 import anchorUrl from "../zone-anchor.png";
 
 /** Width and height of a token's weapon image in map coordinates. */
 const TOKEN_IMAGE_SIZE = 56;
-/** Grabbable area around the token's center, in map coordinates. */
-const TOKEN_RADIUS = 32;
 /** The ▼ above the selected token: width, height and gap to the weapon image. */
 const POINTER_SIZE = { width: 20, height: 14, gap: 2, cornerRadius: 3 };
 const POINTER_STROKE_WIDTH = 2;

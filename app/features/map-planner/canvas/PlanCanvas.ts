@@ -345,11 +345,13 @@ export function create({
 		capture: true,
 		passive: true,
 	});
+	const drawingArea = () => PlanCamera.drawingArea(viewport());
 	drawings = DrawingLayer.create({
 		parent: drawingLayer,
 		overlay: overlayLayer,
 		editor,
 		selection,
+		drawingArea,
 	});
 	textEditor = TextEditor.create({
 		container,
@@ -372,6 +374,7 @@ export function create({
 			tower.checkpointAt(point) ?? marks.checkpointAt(point),
 		basketAt: marks.basketAt,
 		toMap: (point) => PlanCamera.toMap(camera, point),
+		drawingArea,
 		zoom: () => camera.scale,
 	};
 	const pointerInput = !isInteractive
@@ -709,7 +712,10 @@ export function create({
 			await callouts.ready();
 			await TokenLook.imagesLoaded();
 
-			const bounds = PlanMap.boundsOf(mapKey);
+			const bounds = exportedBox(
+				PlanMap.boundsOf(mapKey),
+				drawings?.extent() ?? null,
+			);
 			overlayLayer.visible(false);
 			stage.scale({ x: 1, y: 1 });
 			stage.position({ x: -bounds.x, y: -bounds.y });
@@ -776,6 +782,28 @@ export function create({
 			view.destroy();
 			stage.destroy();
 		},
+	};
+}
+
+/** The map's bounds grown to take in the drawings beside the map. */
+function exportedBox(bounds: Box, drawingsExtent: Box | null): Box {
+	if (!drawingsExtent) return bounds;
+
+	const left = Math.min(bounds.x, drawingsExtent.x);
+	const top = Math.min(bounds.y, drawingsExtent.y);
+	const right = Math.max(
+		bounds.x + bounds.width,
+		drawingsExtent.x + drawingsExtent.width,
+	);
+	const bottom = Math.max(
+		bounds.y + bounds.height,
+		drawingsExtent.y + drawingsExtent.height,
+	);
+	return {
+		x: Math.floor(left),
+		y: Math.floor(top),
+		width: Math.ceil(right - left),
+		height: Math.ceil(bottom - top),
 	};
 }
 

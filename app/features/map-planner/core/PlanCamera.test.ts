@@ -30,6 +30,23 @@ describe("PlanCamera.fit", () => {
 	});
 });
 
+describe("PlanCamera.drawingArea", () => {
+	test("is the fitted view, margins above and below the map included, a little inside its edges", () => {
+		const area = PlanCamera.drawingArea(TALL);
+
+		expect(area.x).toBeCloseTo(10);
+		expect(area.y).toBeCloseTo(-(1000 - 540) + 10);
+		expect(area.width).toBeCloseTo(1920 - 20);
+		expect(area.height).toBeCloseTo(2000 - 20);
+	});
+
+	test("is the map's bounds while the viewport has no size", () => {
+		expect(
+			PlanCamera.drawingArea({ width: 0, height: 0, bounds: RENDER }),
+		).toBe(RENDER);
+	});
+});
+
 describe("PlanCamera.clamp", () => {
 	test("doesn't zoom out past fitting the map", () => {
 		expect(PlanCamera.clamp({ scale: 0.1, x: 0, y: 0 }, TALL).scale).toBe(0.5);

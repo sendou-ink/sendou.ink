@@ -25,6 +25,12 @@ export const INK_GRID = {
 	rows: MAP_SIZE.height / INK_CELL_SIZE,
 } as const;
 
+/** How far from a player's position their token is grabbed, in map coordinates. */
+export const TOKEN_RADIUS = 32;
+
+/** Radius of the disc of a thrown sub or placed special, in map coordinates. */
+export const MARKER_RADIUS = 17;
+
 /** Player slots per team, slots `0–3` belong to team A and `4–7` to team B. */
 export const SLOTS_PER_TEAM = 4;
 
@@ -50,6 +56,9 @@ export const DRAWING_TEXT_MAX_LENGTH = 200;
 
 /** Stroke width or font size of a drawing, the pixels decided by the renderer. */
 export const DRAWING_SIZES = ["S", "M", "L"] as const;
+
+/** How the line of a pen stroke, arrow, line or shape is drawn. */
+export const LINE_STYLES = ["solid", "dashed", "dotted"] as const;
 
 /** How far a text label can be shrunk or grown from its size's font. */
 export const TEXT_SCALE_LIMITS = { min: 0.25, max: 8 } as const;
@@ -78,6 +87,9 @@ export type PlayerStatus = (typeof PLAYER_STATUSES)[number];
 
 /** See {@link DRAWING_SIZES}. */
 export type DrawingSize = (typeof DRAWING_SIZES)[number];
+
+/** See {@link LINE_STYLES}. */
+export type LineStyle = (typeof LINE_STYLES)[number];
 
 /** What a team looks like, its players being slots of {@link PlanDocument.slots}. */
 export interface PlanTeam {
@@ -119,17 +131,42 @@ interface DrawingBase {
 	size: DrawingSize;
 }
 
+interface LinedDrawingBase extends DrawingBase {
+	/** Left out for a solid line. */
+	lineStyle?: Exclude<LineStyle, "solid">;
+}
+
 /** A freehand pen stroke. */
-export interface StrokeDrawing extends DrawingBase {
+export interface StrokeDrawing extends LinedDrawingBase {
 	type: "stroke";
 	points: Point[];
 }
 
-/** Arrow, line, rectangle and ellipse are all spanned by two corners. */
-export interface SpanDrawing extends DrawingBase {
-	type: "arrow" | "line" | "rectangle" | "ellipse";
+/** Line, rectangle and ellipse are spanned by two corners. */
+export interface SpanDrawing extends LinedDrawingBase {
+	type: "line" | "rectangle" | "ellipse";
 	from: Point;
 	to: Point;
+}
+
+/** A piece on the map an arrow's end can be attached to: a player's token or a marker. */
+export type PieceRef =
+	| { type: "player"; slot: SlotIndex }
+	| { type: "marker"; id: string };
+
+/**
+ * An arrow from `from` to `to`, curved by `bend`. An end attached to a piece is drawn at the
+ * piece wherever it is, `from` or `to` keeping where the end was when it was attached, see
+ * `PlanArrows`.
+ */
+export interface ArrowDrawing extends LinedDrawingBase {
+	type: "arrow";
+	from: Point;
+	to: Point;
+	/** How far the middle of the curve is from the middle of the straight line between its ends, to the right of the way it points; left out when straight. */
+	bend?: number;
+	fromPiece?: PieceRef;
+	toPiece?: PieceRef;
 }
 
 /** A text label, `position` being its top left corner. */
@@ -142,7 +179,14 @@ export interface TextDrawing extends DrawingBase {
 }
 
 /** Anything drawn with the drawing tools. */
-export type PlanDrawing = StrokeDrawing | SpanDrawing | TextDrawing;
+export type PlanDrawing =
+	| StrokeDrawing
+	| SpanDrawing
+	| ArrowDrawing
+	| TextDrawing;
+
+/** A drawing with a line, which can be dashed or dotted. */
+export type LinedDrawing = Exclude<PlanDrawing, TextDrawing>;
 
 /** `0` neutral, `1` team A, `2` team B. */
 export type InkCell = 0 | 1 | 2;

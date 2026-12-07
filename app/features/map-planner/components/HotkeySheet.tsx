@@ -17,6 +17,7 @@ const COMMAND_LABEL_KEYS = {
 	nextColor: "plans:hotkeys.nextColor",
 	smaller: "plans:hotkeys.smaller",
 	bigger: "plans:hotkeys.bigger",
+	nextLineStyle: "plans:hotkeys.nextLineStyle",
 	deleteDrawings: "plans:deleteSelected",
 	editText: "plans:hotkeys.editText",
 	bringToFront: "plans:menu.bringToFront",

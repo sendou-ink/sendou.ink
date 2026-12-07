@@ -13,11 +13,16 @@ import * as PlanTools from "../core/PlanTools";
 import { planOf } from "../tests/fixtures";
 import * as PlanCanvas from "./PlanCanvas";
 
-/** Maps without a cutout fill the render, which the tests' map coordinates rely on. One map has a cutout. */
+/**
+ * Maps without a cutout fill the render, which the tests' map coordinates rely on. Two maps have
+ * a cutout: one of the view's shape, and a narrow one, fitted at the scale of a full render, with
+ * margins left and right of it.
+ */
 vi.mock("../map-cutouts.json", () => ({
-	default: { "5-SZ": [480, 270, 960, 540] },
+	default: { "5-SZ": [480, 270, 960, 540], "6-SZ": [720, 0, 480, 1080] },
 }));
 const CUTOUT_STAGE_ID = 5;
+const NARROW_CUTOUT_STAGE_ID = 6;
 
 /** A map without a cutout shows its MINI render, which the tests don't fetch. */
 vi.mock("~/utils/urls", async (importOriginal) => ({
@@ -1010,6 +1015,87 @@ describe("PlanCanvas resize handles", () => {
 	});
 });
 
+describe("PlanCanvas arrows", () => {
+	const ARROW: PlanDocument.ArrowDrawing = {
+		id: "arrow",
+		type: "arrow",
+		color: "#ffffff",
+		size: "M",
+		from: [200, 500],
+		to: [1000, 500],
+	};
+
+	test("an arrow drawn from one token onto another is attached to both and follows them", async () => {
+		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [600, 600] };
+		plan.slots[4] = { ...PlanDocument.newPlayer(40), position: [1200, 600] };
+		const { editor, selection, tools, drag, fire } = setUp(plan);
+		tools.set({ tool: "arrow" });
+
+		await drag([
+			[610, 590],
+			[900, 600],
+			[1190, 610],
+		]);
+
+		expect(editor.getDocument().drawings).toMatchObject([
+			{
+				type: "arrow",
+				from: [600, 600],
+				to: [1200, 600],
+				fromPiece: { type: "player", slot: 0 },
+				toPiece: { type: "player", slot: 4 },
+			},
+		]);
+
+		editor.apply(
+			PlanCommands.placePlayer(editor.getDocument(), 4, [1200, 1000]),
+		);
+		tools.set({ tool: "select" });
+		await nextFrame();
+		fire("pointerdown", [900, 800]);
+		fire("pointerup", [900, 800]);
+
+		expect(selection.get()).toEqual({
+			type: "drawings",
+			ids: [editor.getDocument().drawings[0].id],
+		});
+	});
+
+	test("dragging a selected arrow's middle bends it, one undo step", async () => {
+		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		plan.drawings = [ARROW];
+		const { editor, selection, dragHandle } = setUp(plan);
+		selection.set({ type: "drawings", ids: ["arrow"] });
+
+		await dragHandle([600 / MAP_TO_CONTAINER, 500 / MAP_TO_CONTAINER], [0, 20]);
+
+		const bent = editor.getDocument().drawings[0];
+		expect(bent.type === "arrow" ? bent.bend : null).toBeCloseTo(100, -1);
+		editor.undo();
+		expect(editor.getDocument().drawings).toEqual([ARROW]);
+	});
+
+	test("dragging an arrow's end onto a token attaches it", async () => {
+		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [1000, 800] };
+		plan.drawings = [ARROW];
+		const { editor, selection, dragHandle } = setUp(plan);
+		selection.set({ type: "drawings", ids: ["arrow"] });
+
+		await dragHandle(
+			[1000 / MAP_TO_CONTAINER, 500 / MAP_TO_CONTAINER],
+			[0, 300 / MAP_TO_CONTAINER],
+		);
+
+		expect(editor.getDocument().drawings[0]).toMatchObject({
+			from: [200, 500],
+			to: [1000, 800],
+			toPiece: { type: "player", slot: 0 },
+		});
+	});
+});
+
 describe("PlanCanvas select tool", () => {
 	test("a click selects a drawing, Shift+click adds another", async () => {
 		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
@@ -1221,6 +1307,67 @@ describe("PlanCanvas on a map with a cutout", () => {
 		expect(editor.getDocument().drawings).toMatchObject([
 			{ from: [600, 338], to: [720, 405] },
 		]);
+	});
+});
+
+describe("PlanCanvas on a map narrower than the view", () => {
+	test("the margins beside the map can be drawn on", async () => {
+		const { drag, editor, tools } = setUp(
+			PlanDocument.empty({ stageId: NARROW_CUTOUT_STAGE_ID, mode: "SZ" }),
+		);
+		tools.set({ tool: "pen" });
+
+		await drag([
+			[100, 500],
+			[300, 500],
+			[1500, 520],
+		]);
+
+		expect(editor.getDocument().drawings).toMatchObject([
+			{
+				points: [
+					[100, 500],
+					[300, 500],
+					[1500, 520],
+				],
+			},
+		]);
+	});
+
+	test("a stroke dragged past the view's edge stops a little inside it, not cut off", async () => {
+		const { drag, editor, tools } = setUp(
+			PlanDocument.empty({ stageId: NARROW_CUTOUT_STAGE_ID, mode: "SZ" }),
+		);
+		tools.set({ tool: "arrow" });
+
+		await drag([
+			[100, 500],
+			[100, 200],
+			[100, -300],
+		]);
+
+		expect(editor.getDocument().drawings).toMatchObject([
+			{ from: [100, 500], to: [100, 10] },
+		]);
+	});
+
+	test("the exported image grows to take in drawings beside the map", async () => {
+		const plan = PlanDocument.empty({
+			stageId: NARROW_CUTOUT_STAGE_ID,
+			mode: "SZ",
+		});
+		const { canvas, editor } = setUp(plan);
+		const exportedWidth = async () =>
+			(await pixelsOf(await canvas.exportImage())).width;
+
+		expect(await exportedWidth()).toBe(480);
+
+		editor.apply({
+			type: "addDrawing",
+			drawing: { ...LINE, from: [200, 500] },
+		});
+
+		expect(await exportedWidth()).toBeGreaterThan(1000);
 	});
 });
 
