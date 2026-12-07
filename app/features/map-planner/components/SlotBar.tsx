@@ -24,6 +24,7 @@ import * as PlanSelection from "../core/PlanSelection";
 import { useDerived } from "../hooks/useDerived";
 import { plannerRainmakerUrl } from "../plans-urls";
 import { isComposing } from "../plans-utils";
+import anchorUrl from "../zone-anchor.png";
 import styles from "./SlotBar.module.css";
 import { WeaponPicker } from "./WeaponPicker";
 
@@ -122,8 +123,8 @@ export function SlotBar({
 		onPickerSlotChange(null);
 		selection.set({ type: "player", slot });
 	};
-	const { players, teamColors, rainmakerCarrier } = useDerived(() =>
-		PlanChrome.slots(editor),
+	const { players, teamColors, rainmakerCarrier, towerRiders } = useDerived(
+		() => PlanChrome.slots(editor),
 	);
 
 	return (
@@ -155,6 +156,7 @@ export function SlotBar({
 												slot={slot}
 												player={player}
 												carriesRainmaker={rainmakerCarrier === slot}
+												ridesTower={towerRiders.includes(slot)}
 												isSelected={selectedSlot === slot}
 												onClick={() => onPlayerClick(slot)}
 												onDoubleClick={() => onPickerSlotChange(slot)}
@@ -243,6 +245,7 @@ function FilledSlot({
 	slot,
 	player,
 	carriesRainmaker,
+	ridesTower,
 	isSelected,
 	onClick,
 	onDoubleClick,
@@ -254,6 +257,7 @@ function FilledSlot({
 	slot: SlotIndex;
 	player: PlanChrome.SlotPlayer;
 	carriesRainmaker: boolean;
+	ridesTower: boolean;
 	isSelected: boolean;
 	onClick: () => void;
 	/** Opens the weapon picker to switch the weapon. */
@@ -342,6 +346,15 @@ function FilledSlot({
 						status={badgeStatus}
 						title={t(`plans:status.${badgeStatus}`)}
 					/>
+				) : null}
+				{ridesTower ? (
+					<span
+						className={clsx(styles.badge, styles.towerBadge)}
+						title={t("plans:ridesTower")}
+						data-testid={`plan-slot-${slot}-tower`}
+					>
+						<img src={anchorUrl} alt="" className={styles.towerBadgeIcon} />
+					</span>
 				) : null}
 				{player.hidden ? (
 					<span

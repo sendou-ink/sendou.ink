@@ -29,8 +29,13 @@ describe("PlanEncoding.encode", () => {
 	test.each<PlanDocument.PlanObjective>([
 		{ mode: "TW" },
 		{ mode: "SZ", zones: { a: 0, b: 1 } },
-		{ mode: "TC", clearedCheckpoints: ["cp1", "cp2"], tower: 0.25 },
-		{ mode: "TC", clearedCheckpoints: [], tower: null },
+		{
+			mode: "TC",
+			clearedCheckpoints: ["cp1", "cp2"],
+			tower: 0.25,
+			riders: [1, 5],
+		},
+		{ mode: "TC", clearedCheckpoints: [], tower: null, riders: [] },
 		{ mode: "RM", clearedCheckpoints: ["cp1"], rainmaker: { carrier: 6 } },
 		{ mode: "RM", clearedCheckpoints: [], rainmaker: { position: [100, 200] } },
 		{ mode: "RM", clearedCheckpoints: [], rainmaker: null },
@@ -156,7 +161,12 @@ describe("PlanEncoding.encode", () => {
 		const plan = typicalPlan();
 		plan.slots[0] = { ...plan.slots[0]!, label: "a".repeat(40) };
 		plan.teams = [{ color: "#FFAA00" }, { color: "red" }];
-		plan.objective = { mode: "TC", clearedCheckpoints: [""], tower: 1.5 };
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: [""],
+			tower: 1.5,
+			riders: [2, 2],
+		};
 		plan.markers = Array.from({ length: 250 }, (_, index) => ({
 			id: `m${index}`,
 			kind: "sub" as const,
@@ -203,6 +213,7 @@ describe("PlanEncoding.encode", () => {
 			mode: "TC",
 			clearedCheckpoints: [],
 			tower: 1,
+			riders: [2],
 		});
 		expect(document.markers).toHaveLength(200);
 		expect(document.drawings.map((drawing) => drawing.id)).toEqual([

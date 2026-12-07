@@ -15,6 +15,8 @@ vi.mock("../map-cutouts.json", () => ({
 	default: { "5-SZ": [400, 100, 800, 600], "5-RM": [300, 100, 700, 600] },
 }));
 const CUTOUT_STAGE_ID = 5;
+/** Where the tower stands in `towerPlan`, away from every token. */
+const TOWER: PlanDocument.Point = [900, 600];
 
 describe("PlanCommands.switchMap", () => {
 	test("keeps the players in their slots and clears the board", () => {
@@ -1093,7 +1095,12 @@ describe("PlanCommands.toggleCheckpoint", () => {
 
 	test("leaves the rest of the objective as it is", () => {
 		const plan = PlanDocument.empty({ stageId: 3, mode: "TC" });
-		plan.objective = { mode: "TC", clearedCheckpoints: [], tower: 0.7 };
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: [],
+			tower: 0.7,
+			riders: [],
+		};
 		const editor = PlanEditor.create(plan);
 
 		editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "0-0"));
@@ -1102,6 +1109,7 @@ describe("PlanCommands.toggleCheckpoint", () => {
 			mode: "TC",
 			clearedCheckpoints: ["0-0"],
 			tower: 0.7,
+			riders: [],
 		});
 	});
 
@@ -1146,17 +1154,25 @@ describe("PlanCommands.moveTower", () => {
 
 	test("clears the checkpoints the tower got past, the ones cleared before staying so", () => {
 		const plan = PlanDocument.empty({ stageId: 3, mode: "TC" });
-		plan.objective = { mode: "TC", clearedCheckpoints: ["1-0"], tower: null };
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: ["1-0"],
+			tower: null,
+			riders: [],
+		};
 		const editor = PlanEditor.create(plan);
 
 		editor.apply(
-			PlanCommands.moveTower(editor.getDocument(), 0.8, ["0-0", "1-0", "0-1"]),
+			PlanCommands.moveTower(editor.getDocument(), 0.8, {
+				passedCheckpoints: ["0-0", "1-0", "0-1"],
+			}),
 		);
 
 		expect(editor.getDocument().objective).toEqual({
 			mode: "TC",
 			clearedCheckpoints: ["1-0", "0-0", "0-1"],
 			tower: 0.8,
+			riders: [],
 		});
 		editor.undo();
 		expect(editor.getDocument().objective).toEqual(plan.objective);
@@ -1174,6 +1190,264 @@ describe("PlanCommands.moveTower", () => {
 		).toEqual([]);
 	});
 });
+
+describe("PlanCommands.moveTower with players on the tower", () => {
+	const SHIFT: PlanDocument.Point = [30, -20];
+
+	test("moves the riders' tokens by the tower's shift, the others staying, in one undo step", () => {
+		const plan = towerPlan([1, 2]);
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(
+			PlanCommands.moveTower(editor.getDocument(), 0.4, { shift: SHIFT }),
+		);
+
+		const slots = editor.getDocument().slots;
+		expect(slots[1]?.position).toEqual(shifted(plan.slots[1]!.position!));
+		expect(slots[2]?.position).toEqual(shifted(plan.slots[2]!.position!));
+		expect(slots[3]?.position).toEqual(plan.slots[3]!.position);
+		editor.undo();
+		expect(editor.getDocument()).toEqual(plan);
+	});
+
+	test("leaves a rider whose token is off the map where it is", () => {
+		const plan = towerPlan([1]);
+		plan.slots[1] = { ...plan.slots[1]!, hidden: true };
+
+		const operations = PlanCommands.moveTower(plan, 0.4, { shift: SHIFT });
+
+		expect(operations.map((operation) => operation.type)).toEqual([
+			"updateObjective",
+		]);
+	});
+
+	test("moves nobody when the tower doesn't move", () => {
+		expect(
+			PlanCommands.moveTower(towerPlan([1]), 0.3, { shift: SHIFT }),
+		).toEqual([]);
+	});
+
+	test("a rider's thrown special too far after the shift comes along, other players' markers staying, one undo step", () => {
+		const plan: PlanDocument.PlanDocument = {
+			...withThrownSpecial(),
+			objective: {
+				mode: "TC",
+				clearedCheckpoints: [],
+				tower: 0.3,
+				riders: [0],
+			},
+		};
+		plan.markers = [
+			...plan.markers,
+			{ id: "sub00001", kind: "sub", owner: 1, position: [520, 410] },
+		];
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(
+			PlanCommands.moveTower(editor.getDocument(), 0.4, { shift: [1000, 0] }),
+		);
+
+		const reach =
+			PlanReach.reachOf(BOOYAH_BOMB_ID)!.maxDistance *
+			PlanMap.scaleOf(PlanMap.keyOfPlan(plan));
+		const [special, sub] = editor.getDocument().markers;
+		expect(distance(special.position, [1400, 300])).toBeCloseTo(reach, 0);
+		expect(sub).toEqual(plan.markers[1]);
+		editor.undo();
+		expect(editor.getDocument()).toEqual(plan);
+	});
+
+	test("small shifts add up exactly, so riders don't drift from the tower over a long drag", () => {
+		const plan = towerPlan([1]);
+		const editor = PlanEditor.create(plan);
+		const [startX, startY] = plan.slots[1]!.position!;
+
+		for (let step = 1; step <= 10; step++) {
+			editor.apply(
+				PlanCommands.moveTower(editor.getDocument(), 0.3 + step / 100, {
+					shift: [0.4, 0.4],
+				}),
+			);
+		}
+
+		const [x, y] = editor.getDocument().slots[1]!.position!;
+		expect(x).toBeCloseTo(startX + 4, 6);
+		expect(y).toBeCloseTo(startY + 4, 6);
+	});
+
+	test("keeps a rider shifted past the map's edge on the map", () => {
+		const plan = towerPlan([1]);
+
+		const editor = PlanEditor.create(plan);
+		editor.apply(
+			PlanCommands.moveTower(editor.getDocument(), 0.4, { shift: [-5000, 0] }),
+		);
+
+		expect(editor.getDocument().slots[1]?.position).toEqual([
+			PlanMap.boundsOfPlan(plan).x,
+			plan.slots[1]!.position![1],
+		]);
+	});
+
+	function shifted([x, y]: PlanDocument.Point): PlanDocument.Point {
+		return [x + SHIFT[0], y + SHIFT[1]];
+	}
+});
+
+describe("PlanCommands.toggleTowerRider", () => {
+	const ridersOf = (document: PlanDocument.PlanDocument) =>
+		PlanDocument.towerRiders(document);
+
+	test("puts the player on the tower, and off it again", () => {
+		const editor = PlanEditor.create(towerPlan([2]));
+
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 5, TOWER));
+		expect(ridersOf(editor.getDocument())).toEqual([2, 5]);
+
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 2, TOWER));
+		expect(ridersOf(editor.getDocument())).toEqual([5]);
+	});
+
+	test("snaps the token to the seat beside the tower nearest to where it was, in one undo step", () => {
+		const plan = towerPlan();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 1, TOWER));
+
+		// the inner ring's upper left seat, the token coming from the upper left
+		expect(editor.getDocument().slots[1]?.position).toEqual([850, 571]);
+		editor.undo();
+		expect(editor.getDocument()).toEqual(plan);
+	});
+
+	test("seats the players side by side, the inner ring first, never on another token", () => {
+		const editor = PlanEditor.create(towerPlan());
+		const slots = [0, 1, 2, 3, 4, 5, 7] as const;
+
+		for (const slot of slots) {
+			editor.apply(
+				PlanCommands.toggleTowerRider(editor.getDocument(), slot, TOWER),
+			);
+		}
+
+		const seats = slots.map(
+			(slot) => editor.getDocument().slots[slot]!.position!,
+		);
+		for (const [index, seat] of seats.entries()) {
+			for (const other of seats.slice(index + 1)) {
+				expect(distance(seat, other)).toBeGreaterThanOrEqual(50);
+			}
+		}
+		const fromTower = seats.map((seat) => Math.round(distance(seat, TOWER)));
+		expect(fromTower.filter((radius) => radius === 58)).toHaveLength(6);
+		expect(fromTower.filter((radius) => radius === 116)).toHaveLength(1);
+	});
+
+	test("brings a dead player back to normal status, keeping a special going", () => {
+		const editor = PlanEditor.create(towerPlan());
+
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 6, TOWER));
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 5, TOWER));
+
+		expect(editor.getDocument().slots[6]?.status).toBe("normal");
+		expect(editor.getDocument().slots[5]?.specialActive).toBe(true);
+	});
+
+	test.each([
+		{ why: "outside Tower Control", plan: () => typicalPlan() },
+		{
+			why: "while the token is hidden",
+			plan: () => {
+				const plan = towerPlan();
+				plan.slots[1] = { ...plan.slots[1]!, hidden: true };
+				return plan;
+			},
+		},
+		{
+			why: "for an empty slot",
+			plan: () => {
+				const plan = towerPlan();
+				plan.slots[1] = null;
+				return plan;
+			},
+		},
+	])("does nothing $why", ({ plan }) => {
+		expect(PlanCommands.toggleTowerRider(plan(), 1, TOWER)).toEqual([]);
+	});
+});
+
+describe("PlanCommands.rideTower", () => {
+	test("a player on the tower already changes seats, to the one nearest the point", () => {
+		const editor = PlanEditor.create(towerPlan());
+		editor.apply(
+			PlanCommands.rideTower(editor.getDocument(), 1, { tower: TOWER }),
+		);
+
+		editor.apply(
+			PlanCommands.rideTower(editor.getDocument(), 1, {
+				tower: TOWER,
+				near: [TOWER[0], TOWER[1] + 10],
+			}),
+		);
+
+		expect(editor.getDocument().slots[1]?.position).toEqual([900, 658]);
+		expect(PlanDocument.towerRiders(editor.getDocument())).toEqual([1]);
+	});
+});
+
+describe("Getting off the tower", () => {
+	test.each([
+		{
+			why: "dead",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.setStatus(plan, 1, "dead"),
+		},
+		{
+			why: "sharking",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.setStatus(plan, 1, "sharking"),
+		},
+		{
+			why: "jumping",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.setStatus(plan, 1, "jumping"),
+		},
+		{
+			why: "hidden",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.toggleHidden(plan, 1),
+		},
+		{
+			why: "the slot emptied",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.emptySlot(plan, 1),
+		},
+	])("a player gets off the tower when $why", ({ command }) => {
+		const editor = PlanEditor.create(towerPlan([1, 2]));
+
+		editor.apply(command(editor.getDocument()));
+
+		expect(PlanDocument.towerRiders(editor.getDocument())).toEqual([2]);
+	});
+
+	test("switching the mode takes everyone off the tower", () => {
+		const editor = PlanEditor.create(towerPlan([1, 2]));
+
+		editor.apply(PlanCommands.switchMode(editor.getDocument(), "SZ"));
+		editor.apply(PlanCommands.switchMode(editor.getDocument(), "TC"));
+
+		expect(PlanDocument.towerRiders(editor.getDocument())).toEqual([]);
+	});
+});
+
+function towerPlan(
+	riders: PlanDocument.SlotIndex[] = [],
+): PlanDocument.PlanDocument {
+	return {
+		...typicalPlan(),
+		objective: { mode: "TC", clearedCheckpoints: [], tower: 0.3, riders },
+	};
+}
 
 describe("PlanCommands.moveRainmaker", () => {
 	const rainmakerOf = (document: PlanDocument.PlanDocument) =>
@@ -1423,7 +1697,12 @@ describe("PlanCommands.switchPhase", () => {
 
 	test("keeps everything on the board", () => {
 		const plan = PlanDocument.empty({ stageId: 11, mode: "TC" });
-		plan.objective = { mode: "TC", clearedCheckpoints: ["0-0"], tower: 0.6 };
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: ["0-0"],
+			tower: 0.6,
+			riders: [],
+		};
 		plan.ink = plan.ink.map(() => 1);
 		const editor = PlanEditor.create(plan);
 

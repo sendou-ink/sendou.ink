@@ -482,6 +482,48 @@ describe("PlanCanvas objectives", () => {
 		expect(editor.canUndo()).toBe(false);
 	});
 
+	test("a token dropped on the tower rides it, seated beside it, in the drag's undo step", async () => {
+		const { data, toRender, objective, editor } = await setUpWithMap("TC");
+		const track = MapTower.trackOf(data.tower!);
+		const [towerX, towerY] = toRender(
+			MapTower.positionAt(track, track.startFraction),
+		);
+		const from: PlanDocument.Point = [towerX - 200, towerY];
+		editor.apply({
+			type: "setPlayer",
+			slot: 0,
+			player: { ...PlanDocument.newPlayer(40), position: from },
+		});
+
+		await dragWithMouse(from, [towerX - 5, towerY]);
+
+		expect(objective()).toMatchObject({ riders: [0] });
+		const [x, y] = editor.getDocument().slots[0]!.position!;
+		expect(Math.round(Math.hypot(x - towerX, y - towerY))).toBe(58);
+		expect(x).toBeLessThan(towerX);
+		editor.undo();
+		expect(objective()).toMatchObject({ riders: [] });
+		expect(editor.getDocument().slots[0]?.position).toEqual(from);
+	});
+
+	test("a token dropped beside the tower doesn't ride it", async () => {
+		const { data, toRender, objective, editor } = await setUpWithMap("TC");
+		const track = MapTower.trackOf(data.tower!);
+		const [towerX, towerY] = toRender(
+			MapTower.positionAt(track, track.startFraction),
+		);
+		const from: PlanDocument.Point = [towerX - 200, towerY];
+		editor.apply({
+			type: "setPlayer",
+			slot: 0,
+			player: { ...PlanDocument.newPlayer(40), position: from },
+		});
+
+		await dragWithMouse(from, [towerX - 100, towerY]);
+
+		expect(objective()).toMatchObject({ riders: [] });
+	});
+
 	test("a click inside a Rainmaker checkpoint's ring clears it", async () => {
 		const { data, toRender, objective, drag } = await setUpWithMap("RM");
 		const marks = data.marks!;

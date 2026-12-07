@@ -78,7 +78,7 @@ const DEFAULT_DRAWING_SIZE = "M";
 const OBJECTIVE_KEYS = {
 	TW: [],
 	SZ: ["z"],
-	TC: ["c", "t"],
+	TC: ["c", "t", "p"],
 	RM: ["c", "r"],
 	CB: ["b"],
 } as const satisfies Record<PlanObjective["mode"], string[]>;
@@ -196,6 +196,10 @@ const storedBoardObjectSchema = v.object({
 			t: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(1))),
 			/** dropped at a point or carried by the player of a slot */
 			r: v.optional(v.union([storedPoint, slotIndex])),
+			/** slots of the players playing the tower */
+			p: v.optional(
+				v.pipe(v.array(slotIndex), v.maxLength(SLOTS_PER_TEAM * 2)),
+			),
 		}),
 	),
 });
@@ -483,6 +487,9 @@ function toStoredObjective(objective: PlanObjective) {
 			max: 1,
 		});
 	}
+	if (objective.mode === "TC" && objective.riders.length > 0) {
+		stored.p = R.unique(objective.riders);
+	}
 	if (objective.mode === "RM" && objective.rainmaker) {
 		stored.r =
 			"carrier" in objective.rainmaker
@@ -531,6 +538,7 @@ function toObjective(
 				mode,
 				clearedCheckpoints: stored.c ?? [],
 				tower: stored.t ?? null,
+				riders: R.unique(stored.p ?? []),
 			};
 		case "RM":
 			return {

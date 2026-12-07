@@ -170,6 +170,8 @@ export type PlanObjective =
 			clearedCheckpoints: string[];
 			/** The tower's place on its track as a fraction, from the goal in team A's base (0) to the one in team B's (1), `null` where it starts. */
 			tower: number | null;
+			/** Slots of the players playing the tower, their tokens moving with it. */
+			riders: SlotIndex[];
 	  }
 	| {
 			mode: "RM";
@@ -263,7 +265,7 @@ export function emptyObjective(mode: ModeShort): PlanObjective {
 		case "SZ":
 			return { mode, zones: {} };
 		case "TC":
-			return { mode, clearedCheckpoints: [], tower: null };
+			return { mode, clearedCheckpoints: [], tower: null, riders: [] };
 		case "RM":
 			return { mode, clearedCheckpoints: [], rainmaker: null };
 		case "CB":
@@ -300,6 +302,11 @@ export function rainmakerCarrier(document: PlanDocument): SlotIndex | null {
 	if (objective.mode !== "RM" || !objective.rainmaker) return null;
 
 	return "carrier" in objective.rainmaker ? objective.rainmaker.carrier : null;
+}
+
+/** The slots of the players playing the tower, none outside Tower Control. */
+export function towerRiders(document: PlanDocument): SlotIndex[] {
+	return document.objective.mode === "TC" ? document.objective.riders : [];
 }
 
 function emptyInk(): InkCell[] {

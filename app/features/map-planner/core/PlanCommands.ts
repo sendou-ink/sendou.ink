@@ -27,6 +27,7 @@ import {
 	TEXT_SCALE_LIMITS,
 	type TeamIndex,
 	teamOfSlot,
+	towerRiders,
 } from "./PlanDocument";
 import * as PlanGeometry from "./PlanGeometry";
 import * as PlanInk from "./PlanInk";
@@ -45,6 +46,13 @@ const MARKER_DISTANCE = 70;
 const MARKER_ANGLE_STEP = Math.PI / 5;
 /** A team painting over a zone takes it once its ink covers this share of the zone's area. */
 const ZONE_INKED_SHARE = 0.5;
+/** Seats beside the tower, rings around its middle in map pixels, the inner one filled first. Six tokens fit the inner ring side by side. */
+const TOWER_SEAT_RINGS = [
+	{ radius: 58, seats: 6 },
+	{ radius: 116, seats: 12 },
+];
+/** A seat this near another token, in map pixels, is taken. */
+const TOWER_SEAT_SPACING = 50;
 /** Statuses a player can carry the Rainmaker in, any other dropping it. */
 const RAINMAKER_STATUSES: PlayerStatus[] = ["normal", "sharking"];
 
@@ -212,7 +220,7 @@ export function setWeapon(
 
 /**
  * Empties the slot, taking the token and everything it threw or placed off the map. A Rainmaker
- * the player carried is dropped where they stood.
+ * the player carried is dropped where they stood, and the tower they played goes on without them.
  */
 export function emptySlot(
 	document: PlanDocument,
@@ -223,6 +231,7 @@ export function emptySlot(
 	return [
 		...removedMarkersOf(document, slot),
 		...droppedRainmakerOf(document, slot),
+		...leftTowerOf(document, slot),
 		{ type: "setPlayer", slot, player: null },
 	];
 }
@@ -258,8 +267,8 @@ export function placePlayer(
 
 /**
  * Puts the player in `status`. Any status but normal ends the special, the special's marker
- * staying where it was placed, and dead or jumping drops the Rainmaker where they stand. Nothing
- * when it already is.
+ * staying where it was placed, and gets them off the tower, and dead or jumping drops the
+ * Rainmaker where they stand. Nothing when it already is.
  */
 export function setStatus(
 	document: PlanDocument,
@@ -273,6 +282,7 @@ export function setStatus(
 		...(RAINMAKER_STATUSES.includes(status)
 			? []
 			: droppedRainmakerOf(document, slot)),
+		...(status === "normal" ? [] : leftTowerOf(document, slot)),
 		{
 			type: "updatePlayer",
 			slot,
@@ -356,7 +366,8 @@ export function switchKit(
 
 /**
  * Takes the token off the map, the slot keeping everything else but the Rainmaker, dropped where
- * the token was, or puts a token that is off the map back on it (see {@link placePlayer}).
+ * the token was, and its place on the tower, or puts a token that is off the map back on it (see
+ * {@link placePlayer}).
  */
 export function toggleHidden(
 	document: PlanDocument,
@@ -368,6 +379,7 @@ export function toggleHidden(
 
 	return [
 		...droppedRainmakerOf(document, slot),
+		...leftTowerOf(document, slot),
 		{ type: "updatePlayer", slot, patch: { hidden: true } },
 	];
 }
@@ -691,12 +703,16 @@ export function toggleCheckpoint(
 /**
  * Moves the tower to a place on its track (see `MapTower`), `null` putting it back where it
  * starts, and marks the checkpoints it got past on the way (`MapTower.checkpointsPassed`) as
- * cleared. Nothing outside Tower Control or when nothing changes.
+ * cleared. The tokens of the players playing it move along by `shift`, how far the tower moved on
+ * the map, kept on the map. Nothing outside Tower Control or when nothing changes.
  */
 export function moveTower(
 	document: PlanDocument,
 	fraction: number | null,
-	passedCheckpoints: string[] = [],
+	{
+		passedCheckpoints = [],
+		shift = [0, 0],
+	}: { passedCheckpoints?: string[]; shift?: Point } = {},
 ): PlanOperation[] {
 	const { objective } = document;
 	if (objective.mode !== "TC") return [];
@@ -707,6 +723,7 @@ export function moveTower(
 	);
 	if (objective.tower === tower && newlyCleared.length === 0) return [];
 
+	const isShifted = shift[0] !== 0 || shift[1] !== 0;
 	return [
 		{
 			type: "updateObjective",
@@ -723,7 +740,82 @@ export function moveTower(
 					: {}),
 			},
 		},
+		...(isShifted
+			? objective.riders.flatMap((slot) => {
+					const position = document.slots[slot]?.position;
+					if (!position || !isOnMap(document, slot)) return [];
+
+					const moved = keptInMap(document, [
+						position[0] + shift[0],
+						position[1] + shift[1],
+					]);
+					return [
+						{
+							type: "updatePlayer",
+							slot,
+							patch: { position: moved },
+						} satisfies PlanOperation,
+						...thrownMarkersFollowing(document, slot, moved),
+					];
+				})
+			: []),
 	];
+}
+
+/**
+ * Puts the player on the tower, playing it: their token snaps to a seat beside the tower standing
+ * at `tower` (a map point), the free one nearest to `near` (the token's own place when left out),
+ * and moves along when the tower is moved (see {@link moveTower}). Brings them back to normal
+ * status. A player on the tower already just changes seats. Nothing outside Tower Control or while
+ * the token is off the map.
+ */
+export function rideTower(
+	document: PlanDocument,
+	slot: SlotIndex,
+	{ tower, near }: { tower: Point; near?: Point },
+): PlanOperation[] {
+	const player = document.slots[slot];
+	const { objective } = document;
+	if (
+		objective.mode !== "TC" ||
+		!player?.position ||
+		!isOnMap(document, slot)
+	) {
+		return [];
+	}
+
+	const seat = towerSeat(document, slot, tower, near ?? player.position);
+	return [
+		...(objective.riders.includes(slot)
+			? []
+			: [
+					{
+						type: "updateObjective",
+						patch: { mode: "TC", riders: [...objective.riders, slot] },
+					} satisfies PlanOperation,
+				]),
+		...placePlayer(document, slot, seat),
+		...(player.status === "normal"
+			? []
+			: [
+					{
+						type: "updatePlayer",
+						slot,
+						patch: { status: "normal" },
+					} satisfies PlanOperation,
+				]),
+	];
+}
+
+/** Gets the player off the tower when they play it, on it otherwise (see {@link rideTower}). */
+export function toggleTowerRider(
+	document: PlanDocument,
+	slot: SlotIndex,
+	tower: Point,
+): PlanOperation[] {
+	return towerRiders(document).includes(slot)
+		? leftTowerOf(document, slot)
+		: rideTower(document, slot, { tower });
 }
 
 /**
@@ -828,12 +920,19 @@ function teamSidePosition(slot: SlotIndex, bounds: PlanGeometry.Box): Point {
 	];
 }
 
-function clampedToMap(document: PlanDocument, [x, y]: Point): Point {
+function clampedToMap(document: PlanDocument, point: Point): Point {
+	const [x, y] = keptInMap(document, point);
+
+	return [Math.round(x), Math.round(y)];
+}
+
+/** Like {@link clampedToMap} but unrounded, so a token moved along by many small steps doesn't drift from what moves it. */
+function keptInMap(document: PlanDocument, [x, y]: Point): Point {
 	const bounds = PlanMap.boundsOfPlan(document);
 
 	return [
-		Math.round(Math.min(Math.max(x, bounds.x), bounds.x + bounds.width)),
-		Math.round(Math.min(Math.max(y, bounds.y), bounds.y + bounds.height)),
+		Math.min(Math.max(x, bounds.x), bounds.x + bounds.width),
+		Math.min(Math.max(y, bounds.y), bounds.y + bounds.height),
 	];
 }
 
@@ -891,6 +990,56 @@ function droppedRainmakerOf(
 		{
 			type: "updateObjective",
 			patch: { mode: "RM", rainmaker: position ? { position } : null },
+		},
+	];
+}
+
+/** The free seat beside the tower nearest to `near`, in the innermost ring with one free, see {@link TOWER_SEAT_RINGS}. */
+function towerSeat(
+	document: PlanDocument,
+	slot: SlotIndex,
+	[towerX, towerY]: Point,
+	near: Point,
+): Point {
+	const others = document.slots.flatMap((player, index) =>
+		index !== slot && player?.position && isOnMap(document, index as SlotIndex)
+			? [player.position]
+			: [],
+	);
+	const rings = TOWER_SEAT_RINGS.map(({ radius, seats }) =>
+		R.range(0, seats).map((index) => {
+			const angle = -Math.PI / 2 + (index / seats) * Math.PI * 2;
+			return clampedToMap(document, [
+				towerX + Math.cos(angle) * radius,
+				towerY + Math.sin(angle) * radius,
+			]);
+		}),
+	);
+	const isFree = (seat: Point) =>
+		others.every((other) => distanceBetween(seat, other) >= TOWER_SEAT_SPACING);
+	const candidates =
+		rings.map((ring) => ring.filter(isFree)).find((free) => free.length > 0) ??
+		rings[0];
+
+	return R.firstBy(candidates, (seat) => distanceBetween(seat, near))!;
+}
+
+function distanceBetween([ax, ay]: Point, [bx, by]: Point) {
+	return Math.hypot(ax - bx, ay - by);
+}
+
+/** Gets the slot's player off the tower if they play it. */
+function leftTowerOf(document: PlanDocument, slot: SlotIndex): PlanOperation[] {
+	const { objective } = document;
+	if (objective.mode !== "TC" || !objective.riders.includes(slot)) return [];
+
+	return [
+		{
+			type: "updateObjective",
+			patch: {
+				mode: "TC",
+				riders: objective.riders.filter((rider) => rider !== slot),
+			},
 		},
 	];
 }

@@ -178,4 +178,20 @@ describe("SlotBar", () => {
 			.element(screen.getByTestId("plan-slot-2-rainmaker"))
 			.not.toBeInTheDocument();
 	});
+
+	test("a player on the tower shows it in their slot", async () => {
+		const plan = typicalPlan();
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: [],
+			tower: null,
+			riders: [1],
+		};
+		const { screen } = await renderSlotBar(plan);
+
+		await expect.element(screen.getByTestId("plan-slot-1-tower")).toBeVisible();
+		await expect
+			.element(screen.getByTestId("plan-slot-2-tower"))
+			.not.toBeInTheDocument();
+	});
 });

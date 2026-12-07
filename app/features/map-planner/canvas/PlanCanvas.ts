@@ -110,6 +110,8 @@ export interface PlanCanvas {
 	setCalloutsShown: (shown: boolean) => void;
 	/** Shows the Rainmaker count a team's carrier would have all over the map, `null` hiding it as it starts. */
 	setRainmakerCountTeam: (team: TeamIndex | null) => void;
+	/** Where the Tower Control tower stands on the map, `null` while it isn't shown. */
+	towerPoint: () => Point | null;
 	/** Shows or hides where clams appear on a Clam Blitz map, which starts hidden. */
 	setClamSpawnsShown: (shown: boolean) => void;
 	/** Settles once the plan's map is on the board with its marks, or failed to load. */
@@ -550,6 +552,17 @@ export function create({
 		canGrab: canGrabPieces,
 		onContextMenu: (slot, clientPoint) =>
 			onContextMenu({ type: "player", slot }, clientPoint),
+		onDrop: (slot, point) => {
+			const towerPoint = tower.towerPoint();
+			if (!towerPoint || !tower.isOnTower(point)) return;
+
+			editor.apply(
+				PlanCommands.rideTower(editor.getDocument(), slot, {
+					tower: towerPoint,
+					near: point,
+				}),
+			);
+		},
 	});
 	const aimLayer = AimLayer.create({
 		parent: pieceLayer,
@@ -681,6 +694,7 @@ export function create({
 		},
 		setCalloutsShown: callouts.setShown,
 		setRainmakerCountTeam: rainmakerCount.setTeam,
+		towerPoint: tower.towerPoint,
 		setClamSpawnsShown: clams.setSpawnsShown,
 		whenMapLoaded: () => mapLoaded,
 		exportImage: async () => {

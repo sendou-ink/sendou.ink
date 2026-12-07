@@ -13,6 +13,7 @@ import {
 	type PlanPlayer,
 	rainmakerCarrier,
 	type SlotIndex,
+	towerRiders,
 } from "./PlanDocument";
 import type { PlanEditor } from "./PlanEditor";
 import type { PlanSelection } from "./PlanSelection";
@@ -29,6 +30,8 @@ export interface SlotsShown {
 	players: Array<SlotPlayer | null>;
 	teamColors: [string, string];
 	rainmakerCarrier: SlotIndex | null;
+	/** See `towerRiders`. */
+	towerRiders: SlotIndex[];
 }
 
 /** The map of the tab shown. */
@@ -46,7 +49,7 @@ export interface TabShown {
 	mode: ModeShort;
 }
 
-/** The players of the tab shown, its team colours and who carries the Rainmaker. */
+/** The players of the tab shown, its team colours, who carries the Rainmaker and who plays the tower. */
 export function slots(editor: PlanEditor): Derived.Derived<SlotsShown> {
 	return Derived.create({
 		sources: [editor],
@@ -61,6 +64,7 @@ export function slots(editor: PlanEditor): Derived.Derived<SlotsShown> {
 				}),
 				teamColors: teamColorsOf(editor),
 				rainmakerCarrier: rainmakerCarrier(document),
+				towerRiders: towerRiders(document),
 			};
 		},
 		isEqual: R.isDeepEqual,

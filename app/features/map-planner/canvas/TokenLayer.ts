@@ -13,6 +13,7 @@ import {
 	rainmakerCarrier,
 	type SlotIndex,
 	teamOfSlot,
+	towerRiders,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
@@ -41,6 +42,7 @@ export function create({
 	isPanning,
 	canGrab,
 	onContextMenu,
+	onDrop,
 }: {
 	parent: Konva.Container;
 	editor: PlanEditor;
@@ -52,6 +54,8 @@ export function create({
 	canGrab: () => boolean;
 	/** The token of `slot` was right clicked or long pressed at a point of the page. */
 	onContextMenu: (slot: SlotIndex, clientPoint: Point) => void;
+	/** The token of `slot` was dropped at a map point, its drag's undo step still open. */
+	onDrop?: (slot: SlotIndex, point: Point) => void;
 }): TokenLayer {
 	const root = new Konva.Group();
 	parent.add(root);
@@ -66,6 +70,7 @@ export function create({
 
 	const createToken = (slot: SlotIndex): Token => {
 		const group = new Konva.Group({ draggable: true });
+		let isDragged = false;
 		const parts = TokenLook.createParts();
 		group.add(...parts.nodes);
 		const longPress = LongPress.create((clientPoint) => {
@@ -97,6 +102,7 @@ export function create({
 				return;
 			}
 			editor.beginGroup();
+			isDragged = true;
 			selection.set({ type: "player", slot });
 		});
 		// Konva stops firing pointer events on a node it is dragging, so the drag feeds the long press
@@ -112,6 +118,8 @@ export function create({
 		});
 		group.on("dragend", () => {
 			longPress.cancel();
+			if (isDragged) onDrop?.(slot, [group.x(), group.y()]);
+			isDragged = false;
 			editor.endGroup();
 		});
 		group.on("mouseenter", () => {
@@ -213,6 +221,7 @@ function playerOnMap(document: PlanDocument, slot: SlotIndex) {
 				...player,
 				position: player.position,
 				carriesRainmaker: rainmakerCarrier(document) === slot,
+				ridesTower: towerRiders(document).includes(slot),
 			}
 		: null;
 }

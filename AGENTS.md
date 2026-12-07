@@ -125,6 +125,7 @@
 - frontmatter is `type` (`feature` or `bug`) and optionally `navItem`, which picks the icon(s) shown next to the entry: one of `NAV_ICONS` (`app/utils/urls.ts`), or a list of them (`navItem: [calendar, scrims]`) when the change spans several pages. Omitted = the sendou.ink logo. Pick the icon of the page or feature the change is about (`medal` for tournaments, `t` for teams, `u` for user pages). A change to a page with no icon of its own is filed under the closest existing one
 - the body is either short (a one line headline) or long (headline followed by a markdown bullet list, for a big feature release)
 - write them for users and not developers: what changed for them, not how it was implemented
+- don't start the headline with the feature's name (`Map planner: …`): the `navItem` icon already says where the change is
 
 ```md
 ---

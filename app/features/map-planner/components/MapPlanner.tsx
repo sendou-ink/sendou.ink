@@ -349,6 +349,7 @@ export function MapPlanner({
 					onClose={() => setContextMenu(null)}
 					onSwitchWeapon={setPickerSlot}
 					onRenameTab={setRenamingTabId}
+					towerPoint={() => canvasRef.current?.towerPoint() ?? null}
 				/>
 			) : null}
 		</div>
