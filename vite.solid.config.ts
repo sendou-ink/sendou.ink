@@ -32,7 +32,7 @@ export default defineConfig((config) => {
 		},
 		plugins: [
 			cacheFontsInDev(),
-			keepClientSetup(),
+			keepSetupFiles(),
 			cssModulesLayer(),
 			serverFileBoundary(),
 			solid({
@@ -106,16 +106,23 @@ function cacheFontsInDev(): Plugin {
 	};
 }
 
+const SIDE_EFFECT_ONLY_SETUP_FILES = [
+	"/app/client-setup.solid.ts",
+	"/app/server-setup.server.solid.ts",
+];
+
 /**
- * The client entry imports `clientSetup` for its side effects only, which `"sideEffects": false` in
- * package.json would let the bundler drop.
+ * The generated entries import `clientSetup` and `serverSetup` for their side effects only, which
+ * `"sideEffects": false` in package.json would let the bundler drop.
  */
-function keepClientSetup(): Plugin {
+function keepSetupFiles(): Plugin {
 	return {
-		name: "keep-client-setup",
+		name: "keep-setup-files",
 		apply: "build",
 		transform(code, id) {
-			if (!id.endsWith("/app/client-setup.solid.ts")) return null;
+			if (!SIDE_EFFECT_ONLY_SETUP_FILES.some((file) => id.endsWith(file))) {
+				return null;
+			}
 
 			return { code, moduleSideEffects: true };
 		},
