@@ -107,8 +107,12 @@ declare global {
 globalThis.__broadcastHubs ??= new Map();
 globalThis.__broadcastStandbyClients ??= new Set();
 const hubs = globalThis.__broadcastHubs;
-// the dev server evaluating changed code counts too, its hubs' clients reconnecting as after a restart
-const startedAt = Date.now();
+/**
+ * When the server started, catching up on an automatic Take that came due as it restarted. The dev server evaluating
+ * changed code counts too, its hubs' clients reconnecting as after a restart.
+ * @internal
+ */
+export const startedAt = Date.now();
 const standbyClients = globalThis.__broadcastStandbyClients;
 const RECONNECT_MESSAGE = JSON.stringify({
 	kind: "reconnect",

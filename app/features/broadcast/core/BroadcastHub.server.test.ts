@@ -39,8 +39,8 @@ const users = UserFactory.pool();
 
 const connections: AbortController[] = [];
 
-// right after the hub module started, which catches up on an automatic Take due as the server restarted
-const serverStartedAt = Date.now();
+// read from the hub as files share the module cache, so another test file may have loaded it long before this one
+const serverStartedAt = BroadcastHub.startedAt;
 const LONG_AFTER_SERVER_START_MS = 60 * 60_000;
 
 beforeEach(() => {

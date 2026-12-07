@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { type RenderResult, render } from "vitest-browser-react";
 import { invariant } from "~/utils/invariant";
 import { SendouPopover } from "./Popover";
 import { SendouSelect, SendouSelectItem } from "./Select";
@@ -25,6 +25,13 @@ function openPopover() {
 	const popover = document.querySelector<HTMLElement>("[popover]");
 	invariant(popover);
 	return popover;
+}
+
+/** The popover opens a frame after its trigger is clicked (`useShowPopoverOnOpen`). */
+async function openedDialog(screen: RenderResult) {
+	const dialog = screen.getByRole("dialog");
+	await expect.element(dialog).toBeVisible();
+	return dialog.element();
 }
 
 function lengthOf(element: Element, property: string) {
@@ -68,7 +75,7 @@ describe("useFloatingLayer", () => {
 		const trigger = screen.getByRole("button", { name: "Filters" });
 		await trigger.click();
 
-		const popover = screen.getByRole("dialog").element();
+		const popover = await openedDialog(screen);
 		const triggerRect = rectOf(trigger.element());
 		const popoverRect = rectOf(popover);
 
@@ -205,7 +212,7 @@ describe("useFloatingLayer", () => {
 
 		const trigger = screen.getByRole("button", { name: "Filters" });
 		await trigger.click();
-		const popover = screen.getByRole("dialog").element();
+		const popover = await openedDialog(screen);
 		const gap = lengthOf(popover, "--floating-gap");
 		await waitForFocus(popover);
 
@@ -355,7 +362,7 @@ describe("useFloatingLayer", () => {
 
 		const trigger = screen.getByRole("button", { name: "Filters" });
 		await trigger.click();
-		const popover = screen.getByRole("dialog").element();
+		const popover = await openedDialog(screen);
 		const topBefore = rectOf(popover).top;
 		expect(getComputedStyle(popover).position).toBe("fixed");
 		await waitForFocus(popover);
@@ -382,7 +389,7 @@ describe("useFloatingLayer", () => {
 		);
 
 		await screen.getByRole("button", { name: "Filters" }).click();
-		const popover = screen.getByRole("dialog").element();
+		const popover = await openedDialog(screen);
 		expect(getComputedStyle(popover).visibility).toBe("visible");
 		await waitForFocus(popover);
 
@@ -411,7 +418,7 @@ describe("useFloatingLayer", () => {
 		);
 
 		await screen.getByRole("button", { name: "Filters" }).click();
-		const popover = screen.getByRole("dialog").element();
+		const popover = await openedDialog(screen);
 		const scroller = document.querySelector<HTMLElement>(
 			'[data-testid="scroller"]',
 		);

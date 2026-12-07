@@ -37,9 +37,12 @@ describe("createProbeWarp", () => {
 			const warp = createProbeWarp(homography, PROBE_REGION, [
 				{ x: 0, y: 0, w: PROBE_REGION.w, h: PROBE_REGION.h },
 			]);
-			expect(warp(frame).data).toEqual(
-				warpPerspective(frame, homography, PROBE_REGION).data,
-			);
+			expect(
+				firstMismatch(
+					warp(frame).data,
+					warpPerspective(frame, homography, PROBE_REGION).data,
+				),
+			).toBe(-1);
 		},
 	);
 
@@ -47,12 +50,22 @@ describe("createProbeWarp", () => {
 		const frame = noise(1080, 1920, 4, 4);
 		const probe = { x: 3, y: 5, w: 2, h: 1 };
 		const { data } = createProbeWarp(homography, PROBE_REGION, [probe])(frame);
-		const written = new Set([5 * PROBE_REGION.w + 3, 5 * PROBE_REGION.w + 4]);
-		for (let pixel = 0; pixel < PROBE_REGION.w * PROBE_REGION.h; pixel++) {
-			if (written.has(pixel)) continue;
-			expect(data.subarray(pixel * 4, pixel * 4 + 4)).toEqual(
-				new Uint8Array(4),
-			);
+		const nonZeroPixels = new Set<number>();
+		for (let index = 0; index < data.length; index++) {
+			if (data[index] !== 0) nonZeroPixels.add(Math.floor(index / 4));
 		}
+		const probePixels = [5 * PROBE_REGION.w + 3, 5 * PROBE_REGION.w + 4];
+		expect(
+			[...nonZeroPixels].filter((pixel) => !probePixels.includes(pixel)),
+		).toEqual([]);
 	});
 });
+
+/** `toEqual` on a frame-sized typed array takes long enough to time out a loaded CI runner. */
+function firstMismatch(actual: Uint8Array, expected: Uint8Array) {
+	const length = Math.max(actual.length, expected.length);
+	for (let index = 0; index < length; index++) {
+		if (actual[index] !== expected[index]) return index;
+	}
+	return -1;
+}

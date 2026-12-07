@@ -5,20 +5,7 @@ import { SendouForm } from "~/form/SendouForm";
 import type { TournamentOrganizationRole } from "../tournament-organization-constants";
 import { organizationEditFormSchema } from "../tournament-organization-schemas";
 
-const mockSubmit = vi.fn();
-
-vi.mock("react-router", async () => {
-	const actual = await vi.importActual("react-router");
-	return {
-		...actual,
-		useFetcher: () => ({
-			data: undefined,
-			state: "idle",
-			submit: mockSubmit,
-			load: vi.fn(),
-		}),
-	};
-});
+const submitAction = vi.fn(() => null);
 
 interface Member {
 	userId: number;
@@ -31,6 +18,7 @@ function renderEditForm(members: Member[]) {
 		[
 			{
 				path: "/",
+				action: submitAction,
 				element: (
 					<SendouForm
 						schema={organizationEditFormSchema}
@@ -53,6 +41,11 @@ function renderEditForm(members: Member[]) {
 					</SendouForm>
 				),
 			},
+			{
+				// the member user searches load their preselected users from here
+				path: "/search",
+				loader: () => ({ query: "", results: [] }),
+			},
 		],
 		{ initialEntries: ["/"] },
 	);
@@ -62,7 +55,7 @@ function renderEditForm(members: Member[]) {
 
 describe("organization edit form members", () => {
 	beforeEach(() => {
-		mockSubmit.mockClear();
+		submitAction.mockClear();
 	});
 
 	test("submits when every member is a different user", async () => {
@@ -73,7 +66,7 @@ describe("organization edit form members", () => {
 
 		await screen.getByRole("button", { name: "Submit" }).click();
 
-		expect(mockSubmit).toHaveBeenCalledTimes(1);
+		await vi.waitFor(() => expect(submitAction).toHaveBeenCalledTimes(1));
 	});
 
 	test("does not submit when the same user is listed twice", async () => {
@@ -85,7 +78,10 @@ describe("organization edit form members", () => {
 
 		await screen.getByRole("button", { name: "Submit" }).click();
 
-		expect(mockSubmit).not.toHaveBeenCalled();
+		await expect
+			.element(screen.getByText("This user is already listed as a member"))
+			.toBeVisible();
+		expect(submitAction).not.toHaveBeenCalled();
 	});
 
 	test("shows the error on the duplicate member row only", async () => {
@@ -97,10 +93,12 @@ describe("organization edit form members", () => {
 
 		await screen.getByRole("button", { name: "Submit" }).click();
 
-		expect(
-			screen.container.querySelector('[id="members[2].userId-error"]')
-				?.textContent,
-		).toBe("This user is already listed as a member");
+		await vi.waitFor(() =>
+			expect(
+				screen.container.querySelector('[id="members[2].userId-error"]')
+					?.textContent,
+			).toBe("This user is already listed as a member"),
+		);
 		expect(
 			screen.container.querySelector('[id="members[0].userId-error"]')
 				?.textContent,
