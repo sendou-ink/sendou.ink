@@ -37,6 +37,31 @@ describe("Flip.animate", () => {
 		expect(div.style.height).toBe("10px");
 		expect(div.style.translate).toBe("");
 	});
+
+	test("lets go of every held style when an animation starts after the last one ended but before it let go", async () => {
+		const div = element();
+		div.style.translate = "1px 1px";
+
+		const first = Flip.animate(
+			div,
+			{ translate: ["0px 20px", "0 0"] },
+			OPTIONS,
+		);
+		first.finish();
+		const second = Flip.animate(
+			div,
+			{ translate: ["0px 40px", "0 0"] },
+			OPTIONS,
+		);
+		await first.finished;
+
+		expect(div.style.translate).toBe("0px 40px");
+
+		second.finish();
+		await second.finished;
+
+		expect(div.style.translate).toBe("1px 1px");
+	});
 });
 
 describe("Flip.cancel", () => {
