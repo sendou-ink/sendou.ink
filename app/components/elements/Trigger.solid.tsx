@@ -57,6 +57,8 @@ export function WithTriggerProps(props: {
 			)
 		: {};
 
+	if (!trigger) return props.children(triggerProps);
+
 	return (
 		<TriggerContext value={null}>{props.children(triggerProps)}</TriggerContext>
 	);

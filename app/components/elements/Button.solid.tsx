@@ -57,9 +57,14 @@ export function SendouButton(props: SendouButtonProps) {
 		"ref",
 	);
 	const trigger = useTrigger();
-	const resolvedChildren = children(() => (
-		<TriggerContext value={null}>{props.children}</TriggerContext>
-	));
+	// a trigger's children must not see its trigger context
+	const resolvedChildren = children(() =>
+		trigger ? (
+			<TriggerContext value={null}>{props.children}</TriggerContext>
+		) : (
+			props.children
+		),
+	);
 	const hasChildren = () => hasContent(resolvedChildren.toArray());
 
 	return (
@@ -123,9 +128,13 @@ export interface LinkButtonProps {
 
 export function LinkButton(props: LinkButtonProps) {
 	const trigger = useTrigger();
-	const resolvedChildren = children(() => (
-		<TriggerContext value={null}>{props.children}</TriggerContext>
-	));
+	const resolvedChildren = children(() =>
+		trigger ? (
+			<TriggerContext value={null}>{props.children}</TriggerContext>
+		) : (
+			props.children
+		),
+	);
 	const className = () =>
 		buttonClassName({
 			class: props.class,
