@@ -22,7 +22,6 @@ import { isDeepEqual } from "remeda";
 import {
 	createEffect,
 	createMemo,
-	createProjection,
 	Errored,
 	For,
 	onSettled,
@@ -60,7 +59,11 @@ import { TranslationPreview } from "./features/translate/components/TranslationP
 import { VoiceCallHost } from "./features/voice/components/VoiceCallHost";
 import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
 import { pendingFetchers } from "./glue/fetcher.solid";
-import { RouteMatchesProvider, useMatches } from "./glue/matches.solid";
+import {
+	loaderDataView,
+	RouteMatchesProvider,
+	useMatches,
+} from "./glue/matches.solid";
 import { Meta } from "./glue/meta.solid";
 import "./glue/request-locals";
 import { rootInput, rootQuery } from "./glue/root-data.solid";
@@ -123,10 +126,10 @@ function Root(props: { children: JSX.Element }) {
 	const input = createMemo(() => rootInput(location.search), {
 		equals: isDeepEqual,
 	});
-	const rootData = createProjection<Record<string, unknown>>(
+	const rootDataValue = createMemo(
 		() => rootQuery(input()) as Promise<Record<string, unknown>>,
-		{},
-	) as unknown as RootLoaderData;
+	);
+	const rootData = loaderDataView(rootDataValue) as unknown as RootLoaderData;
 
 	const i18nInstance = isServer
 		? (getRequestEvent()?.locals.i18n ?? generalI18next)

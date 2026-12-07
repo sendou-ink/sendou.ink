@@ -2,8 +2,8 @@
  * The matched routes, root to leaf, the Solid side of React Router's `useMatches()`: route id, params,
  * pathname, the route module's `handle` and its loader data. Created once by the root layout
  * ({@link RouteMatchesProvider}) so the layout (breadcrumbs, nav item, meta tags) and the pages read
- * the same loader data stores. Each route's data is a projection of its cached loader `query`, so
- * a pending one holds the navigation until it lands.
+ * the same loader data. Each route's data is an async memo over its cached loader `query`, so a
+ * pending one holds the navigation until it lands; the data itself is plain, not a store.
  */
 import { useLocation, useRouteMatches } from "@solidjs/router";
 import { httpStatus, isServer, type JSX } from "@solidjs/web";
@@ -12,7 +12,6 @@ import {
 	type Accessor,
 	createContext,
 	createMemo,
-	createProjection,
 	mapArray,
 	Show,
 	useContext,
@@ -33,7 +32,7 @@ export interface Match {
 	params: Record<string, string>;
 	handle: SendouRouteHandle | undefined;
 	module: RouteModule | undefined;
-	/** The route's loader data, a read-only store; `undefined` for routes without a loader. */
+	/** The route's loader data (plain, replaced on revalidation); `undefined` for routes without a loader. */
 	data: Record<string, unknown> | undefined;
 	/** Same as `data`, the name React Router's matches use. */
 	loaderData: Record<string, unknown> | undefined;
@@ -74,9 +73,8 @@ export function RouteMatchesProvider(props: {
 		);
 		const loaderQuery = info.loaderQuery;
 		const data = loaderQuery
-			? createProjection<Record<string, unknown>>(
+			? createMemo(
 					() => loaderQuery(input()) as Promise<Record<string, unknown>>,
-					{},
 				)
 			: undefined;
 		const module = createMemo(
@@ -99,8 +97,12 @@ export function RouteMatchesProvider(props: {
 			get handle() {
 				return module()?.handle as SendouRouteHandle | undefined;
 			},
-			data,
-			loaderData: data,
+			get data() {
+				return data?.();
+			},
+			get loaderData() {
+				return data?.();
+			},
 			info,
 		};
 
@@ -164,7 +166,7 @@ function RouteErrorView(props: { status: number }) {
 	);
 }
 
-/** Data of the closest route's loader, a read-only store that updates in place on revalidation. Never destructure it. */
+/** Data of the closest route's loader: reading a key tracks the loader, the values are plain. Never destructure it. */
 export function useLoaderData<T>(): SerializeFrom<T> {
 	const id = useContext(RouteIdContext);
 	if (!id) throw new Error("useLoaderData called outside of a page route");
@@ -179,6 +181,13 @@ export function useRouteLoaderData<T>(
 	const matches = useMatches();
 	const data = () => matches().find((match) => match.id === id)?.data;
 
+	return loaderDataView(data) as SerializeFrom<T>;
+}
+
+/** Loader data as an object whose top-level reads track `data`; nested values are the plain data. */
+export function loaderDataView(
+	data: () => Record<string, unknown> | undefined,
+): Record<string, unknown> {
 	return new Proxy({} as Record<string | symbol, unknown>, {
 		get: (_, key) => data()?.[key as string],
 		has: (_, key) => key in (data() ?? {}),
@@ -193,5 +202,5 @@ export function useRouteLoaderData<T>(
 				value: value[key as string],
 			};
 		},
-	}) as SerializeFrom<T>;
+	});
 }
