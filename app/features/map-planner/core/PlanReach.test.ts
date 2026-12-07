@@ -21,6 +21,10 @@ const SUPER_CHUMP_KIT = 61;
 const SPLATTERCOLOR_SCREEN_KIT = 32;
 const INK_VAC_KIT = 80;
 const ZIPCASTER_KIT = 200;
+/** Splattershot Pro: Angle Shooter */
+const ANGLE_SHOOTER_KIT = 70;
+/** Annaki Splattershot Nova: Ink Mine */
+const INK_MINE_KIT = 101;
 
 /** Scorch Gorge, team A's slot 0 and team B's slot 4 on it. */
 const STAGE_ID = 0;
@@ -153,10 +157,12 @@ describe("PlanReach.withinThrow", () => {
 	test("brings a point too far for the throw back within it", () => {
 		const document = boardWith(0, { weaponId: BOOYAH_BOMB_KIT });
 
-		const landing = PlanReach.withinThrow(document, 0, [
-			PLAYER_POSITION[0] + 5000,
-			PLAYER_POSITION[1],
-		]);
+		const landing = PlanReach.withinThrow(
+			document,
+			0,
+			[PLAYER_POSITION[0] + 5000, PLAYER_POSITION[1]],
+			"special",
+		);
 
 		expect(landing[0] - PLAYER_POSITION[0]).toBeCloseTo(
 			mapDistance(document, BOOYAH_BOMB_ID),
@@ -166,10 +172,12 @@ describe("PlanReach.withinThrow", () => {
 	test("pushes a point too near for Super Chump out to its nearest target", () => {
 		const document = boardWith(0, { weaponId: SUPER_CHUMP_KIT });
 
-		const landing = PlanReach.withinThrow(document, 0, [
-			PLAYER_POSITION[0] + 1,
-			PLAYER_POSITION[1],
-		]);
+		const landing = PlanReach.withinThrow(
+			document,
+			0,
+			[PLAYER_POSITION[0] + 1, PLAYER_POSITION[1]],
+			"special",
+		);
 
 		expect(landing[0] - PLAYER_POSITION[0]).toBeCloseTo(
 			PlanReach.reachOf(SUPER_CHUMP_ID)!.minDistance * scaleOf(document),
@@ -179,7 +187,61 @@ describe("PlanReach.withinThrow", () => {
 	test("leaves a point be for a special that isn't thrown", () => {
 		const document = boardWith(0, { weaponId: TRIZOOKA_KIT });
 
-		expect(PlanReach.withinThrow(document, 0, [10, 10])).toEqual([10, 10]);
+		expect(PlanReach.withinThrow(document, 0, [10, 10], "special")).toEqual([
+			10, 10,
+		]);
+	});
+
+	test.each([
+		{ why: "Suction Bomb", weaponId: TRIZOOKA_KIT, distance: 17.12 },
+		{
+			why: "Angle Shooter",
+			weaponId: ANGLE_SHOOTER_KIT,
+			distance: 44.1,
+		},
+	] as const)(
+		"brings a point too far for $why's throw back within it",
+		({ weaponId, distance }) => {
+			const document = boardWith(0, { weaponId });
+
+			const landing = PlanReach.withinThrow(
+				document,
+				0,
+				[PLAYER_POSITION[0], PLAYER_POSITION[1] - 5000],
+				"sub",
+			);
+
+			expect(landing[0]).toBe(PLAYER_POSITION[0]);
+			expect(PLAYER_POSITION[1] - landing[1]).toBeCloseTo(
+				distance * scaleOf(document),
+			);
+		},
+	);
+
+	test("leaves a point within the sub's throw be", () => {
+		const document = boardWith(0, { weaponId: TRIZOOKA_KIT });
+		const point: PlanDocument.Point = [
+			PLAYER_POSITION[0] + 30,
+			PLAYER_POSITION[1] + 40,
+		];
+
+		expect(PlanReach.withinThrow(document, 0, point, "sub")).toBe(point);
+	});
+
+	test("leaves a point be for a sub put down where the player stands", () => {
+		const document = boardWith(0, { weaponId: INK_MINE_KIT });
+
+		expect(PlanReach.withinThrow(document, 0, [10, 10], "sub")).toEqual([
+			10, 10,
+		]);
+	});
+
+	test("leaves a point be while the thrower is off the map", () => {
+		const document = boardWith(0, { weaponId: TRIZOOKA_KIT, hidden: true });
+
+		expect(PlanReach.withinThrow(document, 0, [10, 10], "sub")).toEqual([
+			10, 10,
+		]);
 	});
 });
 

@@ -962,7 +962,37 @@ function parametersToSubWeaponResult(
 		DistanceDamage_BlastParamChase: params.BlastParamChase?.DistanceDamage,
 		DistanceDamage_SplashBlastParam:
 			params.BlastParamChase?.SplashBlastParam?.DistanceDamage,
+		Reach_ThrowDistance: subWeaponThrowDistance(subWeapon, params),
 	};
+}
+
+/**
+ * How far the sub lands from its thrower on flat ground at 0 AP of Sub Power Up, for the map
+ * planner (`app/features/map-planner/core/PlanReach.ts`). Thrown subs share the bomb throw of the
+ * thrown specials (`PlayerSubActionBombThrow`, see `throwDistance`) with their own pitch curve,
+ * Angle Shooter flies straight `FlyingFrame` frames, bouncing off what it hits. Ink Mine and Squid
+ * Beakon are put down where the player stands, and Curling Bomb's slide isn't traced, so none.
+ */
+function subWeaponThrowDistance(subWeapon: SubWeapon, params: any) {
+	const moveParam = params.MoveParam;
+
+	switch (subWeapon.__RowId) {
+		case "LineMarker": {
+			const speed = moveParam?.SpawnSpeedZSpecUp?.Low;
+			const frames = moveParam?.FlyingFrame;
+			if (speed === undefined || frames === undefined) return undefined;
+
+			return Math.round(speed * frames * 100) / 100;
+		}
+		case "Shield":
+			return throwDistance(moveParam, { pitchCurve: FLAT_PITCH_CURVE });
+		case "Bomb_Curling":
+		case "Beacon":
+		case "Trap":
+			return undefined;
+		default:
+			return throwDistance(moveParam);
+	}
 }
 
 // not in the params, value from the "Calculating weapon range" community sheet
@@ -993,9 +1023,11 @@ const ULTRA_STAMP_THROW_GO_STRAIGHT_FRAME = 8;
 
 // Aim pitch (degrees) against the pitch ratio of the right stick / gyro, SplPlayer's
 // `spl__BulletShotDirAllInkActionParam` (in the game files, not in Leanny's dump): thrown specials
-// have their own entry, Triple Inkstrike falls back to the class default.
+// have their own entry, Triple Inkstrike falls back to the class default. The thrown subs share
+// the thrown specials' curve, Splash Wall is always thrown flat.
 const THROWN_SPECIAL_PITCH_CURVE = { max: 50, horizon: 0, min: -80 };
 const DEFAULT_PITCH_CURVE = { max: 75, horizon: 5, min: -70 };
+const FLAT_PITCH_CURVE = { max: 0, horizon: 0, min: 0 };
 const PITCH_CURVE_K = { max: 0.152, horizon: 0.17, min: 0.178 };
 
 // Where a throw starts from the player's feet: 1.1 up plus an offset (up, forward) turned with the

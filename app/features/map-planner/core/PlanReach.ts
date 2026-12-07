@@ -8,9 +8,15 @@
  * Special Power Up, in game units drawn at the map's scale (`PlanMap.scaleOf`).
  */
 
-import { specialWeaponParams } from "~/features/build-analyzer/core/utils";
+import {
+	specialWeaponParams,
+	weaponParams,
+} from "~/features/build-analyzer/core/utils";
 import * as SpecialWeaponRange from "~/features/comp-analyzer/core/SpecialWeaponRange";
-import type { SpecialWeaponId } from "~/modules/in-game-lists/types";
+import type {
+	MainWeaponId,
+	SpecialWeaponId,
+} from "~/modules/in-game-lists/types";
 import {
 	BIG_BUBBLER_ID,
 	BOOYAH_BOMB_ID,
@@ -31,6 +37,7 @@ import {
 } from "~/modules/in-game-lists/weapon-ids";
 import {
 	type PlanDocument,
+	type PlanMarker,
 	type PlanPlayer,
 	type Point,
 	type SlotIndex,
@@ -251,6 +258,9 @@ type ReachImpact =
 			kind: "reach" | "blast";
 	  };
 
+/** Nearest and farthest something can be thrown from its player, in game units. */
+type ThrowDistances = Pick<SpecialReach, "minDistance" | "maxDistance">;
+
 /** A shape to draw, in map coordinates. */
 type ReachShape =
 	| { type: "circle"; center: Point; radius: number; kind: "reach" | "blast" }
@@ -345,19 +355,20 @@ export function aimTowards(
 }
 
 /**
- * `point` moved to where the special of the slot's player can be thrown from their token: no
- * nearer and no farther than it flies. The same point when it already is, for a special that
- * isn't thrown or while the token is off the map.
+ * `point` moved to where the sub or special (`kind`) of the slot's player can be thrown from their
+ * token: no nearer and no farther than it flies. The same point when it already is, for a sub or
+ * special that isn't thrown or while the token is off the map.
  */
 export function withinThrow(
 	document: PlanDocument,
 	slot: SlotIndex,
 	point: Point,
+	kind: PlanMarker["kind"],
 ): Point {
 	const player = document.slots[slot];
 	const position = player ? positionOnMap(player) : null;
-	const reach = player ? reachOf(PlanKit.specialOf(player.weaponId)) : null;
-	if (!position || reach?.target !== "marker" || !reach.line) return point;
+	const reach = player ? throwOf(player.weaponId, kind) : null;
+	if (!position || !reach) return point;
 
 	const scale = scaleOf(document);
 	if (isWithinReach(reach, scale, position, point)) return point;
@@ -445,6 +456,21 @@ export function shapesOf(document: PlanDocument): TeamShape[] {
 	return shapes;
 }
 
+function throwOf(weaponId: MainWeaponId, kind: PlanMarker["kind"]) {
+	if (kind === "sub") {
+		const distance =
+			weaponParams().subWeapons[PlanKit.subOf(weaponId)].Reach_ThrowDistance;
+
+		return distance === undefined
+			? null
+			: { minDistance: 0, maxDistance: distance };
+	}
+
+	const reach = reachOf(PlanKit.specialOf(weaponId));
+
+	return reach?.target === "marker" && reach.line ? reach : null;
+}
+
 function aimingPlayer(document: PlanDocument, slot: SlotIndex) {
 	const player = document.slots[slot];
 	const position = player ? positionOnMap(player) : null;
@@ -461,7 +487,7 @@ function scaleOf(document: PlanDocument) {
 }
 
 function withinReach(
-	reach: SpecialReach,
+	reach: ThrowDistances,
 	scale: number,
 	origin: Point,
 	point: Point,
@@ -481,7 +507,7 @@ function withinReach(
 }
 
 function isWithinReach(
-	reach: SpecialReach,
+	reach: ThrowDistances,
 	scale: number,
 	origin: Point,
 	point: Point,

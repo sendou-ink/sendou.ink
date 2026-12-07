@@ -517,6 +517,23 @@ describe("PlanCommands.throwSub", () => {
 
 		expect(PlanCommands.throwSub(plan, 2)).toEqual([]);
 	});
+
+	test("drops the marker within a short throw", () => {
+		// .52 Gal: Splash Wall
+		const plan = typicalPlan();
+		plan.slots[2] = { ...plan.slots[2]!, weaponId: 50 };
+		const thrower = plan.slots[2]!.position!;
+
+		const [operation] = PlanCommands.throwSub(plan, 2);
+
+		expect(operation).toMatchObject({ type: "addMarker" });
+		const position =
+			operation.type === "addMarker" ? operation.marker.position : thrower;
+		expect(position[0] - thrower[0]).toBeCloseTo(
+			8.88 * PlanMap.scaleOf(PlanMap.keyOfPlan(plan)),
+			0,
+		);
+	});
 });
 
 describe("PlanCommands.switchKit", () => {
@@ -550,7 +567,9 @@ describe("PlanCommands.toggleHidden", () => {
 
 describe("PlanCommands.moveMarker", () => {
 	test("moves the marker, kept on the map", () => {
-		const editor = PlanEditor.create(typicalPlan());
+		const plan = typicalPlan();
+		plan.slots[0] = { ...plan.slots[0]!, hidden: true };
+		const editor = PlanEditor.create(plan);
 
 		editor.apply(
 			PlanCommands.moveMarker(editor.getDocument(), "mrk00001", [-40, 300.4]),
@@ -581,6 +600,17 @@ describe("PlanCommands.moveMarker", () => {
 		);
 	});
 
+	test("keeps a thrown sub within its throw", () => {
+		const plan = withThrownSub();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.moveMarker(plan, "sprink01", [1900, 300]));
+
+		expect(
+			distance(editor.getDocument().markers[0].position, [400, 300]),
+		).toBeCloseTo(subThrowDistance(plan), 0);
+	});
+
 	test("moves a thrown special anywhere within its throw", () => {
 		const plan = withThrownSpecial();
 		const editor = PlanEditor.create(plan);
@@ -606,6 +636,17 @@ describe("PlanCommands.placePlayer thrown specials", () => {
 		).toBeCloseTo(reach, 0);
 		editor.undo();
 		expect(editor.getDocument().markers).toEqual(plan.markers);
+	});
+
+	test("a thrown sub too far from the token's new place comes along", () => {
+		const plan = withThrownSub();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.placePlayer(plan, 0, [1400, 300]));
+
+		expect(
+			distance(editor.getDocument().markers[0].position, [1400, 300]),
+		).toBeCloseTo(subThrowDistance(plan), 0);
 	});
 
 	test("a thrown special still within the throw stays where it landed", () => {
@@ -640,6 +681,20 @@ describe("PlanCommands.aimSpecial", () => {
 		expect(PlanCommands.aimSpecial(typicalPlan(), 0, [400, 0])).toEqual([]);
 	});
 });
+
+function withThrownSub() {
+	// Aerospray RG: Sprinkler
+	const plan = withThrownSpecial();
+	plan.markers = [
+		{ id: "sprink01", kind: "sub", owner: 0, position: [450, 300] },
+	];
+
+	return plan;
+}
+
+function subThrowDistance(plan: PlanDocument.PlanDocument) {
+	return 17.12 * PlanMap.scaleOf(PlanMap.keyOfPlan(plan));
+}
 
 function withThrownSpecial() {
 	// Aerospray RG: Booyah Bomb

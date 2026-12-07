@@ -320,7 +320,10 @@ export function toggleSpecial(
 	const nextPosition = nextMarkerPosition(document, slot);
 	const markerPosition =
 		nextPosition &&
-		clampedToMap(document, PlanReach.withinThrow(document, slot, nextPosition));
+		clampedToMap(
+			document,
+			PlanReach.withinThrow(document, slot, nextPosition, "special"),
+		);
 	const dropsMarker =
 		PlanKit.isPlacedSpecial(PlanKit.specialOf(player.weaponId)) &&
 		specialMarkers.length === 0 &&
@@ -339,7 +342,10 @@ export function toggleSpecial(
 	];
 }
 
-/** Drops a marker of the player's sub next to the token. Nothing while the token is off the map. */
+/**
+ * Drops a marker of the player's sub next to the token, within its throw. Nothing while the token
+ * is off the map.
+ */
 export function throwSub(
 	document: PlanDocument,
 	slot: SlotIndex,
@@ -347,7 +353,16 @@ export function throwSub(
 	const position = nextMarkerPosition(document, slot);
 	if (!position) return [];
 
-	return [newMarker({ kind: "sub", owner: slot, position })];
+	return [
+		newMarker({
+			kind: "sub",
+			owner: slot,
+			position: clampedToMap(
+				document,
+				PlanReach.withinThrow(document, slot, position, "sub"),
+			),
+		}),
+	];
 }
 
 /**
@@ -385,8 +400,8 @@ export function toggleHidden(
 }
 
 /**
- * Moves a marker to `position`, clamped to the map. A thrown special's marker stays where the
- * special can be thrown from its player's token.
+ * Moves a marker to `position`, clamped to the map. A thrown sub's or special's marker stays where
+ * it can be thrown from its player's token.
  */
 export function moveMarker(
 	document: PlanDocument,
@@ -396,10 +411,12 @@ export function moveMarker(
 	const marker = document.markers.find((candidate) => candidate.id === id);
 	if (!marker) return [];
 
-	const landing =
-		marker.kind === "special"
-			? PlanReach.withinThrow(document, marker.owner, position)
-			: position;
+	const landing = PlanReach.withinThrow(
+		document,
+		marker.owner,
+		position,
+		marker.kind,
+	);
 
 	return [
 		{
@@ -936,7 +953,7 @@ function keptInMap(document: PlanDocument, [x, y]: Point): Point {
 	];
 }
 
-/** The slot's thrown specials brought back within the throw of their player moving to `position`. */
+/** The slot's thrown subs and specials brought back within the throw of their player moving to `position`. */
 function thrownMarkersFollowing(
 	document: PlanDocument,
 	slot: SlotIndex,
@@ -952,9 +969,14 @@ function thrownMarkersFollowing(
 		),
 	};
 	return document.markers
-		.filter((marker) => marker.owner === slot && marker.kind === "special")
+		.filter((marker) => marker.owner === slot)
 		.flatMap((marker): PlanOperation[] => {
-			const landing = PlanReach.withinThrow(moved, slot, marker.position);
+			const landing = PlanReach.withinThrow(
+				moved,
+				slot,
+				marker.position,
+				marker.kind,
+			);
 			if (landing === marker.position) return [];
 
 			return [
