@@ -2,6 +2,8 @@
 import type { RouteDefinition } from "@solidjs/router";
 import type { PageRouteInfo } from "./route-table.solid";
 
+const compiledPatterns = new Map<string, { regex: RegExp; names: string[] }>();
+
 /** Page infos of every route whose full pattern matches the path, layouts as a prefix and leaves fully. */
 export function pageInfosMatching(
 	routes: RouteDefinition[],
@@ -60,6 +62,26 @@ export function matchPattern(
 	pathname: string,
 	asPrefix: boolean,
 ): Record<string, string> | null {
+	const { regex, names } = compiledPattern(pattern, asPrefix);
+	const result = regex.exec(
+		pathname === "/" ? "" : pathname.replace(/\/$/, ""),
+	);
+	if (!result) return null;
+
+	const params: Record<string, string> = {};
+	for (const [i, name] of names.entries()) {
+		const value = result[i + 1];
+		if (value !== undefined) params[name] = decodeURIComponent(value);
+	}
+
+	return params;
+}
+
+function compiledPattern(pattern: string, asPrefix: boolean) {
+	const cacheKey = `${asPrefix ? "prefix" : "full"}:${pattern}`;
+	const cached = compiledPatterns.get(cacheKey);
+	if (cached) return cached;
+
 	const names: string[] = [];
 	const source = pattern
 		.split("/")
@@ -79,18 +101,13 @@ export function matchPattern(
 		})
 		.join("");
 
-	const result = new RegExp(`^${source}${asPrefix ? "(?:/.*)?" : "/?"}$`).exec(
-		pathname === "/" ? "" : pathname.replace(/\/$/, ""),
-	);
-	if (!result) return null;
+	const compiled = {
+		regex: new RegExp(`^${source}${asPrefix ? "(?:/.*)?" : "/?"}$`),
+		names,
+	};
+	compiledPatterns.set(cacheKey, compiled);
 
-	const params: Record<string, string> = {};
-	for (const [i, name] of names.entries()) {
-		const value = result[i + 1];
-		if (value !== undefined) params[name] = decodeURIComponent(value);
-	}
-
-	return params;
+	return compiled;
 }
 
 function patternScore(pattern: string) {
