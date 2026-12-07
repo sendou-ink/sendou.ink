@@ -28,12 +28,15 @@ import {
 	minutesAgo,
 	qMatchPage,
 	renamed,
+	type ScannableGame,
 	scannedGame,
 	sendouqWorld,
 	tournamentMatchPage,
 	tournamentWorld,
 	WEAPONS,
 } from "./harness";
+
+const HOUR_MS = 60 * 60 * 1000;
 
 const tournamentMatchesApiLoader = wrappedLoader<Response>({
 	loader: tournamentMatchesLoader,
@@ -978,6 +981,71 @@ describe("tournament flow", () => {
 			{ userId: w.povUser.id, replayCode: winnerReplayCode },
 			{ userId: loserPovUser.id, replayCode: loserReplayCode },
 		]);
+	});
+
+	test("T13 replays browsed later from a console an hour behind: each links once a second read of the capture agrees", async () => {
+		const w = await tournamentWorld();
+		const [set1] = w.matchesOfTeam(w.championTeamId);
+		const [game1, game2] = await w.games(set1!.id);
+		const browsedAt = Math.floor(Date.now() / 1000);
+		const browsed = (game: ScannableGame, replayCode: string) =>
+			w.scanned(game, {
+				playedAt: game.playedAt! - HOUR_MS,
+				startsAt: browsedAt,
+				endsAt: browsedAt,
+				replayCode,
+			});
+		const read1 = browsed(game1!, "RPUJ-64TX-BB8V-S34F");
+		const read2 = browsed(game2!, "RZYX-WVUT-SRQP-ONML");
+
+		const alone = await ingest(w.povUser, [read1]);
+		expect(alone.linkedMatches).toEqual([]);
+
+		const link = {
+			type: "tournament",
+			tournamentId: w.tournamentId,
+			matchId: set1!.id,
+		};
+		const second = await ingest(w.povUser, [read2]);
+		expect(second.linkedMatches).toEqual([{ matchIndex: 0, link }]);
+		const resent = await ingest(w.povUser, [read1]);
+		expect(resent.linkedMatches).toEqual([{ matchIndex: 0, link }]);
+
+		const page = await tournamentMatchPage(w.tournamentId, set1!.id);
+		expect(
+			page.ingestedScoreboards.map((sb) => [
+				sb.mapIndex,
+				sb.data.replays?.map((replay) => replay.code),
+			]),
+		).toEqual([
+			[0, ["RPUJ-64TX-BB8V-S34F"]],
+			[1, ["RZYX-WVUT-SRQP-ONML"]],
+		]);
+		expect(
+			(await fetchIngestedMatches()).map((stored) => stored.data.playedAt),
+		).toEqual([read1.playedAt, read2.playedAt]);
+	});
+
+	test("T14 a teammate's browsed read with the same console offset doesn't count toward the sender's", async () => {
+		const w = await tournamentWorld();
+		const [set1] = w.matchesOfTeam(w.championTeamId);
+		const [game1, game2] = await w.games(set1!.id);
+		const teammate = {
+			id: w.teams.find((team) => team.id === w.championTeamId)!
+				.memberUserIds[1]!,
+		};
+		const browsedAt = Math.floor(Date.now() / 1000);
+		const browsed = (game: ScannableGame) =>
+			w.scanned(game, {
+				playedAt: game.playedAt! - HOUR_MS,
+				startsAt: browsedAt,
+				endsAt: browsedAt,
+			});
+
+		await ingest(teammate, [browsed(game2!)]);
+		const res = await ingest(w.povUser, [browsed(game1!)]);
+
+		expect(res.linkedMatches).toEqual([]);
 	});
 });
 

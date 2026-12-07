@@ -1,4 +1,5 @@
 import * as R from "remeda";
+import * as ConsoleClock from "~/features/scanner/core/console-clock";
 import { isSameReplayCode } from "~/features/scanner/core/replay-code";
 import {
 	type ScannerMatch,
@@ -38,6 +39,15 @@ const MIN_RESOLVED_SCOREBOARDS = 2;
  * silently putting strangers on a match page.
  */
 export const PLAYED_AT_TOLERANCE_MS = 30 * 60 * 1000;
+
+/** Furthest a console clock is looked for from the real time: a console set to another timezone than the browser reading its screens. */
+export const MAX_CONSOLE_CLOCK_OFFSET_MS = 14 * 60 * 60 * 1000;
+
+/** How closely two pairings of a read and a game must agree on the console clock's offset: recording times are whole minutes and reports lag their game. */
+const CONSOLE_CLOCK_AGREEMENT_MS = 5 * 60 * 1000;
+
+/** Distinct games that must agree on a console clock's offset before it is trusted: a lone pairing could be a game played on that map another time. */
+const CONSOLE_CLOCK_MIN_SUPPORT = 2;
 
 /** The match context an ingest request was resolved to belong to. */
 export type IngestContext =
@@ -191,6 +201,79 @@ export function matchedGames({
 	}
 
 	return result;
+}
+
+/**
+ * Whether the match's play time is a battle log screen's recording time read well outside the
+ * match's own detection span (`startsAt`–`endsAt`): a replay browsed later, whose time comes from
+ * the console's clock as the browser's timezone reads it, so it can be off by the console's offset.
+ */
+export function isConsoleClockRead(match: ScannerMatch): boolean {
+	if (match.playedAt === null || match.startsAt === null) return false;
+
+	const shownFrom = match.startsAt * 1000;
+	const shownTo = (match.endsAt ?? match.startsAt) * 1000;
+	const distance = Math.max(
+		shownFrom - match.playedAt,
+		match.playedAt - shownTo,
+		0,
+	);
+
+	return distance > PLAYED_AT_TOLERANCE_MS;
+}
+
+/**
+ * How far the sender's console clock runs behind the real time (ms to add to its reads), told
+ * by their games: every console clock read (`isConsoleClockRead`) is paired with each game it
+ * could link to within `MAX_CONSOLE_CLOCK_OFFSET_MS`, and the offset taken is the one most
+ * distinct reads and distinct games, paired one to one, agree on (`CONSOLE_CLOCK_MIN_SUPPORT` at
+ * least). 0 without such agreement, or when the reads already land within `PLAYED_AT_TOLERANCE_MS`.
+ * The client corrects this itself when the same capture played games live; a capture that only
+ * browsed the battle log can't.
+ */
+export function consoleClockOffset({
+	matches,
+	games,
+	povUserId,
+}: {
+	matches: ScannerMatch[];
+	games: IngestableGame[];
+	povUserId: number;
+}): number {
+	const pairs: ConsoleClock.ClockPairing[] = [];
+	for (const [matchIndex, match] of matches.entries()) {
+		if (!isConsoleClockRead(match)) continue;
+		const view = winnerFirstView(match);
+		if (!view || view.playedAt === null || !isLinkableLobby(view.lobby)) {
+			continue;
+		}
+
+		for (const [gameIndex, game] of games.entries()) {
+			if (!canLink(view, game, povUserId)) continue;
+
+			const offset =
+				databaseTimestampToJavascriptTimestamp(game.playedAt) - view.playedAt;
+			if (Math.abs(offset) > MAX_CONSOLE_CLOCK_OFFSET_MS) continue;
+
+			pairs.push({ read: matchIndex, game: gameIndex, offset });
+		}
+	}
+
+	const offset = ConsoleClock.agreedOffset(pairs, {
+		agreementMs: CONSOLE_CLOCK_AGREEMENT_MS,
+		minSupport: CONSOLE_CLOCK_MIN_SUPPORT,
+	});
+	return Math.abs(offset) <= PLAYED_AT_TOLERANCE_MS ? 0 : offset;
+}
+
+/** The match with a console clock read's play time moved by `offset` (see `consoleClockOffset`); other matches as they are. */
+export function withConsoleClockOffset(
+	match: ScannerMatch,
+	offset: number,
+): ScannerMatch {
+	if (offset === 0 || !isConsoleClockRead(match)) return match;
+
+	return { ...match, playedAt: match.playedAt! + offset };
 }
 
 /**

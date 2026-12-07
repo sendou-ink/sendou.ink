@@ -35,6 +35,9 @@ const MERGE_CANDIDATE_LIMIT = 50;
 /** Most stored matches a game report relinks: a match's players send a handful each within the window. */
 const UNLINKED_MATCHES_LIMIT = 100;
 
+/** Most stored matches of one capture loaded to fit a console clock offset: a long battle log browse. */
+const CAPTURED_MATCHES_LIMIT = 100;
+
 const LINKABLE_LOBBIES = SCANNER_LOBBIES.filter((lobby) =>
 	isLinkableLobby(lobby),
 );
@@ -781,6 +784,33 @@ export async function findUnlinkedMatchesByHint({
 		data: StoredMatches.fromStored(row),
 		povUserId: row.povUserId,
 	}));
+}
+
+/** The POV user's matches stored between the timestamps, without their timelines, at most `CAPTURED_MATCHES_LIMIT`. */
+export async function findMatchesCreatedBetween({
+	povUserId,
+	createdFrom,
+	createdTo,
+}: {
+	povUserId: number;
+	/** database timestamp (seconds) */
+	createdFrom: number;
+	/** database timestamp (seconds) */
+	createdTo: number;
+}) {
+	const rows = await db
+		.selectFrom("IngestedMatch")
+		.select("IngestedMatch.data")
+		.where("IngestedMatch.povUserId", "=", povUserId)
+		.where("IngestedMatch.createdAt", ">=", createdFrom)
+		.where("IngestedMatch.createdAt", "<=", createdTo)
+		.orderBy("IngestedMatch.createdAt", "asc")
+		.limit(CAPTURED_MATCHES_LIMIT)
+		.execute();
+
+	return rows.map((row) =>
+		StoredMatches.fromStored({ data: row.data, timelines: null }),
+	);
 }
 
 /** The matches the user stored in the last hour and the size of those stored in the last day, as the ingest quota counts them. */

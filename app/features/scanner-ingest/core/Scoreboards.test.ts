@@ -1065,3 +1065,132 @@ describe("resolveContext", () => {
 		expect(context).toEqual({ type: "tournament", tournamentId: 1 });
 	});
 });
+
+describe("Scoreboards.consoleClockOffset", () => {
+	const HOUR_SECONDS = 60 * 60;
+	/** database timestamp the battle log was browsed at, long after the games */
+	const BROWSED_AT = 50_000;
+
+	/** A battle log entry browsed at `BROWSED_AT` showing its game's recording time on the console clock. */
+	function browsedRead(
+		consolePlayedAt: number,
+		map: { mode: ModeShort; stage: StageId },
+	): ScannerMatch {
+		return {
+			...testMatch({ playedAt: consolePlayedAt, ...map }),
+			startsAt: BROWSED_AT,
+			endsAt: BROWSED_AT,
+		};
+	}
+
+	const shipshapeTc = { mode: "TC", stage: 19 as StageId } as const;
+	const scorchSz = { mode: "SZ", stage: 0 as StageId } as const;
+	const reportedGames = [
+		testGame({
+			matchGameResultId: 1,
+			mode: "TC",
+			stageId: 19 as StageId,
+			playedAt: 10_000,
+		}),
+		testGame({
+			matchGameResultId: 2,
+			mode: "SZ",
+			stageId: 0 as StageId,
+			playedAt: 10_600,
+		}),
+	];
+
+	test("finds the offset of replays browsed later from a console an hour behind", () => {
+		const offset = Scoreboards.consoleClockOffset({
+			matches: [
+				browsedRead(10_000 - HOUR_SECONDS - 30, shipshapeTc),
+				browsedRead(10_600 - HOUR_SECONDS - 60, scorchSz),
+			],
+			games: reportedGames,
+			povUserId: SENDER_ID,
+		});
+
+		expect(offset / 1000).toBeGreaterThanOrEqual(HOUR_SECONDS);
+		expect(offset / 1000).toBeLessThanOrEqual(HOUR_SECONDS + 60);
+	});
+
+	test.each([
+		{
+			why: "a lone read could be another play of its map",
+			matches: [browsedRead(10_000 - HOUR_SECONDS, shipshapeTc)],
+		},
+		{
+			why: "reads disagreeing on the offset",
+			matches: [
+				browsedRead(10_000 - HOUR_SECONDS, shipshapeTc),
+				browsedRead(10_600 - 3 * HOUR_SECONDS, scorchSz),
+			],
+		},
+		{
+			why: "reads already within the linking tolerance",
+			matches: [
+				browsedRead(10_000 - 60, shipshapeTc),
+				browsedRead(10_600 - 60, scorchSz),
+			],
+		},
+		{
+			why: "live results screens, timed by the PC clock",
+			matches: [
+				{
+					...browsedRead(10_000 - HOUR_SECONDS, shipshapeTc),
+					startsAt: 10_000 - HOUR_SECONDS - 300,
+					endsAt: 10_000 - HOUR_SECONDS,
+				},
+				{
+					...browsedRead(10_600 - HOUR_SECONDS, scorchSz),
+					startsAt: 10_600 - HOUR_SECONDS - 300,
+					endsAt: 10_600 - HOUR_SECONDS,
+				},
+			],
+		},
+		{
+			why: "games the sender didn't play",
+			matches: [
+				browsedRead(10_000 - HOUR_SECONDS, shipshapeTc),
+				browsedRead(10_600 - HOUR_SECONDS, scorchSz),
+			],
+			povUserId: 999,
+		},
+	])("is 0 for $why", ({ matches, povUserId = SENDER_ID }) => {
+		expect(
+			Scoreboards.consoleClockOffset({
+				matches,
+				games: reportedGames,
+				povUserId,
+			}),
+		).toBe(0);
+	});
+
+	test("a read and its resend count as one game", () => {
+		const read = browsedRead(10_000 - HOUR_SECONDS, shipshapeTc);
+
+		expect(
+			Scoreboards.consoleClockOffset({
+				matches: [read, read],
+				games: reportedGames,
+				povUserId: SENDER_ID,
+			}),
+		).toBe(0);
+	});
+});
+
+describe("Scoreboards.withConsoleClockOffset", () => {
+	test("moves only a battle log read browsed later", () => {
+		const live = testMatch({ playedAt: 300 });
+		const browsed = {
+			...testMatch({ playedAt: 300 }),
+			startsAt: 50_000,
+			endsAt: 50_000,
+		};
+
+		expect(Scoreboards.withConsoleClockOffset(live, 3_600_000)).toBe(live);
+		expect(
+			Scoreboards.withConsoleClockOffset(browsed, 3_600_000).playedAt,
+		).toBe(300_000 + 3_600_000);
+	});
+});

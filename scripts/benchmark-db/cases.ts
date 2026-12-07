@@ -1598,6 +1598,16 @@ export function buildCases(fx: Fixtures): {
 				since: lobby.sinceTimestamp,
 			}),
 	);
+	add(
+		"ScannerIngestRepository.findMatchesCreatedBetween",
+		fx.scannerIngest,
+		(ingest) =>
+			ScannerIngestRepository.findMatchesCreatedBetween({
+				povUserId: ingest.povUserId,
+				createdFrom: Math.floor(ingest.atMs / 1000) - 3 * 60 * 60,
+				createdTo: Math.floor(ingest.atMs / 1000) + 3 * 60 * 60,
+			}),
+	);
 	add("ScannerIngestRepository.lobbySetIdAt", fx.heavyLobby, (lobby) =>
 		ScannerIngestRepository.lobbySetIdAt({
 			userId: lobby.userId,
