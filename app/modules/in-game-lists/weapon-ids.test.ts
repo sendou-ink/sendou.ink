@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { weaponIdToArrayWithAlts, weaponIdToBaseWeaponId } from "./weapon-ids";
+import {
+	kitSiblingIds,
+	weaponIdToArrayWithAlts,
+	weaponIdToBaseWeaponId,
+} from "./weapon-ids";
 
 describe("weaponIdToArrayWithAlts", () => {
 	test("handles weapon id without alts", () => {
@@ -37,5 +41,24 @@ describe("weaponIdToBaseWeaponId()", () => {
 	test("returns correct ID for alt kits", () => {
 		expect(weaponIdToBaseWeaponId(45)).toBe(40);
 		expect(weaponIdToBaseWeaponId(47)).toBe(40);
+	});
+});
+
+describe("kitSiblingIds", () => {
+	test.each([
+		{ why: "base weapon", weaponId: 40 },
+		{ why: "alt kit", weaponId: 41 },
+		{ why: "alt skin", weaponId: 45 },
+	] as const)(
+		"lists the kits without alt skins from the $why",
+		({ weaponId }) => {
+			expect(kitSiblingIds(weaponId)).toEqual([40, 41, 42]);
+		},
+	);
+
+	test("includes alt skins with withAltSkins", () => {
+		expect(kitSiblingIds(41, { withAltSkins: true })).toEqual([
+			40, 41, 42, 45, 46, 47, 48,
+		]);
 	});
 });

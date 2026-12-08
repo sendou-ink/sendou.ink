@@ -2,7 +2,6 @@ import { PATCHES } from "~/features/builds/builds-constants";
 import { DAMAGE_RECEIVERS } from "~/features/object-damage-calculator/calculator-constants";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import {
-	mainWeaponIds,
 	weaponCategories,
 	weaponIdToBaseWeaponId,
 	weaponIdToType,
@@ -285,16 +284,6 @@ export function categoryWeaponIds(weaponId: MainWeaponId): MainWeaponId[] {
 
 	const currentWeaponBaseId = weaponIdToBaseWeaponId(weaponId);
 	return [weaponId, ...baseWeapons.filter((id) => id !== currentWeaponBaseId)];
-}
-
-/** Main weapon ids sharing the base weapon (alternate kits, not alt skins), including the weapon itself. */
-export function kitSiblingIds(weaponId: MainWeaponId): MainWeaponId[] {
-	const baseId = weaponIdToBaseWeaponId(weaponId);
-	return mainWeaponIds.filter(
-		(id) =>
-			weaponIdToBaseWeaponId(id) === baseId &&
-			weaponIdToType(id) !== "ALT_SKIN",
-	);
 }
 
 /** Whether the given parameter has any tracked per-version history. */

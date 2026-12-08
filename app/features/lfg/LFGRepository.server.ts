@@ -19,10 +19,7 @@ import type { DB, TablesInsertable } from "~/db/tables";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import {
-	mainWeaponIds,
-	weaponIdToBaseWeaponId,
-} from "~/modules/in-game-lists/weapon-ids";
+import { kitSiblingIds } from "~/modules/in-game-lists/weapon-ids";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	commonUserSelect,
@@ -331,7 +328,9 @@ function filteredBoardPosts(filters: BoardFilters, viewerId: number | null) {
 		query = query.where("LFGPost.type", "=", filters.type);
 	}
 	if (filters.weapons.length > 0) {
-		const weaponIds = filters.weapons.flatMap(weaponIdToKits);
+		const weaponIds = filters.weapons.flatMap((weaponSplId) =>
+			kitSiblingIds(weaponSplId, { withAltSkins: true }),
+		);
 
 		query = query
 			.where("LFGPost.type", "!=", "COACH_FOR_TEAM")
@@ -403,10 +402,4 @@ function hasParticipant(
 // one bound parameter however long the list, and an empty list matches nothing instead of being invalid SQL
 function jsonEachValues<T extends string | number>(values: T[]) {
 	return sql<T>`(select "value" from json_each(${JSON.stringify(values)}))`;
-}
-
-function weaponIdToKits(weaponSplId: MainWeaponId) {
-	return mainWeaponIds.filter(
-		(id) => weaponIdToBaseWeaponId(id) === weaponIdToBaseWeaponId(weaponSplId),
-	);
 }
