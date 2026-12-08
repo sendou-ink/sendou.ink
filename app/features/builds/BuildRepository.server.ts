@@ -49,38 +49,12 @@ import * as BuildRanking from "./core/BuildRanking";
 /** Every build of the user, newest first, with the owner granted `EDIT`. Private ones only when `showPrivate` is set. */
 export async function findAllByUserId(
 	userId: number,
-	options: {
-		showPrivate?: boolean;
-		sortAbilities?: boolean;
-		limit?: number;
-	} = {},
-) {
-	const {
+	{
 		showPrivate = false,
-		sortAbilities: shouldSortAbilities = false,
 		limit,
-	} = options;
-	const rows = await db
-		.selectFrom("Build")
-		.select(({ eb }) => [
-			"Build.id",
-			"Build.title",
-			"Build.description",
-			"Build.modes",
-			"Build.headGearSplId",
-			"Build.clothesGearSplId",
-			"Build.shoesGearSplId",
-			"Build.updatedAt",
-			"Build.isPrivate",
-			"Build.abilities",
-			jsonArrayFrom(
-				eb
-					.selectFrom("BuildWeapon")
-					.select(["BuildWeapon.weaponSplId", "BuildWeapon.sortValue"])
-					.orderBy("BuildWeapon.index", "asc")
-					.whereRef("BuildWeapon.buildId", "=", "Build.id"),
-			).as("weapons"),
-		])
+	}: { showPrivate?: boolean; limit?: number } = {},
+) {
+	const rows = await buildRowsQuery()
 		.where("Build.ownerId", "=", userId)
 		.$if(!showPrivate, (qb) => qb.where("Build.isPrivate", "=", 0))
 		.$if(typeof limit === "number", (qb) => qb.limit(limit!))
@@ -88,7 +62,7 @@ export async function findAllByUserId(
 		.execute();
 
 	return rows.map((row) => ({
-		...buildRowToResult(row, shouldSortAbilities),
+		...buildRowToResult(row, false),
 		permissions: {
 			EDIT: [userId],
 		},
@@ -852,7 +826,7 @@ function bestRankedFirst<O>(query: SelectQueryBuilder<DB, "BuildWeapon", O>) {
 		.orderBy("BuildWeapon.buildId", "asc");
 }
 
-function buildRowsByIds(ids: number[]) {
+function buildRowsQuery() {
 	return db
 		.selectFrom("Build")
 		.select(({ eb }) => [
@@ -873,8 +847,11 @@ function buildRowsByIds(ids: number[]) {
 					.orderBy("BuildWeapon.index", "asc")
 					.whereRef("BuildWeapon.buildId", "=", "Build.id"),
 			).as("weapons"),
-		])
-		.where("Build.id", "in", ids);
+		]);
+}
+
+function buildRowsByIds(ids: number[]) {
+	return buildRowsQuery().where("Build.id", "in", ids);
 }
 
 interface BuildRowToResultInput {

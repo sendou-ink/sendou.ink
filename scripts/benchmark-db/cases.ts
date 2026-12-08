@@ -385,7 +385,6 @@ export function buildCases(fx: Fixtures): {
 	add("BuildRepository.findAllByUserId", fx.heavyBuildUserId, (userId) =>
 		BuildRepository.findAllByUserId(userId, {
 			showPrivate: true,
-			sortAbilities: true,
 		}),
 	);
 	add("BuildRepository.findOwnerIdById", fx.buildId, (buildId) =>
