@@ -105,6 +105,7 @@ export function SendouPopover({
 }: {
 	children: React.ReactNode;
 	trigger: React.ReactElement<Record<string, unknown>>;
+	/** Lands on the `[popover]` element itself: set any `display` under `:popover-open` (see overlays.mdx) */
 	popoverClassName?: string;
 	placement?: PopoverPlacement;
 	onOpenChange?: (isOpen: boolean) => void;
