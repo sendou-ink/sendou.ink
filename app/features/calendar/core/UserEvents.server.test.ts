@@ -6,7 +6,6 @@ import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOr
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
-import type { SidebarEvent } from "~/features/sidebar/core/sidebar.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as UserEvents from "./UserEvents.server";
 
@@ -115,50 +114,61 @@ describe("UserEvents.byCategory", () => {
 	});
 });
 
-describe("UserEvents.goingTo", () => {
+describe("UserEvents.flatten", () => {
+	const scrims = [
+		makeEvent({ id: 1, type: "scrim", scrimStatus: "booked" }),
+		makeEvent({ id: 2, type: "scrim", scrimStatus: "looking" }),
+		makeEvent({ id: 3, type: "scrim", scrimStatus: "requestPending" }),
+	];
+
 	test("leaves out scrim posts not yet booked and organization tournaments", () => {
-		const events = UserEvents.goingTo(
-			byCategory({
-				scrims: [
-					makeEvent({ id: 1, type: "scrim", scrimStatus: "booked" }),
-					makeEvent({ id: 2, type: "scrim", scrimStatus: "looking" }),
-					makeEvent({ id: 3, type: "scrim", scrimStatus: "requestPending" }),
-				],
-				organization: [makeEvent({ id: 4 })],
-			}),
+		const events = UserEvents.flatten(
+			byCategory({ scrims, organization: [makeEvent({ id: 4 })] }),
+			{ unbookedScrims: false },
 		);
 
 		expect(events.map((event) => event.id)).toEqual([1]);
 	});
 
+	test("keeps scrim posts not yet booked when asked to", () => {
+		const events = UserEvents.flatten(byCategory({ scrims }), {
+			unbookedScrims: true,
+		});
+
+		expect(events.map((event) => event.id)).toEqual([1, 2, 3]);
+	});
+
 	test("includes an event in several views once", () => {
 		const tournament = makeEvent({ id: 1 });
 
-		const events = UserEvents.goingTo(
+		const events = UserEvents.flatten(
 			byCategory({ registered: [tournament], saved: [tournament] }),
+			{ unbookedScrims: false },
 		);
 
 		expect(events).toHaveLength(1);
 	});
 
 	test("keeps events of different types sharing an id", () => {
-		const events = UserEvents.goingTo(
+		const events = UserEvents.flatten(
 			byCategory({
 				registered: [makeEvent({ id: 1, type: "lobby" })],
 				team: [makeEvent({ id: 1, type: "teamEvent" })],
 			}),
+			{ unbookedScrims: false },
 		);
 
 		expect(events).toHaveLength(2);
 	});
 
 	test("sorts by start time across views", () => {
-		const events = UserEvents.goingTo(
+		const events = UserEvents.flatten(
 			byCategory({
 				registered: [makeEvent({ id: 1, startsAt: 300 })],
 				hosting: [makeEvent({ id: 2, startsAt: 100 })],
 				team: [makeEvent({ id: 3, type: "teamEvent", startsAt: 200 })],
 			}),
+			{ unbookedScrims: false },
 		);
 
 		expect(events.map((event) => event.id)).toEqual([2, 3, 1]);
@@ -177,7 +187,9 @@ function byCategory(overrides: Partial<ByCategory>): ByCategory {
 	};
 }
 
-function makeEvent(overrides: Partial<SidebarEvent> = {}): SidebarEvent {
+function makeEvent(
+	overrides: Partial<UserEvents.SidebarEvent> = {},
+): UserEvents.SidebarEvent {
 	return {
 		id: 1,
 		name: "Event",

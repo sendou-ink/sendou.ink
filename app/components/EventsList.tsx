@@ -1,6 +1,6 @@
 import { TZDate } from "@date-fns/tz";
 import { useTranslation } from "react-i18next";
-import type { SidebarEvent } from "~/features/sidebar/core/sidebar.server";
+import type { SidebarEvent } from "~/features/calendar/core/UserEvents.server";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
 import styles from "./EventsList.module.css";

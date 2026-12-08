@@ -5,7 +5,7 @@
 import { addHours } from "date-fns";
 import * as ics from "ics";
 import type { CalendarEvent } from "~/features/calendar/calendar-types";
-import type { SidebarEvent } from "~/features/sidebar/core/sidebar.server";
+import type { SidebarEvent } from "~/features/calendar/core/UserEvents.server";
 import { logger } from "~/utils/logger";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 
