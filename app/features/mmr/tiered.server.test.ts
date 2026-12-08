@@ -1,12 +1,19 @@
 import { minutesToMilliseconds } from "date-fns";
+import * as R from "remeda";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import { USER_SKILLS_CACHE_KEY } from "~/features/sendouq/q-constants";
 import { cache } from "~/utils/cache.server";
+import { seededRandom } from "~/utils/random";
 import { USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN } from "./mmr-constants";
-import { freshUserSkills, rankedUserSkill, userSkills } from "./tiered.server";
+import {
+	freshUserSkills,
+	rankedUserSkill,
+	refreshUserSkillsOf,
+	userSkills,
+} from "./tiered.server";
 
 const SEASON = 1;
 
@@ -187,6 +194,21 @@ describe("freshUserSkills", () => {
 		},
 	);
 
+	test("players without enough sets don't count toward unlocking Leviathan", async () => {
+		const UNRANKED_COUNT = 50;
+		await users.create(LEVIATHAN_PLAYERS - 1 + UNRANKED_COUNT);
+		await createSkills(LEVIATHAN_PLAYERS - 1, { matchesCount: RANKED });
+		await createSkills(UNRANKED_COUNT, {
+			matchesCount: RANKED - 1,
+			from: LEVIATHAN_PLAYERS,
+		});
+
+		const skills = await freshUserSkills(SEASON);
+
+		expect(skills.isAccurateTiers).toBe(false);
+		expect(tierOf(skills, 1)).toBe("DIAMOND+");
+	});
+
 	test("the top 5% of ranked players are Leviathan, the better half of them Leviathan+", async () => {
 		await users.create(LEVIATHAN_PLAYERS);
 		await createSkills(LEVIATHAN_PLAYERS, { matchesCount: RANKED });
@@ -219,5 +241,147 @@ describe("freshUserSkills", () => {
 		const skills = await freshUserSkills(SEASON);
 
 		expect(tierOf(skills, UNRANKED_COUNT + 1)).toBe("LEVIATHAN+");
+	});
+});
+
+describe("refreshUserSkillsOf", () => {
+	const RANKED = MATCHES_COUNT_NEEDED_FOR_LEADERBOARD;
+	const LEVIATHAN_PLAYERS = USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN;
+	const PLAYERS_PER_MATCH = 8;
+	const MATCHES = 25;
+
+	const shownFields = (skills: Awaited<ReturnType<typeof freshUserSkills>>) =>
+		R.pick(skills, [
+			"userSkills",
+			"leaderboardPlacements",
+			"intervals",
+			"isAccurateTiers",
+		]);
+
+	beforeEach(() => {
+		cache.clear();
+	});
+
+	test.each([
+		{
+			why: "tiers shaped by last season's ranked players",
+			rankedCount: 0,
+			unrankedCount: 50,
+			rankedLastSeasonCount: 20,
+		},
+		{
+			why: "Leviathan unlocking mid-way",
+			rankedCount: LEVIATHAN_PLAYERS - 3,
+			unrankedCount: 30,
+			rankedLastSeasonCount: 20,
+		},
+		{
+			why: "Leviathan unlocked",
+			rankedCount: LEVIATHAN_PLAYERS + 10,
+			unrankedCount: 30,
+			rankedLastSeasonCount: 0,
+		},
+	])(
+		"gives the same tiers and placements as a full rebuild after random matches ($why)",
+		async ({ rankedCount, unrankedCount, rankedLastSeasonCount }) => {
+			const { randomInteger, seededShuffle } = seededRandom("tiers");
+			// the last ones play their first set of the season in the matches
+			const NEW_PLAYERS_COUNT = 10;
+			const playerCount = rankedCount + unrankedCount + NEW_PLAYERS_COUNT;
+			await users.create(playerCount);
+			await SkillFactory.createMany(
+				rankedLastSeasonCount,
+				(i) => ({ userId: users.id(i + 1), season: SEASON - 1 }),
+				{ matchesCount: RANKED },
+			);
+			const matchesCountByUserId = new Map<number, number>();
+			for (const [i, userId] of users.ids().entries()) {
+				if (i >= rankedCount + unrankedCount) continue;
+
+				// nearly ranked, so a match or two ranks them
+				const matchesCount = i < rankedCount ? RANKED : RANKED - 2;
+				matchesCountByUserId.set(userId, matchesCount);
+				await SkillFactory.create(
+					{ userId, season: SEASON, mu: randomInteger(15, 35) },
+					{ matchesCount },
+				);
+			}
+			await userSkills(SEASON);
+			const intervalsMovedCounts = { moved: 0, kept: 0 };
+
+			for (let match = 0; match < MATCHES; match++) {
+				const playerIds = seededShuffle(users.ids()).slice(
+					0,
+					PLAYERS_PER_MATCH,
+				);
+				for (const userId of playerIds) {
+					const matchesCount = (matchesCountByUserId.get(userId) ?? 0) + 1;
+					matchesCountByUserId.set(userId, matchesCount);
+					// few distinct values so tied ordinals share placements
+					await SkillFactory.create(
+						{ userId, season: SEASON, mu: randomInteger(15, 35) },
+						{ matchesCount },
+					);
+				}
+
+				const before = await userSkills(SEASON);
+				const intervalsBefore = structuredClone(before.intervals);
+
+				await refreshUserSkillsOf({ season: SEASON, userIds: playerIds });
+
+				const after = await userSkills(SEASON);
+				// a full rebuild would have replaced the record
+				expect(after.userSkills).toBe(before.userSkills);
+				expect(shownFields(after)).toEqual(
+					shownFields(await freshUserSkills(SEASON)),
+				);
+				intervalsMovedCounts[
+					R.isDeepEqual(after.intervals, intervalsBefore) ? "kept" : "moved"
+				]++;
+			}
+
+			expect(intervalsMovedCounts.moved).toBeGreaterThan(0);
+			expect(intervalsMovedCounts.kept).toBeGreaterThan(0);
+		},
+	);
+
+	test.each([
+		{ why: "from the middle", playerPosition: 2 },
+		{ why: "the leader extending their lead", playerPosition: 1 },
+	])(
+		"places a player who passes everyone first ($why)",
+		async ({ playerPosition }) => {
+			await users.create(3);
+			await createSkills(3, { matchesCount: RANKED });
+			await userSkills(SEASON);
+
+			await createSkill(playerPosition, { mu: 60, matchesCount: RANKED + 1 });
+			await refreshUserSkillsOf({
+				season: SEASON,
+				userIds: [users.id(playerPosition)],
+			});
+
+			expect(shownFields(await userSkills(SEASON))).toEqual(
+				shownFields(await freshUserSkills(SEASON)),
+			);
+			expect(
+				await rankedUserSkill({
+					season: SEASON,
+					userId: users.id(playerPosition),
+				}),
+			).toMatchObject({ leaderboardPlacement: 1 });
+		},
+	);
+
+	test("builds the season's tiers when they are not cached yet", async () => {
+		await users.create(2);
+		await createSkills(2, { matchesCount: RANKED });
+
+		await refreshUserSkillsOf({ season: SEASON, userIds: [users.id(1)] });
+
+		expect(cachedTtl()).toBeNull();
+		expect(
+			await rankedUserSkill({ season: SEASON, userId: users.id(2) }),
+		).toMatchObject({ leaderboardPlacement: 2 });
 	});
 });

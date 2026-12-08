@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import * as Seasons from "~/features/mmr/core/Seasons";
+import { refreshUserSkillsOf } from "~/features/mmr/tiered.server";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { ResolveStaleSQMatchesRoutine } from "./resolveStaleSQMatches";
 
 vi.mock("~/features/mmr/tiered.server", () => ({
-	refreshUserSkills: vi.fn(),
+	refreshUserSkillsOf: vi.fn(),
 }));
 
 vi.mock("~/features/sendouq/core/SendouQ.server", () => ({
@@ -57,6 +59,7 @@ describe("ResolveStaleSQMatchesRoutine", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
+		vi.mocked(refreshUserSkillsOf).mockClear();
 	});
 
 	test("cancels a day-old match with no reported score", async () => {
@@ -120,6 +123,30 @@ describe("ResolveStaleSQMatchesRoutine", () => {
 		expect(
 			await fetchGroupStatuses([match.alphaGroup.id, match.bravoGroup.id]),
 		).toEqual([{ status: "INACTIVE" }, { status: "INACTIVE" }]);
+	});
+
+	test("refreshes the tiers of the confirmed matches' players only", async () => {
+		const confirmed = await setupMatch({
+			isReported: true,
+			createdAt: sub(new Date(), { hours: 25 }),
+		});
+		const canceledUsers = await UserFactory.createMany(FULL_GROUP_SIZE * 2);
+		const canceledUserIds = canceledUsers.map((user) => user.id);
+		await SQMatchFactory.create(
+			{
+				alphaUserIds: canceledUserIds.slice(0, FULL_GROUP_SIZE),
+				bravoUserIds: canceledUserIds.slice(FULL_GROUP_SIZE),
+			},
+			{ createdAt: sub(new Date(), { hours: 25 }) },
+		);
+
+		await ResolveStaleSQMatchesRoutine.run();
+
+		expect((await fetchMatch(confirmed.id)).confirmedAt).not.toBeNull();
+		expect(refreshUserSkillsOf).toHaveBeenCalledOnce();
+		const [{ season, userIds }] = vi.mocked(refreshUserSkillsOf).mock.calls[0];
+		expect(season).toBe(Seasons.currentOrPrevious()!.nth);
+		expect(userIds.toSorted((a, b) => a - b)).toEqual(users.ids());
 	});
 
 	test("leaves matches younger than a day untouched", async () => {

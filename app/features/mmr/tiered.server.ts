@@ -1,5 +1,6 @@
-import { cachified } from "@epic-web/cachified";
+import { type CacheEntry, cachified } from "@epic-web/cachified";
 import { minutesToMilliseconds } from "date-fns";
+import * as R from "remeda";
 import type { Tables } from "~/db/tables";
 import { cache, ttl } from "~/utils/cache.server";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "../leaderboards/leaderboards-constants";
@@ -22,41 +23,47 @@ export interface TieredSkill {
 	approximate: boolean;
 }
 
-export async function freshUserSkills(season: number): Promise<{
+/** Season's tiers and SP leaderboard placements, cached by {@link userSkills}. */
+interface UserSkills {
 	userSkills: Record<string, TieredSkill>;
 	/** SP leaderboard placement of each user with enough sets to be ranked */
 	leaderboardPlacements: Record<string, number>;
 	intervals: SkillTierInterval[];
 	isAccurateTiers: boolean;
-}> {
-	const points = await SkillRepository.findOrderedUserOrdinalsBySeason(season);
+	/** Latest skill of every user, best first, kept so {@link refreshUserSkillsOf} can update the rest without reading them all again */
+	orderedPoints: SeasonPoint[];
+	/** Users ranked last season, which shape the tiers until Leviathan unlocks; `null` once it has */
+	rankedLastSeasonUserIds: Set<number> | null;
+}
 
-	const rankedPoints = points.filter(isRanked);
-	const hasLeviathan =
-		rankedPoints.length >= USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN;
-	const { intervals, isAccurateTiers } = skillTierIntervals(
-		hasLeviathan
-			? rankedPoints
-			: await earlySeasonTierShapingPoints(season, points),
-		{ hasLeviathan },
+type SeasonPoint = Awaited<
+	ReturnType<typeof SkillRepository.findOrderedUserOrdinalsBySeason>
+>[number];
+
+export async function freshUserSkills(season: number): Promise<UserSkills> {
+	const orderedPoints =
+		await SkillRepository.findOrderedUserOrdinalsBySeason(season);
+
+	const rankedLastSeasonUserIds = isLeviathanUnlockedFor(orderedPoints)
+		? null
+		: await findRankedUserIds(season - 1);
+	const { intervals, isAccurateTiers } = tierIntervals(
+		orderedPoints,
+		rankedLastSeasonUserIds,
 	);
 
 	return {
 		intervals,
 		isAccurateTiers,
 		userSkills: Object.fromEntries(
-			points.map((p) => {
-				return [
-					p.userId as number,
-					{
-						ordinal: p.ordinal,
-						tier: tierOfOrdinal(intervals, p.ordinal),
-						approximate: !isRanked(p),
-					},
-				];
-			}),
+			orderedPoints.map((point) => [
+				point.userId,
+				tieredSkill(point, intervals),
+			]),
 		),
-		leaderboardPlacements: placementsByUserId(points),
+		leaderboardPlacements: placementsByUserId(orderedPoints),
+		orderedPoints,
+		rankedLastSeasonUserIds,
 	};
 }
 
@@ -98,8 +105,38 @@ export async function rankedUserSkill({
 	return { ...skill, leaderboardPlacement: leaderboardPlacements[userId] };
 }
 
+/** Rebuilds the season's cached tiers and leaderboard placements from every user's latest skill. */
 export async function refreshUserSkills(season: number) {
 	await userSkills(season, { forceFresh: true });
+}
+
+/**
+ * Updates the season's cached tiers and leaderboard placements after the latest skill of `userIds` changed (the players of a finished SendouQ match).
+ * Only their skills are read again, so it is much cheaper than {@link refreshUserSkills} but gives the same result. Falls back to it when the season is not cached.
+ */
+export async function refreshUserSkillsOf({
+	season,
+	userIds,
+}: {
+	season: number;
+	userIds: number[];
+}) {
+	const changedPoints = await SkillRepository.findUserOrdinalsBySeason({
+		season,
+		userIds,
+	});
+
+	const cacheKey = userSkillsCacheKey(season);
+	const cached = cache.get(cacheKey) as CacheEntry<UserSkills> | undefined;
+	// a season cached with a ttl has no skills yet
+	if (!cached || cached.metadata.ttl !== null) {
+		return refreshUserSkills(season);
+	}
+
+	const updated = withChangedPoints(cached.value, { userIds, changedPoints });
+	if (!updated) return refreshUserSkills(season);
+
+	cache.set(cacheKey, { ...cached, value: updated });
 }
 
 export type SkillTierInterval = ReturnType<
@@ -110,22 +147,136 @@ function isRanked(point: Pick<Tables["Skill"], "matchesCount">) {
 	return point.matchesCount >= MATCHES_COUNT_NEEDED_FOR_LEADERBOARD;
 }
 
-/** Before enough players are ranked, tiers come from those ranked last season so seeded skills map back to their own half tiers (players seeded from older seasons would push the cut-offs down). */
-async function earlySeasonTierShapingPoints<
-	T extends Pick<Tables["Skill"], "userId">,
->(season: number, points: T[]) {
-	if (season === 0) return points;
+function isLeviathanUnlockedFor(points: SeasonPoint[]) {
+	let rankedCount = 0;
+	for (const point of points) {
+		if (isRanked(point)) rankedCount++;
+	}
 
-	const rankedLastSeasonUserIds = new Set(
-		(await SkillRepository.findOrderedUserOrdinalsBySeason(season - 1))
+	return rankedCount >= USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN;
+}
+
+async function findRankedUserIds(season: number) {
+	if (season < 0) return new Set<number>();
+
+	return new Set(
+		(await SkillRepository.findOrderedUserOrdinalsBySeason(season))
 			.filter(isRanked)
 			.map((point) => point.userId),
 	);
+}
+
+function tierIntervals(
+	orderedPoints: SeasonPoint[],
+	rankedLastSeasonUserIds: Set<number> | null,
+) {
+	if (!rankedLastSeasonUserIds) {
+		return skillTierIntervals(orderedPoints.filter(isRanked), {
+			hasLeviathan: true,
+		});
+	}
+
+	return skillTierIntervals(
+		earlySeasonTierShapingPoints(orderedPoints, rankedLastSeasonUserIds),
+		{ hasLeviathan: false },
+	);
+}
+
+/** Before enough players are ranked, tiers come from those ranked last season so seeded skills map back to their own half tiers (players seeded from older seasons would push the cut-offs down). */
+function earlySeasonTierShapingPoints(
+	points: SeasonPoint[],
+	rankedLastSeasonUserIds: Set<number>,
+) {
 	const returningPoints = points.filter((point) =>
 		rankedLastSeasonUserIds.has(point.userId),
 	);
 
 	return returningPoints.length > 0 ? returningPoints : points;
+}
+
+function tieredSkill(
+	point: SeasonPoint,
+	intervals: SkillTierInterval[],
+): TieredSkill {
+	return {
+		ordinal: point.ordinal,
+		tier: tierOfOrdinal(intervals, point.ordinal),
+		approximate: !isRanked(point),
+	};
+}
+
+/** `null` when only a full rebuild can tell: Leviathan got locked again and last season's ranked users are not at hand. */
+function withChangedPoints(
+	previous: UserSkills,
+	{
+		userIds,
+		changedPoints,
+	}: { userIds: number[]; changedPoints: SeasonPoint[] },
+): UserSkills | null {
+	const changedUserIds = new Set(userIds);
+	const orderedPoints = previous.orderedPoints.filter(
+		(point) => !changedUserIds.has(point.userId),
+	);
+	for (const point of changedPoints) {
+		orderedPoints.splice(insertionIndex(orderedPoints, point), 0, point);
+	}
+
+	const isLeviathanUnlocked = isLeviathanUnlockedFor(orderedPoints);
+	if (!isLeviathanUnlocked && !previous.rankedLastSeasonUserIds) return null;
+	const rankedLastSeasonUserIds = isLeviathanUnlocked
+		? null
+		: previous.rankedLastSeasonUserIds;
+
+	const { intervals, isAccurateTiers } = tierIntervals(
+		orderedPoints,
+		rankedLastSeasonUserIds,
+	);
+
+	// updated in place, a copy of every user's entry costs as much as building them again
+	const tieredSkills = previous.userSkills;
+	for (const userId of userIds) {
+		delete tieredSkills[userId];
+	}
+	const pointsToRetier = R.isDeepEqual(intervals, previous.intervals)
+		? changedPoints
+		: orderedPoints;
+	for (const point of pointsToRetier) {
+		const current = tieredSkills[point.userId];
+		const tier = tierOfOrdinal(intervals, point.ordinal);
+		if (
+			current?.tier.name === tier.name &&
+			current.tier.isPlus === tier.isPlus
+		) {
+			continue;
+		}
+
+		tieredSkills[point.userId] = tieredSkill(point, intervals);
+	}
+
+	return {
+		intervals,
+		isAccurateTiers,
+		userSkills: tieredSkills,
+		leaderboardPlacements: placementsByUserId(orderedPoints),
+		orderedPoints,
+		rankedLastSeasonUserIds,
+	};
+}
+
+/** Where `point` goes in the best first `orderedPoints`, after any it ties with. */
+function insertionIndex(orderedPoints: SeasonPoint[], point: SeasonPoint) {
+	let low = 0;
+	let high = orderedPoints.length;
+	while (low < high) {
+		const middle = (low + high) >>> 1;
+		if (orderedPoints[middle].ordinal >= point.ordinal) {
+			low = middle + 1;
+		} else {
+			high = middle;
+		}
+	}
+
+	return low;
 }
 
 function skillTierIntervals(
@@ -188,11 +339,7 @@ function skillTierIntervals(
 }
 
 /** Tied ordinals share a placement, the next one skipping as many as tied ("1224") */
-function placementsByUserId(
-	orderedPoints: Array<
-		Pick<Tables["Skill"], "ordinal" | "matchesCount" | "userId">
-	>,
-) {
+function placementsByUserId(orderedPoints: SeasonPoint[]) {
 	const result: Record<string, number> = {};
 
 	let rankedCount = 0;
@@ -205,7 +352,7 @@ function placementsByUserId(
 		if (point.ordinal !== previousOrdinal) placement = rankedCount;
 		previousOrdinal = point.ordinal;
 
-		result[point.userId as number] = placement;
+		result[point.userId] = placement;
 	}
 
 	return result;
