@@ -664,7 +664,7 @@ describe("Swiss", () => {
 							.toSorted((a, b) => a - b)
 							.join("-"),
 					)
-					.toSorted()
+					.toSorted((a, b) => a.localeCompare(b))
 					.join(" ");
 
 			expect(
