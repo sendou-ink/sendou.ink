@@ -282,7 +282,7 @@
 	"match.admin.setTime": "Set time",
 	"match.admin.setTimeInfo": "The time you set is final. The teams can't propose other times.",
 	"match.held.header": "Waiting for cast",
-	"match.held.subtitle": "The match is held for the stream. It can start once staff put it on stream",
+	"match.held.subtitle": "It starts once it goes on stream",
 	"match.waitingForTeams.header": "Waiting for teams",
 	"match.waitingForTeams.subtitle": "Teams will be resolved from earlier matches",
 	"match.waitingForPrevious.header": "Previous match ongoing",
