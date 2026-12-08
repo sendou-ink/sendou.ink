@@ -1,3 +1,4 @@
+// twin-of: TranslationPreview.tsx@dc9e89b04984
 import { createEffect, createMemo, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { Eye, Pencil, X } from "~/components/icons/lucide";

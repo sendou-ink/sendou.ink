@@ -1,3 +1,4 @@
+// twin-of: AuthErrorDialog.tsx@eece0b61232f
 import { Portal } from "@solidjs/web";
 import { Match, Show, Switch } from "solid-js";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -27,7 +28,7 @@ export function AuthErrorDialog() {
 							: t("auth.errors.failed")
 					}
 				>
-					<div class={`stack md ${styles.userItem}`}>
+					<div class={["stack md", styles.userItem]}>
 						<AuthErrorContent authError={authError() ?? ""} />
 					</div>
 				</SendouDialog>

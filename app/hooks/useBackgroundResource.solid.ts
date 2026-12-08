@@ -1,3 +1,4 @@
+// twin-of: useBackgroundResource.ts@9200db0df914
 import { type Accessor, createSignal } from "solid-js";
 
 /**

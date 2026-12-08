@@ -1,5 +1,5 @@
+// twin-of: Alert.tsx@c969f75111a0
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { children, Match, Switch } from "solid-js";
 import { createIcon } from "~/components/icons/Icon.solid";
 import { Check, ExclamationMark, X } from "~/components/icons/lucide";
@@ -29,21 +29,23 @@ export function Alert(props: {
 
 	return (
 		<div
-			class={clsx(styles.alert, props.alertClassName, {
-				[styles.tiny]: props.tiny ?? false,
-				[styles.info]: variation() === "INFO",
-				[styles.warning]: variation() === "WARNING",
-				[styles.error]: variation() === "ERROR",
-				[styles.success]: variation() === "SUCCESS",
-			})}
+			class={[
+				styles.alert,
+				props.alertClassName,
+				{
+					[styles.tiny]: props.tiny,
+					[styles.info]: variation() === "INFO",
+					[styles.warning]: variation() === "WARNING",
+					[styles.error]: variation() === "ERROR",
+					[styles.success]: variation() === "SUCCESS",
+				},
+			]}
 		>
 			<span class={styles.icon}>
 				<Icon variation={variation()} />
 			</span>
 			<div class={styles.body}>
-				<div class={clsx(styles.text, props.textClassName)}>
-					{props.children}
-				</div>
+				<div class={[styles.text, props.textClassName]}>{props.children}</div>
 				{action() ? <div class={styles.action}>{action()}</div> : null}
 			</div>
 		</div>

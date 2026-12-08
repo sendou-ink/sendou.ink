@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: AbilitiesSelector.tsx@f0c62f1337cc
 import { createMemo, createSignal, onSettled, Show } from "solid-js";
 import type {
 	Ability as AbilityName,
@@ -254,9 +254,10 @@ export function AbilitiesSelector(props: AbilitiesSelectorProps) {
 						}}
 					>
 						<div
-							class={clsx(styles.dragOverlay, {
-								[styles.dropRemoves]: dropRemoves(),
-							})}
+							class={[
+								styles.dragOverlay,
+								{ [styles.dropRemoves]: dropRemoves() },
+							]}
 						>
 							<Ability ability={drag().ability} size="SUB" />
 						</div>
@@ -281,12 +282,15 @@ function AbilitySlot(props: {
 	return (
 		<div
 			ref={props.ref}
-			class={clsx(styles.slot, {
-				[styles.draggable]: props.ability !== "UNKNOWN",
-				[styles.dimmed]: !props.isAllowed,
-				[styles.dragSource]: props.isDragSource,
-				[styles.highlighted]: props.isHighlighted,
-			})}
+			class={[
+				styles.slot,
+				{
+					[styles.draggable]: props.ability !== "UNKNOWN",
+					[styles.dimmed]: !props.isAllowed,
+					[styles.dragSource]: props.isDragSource,
+					[styles.highlighted]: props.isHighlighted,
+				},
+			]}
 			onPointerDown={(event) => props.onPointerDown(event)}
 		>
 			<Ability
@@ -318,7 +322,7 @@ function PaletteButton(props: {
 	return (
 		<AbilityPaletteButton
 			ability={props.ability}
-			class={clsx({ [styles.isDragging]: props.isDragging })}
+			class={props.isDragging ? styles.isDragging : undefined}
 			aria-disabled={props.isUnplaceable ? "true" : undefined}
 			onClick={() => props.onClick()}
 			onPointerEnter={(event) => {

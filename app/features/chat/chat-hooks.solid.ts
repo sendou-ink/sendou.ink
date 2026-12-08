@@ -1,5 +1,5 @@
+// twin-of: chat-hooks.ts@c2b67c597d84
 import { revalidate } from "@solidjs/router";
-import { isServer } from "@solidjs/web";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import * as R from "remeda";
 import {
@@ -7,7 +7,6 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
-	isHydrating,
 	onSettled,
 } from "solid-js";
 import {
@@ -16,6 +15,7 @@ import {
 	useServerEventListener,
 } from "~/features/events/events-hooks";
 import { useMatches } from "~/glue/matches";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { useUser } from "../auth/core/user";
 import type { ClientChatMessage } from "./chat-types";
 import * as Attention from "./core/Attention";
@@ -275,18 +275,11 @@ export function useServerRevalidationEvents(userId: Accessor<number>) {
 
 /** Whether the user is paying attention to this tab right now, `false` on the server and the hydration render. */
 export function useIsAttending(): Accessor<boolean> {
-	const [attending, setAttending] = createSignal(
-		isServer || isHydrating() ? false : Attention.tracker.isAttending(),
+	return useExternalStore(
+		Attention.tracker.subscribe,
+		Attention.tracker.isAttending,
+		() => false,
 	);
-
-	onSettled(() => {
-		const sync = () => setAttending(Attention.tracker.isAttending());
-		sync();
-
-		return Attention.tracker.subscribe(sync);
-	});
-
-	return attending;
 }
 
 /**

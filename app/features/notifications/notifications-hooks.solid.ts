@@ -1,3 +1,4 @@
+// twin-of: notifications-hooks.ts@4d09a7f6c97d
 import {
 	type Accessor,
 	createEffect,
@@ -12,41 +13,33 @@ export function useMarkNotificationsAsSeen(unseenIds: Accessor<number[]>) {
 	const fetcher = useFetcher();
 	const { refresh } = useNotificationsData();
 	const submittedIds = new Set<number>();
-	let refreshPending = false;
+	// submissions run one after another, ids arriving mid-flight go in the next one
+	let previousSubmission = Promise.resolve();
 
-	createEffect(
-		() => ({ state: fetcher.state(), ids: unseenIds() }),
-		({ state, ids }) => {
-			// a submit while one is in flight would abort it; ids arriving mid-flight
-			// get submitted when the fetcher returns to idle
-			if (state !== "idle") return;
+	createEffect(unseenIds, (ids) => {
+		const idsToSubmit = ids.filter((id) => !submittedIds.has(id));
+		if (idsToSubmit.length === 0) return;
 
+		for (const id of idsToSubmit) {
+			submittedIds.add(id);
+		}
+
+		previousSubmission = previousSubmission
+			.then(() =>
+				fetcher.submit(
+					{ notificationIds: idsToSubmit },
+					{
+						method: "post",
+						encType: "application/json",
+						action: NOTIFICATIONS_MARK_AS_SEEN_ROUTE,
+					},
+				),
+			)
 			// the action's notificationsChanged event also triggers a refetch, but only
 			// for clients with a live event stream; refetching here keeps the dot
 			// clearing promptly for the tab that did the marking either way
-			if (refreshPending) {
-				refreshPending = false;
-				refresh();
-			}
-
-			const idsToSubmit = ids.filter((id) => !submittedIds.has(id));
-			if (idsToSubmit.length === 0) return;
-
-			for (const id of idsToSubmit) {
-				submittedIds.add(id);
-			}
-			refreshPending = true;
-
-			void fetcher.submit(
-				{ notificationIds: idsToSubmit },
-				{
-					method: "post",
-					encType: "application/json",
-					action: NOTIFICATIONS_MARK_AS_SEEN_ROUTE,
-				},
-			);
-		},
-	);
+			.then(refresh, refresh);
+	});
 }
 
 const UNSEEN_DOT_GRACE_MS = 10_000;

@@ -1,5 +1,5 @@
+// twin-of: Image.tsx@911b79be2b7c
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { omit } from "solid-js";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -254,41 +254,38 @@ type InkTintedImageProps = {
 
 function InkTintedImage(props: InkTintedImageProps) {
 	return (
-		<div
-			title={props.title}
-			class={props.containerClassName}
-			style={props.containerStyle}
-		>
+		<InkTintedFrame {...props}>
 			<span
-				role="img"
-				aria-label={props.alt}
-				data-testid={props.testId}
-				class={clsx(styles.inkTinted, props.class)}
+				class={styles.inkArt}
 				style={{
-					...props.style,
-					width: cssPx(props.size ?? props.width),
-					height: cssPx(props.size ?? props.height),
-					"mask-image": outlineMaskImage(props.path),
+					"mask-image": cssImageUrl(props.path),
+					"background-image": cssImageUrl(props.detailPath),
 				}}
-			>
-				<span
-					class={styles.inkArt}
-					style={{
-						"mask-image": cssImageUrl(props.path),
-						"background-image": cssImageUrl(props.detailPath),
-					}}
-				/>
-				<span
-					class={styles.inkHighlight}
-					style={{ "mask-image": cssImageUrl(props.highlightPath) }}
-				/>
-			</span>
-		</div>
+			/>
+			<span
+				class={styles.inkHighlight}
+				style={{ "mask-image": cssImageUrl(props.highlightPath) }}
+			/>
+		</InkTintedFrame>
 	);
 }
 
 /** Image with the same subtle outline sub and special weapon icons have, so light art stays visible on light backgrounds. */
 export function OutlinedImage(props: Omit<ImageProps, "onClick" | "loading">) {
+	return (
+		<InkTintedFrame {...props}>
+			<span
+				class={styles.outlinedArt}
+				style={{ "background-image": cssImageUrl(props.path) }}
+			/>
+		</InkTintedFrame>
+	);
+}
+
+/** The outlined `role="img"` box shared by {@link InkTintedImage} and {@link OutlinedImage}, `path` giving the outline's silhouette. */
+function InkTintedFrame(
+	props: Omit<ImageProps, "onClick" | "loading"> & { children: JSX.Element },
+) {
 	return (
 		<div
 			title={props.title}
@@ -299,7 +296,7 @@ export function OutlinedImage(props: Omit<ImageProps, "onClick" | "loading">) {
 				role="img"
 				aria-label={props.alt}
 				data-testid={props.testId}
-				class={clsx(styles.inkTinted, props.class)}
+				class={[styles.inkTinted, props.class]}
 				style={{
 					...props.style,
 					width: cssPx(props.size ?? props.width),
@@ -307,10 +304,7 @@ export function OutlinedImage(props: Omit<ImageProps, "onClick" | "loading">) {
 					"mask-image": outlineMaskImage(props.path),
 				}}
 			>
-				<span
-					class={styles.outlinedArt}
-					style={{ "background-image": cssImageUrl(props.path) }}
-				/>
+				{props.children}
 			</span>
 		</div>
 	);
@@ -327,7 +321,7 @@ export function TierImage(props: TierImageProps) {
 
 	return (
 		<div
-			class={clsx(styles.tierContainer, props.class)}
+			class={[styles.tierContainer, props.class]}
 			style={{ width: cssPx(width()) }}
 		>
 			<Image

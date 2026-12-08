@@ -1,3 +1,4 @@
+// twin-of: Radio.tsx@6b2b72e8de06
 import type { JSX } from "@solidjs/web";
 import {
 	createContext,
@@ -14,7 +15,7 @@ interface RadioGroupContextValue {
 	onChange: (value: string) => void;
 }
 
-const RadioGroupContext = createContext<RadioGroupContextValue | null>(null);
+const RadioGroupContext = createContext<RadioGroupContextValue>();
 
 export function SendouRadioGroup(props: {
 	value: string | null;
@@ -67,7 +68,6 @@ export function SendouRadio(props: {
 		| ((renderProps: SendouRadioRenderProps) => JSX.Element);
 }) {
 	const group = useContext(RadioGroupContext);
-	if (!group) throw new Error("SendouRadio must be inside SendouRadioGroup");
 
 	const [isFocusVisible, setFocusVisible] = createSignal(false);
 	const [isHovered, setHovered] = createSignal(false);

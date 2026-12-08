@@ -1,3 +1,4 @@
+// twin-of: builds.$slug.stats.tsx@2e88201661a0
 import type { JSX } from "@solidjs/web";
 import type { MetaFunction } from "react-router";
 import * as R from "remeda";
@@ -285,32 +286,32 @@ function AbilityPointAverages(props: { stats: Stats; weaponName: string }) {
 				</span>
 			</div>
 			<ul class={styles.abilityRows}>
-				<For each={sortedAbilities()}>
+				<For each={sortedAbilities()} keyed={(ability) => ability.name}>
 					{(ability) => {
-						const abilityName = () => t(`game-misc:ABILITY_${ability.name}`);
-						const difference = () => apDifference(ability);
+						const abilityName = () => t(`game-misc:ABILITY_${ability().name}`);
+						const difference = () => apDifference(ability());
 
 						return (
 							<li class={styles.abilityRow}>
-								<Ability ability={ability.name} size="SUB" />
+								<Ability ability={ability().name} size="SUB" />
 								<div class="stack xs">
 									<div class="stack horizontal sm justify-between items-center flex-wrap">
 										<span class="text-sm font-semi-bold">{abilityName()}</span>
 										<span class="text-xs text-lighter whitespace-nowrap">
 											{t("builds:stats.inPercentageOfBuilds", {
-												percentage: ability.percentage,
+												percentage: ability().percentage,
 											})}
 										</span>
 									</div>
 									<ComparisonBar
-										value={toBarPercentage(ability.apAverage.weapon)}
-										comparisonValue={toBarPercentage(ability.apAverage.all)}
-										label={`${abilityName()}: ${props.weaponName} ${ability.apAverage.weapon} AP, all weapons ${ability.apAverage.all} AP`}
+										value={toBarPercentage(ability().apAverage.weapon)}
+										comparisonValue={toBarPercentage(ability().apAverage.all)}
+										label={`${abilityName()}: ${props.weaponName} ${ability().apAverage.weapon} AP, all weapons ${ability().apAverage.all} AP`}
 									/>
 								</div>
 								<div class={styles.abilityValue}>
 									<span class="font-bold whitespace-nowrap">
-										{t("builds:stats.ap", { ap: ability.apAverage.weapon })}
+										{t("builds:stats.ap", { ap: ability().apAverage.weapon })}
 									</span>
 									<span
 										class={styles.difference}
@@ -353,33 +354,33 @@ function MainOnlyAbilities(props: { stats: Stats }) {
 								})}
 							</div>
 							<ul class={styles.mainOnlyRows}>
-								<For each={abilities()}>
+								<For each={abilities()} keyed={(ability) => ability.name}>
 									{(ability) => {
 										const abilityName = () =>
-											t(`game-misc:ABILITY_${ability.name}`);
+											t(`game-misc:ABILITY_${ability().name}`);
 
 										return (
 											<li class={styles.mainOnlyRow}>
-												<Ability ability={ability.name} size="SUBTINY" />
+												<Ability ability={ability().name} size="SUBTINY" />
 												<div class="stack xxs">
 													<div class="stack horizontal sm justify-between flex-wrap text-xs">
 														<span>{abilityName()}</span>
 														<span class="whitespace-nowrap">
 															<span class="font-bold">
-																{ability.percentage.weapon}%
+																{ability().percentage.weapon}%
 															</span>{" "}
 															<span class="text-lighter">
 																{t("builds:stats.allPercentage", {
-																	percentage: ability.percentage.all,
+																	percentage: ability().percentage.all,
 																})}
 															</span>
 														</span>
 													</div>
 													<ComparisonBar
 														size="small"
-														value={ability.percentage.weapon}
-														comparisonValue={ability.percentage.all}
-														label={`${abilityName()}: ${ability.percentage.weapon}%, all weapons ${ability.percentage.all}%`}
+														value={ability().percentage.weapon}
+														comparisonValue={ability().percentage.all}
+														label={`${abilityName()}: ${ability().percentage.weapon}%, all weapons ${ability().percentage.all}%`}
 													/>
 												</div>
 											</li>
@@ -500,23 +501,24 @@ function AbilityPointDistribution(props: {
 				aria-label={`${abilityName()} AP distribution: ${props.ability.distribution.map((bin) => `${binLabel(bin)} AP ${bin.percentage}%`).join(", ")}`}
 				class={styles.distribution}
 			>
-				<For each={props.ability.distribution}>
+				{/* the bins are the same for every ability, kept by position */}
+				<For each={props.ability.distribution} keyed={false}>
 					{(bin) => (
 						<div class={styles.distributionColumn}>
 							<div class={styles.distributionBarArea}>
 								<div
 									class={styles.distributionBar}
-									data-highlighted={String(bin === mostCommonBin())}
+									data-highlighted={String(bin() === mostCommonBin())}
 									style={{
-										height: `${maxPercentage() === 0 ? 0 : (bin.percentage / maxPercentage()) * 100}%`,
+										height: `${maxPercentage() === 0 ? 0 : (bin().percentage / maxPercentage()) * 100}%`,
 									}}
 								>
 									<span class={styles.distributionValue}>
-										{bin.percentage}%
+										{bin().percentage}%
 									</span>
 								</div>
 							</div>
-							<span class="text-xxs text-lighter">{binLabel(bin)}</span>
+							<span class="text-xxs text-lighter">{binLabel(bin())}</span>
 						</div>
 					)}
 				</For>
@@ -550,28 +552,28 @@ function WeaponComparison(props: { ability: StackableAbilityStats }) {
 				})}
 			</p>
 			<ul class={styles.peers}>
-				<For each={props.ability.peers}>
+				<For each={props.ability.peers} keyed={(peer) => peer.weaponSplId}>
 					{(peer) => (
 						<li
 							class={styles.peer}
-							data-viewed={String(peer.weaponSplId === data.weaponId)}
+							data-viewed={String(peer().weaponSplId === data.weaponId)}
 						>
 							<WeaponImage
-								weaponSplId={peer.weaponSplId}
+								weaponSplId={peer().weaponSplId}
 								variant="badge"
 								size={20}
 							/>
 							<span class="truncate">
-								{t(`weapons:MAIN_${peer.weaponSplId}`)}
+								{t(`weapons:MAIN_${peer().weaponSplId}`)}
 							</span>
 							<div class={styles.peerBar}>
 								<div
 									style={{
-										width: `${maxAverage() === 0 ? 0 : (peer.apAverage / maxAverage()) * 100}%`,
+										width: `${maxAverage() === 0 ? 0 : (peer().apAverage / maxAverage()) * 100}%`,
 									}}
 								/>
 							</div>
-							<span class="font-bold text-right">{peer.apAverage}</span>
+							<span class="font-bold text-right">{peer().apAverage}</span>
 						</li>
 					)}
 				</For>

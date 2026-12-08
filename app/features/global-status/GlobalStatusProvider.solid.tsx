@@ -1,3 +1,4 @@
+// twin-of: GlobalStatusProvider.tsx@9daa5f3133ee
 import type { JSX } from "@solidjs/web";
 import { type Accessor, createContext, createMemo, useContext } from "solid-js";
 import {

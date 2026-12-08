@@ -1,5 +1,5 @@
+// twin-of: BottomSheet.tsx@a96f4dfc2479
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { children, createSignal, flush } from "solid-js";
 import { X } from "~/components/icons/lucide";
 import { useScrollLockWhileOpen } from "~/hooks/useScrollLock";
@@ -39,7 +39,7 @@ export function SendouBottomSheet(props: {
 			popover="auto"
 			role="dialog"
 			aria-labelledby={titleId()}
-			class={clsx(styles.sheet, { [styles.noAnimation]: props.skipAnimation })}
+			class={[styles.sheet, { [styles.noAnimation]: props.skipAnimation }]}
 			onBeforeToggle={(event) => {
 				if (isOwnToggle(event) && event.newState === "open") {
 					setHasOpened(true);

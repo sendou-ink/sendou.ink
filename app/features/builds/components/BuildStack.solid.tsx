@@ -1,5 +1,5 @@
+// twin-of: BuildStack.tsx@d1904fa9f7c8
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { createSignal, For, Show } from "solid-js";
 import { FoldHorizontal, UnfoldHorizontal } from "~/components/icons/lucide";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -58,9 +58,10 @@ export function BuildStack(props: BuildStackProps) {
 			{(stack) => (
 				<button
 					type="button"
-					class={clsx(styles.toggle, {
-						[styles.toggleWithCount]: !stack().isExpanded,
-					})}
+					class={[
+						styles.toggle,
+						{ [styles.toggleWithCount]: !stack().isExpanded },
+					]}
 					onClick={() => {
 						if (stack().isExpanded) {
 							stack().onToggle();
@@ -90,7 +91,7 @@ export function BuildStack(props: BuildStackProps) {
 	return (
 		<div
 			ref={ref}
-			class={clsx(styles.stack, { [styles.stackWithToggle]: props.stack })}
+			class={[styles.stack, { [styles.stackWithToggle]: Boolean(props.stack) }]}
 		>
 			<For each={stackedBuildIds()}>
 				{(id, i) => (

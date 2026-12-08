@@ -1,3 +1,4 @@
+// twin-of: ScannerActivityPanel.tsx@14018ec33690
 /**
  * The header's scanner panel, drawn from a `ScannerActivityState`. Mounted
  * only while the popover is open, so the preview video and the elapsed-time
@@ -161,7 +162,7 @@ function StatusBlock(props: { activity: ScannerActivityState }) {
 	return (
 		<Switch
 			fallback={
-				<div class={clsx(styles.block, "text-lighter")}>
+				<div class={[styles.block, "text-lighter"]}>
 					Waiting for a game to start…
 				</div>
 			}

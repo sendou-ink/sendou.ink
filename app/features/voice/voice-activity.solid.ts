@@ -1,3 +1,4 @@
+// twin-of: voice-activity.ts@1e799a352b1b
 import type { TFunction } from "i18next";
 import { type Accessor, createMemo } from "solid-js";
 import { useUser } from "~/features/auth/core/user";

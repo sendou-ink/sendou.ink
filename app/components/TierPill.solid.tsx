@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: TierPill.tsx@e751c8099fc3
 import { tierNumberToName } from "~/features/tournament/core/tiering";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./TierPill.module.css";
@@ -24,15 +24,18 @@ export function TierPill(props: {
 }) {
 	const { t } = useTranslation();
 	const tierName = () => tierNumberToName(props.tier);
-	const tierClass = () => TIER_STYLE_CLASS[props.tier] ?? "";
 	const displayName = () => (props.isTentative ? `~${tierName()}` : tierName());
 
 	return (
 		<div
-			class={clsx(styles.pill, tierClass(), {
-				[styles.polished]: POLISHED_TIERS.includes(props.tier),
-				[styles.withoutAnimation]: props.withoutAnimation ?? false,
-			})}
+			class={[
+				styles.pill,
+				TIER_STYLE_CLASS[props.tier],
+				{
+					[styles.polished]: POLISHED_TIERS.includes(props.tier),
+					[styles.withoutAnimation]: props.withoutAnimation,
+				},
+			]}
 			data-testid={props.isTentative ? "tentative-tier" : "confirmed-tier"}
 			title={
 				props.isTentative

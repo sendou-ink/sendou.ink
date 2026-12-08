@@ -1,5 +1,6 @@
+// twin-of: EventsList.tsx@77aefa32d345
 import { TZDate } from "@date-fns/tz";
-import { createMemo, For, Show } from "solid-js";
+import { type Accessor, createMemo, For, Show } from "solid-js";
 import type { SidebarEvent } from "~/features/sidebar/core/sidebar.server";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
@@ -24,20 +25,20 @@ export function EventsList(props: { events: SidebarEvent[] }) {
 		minute: "2-digit",
 	});
 
-	const eventLink = (event: SidebarEvent) => (
+	const eventLink = (event: Accessor<SidebarEvent>) => (
 		<ListLink
-			to={event.url}
-			imageUrl={event.logoUrl ?? undefined}
-			user={event.user ?? undefined}
-			subtitle={timeFormatter().format(event.startsAt)}
+			to={event().url}
+			imageUrl={event().logoUrl ?? undefined}
+			user={event().user ?? undefined}
+			subtitle={timeFormatter().format(event().startsAt)}
 		>
-			{event.scrimStatus === "booked"
-				? t("front:sideNav.scrimVs", { opponent: event.name })
-				: event.scrimStatus === "looking"
+			{event().scrimStatus === "booked"
+				? t("front:sideNav.scrimVs", { opponent: event().name })
+				: event().scrimStatus === "looking"
 					? t("front:sideNav.lookingForScrim")
-					: event.scrimStatus === "requestPending"
+					: event().scrimStatus === "requestPending"
 						? t("front:sideNav.scrimRequestPending")
-						: event.name}
+						: event().name}
 		</ListLink>
 	);
 
@@ -65,7 +66,8 @@ export function EventsList(props: { events: SidebarEvent[] }) {
 			{},
 		);
 
-		return Object.values(groupedEvents).map((dayEvents) => ({
+		return Object.entries(groupedEvents).map(([key, dayEvents]) => ({
+			key,
 			firstDate: new Date(dayEvents[0].startsAt * 1000),
 			events: dayEvents,
 		}));
@@ -82,19 +84,29 @@ export function EventsList(props: { events: SidebarEvent[] }) {
 			it is unknown the list is flat rather than absent */}
 			<Show
 				when={isLoaded()}
-				fallback={<For each={props.events}>{eventLink}</For>}
+				fallback={
+					<For each={props.events} keyed={eventKey}>
+						{eventLink}
+					</For>
+				}
 			>
-				<For each={days()}>
+				<For each={days()} keyed={(day) => day.key}>
 					{(day) => (
 						<div>
 							<div class={styles.dayHeader}>
-								{formatDayHeader(day.firstDate)}
+								{formatDayHeader(day().firstDate)}
 							</div>
-							<For each={day.events}>{eventLink}</For>
+							<For each={day().events} keyed={eventKey}>
+								{eventLink}
+							</For>
 						</div>
 					)}
 				</For>
 			</Show>
 		</Show>
 	);
+}
+
+function eventKey(event: SidebarEvent) {
+	return `${event.type}-${event.id}`;
 }

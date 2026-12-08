@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: PerInkTankGrid.tsx@c776cf40cda4
 import { createMemo, createSignal, For } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -99,10 +99,10 @@ function Grid(props: PerInkTankGridProps) {
 					<div />
 					{AP_VALUES_TO_SHOW.map((ap) => (
 						<div
-							class={clsx(
+							class={[
 								styles.inkGridAp,
-								ismHovered() === ap && styles.inkGridApFocused,
-							)}
+								{ [styles.inkGridApFocused]: ismHovered() === ap },
+							]}
 						>
 							{ap}
 						</div>
@@ -129,11 +129,13 @@ function InkGridRows(props: {
 			{(row, i) => (
 				<>
 					<div
-						class={clsx(
+						class={[
 							styles.inkGridAp,
-							props.issHovered === AP_VALUES_TO_SHOW[i] &&
-								styles.inkGridApFocused,
-						)}
+							{
+								[styles.inkGridApFocused]:
+									props.issHovered === AP_VALUES_TO_SHOW[i],
+							},
+						]}
 					>
 						{AP_VALUES_TO_SHOW[i]}
 					</div>

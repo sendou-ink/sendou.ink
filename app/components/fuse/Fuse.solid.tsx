@@ -1,5 +1,5 @@
+// twin-of: Fuse.tsx@7b82259c5c95
 import { useLocation } from "@solidjs/router";
-import clsx from "clsx";
 import { type Accessor, createEffect, Show } from "solid-js";
 import { Config } from "~/config";
 import { simulateAdsPersisted } from "~/features/dev-tools/dev-tools-persisted";
@@ -90,10 +90,10 @@ export function SimulatedStickyFooterAd() {
 	return (
 		<Show when={isSimulating()}>
 			<div
-				class={clsx(
+				class={[
 					FUSE_STICKY_FOOTER_SELECTOR.slice(1),
 					styles.simulatedStickyFooter,
-				)}
+				]}
 			>
 				<SimulatedAd
 					class={styles.simulatedStickyFooterAd}
@@ -111,7 +111,7 @@ const useIsSimulatingAds: () => Accessor<boolean> =
 
 function SimulatedAd(props: { class: string; label: string }) {
 	return (
-		<div class={clsx(styles.simulatedAd, props.class)} aria-hidden="true">
+		<div class={[styles.simulatedAd, props.class]} aria-hidden="true">
 			Ad · {props.label}
 		</div>
 	);

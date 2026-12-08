@@ -1,3 +1,4 @@
+// twin-of: Button.tsx@053e2df16219
 import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
 import { children, merge, omit, Show } from "solid-js";
@@ -88,7 +89,7 @@ export function SendouButton(props: SendouButtonProps) {
 				props.onClick?.(event);
 				trigger?.onClick?.(event);
 			}}
-			class={buttonClassName({
+			class={buttonClass({
 				class: props.class,
 				variant: props.variant,
 				size: props.size,
@@ -136,7 +137,7 @@ export function LinkButton(props: LinkButtonProps) {
 		),
 	);
 	const className = () =>
-		buttonClassName({
+		buttonClass({
 			class: props.class,
 			variant: props.variant,
 			size: props.size,
@@ -200,7 +201,7 @@ function ButtonIcon(props: { icon: JSX.Element | undefined; class: string }) {
 	);
 }
 
-function buttonClassName(args: {
+function buttonClass(args: {
 	class?: string;
 	variant?: ButtonVariant;
 	size?: SendouButtonProps["size"];
@@ -236,7 +237,7 @@ function buttonClassName(args: {
 		}
 	};
 
-	return clsx(
+	return [
 		args.class,
 		args.variant ? variantToClassname(args.variant) : null,
 		styles.button,
@@ -249,7 +250,7 @@ function buttonClassName(args: {
 			[styles.circle]: args.shape === "circle",
 			[styles.square]: args.shape === "square",
 		},
-	);
+	];
 }
 
 function iconClassName(hasChildren: boolean, size: SendouButtonProps["size"]) {
@@ -284,5 +285,5 @@ function callRef<T>(
 
 /** Button look on a plain element, for when the interactive element is elsewhere (e.g. the box inside a tab). */
 export function ButtonLook(props: { class?: string; children: JSX.Element }) {
-	return <div class={clsx(styles.button, props.class)}>{props.children}</div>;
+	return <div class={[styles.button, props.class]}>{props.children}</div>;
 }

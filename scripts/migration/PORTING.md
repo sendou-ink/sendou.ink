@@ -48,7 +48,12 @@ DOM differences to handle by hand:
 ## Mechanics
 
 - `className` → `class` everywhere, **including our own components' props**: every component that
-  took `className` now takes `class` (type `string | undefined`). Pass strings (keep `clsx(...)`).
+  took `className` now takes `class` (type `string | undefined`).
+- Drop `clsx`: Solid's `class` takes arrays and objects itself (`JSX.ClassValue`), so
+  `clsx(styles.a, cond && styles.b, { [styles.c]: flag })` → `class={[styles.a, cond() && styles.b, { [styles.c]: flag() }]}`.
+  A component prop typed `string` (`popoverClassName`, …) gets a plain string or template literal. One catch:
+  when every entry is falsy, the server renders `class=""` but the client none, so give such an element a
+  base class.
 - `htmlFor` → `for`; `onDoubleClick` → `onDblClick`; `ref={useRef}` → `let el!: HTMLDivElement` +
   `ref={el}` or `ref={(el) => …}`; `forwardRef` → a `ref` prop typed `(el: T) => void` or the element type.
 - `<Ctx.Provider value={v}>` → `<Ctx value={v}>`; `createContext<T>()` without a default throws when no
@@ -145,6 +150,15 @@ export `loader`/`action`/`shouldRevalidate` (the generated `X.remote.ts` reaches
 `AGENTS.md`: named exports, Remeda, `for…of` not `forEach`, no `&&` in JSX conditionals (ternaries), all
 texts via `t`, `<LocaleTime>` for times, terse comments, curly braces on multi-line `if`. Keep the React
 file's JSDoc/comments on the twin's exports.
+
+## Keeping twins in step
+
+Every twin's first line names its React original and the git blob id of the version it ports:
+`// twin-of: Message.tsx@3f2a91c0b2e4`. `pnpm run migration:twins` (part of `checks`) fails when an
+original changed since, printing the `git diff` to port; after porting it, restamp with
+`pnpm run migration:twins --update <twin or original>`. A new twin gets its header from
+`pnpm run migration:twins --add-missing`. Before merging main, `pnpm run migration:twins --ref=origin/main`
+lists the originals main changed since the merge base.
 
 ## Checking your work
 

@@ -1,3 +1,4 @@
+// twin-of: ChipRadio.tsx@5e56cf80d8ca
 import type { JSX } from "@solidjs/web";
 import { merge } from "solid-js";
 import styles from "./ChipRadio.module.css";
@@ -35,7 +36,7 @@ export function SendouChipRadioGroup(props: SendouChipRadioGroupProps) {
 
 	return (
 		<div
-			class={merged.class ? `${styles.group} ${merged.class}` : styles.group}
+			class={[styles.group, merged.class]}
 			data-orientation={merged.orientation}
 			data-wrap={String(merged.wrap)}
 			role="radiogroup"

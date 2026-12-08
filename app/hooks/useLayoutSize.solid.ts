@@ -1,3 +1,4 @@
+// twin-of: useLayoutSize.ts@8ea329438e51
 import { type Accessor, createMemo } from "solid-js";
 import { useMediaQuery } from "./useMediaQuery";
 

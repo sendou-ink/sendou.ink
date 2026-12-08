@@ -1,3 +1,4 @@
+// twin-of: live-session.ts@c9dd22db448f
 /**
  * The live capture, owned by a module singleton rather than a view so that
  * moving between views (or off the page) keeps it running until Stop. Source

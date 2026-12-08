@@ -45,25 +45,24 @@ export function Meta(props: { rootMeta: MetaFunction }) {
 		);
 	});
 
+	// every run builds fresh descriptors, so the tags are updated in place by position
 	return (
-		<For each={descriptors()}>
-			{(descriptor) => <MetaTag descriptor={descriptor} />}
+		<For each={descriptors()} keyed={false}>
+			{(descriptor) => <MetaTag descriptor={descriptor()} />}
 		</For>
 	);
 }
 
 function MetaTag(props: { descriptor: MetaDescriptor }) {
-	const descriptor = () => props.descriptor;
-
 	return (
 		<>
-			{"title" in descriptor() ? (
-				<title>{String(descriptor().title)}</title>
-			) : "tagName" in descriptor() ? null : (
+			{"title" in props.descriptor ? (
+				<title>{String(props.descriptor.title)}</title>
+			) : "tagName" in props.descriptor ? null : (
 				<meta
-					name={descriptor().name as string | undefined}
-					property={descriptor().property as string | undefined}
-					content={descriptor().content as string | undefined}
+					name={props.descriptor.name as string | undefined}
+					property={props.descriptor.property as string | undefined}
+					content={props.descriptor.content as string | undefined}
 				/>
 			)}
 		</>

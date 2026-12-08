@@ -1,3 +1,4 @@
+// twin-of: useSwipeablePanes.ts@554e56e79e7f
 import * as R from "remeda";
 import { type Accessor, createEffect, onSettled } from "solid-js";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";

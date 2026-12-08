@@ -1,3 +1,4 @@
+// twin-of: global-status-expiry.ts@8c3538557494
 import {
 	type Accessor,
 	createEffect,

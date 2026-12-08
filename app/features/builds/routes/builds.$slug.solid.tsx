@@ -1,3 +1,4 @@
+// twin-of: builds.$slug.tsx@302d5d115385
 import type { JSX } from "@solidjs/web";
 import type { MetaFunction } from "react-router";
 import { createMemo, createSignal, For, Show } from "solid-js";
@@ -130,10 +131,10 @@ function BuildCards(props: { data: SerializeFrom<typeof loader> }) {
 								{card(build)}
 							</BuildStack>
 							<Show when={isExpanded()}>
-								<For each={otherBuilds()}>
+								<For each={otherBuilds()} keyed={(otherBuild) => otherBuild.id}>
 									{(otherBuild) => (
-										<BuildStack buildId={otherBuild.id}>
-											{card(() => otherBuild)}
+										<BuildStack buildId={otherBuild().id}>
+											{card(otherBuild)}
 										</BuildStack>
 									)}
 								</For>

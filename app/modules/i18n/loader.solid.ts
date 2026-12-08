@@ -1,3 +1,4 @@
+// twin-of: loader.ts@077196b2c027
 import i18next, { type BackendModule } from "i18next";
 import {
 	config,

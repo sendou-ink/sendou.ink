@@ -1,28 +1,23 @@
-import { isServer } from "@solidjs/web";
-import { type Accessor, createSignal, isHydrating, onSettled } from "solid-js";
+// twin-of: hooks.ts@7c35b6650067
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import type {
 	PersistedDefinition,
 	PersistedMapDefinition,
 } from "./persisted-state";
 import * as PersistedState from "./persisted-state";
 
+const NO_ENTRIES = {};
+
 /** State backed by a persisted definition, in sync across components and tabs. Setter takes a value or updater. */
 export function usePersistedState<T>(
 	definition: PersistedDefinition<T>,
 ): [Accessor<T>, (next: T | ((previous: T) => T)) => void] {
-	const initial =
-		isServer || isHydrating()
-			? definition.default
-			: PersistedState.read(definition);
-	// biome-ignore lint/complexity/noBannedTypes: createSignal's value overload is typed with Function
-	const [value, setValue] = createSignal<T>(initial as Exclude<T, Function>);
-
-	onSettled(() => {
-		const sync = () => setValue(() => PersistedState.read(definition));
-		sync();
-
-		return PersistedState.subscribe(definition, sync);
-	});
+	const value = useExternalStore(
+		(listener) => PersistedState.subscribe(definition, listener),
+		() => PersistedState.read(definition),
+		() => definition.default,
+	);
 
 	const write = (next: T | ((previous: T) => T)) => {
 		PersistedState.write(
@@ -40,16 +35,9 @@ export function usePersistedState<T>(
 export function usePersistedMapState<T>(
 	definition: PersistedMapDefinition<T>,
 ): Accessor<Record<string, T>> {
-	const [value, setValue] = createSignal<Record<string, T>>(
-		isServer || isHydrating() ? {} : PersistedState.readMap(definition),
+	return useExternalStore(
+		(listener) => PersistedState.subscribeMap(definition, listener),
+		() => PersistedState.readMap(definition),
+		() => NO_ENTRIES,
 	);
-
-	onSettled(() => {
-		const sync = () => setValue(() => PersistedState.readMap(definition));
-		sync();
-
-		return PersistedState.subscribeMap(definition, sync);
-	});
-
-	return value;
 }

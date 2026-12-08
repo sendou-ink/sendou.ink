@@ -1,3 +1,4 @@
+// twin-of: ChatSidebar.tsx@d5b329f2648d
 import clsx from "clsx";
 import type { TFunction } from "i18next";
 import {
@@ -455,11 +456,11 @@ function SingleChatView(props: {
 		<>
 			{display() ? <ListItemImage src={display()!.imageUrl} /> : null}
 			<div class={styles.chatHeaderInfo}>
-				<span class={clsx(styles.chatHeaderTitle, "truncate")}>
+				<span class={[styles.chatHeaderTitle, "truncate"]}>
 					{display()?.title ?? t("common:chat.sidebar.title")}
 				</span>
 				{subtitle() ? (
-					<span class={clsx(styles.chatHeaderSubtitle, "truncate")}>
+					<span class={[styles.chatHeaderSubtitle, "truncate"]}>
 						{subtitle()}
 					</span>
 				) : null}
@@ -553,11 +554,11 @@ function CombinedChatView(props: {
 		<>
 			<ListItemImage src={display().imageUrl} />
 			<div class={styles.chatHeaderInfo}>
-				<span class={clsx(styles.chatHeaderTitle, "truncate")}>
+				<span class={[styles.chatHeaderTitle, "truncate"]}>
 					{display().title}
 				</span>
 				{display().subtitle ? (
-					<span class={clsx(styles.chatHeaderSubtitle, "truncate")}>
+					<span class={[styles.chatHeaderSubtitle, "truncate"]}>
 						{display().subtitle}
 					</span>
 				) : null}
@@ -611,9 +612,7 @@ function CombinedChatView(props: {
 									<SendouTab id={roomTabId(room().id)}>
 										{roomShortLabel(room(), t)}
 										{room().unreadCount > 0 ? (
-											<span
-												class={clsx(styles.unreadBadge, styles.tabUnreadBadge)}
-											>
+											<span class={[styles.unreadBadge, styles.tabUnreadBadge]}>
 												{room().unreadCount}
 											</span>
 										) : null}
@@ -652,10 +651,10 @@ function SplitPanel(props: {
 
 	return (
 		<div
-			class={clsx(
+			class={[
 				styles.splitPanel,
-				!props.isSelected && styles.backgroundPanel,
-			)}
+				{ [styles.backgroundPanel]: !props.isSelected },
+			]}
 			role="tabpanel"
 			id={`tabpanel-${tabId()}`}
 			aria-labelledby={`tab-${tabId()}`}

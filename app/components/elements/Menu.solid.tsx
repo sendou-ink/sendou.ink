@@ -1,5 +1,5 @@
+// twin-of: Menu.tsx@b288e9f5e82a
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import {
 	children,
 	createContext,
@@ -128,9 +128,11 @@ export function SendouMenu(props: SendouMenuProps) {
 				id={popoverId}
 				popover="auto"
 				tabindex={-1}
-				class={clsx(styles.popover, props.popoverClassName, {
-					[styles.scrolling]: props.scrolling,
-				})}
+				class={[
+					styles.popover,
+					props.popoverClassName,
+					{ [styles.scrolling]: props.scrolling },
+				]}
 				onBeforeToggle={onBeforeToggle}
 				onToggle={onToggle}
 				onKeyDown={onKeyDown}
@@ -238,7 +240,7 @@ function ContextMenuAtPoint(props: SendouContextMenuProps) {
 				ref={popover}
 				popover="manual"
 				tabindex={-1}
-				class={clsx(styles.popover, styles.contextMenu)}
+				class={[styles.popover, styles.contextMenu]}
 				onKeyDown={onKeyDown}
 				onFocusOut={onBlur}
 				data-testid={props["data-testid"]}
@@ -297,7 +299,7 @@ export function SendouMenuSection(props: {
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset would carry form semantics this menu group does not have
 		<div role="group">
 			{headerText() ? (
-				<div class={clsx(styles.menuHeader, props.headerClassName)}>
+				<div class={[styles.menuHeader, props.headerClassName]}>
 					{headerText()}
 				</div>
 			) : null}
@@ -309,12 +311,14 @@ export function SendouMenuSection(props: {
 export function SendouMenuItem(props: SendouMenuItemProps) {
 	const menu = useContext(MenuContext);
 
-	const className = () =>
-		clsx(styles.item, {
+	const className = () => [
+		styles.item,
+		{
 			[styles.itemDisabled]: props.isDisabled,
 			[styles.itemActive]: props.isActive,
 			[styles.itemDestructive]: props.isDestructive,
-		});
+		},
+	];
 
 	const icon = children(() => props.icon);
 	const content = () => (

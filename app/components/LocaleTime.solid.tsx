@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: LocaleTime.tsx@5d2e2fb36412
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { databaseTimestampToDate } from "~/utils/dates";
 
@@ -32,13 +32,7 @@ export function LocaleTime(props: LocaleTimeProps) {
 		<time
 			data-testid={props["data-testid"]}
 			datetime={dateObject().toISOString()}
-			class={clsx(
-				{
-					block: !props.inline,
-					invisible: !isLoaded(),
-				},
-				props.class,
-			)}
+			class={[{ block: !props.inline, invisible: !isLoaded() }, props.class]}
 		>
 			{formatter().format(dateObject())}
 		</time>

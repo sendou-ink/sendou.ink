@@ -1,5 +1,5 @@
+// twin-of: analyzer.tsx@c4c051bd98fe
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import type { MetaFunction } from "react-router";
 import * as R from "remeda";
 import { createMemo, For, Show } from "solid-js";
@@ -1508,32 +1508,31 @@ function APCompare(props: {
 					return (
 						<>
 							<div
-								class={clsx("justify-self-end", {
-									invisible: !ap(),
-								})}
+								class={["justify-self-end", { invisible: !ap() }]}
 								data-testid="ap-compare-1"
 							>
 								{ap()}
 								{t("analyzer:abilityPoints.short")}
 							</div>
 							<div
-								class={clsx(
+								class={[
 									styles.apCompareBar,
 									"justify-self-end",
-									ap() >= ap2() && styles.better,
-								)}
+									{ [styles.better]: ap() >= ap2() },
+								]}
 								style={{ width: `${ap()}px` }}
 							/>
 							<Ability ability={ability} size="TINY" />
 							<div
-								class={clsx(
+								class={[
 									styles.apCompareBar,
-									ap() <= ap2() && styles.better,
-								)}
+									{ [styles.better]: ap() <= ap2() },
+								]}
 								style={{ width: `${ap2()}px` }}
 							/>
 							<div
-								class={clsx({ invisible: !ap2() })}
+								// a string keeps the empty class="" React renders
+								class={ap2() ? "" : "invisible"}
 								data-testid="ap-compare-2"
 							>
 								{ap2()}
@@ -1690,9 +1689,10 @@ function StatCategory(props: {
 	return (
 		<details class={styles.details}>
 			<summary
-				class={clsx(styles.summary, {
-					[styles.summaryHighlighted]: props.isHighlighted ?? false,
-				})}
+				class={[
+					styles.summary,
+					{ [styles.summaryHighlighted]: props.isHighlighted },
+				]}
 				data-testid={props.testId}
 			>
 				{props.title}
@@ -1793,10 +1793,10 @@ function StatCard(props: {
 
 	return (
 		<div
-			class={clsx(
+			class={[
 				styles.statCard,
-				isHighlighted() && styles.statCardHighlighted,
-			)}
+				{ [styles.statCardHighlighted]: isHighlighted() },
+			]}
 			data-testid={props.testId}
 		>
 			<div class={styles.statCardTitleAndValueContainer}>

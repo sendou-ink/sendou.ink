@@ -1,3 +1,4 @@
+// twin-of: ScannerActivityLive.tsx@a3637c5b7359
 /**
  * The header's scanner panel fed by the real capture. Loaded lazily by the
  * header the first time its popover opens: this is what pulls the capture's

@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: Pagination.tsx@84b50f219d34
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { ChevronLeft, ChevronRight } from "~/components/icons/lucide";
 import styles from "./Pagination.module.css";
@@ -29,7 +29,7 @@ export function Pagination(props: {
 			<Show
 				when={!props.compact}
 				fallback={
-					<span class={clsx(styles.page, styles.pageActive)}>
+					<span class={[styles.page, styles.pageActive]}>
 						{props.currentPage}
 					</span>
 				}
@@ -119,10 +119,14 @@ function JumpToEllipsis(props: {
 			fallback={
 				<button
 					type="button"
-					class={clsx(styles.ellipsis, styles.ellipsisButton, {
-						[styles.desktopOnly]: props.desktopOnly,
-						[styles.mobileOnly]: props.mobileOnly,
-					})}
+					class={[
+						styles.ellipsis,
+						styles.ellipsisButton,
+						{
+							[styles.desktopOnly]: props.desktopOnly,
+							[styles.mobileOnly]: props.mobileOnly,
+						},
+					]}
 					onClick={() => props.onOpen()}
 					aria-label="Jump to page"
 				>
@@ -132,10 +136,13 @@ function JumpToEllipsis(props: {
 		>
 			<form
 				onSubmit={handleSubmit}
-				class={clsx(styles.jumpToForm, {
-					[styles.desktopOnly]: props.desktopOnly,
-					[styles.mobileOnly]: props.mobileOnly,
-				})}
+				class={[
+					styles.jumpToForm,
+					{
+						[styles.desktopOnly]: props.desktopOnly,
+						[styles.mobileOnly]: props.mobileOnly,
+					},
+				]}
 			>
 				<JumpToInput pagesCount={props.pagesCount} onBlur={handleBlur} />
 			</form>
@@ -174,10 +181,13 @@ function PageButton(props: {
 	return (
 		<button
 			type="button"
-			class={clsx(styles.page, {
-				[styles.pageActive]: props.page === props.currentPage,
-				[styles.desktopOnly]: props.desktopOnly,
-			})}
+			class={[
+				styles.page,
+				{
+					[styles.pageActive]: props.page === props.currentPage,
+					[styles.desktopOnly]: props.desktopOnly,
+				},
+			]}
 			onClick={() => props.setPage(props.page)}
 			aria-current={props.page === props.currentPage ? "page" : undefined}
 		>

@@ -1,3 +1,4 @@
+// twin-of: ShareUrlButton.tsx@8858aa34a449
 import { type ComponentProps, omit, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Share2 } from "~/components/icons/lucide";

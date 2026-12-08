@@ -1,3 +1,4 @@
+// twin-of: index.tsx@25b9d4d2a7a5
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
@@ -291,24 +292,25 @@ export function Layout(props: {
 				{showScheduleNudge() ? <ScheduleNudge /> : null}
 				<For
 					each={events()}
+					keyed={false}
 					fallback={
 						<div class={styles.sideNavEmpty}>{t("front:sideNav.noEvents")}</div>
 					}
 				>
 					{(event) => (
 						<ListLink
-							to={event.url}
-							imageUrl={event.logoUrl ?? undefined}
-							user={event.user ?? undefined}
-							subtitle={<EventStartTime startsAt={event.startsAt} />}
+							to={event().url}
+							imageUrl={event().logoUrl ?? undefined}
+							user={event().user ?? undefined}
+							subtitle={<EventStartTime startsAt={event().startsAt} />}
 						>
-							{event.scrimStatus === "booked"
-								? t("front:sideNav.scrimVs", { opponent: event.name })
-								: event.scrimStatus === "looking"
+							{event().scrimStatus === "booked"
+								? t("front:sideNav.scrimVs", { opponent: event().name })
+								: event().scrimStatus === "looking"
 									? t("front:sideNav.lookingForScrim")
-									: event.scrimStatus === "requestPending"
+									: event().scrimStatus === "requestPending"
 										? t("front:sideNav.scrimRequestPending")
-										: event.name}
+										: event().name}
 						</ListLink>
 					)}
 				</For>
@@ -341,6 +343,7 @@ export function Layout(props: {
 				</SideNavHeader>
 				<For
 					each={friends().slice(0, MAX_DESKTOP_FRIENDS)}
+					keyed={(friend) => friend.id}
 					fallback={
 						<div class={styles.sideNavEmpty}>
 							{user()
@@ -349,7 +352,7 @@ export function Layout(props: {
 						</div>
 					}
 				>
-					{(friend) => <FriendMenu {...friend} />}
+					{(friend) => <FriendMenu {...friend()} />}
 				</For>
 
 				<SideNavHeader icon={<Tv />}>
@@ -373,7 +376,7 @@ export function Layout(props: {
 						transform: `translateY(${navOffset()}px)`,
 					}}
 				>
-					<a href="/" class={clsx(styles.siteLogo, styles.mobileLogo)}>
+					<a href="/" class={[styles.siteLogo, styles.mobileLogo]}>
 						<SiteLogoContent />
 					</a>
 					<SideNavCollapseButton
@@ -454,15 +457,16 @@ function SiteTitle() {
 
 			{hasBreadcrumbs() ? (
 				<>
-					<For each={breadcrumbs()}>
+					<For each={breadcrumbs()} keyed={false}>
 						{(crumb) => (
 							<>
 								<span class={styles.separator}>/</span>
-								{location.pathname === crumb.href || crumb.type !== "IMAGE" ? (
-									<PageIcon crumb={crumb} />
+								{location.pathname === crumb().href ||
+								crumb().type !== "IMAGE" ? (
+									<PageIcon crumb={crumb()} />
 								) : (
-									<a href={crumb.href} class={styles.breadcrumbLink}>
-										<PageIcon crumb={crumb} />
+									<a href={crumb().href} class={styles.breadcrumbLink}>
+										<PageIcon crumb={crumb()} />
 									</a>
 								)}
 							</>
@@ -470,7 +474,7 @@ function SiteTitle() {
 					</For>
 
 					{currentPageText() ? (
-						<span class={clsx(styles.pageName, "truncate")}>
+						<span class={[styles.pageName, "truncate"]}>
 							{currentPageText()}
 						</span>
 					) : null}
@@ -510,10 +514,10 @@ function DesktopChatSidebar(props: { showLeaderboard: boolean }) {
 	return (
 		<Show when={chatContext?.chatOpen() && layoutSize() === "desktop"}>
 			<div
-				class={clsx(
+				class={[
 					styles.chatSidebar,
-					props.showLeaderboard && styles.sidebarFuseSpace,
-				)}
+					{ [styles.sidebarFuseSpace]: props.showLeaderboard },
+				]}
 			>
 				<ChatSidebar onClose={() => chatContext?.setChatOpen(false)} />
 			</div>
@@ -557,9 +561,10 @@ function SideNavCollapseButton(props: {
 			{showNotificationDot() ? <NotificationDot /> : null}
 			{props.badgeCount ? (
 				<span
-					class={clsx(styles.sideNavCollapseBadge, {
-						[styles.sideNavCollapseBadgeLeft]: showNotificationDot(),
-					})}
+					class={[
+						styles.sideNavCollapseBadge,
+						{ [styles.sideNavCollapseBadgeLeft]: showNotificationDot() },
+					]}
 					role="status"
 					aria-label={t("friends:unseenRequests", { count: props.badgeCount })}
 				>
@@ -607,7 +612,7 @@ function ImagePageIcon(props: {
 					ref={imageElement}
 					src={identiconSrc() ?? smallImageUrl(props.crumb.imgPath)}
 					alt=""
-					class={clsx(styles.pageIcon, "rounded")}
+					class={[styles.pageIcon, "rounded"]}
 					width={28}
 					height={28}
 					onError={() => setIsErrored(true)}

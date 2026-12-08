@@ -1,3 +1,4 @@
+// twin-of: useUserIntlPreference.ts@f673cdc4371d
 import type { UserPreferences } from "~/db/tables-json";
 import { useUser } from "~/features/auth/core/user";
 import { useTranslation } from "~/modules/i18n/useTranslation";

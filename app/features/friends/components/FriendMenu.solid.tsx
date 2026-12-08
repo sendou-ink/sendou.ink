@@ -1,3 +1,4 @@
+// twin-of: FriendMenu.tsx@00e419dd6397
 import { createSignal } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";

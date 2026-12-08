@@ -1,3 +1,4 @@
+// twin-of: useElementSize.ts@a3ec6c0f7415
 import { type Accessor, createSignal, onSettled } from "solid-js";
 
 interface ElementSize {

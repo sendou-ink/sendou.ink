@@ -1,3 +1,4 @@
+// twin-of: FormWithConfirm.tsx@4f90de0195c0
 import { type JSX, Portal } from "@solidjs/web";
 import {
 	children,
@@ -111,9 +112,9 @@ export function FormWithConfirm(props: {
 						action={props.action}
 						onSubmit={onSubmit}
 					>
-						<For each={props.fields ?? []}>
-							{([name, value]) => (
-								<input type="hidden" name={name} value={value} />
+						<For each={props.fields ?? []} keyed={false}>
+							{(field) => (
+								<input type="hidden" name={field()[0]} value={field()[1]} />
 							)}
 						</For>
 					</form>

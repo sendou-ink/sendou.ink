@@ -1,3 +1,4 @@
+// twin-of: GlobalSearch.tsx@5d1961e67f4f
 import { useLocation } from "@solidjs/router";
 import clsx from "clsx";
 import type { TFunction } from "i18next";
@@ -132,17 +133,13 @@ export function GlobalSearch() {
 			>
 				<Search class={styles.searchIcon} />
 				<span class={styles.searchLabel}>
-					<span class={clsx(styles.searchPlaceholder, "truncate")}>
+					<span class={[styles.searchPlaceholder, "truncate"]}>
 						{t("common:search")}
 					</span>
 					<kbd class={styles.searchKbd}>
 						<span class={styles.searchKbdKeys}>
-							<span class={clsx({ [styles.searchKbdHidden]: isMac() })}>
-								Ctrl+K
-							</span>
-							<span class={clsx({ [styles.searchKbdHidden]: !isMac() })}>
-								Cmd+K
-							</span>
+							<span class={{ [styles.searchKbdHidden]: isMac() }}>Ctrl+K</span>
+							<span class={{ [styles.searchKbdHidden]: !isMac() }}>Cmd+K</span>
 						</span>
 					</kbd>
 				</span>
@@ -173,7 +170,7 @@ export function LoggedOutGlobalSearch() {
 		<LogInPopover>
 			<button type="button" class={styles.searchButton}>
 				<Search class={styles.searchIcon} />
-				<span class={clsx(styles.searchPlaceholder, "truncate")}>
+				<span class={[styles.searchPlaceholder, "truncate"]}>
 					{t("common:search")}
 				</span>
 			</button>
@@ -379,14 +376,17 @@ function GlobalSearchContent(props: {
 								>
 									{(renderProps) => (
 										<span
-											class={clsx(styles.searchTypeRadio, {
-												[styles.searchTypeRadioSelected]:
-													renderProps.isSelected,
-												[styles.searchTypeRadioHovered]:
-													renderProps.isHovered && !renderProps.isSelected,
-												[styles.searchTypeRadioFocusVisible]:
-													renderProps.isFocusVisible,
-											})}
+											class={[
+												styles.searchTypeRadio,
+												{
+													[styles.searchTypeRadioSelected]:
+														renderProps.isSelected,
+													[styles.searchTypeRadioHovered]:
+														renderProps.isHovered && !renderProps.isSelected,
+													[styles.searchTypeRadioFocusVisible]:
+														renderProps.isFocusVisible,
+												},
+											]}
 										>
 											<Image path={searchTypeIconPath(type)} size={18} alt="" />
 											{t(`common:search.type.${type}`)}
@@ -427,13 +427,13 @@ function GlobalSearchContent(props: {
 									);
 								}}
 							>
-								<For each={results()}>
+								<For each={results()} keyed={getResultKey}>
 									{(result) => (
 										<SearchResultsItem
-											id={getResultKey(result)}
-											href={getResultHref(result)}
+											id={getResultKey(result())}
+											href={getResultHref(result())}
 										>
-											<ResultItem result={result} />
+											<ResultItem result={result()} />
 										</SearchResultsItem>
 									)}
 								</For>
@@ -523,7 +523,7 @@ function resultItemContent(result: SearchResult) {
 					<div class={styles.resultTexts}>
 						<SearchResultsItemName>{result.name}</SearchResultsItemName>
 						{result.inGameName ? (
-							<span class={clsx(styles.resultSecondary, "truncate")}>
+							<span class={[styles.resultSecondary, "truncate"]}>
 								{result.inGameName}
 							</span>
 						) : null}

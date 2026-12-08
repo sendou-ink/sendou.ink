@@ -16,6 +16,7 @@
 		"start:solid": "NODE_ENV=production node dist/server/node.js",
 		"typecheck:solid": "node scripts/migration/typecheck-solid.ts",
 		"migration:routes": "node scripts/migration/generate-solid-routes.ts && biome format --write app/routes.solid.ts app/glue/resource-routes.generated.server.ts",
+		"migration:twins": "node scripts/migration/twins.ts",
 		"migration:icons": "node scripts/migration/generate-solid-icons.ts && biome format --write app/components/icons/lucide.solid.tsx",
 		"dev:tools": "node --env-file-if-exists=.env scripts/dev-tools.ts",
 		"dev:sandbox": "cross-env DB_PATH=db-sandbox.sqlite3 VITE_PROD_MODE=true react-router dev --host",

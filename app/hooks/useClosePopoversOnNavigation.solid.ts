@@ -1,3 +1,4 @@
+// twin-of: useClosePopoversOnNavigation.ts@4f4572ada474
 import { useLocation } from "@solidjs/router";
 import { createEffect, onSettled } from "solid-js";
 import { DESKTOP_LAYOUT_QUERY, MOBILE_LAYOUT_QUERY } from "./useLayoutSize";

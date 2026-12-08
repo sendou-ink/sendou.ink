@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: BuildGraphic.tsx@77a9701a9f80
 import { createMemo, For, merge, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
@@ -126,9 +126,10 @@ export function BuildGraphic(props: {
 				</div>
 			</div>
 			<div
-				class={clsx(styles.gearAbilities, {
-					[styles.withAbilityPoints]: abilityPoints(),
-				})}
+				class={[
+					styles.gearAbilities,
+					{ [styles.withAbilityPoints]: Boolean(abilityPoints()) },
+				]}
 			>
 				<GearRow
 					gearType="HEAD"
@@ -164,7 +165,7 @@ function WeaponCircle(props: {
 	isSmall?: boolean;
 }) {
 	return (
-		<div class={clsx(styles.weapon, { [styles.weaponSmall]: props.isSmall })}>
+		<div class={[styles.weapon, { [styles.weaponSmall]: props.isSmall }]}>
 			<Show when={props.weapon.isTop500}>
 				<Image
 					class={styles.top500}
@@ -236,10 +237,13 @@ function AbilityIcon(props: {
 }) {
 	return (
 		<div
-			class={clsx(styles.ability, {
-				[styles.abilityMain]: props.isMain ?? false,
-				[styles.abilitySmall]: props.isSmall ?? false,
-			})}
+			class={[
+				styles.ability,
+				{
+					[styles.abilityMain]: props.isMain,
+					[styles.abilitySmall]: props.isSmall,
+				},
+			]}
 		>
 			<Image
 				alt=""
@@ -269,11 +273,11 @@ function AbilityChunksRow(props: { abilities: BuildAbilitiesTuple }) {
 					class={styles.abilityChunksList}
 					style={{ "--chunks-per-row": String(chunksPerRow()) }}
 				>
-					<For each={abilityChunks()}>
-						{([ability, count]) => (
+					<For each={abilityChunks()} keyed={([ability]) => ability}>
+						{(chunk) => (
 							<div class={styles.abilityChunk}>
-								<AbilityIcon ability={ability} isSmall />
-								<div class={styles.abilityChunkCount}>{count}</div>
+								<AbilityIcon ability={chunk()[0]} isSmall />
+								<div class={styles.abilityChunkCount}>{chunk()[1]}</div>
 							</div>
 						)}
 					</For>

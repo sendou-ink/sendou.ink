@@ -1,3 +1,4 @@
+// twin-of: BuildCard.tsx@cb0719d026ba
 import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
 import { createSignal, For, merge, Show } from "solid-js";
@@ -174,8 +175,13 @@ export function BuildCard(props: BuildCardProps) {
 							fallback={
 								<Show when={otherWeapons().length > 0}>
 									<div class={styles.otherWeapons}>
-										<For each={otherWeapons()}>
-											{(weapon) => <RoundWeaponImage weapon={weapon} isSmall />}
+										<For
+											each={otherWeapons()}
+											keyed={(weapon) => weapon.weaponSplId}
+										>
+											{(weapon) => (
+												<RoundWeaponImage weapon={weapon()} isSmall />
+											)}
 										</For>
 									</div>
 								</Show>
@@ -371,8 +377,11 @@ function BuildWeapons(props: { weapons: Array<BuildWeaponWithTop500Info> }) {
 			<RoundWeaponImage weapon={mainWeapon()} />
 			<Show when={otherWeapons().length > 0}>
 				<div class={styles.smallWeapons}>
-					<For each={shownOtherWeapons()}>
-						{(weapon) => <RoundWeaponImage weapon={weapon} isSmall />}
+					<For
+						each={shownOtherWeapons()}
+						keyed={(weapon) => weapon.weaponSplId}
+					>
+						{(weapon) => <RoundWeaponImage weapon={weapon()} isSmall />}
 					</For>
 					<Show when={isOverflowing()}>
 						<SendouPopover
@@ -405,13 +414,13 @@ function AllWeaponsList(props: { weapons: Array<BuildWeaponWithTop500Info> }) {
 
 	return (
 		<div class={styles.allWeapons}>
-			<For each={props.weapons}>
+			<For each={props.weapons} keyed={(weapon) => weapon.weaponSplId}>
 				{(weapon) => (
 					<ListLink
-						to={weaponBuildPageUrl(weapon)}
-						icon={<WeaponCircle weapon={weapon} />}
+						to={weaponBuildPageUrl(weapon())}
+						icon={<WeaponCircle weapon={weapon()} />}
 					>
-						{t(`weapons:MAIN_${weapon.weaponSplId}`)}
+						{t(`weapons:MAIN_${weapon().weaponSplId}`)}
 					</ListLink>
 				)}
 			</For>
@@ -441,7 +450,7 @@ function WeaponCircle(props: {
 	isSmall?: boolean;
 }) {
 	return (
-		<div class={clsx(styles.weapon, { [styles.weaponSmall]: props.isSmall })}>
+		<div class={[styles.weapon, { [styles.weaponSmall]: props.isSmall }]}>
 			<Show when={props.weapon.isTop500}>
 				<Image
 					class={styles.top500}
@@ -502,7 +511,7 @@ function AbilityIcon(props: { ability: AbilityType; isMain: boolean }) {
 
 	return (
 		<div
-			class={clsx(styles.ability, { [styles.abilityMain]: props.isMain })}
+			class={[styles.ability, { [styles.abilityMain]: props.isMain }]}
 			data-testid={`${props.ability}-ability`}
 			title={name()}
 		>

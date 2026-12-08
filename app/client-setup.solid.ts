@@ -1,3 +1,4 @@
+// twin-of: entry.client.tsx@69930a89bee0
 /**
  * Runs in the browser before hydration: request headers and retries for same-origin fetches, the
  * timezone cookie, the service worker, and translations plus the date-fns locale the server rendered with.

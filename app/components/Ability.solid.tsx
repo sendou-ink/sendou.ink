@@ -1,5 +1,5 @@
+// twin-of: Ability.tsx@9312464db99a
 import { dynamic } from "@solidjs/web";
-import clsx from "clsx";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { AbilityWithUnknown } from "~/modules/in-game-lists/types";
 import { abilityImageUrl } from "~/utils/urls";
@@ -36,13 +36,7 @@ export function Ability(props: {
 
 	return (
 		<Root
-			class={clsx(
-				styles.ability,
-				{
-					[styles.readonly]: readonly(),
-				},
-				props.class,
-			)}
+			class={[styles.ability, { [styles.readonly]: readonly() }, props.class]}
 			style={{
 				"--ability-size": `${sizeNumber()}px`,
 			}}

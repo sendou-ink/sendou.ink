@@ -1,5 +1,5 @@
+// twin-of: Footer.tsx@46356db74c8f
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import * as R from "remeda";
 import { createSignal, For, onSettled, Show } from "solid-js";
 import { Config } from "~/config";
@@ -300,9 +300,10 @@ function PatronMarquee() {
 	return (
 		<div
 			ref={element}
-			class={clsx(styles.marquee, {
-				[styles.marqueePlaceholder]: !hasScrolledIntoView(),
-			})}
+			class={[
+				styles.marquee,
+				{ [styles.marqueePlaceholder]: !hasScrolledIntoView() },
+			]}
 		>
 			{hasScrolledIntoView() ? <PatronMarqueeRows /> : null}
 		</div>
@@ -342,7 +343,7 @@ function PatronChips(props: { patrons: Array<Patron>; ariaHidden?: boolean }) {
 					<li>
 						<a
 							href={userPage(patron)}
-							class={clsx(styles.chip, "truncate")}
+							class={[styles.chip, "truncate"]}
 							data-custom-theme={patron.customTheme ? "true" : undefined}
 							style={customThemeChipStyle(patron.customTheme)}
 							tabindex={props.ariaHidden ? -1 : undefined}

@@ -1,3 +1,4 @@
+// twin-of: ComparisonBar.tsx@cb179a1091a3
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./ComparisonBar.module.css";
 

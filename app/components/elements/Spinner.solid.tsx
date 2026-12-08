@@ -1,3 +1,4 @@
+// twin-of: Spinner.tsx@23f20de0f235
 const EASE_IN_OUT = "0.42,0,0.58,1;0.42,0,0.58,1;0.42,0,0.58,1";
 
 /** Indeterminate loading indicator drawn in `currentColor`, sized by `class`. */

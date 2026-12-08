@@ -1,3 +1,4 @@
+// twin-of: useCopyToClipboard.ts@ff437224c1d1
 import { type Accessor, createEffect, createSignal } from "solid-js";
 
 const COPY_SUCCESS_DURATION_MS = 2000;

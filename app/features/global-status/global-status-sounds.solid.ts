@@ -1,3 +1,4 @@
+// twin-of: global-status-sounds.ts@33f67880145f
 import { type Accessor, createEffect } from "solid-js";
 import * as v from "valibot";
 import * as Attention from "~/features/chat/core/Attention";

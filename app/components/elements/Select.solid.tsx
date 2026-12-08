@@ -1,3 +1,4 @@
+// twin-of: Select.tsx@d8d0fcab4348
 import { isServer, type JSX } from "@solidjs/web";
 import clsx from "clsx";
 import {
@@ -61,7 +62,7 @@ interface SelectContextValue {
 	itemsVersion: Accessor<number>;
 }
 
-const SelectContext = createContext<SelectContextValue | null>(null);
+const SelectContext = createContext<SelectContextValue>();
 const SelectSectionContext = createContext<{
 	add: (entry: ItemEntry) => () => void;
 } | null>(null);
@@ -440,13 +441,13 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 	createEffect(
 		() => ({
 			isSearching: open() && !!props.search && searchValue() !== "",
-			focused: focusedKey(),
 			version: itemsVersion(),
 			visibility: [...items].map((entry) => entry.visible()),
 		}),
-		({ isSearching, focused }) => {
+		({ isSearching }) => {
 			if (!isSearching) return;
 
+			const focused = focusedKey();
 			const entry = focused !== null ? entryFor(focused) : undefined;
 			if (entry?.visible() && !entry.disabled()) return;
 
@@ -488,7 +489,7 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 
 	return (
 		<div
-			class={clsx(props.class, styles.select)}
+			class={[props.class, styles.select]}
 			data-testid={props["data-testid"]}
 			onFocusOut={(event) => {
 				const next = event.relatedTarget;
@@ -533,7 +534,7 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 			>
 				<span
 					id={valueId}
-					class={clsx(styles.selectValue, "truncate")}
+					class={[styles.selectValue, "truncate"]}
 					data-placeholder={
 						selectedContent() === undefined ? "true" : undefined
 					}
@@ -569,7 +570,7 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 				ref={popover}
 				id={popoverId}
 				popover="auto"
-				class={clsx(styles.popover, props.popoverClassName)}
+				class={[styles.popover, props.popoverClassName]}
 				onBeforeToggle={onPopoverBeforeToggle}
 				onToggle={onPopoverToggle}
 				onKeyDown={onPopoverKeyDown}
@@ -741,9 +742,6 @@ export interface SendouSelectItemProps {
 /** An option of `SendouSelect`; closed selects show only the selected option, open ones the search matches. */
 export function SendouSelectItem(props: SendouSelectItemProps) {
 	const select = useContext(SelectContext);
-	if (!select) {
-		throw new Error("SendouSelectItem must be inside SendouSelect");
-	}
 	const section = useContext(SelectSectionContext);
 
 	// read only while searching, so the children are not created for hidden options
@@ -790,10 +788,15 @@ export function SendouSelectItem(props: SendouSelectItemProps) {
 				data-disabled={isDisabled() ? "true" : undefined}
 				data-testid={props["data-testid"]}
 				data-status={props["data-status"]}
-				class={clsx(styles.item, "truncate", props.class, {
-					[styles.itemFocused]: isFocused(),
-					[styles.itemSelected]: isSelected(),
-				})}
+				class={[
+					styles.item,
+					"truncate",
+					props.class,
+					{
+						[styles.itemFocused]: isFocused(),
+						[styles.itemSelected]: isSelected(),
+					},
+				]}
 				onClick={() => {
 					if (!isDisabled()) select.select(props.id);
 				}}
@@ -817,9 +820,6 @@ interface SendouSelectItemSectionProps {
 /** A group of `SendouSelectItem`s under a heading, hidden when none of them shows. */
 export function SendouSelectItemSection(props: SendouSelectItemSectionProps) {
 	const select = useContext(SelectContext);
-	if (!select) {
-		throw new Error("SendouSelectItemSection must be inside SendouSelect");
-	}
 
 	const members = new Set<ItemEntry>();
 	const section = {
@@ -850,7 +850,7 @@ export function SendouSelectItemSection(props: SendouSelectItemSectionProps) {
 		<Show when={hasVisibleItems()}>
 			{/* biome-ignore lint/a11y/useSemanticElements: a fieldset would carry form semantics this listbox section does not have */}
 			<div role="group" aria-label={props.heading}>
-				<div class={clsx(props.class, styles.categoryHeading)}>
+				<div class={[props.class, styles.categoryHeading]}>
 					{props.headingImg}
 					{props.heading}
 					<div class={styles.categoryDivider} />

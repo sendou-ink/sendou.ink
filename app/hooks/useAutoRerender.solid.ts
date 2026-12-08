@@ -1,3 +1,4 @@
+// twin-of: useAutoRerender.ts@721aa86cca77
 import {
 	type Accessor,
 	createEffect,

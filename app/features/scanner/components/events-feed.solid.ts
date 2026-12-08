@@ -1,3 +1,4 @@
+// twin-of: events-feed.ts@71f65eeae2bb
 /**
  * The live event store as the views see it: every detection, split into
  * sessions (core/sessions.ts) with each session's matches built once per

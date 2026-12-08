@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: ScheduleNudge.tsx@9ee8340bf438
 import { createSignal, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { CalendarPlus, X } from "~/components/icons/lucide";
@@ -29,10 +29,7 @@ export function ScheduleNudge(props: {
 	return (
 		<Show when={!dismissed()}>
 			<div
-				class={clsx(
-					styles.container,
-					props.panel ? styles.panel : styles.sidebar,
-				)}
+				class={[styles.container, props.panel ? styles.panel : styles.sidebar]}
 			>
 				<a
 					href={scheduleWeekSearchParams.href(EVENTS_PAGE, { week: "next" })}

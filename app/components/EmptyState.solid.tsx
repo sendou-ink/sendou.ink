@@ -1,3 +1,4 @@
+// twin-of: EmptyState.tsx@fd8c9c8b2831
 import type { JSX } from "@solidjs/web";
 import { navIconUrl } from "~/utils/urls";
 import styles from "./EmptyState.module.css";

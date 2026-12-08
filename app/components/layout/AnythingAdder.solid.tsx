@@ -1,3 +1,4 @@
+// twin-of: AnythingAdder.tsx@b076e24994e5
 import clsx from "clsx";
 import { For, Show } from "solid-js";
 import { Plus } from "~/components/icons/lucide";
@@ -135,9 +136,12 @@ export function AnythingAdder() {
 						</SendouButton>
 					}
 				>
-					<For each={items(loggedInUser())}>
+					<For each={items(loggedInUser())} keyed={(item) => item.id}>
 						{(item) => (
-							<SendouMenuItem data-testid={`menu-item-${item.id}`} {...item} />
+							<SendouMenuItem
+								data-testid={`menu-item-${item().id}`}
+								{...item()}
+							/>
 						)}
 					</For>
 				</SendouMenu>

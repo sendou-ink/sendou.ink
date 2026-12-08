@@ -1,5 +1,5 @@
+// twin-of: Message.tsx@f2a4a86ff27e
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { sub } from "date-fns";
 import { createMemo, Show, useContext } from "solid-js";
 import { Reply as ReplyIcon, RotateCw } from "~/components/icons/lucide";
@@ -58,14 +58,18 @@ export function Message(props: {
 
 	return (
 		<div
-			class={clsx(styles.message, styles.messageHoverable, {
-				[styles.messageMentionsYou]: highlighted(),
-				[styles.messageFailed]: props.message.failed,
-				[styles.messageReplyTarget]:
-					!props.message.pending &&
-					props.message.id === context.replyingToMessageId(),
-				[styles.messageFlash]: props.flashing,
-			})}
+			class={[
+				styles.message,
+				styles.messageHoverable,
+				{
+					[styles.messageMentionsYou]: highlighted(),
+					[styles.messageFailed]: props.message.failed,
+					[styles.messageReplyTarget]:
+						!props.message.pending &&
+						props.message.id === context.replyingToMessageId(),
+					[styles.messageFlash]: props.flashing,
+				},
+			]}
 			tabindex={-1}
 			onAnimationEnd={(event) => {
 				if (event.target === event.currentTarget) props.onFlashEnd();
@@ -78,9 +82,10 @@ export function Message(props: {
 				<div class={styles.continuationGutter} />
 			) : author() ? (
 				<div
-					class={clsx(styles.avatarWrapper, {
-						[styles.avatarWrapperStaff]: props.label,
-					})}
+					class={[
+						styles.avatarWrapper,
+						{ [styles.avatarWrapperStaff]: Boolean(props.label) },
+					]}
 				>
 					<Avatar user={author()!} size="xs" />
 					{props.label ? (
@@ -92,7 +97,7 @@ export function Message(props: {
 				{props.continuation ? null : (
 					<div class={styles.messageInfo}>
 						<div
-							class={clsx(styles.messageUser, "truncate")}
+							class={[styles.messageUser, "truncate"]}
 							style={
 								author()?.chatNameHue
 									? { "--chat-hue": String(author()?.chatNameHue) }
@@ -108,9 +113,10 @@ export function Message(props: {
 					</div>
 				)}
 				<div
-					class={clsx(styles.messageContents, {
-						[styles.messageContentsPending]: props.message.pending,
-					})}
+					class={[
+						styles.messageContents,
+						{ [styles.messageContentsPending]: props.message.pending },
+					]}
 				>
 					{stickerSplit().text ? (
 						<MessageContents text={stickerSplit().text} />
@@ -162,7 +168,7 @@ function ReplyReference(props: { message: ClientChatMessage | undefined }) {
 			fallback={
 				<div class={styles.replyReference}>
 					<span class={styles.replyReferenceGutter} />
-					<span class={clsx(styles.replyReferenceText, "truncate")}>
+					<span class={[styles.replyReferenceText, "truncate"]}>
 						{t("common:chat.reply.unavailable")}
 					</span>
 				</div>
@@ -184,7 +190,7 @@ function ReplyReference(props: { message: ClientChatMessage | undefined }) {
 				return (
 					<button
 						type="button"
-						class={clsx(styles.replyReference, styles.replyReferenceButton)}
+						class={[styles.replyReference, styles.replyReferenceButton]}
 						onClick={() => context.onJumpToMessage(message().id)}
 					>
 						<span class={styles.replyReferenceGutter} />
@@ -195,7 +201,7 @@ function ReplyReference(props: { message: ClientChatMessage | undefined }) {
 							<span class={styles.replyReferenceAuthor}>
 								@{message().author?.username ?? "???"}
 							</span>
-							<span class={clsx(styles.replyReferenceText, "truncate")}>
+							<span class={[styles.replyReferenceText, "truncate"]}>
 								{snippet() || split().sticker?.name}
 							</span>
 						</span>
@@ -229,10 +235,10 @@ export function SystemMessage(props: {
 					<MessageTimestamp createdAt={props.message.createdAt} />
 				</div>
 				<div
-					class={clsx(
+					class={[
 						styles.messageContents,
 						"text-xs text-lighter font-semi-bold",
-					)}
+					]}
 				>
 					{props.text}
 				</div>
@@ -261,9 +267,10 @@ function Mention(props: { userId: number }) {
 
 	return (
 		<span
-			class={clsx(styles.mention, {
-				[styles.mentionSelf]: props.userId === context.ownUserId(),
-			})}
+			class={[
+				styles.mention,
+				{ [styles.mentionSelf]: props.userId === context.ownUserId() },
+			]}
 		>
 			@
 			{context.usersById().get(props.userId)?.username ??

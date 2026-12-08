@@ -1,6 +1,6 @@
+// twin-of: ActivityButton.tsx@224fa76cd8d6
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { createSignal, Show } from "solid-js";
 import { X } from "~/components/icons/lucide";
 import { SendouPopover } from "../elements/Popover";
@@ -25,7 +25,7 @@ export function ActivityButton(props: {
 	const [openedAtKey, setOpenedAtKey] = createSignal<string | null>(null);
 
 	return (
-		<span class={clsx(styles.item, props.class)}>
+		<span class={[styles.item, props.class]}>
 			<SendouPopover
 				placement="bottom end"
 				isOpen={openedAtKey() === location.key}
@@ -33,10 +33,13 @@ export function ActivityButton(props: {
 				trigger={
 					<button
 						type="button"
-						class={clsx(styles.button, {
-							[styles.success]: props.tone === "success",
-							[styles.error]: props.tone === "error",
-						})}
+						class={[
+							styles.button,
+							{
+								[styles.success]: props.tone === "success",
+								[styles.error]: props.tone === "error",
+							},
+						]}
 						aria-label={props.label}
 						title={props.label}
 					>
@@ -61,12 +64,15 @@ export function ActivityBadge(props: {
 }) {
 	return (
 		<span
-			class={clsx(styles.badge, {
-				[styles.countBadge]: props.kind === "count",
-				[styles.countActionBadge]: props.kind === "countAction",
-				[styles.alertBadge]: props.kind === "alert",
-				[styles.errorBadge]: props.kind === "error",
-			})}
+			class={[
+				styles.badge,
+				{
+					[styles.countBadge]: props.kind === "count",
+					[styles.countActionBadge]: props.kind === "countAction",
+					[styles.alertBadge]: props.kind === "alert",
+					[styles.errorBadge]: props.kind === "error",
+				},
+			]}
 		>
 			{props.kind === "alert" ? (
 				"!"
@@ -82,6 +88,6 @@ export function ActivityBadge(props: {
 /** Recording indicator: filled while running, a hollow ring when stopped. */
 export function RecDot(props: { stopped?: boolean }) {
 	return (
-		<span class={clsx(styles.recDot, props.stopped && styles.recDotStopped)} />
+		<span class={[styles.recDot, { [styles.recDotStopped]: props.stopped }]} />
 	);
 }

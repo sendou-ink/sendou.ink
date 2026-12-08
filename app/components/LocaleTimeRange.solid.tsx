@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: LocaleTimeRange.tsx@6852c5577454
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { databaseTimestampToDate } from "~/utils/dates";
 
@@ -36,13 +36,7 @@ export function LocaleTimeRange(props: LocaleTimeRangeProps) {
 	return (
 		<span
 			data-testid={props["data-testid"]}
-			class={clsx(
-				{
-					block: !props.inline,
-					invisible: !isLoaded(),
-				},
-				props.class,
-			)}
+			class={[{ block: !props.inline, invisible: !isLoaded() }, props.class]}
 		>
 			{formatter().formatRange(fromDate(), toDate())}
 		</span>

@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: VoiceFeedbackPrompt.tsx@29b4f31561c8
 import { createSignal, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Star } from "~/components/icons/lucide";
@@ -35,10 +35,12 @@ function FeedbackForm() {
 				{RATINGS.map((value) => (
 					<button
 						type="button"
-						class={clsx(
+						class={[
 							styles.star,
-							rating() !== null && value <= rating()! && styles.starSelected,
-						)}
+							{
+								[styles.starSelected]: rating() !== null && value <= rating()!,
+							},
+						]}
 						aria-label={t("common:chat.voice.feedback.rating", {
 							rating: value,
 						})}

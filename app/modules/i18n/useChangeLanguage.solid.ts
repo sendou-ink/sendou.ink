@@ -1,3 +1,4 @@
+// twin-of: useChangeLanguage.ts@888c160d16a1
 import i18n from "i18next";
 import { type Accessor, createEffect } from "solid-js";
 import {

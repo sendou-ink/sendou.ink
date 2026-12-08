@@ -1,5 +1,5 @@
+// twin-of: Input.tsx@a5aeffe45251
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { onSettled } from "solid-js";
 import styles from "./Input.module.css";
 
@@ -40,9 +40,11 @@ export function Input(props: {
 
 	return (
 		<div
-			class={clsx(styles.container, props.class, {
-				[styles.readOnly]: props.readOnly,
-			})}
+			class={[
+				styles.container,
+				props.class,
+				{ [styles.readOnly]: props.readOnly },
+			]}
 		>
 			{props.leftAddon ? (
 				<div class={styles.addon}>{props.leftAddon}</div>

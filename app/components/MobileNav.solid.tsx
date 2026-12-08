@@ -1,6 +1,6 @@
+// twin-of: MobileNav.tsx@3bbc31eac1bb
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import {
 	createEffect,
 	createSignal,
@@ -102,7 +102,7 @@ export function MobileNav(props: { sidebarData: SidebarData }) {
 	const chatContext = useChatContext();
 	const uid = createUniqueId();
 	const panelIds = Object.fromEntries(
-		PANEL_TYPES.map((panel) => [panel, panelDomId(uid, panel)]),
+		PANEL_TYPES.map((panel) => [panel, `${uid}-${panel}`]),
 	) as PanelIds;
 
 	useScrollLock(() => activePanel() !== null);
@@ -111,7 +111,7 @@ export function MobileNav(props: { sidebarData: SidebarData }) {
 	onSettled(() => {
 		// a panel can be opened before hydration, its toggle event long gone
 		const openPanel = PANEL_TYPES.find((panel) =>
-			document.getElementById(panelDomId(uid, panel))?.matches(":popover-open"),
+			document.getElementById(panelIds[panel])?.matches(":popover-open"),
 		);
 		if (openPanel) {
 			setActivePanel(openPanel);
@@ -145,7 +145,7 @@ export function MobileNav(props: { sidebarData: SidebarData }) {
 			handledChatOpenRequest = chatOpenRequest;
 			if (!isMobileLayout) return;
 
-			const chatPanel = document.getElementById(panelDomId(uid, "chat"));
+			const chatPanel = document.getElementById(panelIds.chat);
 			if (chatPanel && !chatPanel.matches(":popover-open")) {
 				chatPanel.showPopover();
 			}
@@ -353,9 +353,10 @@ function MobileTab(props: {
 				{props.showNotificationDot ? <NotificationDot /> : null}
 				{count() ? (
 					<span
-						class={clsx(styles.tabBadge, {
-							[styles.tabBadgeLeft]: props.badgeLeft,
-						})}
+						class={[
+							styles.tabBadge,
+							{ [styles.tabBadgeLeft]: props.badgeLeft },
+						]}
 					>
 						{count()}
 					</span>
@@ -384,10 +385,10 @@ function MenuPanel(props: {
 			popover="auto"
 			role="dialog"
 			aria-labelledby={titleId()}
-			class={clsx(
+			class={[
 				styles.menuOverlay,
-				props.skipAnimation && styles.noAnimation,
-			)}
+				{ [styles.noAnimation]: props.skipAnimation },
+			]}
 			onToggle={(event) => props.onToggle(event)}
 		>
 			<div class={styles.panelDialog}>
@@ -481,13 +482,14 @@ function FriendsPanel(props: {
 		>
 			<For
 				each={props.friends}
+				keyed={(friend) => friend.id}
 				fallback={
 					<div class={styles.sideNavEmpty}>
 						{t("front:sideNav.friends.noFriends")}
 					</div>
 				}
 			>
-				{(friend) => <FriendMenu {...friend} />}
+				{(friend) => <FriendMenu {...friend()} />}
 			</For>
 			<a href={FRIENDS_PAGE} class={styles.panelSectionLink}>
 				{t("common:actions.viewAll")}
@@ -548,7 +550,7 @@ function YouPanel(props: {
 					<div class={styles.youPanelUserRow}>
 						<a href={userPage(loggedInUser())} class={styles.youPanelUser}>
 							<Avatar user={loggedInUser()} size="sm" />
-							<span class={clsx(styles.youPanelUsername, "truncate")}>
+							<span class={[styles.youPanelUsername, "truncate"]}>
 								{loggedInUser().username}
 							</span>
 						</a>
@@ -620,10 +622,10 @@ function ChatPanel(props: {
 			popover="auto"
 			role="dialog"
 			aria-label={t("front:mobileNav.chat")}
-			class={clsx(
+			class={[
 				styles.menuOverlay,
-				props.skipAnimation && styles.noAnimation,
-			)}
+				{ [styles.noAnimation]: props.skipAnimation },
+			]}
 			onToggle={(event) => props.onToggle(event)}
 			onTouchEnd={focusWithoutPanning}
 		>
@@ -634,8 +636,4 @@ function ChatPanel(props: {
 			</div>
 		</div>
 	);
-}
-
-function panelDomId(uid: string, panel: PanelType) {
-	return `${uid}-${panel}`;
 }

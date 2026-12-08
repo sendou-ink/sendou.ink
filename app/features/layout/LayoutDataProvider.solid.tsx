@@ -1,3 +1,4 @@
+// twin-of: LayoutDataProvider.tsx@76054d9859ba
 import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,

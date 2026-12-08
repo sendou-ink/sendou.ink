@@ -1,3 +1,4 @@
+// twin-of: WeaponSearch.tsx@b283555ab4ab
 import type { Namespace, TFunction } from "i18next";
 import { For } from "solid-js";
 import { Image } from "~/components/Image";
@@ -284,12 +285,12 @@ export function WeaponResultsList(props: {
 				) : null
 			}
 		>
-			<For each={displayedWeapons()}>
+			<For each={displayedWeapons()} keyed={(weapon) => weapon.id}>
 				{(weapon) => (
-					<SearchResultsItem id={`weapon-${weapon.id}`}>
+					<SearchResultsItem id={`weapon-${weapon().id}`}>
 						<SearchResultsItemRow>
-							<Image path={mainWeaponImageUrl(weapon.id)} size={24} alt="" />
-							<SearchResultsItemName>{weapon.name}</SearchResultsItemName>
+							<Image path={mainWeaponImageUrl(weapon().id)} size={24} alt="" />
+							<SearchResultsItemName>{weapon().name}</SearchResultsItemName>
 						</SearchResultsItemRow>
 					</SearchResultsItem>
 				)}

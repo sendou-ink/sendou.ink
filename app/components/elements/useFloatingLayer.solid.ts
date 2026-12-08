@@ -1,3 +1,4 @@
+// twin-of: useFloatingLayer.ts@86e81ac83ec2
 import { type Accessor, createEffect } from "solid-js";
 import { visibleViewportRect } from "~/utils/visual-viewport";
 import * as FloatingLayer from "./floating-layer";

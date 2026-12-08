@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: WeaponPoolBanner.tsx@c4cf3909f6e0
 import { For, Show } from "solid-js";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { WeaponImage } from "~/components/Image";
@@ -35,9 +35,11 @@ export function WeaponPoolBanner(
 
 	return (
 		<section
-			class={clsx(styles.weaponPoolBanner, props.class, {
-				[styles.mini]: props.mini,
-			})}
+			class={[
+				styles.weaponPoolBanner,
+				props.class,
+				{ [styles.mini]: props.mini },
+			]}
 		>
 			{props.mini ? (
 				<Star

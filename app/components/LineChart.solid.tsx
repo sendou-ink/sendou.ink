@@ -1,5 +1,5 @@
+// twin-of: LineChart.tsx@3031b5615d5f
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { addDays, differenceInCalendarDays } from "date-fns";
 import * as R from "remeda";
 import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
@@ -217,9 +217,11 @@ export function LineChart(props: {
 	return (
 		<div
 			ref={measureRef}
-			class={clsx(styles.container, props.class, {
-				[styles.interactive]: props.interactive,
-			})}
+			class={[
+				styles.container,
+				props.class,
+				{ [styles.interactive]: props.interactive },
+			]}
 			role="img"
 			aria-label={props.ariaLabel}
 			onPointerMove={handlePointerMove}
@@ -239,26 +241,26 @@ export function LineChart(props: {
 					preserveAspectRatio="none"
 					aria-hidden="true"
 				>
-					<For each={props.series}>
+					<For each={props.series} keyed={false}>
 						{(s, seriesIndex) => {
 							const linePath = createMemo(() =>
-								s.points
-									.map(
+								s()
+									.points.map(
 										(point, index) =>
 											`${index === 0 ? "M" : "L"}${xPercent(point.x).toFixed(2)} ${yPercent(point.y).toFixed(2)}`,
 									)
 									.join(" "),
 							);
-							const gradientId = () => `${gradientIdPrefix}-${seriesIndex()}`;
+							const gradientId = `${gradientIdPrefix}-${seriesIndex}`;
 
 							return (
-								<g class={seriesColorClass(seriesIndex())}>
+								<g class={seriesColorClass(seriesIndex)}>
 									{props.area ? (
 										<>
 											<defs>
 												{/* presentation attributes, not CSS: the image export does not style elements inside defs */}
 												<linearGradient
-													id={gradientId()}
+													id={gradientId}
 													x1="0"
 													y1="0"
 													x2="0"
@@ -277,8 +279,8 @@ export function LineChart(props: {
 												</linearGradient>
 											</defs>
 											<path
-												d={`${linePath()} L${xPercent(s.points[s.points.length - 1].x).toFixed(2)} 100 L${xPercent(s.points[0].x).toFixed(2)} 100 Z`}
-												fill={`url(#${gradientId()})`}
+												d={`${linePath()} L${xPercent(s().points[s().points.length - 1].x).toFixed(2)} 100 L${xPercent(s().points[0].x).toFixed(2)} 100 Z`}
+												fill={`url(#${gradientId})`}
 											/>
 										</>
 									) : null}
@@ -302,14 +304,14 @@ export function LineChart(props: {
 						{(tick) => (
 							<g>
 								<line
-									class={clsx(styles.gridLine, styles.gridLineDashed)}
+									class={[styles.gridLine, styles.gridLineDashed]}
 									x1="0"
 									y1={`${yPercent(tick().value)}%`}
 									x2="100%"
 									y2={`${yPercent(tick().value)}%`}
 								/>
 								<text
-									class={clsx(styles.label, styles.yLabel)}
+									class={[styles.label, styles.yLabel]}
 									x="0"
 									y={`${yPercent(tick().value)}%`}
 									dy={Y_LABEL_OFFSET}
@@ -330,15 +332,15 @@ export function LineChart(props: {
 							/>
 						)}
 					</Show>
-					<For each={props.highlight}>
+					<For each={props.highlight} keyed={false}>
 						{(point, index) => (
 							<circle
-								class={clsx(
+								class={[
 									styles.highlight,
-									styles[`highlight${index() % HIGHLIGHT_COLORS_COUNT}`],
-								)}
-								cx={`${xPercent(point.x)}%`}
-								cy={`${yPercent(point.y)}%`}
+									styles[`highlight${index % HIGHLIGHT_COLORS_COUNT}`],
+								]}
+								cx={`${xPercent(point().x)}%`}
+								cy={`${yPercent(point().y)}%`}
 								r={5}
 							/>
 						)}
@@ -346,7 +348,7 @@ export function LineChart(props: {
 					<Show when={peak()}>
 						{(peakPoint) => (
 							<circle
-								class={clsx(styles.dot, seriesColorClass(0))}
+								class={[styles.dot, seriesColorClass(0)]}
 								cx={`${xPercent(peakPoint().x)}%`}
 								cy={`${yPercent(peakPoint().y)}%`}
 								r={4.5}
@@ -356,7 +358,7 @@ export function LineChart(props: {
 					<For each={hover()?.points} keyed={(point) => point.seriesIndex}>
 						{(point) => (
 							<circle
-								class={clsx(styles.dot, seriesColorClass(point().seriesIndex))}
+								class={[styles.dot, seriesColorClass(point().seriesIndex)]}
 								cx={`${xPercent(point().x)}%`}
 								cy={`${yPercent(point().y)}%`}
 								r={4.5}
@@ -437,10 +439,10 @@ export function LineChart(props: {
 										{(point) => (
 											<div class={styles.tooltipRow}>
 												<div
-													class={clsx(
+													class={[
 														styles.tooltipDot,
 														seriesColorClass(point().seriesIndex),
-													)}
+													]}
 												/>
 												{point().label}
 												<div class={styles.tooltipRowValue}>

@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: Composer.tsx@f7a5a9a7a3aa
 import * as R from "remeda";
 import {
 	createMemo,
@@ -283,11 +283,11 @@ export function Composer(props: {
 					<Reply size={18} class={styles.composerAttachmentIcon} />
 					<button
 						type="button"
-						class={clsx(
+						class={[
 							styles.composerAttachmentLabel,
 							"truncate",
 							styles.composerAttachmentLink,
-						)}
+						]}
 						onClick={() => {
 							if (props.replyTo) {
 								messagesContext.onJumpToMessage(props.replyTo.id);
@@ -315,7 +315,7 @@ export function Composer(props: {
 			{sticker() ? (
 				<div class={styles.composerAttachment}>
 					<StickerImage sticker={sticker()!} size={STICKER_PREVIEW_SIZE} />
-					<span class={clsx(styles.composerAttachmentLabel, "truncate")}>
+					<span class={[styles.composerAttachmentLabel, "truncate"]}>
 						{sticker()?.name}
 					</span>
 					<SendouButton
@@ -334,10 +334,13 @@ export function Composer(props: {
 			) : null}
 			<div
 				role="status"
-				class={clsx(styles.composerStatus, {
-					[styles.composerStatusWarning]:
-						showConnectionStatus() && readyState() !== "CONNECTING",
-				})}
+				class={[
+					styles.composerStatus,
+					{
+						[styles.composerStatusWarning]:
+							showConnectionStatus() && readyState() !== "CONNECTING",
+					},
+				]}
 			>
 				{status()}
 			</div>

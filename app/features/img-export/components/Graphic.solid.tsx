@@ -1,5 +1,5 @@
+// twin-of: Graphic.tsx@e1888901ac1c
 import { dynamic, type JSX } from "@solidjs/web";
-import clsx from "clsx";
 import {
 	type Accessor,
 	children,
@@ -62,7 +62,7 @@ export function GraphicContainer(props: {
 
 	return (
 		<div
-			class={clsx(styles.container, props.class)}
+			class={[styles.container, props.class]}
 			style={props.width ? { width: `${props.width}px` } : undefined}
 		>
 			{props.children}
@@ -118,9 +118,7 @@ export function GraphicHeader(props: GraphicHeaderProps) {
 }
 
 export function GraphicTitle(props: { children: JSX.Element }) {
-	return (
-		<span class={clsx(styles.headerTitle, "truncate")}>{props.children}</span>
-	);
+	return <span class={[styles.headerTitle, "truncate"]}>{props.children}</span>;
 }
 
 export function GraphicDateSubtitle(props: { date: number | Date }) {
@@ -151,7 +149,7 @@ export function GraphicBoxLabel(props: {
 	class?: string;
 	children: JSX.Element;
 }) {
-	return <div class={clsx(styles.boxLabel, props.class)}>{props.children}</div>;
+	return <div class={[styles.boxLabel, props.class]}>{props.children}</div>;
 }
 
 export function GraphicTeamsList(props: { children: JSX.Element }) {
@@ -169,9 +167,11 @@ export function GraphicTeamRow(props: {
 
 	return (
 		<Root
-			class={clsx(styles.teamRow, props.class, {
-				[styles.teamRowFirst]: props.highlighted ?? false,
-			})}
+			class={[
+				styles.teamRow,
+				props.class,
+				{ [styles.teamRowFirst]: props.highlighted },
+			]}
 		>
 			{props.leading}
 			<div class={styles.avatarCell}>
@@ -186,10 +186,10 @@ export function GraphicTeamRow(props: {
 				</Show>
 			</div>
 			<div class={styles.teamInfo}>
-				<div class={clsx(styles.teamName, "truncate")}>{props.team.name}</div>
+				<div class={[styles.teamName, "truncate"]}>{props.team.name}</div>
 				<div class={styles.playersList}>
-					<For each={props.team.players}>
-						{(player) => <GraphicPlayerChip player={player} />}
+					<For each={props.team.players} keyed={false}>
+						{(player) => <GraphicPlayerChip player={player()} />}
 					</For>
 				</div>
 			</div>
@@ -232,7 +232,7 @@ export function GraphicPlayerChip(props: { player: GraphicPlayer }) {
 
 export function GraphicPlacementCell(props: { placement: number }) {
 	return (
-		<div class={clsx(styles.placement, placementAccentClass(props.placement))}>
+		<div class={[styles.placement, placementAccentClass(props.placement)]}>
 			<Placement placement={props.placement} textOnly />
 		</div>
 	);
@@ -267,12 +267,12 @@ export function GraphicScore(props: {
 }) {
 	return (
 		<div
-			class={clsx(
+			class={[
 				styles.score,
 				props.ownScore > props.opponentScore
 					? styles.scoreWin
 					: styles.scoreLoss,
-			)}
+			]}
 		>
 			{props.ownScore}-{props.opponentScore}
 		</div>

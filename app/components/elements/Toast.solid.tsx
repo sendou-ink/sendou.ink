@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: Toast.tsx@ddcf3de04cd5
 import { createEffect, createSignal, For, onSettled } from "solid-js";
 import { Alert, type AlertVariation } from "~/components/Alert";
 import { X } from "~/components/icons/lucide";
@@ -95,7 +95,7 @@ export function SendouToastRegion() {
 			ref={region}
 			popover="manual"
 			aria-label={t("common:notifications.title")}
-			class={clsx(styles.toastRegion, { hidden: IS_E2E_TEST_RUN })}
+			class={[styles.toastRegion, { hidden: IS_E2E_TEST_RUN }]}
 		>
 			<Flipper
 				flipKey={toasts()}

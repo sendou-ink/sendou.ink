@@ -1,5 +1,5 @@
+// twin-of: ActivityPanel.tsx@cae067930d00
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { Show } from "solid-js";
 import styles from "./ActivityPanel.module.css";
 
@@ -8,7 +8,7 @@ export function ActivityPanel(props: {
 	class?: string;
 	children: JSX.Element;
 }) {
-	return <div class={clsx(styles.panel, props.class)}>{props.children}</div>;
+	return <div class={[styles.panel, props.class]}>{props.children}</div>;
 }
 
 export function ActivityPanelHeader(props: {
@@ -22,9 +22,7 @@ export function ActivityPanelHeader(props: {
 		<div class={styles.header}>
 			{props.icon}
 			<div class={styles.titles}>
-				<span class={clsx(styles.title, props.titleClassName)}>
-					{props.title}
-				</span>
+				<span class={[styles.title, props.titleClassName]}>{props.title}</span>
 				<Show when={props.subtitle}>
 					{(subtitle) => <span class={styles.subtitle}>{subtitle()}</span>}
 				</Show>
@@ -39,7 +37,7 @@ export function ActivityPanelControls(props: {
 	class?: string;
 	children: JSX.Element;
 }) {
-	return <div class={clsx(styles.controls, props.class)}>{props.children}</div>;
+	return <div class={[styles.controls, props.class]}>{props.children}</div>;
 }
 
 export function ActivityPanelSection(props: {

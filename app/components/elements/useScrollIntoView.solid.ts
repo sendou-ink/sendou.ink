@@ -1,3 +1,4 @@
+// twin-of: useScrollIntoView.ts@7da84690ddfb
 import { type Accessor, createEffect } from "solid-js";
 import { isScrollLocked } from "~/modules/scroll-lock/scroll-lock";
 import { keyboardIsOpen } from "~/utils/visual-viewport";

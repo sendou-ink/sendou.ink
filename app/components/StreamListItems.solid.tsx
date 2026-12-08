@@ -1,3 +1,4 @@
+// twin-of: StreamListItems.tsx@14e95e17558d
 import type { JSX } from "@solidjs/web";
 import { createSignal, For } from "solid-js";
 import { Bookmark, BookmarkCheck } from "~/components/icons/lucide";
@@ -26,9 +27,9 @@ export function StreamListItems(props: {
 	const isHydrated = useHydrated();
 
 	return (
-		<For each={props.streams}>
+		<For each={props.streams} keyed={(stream) => stream.id}>
 			{(stream, i) => {
-				const startsAtDate = () => databaseTimestampToDate(stream.startsAt);
+				const startsAtDate = () => databaseTimestampToDate(stream().startsAt);
 				const isUpcoming = () => startsAtDate().getTime() > Date.now();
 				const showUpcomingDivider = () => {
 					const prevStream = props.streams.at(i() - 1);
@@ -40,8 +41,8 @@ export function StreamListItems(props: {
 					return isUpcoming() && prevIsLive;
 				};
 				const tournamentId = () =>
-					stream.id.startsWith("upcoming-")
-						? Number(stream.id.replace("upcoming-", ""))
+					stream().id.startsWith("upcoming-")
+						? Number(stream().id.replace("upcoming-", ""))
 						: null;
 
 				return (
@@ -52,23 +53,23 @@ export function StreamListItems(props: {
 							</div>
 						) : null}
 						<ListLink
-							to={stream.url}
-							imageUrl={stream.imageUrl}
-							overlayIconUrl={stream.overlayIconUrl}
+							to={stream().url}
+							imageUrl={stream().imageUrl}
+							overlayIconUrl={stream().overlayIconUrl}
 							subtitle={
-								stream.peakXp ? (
+								stream().peakXp ? (
 									<span class={styles.xpSubtitle}>
 										<Image
 											path={navIconUrl("xsearch")}
 											alt=""
 											class={styles.xpIcon}
 										/>
-										{stream.peakXp}
+										{stream().peakXp}
 									</span>
-								) : stream.subtitle ? (
-									stream.subtitle
+								) : stream().subtitle ? (
+									stream().subtitle
 								) : isUpcoming() && isRelativeDateLoaded() ? (
-									formatRelativeDate(stream.startsAt)
+									formatRelativeDate(stream().startsAt)
 								) : isUpcoming() || !isHydrated() ? (
 									<span class="invisible">Placeholder</span>
 								) : (
@@ -91,13 +92,13 @@ export function StreamListItems(props: {
 												}
 											/>
 										) : null}
-										{streamTierBadge(stream)}
+										{streamTierBadge(stream())}
 									</div>
 								)
 							}
 							badgeVariant={!isUpcoming() ? "warning" : undefined}
 						>
-							{stream.name}
+							{stream().name}
 						</ListLink>
 					</>
 				);

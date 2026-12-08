@@ -1,5 +1,5 @@
+// twin-of: Divider.tsx@6514a5b39b6b
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import styles from "./Divider.module.css";
 
 export function Divider(props: {
@@ -9,9 +9,11 @@ export function Divider(props: {
 }) {
 	return (
 		<div
-			class={clsx(styles.divider, props.class, {
-				[styles.smallText]: props.smallText,
-			})}
+			class={[
+				styles.divider,
+				props.class,
+				{ [styles.smallText]: props.smallText },
+			]}
 		>
 			{props.children}
 		</div>

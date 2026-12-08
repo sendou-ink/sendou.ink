@@ -1,5 +1,5 @@
+// twin-of: Avatar.tsx@614ff68864df
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { createSignal, omit, onSettled } from "solid-js";
 import { generateIdenticon } from "~/utils/identicon";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -79,7 +79,7 @@ export function Avatar(
 	};
 
 	return (
-		<div class={clsx(styles.avatarWrapper, props.class)}>
+		<div class={[styles.avatarWrapper, props.class]}>
 			<img
 				ref={img}
 				src={src()}

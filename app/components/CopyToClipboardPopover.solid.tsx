@@ -1,3 +1,4 @@
+// twin-of: CopyToClipboardPopover.tsx@798ae25822e2
 import type { JSX } from "@solidjs/web";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";

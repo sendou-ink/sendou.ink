@@ -1,3 +1,4 @@
+// twin-of: hooks.ts@f7871f961da4
 import type { Accessor } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import type { EntityWithPermissions, Role } from "~/modules/permissions/types";

@@ -1,3 +1,4 @@
+// twin-of: useFormatDistanceToNow.ts@c624cdfab57c
 import type { LanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {

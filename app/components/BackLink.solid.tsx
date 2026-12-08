@@ -1,5 +1,5 @@
+// twin-of: BackLink.tsx@50f718db47e1
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { omit } from "solid-js";
 import { ArrowLeft } from "~/components/icons/lucide";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -20,7 +20,7 @@ export function BackLink(
 	const rest = omit(props, "to", "class", "children");
 
 	return (
-		<a {...rest} href={props.to} class={clsx(styles.backLink, props.class)}>
+		<a {...rest} href={props.to} class={[styles.backLink, props.class]}>
 			<ArrowLeft class={styles.icon} />
 			{props.children ?? t("common:actions.back")}
 		</a>

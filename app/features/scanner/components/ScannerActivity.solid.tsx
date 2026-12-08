@@ -1,3 +1,4 @@
+// twin-of: ScannerActivity.tsx@df36ff6604de
 import type { JSX } from "@solidjs/web";
 import { Loading, lazy, Show } from "solid-js";
 import { Spinner } from "~/components/elements/Spinner";

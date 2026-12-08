@@ -1,3 +1,4 @@
+// twin-of: builds.$slug.popular.tsx@bfaa49447b89
 import type { MetaFunction } from "react-router";
 import { For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
@@ -105,10 +106,11 @@ function PopularBuilds(props: { popular: PopularData }) {
 	return (
 		<div class="stack md">
 			<ol class={styles.builds}>
-				<For each={props.popular.builds}>
+				{/* ranked, kept by position */}
+				<For each={props.popular.builds} keyed={false}>
 					{(build) => (
 						<PopularBuildCard
-							build={build}
+							build={build()}
 							mostPopularPlayersCount={props.popular.builds[0].playersCount}
 							weaponId={data.weaponId}
 							slug={data.slug}
@@ -134,24 +136,24 @@ function Staples(props: { popular: PopularData }) {
 				})}
 			</p>
 			<ul class={styles.staples}>
-				<For each={props.popular.staples}>
+				<For each={props.popular.staples} keyed={(staple) => staple.ability}>
 					{(staple) => (
 						<li class={styles.staple}>
-							<Ability ability={staple.ability} size="SUBTINY" />
+							<Ability ability={staple().ability} size="SUBTINY" />
 							<div class="stack xxs">
 								<div class="stack horizontal sm justify-between text-xs">
 									<span class="truncate">
-										{t(`game-misc:ABILITY_${staple.ability}`)}
+										{t(`game-misc:ABILITY_${staple().ability}`)}
 									</span>
 									<span class="font-semi-bold">
-										{staple.buildsCount}/{props.popular.builds.length}
+										{staple().buildsCount}/{props.popular.builds.length}
 									</span>
 								</div>
 								<progress
 									class={styles.bar}
-									value={staple.buildsCount}
+									value={staple().buildsCount}
 									max={props.popular.builds.length}
-									aria-label={t(`game-misc:ABILITY_${staple.ability}`)}
+									aria-label={t(`game-misc:ABILITY_${staple().ability}`)}
 								/>
 							</div>
 						</li>

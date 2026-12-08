@@ -1,7 +1,7 @@
+// twin-of: SearchResults.tsx@c21a19e9e7b6
 /** Result list chrome (list box, items, empty state) shared by the global search and its weapon sub-view. */
 
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { children, createContext, onSettled, useContext } from "solid-js";
 import {
 	type FocusMove,
@@ -67,7 +67,7 @@ export function SearchResultsListBox(props: {
 			aria-label={props["aria-label"]}
 			data-selection-mode={props.selectionMode}
 			tabindex={0}
-			class={clsx(styles.listBox, props.class)}
+			class={[styles.listBox, props.class]}
 			onKeyDown={onKeyDown}
 			onFocus={(event) => {
 				if (event.target === event.currentTarget) {

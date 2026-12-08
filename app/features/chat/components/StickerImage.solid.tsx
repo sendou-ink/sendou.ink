@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: StickerImage.tsx@66747061bd72
 import { onSettled } from "solid-js";
 import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
 import { chatStickerUrl } from "~/utils/urls";
@@ -35,7 +35,7 @@ export function StickerImage(props: {
 
 	return (
 		<span
-			class={clsx(styles.sticker, props.class)}
+			class={[styles.sticker, props.class]}
 			style={{ width: `${props.size}px`, height: `${props.size}px` }}
 			data-paused={paused() ? "true" : undefined}
 			data-testid={props["data-testid"]}

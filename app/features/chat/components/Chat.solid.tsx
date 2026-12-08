@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: Chat.tsx@823fbb07d199
 import { createMemo, createSignal, Show } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import { useHydrated } from "~/hooks/useHydrated";
@@ -79,7 +79,7 @@ export function Chat(props: ChatProps) {
 				onJumpToMessage: (messageId) => jumpToMessage?.(messageId),
 			}}
 		>
-			<section class={clsx(styles.container, props.class)}>
+			<section class={[styles.container, props.class]}>
 				<div class={styles.inputContainer}>
 					<Show
 						when={hydrated()}

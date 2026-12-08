@@ -1,3 +1,4 @@
+// twin-of: useHydrated.ts@f0fcaf1508af
 import { isServer } from "@solidjs/web";
 import { type Accessor, createSignal, isHydrating, onSettled } from "solid-js";
 

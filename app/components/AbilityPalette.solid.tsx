@@ -1,5 +1,5 @@
+// twin-of: AbilityPalette.tsx@0ae6f5faeeb9
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { omit } from "solid-js";
 import {
 	HatGlasses,
@@ -78,7 +78,7 @@ export function AbilityPaletteButton(
 	return (
 		<button
 			type="button"
-			class={clsx(styles.abilityButton, props.class)}
+			class={[styles.abilityButton, props.class]}
 			aria-label={name()}
 			title={name()}
 			onClick={(event) => {

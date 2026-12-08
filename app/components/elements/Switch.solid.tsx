@@ -1,5 +1,5 @@
+// twin-of: Switch.tsx@06954cf20210
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { createSignal } from "solid-js";
 import styles from "./Switch.module.css";
 
@@ -25,10 +25,13 @@ export function SendouSwitch(props: SendouSwitchProps) {
 
 	return (
 		<label
-			class={clsx(styles.root, {
-				[styles.small]: props.size === "small",
-				[styles.large]: props.size === "large",
-			})}
+			class={[
+				styles.root,
+				{
+					[styles.small]: props.size === "small",
+					[styles.large]: props.size === "large",
+				},
+			]}
 			data-testid={props["data-testid"]}
 		>
 			<input

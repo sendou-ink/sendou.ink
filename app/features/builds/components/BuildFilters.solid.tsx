@@ -1,5 +1,5 @@
+// twin-of: BuildFilters.tsx@5687c14b981e
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { createUniqueId, For, Show } from "solid-js";
 import {
 	AbilityPalette,
@@ -454,9 +454,7 @@ export function BuildFilterRadioOption(props: {
 	children: JSX.Element;
 }) {
 	return (
-		<label
-			class={clsx(styles.option, { [styles.optionChecked]: props.checked })}
-		>
+		<label class={[styles.option, { [styles.optionChecked]: props.checked }]}>
 			<input
 				type="radio"
 				name={props.name}

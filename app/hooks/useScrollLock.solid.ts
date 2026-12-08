@@ -1,3 +1,4 @@
+// twin-of: useScrollLock.ts@85754172c46d
 import { type Accessor, createEffect, onSettled } from "solid-js";
 import { lockScroll } from "~/modules/scroll-lock/scroll-lock";
 

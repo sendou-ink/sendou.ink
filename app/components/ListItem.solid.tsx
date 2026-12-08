@@ -1,5 +1,5 @@
+// twin-of: ListItem.tsx@d933408e256a
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { children, omit } from "solid-js";
 import type { CommonUser } from "~/utils/kysely.server";
 import { smallImageUrl } from "~/utils/urls";
@@ -79,7 +79,7 @@ export function ListItemButton(props: {
 	return (
 		<button
 			type="button"
-			class={clsx(styles.listButton, props.class)}
+			class={[styles.listButton, props.class]}
 			onClick={() => props.onClick()}
 		>
 			{props.children}
@@ -107,7 +107,7 @@ export function ListItemTitle(props: {
 	class?: string;
 }) {
 	return (
-		<span class={clsx(styles.listLinkTitle, "truncate", props.class)}>
+		<span class={[styles.listLinkTitle, "truncate", props.class]}>
 			{props.children}
 		</span>
 	);
@@ -115,9 +115,7 @@ export function ListItemTitle(props: {
 
 export function ListItemSubtitle(props: { children: JSX.Element }) {
 	return (
-		<span class={clsx(styles.listLinkSubtitle, "truncate")}>
-			{props.children}
-		</span>
+		<span class={[styles.listLinkSubtitle, "truncate"]}>{props.children}</span>
 	);
 }
 
@@ -161,22 +159,23 @@ function ListItemContent(props: {
 				</div>
 			) : null}
 			<div class={styles.listLinkContent}>
-				<span class={clsx(styles.listLinkTitle, "truncate")}>
-					{props.children}
-				</span>
+				<span class={[styles.listLinkTitle, "truncate"]}>{props.children}</span>
 				{subtitle() || badge() ? (
 					<div class={styles.listLinkSubtitleRow}>
 						{subtitle() ? (
-							<span class={clsx(styles.listLinkSubtitle, "truncate")}>
+							<span class={[styles.listLinkSubtitle, "truncate"]}>
 								{subtitle()}
 							</span>
 						) : null}
 						{typeof badge() === "string" ? (
 							<span
-								class={clsx(styles.listLinkBadge, {
-									[styles.listLinkBadgeWarning]:
-										props.badgeVariant === "warning",
-								})}
+								class={[
+									styles.listLinkBadge,
+									{
+										[styles.listLinkBadgeWarning]:
+											props.badgeVariant === "warning",
+									},
+								]}
 							>
 								{badge()}
 							</span>

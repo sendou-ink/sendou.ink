@@ -1,5 +1,5 @@
+// twin-of: Popover.tsx@878eb96e3297
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import {
 	type Accessor,
 	createEffect,
@@ -195,7 +195,7 @@ export function SendouPopover(props: {
 				ref={popover}
 				id={popoverId}
 				popover="auto"
-				class={clsx(styles.content, props.popoverClassName)}
+				class={[styles.content, props.popoverClassName]}
 				role="dialog"
 				tabindex={-1}
 				onBeforeToggle={onBeforeToggle}

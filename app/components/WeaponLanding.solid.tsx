@@ -1,3 +1,4 @@
+// twin-of: WeaponLanding.tsx@881631af545a
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
@@ -177,10 +178,11 @@ export function WeaponLanding<W extends WeaponLandingWeapon>(props: {
 							<PageHeader
 								image={
 									<CircleBackdrop
-										class={clsx({
-											[styles.subSpecialImageBackdrop]:
-												selected() === "SUBS" || selected() === "SPECIALS",
-										})}
+										class={
+											selected() === "SUBS" || selected() === "SPECIALS"
+												? styles.subSpecialImageBackdrop
+												: undefined
+										}
 									>
 										<CategoryImage category={selected()} size={36} />
 									</CircleBackdrop>
@@ -206,10 +208,13 @@ export function WeaponLanding<W extends WeaponLandingWeapon>(props: {
 				)}
 			</Show>
 			<div
-				class={clsx(styles.layout, {
-					[styles.pickingCategory]: isPickingCategory(),
-					[styles.inCategory]: isInCategory(),
-				})}
+				class={[
+					styles.layout,
+					{
+						[styles.pickingCategory]: isPickingCategory(),
+						[styles.inCategory]: isInCategory(),
+					},
+				]}
 			>
 				<Input
 					type="search"
@@ -264,11 +269,11 @@ export function WeaponLanding<W extends WeaponLandingWeapon>(props: {
 								>
 									{(family) => (
 										<div class={styles.family}>
-											<For each={family()}>
+											<For each={family()} keyed={(weapon) => weapon.id}>
 												{(weapon) => (
 													<SubSpecialRow
-														weapon={weapon}
-														href={subSpecial().href(weapon)}
+														weapon={weapon()}
+														href={subSpecial().href(weapon())}
 													/>
 												)}
 											</For>
@@ -288,9 +293,10 @@ export function WeaponLanding<W extends WeaponLandingWeapon>(props: {
 							return (
 								<a
 									href={props.categoryHref(weaponCategory)}
-									class={clsx(styles.category, {
-										[styles.categoryActive]: isActive(),
-									})}
+									class={[
+										styles.category,
+										{ [styles.categoryActive]: isActive() },
+									]}
 									aria-current={isActive() ? "true" : undefined}
 									onClick={() => setSearchTerm("")}
 								>

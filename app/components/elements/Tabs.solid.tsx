@@ -1,5 +1,5 @@
+// twin-of: Tabs.tsx@c76b791367a8
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import {
 	createContext,
 	createEffect,
@@ -41,13 +41,7 @@ interface TabsContextValue {
 	) => void;
 }
 
-const TabsContext = createContext<TabsContextValue | null>(null);
-
-function useTabsContext() {
-	const context = useContext(TabsContext);
-	if (!context) throw new Error("Tabs components must be inside SendouTabs");
-	return context;
-}
+const TabsContext = createContext<TabsContextValue>();
 
 interface SendouTabsProps {
 	selectedKey?: string | null;
@@ -211,12 +205,16 @@ export function SendouTabs(props: SendouTabsProps) {
 			ref={(element) => {
 				if (merged.swipeable) swipeablePanes.layoutRef(element);
 			}}
-			class={clsx(merged.class, styles.root, {
-				[styles.swipeable]: merged.swipeable,
-				[styles.padded]: merged.padded,
-				[styles.disappearing]: merged.disappearing,
-				[styles.vertical]: merged.orientation === "vertical",
-			})}
+			class={[
+				merged.class,
+				styles.root,
+				{
+					[styles.swipeable]: merged.swipeable,
+					[styles.padded]: merged.padded,
+					[styles.disappearing]: merged.disappearing,
+					[styles.vertical]: merged.orientation === "vertical",
+				},
+			]}
 		>
 			{merged.children}
 		</div>
@@ -247,7 +245,7 @@ interface SendouTabProps {
 }
 
 export function SendouTab(props: SendouTabProps) {
-	const tabs = useTabsContext();
+	const tabs = useContext(TabsContext);
 	let element: HTMLElement | undefined;
 
 	onCleanup(tabs.claimDefault(() => (props.isDisabled ? null : props.id)));
@@ -291,9 +289,7 @@ export function SendouTab(props: SendouTabProps) {
 			return props["data-testid"];
 		},
 		get class() {
-			return clsx(styles.tabContainer, {
-				[styles.tabDisabled]: props.isDisabled,
-			});
+			return [styles.tabContainer, { [styles.tabDisabled]: props.isDisabled }];
 		},
 		onKeyDown,
 	};
@@ -355,7 +351,7 @@ interface SendouTabListProps {
 }
 
 export function SendouTabList(props: SendouTabListProps) {
-	const tabs = useTabsContext();
+	const tabs = useContext(TabsContext);
 	let container: HTMLDivElement | undefined;
 
 	createEffect(
@@ -373,10 +369,13 @@ export function SendouTabList(props: SendouTabListProps) {
 	const tabList = () => (
 		<div ref={container} class={styles.tabListContainer}>
 			<div
-				class={clsx(styles.tabList, {
-					[styles.sticky]: props.sticky,
-					[styles.fullWidth]: props.fullWidth,
-				})}
+				class={[
+					styles.tabList,
+					{
+						[styles.sticky]: props.sticky,
+						[styles.fullWidth]: props.fullWidth,
+					},
+				]}
 				role="tablist"
 				aria-label={props["aria-label"]}
 				aria-orientation={tabs.orientation}
@@ -412,7 +411,7 @@ function scrollTabIntoView(container: HTMLElement, tab: HTMLElement) {
 
 /** Holds the panels of `swipeable` tabs, the strip swiped between; renders its children as they are otherwise. */
 export function SendouTabPanels(props: { children: JSX.Element }) {
-	const tabs = useTabsContext();
+	const tabs = useContext(TabsContext);
 
 	return (
 		<Show when={tabs.swipeable} fallback={props.children}>
@@ -430,7 +429,7 @@ interface SendouTabPanelProps {
 }
 
 export function SendouTabPanel(props: SendouTabPanelProps) {
-	const tabs = useTabsContext();
+	const tabs = useContext(TabsContext);
 	const hydrated = useHydrated();
 
 	const selected = () => tabs.selectedKey === props.id;
@@ -442,9 +441,11 @@ export function SendouTabPanel(props: SendouTabPanelProps) {
 	return (
 		<Show when={isMounted()}>
 			<div
-				class={clsx(props.class, styles.tabPanel, {
-					[styles.swipePane]: tabs.swipeable,
-				})}
+				class={[
+					props.class,
+					styles.tabPanel,
+					{ [styles.swipePane]: tabs.swipeable },
+				]}
 				role="tabpanel"
 				id={`tabpanel-${props.id}`}
 				aria-labelledby={`tab-${props.id}`}

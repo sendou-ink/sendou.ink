@@ -1,5 +1,5 @@
+// twin-of: Main.tsx@c9ed378b692c
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import styles from "./Main.module.css";
 
 export function Main(props: {
@@ -13,15 +13,12 @@ export function Main(props: {
 }) {
 	return (
 		<main
-			class={clsx(
+			class={[
 				styles.main,
 				styles.normal,
-				{
-					[styles.narrow]: props.halfWidth,
-					[styles.wide]: props.bigger,
-				},
+				{ [styles.narrow]: props.halfWidth, [styles.wide]: props.bigger },
 				props.class,
-			)}
+			]}
 			data-main-breakout={props.breakoutContainer || undefined}
 			data-testid={props.testId}
 			style={props.style}

@@ -1,3 +1,4 @@
+// twin-of: MessagesContext.ts@912088b0b69c
 import { type Accessor, createContext } from "solid-js";
 import type { CommonUser } from "~/utils/kysely.server";
 import type { ClientChatMessage } from "../chat-types";

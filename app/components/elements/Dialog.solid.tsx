@@ -1,3 +1,4 @@
+// twin-of: Dialog.tsx@42d3922398ae
 import { useNavigate } from "@solidjs/router";
 import { type JSX, Portal } from "@solidjs/web";
 import clsx from "clsx";
@@ -106,9 +107,7 @@ function DialogElement(
 				props.ref?.(element);
 			}}
 			id={props.id}
-			class={clsx(props.class, {
-				[styles.blurredBackdrop]: props.blurredBackdrop,
-			})}
+			class={[props.class, { [styles.blurredBackdrop]: props.blurredBackdrop }]}
 			aria-label={props["aria-label"]}
 			aria-labelledby={props["aria-labelledby"]}
 			// the JSX types forbid it on <dialog>, React rendered it
@@ -432,9 +431,10 @@ function DialogChrome(
 		<TriggerContext value={null}>
 			<Show when={merged.showHeading} fallback={merged.children}>
 				<div
-					class={clsx(styles.headingContainer, {
-						[styles.noHeading]: !merged.heading,
-					})}
+					class={[
+						styles.headingContainer,
+						{ [styles.noHeading]: !merged.heading },
+					]}
 				>
 					{merged.heading ? (
 						<h2 id={headingIdFor(merged.dialogId)} class={styles.heading}>

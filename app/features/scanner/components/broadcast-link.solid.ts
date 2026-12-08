@@ -1,3 +1,4 @@
+// twin-of: broadcast-link.ts@edc11bc2e5e8
 /**
  * Links the live capture to the tournament broadcast the user's OBS URL shows
  * while its tournament is on (`BROADCAST_SCANNER_URL`, looked up again when

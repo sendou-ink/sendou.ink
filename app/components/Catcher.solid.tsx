@@ -1,7 +1,9 @@
+// twin-of: Catcher.tsx@baa2985596af
 import { revalidate, useLocation, useNavigate } from "@solidjs/router";
 import { isServer, type JSX } from "@solidjs/web";
 import {
 	createEffect,
+	createMemo,
 	createSignal,
 	isHydrating,
 	Match,
@@ -49,10 +51,12 @@ export function Catcher(props: { error: unknown }) {
 		window.scrollTo(0, 0);
 	});
 
+	const routeError = createMemo(() => routeErrorResponse(props.error));
+
 	// refresh user data so e.g. a removed cookie shows the prompt to log back in
 	let hasRevalidated = false;
 	createEffect(
-		() => routeErrorResponse(props.error)?.status,
+		() => routeError()?.status,
 		(status) => {
 			if (status !== 401) return;
 			if (hasRevalidated) return;
@@ -61,8 +65,6 @@ export function Catcher(props: { error: unknown }) {
 			revalidate();
 		},
 	);
-
-	const routeError = () => routeErrorResponse(props.error);
 
 	const isNetworkError = () =>
 		props.error instanceof Error &&

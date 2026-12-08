@@ -1,3 +1,4 @@
+// twin-of: scanner-activity.ts@947fa165748e
 /**
  * What the site header knows about the scanner. Kept free of the capture's
  * code on purpose: the header imports this on every page, while the capture

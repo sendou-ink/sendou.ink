@@ -1,3 +1,4 @@
+// twin-of: hooks.ts@1a7c7a5f4b3b
 import { useLocation, useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { isDeepEqual } from "remeda";

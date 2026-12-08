@@ -1,5 +1,5 @@
+// twin-of: FilterLayout.tsx@0447d37c435b
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { createMemo, createUniqueId, For, Show } from "solid-js";
 import {
 	ChevronDown,
@@ -80,7 +80,7 @@ export function FilterLayout(props: {
 							showResultsText={props.showResultsText}
 						/>
 					</div>
-					<aside class={clsx(styles.sidebar, styles.desktopOnly)}>
+					<aside class={[styles.sidebar, styles.desktopOnly]}>
 						<PanelHeader
 							activeCount={activeCount()}
 							onClearAll={onClearAll()}
@@ -135,11 +135,14 @@ function FilterSheet(props: {
 					</span>
 					{props.activeLabels.length > 0 ? (
 						<span class={styles.sheetTriggerSummary}>
-							<For each={props.activeLabels}>
+							<For
+								each={props.activeLabels}
+								keyed={(activeLabel) => activeLabel.key}
+							>
 								{(activeLabel, i) => (
 									<>
 										{i() > 0 ? " · " : null}
-										{activeLabel.label}
+										{activeLabel().label}
 									</>
 								)}
 							</For>

@@ -1,3 +1,4 @@
+// twin-of: VoiceActivity.tsx@ce8e8e50f3c9
 import clsx from "clsx";
 import type { TFunction } from "i18next";
 import { createSignal, For, Show } from "solid-js";
@@ -307,12 +308,15 @@ function VoiceStateIcon(props: { state: VoiceActivityState | null }) {
 function StatusDot(props: { status: VoiceActivityState["status"] }) {
 	return (
 		<span
-			class={clsx(styles.statusDot, {
-				[styles.statusDotConnected]: props.status === "CONNECTED",
-				[styles.statusDotFailed]:
-					props.status === "FAILED" || props.status === "DISCONNECTED",
-				[styles.statusDotAvailable]: props.status === "AVAILABLE",
-			})}
+			class={[
+				styles.statusDot,
+				{
+					[styles.statusDotConnected]: props.status === "CONNECTED",
+					[styles.statusDotFailed]:
+						props.status === "FAILED" || props.status === "DISCONNECTED",
+					[styles.statusDotAvailable]: props.status === "AVAILABLE",
+				},
+			]}
 		/>
 	);
 }

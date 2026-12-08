@@ -1,3 +1,4 @@
+// twin-of: useCooldown.ts@f895eb0f04ea
 import {
 	type Accessor,
 	createEffect,
@@ -61,22 +62,23 @@ function getCooldownStore(until: number): CooldownStore {
 
 /** Seconds left until `until` (ms timestamp), ticking down once a second; 0 for `null`. */
 export function useCooldown(until: Accessor<number | null>): Accessor<number> {
-	const [tick, setTick] = createSignal(0);
 	const currentUntil = createMemo(until);
+	const [secondsLeft, setSecondsLeft] = createSignal(() => {
+		const value = currentUntil();
+
+		return value === null ? 0 : secondsLeftAt(value, Date.now());
+	});
 
 	createEffect(currentUntil, (value) => {
 		if (value === null) return;
 
-		return getCooldownStore(value).subscribe(() =>
-			setTick((previous) => previous + 1),
-		);
+		const store = getCooldownStore(value);
+		const sync = () => setSecondsLeft(store.getSnapshot());
+		const unsubscribe = store.subscribe(sync);
+		sync();
+
+		return unsubscribe;
 	});
 
-	return createMemo(() => {
-		tick();
-		const value = currentUntil();
-		if (value === null) return 0;
-
-		return getCooldownStore(value).getSnapshot();
-	});
+	return secondsLeft;
 }

@@ -1,3 +1,4 @@
+// twin-of: global-status-likes-seen.ts@ff38c54c5334
 import { type Accessor, createEffect, createMemo } from "solid-js";
 import * as v from "valibot";
 import { usePersistedState } from "~/modules/persisted-state/hooks";

@@ -1,3 +1,4 @@
+// twin-of: useVisualViewport.ts@f579df0fceee
 import { onSettled } from "solid-js";
 import { keyboardIsOpen } from "~/utils/visual-viewport";
 

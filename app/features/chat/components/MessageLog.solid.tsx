@@ -1,4 +1,4 @@
-import clsx from "clsx";
+// twin-of: MessageLog.tsx@042cc325e15c
 import * as R from "remeda";
 import { createMemo, createSignal, For, onSettled } from "solid-js";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -161,7 +161,7 @@ export function MessageLog(
 				ref={messagesContainer}
 				role="log"
 				aria-label="Chat messages"
-				class={clsx(styles.messages, props.class)}
+				class={[styles.messages, props.class]}
 			>
 				<div
 					class={styles.messagesSizer}
@@ -183,10 +183,13 @@ export function MessageLog(
 							return (
 								<div
 									ref={virtualizer.measureElement(() => item().index)}
-									class={clsx(styles.messageRow, {
-										[styles.messageRowFirst]: item().index === 0,
-										[styles.messageRowContinuation]: continuation(),
-									})}
+									class={[
+										styles.messageRow,
+										{
+											[styles.messageRowFirst]: item().index === 0,
+											[styles.messageRowContinuation]: continuation(),
+										},
+									]}
 									data-testid="chat-message-row"
 									style={{ transform: `translateY(${item().start}px)` }}
 								>
@@ -245,7 +248,7 @@ export function MessageLogFallback(props: { class?: string }) {
 		<div
 			role="log"
 			aria-label="Chat messages"
-			class={clsx(styles.messages, props.class)}
+			class={[styles.messages, props.class]}
 		/>
 	);
 }

@@ -1,5 +1,5 @@
+// twin-of: SideNav.tsx@eb94d39bac16
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { children, omit } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { X } from "~/components/icons/lucide";
@@ -27,15 +27,18 @@ export function SideNav(
 
 	return (
 		<nav
-			class={clsx(styles.sideNav, props.class, {
-				[styles.sideNavCollapsed]: props.collapsed,
-			})}
+			class={[
+				styles.sideNav,
+				props.class,
+				{ [styles.sideNavCollapsed]: props.collapsed },
+			]}
 			{...rest}
 		>
 			<div
-				class={clsx(styles.sideNavTop, {
-					[styles.sideNavTopCentered]: props.topCentered,
-				})}
+				class={[
+					styles.sideNavTop,
+					{ [styles.sideNavTopCentered]: props.topCentered },
+				]}
 			>
 				{props.top}
 			</div>

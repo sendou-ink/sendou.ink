@@ -1,17 +1,11 @@
-import { isServer } from "@solidjs/web";
-import {
-	type Accessor,
-	createEffect,
-	createMemo,
-	createSignal,
-	isHydrating,
-	onSettled,
-} from "solid-js";
+// twin-of: events-hooks.ts@43f2fd5e893f
+import { type Accessor, createEffect, createMemo, onSettled } from "solid-js";
 import {
 	type EventsReadyState,
 	eventsClient,
 } from "~/features/events/events-client";
 import type { ServerEvent } from "~/features/events/events-types";
+import { useExternalStore } from "~/hooks/useExternalStore";
 
 // how long the page must have been away for coming back to it to be worth a catch-up
 const CATCH_UP_AWAY_MS = 20 * 1000;
@@ -36,18 +30,11 @@ export function useEventsConnection(enabled: Accessor<boolean>) {
 
 /** Connection state of the shared SSE connection. */
 export function useEventsReadyState(): Accessor<EventsReadyState> {
-	const [readyState, setReadyState] = createSignal<EventsReadyState>(
-		isServer || isHydrating() ? "CLOSED" : eventsClient.getReadyState(),
+	return useExternalStore<EventsReadyState>(
+		eventsClient.subscribeToReadyState,
+		eventsClient.getReadyState,
+		() => "CLOSED",
 	);
-
-	onSettled(() => {
-		const sync = () => setReadyState(eventsClient.getReadyState());
-		sync();
-
-		return eventsClient.subscribeToReadyState(sync);
-	});
-
-	return readyState;
 }
 
 /** Whether the shared SSE connection is up; unlike the ready state, the CLOSED to CONNECTING flip doesn't notify. */

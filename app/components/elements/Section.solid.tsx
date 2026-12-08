@@ -1,5 +1,5 @@
+// twin-of: Section.tsx@ccf9f621ffd9
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { children } from "solid-js";
 import type { LucideIcon } from "~/components/icons/lucide";
 import styles from "./Section.module.css";
@@ -19,11 +19,11 @@ export function SendouSection(props: {
 
 	return (
 		<section
-			class={clsx(
+			class={[
 				styles.section,
 				{ [styles.gapLg]: props.gap === "lg" },
 				props.class,
-			)}
+			]}
 		>
 			{props.title ? (
 				<header class={styles.header}>

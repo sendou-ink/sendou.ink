@@ -1,5 +1,6 @@
+// twin-of: ChatProvider.tsx@08525d4aed72
 import { useLocation } from "@solidjs/router";
-import { isServer, type JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
 	createContext,
@@ -7,7 +8,6 @@ import {
 	createMemo,
 	createSignal,
 	deep,
-	isHydrating,
 	onSettled,
 	Show,
 	useContext,
@@ -19,6 +19,7 @@ import {
 } from "~/features/events/events-hooks";
 import { chatRoomChannel } from "~/features/events/events-types";
 import { useMatches } from "~/glue/matches";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
 import { useSearchParam } from "~/modules/search-params/hooks";
@@ -125,15 +126,11 @@ function ChatProviderInner(props: {
 	// the root loader data is a store, the chat client takes plain data
 	const roomList = createMemo(() => deep(props.roomList));
 
-	const [storeSnapshot, setStoreSnapshot] = createSignal<ChatSnapshot>(
-		isServer || isHydrating() ? SERVER_SNAPSHOT : chatClient.getSnapshot(),
+	const storeSnapshot = useExternalStore<ChatSnapshot>(
+		chatClient.subscribe,
+		chatClient.getSnapshot,
+		() => SERVER_SNAPSHOT,
 	);
-	onSettled(() => {
-		const sync = () => setStoreSnapshot(() => chatClient.getSnapshot());
-		sync();
-
-		return chatClient.subscribe(sync);
-	});
 	// the loader data stands in until the live client holds it, so the page
 	// arrives with its chat the way it will stay
 	const loaderSnapshot = createMemo(() =>
@@ -223,24 +220,23 @@ function ChatProviderInner(props: {
 	// the view it just opened closed underneath it.
 	let previouslyListedRoomIds = new Set<number>();
 	createEffect(
-		() => ({
-			roomsLoaded: chatSnapshot().roomsLoaded,
-			listed: rooms(),
-			active: activeRoomIds(),
-		}),
-		({ roomsLoaded, listed, active }) => {
+		() => ({ roomsLoaded: chatSnapshot().roomsLoaded, listed: rooms() }),
+		({ roomsLoaded, listed }) => {
 			if (!roomsLoaded) return;
 
 			const listedRoomIds = new Set(listed.map((room) => room.id));
 			const previouslyListed = previouslyListedRoomIds;
 			previouslyListedRoomIds = listedRoomIds;
 
-			const keptActiveRoomIds = active.filter(
-				(roomId) => !previouslyListed.has(roomId) || listedRoomIds.has(roomId),
-			);
-			if (keptActiveRoomIds.length !== active.length) {
-				setActiveRoomIds(keptActiveRoomIds);
-			}
+			setActiveRoomIds((active) => {
+				const keptActiveRoomIds = active.filter(
+					(roomId) =>
+						!previouslyListed.has(roomId) || listedRoomIds.has(roomId),
+				);
+				return keptActiveRoomIds.length === active.length
+					? active
+					: keptActiveRoomIds;
+			});
 		},
 	);
 

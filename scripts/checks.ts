@@ -39,6 +39,7 @@ const TYPECHECK: Check = { name: "typecheck", command: "tsc --noEmit" };
 const CHECKS: Check[] = [
 	{ name: "knip", command: "pnpm run knip" },
 	{ name: "biome plugins", command: "node scripts/check-biome-plugins.ts" },
+	{ name: "solid twins", command: "node scripts/migration/twins.ts" },
 	{
 		name: "translations & css vars",
 		command: [

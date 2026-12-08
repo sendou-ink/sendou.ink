@@ -1,3 +1,4 @@
+// twin-of: useMainContentWidth.ts@ad7f23da687c
 import type { Accessor } from "solid-js";
 import { useExternalStore } from "./useExternalStore.solid";
 

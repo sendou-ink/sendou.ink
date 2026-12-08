@@ -1,5 +1,5 @@
+// twin-of: ComposerSuggestions.tsx@85be8e3b04f4
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import { createEffect, createMemo, For } from "solid-js";
 import { useFloatingLayer } from "~/components/elements/useFloatingLayer";
 import styles from "./ComposerSuggestions.module.css";
@@ -51,9 +51,10 @@ export function ComposerSuggestions<T extends ComposerSuggestion>(props: {
 							aria-selected={
 								suggestion().key === props.activeKey ? "true" : "false"
 							}
-							class={clsx(styles.option, {
-								[styles.optionActive]: suggestion().key === props.activeKey,
-							})}
+							class={[
+								styles.option,
+								{ [styles.optionActive]: suggestion().key === props.activeKey },
+							]}
 							onPointerDown={(event) => event.preventDefault()}
 							onClick={() => props.onSelect(suggestion())}
 						>

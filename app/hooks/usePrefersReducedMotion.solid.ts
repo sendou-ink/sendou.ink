@@ -1,3 +1,4 @@
+// twin-of: usePrefersReducedMotion.ts@823bef20ca0e
 import type { Accessor } from "solid-js";
 import { useMediaQuery } from "./useMediaQuery";
 

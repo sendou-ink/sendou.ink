@@ -1,5 +1,5 @@
+// twin-of: CircleBackdrop.tsx@fcac86880ba3
 import type { JSX } from "@solidjs/web";
-import clsx from "clsx";
 import styles from "./CircleBackdrop.module.css";
 
 /**
@@ -15,9 +15,11 @@ export function CircleBackdrop(props: {
 }) {
 	return (
 		<div
-			class={clsx(styles.circleBackdrop, props.class, {
-				[styles.bordered]: props.bordered ?? false,
-			})}
+			class={[
+				styles.circleBackdrop,
+				props.class,
+				{ [styles.bordered]: props.bordered },
+			]}
 		>
 			{props.children}
 		</div>

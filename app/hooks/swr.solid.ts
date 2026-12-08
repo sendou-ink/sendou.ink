@@ -1,3 +1,4 @@
+// twin-of: swr.ts@f2bc1073f818
 import { type Accessor, createEffect, createSignal } from "solid-js";
 import type { PatronsListLoaderData } from "~/features/front-page/routes/patrons-list";
 import { getWeaponUsage } from "~/features/sendouq/q-urls";

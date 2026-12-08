@@ -1,3 +1,4 @@
+// twin-of: root.tsx@e8c7da628e2d
 /**
  * The Solid app: the router and its root layout, the counterpart of `root.tsx`. The root layout
  * renders the whole document (`<html>`, head and body) inside the router so the head and the html

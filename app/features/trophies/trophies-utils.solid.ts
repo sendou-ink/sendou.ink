@@ -1,9 +1,11 @@
+// twin-of: trophies-utils.ts@593d18257433
 import { isServer } from "@solidjs/web";
 import { addWeeks } from "date-fns";
 import type { RawPicoCAD2File } from "picocad2-web";
 import {
 	type Accessor,
 	createEffect,
+	createMemo,
 	createSignal,
 	isHydrating,
 } from "solid-js";
@@ -166,18 +168,19 @@ export function useProgressiveRender(
 		return 1;
 	});
 
-	createEffect(
-		() => ({ count: count(), total: total() }),
-		(current) => {
-			if (current.count >= current.total) return;
+	const isGrowing = createMemo(() => count() < total());
 
-			const id = requestAnimationFrame(() => {
-				setCount((c) => c + 1);
-			});
+	// grows frame by frame until `isGrowing` flips, which cancels the loop
+	createEffect(isGrowing, (growing) => {
+		if (!growing) return;
 
-			return () => cancelAnimationFrame(id);
-		},
-	);
+		let id = requestAnimationFrame(function grow() {
+			setCount((c) => c + 1);
+			id = requestAnimationFrame(grow);
+		});
+
+		return () => cancelAnimationFrame(id);
+	});
 
 	return count;
 }

@@ -1,3 +1,4 @@
+// twin-of: StatusActivity.tsx@6d5f05fb0009
 import { useNavigate } from "@solidjs/router";
 import { Show } from "solid-js";
 import { LinkButton } from "~/components/elements/Button";
