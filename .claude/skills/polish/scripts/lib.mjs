@@ -87,6 +87,13 @@ const PROBES_PATH = path.join(
 const YOUTUBE_STUB =
 	"window.YT = { Player: class { getCurrentTime() { return 0; } destroy() {} } };";
 
+// an adopted sheet, not a <style> element: hydration and navigation leave it alone
+const HIDE_DEV_TOOLBAR = `{
+	const sheet = new CSSStyleSheet();
+	sheet.replaceSync("[data-dev-toolbar] { display: none !important; }");
+	document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}`;
+
 /** Flags as argv (`--key=value`, bare `--key` is `true`, repeated keys collect into an array) plus the positionals. */
 export function parseArgs(argv = process.argv.slice(2)) {
 	const flags = {};
@@ -133,6 +140,7 @@ export function launchBrowser() {
 /**
  * A browser context showing the site as `viewer` (a user id, or nothing for logged out) at one of
  * `VIEWPORTS` (or a `{ viewport }` of its own) in the given color scheme, with the probes installed.
+ * The dev server's toolbar is hidden unless `devToolbar` is set.
  */
 export async function openSession(
 	browser,
@@ -143,6 +151,7 @@ export async function openSession(
 		videoDir,
 		readOnly = false,
 		lang,
+		devToolbar = false,
 	} = {},
 ) {
 	const device =
@@ -164,6 +173,7 @@ export async function openSession(
 	});
 	await context.addInitScript(YOUTUBE_STUB);
 	await context.addInitScript({ path: PROBES_PATH });
+	if (!devToolbar) await context.addInitScript(HIDE_DEV_TOOLBAR);
 
 	if (viewer && !isPlain) {
 		const response = await context.request.post(
