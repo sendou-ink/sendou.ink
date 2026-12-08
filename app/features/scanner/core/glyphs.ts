@@ -19,7 +19,7 @@
  * that differ in nothing but height ('p'/'P', '_'/'-'/'¯', '.'/'・') are
  * different templates that way.
  */
-import { median } from "~/utils/number";
+import * as R from "remeda";
 import * as Decisions from "./decisions";
 import { dilate, rectElement } from "./filters";
 import {
@@ -1812,7 +1812,7 @@ function lineFrame(
 		sizes.length >= 2
 			? Math.min(
 					1 + LINE_MAX_SCALE_ERROR,
-					Math.max(1 - LINE_MAX_SCALE_ERROR, median(sizes)),
+					Math.max(1 - LINE_MAX_SCALE_ERROR, R.median(sizes) ?? 1),
 				)
 			: 1;
 	// a template off its glyph's size matched centered on it: the glyph's own
@@ -1826,7 +1826,7 @@ function lineFrame(
 	}));
 	const slope = tiltOf(baselines);
 	return {
-		base: median(baselines.map(({ x, y }) => y - slope * x)),
+		base: R.median(baselines.map(({ x, y }) => y - slope * x)) ?? 0,
 		slope,
 		scale,
 	};
@@ -1896,7 +1896,10 @@ function tiltOf(points: { x: number; y: number }[]): number {
 			if (b.x !== a.x) slopes.push((b.y - a.y) / (b.x - a.x));
 		}
 	}
-	return Math.max(-LINE_MAX_SLOPE, Math.min(LINE_MAX_SLOPE, median(slopes)));
+	return Math.max(
+		-LINE_MAX_SLOPE,
+		Math.min(LINE_MAX_SLOPE, R.median(slopes) ?? 0),
+	);
 }
 
 /**
