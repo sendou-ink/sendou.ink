@@ -9,6 +9,7 @@ import {
 	BaseVisibilityFormField,
 	NotFoundVisibilityFormField,
 } from "~/features/associations/components/VisibilityFormFields";
+import { useUser } from "~/features/auth/core/user";
 import type { CustomFieldRenderProps } from "~/form";
 import { SendouForm } from "~/form/SendouForm";
 import { useHasRole } from "~/modules/permissions/hooks";
@@ -44,6 +45,7 @@ export const handle: SendouRouteHandle = {
 export default function NewLobbyPage() {
 	const { t } = useTranslation(["lobbies"]);
 	const data = useLoaderData<typeof loader>();
+	const user = useUser();
 	const isLobbyAdder = useHasRole("LOBBY_ADDER");
 
 	if (data.lobbyToEdit) {
@@ -71,7 +73,7 @@ export default function NewLobbyPage() {
 		);
 	}
 
-	if (!data.hasFriendCode) {
+	if (!user?.friendCode) {
 		return (
 			<Main>
 				<div className="stack md items-start">

@@ -122,10 +122,7 @@ export const action = defineAction(
 					);
 				}
 				case "ADD_FRIEND_CODE": {
-					errorToastIfFalsy(
-						!(await UserRepository.findCurrentFriendCodeByUserId(user.id)),
-						"Friend code already set",
-					);
+					errorToastIfFalsy(!user.friendCode, "Friend code already set");
 
 					const friendCode = normalizeFriendCode(body.friendCode);
 

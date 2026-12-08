@@ -34,7 +34,6 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 			? seasonWithTimestamps(upcomingSeason)
 			: undefined,
 		groupInvitedTo,
-		friendCode,
 		queueJoinStatus:
 			user && friendCode ? queueJoinStatusOf(user, friendCode) : null,
 	};

@@ -38,13 +38,13 @@ export function LobbyViewerPanel() {
 							? t("lobbies:viewer.applicationDeclined")
 							: viewerApplication === "PENDING"
 								? t("lobbies:viewer.applied")
-								: !data.hasFriendCode
+								: !user.friendCode
 									? t("lobbies:viewer.friendCodeNeeded")
 									: isApplicationRequired
 										? t("lobbies:viewer.notApplied")
 										: t("lobbies:viewer.notSignedUp")}
 				</div>
-				{!data.hasFriendCode && !isViewerKicked && !viewerApplication ? (
+				{!user.friendCode && !isViewerKicked && !viewerApplication ? (
 					<FriendCodePopover size="small" />
 				) : null}
 				{viewerActions.SIGN_UP ? (
