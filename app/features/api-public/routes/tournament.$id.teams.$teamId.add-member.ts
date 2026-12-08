@@ -18,15 +18,19 @@ import { defineAction } from "~/form/define-action.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import { wrapActionForApi } from "../api-action-wrapper.server";
+import { publishedBodySchema } from "../published-body-schema";
+import type { TournamentTeamMemberBody } from "../schema";
 
 const paramsSchema = v.object({
 	id,
 	teamId: id,
 });
 
-const bodySchema = v.object({
-	userId: id,
-});
+const bodySchema = publishedBodySchema<TournamentTeamMemberBody>()(
+	v.object({
+		userId: id,
+	}),
+);
 
 export const action = defineAction(
 	{ params: paramsSchema, body: bodySchema, onInvalidBody: "badRequest" },

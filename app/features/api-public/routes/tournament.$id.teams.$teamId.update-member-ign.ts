@@ -11,16 +11,20 @@ import { defineAction } from "~/form/define-action.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import { wrapActionForApi } from "../api-action-wrapper.server";
+import { publishedBodySchema } from "../published-body-schema";
+import type { TournamentUpdateMemberIgnBody } from "../schema";
 
 const paramsSchema = v.object({
 	id,
 	teamId: id,
 });
 
-const bodySchema = v.object({
-	userId: id,
-	inGameName: v.pipe(v.string(), v.check(inGameNameIsValid)),
-});
+const bodySchema = publishedBodySchema<TournamentUpdateMemberIgnBody>()(
+	v.object({
+		userId: id,
+		inGameName: v.pipe(v.string(), v.check(inGameNameIsValid)),
+	}),
+);
 
 export const action = defineAction(
 	{ params: paramsSchema, body: bodySchema, onInvalidBody: "badRequest" },
