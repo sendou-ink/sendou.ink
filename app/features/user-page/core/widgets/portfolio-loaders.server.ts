@@ -127,7 +127,7 @@ export const WIDGET_LOADERS = {
 			},
 		);
 
-		if (!placements || placements.length === 0) {
+		if (placements.length === 0) {
 			return null;
 		}
 
@@ -151,12 +151,12 @@ export const WIDGET_LOADERS = {
 		const placements = await XRankPlacementRepository.findPlacementsByUserId(
 			userId,
 			{
-				weaponId: settings.weaponSplId,
+				weaponIds: [settings.weaponSplId],
 				limit: 1,
 			},
 		);
 
-		if (!placements || placements.length === 0) {
+		if (placements.length === 0) {
 			return null;
 		}
 
@@ -217,7 +217,7 @@ export const WIDGET_LOADERS = {
 		const placements =
 			await XRankPlacementRepository.findPlacementsByUserId(userId);
 
-		if (!placements || placements.length === 0) {
+		if (placements.length === 0) {
 			return null;
 		}
 
@@ -392,7 +392,7 @@ async function getTop500WeaponsByCategory(
 	const placements =
 		await XRankPlacementRepository.findPlacementsByUserId(userId);
 
-	if (!placements || placements.length === 0) {
+	if (placements.length === 0) {
 		return null;
 	}
 
