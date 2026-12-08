@@ -8,6 +8,7 @@ import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
+import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import {
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
@@ -365,15 +366,14 @@ type InsertArtArgs = Pick<Tables["Art"], "description"> &
 export async function insert(args: InsertArtArgs) {
 	const authorId = actorId();
 	return await db.transaction().execute(async (trx) => {
-		const img = await trx
-			.insertInto("UnvalidatedUserSubmittedImage")
-			.values({
+		const img = await ImageRepository.insert(
+			{
 				submitterUserId: authorId,
 				url: args.url,
 				validatedAt: args.validatedAt,
-			})
-			.returningAll()
-			.executeTakeFirstOrThrow();
+			},
+			trx,
+		);
 
 		const hasExistingArt = await trx
 			.selectFrom("Art")

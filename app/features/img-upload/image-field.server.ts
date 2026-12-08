@@ -7,10 +7,10 @@ import { shortNanoid } from "~/utils/id";
 import { invariant } from "~/utils/invariant";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { smallImageFileName } from "~/utils/urls";
+import * as ImageUpload from "./core/ImageUpload.server";
 import * as ImageRepository from "./ImageRepository.server";
 import { dataUrlToImageBuffer, smallImageCopy } from "./image-bytes.server";
 import { uploadStreamToS3 } from "./s3.server";
-import { MAX_UNVALIDATED_IMG_COUNT } from "./upload-constants";
 
 /**
  * Resolves a SendouForm `image` field value to the image id the caller stores on its FK column:
@@ -54,11 +54,7 @@ export async function imageFieldValueToImgId({
 	const shouldAutoValidate = autoValidate || user.roles.includes("SUPPORTER");
 
 	if (!shouldAutoValidate) {
-		errorToastIfFalsy(
-			(await ImageRepository.countUnvalidatedBySubmitterUserId(user.id)) <
-				MAX_UNVALIDATED_IMG_COUNT,
-			"Too many unvalidated images",
-		);
+		await ImageUpload.requireUploadSlot(user);
 	}
 
 	// the client compresses to webp, but browsers without canvas webp encoding fall back to png

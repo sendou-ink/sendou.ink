@@ -5,7 +5,7 @@ import { databaseTimestampNow } from "~/utils/dates";
 import { concatUserSubmittedImagePrefix } from "~/utils/kysely.server";
 import { IMAGES_TO_VALIDATE_AT_ONCE } from "./upload-constants";
 
-/** Unvalidated image's submitter with its calendar event data. */
+/** Any image's submitter (validated or not) with the tournament whose calendar event uses it as its avatar. */
 export function findById(id: number) {
 	return db
 		.selectFrom("UnvalidatedUserSubmittedImage")

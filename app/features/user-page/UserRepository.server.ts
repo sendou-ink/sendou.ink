@@ -6,6 +6,7 @@ import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import type { CustomTheme, UserPreferences } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
+import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import { PATRON_CHIP_THEME_VARS } from "~/features/theme/theme-constants";
 import {
 	BEST_TIER_NUMBER,
@@ -1387,15 +1388,14 @@ export function replaceSyncedAvatar({
 			.executeTakeFirstOrThrow();
 
 		const image = fileName
-			? await trx
-					.insertInto("UnvalidatedUserSubmittedImage")
-					.values({
+			? await ImageRepository.insert(
+					{
 						submitterUserId: userId,
 						url: fileName,
 						validatedAt: databaseTimestampNow(),
-					})
-					.returning("id")
-					.executeTakeFirstOrThrow()
+					},
+					trx,
+				)
 			: null;
 
 		await trx
