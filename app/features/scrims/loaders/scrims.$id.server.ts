@@ -53,10 +53,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	const mapByMap = await resolveMapByMap({ post, user });
 
 	return {
-		...(await UserCardRepository.findAllByUserIds({
-			userIds: participantIds,
-			include: { friendCode: true },
-		})),
+		...(await UserCardRepository.findAllByUserIds({ userIds: participantIds })),
 		post,
 		// staff observers chat alongside the participants
 		chatRooms: await RouteChatRooms.resolve(
