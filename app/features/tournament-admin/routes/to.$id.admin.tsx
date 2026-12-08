@@ -61,7 +61,8 @@ export default function TournamentAdminLayout() {
 	const showStaffTab = tournament.isAdmin(user);
 	const showBracketsTab =
 		isOrganizer && (tournament.ctx.isFinalized ? showReopen : true);
-	const showStreamTab = isOrganizer && !tournament.ctx.isFinalized;
+	const showStreamTab =
+		tournament.isOrganizerOrStreamer(user) && !tournament.ctx.isFinalized;
 	const isOngoingLan = tournament.isLan && !tournament.ctx.isFinalized;
 	const showStationsTab = isOrganizer && isOngoingLan;
 	const showBoardTab = isOngoingLan && tournament.canSeeStationsBoard(user);
@@ -74,8 +75,12 @@ export default function TournamentAdminLayout() {
 			? "teams"
 			: (subPath as AdminTab);
 
-	// streamers and pool captains only get the stations board
-	if (!isOrganizer && !(showBoardTab && currentTab === "board")) {
+	// streamers and pool captains only get the stations board (and streamers the stream queues)
+	if (
+		!isOrganizer &&
+		!(showBoardTab && currentTab === "board") &&
+		!(showStreamTab && currentTab === "stream")
+	) {
 		return <Redirect to={tournamentPage(tournament.ctx.id)} />;
 	}
 

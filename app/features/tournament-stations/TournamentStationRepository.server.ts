@@ -2,7 +2,9 @@ import type { Transaction } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean, Tables } from "~/db/tables";
+import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import * as TournamentAuditLogRepository from "~/features/tournament/TournamentAuditLogRepository.server";
+import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 
 type SetStationsArgs = {
 	tournamentId: number;
@@ -12,8 +14,12 @@ type SetStationsArgs = {
 		id: number | null;
 		name: Tables["TournamentStation"]["name"];
 		locationNote: Tables["TournamentStation"]["locationNote"];
+		/** The cast channel the station is the stream station of. */
+		castAccount: StreamAccount | null;
 	}>;
 	autoAssign: boolean;
+	/** Matches queued on a station that is now linked to a channel, put in front of the channel's queue in this order. */
+	queuedFromStations?: TournamentStreamQueueRepository.QueuedMatch[];
 };
 
 /** Stations of the tournament in their order. */
@@ -24,6 +30,7 @@ export function findAllByTournamentId(tournamentId: number) {
 			"TournamentStation.id",
 			"TournamentStation.name",
 			"TournamentStation.locationNote",
+			"TournamentStation.castAccount",
 		])
 		.where("TournamentStation.tournamentId", "=", tournamentId)
 		.orderBy("TournamentStation.position", "asc")
@@ -32,9 +39,41 @@ export function findAllByTournamentId(tournamentId: number) {
 
 /**
  * Matches placed on the tournament's stations, finished ones included, each station's queue in order.
- * `stationId: null` for a match an organizer moved to the Waiting lane.
+ * `stationId: null` for a match an organizer moved to the Waiting lane. A stream station's queue is its channel's
+ * stream queue, see `TournamentStreamQueueRepository.findStreamStationQueues`.
  */
-export function findMatchPlacementsByTournamentId(tournamentId: number) {
+export async function findMatchPlacementsByTournamentId(tournamentId: number) {
+	const stationRows = await findStationPlacementRows(tournamentId);
+	const streamQueues =
+		await TournamentStreamQueueRepository.findStreamStationQueues(
+			db,
+			tournamentId,
+		);
+	if (streamQueues.length === 0) return stationRows;
+
+	const streamRows = streamQueues.flatMap((queue) =>
+		queue.matchIds.map((matchId) => ({
+			matchId,
+			stationId: queue.stationId as number | null,
+			isAutoAssigned: 0 as DBBoolean,
+		})),
+	);
+	const streamStationIds = new Set(
+		streamQueues.map((queue) => queue.stationId),
+	);
+	const streamMatchIds = new Set(streamRows.map((row) => row.matchId));
+
+	return [
+		...stationRows.filter(
+			(row) =>
+				!streamMatchIds.has(row.matchId) &&
+				(row.stationId === null || !streamStationIds.has(row.stationId)),
+		),
+		...streamRows,
+	];
+}
+
+function findStationPlacementRows(tournamentId: number) {
 	return db
 		.selectFrom("TournamentMatchStation")
 		.innerJoin(
@@ -94,7 +133,8 @@ export function upsertNotifiedStation({
 
 /**
  * Puts each match on its station as auto-assigned, in front of the queue's unfinished matches (on a station
- * auto-assignment picks they can't be played yet). Skips matches someone placed in the meantime.
+ * auto-assignment picks they can't be played yet). Skips matches someone placed in the meantime, a stream station's
+ * queue included.
  */
 export function insertAutoAssignedMatches(
 	assignments: Array<{ matchId: number; stationId: number }>,
@@ -107,6 +147,11 @@ export function insertAutoAssignedMatches(
 				.where("TournamentMatchStation.matchId", "=", matchId)
 				.executeTakeFirst();
 			if (placed) continue;
+			if (
+				await TournamentStreamQueueRepository.isOnStreamStation(trx, matchId)
+			) {
+				continue;
+			}
 
 			await insertIntoQueue(trx, {
 				matchId,
@@ -123,6 +168,7 @@ export function insertAutoAssignedMatches(
  * counted among the queue's unfinished matches (finished ones stay at the front). `stationId: null` keeps it in the Waiting
  * lane, where auto-assignment leaves it. The moved match counts as placed by hand from then on.
  * With `audit` a change of station (not a reorder within one) is written to the tournament's audit log.
+ * A stream station's queue is its channel's stream queue, see `TournamentStreamQueueRepository.placeOnStreamStation`.
  * Returns `false` without moving it when the station doesn't exist (e.g. deleted meanwhile).
  */
 export function moveMatch({
@@ -130,11 +176,14 @@ export function moveMatch({
 	stationId,
 	index,
 	audit,
+	fromStreamQueue,
 }: {
 	matchId: number;
 	stationId: number | null;
 	index: number;
 	audit?: { tournamentId: number; matchName: string };
+	/** The match is taken off the queue of the stream station it is on. */
+	fromStreamQueue?: { entryId: number; stationId: number };
 }) {
 	return db.transaction().execute(async (trx) => {
 		if (stationId !== null) {
@@ -146,14 +195,20 @@ export function moveMatch({
 			if (!station) return false;
 		}
 
-		const previousStationId =
-			(
-				await trx
-					.selectFrom("TournamentMatchStation")
-					.select("TournamentMatchStation.stationId")
-					.where("TournamentMatchStation.matchId", "=", matchId)
-					.executeTakeFirst()
-			)?.stationId ?? null;
+		const previousStationId = fromStreamQueue
+			? fromStreamQueue.stationId
+			: ((
+					await trx
+						.selectFrom("TournamentMatchStation")
+						.select("TournamentMatchStation.stationId")
+						.where("TournamentMatchStation.matchId", "=", matchId)
+						.executeTakeFirst()
+				)?.stationId ?? null);
+		if (fromStreamQueue) {
+			await TournamentStreamQueueRepository.deleteInTransaction(trx, [
+				fromStreamQueue.entryId,
+			]);
+		}
 
 		if (audit && previousStationId !== stationId) {
 			await TournamentAuditLogRepository.insertTournamentEvent(
@@ -231,12 +286,14 @@ export function reorderQueuedMatch({
 
 /**
  * Replaces the stations of the tournament, keeping the ids (and queued matches) of the existing ones
- * given, and saves whether playable matches are put on stations automatically.
+ * given, and saves whether playable matches are put on stations automatically. A station linked to a cast channel
+ * keeps no queue of its own: its channel's stream queue is its queue.
  */
 export function setStations({
 	tournamentId,
 	stations,
 	autoAssign,
+	queuedFromStations = [],
 }: SetStationsArgs) {
 	return db.transaction().execute(async (trx) => {
 		const keptIds = stations.map((station) => station.id).filter(R.isNonNull);
@@ -258,6 +315,12 @@ export function setStations({
 			values: {
 				name: station.name,
 				locationNote: station.locationNote,
+				castAccount: station.castAccount
+					? JSON.stringify({
+							platform: station.castAccount.platform,
+							account: station.castAccount.account,
+						})
+					: null,
 				position,
 			},
 		}));
@@ -279,6 +342,16 @@ export function setStations({
 		if (newStations.length > 0) {
 			await trx.insertInto("TournamentStation").values(newStations).execute();
 		}
+
+		await TournamentStreamQueueRepository.prependToQueues(
+			trx,
+			tournamentId,
+			queuedFromStations,
+		);
+		await TournamentStreamQueueRepository.unplaceStreamStationMatches(
+			trx,
+			tournamentId,
+		);
 
 		const { settings } = await trx
 			.selectFrom("Tournament")

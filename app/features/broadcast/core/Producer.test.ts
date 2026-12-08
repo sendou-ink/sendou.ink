@@ -371,37 +371,17 @@ describe("Producer.isAutoTakeLapsed", () => {
 describe("Producer.onAirMatchId", () => {
 	test.each([
 		{
-			why: "the match of the last Take, another one featured since",
-			takeId: 3,
+			why: "the match of the last Take",
 			liveResults: { matchId: 1, count: 2 },
-			featuredMatchId: 2,
 			expected: 1,
 		},
 		{
-			why: "the match of the last Take, none featured since",
-			takeId: 3,
-			liveResults: { matchId: 1, count: 2 },
-			featuredMatchId: null,
-			expected: 1,
-		},
-		{
-			why: "none when the last Take had no match, one featured since",
-			takeId: 3,
+			why: "none before the first Take or when the last Take had no match",
 			liveResults: null,
-			featuredMatchId: 2,
 			expected: null,
 		},
-		{
-			why: "the featured match before the first Take",
-			takeId: 0,
-			liveResults: null,
-			featuredMatchId: 2,
-			expected: 2,
-		},
-	])("$why", ({ takeId, liveResults, featuredMatchId, expected }) => {
-		expect(
-			Producer.onAirMatchId({ takeId, liveResults }, featuredMatchId),
-		).toBe(expected);
+	])("$why", ({ liveResults, expected }) => {
+		expect(Producer.onAirMatchId({ liveResults })).toBe(expected);
 	});
 });
 
@@ -436,6 +416,13 @@ describe("Producer.resultsToAir", () => {
 			expected: { matchId: 1, count: 0 },
 		},
 		{
+			why: "the results the dashboard showed before the first Take",
+			liveResults: null,
+			requested: { matchId: 1, count: 1 },
+			reportedCount: 3,
+			expected: { matchId: 1, count: 1 },
+		},
+		{
 			why: "no match from a dashboard showing none",
 			liveResults: { matchId: 3, count: 4 },
 			requested: null,
@@ -462,26 +449,12 @@ describe("Producer.resultsToAir", () => {
 		({ liveResults, requested, matchId = 1, reportedCount, expected }) => {
 			expect(
 				Producer.resultsToAir(
-					{ takeId: 1, liveResults },
-					{ requested, matchId, featuredMatchId: 1, reportedCount },
+					{ liveResults },
+					{ requested, matchId, reportedCount },
 				),
 			).toEqual(expected);
 		},
 	);
-
-	test("never fewer than on air before the first Take, which shows every reported result", () => {
-		expect(
-			Producer.resultsToAir(
-				{ takeId: 0, liveResults: null },
-				{
-					requested: { matchId: 1, count: 1 },
-					matchId: 1,
-					featuredMatchId: 1,
-					reportedCount: 3,
-				},
-			),
-		).toEqual({ matchId: 1, count: 3 });
-	});
 });
 
 describe("Producer.takeRefusal", () => {

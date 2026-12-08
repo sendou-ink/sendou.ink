@@ -53,7 +53,7 @@ export default function BracketTestLayout() {
 			id: 1,
 			name: "Bracket Test",
 			isFinalized: 0,
-			castedMatchesInfo: null,
+			streamQueue: [],
 			teams,
 			settings: {
 				bracketProgression: [

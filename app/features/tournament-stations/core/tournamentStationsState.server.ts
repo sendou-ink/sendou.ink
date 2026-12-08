@@ -1,5 +1,6 @@
 import { ServerConfig } from "~/config.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
+import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import * as TournamentStationRepository from "../TournamentStationRepository.server";
 import * as EtaSimulation from "./EtaSimulation";
 import * as MatchStations from "./MatchStations";
@@ -40,7 +41,8 @@ const generationByTournamentId = new Map<number, number>();
 
 /**
  * Stations of a LAN tournament, where its matches are queued and when they are expected to start
- * ({@link EtaSimulation}), `null` for an online or finalized tournament. Kept until the tournament's data changes
+ * ({@link EtaSimulation}), `null` for an online or finalized tournament. A stream station's queue is its channel's
+ * stream queue. Kept until the tournament's data changes
  * (a new instance), its stations or their queues change ({@link clearTournamentStationsStateCache}) or a minute
  * has passed.
  */
@@ -82,6 +84,10 @@ export async function tournamentStationsState(
 			stationIds: stations.map((station) => station.id),
 			placements,
 			now,
+			streamQueues: StreamQueueBoard.simulatedStreamQueues(tournament, {
+				stations,
+				pairKeys: new Set(),
+			}),
 		}),
 	};
 	cache.set(tournament, { generation, computedAt: now, state });

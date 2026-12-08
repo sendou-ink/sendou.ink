@@ -6,7 +6,6 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import type { TournamentSettings } from "~/db/tables-json";
 import type { StreamPlatform } from "~/features/live-streams/live-streams-constants";
-import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 
 const { mockGetUsersByLogin, mockGetArchiveVideos, mockFindRecentLiveStreams } =
 	vi.hoisted(() => ({
@@ -473,13 +472,11 @@ async function seedTournamentWithMatches({
 	});
 
 	if (castedOn) {
-		await TournamentRepository.setMatchAsCasted({
+		await TournamentFactory.castMatch({
 			tournamentId,
 			matchId: castedOn.match === "first" ? firstMatch.id : secondMatch.id,
-			castAccount: {
-				platform: castedOn.platform ?? "TWITCH",
-				account: castedOn.account,
-			},
+			twitchAccount: castedOn.account,
+			platform: castedOn.platform,
 		});
 	}
 }

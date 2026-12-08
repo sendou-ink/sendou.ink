@@ -8,6 +8,7 @@ import {
 	upcomingTournamentTimes,
 } from "./helpers/tournament";
 import { TournamentAdminPage } from "./pages/tournament/tournament-admin-page";
+import { TournamentAdminStreamPage } from "./pages/tournament/tournament-admin-stream-page";
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 import { TournamentMatchPage } from "./pages/tournament/tournament-match-page";
 import { TournamentStreamsPage } from "./pages/tournament/tournament-streams-page";
@@ -38,6 +39,12 @@ test.describe("Tournament streams", () => {
 		await brackets.goto(tournament.id);
 		await stream.goto(tournament.id);
 
+		// once set the channels are listed, the form behind Edit
+		await expect(stream.locators.accountInputs).toHaveCount(0);
+		await expect(stream.locators.castAccounts).toContainText(CAST_ACCOUNT);
+		await expect(stream.locators.castAccounts).toContainText("another_cast");
+
+		await stream.editAccounts();
 		await expect(stream.accountInput(0)).toHaveValue(CAST_ACCOUNT);
 		await expect(stream.accountInput(1)).toHaveValue("another_cast");
 	});
@@ -112,7 +119,7 @@ test.describe("Tournament streams", () => {
 		await expect(streams.locators.screenBannedMarks).toBeVisible();
 	});
 
-	test("a cast stream tells a viewer avoiding Splattercolor Screen whether it is banned in the casted match", async ({
+	test("a cast stream tells a viewer avoiding Splattercolor Screen whether it is banned in the match on stream", async ({
 		page,
 		factories,
 	}) => {
@@ -143,7 +150,10 @@ test.describe("Tournament streams", () => {
 		const matchPage = new TournamentMatchPage(page);
 		await matchPage.goto({ tournamentId: tournament.id, matchId: match.id });
 		await matchPage.openTab("admin");
-		await matchPage.setCastedBy(CAST_ACCOUNT);
+		await matchPage.addToStreamQueue(CAST_ACCOUNT);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+		await stream.nextMatch(CAST_ACCOUNT);
 
 		await streams.goto(tournament.id);
 
@@ -191,7 +201,7 @@ test.describe("Tournament streams", () => {
 		await expect(streams.locators.helpDialog).toBeVisible();
 	});
 
-	test("cast stream is listed in the bracket's stream popover once the match is set as casted", async ({
+	test("cast stream is listed in the bracket's stream popover once the match is on stream", async ({
 		page,
 		factories,
 	}) => {
@@ -217,19 +227,139 @@ test.describe("Tournament streams", () => {
 		const matchPage = new TournamentMatchPage(page);
 		await matchPage.goto({ tournamentId: tournament.id, matchId: match.id });
 		await matchPage.openTab("admin");
-		await matchPage.setCastedBy(CAST_ACCOUNT);
-		await matchPage.backToBracket();
+		await matchPage.addToStreamQueue(CAST_ACCOUNT);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+		await stream.nextMatch(CAST_ACCOUNT);
 
+		await brackets.goto(tournament.id);
 		await brackets.openMatchStreams();
 
 		await expect(brackets.matchStream(CAST_ACCOUNT)).toBeVisible();
 	});
+
+	test("a streamer queues a match and puts it on stream from the Stream tab", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories);
+		await factories.TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await factories.TournamentFactory.startBracket(tournament.id);
+		const streamer = await factories.UserFactory.create();
+		await factories.TournamentStaffFactory.create({
+			tournamentId: tournament.id,
+			userId: streamer.id,
+			role: "STREAMER",
+		});
+
+		await impersonate(page, streamer.id);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+
+		// the channels are the organizers' to edit
+		await expect(stream.locators.accountInputs).toHaveCount(0);
+
+		// with nothing queued Next match says why instead
+		await stream.pressBlockedNextMatch(CAST_ACCOUNT);
+		await expect(stream.locators.nextMatchBlockedInfo).toBeVisible();
+		await page.keyboard.press("Escape");
+
+		await stream.addUpcoming(0, CAST_ACCOUNT);
+		await stream.nextMatch(CAST_ACCOUNT);
+
+		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toBeVisible();
+	});
+
+	test("reorders the queue, lets a held match play and puts a queued match on stream", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories, {
+			teamNames: ["Team Alpha", "Team Bravo", "Team Charlie", "Team Delta"],
+		});
+		const [semifinal, , final] = await factories.TournamentFactory.startBracket(
+			tournament.id,
+		);
+		// the final queued before it's playable is held, the semifinal queued while playable isn't
+		for (const [matchId, isHeld] of [
+			[final.id, true],
+			[semifinal.id, false],
+		] as const) {
+			await factories.TournamentFactory.queueMatch({
+				tournamentId: tournament.id,
+				matchId,
+				twitchAccount: CAST_ACCOUNT,
+				isHeld,
+			});
+		}
+
+		await impersonate(page, NZAP_TEST_ID);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+		const entries = stream.entries(CAST_ACCOUNT);
+		const heldButton = (nth: number) => stream.heldButton(CAST_ACCOUNT, nth);
+		await expect(heldButton(0)).toBeVisible();
+		await expect(heldButton(1)).toHaveCount(0);
+
+		await stream.moveUp(CAST_ACCOUNT, 1);
+		await expect(heldButton(0)).toHaveCount(0);
+		await expect(heldButton(1)).toBeVisible();
+
+		await stream.letThemPlay(CAST_ACCOUNT, 1);
+		await expect(stream.heldButtons(CAST_ACCOUNT)).toHaveCount(0);
+		await expect(entries).toHaveCount(2);
+
+		await stream.putOnStream(CAST_ACCOUNT, 0);
+		await expect(stream.onStreamEntry(CAST_ACCOUNT)).toContainText("Semis");
+		await expect(entries).toHaveCount(1);
+		await expect(entries).not.toContainText("Semis");
+	});
+
+	test("upcoming matches show their estimated teams and filter by team and round", async ({
+		page,
+		factories,
+	}) => {
+		const { tournament } = await createStartableTournament(factories, {
+			teamNames: ["Team Alpha", "Team Bravo", "Team Charlie", "Team Delta"],
+		});
+		await factories.TournamentFactory.addCastAccount({
+			tournamentId: tournament.id,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await factories.TournamentFactory.startBracket(tournament.id);
+
+		await impersonate(page, NZAP_TEST_ID);
+		const stream = new TournamentAdminStreamPage(page);
+		await stream.goto(tournament.id);
+
+		await expect(stream.locators.upcomingMatches).toHaveCount(3);
+		// the final's teams aren't known yet, the top seeds are expected to get there
+		await expect(stream.locators.estimatedTeams).toHaveText([
+			"Team Alpha",
+			"Team Bravo",
+		]);
+
+		await stream.locators.teamSearch.fill("charlie");
+		await expect(stream.locators.upcomingMatches).toHaveCount(1);
+		await expect(stream.locators.upcomingMatches).toContainText("Team Charlie");
+
+		await stream.locators.teamSearch.fill("");
+		await stream.filterRound("Finals");
+		await expect(stream.locators.upcomingMatches).toHaveCount(1);
+		await expect(stream.locators.estimatedTeams).toHaveCount(2);
+	});
 });
 
-/** A started-but-bracketless tournament of N-ZAP's with two checked-in full rosters, the first one's captain named. */
+/** A started-but-bracketless tournament of N-ZAP's with a checked-in full roster per team name (two teams named by seed by default), the first one's captain named. */
 async function createStartableTournament(
 	factories: Factories,
-	{ castAccounts = [] }: { castAccounts?: string[] } = {},
+	{
+		castAccounts = [],
+		teamNames = [undefined, undefined],
+	}: { castAccounts?: string[]; teamNames?: Array<string | undefined> } = {},
 ) {
 	const tournament = await factories.TournamentFactory.create(
 		{
@@ -247,7 +377,14 @@ async function createStartableTournament(
 	const streamer = await factories.UserFactory.create({
 		defaultName: STREAMER_NAME,
 	});
-	await createTeams(factories, tournament.id, [{ members: [streamer.id] }, {}]);
+	await createTeams(
+		factories,
+		tournament.id,
+		teamNames.map((name, idx) => ({
+			name,
+			members: idx === 0 ? [streamer.id] : undefined,
+		})),
+	);
 
 	return { tournament, streamer };
 }

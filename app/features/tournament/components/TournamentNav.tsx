@@ -318,13 +318,20 @@ function useNavItems({
 		tournament.isLan &&
 		!tournament.ctx.isFinalized &&
 		tournament.canSeeStationsBoard(user);
-	if (showAdmin || showStationsBoardOnly) {
+	const showStreamOnly =
+		!showAdmin &&
+		!showStationsBoardOnly &&
+		!tournament.ctx.isFinalized &&
+		tournament.isOrganizerOrStreamer(user);
+	if (showAdmin || showStationsBoardOnly || showStreamOnly) {
 		items.admin = {
 			key: "admin",
 			label: t("tournament:nav.admin"),
 			to: showStationsBoardOnly
 				? `${tournamentAdminPage(tournament.ctx.id)}/board`
-				: tournamentAdminPage(tournament.ctx.id),
+				: showStreamOnly
+					? `${tournamentAdminPage(tournament.ctx.id)}/stream`
+					: tournamentAdminPage(tournament.ctx.id),
 			icon: <Settings />,
 			end: false,
 			testId: "admin-tab",

@@ -13,12 +13,23 @@ import { Bracket } from "./index";
 import { RoundRobinBracket } from "./RoundRobin";
 import { SwissBracket } from "./Swiss";
 
+const CAST_ACCOUNT = {
+	platform: "TWITCH",
+	account: "caster",
+	name: "Caster",
+} as const;
+
+type QueueEntryStub = typeof CAST_ACCOUNT & {
+	isOnStream: boolean;
+	isHeld: boolean;
+};
+
 const mockTournament = {
 	ctx: {
 		id: 1,
 		name: "Test Tournament",
 		isFinalized: 0,
-		castedMatchesInfo: null,
+		castAccounts: [CAST_ACCOUNT],
 		teams: [
 			{
 				id: 1,
@@ -99,7 +110,11 @@ const mockTournament = {
 		mockTournament.ctx.teams.find((t) => t.id === id) ?? null,
 	teamMemberOfByUser: () => null,
 	isOrganizer: () => false,
-	isMatchLockedForCast: () => false,
+	isMatchHeldForCast: () => false,
+	castChannelOfMatch: () => null,
+	publicStreamQueueEntryByMatchId: vi.fn(
+		(_matchId: number): QueueEntryStub | undefined => undefined,
+	),
 };
 
 vi.mock("~/features/auth/core/user", () => ({
@@ -1592,5 +1607,96 @@ describe("Bracket container component", () => {
 		);
 
 		await expect.element(screen.getByTestId("brackets-viewer")).toBeVisible();
+	});
+});
+
+describe("Cast badge", () => {
+	const FINALS_MATCH_ID = 7;
+
+	afterEach(() => {
+		mockTournament.publicStreamQueueEntryByMatchId.mockReset();
+	});
+
+	const renderFinals = ({
+		entry,
+		startedAt,
+	}: {
+		entry: Pick<QueueEntryStub, "isOnStream" | "isHeld">;
+		startedAt: number | null;
+	}) => {
+		mockTournament.publicStreamQueueEntryByMatchId.mockImplementation(
+			(matchId) =>
+				matchId === FINALS_MATCH_ID ? { ...CAST_ACCOUNT, ...entry } : undefined,
+		);
+		const data = createSingleEliminationData();
+
+		return renderWithRouter(
+			<EliminationBracketSide
+				bracket={createMockBracket("single_elimination", {
+					...data,
+					match: data.match.map((match) =>
+						match.id === FINALS_MATCH_ID ? { ...match, startedAt } : match,
+					),
+				})}
+				type="single"
+				isExpanded
+			/>,
+		);
+	};
+
+	test.each([
+		{
+			why: "a queued match",
+			entry: { isOnStream: false, isHeld: false },
+			startedAt: 1,
+			expected: "📺 Cast",
+		},
+		{
+			why: "a held match",
+			entry: { isOnStream: false, isHeld: true },
+			startedAt: null,
+			expected: "🔒 Cast",
+		},
+		{
+			why: "a match put on stream before it can start",
+			entry: { isOnStream: true, isHeld: false },
+			startedAt: null,
+			expected: "📺 Cast",
+		},
+	])("shows on $why", async ({ entry, startedAt, expected }) => {
+		const screen = await renderFinals({ entry, startedAt });
+
+		await expect
+			.element(screen.getByTestId("bracket-match-cast"))
+			.toHaveTextContent(expected);
+	});
+
+	test("says a held match starts once it goes on stream", async () => {
+		const screen = await renderFinals({
+			entry: { isOnStream: false, isHeld: true },
+			startedAt: null,
+		});
+
+		await screen.getByTestId("bracket-match-cast").click();
+
+		await expect
+			.element(
+				screen.getByText(
+					"To be cast on Caster. It starts once it goes on stream.",
+				),
+			)
+			.toBeVisible();
+	});
+
+	test("gives way to the live badge once the on-stream match has started", async () => {
+		const screen = await renderFinals({
+			entry: { isOnStream: true, isHeld: false },
+			startedAt: 1,
+		});
+
+		await expect.element(screen.getByText("Finals")).toBeVisible();
+		await expect
+			.element(screen.getByTestId("bracket-match-cast"))
+			.not.toBeInTheDocument();
 	});
 });

@@ -349,25 +349,8 @@ export class DoubleEliminationBracket extends Bracket {
 	override get everyMatchOver() {
 		if (this.preview) return false;
 
-		// bracket reset is not played if the winners bracket team wins the grand finals
-		const unneededBracketResets = new Set(
-			[...this.bracketResetMatchIds()].filter((bracketResetId) => {
-				const bracketReset = this.data.match.find(
-					(match) => match.id === bracketResetId,
-				);
-				const grandFinal = this.data.match.find(
-					(match) =>
-						match.groupId === bracketReset?.groupId &&
-						this.data.round.some(
-							(round) =>
-								round.id === match.roundId &&
-								round.section === "finals" &&
-								round.number === 1,
-						),
-				);
-
-				return grandFinal?.winnerSide === "opponent1";
-			}),
+		const unneededBracketResets = Engine.unneededBracketResetMatchIds(
+			this.data,
 		);
 
 		for (const match of this.data.match) {

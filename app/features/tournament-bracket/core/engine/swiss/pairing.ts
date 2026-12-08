@@ -1,6 +1,7 @@
 import blossom from "edmonds-blossom-fixed";
 import * as R from "remeda";
 import { invariant } from "~/utils/invariant";
+import { seededRandom } from "~/utils/random";
 import { err, ok, type Result } from "~/utils/result";
 import { swissRoundCount } from "../create/settings";
 import type {
@@ -95,6 +96,7 @@ export function generateRound(
 				return [];
 			}),
 		})),
+		{ seed: `swiss-${data.stage[0].id}-${newRoundId}` },
 	);
 
 	let matchNumber = 1;
@@ -214,10 +216,16 @@ interface SwissPairingTeam {
 
 /**
  * Maximum weighted matching avoiding rematches if possible and preferring equal scores. A team left
- * over gets a bye. Adapted from https://github.com/slashinfty/tournament-pairings
+ * over gets a bye. Equally good matchings are picked between by a shuffle of `seed` over the teams in
+ * id order, so the same teams with the same records pair the same way in whatever order they are given
+ * (a preview of the round matches what is generated even if their standings order changed in between).
+ * Adapted from https://github.com/slashinfty/tournament-pairings
  * @internal
  */
-export function pairUp(players: SwissPairingTeam[]) {
+export function pairUp(
+	players: SwissPairingTeam[],
+	{ seed }: { seed: string },
+) {
 	if (players.length === 0) {
 		throw new Error("Need at least one player to pair up");
 	}
@@ -231,7 +239,9 @@ export function pairUp(players: SwissPairingTeam[]) {
 	// uncomment to add a new test case to PAIR_UP_TEST_CASES
 	// console.log(players);
 
-	const playerArray = R.shuffle(players).map((p, i) => ({ ...p, index: i }));
+	const playerArray = seededRandom(seed)
+		.seededShuffle(players.toSorted((a, b) => a.id - b.id))
+		.map((p, i) => ({ ...p, index: i }));
 	const scoreGroups = [...new Set(playerArray.map((p) => p.score))].sort(
 		(a, b) => a - b,
 	);

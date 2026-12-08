@@ -157,16 +157,12 @@ export function take<Item extends ProducerState>(
 }
 
 /**
- * Id of the match on air: the one the last Take put there, whatever got featured since (another match getting cast
- * goes on air with the next Take), `null` when that Take had none. Before the first Take on air follows the featured
- * match.
+ * Id of the match on air: the one the last Take put there, whatever got featured since (another match getting featured
+ * goes on air with the next Take), `null` before the first Take and when the last one had none.
  */
 export function onAirMatchId(
-	state: Pick<BroadcastStoredState, "takeId" | "liveResults">,
-	featuredMatchId: number | null,
+	state: Pick<BroadcastStoredState, "liveResults">,
 ): number | null {
-	if (state.takeId === 0) return featuredMatchId;
-
 	return state.liveResults?.matchId ?? null;
 }
 
@@ -177,17 +173,15 @@ export function onAirMatchId(
  * meant for something else.
  */
 export function resultsToAir(
-	state: Pick<BroadcastStoredState, "takeId" | "liveResults">,
+	state: Pick<BroadcastStoredState, "liveResults">,
 	{
 		requested,
 		matchId,
-		featuredMatchId,
 		reportedCount,
 	}: {
 		/** The match and result count the dashboard showed, `null` for no match. */
 		requested: LiveResults | null;
 		matchId: number | null;
-		featuredMatchId: number | null;
 		/** How many results of `matchId` are reported. */
 		reportedCount: number;
 	},
@@ -196,7 +190,7 @@ export function resultsToAir(
 	if (!requested) return null;
 
 	const onAirCount =
-		onAirMatchId(state, featuredMatchId) === requested.matchId
+		onAirMatchId(state) === requested.matchId
 			? SetProgress.liveResultCount({
 					liveResults: state.liveResults,
 					matchId: requested.matchId,

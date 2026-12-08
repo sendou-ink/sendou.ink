@@ -45,7 +45,10 @@ import type {
 } from "~/features/feed/feed-constants";
 import type { FeedEventData, FeedEventType } from "~/features/feed/feed-types";
 import type { LFGType } from "~/features/lfg/lfg-constants";
-import type { StreamPlatform } from "~/features/live-streams/live-streams-constants";
+import type {
+	StreamAccount,
+	StreamPlatform,
+} from "~/features/live-streams/live-streams-constants";
 import type {
 	LobbyBestOf,
 	LobbyLabel,
@@ -957,6 +960,11 @@ interface TournamentStation {
 	name: string;
 	/** Where to find it at the venue, e.g. "north corner, by the windows" */
 	locationNote: string | null;
+	/**
+	 * One of the tournament's cast accounts, making this its stream station: its queue is that channel's stream queue
+	 * (`TournamentStreamQueueEntry`), never auto-assigned. At most one station per channel.
+	 */
+	castAccount: JSONColumnTypeNullable<StreamAccount>;
 	/** Order of the stations, 0 first. Auto-assignment prefers the lowest free one. */
 	position: number;
 }
@@ -970,6 +978,32 @@ interface TournamentMatchStation {
 	position: number;
 	/** Put on the station by auto-assignment, not by an organizer. */
 	isAutoAssigned: Generated<DBBoolean>;
+}
+
+/**
+ * A match in the stream queue of one of the tournament's cast channels, a match being in at most one queue. Ordered by
+ * `position` within its channel. A pair not played yet (bracket not started) has no `matchId` but the bracket and the
+ * two teams it resolves by.
+ */
+interface TournamentStreamQueueEntry {
+	id: GeneratedAlways<number>;
+	tournamentId: number;
+	platform: StreamPlatform;
+	account: string;
+	/** Order in the channel's queue, lowest first. */
+	position: number;
+	/** `null` until the pair is resolved to a match, or once its match was deleted. */
+	matchId: number | null;
+	bracketIdx: number | null;
+	/** Number of the match's round in its bracket, e.g. 2 for swiss round 2. */
+	roundNumber: number | null;
+	teamOneId: number | null;
+	teamTwoId: number | null;
+	/** Teams can't start the match until it is released: queued before it was playable. */
+	isHeld: Generated<DBBoolean>;
+	/** The match the channel is casting now, at most one per channel. */
+	isOnStream: Generated<DBBoolean>;
+	createdAt: Generated<number>;
 }
 
 /** The station a match's teams were last notified of. */
@@ -1961,6 +1995,7 @@ export interface DB {
 	TournamentStation: TournamentStation;
 	TournamentMatchStation: TournamentMatchStation;
 	TournamentMatchStationNotification: TournamentMatchStationNotification;
+	TournamentStreamQueueEntry: TournamentStreamQueueEntry;
 	TournamentGroup: TournamentGroup;
 	TournamentLFGLike: TournamentLFGLike;
 	TournamentMatch: TournamentMatch;

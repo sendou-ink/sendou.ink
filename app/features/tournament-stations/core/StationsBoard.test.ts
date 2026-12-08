@@ -64,6 +64,43 @@ describe("StationsBoard.build", () => {
 		});
 	});
 
+	test("shows a stream station's channel and its on-stream match", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [first, second],
+		} = await createStartedLanTournament({
+			authorId: users.id(1),
+			teamRosters: R.chunk(users.ids().slice(1), 4),
+			stationNames: ["Main stage", "Station 2"],
+			autoAssign: false,
+			streamAccount: "lan_cast",
+		});
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: second,
+			twitchAccount: "lan_cast",
+		});
+
+		const board = await buildBoard(tournamentId);
+
+		expect(board.stations).toMatchObject([
+			{
+				name: "Main stage",
+				streamChannelName: "lan_cast",
+				matches: [
+					{ id: first, slot: "NOW", isOnStream: true },
+					{ id: second, slot: "NEXT", isOnStream: false },
+				],
+			},
+			{ name: "Station 2", streamChannelName: null, matches: [] },
+		]);
+	});
+
 	test("marks the first playable queued match now and the following one next", async () => {
 		const {
 			tournamentId,

@@ -23,9 +23,13 @@ import {
 	Cable,
 	CircleCheck,
 	CircleDashed,
+	EyeOff,
+	Gamepad2,
 	Hand,
 	KeyRound,
 	type LucideIcon,
+	Monitor,
+	MonitorOff,
 	MonitorUp,
 	Music,
 	Palette,
@@ -34,8 +38,10 @@ import {
 	Plus,
 	RefreshCw,
 	ScanEye,
+	SkipForward,
 	SquareArrowOutUpRight,
 	TriangleAlert,
+	Tv,
 	X,
 } from "lucide-react";
 import * as React from "react";
@@ -57,6 +63,7 @@ import {
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { SendouPopover } from "~/components/elements/Popover";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import {
 	SendouTab,
@@ -102,7 +109,6 @@ import {
 	inkColorVars,
 	type MatchSide,
 	matchSides,
-	roundLabel,
 	viewState,
 } from "~/features/broadcast/broadcast-utils";
 import { BroadcastPreview } from "~/features/broadcast/components/BroadcastPreview";
@@ -112,6 +118,9 @@ import * as Producer from "~/features/broadcast/core/Producer";
 import { useCapturedBefore } from "~/features/scanner/scanner-activity";
 import type { ScannerClip } from "~/features/scanner/store/clips";
 import { useTournament } from "~/features/tournament/tournament-context";
+import { StreamQueueDialog } from "~/features/tournament-stream-queue/components/StreamQueueDialog";
+import { streamQueueActionSchema } from "~/features/tournament-stream-queue/tournament-stream-queue-schemas";
+import { tournamentStreamQueueRoute } from "~/features/tournament-stream-queue/tournament-stream-queue-urls";
 import { SendouForm } from "~/form/SendouForm";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
@@ -327,40 +336,43 @@ function BroadcastDashboard() {
 				onPress={(keyIndex) => pressStreamDeckKey(streamDeckKeys[keyIndex])}
 			/>
 			<ConnectionBanner connection={connection} isOutdated={isOutdated} />
-			<header className="stack sm">
-				<div className="stack horizontal sm items-center justify-between flex-wrap">
-					<div className="stack horizontal md items-center flex-wrap">
-						<h1 className="text-lg">
-							{channels.length > 1
-								? t("broadcast:title")
-								: `${t("broadcast:title")} · ${data.channel.name}`}
-						</h1>
-						<ChannelSwitcher channels={channels} />
+			<header className={clsx("stack sm", styles.header)}>
+				<div className={styles.headerRow}>
+					<div className={styles.headerTitle}>
+						<div className="stack horizontal md items-center flex-wrap">
+							<h1 className="text-lg">
+								{channels.length > 1
+									? t("broadcast:title")
+									: `${t("broadcast:title")} · ${data.channel.name}`}
+							</h1>
+							<ChannelSwitcher channels={channels} />
+						</div>
+						<div className={styles.statusIcons}>
+							<Health
+								state={state}
+								isStale={connection.status === "lost"}
+								onClick={showSetup}
+							/>
+							<ScannerHealth
+								state={state}
+								isStale={connection.status === "lost"}
+								onClick={showSetup}
+							/>
+							<CasterFeedsHealth
+								casters={state.casters}
+								feedStore={feedStore}
+								onClick={() =>
+									mixerRef.current?.scrollIntoView({
+										behavior: "smooth",
+										block: "center",
+									})
+								}
+							/>
+						</div>
 					</div>
-					<div className="stack horizontal sm items-center flex-wrap">
-						<Health
-							state={state}
-							isStale={connection.status === "lost"}
-							onClick={showSetup}
-						/>
-						<ScannerHealth
-							state={state}
-							isStale={connection.status === "lost"}
-							onClick={showSetup}
-						/>
-						<CasterFeedsHealth
-							casters={state.casters}
-							feedStore={feedStore}
-							onClick={() =>
-								mixerRef.current?.scrollIntoView({
-									behavior: "smooth",
-									block: "center",
-								})
-							}
-						/>
-					</div>
+					<FeaturedMatch state={state} />
 				</div>
-				<FeaturedMatch state={state} />
+				<FeaturedMatchAlerts state={state} />
 			</header>
 
 			<div className={styles.switcher}>
@@ -626,17 +638,16 @@ function Health({
 	const isConnected = state.health.sources > 0;
 
 	return (
-		<SendouButton
-			size="small"
-			variant={isConnected && !isStale ? "outlined-success" : "outlined"}
-			icon={isConnected ? <CircleCheck /> : <TriangleAlert />}
-			className={clsx({ [styles.staleHealth]: isStale })}
+		<StatusIcon
+			status={isStale ? "stale" : isConnected ? "ok" : "off"}
+			icon={isConnected ? <Monitor /> : <MonitorOff />}
+			label={
+				isConnected
+					? t("broadcast:dashboard.health.obsConnected")
+					: t("broadcast:dashboard.health.obsNotConnected")
+			}
 			onClick={onClick}
-		>
-			{isConnected
-				? t("broadcast:dashboard.health.obsConnected")
-				: t("broadcast:dashboard.health.obsNotConnected")}
-		</SendouButton>
+		/>
 	);
 }
 
@@ -657,53 +668,82 @@ function ScannerHealth({
 		"game";
 
 	return (
-		<SendouButton
-			size="small"
-			variant={
-				isStale
-					? "outlined"
-					: isConnected
-						? "outlined-success"
-						: isWaitedFor
-							? "outlined-warning"
-							: "outlined"
+		<StatusIcon
+			status={
+				isStale ? "stale" : isConnected ? "ok" : isWaitedFor ? "warning" : "off"
 			}
-			icon={isConnected ? <CircleCheck /> : <ScanEye />}
-			className={clsx({ [styles.staleHealth]: isStale })}
-			title={
+			icon={isConnected ? <ScanEye /> : <EyeOff />}
+			label={
+				isConnected
+					? t("broadcast:dashboard.health.scannerConnected")
+					: t("broadcast:dashboard.health.noScanner")
+			}
+			hint={
 				!isConnected && isWaitedFor
 					? t("broadcast:dashboard.noScannerHint")
 					: undefined
 			}
 			onClick={onClick}
-		>
-			{isConnected
-				? t("broadcast:dashboard.health.scannerConnected")
-				: t("broadcast:dashboard.health.noScanner")}
-		</SendouButton>
+		/>
 	);
 }
 
+/**
+ * A health status as an icon: green while all is well, muted while not connected (or out of date as the stream is
+ * down), yellow when something waits for it. Its label is the tooltip.
+ */
+function StatusIcon({
+	status,
+	icon,
+	label,
+	hint,
+	onClick,
+}: {
+	status: "ok" | "off" | "warning" | "stale";
+	icon: React.JSX.Element;
+	label: string;
+	/** Said after the label in the tooltip. */
+	hint?: string;
+	onClick: () => void;
+}) {
+	return (
+		<SendouButton
+			size="small"
+			variant="minimal"
+			shape="square"
+			icon={icon}
+			className={styles.statusIcon}
+			data-status={status}
+			aria-label={label}
+			title={hint ? `${label}. ${hint}` : label}
+			onClick={onClick}
+		/>
+	);
+}
+
+/**
+ * The match the channel features with its join info and, under it, the channel's stream queue: the match up next and
+ * the Next match button.
+ */
 function FeaturedMatch({ state }: { state: CastBroadcastState }) {
 	const { t } = useTranslation(["broadcast", "q"]);
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
 
-	const onAirMatchChanged = state.onAirMatch ? (
-		<OnAirMatchChanged
-			onAirMatch={state.onAirMatch.match}
-			hasFeaturedMatch={state.match !== null}
-		/>
-	) : null;
-
 	if (!state.match) {
 		return (
-			<>
-				<Alert variation="WARNING" alertClassName={styles.alert}>
+			<div className={styles.featured}>
+				<div
+					className={clsx(styles.featuredLine, "text-lighter italic")}
+					data-testid="broadcast-no-featured-match"
+				>
+					<Tv className={styles.featuredIcon} aria-hidden />
 					{t("broadcast:dashboard.noFeaturedMatch")}
-				</Alert>
-				{onAirMatchChanged}
-			</>
+				</div>
+				<div className={styles.featuredLine}>
+					<StreamQueueControls state={state} />
+				</div>
+			</div>
 		);
 	}
 
@@ -711,37 +751,31 @@ function FeaturedMatch({ state }: { state: CastBroadcastState }) {
 	const progress = state.match.progress.next;
 	const joinInfo =
 		data.featuredMatchId === state.match.id ? data.joinInfo : null;
-	const teamsWithoutRoster = progress.isOver
-		? []
-		: state.match.teams.flatMap((team) =>
-				team && !team.hasPickedRoster ? [team] : [],
-			);
+	const teams = `${teamOne?.name ?? t("broadcast:overlay.tbd")} ${progress.scores[0]}–${progress.scores[1]} ${teamTwo?.name ?? t("broadcast:overlay.tbd")}`;
 
 	return (
-		<>
-			<div className="text-sm">
-				<span className="text-lighter">
-					{t("broadcast:dashboard.featuredMatch")}:
-				</span>{" "}
+		<div className={styles.featured}>
+			<div className={styles.featuredLine}>
+				<Tv
+					className={styles.featuredIcon}
+					aria-label={t("broadcast:dashboard.featuredMatch")}
+				/>
 				<Link
 					to={tournamentMatchPage({
 						tournamentId: tournament.ctx.id,
 						matchId: state.match.id,
 					})}
-					className="font-semi-bold"
+					className={clsx("font-semi-bold", styles.featuredTeams)}
+					title={teams}
 				>
-					{teamOne?.name ?? t("broadcast:overlay.tbd")} {progress.scores[0]}–
-					{progress.scores[1]} {teamTwo?.name ?? t("broadcast:overlay.tbd")}
-				</Link>{" "}
-				<span className="text-lighter">{roundLabel(state.match)}</span>
+					{teams}
+				</Link>
 				{progress.isOver ? (
-					<span className="text-warning">
-						{" "}
+					<span className={clsx("text-warning", styles.featuredExtra)}>
 						· {t("broadcast:dashboard.setFinished")}
 					</span>
 				) : joinInfo ? (
-					<span>
-						{" "}
+					<span className={styles.featuredExtra}>
 						<span className="text-lighter">· {t("q:match.pool")}</span>{" "}
 						<span className="font-semi-bold">{joinInfo.pool}</span>{" "}
 						<span className="text-lighter">{t("q:match.password.short")}</span>{" "}
@@ -749,7 +783,27 @@ function FeaturedMatch({ state }: { state: CastBroadcastState }) {
 					</span>
 				) : null}
 			</div>
-			{onAirMatchChanged}
+			<div className={styles.featuredLine}>
+				<StreamQueueControls state={state} />
+			</div>
+		</div>
+	);
+}
+
+/** Warnings about the featured match under the header: teams that haven't picked a roster. */
+function FeaturedMatchAlerts({ state }: { state: CastBroadcastState }) {
+	const { t } = useTranslation(["broadcast"]);
+
+	const progress = state.match?.progress.next;
+	const teamsWithoutRoster =
+		!state.match || progress?.isOver
+			? []
+			: state.match.teams.flatMap((team) =>
+					team && !team.hasPickedRoster ? [team] : [],
+				);
+
+	return (
+		<>
 			{teamsWithoutRoster.map((team) => (
 				<Alert key={team.id} variation="WARNING" alertClassName={styles.alert}>
 					{t("broadcast:dashboard.rosterNotPicked", {
@@ -762,30 +816,130 @@ function FeaturedMatch({ state }: { state: CastBroadcastState }) {
 	);
 }
 
-/** The featured match changed since the last Take, which put another match (or none) on air, see `BroadcastState.onAirMatch`. */
-function OnAirMatchChanged({
-	onAirMatch,
-	hasFeaturedMatch,
-}: {
-	onAirMatch: BroadcastMatch | null;
-	hasFeaturedMatch: boolean;
-}) {
-	const { t } = useTranslation(["broadcast"]);
+/**
+ * The channel's stream queue next to the featured match: the match Next match puts on stream, opening the queue in a
+ * dialog, and the Next match button (the stream station instead, when one plays the queue and puts its matches on
+ * stream). Left out once the tournament is finalized, its queues can't be changed anymore.
+ */
+function StreamQueueControls({ state }: { state: CastBroadcastState }) {
+	const { t } = useTranslation(["broadcast", "tournament"]);
+	const tournament = useTournament();
+	const data = useLoaderData<typeof loader>();
+	const { upNext, queuedCount, nextBlockedReason, stationName } =
+		state.streamQueue;
+	const [teamOne, teamTwo] = upNext?.teams ?? [];
+	const queuedAfterUpNext = queuedCount - 1;
 
-	const [teamOne, teamTwo] = onAirMatch?.teams ?? [];
-	const onAir = onAirMatch
-		? t("broadcast:dashboard.onAirMatch", {
-				teamOne: teamOne?.name ?? t("broadcast:overlay.tbd"),
-				teamTwo: teamTwo?.name ?? t("broadcast:overlay.tbd"),
-			})
-		: t("broadcast:dashboard.onAirNoMatch");
+	if (tournament.ctx.isFinalized) return null;
 
 	return (
-		<Alert variation="WARNING" alertClassName={styles.alert}>
-			{hasFeaturedMatch
-				? `${onAir} ${t("broadcast:dashboard.featuredMatchNextTake")}`
-				: onAir}
-		</Alert>
+		<div className={styles.queueControls} data-testid="broadcast-up-next">
+			<StreamQueueDialog channel={data.channel}>
+				{upNext ? (
+					<>
+						<span className="text-lighter">
+							{t("broadcast:dashboard.upNext")}:
+						</span>{" "}
+						<UpNextTeam team={teamOne ?? null} />{" "}
+						<span className="text-lighter">{t("tournament:team.vs")}</span>{" "}
+						<UpNextTeam team={teamTwo ?? null} />
+					</>
+				) : (
+					t("tournament:streamQueue.title")
+				)}
+				{upNext && queuedAfterUpNext > 0 ? (
+					<span className={styles.queuedMore}>+{queuedAfterUpNext}</span>
+				) : !upNext && queuedCount > 0 ? (
+					<span className={styles.queuedMore}>{queuedCount}</span>
+				) : null}
+			</StreamQueueDialog>
+			<span className={styles.queueControlsDivider} aria-hidden />
+			{stationName ? (
+				<SendouPopover
+					trigger={
+						<SendouButton
+							size="small"
+							variant="minimal"
+							icon={<Gamepad2 />}
+							testId="broadcast-stream-station-button"
+						>
+							{stationName}
+						</SendouButton>
+					}
+				>
+					<p
+						className={styles.nextBlockedInfo}
+						data-testid="broadcast-stream-station-info"
+					>
+						{t("tournament:streamQueue.playedOn", { station: stationName })}
+					</p>
+				</SendouPopover>
+			) : upNext && !nextBlockedReason ? (
+				<ActionButton
+					schema={streamQueueActionSchema}
+					action="NEXT_MATCH"
+					fields={{
+						channel: {
+							platform: data.channel.platform,
+							account: data.channel.account,
+						},
+						matchId: upNext.id,
+					}}
+					formAction={tournamentStreamQueueRoute(tournament.ctx.id)}
+					size="small"
+					variant="minimal"
+					icon={<SkipForward />}
+					testId="broadcast-next-match-button"
+				>
+					{t("tournament:streamQueue.next")}
+				</ActionButton>
+			) : (
+				<SendouPopover
+					trigger={
+						<SendouButton
+							size="small"
+							variant="minimal"
+							icon={<SkipForward />}
+							testId="broadcast-next-match-button"
+						>
+							{t("tournament:streamQueue.next")}
+						</SendouButton>
+					}
+				>
+					<p
+						className={styles.nextBlockedInfo}
+						data-testid="broadcast-next-match-blocked-info"
+					>
+						{nextBlockedReason && nextBlockedReason !== "EMPTY"
+							? t(`tournament:streamQueue.nextBlocked.${nextBlockedReason}`)
+							: t("broadcast:dashboard.nothingQueued")}
+					</p>
+				</SendouPopover>
+			)}
+		</div>
+	);
+}
+
+function UpNextTeam({
+	team,
+}: {
+	team: NonNullable<
+		CastBroadcastState["streamQueue"]["upNext"]
+	>["teams"][number];
+}) {
+	const { t } = useTranslation(["broadcast", "tournament"]);
+
+	if (!team) return <>{t("broadcast:overlay.tbd")}</>;
+
+	return (
+		<span
+			className={clsx({ [styles.estimatedTeam]: team.isEstimate })}
+			title={
+				team.isEstimate ? t("tournament:streamQueue.estimatedTeam") : undefined
+			}
+		>
+			{team.name}
+		</span>
 	);
 }
 

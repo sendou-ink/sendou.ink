@@ -51,6 +51,13 @@ export class TournamentAdminBoardPage {
 	}
 
 	/** The symbol of an auto-assigned match, opens its explanation. */
+	/** The marker of a match in a lane showing it is on stream. */
+	onStreamMarker(stationId: number | null, matchId: number) {
+		return this.matchInLane(stationId, matchId).getByTestId(
+			"board-match-on-stream",
+		);
+	}
+
 	autoAssignedButton(matchId: number) {
 		return this.match(matchId).getByLabel("Auto-assigned");
 	}
@@ -64,6 +71,19 @@ export class TournamentAdminBoardPage {
 					`board-move-to-${stationId === null ? "waiting" : `station-${stationId}`}`,
 				)
 				.click();
+		});
+	}
+
+	/** Moves the match its stream station is playing through its "Move to" menu, confirming taking it off stream. */
+	async moveMatchConfirming(matchId: number, stationId: number | null) {
+		await this.page.getByTestId(`board-match-${matchId}-move`).click();
+		await this.page
+			.getByTestId(
+				`board-move-to-${stationId === null ? "waiting" : `station-${stationId}`}`,
+			)
+			.click();
+		await waitForPOSTResponse(this.page, async () => {
+			await this.page.getByTestId("confirm-button").click();
 		});
 	}
 

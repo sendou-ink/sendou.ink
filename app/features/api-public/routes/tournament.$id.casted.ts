@@ -1,8 +1,9 @@
 import type { LoaderFunctionArgs } from "react-router";
-import { db } from "~/db/sql";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
-import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
+import { tournamentDataCached } from "~/features/tournament-bracket/core/Tournament.server";
+import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
+import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import type { GetCastedTournamentMatchesResponse } from "../schema";
 
@@ -12,25 +13,28 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		schema: idObject,
 	});
 
-	const tournament = notFoundIfNullish(
-		await db
-			.selectFrom("Tournament")
-			.select(["Tournament.castedMatchesInfo"])
-			.where("Tournament.id", "=", tournamentId)
-			.executeTakeFirst(),
-	);
+	const { ctx } = await tournamentDataCached(tournamentId);
+	// nothing is cast anymore, though the on-stream entries stay for the channels' broadcasts
+	const queue = ctx.isFinalized ? [] : ctx.streamQueue;
+	const publicEntries = queue
+		.filter(StreamQueue.isPublic)
+		.flatMap((entry) =>
+			entry.matchId === null ? [] : [{ ...entry, matchId: entry.matchId }],
+		);
 
 	const result: GetCastedTournamentMatchesResponse = {
-		current:
-			tournament.castedMatchesInfo?.castedMatches.map((match) => ({
-				matchId: match.matchId,
-				channel: castChannel(match),
-			})) ?? [],
-		future:
-			tournament.castedMatchesInfo?.lockedMatches.map((lm) => ({
-				matchId: lm.matchId,
-				channel: castChannel(lm),
-			})) ?? [],
+		current: publicEntries
+			.filter((entry) => entry.isOnStream)
+			.map((entry) => ({
+				matchId: entry.matchId,
+				channel: castChannel(entry),
+			})),
+		future: publicEntries
+			.filter((entry) => !entry.isOnStream)
+			.map((entry) => ({
+				matchId: entry.matchId,
+				channel: castChannel(entry),
+			})),
 	};
 
 	return Response.json(result);
