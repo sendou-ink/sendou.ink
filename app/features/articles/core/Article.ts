@@ -5,9 +5,8 @@
 
 import type * as v from "valibot";
 import { truncateBySentence } from "~/utils/strings";
+import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import type { articleDataSchema } from "../articles-schemas.server";
-
-const SENDOU_INK_ORIGIN = "https://sendou.ink";
 
 const LEADING_LINES_SEARCHED_FOR_TITLE = 3;
 
@@ -51,9 +50,9 @@ export function authorHref(
 ): { href: string; isInternal: boolean } | null {
 	if (!author.link) return null;
 
-	if (author.link.includes(SENDOU_INK_ORIGIN)) {
+	if (author.link.includes(SENDOU_INK_BASE_URL)) {
 		return {
-			href: author.link.replace(SENDOU_INK_ORIGIN, ""),
+			href: author.link.replace(SENDOU_INK_BASE_URL, ""),
 			isInternal: true,
 		};
 	}

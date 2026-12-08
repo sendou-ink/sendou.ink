@@ -4,7 +4,12 @@ import type {
 	useLoaderData,
 } from "react-router";
 import { truncateBySentence } from "./strings";
-import { DEFAULT_OG_IMAGE, type OgImagePage, ogImageUrl } from "./urls";
+import {
+	DEFAULT_OG_IMAGE,
+	type OgImagePage,
+	ogImageUrl,
+	SENDOU_INK_BASE_URL,
+} from "./urls";
 
 export function isRevalidation(args: ShouldRevalidateFunctionArgs) {
 	return (
@@ -38,8 +43,6 @@ interface OpenGraphImage {
 		height: number;
 	};
 }
-
-const ROOT_URL = "https://sendou.ink";
 
 const OG_IMAGE_DIMENSIONS = { width: 1200, height: 630 };
 
@@ -98,7 +101,7 @@ export function metaTags(args: OpenGraphArgs) {
 		},
 		{
 			property: "og:url",
-			content: `${ROOT_URL}${args.url ?? args.location.pathname}`,
+			content: `${SENDOU_INK_BASE_URL}${args.url ?? args.location.pathname}`,
 		},
 		{
 			property: "og:image",
