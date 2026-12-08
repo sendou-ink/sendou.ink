@@ -90,6 +90,9 @@ export function focusLeftTo(
  * native popover API, placed next to the trigger by `useFloatingLayer`.
  *
  * Opening focuses the popover, or the element inside it marked with `data-autofocus`.
+ *
+ * `keepContentMounted` renders the content while closed too, for a popover whose
+ * `popoverClassName` shows its closed state (the top nav's hover preview).
  */
 export function SendouPopover({
 	children,
@@ -98,6 +101,7 @@ export function SendouPopover({
 	placement,
 	onOpenChange,
 	isOpen,
+	keepContentMounted = false,
 }: {
 	children: React.ReactNode;
 	trigger: React.ReactElement<Record<string, unknown>>;
@@ -105,6 +109,7 @@ export function SendouPopover({
 	placement?: PopoverPlacement;
 	onOpenChange?: (isOpen: boolean) => void;
 	isOpen?: boolean;
+	keepContentMounted?: boolean;
 }) {
 	const popoverId = `${React.useId()}-popover`;
 	const popoverTriggerProps = usePopoverTriggerPropsOnceHydrated(popoverId);
@@ -193,7 +198,7 @@ export function SendouPopover({
 				onToggle={onToggle}
 				onBlur={onBlur}
 			>
-				{open ? children : null}
+				{open || keepContentMounted ? children : null}
 			</div>
 		</>
 	);
