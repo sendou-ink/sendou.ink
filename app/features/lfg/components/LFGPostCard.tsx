@@ -26,19 +26,25 @@ import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { hourDifferenceBetweenTimezones } from "../core/timezone";
+import * as LFGPost from "../core/LFGPost";
+import * as TimezoneDistance from "../core/TimezoneDistance";
 import type { LFGLoaderData } from "../routes/lfg";
 
-import styles from "./LFGPost.module.css";
+import styles from "./LFGPostCard.module.css";
 
-type Post = LFGLoaderData["posts"][number];
+type BoardPost = LFGLoaderData["posts"][number];
 
 /** Keep in sync with `.textCollapsed` max-height */
 const COLLAPSED_TEXT_HEIGHT = 150;
 /** Server-side guess of whether the text gets clipped, corrected by measuring once mounted */
 const CLIPPED_TEXT_GUESS = { length: 300, lines: 6 };
+const CLOSENESS_TEXT_CLASS = {
+	NEAR: "text-success",
+	MIDDLE: "text-warning",
+	FAR: "text-error",
+} as const;
 
-export function LFGPost({ post }: { post: Post }) {
+export function LFGPostCard({ post }: { post: BoardPost }) {
 	if (post.team) {
 		return <TeamLFGPost post={{ ...post, team: post.team }} />;
 	}
@@ -46,7 +52,7 @@ export function LFGPost({ post }: { post: Post }) {
 	return <UserLFGPost post={post} />;
 }
 
-function UserLFGPost({ post }: { post: Post }) {
+function UserLFGPost({ post }: { post: BoardPost }) {
 	const canEdit = useHasPermission(post, "EDIT");
 	const canDelete = useHasPermission(post, "DELETE");
 	const [isExpanded, setIsExpanded] = React.useState(false);
@@ -56,7 +62,7 @@ function UserLFGPost({ post }: { post: Post }) {
 			<div className={styles.leftRow}>
 				<PostUserHeader
 					author={post.author}
-					includeWeapons={post.type !== "COACH_FOR_TEAM"}
+					includeWeapons={!LFGPost.isCoachingOffer(post.type)}
 				/>
 				<PostTime createdAt={post.createdAt} updatedAt={post.updatedAt} />
 				<PostPills
@@ -86,7 +92,7 @@ function UserLFGPost({ post }: { post: Post }) {
 function TeamLFGPost({
 	post,
 }: {
-	post: Post & { team: NonNullable<Post["team"]> };
+	post: BoardPost & { team: NonNullable<BoardPost["team"]> };
 }) {
 	const viewerTimezone = useViewerTimezone();
 	const canEdit = useHasPermission(post, "EDIT");
@@ -146,7 +152,11 @@ function TeamLFGPost({
 	);
 }
 
-function PostTeamLogoHeader({ team }: { team: NonNullable<Post["team"]> }) {
+function PostTeamLogoHeader({
+	team,
+}: {
+	team: NonNullable<BoardPost["team"]>;
+}) {
 	return (
 		<div className="stack horizontal sm items-center font-bold">
 			{team.avatarUrl ? <Avatar size="xs" url={team.avatarUrl} /> : null}
@@ -155,7 +165,11 @@ function PostTeamLogoHeader({ team }: { team: NonNullable<Post["team"]> }) {
 	);
 }
 
-function PostTeamMembersPeek({ team }: { team: NonNullable<Post["team"]> }) {
+function PostTeamMembersPeek({
+	team,
+}: {
+	team: NonNullable<BoardPost["team"]>;
+}) {
 	return (
 		<div className="stack sm xs-row horizontal flex-wrap">
 			{team.members.map((member) => (
@@ -165,7 +179,11 @@ function PostTeamMembersPeek({ team }: { team: NonNullable<Post["team"]> }) {
 	);
 }
 
-function PostTeamMembersFull({ team }: { team: NonNullable<Post["team"]> }) {
+function PostTeamMembersFull({
+	team,
+}: {
+	team: NonNullable<BoardPost["team"]>;
+}) {
 	return (
 		<div className="stack lg">
 			{team.members.map((member) => (
@@ -178,7 +196,7 @@ function PostTeamMembersFull({ team }: { team: NonNullable<Post["team"]> }) {
 function PostTeamMember({
 	member,
 }: {
-	member: NonNullable<Post["team"]>["members"][number];
+	member: NonNullable<BoardPost["team"]>["members"][number];
 }) {
 	const cardData = useUserCardData(member.id);
 
@@ -202,7 +220,7 @@ function PostUserHeader({
 	author,
 	includeWeapons,
 }: {
-	author: Post["author"];
+	author: BoardPost["author"];
 	includeWeapons: boolean;
 }) {
 	const cardData = useUserCardData(author.id);
@@ -286,7 +304,7 @@ function PostPills({
 	timezone?: string | null;
 	languages?: UnifiedLanguageCode[] | null;
 	canEdit?: boolean;
-	post: Post;
+	post: BoardPost;
 }) {
 	const viewerTimezone = useViewerTimezone();
 
@@ -318,22 +336,16 @@ function PostTimezonePill({
 	timezone: string;
 	viewerTimezone: string;
 }) {
-	const diff = hourDifferenceBetweenTimezones(viewerTimezone, timezone);
-
-	const textColorClass = () => {
-		const absDiff = Math.abs(diff);
-
-		if (absDiff <= 3) {
-			return "text-success";
-		}
-		if (absDiff <= 6) {
-			return "text-warning";
-		}
-		return "text-error";
-	};
+	const diff = TimezoneDistance.hourDifference(viewerTimezone, timezone);
 
 	return (
-		<div title={timezone} className={clsx(styles.pill, textColorClass())}>
+		<div
+			title={timezone}
+			className={clsx(
+				styles.pill,
+				CLOSENESS_TEXT_CLASS[TimezoneDistance.closeness(diff)],
+			)}
+		>
 			{diff === 0 ? "±" : ""}
 			{diff > 0 ? "+" : ""}
 			{diff}h
@@ -349,7 +361,7 @@ function PostLanguagePill({ languages }: { languages: UnifiedLanguageCode[] }) {
 	);
 }
 
-function PostTextTypeHeader({ type }: { type: Post["type"] }) {
+function PostTextTypeHeader({ type }: { type: BoardPost["type"] }) {
 	const { t } = useTranslation(["lfg"]);
 
 	return (
@@ -370,7 +382,7 @@ function PostEditButton({ id }: { id: number }) {
 	);
 }
 
-function PostImageExportDialog({ post }: { post: Post }) {
+function PostImageExportDialog({ post }: { post: BoardPost }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
@@ -390,7 +402,13 @@ function PostImageExportDialog({ post }: { post: Post }) {
 	);
 }
 
-function PostDeleteButton({ id, type }: { id: number; type: Post["type"] }) {
+function PostDeleteButton({
+	id,
+	type,
+}: {
+	id: number;
+	type: BoardPost["type"];
+}) {
 	const fetcher = useFetcher();
 	const { t } = useTranslation(["common", "lfg"]);
 

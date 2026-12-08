@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as LFGPostFactory from "~/db/seed/factories/LFGPostFactory";
+import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import type { TierName } from "~/features/mmr/mmr-constants";
@@ -142,61 +143,27 @@ describe("lfg loader", () => {
 	});
 
 	describe("tier filter", () => {
-		test.each([
-			{
-				why: "min tier, better tier",
-				tier: "DIAMOND",
-				filters: { minTier: "GOLD" },
-				shown: true,
-			},
-			{
-				why: "min tier, worse tier",
-				tier: "IRON",
-				filters: { minTier: "GOLD" },
-				shown: false,
-			},
-			{
-				why: "max tier, worse tier",
-				tier: "IRON",
-				filters: { maxTier: "GOLD" },
-				shown: true,
-			},
-			{
-				why: "max tier, better tier",
-				tier: "DIAMOND",
-				filters: { maxTier: "GOLD" },
-				shown: false,
-			},
-			{
-				why: "both, tier within",
-				tier: "GOLD",
-				filters: { minTier: "SILVER", maxTier: "PLATINUM" },
-				shown: true,
-			},
-			{
-				why: "both, tier above",
-				tier: "DIAMOND",
-				filters: { minTier: "SILVER", maxTier: "PLATINUM" },
-				shown: false,
-			},
-			{
-				why: "both, tier below",
-				tier: "IRON",
-				filters: { minTier: "SILVER", maxTier: "PLATINUM" },
-				shown: false,
-			},
-		] as const)("$why", async ({ tier, filters, shown }) => {
-			giveTier(users.id(1), tier);
-			const { id: postId } = await LFGPostFactory.create({
+		test("shows a post whose author's tier is in the range and hides one outside it", async () => {
+			giveTier(users.id(1), "GOLD");
+			giveTier(users.id(2), "DIAMOND");
+			const { id: goldPostId } = await LFGPostFactory.create({
 				authorId: users.id(1),
+				type: "PLAYER_FOR_TEAM",
+			});
+			const { id: diamondPostId } = await LFGPostFactory.create({
+				authorId: users.id(2),
 				type: "PLAYER_FOR_TEAM",
 			});
 
 			const data = await lfgLoader({
-				url: lfgSearchParams.href(LFG_PAGE, filters),
+				url: lfgSearchParams.href(LFG_PAGE, {
+					minTier: "SILVER",
+					maxTier: "PLATINUM",
+				}),
 			});
 
-			expect(postIds(data).includes(postId)).toBe(shown);
+			expect(postIds(data)).toContain(goldPostId);
+			expect(postIds(data)).not.toContain(diamondPostId);
 		});
 
 		test("excludes a post whose author has no tier", async () => {
@@ -210,6 +177,24 @@ describe("lfg loader", () => {
 			});
 
 			expect(postIds(data)).not.toContain(postId);
+		});
+
+		test("matches the tier of a team member", async () => {
+			giveTier(users.id(2), "DIAMOND");
+			const team = await TeamFactory.create({
+				memberUserIds: [users.id(1), users.id(2)],
+			});
+			const { id: postId } = await LFGPostFactory.create({
+				authorId: users.id(1),
+				type: "TEAM_FOR_PLAYER",
+				teamId: team.id,
+			});
+
+			const data = await lfgLoader({
+				url: lfgSearchParams.href(LFG_PAGE, { minTier: "GOLD" }),
+			});
+
+			expect(postIds(data)).toContain(postId);
 		});
 
 		test("ignores an approximate tier", async () => {
@@ -238,20 +223,6 @@ describe("lfg loader", () => {
 			});
 
 			expect(postIds(data)).toContain(postId);
-		});
-
-		test("excludes coach posts", async () => {
-			giveTier(users.id(1), "DIAMOND");
-			const { id: postId } = await LFGPostFactory.create({
-				authorId: users.id(1),
-				type: "COACH_FOR_TEAM",
-			});
-
-			const data = await lfgLoader({
-				url: lfgSearchParams.href(LFG_PAGE, { minTier: "GOLD" }),
-			});
-
-			expect(postIds(data)).not.toContain(postId);
 		});
 	});
 

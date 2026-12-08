@@ -1,3 +1,9 @@
+/**
+ * Queries of LFG posts (`LFGPost`). Every read goes through the same visibility rule (see
+ * `findBoardPage`), and a post carries its author and, for a team type, its team with the members,
+ * each with their weapon pool and plus tier, the things the board shows and filters by.
+ */
+
 import { sub } from "date-fns";
 import {
 	type Expression,
@@ -150,6 +156,7 @@ export async function findAllVisibleParticipantIds() {
 	}));
 }
 
+/** Inserts a post, counting as bumped now. */
 export function insertPost(
 	args: Omit<TablesInsertable["LFGPost"], "updatedAt">,
 ) {
@@ -160,6 +167,7 @@ export function insertPost(
 		.executeTakeFirstOrThrow();
 }
 
+/** Replaces the fields of a post, which also bumps it. */
 export function updatePost(
 	postId: number,
 	args: Omit<TablesInsertable["LFGPost"], "updatedAt" | "authorId">,
@@ -179,6 +187,7 @@ export function updatePost(
 		.execute();
 }
 
+/** Bumps a post: it counts as updated now, which keeps it from expiring and moves it to the top of the board. */
 export function bumpPost(postId: number) {
 	return db
 		.updateTable("LFGPost")
@@ -189,10 +198,12 @@ export function bumpPost(postId: number) {
 		.execute();
 }
 
+/** Deletes a post. */
 export function deletePost(id: number) {
 	return db.deleteFrom("LFGPost").where("id", "=", id).execute();
 }
 
+/** Deletes every post made for the team, e.g. when it is deleted. */
 export function deletePostsByTeamId(teamId: number, trx?: Transaction<DB>) {
 	return (trx ?? db)
 		.deleteFrom("LFGPost")

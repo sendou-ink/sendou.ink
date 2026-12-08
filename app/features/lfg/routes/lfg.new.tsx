@@ -17,7 +17,8 @@ import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
 import { action } from "../actions/lfg.new.server";
-import { LFG, TEAM_POST_TYPES, TIMEZONES } from "../lfg-constants";
+import * as LFGPost from "../core/LFGPost";
+import { TIMEZONES } from "../lfg-constants";
 import { lfgNewSchema } from "../lfg-schemas";
 import { loader } from "../loaders/lfg.new.server";
 
@@ -70,7 +71,7 @@ export default function LFGNewPostPage() {
 
 	const typeOptions: SelectOption[] = availableTypes.map((type) => ({
 		value: type,
-		label: `${t(`lfg:types.${type}`)}${data.team && TEAM_POST_TYPES.includes(type) ? ` (${data.team.name})` : ""}`,
+		label: `${t(`lfg:types.${type}`)}${data.team && LFGPost.isTeamType(type) ? ` (${data.team.name})` : ""}`,
 	}));
 
 	const timezoneOptions: SelectOption[] = TIMEZONES.map((tz) => ({
@@ -129,7 +130,7 @@ function ConditionalFields({
 	const { values } = useFormFieldContext();
 	const type = values.type as Tables["LFGPost"]["type"];
 
-	return isPlusServerMember && type !== "COACH_FOR_TEAM" ? (
+	return isPlusServerMember && !LFGPost.isCoachingOffer(type) ? (
 		<FormField name="plusTierVisibility" options={plusTierOptions} />
 	) : null;
 }
@@ -138,7 +139,7 @@ function ConditionalWeaponPool() {
 	const { values } = useFormFieldContext();
 	const type = values.type as Tables["LFGPost"]["type"];
 
-	return type !== "COACH_FOR_TEAM" ? <WeaponPool /> : null;
+	return !LFGPost.isCoachingOffer(type) ? <WeaponPool /> : null;
 }
 
 function WeaponPool() {
@@ -156,14 +157,9 @@ function WeaponPool() {
 const useAvailablePostTypes = () => {
 	const data = useLoaderData<typeof loader>();
 
-	return (
-		LFG.types
-			// can't look for a team, if not in one
-			.filter((type) => data.team || !TEAM_POST_TYPES.includes(type))
-			// can't post two posts of same type
-			.filter(
-				(type) =>
-					!data.userPostTypes.includes(type) || data.postToEdit?.type === type,
-			)
-	);
+	return LFGPost.availableTypes({
+		hasTeam: Boolean(data.team),
+		ownPostTypes: data.userPostTypes,
+		editedPostType: data.postToEdit?.type ?? null,
+	});
 };

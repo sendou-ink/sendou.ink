@@ -1,4 +1,3 @@
-import { add, sub } from "date-fns";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
@@ -26,7 +25,8 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { Unpacked } from "~/utils/types";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
 import { action } from "../actions/lfg.server";
-import { LFGPost } from "../components/LFGPost";
+import { LFGPostCard } from "../components/LFGPostCard";
+import * as LFGPost from "../core/LFGPost";
 import { LFG } from "../lfg-constants";
 import { lfgActionSchema } from "../lfg-schemas";
 import { lfgSearchParams } from "../lfg-search-params";
@@ -90,24 +90,15 @@ export default function LFGPage() {
 function PostsList({ posts }: { posts: LFGLoaderData["posts"] }) {
 	const user = useUser();
 
-	const showExpiryAlert = (post: Unpacked<LFGLoaderData["posts"]>) => {
-		if (post.author.id !== user?.id) return false;
-
-		const expiryDate = add(databaseTimestampToDate(post.updatedAt), {
-			days: LFG.POST_FRESHNESS_DAYS,
-		});
-		const expiryCloseDate = sub(expiryDate, { days: 7 });
-
-		if (new Date() < expiryCloseDate) return false;
-
-		return true;
-	};
+	const showExpiryAlert = (post: Unpacked<LFGLoaderData["posts"]>) =>
+		post.author.id === user?.id &&
+		LFGPost.needsBump(databaseTimestampToDate(post.updatedAt));
 
 	return posts.map((post) => (
 		<React.Fragment key={post.id}>
 			{showExpiryAlert(post) ? <PostExpiryAlert postId={post.id} /> : null}
 			<div id={String(post.id)} className={styles.post}>
-				<LFGPost post={post} />
+				<LFGPostCard post={post} />
 			</div>
 		</React.Fragment>
 	));

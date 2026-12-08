@@ -1,4 +1,4 @@
-import { hourDifferenceBetweenTimezones } from "~/features/lfg/core/timezone";
+import * as TimezoneDistance from "~/features/lfg/core/TimezoneDistance";
 import {
 	FEED_LFG_FULL_MATCH_HOURS,
 	FEED_LFG_MIN_MATCH,
@@ -27,7 +27,7 @@ export function match(
 	if (!sharesLanguage(own.languages, other.languages)) return null;
 
 	const timezone = timezoneScore(
-		Math.abs(hourDifferenceBetweenTimezones(own.timezone, other.timezone)),
+		Math.abs(TimezoneDistance.hourDifference(own.timezone, other.timezone)),
 	);
 	const skill = skillScore(
 		own.tierRank !== null && other.tierRank !== null
