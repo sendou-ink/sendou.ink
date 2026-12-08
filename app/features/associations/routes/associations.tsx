@@ -21,6 +21,7 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import { associationsPageActionSchema } from "../associations-schemas";
 
 export { action, loader };
@@ -215,7 +216,7 @@ function AssociationInviteCodeActions({
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
 	const id = React.useId();
 
-	const inviteLink = `https://sendou.ink${associationsPage(inviteCode)}`;
+	const inviteLink = `${SENDOU_INK_BASE_URL}${associationsPage(inviteCode)}`;
 
 	return (
 		<div className="mt-6">

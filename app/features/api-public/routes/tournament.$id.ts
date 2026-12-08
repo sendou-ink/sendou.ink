@@ -1,5 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/db/sql";
+import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { databaseTimestampToDate } from "~/utils/dates";
 import {
 	concatUserSubmittedImagePrefix,
@@ -7,6 +8,7 @@ import {
 } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
+import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import type { GetTournamentResponse } from "../schema";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
@@ -64,7 +66,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 	const result: GetTournamentResponse = {
 		name: tournament.name,
 		startTime: databaseTimestampToDate(tournament.startsAt).toISOString(),
-		url: `https://sendou.ink/to/${tournamentId}/brackets`,
+		url: `${SENDOU_INK_BASE_URL}${tournamentBracketsPage({ tournamentId })}`,
 		logoUrl: tournament.logoUrl,
 		teams: {
 			checkedInCount: tournament.teams.filter((team) => team.checkedInAt)

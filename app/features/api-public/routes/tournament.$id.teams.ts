@@ -31,7 +31,12 @@ import {
 } from "~/utils/kysely.server";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
-import { avatarUrl } from "~/utils/urls";
+import {
+	avatarUrl,
+	SENDOU_INK_BASE_URL,
+	teamPage,
+	tournamentTeamPage,
+} from "~/utils/urls";
 import type { GetTournamentTeamsResponse } from "../schema";
 
 const ZERO_STATS: Standings.TeamRecord = {
@@ -180,10 +185,10 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		return {
 			id: team.id,
 			name: team.name,
-			url: `https://sendou.ink/to/${tournamentId}/teams/${team.id}`,
+			url: `${SENDOU_INK_BASE_URL}${tournamentTeamPage({ tournamentId, tournamentTeamId: team.id })}`,
 			teamPageUrl:
 				team.team?.customUrl && !team.team.deletedAt
-					? `https://sendou.ink/t/${team.team.customUrl}`
+					? `${SENDOU_INK_BASE_URL}${teamPage(team.team.customUrl)}`
 					: null,
 			seed: seedByTeamId ? (seedByTeamId.get(team.id) ?? null) : team.seed,
 			startingBracketIdx,

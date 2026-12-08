@@ -1,12 +1,14 @@
 import type { NotNull } from "kysely";
 import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/db/sql";
+import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,
 } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
+import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import type { GetTournamentOrganizationResponse } from "../schema";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
@@ -60,7 +62,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		description: organization.description,
 		logoUrl: organization.logoUrl,
 		socialLinkUrls: organization.socials ?? [],
-		url: `https://sendou.ink/org/${organization.slug}`,
+		url: `${SENDOU_INK_BASE_URL}${tournamentOrganizationPage({ organizationSlug: organization.slug })}`,
 		members: organization.members.map((member) => ({
 			userId: member.id,
 			discordId: member.discordId,
