@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import * as React from "react";
 import { Link } from "react-router";
+import { Spinner } from "~/components/elements/Spinner";
 import {
 	type FocusMove,
 	focusMoveForKey,
@@ -12,6 +13,7 @@ import styles from "./SearchResults.module.css";
 
 const ListBoxContext = React.createContext<{
 	onAction?: (key: string) => void;
+	pendingKey?: string | null;
 }>({});
 
 export function SearchResultsListBox({
@@ -23,6 +25,8 @@ export function SearchResultsListBox({
 	autoFocus,
 	"aria-label": ariaLabel,
 	selectionMode,
+	onArrowUpFromFirst,
+	pendingKey,
 }: {
 	className?: string;
 	ref?: React.Ref<HTMLDivElement>;
@@ -33,6 +37,10 @@ export function SearchResultsListBox({
 	autoFocus?: "first";
 	"aria-label"?: string;
 	selectionMode?: "single" | "none";
+	/** ArrowUp on the first option, e.g. to hand focus back to the search input above the list. */
+	onArrowUpFromFirst?: () => void;
+	/** The option whose page is loading, it shows a spinner. */
+	pendingKey?: string | null;
 }) {
 	const localRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -46,6 +54,10 @@ export function SearchResultsListBox({
 		if (elements.length === 0) return;
 
 		const activeIndex = elements.indexOf(document.activeElement as HTMLElement);
+		if (move === "previous" && activeIndex === 0 && onArrowUpFromFirst) {
+			onArrowUpFromFirst();
+			return;
+		}
 		elements[
 			rovingFocusIndex(move, activeIndex, elements.length, { wrap: false })
 		].focus();
@@ -88,7 +100,7 @@ export function SearchResultsListBox({
 				}
 			}}
 		>
-			<ListBoxContext value={{ onAction }}>
+			<ListBoxContext value={{ onAction, pendingKey }}>
 				{isEmpty ? renderEmptyState?.() : children}
 			</ListBoxContext>
 		</div>
@@ -114,13 +126,15 @@ export function SearchResultsItem({
 	textValue?: string;
 	children: React.ReactNode;
 }) {
-	const { onAction } = React.use(ListBoxContext);
+	const { onAction, pendingKey } = React.use(ListBoxContext);
+	const isPending = pendingKey === id;
 
 	const sharedProps = {
 		role: "option",
 		tabIndex: -1,
 		className: styles.listBoxItem,
 		"aria-label": textValue,
+		"aria-busy": isPending || undefined,
 		onClick: () => onAction?.(id),
 		onKeyDown: href
 			? undefined
@@ -132,15 +146,22 @@ export function SearchResultsItem({
 				},
 	};
 
+	const content = (
+		<>
+			{children}
+			{isPending ? <Spinner className={styles.pendingSpinner} /> : null}
+		</>
+	);
+
 	if (href) {
 		return (
 			<Link to={href} {...sharedProps}>
-				{children}
+				{content}
 			</Link>
 		);
 	}
 
-	return <div {...sharedProps}>{children}</div>;
+	return <div {...sharedProps}>{content}</div>;
 }
 
 /** the icon + texts row inside one result */

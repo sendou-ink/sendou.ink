@@ -14,7 +14,7 @@ Hide it with the `–` button or `Alt+Shift+D` (it remembers), `Esc` closes the 
 | **Requests** | The latest 100 requests with each one's SQL. `×N` marks a statement run N times in one request, an N+1 suspect. |
 | **Live events** | What the server pushed down this tab's event stream, the connection state and subscribed topics. "Ping me" round-trips an event through the whole pipeline. |
 | **Warnings** | Console errors & warnings, uncaught errors and hydration mismatches since the page loaded, deduplicated. Also the dev server's console errors & warnings (loader and action errors included) with the request they happened in. The badge counts them. |
-| **Server** | Which database file is in use, the in-memory switches (season ended, plus voting active), refreshing the caches, reseeding and running any routine now. |
+| **Server** | Which database file is in use, the in-memory switches (season ended, plus voting active, slow loaders: every loader request waits 2.5s, for seeing pending states), refreshing the caches, reseeding and running any routine now. |
 | **Triggers** | Toasts, error pages (each status, a render crash), a sample notification of any type to yourself, simulated ads (grey boxes in the header and sticky footer ad slots, for checking the layout while Fuse is off) and random playable scanner clips saved into this browser's clip history. |
 | **Links** | The local docs site (`pnpm run dev:docs`) and the dev only pages (OG images, changelog image, bracket test...). |
 

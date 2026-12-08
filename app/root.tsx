@@ -44,6 +44,7 @@ import {
 	useAdsShown,
 } from "./components/fuse/Fuse";
 import { Layout, NPROGRESS_ANCHOR_ID } from "./components/layout";
+import * as NavigationProgress from "./components/layout/navigation-progress";
 import { UnreadFavicon } from "./components/layout/UnreadFavicon";
 import { UserProvider } from "./features/auth/core/user";
 import { getUser } from "./features/auth/core/user.server";
@@ -448,17 +449,7 @@ function useLoadingIndicator() {
 		);
 	const isLoading = navigation.state === "loading" && !isSubmissionFollowUp;
 
-	useDebounce(
-		() => {
-			if (isLoading) {
-				NProgress.start();
-			} else {
-				NProgress.done();
-			}
-		},
-		150,
-		[isLoading],
-	);
+	useDebounce(() => NavigationProgress.setLoading(isLoading), 150, [isLoading]);
 }
 
 function usePreloadTranslation() {

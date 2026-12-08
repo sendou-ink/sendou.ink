@@ -12,7 +12,7 @@ export const searchTypePersisted = PersistedState.define({
 	key: "global-search-search-type",
 	storage: "local",
 	schema: v.picklist(GLOBAL_SEARCH_TYPES),
-	default: "weapons",
+	default: "all",
 });
 
 /** @internal */

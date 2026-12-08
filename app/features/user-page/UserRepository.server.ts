@@ -35,6 +35,7 @@ import {
 	jsonArrayFrom,
 	jsonObjectFrom,
 	RESULT_TIER,
+	startsWithIgnoringCase,
 	supporterCustomTheme,
 	tournamentLogoOrNull,
 	userByIdentifierQuery,
@@ -1056,6 +1057,18 @@ const searchSelectedFields = (eb: ExpressionBuilder<DB, "User">) =>
 		"PlusTier.tier as plusTier",
 		"User.discordUniqueName",
 	] as const;
+
+const SEARCHED_NAME_COLUMNS = [
+	"User.username",
+	"User.inGameName",
+	"User.discordUniqueName",
+] as const;
+
+/**
+ * Users whose name, in-game name or Discord name matches the query, exact matches (custom URL too)
+ * first. From 3 characters on the names may contain the query anywhere, 2 characters match the start
+ * of a name and 1 character only whole names, so every query length is served by an index.
+ */
 export async function search({
 	query,
 	limit,
@@ -1063,48 +1076,23 @@ export async function search({
 	query: string;
 	limit: number;
 }) {
-	// one scan over User with exact matches ranked first instead of an exact pass + a fuzzy pass
+	// one pass over User with exact matches ranked first instead of an exact pass + a fuzzy pass
 	const exactConditions = (eb: ExpressionBuilder<DB, "User">) => [
-		equalsIgnoringCase(eb.ref("User.username"), query),
-		equalsIgnoringCase(eb.ref("User.inGameName"), query),
-		equalsIgnoringCase(eb.ref("User.discordUniqueName"), query),
-		equalsIgnoringCase(eb.ref("User.customUrl"), query),
+		...SEARCHED_NAME_COLUMNS.map((column) =>
+			equalsIgnoringCase(eb.ref(column), query),
+		),
+		// custom URLs are saved lowercase, so their unique index serves this
+		eb("User.customUrl", "=", query.toLowerCase()),
 	];
 
-	const fuzzyConditions = (eb: ExpressionBuilder<DB, "User">) => [
-		containsIgnoringCase(eb.ref("User.username"), query),
-		containsIgnoringCase(eb.ref("User.inGameName"), query),
-		containsIgnoringCase(eb.ref("User.discordUniqueName"), query),
-	];
-
-	const includeExactMatches = query.length > 1;
-
-	// the trigram index needs 3+ characters; shorter queries scan User
-	const canUseSearchIndex = query.length >= 3;
+	const characterCount = [...query].length;
 
 	let dbQuery = db
 		.selectFrom("User")
 		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
 		.select(searchSelectedFields)
 		.where("User.isPlaceholder", "=", 0)
-		.where((eb) =>
-			eb.or(
-				includeExactMatches
-					? [...fuzzyConditions(eb), ...exactConditions(eb)]
-					: fuzzyConditions(eb),
-			),
-		);
-
-	if (canUseSearchIndex) {
-		// the trigram index prefilters a superset; the LIKE conditions above stay the source of truth
-		const ftsPhrase = `"${query.replaceAll('"', '""')}"`;
-		dbQuery = dbQuery
-			.innerJoin("UserSearch", "UserSearch.rowid", "User.id")
-			.where(sql<boolean>`"UserSearch" match ${ftsPhrase}`);
-	}
-
-	if (includeExactMatches) {
-		dbQuery = dbQuery.orderBy(
+		.orderBy(
 			(eb) =>
 				eb
 					.case()
@@ -1113,6 +1101,41 @@ export async function search({
 					.else(1)
 					.end(),
 			"asc",
+		);
+
+	// the trigram index needs 3+ characters
+	if (characterCount >= 3) {
+		// the trigram index prefilters a superset; the LIKE conditions stay the source of truth
+		const ftsPhrase = `"${query.replaceAll('"', '""')}"`;
+		dbQuery = dbQuery
+			.where((eb) =>
+				eb.or([
+					...SEARCHED_NAME_COLUMNS.map((column) =>
+						containsIgnoringCase(eb.ref(column), query),
+					),
+					eb("User.customUrl", "=", query.toLowerCase()),
+				]),
+			)
+			.innerJoin("UserSearch", "UserSearch.rowid", "User.id")
+			.where(sql<boolean>`"UserSearch" match ${ftsPhrase}`);
+	} else {
+		// a union searches each column's `collate nocase` index, an OR over the columns would scan User
+		const nameMatches =
+			characterCount === 1 ? equalsIgnoringCase : startsWithIgnoringCase;
+		dbQuery = dbQuery.where("User.id", "in", (eb) =>
+			SEARCHED_NAME_COLUMNS.reduce(
+				(union, column) =>
+					union.union(
+						eb
+							.selectFrom("User")
+							.select("User.id")
+							.where((innerEb) => nameMatches(innerEb.ref(column), query)),
+					),
+				eb
+					.selectFrom("User")
+					.select("User.id")
+					.where("User.customUrl", "=", query.toLowerCase()),
+			),
 		);
 	}
 

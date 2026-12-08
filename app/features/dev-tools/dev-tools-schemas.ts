@@ -9,7 +9,11 @@ export const runScenarioSchema = v.object({
 	),
 });
 
-export const DEV_SWITCHES = ["seasonEnded", "plusVotingActive"] as const;
+export const DEV_SWITCHES = [
+	"seasonEnded",
+	"plusVotingActive",
+	"slowLoaders",
+] as const;
 
 export const devServerActionSchema = v.variant("_action", [
 	v.object({

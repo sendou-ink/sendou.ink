@@ -17,6 +17,7 @@ import {
 	everyTwoMinutes,
 } from "~/routines/list.server";
 import { assertUnreachable } from "~/utils/types";
+import * as SlowLoaders from "../core/SlowLoaders.server";
 import { RESEEDABLE_DATABASE_FILE } from "../dev-tools-constants";
 import { devServerActionSchema } from "../dev-tools-schemas";
 import { requireDevTools } from "../dev-tools-utils.server";
@@ -46,6 +47,7 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 		switches: {
 			seasonEnded: Seasons.isSeasonEndedOverridden(),
 			plusVotingActive: isVotingActiveOverridden(),
+			slowLoaders: SlowLoaders.enabled(),
 		},
 		routineSchedules: ROUTINE_SCHEDULES.map(({ schedule, routines }) => ({
 			schedule,
@@ -61,6 +63,12 @@ export const action = defineAction(
 
 		switch (body._action) {
 			case "SET_SWITCH": {
+				if (body.switch === "slowLoaders") {
+					SlowLoaders.setEnabled(body.value);
+
+					return { ok: true, durationMs: null };
+				}
+
 				if (body.switch === "seasonEnded") {
 					Seasons.DANGEROUS_setSeasonEndedOverride(body.value);
 				} else {

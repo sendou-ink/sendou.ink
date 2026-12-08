@@ -9,7 +9,7 @@ describe("searchSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(searchSearchParams, {
 			q: ["", "sendou", "a".repeat(100), "with spaces & specials?"],
-			type: ["users", "teams", "organizations", "tournaments"],
+			type: ["users", "teams", "organizations", "tournaments", "all"],
 			limit: [10, 1, 25],
 		});
 	});

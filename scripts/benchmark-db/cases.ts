@@ -2554,6 +2554,12 @@ export function buildCases(fx: Fixtures): {
 		UserRepository.findResultPlacementsByUserId(user.id),
 	);
 	addStatic("UserRepository.search", () => UserRepository.search(SEARCH_QUERY));
+	addStatic("UserRepository.search.twoCharacters", () =>
+		UserRepository.search({ ...SEARCH_QUERY, query: "se" }),
+	);
+	addStatic("UserRepository.search.threeCharacters", () =>
+		UserRepository.search({ ...SEARCH_QUERY, query: "sen" }),
+	);
 	add("UserRepository.searchExact", fx.userCustomUrl, (customUrl) =>
 		UserRepository.searchExact({ customUrl }),
 	);

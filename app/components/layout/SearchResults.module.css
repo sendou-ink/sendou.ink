@@ -6,7 +6,9 @@
 }
 
 .listBoxItem {
-	display: block;
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
 	padding: var(--s-2) var(--s-3);
 	border-radius: var(--radius-field);
 	cursor: pointer;
@@ -23,8 +25,27 @@
 
 .resultItem {
 	display: flex;
+	flex: 1;
+	min-width: 0;
 	align-items: center;
 	gap: var(--s-2);
+}
+
+.pendingSpinner {
+	width: 18px;
+	height: 18px;
+	flex-shrink: 0;
+	margin-inline-start: auto;
+	color: var(--color-text-high);
+	/* a page loading faster than this shows no spinner flash */
+	opacity: 0;
+	animation: pending-spinner-appear 0s 150ms forwards;
+}
+
+@keyframes pending-spinner-appear {
+	to {
+		opacity: 1;
+	}
 }
 
 .emptyState {

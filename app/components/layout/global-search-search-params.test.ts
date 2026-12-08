@@ -9,7 +9,15 @@ describe("globalSearchSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(globalSearchSearchParams, {
 			search: [null, "open"],
-			type: [null, "weapons", "users", "teams", "organizations", "tournaments"],
+			type: [
+				null,
+				"all",
+				"weapons",
+				"users",
+				"teams",
+				"organizations",
+				"tournaments",
+			],
 			weapon: [null, 0, 10, 8000],
 		});
 	});
