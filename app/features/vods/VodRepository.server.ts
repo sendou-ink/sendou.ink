@@ -16,12 +16,7 @@ import type {
 import { weaponIdToArrayWithAlts } from "~/modules/in-game-lists/weapon-ids";
 import { dayMonthYearToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import {
-	type CommonUser,
-	commonUserJsonObject,
-	commonUserSelect,
-	jsonArrayFrom,
-} from "~/utils/kysely.server";
+import { type CommonUser, commonUserJsonObject } from "~/utils/kysely.server";
 import { VODS_PAGE_BATCH_SIZE } from "./vods-constants";
 import type { VideoBeingAdded, Vod } from "./vods-types";
 import {
@@ -51,23 +46,15 @@ export async function findVods({
 	offset?: number;
 }) {
 	const result = await vodsWithMatches()
+		.leftJoin("User", "VideoMatchPlayer.playerUserId", "User.id")
 		.selectAll("Video")
-		.select(({ fn, ref, eb }) => [
+		.select(({ ref, eb }) => [
 			sql<
 				Array<number>
 			>`json_group_array(distinct ${ref("VideoMatchPlayer.weaponSplId")})`
 				.$castTo<MainWeaponId[]>()
 				.as("weapons"),
-			fn
-				.agg("json_group_array", ["VideoMatchPlayer.playerName"])
-				.$castTo<string[]>()
-				.as("playerNames"),
-			jsonArrayFrom(
-				eb
-					.selectFrom("User")
-					.select((playerEb) => commonUserSelect(playerEb))
-					.whereRef("User.id", "=", "VideoMatchPlayer.playerUserId"),
-			).as("players"),
+			...povAggregates(eb),
 		])
 		// the page is resolved by id first: with the limit on this read, the aggregates
 		// of every matching vod would be computed before it applies
@@ -88,7 +75,7 @@ export async function findVods({
 		return {
 			...vod,
 			weapons: filteredWeaponFirst(weapons, filters.weapon),
-			pov: playerNames[0] ?? players[0],
+			pov: resolvePov([{ playerNames, players }]),
 		};
 	});
 	return vods;
@@ -134,21 +121,12 @@ export async function findVodById(id: Tables["Video"]["id"]) {
 				"VideoMatchPlayer.videoMatchId",
 			)
 			.leftJoin("User", "VideoMatchPlayer.playerUserId", "User.id")
-			.select(({ fn, eb }) => [
-				fn
+			.select((eb) => [
+				eb.fn
 					.agg("json_group_array", ["VideoMatchPlayer.weaponSplId"])
 					.$castTo<MainWeaponId[]>()
 					.as("weapons"),
-				fn
-					.agg("json_group_array", ["VideoMatchPlayer.playerName"])
-					.filterWhere("VideoMatchPlayer.playerName", "is not", null)
-					.$castTo<string[]>()
-					.as("playerNames"),
-				fn
-					.agg("json_group_array", [commonUserJsonObject(eb)])
-					.filterWhere("User.username", "is not", null)
-					.$castTo<CommonUser[]>()
-					.as("players"),
+				...povAggregates(eb),
 			])
 			.where("VideoMatch.videoId", "=", id)
 			.groupBy("VideoMatch.id")
@@ -173,6 +151,24 @@ export async function findVodById(id: Tables["Video"]["id"]) {
 		};
 	}
 	return null;
+}
+
+/** The POV's name and user of each player row, the rows the POV is not set on left out. Needs `"User"` left joined on the player rows. */
+function povAggregates(
+	eb: ExpressionBuilder<Tables, "VideoMatchPlayer" | "User">,
+) {
+	return [
+		eb.fn
+			.agg("json_group_array", ["VideoMatchPlayer.playerName"])
+			.filterWhere("VideoMatchPlayer.playerName", "is not", null)
+			.$castTo<string[]>()
+			.as("playerNames"),
+		eb.fn
+			.agg("json_group_array", [commonUserJsonObject(eb)])
+			.filterWhere("User.username", "is not", null)
+			.$castTo<CommonUser[]>()
+			.as("players"),
+	] as const;
 }
 
 function resolvePov(

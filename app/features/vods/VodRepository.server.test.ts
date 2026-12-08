@@ -181,6 +181,44 @@ describe("findVods", () => {
 
 		expect(result).toHaveLength(2);
 	});
+
+	test("resolves the pov from a user", async () => {
+		await VodFactory.create({
+			submitterUserId: users.id(1),
+			pov: { type: "USER", userId: users.id(2) },
+			matches: [
+				{ mode: "TW", stageId: 0, startsAt: "0:00", weapons: [0, 10] },
+				{ mode: "SZ", stageId: 1, startsAt: "5:00", weapons: [20] },
+			],
+		});
+
+		const [result] = await VodRepository.findVods({});
+
+		expect(result.pov).toMatchObject({ id: users.id(2) });
+	});
+
+	test("resolves the pov from a player name", async () => {
+		await VodFactory.create({
+			submitterUserId: users.id(1),
+			pov: { type: "NAME", name: "PlayerName" },
+		});
+
+		const [result] = await VodRepository.findVods({});
+
+		expect(result.pov).toBe("PlayerName");
+	});
+
+	test("agrees with findVodById on the pov", async () => {
+		const vod = await VodFactory.create({
+			submitterUserId: users.id(1),
+			pov: { type: "USER", userId: users.id(3) },
+		});
+
+		const [listed] = await VodRepository.findVods({});
+		const single = await VodRepository.findVodById(vod.id);
+
+		expect(listed.pov).toEqual(single?.pov);
+	});
 });
 
 describe("countVods", () => {
