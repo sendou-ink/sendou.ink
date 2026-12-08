@@ -1,5 +1,6 @@
 import { addHours } from "date-fns";
 import { type Insertable, type NotNull, type SqlBool, sql } from "kysely";
+import { precompileSelect } from "~/db/precompiled-select";
 import type { Tables, TablesInsertable } from "~/db/tables";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
@@ -946,31 +947,36 @@ export type SidebarScrim = {
 	status: "booked" | "looking" | "requestPending";
 };
 
-export async function findUserScrims(userId: number): Promise<SidebarScrim[]> {
-	const now = databaseTimestampNow();
+const userScrimsQuery = precompileSelect(
+	({ userId, now }: { userId: number; now: number }) =>
+		baseFindQuery
+			.where("ScrimPost.canceledAt", "is", null)
+			.where(bookedStartsAt, ">=", now)
+			.where("ScrimPost.id", "in", (eb) =>
+				eb
+					.selectFrom("ScrimPostUser")
+					.select("ScrimPostUser.scrimPostId")
+					.where("ScrimPostUser.userId", "=", userId)
+					.union(
+						eb
+							.selectFrom("ScrimPostRequest")
+							.innerJoin(
+								"ScrimPostRequestUser",
+								"ScrimPostRequestUser.scrimPostRequestId",
+								"ScrimPostRequest.id",
+							)
+							.select("ScrimPostRequest.scrimPostId")
+							.where("ScrimPostRequestUser.userId", "=", userId),
+					),
+			)
+			.orderBy(bookedStartsAt, "asc"),
+);
 
-	const rows = await baseFindQuery
-		.where("ScrimPost.canceledAt", "is", null)
-		.where(bookedStartsAt, ">=", now)
-		.where("ScrimPost.id", "in", (eb) =>
-			eb
-				.selectFrom("ScrimPostUser")
-				.select("ScrimPostUser.scrimPostId")
-				.where("ScrimPostUser.userId", "=", userId)
-				.union(
-					eb
-						.selectFrom("ScrimPostRequest")
-						.innerJoin(
-							"ScrimPostRequestUser",
-							"ScrimPostRequestUser.scrimPostRequestId",
-							"ScrimPostRequest.id",
-						)
-						.select("ScrimPostRequest.scrimPostId")
-						.where("ScrimPostRequestUser.userId", "=", userId),
-				),
-		)
-		.orderBy(bookedStartsAt, "asc")
-		.execute();
+export async function findUserScrims(userId: number): Promise<SidebarScrim[]> {
+	const rows = await userScrimsQuery.execute({
+		userId,
+		now: databaseTimestampNow(),
+	});
 
 	return rows
 		.map(mapDBRowToScrimPost)

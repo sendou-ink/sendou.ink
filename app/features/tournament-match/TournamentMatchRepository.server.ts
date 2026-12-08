@@ -1,4 +1,5 @@
 import { type Insertable, type NotNull, sql, type Transaction } from "kysely";
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import type { TournamentRoundMaps } from "~/db/tables-json";
@@ -696,47 +697,49 @@ export function findScheduledByUserIds({
 		.execute();
 }
 
-/** Undecided league sets of the user's teams agreed to be played inside the window, for the sidebar's events. */
-export function findScheduledByUserId({
-	userId,
-	startsAt,
-	endsAt,
-}: {
+interface ScheduledByUserIdArgs {
 	userId: number;
 	startsAt: number;
 	endsAt: number;
-}) {
-	return scheduledMatchesQuery()
-		.innerJoin(
-			"TournamentTeamMember",
-			"TournamentTeamMember.tournamentTeamId",
-			"TournamentTeam.id",
-		)
-		.innerJoin("TournamentTeam as Opponent", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb.and([
-						eb(opponentOneId, "!=", eb.ref("TournamentTeam.id")),
-						eb(opponentOneId, "=", eb.ref("Opponent.id")),
+}
+
+const scheduledByUserIdQuery = precompileSelect(
+	({ userId, startsAt, endsAt }: ScheduledByUserIdArgs) =>
+		scheduledMatchesQuery()
+			.innerJoin(
+				"TournamentTeamMember",
+				"TournamentTeamMember.tournamentTeamId",
+				"TournamentTeam.id",
+			)
+			.innerJoin("TournamentTeam as Opponent", (join) =>
+				join.on((eb) =>
+					eb.or([
+						eb.and([
+							eb(opponentOneId, "!=", eb.ref("TournamentTeam.id")),
+							eb(opponentOneId, "=", eb.ref("Opponent.id")),
+						]),
+						eb.and([
+							eb(opponentTwoId, "!=", eb.ref("TournamentTeam.id")),
+							eb(opponentTwoId, "=", eb.ref("Opponent.id")),
+						]),
 					]),
-					eb.and([
-						eb(opponentTwoId, "!=", eb.ref("TournamentTeam.id")),
-						eb(opponentTwoId, "=", eb.ref("Opponent.id")),
-					]),
-				]),
-			),
-		)
-		.select((eb) => [
-			"CalendarEvent.name as tournamentName",
-			tournamentLogoWithDefault(eb).as("logoUrl"),
-			"TournamentTeam.name as ownTeamName",
-			"Opponent.name as opponentTeamName",
-		])
-		.where("TournamentTeamMember.userId", "=", userId)
-		.where("TournamentMatch.scheduledAt", ">=", startsAt)
-		.where("TournamentMatch.scheduledAt", "<", endsAt)
-		.orderBy("TournamentMatch.scheduledAt", "asc")
-		.execute();
+				),
+			)
+			.select((eb) => [
+				"CalendarEvent.name as tournamentName",
+				tournamentLogoWithDefault(eb).as("logoUrl"),
+				"TournamentTeam.name as ownTeamName",
+				"Opponent.name as opponentTeamName",
+			])
+			.where("TournamentTeamMember.userId", "=", userId)
+			.where("TournamentMatch.scheduledAt", ">=", startsAt)
+			.where("TournamentMatch.scheduledAt", "<", endsAt)
+			.orderBy("TournamentMatch.scheduledAt", "asc"),
+);
+
+/** Undecided league sets of the user's teams agreed to be played inside the window, for the sidebar's events. */
+export function findScheduledByUserId(args: ScheduledByUserIdArgs) {
+	return scheduledByUserIdQuery.execute(args);
 }
 
 /** Undecided league sets agreed to be played inside the window, with both rosters. */

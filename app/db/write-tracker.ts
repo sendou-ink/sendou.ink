@@ -13,7 +13,6 @@ let queried = false;
 /** Tracks writes so vitest teardown wipes only after a writing test and e2e workers flush caches only after factory writes, and reads so vitest refreshes in-process caches only after a test that queried. */
 export class WriteTrackerPlugin implements KyselyPlugin {
 	transformQuery(args: PluginTransformQueryArgs): RootOperationNode {
-		queried = true;
 		if (args.node.kind !== "SelectQueryNode") {
 			dirty = true;
 		}
@@ -24,6 +23,8 @@ export class WriteTrackerPlugin implements KyselyPlugin {
 	async transformResult(
 		args: PluginTransformResultArgs,
 	): Promise<QueryResult<UnknownRow>> {
+		// here rather than in transformQuery, a precompiled select runs without being compiled again
+		queried = true;
 		return args.result;
 	}
 }

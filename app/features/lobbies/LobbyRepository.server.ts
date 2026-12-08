@@ -1,5 +1,6 @@
 import type { ExpressionBuilder, NotNull, Transaction } from "kysely";
 import { sql } from "kysely";
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import type { AssociationVisibility } from "~/features/associations/associations-types";
@@ -568,24 +569,27 @@ export async function findAllForIndex() {
 	};
 }
 
-/** Lobbies the user is signed up for (or hosting) that haven't ended and start within the window. */
-export function findAllUpcomingByUserId({
-	userId,
-	startsBefore,
-}: {
+interface UpcomingByUserIdArgs {
 	userId: number;
 	startsBefore: number;
-}) {
-	return db
-		.selectFrom("LobbyParticipant")
-		.innerJoin("Lobby", "Lobby.id", "LobbyParticipant.lobbyId")
-		.select(["Lobby.id", "Lobby.name", "Lobby.startsAt"])
-		.where("LobbyParticipant.userId", "=", userId)
-		.where("Lobby.endedAt", "is", null)
-		.where("Lobby.startsAt", "<=", startsBefore)
-		.orderBy("Lobby.startsAt", "asc")
-		.limit(INDEX_LIST_LIMIT)
-		.execute();
+}
+
+const upcomingByUserIdQuery = precompileSelect(
+	({ userId, startsBefore }: UpcomingByUserIdArgs) =>
+		db
+			.selectFrom("LobbyParticipant")
+			.innerJoin("Lobby", "Lobby.id", "LobbyParticipant.lobbyId")
+			.select(["Lobby.id", "Lobby.name", "Lobby.startsAt"])
+			.where("LobbyParticipant.userId", "=", userId)
+			.where("Lobby.endedAt", "is", null)
+			.where("Lobby.startsAt", "<=", startsBefore)
+			.orderBy("Lobby.startsAt", "asc")
+			.limit(INDEX_LIST_LIMIT),
+);
+
+/** Lobbies the user is signed up for (or hosting) that haven't ended and start within the window. */
+export function findAllUpcomingByUserId(args: UpcomingByUserIdArgs) {
+	return upcomingByUserIdQuery.execute(args);
 }
 
 /**
@@ -696,6 +700,71 @@ export function findAllUnconfirmedReadyCheckUsers() {
 		.execute();
 }
 
+interface UpcomingOfFriendsParams {
+	viewerId: number;
+	now: number;
+	windowEndsAt: number;
+}
+
+const upcomingOfFriendsByUserIdQuery = precompileSelect(
+	({ viewerId, now, windowEndsAt }: UpcomingOfFriendsParams) =>
+		db
+			.selectFrom("Friendship")
+			.innerJoin("LobbyParticipant", (join) =>
+				join.on((eb) =>
+					eb.or([
+						eb.and([
+							eb("Friendship.userOneId", "=", viewerId),
+							eb(
+								"LobbyParticipant.userId",
+								"=",
+								eb.ref("Friendship.userTwoId"),
+							),
+						]),
+						eb.and([
+							eb("Friendship.userTwoId", "=", viewerId),
+							eb(
+								"LobbyParticipant.userId",
+								"=",
+								eb.ref("Friendship.userOneId"),
+							),
+						]),
+					]),
+				),
+			)
+			.innerJoin("Lobby", "Lobby.id", "LobbyParticipant.lobbyId")
+			.select([
+				"LobbyParticipant.userId as friendId",
+				"Lobby.id as lobbyId",
+				"Lobby.name as lobbyName",
+				"Lobby.startsAt",
+				"Lobby.roomSize",
+				(eb) => playerCount(eb).as("participantCount"),
+			])
+			.where((eb) =>
+				eb.or([
+					eb("Friendship.userOneId", "=", viewerId),
+					eb("Friendship.userTwoId", "=", viewerId),
+				]),
+			)
+			.where("Lobby.endedAt", "is", null)
+			.where("Lobby.startsAt", ">", now)
+			.where("Lobby.startsAt", "<=", windowEndsAt)
+			.where((eb) => eb(playerCount(eb), "<", eb.ref("Lobby.roomSize")))
+			.where(visibleTo({ entity: "Lobby", viewerId, now }))
+			.where((eb) =>
+				eb.not(
+					eb.exists(
+						eb
+							.selectFrom("LobbyParticipant as Own")
+							.select("Own.id")
+							.whereRef("Own.lobbyId", "=", "Lobby.id")
+							.where("Own.userId", "=", viewerId),
+					),
+				),
+			),
+);
+
 /**
  * Upcoming lobbies the viewer's friends signed up for, starting within `FRIEND_UPCOMING_LOBBY_WINDOW_HOURS` with a
  * spot free, that the viewer may see and hasn't signed up for, as invitations to join. One row per friend per lobby.
@@ -703,58 +772,11 @@ export function findAllUnconfirmedReadyCheckUsers() {
 export function findAllUpcomingOfFriendsByUserId(viewerId: number) {
 	const now = databaseTimestampNow();
 
-	return db
-		.selectFrom("Friendship")
-		.innerJoin("LobbyParticipant", (join) =>
-			join.on((eb) =>
-				eb.or([
-					eb.and([
-						eb("Friendship.userOneId", "=", viewerId),
-						eb("LobbyParticipant.userId", "=", eb.ref("Friendship.userTwoId")),
-					]),
-					eb.and([
-						eb("Friendship.userTwoId", "=", viewerId),
-						eb("LobbyParticipant.userId", "=", eb.ref("Friendship.userOneId")),
-					]),
-				]),
-			),
-		)
-		.innerJoin("Lobby", "Lobby.id", "LobbyParticipant.lobbyId")
-		.select([
-			"LobbyParticipant.userId as friendId",
-			"Lobby.id as lobbyId",
-			"Lobby.name as lobbyName",
-			"Lobby.startsAt",
-			"Lobby.roomSize",
-			(eb) => playerCount(eb).as("participantCount"),
-		])
-		.where((eb) =>
-			eb.or([
-				eb("Friendship.userOneId", "=", viewerId),
-				eb("Friendship.userTwoId", "=", viewerId),
-			]),
-		)
-		.where("Lobby.endedAt", "is", null)
-		.where("Lobby.startsAt", ">", now)
-		.where(
-			"Lobby.startsAt",
-			"<=",
-			now + FRIEND_UPCOMING_LOBBY_WINDOW_HOURS * 60 * 60,
-		)
-		.where((eb) => eb(playerCount(eb), "<", eb.ref("Lobby.roomSize")))
-		.where(visibleTo({ entity: "Lobby", viewerId, now }))
-		.where((eb) =>
-			eb.not(
-				eb.exists(
-					eb
-						.selectFrom("LobbyParticipant as Own")
-						.select("Own.id")
-						.whereRef("Own.lobbyId", "=", "Lobby.id")
-						.where("Own.userId", "=", viewerId),
-				),
-			),
-		)
-		.execute();
+	return upcomingOfFriendsByUserIdQuery.execute({
+		viewerId,
+		now,
+		windowEndsAt: now + FRIEND_UPCOMING_LOBBY_WINDOW_HOURS * 60 * 60,
+	});
 }
 
 /** Ids of unended lobbies starting in at most the check-in lead time or started, i.e. that may have something due. */

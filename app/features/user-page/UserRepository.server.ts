@@ -1,6 +1,7 @@
 import type { ExpressionBuilder, NotNull, Transaction } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import type { CustomTheme, UserPreferences } from "~/db/tables-json";
@@ -416,9 +417,8 @@ export async function findUsernameById(id: number) {
 	return user?.username ?? null;
 }
 
-/** Placeholder players are left out: they can't log in or be added anywhere outside their own tournament. */
-export async function findLeanById(id: number) {
-	const user = await db
+const findLeanByIdQuery = precompileSelect(({ id }: { id: number }) =>
+	db
 		.selectFrom("User")
 		.leftJoin("PlusTier", "PlusTier.userId", "User.id")
 		.where("User.id", "=", id)
@@ -464,9 +464,12 @@ export async function findLeanById(id: number) {
 					.where("TeamMember.userId", "=", id),
 			).as("team"),
 		])
-		.$narrowType<{ discordId: NotNull }>()
-		.executeTakeFirst();
+		.$narrowType<{ discordId: NotNull }>(),
+);
 
+/** Placeholder players are left out: they can't log in or be added anywhere outside their own tournament. */
+export async function findLeanById(id: number) {
+	const user = await findLeanByIdQuery.executeTakeFirst({ id });
 	if (!user) return;
 
 	return {

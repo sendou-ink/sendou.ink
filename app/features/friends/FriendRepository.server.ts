@@ -1,5 +1,6 @@
 import { sub } from "date-fns";
 import { type SelectQueryBuilder, sql } from "kysely";
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
@@ -8,55 +9,72 @@ import { commonUserSelect } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { FRIEND } from "./friends-constants";
 
-export async function findByUserIdWithActivity(userId: number) {
-	const friendRows = await withLfgJoins(
-		db
-			.selectFrom("Friendship")
-			.innerJoin("User", (join) =>
-				join.on((eb) =>
+interface WithActivityParams {
+	userId: number;
+	now: number;
+}
+
+const friendsWithActivityQuery = precompileSelect(
+	({ userId, now }: WithActivityParams) =>
+		withLfgJoins(
+			db
+				.selectFrom("Friendship")
+				.innerJoin("User", (join) =>
+					join.on((eb) =>
+						eb.or([
+							eb.and([
+								eb("Friendship.userOneId", "=", userId),
+								eb("User.id", "=", eb.ref("Friendship.userTwoId")),
+							]),
+							eb.and([
+								eb("Friendship.userTwoId", "=", userId),
+								eb("User.id", "=", eb.ref("Friendship.userOneId")),
+							]),
+						]),
+					),
+				)
+				.where((eb) =>
 					eb.or([
-						eb.and([
-							eb("Friendship.userOneId", "=", userId),
-							eb("User.id", "=", eb.ref("Friendship.userTwoId")),
-						]),
-						eb.and([
-							eb("Friendship.userTwoId", "=", userId),
-							eb("User.id", "=", eb.ref("Friendship.userOneId")),
-						]),
+						eb("Friendship.userOneId", "=", userId),
+						eb("Friendship.userTwoId", "=", userId),
 					]),
 				),
-			)
-			.where((eb) =>
-				eb.or([
-					eb("Friendship.userOneId", "=", userId),
-					eb("Friendship.userTwoId", "=", userId),
-				]),
-			),
-	)
-		.select((eb) => [
-			"Friendship.id as friendshipId",
-			"Friendship.createdAt as friendshipCreatedAt",
-			eb
-				.case()
-				.when("Friendship.userOneId", "=", userId)
-				.then(eb.ref("Friendship.isPinnedByUserOne"))
-				.else(eb.ref("Friendship.isPinnedByUserTwo"))
-				.end()
-				.as("isPinned"),
-		])
-		.orderBy("Friendship.createdAt", "desc")
-		.execute();
-	const teamMemberRows = await withLfgJoins(
-		db
-			.selectFrom("TeamMemberWithSecondary as myMembership")
-			.innerJoin("TeamMemberWithSecondary as otherMembership", (join) =>
-				join
-					.onRef("otherMembership.teamId", "=", "myMembership.teamId")
-					.on("otherMembership.userId", "!=", userId),
-			)
-			.innerJoin("User", "User.id", "otherMembership.userId")
-			.where("myMembership.userId", "=", userId),
-	).execute();
+			now,
+		)
+			.select((eb) => [
+				"Friendship.id as friendshipId",
+				"Friendship.createdAt as friendshipCreatedAt",
+				eb
+					.case()
+					.when("Friendship.userOneId", "=", userId)
+					.then(eb.ref("Friendship.isPinnedByUserOne"))
+					.else(eb.ref("Friendship.isPinnedByUserTwo"))
+					.end()
+					.as("isPinned"),
+			])
+			.orderBy("Friendship.createdAt", "desc"),
+);
+
+const teamMembersWithActivityQuery = precompileSelect(
+	({ userId, now }: WithActivityParams) =>
+		withLfgJoins(
+			db
+				.selectFrom("TeamMemberWithSecondary as myMembership")
+				.innerJoin("TeamMemberWithSecondary as otherMembership", (join) =>
+					join
+						.onRef("otherMembership.teamId", "=", "myMembership.teamId")
+						.on("otherMembership.userId", "!=", userId),
+				)
+				.innerJoin("User", "User.id", "otherMembership.userId")
+				.where("myMembership.userId", "=", userId),
+			now,
+		),
+);
+
+export async function findByUserIdWithActivity(userId: number) {
+	const params = { userId, now: databaseTimestampNow() };
+	const friendRows = await friendsWithActivityQuery.execute(params);
+	const teamMemberRows = await teamMembersWithActivityQuery.execute(params);
 
 	return [
 		...friendRows,
@@ -70,9 +88,10 @@ export async function findByUserIdWithActivity(userId: number) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function withLfgJoins<QB extends SelectQueryBuilder<any, any, any>>(qb: QB) {
-	const nowTimestamp = databaseTimestampNow();
-
+function withLfgJoins<QB extends SelectQueryBuilder<any, any, any>>(
+	qb: QB,
+	nowTimestamp: number,
+) {
 	// only the tables the callers select from: with `keyof DB` type checking the joins took ~5s
 	const baseQuery = qb as SelectQueryBuilder<
 		DB,

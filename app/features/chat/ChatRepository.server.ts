@@ -2,6 +2,7 @@ import { subHours } from "date-fns";
 import type { ExpressionBuilder, SqlBool, Transaction } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
@@ -35,79 +36,78 @@ export async function findAllRoomsByIds(roomIds: number[]) {
 		.execute();
 }
 
-/**
- * Ids of the open rooms the user participates in. Membership-first: every branch starts from the
- * user's own membership rows so the cost tracks their participation, not the site's open room
- * count. SendouQ branches narrow further to {@link SQ_MEMBERSHIP_LOOKBACK_HOURS}.
- */
-export async function findAllOpenRoomIdsByUserId(
-	userId: number,
-): Promise<number[]> {
-	const now = databaseTimestampNow();
-	const openRoom = (chatRoomIdColumn: string) =>
-		isOpenRoom(chatRoomIdColumn, now);
-	const joinedSince = dateToDatabaseTimestamp(
-		subHours(new Date(), SQ_MEMBERSHIP_LOOKBACK_HOURS),
-	);
+interface OpenRoomParams {
+	userId: number;
+	now: number;
+	/** SendouQ memberships older than this have no open room left. */
+	joinedSince: number;
+}
 
-	// the opponent ids live in JSON, and only a list of team ids (not a subquery over the
-	// memberships) gets the expression indexes over them picked, so they are fetched first
-	const tournamentTeamIds = (
-		await db
+// the opponent ids live in JSON, and only a list of team ids (not a subquery over the
+// memberships) gets the expression indexes over them picked, so they are fetched first
+const userTournamentTeamIdsQuery = precompileSelect(
+	({ userId }: OpenRoomParams) =>
+		db
 			.selectFrom("TournamentTeamMember")
 			.select("TournamentTeamMember.tournamentTeamId")
-			.where("TournamentTeamMember.userId", "=", userId)
-			.execute()
-	).map((row) => row.tournamentTeamId);
+			.where("TournamentTeamMember.userId", "=", userId),
+);
 
-	// one JSON parameter instead of a placeholder per team keeps the SQL the same for every user
-	const tournamentMatchRooms = async (column: "opponentOne" | "opponentTwo") =>
-		tournamentTeamIds.length === 0
-			? []
-			: db
-					.selectFrom("TournamentMatch")
-					.select("TournamentMatch.chatRoomId as id")
-					.where(
-						opponentTeamId(column),
-						"in",
-						sql<number>`(select "value" from json_each(${JSON.stringify(tournamentTeamIds)}))`,
-					)
-					// only the matches with a room are in the opponent + room indexes
-					.where("TournamentMatch.chatRoomId", "is not", null)
-					.where(openRoom("TournamentMatch.chatRoomId"))
-					.execute();
+// one JSON parameter instead of a placeholder per team keeps the SQL the same for every user
+const tournamentMatchRoomsQuery = (column: "opponentOne" | "opponentTwo") =>
+	precompileSelect(
+		({ now, teamIdsJson }: OpenRoomParams & { teamIdsJson: string }) =>
+			db
+				.selectFrom("TournamentMatch")
+				.select("TournamentMatch.chatRoomId as id")
+				.where(
+					opponentTeamId(column),
+					"in",
+					sql<number>`(select "value" from json_each(${teamIdsJson}))`,
+				)
+				// only the matches with a room are in the opponent + room indexes
+				.where("TournamentMatch.chatRoomId", "is not", null)
+				.where(isOpenRoom("TournamentMatch.chatRoomId", now)),
+	);
 
-	const rooms = [
-		await db
+// a column per query so each opponent's expression index is used directly,
+// mirroring the alpha/bravo split of the SendouQ match rooms
+const tournamentMatchRoomQueries = [
+	tournamentMatchRoomsQuery("opponentOne"),
+	tournamentMatchRoomsQuery("opponentTwo"),
+];
+
+const openRoomQueries = [
+	precompileSelect(({ userId, now, joinedSince }: OpenRoomParams) =>
+		db
 			.selectFrom("GroupMember")
 			.innerJoin("Group", "Group.id", "GroupMember.groupId")
 			.select("Group.chatRoomId as id")
 			.where("GroupMember.userId", "=", userId)
 			.where("GroupMember.createdAt", ">", joinedSince)
-			.where(openRoom("Group.chatRoomId"))
-			.execute(),
-		// a side per query so both group id indexes are used, which an `or` denies
-		await db
+			.where(isOpenRoom("Group.chatRoomId", now)),
+	),
+	// a side per query so both group id indexes are used, which an `or` denies
+	precompileSelect(({ userId, now, joinedSince }: OpenRoomParams) =>
+		db
 			.selectFrom("GroupMember")
 			.innerJoin("GroupMatch", "GroupMatch.alphaGroupId", "GroupMember.groupId")
 			.select("GroupMatch.chatRoomId as id")
 			.where("GroupMember.userId", "=", userId)
 			.where("GroupMember.createdAt", ">", joinedSince)
-			.where(openRoom("GroupMatch.chatRoomId"))
-			.execute(),
-		await db
+			.where(isOpenRoom("GroupMatch.chatRoomId", now)),
+	),
+	precompileSelect(({ userId, now, joinedSince }: OpenRoomParams) =>
+		db
 			.selectFrom("GroupMember")
 			.innerJoin("GroupMatch", "GroupMatch.bravoGroupId", "GroupMember.groupId")
 			.select("GroupMatch.chatRoomId as id")
 			.where("GroupMember.userId", "=", userId)
 			.where("GroupMember.createdAt", ">", joinedSince)
-			.where(openRoom("GroupMatch.chatRoomId"))
-			.execute(),
-		// a column per query so each opponent's expression index is used directly,
-		// mirroring the alpha/bravo split above
-		await tournamentMatchRooms("opponentOne"),
-		await tournamentMatchRooms("opponentTwo"),
-		await db
+			.where(isOpenRoom("GroupMatch.chatRoomId", now)),
+	),
+	precompileSelect(({ userId, now }: OpenRoomParams) =>
+		db
 			.selectFrom("TournamentTeamMember")
 			.innerJoin(
 				"TournamentTeam",
@@ -118,14 +118,15 @@ export async function findAllOpenRoomIdsByUserId(
 			.where("TournamentTeamMember.userId", "=", userId)
 			// only the teams with a room are in the id + room index
 			.where("TournamentTeam.chatRoomId", "is not", null)
-			.where(openRoom("TournamentTeam.chatRoomId"))
-			.execute(),
-		// open broadcast rooms are few, so unlike the others this starts from them; mirrors
-		// who `organizerPermissions` lets manage matches
-		await db
+			.where(isOpenRoom("TournamentTeam.chatRoomId", now)),
+	),
+	// open broadcast rooms are few, so unlike the others this starts from them; mirrors
+	// who `organizerPermissions` lets manage matches
+	precompileSelect(({ userId, now }: OpenRoomParams) =>
+		db
 			.selectFrom("TournamentBroadcast")
 			.select("TournamentBroadcast.chatRoomId as id")
-			.where(openRoom("TournamentBroadcast.chatRoomId"))
+			.where(isOpenRoom("TournamentBroadcast.chatRoomId", now))
 			.where((eb) =>
 				eb.or([
 					eb.exists(
@@ -170,16 +171,18 @@ export async function findAllOpenRoomIdsByUserId(
 							),
 					),
 				]),
-			)
-			.execute(),
-		await db
+			),
+	),
+	precompileSelect(({ userId, now }: OpenRoomParams) =>
+		db
 			.selectFrom("ScrimPostUser")
 			.innerJoin("ScrimPost", "ScrimPost.id", "ScrimPostUser.scrimPostId")
 			.select("ScrimPost.chatRoomId as id")
 			.where("ScrimPostUser.userId", "=", userId)
-			.where(openRoom("ScrimPost.chatRoomId"))
-			.execute(),
-		await db
+			.where(isOpenRoom("ScrimPost.chatRoomId", now)),
+	),
+	precompileSelect(({ userId, now }: OpenRoomParams) =>
+		db
 			.selectFrom("ScrimPostRequestUser")
 			.innerJoin(
 				"ScrimPostRequest",
@@ -190,24 +193,27 @@ export async function findAllOpenRoomIdsByUserId(
 			.select("ScrimPost.chatRoomId as id")
 			.where("ScrimPostRequestUser.userId", "=", userId)
 			.where("ScrimPostRequest.isAccepted", "=", 1)
-			.where(openRoom("ScrimPost.chatRoomId"))
-			.execute(),
-		await db
+			.where(isOpenRoom("ScrimPost.chatRoomId", now)),
+	),
+	precompileSelect(({ userId, now }: OpenRoomParams) =>
+		db
 			.selectFrom("LobbyParticipant")
 			.innerJoin("Lobby", "Lobby.id", "LobbyParticipant.lobbyId")
 			.select("Lobby.chatRoomId as id")
 			.where("LobbyParticipant.userId", "=", userId)
-			.where(openRoom("Lobby.chatRoomId"))
-			.execute(),
-		await db
+			.where(isOpenRoom("Lobby.chatRoomId", now)),
+	),
+	precompileSelect(({ userId, now }: OpenRoomParams) =>
+		db
 			.selectFrom("LobbyLeftUser")
 			.innerJoin("Lobby", "Lobby.id", "LobbyLeftUser.lobbyId")
 			.select("Lobby.chatRoomId as id")
 			.where("LobbyLeftUser.userId", "=", userId)
-			.where(openRoom("Lobby.chatRoomId"))
-			.execute(),
-		// the team chat of the side the user plays in the latest set of the lobby they're in the room of
-		await db
+			.where(isOpenRoom("Lobby.chatRoomId", now)),
+	),
+	// the team chat of the side the user plays in the latest set of the lobby they're in the room of
+	precompileSelect(({ userId }: OpenRoomParams) =>
+		db
 			.selectFrom("LobbyParticipant")
 			.innerJoin("Lobby", "Lobby.id", "LobbyParticipant.lobbyId")
 			.innerJoin("LobbySetParticipant", (join) =>
@@ -240,16 +246,42 @@ export async function findAllOpenRoomIdsByUserId(
 						.select((innerEb) => innerEb.fn.max("Latest.id").as("id"))
 						.whereRef("Latest.lobbyId", "=", "Lobby.id"),
 				),
-			)
-			.execute(),
-	];
+			),
+	),
+];
 
-	return R.unique(
-		rooms
-			.flat()
-			.map((room) => room.id)
-			.filter((id) => id !== null),
-	);
+/**
+ * Ids of the open rooms the user participates in. Membership-first: every branch starts from the
+ * user's own membership rows so the cost tracks their participation, not the site's open room
+ * count. SendouQ branches narrow further to {@link SQ_MEMBERSHIP_LOOKBACK_HOURS}.
+ */
+export async function findAllOpenRoomIdsByUserId(
+	userId: number,
+): Promise<number[]> {
+	const params: OpenRoomParams = {
+		userId,
+		now: databaseTimestampNow(),
+		joinedSince: dateToDatabaseTimestamp(
+			subHours(new Date(), SQ_MEMBERSHIP_LOOKBACK_HOURS),
+		),
+	};
+
+	const tournamentTeamIds = (
+		await userTournamentTeamIdsQuery.execute(params)
+	).map((row) => row.tournamentTeamId);
+
+	const rooms: Array<{ id: number | null }> = [];
+	for (const query of openRoomQueries) {
+		rooms.push(...(await query.execute(params)));
+	}
+	if (tournamentTeamIds.length > 0) {
+		const teamIdsJson = JSON.stringify(tournamentTeamIds);
+		for (const query of tournamentMatchRoomQueries) {
+			rooms.push(...(await query.execute({ ...params, teamIdsJson })));
+		}
+	}
+
+	return R.unique(rooms.map((room) => room.id).filter((id) => id !== null));
 }
 
 /** Returns the latest `limit` messages of a room, oldest first, authors and custom stickers and emotes resolved live. */

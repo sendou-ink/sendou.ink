@@ -3,6 +3,7 @@
  * reminders and clean-up around them.
  */
 import * as R from "remeda";
+import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
@@ -306,56 +307,64 @@ export function findTeamEventsByTeamId({
 		.execute();
 }
 
+interface UpcomingTeamEventsArgs {
+	userId: number;
+	startsAt: number;
+	endsAt: number;
+}
+
+const upcomingTeamEventsByUserIdQuery = precompileSelect(
+	({ userId, startsAt, endsAt }: UpcomingTeamEventsArgs) =>
+		db
+			.selectFrom("TeamEvent")
+			.innerJoin(
+				"TeamMemberWithSecondary",
+				"TeamMemberWithSecondary.teamId",
+				"TeamEvent.teamId",
+			)
+			.innerJoin("Team", "Team.id", "TeamEvent.teamId")
+			.leftJoin(
+				"UserSubmittedImage",
+				"Team.avatarImgId",
+				"UserSubmittedImage.id",
+			)
+			.select((eb) => [
+				"TeamEvent.id",
+				"TeamEvent.name",
+				"TeamEvent.startsAt",
+				"TeamEvent.endsAt",
+				"Team.name as teamName",
+				"Team.customUrl as teamCustomUrl",
+				concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
+					"teamAvatarUrl",
+				),
+			])
+			.where("TeamMemberWithSecondary.userId", "=", userId)
+			.where("TeamEvent.endsAt", ">", startsAt)
+			.where("TeamEvent.startsAt", "<", endsAt)
+			.where((eb) => {
+				const participants = eb
+					.selectFrom("TeamEventMember")
+					.select("TeamEventMember.userId")
+					.whereRef("TeamEventMember.teamEventId", "=", "TeamEvent.id");
+
+				return eb.or([
+					eb.not(eb.exists(participants)),
+					eb.exists(participants.where("TeamEventMember.userId", "=", userId)),
+				]);
+			})
+			.orderBy("TeamEvent.startsAt", "asc"),
+);
+
 /**
  * Ongoing and upcoming events starting within the window of every team (secondary included) the
  * user is a member of, with the owning team. Events limited to selected participants show up only
  * for those. For the user's personal calendar views.
  */
-export function findAllUpcomingTeamEventsByUserId({
-	userId,
-	startsAt,
-	endsAt,
-}: {
-	userId: number;
-	startsAt: number;
-	endsAt: number;
-}) {
-	return db
-		.selectFrom("TeamEvent")
-		.innerJoin(
-			"TeamMemberWithSecondary",
-			"TeamMemberWithSecondary.teamId",
-			"TeamEvent.teamId",
-		)
-		.innerJoin("Team", "Team.id", "TeamEvent.teamId")
-		.leftJoin("UserSubmittedImage", "Team.avatarImgId", "UserSubmittedImage.id")
-		.select((eb) => [
-			"TeamEvent.id",
-			"TeamEvent.name",
-			"TeamEvent.startsAt",
-			"TeamEvent.endsAt",
-			"Team.name as teamName",
-			"Team.customUrl as teamCustomUrl",
-			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
-				"teamAvatarUrl",
-			),
-		])
-		.where("TeamMemberWithSecondary.userId", "=", userId)
-		.where("TeamEvent.endsAt", ">", startsAt)
-		.where("TeamEvent.startsAt", "<", endsAt)
-		.where((eb) => {
-			const participants = eb
-				.selectFrom("TeamEventMember")
-				.select("TeamEventMember.userId")
-				.whereRef("TeamEventMember.teamEventId", "=", "TeamEvent.id");
-
-			return eb.or([
-				eb.not(eb.exists(participants)),
-				eb.exists(participants.where("TeamEventMember.userId", "=", userId)),
-			]);
-		})
-		.orderBy("TeamEvent.startsAt", "asc")
-		.execute();
+export function findAllUpcomingTeamEventsByUserId(
+	args: UpcomingTeamEventsArgs,
+) {
+	return upcomingTeamEventsByUserIdQuery.execute(args);
 }
 
 /** The team event with the team it belongs to, for checking an edit or delete targets the right team. */
