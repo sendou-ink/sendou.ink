@@ -11,7 +11,7 @@ import {
 	type TierName,
 	USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN,
 } from "./mmr-constants";
-import { tierOfOrdinal } from "./mmr-utils";
+import { competitionRanks, tierOfOrdinal } from "./mmr-utils";
 import * as SkillRepository from "./SkillRepository.server";
 
 export interface TieredSkill {
@@ -338,22 +338,12 @@ function skillTierIntervals(
 	return { intervals: result, isAccurateTiers: hasLeviathan };
 }
 
-/** Tied ordinals share a placement, the next one skipping as many as tied ("1224") */
+/** SP leaderboard placement of each ranked user, see {@link competitionRanks} */
 function placementsByUserId(orderedPoints: SeasonPoint[]) {
-	const result: Record<string, number> = {};
-
-	let rankedCount = 0;
-	let placement = 0;
-	let previousOrdinal: number | null = null;
-	for (const point of orderedPoints) {
-		if (point.matchesCount < MATCHES_COUNT_NEEDED_FOR_LEADERBOARD) continue;
-
-		rankedCount++;
-		if (point.ordinal !== previousOrdinal) placement = rankedCount;
-		previousOrdinal = point.ordinal;
-
-		result[point.userId] = placement;
-	}
-
-	return result;
+	return Object.fromEntries(
+		competitionRanks(orderedPoints.filter(isRanked)).map((point) => [
+			point.userId,
+			point.placementRank,
+		]),
+	);
 }

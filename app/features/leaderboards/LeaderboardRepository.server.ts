@@ -17,7 +17,11 @@ import {
 } from "~/utils/kysely.server";
 import { dateToDatabaseTimestamp } from "../../utils/dates";
 import * as Seasons from "../mmr/core/Seasons";
-import { ordinalToSp, type SkillTeamIdentifier } from "../mmr/mmr-utils";
+import {
+	competitionRanks,
+	ordinalToSp,
+	type SkillTeamIdentifier,
+} from "../mmr/mmr-utils";
 import {
 	DEFAULT_LEADERBOARD_MAX_SIZE,
 	MATCHES_COUNT_NEEDED_FOR_LEADERBOARD,
@@ -472,19 +476,11 @@ export async function findUserSPLeaderboard(
 		.orderBy("Latest.ordinal", "desc")
 		.execute();
 
-	let placementRank = 0;
-	return rows.map(({ ordinal, ...rest }, index) => {
-		if (index === 0 || ordinal !== rows[index - 1].ordinal) {
-			placementRank = index + 1;
-		}
-
-		return {
-			...rest,
-			placementRank,
-			pendingPlusTier: null as number | null,
-			power: ordinalToSp(ordinal),
-		};
-	});
+	return competitionRanks(rows).map(({ ordinal, ...rest }) => ({
+		...rest,
+		pendingPlusTier: null as number | null,
+		power: ordinalToSp(ordinal),
+	}));
 }
 
 export type SeasonPopularUsersWeapon = Record<

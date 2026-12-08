@@ -1,7 +1,13 @@
 import { type Rating, rating, ordinal as toOrdinal } from "openskill";
 import { describe, expect, test } from "vitest";
 import { NEW_PLAYER_RATING } from "./mmr-constants";
-import { defaultOrdinal, ordinalToSp, rate, tierOfOrdinal } from "./mmr-utils";
+import {
+	competitionRanks,
+	defaultOrdinal,
+	ordinalToSp,
+	rate,
+	tierOfOrdinal,
+} from "./mmr-utils";
 import type { SkillTierInterval } from "./tiered.server";
 
 const INTERVALS: SkillTierInterval[] = [
@@ -20,6 +26,24 @@ describe("tierOfOrdinal", () => {
 		const tier = tierOfOrdinal(INTERVALS, ordinal);
 
 		expect(`${tier.name}${tier.isPlus ? "+" : ""}`).toBe(expected);
+	});
+});
+
+describe("competitionRanks", () => {
+	test.each([
+		{ why: "no entries", ordinals: [], expected: [] },
+		{ why: "distinct ordinals", ordinals: [30, 20, 10], expected: [1, 2, 3] },
+		{
+			why: "a tie skips the next",
+			ordinals: [30, 20, 20, 10],
+			expected: [1, 2, 2, 4],
+		},
+		{ why: "a tie at the top", ordinals: [30, 30, 10], expected: [1, 1, 3] },
+		{ why: "a tie at the bottom", ordinals: [30, 10, 10], expected: [1, 2, 2] },
+	])("$why", ({ ordinals, expected }) => {
+		const ranked = competitionRanks(ordinals.map((ordinal) => ({ ordinal })));
+
+		expect(ranked.map((entry) => entry.placementRank)).toEqual(expected);
 	});
 });
 
