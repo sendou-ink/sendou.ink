@@ -6,7 +6,7 @@ import clsx from "clsx";
  */
 import { Play } from "lucide-react";
 import { Link } from "react-router";
-import { formatPosition } from "../core/format";
+import { formatDuration } from "~/utils/duration";
 import {
 	clipChipLabel,
 	clipTitle,
@@ -98,7 +98,7 @@ function ClipTile({
 					{clipChipLabel(clip)}
 				</span>
 				<span className={styles.length}>
-					{formatPosition(clip.end - clip.start)}
+					{formatDuration(clip.end - clip.start)}
 				</span>
 			</span>
 			<span className={clsx(styles.where, "truncate")}>

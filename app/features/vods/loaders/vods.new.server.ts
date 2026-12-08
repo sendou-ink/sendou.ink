@@ -6,14 +6,12 @@ import {
 } from "~/features/scanner-ingest/core/VodMatches";
 import type { IngestVodPrefill } from "~/features/scanner-ingest/scanner-ingest-vod-schemas";
 import { hasPermission } from "~/modules/permissions/utils";
+import { formatDuration } from "~/utils/duration";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import * as VodRepository from "../VodRepository.server";
 import type { videoMatchTypes } from "../vods-constants";
 import { vodsNewSearchParams } from "../vods-search-params";
-import {
-	secondsToHoursMinutesSecondString,
-	vodToVideoBeingAdded,
-} from "../vods-utils";
+import { vodToVideoBeingAdded } from "../vods-utils";
 
 export const loader = async ({ url }: LoaderFunctionArgs) => {
 	const user = requireUser();
@@ -52,7 +50,7 @@ function vodPrefillFromIngestParam(
 		type: ingest.type ?? null,
 		matches: prefillVodMatches(ingest.matches).map((match) => ({
 			...match,
-			startsAt: secondsToHoursMinutesSecondString(match.startsAt),
+			startsAt: formatDuration(match.startsAt),
 		})),
 	};
 }

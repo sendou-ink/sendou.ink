@@ -1,5 +1,6 @@
 /** The latest reads of a running capture as one-line rows, newest first. */
 import * as R from "remeda";
+import { formatDuration } from "~/utils/duration";
 import { DEATH_EVENT_TYPE } from "../core/detectors/death/index";
 import { JUDD_FLAG_EVENT_TYPE } from "../core/detectors/judd/index";
 import { KILL_EVENT_TYPE } from "../core/detectors/kill/index";
@@ -10,7 +11,6 @@ import { SCOREBOARD_OWN_EVENT_TYPE } from "../core/detectors/scoreboard-own/inde
 import { X_RANK_POSITION_EVENT_TYPE } from "../core/detectors/x-rank/position";
 import { X_SET_COUNT_EVENT_TYPE } from "../core/detectors/x-rank/set-count";
 import { X_SET_RESULT_EVENT_TYPE } from "../core/detectors/x-rank/set-result";
-import { formatPosition } from "../core/format";
 import {
 	modeLabel,
 	stageLabel,
@@ -73,7 +73,7 @@ export function EventFeed({
 							<EventTypeIcon type={item.type} size={14} />
 						</span>
 						<span className={styles.time}>
-							{formatPosition(item.t - originT)}
+							{formatDuration(item.t - originT)}
 						</span>
 						<span className="truncate">{item.label}</span>
 					</li>

@@ -216,16 +216,6 @@ export function timelineTimeTicks({
 	);
 }
 
-/** Seconds formatted as m:ss, with an hours part only when needed. */
-export function formatElapsed(seconds: number): string {
-	const hours = Math.floor(seconds / 3600);
-	const minutes = Math.floor((seconds % 3600) / 60);
-	const rest = String(Math.floor(seconds % 60)).padStart(2, "0");
-	return hours > 0
-		? `${hours}:${String(minutes).padStart(2, "0")}:${rest}`
-		: `${minutes}:${rest}`;
-}
-
 /** The closest pill read before or after `index` shows the same value. */
 function repeatsNeighboringRead(reads: readonly PenaltyRead[], index: number) {
 	const value = reads[index]!.penalty;

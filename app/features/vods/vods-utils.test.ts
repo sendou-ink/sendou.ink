@@ -5,12 +5,12 @@ import type {
 	StageId,
 } from "~/modules/in-game-lists/types";
 import { dayMonthYearToDatabaseTimestamp } from "~/utils/dates";
+import { formatDuration } from "~/utils/duration";
 import type { Vod } from "./vods-types";
 import {
 	extractYoutubeIdFromVideoUrl,
 	generateYoutubeTimestamps,
 	hoursMinutesSecondsStringToSeconds,
-	secondsToHoursMinutesSecondString,
 	vodToVideoBeingAdded,
 } from "./vods-utils";
 
@@ -90,35 +90,6 @@ describe("extractYoutubeIdFromVideoUrl", () => {
 		const url = "https://www.youtube.com/watch?v=";
 		const result = extractYoutubeIdFromVideoUrl(url);
 		expect(result).toBeNull();
-	});
-});
-
-describe("secondsToHoursMinutesSecondString", () => {
-	test("converts seconds to HH:MM:SS format", () => {
-		const result = secondsToHoursMinutesSecondString(3661);
-		expect(result).toBe("1:01:01");
-	});
-
-	test("converts seconds to MM:SS format if less than an hour", () => {
-		const result = secondsToHoursMinutesSecondString(61);
-		expect(result).toBe("1:01");
-	});
-
-	test("handles zero seconds", () => {
-		const result = secondsToHoursMinutesSecondString(0);
-		expect(result).toBe("0:00");
-	});
-
-	test("throws an error for a negative number of seconds", () => {
-		expect(() => secondsToHoursMinutesSecondString(-1)).toThrow(
-			"Negative number of seconds",
-		);
-	});
-
-	test("throws an error for a non-integer number of seconds", () => {
-		expect(() => secondsToHoursMinutesSecondString(1.5)).toThrow(
-			"Non-integer number of seconds",
-		);
 	});
 });
 
@@ -328,6 +299,17 @@ describe("hoursMinutesSecondsStringToSeconds", () => {
 	test("throws an error for an invalid format", () => {
 		expect(() => hoursMinutesSecondsStringToSeconds("1:01:01:01")).toThrow(
 			"Invalid time format",
+		);
+	});
+
+	test.each([
+		{ why: "zero", seconds: 0 },
+		{ why: "under an hour", seconds: 754 },
+		{ why: "over an hour", seconds: 3661 },
+		{ why: "a 100+ minute VOD", seconds: 10000 },
+	])("reads back formatDuration's output for $why", ({ seconds }) => {
+		expect(hoursMinutesSecondsStringToSeconds(formatDuration(seconds))).toBe(
+			seconds,
 		);
 	});
 });

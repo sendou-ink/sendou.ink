@@ -6,6 +6,7 @@
  */
 
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { formatMinutesSeconds } from "~/utils/duration";
 import { DEATH_EVENT_TYPE } from "../detectors/death/index";
 import { KILL_EVENT_TYPE } from "../detectors/kill/index";
 import { MAP_START_EVENT_TYPE } from "../detectors/map-start/index";
@@ -43,7 +44,7 @@ import {
 	type XBattleCardEvent,
 } from "../events";
 import * as FieldScores from "../field-scores";
-import { formatClock, formatTime } from "../format";
+import { formatTime } from "../format";
 import {
 	lobbyLabel,
 	mainWeaponLabel,
@@ -229,7 +230,7 @@ function eventCells(event: CsvEvent, originT: number): CsvCell[] {
 		}
 		case KILL_EVENT_TYPE: {
 			const d = event.data;
-			const clock = d.time === null ? "" : `${formatClock(d.time)} · `;
+			const clock = d.time === null ? "" : `${formatMinutesSeconds(d.time)} · `;
 			return [
 				...base,
 				"",
@@ -254,7 +255,7 @@ function eventCells(event: CsvEvent, originT: number): CsvCell[] {
 			const d = event.data;
 			const sideText = (side: 0 | 1) =>
 				`${d.score[side] ?? "?"}${d.mode === "SZ" && d.penalty[side] !== null ? ` (+${d.penalty[side]})` : ""}${d.control === side ? " ctrl" : ""}`;
-			const clock = d.time === null ? "" : `${formatClock(d.time)} · `;
+			const clock = d.time === null ? "" : `${formatMinutesSeconds(d.time)} · `;
 			const position =
 				d.mode !== "SZ" && d.position !== null ? ` @ ${d.position}` : "";
 			return [
@@ -294,7 +295,7 @@ function eventCells(event: CsvEvent, originT: number): CsvCell[] {
 		}
 		case PLAYER_STATUS_EVENT_TYPE: {
 			const d = event.data;
-			const clock = d.time === null ? "" : `${formatClock(d.time)} · `;
+			const clock = d.time === null ? "" : `${formatMinutesSeconds(d.time)} · `;
 			return [
 				...base,
 				"",
@@ -313,7 +314,7 @@ function eventCells(event: CsvEvent, originT: number): CsvCell[] {
 		}
 		case STRIP_WEAPONS_EVENT_TYPE: {
 			const d = event.data;
-			const clock = d.time === null ? "" : `${formatClock(d.time)} · `;
+			const clock = d.time === null ? "" : `${formatMinutesSeconds(d.time)} · `;
 			return [
 				...base,
 				"",

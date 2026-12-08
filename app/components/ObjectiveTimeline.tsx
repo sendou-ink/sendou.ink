@@ -9,9 +9,9 @@
 import clsx from "clsx";
 import * as R from "remeda";
 import { useElementSize } from "~/hooks/useElementSize";
+import { formatDuration } from "~/utils/duration";
 import styles from "./ObjectiveTimeline.module.css";
 import {
-	formatElapsed,
 	smoothPenalties,
 	TIMELINE_PLOT_GUTTER_PX,
 	timelineTimeTicks,
@@ -224,7 +224,7 @@ export function ObjectiveTimeline({
 								plotRight,
 							})}
 						>
-							{formatElapsed(tick)}
+							{formatDuration(tick)}
 						</text>
 					))}
 				</svg>

@@ -3,7 +3,7 @@
  * history), refreshed after each save/delete/roll and readable through a hook.
  */
 import { useSyncExternalStore } from "react";
-import { formatPosition } from "../core/format";
+import { formatDuration } from "~/utils/duration";
 import { clipTitle } from "../core/labels";
 import { listClips, type ScannerClip } from "../store/clips";
 
@@ -52,7 +52,7 @@ export function clipFileName(clip: ScannerClip): string {
 		clip.source.kind === "vod"
 			? clip.source.name.replace(/\.[^.]+$/, "")
 			: new Date(clip.createdAt).toISOString().slice(0, 10);
-	const at = formatPosition(clip.t).replaceAll(":", "-");
+	const at = formatDuration(clip.t).replaceAll(":", "-");
 	const shows = clipTitle(clip)
 		.toLowerCase()
 		.replaceAll(/[^a-z0-9]+/g, "-");

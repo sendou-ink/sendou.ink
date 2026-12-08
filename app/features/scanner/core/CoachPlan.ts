@@ -14,8 +14,8 @@ import type {
 import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import * as PlanMap from "~/features/map-planner/core/PlanMap";
 import type { ModeShort } from "~/modules/in-game-lists/types";
+import { formatMinutesSeconds } from "~/utils/duration";
 import type { Team } from "./CoachEvents";
-import { formatClock } from "./format";
 import {
 	type ScannerMatch,
 	type ScannerMatchObjectiveSample,
@@ -79,7 +79,9 @@ export async function planAt({
 		tabs: [
 			{
 				id: PlanDocument.newId(),
-				name: R.isNonNullish(oriented?.time) ? formatClock(oriented.time) : "",
+				name: R.isNonNullish(oriented?.time)
+					? formatMinutesSeconds(oriented.time)
+					: "",
 				board,
 			},
 		],

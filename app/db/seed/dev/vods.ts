@@ -1,8 +1,6 @@
 import { videoMatchTypes } from "~/features/vods/vods-constants";
-import {
-	secondsToHoursMinutesSecondString,
-	youtubeIdToYoutubeUrl,
-} from "~/features/vods/vods-utils";
+import { youtubeIdToYoutubeUrl } from "~/features/vods/vods-utils";
+import { formatDuration } from "~/utils/duration";
 import { faker } from "../core/faker";
 import * as SplatoonFaker from "../core/SplatoonFaker";
 import * as VodFactory from "../factories/VodFactory";
@@ -52,7 +50,7 @@ function fakeMatches(count: number) {
 	let secondsAt = 13;
 
 	return SplatoonFaker.mapList(count).map((map) => {
-		const startsAt = secondsToHoursMinutesSecondString(secondsAt);
+		const startsAt = formatDuration(secondsAt);
 		secondsAt += faker.number.int({ min: 180, max: 500 });
 
 		return {

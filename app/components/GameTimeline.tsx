@@ -4,11 +4,13 @@
  * shows the moment's state and any kills under the cursor.
  * Given `onSeek`, releasing a press on the plot picks that moment, and `playhead` marks one.
  */
+
 import clsx from "clsx";
 import { memo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { clamp, isNonNullish } from "remeda";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { formatDuration } from "~/utils/duration";
 import { abilityImageUrl } from "~/utils/urls";
 import styles from "./GameTimeline.module.css";
 import { Image, WeaponImage } from "./Image";
@@ -18,7 +20,6 @@ import {
 	type ObjectiveTimelineEvent,
 } from "./ObjectiveTimeline";
 import {
-	formatElapsed,
 	smoothPenalties,
 	TIMELINE_PLOT_GUTTER_PX,
 	withFullCountsAtGameStart,
@@ -231,10 +232,10 @@ function ScrubReadout({
 				}
 			>
 				<div className={styles.readoutTitle}>
-					{formatElapsed(time)}
+					{formatDuration(time)}
 					{isNonNullish(objectiveNow?.clock)
 						? ` · ${t("common:objectiveTimeline.timeLeft", {
-								time: formatElapsed(objectiveNow.clock),
+								time: formatDuration(objectiveNow.clock),
 							})}`
 						: null}
 				</div>

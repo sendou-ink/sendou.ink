@@ -1,3 +1,4 @@
+import { formatMinutesSeconds } from "~/utils/duration";
 import { BROADCAST_INK_COLORS } from "./broadcast-constants";
 import type {
 	BroadcastInk,
@@ -128,9 +129,7 @@ export function roundLabel(
 
 /** E.g. 0:15 for 15 seconds, rounded up to the second. */
 export function formatClock(ms: number) {
-	const seconds = Math.max(0, Math.ceil(ms / 1000));
-
-	return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+	return formatMinutesSeconds(Math.ceil(ms / 1000));
 }
 
 /**

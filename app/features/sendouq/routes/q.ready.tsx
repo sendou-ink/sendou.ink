@@ -10,6 +10,7 @@ import { useUser } from "~/features/auth/core/user";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { databaseTimestampToDate } from "~/utils/dates";
+import { formatMinutesSeconds } from "~/utils/duration";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SENDOUQ_READY_PAGE } from "~/utils/urls";
@@ -127,7 +128,7 @@ function Countdown({ expiresAt }: { expiresAt: number }) {
 			// the clock has moved on since the server rendered
 			suppressHydrationWarning
 		>
-			{Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}
+			{formatMinutesSeconds(secondsLeft)}
 		</div>
 	);
 }

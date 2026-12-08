@@ -31,6 +31,7 @@ import type {
 	ModeShort,
 } from "~/modules/in-game-lists/types";
 import { downloadBlob } from "~/utils/download";
+import { formatDuration, formatMinutesSeconds } from "~/utils/duration";
 import {
 	abilityImageUrl,
 	navIconUrl,
@@ -38,7 +39,6 @@ import {
 } from "~/utils/urls";
 import { clipCovers } from "../core/clips/scoring";
 import { DEATH_EVENT_TYPE } from "../core/detectors/death/index";
-import { formatClock, formatPosition } from "../core/format";
 import {
 	clipChipLabel,
 	lobbyLabel,
@@ -179,7 +179,7 @@ export function MatchCard({
 					{kind === "vod" ? (
 						match.startsAt !== null ? (
 							<span className={styles.scannedAt}>
-								{formatPosition(match.startsAt - originT)}
+								{formatDuration(match.startsAt - originT)}
 							</span>
 						) : null
 					) : scannedAt !== undefined ? (
@@ -217,7 +217,7 @@ export function MatchCard({
 									<Play size={11} aria-hidden />
 									{clipChipLabel(clip)}
 									{clip.time !== null
-										? ` · ${formatClock(elapsed(match.mode, clip.time))}`
+										? ` · ${formatMinutesSeconds(elapsed(match.mode, clip.time))}`
 										: null}
 								</button>
 							))}
@@ -520,7 +520,7 @@ function DeathsAndKills({
 					<div key={i} className={styles.row}>
 						<span className={styles.clock}>
 							{death.timeLeft !== null
-								? formatClock(elapsed(match.mode, death.timeLeft))
+								? formatMinutesSeconds(elapsed(match.mode, death.timeLeft))
 								: "–:––"}
 						</span>
 						<span className={clsx(styles.rowLabel, "truncate")}>
@@ -536,7 +536,7 @@ function DeathsAndKills({
 					<div key={i} className={styles.row}>
 						<span className={styles.clock}>
 							{group[0]!.time !== null
-								? formatClock(elapsed(match.mode, group[0]!.time))
+								? formatMinutesSeconds(elapsed(match.mode, group[0]!.time))
 								: "–:––"}
 						</span>
 						<span className={clsx(styles.rowLabel, "truncate")}>

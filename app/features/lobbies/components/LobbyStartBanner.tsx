@@ -9,6 +9,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { databaseTimestampToDate } from "~/utils/dates";
+import { formatDuration } from "~/utils/duration";
 import * as LobbyState from "../core/LobbyState";
 import { PLAYERS_PER_SET } from "../lobbies-constants";
 import { useLobbyView } from "../lobbies-hooks";
@@ -60,7 +61,7 @@ export function LobbyStartBanner() {
 									time:
 										secondsLeft >= SECONDS_PER_DAY
 											? formatDistanceToNow(data.lobby.startsAt)
-											: clockTime(secondsLeft),
+											: formatDuration(secondsLeft),
 								})
 							: data.isCheckInOpen
 								? t("lobbies:start.waitingForCheckIns")
@@ -91,15 +92,4 @@ export function LobbyStartBanner() {
 			/>
 		</MatchBannerContainer>
 	);
-}
-
-function clockTime(totalSeconds: number) {
-	const hours = Math.floor(totalSeconds / 3600);
-	const minutes = Math.floor((totalSeconds % 3600) / 60);
-	const seconds = totalSeconds % 60;
-	const pad = (value: number) => String(value).padStart(2, "0");
-
-	return hours > 0
-		? `${hours}:${pad(minutes)}:${pad(seconds)}`
-		: `${minutes}:${pad(seconds)}`;
 }

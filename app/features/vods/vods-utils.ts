@@ -1,3 +1,4 @@
+import { formatDuration } from "~/utils/duration";
 import { databaseTimestampToDate } from "../../utils/dates";
 import { HOURS_MINUTES_SECONDS_REGEX } from "./vods-schemas";
 import type { VideoBeingAdded, Vod } from "./vods-types";
@@ -20,7 +21,7 @@ export function vodToVideoBeingAdded(
 		},
 		matches: vod.matches.map((match) => ({
 			...match,
-			startsAt: secondsToHoursMinutesSecondString(match.startsAt),
+			startsAt: formatDuration(match.startsAt),
 		})),
 		type: vod.type,
 		teamSize: castTeamSize(vod),
@@ -63,24 +64,6 @@ export function extractYoutubeIdFromVideoUrl(url: string): string | null {
 	return null;
 }
 
-export function secondsToHoursMinutesSecondString(seconds: number) {
-	if (seconds < 0) {
-		throw new Error("Negative number of seconds");
-	}
-
-	if (!Number.isInteger(seconds)) {
-		throw new Error("Non-integer number of seconds");
-	}
-
-	const hours = Math.floor(seconds / 3600);
-	const minutes = Math.floor((seconds % 3600) / 60);
-	const secondsLeft = seconds % 60;
-
-	return `${hours ? `${hours}:` : ""}${hours && minutes < 10 ? `0${minutes}` : minutes}:${secondsLeft
-		.toString()
-		.padStart(2, "0")}`;
-}
-
 export function hoursMinutesSecondsStringToSeconds(
 	hoursMinutesSecondsString: string,
 ) {
@@ -121,7 +104,7 @@ export function generateYoutubeTimestamps(
 	const isCast = type === "CAST";
 
 	for (const match of matches) {
-		const timestamp = secondsToHoursMinutesSecondString(match.startsAt);
+		const timestamp = formatDuration(match.startsAt);
 		const stage = resolvers.stageName(match.stageId);
 		const mode = resolvers.modeName(match.mode);
 

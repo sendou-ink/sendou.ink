@@ -6,8 +6,8 @@
  */
 import clsx from "clsx";
 import { Image } from "~/components/Image";
+import { formatMinutesSeconds } from "~/utils/duration";
 import { navIconUrl } from "~/utils/urls";
-import { formatClock } from "../core/format";
 import styles from "./CoachMinimap.module.css";
 import type { VodMinimapUrl } from "./vod-data";
 
@@ -79,5 +79,5 @@ export function CoachMinimap({
 function seenAgo(seconds: number): string {
 	if (seconds < 1) return "now";
 	if (seconds < 60) return `${Math.floor(seconds)}s ago`;
-	return `${formatClock(seconds)} ago`;
+	return `${formatMinutesSeconds(seconds)} ago`;
 }

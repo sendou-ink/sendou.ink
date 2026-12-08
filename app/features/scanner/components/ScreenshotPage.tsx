@@ -12,6 +12,7 @@ import { SendouButton } from "~/components/elements/Button";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { downloadCsv } from "~/utils/download";
+import { formatMinutesSeconds } from "~/utils/duration";
 import { mainWeaponImageUrl } from "~/utils/urls";
 import { CANONICAL_HEIGHT, CANONICAL_WIDTH, type Roi } from "../core/canonical";
 import { eventsToCsv } from "../core/csv/events";
@@ -235,8 +236,7 @@ function playerFlags(p: { dead: boolean; specialReady: boolean }) {
 }
 
 function formatTimer(time: number | null) {
-	if (time === null) return "?:??";
-	return `${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`;
+	return time === null ? "?:??" : formatMinutesSeconds(time);
 }
 
 /** One-line recap of what a fired detector read, for the gate list. */

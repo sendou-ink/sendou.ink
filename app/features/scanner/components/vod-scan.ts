@@ -15,13 +15,13 @@
  */
 import { useSyncExternalStore } from "react";
 import * as R from "remeda";
+import { formatDuration } from "~/utils/duration";
 import { openSeekScan, probeWebCodecs } from "../capture/vod-frames";
 import {
 	mergeScanTelemetry,
 	type ScanTelemetry,
 } from "../core/detectors/telemetry";
 import { detectionOf } from "../core/events";
-import { formatPosition } from "../core/format";
 import { withoutInvalidObjectives } from "../core/match-builder";
 import * as ScanLog from "../core/scan-log";
 import { bringsFrame, stitchLanes } from "../core/timeline/index";
@@ -417,7 +417,7 @@ export async function startVodScan(
 								chunk.failed = true;
 								pushUiUpdate({ force: true });
 								update({
-									error: `Worker ${chunkIndex + 1} gave up, ${formatPosition(Math.min(chunk.t, chunk.tEnd))} – ${formatPosition(chunk.tEnd)} was not scanned (${describeError(error)})`,
+									error: `Worker ${chunkIndex + 1} gave up, ${formatDuration(Math.min(chunk.t, chunk.tEnd))} – ${formatDuration(chunk.tEnd)} was not scanned (${describeError(error)})`,
 								});
 							},
 						),
