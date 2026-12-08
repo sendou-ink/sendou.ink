@@ -52,9 +52,7 @@ export const callbackLoader: LoaderFunction = async ({ request, url }) => {
 		const profile = await DiscordLogIn.authenticate(request);
 		const userId = await DiscordLogIn.upsertUser(profile);
 
-		const session = await authSessionStorage.getSession(
-			request.headers.get(SESSION_KEY),
-		);
+		const session = await authSessionStorage.getSession();
 
 		session.set(SESSION_KEY, userId);
 
@@ -108,7 +106,7 @@ export const refreshFromDiscordAction = defineAction(
 
 export const logOutAction = defineAction(async ({ request }) => {
 	const session = await authSessionStorage.getSession(
-		request.headers.get(SESSION_KEY),
+		request.headers.get("Cookie"),
 	);
 	return redirect("/", {
 		headers: { "Set-Cookie": await authSessionStorage.destroySession(session) },
