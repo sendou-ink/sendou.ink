@@ -1,3 +1,4 @@
+import type { MiddlewareFunction } from "react-router";
 import { userAsyncLocalStorage } from "~/features/auth/core/user-context.server";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
@@ -6,34 +7,26 @@ import { getTokenInfo } from "./api-public-utils.server";
 const USER_IDS_PATTERN = /^\/api\/user\/[^/]+\/ids$/;
 const READ_ONLY_METHODS = new Set(["GET", "HEAD"]);
 
-type MiddlewareArgs = {
-	request: Request;
-	context: unknown;
-};
-
-type MiddlewareFn = (
-	args: MiddlewareArgs,
-	next: () => Promise<Response>,
-) => Promise<Response>;
-
 function extractToken(req: Request): string | null {
 	const authHeader = req.headers.get("Authorization");
 	if (!authHeader) return null;
 	return authHeader.replace("Bearer ", "");
 }
 
-function isPublicRoute(request: Request): boolean {
+function isPublicRoute(request: Request, url: URL): boolean {
 	if (request.method !== "GET") return false;
-	const url = new URL(request.url);
 	return USER_IDS_PATTERN.test(url.pathname);
 }
 
-export const apiAuthMiddleware: MiddlewareFn = async ({ request }, next) => {
+export const apiAuthMiddleware: MiddlewareFunction<Response> = async (
+	{ request, url },
+	next,
+) => {
 	if (request.method === "OPTIONS") {
 		return next();
 	}
 
-	if (isPublicRoute(request)) {
+	if (isPublicRoute(request, url)) {
 		return next();
 	}
 

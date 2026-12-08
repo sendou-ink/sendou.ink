@@ -1,4 +1,6 @@
+import { RouterContextProvider } from "react-router";
 import { describe, expect, test } from "vitest";
+import { invariant } from "./invariant";
 import { errorToast } from "./remix.server";
 import { submitterPageContextMiddleware } from "./request-context-middleware.server";
 
@@ -10,7 +12,13 @@ const middleware = submitterPageContextMiddleware(
 
 const toastLocationOf = async (request: Request) => {
 	const response = await middleware(
-		{ request, url: new URL(request.url), params: { id: "1" }, context: {} },
+		{
+			request,
+			url: new URL(request.url),
+			params: { id: "1" },
+			pattern: "/to/:id/stream-queue",
+			context: new RouterContextProvider(),
+		},
 		async () => {
 			try {
 				errorToast("Nope");
@@ -19,6 +27,8 @@ const toastLocationOf = async (request: Request) => {
 			}
 		},
 	);
+
+	invariant(response, "middleware returned no response");
 
 	return response.headers.get("Location");
 };

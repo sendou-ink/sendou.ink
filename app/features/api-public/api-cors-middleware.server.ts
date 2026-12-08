@@ -1,12 +1,4 @@
-type MiddlewareArgs = {
-	request: Request;
-	context: unknown;
-};
-
-type MiddlewareFn = (
-	args: MiddlewareArgs,
-	next: () => Promise<Response>,
-) => Promise<Response>;
+import type { MiddlewareFunction } from "react-router";
 
 const CORS_HEADERS = {
 	"Access-Control-Allow-Origin": "*",
@@ -15,7 +7,10 @@ const CORS_HEADERS = {
 	"Access-Control-Max-Age": "86400",
 };
 
-export const apiCorsMiddleware: MiddlewareFn = async ({ request }, next) => {
+export const apiCorsMiddleware: MiddlewareFunction<Response> = async (
+	{ request },
+	next,
+) => {
 	if (request.method === "OPTIONS") {
 		return new Response(null, {
 			status: 204,

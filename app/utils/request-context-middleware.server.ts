@@ -1,22 +1,12 @@
-import type { Params } from "react-router";
+import type { MiddlewareFunction, Params } from "react-router";
 import { safeReturnTo } from "./remix.server";
 import { runWithRequestContext } from "./request-context.server";
 
-type MiddlewareArgs = {
-	request: Request;
-	url: URL;
-	params: Params<string>;
-	context: unknown;
-};
-
-type MiddlewareFn = (
-	args: MiddlewareArgs,
-	next: () => Promise<Response>,
-) => Promise<Response>;
-
 // TODO: this is only needed for our current hacky toast setup, once a proper one in place this middleware can be deleted
-export const requestContextMiddleware: MiddlewareFn = ({ url }, next) =>
-	runWithRequestContext({ url }, () => next());
+export const requestContextMiddleware: MiddlewareFunction<Response> = (
+	{ url },
+	next,
+) => runWithRequestContext({ url }, () => next());
 
 /**
  * For a route of actions with no page of its own, submitted to from other pages: the toast redirects of a submission
@@ -24,7 +14,7 @@ export const requestContextMiddleware: MiddlewareFn = ({ url }, next) =>
  */
 export function submitterPageContextMiddleware(
 	fallbackPath: (params: Params<string>) => string,
-): MiddlewareFn {
+): MiddlewareFunction<Response> {
 	return ({ request, url, params }, next) => {
 		if (request.method === "GET") return next();
 
