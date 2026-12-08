@@ -6,7 +6,6 @@ import {
 	ShieldMinus,
 	ShieldPlus,
 	Stamp,
-	UserCheck,
 } from "lucide-react";
 import * as React from "react";
 import { ErrorBoundary } from "react-error-boundary";
@@ -567,6 +566,7 @@ function BracketTabContent({
 	return (
 		<>
 			<AbDivisionsImbalanceAlert bracket={bracket} />
+			<OrganizerBracketBar bracket={bracket} bracketIdx={bracketIdx} />
 			{tournament.bracketsMeta[bracketIdx].enoughTeams ? (
 				<Bracket
 					bracket={bracket}
@@ -641,8 +641,7 @@ function AbDivisionsImbalanceAlert({ bracket }: { bracket: BracketType }) {
 }
 
 /**
- * Controls of the shown bracket in the tab row, so they take no room from it: the organizer's of an unstarted bracket
- * (how many teams are in and what blocks starting it behind a chip, preparing maps, starting), finalizing,
+ * Controls of the shown bracket in the tab row, so they take no room from it: finalizing,
  * the spoiler toggle and hiding the finished rounds.
  */
 function BracketToolbar({
@@ -658,18 +657,7 @@ function BracketToolbar({
 	const tournament = useTournament();
 	const user = useUser();
 	const location = useLocation();
-	const isHydrated = useHydrated();
 
-	const isOrganizerOfPreview = Boolean(
-		bracket?.preview && tournament.isOrganizer(user),
-	);
-	const showsStatus =
-		isOrganizerOfPreview &&
-		tournament.regularCheckInStartInThePast &&
-		tournament.bracketsMeta[bracketIdx].enoughTeams;
-	const showsMapPreparer =
-		isOrganizerOfPreview && !bracket?.canBeStarted && isHydrated;
-	const showsStarter = showsStatus && bracket?.canBeStarted;
 	const canFinalize = tournament.canFinalize(user);
 	const canCompactify =
 		bracket &&
@@ -677,43 +665,12 @@ function BracketToolbar({
 		!bracket.preview &&
 		tournament.bracketsMeta[bracketIdx].enoughTeams;
 
-	if (
-		!bracket ||
-		(!showsStatus &&
-			!showsMapPreparer &&
-			!canFinalize &&
-			!spoilerToggle &&
-			!canCompactify)
-	) {
+	if (!bracket || (!canFinalize && !spoilerToggle && !canCompactify)) {
 		return null;
 	}
 
-	const abDivisionsStartError = showsStarter
-		? getAbDivisionsStartError(bracket, tournament)
-		: null;
-
 	return (
 		<div className={styles.toolbar}>
-			{showsStatus ? (
-				<BracketTeamsStatus bracket={bracket} bracketIdx={bracketIdx} />
-			) : null}
-			{showsMapPreparer ? (
-				// Error Boundary because preparing maps is optional, so no need to make the whole page inaccessible if it fails
-				<ErrorBoundary fallback={null}>
-					<MapPreparer bracket={bracket} bracketIdx={bracketIdx} />
-				</ErrorBoundary>
-			) : null}
-			{showsStarter ? (
-				tournament.isDraft ? (
-					<DraftBracketStartPopover />
-				) : (
-					<BracketStarter
-						bracket={bracket}
-						bracketIdx={bracketIdx}
-						isDisabled={Boolean(abDivisionsStartError)}
-					/>
-				)
-			) : null}
 			{canFinalize ? (
 				<LinkButton
 					// keeps the selected bracket, which the loader reads from the search params
@@ -731,8 +688,8 @@ function BracketToolbar({
 	);
 }
 
-/** Organizer's chip of how many teams are in an unstarted bracket, opening to when it can be started. */
-function BracketTeamsStatus({
+/** Organizer's controls of an unstarted bracket: how many teams are in and what blocks starting it, next to preparing maps and starting. */
+function OrganizerBracketBar({
 	bracket,
 	bracketIdx,
 }: {
@@ -740,7 +697,19 @@ function BracketTeamsStatus({
 	bracketIdx: number;
 }) {
 	const tournament = useTournament();
+	const user = useUser();
+	const isHydrated = useHydrated();
 
+	if (!bracket.preview || !tournament.isOrganizer(user)) return null;
+
+	const showsStatus =
+		tournament.regularCheckInStartInThePast &&
+		tournament.bracketsMeta[bracketIdx].enoughTeams;
+	const showsMapPreparer = !bracket.canBeStarted && isHydrated;
+
+	if (!showsStatus && !showsMapPreparer) return null;
+
+	const abDivisionsStartError = getAbDivisionsStartError(bracket, tournament);
 	const participantsCount = bracket.participantTournamentTeamIds.length;
 	const totalTeamsAvailableForTheBracket =
 		tournament.eligibleTeamsCountOfBracket(bracketIdx);
@@ -750,39 +719,46 @@ function BracketTeamsStatus({
 		(teamId) => !bracket.teamsPendingCheckIn?.includes(teamId),
 	).length;
 
-	const chipText = hasCheckIn
-		? `${checkedInTeamsCount}/${totalTeamsAvailableForTheBracket}`
-		: String(participantsCount);
-	const statusText = hasCheckIn
-		? `${checkedInTeamsCount}/${totalTeamsAvailableForTheBracket} teams checked in`
-		: checkedOutCount > 0
-			? `${participantsCount} teams (${checkedOutCount} checked out)`
-			: `${participantsCount} teams`;
-
 	return (
-		<SendouPopover
-			popoverClassName={styles.statusPopover}
-			trigger={
-				<SendouButton
-					variant="outlined"
-					size="small"
-					icon={<UserCheck />}
-					aria-label={statusText}
-					data-testid="bracket-teams-status"
-				>
-					{chipText}
-				</SendouButton>
-			}
-		>
-			<div className="font-semi-bold">{statusText}</div>
-			{!bracket.canBeStarted ? (
-				<BracketStartSchedule bracket={bracket} bracketIdx={bracketIdx} />
+		<div className={styles.organizerBar}>
+			{showsStatus ? (
+				<div className={styles.organizerBarStatus}>
+					<div className="font-semi-bold">
+						{hasCheckIn
+							? `${checkedInTeamsCount}/${totalTeamsAvailableForTheBracket} teams checked in`
+							: checkedOutCount > 0
+								? `${participantsCount} teams (${checkedOutCount} checked out)`
+								: `${participantsCount} teams`}
+					</div>
+					{!bracket.canBeStarted ? (
+						<BracketStartSchedule bracket={bracket} bracketIdx={bracketIdx} />
+					) : null}
+				</div>
 			) : null}
-		</SendouPopover>
+			<div className={styles.organizerBarActions}>
+				{showsMapPreparer ? (
+					// Error Boundary because preparing maps is optional, so no need to make the whole page inaccessible if it fails
+					<ErrorBoundary fallback={null}>
+						<MapPreparer bracket={bracket} bracketIdx={bracketIdx} />
+					</ErrorBoundary>
+				) : null}
+				{showsStatus && bracket.canBeStarted ? (
+					tournament.isDraft ? (
+						<DraftBracketStartPopover />
+					) : (
+						<BracketStarter
+							bracket={bracket}
+							bracketIdx={bracketIdx}
+							isDisabled={Boolean(abDivisionsStartError)}
+						/>
+					)
+				) : null}
+			</div>
+		</div>
 	);
 }
 
-const SCHEDULE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+const ORGANIZER_BAR_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 	weekday: "short",
 	hour: "numeric",
 	minute: "numeric",
@@ -805,7 +781,7 @@ function BracketStartSchedule({
 
 	if (!startTime || startTime <= now) {
 		return (
-			<div className={styles.schedule}>
+			<div className={styles.organizerBarSchedule}>
 				Teams pending from the source brackets
 			</div>
 		);
@@ -817,13 +793,13 @@ function BracketStartSchedule({
 			: null;
 
 	return (
-		<div className={styles.schedule}>
+		<div className={styles.organizerBarSchedule}>
 			{checkInStartsAt && checkInStartsAt > now ? (
 				<span>
 					Check-in opens{" "}
 					<VenueLocaleTime
 						date={checkInStartsAt}
-						options={SCHEDULE_TIME_OPTIONS}
+						options={ORGANIZER_BAR_TIME_OPTIONS}
 						venueTimezone={tournament.venue?.timezone}
 						inline
 					/>
@@ -833,7 +809,7 @@ function BracketStartSchedule({
 				Can be started{" "}
 				<VenueLocaleTime
 					date={startTime}
-					options={SCHEDULE_TIME_OPTIONS}
+					options={ORGANIZER_BAR_TIME_OPTIONS}
 					venueTimezone={tournament.venue?.timezone}
 					inline
 				/>

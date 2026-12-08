@@ -32,6 +32,10 @@
 	padding-inline-start: var(--s-2);
 	padding-bottom: var(--s-1);
 	border-bottom: var(--tab-list-border-width) solid var(--color-border);
+
+	&:empty {
+		display: none;
+	}
 }
 
 @container (width < 640px) {
