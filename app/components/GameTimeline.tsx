@@ -1,7 +1,7 @@
 /**
  * A game's scanned-timeline charts (player status bands above the objective-counter chart, plus a
  * TC/RM objective's position along its track) on one shared time axis. Hovering scrubs both: a cursor line spans the charts and a readout
- * shows the moment's state and any kills under the cursor, replacing the chart's own tooltip.
+ * shows the moment's state and any kills under the cursor.
  * Given `onSeek`, releasing a press on the plot picks that moment, and `playhead` marks one.
  */
 import clsx from "clsx";
@@ -174,7 +174,6 @@ const TimelineCharts = memo(function TimelineCharts({
 					events={objective}
 					teamLabels={[teams[0].label, teams[1].label]}
 					domain={domain}
-					showTooltip={false}
 				/>
 			) : null}
 			{objective.some((event) => event.data.position !== undefined) ? (

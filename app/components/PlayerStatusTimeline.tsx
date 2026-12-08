@@ -1,6 +1,6 @@
 /**
  * Per-player splatted / special-held bands over a game's scanned icon-strip reads, rendered above
- * the ObjectiveTimeline on the same `t` axis (pass `domain` to share the range). Reads re-confirm
+ * the ObjectiveTimeline on the same `t` axis (`domain`). Reads re-confirm
  * an unchanged state every few seconds; a longer gap means the HUD was not observed, so bands never
  * bridge across one. A known POV player gets a highlighted row; each player whose kills the
  * footage's kill feed showed (the POV player, or on a cast whoever the camera was on) gets them as
@@ -74,17 +74,17 @@ export function PlayerStatusTimeline({
 }: {
 	samples: readonly PlayerStatusTimelineSample[];
 	teams: readonly [PlayerStatusTimelineTeam, PlayerStatusTimelineTeam];
-	/** x-axis range override, to share the objective chart's axis */
-	domain?: [number, number];
+	/** x-axis range, shared with the objective chart */
+	domain: [number, number];
 	killers?: readonly PlayerStatusTimelineKiller[];
 }) {
 	const { t } = useTranslation(["common"]);
 	const sorted = samples.toSorted((a, b) => a.t - b.t);
 	if (sorted.length === 0) return null;
 
-	const min = Math.min(domain?.[0] ?? Number.POSITIVE_INFINITY, sorted[0]!.t);
+	const min = Math.min(domain[0], sorted[0]!.t);
 	const max = Math.max(
-		domain?.[1] ?? 0,
+		domain[1],
 		sorted[sorted.length - 1]!.t + PLAYER_STATUS_TAIL_SECONDS,
 	);
 	const range = Math.max(1, max - min);
