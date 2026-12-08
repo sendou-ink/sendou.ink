@@ -2352,6 +2352,74 @@ describe("Chat", () => {
 			.not.toBeInTheDocument();
 	});
 
+	test("scrolling up through rows not measured yet keeps the rows in view in place", async () => {
+		const { screen } = await renderChatWithControls(
+			Array.from({ length: 300 }, (_, i) =>
+				createMessage({
+					id: i + 1,
+					publicId: `publicid-${i + 1}`,
+					contents: [`Message ${i + 1}`, ...Array(i % 4).fill("more")].join(
+						"\n",
+					),
+				}),
+			),
+		);
+
+		const log = screen.getByRole("log").element() as HTMLElement;
+		await vi.waitFor(() => {
+			expect(isScrolledToBottom(log)).toBe(true);
+		});
+
+		for (let step = 0; step < 10; step++) {
+			const topRow = screen
+				.getByTestId("chat-message-row")
+				.elements()
+				.find(
+					(row) =>
+						row.getBoundingClientRect().bottom >
+						log.getBoundingClientRect().top,
+				)!;
+			const distanceBefore = distanceFromLogTop(topRow, log);
+
+			scrollLogAsUser(log, log.scrollTop - 150);
+			await wait(50);
+
+			expect(
+				Math.abs(distanceFromLogTop(topRow, log) - (distanceBefore + 150)),
+			).toBeLessThanOrEqual(1);
+		}
+	});
+
+	test("a row above the view growing, e.g. an image loading, keeps the rows in view in place", async () => {
+		const { screen } = await renderChatWithControls(manyMessages(100));
+
+		const log = screen.getByRole("log").element() as HTMLElement;
+		await vi.waitFor(() => {
+			expect(isScrolledToBottom(log)).toBe(true);
+		});
+		scrollLogAsUser(log, log.scrollTop - 400);
+		await wait(50);
+
+		const rows = screen.getByTestId("chat-message-row").elements();
+		const logTop = log.getBoundingClientRect().top;
+		const rowAboveView = rows.find(
+			(row) => row.getBoundingClientRect().bottom <= logTop,
+		)!;
+		const rowInView = rows.find(
+			(row) => row.getBoundingClientRect().top >= logTop,
+		)!;
+		const distanceBefore = distanceFromLogTop(rowInView, log);
+
+		const loadedImage = document.createElement("div");
+		loadedImage.style.height = "120px";
+		rowAboveView.append(loadedImage);
+		await wait(50);
+
+		expect(
+			Math.abs(distanceFromLogTop(rowInView, log) - distanceBefore),
+		).toBeLessThanOrEqual(1);
+	});
+
 	test("keeps the reading position when a new message arrives while scrolled up", async () => {
 		const { screen, controls } = await renderChatWithControls(manyMessages(50));
 
@@ -2361,12 +2429,13 @@ describe("Chat", () => {
 		});
 
 		const element = log.element() as HTMLElement;
-		const readingPosition = Math.floor(element.scrollHeight / 2);
 		element.dispatchEvent(new WheelEvent("wheel", { deltaY: -100 }));
-		element.scrollTop = readingPosition;
+		element.scrollTop = Math.floor(element.scrollHeight / 2);
 		element.dispatchEvent(new Event("scroll"));
 
 		await new Promise((resolve) => setTimeout(resolve, 300));
+		// the rows measured above the view have shifted it from where it was scrolled to
+		const readingPosition = element.scrollTop;
 
 		controls.addMessage(
 			createMessage({

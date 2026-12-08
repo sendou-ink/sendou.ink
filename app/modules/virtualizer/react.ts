@@ -11,6 +11,10 @@ type MeasureRef = (element: HTMLElement | null) => (() => void) | undefined;
  * Render the returned `items` absolutely positioned (translated by
  * `item.start`) inside a relatively positioned filler div of `totalSize`
  * height, which is the scroll container's only child.
+ *
+ * A row above the scroll position changing size (measured for the first time,
+ * an image in it loading) shifts the scroll position by the same amount, so
+ * the rows in view stay where they are.
  */
 export function useVirtualizer({
 	count,
@@ -77,6 +81,31 @@ export function useVirtualizer({
 		};
 	}, [scrollRef]);
 
+	const pendingScrollAdjustmentRef = React.useRef(0);
+	const measure = (index: number, size: number) => {
+		const previousSize = core.sizeOf(index);
+		if (!core.measure(index, size)) return false;
+
+		const container = scrollRef.current;
+		if (
+			container &&
+			core.startOf(index) <
+				container.scrollTop + pendingScrollAdjustmentRef.current
+		) {
+			pendingScrollAdjustmentRef.current += size - previousSize;
+		}
+		return true;
+	};
+
+	React.useLayoutEffect(() => {
+		const adjustment = pendingScrollAdjustmentRef.current;
+		const container = scrollRef.current;
+		if (adjustment === 0 || !container) return;
+
+		pendingScrollAdjustmentRef.current = 0;
+		container.scrollTop += adjustment;
+	});
+
 	const indexByElementRef = React.useRef(new WeakMap<Element, number>());
 	const resizeObserverRef = React.useRef<ResizeObserver | null>(null);
 	const resizeObserver = () => {
@@ -86,7 +115,7 @@ export function useVirtualizer({
 				const index = indexByElementRef.current.get(entry.target);
 				if (index === undefined || !isLaidOut(entry.target)) continue;
 				const size = (entry.target as HTMLElement).offsetHeight;
-				if (core.measure(index, size)) changed = true;
+				if (measure(index, size)) changed = true;
 			}
 			if (changed) rerender();
 		});
@@ -107,7 +136,7 @@ export function useVirtualizer({
 		const callback: MeasureRef = (element) => {
 			if (!element) return;
 			indexByElementRef.current.set(element, index);
-			if (isLaidOut(element) && core.measure(index, element.offsetHeight)) {
+			if (isLaidOut(element) && measure(index, element.offsetHeight)) {
 				rerender();
 			}
 			resizeObserver().observe(element);
