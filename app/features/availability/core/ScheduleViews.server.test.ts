@@ -71,7 +71,7 @@ describe("ScheduleViews.myScheduleData", () => {
 		days[SATURDAY].ranges = [{ start: 6 * 60, end: 10 * 60 }];
 
 		const response = await saveWeek(
-			{ _action: "SAVE_WEEK", days },
+			{ _action: "SAVE_WEEK", days, timezone: TIMEZONE },
 			{ user: "regular" },
 		);
 		expect(response).toBeNull();
@@ -94,7 +94,7 @@ describe("ScheduleViews.myScheduleData", () => {
 		days[SATURDAY].ranges = [WHOLE_TRACK];
 
 		const response = await saveWeek(
-			{ _action: "SAVE_WEEK", days },
+			{ _action: "SAVE_WEEK", days, timezone: TIMEZONE },
 			{ user: "regular" },
 		);
 		expect(response).toBeNull();
@@ -111,7 +111,10 @@ describe("ScheduleViews.myScheduleData", () => {
 		days[FRIDAY].ranges = [WHOLE_TRACK];
 		days[SATURDAY].ranges = [WHOLE_TRACK];
 
-		await saveWeek({ _action: "SAVE_WEEK", days }, { user: "regular" });
+		await saveWeek(
+			{ _action: "SAVE_WEEK", days, timezone: TIMEZONE },
+			{ user: "regular" },
+		);
 
 		const data = await ScheduleViews.myScheduleData(user.id);
 		const nextWeek = data.weeks[1];
@@ -119,6 +122,7 @@ describe("ScheduleViews.myScheduleData", () => {
 		const resubmission = v.safeParse(saveWeekSchema, {
 			_action: "SAVE_WEEK",
 			days: nextWeek.days,
+			timezone: data.timezone,
 		});
 		expect(resubmission.success).toBe(true);
 	});
@@ -138,7 +142,10 @@ describe("ScheduleViews.myScheduleData", () => {
 			days[SATURDAY].ranges = [SATURDAY_NIGHT];
 
 			const response = await inViewerTimezone(() =>
-				saveWeek({ _action: "SAVE_WEEK", days }, { user: "regular" }),
+				saveWeek(
+					{ _action: "SAVE_WEEK", days, timezone: HELSINKI },
+					{ user: "regular" },
+				),
 			);
 			expect(response).toBeNull();
 
@@ -155,7 +162,10 @@ describe("ScheduleViews.myScheduleData", () => {
 			days[SATURDAY].ranges = [SATURDAY_NIGHT];
 
 			await inViewerTimezone(() =>
-				saveWeek({ _action: "SAVE_WEEK", days }, { user: "regular" }),
+				saveWeek(
+					{ _action: "SAVE_WEEK", days, timezone: HELSINKI },
+					{ user: "regular" },
+				),
 			);
 			const firstRead = await inViewerTimezone(() =>
 				ScheduleViews.myScheduleData(user.id),
@@ -163,7 +173,11 @@ describe("ScheduleViews.myScheduleData", () => {
 
 			await inViewerTimezone(() =>
 				saveWeek(
-					{ _action: "SAVE_WEEK", days: firstRead.weeks[0].days },
+					{
+						_action: "SAVE_WEEK",
+						days: firstRead.weeks[0].days,
+						timezone: firstRead.timezone,
+					},
 					{ user: "regular" },
 				),
 			);
@@ -227,6 +241,7 @@ describe("ScheduleViews.myScheduleData", () => {
 					{
 						_action: "SAVE_WEEK",
 						days: daysOfWeekStarting(nextWeekStartsAt, NEW_YORK),
+						timezone: NEW_YORK,
 					},
 					{ user: "regular" },
 				),

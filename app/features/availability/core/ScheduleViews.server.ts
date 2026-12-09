@@ -73,6 +73,8 @@ export async function myScheduleData(userId: number) {
 	});
 
 	return {
+		/** The days' dates and ranges are wall-clock times in it, so a save posts it back. */
+		timezone,
 		weeks,
 		lastWeekRanges: lastWeek.submitted
 			? lastWeek.days.map((day) => day.ranges)
