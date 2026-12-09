@@ -1230,6 +1230,11 @@ export class Tournament {
 		return this.ctx.settings.autonomousSubs ?? true;
 	}
 
+	/** Can players join a team by its invite link at this time? Before the start while registration is open, after it only with autonomous subs. */
+	get playersCanJoinTeams() {
+		return this.hasStarted ? this.autonomousSubs : this.registrationOpen;
+	}
+
 	/** Played over many weeks, each starting bracket a division the organizer places teams in. */
 	get isLeague() {
 		return this.ctx.settings.isLeague === true;

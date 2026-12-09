@@ -46,11 +46,10 @@ export const action = defineAction(async ({ params, url }) => {
 		"Leave your current team before joining another",
 	);
 
-	if (tournament.hasStarted) {
-		errorToastIfFalsy(tournament.autonomousSubs, "Subs are not allowed");
-	} else {
-		errorToastIfFalsy(tournament.registrationOpen, "Registration is closed");
-	}
+	errorToastIfFalsy(
+		tournament.playersCanJoinTeams,
+		tournament.hasStarted ? "Subs are not allowed" : "Registration is closed",
+	);
 	errorToastIfFalsy(teamToJoin, "Not team of this tournament");
 	errorToastIfFalsy(
 		validateCanJoinTeam({

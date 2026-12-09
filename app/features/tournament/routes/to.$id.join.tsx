@@ -38,6 +38,12 @@ export default function JoinTeamPage() {
 
 	const isAlreadyInAnotherTeam =
 		validationStatus === "VALID" && Boolean(teamMemberOf);
+	const isJoiningClosed =
+		validationStatus === "VALID" &&
+		!isAlreadyInAnotherTeam &&
+		!tournament.playersCanJoinTeams;
+	const canJoin =
+		validationStatus === "VALID" && !isAlreadyInAnotherTeam && !isJoiningClosed;
 
 	const textPrompt = () => {
 		switch (validationStatus) {
@@ -80,11 +86,15 @@ export default function JoinTeamPage() {
 
 	return (
 		<div className="stack md items-center">
-			{isAlreadyInAnotherTeam || validationStatus === "TEAM_FULL" ? (
+			{isAlreadyInAnotherTeam ||
+			isJoiningClosed ||
+			validationStatus === "TEAM_FULL" ? (
 				<Alert variation="WARNING" alertClassName={styles.joinAlert}>
 					{isAlreadyInAnotherTeam
 						? t("tournament:join.alreadyInTeam")
-						: textPrompt()}
+						: isJoiningClosed
+							? t("tournament:join.closed")
+							: textPrompt()}
 				</Alert>
 			) : (
 				<div className="text-center font-semi-bold">{textPrompt()}</div>
@@ -111,7 +121,7 @@ export default function JoinTeamPage() {
 					{t("tournament:join.viewTeam")}
 				</LinkButton>
 			) : null}
-			{validationStatus === "VALID" && !isAlreadyInAnotherTeam ? (
+			{canJoin ? (
 				<div className="text-lighter text-center font-semi-bold text-sm">
 					<FriendCodeInput friendCode={user?.friendCode} />
 					{user?.inGameName ? (
@@ -122,7 +132,7 @@ export default function JoinTeamPage() {
 				</div>
 			) : null}
 			<Form method="post" className={styles.inviteContainer}>
-				{validationStatus === "VALID" && !isAlreadyInAnotherTeam ? (
+				{canJoin ? (
 					<div className="stack md items-center">
 						<SubmitButton isDisabled={!user?.friendCode} icon={<DoorOpen />}>
 							{t("common:actions.join")}
