@@ -349,11 +349,12 @@ function sharedBracketNamesLabel(
 	return prefix;
 }
 
-const LEADING_SEPARATOR_REGEX = /^[\s_-]+/;
+const SERIES_NAME_END_REGEX = /^(?:$|[\s_\-:,.!|–—])/;
+const LEADING_SEPARATORS_REGEX = /^[\s_\-:,.!|–—]+/;
 
 /**
- * Splits a tournament name into the longest series name it starts with (case-insensitive) and
- * the trailing subtext; the whole name with no subtext when no series matches.
+ * Splits a tournament name into the longest series name it starts with as whole words (case-insensitive)
+ * and the trailing subtext; the whole name with no subtext when no series matches.
  *
  * @example
  * // series: [{ name: "In The Zone" }]
@@ -366,10 +367,9 @@ export function splitTournamentName(
 	series: Array<{ name: string }>,
 ): { name: string; subtext?: string } {
 	const trimmedName = tournamentName.trim();
-	const nameLower = trimmedName.toLowerCase();
 
 	const matchingSeries = R.firstBy(
-		series.filter((s) => nameLower.startsWith(s.name.toLowerCase())),
+		series.filter((s) => startsWithSeriesName(trimmedName, s.name)),
 		[(s) => s.name.length, "desc"],
 	);
 
@@ -377,7 +377,7 @@ export function splitTournamentName(
 
 	const subtext = trimmedName
 		.slice(matchingSeries.name.length)
-		.replace(LEADING_SEPARATOR_REGEX, "")
+		.replace(LEADING_SEPARATORS_REGEX, "")
 		.trim();
 
 	if (!subtext) return { name: matchingSeries.name };
@@ -458,4 +458,11 @@ function labeledBracketIdxs(progression: ParsedBracket[]) {
 	return labels.every((label) => label === labels[0])
 		? branches[0]
 		: everyBracketIdx;
+}
+
+function startsWithSeriesName(tournamentName: string, seriesName: string) {
+	return (
+		tournamentName.toLowerCase().startsWith(seriesName.toLowerCase()) &&
+		SERIES_NAME_END_REGEX.test(tournamentName.slice(seriesName.length))
+	);
 }

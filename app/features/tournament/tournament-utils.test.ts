@@ -542,6 +542,58 @@ describe("splitTournamentName", () => {
 			subtext: "5",
 		});
 	});
+
+	test.each([
+		{
+			why: "colon after the series name",
+			tournamentName: "LUTI: Season 18",
+			seriesName: "LUTI",
+			expected: { name: "LUTI", subtext: "Season 18" },
+		},
+		{
+			why: "colon after a multi-word series name",
+			tournamentName: "Journey's End: Episode 23",
+			seriesName: "Journey's End",
+			expected: { name: "Journey's End", subtext: "Episode 23" },
+		},
+		{
+			why: "comma after the series name",
+			tournamentName: "Shark Tank: Shallow Waters, Homeland Edition #10",
+			seriesName: "Shark Tank: Shallow Waters",
+			expected: {
+				name: "Shark Tank: Shallow Waters",
+				subtext: "Homeland Edition #10",
+			},
+		},
+		{
+			why: "exclamation mark after the series name",
+			tournamentName: "Turf War Takedown! #5",
+			seriesName: "Turf War Takedown",
+			expected: { name: "Turf War Takedown", subtext: "#5" },
+		},
+		{
+			why: "series name is the start of a longer word",
+			tournamentName: "Tristrike Tuesdays EU #31: SZ",
+			seriesName: "Tristrike Tuesday",
+			expected: { name: "Tristrike Tuesdays EU #31: SZ" },
+		},
+		{
+			why: "series name followed by an apostrophe",
+			tournamentName: "MIKU'S DIAMOND HEIST 37",
+			seriesName: "MIKU",
+			expected: { name: "MIKU'S DIAMOND HEIST 37" },
+		},
+		{
+			why: "series name followed by a digit",
+			tournamentName: "World 90",
+			seriesName: "World 9",
+			expected: { name: "World 90" },
+		},
+	])("real-world name: $why", ({ tournamentName, seriesName, expected }) => {
+		expect(splitTournamentName(tournamentName, [{ name: seriesName }])).toEqual(
+			expected,
+		);
+	});
 });
 
 describe("tournamentNameParts", () => {
