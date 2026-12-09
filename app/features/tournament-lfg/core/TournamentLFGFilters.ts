@@ -38,10 +38,7 @@ export type Filters = {
 /** `ALL` = a player has to match every active filter, `ANY` = at least one. */
 export type MatchMode = "ALL" | "ANY";
 
-/**
- * Whether the player matches the active filters, `false` when none is active. A stat the player lacks never matches.
- * @internal
- */
+/** Whether the player matches the active filters, `false` when none is active. A stat the player lacks never matches. */
 export function playerMatches(
 	stats: PlayerFilterStats | undefined,
 	filters: Filters,

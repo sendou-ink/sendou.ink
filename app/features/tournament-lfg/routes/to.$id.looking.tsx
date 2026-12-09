@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { Trash } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -92,6 +93,8 @@ function GroupsView({
 		Boolean(data.ownGroup),
 	);
 
+	const isMatchingPlayer = useIsMatchingPlayer();
+
 	const ownMemberCount =
 		data.ownGroup?.members.length ?? data.ownTeam?.members.length ?? 0;
 	const availableSlots = tournament.maxMembersPerTeam - ownMemberCount;
@@ -131,6 +134,7 @@ function GroupsView({
 				group={group}
 				action={action}
 				ownGroup={data.ownGroup ?? undefined}
+				isMatchingPlayer={isMatchingPlayer}
 			/>
 		</SortedCard>
 	);
@@ -166,6 +170,7 @@ function GroupsView({
 						group={group}
 						action="ACCEPT"
 						ownGroup={data.ownGroup ?? undefined}
+						isMatchingPlayer={isMatchingPlayer}
 					/>
 				))}
 				receivedCount={groupsReceivedLikesFrom.length}
@@ -184,6 +189,7 @@ function SubsView({
 	const tournament = useTournament();
 
 	const isOnTeam = Boolean(tournament.teamMemberOfByUser(user));
+	const isMatchingPlayer = useIsMatchingPlayer();
 	const subsByMatches = useSortedGroupsByMatches(
 		data.subs.map((sub) => ({ ...sub, members: [{ id: sub.userId }] })),
 	);
@@ -199,7 +205,11 @@ function SubsView({
 			{data.subs.length > 0 ? <TournamentLFGFilterBar /> : null}
 			{data.subs.length > 0 ? (
 				TournamentLFGFilters.flattenByMatches(subsByMatches).map((sub) => (
-					<SubCard key={sub.userId} sub={sub} />
+					<SubCard
+						key={sub.userId}
+						sub={sub}
+						isMatching={isMatchingPlayer(sub.userId)}
+					/>
 				))
 			) : (
 				<EmptyState navItem="lfg">{t("tournament:subs.noPosts")}</EmptyState>
@@ -235,7 +245,7 @@ function AddSubForm() {
 	);
 }
 
-function SubCard({ sub }: { sub: SubEntry }) {
+function SubCard({ sub, isMatching }: { sub: SubEntry; isMatching: boolean }) {
 	const { t } = useTranslation(["common", "tournament"]);
 	const user = useUser();
 	const tournament = useTournament();
@@ -259,7 +269,11 @@ function SubCard({ sub }: { sub: SubEntry }) {
 
 	return (
 		<div>
-			<section className={styles.subsSection}>
+			<section
+				className={clsx(styles.subsSection, {
+					[styles.subsSectionMatching]: isMatching,
+				})}
+			>
 				<div className={styles.subsSectionAvatar}>
 					<UserCard userId={sub.userId} withMutualFriends>
 						<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="sm">
@@ -426,4 +440,18 @@ function useSortedGroupsByMatches<T extends { members: { id: number }[] }>(
 		friendIds: data.friendIds,
 		userCards: data.userCards,
 	});
+}
+
+function useIsMatchingPlayer() {
+	const data = useLoaderData<typeof loader>();
+	const [{ matchMode, ...filters }] = useSearchParamsTyped(
+		tournamentLfgSearchParams,
+	);
+
+	return (userId: number) =>
+		TournamentLFGFilters.playerMatches(
+			data.filterStats[userId],
+			filters,
+			matchMode,
+		);
 }
