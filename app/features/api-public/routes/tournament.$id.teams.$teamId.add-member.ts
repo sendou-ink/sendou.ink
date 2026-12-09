@@ -90,6 +90,7 @@ export const action = defineAction(
 
 			await TeamJoin.afterJoined({
 				tournament,
+				teamId: team.id,
 				userIds: [userId],
 				addedBy: { username: user.username, team },
 			});
