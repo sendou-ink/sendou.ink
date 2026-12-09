@@ -13,8 +13,11 @@ import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOr
 import * as TournamentStreamerFactory from "~/db/seed/factories/TournamentStreamerFactory";
 import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
 import { db } from "~/db/sql";
 import * as ApiRepository from "~/features/api/ApiRepository.server";
+import { SPLATOON_3_XP_BADGE_VALUES } from "~/features/badges/badges-constants";
+import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import { userIdsToIdentifier } from "~/features/mmr/mmr-utils";
 import { lastCompletedVoting } from "~/features/plus-voting/core/voting-time";
 import * as PlusVotingRepository from "~/features/plus-voting/PlusVotingRepository.server";
@@ -25,6 +28,7 @@ import {
 import { pinClockInsideSeason } from "~/features/sendouq/tests/season-clock";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { TEAM } from "~/features/team/team-constants";
+import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import * as AdminRepository from "./AdminRepository.server";
@@ -923,5 +927,41 @@ describe("replacePlusTiers", () => {
 		]);
 
 		expect(await sortValueByBuildId(build.id)).toBe(NO_TIER_SORT_VALUE);
+	});
+});
+
+describe("linkUserAndPlayer", () => {
+	const SPLATTERSHOT = 40;
+	const previousUserId = () => users.id(1);
+	const newUserId = () => users.id(2);
+
+	beforeEach(async () => {
+		await createUsers(2);
+		await BadgeFactory.createMany(SPLATOON_3_XP_BADGE_VALUES.length, (i) => ({
+			code: String(SPLATOON_3_XP_BADGE_VALUES[i]),
+		}));
+	});
+
+	test("removes the top 500 mark from the builds of the user the player was linked to before", async () => {
+		await XRankPlacementFactory.create({
+			playerUserId: previousUserId(),
+			weaponSplId: SPLATTERSHOT,
+			rank: 1,
+		});
+		await BuildFactory.create({
+			ownerId: previousUserId(),
+			weaponSplIds: [SPLATTERSHOT],
+		});
+		const [placement] = await XRankPlacementRepository.findPlacementsByUserId(
+			previousUserId(),
+		);
+
+		await AdminRepository.linkUserAndPlayer({
+			userId: newUserId(),
+			playerId: placement.playerId,
+		});
+
+		const [build] = await BuildRepository.findAllByUserId(previousUserId());
+		expect(build.weapons[0].isTop500).toBe(0);
 	});
 });

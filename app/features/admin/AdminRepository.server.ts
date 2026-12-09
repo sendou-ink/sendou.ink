@@ -864,6 +864,14 @@ export async function linkUserAndPlayer({
 	userId: number;
 	playerId: number;
 }) {
+	const previousUserId = (
+		await db
+			.selectFrom("SplatoonPlayer")
+			.select("userId")
+			.where("id", "=", playerId)
+			.executeTakeFirst()
+	)?.userId;
+
 	await db
 		.updateTable("SplatoonPlayer")
 		.set({ userId: null })
@@ -881,6 +889,11 @@ export async function linkUserAndPlayer({
 
 	await BuildRepository.recalculateAllSortValues(userId);
 	await XRankPlacementRepository.refreshTenStarWeapons(userId);
+
+	if (previousUserId && previousUserId !== userId) {
+		await BuildRepository.recalculateAllSortValues(previousUserId);
+		await XRankPlacementRepository.refreshTenStarWeapons(previousUserId);
+	}
 }
 
 export async function forcePatron(args: {
