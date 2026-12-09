@@ -224,6 +224,26 @@ describe("calculateDamage()", () => {
 		expect(max).toBeGreaterThan(maxFullyCharged);
 	});
 
+	const L3_NOZZLENOSE_ID = 300;
+	test("Hits to destroy is based on the unrounded damage", () => {
+		const damageVsRM = calculateDamage({
+			abilityPoints: new Map(),
+			analyzed: buildStats({
+				weaponSplId: L3_NOZZLENOSE_ID,
+				hasTacticooler: false,
+			}),
+			anyWeapon: { type: "MAIN", id: L3_NOZZLENOSE_ID },
+			damageType: "NORMAL_MIN",
+			isMultiShot: false,
+		})
+			.find((d) => d.receiver === "Gachihoko_Barrier")!
+			.damages.find((d) => d.objectShredder)!;
+
+		// 19.6075 per hit: 51 hits deal 999.98 to the 1000hp shield
+		expect(damageVsRM.value).toBe(19.61);
+		expect(damageVsRM.hitsToDestroy).toBe(52);
+	});
+
 	const REEFSLIDER_ID = 13;
 	test("Reefslider bump destroys a brella canopy in one hit but can't damage the Rainmaker shield", () => {
 		const damages = calculate({
