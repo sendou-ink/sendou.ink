@@ -233,6 +233,8 @@ async function loadMapByMapContext({
 	post: NonNullable<Awaited<ReturnType<typeof ScrimPostRepository.findById>>>;
 	user: ReturnType<typeof requireUser>;
 }) {
+	errorToastIfFalsy(!post.canceled, "Scrim is canceled");
+
 	const viewerSide = Scrim.sideOfUser(post, user.id);
 
 	const maps = await ScrimMapRepository.findMapsByScrimPostId(post.id);
