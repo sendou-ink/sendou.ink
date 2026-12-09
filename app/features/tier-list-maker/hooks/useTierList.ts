@@ -36,6 +36,7 @@ export function useTierList() {
 	const [isReorderingTiers, setIsReorderingTiers] = React.useState(false);
 	const [isPlacingFromPool, setIsPlacingFromPool] = React.useState(false);
 	const [isOverPool, setIsOverPool] = React.useState(false);
+	const tiersBeforeDragRef = React.useRef<TierListState>(tiers);
 
 	const [placementMode, setPlacementMode] = usePersistedState(
 		placementModePersisted,
@@ -84,6 +85,7 @@ export function useTierList() {
 	};
 
 	const handleDragStart = (event: DragStartEvent) => {
+		tiersBeforeDragRef.current = tiers;
 		const isTierDrag =
 			DragIds.tierIdFromSortableId(String(event.active.id)) !== null;
 		setIsReorderingTiers(isTierDrag);
@@ -174,6 +176,7 @@ export function useTierList() {
 	};
 
 	const handleDragCancel = () => {
+		setTiers(tiersBeforeDragRef.current);
 		setActiveItem(null);
 		setIsReorderingTiers(false);
 		setIsPlacingFromPool(false);
