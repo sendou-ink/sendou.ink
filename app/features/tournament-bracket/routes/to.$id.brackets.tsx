@@ -50,7 +50,6 @@ import { action } from "../actions/to.$id.brackets.server";
 import { Bracket } from "../components/Bracket";
 import { useBracketSpoilerCensor } from "../components/Bracket/useBracketSpoilerCensor";
 import { BracketCheckIn } from "../components/BracketCheckIn";
-import { BracketMapListDialog } from "../components/BracketMapListDialog";
 import * as AbDivisions from "../core/AbDivisions";
 import type { Bracket as BracketType } from "../core/Bracket";
 import type { MatchExitGroupsById } from "../core/Bracket/Bracket";
@@ -69,6 +68,12 @@ import {
 import styles from "./to.$id.brackets.module.css";
 
 export { action, loader };
+
+const BracketMapListDialog = React.lazy(() =>
+	import("../components/BracketMapListDialog").then((module) => ({
+		default: module.BracketMapListDialog,
+	})),
+);
 
 export const handle: SendouRouteHandle = {
 	mainBreakout: true,
@@ -404,11 +409,13 @@ function BracketStarter({
 	return (
 		<>
 			{isHydrated && dialogOpen ? (
-				<BracketMapListDialog
-					close={close}
-					bracket={bracket}
-					bracketIdx={bracketIdx}
-				/>
+				<React.Suspense fallback={null}>
+					<BracketMapListDialog
+						close={close}
+						bracket={bracket}
+						bracketIdx={bracketIdx}
+					/>
+				</React.Suspense>
 			) : null}
 			<SendouButton
 				variant="outlined"
@@ -471,12 +478,14 @@ function MapPreparer({
 	return (
 		<>
 			{isHydrated && dialogOpen ? (
-				<BracketMapListDialog
-					close={close}
-					bracket={bracket}
-					bracketIdx={bracketIdx}
-					isPreparing
-				/>
+				<React.Suspense fallback={null}>
+					<BracketMapListDialog
+						close={close}
+						bracket={bracket}
+						bracketIdx={bracketIdx}
+						isPreparing
+					/>
+				</React.Suspense>
 			) : null}
 			<div className="stack sm horizontal items-center">
 				{hasPreparedMaps ? (
