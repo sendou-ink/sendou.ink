@@ -1,7 +1,11 @@
+import { LogOut } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { type MetaFunction, useLoaderData } from "react-router";
+import { SendouButton } from "~/components/elements/Button";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { metaTags } from "~/utils/remix";
+import { LOG_OUT_URL } from "~/utils/urls";
 import * as BanStatus from "../core/BanStatus";
 import { loader } from "../loaders/suspended.server";
 
@@ -16,6 +20,7 @@ export const meta: MetaFunction = (args) => {
 
 export default function SuspendedPage() {
 	const data = useLoaderData<typeof loader>();
+	const { t } = useTranslation(["common"]);
 
 	const ends = BanStatus.endsAt(data.banned);
 
@@ -43,6 +48,16 @@ export default function SuspendedPage() {
 					Ends: <i>no end time set</i>
 				</div>
 			)}
+			<form method="post" action={LOG_OUT_URL} className="mt-4">
+				<SendouButton
+					size="small"
+					variant="outlined"
+					icon={<LogOut />}
+					type="submit"
+				>
+					{t("common:header.logout")}
+				</SendouButton>
+			</form>
 		</Main>
 	);
 }
