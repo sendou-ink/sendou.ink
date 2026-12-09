@@ -89,11 +89,7 @@ export function InstallAction({
 		<SendouButton
 			size="small"
 			icon={<Download />}
-			onClick={
-				installState === "native"
-					? () => deferredInstallPrompt?.prompt()
-					: undefined
-			}
+			onClick={installState === "native" ? promptNativeInstall : undefined}
 		>
 			{t("front:install.button")}
 		</SendouButton>
@@ -147,6 +143,15 @@ export function useIsStandalone() {
 function subscribeToInstallState(callback: () => void) {
 	installStateListeners.add(callback);
 	return () => installStateListeners.delete(callback);
+}
+
+// an install prompt event can be shown only once, the browser fires a new one when it can be shown again
+function promptNativeInstall() {
+	const installPrompt = deferredInstallPrompt;
+	deferredInstallPrompt = null;
+	notifyInstallStateChanged();
+
+	void installPrompt?.prompt();
 }
 
 function dismissBanner() {
