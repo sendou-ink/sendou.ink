@@ -1,18 +1,37 @@
 import * as ChatSystemMessage from "../features/chat/ChatSystemMessage.server";
 import { notify } from "../features/notifications/core/notify.server";
 import * as TournamentRepository from "../features/tournament/TournamentRepository.server";
+import { TOURNAMENT } from "../features/tournament/tournament-constants";
 import { tournamentDataCached } from "../features/tournament-bracket/core/Tournament.server";
 import { logger } from "../utils/logger";
 import { Routine } from "./routine.server";
 
+const RUN_INTERVAL_MS = 2 * 60 * 1000;
+const MAX_CATCH_UP_MS = 5 * RUN_INTERVAL_MS;
+
+let checkInsNotifiedUntil: number | null = null;
+
 export const NotifyCheckInStartRoutine = new Routine({
 	name: "NotifyCheckInStart",
 	func: async () => {
-		const now = new Date();
-		const oneHourFromNow = new Date(now.getTime() + 60 * 60 * 1000);
+		// rounded down to the run's slot so a run starting late doesn't skip or repeat check-ins
+		const checkInOpenedUntil =
+			Math.floor(Date.now() / RUN_INTERVAL_MS) * RUN_INTERVAL_MS;
+		const checkInOpenedAfter = Math.max(
+			checkInsNotifiedUntil ?? checkInOpenedUntil - RUN_INTERVAL_MS,
+			checkInOpenedUntil - MAX_CATCH_UP_MS,
+		);
+		if (checkInOpenedAfter >= checkInOpenedUntil) return;
+
+		checkInsNotifiedUntil = checkInOpenedUntil;
+
 		const tournaments = await TournamentRepository.findAllBetweenTwoTimestamps({
-			startTime: now,
-			endTime: oneHourFromNow,
+			startTime: new Date(
+				checkInOpenedAfter + TOURNAMENT.REGULAR_CHECK_IN_WINDOW_MS,
+			),
+			endTime: new Date(
+				checkInOpenedUntil + TOURNAMENT.REGULAR_CHECK_IN_WINDOW_MS,
+			),
 		});
 
 		for (const { tournamentId } of tournaments) {
@@ -46,3 +65,8 @@ export const NotifyCheckInStartRoutine = new Routine({
 		}
 	},
 });
+
+/** @internal */
+export function resetCheckInsNotifiedUntil() {
+	checkInsNotifiedUntil = null;
+}
