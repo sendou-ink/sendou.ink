@@ -42,6 +42,16 @@
 	padding: var(--s-1) var(--s-2);
 	font-size: var(--font-xs);
 	flex: 1 1 0;
+	cursor: pointer;
+
+	&.navigateArrowButton:hover {
+		background-color: color-mix(
+			in oklch,
+			var(--color-bg-higher),
+			var(--color-text) 10%
+		);
+		border-color: transparent;
+	}
 
 	&:focus-visible {
 		outline: var(--focus-ring);
@@ -52,6 +62,10 @@
 		flex-basis: 100%;
 		background-color: var(--color-bg);
 		min-height: 30px;
+
+		&:hover {
+			background-color: var(--field-hover-bg);
+		}
 	}
 
 	& svg {
