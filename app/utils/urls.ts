@@ -322,7 +322,8 @@ export const userResultsEditHighlightsPage = (user: UserLinkArgs) =>
 	`${userResultsPage(user)}/highlights`;
 export const userAdminPage = (user: UserLinkArgs) => `${userPage(user)}/admin`;
 
-export const teamPage = (customUrl: string) => `/t/${customUrl}`;
+export const teamPage = (customUrl: string) =>
+	`/t/${encodeURIComponent(customUrl)}`;
 export const editTeamPage = (customUrl: string) =>
 	`${teamPage(customUrl)}/edit`;
 export const manageTeamRosterPage = (customUrl: string) =>

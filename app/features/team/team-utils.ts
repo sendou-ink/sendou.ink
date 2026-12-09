@@ -4,8 +4,26 @@ import type {
 	MemberRoleType,
 } from "~/features/team/team-constants";
 import { isSupporter } from "~/modules/permissions/utils";
+import { mySlugify } from "~/utils/urls";
 import type * as TeamRepository from "./TeamRepository.server";
 import { NON_PLAYER_TEAM_ROLES, TEAM } from "./team-constants";
+
+/**
+ * The team's URL slug, made from its name. A name with no Latin letters or digits (e.g. one written in
+ * Japanese) keeps its own letters and digits, an empty slug meaning the name has none at all.
+ */
+export function teamCustomUrl(name: string) {
+	const normalizedName = name.normalize("NFKC");
+
+	return (
+		mySlugify(name) ||
+		mySlugify(normalizedName) ||
+		normalizedName
+			.toLowerCase()
+			.replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
+			.replace(/^-+|-+$/g, "")
+	);
+}
 
 export function isTeamOwner({
 	team,

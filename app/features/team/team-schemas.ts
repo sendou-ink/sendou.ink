@@ -23,12 +23,12 @@ import {
 	superRefine,
 	themeInputSchema,
 } from "~/utils/schema";
-import { mySlugify } from "~/utils/urls";
 import {
 	CUSTOM_ROLE_MAX_LENGTH,
 	TEAM,
 	TEAM_MEMBER_ROLES,
 } from "./team-constants";
+import { teamCustomUrl } from "./team-utils";
 
 export const resetInviteLinkSchema = v.object({
 	_action: _action("RESET_INVITE_LINK"),
@@ -51,8 +51,11 @@ export const teamProfilePageActionSchema = v.union([
 ]);
 
 const teamNameValidate = {
-	func: (teamName: string) =>
-		mySlugify(teamName).length > 0 && mySlugify(teamName) !== "new",
+	func: (teamName: string) => {
+		const customUrl = teamCustomUrl(teamName);
+
+		return customUrl.length > 0 && customUrl !== "new";
+	},
 	message: "forms:errors.noOnlySpecialCharacters",
 } as const;
 
