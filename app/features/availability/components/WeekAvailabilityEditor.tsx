@@ -33,6 +33,9 @@ type Gesture =
 			type: "paint";
 			dayIndex: number;
 			anchor: number;
+			startClientX: number;
+			/** A finger or pen jitters on a tap, so their paint starts only once it traveled sideways. */
+			needsTravel: boolean;
 			range: DayTimeRange | null;
 	  }
 	| {
@@ -206,6 +209,8 @@ export function WeekAvailabilityEditor({
 				type: "paint",
 				dayIndex,
 				anchor: minutesAt(dayIndex, event.clientX),
+				startClientX: event.clientX,
+				needsTravel: event.pointerType !== "mouse",
 				range: null,
 			});
 		};
@@ -259,6 +264,14 @@ export function WeekAvailabilityEditor({
 
 		switch (current.type) {
 			case "paint": {
+				if (
+					current.needsTravel &&
+					!current.range &&
+					Math.abs(event.clientX - current.startClientX) <= MOVE_THRESHOLD_PX
+				) {
+					return;
+				}
+
 				applyGesture({
 					...current,
 					range: DayTrack.paintedRange({

@@ -99,7 +99,7 @@
 	height: 32px;
 	background-color: var(--color-bg-high);
 	border-radius: var(--radius-field);
-	touch-action: none;
+	touch-action: pan-y;
 	user-select: none;
 }
 
