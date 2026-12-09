@@ -318,6 +318,7 @@
 	"join.VALID": "Join {{teamName}} for {{eventName}}?",
 	"join.viewTeam": "View your team",
 	"join.alreadyInTeam": "You're already registered to this tournament with another team.",
+	"join.closed": "Registration has closed. Contact the organizer to be added to the team.",
 	"join.viewRegistration": "View registration",
 	"join.friendSuggestion": "You can add the captain as a friend to let them add you directly next time",
 	"join.ign": "IGN {{inGameName}}",
