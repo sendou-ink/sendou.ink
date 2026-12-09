@@ -386,6 +386,25 @@ describe("update", () => {
 		expect(result[0].tags?.[0].name).toBe("Weapon");
 	});
 
+	test("saves a tag picked twice only once", async () => {
+		const art = await ArtFactory.create({
+			authorId: users.id(1),
+			tags: [{ name: "Character" }],
+		});
+		const [characterTag] = await ArtRepository.findAllTags();
+
+		await ArtRepository.update(art.id, {
+			description: null,
+			linkedUsers: [],
+			tags: [{ id: characterTag.id }, { id: characterTag.id }],
+			isShowcase: false,
+		});
+
+		const result = await ArtRepository.findArtsByUserId(users.id(1));
+
+		expect(result[0].tags).toEqual([characterTag]);
+	});
+
 	test("unsets other showcase art when setting new showcase", async () => {
 		const [firstArt, secondArt] = await ArtFactory.createMany(2, {
 			authorId: users.id(1),
