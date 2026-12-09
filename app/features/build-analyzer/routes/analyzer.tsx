@@ -428,8 +428,9 @@ function BuildAnalyzerPage({ mainWeaponId }: { mainWeaponId: MainWeaponId }) {
 		) : null,
 	].filter(Boolean);
 
+	const abilityChunksBuild = focusedBuild ?? build;
 	// a primary slot-only ability (e.g. Ninja Squid) or Ability Doubler alone leaves abilityPoints at 0
-	const showAbilityChunksRequired: boolean = build.some(
+	const showAbilityChunksRequired: boolean = abilityChunksBuild.some(
 		(gear) =>
 			gear.filter((ability) => !ABILITIES_WITHOUT_CHUNKS.has(ability)).length,
 	);
@@ -536,7 +537,7 @@ function BuildAnalyzerPage({ mainWeaponId }: { mainWeaponId: MainWeaponId }) {
 							effects={allEffects}
 						/>
 						{showAbilityChunksRequired ? (
-							<AbilityChunksRequired build={build} />
+							<AbilityChunksRequired build={abilityChunksBuild} />
 						) : null}
 					</div>
 				</div>
