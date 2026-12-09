@@ -1,5 +1,6 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
+import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/utils.server";
 import { defineAction } from "~/form/define-action.server";
@@ -36,6 +37,7 @@ export const action = defineAction(
 		await BadgeRepository.syncXPBadges();
 		await TrophyRepository.syncSpecialTrophies();
 		await XRankPlacementRepository.refreshTenStarWeapons(user.id);
+		await BuildRepository.recalculateAllSortValues(user.id);
 
 		successToast("Unlink successful");
 	},
