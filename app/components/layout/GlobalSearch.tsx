@@ -20,6 +20,7 @@ import { useHydrated } from "~/hooks/useHydrated";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import * as SearchParams from "~/modules/search-params/search-params";
 import {
 	navIconUrl,
 	smallImageUrl,
@@ -158,13 +159,37 @@ export function GlobalSearch() {
 		setParams({ search: null, type: null, weapon: null });
 	};
 
+	// the router location can still hold the global search's own params after they were cleared without navigating
+	const pageSearch = SearchParams.omitFromSearch(
+		globalSearchSearchParams.keys,
+		location.search,
+	);
+	const pagePathWithoutGlobalSearch = pageSearch
+		? `${location.pathname}?${pageSearch}`
+		: location.pathname;
+
 	return (
 		<>
 			<Link
-				// biome-ignore lint/plugin: opens the search on whichever page is open
-				to={globalSearchSearchParams.href("", { search: "open" })}
-				defaultShouldRevalidate={false}
-				preventScrollReset
+				// the href only serves a click before hydration and opening a new tab, keeping the page's own params
+				to={globalSearchSearchParams.href(pagePathWithoutGlobalSearch, {
+					search: "open",
+				})}
+				onClick={(event) => {
+					if (
+						event.button !== 0 ||
+						event.metaKey ||
+						event.ctrlKey ||
+						event.shiftKey ||
+						event.altKey
+					) {
+						return;
+					}
+
+					event.preventDefault();
+					setIsOpen(true);
+					setIsNavigationPending(false);
+				}}
 				className={styles.searchButton}
 			>
 				<Search className={styles.searchIcon} />
