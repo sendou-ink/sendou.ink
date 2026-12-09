@@ -319,7 +319,7 @@ describe("Tournament match page", () => {
 
 			const res = await reportScoreAction({ position: 0 });
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 		});
 
 		test("does not require setting active roster if both teams have no subs", async () => {
@@ -343,7 +343,7 @@ describe("Tournament match page", () => {
 				winnerTeamId: subLessTeam.id,
 			});
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 		});
 	});
 
@@ -467,7 +467,7 @@ describe("Tournament match page", () => {
 		test("lets a team member who is not the captain ban", async () => {
 			const res = await banAction(banningTeamMemberId);
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 
 			const data = await tournamentMatchLoader({ params: pickBanParams });
 			expect(data.pickBanEvents.length).toBe(1);
@@ -525,7 +525,7 @@ describe("Tournament match page", () => {
 				user: poolCaptainId(),
 			});
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 			const result = await db
 				.selectFrom("TournamentMatchGameResult")
 				.select("reporterId")
@@ -573,7 +573,7 @@ describe("Tournament match page", () => {
 				user: streamerId(),
 			});
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 		});
 	});
 
