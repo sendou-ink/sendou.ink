@@ -3,10 +3,14 @@
  * or updating the sendou.ink user from them.
  */
 import { add } from "date-fns";
+import { createCookie } from "react-router";
 import * as v from "valibot";
+import { ServerConfig } from "~/config.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { logger } from "~/utils/logger";
 import { actuallyNonEmptyStringOrNull } from "~/utils/schema";
+import { LOG_IN_RETURN_TO_MAX_LENGTH } from "~/utils/urls";
 import * as DiscordAvatar from "./DiscordAvatar.server";
 import * as DiscordOAuth from "./DiscordOAuth.server";
 
@@ -16,6 +20,15 @@ const LOG_IN_FLOW: DiscordOAuth.Flow = {
 	pkce: true,
 	stateCookie: { name: "oauth2", path: "/" },
 };
+
+const returnToCookie = createCookie("log_in_return_to", {
+	sameSite: "lax",
+	path: "/auth",
+	httpOnly: true,
+	secrets: [ServerConfig.sessionSecret],
+	secure: ServerConfig.isProduction && !IS_E2E_TEST_RUN,
+	maxAge: 10 * 60,
+});
 
 let discordApiCooldownUntil: number | null = null;
 
@@ -50,6 +63,20 @@ const discordRateLimitSchema = v.object({
  */
 export function authorizationRedirect(options?: { prompt?: "none" }) {
 	return DiscordOAuth.authorizationRedirect(LOG_IN_FLOW, options);
+}
+
+/** `Set-Cookie` value remembering the path to return to after the log in, or clearing it when `null` or too long. */
+export function returnToCookieHeader(returnTo: string | null) {
+	return returnTo && returnTo.length <= LOG_IN_RETURN_TO_MAX_LENGTH
+		? returnToCookie.serialize(returnTo)
+		: returnToCookie.serialize("", { maxAge: 0 });
+}
+
+/** The path remembered by {@link returnToCookieHeader}, unvalidated. */
+export async function returnToFromCookie(request: Request) {
+	const value = await returnToCookie.parse(request.headers.get("Cookie"));
+
+	return typeof value === "string" ? value : null;
 }
 
 /** Finishes the log in flow on its callback and fetches the user's Discord profile with the tokens. */

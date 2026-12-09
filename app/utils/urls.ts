@@ -119,6 +119,8 @@ export const youtubeThumbnailUrl = (
 ) => `https://i.ytimg.com/vi/${videoId}/${variant}.jpg`;
 
 export const LOG_IN_URL = "/auth";
+/** Longest page path remembered over the log in, longer ones would not fit its cookie. */
+export const LOG_IN_RETURN_TO_MAX_LENGTH = 1000;
 export const LOG_OUT_URL = "/auth/logout";
 export const DISCORD_REFRESH_URL = "/auth/refresh";
 export const ADMIN_PAGE = "/admin";

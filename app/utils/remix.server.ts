@@ -140,6 +140,8 @@ export function safeReturnTo(value: FormDataEntryValue | null) {
 	if (typeof value !== "string") return null;
 	// a second slash or backslash makes it a protocol-relative URL to another host
 	if (!/^\/(?![\\/])/.test(value)) return null;
+	// browsers drop tabs and line breaks ("/\t/evil.com" is "//evil.com"), headers reject non-ASCII
+	if (!/^[\x21-\x7E]*$/.test(value)) return null;
 
 	return value;
 }
