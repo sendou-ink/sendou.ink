@@ -573,11 +573,13 @@ function HeatmapCell({
 }
 
 function winRateBucket(winRate: number) {
-	if (winRate >= 60) return "high";
-	if (winRate >= 53) return "good";
-	if (winRate >= 47) return "even";
-	if (winRate >= 40) return "bad";
-	return "low";
+	const marginFromEven = Math.round(winRate) - 50;
+
+	if (marginFromEven >= 10) return "high";
+	if (marginFromEven >= 3) return "good";
+	if (marginFromEven <= -10) return "low";
+	if (marginFromEven <= -3) return "bad";
+	return "even";
 }
 
 function StageWeaponUsageStats(props: {
