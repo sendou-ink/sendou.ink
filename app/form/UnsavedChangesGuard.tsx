@@ -4,12 +4,16 @@ import { type Location, useBlocker } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { useLatestRef } from "~/hooks/useLatestRef";
+import * as SearchParams from "~/modules/search-params/search-params";
 
 /** In-app navigations pass the locations so same-route ones can be ignored; a page unload passes nothing. */
 export type UnsavedChangesChecker = (navigation?: {
 	currentLocation: Location;
 	nextLocation: Location;
 }) => boolean;
+
+/** Added by a toast's redirect and removed again once shown, the page stays the same. */
+const TOAST_SEARCH_PARAMS = ["__error", "__success"];
 
 const dirtyCheckers = new Set<UnsavedChangesChecker>();
 
@@ -20,7 +24,8 @@ export function UnsavedChangesGuard() {
 	const blocker = useBlocker(
 		({ currentLocation, nextLocation }) =>
 			(currentLocation.pathname !== nextLocation.pathname ||
-				currentLocation.search !== nextLocation.search) &&
+				searchWithoutToast(currentLocation) !==
+					searchWithoutToast(nextLocation)) &&
 			hasUnsavedChanges({ currentLocation, nextLocation }),
 	);
 
@@ -80,4 +85,8 @@ function hasUnsavedChanges(navigation?: Parameters<UnsavedChangesChecker>[0]) {
 		if (checker(navigation)) return true;
 	}
 	return false;
+}
+
+function searchWithoutToast(location: Location) {
+	return SearchParams.omitFromSearch(TOAST_SEARCH_PARAMS, location.search);
 }

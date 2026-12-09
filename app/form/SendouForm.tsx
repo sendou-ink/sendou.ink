@@ -45,6 +45,9 @@ import {
 	wallClocksToInstants,
 } from "./utils";
 
+/** Not part of the form's identity: an error toast's redirect must not reset what the user typed. */
+const SEARCH_PARAMS_KEEPING_FORM = [...formSearchParams.keys, "__error"];
+
 type RequiredDefaultKeys<T extends v.ObjectEntries> = {
 	[K in keyof T & string]: T[K] extends { _requiresDefault: true } ? K : never;
 }[keyof T & string];
@@ -203,14 +206,14 @@ export function SendouForm<T extends v.ObjectEntries>(
 ) {
 	// remount on URL change resets form state (edit → new transitions)
 	const location = useLocation();
-	const searchWithoutStep = SearchParams.omitFromSearch(
-		formSearchParams.keys,
+	const formIdentitySearch = SearchParams.omitFromSearch(
+		SEARCH_PARAMS_KEEPING_FORM,
 		location.search,
 	);
 
 	return (
 		<SendouFormInner
-			key={`${location.pathname}?${searchWithoutStep}`}
+			key={`${location.pathname}?${formIdentitySearch}`}
 			{...props}
 		/>
 	);
@@ -251,7 +254,7 @@ function SendouFormInner<T extends v.ObjectEntries>({
 	const [currentStepIdx, setCurrentStepIdx] = React.useState(() =>
 		stepIdxByName(steps, stepInUrl),
 	);
-	const { pathname } = useLocation();
+	const { pathname, search } = useLocation();
 	const isOnLastStep = steps ? currentStepIdx === steps.length - 1 : false;
 	const [hasReachedLastStep, setHasReachedLastStep] =
 		React.useState(isOnLastStep);
@@ -348,17 +351,20 @@ function SendouFormInner<T extends v.ObjectEntries>({
 	);
 
 	const previousFetcherStateRef = React.useRef(fetcher.state);
+	const isErrorToastRedirect =
+		SearchParams.pickRelevantSearch(["__error"], search) !== "";
 	React.useEffect(() => {
 		if (
 			previousFetcherStateRef.current !== "idle" &&
 			fetcher.state === "idle" &&
-			!fetcher.data?.fieldErrors
+			!fetcher.data?.fieldErrors &&
+			!isErrorToastRedirect
 		) {
 			store.setDirty(false);
 			onSuccess?.();
 		}
 		previousFetcherStateRef.current = fetcher.state;
-	}, [fetcher.state, fetcher.data, onSuccess, store]);
+	}, [fetcher.state, fetcher.data, onSuccess, store, isErrorToastRedirect]);
 
 	const contextValue = React.useMemo<FormFieldContextValue>(
 		() => ({

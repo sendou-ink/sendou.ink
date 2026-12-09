@@ -3,6 +3,7 @@ import {
 	createBrowserRouter,
 	createMemoryRouter,
 	RouterProvider,
+	useLocation,
 } from "react-router";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -956,6 +957,40 @@ describe("SendouForm", () => {
 			await expect
 				.element(screen.getByTestId("fallback-form-error"))
 				.not.toBeInTheDocument();
+		});
+	});
+
+	describe("error toast redirect", () => {
+		test("keeps what the user typed", async () => {
+			const router = createMemoryRouter(
+				[
+					{
+						path: "/",
+						element: (
+							<>
+								<RenderedSearch />
+								<SendouForm schema={SINGLE_TEXT_FIELD}>
+									<FormField name="name" />
+								</SendouForm>
+							</>
+						),
+					},
+				],
+				{ initialEntries: ["/?tab=info"] },
+			);
+			const screen = await render(<RouterProvider router={router} />);
+			await userEvent.type(screen.getByLabelText("Name").element(), "Typed");
+
+			await router.navigate("/?tab=info&__error=Failed");
+			await expect
+				.element(screen.getByTestId("rendered-search"))
+				.toHaveTextContent("__error");
+			await router.navigate("/?tab=info", { replace: true });
+			await expect
+				.element(screen.getByTestId("rendered-search"))
+				.toHaveTextContent(/^\?tab=info$/);
+
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("Typed");
 		});
 	});
 
@@ -2508,3 +2543,7 @@ describe("SendouForm", () => {
 		});
 	});
 });
+
+function RenderedSearch() {
+	return <div data-testid="rendered-search">{useLocation().search}</div>;
+}
