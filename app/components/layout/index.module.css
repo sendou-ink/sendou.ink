@@ -110,6 +110,10 @@
 	text-decoration: none;
 	border-radius: var(--radius-field);
 
+	&:hover {
+		background-color: var(--color-bg-high);
+	}
+
 	&:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: 1px;
