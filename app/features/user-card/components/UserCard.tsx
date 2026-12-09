@@ -88,7 +88,7 @@ const STAT_ORDER: Record<UserCardStat["type"], number> = {
  * Popover trigger showing the user's card. Data is resolved from the route tree by `userId` (a
  * parent loader spread `{ userCards }`) or passed as `data`; without data `children` render plain,
  * unless `loadOnOpen` fetches it from `/user-card/:id` on the first press.
- * Friendship data is lazy-loaded from `/user-card/:id/friendship` on first open.
+ * Friendship data is lazy-loaded from `/user-card/:id/friendship` on first open by a logged-in viewer.
  */
 export function UserCard({
 	userId,
@@ -159,7 +159,7 @@ function LazyUserCardPopover({
 		}
 
 		// friendship is fetched by the first press only, a later one just retries a card that came back empty
-		if (user?.id === userId || isActivated) return;
+		if (!user || user.id === userId || isActivated) return;
 
 		fetcher.load(
 			userCardFriendshipSearchParams.href(userCardFriendshipPage(userId), {
@@ -438,6 +438,7 @@ function CardContent({
 }) {
 	const { t } = useTranslation(["common", "user"]);
 	const location = useLocation();
+	const isLoggedIn = Boolean(useUser());
 
 	const [isNoteOpen, setIsNoteOpen] = React.useState(false);
 
@@ -495,15 +496,17 @@ function CardContent({
 								incomingFriendRequestId={friendship.incomingFriendRequestId}
 							/>
 						) : null}
-						<SendouButton
-							size="miniscule"
-							shape="circle"
-							icon={
-								data.privateNote !== null ? <NotebookText /> : <NotebookPen />
-							}
-							onClick={onNoteButtonPress}
-							aria-label={t("user:card.editPrivateNote")}
-						/>
+						{isLoggedIn ? (
+							<SendouButton
+								size="miniscule"
+								shape="circle"
+								icon={
+									data.privateNote !== null ? <NotebookText /> : <NotebookPen />
+								}
+								onClick={onNoteButtonPress}
+								aria-label={t("user:card.editPrivateNote")}
+							/>
+						) : null}
 						{onReport ? (
 							<SendouButton
 								size="miniscule"
@@ -523,7 +526,7 @@ function CardContent({
 					size="md"
 					className={styles.avatar}
 					sentiment={data.privateNote?.sentiment}
-					onPress={isOwnCard ? undefined : onNoteButtonPress}
+					onPress={isOwnCard || !isLoggedIn ? undefined : onNoteButtonPress}
 					withStatus
 				/>
 				<div className={styles.nameGroup}>
@@ -569,7 +572,7 @@ function CardContent({
 							))}
 						</div>
 					) : null}
-					{isOwnCard || !withMutualFriends ? null : (
+					{isOwnCard || !withMutualFriends || !isLoggedIn ? null : (
 						<CardMutualFriends friendship={friendship} />
 					)}
 					{data.shortBio ? <p className={styles.bio}>{data.shortBio}</p> : null}
