@@ -105,6 +105,7 @@ export const action = defineAction(
 							type: "SQ_ADDED_TO_GROUP",
 							meta: {
 								adderUsername: user.username,
+								groupId: ownGroup.id,
 							},
 						},
 					});
