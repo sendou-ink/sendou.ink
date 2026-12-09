@@ -1,6 +1,7 @@
 import { Trash } from "lucide-react";
 import * as React from "react";
 import { useMatches, useOutletContext } from "react-router";
+import * as R from "remeda";
 import { ActionButton } from "~/components/ActionButton";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -13,6 +14,8 @@ import * as BadgeOwners from "../core/BadgeOwners";
 import type { BadgeDetailsLoaderData } from "../loaders/badges.$id.server";
 import type { BadgeDetailsContext } from "./badges.$id";
 import styles from "./badges.$id.edit.module.css";
+
+const MAX_COPIES_PER_OWNER = 100;
 
 export { action };
 
@@ -164,12 +167,12 @@ function Owners({ data }: { data: BadgeDetailsLoaderData }) {
 							aria-label={`Copies owned by ${owner.name}`}
 							value={owner.count}
 							min={0}
-							max={100}
+							max={MAX_COPIES_PER_OWNER}
 							onChange={(e) =>
 								setOwners(
 									owners.map((o) =>
 										o.id === owner.id
-											? { ...o, count: Number(e.target.value) }
+											? { ...o, count: copiesCount(e.target.value) }
 											: o,
 									),
 								)
@@ -211,4 +214,11 @@ function Owners({ data }: { data: BadgeDetailsLoaderData }) {
 			</div>
 		</div>
 	);
+}
+
+function copiesCount(inputValue: string) {
+	return R.clamp(Math.trunc(Number(inputValue)) || 0, {
+		min: 0,
+		max: MAX_COPIES_PER_OWNER,
+	});
 }
