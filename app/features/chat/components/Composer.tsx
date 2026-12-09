@@ -14,7 +14,7 @@ import type { CommonUser } from "~/utils/kysely.server";
 import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
-import { MESSAGE_MAX_LENGTH } from "../chat-constants";
+import { MESSAGE_MAX_LENGTH, MESSAGE_MAX_RAW_LENGTH } from "../chat-constants";
 import { useOwnCustomImages } from "../chat-hooks";
 import { sendChatMessageSchema } from "../chat-schemas";
 import type { ClientChatMessage, CustomChatImage } from "../chat-types";
@@ -114,8 +114,34 @@ export function Composer({
 	const activeSuggestion =
 		suggestions[Math.min(activeSuggestionIndex, suggestions.length - 1)];
 
+	// what is sent: emoji and emotes are sent as tokens much longer than the one character they count as
+	const messageContents = (draft: string) =>
+		[
+			replyTo ? Replies.token(replyTo.id) : null,
+			Emojis.encode(
+				Shortcodes.encode(
+					withoutBlankLineRuns(
+						Mentions.encode(draft, mentionCandidates).trim(),
+					),
+					Shortcodes.index(shortcodeEntries()),
+				),
+			),
+			sticker ? Stickers.token(sticker.id) : null,
+		]
+			.filter(Boolean)
+			.join(" ");
+	// the counted length reaches the max as soon as either the visible or the sent length runs out
+	const usedLength = (draft: string) =>
+		Math.max(
+			visibleLength(draft),
+			Math.ceil(
+				(messageContents(draft).length * MESSAGE_MAX_LENGTH) /
+					MESSAGE_MAX_RAW_LENGTH,
+			),
+		);
+
 	const encodedText = Mentions.encode(contents, mentionCandidates);
-	const length = visibleLength(contents);
+	const length = usedLength(contents);
 	const mentionOnCooldown = R.firstBy(
 		Mentions.mentionedUserIds(encodedText).flatMap((userId) => {
 			const until = Cooldowns.until(Cooldowns.mentionKey(userId));
@@ -298,18 +324,7 @@ export function Composer({
 
 		const parsed = v.safeParse(sendChatMessageSchema, {
 			publicId: shortNanoid(),
-			contents: [
-				replyTo ? Replies.token(replyTo.id) : null,
-				Emojis.encode(
-					Shortcodes.encode(
-						withoutBlankLineRuns(encodedText.trim()),
-						Shortcodes.index(shortcodeEntries()),
-					),
-				),
-				sticker ? Stickers.token(sticker.id) : null,
-			]
-				.filter(Boolean)
-				.join(" "),
+			contents: messageContents(contents),
 		});
 		if (!parsed.success) return;
 
@@ -415,7 +430,7 @@ export function Composer({
 						customEmotes={ownImages.emotes ?? []}
 						onChange={handleChange}
 						onCaretChange={setCaret}
-						isAllowed={(draft) => visibleLength(draft) <= MESSAGE_MAX_LENGTH}
+						isAllowed={(draft) => usedLength(draft) <= MESSAGE_MAX_LENGTH}
 						transformPasted={(text) =>
 							Shortcodes.encode(
 								Mentions.encode(text, mentionCandidates),
