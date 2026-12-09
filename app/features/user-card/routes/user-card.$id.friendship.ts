@@ -1,13 +1,15 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import * as FriendRepository from "~/features/friends/FriendRepository.server";
-import type { SerializeFrom } from "~/utils/remix";
+import { type SerializeFrom, skipPlainRevalidation } from "~/utils/remix";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { userCardFriendshipSearchParams } from "../user-card-search-params";
 import type { UserCardFriendship } from "../user-card-types";
 
 export type UserCardFriendshipLoaderData = SerializeFrom<typeof loader>;
+
+export const shouldRevalidate = skipPlainRevalidation;
 
 /**
  * Viewer-relative friendship data, lazy-loaded when a `UserCard` opens. Empty without a logged-in
