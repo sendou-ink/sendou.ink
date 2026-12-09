@@ -1,6 +1,5 @@
 import {
 	Globe,
-	LogOut,
 	Map as MapIcon,
 	MessageSquare,
 	Palette,
@@ -11,16 +10,12 @@ import {
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
 import { Main } from "~/components/Main";
+import { LogOutButton } from "~/features/auth/components/LogOutButton";
 import { useUser } from "~/features/auth/core/user";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import {
-	DISCORD_REFRESH_URL,
-	LOG_OUT_URL,
-	navIconUrl,
-	SETTINGS_PAGE,
-} from "~/utils/urls";
+import { DISCORD_REFRESH_URL, navIconUrl, SETTINGS_PAGE } from "~/utils/urls";
 import { SendouButton } from "../../../components/elements/Button";
 import {
 	SendouTab,
@@ -91,16 +86,7 @@ export default function SettingsPage() {
 									{t("settings:refreshFromDiscord")}
 								</SendouButton>
 							</form>
-							<form method="post" action={LOG_OUT_URL}>
-								<SendouButton
-									size="small"
-									variant="outlined"
-									icon={<LogOut />}
-									type="submit"
-								>
-									{t("common:header.logout")}
-								</SendouButton>
-							</form>
+							<LogOutButton />
 						</div>
 					) : null}
 				</div>
