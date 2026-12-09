@@ -946,6 +946,33 @@ describe("createChatClient", () => {
 		expect(harness.postRead).toHaveBeenCalledWith(1, 5);
 	});
 
+	test("reading a room in another tab clears its unread count", async () => {
+		const harness = createHarness({
+			rooms: [room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: 1 })],
+		});
+		const client = await startedClient(harness);
+
+		harness.emit({ kind: "roomRead", roomId: 1, lastSeenMessageId: 8 });
+
+		expect(client.getSnapshot().totalUnreadCount).toBe(0);
+		expect(harness.fetchRooms).toHaveBeenCalledTimes(1);
+	});
+
+	test("reading a room in another tab before its newest message refetches the unread count", async () => {
+		const harness = createHarness({
+			rooms: [room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: 1 })],
+		});
+		const client = await startedClient(harness);
+		harness.fetchRooms.mockResolvedValue({
+			rooms: [room({ unreadCount: 1, latestMessageId: 8, latestMessageAt: 1 })],
+		});
+
+		harness.emit({ kind: "roomRead", roomId: 1, lastSeenMessageId: 7 });
+		await flush();
+
+		expect(client.getSnapshot().totalUnreadCount).toBe(1);
+	});
+
 	test("a rooms refetch cannot resurrect the unread count of a locally read room", async () => {
 		const harness = createHarness({
 			rooms: [room({ unreadCount: 2, latestMessageId: 8, latestMessageAt: 1 })],

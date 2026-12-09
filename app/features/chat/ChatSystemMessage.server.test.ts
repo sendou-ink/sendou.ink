@@ -216,6 +216,25 @@ describe("ChatSystemMessage.notifyRoomsChanged", () => {
 	});
 });
 
+describe("ChatSystemMessage.notifyRoomRead", () => {
+	test("publishes the read message to the reader's channel only", async () => {
+		const reader = subscribeTo(userChannel(1));
+		const other = subscribeTo(userChannel(2));
+
+		ChatSystemMessage.notifyRoomRead({
+			userId: 1,
+			roomId: 3,
+			lastSeenMessageId: 40,
+		});
+		await flushEvents();
+
+		expect(reader).toEqual([
+			{ kind: "roomRead", roomId: 3, lastSeenMessageId: 40 },
+		]);
+		expect(other).toEqual([]);
+	});
+});
+
 describe("ChatSystemMessage.notifyRoomsChangedByRoomIds", () => {
 	test("publishes to the channel of every participant of the rooms", async () => {
 		const { match, alphaUserIds, bravoUserIds } = await setupSqMatch(users);
