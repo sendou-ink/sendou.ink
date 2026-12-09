@@ -94,6 +94,7 @@ setParams({ f: x, focused: "2" }); // mixed batch → one navigation carrying bo
 - Writes are merges: params not mentioned are preserved. A param written in the same batch is never reset by another param's `resets`.
 - The write channel is decided per batch: if any written param is `loader: true` the whole batch goes through one navigation, otherwise `history.replaceState`. `setParams(values, { loader: false })` forces the `replaceState` channel for a write known not to change loader data (adding an inert filter placeholder, say).
 - `history.replaceState` writes are invisible to react-router: `useLocation()` keeps returning the search of the last navigation, so `loader: false` params are only readable through this module.
+- While a write's navigation is still loading, the values this module returns and any further writes already build on its URL, so quick successive changes stack instead of replacing each other. Derive filter UI from these values, not from loader data that echoes the params back, which stays a navigation behind.
 - Values equal to their default are removed from the URL on write.
 - Default navigation options are `{ replace: true, preventScrollReset: true }`, overridable per call: `setParams(values, { replace: false, preventScrollReset: false })`.
 - For a focused subscription to one param: `const [focused, setFocused] = useSearchParam(buildsSearchParams, "focused")` — rerenders only when that param changes.

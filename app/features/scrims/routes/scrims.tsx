@@ -189,12 +189,15 @@ export default function ScrimsPage() {
 function Filters() {
 	const { t } = useTranslation(["scrims", "forms", "common"]);
 	const data = useLoaderData<typeof loader>();
-	const [, setParams] = useSearchParamsTyped(scrimsSearchParams);
+	const [params, setParams] = useSearchParamsTyped(scrimsSearchParams);
 	const persistFilters = useActionSubmit(scrimsActionSchema, {
 		encType: "application/json",
 	});
 
-	const filters = data.filters;
+	// once edited the URL is the whole truth, and it is ahead of the loader data while a change loads
+	const filters = params.useDefaults
+		? data.filters
+		: R.pick(params, ["weekdayTimes", "weekendTimes", "divs"]);
 
 	const writeFilters = (partial: Partial<ScrimFilters>) => {
 		setParams({ ...filters, ...partial, useDefaults: false });
