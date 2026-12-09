@@ -513,6 +513,31 @@ describe("LobbyRepository.findAllForIndex", () => {
 			playerCount: 1,
 		});
 	});
+
+	test.each([
+		{ why: "kicked from", isDeclined: false },
+		{ why: "declined for", isDeclined: true },
+	])("a lobby the viewer was $why lists as barred", async ({ isDeclined }) => {
+		const lobby = await LobbyFactory.create(
+			{ hostUserId: hostId(), isApplicationRequired: isDeclined },
+			isDeclined
+				? { deniedUserIds: [memberId()] }
+				: { kickedUserIds: [memberId()] },
+		);
+
+		const listed = await withUserId(memberId(), () =>
+			LobbyRepository.findAllForIndex(),
+		);
+		const listedLobby = listed.upcoming.find(
+			(candidate) => candidate.id === lobby.id,
+		);
+
+		expect(listedLobby).toMatchObject({
+			isViewerBarred: true,
+			hasViewerApplied: false,
+			viewerStatus: null,
+		});
+	});
 });
 
 describe("LobbyRepository.removeParticipant", () => {
@@ -633,6 +658,20 @@ describe("LobbyRepository.findAllUpcomingOfFriendsByUserId", () => {
 		await LobbyFactory.create(
 			{ hostUserId: hostId() },
 			{ signedUpUserIds: [memberId()] },
+		);
+
+		expect(await upcomingOfFriendsOfMember()).toEqual([]);
+	});
+
+	test.each([
+		{ why: "kicked from", isDeclined: false },
+		{ why: "declined for", isDeclined: true },
+	])("leaves out a lobby the viewer was $why", async ({ isDeclined }) => {
+		await LobbyFactory.create(
+			{ hostUserId: hostId(), isApplicationRequired: isDeclined },
+			isDeclined
+				? { deniedUserIds: [memberId()] }
+				: { kickedUserIds: [memberId()] },
 		);
 
 		expect(await upcomingOfFriendsOfMember()).toEqual([]);
