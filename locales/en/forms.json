@@ -69,6 +69,7 @@
 	"options.teamMemberRoleType.PLAYER": "Player",
 	"options.teamMemberRoleType.OTHER": "Other",
 	"errors.required": "This field is required",
+	"errors.tooShort": "Too short",
 	"errors.invalidVdoNinjaUrl": "Must be a VDO.ninja view link, e.g. https://vdo.ninja/?view=abc123",
 	"errors.mustBeWholeNumber": "Must be a whole number (no decimals)",
 	"errors.matchNotFound": "No SendouQ match found with this ID",
