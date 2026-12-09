@@ -27,7 +27,7 @@ export function TournamentMatchActionPickBanTab({
 	const user = useUser();
 	const tournament = useTournament();
 	const banPick = useActionSubmit(matchSchema);
-	const { scoreSum } = useMatch();
+	const { scoreSum, canReportScore } = useMatch();
 
 	const pickerTeamId = turnOfResult.teamId;
 	const pickingTeam = teams.find((team) => team.id === pickerTeamId)!;
@@ -99,7 +99,9 @@ export function TournamentMatchActionPickBanTab({
 			type={sharedActionType}
 			isSubmitting={banPick.state !== "idle"}
 			waitingFor={canPickBan ? undefined : pickingTeam.name}
-			actionButtons={<UndoReportButton scoreSum={scoreSum} />}
+			actionButtons={
+				canReportScore ? <UndoReportButton scoreSum={scoreSum} /> : null
+			}
 			onSubmit={({ map }) => {
 				banPick.submit("BAN_PICK", {
 					mode: map.mode ?? undefined,
