@@ -343,6 +343,7 @@
 	"progression.error.INVALID_SKIPPED_ROUNDS": "A round can only be left unplayed together with the rounds it feeds teams to",
 	"progression.error.INVALID_GROUP_COUNT": "Elimination brackets can be split into at most 16 groups",
 	"lfg.askCaptainToJoinQueue": "Ask your team's captain or a manager to join the queue",
+	"lfg.noGroups": "No groups available right now",
 	"customFlow.beforeSet": "Before set",
 	"customFlow.afterMap": "After map",
 	"customFlow.who": "Who",
