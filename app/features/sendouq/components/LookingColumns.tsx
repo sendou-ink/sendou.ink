@@ -37,7 +37,8 @@ export function LookingColumns({
 	availableCount: number;
 	/** Shown above the available groups, first in the merged list on narrow screens. */
 	pinned?: React.ReactNode;
-	received: React.ReactNode;
+	/** `null` hides the column, e.g. for a logged out visitor who can't be invited. */
+	received: React.ReactNode | null;
 	receivedCount: number;
 }) {
 	const { t } = useTranslation(["q"]);
@@ -64,9 +65,11 @@ export function LookingColumns({
 					<SendouTab id="groups" number={availableCount}>
 						{t("q:looking.columns.groups")}
 					</SendouTab>
-					<SendouTab id="received" number={receivedCount}>
-						{receivedHeader}
-					</SendouTab>
+					{received !== null ? (
+						<SendouTab id="received" number={receivedCount}>
+							{receivedHeader}
+						</SendouTab>
+					) : null}
 					{own ? (
 						<SendouTab id="own" number={own.memberCount}>
 							{t("q:looking.columns.myGroup")}
@@ -101,10 +104,12 @@ export function LookingColumns({
 							{available}
 						</div>
 					</div>
-					<div className={styles.received} data-pane="received">
-						<ColumnHeader>{receivedHeader}</ColumnHeader>
-						{received}
-					</div>
+					{received !== null ? (
+						<div className={styles.received} data-pane="received">
+							<ColumnHeader>{receivedHeader}</ColumnHeader>
+							{received}
+						</div>
+					) : null}
 				</Flipper>
 			</div>
 		</div>
