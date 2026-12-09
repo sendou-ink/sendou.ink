@@ -51,6 +51,7 @@
 	"associations.title": "Associations",
 	"associations.explanation": "Create an association to look in a smaller group (for example, make one with your team's regular practice opponents or LUTI division).",
 	"associations.join.title": "Join {{name}} association?",
+	"associations.join.invalidInvite": "This invite link is no longer valid. Ask for a new one",
 	"associations.delete.title": "Delete {{name}} association?",
 	"associations.delete.blocked_one": "It can't be deleted while {{count}} upcoming scrim post or open lobby is limited to it",
 	"associations.delete.blocked_other": "It can't be deleted while {{count}} upcoming scrim posts or open lobbies are limited to it",

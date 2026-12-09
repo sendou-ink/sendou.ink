@@ -3,6 +3,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { type MetaFunction, Outlet, useLoaderData } from "react-router";
 import { ActionButton } from "~/components/ActionButton";
+import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Label } from "~/components/Label";
@@ -70,6 +71,14 @@ function Header() {
 function JoinForm() {
 	const data = useLoaderData<typeof loader>();
 	const { t } = useTranslation(["common", "scrims"]);
+
+	if (data.isInviteCodeInvalid) {
+		return (
+			<Alert variation="WARNING">
+				{t("scrims:associations.join.invalidInvite")}
+			</Alert>
+		);
+	}
 
 	if (!data.toJoin) return null;
 
