@@ -56,11 +56,17 @@ export const callbackLoader: LoaderFunction = async ({ request, url }) => {
 
 		session.set(SESSION_KEY, userId);
 
-		return redirect("/", {
-			headers: {
-				"Set-Cookie": await authSessionStorage.commitSession(session),
-			},
-		});
+		const returnTo = safeReturnTo(
+			await DiscordLogIn.returnToFromCookie(request),
+		);
+		const headers = new Headers();
+		headers.append(
+			"Set-Cookie",
+			await authSessionStorage.commitSession(session),
+		);
+		headers.append("Set-Cookie", await DiscordLogIn.returnToCookieHeader(null));
+
+		return redirect(returnTo ?? "/", { headers });
 	} catch (error) {
 		if (error instanceof Error) {
 			logger.error(
@@ -113,16 +119,25 @@ export const logOutAction = defineAction(async ({ request }) => {
 	});
 });
 
-export const logInAction = defineAction(async () => {
-	const response = DiscordLogIn.authorizationRedirect();
-	// a refresh abandoned midway must not turn this log in into one
-	response.headers.append(
-		"Set-Cookie",
-		await DiscordRefresh.clearFlagCookieHeader(),
-	);
+export const logInAction = defineAction(
+	{ body: returnToSchema },
+	async ({ body }) => {
+		const response = DiscordLogIn.authorizationRedirect();
+		// a refresh abandoned midway must not turn this log in into one
+		response.headers.append(
+			"Set-Cookie",
+			await DiscordRefresh.clearFlagCookieHeader(),
+		);
+		response.headers.append(
+			"Set-Cookie",
+			await DiscordLogIn.returnToCookieHeader(
+				safeReturnTo(body.returnTo ?? null),
+			),
+		);
 
-	return response;
-});
+		return response;
+	},
+);
 
 export const impersonateAction = defineAction(
 	{ body: returnToSchema },
