@@ -272,7 +272,9 @@ export function WeaponLanding<W extends WeaponLandingWeapon>({
 								onClick={() => setSearchTerm("")}
 							>
 								<CategoryImage category={weaponCategory} size={32} />
-								<CategoryName category={weaponCategory} />
+								<span className={styles.categoryName}>
+									<CategoryName category={weaponCategory} />
+								</span>
 							</Link>
 						);
 					})}

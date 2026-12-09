@@ -112,6 +112,12 @@
 	}
 }
 
+.categoryName {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	hyphens: auto;
+}
+
 .categoryActive {
 	@container (width >= 40rem) {
 		background-color: var(--color-bg-higher);
