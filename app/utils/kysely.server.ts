@@ -23,13 +23,39 @@ import type { DB, DBBoolean, Tables } from "~/db/tables";
 import type { CustomTheme } from "~/db/tables-json";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
-import { dateToDatabaseTimestamp } from "./dates";
+import { dateToDatabaseTimestamp, utcOffsetPeriods } from "./dates";
 import { safeNumberParse } from "./number";
 import { USER_SUBMITTED_IMAGE_ROOT } from "./urls";
 
 // LIKE folds ASCII case only, but it's much cheaper than calling `unicode_lower` for every row
 const NON_ASCII_CASED_LETTER_REGEX = /(?=\P{ASCII})\p{Cased}/u;
 const NON_ASCII_REGEX = /\P{ASCII}/u;
+
+/** The `yyyy-MM-dd` date a database timestamp falls on in `timeZone`, exact for timestamps `during` the given range. */
+export function dateInTimeZoneSql(
+	timestamp: Expression<number | null>,
+	{
+		timeZone,
+		during,
+	}: { timeZone: string; during: { starts: Date; ends: Date } },
+) {
+	const periods = utcOffsetPeriods(timeZone, during);
+	const lastPeriod = periods[periods.length - 1];
+	const offsetSeconds =
+		periods.length === 1
+			? sql<number>`${lastPeriod.offsetSeconds}`
+			: sql<number>`case ${sql.join(
+					periods
+						.slice(1)
+						.map(
+							(period, idx) =>
+								sql`when ${timestamp} < ${period.startsAt} then ${periods[idx].offsetSeconds}`,
+						),
+					sql` `,
+				)} else ${lastPeriod.offsetSeconds} end`;
+
+	return sql<string>`date(${timestamp} + ${offsetSeconds}, 'unixepoch')`;
+}
 
 /** Base query selecting the user by URL identifier (user id, Discord id or custom URL). */
 export function userByIdentifierQuery(identifier: string) {
