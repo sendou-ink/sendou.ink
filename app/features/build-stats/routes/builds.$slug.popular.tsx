@@ -81,9 +81,11 @@ export default function PopularBuildsPage() {
 				<BuildStatsDateFilter loaderDate={data.date} />
 				{data.popular.builds.length === 0 ? (
 					<EmptyState navItem="builds">
-						{data.date === ANY_TIME
-							? t("builds:noBuildsForWeapon")
-							: t("builds:noBuildsMatchingFilters")}
+						{data.popular.playersCount > 0
+							? t("builds:popular.noSharedBuilds")
+							: data.date === ANY_TIME
+								? t("builds:noBuildsForWeapon")
+								: t("builds:noBuildsMatchingFilters")}
 					</EmptyState>
 				) : (
 					<div className={styles.columns}>

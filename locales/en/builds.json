@@ -48,6 +48,7 @@
 	"popular.players_one": "{{count}} player",
 	"popular.players_other": "{{count}} players",
 	"popular.findSimilar": "See builds with these abilities",
+	"popular.noSharedBuilds": "No two players run the same build yet",
 	"popular.explanation": "Each player's newest {{weapon}} build counts once. Builds with the same ability points are grouped and shown in their most common gear layout. Builds with only one ability are left out.",
 	"popular.staples.title": "Staples",
 	"popular.staples.explanation_one": "Abilities the top build runs",
