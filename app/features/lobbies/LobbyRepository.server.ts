@@ -1110,7 +1110,7 @@ export function edit({
 	...values
 }: EditArgs) {
 	return db.transaction().execute(async (trx) => {
-		await trx
+		const lobby = await trx
 			.updateTable("Lobby")
 			.set({
 				...values,
@@ -1118,7 +1118,8 @@ export function edit({
 				isApplicationRequired: toDBBoolean(isApplicationRequired),
 			})
 			.where("Lobby.id", "=", id)
-			.execute();
+			.returning("Lobby.createdAt")
+			.executeTakeFirstOrThrow();
 
 		await trx
 			.deleteFrom("ContentVisibility")
@@ -1129,7 +1130,7 @@ export function edit({
 			visibility,
 			lobbyId: id,
 			ownerId,
-			createdAt: databaseTimestampNow(),
+			createdAt: lobby.createdAt,
 		});
 		if (rows.length > 0) {
 			await trx.insertInto("ContentVisibility").values(rows).execute();
