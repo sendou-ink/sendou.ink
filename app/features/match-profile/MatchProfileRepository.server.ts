@@ -8,6 +8,7 @@ import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { avoidsScreen, matchProfileWeapons } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
+import { preferencesFromRaw } from "./banned-maps";
 
 export function findSettingsByUserId(userId: number) {
 	return db
@@ -126,8 +127,8 @@ export async function updateOwnMatchProfile({
 	};
 
 	const mapModePreferencesChanged = !R.isDeepEqual(
-		newMapModePreferences,
-		current.mapModePreferences,
+		preferencesFromRaw(newMapModePreferences),
+		preferencesFromRaw(current.mapModePreferences),
 	);
 
 	await db.transaction().execute(async (trx) => {
