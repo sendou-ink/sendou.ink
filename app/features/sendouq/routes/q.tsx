@@ -92,6 +92,10 @@ export default function QPage() {
 					{data.groupInvitedTo === null ? (
 						<Alert variation="WARNING">{t("q:front.inviteCodeWrong")}</Alert>
 					) : null}
+					{data.groupInvitedTo &&
+					data.groupInvitedTo.members.length >= FULL_GROUP_SIZE ? (
+						<Alert variation="WARNING">{t("q:front.inviteGroupFull")}</Alert>
+					) : null}
 					{!user?.friendCode &&
 					data.groupInvitedTo &&
 					data.groupInvitedTo.members.length < FULL_GROUP_SIZE ? (
