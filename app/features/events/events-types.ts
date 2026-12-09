@@ -47,6 +47,8 @@ export type ServerEvent =
 	  }
 	| { kind: "notificationsChanged" }
 	| { kind: "roomsChanged" }
+	/** The user read the room up to the message, in one of their tabs or devices */
+	| { kind: "roomRead"; roomId: number; lastSeenMessageId: number }
 	| { kind: "statusChanged" }
 	| {
 			kind: "presenceChanged";
