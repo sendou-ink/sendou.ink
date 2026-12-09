@@ -139,6 +139,20 @@ describe("LFGPost.needsBump", () => {
 	});
 });
 
+describe("LFGPost.isExpired", () => {
+	const now = new Date("2026-06-30T12:00:00Z");
+	const daysAgo = (days: number) =>
+		new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+	test.each([
+		{ why: "a day left", updatedAt: daysAgo(29), expected: false },
+		{ why: "freshness just ran out", updatedAt: daysAgo(30), expected: true },
+		{ why: "long expired", updatedAt: daysAgo(40), expected: true },
+	])("$why", ({ updatedAt, expected }) => {
+		expect(LFGPost.isExpired(updatedAt, now)).toBe(expected);
+	});
+});
+
 describe("LFGPost.isInTierRange", () => {
 	test.each([
 		{

@@ -8,6 +8,7 @@
 	"post.lastActive": "updated",
 	"noPosts": "No posts matching the filter",
 	"expiring": "Post is expiring. Still looking?",
+	"expired": "Post has expired and is hidden from others. Still looking?",
 	"filters.Weapon": "Weapon pool",
 	"filters.Type": "Post type",
 	"filters.Timezone": "Timezone hour difference",
