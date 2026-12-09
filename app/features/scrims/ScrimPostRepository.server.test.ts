@@ -356,6 +356,59 @@ describe("findUserScrims", () => {
 		expect(scrim?.status).toBe("booked");
 		expect(scrim?.startsAt).toBe(bookedAt);
 	});
+
+	test.each([
+		{ why: "started half an hour ago", bookedInMinutes: -30, isListed: true },
+		{ why: "started three hours ago", bookedInMinutes: -180, isListed: false },
+	])("booked scrim that $why", async ({ bookedInMinutes, isListed }) => {
+		const { id } = await createBookedRangeScrim({
+			windowOpensInMinutes: bookedInMinutes - 30,
+			bookedInMinutes,
+		});
+
+		const scrims = await ScrimPostRepository.findUserScrims(users.id(2));
+
+		expect(scrims.some((scrim) => scrim.id === id)).toBe(isListed);
+	});
+
+	test.each([
+		{
+			why: "scheduled post that started without being booked",
+			isScheduledForFuture: true,
+			rangeEndsInMinutes: null,
+			isListed: false,
+		},
+		{
+			why: "scheduled post whose time range is still open",
+			isScheduledForFuture: true,
+			rangeEndsInMinutes: 30,
+			isListed: true,
+		},
+		{
+			why: "looking now post",
+			isScheduledForFuture: false,
+			rangeEndsInMinutes: null,
+			isListed: true,
+		},
+	])(
+		"unbooked $why half an hour ago",
+		async ({ isScheduledForFuture, rangeEndsInMinutes, isListed }) => {
+			const now = new Date();
+			const { id } = await ScrimPostFactory.create({
+				startsAt: dbTs(add(now, { minutes: -30 })),
+				rangeEndsAt:
+					rangeEndsInMinutes === null
+						? null
+						: dbTs(add(now, { minutes: rangeEndsInMinutes })),
+				isScheduledForFuture,
+				users: [{ userId: users.id(1), isOwner: 1 }],
+			});
+
+			const scrims = await ScrimPostRepository.findUserScrims(users.id(1));
+
+			expect(scrims.some((scrim) => scrim.id === id)).toBe(isListed);
+		},
+	);
 });
 
 describe("findById", () => {
