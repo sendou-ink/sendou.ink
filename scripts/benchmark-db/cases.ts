@@ -2539,6 +2539,9 @@ export function buildCases(fx: Fixtures): {
 	addStatic("UserRepository.findAllPatrons", () =>
 		UserRepository.findAllPatrons(),
 	);
+	addStatic("UserRepository.findAllPatronsForFooter", () =>
+		UserRepository.findAllPatronsForFooter(),
+	);
 	addStatic("UserRepository.findAllPlusServerMembers", () =>
 		UserRepository.findAllPlusServerMembers(),
 	);
