@@ -23,6 +23,7 @@
 
 .memberMatching {
 	background-color: var(--color-bg-second);
+	outline: var(--border-width) solid var(--color-success-low);
 }
 
 .name {

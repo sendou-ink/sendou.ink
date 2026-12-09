@@ -23,6 +23,7 @@
 
 .subsSectionMatching {
 	background-color: var(--color-bg-second);
+	border-color: var(--color-success-low);
 }
 
 .subsSectionAvatar {
