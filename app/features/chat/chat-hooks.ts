@@ -12,6 +12,7 @@ import {
 	useServerEventListener,
 } from "~/features/events/events-hooks";
 import { useLatestRef } from "~/hooks/useLatestRef";
+import { getSessionId } from "~/utils/session-id";
 import { useUser } from "../auth/core/user";
 import type { ClientChatMessage, CustomChatImage } from "./chat-types";
 import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";
@@ -273,14 +274,19 @@ export function useLiveRevalidation(enabled = true) {
 	});
 }
 
-/** Handles SSE `revalidate` events: schedules a loader revalidation, skipping the actor's own broadcasts (their submission already reran the loaders). */
+/** Handles SSE `revalidate` events: schedules a loader revalidation, skipping broadcasts this tab caused (its submission already reran the loaders). The user's other tabs and devices do revalidate. */
 export function useServerRevalidationEvents(userId: number) {
 	const { revalidate } = useRevalidator();
 
 	useServerEventListener((event) => {
 		if (event.kind !== "revalidate") return;
 
-		if (event.authorUserId === userId) return;
+		if (
+			event.authorUserId === userId &&
+			event.authorSessionId === getSessionId()
+		) {
+			return;
+		}
 
 		// jittered so a broadcast fanning out to a whole room does not make
 		// every subscribed client refetch in the same instant
