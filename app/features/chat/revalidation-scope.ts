@@ -128,6 +128,18 @@ export function isMatchResultsScopedRevalidation(
 	return isRevalidation(args) && activeScope === "MATCH_RESULTS";
 }
 
+/** The submitter's counterpart of {@link isMatchResultsScopedRevalidation}: whether the action answered with a `MATCH_RESULTS` `revalidateScope`. */
+export function isMatchResultsScopedSubmission(
+	args: ShouldRevalidateFunctionArgs,
+) {
+	const actionResult = args.actionResult as
+		| { revalidateScope?: RevalidateScope }
+		| null
+		| undefined;
+
+	return actionResult?.revalidateScope === "MATCH_RESULTS";
+}
+
 /**
  * Whether the pending revalidation was triggered by a broadcast or an event stream catch-up,
  * whatever its scope. The app shell's data (sidebar, header status, chat room list) is kept fresh

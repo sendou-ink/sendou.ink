@@ -7,7 +7,10 @@ import {
 	useOutletContext,
 } from "react-router";
 import { containerClassName, Main } from "~/components/Main";
-import { isMatchResultsScopedRevalidation } from "~/features/chat/revalidation-scope";
+import {
+	isMatchResultsScopedRevalidation,
+	isMatchResultsScopedSubmission,
+} from "~/features/chat/revalidation-scope";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -20,6 +23,7 @@ export { loader };
 
 export const shouldRevalidate: ShouldRevalidateFunction = (args) => {
 	if (isMatchResultsScopedRevalidation(args)) return false;
+	if (isMatchResultsScopedSubmission(args)) return false;
 	if (isRevalidation(args)) return args.defaultShouldRevalidate;
 	if (args.formMethod === "POST") return args.defaultShouldRevalidate;
 	if (args.currentParams.id !== args.nextParams.id) {
