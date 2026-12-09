@@ -7,6 +7,7 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
+import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import { tournamentJoinSearchParams } from "../tournament-search-params";
@@ -160,4 +161,38 @@ describe("join action", () => {
 			"Leave your current team before joining another",
 		);
 	});
+
+	test.each([
+		{ why: "leaves the queue once full", memberCount: 5, isLooking: false },
+		{
+			why: "stays in the queue with room left",
+			memberCount: 4,
+			isLooking: true,
+		},
+	])(
+		"a looking team joined by its invite link $why",
+		async ({ memberCount, isLooking }) => {
+			const tournament = await TournamentFactory.create({
+				authorId: users.id(1),
+				startTimes: [dateToDatabaseTimestamp(addDays(new Date(), 7))],
+			});
+			const team = await TournamentTeamFactory.create(
+				{ tournamentId: tournament.id, memberUserIds: users.ids(memberCount) },
+				{ isLooking: true },
+			);
+
+			await joinWithInviteOf({
+				tournamentId: tournament.id,
+				teamId: team.id,
+				userId: subId(),
+			});
+
+			const lookingTeamIds = (
+				await TournamentLFGRepository.findLookingTeamsByTournamentId(
+					tournament.id,
+				)
+			).map((group) => group.id);
+			expect(lookingTeamIds.includes(team.id)).toBe(isLooking);
+		},
+	);
 });

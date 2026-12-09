@@ -386,17 +386,7 @@ export function leaveLfg({
 		if (!userTeam) return [];
 
 		if (!userTeam.isPlaceholder) {
-			await trx
-				.updateTable("TournamentTeam")
-				.set({ isLooking: 0 })
-				.where("id", "=", userTeam.tournamentTeamId)
-				.execute();
-			await trx
-				.updateTable("TournamentTeamMember")
-				.set({ isStayAsSub: 0 })
-				.where("tournamentTeamId", "=", userTeam.tournamentTeamId)
-				.execute();
-			await deleteLikesByTeamId(userTeam.tournamentTeamId, trx);
+			await stopLookingTrx(userTeam.tournamentTeamId, trx);
 			return [];
 		}
 
@@ -455,6 +445,44 @@ async function insertPlaceholderTeamTrx(
 		.execute();
 
 	return createdTeam;
+}
+
+/** Takes a registered team out of the queue once its roster has reached `maxMembers`, e.g. after players joined it by its invite link. */
+export function stopLookingIfFull({
+	teamId,
+	maxMembers,
+}: {
+	teamId: number;
+	maxMembers: number;
+}) {
+	return db.transaction().execute(async (trx) => {
+		const team = await trx
+			.selectFrom("TournamentTeam")
+			.select("TournamentTeam.isLooking")
+			.where("TournamentTeam.id", "=", teamId)
+			.where("TournamentTeam.isPlaceholder", "=", 0)
+			.executeTakeFirst();
+		if (!team?.isLooking) return;
+
+		const memberUserIds = await findMemberUserIds(teamId, trx);
+		if (memberUserIds.length < maxMembers) return;
+
+		await stopLookingTrx(teamId, trx);
+	});
+}
+
+async function stopLookingTrx(teamId: number, trx: Transaction<DB>) {
+	await trx
+		.updateTable("TournamentTeam")
+		.set({ isLooking: 0 })
+		.where("id", "=", teamId)
+		.execute();
+	await trx
+		.updateTable("TournamentTeamMember")
+		.set({ isStayAsSub: 0 })
+		.where("tournamentTeamId", "=", teamId)
+		.execute();
+	await deleteLikesByTeamId(teamId, trx);
 }
 
 function deleteLikesByTeamId(teamId: number, trx: Transaction<DB>) {

@@ -79,7 +79,11 @@ export const action = defineAction(async ({ params, url }) => {
 		"Leave your current team before joining another",
 	);
 
-	await TeamJoin.afterJoined({ tournament, userIds: [user.id] });
+	await TeamJoin.afterJoined({
+		tournament,
+		teamId: teamToJoin.id,
+		userIds: [user.id],
+	});
 
 	clearTournamentDataCache(tournamentId);
 

@@ -227,6 +227,7 @@ export const action = defineAction(
 				// the merged team is a registered one, so placeholder groups' members join a team only now
 				await TeamJoin.afterJoined({
 					tournament,
+					teamId: surviving,
 					userIds: [ownGroup, theirGroup].flatMap((group) =>
 						group.id === surviving && !group.isPlaceholder
 							? []
