@@ -1433,7 +1433,7 @@ export function updateOwnProfile(args: UpdateProfileArgs) {
 		// a removed or replaced custom avatar's image row is cleaned up
 		const current = await trx
 			.selectFrom("User")
-			.select("User.customAvatarImgId")
+			.select(["User.customAvatarImgId", "User.commissionsOpenedAt"])
 			.where("id", "=", userId)
 			.executeTakeFirst();
 		if (
@@ -1458,7 +1458,9 @@ export function updateOwnProfile(args: UpdateProfileArgs) {
 				commissionText: args.commissionText,
 				commissionsOpen: args.commissionsOpen,
 				commissionsOpenedAt:
-					args.commissionsOpen === 1 ? databaseTimestampNow() : null,
+					args.commissionsOpen === 1
+						? (current?.commissionsOpenedAt ?? databaseTimestampNow())
+						: null,
 				customAvatarImgId: args.customAvatarImgId ?? null,
 			})
 			.where("id", "=", userId)

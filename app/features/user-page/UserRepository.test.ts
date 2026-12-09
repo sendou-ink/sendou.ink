@@ -758,6 +758,43 @@ describe("UserRepository", () => {
 				OLD_IN_GAME_NAME,
 			);
 		});
+
+		const saveOpenCommissionsADayLater = async () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+			vi.setSystemTime(addDays(new Date(), 1));
+			const savedAt = dateToDatabaseTimestamp(new Date());
+			await withUserId(playerId(), () =>
+				UserRepository.updateOwnProfile({ commissionsOpen: 1 }),
+			);
+			vi.useRealTimers();
+
+			return savedAt;
+		};
+
+		test("keeps the time commissions opened when a save leaves them open", async () => {
+			await UserFactory.updateProfile(playerId(), { commissionsOpen: 1 });
+			const openedAt = (
+				await UserRepository.findCommissionsByUserId(playerId())
+			)?.commissionsOpenedAt;
+
+			await saveOpenCommissionsADayLater();
+
+			expect(
+				(await UserRepository.findCommissionsByUserId(playerId()))
+					?.commissionsOpenedAt,
+			).toBe(openedAt);
+		});
+
+		test("starts the commissions timer when they are opened", async () => {
+			await UserFactory.updateProfile(playerId(), { commissionsOpen: 0 });
+
+			const savedAt = await saveOpenCommissionsADayLater();
+
+			expect(
+				(await UserRepository.findCommissionsByUserId(playerId()))
+					?.commissionsOpenedAt,
+			).toBe(savedAt);
+		});
 	});
 
 	describe("avatar", () => {
