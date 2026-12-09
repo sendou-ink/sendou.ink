@@ -33,6 +33,7 @@ import {
 	avoidsScreen,
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
+	dateInTimeZoneSql,
 	groupMemberOfSeasonSql,
 	jsonArrayFrom,
 	jsonObjectFrom,
@@ -745,7 +746,7 @@ export async function findSeasonResultsByUserId({
 }
 
 /**
- * Summary of each of the given days (`yyyy-MM-dd`, UTC, ascending) a user played season sets on, SendouQ matches,
+ * Summary of each of the given days (`yyyy-MM-dd` in `timeZone`, UTC by default, ascending) a user played season sets on, SendouQ matches,
  * ranked tournaments or both per `source`. The SP change is `null` when every change of the day was made while the
  * rating was still being calculated and so never shown.
  */
@@ -754,14 +755,19 @@ export async function findSeasonDaySummariesByUserId({
 	season,
 	source = "ALL",
 	dates,
+	timeZone = "UTC",
 }: {
 	userId: number;
 	season: number;
 	source?: SeasonResultSource;
 	dates: string[];
+	timeZone?: string;
 }) {
 	const playedOn = (eb: ExpressionBuilder<DB, "Skill">) =>
-		sql<string>`date(${seasonSetPlayedAt(eb)}, 'unixepoch')`;
+		dateInTimeZoneSql(seasonSetPlayedAt(eb), {
+			timeZone,
+			during: Seasons.nthToReportingDateRange(season),
+		});
 
 	return db
 		.with("userSkill", () => userSeasonSkills({ userId, season }))
