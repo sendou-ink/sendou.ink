@@ -33,7 +33,6 @@ import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { weaponCategoryUrl } from "~/utils/urls";
 import { action } from "../actions/u.$identifier.builds.server";
-import { BuildSortingDialog } from "../components/BuildSortingDialog";
 import { SubPageHeader } from "../components/SubPageHeader";
 import { loader } from "../loaders/u.$identifier.builds.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
@@ -43,6 +42,12 @@ import styles from "./u.$identifier.builds.module.css";
 export { action, loader };
 
 const WEAPON_FILTER_COLLAPSED_COUNT = 8;
+
+const BuildSortingDialog = React.lazy(() =>
+	import("../components/BuildSortingDialog").then((module) => ({
+		default: module.BuildSortingDialog,
+	})),
+);
 
 export const shouldRevalidate = userBuildsSearchParams.shouldRevalidate;
 
@@ -148,11 +153,13 @@ export default function UserBuildsPage() {
 	return (
 		<div className="stack lg">
 			{changingSorting ? (
-				<BuildSortingDialog
-					initialSorting={data.buildSorting}
-					close={closeSortingDialog}
-					fetcher={sortingFetcher}
-				/>
+				<React.Suspense fallback={null}>
+					<BuildSortingDialog
+						initialSorting={data.buildSorting}
+						close={closeSortingDialog}
+						fetcher={sortingFetcher}
+					/>
+				</React.Suspense>
 			) : null}
 			<SubPageHeader user={layoutData.user} title={t("common:pages.builds")}>
 				{isOwnPage && data.counts.total > 0 ? (
