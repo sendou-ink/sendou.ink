@@ -1,5 +1,5 @@
 import { addHours, addMinutes, subMinutes } from "date-fns";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
@@ -249,6 +249,32 @@ describe("LobbyRepository.edit", () => {
 		expect(
 			await withUserId(outsiderId(), () => LobbyRepository.findById(lobby.id)),
 		).toBeUndefined();
+	});
+
+	test("keeps the base audience ahead of a widening step that has already passed", async () => {
+		const association = await AssociationFactory.create({ userId: hostId() });
+		const widensAt = dateToDatabaseTimestamp(addMinutes(new Date(), 10));
+		const visibility = {
+			forAssociation: association.id,
+			notFoundInstructions: [{ at: widensAt, forAssociation: null }],
+		};
+		const lobby = await LobbyFactory.create({
+			hostUserId: hostId(),
+			visibility,
+		});
+
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(addHours(new Date(), 1));
+		await LobbyRepository.edit(
+			editArgs({ id: lobby.id, ownerId: hostId(), visibility }),
+		);
+		vi.useRealTimers();
+
+		const rows = await LobbyRepository.findVisibilityRowsById(lobby.id);
+		expect(rows.map((row) => [row.associationId, row.isPublic])).toEqual([
+			[association.id, 0],
+			[null, 1],
+		]);
 	});
 });
 
