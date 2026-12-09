@@ -320,11 +320,11 @@ export function calculateDamage({
 						baseMultiplier() *
 						(damage.objectShredder ? objectShredderMultiplier(receiver) : 1);
 
-					const damagePerHit = R.round(dmg() * multiplier, 2);
+					const damagePerHit = dmg() * multiplier;
 
 					return {
-						value: damagePerHit,
-						hitsToDestroy: Math.ceil(damageReceiverHp / damagePerHit),
+						value: R.round(damagePerHit, 2),
+						hitsToDestroy: hitsToDestroy(damageReceiverHp, damagePerHit),
 						multipliers: [R.round(multiplier, 2)],
 						type: damage.type,
 						id: `${damage.id}-${String(damage.objectShredder)}`,
@@ -404,14 +404,13 @@ function calculateCombinedDamage({
 						hit.rates[receiver] *
 						(objectShredder ? objectShredderMultiplier(receiver) : 1),
 				);
-				const damagePerHit = R.round(
-					R.sum(countedHits.map((hit, i) => hit.damage.value * multipliers[i])),
-					2,
+				const damagePerHit = R.sum(
+					countedHits.map((hit, i) => hit.damage.value * multipliers[i]),
 				);
 
 				return {
-					value: damagePerHit,
-					hitsToDestroy: Math.ceil(hitPoints[receiver] / damagePerHit),
+					value: R.round(damagePerHit, 2),
+					hitsToDestroy: hitsToDestroy(hitPoints[receiver], damagePerHit),
 					multipliers: multipliers.map((multiplier) => R.round(multiplier, 2)),
 					type: COMBINED_DAMAGE_TYPE,
 					id: `${directHit.damage.id}-${COMBINED_DAMAGE_TYPE}-${String(objectShredder)}`,
@@ -421,6 +420,11 @@ function calculateCombinedDamage({
 			}),
 		};
 	});
+}
+
+// rounded first so floating point noise (e.g. 100.0000000001) doesn't add a hit
+function hitsToDestroy(hitPoints: number, damagePerHit: number) {
+	return Math.ceil(R.round(hitPoints / damagePerHit, 6));
 }
 
 // in-game bug: Booyah Bomb armor ignores the explosion of a fully charged Tri-Stringer arrow
