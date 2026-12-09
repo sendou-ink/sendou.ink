@@ -1,7 +1,7 @@
 import { Check, Copy, HardDriveDownload, Share2 } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useMatches } from "react-router";
+import { useMatches } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -93,7 +93,6 @@ function ImageExportDialogContent({
 }: Omit<ImageExportDialogProps, "trigger" | "heading">) {
 	const { t } = useTranslation(["common"]);
 	const { htmlThemeClass } = useTheme();
-	const location = useLocation();
 	const pageHasCustomTheme = usePageHasCustomTheme();
 	const isMobile = useIsMobile();
 	const [themeSelection, setThemeSelection] = React.useState<ThemeSelection>(
@@ -113,7 +112,8 @@ function ImageExportDialogContent({
 	const theme = themeSelection.startsWith("light") ? "light" : "dark";
 	const useCustomTheme = themeSelection.endsWith("-custom");
 
-	const qrCodeUrl = `${SENDOU_INK_BASE_URL}${qrCodePath ?? `${location.pathname}${location.search}`}`;
+	// read from window: `loader: false` search param writes don't reach useLocation()
+	const qrCodeUrl = `${SENDOU_INK_BASE_URL}${qrCodePath ?? `${window.location.pathname}${window.location.search}`}`;
 
 	// snapdom re-downloads every image at export and silently drops failures, so they are warmed
 	// while the preview idles. Runs after every render since settings can mount new images
