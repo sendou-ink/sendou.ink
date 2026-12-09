@@ -19,9 +19,11 @@ export {
 	feederMatchesByMatchId,
 	nextMatchIdsByMatchId,
 } from "./propagation/next-matches";
+/** @internal */
 export { reportResult } from "./propagation/report-result";
 /** @internal */
 export { resetMatchResults } from "./propagation/reset-result";
+export { resultSession } from "./propagation/result-session";
 export {
 	endSet,
 	reopenMatch,
