@@ -2,6 +2,8 @@ import { Config } from "~/config";
 import { logger } from "~/utils/logger";
 import { NOTIFICATIONS_SUBSCRIBE_ROUTE } from "~/utils/urls";
 
+const UNSUBSCRIBE_TIMEOUT_MS = 2000;
+
 /** Whether this browser supports push notifications. Only call after hydration. */
 export function isPushSupported() {
 	return (
@@ -47,5 +49,21 @@ export async function resyncPushSubscription() {
 		await subscribeToPush();
 	} catch (err) {
 		logger.error("Failed to resync push subscription", err);
+	}
+}
+
+/** Unsubscribes this browser from push so the logged out account's notifications stop arriving here. Gives up after a moment and swallows failures so log out is never blocked. */
+export async function unsubscribeFromPush() {
+	if (!isPushSupported()) return;
+
+	try {
+		await Promise.race([
+			findPushSubscription().then((subscription) =>
+				subscription?.unsubscribe(),
+			),
+			new Promise((resolve) => setTimeout(resolve, UNSUBSCRIBE_TIMEOUT_MS)),
+		]);
+	} catch (err) {
+		logger.error("Failed to unsubscribe from push", err);
 	}
 }
