@@ -51,10 +51,11 @@ export function ArtTagsFormField({
 			(tag) => tag.name === normalizedNewTagValue,
 		);
 
-		if (alreadyCreatedTag) {
-			onChange([...value, alreadyCreatedTag]);
-		} else if (value.every((tag) => tag.name !== normalizedNewTagValue)) {
-			onChange([...value, { name: normalizedNewTagValue }]);
+		if (value.every((tag) => tag.name !== normalizedNewTagValue)) {
+			onChange([
+				...value,
+				alreadyCreatedTag ?? { name: normalizedNewTagValue },
+			]);
 		}
 
 		setNewTagValue("");
@@ -121,8 +122,8 @@ export function ArtTagsFormField({
 							tags={existingTags}
 							aria-invalid={ariaInvalid}
 							disabledKeys={value
-								.map((tag) => tag.id)
-								.filter((tagId) => tagId !== undefined)}
+								.map((tag) => tag.name)
+								.filter((tagName) => tagName !== undefined)}
 							onSelectionChange={(tagName) =>
 								onChange([
 									...value,

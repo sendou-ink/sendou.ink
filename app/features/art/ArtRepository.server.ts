@@ -482,10 +482,10 @@ async function insertTags(
 			.execute()
 	).map((tag) => tag.id);
 
-	const tagIds = [
+	const tagIds = R.unique([
 		...tags.flatMap((tag) => (tag.id ? [tag.id] : [])),
 		...newTagIds,
-	];
+	]);
 
 	await trx
 		.insertInto("TaggedArt")
