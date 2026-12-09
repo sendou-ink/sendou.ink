@@ -157,7 +157,7 @@ function LogoHeader() {
 			<div className={clsx("stack sm", styles.logoHeaderText)}>
 				<div className="text-xl font-bold">{data.organization.name}</div>
 				{canEditOrganization || currentMember ? (
-					<div className="stack horizontal sm items-start">
+					<div className="stack horizontal sm items-start flex-wrap">
 						{canEditOrganization ? (
 							<LinkButton
 								to={tournamentOrganizationEditPage(data.organization.slug)}
