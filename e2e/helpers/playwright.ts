@@ -132,11 +132,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 			});
 		}
 	},
-	context: async ({ context, visitedPathnames }, use, testInfo) => {
-		const assertNoHydrationErrors = await prepareContext(
+	context: async ({ context, visitedPathnames, timezoneId }, use, testInfo) => {
+		const assertNoHydrationErrors = await prepareContext({
 			context,
 			visitedPathnames,
-		);
+			timezone: timezoneId ?? MACHINE_TIMEZONE,
+		});
 
 		const apiExchanges = recordApiExchanges(context);
 		if (process.env.LIVING_DOCS_CAPTURE) livingDocsContext = context;
@@ -156,7 +157,10 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
 		assertNoHydrationErrors();
 	},
-	openContext: async ({ browser, workerBaseURL, visitedPathnames }, use) => {
+	openContext: async (
+		{ browser, workerBaseURL, visitedPathnames, timezoneId },
+		use,
+	) => {
 		const opened: Array<{
 			context: BrowserContext;
 			assertNoHydrationErrors: () => void;
@@ -169,10 +173,11 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 			});
 			opened.push({
 				context,
-				assertNoHydrationErrors: await prepareContext(
+				assertNoHydrationErrors: await prepareContext({
 					context,
 					visitedPathnames,
-				),
+					timezone: options?.timezoneId ?? timezoneId ?? MACHINE_TIMEZONE,
+				}),
 			});
 
 			return context;
@@ -260,11 +265,22 @@ function fileSize(filePath: string) {
 }
 
 /** What every browser context of a test gets, returning the check to run once the context is done with. */
-async function prepareContext(
-	context: BrowserContext,
-	visitedPathnames: Set<string> | null,
-) {
+async function prepareContext({
+	context,
+	visitedPathnames,
+	timezone,
+}: {
+	context: BrowserContext;
+	visitedPathnames: Set<string> | null;
+	timezone: string;
+}) {
 	if (visitedPathnames) trackVisitedPathnames(context, visitedPathnames);
+
+	// as a returning browser has it: without it the first page of a logged-in
+	// test loads its data again right after hydration, in the browser's timezone
+	await context.addCookies([
+		{ name: "timezone", value: timezone, domain: "localhost", path: "/" },
+	]);
 
 	// The VoD pages embed a YouTube player, which loads from the internet
 	// (player, ads, telemetry) at a pace of its own. Under load it landed
