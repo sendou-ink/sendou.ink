@@ -217,11 +217,11 @@ function BracketReset() {
 		return <div className="text-lighter text-sm">No brackets in progress</div>;
 	}
 
-	const bracketToDelete = _bracketToDelete ?? inProgressBrackets[0].id;
-
-	const bracketToDeleteName = inProgressBrackets.find(
-		(bracket) => bracket.id === bracketToDelete,
-	)?.name;
+	const selectedBracket =
+		inProgressBrackets.find((bracket) => bracket.id === _bracketToDelete) ??
+		inProgressBrackets[0];
+	const bracketToDelete = selectedBracket.id;
+	const bracketToDeleteName = selectedBracket.name;
 
 	return (
 		<div>
