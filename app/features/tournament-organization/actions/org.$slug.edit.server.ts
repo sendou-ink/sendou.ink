@@ -50,7 +50,10 @@ export const action = defineAction(
 			socials: socials.length > 0 ? socials : null,
 			avatarImgId: data.logo,
 			members: data.members,
-			series: data.series,
+			series: data.series.map(({ seriesId, ...series }) => ({
+				...series,
+				id: seriesId,
+			})),
 			badges: data.badges,
 		});
 
