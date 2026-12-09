@@ -20,3 +20,22 @@ describe("DiscordLogIn.defaultName", () => {
 		},
 	);
 });
+
+describe("DiscordLogIn.returnToCookieHeader", () => {
+	test("remembers a page path", async () => {
+		const header = await DiscordLogIn.returnToCookieHeader("/to/1/teams");
+		const request = new Request("https://sendou.ink/auth/callback", {
+			headers: { Cookie: header.split(";")[0] },
+		});
+
+		expect(await DiscordLogIn.returnToFromCookie(request)).toBe("/to/1/teams");
+	});
+
+	test("clears the cookie for a path too long to fit it", async () => {
+		const header = await DiscordLogIn.returnToCookieHeader(
+			`/tier-list-maker?state=${"a".repeat(2000)}`,
+		);
+
+		expect(header).toContain("Max-Age=0");
+	});
+});

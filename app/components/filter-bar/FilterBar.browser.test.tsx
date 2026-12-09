@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -112,7 +113,7 @@ function TestHighlightsFilterBar() {
 
 describe("FilterBar", () => {
 	test("renders a set pill with its name and formatted value", async () => {
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await renderInRouter(<TestFilterBar initialMode="SZ" />);
 
 		await expect
 			.element(screen.getByRole("button", { name: /Mode.*SZ/ }))
@@ -120,7 +121,7 @@ describe("FilterBar", () => {
 	});
 
 	test("updates the pill value instantly when changed in the popover", async () => {
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await renderInRouter(<TestFilterBar initialMode="SZ" />);
 
 		await screen.getByRole("button", { name: "Mode SZ" }).click();
 		await screen.getByRole("button", { name: "Set TC" }).click();
@@ -131,7 +132,7 @@ describe("FilterBar", () => {
 	});
 
 	test("hides a pill at its default value behind the add filter menu", async () => {
-		const screen = await render(<TestFilterBar />);
+		const screen = await renderInRouter(<TestFilterBar />);
 
 		await expect
 			.element(screen.getByRole("button", { name: /Mode/ }))
@@ -148,7 +149,7 @@ describe("FilterBar", () => {
 	});
 
 	test("adding a pill opens its popover and keeps the pill visible while unset", async () => {
-		const screen = await render(<TestFilterBar />);
+		const screen = await renderInRouter(<TestFilterBar />);
 
 		await screen.getByRole("button", { name: "Filter" }).click();
 		await screen.getByRole("menuitem", { name: "Weapon" }).click();
@@ -165,7 +166,9 @@ describe("FilterBar", () => {
 	});
 
 	test("removing a pill hides it again", async () => {
-		const screen = await render(<TestFilterBar initialWeapon="Splattershot" />);
+		const screen = await renderInRouter(
+			<TestFilterBar initialWeapon="Splattershot" />,
+		);
 
 		await screen.getByRole("button", { name: "Remove Weapon filter" }).click();
 
@@ -175,7 +178,7 @@ describe("FilterBar", () => {
 	});
 
 	test("adding a pill seeds its starting value via onAdd", async () => {
-		const screen = await render(<TestFilterBar />);
+		const screen = await renderInRouter(<TestFilterBar />);
 
 		await screen.getByRole("button", { name: "Filter" }).click();
 		await screen.getByRole("menuitem", { name: "Rank" }).click();
@@ -186,7 +189,7 @@ describe("FilterBar", () => {
 	});
 
 	test("renders the reset button and the actions slot", async () => {
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await renderInRouter(<TestFilterBar initialMode="SZ" />);
 
 		await expect
 			.element(screen.getByRole("button", { name: "Reset" }))
@@ -197,7 +200,7 @@ describe("FilterBar", () => {
 	});
 
 	test("resetting hides an added pill that was left unset", async () => {
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await renderInRouter(<TestFilterBar initialMode="SZ" />);
 
 		await screen.getByRole("button", { name: "Filter", exact: true }).click();
 		await screen.getByRole("menuitem", { name: "Weapon" }).click();
@@ -215,7 +218,7 @@ describe("FilterBar", () => {
 	test("prompts a logged out user to log in instead of opening a pill", async () => {
 		useUser.mockReturnValue(undefined);
 
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await renderInRouter(<TestFilterBar initialMode="SZ" />);
 
 		await screen.getByRole("button", { name: "Mode SZ" }).click();
 
@@ -230,7 +233,7 @@ describe("FilterBar", () => {
 	test("prompts a logged out user to log in instead of opening the add filter menu", async () => {
 		useUser.mockReturnValue(undefined);
 
-		const screen = await render(<TestFilterBar />);
+		const screen = await renderInRouter(<TestFilterBar />);
 
 		await screen.getByRole("button", { name: "Filter" }).click();
 
@@ -245,7 +248,7 @@ describe("FilterBar", () => {
 	test("keeps a pill marked usable logged out on the bar and out of the log in prompt", async () => {
 		useUser.mockReturnValue(undefined);
 
-		const screen = await render(<TestHighlightsFilterBar />);
+		const screen = await renderInRouter(<TestHighlightsFilterBar />);
 
 		await screen.getByRole("button", { name: "Highlights Only" }).click();
 		await screen.getByRole("button", { name: "Toggle highlights" }).click();
@@ -260,7 +263,7 @@ describe("FilterBar", () => {
 	});
 
 	test("hides the add filter menu when every pill is visible", async () => {
-		const screen = await render(
+		const screen = await renderInRouter(
 			<TestFilterBar
 				initialMode="SZ"
 				initialWeapon="Splattershot"
@@ -273,3 +276,8 @@ describe("FilterBar", () => {
 			.not.toBeInTheDocument();
 	});
 });
+
+function renderInRouter(element: React.ReactNode) {
+	const router = createMemoryRouter([{ path: "*", element }]);
+	return render(<RouterProvider router={router} />);
+}
