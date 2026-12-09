@@ -6,6 +6,7 @@ import {
 	applyFilters,
 	defaultFilters,
 	filtersAreDefault,
+	hasEnoughMembersToScrim,
 	isAccepted,
 	isParticipating,
 	isTrackingLocked,
@@ -38,6 +39,17 @@ function createPost(users: MockUser[], requests: MockRequest[]): ScrimPost {
 		authorId: 0,
 	} as unknown as ScrimPost;
 }
+
+describe("Scrim.hasEnoughMembersToScrim", () => {
+	test.each([
+		{ why: "a full roster", memberCount: 4, expected: true },
+		{ why: "one member short", memberCount: 3, expected: false },
+	])("$why", ({ memberCount, expected }) => {
+		expect(
+			hasEnoughMembersToScrim({ members: Array(memberCount).fill(null) }),
+		).toBe(expected);
+	});
+});
 
 describe("Scrim.participantIdsListFromAccepted", () => {
 	test("returns only post users if no accepted request", () => {
