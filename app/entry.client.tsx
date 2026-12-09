@@ -19,7 +19,7 @@ const DATA_GENERATION_COOKIE = "dataGeneration";
 // before hydration so the dev toolbar sees hydration mismatches too
 if (import.meta.env.DEV) ConsoleCapture.install();
 
-writeViewerTimezoneCookie();
+void writeViewerTimezoneCookie();
 
 const originalFetch = window.fetch;
 window.fetch = (input, init) => {
