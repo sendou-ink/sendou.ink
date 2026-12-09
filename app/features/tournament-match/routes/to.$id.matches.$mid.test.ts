@@ -422,9 +422,15 @@ describe("Tournament match page", () => {
 		let banningTeamMemberId: number;
 		let otherTeamMemberId: number;
 
-		const banAction = (user: number) =>
+		const banAction = (user: number, { mapListIndex = 0 } = {}) =>
 			tournamentMatchAction(
-				{ _action: "BAN_PICK", mode: "SZ", stageId: 1, mapListIndex: 0 },
+				{
+					_action: "BAN_PICK",
+					pickBanEventCount: 0,
+					mode: "SZ",
+					stageId: 1,
+					mapListIndex,
+				},
 				{ user, params: pickBanParams },
 			);
 
@@ -474,7 +480,7 @@ describe("Tournament match page", () => {
 
 		test("returns error if a BAN_2 ban doesn't say which map list entry it bans", async () => {
 			const res = await tournamentMatchAction(
-				{ _action: "BAN_PICK", mode: "SZ", stageId: 1 },
+				{ _action: "BAN_PICK", pickBanEventCount: 0, mode: "SZ", stageId: 1 },
 				{ user: banningTeamMemberId, params: pickBanParams },
 			);
 
@@ -485,6 +491,16 @@ describe("Tournament match page", () => {
 			const res = await banAction(otherTeamMemberId);
 
 			assertResponseErrored(res, "Unauthorized");
+		});
+
+		test("rejects a ban sent from a page that didn't show the previous ban yet", async () => {
+			await banAction(banningTeamMemberId);
+
+			const res = await banAction(banningTeamMemberId, { mapListIndex: 1 });
+
+			assertResponseErrored(res, "out of date");
+			const data = await tournamentMatchLoader({ params: pickBanParams });
+			expect(data.pickBanEvents.length).toBe(1);
 		});
 	});
 
