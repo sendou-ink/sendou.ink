@@ -6,7 +6,7 @@ import { actorId } from "~/features/auth/core/user.server";
 import * as LFGRepository from "~/features/lfg/LFGRepository.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { NON_PLAYER_TEAM_ROLES } from "~/features/team/team-constants";
-import { subsOfResult } from "~/features/team/team-utils";
+import { subsOfResult, teamCustomUrl } from "~/features/team/team-utils";
 import { databaseTimestampNow } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import { invariant } from "~/utils/invariant";
@@ -21,7 +21,6 @@ import {
 	tournamentLogoOrNull,
 } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
-import { mySlugify } from "~/utils/urls";
 
 export function searchByName({
 	query,
@@ -395,7 +394,7 @@ export async function insert(
 		isMainTeam: boolean;
 	},
 ) {
-	const customUrl = mySlugify(args.name);
+	const customUrl = teamCustomUrl(args.name);
 
 	return db.transaction().execute(async (trx) => {
 		const team = await trx
@@ -434,7 +433,7 @@ export async function update({
 	Insertable<Tables["Team"]>,
 	"id" | "name" | "bio" | "bsky" | "tag" | "avatarImgId" | "bannerImgId"
 >) {
-	const customUrl = mySlugify(name);
+	const customUrl = teamCustomUrl(name);
 
 	return db.transaction().execute(async (trx) => {
 		const current = await trx

@@ -1,5 +1,26 @@
 import { describe, expect, test } from "vitest";
-import { subsOfResult } from "./team-utils";
+import { subsOfResult, teamCustomUrl } from "./team-utils";
+
+describe("teamCustomUrl", () => {
+	test.each([
+		{ why: "Latin name", name: "Team Olive", expected: "team-olive" },
+		{
+			why: "Latin part of a mixed name",
+			name: "星手裏剣 (Hoshi Shuriken)",
+			expected: "hoshi-shuriken",
+		},
+		{ why: "Japanese name", name: "イカ墨侍", expected: "イカ墨侍" },
+		{
+			why: "Korean name with spaces",
+			name: "오징어 팀",
+			expected: "오징어-팀",
+		},
+		{ why: "full-width Latin name", name: "ＩＫＡ", expected: "ika" },
+		{ why: "only symbols", name: "★★★", expected: "" },
+	])("$why", ({ name, expected }) => {
+		expect(teamCustomUrl(name)).toBe(expected);
+	});
+});
 
 describe("subsOfResult()", () => {
 	test("returns empty array if all participants are current members", () => {
