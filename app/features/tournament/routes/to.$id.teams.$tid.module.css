@@ -132,6 +132,10 @@
 	font-size: var(--font-lg);
 	font-weight: var(--weight-semi);
 	color: var(--color-text);
+
+	&:hover {
+		text-decoration: underline;
+	}
 }
 
 .teamSetOpponentMembers {

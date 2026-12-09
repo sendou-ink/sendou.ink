@@ -201,6 +201,10 @@
 	min-width: 0;
 	align-items: center;
 	gap: var(--s-1);
+
+	&:hover {
+		text-decoration: underline;
+	}
 }
 
 .plusTier {
