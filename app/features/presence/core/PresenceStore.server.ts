@@ -114,10 +114,7 @@ export function sweep(now = Date.now()): PresenceChange[] {
 	return changes;
 }
 
-/**
- * Forgets every user.
- * @internal
- */
+/** Forgets every user, so a test doesn't see the users of the one before it present. */
 export function clear() {
 	entries.clear();
 }

@@ -7,30 +7,64 @@ describe("friendSectionSortValue", () => {
 			why: "pinned with activity",
 			isPinned: true,
 			activityType: "SENDOUQ",
+			presence: "OFFLINE",
 			expected: 0,
 		},
 		{
 			why: "unpinned with activity",
 			isPinned: false,
 			activityType: "TOURNAMENT_MATCH",
+			presence: "FREE_TO_PLAY",
 			expected: 1,
 		},
 		{
-			why: "pinned without activity",
+			why: "pinned without activity, free to play",
 			isPinned: true,
 			activityType: null,
+			presence: "FREE_TO_PLAY",
 			expected: 2,
 		},
 		{
-			why: "unpinned without activity",
+			why: "pinned without activity, offline",
+			isPinned: true,
+			activityType: null,
+			presence: "OFFLINE",
+			expected: 5,
+		},
+		{
+			why: "unpinned without activity, free to play",
 			isPinned: false,
 			activityType: null,
-			expected: 3,
+			presence: "FREE_TO_PLAY",
+			expected: 6,
+		},
+		{
+			why: "unpinned without activity, online",
+			isPinned: false,
+			activityType: null,
+			presence: "ONLINE",
+			expected: 7,
+		},
+		{
+			why: "unpinned without activity, idle",
+			isPinned: false,
+			activityType: null,
+			presence: "IDLE",
+			expected: 8,
+		},
+		{
+			why: "unpinned without activity, offline",
+			isPinned: false,
+			activityType: null,
+			presence: "OFFLINE",
+			expected: 9,
 		},
 	] as const)(
 		"$why sorts as $expected",
-		({ isPinned, activityType, expected }) => {
-			expect(friendSectionSortValue({ isPinned, activityType })).toBe(expected);
+		({ isPinned, activityType, presence, expected }) => {
+			expect(friendSectionSortValue({ isPinned, activityType, presence })).toBe(
+				expected,
+			);
 		},
 	);
 });

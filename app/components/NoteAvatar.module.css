@@ -82,3 +82,10 @@
 .neutral {
 	background-color: var(--color-text-high);
 }
+
+.status {
+	position: absolute;
+	bottom: 15%;
+	inset-inline-end: 15%;
+	transform: translate(50%, 50%);
+}

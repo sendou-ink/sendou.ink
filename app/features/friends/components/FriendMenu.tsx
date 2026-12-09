@@ -1,6 +1,7 @@
 import { Swords, Trash2, User } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import {
@@ -9,6 +10,7 @@ import {
 	SendouMenuSection,
 } from "~/components/elements/Menu";
 import { ListButton } from "~/components/ListItem";
+import { NoteAvatar } from "~/components/NoteAvatar";
 import {
 	type FriendActivityBadge,
 	type FriendActivityType,
@@ -92,7 +94,11 @@ export function FriendMenu({
 			<SendouMenu
 				trigger={
 					<ListButton
-						user={{ id, avatar }}
+						icon={
+							<NoteAvatar userId={id} size="sm">
+								<Avatar user={{ id, avatar }} size="xxsm" />
+							</NoteAvatar>
+						}
 						subtitle={subtitle}
 						badge={
 							stream

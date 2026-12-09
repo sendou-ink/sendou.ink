@@ -2,7 +2,9 @@ import clsx from "clsx";
 import { Check, Minus, X } from "lucide-react";
 import type * as React from "react";
 import type { Tables } from "~/db/tables";
+import { usePresence } from "~/features/presence/presence-hooks";
 import styles from "./NoteAvatar.module.css";
+import { StatusDot } from "./StatusDot";
 
 type Sentiment = Tables["PrivateUserNote"]["sentiment"];
 
@@ -26,24 +28,28 @@ const SIZE_CLASS = {
 } as const;
 
 /**
- * Overlays a sentiment badge (check / cross / dash) on the bottom-left of the wrapped avatar;
- * `size` matches the avatar. `onClick` is kept out of the tab order, so only use it as a shortcut
- * to an action also available elsewhere.
+ * Overlays a sentiment badge (check / cross / dash) on the bottom-left of the wrapped avatar and,
+ * given `userId`, their live status dot on the bottom-right; `size` matches the avatar. `onClick`
+ * is kept out of the tab order, so only use it as a shortcut to an action also available elsewhere.
  */
 export function NoteAvatar({
 	sentiment,
+	userId,
 	size = "md",
 	className,
 	onClick,
 	children,
 }: {
 	sentiment?: Sentiment | null;
+	/** Whose status dot to show, none without it. */
+	userId?: number;
 	size?: keyof typeof SIZE_CLASS;
 	className?: string;
 	onClick?: () => void;
 	children: React.ReactNode;
 }) {
 	const Wrapper = onClick ? "button" : "div";
+	const status = usePresence(userId);
 
 	return (
 		<Wrapper
@@ -66,6 +72,9 @@ export function NoteAvatar({
 				>
 					{BADGE_ICON[sentiment]}
 				</span>
+			) : null}
+			{status ? (
+				<StatusDot status={status} size={size} className={styles.status} />
 			) : null}
 		</Wrapper>
 	);

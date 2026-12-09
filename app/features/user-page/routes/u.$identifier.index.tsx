@@ -4,6 +4,7 @@ import { href, useLoaderData, useOutletContext } from "react-router";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton } from "~/components/elements/Button";
 import { Flag } from "~/components/Flag";
+import { NoteAvatar } from "~/components/NoteAvatar";
 import { useUser } from "~/features/auth/core/user";
 import { UserCard } from "~/features/user-card/components/UserCard";
 import { useRomanizedName } from "~/hooks/useRomanizedName";
@@ -53,7 +54,9 @@ export default function UserInfoPage() {
 			<div className="stack sm">
 				<div className={styles.header}>
 					<UserCard userId={layoutData.user.id}>
-						<Avatar user={layoutData.user} size="xmd" loading="eager" />
+						<NoteAvatar userId={layoutData.user.id} size="lg">
+							<Avatar user={layoutData.user} size="xmd" loading="eager" />
+						</NoteAvatar>
 					</UserCard>
 					<div className={styles.userInfo}>
 						<div className={styles.nameGroup}>

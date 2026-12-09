@@ -29,6 +29,8 @@ import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournam
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as LiveStreamRepository from "~/features/live-streams/LiveStreamRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
+import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
+import type { PresenceStatus } from "~/features/presence/presence-types";
 import { getSendouQSidebarStreams } from "~/features/sendouq-streams/core/streams.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import {
@@ -300,6 +302,7 @@ async function resolveFriends({
 			isFriend: row.friendshipId !== null,
 			isPinned: Boolean(row.isPinned),
 			activityType: activity.type,
+			presence: PresenceStore.statusOf(row.id),
 		};
 	});
 
@@ -313,10 +316,11 @@ type OrderableFriend = {
 	isFriend: boolean;
 	isPinned: boolean;
 	activityType: FriendActivityType | null;
+	presence: PresenceStatus;
 };
 
 /**
- * Pinned friends with activity, the rest with activity, pinned idle friends, the rest, truncated to what fits. Each section keeps its own order of activity type quotas, friends before team members.
+ * Pinned friends with activity, the rest with activity, pinned friends without activity, the rest (those two by status), truncated to what fits. Each section keeps its own order of activity type quotas, friends before team members.
  * @internal
  */
 export function orderSidebarFriends<T extends OrderableFriend>(entries: T[]) {
