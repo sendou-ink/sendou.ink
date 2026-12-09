@@ -100,6 +100,7 @@ export function MySchedule({
 
 	const saveWeek = () => {
 		submit("SAVE_WEEK", {
+			timezone: data.timezone,
 			days: shownDays.map((day) => ({
 				date: day.date,
 				ranges: day.ranges,

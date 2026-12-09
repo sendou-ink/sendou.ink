@@ -4,7 +4,8 @@ import { logger } from "~/utils/logger";
 const COOKIE_NAME = "timezone";
 const TEN_YEARS_IN_MS = 315_360_000_000;
 
-const ianaTimezone = v.pipe(
+/** A timezone name (e.g. `Europe/Helsinki`) the runtime knows. */
+export const ianaTimezone = v.pipe(
 	v.string(),
 	v.maxLength(100),
 	v.check((value) => {
