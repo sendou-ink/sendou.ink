@@ -3,6 +3,7 @@ import { type Insertable, type NotNull, type SqlBool, sql } from "kysely";
 import { precompileSelect } from "~/db/precompiled-select";
 import type { Tables, TablesInsertable } from "~/db/tables";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
+import { AVAILABILITY } from "~/features/availability/availability-constants";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import {
 	databaseTimestampNow,
@@ -948,10 +949,10 @@ export type SidebarScrim = {
 };
 
 const userScrimsQuery = precompileSelect(
-	({ userId, now }: { userId: number; now: number }) =>
+	({ userId, startsAfter }: { userId: number; startsAfter: number }) =>
 		baseFindQuery
 			.where("ScrimPost.canceledAt", "is", null)
-			.where(bookedStartsAt, ">=", now)
+			.where(bookedStartsAt, ">=", startsAfter)
 			.where("ScrimPost.id", "in", (eb) =>
 				eb
 					.selectFrom("ScrimPostUser")
@@ -972,16 +973,22 @@ const userScrimsQuery = precompileSelect(
 			.orderBy(bookedStartsAt, "asc"),
 );
 
+/** The user's scrims for their events: upcoming ones, open ones and booked ones started less than an assumed scrim length ago. */
 export async function findUserScrims(userId: number): Promise<SidebarScrim[]> {
+	const now = databaseTimestampNow();
 	const rows = await userScrimsQuery.execute({
 		userId,
-		now: databaseTimestampNow(),
+		// an ongoing scrim stays, its players still need the page
+		startsAfter: now - AVAILABILITY.SCRIM_COMMITMENT_SECONDS,
 	});
 
 	return rows
 		.map(mapDBRowToScrimPost)
-		.filter(
-			(post) => !Scrim.isAccepted(post) || Scrim.isParticipating(post, userId),
+		.filter((post) =>
+			Scrim.isAccepted(post)
+				? Scrim.isParticipating(post, userId)
+				: !post.isScheduledForFuture ||
+					(post.rangeEndsAt ?? post.startsAt) >= now,
 		)
 		.map((post) => {
 			const isAccepted = Scrim.isAccepted(post);
