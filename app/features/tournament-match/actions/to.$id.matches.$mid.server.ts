@@ -641,6 +641,7 @@ export const action = defineAction(
 				});
 
 				emitMatchUpdate = true;
+				onlyMatchResultsChanged = true;
 
 				break;
 			}
@@ -660,6 +661,7 @@ export const action = defineAction(
 				});
 
 				emitMatchUpdate = true;
+				onlyMatchResultsChanged = true;
 
 				break;
 			}

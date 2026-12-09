@@ -118,7 +118,7 @@ export function scheduleBroadcastRevalidation(
 }
 
 /**
- * Whether the pending revalidation is scoped to match results (reported scores, pick/ban events).
+ * Whether the pending revalidation is scoped to match results (reported scores and weapons, pick/ban events).
  * Loaders not derived from match data can return `false` from `shouldRevalidate` for these — the
  * most frequent broadcast during a live tournament, one per reported game.
  */
