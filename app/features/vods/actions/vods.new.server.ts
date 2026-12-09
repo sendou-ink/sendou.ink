@@ -14,7 +14,10 @@ export const action = defineAction(
 	{ body: vodFormSchemaServer },
 	async ({ body }) => {
 		const user = requireUser();
-		requireRole("VIDEO_ADDER");
+		// editing is authorized by the VOD's EDIT permission in the schema
+		if (!body.vodToEditId) {
+			requireRole("VIDEO_ADDER");
+		}
 
 		// players are saved per weapon, a match without weapons would lose its POV
 		const missingErrors = missingFieldErrors(body);

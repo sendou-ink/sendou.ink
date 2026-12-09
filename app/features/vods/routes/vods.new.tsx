@@ -53,7 +53,7 @@ export default function NewVodPage() {
 	const { t } = useTranslation(["vods"]);
 	const [player, setPlayer] = useState<YT.Player | null>(null);
 
-	if (!isVideoAdder) {
+	if (!isVideoAdder && !data.vodToEdit) {
 		return (
 			<Main className="stack items-center">
 				<Alert variation="WARNING">{t("vods:gainPerms")}</Alert>
