@@ -819,6 +819,7 @@ function BracketStartSchedule({
 }
 
 function CompactifyButton() {
+	const { t } = useTranslation(["common", "tournament"]);
 	const { bracketExpanded, setBracketExpanded } = useBracketExpanded();
 
 	return (
@@ -831,7 +832,9 @@ function CompactifyButton() {
 			className={styles.compactifyButton}
 			icon={bracketExpanded ? <EyeOff /> : <Eye />}
 		>
-			{bracketExpanded ? "Compactify" : "Show all"}
+			{bracketExpanded
+				? t("tournament:bracket.compactify")
+				: t("common:actions.showAll")}
 		</SendouButton>
 	);
 }

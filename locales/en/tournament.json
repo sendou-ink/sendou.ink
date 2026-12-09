@@ -226,6 +226,7 @@
 	"bracket.waiting.advanced": "Bracket will be shown here when at least {{count}} teams have advanced",
 	"bracket.exit.winner": "Winner continues to {{bracket}}",
 	"bracket.exit.loser": "Loser continues to {{bracket}}",
+	"bracket.compactify": "Compactify",
 	"bracket.canvas.zoomIn": "Zoom in",
 	"bracket.canvas.zoomOut": "Zoom out",
 	"bracket.canvas.fit": "Fit to screen",
