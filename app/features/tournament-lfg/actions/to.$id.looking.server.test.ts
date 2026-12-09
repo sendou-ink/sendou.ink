@@ -309,6 +309,36 @@ describe("Tournament LFG JOIN_QUEUE", () => {
 
 		expect(await memberCountsOfGroups(tournament.id)).toEqual([]);
 	});
+
+	test("errors for a solo player without a friend code", async () => {
+		const tournament = await createOpenTournament();
+		const withoutFriendCode = await UserFactory.create({ friendCode: null });
+
+		assertResponseErrored(
+			await looking(
+				{ _action: "JOIN_QUEUE" },
+				{ user: withoutFriendCode.id, params: { id: String(tournament.id) } },
+			),
+			"no friend code",
+		);
+
+		expect(await memberCountsOfGroups(tournament.id)).toEqual([]);
+	});
+
+	test("errors for a solo player without an in-game name when the tournament requires one", async () => {
+		const tournament = await createOpenTournament({ requireInGameNames: true });
+		const withoutInGameName = await UserFactory.create({ profile: null });
+
+		assertResponseErrored(
+			await looking(
+				{ _action: "JOIN_QUEUE" },
+				{ user: withoutInGameName.id, params: { id: String(tournament.id) } },
+			),
+			"no in-game name",
+		);
+
+		expect(await memberCountsOfGroups(tournament.id)).toEqual([]);
+	});
 });
 
 describe("Tournament LFG sub post of a player left in the queue when registration closed", () => {

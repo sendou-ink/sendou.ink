@@ -91,6 +91,10 @@ export const action = defineAction(
 						await TournamentLFGRepository.startLooking({ teamId: team.id });
 					ChatSystemMessage.notifyRoomsChanged(roomsChangedUserIds);
 				} else {
+					await TeamEligibility.requireEligible({
+						tournament,
+						userId: user.id,
+					});
 					await TournamentLFGRepository.insertPlaceholderTeam({
 						tournamentId,
 						userId: user.id,

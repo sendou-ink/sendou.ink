@@ -3,6 +3,7 @@ import * as R from "remeda";
 import type { getUser } from "~/features/auth/core/user.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import * as TeamEligibility from "~/features/tournament/core/TeamEligibility.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
 	tournamentFromParams,
@@ -116,6 +117,13 @@ async function lookingMode({
 		ownTeam,
 		likes,
 		matchProfile: ownGroup || ownTeam ? null : await findOwnMatchProfile(user),
+		joinQueueIneligibleReason:
+			user && !ownGroup && !ownTeam
+				? await TeamEligibility.ineligibleReason({
+						tournament,
+						userId: user.id,
+					})
+				: null,
 	};
 }
 
