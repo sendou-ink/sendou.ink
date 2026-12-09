@@ -212,7 +212,12 @@ export function useTierList() {
 	};
 
 	const handleReset = () => {
-		updateTiers(TierList.empty());
+		const emptyTiers = TierList.empty();
+
+		updateTiers(emptyTiers);
+		setSelectedTierId(
+			placementMode === "click" ? (emptyTiers.tiers[0]?.id ?? null) : null,
+		);
 	};
 
 	return {
