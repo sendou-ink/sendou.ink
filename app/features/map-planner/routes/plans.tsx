@@ -1,10 +1,10 @@
 import { lazy } from "react";
 import { type MetaFunction, useLoaderData } from "react-router";
-import { Placeholder } from "~/components/Placeholder";
 import { useHydrated } from "~/hooks/useHydrated";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, PLANNER_URL } from "~/utils/urls";
+import { PlannerFrame } from "../components/PlannerFrame";
 import { loader } from "../loaders/plans.server";
 
 export { loader };
@@ -39,7 +39,7 @@ export default function MapPlannerPage() {
 	const data = useLoaderData<typeof loader>();
 	const isHydrated = useHydrated();
 
-	if (!isHydrated) return <Placeholder />;
+	if (!isHydrated) return <PlannerFrame />;
 
 	return <MapPlanner noteTeams={data.noteTeams} />;
 }

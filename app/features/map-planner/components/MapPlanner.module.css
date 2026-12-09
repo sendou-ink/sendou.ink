@@ -1,18 +1,3 @@
-.planner {
-	container: planner / size;
-	position: fixed;
-	inset: 0;
-	z-index: 10;
-	background-color: var(--color-bg);
-	user-select: none;
-	-webkit-user-select: none;
-
-	& :is(input, textarea) {
-		user-select: text;
-		-webkit-user-select: text;
-	}
-}
-
 .layout {
 	height: 100%;
 	display: grid;
@@ -34,19 +19,6 @@
 			"tools map notes actions" minmax(0, 1fr)
 			"tabs tabs tabs tabs" auto
 			/ auto minmax(0, 1fr) auto auto;
-	}
-}
-
-html[data-fuse="true"] .planner {
-	bottom: var(--layout-fuse-bottom-height);
-}
-
-/* with the tab bar hidden the sticky footer ad and the consent dialog have nothing to stay above */
-body:has(.planner) {
-	--mobile-nav-height: 0px;
-
-	& :is(nav, header, footer) {
-		display: none;
 	}
 }
 
