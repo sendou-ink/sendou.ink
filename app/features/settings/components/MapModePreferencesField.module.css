@@ -111,6 +111,11 @@
 	font-size: var(--font-xs);
 	font-weight: var(--weight-bold);
 	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+
+	&:hover:not(.modeTabActive) {
+		background-color: var(--field-hover-bg);
+	}
 
 	& img {
 		filter: grayscale(100%);
@@ -183,6 +188,7 @@
 	border: none;
 	overflow: hidden;
 	background-color: var(--color-bg);
+	cursor: pointer;
 
 	& img {
 		display: block;
@@ -220,7 +226,16 @@
 	background-color: var(--color-bg-higher);
 	color: var(--color-text);
 	text-align: start;
+	cursor: pointer;
 	transition: opacity 0.2s;
+
+	&:hover:not(.mapCardLocked) {
+		background-color: color-mix(
+			in oklch,
+			var(--color-bg-higher),
+			var(--color-text) 10%
+		);
+	}
 
 	&:active {
 		transform: none;
