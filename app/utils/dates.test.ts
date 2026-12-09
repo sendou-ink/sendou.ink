@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
+	dateToYYYYMMDDInTimeZone,
 	instantToWallClock,
+	utcOffsetPeriods,
 	wallClockToInstant,
 	weekNumberToDate,
 	weekNumberToDateRange,
@@ -189,5 +191,49 @@ describe("zonesReadSameClock", () => {
 		},
 	])("$why: $expected", ({ a, b, expected }) => {
 		expect(zonesReadSameClock(a, b, FROM)).toBe(expected);
+	});
+});
+
+describe("dateToYYYYMMDDInTimeZone", () => {
+	const SUNDAY_EVENING_IN_LOS_ANGELES = new Date("2026-11-02T05:21:00.000Z");
+
+	test.each([
+		{ timeZone: "UTC", expected: "2026-11-02" },
+		{ timeZone: "America/Los_Angeles", expected: "2026-11-01" },
+		{ timeZone: "Asia/Tokyo", expected: "2026-11-02" },
+	])("$timeZone", ({ timeZone, expected }) => {
+		expect(
+			dateToYYYYMMDDInTimeZone(SUNDAY_EVENING_IN_LOS_ANGELES, timeZone),
+		).toBe(expected);
+	});
+});
+
+describe("utcOffsetPeriods", () => {
+	const range = {
+		starts: new Date("2026-10-15T00:00:00.000Z"),
+		ends: new Date("2026-11-15T00:00:00.000Z"),
+	};
+
+	test.each([
+		{
+			why: "one period for a zone without daylight saving time",
+			timeZone: "Asia/Tokyo",
+			expected: [{ startsAt: range.starts, offsetHours: 9 }],
+		},
+		{
+			why: "a new period from the daylight saving time change",
+			timeZone: "America/Los_Angeles",
+			expected: [
+				{ startsAt: range.starts, offsetHours: -7 },
+				{ startsAt: new Date("2026-11-01T09:00:00.000Z"), offsetHours: -8 },
+			],
+		},
+	])("$why", ({ timeZone, expected }) => {
+		expect(utcOffsetPeriods(timeZone, range)).toEqual(
+			expected.map(({ startsAt, offsetHours }) => ({
+				startsAt: startsAt.getTime() / 1000,
+				offsetSeconds: offsetHours * 60 * 60,
+			})),
+		);
 	});
 });

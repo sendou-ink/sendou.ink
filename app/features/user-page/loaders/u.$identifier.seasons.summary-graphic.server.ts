@@ -8,6 +8,7 @@ import * as SkillRepository from "~/features/mmr/SkillRepository.server";
 import { rankedUserSkill } from "~/features/mmr/tiered.server";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
+import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { userPageUserId } from "~/features/user-page/user-page-context.server";
 import type { SerializeFrom } from "~/utils/remix";
@@ -29,6 +30,7 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 	}
 
 	const userId = userPageUserId();
+	const timeZone = getViewerTimezone() ?? "UTC";
 	const seasonsParticipatedIn =
 		await LeaderboardRepository.findSeasonsParticipatedInByUserId(userId);
 	const skill = await rankedUserSkill({ season, userId });
@@ -148,11 +150,13 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 			await SkillRepository.findSeasonProgressionByUserId({
 				userId,
 				season,
+				timeZone,
 			})
 		).map((point) => ({ date: point.date, sp: ordinalToSp(point.ordinal) })),
 		activeDays: await SkillRepository.findSeasonActiveDaysByUserId({
 			userId,
 			season,
+			timeZone,
 		}),
 		bestSets: bestSets.map((set) => ({
 			opponentPlayers: set.opponentPlayers.map((player) => ({
