@@ -435,7 +435,31 @@ function listQuery({
 								.where("LobbyApplication.deniedAt", "is", null),
 						)
 						.as("hasViewerApplied"),
+			viewerId === null
+				? sql<number>`0`.as("isViewerBarred")
+				: isBarred(eb, viewerId).as("isViewerBarred"),
 		]);
+}
+
+/** Whether the host kicked the user or declined their application, either of which keeps them from signing up. */
+function isBarred(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
+	return eb.or([
+		eb.exists(
+			eb
+				.selectFrom("LobbyKickedUser")
+				.select("LobbyKickedUser.userId")
+				.whereRef("LobbyKickedUser.lobbyId", "=", "Lobby.id")
+				.where("LobbyKickedUser.userId", "=", userId),
+		),
+		eb.exists(
+			eb
+				.selectFrom("LobbyApplication")
+				.select("LobbyApplication.userId")
+				.whereRef("LobbyApplication.lobbyId", "=", "Lobby.id")
+				.where("LobbyApplication.userId", "=", userId)
+				.where("LobbyApplication.deniedAt", "is not", null),
+		),
+	]);
 }
 
 /**
@@ -478,7 +502,8 @@ function isPlaying(eb: ExpressionBuilder<DB, "Lobby">, userId: number) {
 /**
  * Lobbies for the index page: running and upcoming ones visible to the actor, with the actor's own (participating)
  * lobbies first, and ended ones the actor played in. `viewerStatus` tells apart spectating from playing in the room,
- * `hasViewerApplied` is whether the actor's application to a lobby requiring one is pending.
+ * `hasViewerApplied` is whether the actor's application to a lobby requiring one is pending, `isViewerBarred` whether
+ * the host kicked them or declined their application.
  */
 export async function findAllForIndex() {
 	const viewerId = actorIdOrNull();
@@ -497,6 +522,7 @@ export async function findAllForIndex() {
 		isApplicationRequired: Boolean(row.isApplicationRequired),
 		hasViewerApplied:
 			Boolean(row.isApplicationRequired) && Boolean(row.hasViewerApplied),
+		isViewerBarred: Boolean(row.isViewerBarred),
 		playerCount: row.playerCount ?? 0,
 	});
 
@@ -754,20 +780,24 @@ const upcomingOfFriendsByUserIdQuery = precompileSelect(
 			.where(visibleTo({ entity: "Lobby", viewerId, now }))
 			.where((eb) =>
 				eb.not(
-					eb.exists(
-						eb
-							.selectFrom("LobbyParticipant as Own")
-							.select("Own.id")
-							.whereRef("Own.lobbyId", "=", "Lobby.id")
-							.where("Own.userId", "=", viewerId),
-					),
+					eb.or([
+						eb.exists(
+							eb
+								.selectFrom("LobbyParticipant as Own")
+								.select("Own.id")
+								.whereRef("Own.lobbyId", "=", "Lobby.id")
+								.where("Own.userId", "=", viewerId),
+						),
+						isBarred(eb, viewerId),
+					]),
 				),
 			),
 );
 
 /**
  * Upcoming lobbies the viewer's friends signed up for, starting within `FRIEND_UPCOMING_LOBBY_WINDOW_HOURS` with a
- * spot free, that the viewer may see and hasn't signed up for, as invitations to join. One row per friend per lobby.
+ * spot free, that the viewer may see and hasn't signed up for nor been kicked or declined from, as invitations to
+ * join. One row per friend per lobby.
  */
 export function findAllUpcomingOfFriendsByUserId(viewerId: number) {
 	const now = databaseTimestampNow();
