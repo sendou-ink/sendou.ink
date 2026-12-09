@@ -19,7 +19,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 	return {
 		team,
 		weaponPool: userMatchProfile.weaponPool,
-		languages: postToEdit?.languages ?? userMatchProfile.languages,
+		languages: postToEdit ? postToEdit.languages : userMatchProfile.languages,
 		postToEdit,
 		userPostTypes: ownPosts.map((post) => post.type),
 	};
