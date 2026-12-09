@@ -48,7 +48,8 @@ export function userByIdentifierQuery(identifier: string) {
 				return eb("User.discordId", "=", identifier);
 			}
 
-			return eb("User.customUrl", "=", identifier);
+			// custom URLs are saved lowercase
+			return eb("User.customUrl", "=", identifier.toLowerCase());
 		});
 }
 
