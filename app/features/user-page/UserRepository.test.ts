@@ -985,6 +985,30 @@ describe("UserRepository", () => {
 			expect(await searchUsernames(query)).toEqual(["Unrelated"]);
 		});
 	});
+
+	describe("custom URL with capitals", () => {
+		test("UserRepository.findPageUserByIdentifier finds the user", async () => {
+			const user = await UserFactory.create({
+				profile: { customUrl: "sendou" },
+			});
+
+			expect(
+				(await UserRepository.findPageUserByIdentifier("Sendou"))?.id,
+			).toBe(user.id);
+		});
+
+		test("UserRepository.searchExact finds the user", async () => {
+			const user = await UserFactory.create({
+				profile: { customUrl: "sendou" },
+			});
+
+			expect(
+				(await UserRepository.searchExact({ customUrl: "SENDOU" })).map(
+					(found) => found.id,
+				),
+			).toEqual([user.id]);
+		});
+	});
 });
 
 function patronData(userId: number) {
