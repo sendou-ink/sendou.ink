@@ -1,4 +1,4 @@
-import { Trash } from "lucide-react";
+import { LogIn, Trash } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { useLoaderData } from "react-router";
@@ -10,6 +10,7 @@ import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouPopover } from "~/components/elements/Popover";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { WeaponImage } from "~/components/Image";
+import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
 import { useUser } from "~/features/auth/core/user";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import {
@@ -74,6 +75,8 @@ function GroupsView({
 }: {
 	data: Extract<LookingLoaderData, { mode: "looking" }>;
 }) {
+	const { t } = useTranslation(["tournament"]);
+	const user = useUser();
 	const tournament = useTournament();
 	const canStopLooking = useHasPermission(data.ownGroup, "STOP_LOOKING");
 
@@ -145,8 +148,10 @@ function GroupsView({
 					</div>
 				) : data.ownTeam ? (
 					<TeamQueueSection />
-				) : (
+				) : user ? (
 					<JoinQueueForm />
+				) : (
+					<LogInPrompt />
 				),
 			}}
 			invited={
@@ -154,16 +159,26 @@ function GroupsView({
 					? likedGroups.map((group) => sortedGroupCard(group, "UNLIKE"))
 					: null
 			}
-			available={neutralGroups.map((group) => sortedGroupCard(group, "LIKE"))}
+			available={
+				neutralGroups.length === 0 && likedGroups.length === 0 ? (
+					<EmptyState navItem="lfg">{t("tournament:lfg.noGroups")}</EmptyState>
+				) : (
+					neutralGroups.map((group) => sortedGroupCard(group, "LIKE"))
+				)
+			}
 			availableCount={neutralGroups.length}
-			received={groupsReceivedLikesFrom.map((group) => (
-				<LFGGroupCard
-					key={group.id}
-					group={group}
-					action="ACCEPT"
-					ownGroup={data.ownGroup ?? undefined}
-				/>
-			))}
+			received={
+				user
+					? groupsReceivedLikesFrom.map((group) => (
+							<LFGGroupCard
+								key={group.id}
+								group={group}
+								action="ACCEPT"
+								ownGroup={data.ownGroup ?? undefined}
+							/>
+						))
+					: null
+			}
 			receivedCount={groupsReceivedLikesFrom.length}
 		/>
 	);
@@ -330,6 +345,21 @@ function JoinQueueForm() {
 				</>
 			)}
 		</SendouForm>
+	);
+}
+
+function LogInPrompt() {
+	const { t } = useTranslation(["common"]);
+
+	return (
+		<div className="stack sm items-center">
+			<div className="text-lighter text-sm">{t("common:logInPrompt")}</div>
+			<LogInButtonContainer>
+				<SendouButton type="submit" icon={<LogIn />}>
+					{t("common:header.login.discord")}
+				</SendouButton>
+			</LogInButtonContainer>
+		</div>
 	);
 }
 
