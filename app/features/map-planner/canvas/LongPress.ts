@@ -13,8 +13,10 @@ const LONG_PRESS_MAX_DISTANCE = 10;
 export interface LongPress {
 	/** Starts waiting on a touch pointer going down, other pointers are ignored. */
 	pointerDown: (event: PointerEvent) => void;
-	/** Gives up once the pointer went too far, fed pointer moves and drag moves alike. */
-	pointerMove: (event: Pick<PointerEvent, "clientX" | "clientY">) => void;
+	/** Gives up once the pointer went too far, fed pointer moves and drag moves alike (a touch drag moves with touch events). */
+	pointerMove: (
+		event: Pick<PointerEvent, "clientX" | "clientY"> | TouchEvent,
+	) => void;
 	/** Gives up, e.g. on pointer up. */
 	cancel: () => void;
 	/** Whether the last press was a long press, so the click following it can be ignored. */
@@ -49,9 +51,12 @@ export function create(onLongPress: (clientPoint: Point) => void): LongPress {
 			}, LONG_PRESS_MS);
 		},
 		pointerMove: (event) => {
+			const position =
+				"changedTouches" in event ? event.changedTouches[0] : event;
 			if (
 				start &&
-				Math.hypot(event.clientX - start[0], event.clientY - start[1]) >
+				position &&
+				Math.hypot(position.clientX - start[0], position.clientY - start[1]) >
 					LONG_PRESS_MAX_DISTANCE
 			) {
 				cancel();

@@ -1221,6 +1221,17 @@ describe("PlanCanvas select tool", () => {
 		expect(editor.getDocument().drawings).toEqual([RECTANGLE]);
 	});
 
+	test("a slow touch drag moves a token without opening its menu", async () => {
+		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		plan.slots[0] = { ...PlanDocument.newPlayer(40), position: [600, 600] };
+		const { editor, onContextMenu } = setUp(plan);
+
+		await dragWithTouch([600, 600], [1000, 600]);
+
+		expect(onContextMenu).not.toHaveBeenCalled();
+		expect(editor.getDocument().slots[0]?.position).toEqual([1000, 600]);
+	});
+
 	test("a second finger landing cancels the long press", async () => {
 		const plan = PlanDocument.empty({ stageId: 0, mode: "SZ" });
 		plan.drawings = [RECTANGLE];
@@ -1662,5 +1673,53 @@ async function dragWithMouse(from: PlanDocument.Point, to: PlanDocument.Point) {
 		);
 	}
 	window.dispatchEvent(new MouseEvent("mouseup", at(to, 0)));
+	await nextFrame();
+}
+
+/** A finger drag taking longer than a long press, whose moves come as touch events like on a phone. */
+async function dragWithTouch(from: PlanDocument.Point, to: PlanDocument.Point) {
+	await nextFrame();
+	const content = document.querySelector<HTMLElement>(".konvajs-content")!;
+	const rect = content.parentElement!.getBoundingClientRect();
+	const clientPoint = ([mapX, mapY]: PlanDocument.Point) => ({
+		clientX: rect.left + mapX / MAP_TO_CONTAINER,
+		clientY: rect.top + mapY / MAP_TO_CONTAINER,
+	});
+	const touchEvent = (type: string, point: PlanDocument.Point) => {
+		const touch = new Touch({
+			identifier: 1,
+			target: content,
+			...clientPoint(point),
+		});
+		return new TouchEvent(type, {
+			bubbles: true,
+			cancelable: true,
+			touches: type === "touchend" ? [] : [touch],
+			changedTouches: [touch],
+		});
+	};
+	content.dispatchEvent(
+		new PointerEvent("pointerdown", {
+			bubbles: true,
+			cancelable: true,
+			pointerId: 1,
+			pointerType: "touch",
+			isPrimary: true,
+			button: 0,
+			buttons: 1,
+			...clientPoint(from),
+		}),
+	);
+	content.dispatchEvent(touchEvent("touchstart", from));
+	for (const share of [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]) {
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		window.dispatchEvent(
+			touchEvent("touchmove", [
+				from[0] + (to[0] - from[0]) * share,
+				from[1] + (to[1] - from[1]) * share,
+			]),
+		);
+	}
+	window.dispatchEvent(touchEvent("touchend", to));
 	await nextFrame();
 }
