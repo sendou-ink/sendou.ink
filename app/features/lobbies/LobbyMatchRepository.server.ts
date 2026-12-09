@@ -227,7 +227,8 @@ export function insertSet({
 	});
 }
 
-type ReportResult = "REPORTED" | "STALE" | "NOT_ALLOWED";
+/** `CHANGED`: the result isn't the one the actor's page showed */
+type ReportResult = "REPORTED" | "STALE" | "CHANGED" | "NOT_ALLOWED";
 
 /** How a set ends when one of its players leaves, see {@link endLeftSet}. */
 export type LeftSetEnding = "CONFIRMED" | "CALLED_OFF" | "FORFEITED";
@@ -317,12 +318,20 @@ export function undoLatestReport({
 }
 
 /** Confirms the decided result as the actor (`confirmedByUserId`), of the side asked to confirm. */
-export function confirmSet(setId: number): Promise<ReportResult> {
+export function confirmSet({
+	setId,
+	shown,
+}: {
+	setId: number;
+	/** The result the actor's page showed, see {@link LobbySet.ShownResult} */
+	shown?: LobbySet.ShownResult;
+}): Promise<ReportResult> {
 	const userId = actorId();
 
 	return db.transaction().execute(async (trx) => {
 		const set = await findSetForUpdate(setId, trx);
 		if (set && LobbySet.status(set) === "CONFIRMED") return "STALE";
+		if (set && isResultChanged(set, shown)) return "CHANGED";
 		if (!set || !LobbySet.canConfirm(set, userId)) return "NOT_ALLOWED";
 
 		await trx
@@ -336,12 +345,20 @@ export function confirmSet(setId: number): Promise<ReportResult> {
 }
 
 /** Confirms a disputed result as the actor (`confirmedByUserId`), the host settling the dispute. */
-export function confirmDisputedSet(setId: number): Promise<ReportResult> {
+export function confirmDisputedSet({
+	setId,
+	shown,
+}: {
+	setId: number;
+	/** The result the actor's page showed, see {@link LobbySet.ShownResult} */
+	shown?: LobbySet.ShownResult;
+}): Promise<ReportResult> {
 	const userId = actorId();
 
 	return db.transaction().execute(async (trx) => {
 		const set = await findSetForUpdate(setId, trx);
 		if (set && LobbySet.status(set) === "CONFIRMED") return "STALE";
+		if (set && isResultChanged(set, shown)) return "CHANGED";
 		if (!set || LobbySet.status(set) !== "DISPUTED") return "NOT_ALLOWED";
 
 		await trx
@@ -355,12 +372,20 @@ export function confirmDisputedSet(setId: number): Promise<ReportResult> {
 }
 
 /** Marks the decided result disputed by the actor's side. */
-export function disputeSet(setId: number): Promise<ReportResult> {
+export function disputeSet({
+	setId,
+	shown,
+}: {
+	setId: number;
+	/** The result the actor's page showed, see {@link LobbySet.ShownResult} */
+	shown?: LobbySet.ShownResult;
+}): Promise<ReportResult> {
 	const userId = actorId();
 
 	return db.transaction().execute(async (trx) => {
 		const set = await findSetForUpdate(setId, trx);
 		if (set && LobbySet.status(set) === "DISPUTED") return "STALE";
+		if (set && isResultChanged(set, shown)) return "CHANGED";
 		if (!set || !LobbySet.canDispute(set, userId)) return "NOT_ALLOWED";
 
 		await trx
@@ -511,6 +536,7 @@ async function findSetForUpdate(
 						"LobbyGame.id",
 						"LobbyGame.index",
 						"LobbyGame.winnerSide",
+						"LobbyGame.reportedAt",
 						"LobbyGame.reportedByUserId",
 					])
 					.whereRef("LobbyGame.setId", "=", "LobbySet.id")
@@ -527,4 +553,18 @@ async function findSetForUpdate(
 		.executeTakeFirst();
 
 	return set;
+}
+
+function isResultChanged(
+	set: Parameters<typeof LobbySet.shownResult>[0],
+	shown: LobbySet.ShownResult | undefined,
+) {
+	if (!shown) return false;
+
+	const current = LobbySet.shownResult(set);
+
+	return (
+		current.reportedCount !== shown.reportedCount ||
+		current.lastReportedAt !== shown.lastReportedAt
+	);
 }

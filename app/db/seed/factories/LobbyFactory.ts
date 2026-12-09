@@ -178,7 +178,7 @@ export async function progress(
 		for (const set of await unfinishedSets(LobbyMatchRepository, lobbyId)) {
 			await reportMaps(LobbyMatchRepository, set, Math.ceil(set.bestOf / 2));
 			await actAs(LobbySet.playersOf(set, "BRAVO")[0], () =>
-				LobbyMatchRepository.confirmSet(set.id),
+				LobbyMatchRepository.confirmSet({ setId: set.id }),
 			);
 		}
 		await LobbyProgression.advance(lobbyId);
@@ -198,7 +198,7 @@ export async function progress(
 		await reportMaps(LobbyMatchRepository, set, reportedMapCount);
 		if (isDisputed && !set.disputedAt) {
 			await actAs(LobbySet.playersOf(set, "BRAVO")[0], () =>
-				LobbyMatchRepository.disputeSet(set.id),
+				LobbyMatchRepository.disputeSet({ setId: set.id }),
 			);
 		}
 	}

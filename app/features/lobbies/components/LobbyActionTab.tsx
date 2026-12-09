@@ -185,6 +185,7 @@ function ConfirmationTab({
 	const canConfirm = LobbySet.canConfirm(set, viewerId);
 	const canUndo = LobbySet.canUndo(set, viewerId, { isHost });
 	const canHostConfirm = isHost && isDisputed && !canConfirm;
+	const shownResult = LobbySet.shownResult(set);
 
 	return (
 		<SendouTabPanel id={TAB_KEYS.ACTION}>
@@ -219,7 +220,10 @@ function ConfirmationTab({
 							variant={winner === viewerSide ? "success" : "destructive"}
 							isPending={confirmSet.state !== "idle"}
 							onClick={() =>
-								confirmSet.submit("CONFIRM_SET", { setId: set.id })
+								confirmSet.submit("CONFIRM_SET", {
+									setId: set.id,
+									...shownResult,
+								})
 							}
 							testId="lobby-confirm-set-button"
 						>
@@ -246,7 +250,7 @@ function ConfirmationTab({
 						<ActionButton
 							schema={lobbyActionSchema}
 							action="HOST_CONFIRM_SET"
-							fields={{ setId: set.id }}
+							fields={{ setId: set.id, ...shownResult }}
 							testId="lobby-host-confirm-set-button"
 							confirm={{
 								dialogHeading: t("lobbies:hostDispute.heading", {
@@ -271,7 +275,10 @@ function ConfirmationTab({
 							size="small"
 							isPending={disputeSet.state !== "idle"}
 							onClick={() =>
-								disputeSet.submit("DISPUTE_SET", { setId: set.id })
+								disputeSet.submit("DISPUTE_SET", {
+									setId: set.id,
+									...shownResult,
+								})
 							}
 						>
 							{t("q:match.confirmScore.wrong")}
