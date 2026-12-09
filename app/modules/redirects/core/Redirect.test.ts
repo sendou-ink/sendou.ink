@@ -25,8 +25,8 @@ describe("Redirect.resolve", () => {
 		},
 		{
 			why: "last division of a season",
-			pathname: "/to/1253/brackets",
-			expected: "/to/1066/brackets",
+			pathname: "/to/1253/results",
+			expected: "/to/1066/results",
 		},
 		{
 			why: "page that lost its route",
@@ -54,9 +54,47 @@ describe("Redirect.resolve", () => {
 
 	test("keeps the query string", () => {
 		expect(
-			Redirect.resolve({ pathname: "/to/3325/brackets", search: "?idx=1" }),
-		).toBe("/to/3192/brackets?idx=1");
+			Redirect.resolve({ pathname: "/to/3330/teams", search: "?foo=bar" }),
+		).toBe("/to/3192/teams?foo=bar");
 	});
+
+	test.each([
+		{
+			why: "division's playoffs",
+			pathname: "/to/3330/brackets",
+			search: "?idx=1",
+			expected: "/to/3192/brackets?idx=11",
+		},
+		{
+			why: "division's group stage with a group",
+			pathname: "/to/1243/brackets",
+			search: "?idx=0&group=123",
+			expected: "/to/1066/brackets?idx=4&group=123",
+		},
+		{
+			why: "first division's playoffs",
+			pathname: "/to/3325/brackets",
+			search: "?idx=1",
+			expected: "/to/3192/brackets?idx=1",
+		},
+		{
+			why: "no bracket picked",
+			pathname: "/to/3337/brackets",
+			search: "",
+			expected: "/to/3192/brackets?division=24",
+		},
+		{
+			why: "bracket the division tournament didn't have",
+			pathname: "/to/3330/brackets",
+			search: "?idx=5&group=123",
+			expected: "/to/3192/brackets?division=10",
+		},
+	])(
+		"old division bracket link opens the same bracket of the season: $why",
+		({ pathname, search, expected }) => {
+			expect(Redirect.resolve({ pathname, search })).toBe(expected);
+		},
+	);
 
 	test("merges the query string into a target that has one", () => {
 		expect(Redirect.resolve({ pathname: "/u", search: "?foo=bar" })).toBe(
