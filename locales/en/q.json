@@ -12,6 +12,7 @@
 	"front.cities.paris": "Paris",
 	"front.cities.tokyo": "Tokyo",
 	"front.inviteCodeWrong": "Invite code doesn't match any active team",
+	"front.inviteGroupFull": "The group you were invited to is already full",
 	"front.noFriendCode": "Set friend code before joining the group",
 	"front.noFriendCodeHelp": "You need to save your friend code to play SendouQ",
 	"front.upcomingSeason.header": "It's off-season!",
