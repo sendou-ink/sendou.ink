@@ -465,6 +465,23 @@ describe("Chat", () => {
 			.toHaveTextContent("170/200 characters");
 	});
 
+	test("counts emoji by the length they are sent as, so a full count is still sendable", async () => {
+		const onSend = vi.fn();
+		const screen = await renderChat([createMessage()], { onSend });
+		const composer = composerOf(screen);
+
+		await composer.fill("😀".repeat(150));
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("195/200 characters");
+
+		await userEvent.keyboard("{Enter}");
+		expect(onSend).toHaveBeenCalledWith({
+			publicId: expect.any(String),
+			contents: "<emoji-1f600>".repeat(150),
+		});
+	});
+
 	test("a blank draft is not sent", async () => {
 		const onSend = vi.fn();
 		const screen = await renderChat([createMessage()], { onSend });
