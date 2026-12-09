@@ -678,8 +678,10 @@ interface UpdateArgs
 			"role" | "roleDisplayName" | "userId"
 		>
 	>;
+	/** With `id` an existing series of the organization is updated, without it a new one is added. Missing ones are deleted. */
 	series: Array<
 		Pick<Tables["TournamentOrganizationSeries"], "description" | "name"> & {
+			id?: number;
 			showLeaderboard: boolean;
 		}
 	>;
@@ -741,26 +743,64 @@ export function update({
 			)
 			.execute();
 
-		await trx
-			.deleteFrom("TournamentOrganizationSeries")
+		const currentSeries = await trx
+			.selectFrom("TournamentOrganizationSeries")
+			.select(["id", "name"])
 			.where("organizationId", "=", id)
 			.execute();
 
-		if (series.length > 0) {
-			const insertedSeries = await trx
-				.insertInto("TournamentOrganizationSeries")
-				.values(
-					series.map((s) => ({
-						organizationId: id,
-						name: s.name,
-						description: s.description,
-						substringMatches: JSON.stringify([s.name.toLowerCase()]),
-						showLeaderboard: toDBBoolean(s.showLeaderboard),
-					})),
-				)
-				.returning(["id", "substringMatches"])
+		const removedSeriesIds = currentSeries
+			.filter((current) => !series.some((s) => s.id === current.id))
+			.map((current) => current.id);
+		if (removedSeriesIds.length > 0) {
+			await trx
+				.deleteFrom("TournamentOrganizationSeries")
+				.where("id", "in", removedSeriesIds)
 				.execute();
+		}
 
+		// new and renamed series match events by their new name, so their tier history is rebuilt
+		const seriesToRebuild: Array<{ id: number; substringMatches: string[] }> =
+			[];
+		for (const s of series) {
+			const current = currentSeries.find((c) => c.id === s.id);
+			const isRenamed = current ? current.name !== s.name : true;
+			const substringMatches = [s.name.toLowerCase()];
+
+			const values = {
+				name: s.name,
+				description: s.description,
+				showLeaderboard: toDBBoolean(s.showLeaderboard),
+				...(isRenamed
+					? { substringMatches: JSON.stringify(substringMatches) }
+					: {}),
+			};
+
+			if (current) {
+				await trx
+					.updateTable("TournamentOrganizationSeries")
+					.set(values)
+					.where("id", "=", current.id)
+					.execute();
+				if (isRenamed) {
+					seriesToRebuild.push({ id: current.id, substringMatches });
+				}
+				continue;
+			}
+
+			const inserted = await trx
+				.insertInto("TournamentOrganizationSeries")
+				.values({
+					...values,
+					organizationId: id,
+					substringMatches: JSON.stringify(substringMatches),
+				})
+				.returning("id")
+				.executeTakeFirstOrThrow();
+			seriesToRebuild.push({ id: inserted.id, substringMatches });
+		}
+
+		if (seriesToRebuild.length > 0) {
 			const finalizedTournaments = await trx
 				.selectFrom("Tournament")
 				.innerJoin(
@@ -785,7 +825,7 @@ export function update({
 				.orderBy("CalendarEventDate.startsAt", "asc")
 				.execute();
 
-			for (const s of insertedSeries) {
+			for (const s of seriesToRebuild) {
 				const matchingTiers = finalizedTournaments
 					.filter((t) =>
 						Series.matchesEventName({ series: s, eventName: t.name }),
@@ -793,13 +833,14 @@ export function update({
 					.filter((t) => t.tier !== null)
 					.map((t) => t.tier);
 
-				if (matchingTiers.length === 0) continue;
-
-				const tierHistory = matchingTiers.slice(-TIER_HISTORY_LENGTH);
-
 				await trx
 					.updateTable("TournamentOrganizationSeries")
-					.set({ tierHistory: JSON.stringify(tierHistory) })
+					.set({
+						tierHistory:
+							matchingTiers.length > 0
+								? JSON.stringify(matchingTiers.slice(-TIER_HISTORY_LENGTH))
+								: null,
+					})
 					.where("id", "=", s.id)
 					.execute();
 			}
