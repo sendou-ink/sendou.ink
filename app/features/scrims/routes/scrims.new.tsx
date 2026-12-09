@@ -15,6 +15,7 @@ import { Main } from "../../../components/Main";
 import { action } from "../actions/scrims.new.server";
 import { ScrimSchedulePicker } from "../components/ScrimSchedulePicker";
 import { WithFormField } from "../components/WithFormField";
+import * as Scrim from "../core/Scrim";
 import { loader } from "../loaders/scrims.new.server";
 import { SCRIM } from "../scrims-constants";
 import { scrimsNewFormSchema } from "../scrims-schemas";
@@ -39,8 +40,8 @@ export default function NewScrimPage() {
 	const { t } = useTranslation(["scrims"]);
 	const data = useLoaderData<typeof loader>();
 
-	const defaultTeam =
-		data.teams.find((team) => team.isMainTeam) ?? data.teams[0];
+	const teams = data.teams.filter(Scrim.hasEnoughMembersToScrim);
+	const defaultTeam = teams.find((team) => team.isMainTeam) ?? teams[0];
 
 	return (
 		<Main>
@@ -72,7 +73,7 @@ export default function NewScrimPage() {
 						<FormField name="from">
 							{(props: CustomFieldRenderProps) => (
 								<WithFormField
-									usersTeams={data.teams}
+									usersTeams={teams}
 									recentPickupRosters={data.recentPickupRosters}
 									{...props}
 								/>
