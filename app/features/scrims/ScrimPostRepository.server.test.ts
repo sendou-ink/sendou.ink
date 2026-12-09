@@ -1,5 +1,5 @@
 import { add, sub } from "date-fns";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
@@ -443,6 +443,26 @@ describe("findAcceptedScrimsBetweenTwoTimestamps", () => {
 		const scrims = await startingWithinTheHour();
 
 		expect(scrims.map((scrim) => scrim.id)).not.toContain(id);
+	});
+
+	// the routine runs on the hour, so an on-the-hour scrim must land in the run an hour before it
+	test.each([
+		{ why: "exactly an hour ahead", bookedInMinutes: 60, isIncluded: true },
+		{ why: "starting right now", bookedInMinutes: 0, isIncluded: false },
+	])("window edge: scrim $why", async ({ bookedInMinutes, isIncluded }) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			const { id } = await createBookedRangeScrim({
+				windowOpensInMinutes: -30,
+				bookedInMinutes,
+			});
+
+			const scrims = await startingWithinTheHour();
+
+			expect(scrims.map((scrim) => scrim.id).includes(id)).toBe(isIncluded);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

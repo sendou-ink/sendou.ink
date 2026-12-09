@@ -295,4 +295,27 @@ describe("findScheduledBetween", () => {
 			}),
 		).toHaveLength(0);
 	});
+
+	// the routine runs on the hour, so an on-the-hour set must land in the run an hour before it
+	test("includes a set at the window's end but not one at its start", async () => {
+		const { match } = await leagueSet();
+		const now = databaseTimestampNow();
+		await TournamentMatchScheduleFactory.schedule({
+			matchId: match.id,
+			scheduledAt: now + HOUR,
+		});
+
+		expect(
+			await TournamentMatchRepository.findScheduledBetween({
+				startsAt: now,
+				endsAt: now + HOUR,
+			}),
+		).toHaveLength(1);
+		expect(
+			await TournamentMatchRepository.findScheduledBetween({
+				startsAt: now + HOUR,
+				endsAt: now + 2 * HOUR,
+			}),
+		).toHaveLength(0);
+	});
 });

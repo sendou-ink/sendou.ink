@@ -775,7 +775,7 @@ export function relist(scrimPostId: number) {
 	});
 }
 
-/** Accepted scrims starting within [startTime, endTime), excluding ones created after `excludeRecentlyCreated`. */
+/** Accepted scrims starting within (startTime, endTime], excluding ones created after `excludeRecentlyCreated`. */
 export async function findAcceptedScrimsBetweenTwoTimestamps({
 	startTime,
 	endTime,
@@ -786,8 +786,8 @@ export async function findAcceptedScrimsBetweenTwoTimestamps({
 	excludeRecentlyCreated: Date;
 }) {
 	const rows = await baseFindQuery
-		.where(bookedStartsAt, ">=", dateToDatabaseTimestamp(startTime))
-		.where(bookedStartsAt, "<", dateToDatabaseTimestamp(endTime))
+		.where(bookedStartsAt, ">", dateToDatabaseTimestamp(startTime))
+		.where(bookedStartsAt, "<=", dateToDatabaseTimestamp(endTime))
 		.where("ScrimPost.canceledAt", "is", null)
 		.where(
 			"ScrimPost.createdAt",

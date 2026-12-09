@@ -742,7 +742,7 @@ export function findScheduledByUserId(args: ScheduledByUserIdArgs) {
 	return scheduledByUserIdQuery.execute(args);
 }
 
-/** Undecided league sets agreed to be played inside the window, with both rosters. */
+/** Undecided league sets agreed to be played inside the window (startsAt, endsAt], with both rosters. */
 export function findScheduledBetween({
 	startsAt,
 	endsAt,
@@ -795,8 +795,8 @@ export function findScheduledBetween({
 			).as("members"),
 		])
 		.where("TournamentMatch.winnerSide", "is", null)
-		.where("TournamentMatch.scheduledAt", ">=", startsAt)
-		.where("TournamentMatch.scheduledAt", "<", endsAt)
+		.where("TournamentMatch.scheduledAt", ">", startsAt)
+		.where("TournamentMatch.scheduledAt", "<=", endsAt)
 		.$narrowType<{ scheduledAt: NotNull }>()
 		.execute();
 }
