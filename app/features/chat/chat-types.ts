@@ -298,4 +298,5 @@ export interface RouteChatRoom extends Omit<RouteChatRoomInput, "roomId"> {
 	messages: ChatMessageWithAuthor[] | null;
 }
 
-export type RevalidateScope = "MATCH_RESULTS";
+/** What a `revalidate` broadcast can have changed, see `RevalidateScopes`. */
+export type RevalidateScope = "MATCH_RESULTS" | "BRACKET_PROGRESS";
