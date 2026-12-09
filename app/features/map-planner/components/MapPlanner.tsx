@@ -33,6 +33,7 @@ import { ActionBar, usePlanFileActions } from "./ActionBar";
 import { HotkeySheet } from "./HotkeySheet";
 import styles from "./MapPlanner.module.css";
 import { PlanContextMenu, type PlanContextMenuTarget } from "./PlanContextMenu";
+import { PlannerFrame } from "./PlannerFrame";
 import { SlotBar } from "./SlotBar";
 import { TabBar } from "./TabBar";
 import { ToolSidebar } from "./ToolSidebar";
@@ -258,9 +259,7 @@ export function MapPlanner({
 	}, [editor, isMapShown]);
 
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: only cancels the browser's native drag of the planner's UI
-		<div
-			className={styles.planner}
+		<PlannerFrame
 			onDragStart={(event) => {
 				if (!isTextField(event.target)) event.preventDefault();
 			}}
@@ -358,7 +357,7 @@ export function MapPlanner({
 					towerPoint={() => canvasRef.current?.towerPoint() ?? null}
 				/>
 			) : null}
-		</div>
+		</PlannerFrame>
 	);
 }
 
