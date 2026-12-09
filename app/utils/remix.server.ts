@@ -177,6 +177,13 @@ export function errorToast(message: string): never {
 	);
 }
 
+/** Throws an error toast for an action sent from a page that hadn't caught up with someone else's change. */
+export function errorToastPageOutOfDate(): never {
+	errorToast(
+		"The page was out of date, so nothing was changed. Check the updated page and try again.",
+	);
+}
+
 /** Throws a redirect back to the current page triggering a success toast with given message.  */
 export function successToast(message: string): never {
 	throw redirect(

@@ -34,15 +34,18 @@ export async function reportMapAndGenerateNext(
 	});
 }
 
-/** Reverses the most recent report: deletes the unreported next slot (if any) and clears winner/reportedAt on the last reported map. */
-export async function undoMostRecentMap(scrimPostId: number): Promise<void> {
-	await db.transaction().execute(async (trx) => {
-		await trx
-			.deleteFrom("ScrimMap")
-			.where("scrimPostId", "=", scrimPostId)
-			.where("reportedAt", "is", null)
-			.execute();
-
+/**
+ * Reverses the report of `mapId`: deletes the unreported next slot (if any) and clears winner/reportedAt on it.
+ * Returns `false` without changing anything when `mapId` is no longer the most recently reported map.
+ */
+export async function undoMap({
+	scrimPostId,
+	mapId,
+}: {
+	scrimPostId: number;
+	mapId: number;
+}): Promise<boolean> {
+	return db.transaction().execute(async (trx) => {
 		const latestReported = await trx
 			.selectFrom("ScrimMap")
 			.select("id")
@@ -52,7 +55,13 @@ export async function undoMostRecentMap(scrimPostId: number): Promise<void> {
 			.limit(1)
 			.executeTakeFirst();
 
-		if (!latestReported) return;
+		if (latestReported?.id !== mapId) return false;
+
+		await trx
+			.deleteFrom("ScrimMap")
+			.where("scrimPostId", "=", scrimPostId)
+			.where("reportedAt", "is", null)
+			.execute();
 
 		await trx
 			.updateTable("ScrimMap")
@@ -61,30 +70,40 @@ export async function undoMostRecentMap(scrimPostId: number): Promise<void> {
 				winnerSide: null,
 				reportedByUserId: null,
 			})
-			.where("id", "=", latestReported.id)
+			.where("id", "=", mapId)
 			.execute();
+
+		return true;
 	});
 }
 
 interface ReplaceCurrentMapArgs {
 	scrimPostId: number;
+	/** The unreported map the actor saw */
+	mapId: number;
 	mode: ModeShort;
 	stageId: StageId;
 }
 
-/** Replaces the scrim's unreported map with the given mode/stage, keeping its index ("replay previous map" and "pick a map"). */
+/**
+ * Replaces the scrim's unreported map with the given mode/stage, keeping its index ("replay previous map" and "pick a map").
+ * Returns `false` without changing anything when `mapId` is no longer the unreported map.
+ */
 export async function replaceCurrentMap(
 	args: ReplaceCurrentMapArgs,
-): Promise<void> {
-	await db
+): Promise<boolean> {
+	const result = await db
 		.updateTable("ScrimMap")
 		.set({
 			mode: args.mode,
 			stageId: args.stageId,
 		})
+		.where("id", "=", args.mapId)
 		.where("scrimPostId", "=", args.scrimPostId)
 		.where("reportedAt", "is", null)
-		.execute();
+		.executeTakeFirst();
+
+	return result.numUpdatedRows > 0n;
 }
 
 /** Returns the scrim's maps ordered by index ascending. */
