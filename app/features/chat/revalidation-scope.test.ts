@@ -5,6 +5,7 @@ import {
 	holdRevalidationsDuring,
 	isBroadcastRevalidation,
 	isMatchResultsScopedRevalidation,
+	isMatchResultsScopedSubmission,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
 } from "./revalidation-scope";
@@ -339,5 +340,25 @@ describe("isBroadcastRevalidation", () => {
 
 		await vi.advanceTimersByTimeAsync(PENDING_REVALIDATION_STALE_MS);
 		expect(isBroadcastRevalidation(revalidationArgs())).toBe(false);
+	});
+});
+
+describe("isMatchResultsScopedSubmission", () => {
+	test.each([
+		{
+			why: "an action answering with the match results scope",
+			actionResult: { revalidateScope: "MATCH_RESULTS" },
+			expected: true,
+		},
+		{ why: "an action answering null", actionResult: null, expected: false },
+		{ why: "a revalidation", actionResult: undefined, expected: false },
+	])("$why: $expected", ({ actionResult, expected }) => {
+		expect(
+			isMatchResultsScopedSubmission({
+				...revalidationArgs(),
+				formMethod: "POST",
+				actionResult,
+			}),
+		).toBe(expected);
 	});
 });

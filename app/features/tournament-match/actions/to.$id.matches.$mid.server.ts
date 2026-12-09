@@ -908,7 +908,8 @@ export const action = defineAction(
 			]);
 		}
 
-		return null;
+		// lets the submitter's own revalidation skip the tournament layout too, like the broadcast does
+		return revalidateScope ? { revalidateScope } : null;
 	},
 );
 
