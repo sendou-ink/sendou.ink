@@ -33,6 +33,7 @@ export default function TournamentOrganizationEditPage() {
 						roleDisplayName: member.roleDisplayName ?? "",
 					})),
 					series: data.organization.series.map((series) => ({
+						seriesId: series.id,
 						name: series.name,
 						description: series.description ?? "",
 						showLeaderboard: Boolean(series.showLeaderboard),
