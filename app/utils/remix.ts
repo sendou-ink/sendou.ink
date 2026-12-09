@@ -1,5 +1,6 @@
 import type {
 	Location,
+	ShouldRevalidateFunction,
 	ShouldRevalidateFunctionArgs,
 	useLoaderData,
 } from "react-router";
@@ -18,6 +19,10 @@ export function isRevalidation(args: ShouldRevalidateFunctionArgs) {
 		!args.formMethod
 	);
 }
+
+/** `shouldRevalidate` for a resource route a fetcher loads on demand (a user card, a search): a plain revalidation, like a live page's broadcast, can't have changed it, so only actions rerun it. */
+export const skipPlainRevalidation: ShouldRevalidateFunction = (args) =>
+	isRevalidation(args) ? false : args.defaultShouldRevalidate;
 
 // https://remix.run/docs/en/main/start/future-flags#serializefrom
 export type SerializeFrom<T> = ReturnType<typeof useLoaderData<T>>;
