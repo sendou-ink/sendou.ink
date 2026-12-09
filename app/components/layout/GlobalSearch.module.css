@@ -40,6 +40,13 @@
 	}
 }
 
+/* touch devices typically have no keyboard for the shortcut */
+@media (hover: none), (pointer: coarse) {
+	.searchKbd {
+		display: none;
+	}
+}
+
 @container (width < 6rem) {
 	.searchLabel,
 	.searchPlaceholder {
