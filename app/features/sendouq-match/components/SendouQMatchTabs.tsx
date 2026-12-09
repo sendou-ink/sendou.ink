@@ -131,7 +131,7 @@ export function SendouQMatchTabs({ data }: { data: SendouQMatchLoaderData }) {
 					spChanges={resolveTimelineSpChanges(data.match)}
 					isOngoing={!isLocked && hasReportedMaps}
 				>
-					{data.match.cancelRequestedByUserId ? (
+					{data.match.isCanceled && data.match.cancelAcceptedByUserId ? (
 						<p className="text-lighter text-xxs text-center mt-4">
 							{t("q:match.canceled.detail", {
 								requester: resolveCancelRequesterUsername(data.match),
