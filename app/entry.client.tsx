@@ -8,6 +8,7 @@ import { isOnAirPath } from "./features/broadcast/broadcast-urls";
 import { writeViewerTimezoneCookie } from "./features/timezone/timezone-cookie";
 import { hasLoadedInitialNamespaces, i18nLoader } from "./modules/i18n/loader";
 import { loadDateFnsLocale } from "./utils/dates";
+import { fetchMutation } from "./utils/fetch";
 import { logger } from "./utils/logger";
 import { getSessionId } from "./utils/session-id";
 
@@ -78,7 +79,12 @@ async function fetchWithRetry(
 		init.method ?? (input instanceof Request ? input.method : "GET");
 
 	if (!isRetryableMethod(method)) {
-		return originalFetch(input, init);
+		return fetchMutation(
+			originalFetch,
+			input,
+			init,
+			new URL(window.location.href),
+		);
 	}
 
 	let lastError: unknown;
