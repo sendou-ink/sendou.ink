@@ -5,7 +5,6 @@ import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import {
-	bracketsMetaCached,
 	canSeeTournamentFriendCodes,
 	requireTournamentVisible,
 	type TournamentLayoutData,
@@ -68,7 +67,6 @@ export const loader = async ({
 							StreamQueue.isPublic,
 						),
 					},
-			bracketsMeta: await bracketsMetaCached(tournamentId),
 		},
 		streamsCount: LiveStream.groupByStreamer(tournament.streams).length,
 		friendCodes: showFriendCodes

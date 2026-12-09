@@ -2,7 +2,10 @@ import * as R from "remeda";
 import { db } from "~/db/sql";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
-import type { SystemMessageType } from "~/features/chat/chat-types";
+import type {
+	RevalidateScope,
+	SystemMessageType,
+} from "~/features/chat/chat-types";
 import { notify } from "~/features/notifications/core/notify.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import { linkStoredMatches } from "~/features/scanner-ingest/core/relink.server";
@@ -82,8 +85,8 @@ export const action = defineAction(
 
 		let emitMatchUpdate = false;
 		let emitTournamentUpdate = false;
-		// lets broadcast receivers skip revalidating the tournament layout and root loaders
-		let onlyMatchResultsChanged = false;
+		// lets broadcast receivers skip revalidating the tournament layout's loaders the change can't touch
+		let revalidateScope: RevalidateScope | undefined;
 		let setIsOver = false;
 		let emitStatusUpdate = false;
 		let rostersChanged = false;
@@ -117,9 +120,11 @@ export const action = defineAction(
 
 				emitMatchUpdate = true;
 				emitTournamentUpdate = true;
-				// a set ending (or dropped teams' matches ending) changes the layout's bracketsMeta
-				onlyMatchResultsChanged =
-					!setIsOver && endedDroppedMatchIds.length === 0;
+				// a set ending (or dropped teams' matches ending) changes the layout's bracket state
+				revalidateScope =
+					setIsOver || endedDroppedMatchIds.length > 0
+						? "BRACKET_PROGRESS"
+						: "MATCH_RESULTS";
 
 				break;
 			}
@@ -228,6 +233,8 @@ export const action = defineAction(
 
 				emitMatchUpdate = true;
 				emitTournamentUpdate = true;
+				// undoing a set's deciding game reopens it
+				revalidateScope = "BRACKET_PROGRESS";
 
 				break;
 			}
@@ -503,7 +510,7 @@ export const action = defineAction(
 				}
 
 				emitMatchUpdate = true;
-				onlyMatchResultsChanged = true;
+				revalidateScope = "MATCH_RESULTS";
 
 				break;
 			}
@@ -620,6 +627,7 @@ export const action = defineAction(
 				emitMatchUpdate = true;
 				emitTournamentUpdate = true;
 				setIsOver = true;
+				revalidateScope = "BRACKET_PROGRESS";
 
 				break;
 			}
@@ -641,7 +649,7 @@ export const action = defineAction(
 				});
 
 				emitMatchUpdate = true;
-				onlyMatchResultsChanged = true;
+				revalidateScope = "MATCH_RESULTS";
 
 				break;
 			}
@@ -661,7 +669,7 @@ export const action = defineAction(
 				});
 
 				emitMatchUpdate = true;
-				onlyMatchResultsChanged = true;
+				revalidateScope = "MATCH_RESULTS";
 
 				break;
 			}
@@ -877,10 +885,6 @@ export const action = defineAction(
 			]);
 		}
 
-		const revalidateScope = onlyMatchResultsChanged
-			? ("MATCH_RESULTS" as const)
-			: undefined;
-
 		if (emitMatchUpdate) {
 			const otherMatchIdsToRevalidate = Array.from(
 				new Set([...endedDroppedMatchIds, ...followingMatchIds]),
@@ -900,9 +904,10 @@ export const action = defineAction(
 		if (emitTournamentUpdate) {
 			ChatSystemMessage.send([
 				{
-					channel: onlyMatchResultsChanged
-						? matchResultsRoom(tournament, match)
-						: tournamentChannel(tournament.ctx.id),
+					channel:
+						revalidateScope === "MATCH_RESULTS"
+							? matchResultsRoom(tournament, match)
+							: tournamentChannel(tournament.ctx.id),
 					revalidateScope,
 				},
 			]);

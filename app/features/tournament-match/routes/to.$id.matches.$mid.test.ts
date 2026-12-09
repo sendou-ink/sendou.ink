@@ -219,6 +219,25 @@ describe("Tournament match page", () => {
 		});
 	});
 
+	describe("revalidate scope", () => {
+		test("a game report leaving the set going only changes match results", async () => {
+			await setActiveRosterAction();
+
+			expect(await reportScoreAction({ position: 0 })).toEqual({
+				revalidateScope: "MATCH_RESULTS",
+			});
+		});
+
+		test("a game report ending the set changes the brackets' state too", async () => {
+			await setActiveRosterAction();
+			await reportScoreAction({ position: 0 });
+
+			expect(await reportScoreAction({ position: 1 })).toEqual({
+				revalidateScope: "BRACKET_PROGRESS",
+			});
+		});
+	});
+
 	describe("undoing a reported score", () => {
 		const undoScoreAction = (position: number) =>
 			tournamentMatchAction(
@@ -542,7 +561,7 @@ describe("Tournament match page", () => {
 				user: poolCaptainId(),
 			});
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "BRACKET_PROGRESS" });
 			expect((await loadMatchData()).results).toHaveLength(0);
 		});
 
