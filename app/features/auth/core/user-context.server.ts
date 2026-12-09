@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { redirect } from "react-router";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { SUSPENDED_PAGE } from "~/utils/urls";
+import { LOG_IN_URL, LOG_OUT_URL, SUSPENDED_PAGE } from "~/utils/urls";
 import {
 	authSessionStorage,
 	IMPERSONATED_SESSION_KEY,
@@ -47,6 +47,10 @@ export async function getUserFromRequest(
 	if (Bans.isBanned(userId)) {
 		const isExemptPath =
 			url.pathname === SUSPENDED_PAGE ||
+			// log out or switch to another account
+			url.pathname === LOG_OUT_URL ||
+			url.pathname === LOG_IN_URL ||
+			url.pathname === "/auth/callback" ||
 			// needed for ban E2E tests
 			url.pathname.startsWith("/auth/impersonate");
 		if (!isExemptPath) {
