@@ -5,6 +5,7 @@ import { defineAction } from "~/form/define-action.server";
 import { id, idObject } from "~/utils/schema";
 import * as ChatRepository from "../ChatRepository.server";
 import * as ChatRoomResolver from "../ChatRoomResolver.server";
+import * as ChatSystemMessage from "../ChatSystemMessage.server";
 
 const bodySchema = v.object({ lastSeenMessageId: id });
 
@@ -16,6 +17,11 @@ export const action = defineAction(
 		await ChatRoomResolver.requireRoom(roomId, "VIEW");
 
 		await ChatRepository.upsertReadIndicator({
+			userId: user.id,
+			roomId,
+			lastSeenMessageId: body.lastSeenMessageId,
+		});
+		ChatSystemMessage.notifyRoomRead({
 			userId: user.id,
 			roomId,
 			lastSeenMessageId: body.lastSeenMessageId,

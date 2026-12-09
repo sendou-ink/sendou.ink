@@ -128,6 +128,19 @@ export function notifyRoomsChanged(userIds: number[]) {
 	});
 }
 
+/** Publishes to the user's streams that they read the room up to the message, so the room's unread count clears on their other open tabs and devices too. */
+export function notifyRoomRead(args: {
+	userId: number;
+	roomId: number;
+	lastSeenMessageId: number;
+}) {
+	EventBus.publish([userChannel(args.userId)], {
+		kind: "roomRead",
+		roomId: args.roomId,
+		lastSeenMessageId: args.lastSeenMessageId,
+	});
+}
+
 /** Same, for a change to the rooms themselves (participants resolved from them), e.g. the inactive flag flipping with a match completing. Fire and forget like {@link send}. */
 export function notifyRoomsChangedByRoomIds(roomIds: number[]): Promise<void> {
 	return notifyParticipantsOfRoomsChanged(roomIds).catch((err) =>

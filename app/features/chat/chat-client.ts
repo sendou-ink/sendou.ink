@@ -278,11 +278,28 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 		}
 	};
 
+	/** The user read the room in another tab or device. */
+	const handleRoomRead = (roomId: number, lastSeenMessageId: number) => {
+		const room = roomById(roomId);
+		if (!room || room.unreadCount === 0) return;
+
+		// messages after the read one may still be unread, only the server knows how many
+		if ((room.latestMessageId ?? 0) > lastSeenMessageId) {
+			void refreshRooms();
+			return;
+		}
+
+		setRoom(roomId, { unreadCount: 0 });
+		notify();
+	};
+
 	const handleEvent = (event: ServerEvent) => {
 		if (event.kind === "chatMessage") {
 			handleIncomingMessage(event.message);
 		} else if (event.kind === "roomsChanged") {
 			void refreshRooms();
+		} else if (event.kind === "roomRead") {
+			handleRoomRead(event.roomId, event.lastSeenMessageId);
 		}
 	};
 

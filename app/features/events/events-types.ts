@@ -37,6 +37,8 @@ export type ServerEvent =
 	  }
 	| { kind: "notificationsChanged" }
 	| { kind: "roomsChanged" }
+	/** The user read the room up to the message, in one of their tabs or devices */
+	| { kind: "roomRead"; roomId: number; lastSeenMessageId: number }
 	| { kind: "statusChanged" }
 	| { kind: "voicePresence"; roomId: number; userIds: number[] }
 	/** Only sent by the e2e stand-in of Daily, which has no call connection to end. */
