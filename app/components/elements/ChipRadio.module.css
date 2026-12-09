@@ -49,4 +49,12 @@
 		background-color: var(--color-fill-accent);
 		color: var(--color-fg-on-accent);
 	}
+
+	&:not(:checked) + .label:hover {
+		background-color: color-mix(
+			in oklch,
+			var(--color-bg-higher),
+			var(--color-text) 10%
+		);
+	}
 }
