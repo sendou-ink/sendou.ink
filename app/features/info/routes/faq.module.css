@@ -4,6 +4,10 @@
 	background-color: var(--color-bg-high);
 	font-size: var(--font-lg);
 	font-weight: var(--weight-bold);
+
+	&:hover {
+		background-color: var(--color-bg-higher);
+	}
 }
 
 .details {
