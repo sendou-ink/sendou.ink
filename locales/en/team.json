@@ -23,6 +23,8 @@
 	"transferOwnership.explanation": "The new owner gets owner-only powers such as deleting the team. You stay on the team as a manager and can no longer use them.",
 	"transferOwnership.newOwner": "New owner",
 	"transferOwnership.confirm": "Transfer",
+	"results.view_one": "View {{count}} result",
+	"results.view_other": "View {{count}} results",
 	"roles.CAPTAIN": "Captain",
 	"roles.CO_CAPTAIN": "Co-Captain",
 	"roles.FRONTLINE": "Frontline",
