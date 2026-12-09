@@ -46,6 +46,7 @@ export function SearchParamsProvider({
 /**
  * Writes are merges (unmentioned params preserved, `resets` applied, defaults removed). A batch with any
  * `loader: true` param goes through one navigation, otherwise `history.replaceState`; `{ loader: false }` forces the latter.
+ * While that navigation loads, the values and later writes already build on its URL.
  */
 export function useSearchParamsTyped<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
@@ -99,7 +100,7 @@ function useDecodedValues<Shape extends AnyShape>(
 				return lastSearchRef.current;
 			}
 
-			return SearchParams.pickRelevantSearch(keys, window.location.search);
+			return SearchParams.pickRelevantSearch(keys, currentSearch());
 		},
 		() => SearchParams.pickRelevantSearch(keys, initialSearch),
 	);
@@ -127,7 +128,7 @@ function useSetSearchParams<Shape extends AnyShape>(
 	return React.useCallback(
 		(updates, opts) => {
 			const { loader, ...navigateOptions } = opts ?? {};
-			const current = new URLSearchParams(window.location.search);
+			const current = new URLSearchParams(currentSearch());
 			const { next, navigationNeeded } = SearchParams.applyToSearchParams(
 				definition,
 				current,
@@ -137,20 +138,35 @@ function useSetSearchParams<Shape extends AnyShape>(
 			const queryString = next.toString();
 			if (queryString === current.toString()) return;
 
-			const url = `${window.location.pathname}${queryString ? `?${queryString}` : ""}${window.location.hash}`;
+			const { pathname, hash } = window.location;
+			const search = queryString ? `?${queryString}` : "";
+			const url = `${pathname}${search}${hash}`;
 
-			if (loader ?? navigationNeeded) {
-				navigateRef.current(url, {
+			// a replaceState now would be overwritten when the pending navigation commits
+			const hasPendingNavigation = Store.pendingSearch(pathname) !== null;
+			if ((loader ?? navigationNeeded) || hasPendingNavigation) {
+				const navigation = navigateRef.current(url, {
 					replace: true,
 					preventScrollReset: true,
 					...navigateOptions,
 				});
+				Store.trackPendingNavigation(
+					{ pathname, search },
+					Promise.resolve(navigation),
+				);
 			} else {
 				window.history.replaceState(window.history.state, "", url);
 				Store.notify();
 			}
 		},
 		[definition, navigateRef],
+	);
+}
+
+/** The URL's search, or the one a write's still loading navigation is taking it to. */
+function currentSearch() {
+	return (
+		Store.pendingSearch(window.location.pathname) ?? window.location.search
 	);
 }
 
