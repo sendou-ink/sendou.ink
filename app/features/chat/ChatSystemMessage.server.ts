@@ -2,6 +2,7 @@ import * as R from "remeda";
 import { actorIdOrNullSafe } from "~/features/auth/core/user.server";
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { chatRoomChannel, userChannel } from "~/features/events/events-types";
+import { currentSessionId } from "~/features/session-id/session-id-context.server";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import * as ChatRepository from "./ChatRepository.server";
@@ -12,7 +13,7 @@ import { createRevalidateBroadcastThrottle } from "./revalidate-broadcast-thrott
 type RevalidateBroadcast = {
 	/** Channel whose subscribed pages should refetch, see `chatRoomChannel`. */
 	channel: string;
-	/** Actor whose own broadcast clients skip (their submission already reran the loaders), defaults to the request's user. `null` = nobody skips, for changes no page submission made. */
+	/** Actor whose submitting tab skips the broadcast (its submission already reran the loaders), defaults to the request's user. `null` = nobody skips, for changes no page submission made. */
 	authorUserId?: number | null;
 	revalidateScope?: RevalidateScope;
 	/** Marks a moment (ready check, match start): delivered at once, never coalesced by the throttle. */
@@ -79,7 +80,7 @@ async function persistAndPublish(args: {
 	);
 	EventBus.publish([chatRoomChannel(args.roomId)], {
 		kind: "revalidate",
-		authorUserId: actorIdOrNullSafe() ?? undefined,
+		...revalidateAuthor(),
 	});
 }
 
@@ -91,11 +92,13 @@ function publishRevalidate(msg: {
 	EventBus.publish([msg.channel], {
 		kind: "revalidate",
 		scope: msg.revalidateScope,
-		authorUserId:
-			msg.authorUserId === null
-				? undefined
-				: (msg.authorUserId ?? actorIdOrNullSafe() ?? undefined),
+		...(msg.authorUserId === null ? {} : revalidateAuthor(msg.authorUserId)),
 	});
+}
+
+/** The user and the browser tab (session id) whose submission caused the broadcast: that tab skips it, its submission reran the loaders already. */
+function revalidateAuthor(authorUserId = actorIdOrNullSafe() ?? undefined) {
+	return { authorUserId, authorSessionId: currentSessionId() };
 }
 
 /** Publishes a contentless "your notifications changed" event to the users' streams. Fire and forget; a missed event only delays the refetch. */
