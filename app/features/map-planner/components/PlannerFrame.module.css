@@ -1,0 +1,27 @@
+.frame {
+	container: planner / size;
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	background-color: var(--color-bg);
+	user-select: none;
+	-webkit-user-select: none;
+
+	& :is(input, textarea) {
+		user-select: text;
+		-webkit-user-select: text;
+	}
+}
+
+html[data-fuse="true"] .frame {
+	bottom: var(--layout-fuse-bottom-height);
+}
+
+/* with the tab bar hidden the sticky footer ad and the consent dialog have nothing to stay above */
+body:has(.frame) {
+	--mobile-nav-height: 0px;
+
+	& :is(nav, header, footer) {
+		display: none;
+	}
+}
