@@ -1184,7 +1184,7 @@ export function searchExact(args: {
 
 	if (typeof args.customUrl === "string") {
 		filtered = true;
-		query = query.where("User.customUrl", "=", args.customUrl);
+		query = query.where("User.customUrl", "=", args.customUrl.toLowerCase());
 	}
 
 	invariant(filtered, "No search criteria provided");
