@@ -237,14 +237,17 @@ const reportMapSchema = v.object({
 
 const undoMapSchema = v.object({
 	_action: _action("UNDO_MAP"),
+	mapId: id,
 });
 
 const replayMapSchema = v.object({
 	_action: _action("REPLAY_MAP"),
+	mapId: id,
 });
 
 export const pickMapFormSchema = v.object({
 	_action: stringConstant("PICK_MAP"),
+	mapId: idConstant(),
 	mode: select({
 		label: "labels.vodMode",
 		items: modesShort.map((m) => ({
