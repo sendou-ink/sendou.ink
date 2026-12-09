@@ -83,6 +83,21 @@ export function reportedCount(set: Pick<SetLike, "games">) {
 	return set.games.filter((game) => game.winnerSide !== null).length;
 }
 
+/** The reported maps a page shows, sent along a confirmation or dispute: a mismatch means the result changed since. */
+export type ShownResult = { reportedCount: number; lastReportedAt: number };
+
+/** See {@link ShownResult}. */
+export function shownResult(set: {
+	games: Array<{ winnerSide: LobbySide | null; reportedAt: number | null }>;
+}): ShownResult {
+	const reported = set.games.filter((game) => game.winnerSide !== null);
+
+	return {
+		reportedCount: reported.length,
+		lastReportedAt: reported.at(-1)?.reportedAt ?? 0,
+	};
+}
+
 /** Side the user played on, `null` if they sat the set out or weren't in it. */
 export function sideOf(set: Pick<SetLike, "participants">, userId: number) {
 	return (
