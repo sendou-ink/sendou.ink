@@ -104,6 +104,7 @@ export function TournamentMatchActionPickBanTab({
 			}
 			onSubmit={({ map }) => {
 				banPick.submit("BAN_PICK", {
+					pickBanEventCount: data.pickBanEvents.length,
 					mode: map.mode ?? undefined,
 					stageId: map.stageId ?? undefined,
 					mapListIndex: map.nth !== undefined ? map.nth - 1 : undefined,

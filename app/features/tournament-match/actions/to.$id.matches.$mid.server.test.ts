@@ -277,7 +277,7 @@ describe("Match actions on a league set", () => {
 		const { params } = await startLeagueSet({});
 
 		const response = await matchAction(
-			{ _action: "BAN_PICK", mapListIndex: 0 },
+			{ _action: "BAN_PICK", pickBanEventCount: 0, mapListIndex: 0 },
 			{ user: reporterId(), params },
 		);
 
