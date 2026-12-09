@@ -6,18 +6,15 @@ import * as R from "remeda";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { EmptyState } from "~/components/EmptyState";
-import { SendouButton } from "~/components/elements/Button";
 import { FilterBar } from "~/components/filter-bar/FilterBar";
 import { WeaponImage } from "~/components/Image";
 import { Main } from "~/components/Main";
 import { Pagination } from "~/components/Pagination";
-import { WeaponSelect } from "~/components/WeaponSelect";
 import { useUser } from "~/features/auth/core/user";
 import { TIERS } from "~/features/mmr/mmr-constants";
 import { timezoneMiddleware } from "~/features/timezone/timezone-middleware.server";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { languagesUnified } from "~/modules/i18n/config";
-import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
@@ -26,6 +23,7 @@ import type { Unpacked } from "~/utils/types";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";
 import { action } from "../actions/lfg.server";
 import { LFGPostCard } from "../components/LFGPostCard";
+import { WeaponsPopover } from "../components/WeaponsPopover";
 import * as LFGPost from "../core/LFGPost";
 import { LFG } from "../lfg-constants";
 import { lfgActionSchema } from "../lfg-schemas";
@@ -268,45 +266,6 @@ function Filters() {
 				},
 			]}
 		/>
-	);
-}
-
-function WeaponsPopover({
-	weapons,
-	onChange,
-}: {
-	weapons: MainWeaponId[];
-	onChange: (weapons: MainWeaponId[]) => void;
-}) {
-	return (
-		<div className="stack sm">
-			<WeaponSelect
-				disabledWeaponIds={weapons}
-				onChange={(weaponId) =>
-					onChange(
-						weapons.length >= LFG.MAX_WEAPON_FILTERS
-							? [...weapons.slice(1, LFG.MAX_WEAPON_FILTERS), weaponId]
-							: [...weapons, weaponId],
-					)
-				}
-				key={weapons.join("-")}
-			/>
-			{weapons.length > 0 ? (
-				<div className="stack horizontal sm flex-wrap">
-					{weapons.map((weapon) => (
-						<SendouButton
-							key={weapon}
-							variant="minimal"
-							onClick={() =>
-								onChange(weapons.filter((weaponId) => weaponId !== weapon))
-							}
-						>
-							<WeaponImage weaponSplId={weapon} size={32} variant="badge" />
-						</SendouButton>
-					))}
-				</div>
-			) : null}
-		</div>
 	);
 }
 

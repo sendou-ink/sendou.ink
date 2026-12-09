@@ -72,10 +72,13 @@ export function LFGGroupCard({
 	group,
 	action,
 	ownGroup,
+	isMatchingPlayer,
 }: {
 	group: LFGGroup | LFGOwnTeam;
 	action?: "LIKE" | "UNLIKE" | "ACCEPT";
 	ownGroup?: LFGGroup;
+	/** Highlights the members matching the page's filters. */
+	isMatchingPlayer?: (userId: number) => boolean;
 }) {
 	const { t } = useTranslation(["common", "q"]);
 	const user = useUser();
@@ -114,6 +117,7 @@ export function LFGGroupCard({
 						member={member}
 						showActions={showActions}
 						isOwnGroup={isOwnGroup}
+						isMatching={isMatchingPlayer?.(member.id) ?? false}
 					/>
 				))}
 			</div>
@@ -187,16 +191,22 @@ function LFGOrganizerGroupRemover({ group }: { group: LFGGroup | LFGOwnTeam }) {
 function LFGGroupMemberRow({
 	member,
 	showActions,
+	isMatching,
 }: {
 	member: LFGGroupMember;
 	showActions: boolean;
 	isOwnGroup: boolean;
+	isMatching: boolean;
 }) {
 	const cardData = useUserCardData(member.id);
 
 	return (
 		<div className="stack xxs">
-			<div className={styles.member}>
+			<div
+				className={clsx(styles.member, {
+					[styles.memberMatching]: isMatching,
+				})}
+			>
 				<div className="text-main-forced stack xs horizontal items-center">
 					<UserCard userId={member.id} withMutualFriends>
 						<span className="stack xs horizontal items-center">
