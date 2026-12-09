@@ -34,7 +34,7 @@ export class TeamPage {
 			scheduleButton: page.getByTestId("team-schedule-button"),
 			otherRolesTab: page.getByRole("tab", { name: /Other/ }),
 			confirmDialog: page.getByRole("dialog"),
-			resultsBannerLink: page.getByRole("link", { name: /View \d+ results/ }),
+			resultsBannerLink: page.getByRole("link", { name: /View \d+ results?/ }),
 			/** One per member of the roster, holding their avatar and name. */
 			members: page.locator("[class*='memberAvatarNameContainer']"),
 			/** The popover the owner's crown opens. */
