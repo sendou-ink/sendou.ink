@@ -2501,6 +2501,12 @@ export function buildCases(fx: Fixtures): {
 	add("UserRepository.findPlusTiersByUserIds", fx.skillBatch, (skillBatch) =>
 		UserRepository.findPlusTiersByUserIds(skillBatch.userIds),
 	);
+	add(
+		"UserRepository.findProfileWeaponIdsByUserIds",
+		fx.skillBatch,
+		(skillBatch) =>
+			UserRepository.findProfileWeaponIdsByUserIds(skillBatch.userIds),
+	);
 	add("UserRepository.findBuildFieldsByUserId", fx.heavyUser, (user) =>
 		UserRepository.findBuildFieldsByUserId(user.id),
 	);

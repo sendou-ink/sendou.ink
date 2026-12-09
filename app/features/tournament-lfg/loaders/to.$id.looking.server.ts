@@ -1,15 +1,24 @@
 import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import type { getUser } from "~/features/auth/core/user.server";
+import * as FriendRepository from "~/features/friends/FriendRepository.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
+import * as Seasons from "~/features/mmr/core/Seasons";
+import type { TierName } from "~/features/mmr/mmr-constants";
+import { compareTwoTiers } from "~/features/mmr/mmr-utils";
+import { userSkills } from "~/features/mmr/tiered.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import { LUTI_DIVS } from "~/features/scrims/scrims-constants";
+import type { LutiDiv } from "~/features/scrims/scrims-types";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
 	tournamentFromParams,
 	tournamentTeamsFullCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import type { UserCardsById } from "~/features/user-card/user-card-types";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import type { SerializeFrom } from "~/utils/remix";
 import { notFound } from "~/utils/remix.server";
 import type {
@@ -17,6 +26,7 @@ import type {
 	LFGGroupMember,
 	LFGOwnTeam,
 } from "../components/LFGGroupCard";
+import type { PlayerFilterStats } from "../core/TournamentLFGFilters";
 import * as TournamentLFGRepository from "../TournamentLFGRepository.server";
 
 export type SubEntry = Extract<
@@ -106,11 +116,18 @@ async function lookingMode({
 		...(ownTeam?.members ?? []).map((member) => member.id),
 	]);
 
+	const { userCards } = await UserCardRepository.findAllByUserIds({
+		userIds: cardUserIds,
+	});
+
 	return {
 		mode: "looking" as const,
-		...(await UserCardRepository.findAllByUserIds({
-			userIds: cardUserIds,
-		})),
+		userCards,
+		friendIds: user ? await FriendRepository.findFriendIds(user.id) : [],
+		filterStats: await filterStatsByUserId({
+			players: groups.flatMap((group) => group.members),
+			userCards,
+		}),
 		groups: otherGroups,
 		ownGroup,
 		ownTeam,
@@ -152,11 +169,18 @@ async function subsMode({
 
 	const hasOwnSubPost = subs.some((sub) => sub.userId === user?.id);
 
+	const { userCards } = await UserCardRepository.findAllByUserIds({
+		userIds: subs.map((sub) => sub.userId),
+	});
+
 	return {
 		mode: "subs" as const,
-		...(await UserCardRepository.findAllByUserIds({
-			userIds: subs.map((sub) => sub.userId),
-		})),
+		userCards,
+		friendIds: user ? await FriendRepository.findFriendIds(user.id) : [],
+		filterStats: await filterStatsByUserId({
+			players: subs.map((sub) => ({ ...sub, id: sub.userId })),
+			userCards,
+		}),
 		subs,
 		hasOwnSubPost,
 		matchProfile: hasOwnSubPost ? null : await findOwnMatchProfile(user),
@@ -255,4 +279,68 @@ function toWeapons(weapons: MemberRow["weapons"]) {
 		isFavorite: Boolean(weapon.isFavorite),
 		isTenStar: Boolean(weapon.isTenStar),
 	}));
+}
+
+/** What the page's filters are matched against, see `TournamentLFGFilters`. */
+async function filterStatsByUserId({
+	players,
+	userCards,
+}: {
+	players: Array<{
+		id: number;
+		plusTier: number | null;
+		weapons: Array<{ weaponSplId: MainWeaponId }> | null;
+	}>;
+	userCards: UserCardsById;
+}): Promise<Partial<Record<number, PlayerFilterStats>>> {
+	const userIds = players.map((player) => player.id);
+	const profileWeaponIds =
+		await UserRepository.findProfileWeaponIdsByUserIds(userIds);
+
+	const currentSeason = Seasons.currentOrPrevious()?.nth;
+	const tiersBySeason = new Map<number, Map<number, TierName>>();
+	for (const season of Seasons.allStarted()) {
+		const { userSkills: skills } = await userSkills(season);
+		const tiers = new Map<number, TierName>();
+		for (const userId of userIds) {
+			const skill = skills[userId];
+			if (skill && !skill.approximate) tiers.set(userId, skill.tier.name);
+		}
+		tiersBySeason.set(season, tiers);
+	}
+
+	const stats: Partial<Record<number, PlayerFilterStats>> = {};
+	for (const player of players) {
+		const seasonTiers = [...tiersBySeason.values()].flatMap((tiers) => {
+			const tier = tiers.get(player.id);
+			return tier ? [tier] : [];
+		});
+
+		stats[player.id] = {
+			plusTier: player.plusTier,
+			// read from the card so a div its owner hid stays hidden
+			div: cardDiv(userCards, player.id),
+			currentTier:
+				currentSeason !== undefined
+					? (tiersBySeason.get(currentSeason)?.get(player.id) ?? null)
+					: null,
+			peakTier:
+				seasonTiers.toSorted((a, b) => compareTwoTiers(a, b))[0] ?? null,
+			weaponIds: R.unique([
+				...(player.weapons ?? []).map((weapon) => weapon.weaponSplId),
+				...(profileWeaponIds.get(player.id) ?? []),
+			]),
+		};
+	}
+
+	return stats;
+}
+
+function cardDiv(userCards: UserCardsById, userId: number): LutiDiv | null {
+	const divStat = userCards[userId]?.stats.find((stat) => stat.type === "DIV");
+	if (divStat?.type !== "DIV") return null;
+
+	return (LUTI_DIVS as readonly string[]).includes(divStat.value)
+		? (divStat.value as LutiDiv)
+		: null;
 }

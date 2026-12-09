@@ -18,6 +18,7 @@ import type {
 	BuildSort,
 	ResultSource,
 } from "~/features/user-page/user-page-constants";
+import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { userRoles } from "~/modules/permissions/mapper.server";
 import { isSupporter } from "~/modules/permissions/utils";
 import {
@@ -135,6 +136,32 @@ export async function findPlusTiersByUserIds(userIds: number[]) {
 		.execute();
 
 	return new Map(rows.map((row) => [row.userId, row.tier]));
+}
+
+/** Weapon ids of each user's profile weapon pool widget keyed by user id, users without the widget absent. */
+export async function findProfileWeaponIdsByUserIds(userIds: number[]) {
+	if (userIds.length === 0) return new Map<number, MainWeaponId[]>();
+
+	const rows = await db
+		.selectFrom("UserWidget")
+		.select([
+			"UserWidget.userId",
+			sql<Array<{
+				id: MainWeaponId;
+			}> | null>`json_extract("UserWidget"."widget", '$.settings.weaponPool')`.as(
+				"weaponPool",
+			),
+		])
+		.where("UserWidget.userId", "in", userIds)
+		.where(sql`json_extract("UserWidget"."widget", '$.id')`, "=", "weapon-pool")
+		.execute();
+
+	return new Map(
+		rows.map((row) => [
+			row.userId,
+			(row.weaponPool ?? []).map((weapon) => weapon.id),
+		]),
+	);
 }
 
 export async function findBuildFieldsByUserId(userId: number) {
