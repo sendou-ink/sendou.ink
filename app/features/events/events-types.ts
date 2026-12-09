@@ -38,7 +38,13 @@ export function chatRoomChannel(roomId: number): string {
 
 export type ServerEvent =
 	| { kind: "chatMessage"; roomId: number; message: ChatMessageWithAuthor }
-	| { kind: "revalidate"; scope?: RevalidateScope; authorUserId?: number }
+	| {
+			kind: "revalidate";
+			scope?: RevalidateScope;
+			authorUserId?: number;
+			/** Browser tab that caused it, see `getSessionId` */
+			authorSessionId?: string;
+	  }
 	| { kind: "notificationsChanged" }
 	| { kind: "roomsChanged" }
 	| { kind: "statusChanged" }
