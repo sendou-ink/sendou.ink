@@ -1,9 +1,12 @@
 import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { toastQueue } from "~/components/elements/Toast";
 import { useUser } from "~/features/auth/core/user";
-import { PRESENCE_ACTIVITY_ROUTE } from "~/utils/urls";
+import { logger } from "~/utils/logger";
+import { PRESENCE_ACTIVITY_ROUTE, PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { presenceClient } from "./presence-client";
 import { PRESENCE } from "./presence-constants";
-import type { PresenceStatus } from "./presence-types";
+import type { PresenceChoice, PresenceStatus } from "./presence-types";
 
 const INPUT_EVENTS = [
 	"pointerdown",
@@ -81,4 +84,59 @@ export function useOwnPresence() {
 		() => presenceClient.getSnapshot().own,
 		() => null,
 	);
+}
+
+/**
+ * The user's choice and the status shown on their own dot. A picked choice shows at once and is
+ * saved with a plain `fetch`, so no loader revalidates: the server then tells the change over the
+ * events connection, which wins from there on.
+ */
+export function useOwnPresenceChoice() {
+	const { t } = useTranslation(["common"]);
+	const user = useUser();
+	const own = useOwnPresence();
+	const [pending, setPending] = React.useState<{
+		choice: PresenceChoice;
+		ownAtPick: typeof own;
+	} | null>(null);
+	const [savedChoice, setSavedChoice] = React.useState<PresenceChoice | null>(
+		null,
+	);
+
+	// anything the server told after the pick already includes it
+	if (pending && own !== pending.ownAtPick) {
+		setPending(null);
+	}
+
+	const choice =
+		pending?.choice ??
+		own?.choice ??
+		savedChoice ??
+		user?.presenceChoice ??
+		"ONLINE";
+	const status = pending || !own ? choice : own.status;
+
+	const pickChoice = (next: PresenceChoice) => {
+		setPending({ choice: next, ownAtPick: own });
+
+		fetch(PRESENCE_CHOICE_ROUTE, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ choice: next }),
+		})
+			.then((response) => {
+				if (!response.ok) throw new Error(`status ${response.status}`);
+				setSavedChoice(next);
+			})
+			.catch((error) => {
+				logger.error("Changing presence choice failed", error);
+				setPending(null);
+				toastQueue.add({
+					message: t("common:presence.choiceFailed"),
+					variant: "error",
+				});
+			});
+	};
+
+	return { choice, status, pickChoice };
 }

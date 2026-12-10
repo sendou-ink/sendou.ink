@@ -18,6 +18,8 @@ import { useUser } from "~/features/auth/core/user";
 import { ScheduleNudge } from "~/features/availability/components/ScheduleNudge";
 import { useChatContext } from "~/features/chat/ChatProvider";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
+import { OwnPresencePicker } from "~/features/presence/components/OwnPresencePicker";
+import { useOwnPresenceChoice } from "~/features/presence/presence-hooks";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
@@ -557,6 +559,7 @@ function YouPanel({
 	const { t } = useTranslation(["front", "common"]);
 	const user = useUser();
 	const { notifications, unseenIds } = useNotifications();
+	const { choice, status, pickChoice } = useOwnPresenceChoice();
 	useMarkNotificationsSeenWhileOpen(unseenIds, isOpen);
 
 	if (!user) {
@@ -577,7 +580,7 @@ function YouPanel({
 					prefetch="intent"
 					className={styles.youPanelUser}
 				>
-					<Avatar user={user} size="sm" />
+					<Avatar user={user} size="sm" status={status} />
 					<span className={clsx(styles.youPanelUsername, "truncate")}>
 						{user.username}
 					</span>
@@ -612,6 +615,12 @@ function YouPanel({
 					<Settings size={18} />
 				</Link>
 			</div>
+
+			<OwnPresencePicker
+				choice={choice}
+				onPick={pickChoice}
+				className={styles.youPanelPresence}
+			/>
 
 			<NotificationContent notifications={notifications} isOpen={isOpen} />
 		</SendouBottomSheet>

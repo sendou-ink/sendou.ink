@@ -20,7 +20,7 @@ export class SideNav {
 			logInButton: this.root.getByRole("button", {
 				name: "Log in via Discord",
 			}),
-			footerUsername: this.root.locator("a[class*='sideNavFooterUser']"),
+			footerUsername: this.root.getByTestId("own-presence-button"),
 			footerTeamLink: this.root.getByRole("link", { name: "My team" }),
 			collapseButton: page.getByTestId("sidenav-collapse-button"),
 			modalTrigger: page.getByTestId("sidenav-modal-trigger"),
