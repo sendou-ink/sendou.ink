@@ -9,6 +9,7 @@ import {
 	BROADCAST_MUSIC_SCENES,
 } from "../broadcast-cast-constants";
 import type { CastBroadcastState } from "../broadcast-cast-types";
+import { castersOnFeed } from "../broadcast-cast-utils";
 
 /** How often the player checks it plays what and where the music should be, also the steps of its fades. */
 const TICK_MS = 100;
@@ -19,7 +20,7 @@ const MAX_DRIFT_MS = 2_000;
  * Plays the producer's music on the page OBS takes the sound from, at the spot every overlay works out from the
  * playlist (see `MusicPlayback.current`), so loading the page again picks up where it was. Heard only while a scene
  * showing the now playing line is on air: faded out as a Take goes to another scene or the music is paused, faded in
- * as it comes back. The previews and the designer play nothing.
+ * as it comes back. Fades between its two volumes as the casters are muted and unmuted. The previews and the designer play nothing.
  */
 export function MusicPlayer({
 	state,
@@ -44,19 +45,18 @@ function MusicAudio({
 }) {
 	const { files, clockOffsetMs } = React.useContext(BroadcastClipsContext);
 	const audioRef = React.useRef<HTMLAudioElement>(null);
-	const latest = React.useRef({
+	const current = {
 		music: state.music,
 		urls: files.music,
 		clockOffsetMs,
 		isOnMusicScene: BROADCAST_MUSIC_SCENES.includes(state[view].scene),
-	});
+		areCastersHeard:
+			!state.settings.areCastersMuted &&
+			castersOnFeed(state.casters).length > 0,
+	};
+	const latest = React.useRef(current);
 	React.useLayoutEffect(() => {
-		latest.current = {
-			music: state.music,
-			urls: files.music,
-			clockOffsetMs,
-			isOnMusicScene: BROADCAST_MUSIC_SCENES.includes(state[view].scene),
-		};
+		latest.current = current;
 	});
 	useKeptMusicOnly(state.music?.tracks.map((track) => track.id) ?? null);
 
@@ -65,11 +65,13 @@ function MusicAudio({
 		if (!audio) return;
 
 		let gain = 0;
+		/** Where between `volume` (0) and `volumeUnderCasters` (1) the music is. */
+		let castersMix = 0;
 		let loadedUrl: string | null = null;
 		const fadeStep = TICK_MS / BROADCAST_MUSIC_FADE_MS;
 
 		const tick = () => {
-			const { music, urls, isOnMusicScene } = latest.current;
+			const { music, urls, isOnMusicScene, areCastersHeard } = latest.current;
 			const playing = MusicPlayback.current(
 				music,
 				Date.now() + latest.current.clockOffsetMs,
@@ -79,6 +81,14 @@ function MusicAudio({
 				gain = 0;
 				audio.pause();
 				return;
+			}
+
+			if (gain === 0) {
+				castersMix = areCastersHeard ? 1 : 0;
+			} else {
+				castersMix = areCastersHeard
+					? Math.min(1, castersMix + fadeStep)
+					: Math.max(0, castersMix - fadeStep);
 			}
 
 			const isHeard = !playing.isPaused && isOnMusicScene;
@@ -98,7 +108,10 @@ function MusicAudio({
 				return;
 			}
 
-			audio.volume = gain * (music.volume / 100);
+			const volumeUnderCasters = music.volumeUnderCasters ?? music.volume;
+			const volume =
+				music.volume + (volumeUnderCasters - music.volume) * castersMix;
+			audio.volume = gain * (volume / 100);
 			if (audio.paused) {
 				audio.currentTime = positionSeconds;
 				audio.play().catch(() => {

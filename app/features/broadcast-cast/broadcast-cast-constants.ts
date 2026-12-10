@@ -460,6 +460,7 @@ export const DEFAULT_CAST_BROADCAST_SETTINGS = {
 	headline: "",
 	nowPlaying: "",
 	casters: [],
+	areCastersMuted: false,
 } as const satisfies CastBroadcastSettings;
 
 const DEFAULT_CAST_ITEM: Omit<CastProducerState, "id"> = {

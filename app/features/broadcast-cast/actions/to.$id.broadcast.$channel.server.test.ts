@@ -136,6 +136,9 @@ const EVERY_ACTION: {
 	SET_CASTER_VOLUME: {
 		body: { _action: "SET_CASTER_VOLUME", userId: 1, volume: 50 },
 	},
+	SET_CASTERS_MUTED: {
+		body: { _action: "SET_CASTERS_MUTED", areCastersMuted: true },
+	},
 	PLAY_MUSIC: { body: { _action: "PLAY_MUSIC", tracks }, isForm: true },
 	SET_MUSIC_TRACKS: {
 		body: { _action: "SET_MUSIC_TRACKS", tracks },
@@ -149,6 +152,10 @@ const EVERY_ACTION: {
 	},
 	SET_MUSIC_VOLUME: {
 		body: { _action: "SET_MUSIC_VOLUME", volume: 20 },
+		isForm: true,
+	},
+	SET_MUSIC_VOLUME_UNDER_CASTERS: {
+		body: { _action: "SET_MUSIC_VOLUME_UNDER_CASTERS", volume: 20 },
 		isForm: true,
 	},
 	SET_MUSIC_SHUFFLE: {
@@ -646,6 +653,37 @@ describe("SET_CASTER_VOLUME", () => {
 	});
 });
 
+describe("SET_CASTERS_MUTED", () => {
+	test("mutes and unmutes the casters, keeping their volumes", async () => {
+		const tournamentId = await createTournament();
+		await updateCasters(tournamentId, [
+			{ userId: casterId(), vdoNinjaUrl: "https://vdo.ninja/?view=abc123" },
+		]);
+		await setCasterVolume(tournamentId, { userId: casterId(), volume: 40 });
+
+		await setCastersMuted(tournamentId, true);
+
+		const muted = await storedSettings(tournamentId);
+		expect(muted?.areCastersMuted).toBe(true);
+		expect(muted?.casters[0]?.volume).toBe(40);
+
+		await setCastersMuted(tournamentId, false);
+
+		expect((await storedSettings(tournamentId))?.areCastersMuted).toBe(false);
+	});
+
+	test("stays on as the casters are saved again", async () => {
+		const tournamentId = await createTournament();
+		await setCastersMuted(tournamentId, true);
+
+		await updateCasters(tournamentId, [
+			{ userId: casterId(), vdoNinjaUrl: "https://vdo.ninja/?view=abc123" },
+		]);
+
+		expect((await storedSettings(tournamentId))?.areCastersMuted).toBe(true);
+	});
+});
+
 describe("a change to an item no longer staged", () => {
 	test("is rejected and rebuilds the broadcast, in case its queue is out of date", async () => {
 		const tournamentId = await createTournament();
@@ -768,6 +806,7 @@ describe("music", () => {
 			startedAt: STARTED_AT,
 			pausedAtMs: null,
 			volume: 50,
+			volumeUnderCasters: 50,
 			shuffleSeed: null,
 		});
 	});
@@ -827,6 +866,21 @@ describe("music", () => {
 
 		expect((await storedState(tournamentId)).music).toMatchObject({
 			volume: 20,
+		});
+	});
+
+	test("sets the volume under the casters on its own", async () => {
+		const tournamentId = await createTournament();
+		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+
+		await music(tournamentId, {
+			_action: "SET_MUSIC_VOLUME_UNDER_CASTERS",
+			volume: 20,
+		});
+
+		expect((await storedState(tournamentId)).music).toMatchObject({
+			volume: 50,
+			volumeUnderCasters: 20,
 		});
 	});
 
@@ -952,6 +1006,13 @@ function setCasterVolume(
 ) {
 	return broadcast(
 		{ _action: "SET_CASTER_VOLUME", userId, volume },
+		{ user: organizerId(), params: params(tournamentId) },
+	);
+}
+
+function setCastersMuted(tournamentId: number, areCastersMuted: boolean) {
+	return broadcast(
+		{ _action: "SET_CASTERS_MUTED", areCastersMuted },
 		{ user: organizerId(), params: params(tournamentId) },
 	);
 }

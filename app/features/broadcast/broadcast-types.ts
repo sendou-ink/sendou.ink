@@ -121,8 +121,10 @@ export interface BroadcastMusic {
 	startedAt: number;
 	/** How far into the playlist it is paused, `null` while playing. */
 	pausedAtMs: number | null;
-	/** 0-100, of the music on air. */
+	/** 0-100, of the music on air while no casters are heard over it. */
 	volume: number;
+	/** 0-100, of the music on air while casters are heard over it. Missing from music started before it was added, which plays at `volume`. */
+	volumeUnderCasters?: number;
 	/** Shuffled from this seed, every time through the playlist in an order of its own. `null` plays it in order. */
 	shuffleSeed: number | null;
 }

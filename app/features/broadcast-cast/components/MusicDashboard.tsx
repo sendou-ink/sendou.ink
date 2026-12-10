@@ -35,17 +35,21 @@ import styles from "./MusicDashboard.module.css";
 type MusicLibrary = ReturnType<typeof useMusicLibrary>;
 
 /**
- * What the music on air is playing and its controls, applying right away: play/pause, skip, stop and its volume.
+ * What the music on air is playing and its controls, applying right away: play/pause, skip, stop and its volume, with
+ * casters also the one it has while they're heard.
  * Playing plays this browser's library, or resumes the music another dashboard's library was playing.
  */
 export function MusicControls({
 	music,
 	library,
+	hasCasters,
 	now,
 	onShowLibrary,
 }: {
 	music: BroadcastMusic | null;
 	library: MusicLibrary;
+	/** Whether any casters can be muted and unmuted, the music having a volume for each. */
+	hasCasters: boolean;
 	/** The server's clock, `null` until hydrated. */
 	now: number | null;
 	onShowLibrary: () => void;
@@ -184,7 +188,30 @@ export function MusicControls({
 						testId="broadcast-music-shuffle"
 					/>
 				</div>
-				{music ? <VolumeSlider volume={music.volume} /> : null}
+				{music ? (
+					<div className={styles.volumes}>
+						<VolumeSlider
+							label={
+								hasCasters
+									? t("broadcast:dashboard.music.volumeCastersMuted")
+									: t("broadcast:dashboard.music.volume")
+							}
+							saved={music.volume}
+							save={(volume) => submit("SET_MUSIC_VOLUME", { volume })}
+							testId="broadcast-music-volume"
+						/>
+						{hasCasters ? (
+							<VolumeSlider
+								label={t("broadcast:dashboard.music.volumeCastersUnmuted")}
+								saved={music.volumeUnderCasters ?? music.volume}
+								save={(volume) =>
+									submit("SET_MUSIC_VOLUME_UNDER_CASTERS", { volume })
+								}
+								testId="broadcast-music-volume-under-casters"
+							/>
+						) : null}
+					</div>
+				) : null}
 			</div>
 			<span className="text-xs text-lighter">
 				{isOtherLibrary
@@ -380,19 +407,22 @@ function TrackRow({
 	);
 }
 
-function VolumeSlider({ volume: savedVolume }: { volume: number }) {
-	const { t } = useTranslation(["broadcast"]);
-	const { submit } = useActionSubmit(broadcastActionSchema);
-	const { volume, change, release } = useVolumeFader({
-		saved: savedVolume,
-		save: (newVolume) => submit("SET_MUSIC_VOLUME", { volume: newVolume }),
-	});
+function VolumeSlider({
+	label,
+	saved,
+	save,
+	testId,
+}: {
+	label: string;
+	saved: number;
+	save: (volume: number) => void;
+	testId: string;
+}) {
+	const { volume, change, release } = useVolumeFader({ saved, save });
 
 	return (
 		<label className={styles.volume}>
-			<span className="text-xs text-lighter">
-				{t("broadcast:dashboard.music.volume")}
-			</span>
+			<span className="text-xs text-lighter">{label}</span>
 			<input
 				type="range"
 				min={0}
@@ -402,8 +432,9 @@ function VolumeSlider({ volume: savedVolume }: { volume: number }) {
 				onPointerUp={release}
 				onKeyUp={release}
 				onBlur={release}
+				data-testid={testId}
 			/>
-			<span className="text-xs">{volume}%</span>
+			<span className={clsx(styles.volumeValue, "text-xs")}>{volume}%</span>
 		</label>
 	);
 }

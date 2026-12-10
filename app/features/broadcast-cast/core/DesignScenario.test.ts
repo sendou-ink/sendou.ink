@@ -24,6 +24,7 @@ const build = (scenario: Partial<DesignScenario.Scenario> = {}) =>
 			headline: "",
 			nowPlaying: "",
 			casters: [],
+			areCastersMuted: false,
 		},
 		takenAt: 0,
 	});
@@ -110,6 +111,7 @@ describe("DesignScenario.build", () => {
 				headline: "",
 				nowPlaying: "",
 				casters: [],
+				areCastersMuted: false,
 			},
 			takenAt: 0,
 		});
