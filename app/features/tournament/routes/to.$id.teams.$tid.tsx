@@ -9,7 +9,6 @@ import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { ModeImage, StageImage } from "~/components/Image";
 import { InviteLinkInput } from "~/components/InviteLinkInput";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
@@ -477,9 +476,11 @@ function OpponentMember({
 	return (
 		<UserCard userId={user.id}>
 			<span className={styles.teamSetOpponentMember}>
-				<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="xs">
-					<Avatar user={user} size="xxs" />
-				</NoteAvatar>
+				<Avatar
+					user={user}
+					size="xxs"
+					sentiment={cardData?.privateNote?.sentiment}
+				/>
 				{user.username}
 			</span>
 		</UserCard>

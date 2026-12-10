@@ -10,7 +10,6 @@ import {
 	SendouMenuSection,
 } from "~/components/elements/Menu";
 import { ListButton } from "~/components/ListItem";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import {
 	type FriendActivityBadge,
 	type FriendActivityType,
@@ -94,11 +93,7 @@ export function FriendMenu({
 			<SendouMenu
 				trigger={
 					<ListButton
-						icon={
-							<NoteAvatar userId={id} size="sm">
-								<Avatar user={{ id, avatar }} size="xxsm" />
-							</NoteAvatar>
-						}
+						icon={<Avatar user={{ id, avatar }} size="xxsm" withStatus />}
 						subtitle={subtitle}
 						badge={
 							stream

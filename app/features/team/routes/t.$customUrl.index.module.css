@@ -64,6 +64,10 @@
 	background-color: var(--color-bg);
 	padding: var(--s-2);
 	border-radius: var(--radius-avatar);
+
+	& img {
+		border-radius: var(--radius-avatar);
+	}
 }
 
 .memberRole {

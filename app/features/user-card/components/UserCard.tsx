@@ -22,7 +22,6 @@ import { toastQueue } from "~/components/elements/Toast";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Image, TierImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -433,12 +432,14 @@ function CardContent({
 				)}
 			</div>
 			<div className={styles.identity}>
-				<NoteAvatar
+				<Avatar
+					user={data}
+					size="md"
+					className={styles.avatar}
 					sentiment={data.privateNote?.sentiment}
-					onClick={isOwnCard ? undefined : onNoteButtonPress}
-				>
-					<Avatar user={data} size="md" className={styles.avatar} />
-				</NoteAvatar>
+					onPress={isOwnCard ? undefined : onNoteButtonPress}
+					withStatus
+				/>
 				<div className={styles.nameGroup}>
 					<h2 className={clsx(styles.username, "truncate")}>
 						{romanizedUsername ?? data.username}

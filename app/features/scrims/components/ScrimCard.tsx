@@ -22,7 +22,6 @@ import { SendouPopover } from "~/components/elements/Popover";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { ModeImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { TimePopover } from "~/components/TimePopover";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -191,9 +190,13 @@ function ScrimTeamAvatar({
 
 	return (
 		<UserCard userId={owner.id} withMutualFriends>
-			<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="sm">
-				<Avatar size="xs" user={owner} alt={owner.username} />
-			</NoteAvatar>
+			<Avatar
+				size="xs"
+				user={owner}
+				alt={owner.username}
+				sentiment={cardData?.privateNote?.sentiment}
+				withStatus
+			/>
 		</UserCard>
 	);
 }
@@ -242,9 +245,12 @@ function ScrimTeamMemberRow({ user }: { user: ScrimPost["users"][number] }) {
 			<span
 				className={clsx(styles.teamMember, "stack horizontal sm items-center")}
 			>
-				<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="xs">
-					<Avatar size="xxs" user={user} />
-				</NoteAvatar>
+				<Avatar
+					size="xxs"
+					user={user}
+					sentiment={cardData?.privateNote?.sentiment}
+					withStatus
+				/>
 				<span className="truncate">{user.username}</span>
 			</span>
 		</UserCard>
@@ -285,9 +291,12 @@ function ScrimRequestMemberRow({
 	return (
 		<UserCard userId={user.id} withMutualFriends>
 			<span className="stack horizontal sm items-center">
-				<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="sm">
-					<Avatar size="xs" user={user} />
-				</NoteAvatar>
+				<Avatar
+					size="xs"
+					user={user}
+					sentiment={cardData?.privateNote?.sentiment}
+					withStatus
+				/>
 				<span>
 					{user.username}
 					{children}

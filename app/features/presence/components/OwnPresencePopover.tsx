@@ -7,7 +7,6 @@ import { SendouPopover } from "~/components/elements/Popover";
 import { SendouRadio, SendouRadioGroup } from "~/components/elements/Radio";
 import { toastQueue } from "~/components/elements/Toast";
 import { Image } from "~/components/Image";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { StatusDot } from "~/components/StatusDot";
 import { useUser } from "~/features/auth/core/user";
 import { userPageNavItems } from "~/features/user-page/user-page-nav";
@@ -59,9 +58,7 @@ export function OwnPresencePopover({
 					data-open={isOpen || undefined}
 					data-testid="own-presence-button"
 				>
-					<NoteAvatar status={status} size="xs">
-						<Avatar user={user} size="xs" />
-					</NoteAvatar>
+					<Avatar user={user} size="xs" status={status} />
 					<span className="truncate">{user.username}</span>
 				</button>
 			}
