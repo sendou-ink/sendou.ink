@@ -789,6 +789,17 @@ describe("CastScene", () => {
 		);
 	});
 
+	test("connects muted casters silent", async () => {
+		const casters = await renderCasterCameras(
+			{ isMuted: false, reportFeeds: () => {} },
+			{ areCastersMuted: true },
+		);
+
+		for (const { iframe } of casters) {
+			expect(iframe?.src).toContain("volume=0");
+		}
+	});
+
 	test("reports no casters outside OBS", async () => {
 		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
 		try {
@@ -838,6 +849,7 @@ describe("CastScene", () => {
 /** The casters' cameras under a scene other than theirs, each with a VDO.ninja link that stays off the network. */
 async function renderCasterCameras(
 	clips: Pick<BroadcastClips, "isMuted" | "reportFeeds">,
+	{ areCastersMuted = false } = {},
 ) {
 	const state = stateOf({ ...SCENARIO, scene: "game", casters: 2 });
 
@@ -847,6 +859,7 @@ async function renderCasterCameras(
 				sceneSet={CAST_SCENE_SET}
 				state={{
 					...state,
+					settings: { ...state.settings, areCastersMuted },
 					casters: state.casters.map((caster) => ({
 						...caster,
 						vdoNinjaUrl: `https://vdo.invalid/?view=${caster.userId}`,

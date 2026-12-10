@@ -22,6 +22,8 @@
 	"dashboard.sceneGroup.hold": "Hold",
 	"dashboard.mixer.header": "Mixer",
 	"dashboard.mixer.volume": "{{name}} volume",
+	"dashboard.mixer.muteAll": "Mute casters",
+	"dashboard.mixer.unmuteAll": "Unmute casters",
 	"dashboard.mixer.connected": "Connected",
 	"dashboard.mixer.disconnected": "Disconnected",
 	"dashboard.mixer.unknown": "Not in OBS",

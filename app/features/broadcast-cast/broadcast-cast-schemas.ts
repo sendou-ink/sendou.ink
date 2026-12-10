@@ -230,6 +230,10 @@ export const broadcastActionSchema = v.union([
 		advance: v.picklist(BROADCAST_ADVANCES),
 	}),
 	v.object({ _action: _action("SET_CASTER_VOLUME"), userId: id, volume }),
+	v.object({
+		_action: _action("SET_CASTERS_MUTED"),
+		areCastersMuted: booleanString,
+	}),
 	/** Plays the tracks: from the start, or on from where the music was paused. */
 	v.object({ _action: _action("PLAY_MUSIC"), tracks: musicTracks }),
 	/** Changes the tracks of the music playing (or paused), the track playing playing on. */

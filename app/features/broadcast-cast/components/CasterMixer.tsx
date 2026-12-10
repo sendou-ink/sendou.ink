@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { TriangleAlert } from "lucide-react";
+import { Mic, MicOff, TriangleAlert } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import * as R from "remeda";
@@ -21,14 +21,17 @@ type FeedStatus = "connected" | "disconnected" | "unknown";
 /**
  * A strip per caster with a VDO.ninja link: their volume on air, changed as the fader moves, next to how loud they
  * are on air (what OBS hears of them at that volume), to match the casters' levels by. One whose stream is down
- * stands out, so a dropped caster is noticed before going back on air.
+ * stands out, so a dropped caster is noticed before going back on air. All of them can be muted at once, their
+ * volumes staying as they are and their meters turning gray.
  */
 export function CasterMixer({
 	casters,
+	areCastersMuted,
 	feedStore,
 	ref,
 }: {
 	casters: BroadcastCaster[];
+	areCastersMuted: boolean;
 	feedStore: AudioFeeds.Store;
 	ref?: React.Ref<HTMLElement>;
 }) {
@@ -44,14 +47,18 @@ export function CasterMixer({
 			className="stack sm"
 			aria-label={t("broadcast:dashboard.mixer.header")}
 		>
-			<span className="text-sm font-semi-bold">
-				{t("broadcast:dashboard.mixer.header")}
-			</span>
+			<div className="stack horizontal sm items-center justify-between">
+				<span className="text-sm font-semi-bold">
+					{t("broadcast:dashboard.mixer.header")}
+				</span>
+				<MuteAllButton areCastersMuted={areCastersMuted} />
+			</div>
 			<div className={styles.mixer}>
 				{castersOnFeed.map((caster) => (
 					<CasterStrip
 						key={caster.userId}
 						caster={caster}
+						isMuted={areCastersMuted}
 						feed={feeds.get(caster.userId) ?? null}
 					/>
 				))}
@@ -95,11 +102,34 @@ export function CasterFeedsHealth({
 	);
 }
 
+function MuteAllButton({ areCastersMuted }: { areCastersMuted: boolean }) {
+	const { t } = useTranslation(["broadcast"]);
+	const { submit } = useActionSubmit(broadcastActionSchema);
+
+	return (
+		<SendouButton
+			size="small"
+			variant={areCastersMuted ? "destructive" : "outlined"}
+			icon={areCastersMuted ? <MicOff /> : <Mic />}
+			onClick={() =>
+				submit("SET_CASTERS_MUTED", { areCastersMuted: !areCastersMuted })
+			}
+			testId="broadcast-mute-casters"
+		>
+			{areCastersMuted
+				? t("broadcast:dashboard.mixer.unmuteAll")
+				: t("broadcast:dashboard.mixer.muteAll")}
+		</SendouButton>
+	);
+}
+
 function CasterStrip({
 	caster,
+	isMuted,
 	feed,
 }: {
 	caster: BroadcastCaster;
+	isMuted: boolean;
 	feed: BroadcastAudioFeed | null;
 }) {
 	const { t } = useTranslation(["broadcast"]);
@@ -111,7 +141,11 @@ function CasterStrip({
 			data-status={status}
 			data-testid={`broadcast-caster-strip-${caster.userId}`}
 		>
-			<Fader caster={caster} loudness={feed?.isConnected ? feed.loudness : 0} />
+			<Fader
+				caster={caster}
+				isMuted={isMuted}
+				loudness={feed?.isConnected ? feed.loudness : 0}
+			/>
 			<span className={clsx(styles.name, "truncate")} title={caster.name}>
 				{caster.name}
 			</span>
@@ -129,9 +163,11 @@ function CasterStrip({
  */
 function Fader({
 	caster,
+	isMuted,
 	loudness,
 }: {
 	caster: BroadcastCaster;
+	isMuted: boolean;
 	loudness: number;
 }) {
 	const { t } = useTranslation(["broadcast"]);
@@ -151,6 +187,7 @@ function Fader({
 			<div className={styles.channels}>
 				<div
 					className={styles.meter}
+					data-muted={isMuted || undefined}
 					style={{ "--level": level } as React.CSSProperties}
 					data-testid={`broadcast-caster-meter-${caster.userId}`}
 					aria-hidden

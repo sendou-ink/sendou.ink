@@ -431,6 +431,13 @@ export const action = defineAction(
 				});
 				break;
 			}
+			case "SET_CASTERS_MUTED": {
+				await BroadcastRepository.updateSettings<CastBroadcastSettings>({
+					...key,
+					patch: { areCastersMuted: body.areCastersMuted },
+				});
+				break;
+			}
 			default: {
 				assertUnreachable(body);
 			}

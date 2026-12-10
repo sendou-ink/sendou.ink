@@ -402,6 +402,7 @@ function BroadcastDashboard() {
 						<CasterMixer
 							ref={mixerRef}
 							casters={state.casters}
+							areCastersMuted={state.settings.areCastersMuted}
 							feedStore={feedStore}
 						/>
 						<MusicControls

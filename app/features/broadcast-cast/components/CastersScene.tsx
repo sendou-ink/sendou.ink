@@ -181,6 +181,7 @@ export function CasterCameras({
 					>
 						<CasterFeed
 							caster={caster}
+							isCasterMuted={state.settings.areCastersMuted}
 							onLoudness={(loudness) =>
 								feeds.hearLoudness(caster.userId, loudness)
 							}
@@ -255,16 +256,19 @@ function useFeedReports(casters: BroadcastCaster[]) {
 
 function CasterFeed({
 	caster,
+	isCasterMuted,
 	onLoudness,
 	onConnection,
 }: {
 	caster: BroadcastCaster;
+	isCasterMuted: boolean;
 	onLoudness: (loudness: number) => void;
 	onConnection: (isConnected: boolean) => void;
 }) {
 	const { isMuted } = React.useContext(BroadcastClipsContext);
 	const [isSpeaking, setIsSpeaking] = React.useState(false);
 	const ringRef = React.useRef<HTMLDivElement>(null);
+	const volume = isCasterMuted ? 0 : caster.volume;
 	const quietTimeout = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const ringLoudness = (loudness: number) => {
@@ -293,6 +297,7 @@ function CasterFeed({
 			<VdoNinjaEmbed
 				key={caster.vdoNinjaUrl}
 				caster={caster}
+				volume={volume}
 				vdoNinjaUrl={caster.vdoNinjaUrl}
 				isAudioOnly={false}
 				onLoudness={onLoudness}
@@ -307,10 +312,11 @@ function CasterFeed({
 				<VdoNinjaEmbed
 					key={`${caster.vdoNinjaUrl}-audio`}
 					caster={caster}
+					volume={volume}
 					vdoNinjaUrl={caster.vdoNinjaUrl}
 					isAudioOnly
 					onLoudness={(loudness) => {
-						ringLoudness(loudness);
+						ringLoudness(isCasterMuted ? 0 : loudness);
 						onLoudness(loudness);
 					}}
 					onConnection={onConnection}
@@ -327,12 +333,15 @@ function CasterFeed({
  */
 function VdoNinjaEmbed({
 	caster,
+	volume,
 	vdoNinjaUrl,
 	isAudioOnly,
 	onLoudness,
 	onConnection,
 }: {
 	caster: BroadcastCaster;
+	/** 0-100, `0` while the casters are muted. */
+	volume: number;
 	vdoNinjaUrl: string;
 	isAudioOnly: boolean;
 	onLoudness: (loudness: number) => void;
@@ -341,7 +350,7 @@ function VdoNinjaEmbed({
 	const iframeRef = React.useRef<HTMLIFrameElement>(null);
 	// a new src would connect again, so later volume changes are posted to it instead
 	const [src] = React.useState(() =>
-		vdoNinjaEmbedUrl({ url: vdoNinjaUrl, volume: caster.volume, isAudioOnly }),
+		vdoNinjaEmbedUrl({ url: vdoNinjaUrl, volume, isAudioOnly }),
 	);
 	const origin = new URL(src).origin;
 	const listeners = React.useRef({ onLoudness, onConnection });
@@ -351,10 +360,10 @@ function VdoNinjaEmbed({
 
 	React.useEffect(() => {
 		iframeRef.current?.contentWindow?.postMessage(
-			{ volume: caster.volume / 100 },
+			{ volume: volume / 100 },
 			origin,
 		);
-	}, [caster.volume, origin]);
+	}, [volume, origin]);
 
 	React.useEffect(() => {
 		listeners.current.onConnection(false);
@@ -395,12 +404,12 @@ function VdoNinjaEmbed({
 			allow="autoplay"
 			// VDO.ninja's page runs its own scripts on its own origin to connect, nothing more
 			sandbox="allow-scripts allow-same-origin"
-			onLoad={() =>
-				iframeRef.current?.contentWindow?.postMessage(
-					{ getLoudness: true },
-					origin,
-				)
-			}
+			onLoad={() => {
+				const page = iframeRef.current?.contentWindow;
+				page?.postMessage({ getLoudness: true }, origin);
+				// it may have changed (e.g. the casters been muted) while the page was still loading
+				page?.postMessage({ volume: volume / 100 }, origin);
+			}}
 		/>
 	);
 }

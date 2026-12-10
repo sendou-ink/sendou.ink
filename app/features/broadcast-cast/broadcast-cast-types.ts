@@ -70,6 +70,8 @@ export interface CastBroadcastSettings extends BroadcastSettings {
 	nowPlaying: string;
 	/** In the camera frames of the casters scene, one frame per caster. */
 	casters: BroadcastCasterSetting[];
+	/** Silences every caster's VDO.ninja audio on air, their volumes kept for when they're unmuted. */
+	areCastersMuted: boolean;
 }
 
 export interface BroadcastCasterSetting {
