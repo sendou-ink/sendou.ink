@@ -5,3 +5,4 @@ type: feature
 See who's online
 
 - Friends and user pages show a status for free to play, online, idle or offline
+- Pick your status from your avatar at the bottom of the sidebar: free to play when you're up for a game, or just online. Your own avatar shows the status others see

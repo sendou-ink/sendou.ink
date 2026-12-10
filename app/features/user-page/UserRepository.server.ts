@@ -7,6 +7,7 @@ import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import type { CustomTheme, UserPreferences } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
+import type { PresenceChoice } from "~/features/presence/presence-types";
 import { PATRON_CHIP_THEME_VARS } from "~/features/theme/theme-constants";
 import {
 	BEST_TIER_NUMBER,
@@ -448,6 +449,22 @@ const findLeanByIdQuery = precompileSelect(({ id }: { id: number }) =>
 				.orderBy("UserFriendCode.createdAt", "desc")
 				.limit(1)
 				.as("friendCode"),
+			eb
+				.or([
+					eb.exists(
+						eb
+							.selectFrom("TournamentResult")
+							.select("TournamentResult.userId")
+							.where("TournamentResult.userId", "=", id),
+					),
+					eb.exists(
+						eb
+							.selectFrom("CalendarEventResultPlayer")
+							.select("CalendarEventResultPlayer.userId")
+							.where("CalendarEventResultPlayer.userId", "=", id),
+					),
+				])
+				.as("hasResults"),
 			jsonObjectFrom(
 				eb
 					.selectFrom("TeamMember")
@@ -483,6 +500,7 @@ export async function findLeanById(id: number) {
 			"isApiAccesser",
 			"isPublicMapNoteAdder",
 		]),
+		hasResults: Boolean(user.hasResults),
 		roles: userRoles(user),
 	};
 }
@@ -1500,6 +1518,14 @@ export function updateOwnCustomTheme(css: CustomTheme | null) {
 		.set({
 			customTheme: css ? JSON.stringify(css) : null,
 		})
+		.where("id", "=", actorId())
+		.execute();
+}
+
+export function updateOwnPresenceChoice(presenceChoice: PresenceChoice) {
+	return db
+		.updateTable("User")
+		.set({ presenceChoice })
 		.where("id", "=", actorId())
 		.execute();
 }

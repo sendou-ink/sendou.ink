@@ -105,7 +105,6 @@ describe("sse presence watching", () => {
 	test.each([
 		{ choice: "ONLINE", status: "ONLINE" },
 		{ choice: "FREE_TO_PLAY", status: "FREE_TO_PLAY" },
-		{ choice: "INVISIBLE", status: "OFFLINE" },
 	] as const)(
 		"tells a user who picked $choice their own status after hello",
 		async ({ choice, status }) => {
@@ -123,13 +122,15 @@ describe("sse presence watching", () => {
 
 	test("responds with the current status of each watched user", async () => {
 		await openStream(12).ready();
-		await openStream(13, "INVISIBLE").ready();
+		await openStream(13, "FREE_TO_PLAY").ready();
 		const stream = openStream(11);
 		const hello = await stream.ready();
 
 		expect(await putWatched(11, hello.connectionId, [12, 13, 14])).toEqual({
 			status: 200,
-			body: { statuses: { 12: "ONLINE", 13: "OFFLINE", 14: "OFFLINE" } },
+			body: {
+				statuses: { 12: "ONLINE", 13: "FREE_TO_PLAY", 14: "OFFLINE" },
+			},
 		});
 	});
 

@@ -207,13 +207,13 @@ describe("createPresenceClient", () => {
 		client.emitEvent({
 			kind: "presenceChanged",
 			userId: 11,
-			status: "OFFLINE",
-			choice: "INVISIBLE",
+			status: "IDLE",
+			choice: "ONLINE",
 		});
 
 		expect(client.presence.getSnapshot().own).toEqual({
-			status: "OFFLINE",
-			choice: "INVISIBLE",
+			status: "IDLE",
+			choice: "ONLINE",
 		});
 	});
 

@@ -91,6 +91,7 @@ export default [
 		"features/presence/routes/sse.$connectionId.presence.ts",
 	),
 	route("/presence/activity", "features/presence/routes/presence.activity.ts"),
+	route("/presence/choice", "features/presence/routes/presence.choice.ts"),
 
 	route("/notifications", "features/notifications/routes/notifications.tsx"),
 	route(

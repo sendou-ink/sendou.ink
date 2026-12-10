@@ -1,7 +1,7 @@
 /**
  * Tells clients about presence changes over their event streams. A user's new status goes to the
- * connections watching them and to the user's own connections, which also hear their choice (an
- * Invisible user sees they are Invisible, not just offline). Owns the interval sweeping the
+ * connections watching them and to the user's own connections, which also hear their choice (for
+ * the status picker). Owns the interval sweeping the
  * presence store, so idle and offline transitions are told about too.
  */
 import * as EventBus from "~/features/events/core/EventBus.server";

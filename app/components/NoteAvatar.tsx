@@ -3,6 +3,7 @@ import { Check, Minus, X } from "lucide-react";
 import type * as React from "react";
 import type { Tables } from "~/db/tables";
 import { usePresence } from "~/features/presence/presence-hooks";
+import type { PresenceStatus } from "~/features/presence/presence-types";
 import styles from "./NoteAvatar.module.css";
 import { StatusDot } from "./StatusDot";
 
@@ -29,12 +30,13 @@ const SIZE_CLASS = {
 
 /**
  * Overlays a sentiment badge (check / cross / dash) on the bottom-left of the wrapped avatar and,
- * given `userId`, their live status dot on the bottom-right; `size` matches the avatar. `onClick`
+ * given `userId` (or a known `status`), their live status dot on the bottom-right; `size` matches the avatar. `onClick`
  * is kept out of the tab order, so only use it as a shortcut to an action also available elsewhere.
  */
 export function NoteAvatar({
 	sentiment,
 	userId,
+	status: knownStatus,
 	size = "md",
 	className,
 	onClick,
@@ -43,13 +45,16 @@ export function NoteAvatar({
 	sentiment?: Sentiment | null;
 	/** Whose status dot to show, none without it. */
 	userId?: number;
+	/** Status to show as is, for one known without watching the user (your own). */
+	status?: PresenceStatus;
 	size?: keyof typeof SIZE_CLASS;
 	className?: string;
 	onClick?: () => void;
 	children: React.ReactNode;
 }) {
 	const Wrapper = onClick ? "button" : "div";
-	const status = usePresence(userId);
+	const watchedStatus = usePresence(knownStatus ? undefined : userId);
+	const status = knownStatus ?? watchedStatus;
 
 	return (
 		<Wrapper

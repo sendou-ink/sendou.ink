@@ -24,10 +24,6 @@ describe("PresenceStore.connect", () => {
 		},
 	);
 
-	test("reports nothing for an invisible user", () => {
-		expect(PresenceStore.connect(USER_ID, "INVISIBLE", NOW)).toBeNull();
-	});
-
 	test("reports nothing for another tab of a user already online", () => {
 		PresenceStore.connect(USER_ID, "ONLINE", NOW);
 
@@ -83,13 +79,6 @@ describe("PresenceStore.disconnect", () => {
 		expect(PresenceStore.sweep(NOW + PRESENCE.OFFLINE_GRACE_MS)).toEqual([]);
 	});
 
-	test("reports nothing when an invisible user leaves", () => {
-		PresenceStore.connect(USER_ID, "INVISIBLE", NOW);
-		PresenceStore.disconnect(USER_ID, NOW);
-
-		expect(PresenceStore.sweep(NOW + PRESENCE.OFFLINE_GRACE_MS)).toEqual([]);
-	});
-
 	test("ignores a user with no connection", () => {
 		expect(PresenceStore.disconnect(USER_ID, NOW)).toBeNull();
 	});
@@ -123,6 +112,54 @@ describe("PresenceStore.recordActivity", () => {
 	});
 });
 
+describe("PresenceStore.setChoice", () => {
+	test.each([
+		{ from: "ONLINE", to: "FREE_TO_PLAY", expected: "FREE_TO_PLAY" },
+		{ from: "FREE_TO_PLAY", to: "ONLINE", expected: "ONLINE" },
+	] as const)(
+		"reports $from changed to $to as $expected",
+		({ from, to, expected }) => {
+			PresenceStore.connect(USER_ID, from, NOW);
+
+			expect(PresenceStore.setChoice(USER_ID, to, NOW)).toEqual({
+				userId: USER_ID,
+				status: expected,
+			});
+		},
+	);
+
+	test("reports nothing when the choice stays the same", () => {
+		PresenceStore.connect(USER_ID, "ONLINE", NOW);
+
+		expect(PresenceStore.setChoice(USER_ID, "ONLINE", NOW)).toBeNull();
+	});
+
+	test("counts as activity, so an idle user picking Online is online again", () => {
+		PresenceStore.connect(USER_ID, "FREE_TO_PLAY", NOW);
+		const later = NOW + PRESENCE.IDLE_AFTER_MS;
+
+		expect(PresenceStore.setChoice(USER_ID, "ONLINE", later)).toEqual({
+			userId: USER_ID,
+			status: "ONLINE",
+		});
+	});
+
+	test("ignores a user without a connection", () => {
+		expect(PresenceStore.setChoice(USER_ID, "FREE_TO_PLAY", NOW)).toBeNull();
+		expect(PresenceStore.ownPresenceOf(USER_ID)).toBeNull();
+	});
+
+	test("keeps the choice for the user's own eyes", () => {
+		PresenceStore.connect(USER_ID, "ONLINE", NOW);
+		PresenceStore.setChoice(USER_ID, "FREE_TO_PLAY", NOW);
+
+		expect(PresenceStore.ownPresenceOf(USER_ID)).toEqual({
+			status: "FREE_TO_PLAY",
+			choice: "FREE_TO_PLAY",
+		});
+	});
+});
+
 describe("PresenceStore.sweep", () => {
 	test("reports only the users whose status changed", () => {
 		PresenceStore.connect(USER_ID, "ONLINE", NOW);
@@ -151,7 +188,7 @@ describe("PresenceStore.sweep", () => {
 describe("PresenceStore.statusOf", () => {
 	test.each([
 		{ why: "online", choice: "ONLINE", expected: "ONLINE" },
-		{ why: "invisible", choice: "INVISIBLE", expected: "OFFLINE" },
+		{ why: "free to play", choice: "FREE_TO_PLAY", expected: "FREE_TO_PLAY" },
 	] as const)("tells an $why user's status", ({ choice, expected }) => {
 		PresenceStore.connect(USER_ID, choice, NOW);
 
@@ -164,12 +201,13 @@ describe("PresenceStore.statusOf", () => {
 });
 
 describe("PresenceStore.ownPresenceOf", () => {
-	test("tells an invisible user their choice next to the status others see", () => {
-		PresenceStore.connect(USER_ID, "INVISIBLE", NOW);
+	test("tells an idle user their choice next to the status others see", () => {
+		PresenceStore.connect(USER_ID, "ONLINE", NOW);
+		PresenceStore.sweep(NOW + PRESENCE.IDLE_AFTER_MS);
 
 		expect(PresenceStore.ownPresenceOf(USER_ID)).toEqual({
-			status: "OFFLINE",
-			choice: "INVISIBLE",
+			status: "IDLE",
+			choice: "ONLINE",
 		});
 	});
 

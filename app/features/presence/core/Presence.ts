@@ -1,7 +1,8 @@
 /**
  * Rules of a user's site status (presence): what others see, given the status the user picked,
  * whether they have the site open and when they were last active. Free to play never goes idle,
- * Online goes idle after a while without input, and Invisible always looks offline. A user whose
+ * Online goes idle after a while without input. There is no appearing offline: what a user does is
+ * public anyway (queues, LFG, rosters), so a hidden status would only contradict it. A user whose
  * last connection closed still counts as present for a short grace period, so reloads and
  * reconnects don't flicker.
  */
@@ -24,7 +25,7 @@ export function effectiveStatus(
 	state: PresenceState,
 	now: number,
 ): PresenceStatus {
-	if (state.choice === "INVISIBLE" || !isPresent(state, now)) {
+	if (!isPresent(state, now)) {
 		return "OFFLINE";
 	}
 	if (state.choice === "FREE_TO_PLAY") return "FREE_TO_PLAY";

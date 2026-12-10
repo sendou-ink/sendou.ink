@@ -23,6 +23,7 @@
 	"pages.leaderboards": "Rankings",
 	"pages.links": "Links",
 	"pages.art": "Art",
+	"pages.seasons": "Seasons",
 	"pages.sendouq": "SendouQ",
 	"pages.lfg": "LFG",
 	"pages.scrims": "Scrims",
@@ -709,5 +710,13 @@
 	"presence.FREE_TO_PLAY": "Free to play",
 	"presence.ONLINE": "Online",
 	"presence.IDLE": "Idle",
-	"presence.OFFLINE": "Offline"
+	"presence.OFFLINE": "Offline",
+	"presence.picker": "Your status",
+	"presence.choice.FREE_TO_PLAY": "Free to play",
+	"presence.choice.ONLINE": "Online",
+	"presence.choiceHelp.FREE_TO_PLAY": "You won't appear as idle when you're away",
+	"presence.choiceHelp.ONLINE": "You will appear as idle when you're away",
+	"presence.viewProfile": "View profile",
+	"presence.quickLinks": "Your pages",
+	"presence.choiceFailed": "Couldn't change your status. Try again."
 }

@@ -59,19 +59,6 @@ describe("Presence.effectiveStatus", () => {
 			expected: "FREE_TO_PLAY",
 		},
 		{
-			why: "invisible and active",
-			state: connected({ choice: "INVISIBLE" }),
-			expected: "OFFLINE",
-		},
-		{
-			why: "invisible and inactive",
-			state: connected({
-				choice: "INVISIBLE",
-				lastActivityAt: NOW - 120 * MINUTE,
-			}),
-			expected: "OFFLINE",
-		},
-		{
 			why: "online, site closed within the grace period",
 			state: closed(PRESENCE.OFFLINE_GRACE_MS - 1),
 			expected: "ONLINE",
@@ -113,11 +100,6 @@ describe("Presence.effectiveStatus", () => {
 describe("Presence.isPresent", () => {
 	test.each([
 		{ why: "a connection is open", state: connected(), expected: true },
-		{
-			why: "invisible with a connection open",
-			state: connected({ choice: "INVISIBLE" }),
-			expected: true,
-		},
 		{
 			why: "closed within the grace period",
 			state: closed(PRESENCE.OFFLINE_GRACE_MS - 1),

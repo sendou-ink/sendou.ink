@@ -17,6 +17,7 @@ import { useChatContext } from "~/features/chat/ChatProvider";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
+import { OwnPresencePopover } from "~/features/presence/components/OwnPresencePopover";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
 import { MOBILE_LAYOUT_QUERY, useLayoutSize } from "~/hooks/useLayoutSize";
@@ -35,9 +36,7 @@ import {
 	SETTINGS_PAGE,
 	smallImageUrl,
 	teamPage,
-	userPage,
 } from "~/utils/urls";
-import { Avatar } from "../Avatar";
 import { SendouButton, type SendouButtonProps } from "../elements/Button";
 import { isOwnToggle } from "../elements/Popover";
 import { Flipper } from "../Flipper";
@@ -625,14 +624,7 @@ function SideNavUserPanel() {
 	if (user) {
 		return (
 			<>
-				<Link
-					to={userPage(user)}
-					prefetch="intent"
-					className={styles.sideNavFooterUser}
-				>
-					<Avatar user={user} size="xs" />
-					<span className="truncate">{user.username}</span>
-				</Link>
+				<OwnPresencePopover triggerClassName={styles.sideNavFooterUser} />
 				<div className={styles.sideNavFooterActions}>
 					{user.team ? (
 						<Link

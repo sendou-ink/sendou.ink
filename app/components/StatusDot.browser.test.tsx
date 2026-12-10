@@ -24,11 +24,11 @@ describe("StatusDot", () => {
 
 	test("every status has a shape of its own", async () => {
 		const screen = await render(
-			<>
+			<div>
 				{STATUSES.map(({ status }) => (
 					<StatusDot key={status} status={status} />
 				))}
-			</>,
+			</div>,
 		);
 
 		const shapes = STATUSES.map(({ label }) =>
@@ -44,11 +44,11 @@ describe("StatusDot", () => {
 
 	test("every status has a color of its own", async () => {
 		const screen = await render(
-			<>
+			<div>
 				{STATUSES.map(({ status }) => (
 					<StatusDot key={status} status={status} />
 				))}
-			</>,
+			</div>,
 		);
 
 		const colors = STATUSES.map(

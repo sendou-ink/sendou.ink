@@ -253,6 +253,7 @@ export const LAYOUT_DATA_ROUTE = "/api/layout";
 export const NOTIFICATIONS_URL = "/notifications";
 export const NOTIFICATIONS_MARK_AS_SEEN_ROUTE = "/notifications/seen";
 export const PRESENCE_ACTIVITY_ROUTE = "/presence/activity";
+export const PRESENCE_CHOICE_ROUTE = "/presence/choice";
 export const NOTIFICATIONS_SUBSCRIBE_ROUTE = "/notifications/subscribe";
 export const NOTIFICATIONS_DATA_ROUTE = "/api/notifications";
 export const STATUS_DATA_ROUTE = "/api/status";

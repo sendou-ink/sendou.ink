@@ -325,17 +325,27 @@ shown, so the popover's user agent styles are reset here.
 	align-items: center;
 	gap: var(--s-2);
 	color: var(--color-text);
-	text-decoration: none;
+	background-color: transparent;
+	border: none;
+	font: inherit;
 	font-size: var(--font-xs);
 	font-weight: var(--weight-semi);
+	text-align: start;
 	border-radius: var(--radius-field);
 	padding: var(--s-1);
 	margin-left: calc(-1 * var(--s-1));
 	flex: 1;
 	min-width: 0;
+	cursor: pointer;
 
-	&:hover {
+	&:hover,
+	&[data-open] {
 		background-color: var(--color-bg-high);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
 	}
 }
 

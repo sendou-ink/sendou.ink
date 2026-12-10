@@ -80,6 +80,24 @@ export function recordActivity(
 	return update(userId, entry, now);
 }
 
+/**
+ * Registers the user picking a new choice, which counts as activity too. Ignored while they have no
+ * connection registered: their next connection reads the saved choice.
+ */
+export function setChoice(
+	userId: number,
+	choice: PresenceChoice,
+	now = Date.now(),
+): PresenceChange | null {
+	const entry = entries.get(userId);
+	if (!entry) return null;
+
+	entry.choice = choice;
+	entry.lastActivityAt = Math.max(entry.lastActivityAt, now);
+
+	return update(userId, entry, now);
+}
+
 /** The status others currently see for the user. */
 export function statusOf(userId: number): PresenceStatus {
 	return entries.get(userId)?.status ?? "OFFLINE";

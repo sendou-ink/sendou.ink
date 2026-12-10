@@ -1,3 +1,5 @@
+import type { PresenceChoice } from "./presence-types";
+
 export const PRESENCE = {
 	/** How long without input before an Online user shows as idle. */
 	IDLE_AFTER_MS: 10 * 60 * 1000,
@@ -10,3 +12,9 @@ export const PRESENCE = {
 	/** Most users one connection can watch the presence of. */
 	MAX_WATCHED_USERS: 500,
 } as const;
+
+/** The choices a user can pick from, in the order the picker lists them. */
+export const PRESENCE_CHOICES = [
+	"FREE_TO_PLAY",
+	"ONLINE",
+] as const satisfies ReadonlyArray<PresenceChoice>;

@@ -1,0 +1,128 @@
+.popover {
+	--popover-padding: var(--s-1-5);
+
+	width: 17rem;
+	padding: var(--popover-padding);
+	white-space: normal;
+
+	&:popover-open {
+		display: flex;
+		flex-direction: column;
+		gap: var(--s-1-5);
+	}
+}
+
+.choices {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-0-5);
+}
+
+.choice {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	padding: var(--s-1-5) var(--s-2);
+	border-radius: var(--radius-field);
+	cursor: pointer;
+
+	&:hover {
+		background-color: var(--color-bg-high);
+	}
+
+	&:has(:focus-visible) {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+
+	&[data-selected] {
+		background-color: var(--color-bg-high);
+	}
+}
+
+.choiceDot {
+	display: grid;
+}
+
+.choiceText {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1;
+}
+
+.choiceLabel {
+	font-size: var(--font-sm);
+	font-weight: var(--weight-semi);
+}
+
+.choiceHelp {
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-body);
+	color: var(--color-text-high);
+}
+
+.choiceCheck {
+	width: 1rem;
+	height: 1rem;
+	flex-shrink: 0;
+	color: var(--color-fg-accent);
+}
+
+.divider {
+	margin-block: 0;
+	margin-inline: calc(-1 * var(--popover-padding));
+	border: none;
+	border-top: var(--border-style);
+}
+
+.profileLink {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	padding: var(--s-1-5) var(--s-2);
+	border-radius: var(--radius-field);
+	color: var(--color-text);
+	font-size: var(--font-sm);
+	font-weight: var(--weight-semi);
+	text-decoration: none;
+
+	&:hover {
+		background-color: var(--color-bg-high);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+
+	& svg {
+		width: 1rem;
+		height: 1rem;
+		color: var(--color-text-high);
+	}
+}
+
+.quickLinks {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--s-0-5);
+	padding-inline: var(--s-1);
+}
+
+.quickLink {
+	display: grid;
+	place-items: center;
+	width: var(--field-size);
+	height: var(--field-size);
+	border-radius: var(--radius-field);
+
+	&:hover {
+		background-color: var(--color-bg-high);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
+}
