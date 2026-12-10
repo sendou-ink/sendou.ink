@@ -247,6 +247,7 @@ export const broadcastActionSchema = v.union([
 		trackId: musicTrackId,
 	}),
 	v.object({ _action: _action("SET_MUSIC_VOLUME"), volume }),
+	v.object({ _action: _action("SET_MUSIC_VOLUME_UNDER_CASTERS"), volume }),
 	v.object({
 		_action: _action("SET_MUSIC_SHUFFLE"),
 		isShuffled: booleanString,

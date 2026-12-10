@@ -258,6 +258,13 @@ export const action = defineAction(
 				await updateMusic((music) => ({ ...music, volume: body.volume }));
 				break;
 			}
+			case "SET_MUSIC_VOLUME_UNDER_CASTERS": {
+				await updateMusic((music) => ({
+					...music,
+					volumeUnderCasters: body.volume,
+				}));
+				break;
+			}
 			case "ADD_TO_QUEUE": {
 				await updateProducer((state) =>
 					Producer.enqueue(CAST_PRODUCER_RULES, state, { hasMatch }),

@@ -10,6 +10,7 @@ import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useVolumeFader } from "../broadcast-cast-hooks";
 import { broadcastActionSchema } from "../broadcast-cast-schemas";
 import type { BroadcastCaster } from "../broadcast-cast-types";
+import { castersOnFeed } from "../broadcast-cast-utils";
 import styles from "./CasterMixer.module.css";
 
 /** Loudness (as VDO.ninja reports it, after the fader) the meter is full at, leaving headroom over a caster speaking up. */
@@ -37,9 +38,9 @@ export function CasterMixer({
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	const feeds = useFeeds(feedStore);
-	const castersOnFeed = casters.filter((caster) => caster.vdoNinjaUrl);
+	const mixedCasters = castersOnFeed(casters);
 
-	if (castersOnFeed.length === 0) return null;
+	if (mixedCasters.length === 0) return null;
 
 	return (
 		<section
@@ -54,7 +55,7 @@ export function CasterMixer({
 				<MuteAllButton areCastersMuted={areCastersMuted} />
 			</div>
 			<div className={styles.mixer}>
-				{castersOnFeed.map((caster) => (
+				{mixedCasters.map((caster) => (
 					<CasterStrip
 						key={caster.userId}
 						caster={caster}

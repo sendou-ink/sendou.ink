@@ -154,6 +154,10 @@ const EVERY_ACTION: {
 		body: { _action: "SET_MUSIC_VOLUME", volume: 20 },
 		isForm: true,
 	},
+	SET_MUSIC_VOLUME_UNDER_CASTERS: {
+		body: { _action: "SET_MUSIC_VOLUME_UNDER_CASTERS", volume: 20 },
+		isForm: true,
+	},
 	SET_MUSIC_SHUFFLE: {
 		body: { _action: "SET_MUSIC_SHUFFLE", isShuffled: true },
 	},
@@ -802,6 +806,7 @@ describe("music", () => {
 			startedAt: STARTED_AT,
 			pausedAtMs: null,
 			volume: 50,
+			volumeUnderCasters: 50,
 			shuffleSeed: null,
 		});
 	});
@@ -861,6 +866,21 @@ describe("music", () => {
 
 		expect((await storedState(tournamentId)).music).toMatchObject({
 			volume: 20,
+		});
+	});
+
+	test("sets the volume under the casters on its own", async () => {
+		const tournamentId = await createTournament();
+		await music(tournamentId, { _action: "PLAY_MUSIC", tracks });
+
+		await music(tournamentId, {
+			_action: "SET_MUSIC_VOLUME_UNDER_CASTERS",
+			volume: 20,
+		});
+
+		expect((await storedState(tournamentId)).music).toMatchObject({
+			volume: 50,
+			volumeUnderCasters: 20,
 		});
 	});
 

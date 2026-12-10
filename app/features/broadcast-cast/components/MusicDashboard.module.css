@@ -15,14 +15,26 @@
 	min-width: 0;
 }
 
+.volumes {
+	display: grid;
+	grid-template-columns: auto auto auto;
+	gap: var(--s-1) var(--s-2);
+}
+
 .volume {
-	display: flex;
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
 	align-items: center;
-	gap: var(--s-2);
 
 	& input {
 		width: 8rem;
 	}
+}
+
+.volumeValue {
+	min-width: 4ch;
+	font-variant-numeric: tabular-nums;
 }
 
 .tracks {

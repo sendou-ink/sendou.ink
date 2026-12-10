@@ -1,7 +1,11 @@
 import type { Pronouns } from "~/db/tables-json";
 import type { BroadcastObjectiveRead } from "~/features/broadcast/broadcast-types";
 import type { BROADCAST_SCENE_PARTS } from "./broadcast-cast-constants";
-import type { CastProducerState, CastScene } from "./broadcast-cast-types";
+import type {
+	BroadcastCasterSetting,
+	CastProducerState,
+	CastScene,
+} from "./broadcast-cast-types";
 
 /** Params picking the stream(s) a VDO.ninja link watches, see its `?view`. */
 const VDO_NINJA_VIEW_PARAMS = ["view", "v", "streamid", "pull"];
@@ -65,6 +69,13 @@ export function vdoNinjaEmbedUrl({
 	embedUrl.searchParams.set("volume", String(volume));
 
 	return embedUrl.toString();
+}
+
+/** The casters heard over VDO.ninja, the ones the dashboard's mixer has and mutes. */
+export function castersOnFeed<
+	T extends Pick<BroadcastCasterSetting, "vdoNinjaUrl">,
+>(casters: readonly T[]) {
+	return casters.filter((caster) => caster.vdoNinjaUrl);
 }
 
 /**
