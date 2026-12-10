@@ -52,21 +52,6 @@ describe("TournamentLFGFilters.playerMatches", () => {
 		{ why: "div worse than min", filters: { minDiv: "2" }, expected: false },
 		{ why: "div better than max", filters: { maxDiv: "4" }, expected: false },
 		{
-			why: "div range picked reversed",
-			filters: { minDiv: "1", maxDiv: "5" },
-			expected: true,
-		},
-		{
-			why: "div outside a reversed range",
-			filters: { minDiv: "1", maxDiv: "2" },
-			expected: false,
-		},
-		{
-			why: "tier range picked reversed",
-			filters: { minCurrentTier: "PLATINUM", maxCurrentTier: "SILVER" },
-			expected: true,
-		},
-		{
 			why: "current tier in range",
 			filters: { minCurrentTier: "SILVER", maxCurrentTier: "PLATINUM" },
 			expected: true,

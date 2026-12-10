@@ -152,7 +152,7 @@ function GroupsView({
 		<div className="stack md">
 			<TournamentLFGFilterBar />
 			<LookingColumns
-				flipKey={flipKey}
+				flipKey={data}
 				own={{
 					memberCount: ownMemberCount,
 					content: data.ownGroup ? (
