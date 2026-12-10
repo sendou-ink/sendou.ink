@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import * as R from "remeda";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
@@ -8,6 +7,7 @@ import { FilterBar } from "~/components/filter-bar/FilterBar";
 import { WeaponImage } from "~/components/Image";
 import { WeaponsPopover } from "~/features/lfg/components/WeaponsPopover";
 import { TIERS, type TierName } from "~/features/mmr/mmr-constants";
+import { tierLabel } from "~/features/mmr/mmr-utils";
 import { LUTI_DIVS } from "~/features/scrims/scrims-constants";
 import { DualSelectFormField } from "~/form/fields/DualSelectFormField";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
@@ -83,17 +83,17 @@ export function TournamentLFGFilterBar() {
 				{
 					key: "div",
 					name: t("tournament:lfg.filters.recentDiv"),
-					formattedValue: rangeText(filters.minDiv, filters.maxDiv),
+					formattedValue: rangeText(filters.maxDiv, filters.minDiv),
 					onRemove: () => setParams({ minDiv: null, maxDiv: null }),
 					popover: (
 						<DualSelectFormField
 							name="div"
 							fields={[
-								{ label: t("forms:labels.scrimMinDiv"), items: DIV_ITEMS },
 								{ label: t("forms:labels.scrimMaxDiv"), items: DIV_ITEMS },
+								{ label: t("forms:labels.scrimMinDiv"), items: DIV_ITEMS },
 							]}
-							value={[filters.minDiv, filters.maxDiv]}
-							onChange={([minDiv, maxDiv]) => setParams({ minDiv, maxDiv })}
+							value={[filters.maxDiv, filters.minDiv]}
+							onChange={([maxDiv, minDiv]) => setParams({ minDiv, maxDiv })}
 							onBlur={() => {}}
 						/>
 					),
@@ -184,16 +184,12 @@ export function TournamentLFGFilterBar() {
 	);
 }
 
-function rangeText(min: string | null, max: string | null) {
-	if (min === null && max === null) return null;
+function rangeText(from: string | null, to: string | null) {
+	if (from === null && to === null) return null;
 
-	return `${min ?? "…"}–${max ?? "…"}`;
+	return `${from ?? "…"}–${to ?? "…"}`;
 }
 
 function tierRangeText(min: TierName | null, max: TierName | null) {
 	return rangeText(min && tierLabel(min), max && tierLabel(max));
-}
-
-function tierLabel(tier: TierName) {
-	return R.capitalize(tier.toLowerCase());
 }

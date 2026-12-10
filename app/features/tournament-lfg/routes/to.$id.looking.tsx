@@ -125,6 +125,15 @@ function GroupsView({
 		receivedLikeGroupIds.has(group.id),
 	);
 
+	// a string, not the loader data, so a filter reordering the cards (no revalidation) animates too
+	const flipKey = [likedGroups, neutralGroups, groupsReceivedLikesFrom]
+		.map((column) =>
+			column
+				.map((group) => `${group.id}:${group.members.length}:${group.note}`)
+				.join(","),
+		)
+		.join("|");
+
 	const sortedGroupCard = (
 		group: (typeof compatibleGroups)[number],
 		action: "LIKE" | "UNLIKE",
@@ -143,7 +152,7 @@ function GroupsView({
 		<div className="stack md">
 			<TournamentLFGFilterBar />
 			<LookingColumns
-				flipKey={data}
+				flipKey={flipKey}
 				own={{
 					memberCount: ownMemberCount,
 					content: data.ownGroup ? (

@@ -19,7 +19,3 @@ _uncommitted changes on main — 2026-12-09_
 The new `tierLabel` helper repeats `R.capitalize(tier.toLowerCase())`. `app/features/lfg/routes/lfg.tsx` already has it three times (pill values and `TierSelect` options), so this crosses the three-strikes threshold.
 
 **Suggestion**: Add one exported `tierLabel(tier: TierName)` (e.g. in `app/features/mmr/mmr-utils.ts`). Use it in both `lfg.tsx` and `TournamentLFGFilterBar.tsx`.
-
-## Suggestions
-
-- **[copy]** `changelog/2026-12-08-tournament-lfg-sort-filters.md:5`: AGENTS.md asks for a short one-line headline, but this one has two sentences and no final period. A shorter version: "Sort tournament LFG and sub lists by weapon, plus tier, div and SendouQ rank, with matching players highlighted".

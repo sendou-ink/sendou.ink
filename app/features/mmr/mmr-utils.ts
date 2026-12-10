@@ -4,6 +4,7 @@ import {
 	type Rating,
 	type Team,
 } from "openskill";
+import * as R from "remeda";
 import { invariant } from "~/utils/invariant";
 import type { TierName } from "./mmr-constants";
 import {
@@ -109,6 +110,11 @@ export function competitionRanks<T extends { ordinal: number }>(
 /** Ordinal of a player without a skill of the season. */
 export function defaultOrdinal() {
 	return ordinal(NEW_PLAYER_RATING);
+}
+
+/** Tier name as shown in the UI, e.g. "Leviathan". */
+export function tierLabel(tier: TierName) {
+	return R.capitalize(tier.toLowerCase());
 }
 
 export function compareTwoTiers(tier1: TierName, tier2: TierName) {

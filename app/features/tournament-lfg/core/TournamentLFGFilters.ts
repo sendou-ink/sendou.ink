@@ -3,8 +3,7 @@
  * only order: groups go to brackets by how many of their members match, and within a bracket groups with a friend come
  * first, then by the viewer's private notes on the members (positive, neutral, negative).
  */
-import type { TierName } from "~/features/mmr/mmr-constants";
-import { compareTwoTiers } from "~/features/mmr/mmr-utils";
+import { TIERS, type TierName } from "~/features/mmr/mmr-constants";
 import { LUTI_DIVS } from "~/features/scrims/scrims-constants";
 import type { LutiDiv } from "~/features/scrims/scrims-types";
 import type { UserCardsById } from "~/features/user-card/user-card-types";
@@ -155,18 +154,15 @@ function activeFilterResults(
 	return results;
 }
 
-// TIERS and LUTI_DIVS both list the best first, so a lower index is better
 function isTierInRange(
 	tier: TierName | null,
 	min: TierName | null,
 	max: TierName | null,
 ) {
-	if (tier === null) return false;
+	const tierIndex = (name: TierName | null) =>
+		name === null ? null : TIERS.findIndex((t) => t.name === name);
 
-	return (
-		(min === null || compareTwoTiers(tier, min) <= 0) &&
-		(max === null || compareTwoTiers(tier, max) >= 0)
-	);
+	return isIndexInRange(tierIndex(tier), tierIndex(min), tierIndex(max));
 }
 
 function isDivInRange(
@@ -174,11 +170,27 @@ function isDivInRange(
 	min: LutiDiv | null,
 	max: LutiDiv | null,
 ) {
-	if (div === null) return false;
+	const divIndex = (name: LutiDiv | null) =>
+		name === null ? null : LUTI_DIVS.indexOf(name);
 
-	const index = LUTI_DIVS.indexOf(div);
-	return (
-		(min === null || index <= LUTI_DIVS.indexOf(min)) &&
-		(max === null || index >= LUTI_DIVS.indexOf(max))
-	);
+	return isIndexInRange(divIndex(div), divIndex(min), divIndex(max));
+}
+
+/**
+ * TIERS and LUTI_DIVS both list the best first, so `min` (worst accepted) has the higher index. A reversed pair
+ * ("min div 1, max div 5") is swapped, as the scrims page does, instead of matching nobody.
+ */
+function isIndexInRange(
+	index: number | null,
+	minIndex: number | null,
+	maxIndex: number | null,
+) {
+	if (index === null) return false;
+
+	const [best, worst] =
+		minIndex !== null && maxIndex !== null && minIndex < maxIndex
+			? [minIndex, maxIndex]
+			: [maxIndex, minIndex];
+
+	return (worst === null || index <= worst) && (best === null || index >= best);
 }

@@ -2,7 +2,6 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
 import { useLoaderData } from "react-router";
-import * as R from "remeda";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { EmptyState } from "~/components/EmptyState";
@@ -12,6 +11,7 @@ import { Main } from "~/components/Main";
 import { Pagination } from "~/components/Pagination";
 import { useUser } from "~/features/auth/core/user";
 import { TIERS } from "~/features/mmr/mmr-constants";
+import { tierLabel } from "~/features/mmr/mmr-utils";
 import { timezoneMiddleware } from "~/features/timezone/timezone-middleware.server";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { languagesUnified } from "~/modules/i18n/config";
@@ -237,8 +237,7 @@ function Filters() {
 				{
 					key: "minTier",
 					name: t("lfg:filters.MinTier"),
-					formattedValue:
-						minTier !== null ? R.capitalize(minTier.toLowerCase()) : null,
+					formattedValue: minTier !== null ? tierLabel(minTier) : null,
 					onAdd: () => setParams({ minTier: "GOLD" }),
 					onRemove: () => setParams({ minTier: null }),
 					popover: (
@@ -252,8 +251,7 @@ function Filters() {
 				{
 					key: "maxTier",
 					name: t("lfg:filters.MaxTier"),
-					formattedValue:
-						maxTier !== null ? R.capitalize(maxTier.toLowerCase()) : null,
+					formattedValue: maxTier !== null ? tierLabel(maxTier) : null,
 					onAdd: () => setParams({ maxTier: "PLATINUM" }),
 					onRemove: () => setParams({ maxTier: null }),
 					popover: (
@@ -287,7 +285,7 @@ function TierSelect({
 		>
 			{TIERS.map((tier) => (
 				<option key={tier.name} value={tier.name}>
-					{R.capitalize(tier.name.toLowerCase())}
+					{tierLabel(tier.name)}
 				</option>
 			))}
 		</select>
