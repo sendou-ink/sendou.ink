@@ -112,7 +112,7 @@ function translate(
 }
 
 function splitKey(key: string, namespaces: readonly string[] | undefined) {
-	if (key.indexOf(":") === -1) {
+	if (key.indexOf(":") === -1 || looksLikeNaturalLanguage(key)) {
 		return {
 			namespaces: namespaces?.length ? namespaces : [DEFAULT_NAMESPACE],
 			key,
@@ -121,6 +121,19 @@ function splitKey(key: string, namespaces: readonly string[] | undefined) {
 
 	const [namespace, ...rest] = key.split(":");
 	return { namespaces: [namespace], key: rest.join(".") };
+}
+
+const NATURAL_LANGUAGE_CHARACTERS = /[ ,?!;]/;
+
+/** i18next's rule: a key with these characters (before its first `.`) is text, its colons no namespace separator ("Use HH:MM:SS"). */
+function looksLikeNaturalLanguage(key: string) {
+	if (!NATURAL_LANGUAGE_CHARACTERS.test(key)) return false;
+
+	const keySeparatorIndex = key.indexOf(".");
+	return !(
+		keySeparatorIndex > 0 &&
+		!NATURAL_LANGUAGE_CHARACTERS.test(key.substring(0, keySeparatorIndex))
+	);
 }
 
 function find(
