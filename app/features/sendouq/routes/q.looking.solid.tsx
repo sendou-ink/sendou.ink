@@ -1,6 +1,15 @@
 // twin-of: q.looking.tsx@a7cb541c0d5b
+
+import { isServer } from "@solidjs/web";
 import type { MetaFunction } from "react-router";
-import { type Accessor, createMemo, For, Match, Switch } from "solid-js";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	For,
+	Match,
+	Switch,
+} from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { LinkButton } from "~/components/elements/Button";
@@ -327,6 +336,12 @@ function Groups() {
 		</For>
 	);
 
+	useKeepScrollWhenCardsFloatUp(() => [
+		invitedGroups(),
+		neutralGroups(),
+		groupsReceivedLikesFrom(),
+	]);
+
 	const hasOwnGroup = createMemo(() => Boolean(data.ownGroup));
 
 	const ownContent = createMemo(() =>
@@ -435,4 +450,77 @@ function JoinQueuePrompt() {
 			{t("q:looking.joinQPrompt")}
 		</LinkButton>
 	);
+}
+
+/**
+ * Keeps the viewer's scroll position when a card floats up its list. React reinserts every card the floating card jumped
+ * over, which stops the browser's scroll anchoring from following them, while Solid moves only the floating card and the
+ * browser scrolls along with the cards that were pushed down.
+ */
+function useKeepScrollWhenCardsFloatUp(
+	lists: Accessor<Array<Array<{ id: number }>>>,
+) {
+	createEffect(
+		() => ({
+			ids: lists().map((list) => list.map((group) => group.id)),
+			scrollY: isServer ? 0 : window.scrollY,
+		}),
+		(current, previous) => {
+			if (!previous) return;
+
+			const reactReinsertsKeptCards = current.ids.some((ids, index) =>
+				reinsertsCardsSolidKeeps(previous.ids[index] ?? [], ids),
+			);
+			if (reactReinsertsKeptCards && window.scrollY !== current.scrollY) {
+				window.scrollTo({
+					left: window.scrollX,
+					top: current.scrollY,
+					behavior: "instant",
+				});
+			}
+		},
+	);
+}
+
+/**
+ * Whether React reinserts a card Solid leaves in place: React keeps the cards up to the first one out of order and
+ * reinserts the rest of the out of order ones, Solid keeps the longest run still in order.
+ */
+function reinsertsCardsSolidKeeps(previousIds: number[], ids: number[]) {
+	const previousIndexes = new Map(previousIds.map((id, index) => [id, index]));
+	const order = ids
+		.map((id) => previousIndexes.get(id))
+		.filter((index) => index !== undefined);
+
+	const reactReinserted: number[] = [];
+	let lastPlacedIndex = 0;
+	for (const [position, previousIndex] of order.entries()) {
+		if (previousIndex < lastPlacedIndex) reactReinserted.push(position);
+		else lastPlacedIndex = previousIndex;
+	}
+	if (reactReinserted.length === 0) return false;
+
+	const keptBySolid = longestIncreasingRun(order);
+	return reactReinserted.some((position) => keptBySolid.has(position));
+}
+
+function longestIncreasingRun(values: number[]) {
+	const lengths = values.map(() => 1);
+	const predecessors = values.map(() => -1);
+	let end = 0;
+	for (let i = 0; i < values.length; i++) {
+		for (let j = 0; j < i; j++) {
+			if (values[j] < values[i] && lengths[j] + 1 > lengths[i]) {
+				lengths[i] = lengths[j] + 1;
+				predecessors[i] = j;
+			}
+		}
+		if (lengths[i] > lengths[end]) end = i;
+	}
+
+	const positions = new Set<number>();
+	for (let i = values.length > 0 ? end : -1; i !== -1; i = predecessors[i]) {
+		positions.add(i);
+	}
+	return positions;
 }
