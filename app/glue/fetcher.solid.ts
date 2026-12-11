@@ -19,7 +19,8 @@ import {
 	useContext,
 } from "solid-js";
 import { routes } from "~/routes.solid";
-import { RouteIdContext, useMatches } from "./matches.solid";
+import { type Match, RouteIdContext, useMatches } from "./matches.solid";
+import { rootQuery } from "./root-data.solid";
 import { leafPageMatch } from "./route-match";
 import { loaderInput } from "./route-table.solid";
 import type { RemoteActionInput } from "./types";
@@ -158,7 +159,9 @@ export function useFetcher<T = unknown>(
 				const pageBeforeSubmit = window.location.href;
 				const result = (await act(input)) as T;
 				setData(() => result);
-				if (window.location.href === pageBeforeSubmit) revalidate();
+				if (window.location.href === pageBeforeSubmit) {
+					revalidateAfterSubmission(matches(), body);
+				}
 			} else if (actionPath) {
 				setData(() => undefined);
 				const response = await fetch(actionPath, {
@@ -167,6 +170,7 @@ export function useFetcher<T = unknown>(
 				});
 				const result = (await readJson(response)) as T;
 				setData(() => result);
+				revalidateAfterSubmission(matches(), body);
 			} else {
 				throw new Error("No action to submit to");
 			}
@@ -240,6 +244,29 @@ function settle(slot: FetcherSlot) {
 function dropIfUnused(slot: FetcherSlot) {
 	if (slot.key === null || slot.users > 0 || slot.inFlight > 0) return;
 	if (keyedSlots.get(slot.key) === slot) keyedSlots.delete(slot.key);
+}
+
+/**
+ * Refetches the loaders on screen after a submission, as React Router revalidates them after an action.
+ * The root's only when the submission asks for it with `revalidateRoot` (root.tsx's `shouldRevalidate`).
+ */
+function revalidateAfterSubmission(
+	matches: Match[],
+	body: RemoteActionInput["body"],
+) {
+	const revalidateRoot =
+		body instanceof FormData
+			? body.get("revalidateRoot") === "true"
+			: body.revalidateRoot === true || body.revalidateRoot === "true";
+
+	const keys = matches
+		.slice(1)
+		.map((match) => match.info?.loaderQuery?.key)
+		.filter((key): key is string => Boolean(key));
+	if (revalidateRoot) keys.push(rootQuery.key);
+	if (keys.length === 0) return;
+
+	revalidate(keys);
 }
 
 function toBody(payload: SubmitPayload): RemoteActionInput["body"] {
