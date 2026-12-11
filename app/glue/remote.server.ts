@@ -23,26 +23,36 @@ type LoaderArgs = {
 
 type AnyLoader = (args: any) => unknown;
 
-/** Calls a loader as React Router would for the page `input` describes. */
+/** A React Router middleware of the route or its parents, `next` running the rest of the chain and the handler. */
+type RouteMiddleware = (
+	args: LoaderArgs,
+	next: () => Promise<unknown>,
+) => unknown;
+
+/** Calls a loader as React Router would for the page `input` describes, inside the route's `middleware`. */
 export async function runLoader<T extends AnyLoader>(
 	loader: T,
 	input: RemoteLoaderInput,
+	middleware: readonly unknown[] = [],
 ): Promise<Awaited<ReturnType<T>> | RouteErrorValue> {
 	const url = pageUrl(`${input.pathname}${input.search}`);
 	const request = new Request(url, {
 		headers: incomingRequest().headers,
 		signal: incomingRequest().signal,
 	});
+	const args: LoaderArgs = {
+		request,
+		params: input.params,
+		url,
+		context: new RouterContextProvider(),
+		pattern: input.pathname,
+	};
 
 	try {
 		const result = await runWithRequestContext({ url }, () =>
-			loader({
-				request,
-				params: input.params,
-				url,
-				context: new RouterContextProvider(),
-				pattern: input.pathname,
-			} satisfies LoaderArgs),
+			runWithMiddleware(middleware as RouteMiddleware[], args, () =>
+				loader(args),
+			),
 		);
 
 		return unwrapResult(result) as Awaited<ReturnType<T>>;
@@ -51,10 +61,11 @@ export async function runLoader<T extends AnyLoader>(
 	}
 }
 
-/** Calls an action as React Router would for a submission from the page `input` names. */
+/** Calls an action as React Router would for a submission from the page `input` names, inside the route's `middleware`. */
 export async function runAction<T extends AnyLoader>(
 	action: T,
 	input: RemoteActionInput,
+	middleware: readonly unknown[] = [],
 ): Promise<Awaited<ReturnType<T>> | RouteErrorValue> {
 	const url = pageUrl(input.pagePath);
 	const request = new Request(url, {
@@ -62,22 +73,55 @@ export async function runAction<T extends AnyLoader>(
 		...actionBody(input),
 		signal: incomingRequest().signal,
 	});
+	const args: LoaderArgs = {
+		request,
+		params: input.params,
+		url,
+		context: new RouterContextProvider(),
+		pattern: url.pathname,
+	};
 
 	try {
 		const result = await runWithRequestContext({ url }, () =>
-			action({
-				request,
-				params: input.params,
-				url,
-				context: new RouterContextProvider(),
-				pattern: url.pathname,
-			} satisfies LoaderArgs),
+			runWithMiddleware(middleware as RouteMiddleware[], args, () =>
+				action(args),
+			),
 		);
 
 		return unwrapResult(result) as Awaited<ReturnType<T>>;
 	} catch (error) {
 		return fromThrown(error);
 	}
+}
+
+/**
+ * Runs the middleware chain outermost first, the handler innermost, so request-scoped state a middleware
+ * sets up (e.g. an `AsyncLocalStorage` run) surrounds the handler. A middleware returning a `Response`
+ * without calling `next` short-circuits like a thrown one.
+ */
+async function runWithMiddleware(
+	middleware: RouteMiddleware[],
+	args: LoaderArgs,
+	handler: () => unknown,
+): Promise<unknown> {
+	const run = async (index: number): Promise<unknown> => {
+		const current = middleware[index];
+		if (!current) return handler();
+
+		let nextCalled = false;
+		let nextResult: unknown;
+		const returned = await current(args, async () => {
+			nextCalled = true;
+			nextResult = await run(index + 1);
+			return nextResult;
+		});
+
+		if (nextCalled) return nextResult;
+		if (returned instanceof Response) throw returned;
+		return run(index + 1);
+	};
+
+	return run(0);
 }
 
 function incomingRequest() {

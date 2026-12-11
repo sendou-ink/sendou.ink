@@ -83,7 +83,7 @@ export function useFetcher<T = unknown>(): Fetcher<T> {
 				const input: RemoteActionInput = {
 					params,
 					pagePath: `${location.pathname}${location.search}`,
-					body,
+					body: options?.encType === "application/json" ? asJson(body) : body,
 					encType: options?.encType === "application/json" ? "json" : "form",
 				};
 				const result = (await act(input)) as T;
@@ -180,4 +180,11 @@ async function readJson(response: Response) {
 	} catch {
 		return undefined;
 	}
+}
+
+/** What the action reads after React Router's JSON encoding: `undefined` keys dropped, dates as strings. */
+function asJson(body: RemoteActionInput["body"]): RemoteActionInput["body"] {
+	if (body instanceof FormData) return body;
+
+	return JSON.parse(JSON.stringify(body));
 }

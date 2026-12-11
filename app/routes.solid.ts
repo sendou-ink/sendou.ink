@@ -7,6 +7,8 @@ import * as remote_features_build_stats_routes_builds__slug_stats from "./featur
 import { buildsSearchParams } from "./features/builds/builds-search-params";
 import * as remote_features_builds_routes_builds__slug from "./features/builds/routes/builds.$slug.remote";
 import * as remote_features_builds_routes_builds from "./features/builds/routes/builds.remote";
+import * as remote_features_user_page_routes_u__identifier_builds_new from "./features/user-page/routes/u.$identifier.builds.new.remote";
+import * as remote_features_user_page_routes_u__identifier from "./features/user-page/routes/u.$identifier.remote";
 import { page, placeholder, searchKeys } from "./glue/route-table.solid";
 
 const devOnly = import.meta.env.DEV;
@@ -52,10 +54,18 @@ export const routes = [
 		path: "/suspended",
 		pattern: "/suspended",
 	}),
-	placeholder({
+	page({
 		id: "features/user-page/routes/u.$identifier",
 		path: "/u/:identifier",
 		pattern: "/u/:identifier",
+		module: lazyModule(
+			() => import("./features/user-page/routes/u.$identifier.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/user-page/routes/u.$identifier.solid.tsx"),
+		),
+		remote: remote_features_user_page_routes_u__identifier,
+		search: "none",
 		children: [
 			placeholder({
 				id: "features/user-page/routes/u.$identifier.index",
@@ -104,10 +114,24 @@ export const routes = [
 				path: "/builds",
 				pattern: "/u/:identifier/builds",
 			}),
-			placeholder({
+			page({
 				id: "features/user-page/routes/u.$identifier.builds.new",
 				path: "/builds/new",
 				pattern: "/u/:identifier/builds/new",
+				module: lazyModule(
+					() =>
+						import(
+							"./features/user-page/routes/u.$identifier.builds.new.solid.tsx"
+						),
+				),
+				component: lazy(
+					() =>
+						import(
+							"./features/user-page/routes/u.$identifier.builds.new.solid.tsx"
+						),
+				),
+				remote: remote_features_user_page_routes_u__identifier_builds_new,
+				search: "all",
 			}),
 			placeholder({
 				id: "features/user-page/routes/u.$identifier.results",

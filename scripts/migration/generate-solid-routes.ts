@@ -121,7 +121,7 @@ function convert(
 	let entry: string;
 	if (twin) {
 		const importPath = `./${twin}`;
-		const remote = ensureRemoteFile(route.file, source);
+		const remote = ensureRemoteFile(route.file, source, middleware);
 		const remoteName = remote ? identifierFor(id) : null;
 		if (remote && remoteName) {
 			pageImports.push(`import * as ${remoteName} from "${remote}";`);
@@ -217,8 +217,15 @@ function twinFileOf(file: string) {
 	return fs.existsSync(path.join(APP, twin)) ? twin : null;
 }
 
-/** Writes `X.remote.ts` next to the route file when its module has a loader or action, returns its import path. */
-function ensureRemoteFile(routeFile: string, source: string) {
+/**
+ * Writes `X.remote.ts` next to the route file when its module has a loader or action, returns its import path.
+ * The loader and action run inside the `middleware` of the route and its parents, as React Router runs them.
+ */
+function ensureRemoteFile(
+	routeFile: string,
+	source: string,
+	middleware: MiddlewareImport[],
+) {
 	const loaderImport = exportedImportPath(source, "loader");
 	const actionImport = exportedImportPath(source, "action");
 	if (!loaderImport && !actionImport) return null;
@@ -228,6 +235,14 @@ function ensureRemoteFile(routeFile: string, source: string) {
 		APP,
 		routeFile.replace(/\.(tsx|ts)$/, ".remote.ts"),
 	);
+	const middlewareImports = middleware.map((mw) => {
+		const relative = path
+			.relative(routeDir, path.resolve(APP, "glue", mw.from))
+			.replace(/\.tsx?$/, "");
+
+		return `import { ${mw.name} } from "${relative.startsWith(".") ? relative : `./${relative}`}";`;
+	});
+	const middlewareArgument = middleware.length > 0 ? ", middleware" : "";
 	const lines = [
 		`"use server";`,
 		"",
@@ -240,12 +255,16 @@ function ensureRemoteFile(routeFile: string, source: string) {
 			: `import type { RemoteLoaderInput } from "~/glue/types";`,
 		actionImport ? `import { action } from "${actionImport}";` : null,
 		loaderImport ? `import { loader } from "${loaderImport}";` : null,
+		...[...new Set(middlewareImports)],
 		"",
+		middleware.length > 0
+			? `const middleware = [${middleware.map((mw) => `${mw.name}${mw.call}`).join(", ")}];\n`
+			: null,
 		loaderImport
-			? "export async function load(input: RemoteLoaderInput) {\n\treturn runLoader(loader, input);\n}"
+			? `export async function load(input: RemoteLoaderInput) {\n\treturn runLoader(loader, input${middlewareArgument});\n}`
 			: null,
 		actionImport
-			? "\nexport async function act(input: RemoteActionInput) {\n\treturn runAction(action, input);\n}"
+			? `\nexport async function act(input: RemoteActionInput) {\n\treturn runAction(action, input${middlewareArgument});\n}`
 			: null,
 		"",
 	].filter((line) => line !== null);
