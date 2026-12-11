@@ -216,3 +216,7 @@ feature folder, plus anything the coordinator named), never edit a React origina
    delete `parity-output-<slot>`.
 6. Report: the files ported, the URLs checked, anything you could not port identically and why, and any
    shared twin (outside your folder) you believe is wrong, with the evidence.
+
+- Elements created by JSX are cloned from a template's inert document. Moving a live media element
+  (`<video>`, `<audio>`) into one adopts it into that document and resets it (readyState 0,
+  currentTime 0). A holder that live media is moved into must be made with `document.createElement`.
