@@ -8,7 +8,6 @@ import {
 	createUniqueId,
 	For,
 	flush,
-	merge,
 	onSettled,
 	Show,
 } from "solid-js";
@@ -425,34 +424,32 @@ function DialogChrome(
 		children: JSX.Element;
 	},
 ) {
-	const merged = merge({ showHeading: true }, props);
-
 	return (
 		<TriggerContext value={null}>
-			<Show when={merged.showHeading} fallback={merged.children}>
+			<Show when={props.showHeading ?? true} fallback={props.children}>
 				<div
 					class={[
 						styles.headingContainer,
-						{ [styles.noHeading]: !merged.heading },
+						{ [styles.noHeading]: !props.heading },
 					]}
 				>
-					{merged.heading ? (
-						<h2 id={headingIdFor(merged.dialogId)} class={styles.heading}>
-							{merged.heading}
+					{props.heading ? (
+						<h2 id={headingIdFor(props.dialogId)} class={styles.heading}>
+							{props.heading}
 						</h2>
 					) : null}
-					{merged.showCloseButton || merged.onClose || merged.onCloseTo ? (
+					{props.showCloseButton || props.onClose || props.onCloseTo ? (
 						<SendouButton
 							icon={<X />}
 							shape="circle"
 							variant="minimal-destructive"
 							class="ml-auto"
 							aria-label="Close"
-							commandfor={merged.onCloseRequest ? undefined : merged.dialogId}
-							command={merged.onCloseRequest ? undefined : "close"}
+							commandfor={props.onCloseRequest ? undefined : props.dialogId}
+							command={props.onCloseRequest ? undefined : "close"}
 							onClick={(event) => {
-								if (merged.onCloseRequest) {
-									merged.onCloseRequest();
+								if (props.onCloseRequest) {
+									props.onCloseRequest();
 								} else if (!supportsInvokerCommands()) {
 									event.currentTarget.closest("dialog")?.close();
 								}
@@ -460,7 +457,7 @@ function DialogChrome(
 						/>
 					) : null}
 				</div>
-				{merged.children}
+				{props.children}
 			</Show>
 		</TriggerContext>
 	);

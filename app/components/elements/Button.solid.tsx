@@ -1,7 +1,7 @@
 // twin-of: Button.tsx@053e2df16219
 import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
-import { children, merge, omit, Show } from "solid-js";
+import { children, omit, Show } from "solid-js";
 import { IconClassContext } from "~/components/icons/Icon.solid";
 import { assertUnreachable } from "~/utils/types";
 import styles from "./Button.module.css";
@@ -42,9 +42,9 @@ export interface SendouButtonProps
 }
 
 export function SendouButton(props: SendouButtonProps) {
-	const merged = merge({ type: "button" as const }, props);
 	const rest = omit(
-		merged,
+		props,
+		"type",
 		"children",
 		"variant",
 		"size",
@@ -71,6 +71,7 @@ export function SendouButton(props: SendouButtonProps) {
 	return (
 		<button
 			data-testid={props.testId}
+			type={props.type ?? "button"}
 			{...rest}
 			{...(trigger?.attributes ?? {})}
 			ref={(element) => {

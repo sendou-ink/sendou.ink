@@ -298,15 +298,21 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 			?.scrollIntoView({ block: "nearest" });
 	};
 
+	/** The selection as the select opened, `null` while closed; a selection made while open keeps the old value. */
+	const openedWith = createMemo(
+		() => (open() ? { key: currentKey(), search: !!props.search } : null),
+		{ equals: (previous, next) => (previous === null) === (next === null) },
+	);
+
 	// after positioning, so the selection scrolls into the space the list ends up with
-	createEffect(open, (isOpen) => {
-		if (!isOpen) return;
-		if (props.search) {
+	createEffect(openedWith, (opened) => {
+		if (!opened) return;
+		if (opened.search) {
 			searchInput?.focus();
 		} else {
 			listbox?.focus();
 		}
-		scrollIntoView(currentKey());
+		scrollIntoView(opened.key);
 	});
 
 	const moveFocus = (move: FocusMove) => {
@@ -439,19 +445,36 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 	// result the moment it appears, also when controlled results arrive without
 	// the search value changing
 	createEffect(
-		() => ({
-			isSearching: open() && !!props.search && searchValue() !== "",
-			version: itemsVersion(),
-			visibility: [...items].map((entry) => entry.visible()),
-		}),
-		({ isSearching }) => {
-			if (!isSearching) return;
-
+		() => {
+			itemsVersion();
+			const isSearching = open() && !!props.search && searchValue() !== "";
+			const actionableKeys = new Map<string, SelectKey>();
+			for (const entry of items) {
+				if (entry.visible() && !entry.disabled()) {
+					actionableKeys.set(context.optionIdFor(entry.id()), entry.id());
+				}
+			}
 			const focused = focusedKey();
-			const entry = focused !== null ? entryFor(focused) : undefined;
-			if (entry?.visible() && !entry.disabled()) return;
+			return {
+				isSearching,
+				actionableKeys,
+				focusedIsActionable:
+					focused !== null && actionableKeys.has(context.optionIdFor(focused)),
+			};
+		},
+		({ isSearching, actionableKeys, focusedIsActionable }) => {
+			if (!isSearching || focusedIsActionable) return;
 
-			setFocusedKey(orderedKeys()[0] ?? null);
+			// the first actionable option in DOM order
+			let firstKey: SelectKey | null = null;
+			for (const option of listbox?.querySelectorAll('[role="option"]') ?? []) {
+				const key = actionableKeys.get(option.id);
+				if (key !== undefined) {
+					firstKey = key;
+					break;
+				}
+			}
+			setFocusedKey(firstKey);
 		},
 	);
 
@@ -540,7 +563,7 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 					}
 				>
 					<Show when={selectedContent()} keyed fallback={props.placeholder}>
-						{(content) => content.render()}
+						{(content) => <>{content.render()}</>}
 					</Show>
 				</span>
 				<span aria-hidden="true">

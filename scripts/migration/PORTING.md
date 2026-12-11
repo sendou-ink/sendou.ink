@@ -72,7 +72,9 @@ DOM differences to handle by hand:
 ## Reactivity (the part that needs thought, every file)
 
 - **Never destructure props.** `function C(props: Props)`, read `props.x` where used. Defaults:
-  `const merged = merge({ size: "medium" }, props)`; rest: `const rest = omit(props, "class", "children")`.
+  `props.size ?? "medium"` where read; rest: `const rest = omit(props, "class", "children")`. Avoid
+  `merge({ size: "medium" }, props)` for defaults: a caller passing `size={undefined}` overrides the default
+  there, while React's default parameters applied it.
 - **A component body runs once.** No reactive reads at its top: `const x = props.a + 1` becomes
   `const x = () => props.a + 1`. Read accessors/props/stores in JSX, memos, effect computes or handlers.
 - **Early returns that depend on props/state/data become `<Show>`/`<Switch>`/ternaries in JSX.**

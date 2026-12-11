@@ -1,6 +1,5 @@
 // twin-of: ChipRadio.tsx@5e56cf80d8ca
 import type { JSX } from "@solidjs/web";
-import { merge } from "solid-js";
 import styles from "./ChipRadio.module.css";
 
 type AriaBoolean = boolean | "true" | "false";
@@ -29,25 +28,20 @@ interface SendouChipRadioProps {
 }
 
 export function SendouChipRadioGroup(props: SendouChipRadioGroupProps) {
-	const merged = merge(
-		{ orientation: "horizontal" as const, wrap: false },
-		props,
-	);
-
 	return (
 		<div
-			class={[styles.group, merged.class]}
-			data-orientation={merged.orientation}
-			data-wrap={String(merged.wrap)}
+			class={[styles.group, props.class]}
+			data-orientation={props.orientation ?? "horizontal"}
+			data-wrap={String(props.wrap ?? false)}
 			role="radiogroup"
-			aria-label={merged["aria-label"]}
-			aria-labelledby={merged["aria-labelledby"]}
-			aria-describedby={merged["aria-describedby"]}
-			aria-invalid={ariaString(merged["aria-invalid"])}
-			aria-errormessage={merged["aria-errormessage"]}
-			aria-required={ariaString(merged["aria-required"])}
+			aria-label={props["aria-label"]}
+			aria-labelledby={props["aria-labelledby"]}
+			aria-describedby={props["aria-describedby"]}
+			aria-invalid={ariaString(props["aria-invalid"])}
+			aria-errormessage={props["aria-errormessage"]}
+			aria-required={ariaString(props["aria-required"])}
 		>
-			{merged.children}
+			{props.children}
 		</div>
 	);
 }

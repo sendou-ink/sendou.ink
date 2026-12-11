@@ -4,7 +4,6 @@ import {
 	createContext,
 	createEffect,
 	createSignal,
-	merge,
 	onCleanup,
 	onSettled,
 	Show,
@@ -88,16 +87,12 @@ interface SendouTabsProps {
  * </SendouTabs>
  */
 export function SendouTabs(props: SendouTabsProps) {
-	const merged = merge(
-		{
-			padded: true,
-			disappearing: true,
-			keepPanelsMounted: false,
-			swipeable: false,
-			orientation: "horizontal" as TabsOrientation,
-		},
-		props,
-	);
+	// `??` rather than `merge` defaults, as an explicitly passed `undefined` must take the default too
+	const padded = () => props.padded ?? true;
+	const disappearing = () => props.disappearing ?? true;
+	const keepPanelsMounted = () => props.keepPanelsMounted ?? false;
+	const swipeable = () => props.swipeable ?? false;
+	const orientation = (): TabsOrientation => props.orientation ?? "horizontal";
 	const mainWidth = useMainContentWidth();
 
 	const isControlled = () => props.selectedKey !== undefined;
@@ -122,11 +117,11 @@ export function SendouTabs(props: SendouTabsProps) {
 
 	// the layout switches in CSS so the server render is right already, this only follows it for keyboard and a11y
 	const effectiveOrientation = (): TabsOrientation =>
-		merged.orientation === "vertical" &&
+		orientation() === "vertical" &&
 		mainWidth() > 0 &&
 		mainWidth() < VERTICAL_TABS_MIN_WIDTH
 			? "horizontal"
-			: merged.orientation;
+			: orientation();
 
 	const selectWithoutScrolling = (key: string) => {
 		if (!isControlled()) {
@@ -141,7 +136,7 @@ export function SendouTabs(props: SendouTabsProps) {
 	});
 
 	const select = (key: string) => {
-		if (merged.swipeable) {
+		if (swipeable()) {
 			swipeablePanes.scrollToPane(key);
 		} else {
 			selectWithoutScrolling(key);
@@ -165,10 +160,10 @@ export function SendouTabs(props: SendouTabsProps) {
 			return effectiveOrientation();
 		},
 		get keepPanelsMounted() {
-			return merged.keepPanelsMounted || merged.swipeable;
+			return keepPanelsMounted() || swipeable();
 		},
 		get swipeable() {
-			return merged.swipeable;
+			return swipeable();
 		},
 		swipeStripProps: swipeablePanes.stripProps,
 		select,
@@ -203,26 +198,26 @@ export function SendouTabs(props: SendouTabsProps) {
 	const tabs = () => (
 		<div
 			ref={(element) => {
-				if (merged.swipeable) swipeablePanes.layoutRef(element);
+				if (swipeable()) swipeablePanes.layoutRef(element);
 			}}
 			class={[
-				merged.class,
+				props.class,
 				styles.root,
 				{
-					[styles.swipeable]: merged.swipeable,
-					[styles.padded]: merged.padded,
-					[styles.disappearing]: merged.disappearing,
-					[styles.vertical]: merged.orientation === "vertical",
+					[styles.swipeable]: swipeable(),
+					[styles.padded]: padded(),
+					[styles.disappearing]: disappearing(),
+					[styles.vertical]: orientation() === "vertical",
 				},
 			]}
 		>
-			{merged.children}
+			{props.children}
 		</div>
 	);
 
 	return (
 		<TabsContext value={context}>
-			{merged.orientation === "vertical" ? (
+			{orientation() === "vertical" ? (
 				<div class={styles.verticalContainer}>{tabs()}</div>
 			) : (
 				tabs()
