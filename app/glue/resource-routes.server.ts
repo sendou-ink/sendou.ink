@@ -5,7 +5,10 @@
  */
 import type { StartMiddleware } from "@solidjs/vite-plugin";
 import { routerContextOf } from "./middleware.server";
-import { resourceRoutes } from "./resource-routes.generated.server";
+import {
+	pagePatterns,
+	resourceRoutes,
+} from "./resource-routes.generated.server";
 
 type RouteModule = {
 	loader?: (args: unknown) => unknown;
@@ -31,6 +34,7 @@ const compiled = resourceRoutes
 	.filter((route) => IS_DEV || !route.devOnly)
 	.map((route) => ({ route, ...compilePattern(route.pattern) }))
 	.sort((a, b) => b.score - a.score);
+const compiledPagePatterns = pagePatterns.map(compilePattern);
 
 export const resourceRouteMiddleware: StartMiddleware = async (event, next) => {
 	const url = new URL(event.request.url);
@@ -78,6 +82,14 @@ export function matchResourceRoute(pathname: string) {
 	for (const candidate of compiled) {
 		const result = candidate.regex.exec(pathname);
 		if (!result) continue;
+		// ranked like React Router: e.g. the page `/user-card/edit` over the resource route `/user-card/:id`
+		if (
+			compiledPagePatterns.some(
+				(page) => page.score > candidate.score && page.regex.test(pathname),
+			)
+		) {
+			return null;
+		}
 
 		const params: Record<string, string> = {};
 		for (const [i, name] of candidate.paramNames.entries()) {
