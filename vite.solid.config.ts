@@ -29,7 +29,14 @@ export default defineConfig((config) => {
 		cacheDir: env.VITE_CACHE_DIR || "node_modules/.vite-solid",
 		server: {
 			port: Number(env.SOLID_PORT) || 5174,
-			watch: { ignored: ["**/docs/**"] },
+			watch: {
+				ignored: [
+					"**/docs/**",
+					"**/parity-output*/**",
+					"**/*.tmp.*",
+					"**/test-results/**",
+				],
+			},
 		},
 		plugins: [
 			cacheFontsInDev(),

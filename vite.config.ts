@@ -21,7 +21,14 @@ export default defineConfig((config) => {
 				ssrFiles: ["./app/entry.server.tsx"],
 			},
 			// the docs site has a dev server of its own, its builds and caches would reload the app
-			watch: { ignored: ["**/docs/**"] },
+			watch: {
+				ignored: [
+					"**/docs/**",
+					"**/parity-output*/**",
+					"**/*.tmp.*",
+					"**/test-results/**",
+				],
+			},
 		},
 		plugins: [
 			{
