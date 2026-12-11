@@ -1,5 +1,5 @@
 // twin-of: ExpandableText.tsx@d706a40dba9f
-import { createEffect, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./ExpandableText.module.css";
 
@@ -9,15 +9,16 @@ const OVERFLOW_GUESS = { length: 80, lines: 2 };
 export function ExpandableText(props: { text: string; class?: string }) {
 	const { t } = useTranslation(["common"]);
 	const [isExpanded, setIsExpanded] = createSignal(false);
+	const text = createMemo(() => props.text);
 	const [isOverflowing, setIsOverflowing] = createSignal(
 		() =>
-			props.text.length > OVERFLOW_GUESS.length ||
-			props.text.split("\n").length > OVERFLOW_GUESS.lines,
+			text().length > OVERFLOW_GUESS.length ||
+			text().split("\n").length > OVERFLOW_GUESS.lines,
 	);
 	let textElement!: HTMLDivElement;
 
 	createEffect(
-		() => ({ expanded: isExpanded(), text: props.text }),
+		() => ({ expanded: isExpanded(), text: text() }),
 		({ expanded }) => {
 			if (expanded) return;
 			setIsOverflowing(textElement.scrollHeight - textElement.clientHeight > 1);
@@ -27,7 +28,7 @@ export function ExpandableText(props: { text: string; class?: string }) {
 	return (
 		<div class={[styles.container, props.class]}>
 			<div ref={textElement} class={{ [styles.clampedText]: !isExpanded() }}>
-				{props.text}
+				{text()}
 			</div>
 			{isOverflowing() ? (
 				<button
