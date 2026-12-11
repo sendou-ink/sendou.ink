@@ -1,7 +1,10 @@
 import { requireUser } from "~/features/auth/core/user.server";
 import { isSupporter } from "~/modules/permissions/utils";
+import { skipPlainRevalidation } from "~/utils/remix";
 import * as ChatCustomImageRepository from "../ChatCustomImageRepository.server";
 import type { CustomChatImage } from "../chat-types";
+
+export const shouldRevalidate = skipPlainRevalidation;
 
 /** The custom stickers and emotes the user can send, for the pickers: none once they are no longer a supporter. Loaded when a chat box is first focused. */
 export const loader = async (): Promise<{

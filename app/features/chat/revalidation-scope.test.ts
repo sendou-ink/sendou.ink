@@ -4,7 +4,8 @@ import {
 	holdRevalidations,
 	holdRevalidationsDuring,
 	isBroadcastRevalidation,
-	isMatchResultsScopedRevalidation,
+	isRevalidationWithinScope,
+	isSubmissionWithinScope,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
 } from "./revalidation-scope";
@@ -34,18 +35,24 @@ describe("revalidateWithScope", () => {
 		const { promise, resolve } = deferred();
 
 		revalidateWithScope(() => promise, "MATCH_RESULTS");
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(true);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			true,
+		);
 
 		resolve();
 		await flushMicrotasks();
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(false);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
 	});
 
 	test("no scope is active for an unscoped revalidation", async () => {
 		const { promise, resolve } = deferred();
 
 		revalidateWithScope(() => promise, undefined);
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(false);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
 
 		resolve();
 		await flushMicrotasks();
@@ -57,7 +64,9 @@ describe("revalidateWithScope", () => {
 
 		revalidateWithScope(() => unscoped.promise, undefined);
 		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(false);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
 
 		unscoped.resolve();
 		scoped.resolve();
@@ -70,7 +79,9 @@ describe("revalidateWithScope", () => {
 
 		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
 		revalidateWithScope(() => unscoped.promise, undefined);
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(false);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
 
 		scoped.resolve();
 		unscoped.resolve();
@@ -116,7 +127,9 @@ describe("scheduleBroadcastRevalidation", () => {
 		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
 
 		vi.runAllTimers();
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(true);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			true,
+		);
 
 		resolve();
 	});
@@ -128,9 +141,46 @@ describe("scheduleBroadcastRevalidation", () => {
 		scheduleBroadcastRevalidation(() => promise, undefined);
 
 		vi.runAllTimers();
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(false);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
 
 		resolve();
+	});
+
+	test("absorbed broadcasts of nested scopes widen to the wider one", () => {
+		const { promise, resolve } = deferred();
+
+		scheduleBroadcastRevalidation(() => promise, "MATCH_RESULTS");
+		scheduleBroadcastRevalidation(() => promise, "BRACKET_PROGRESS");
+
+		vi.runAllTimers();
+		expect(
+			isRevalidationWithinScope(revalidationArgs(), "BRACKET_PROGRESS"),
+		).toBe(true);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
+
+		resolve();
+	});
+
+	test("a wider scoped broadcast widens a narrower revalidation still in flight", async () => {
+		await vi.runAllTimersAsync();
+
+		const scoped = deferred();
+		revalidateWithScope(() => scoped.promise, "MATCH_RESULTS");
+		revalidateWithScope(() => Promise.resolve(), "BRACKET_PROGRESS");
+
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
+		expect(
+			isRevalidationWithinScope(revalidationArgs(), "BRACKET_PROGRESS"),
+		).toBe(true);
+
+		scoped.resolve();
+		await vi.runAllTimersAsync();
 	});
 
 	test("a scoped broadcast does not narrow an unscoped revalidation still in flight", async () => {
@@ -142,7 +192,9 @@ describe("scheduleBroadcastRevalidation", () => {
 
 		scheduleBroadcastRevalidation(() => Promise.resolve(), "MATCH_RESULTS");
 		vi.runAllTimers();
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(false);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
 
 		unscoped.resolve();
 		await vi.runAllTimersAsync();
@@ -156,14 +208,18 @@ describe("scheduleBroadcastRevalidation", () => {
 
 		// a revalidation interrupted by a navigation never settles
 		revalidateWithScope(() => neverSettles, "MATCH_RESULTS");
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(true);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			true,
+		);
 
 		await vi.advanceTimersByTimeAsync(PENDING_REVALIDATION_STALE_MS);
 
 		const unscoped = deferred();
 		scheduleBroadcastRevalidation(() => unscoped.promise, undefined);
 		vi.runAllTimers();
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(false);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
 
 		unscoped.resolve();
 		await vi.runAllTimersAsync();
@@ -171,11 +227,15 @@ describe("scheduleBroadcastRevalidation", () => {
 		const scoped = deferred();
 		scheduleBroadcastRevalidation(() => scoped.promise, "MATCH_RESULTS");
 		vi.runAllTimers();
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(true);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			true,
+		);
 
 		scoped.resolve();
 		await vi.runAllTimersAsync();
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(false);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
 	});
 });
 
@@ -216,7 +276,9 @@ describe("holdRevalidationsDuring", () => {
 
 		submission.resolve();
 		await held;
-		expect(isMatchResultsScopedRevalidation(revalidationArgs())).toBe(false);
+		expect(isRevalidationWithinScope(revalidationArgs(), "MATCH_RESULTS")).toBe(
+			false,
+		);
 
 		revalidation.resolve();
 		await flushMicrotasks();
@@ -339,5 +401,47 @@ describe("isBroadcastRevalidation", () => {
 
 		await vi.advanceTimersByTimeAsync(PENDING_REVALIDATION_STALE_MS);
 		expect(isBroadcastRevalidation(revalidationArgs())).toBe(false);
+	});
+});
+
+describe("isSubmissionWithinScope", () => {
+	test.each([
+		{
+			why: "match results answer within match results",
+			actionResult: { revalidateScope: "MATCH_RESULTS" },
+			scope: "MATCH_RESULTS",
+			expected: true,
+		},
+		{
+			why: "match results answer within bracket progress",
+			actionResult: { revalidateScope: "MATCH_RESULTS" },
+			scope: "BRACKET_PROGRESS",
+			expected: true,
+		},
+		{
+			why: "bracket progress answer within match results",
+			actionResult: { revalidateScope: "BRACKET_PROGRESS" },
+			scope: "MATCH_RESULTS",
+			expected: false,
+		},
+		{
+			why: "null answer",
+			actionResult: null,
+			scope: "BRACKET_PROGRESS",
+			expected: false,
+		},
+		{
+			why: "a revalidation",
+			actionResult: undefined,
+			scope: "BRACKET_PROGRESS",
+			expected: false,
+		},
+	] as const)("$why: $expected", ({ actionResult, scope, expected }) => {
+		expect(
+			isSubmissionWithinScope(
+				{ ...revalidationArgs(), formMethod: "POST", actionResult },
+				scope,
+			),
+		).toBe(expected);
 	});
 });

@@ -38,7 +38,6 @@ import { UpdatePatreonDataRoutine } from "./updatePatreonData";
 export const everyHourAt00 = [
 	NotifySeasonStartRoutine,
 	NotifyPlusServerVotingRoutine,
-	NotifyCheckInStartRoutine,
 	NotifyScrimStartingSoonRoutine,
 	NotifyLeagueMatchStartingSoonRoutine,
 	NotifyNoScreenReenableRoutine,
@@ -77,6 +76,7 @@ export const daily = [
 ];
 
 export const everyTwoMinutes = [
+	NotifyCheckInStartRoutine,
 	SyncLiveStreamsRoutine,
 	ExpireReadyChecksRoutine,
 	LobbiesRoutine,

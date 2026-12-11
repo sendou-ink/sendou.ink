@@ -260,14 +260,26 @@ export const action = defineAction(
 			}
 			case "CONFIRM_SET": {
 				const set = setOfLobby(body.setId);
-				const result = await LobbyMatchRepository.confirmSet(set.id);
+				const result = await LobbyMatchRepository.confirmSet({
+					setId: set.id,
+					shown: {
+						reportedCount: body.reportedCount,
+						lastReportedAt: body.lastReportedAt,
+					},
+				});
 				if (result === "STALE") return null;
 				if (result === "NOT_ALLOWED") errorToast("Can't confirm");
 				break;
 			}
 			case "DISPUTE_SET": {
 				const set = setOfLobby(body.setId);
-				const result = await LobbyMatchRepository.disputeSet(set.id);
+				const result = await LobbyMatchRepository.disputeSet({
+					setId: set.id,
+					shown: {
+						reportedCount: body.reportedCount,
+						lastReportedAt: body.lastReportedAt,
+					},
+				});
 				if (result === "STALE") return null;
 				if (result === "NOT_ALLOWED") errorToast("Can't dispute");
 				break;
@@ -275,7 +287,13 @@ export const action = defineAction(
 			case "HOST_CONFIRM_SET": {
 				requirePermission(lobby, "MANAGE");
 				const set = setOfLobby(body.setId);
-				const result = await LobbyMatchRepository.confirmDisputedSet(set.id);
+				const result = await LobbyMatchRepository.confirmDisputedSet({
+					setId: set.id,
+					shown: {
+						reportedCount: body.reportedCount,
+						lastReportedAt: body.lastReportedAt,
+					},
+				});
 				if (result === "STALE") return null;
 				if (result === "NOT_ALLOWED") errorToast("Can't confirm");
 				break;

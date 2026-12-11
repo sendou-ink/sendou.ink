@@ -2,8 +2,9 @@ import { sql, type Transaction } from "kysely";
 import { ordinal } from "openskill";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
-import { latestSkillPerSeason } from "~/utils/kysely.server";
+import { dateInTimeZoneSql, latestSkillPerSeason } from "~/utils/kysely.server";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "../leaderboards/leaderboards-constants";
+import * as Seasons from "./core/Seasons";
 import type { SkillTeamIdentifier } from "./mmr-utils";
 
 export type CurrentSkill = Pick<
@@ -166,15 +167,17 @@ export async function addInitialSkill(
 		.executeTakeFirstOrThrow();
 }
 
-/** User's ordinal after the last set of each day of the season they played on, days ascending. */
+/** User's ordinal after the last set of each day (in `timeZone`, UTC by default) of the season they played on, days ascending. */
 export async function findSeasonProgressionByUserId({
 	userId,
 	season,
+	timeZone,
 }: {
 	userId: number;
 	season: number;
+	timeZone?: string;
 }) {
-	const rows = await seasonSkillsByDayQuery({ userId, season })
+	const rows = await seasonSkillsByDayQuery({ userId, season, timeZone })
 		// sqlite bare column: the ordinal is read off the row holding the day's max id
 		.select(({ fn }) => [
 			fn.max("Skill.id").as("latestSkillId"),
@@ -205,15 +208,17 @@ export async function findSeasonPeakOrdinalByUserId({
 	return row?.peakOrdinal ?? null;
 }
 
-/** Days (`yyyy-MM-dd`) of the season the user played a set on, with whether it was SendouQ, tournaments or both. */
+/** Days (`yyyy-MM-dd` in `timeZone`, UTC by default) of the season the user played a set on, with whether it was SendouQ, tournaments or both. */
 export async function findSeasonActiveDaysByUserId({
 	userId,
 	season,
+	timeZone,
 }: {
 	userId: number;
 	season: number;
+	timeZone?: string;
 }): Promise<Array<{ date: string; activity: "sq" | "tournament" | "both" }>> {
-	const rows = await seasonSkillsByDayQuery({ userId, season })
+	const rows = await seasonSkillsByDayQuery({ userId, season, timeZone })
 		.select([
 			// raw max over a null check: did any of the day's Skill rows come from this source?
 			sql<number>`max("Skill"."groupMatchId" is not null)`.as("playedSq"),
@@ -252,9 +257,11 @@ function latestSkillIdsOfSeason(
 function seasonSkillsByDayQuery({
 	userId,
 	season,
+	timeZone = "UTC",
 }: {
 	userId: number;
 	season: number;
+	timeZone?: string;
 }) {
 	return db
 		.selectFrom("Skill")
@@ -267,9 +274,10 @@ function seasonSkillsByDayQuery({
 			"CalendarEventDate.eventId",
 		)
 		.select(
-			sql<string>`date(coalesce("Skill"."createdAt", "GroupMatch"."createdAt", "CalendarEventDate"."startsAt"), 'unixepoch')`.as(
-				"date",
-			),
+			dateInTimeZoneSql(
+				sql<number>`coalesce("Skill"."createdAt", "GroupMatch"."createdAt", "CalendarEventDate"."startsAt")`,
+				{ timeZone, during: Seasons.nthToReportingDateRange(season) },
+			).as("date"),
 		)
 		.where("Skill.userId", "=", userId)
 		.where("Skill.season", "=", season)

@@ -5,6 +5,7 @@ import * as SkillRepository from "~/features/mmr/SkillRepository.server";
 import { rankedUserSkill } from "~/features/mmr/tiered.server";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
+import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import { userPageUserId } from "~/features/user-page/user-page-context.server";
 import type { SerializeFrom } from "~/utils/remix";
 import * as SeasonPlayerActivity from "../core/SeasonPlayerActivity";
@@ -60,7 +61,10 @@ async function overview(args: { season: number; userId: number }) {
 	const sets = await PlayerStatRepository.findSeasonSetWinrateByUserId(args);
 	const tournamentPlacements =
 		await PlayerStatRepository.findSeasonTournamentPlacementsByUserId(args);
-	const skills = await SkillRepository.findSeasonProgressionByUserId(args);
+	const skills = await SkillRepository.findSeasonProgressionByUserId({
+		...args,
+		timeZone: getViewerTimezone() ?? "UTC",
+	});
 	const stages = await PlayerStatRepository.findSeasonStagesByUserId(args);
 	const weapons =
 		await ReportedWeaponRepository.findSeasonReportedWeaponsByUserId(args);

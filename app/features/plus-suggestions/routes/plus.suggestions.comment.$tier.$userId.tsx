@@ -53,13 +53,13 @@ export default function PlusCommentModalPage() {
 			targetPlusTier: tierSuggestedTo,
 		})
 	) {
-		return <Redirect to={plusSuggestionPage()} />;
+		return <Redirect to={plusSuggestionPage({ tier: tierSuggestedTo })} />;
 	}
 
 	return (
 		<SendouDialog
 			heading={`${userBeingCommented.suggested.username}'s +${tierSuggestedTo} suggestion`}
-			onCloseTo={plusSuggestionPage()}
+			onCloseTo={plusSuggestionPage({ tier: tierSuggestedTo })}
 		>
 			<SendouForm
 				schema={followUpCommentFormSchema}

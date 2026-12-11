@@ -1,11 +1,11 @@
 import * as v from "valibot";
-import { mySlugify } from "~/utils/urls";
 import * as TeamRepository from "./TeamRepository.server";
 import {
 	createTeamSchema,
 	resetInviteLinkSchema,
 	updateRosterSchema,
 } from "./team-schemas";
+import { teamCustomUrl } from "./team-utils";
 
 export const createTeamSchemaServer = v.objectAsync({
 	...createTeamSchema.entries,
@@ -13,7 +13,7 @@ export const createTeamSchemaServer = v.objectAsync({
 		createTeamSchema.entries.name,
 		v.checkAsync(async (name) => {
 			const existingTeam = await TeamRepository.findByCustomUrl(
-				mySlugify(name),
+				teamCustomUrl(name),
 			);
 
 			return !existingTeam;

@@ -232,7 +232,7 @@ describe("LobbyMatchRepository.confirmSet", () => {
 		const [confirmerId] = LobbySet.playersOf(set, side);
 
 		const result = await withUserId(confirmerId, () =>
-			LobbyMatchRepository.confirmSet(set.id),
+			LobbyMatchRepository.confirmSet({ setId: set.id }),
 		);
 
 		expect(result).toBe(expected);
@@ -247,11 +247,11 @@ describe("LobbyMatchRepository.confirmSet", () => {
 		});
 		const [confirmerId] = LobbySet.playersOf(set, "BRAVO");
 		await withUserId(confirmerId, () =>
-			LobbyMatchRepository.confirmSet(set.id),
+			LobbyMatchRepository.confirmSet({ setId: set.id }),
 		);
 
 		const result = await withUserId(confirmerId, () =>
-			LobbyMatchRepository.confirmSet(set.id),
+			LobbyMatchRepository.confirmSet({ setId: set.id }),
 		);
 
 		expect(result).toBe("STALE");
@@ -276,7 +276,7 @@ describe("LobbyMatchRepository.disputeSet", () => {
 		});
 
 		const result = await withUserId(LobbySet.playersOf(set, side)[0], () =>
-			LobbyMatchRepository.disputeSet(set.id),
+			LobbyMatchRepository.disputeSet({ setId: set.id }),
 		);
 
 		expect(result).toBe(expected);
@@ -305,7 +305,7 @@ describe("LobbyMatchRepository.confirmDisputedSet", () => {
 		});
 
 		const result = await withUserId(hostId(), () =>
-			LobbyMatchRepository.confirmDisputedSet(set.id),
+			LobbyMatchRepository.confirmDisputedSet({ setId: set.id }),
 		);
 
 		expect(result).toBe(expected);

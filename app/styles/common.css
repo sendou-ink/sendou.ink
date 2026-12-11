@@ -70,6 +70,10 @@
 			cursor: pointer;
 			user-select: none;
 			-webkit-user-select: none;
+
+			&:not([class]):hover {
+				text-decoration: underline;
+			}
 		}
 	}
 
@@ -77,6 +81,10 @@
 		color: var(--color-fg-accent);
 		text-decoration: none;
 		border-radius: var(--radius-field);
+
+		&:not([class], :has(img, svg, div, button)):hover {
+			text-decoration: underline;
+		}
 
 		&:focus-visible {
 			outline: var(--focus-ring);

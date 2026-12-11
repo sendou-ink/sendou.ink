@@ -3,6 +3,8 @@ export type Notification =
 			"SQ_ADDED_TO_GROUP",
 			{
 				adderUsername: string;
+				/** Missing from notifications sent before 2026-12 */
+				groupId?: number;
 			}
 	  >
 	| NotificationItem<"SQ_READY_CHECK">

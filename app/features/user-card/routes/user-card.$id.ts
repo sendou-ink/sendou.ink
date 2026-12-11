@@ -1,11 +1,13 @@
 import type { LoaderFunctionArgs } from "react-router";
-import type { SerializeFrom } from "~/utils/remix";
+import { type SerializeFrom, skipPlainRevalidation } from "~/utils/remix";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import * as UserCardRepository from "../UserCardRepository.server";
 import type { UserCardData } from "../user-card-types";
 
 export type UserCardLoaderData = SerializeFrom<typeof loader>;
+
+export const shouldRevalidate = skipPlainRevalidation;
 
 /**
  * One user's card, lazy-loaded when a `UserCard` with `loadOnOpen` opens where no route loader

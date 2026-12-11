@@ -179,7 +179,7 @@ export abstract class Bracket {
 			return;
 
 		try {
-			let data = this.data;
+			const simulation = Engine.resultSession(this.data);
 
 			const teamOrder = this.teamOrderForSimulation();
 			const bracketResetMatchIds = this.bracketResetMatchIds();
@@ -194,7 +194,9 @@ export abstract class Bracket {
 				matchesToResolve = false;
 				loopCount++;
 
-				for (const match of data.match) {
+				// picked from the state the pass started with, the reports land after
+				const results: Engine.ReportResultInput[] = [];
+				for (const match of simulation.data.match) {
 					// we have a result already
 					if (match.winnerSide) {
 						continue;
@@ -221,15 +223,19 @@ export abstract class Bracket {
 							? 1
 							: 2;
 
-					data = Engine.reportResult(data, {
+					results.push({
 						matchId: match.id,
 						scores: winner === 1 ? [1, 0] : [0, 1],
 						winnerSide: winner === 1 ? "opponent1" : "opponent2",
-					}).data;
+					});
+				}
+
+				for (const result of results) {
+					simulation.report(result);
 				}
 			}
 
-			return data;
+			return simulation.data;
 		} catch (e) {
 			logger.error("Bracket.createdSimulation: ", e);
 

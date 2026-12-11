@@ -27,6 +27,8 @@ import { FULL_GROUP_SIZE } from "./q-constants";
 import { SendouQError } from "./q-utils.server";
 
 const CHAT_ROOM_LIFESPAN_HOURS = 12;
+/** Continue votes of matches confirmed or canceled before this are left as they are; the hourly routine closed them long ago. */
+const CONTINUE_VOTE_CLOSING_WINDOW_DAYS = 7;
 
 export async function findMapModePreferencesByGroupId(groupId: number) {
 	const group = await db
@@ -708,15 +710,19 @@ export async function setOldGroupsAsInactive() {
 }
 export async function closeExpiredContinueVotes() {
 	const cutoff = dateToDatabaseTimestamp(sub(new Date(), { hours: 1 }));
+	const windowStart = dateToDatabaseTimestamp(
+		sub(new Date(), { days: CONTINUE_VOTE_CLOSING_WINDOW_DAYS }),
+	);
 
 	return db.transaction().execute(async (trx) => {
 		const eligibleGroups = await trx
-			.selectFrom("Group")
-			.innerJoin("GroupMatch", (join) =>
+			.selectFrom("GroupMatch")
+			// "in" over "or" lets the planner start from the confirmedAt and createdAt indexes instead of every group
+			.innerJoin("Group", (join) =>
 				join.on((eb) =>
-					eb.or([
-						eb("GroupMatch.alphaGroupId", "=", eb.ref("Group.id")),
-						eb("GroupMatch.bravoGroupId", "=", eb.ref("Group.id")),
+					eb("Group.id", "in", [
+						eb.ref("GroupMatch.alphaGroupId"),
+						eb.ref("GroupMatch.bravoGroupId"),
 					]),
 				),
 			)
@@ -738,8 +744,15 @@ export async function closeExpiredContinueVotes() {
 			.where("Group.matchmade", "=", 1)
 			.where((eb) =>
 				eb.or([
-					eb("GroupMatch.confirmedAt", "<", cutoff),
-					eb("CancellationSkill.createdAt", "<", cutoff),
+					eb.and([
+						eb("GroupMatch.confirmedAt", ">", windowStart),
+						eb("GroupMatch.confirmedAt", "<", cutoff),
+					]),
+					// a match is canceled within a day of being made (ResolveStaleSQMatches)
+					eb.and([
+						eb("GroupMatch.createdAt", ">", windowStart),
+						eb("CancellationSkill.createdAt", "<", cutoff),
+					]),
 				]),
 			)
 			.where("GroupMatchContinueVote.id", "is", null)

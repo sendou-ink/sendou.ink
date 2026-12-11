@@ -365,6 +365,7 @@ export function BuildDateFilter({
 		day: "numeric",
 		month: "numeric",
 		year: "numeric",
+		timeZone: "UTC",
 	});
 
 	return (

@@ -199,6 +199,7 @@ async function upsertRegistration(
 
 	await TeamJoin.afterJoined({
 		tournament,
+		teamId: team?.id ?? null,
 		userIds: membersToAdd,
 		addedBy: team
 			? {

@@ -1290,4 +1290,36 @@ describe("findSeasonDaySummariesByUserId", () => {
 			},
 		]);
 	});
+
+	test("groups the sets by day in the given time zone", async () => {
+		const players = await UserFactory.createMany(FULL_GROUP_SIZE * 2);
+		const teamA = players.slice(0, FULL_GROUP_SIZE).map((user) => user.id);
+		const teamB = players.slice(FULL_GROUP_SIZE).map((user) => user.id);
+
+		// the second set is the next day in UTC but the same evening in Los Angeles
+		for (const createdAt of [dateOf(0), add(dateOf(0), { hours: 17 })]) {
+			await SQMatchFactory.create(
+				{ alphaUserIds: teamA, bravoUserIds: teamB },
+				{ isConcluded: true, createdAt },
+			);
+		}
+
+		const rows = await SQMatchRepository.findSeasonDaySummariesByUserId({
+			userId: teamA[0],
+			season: Seasons.currentOrPrevious()!.nth,
+			dates: [dayOf(0), dayOf(1)],
+			timeZone: "America/Los_Angeles",
+		});
+
+		expect(rows).toEqual([
+			{
+				date: dayOf(0),
+				setsCount: 2,
+				setWins: 2,
+				setLosses: 0,
+				tournamentsCount: 0,
+				spDiff: null,
+			},
+		]);
+	});
 });

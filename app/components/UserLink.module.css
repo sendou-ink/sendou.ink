@@ -5,6 +5,10 @@
 	min-width: 0;
 	max-width: 100%;
 	color: var(--color-text);
+
+	&:hover {
+		text-decoration: underline;
+	}
 }
 
 .username {

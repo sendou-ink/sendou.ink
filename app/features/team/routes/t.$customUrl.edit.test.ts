@@ -45,7 +45,7 @@ describe("team name editing", () => {
 		const res = await editTeamAction(
 			{
 				_action: "EDIT",
-				name: "𝓢𝓲𝓵",
+				name: "★★★",
 				...DEFAULT_FIELDS,
 			},
 			{ user: "regular", params: { customUrl: team.customUrl } },

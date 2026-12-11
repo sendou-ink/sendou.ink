@@ -91,6 +91,10 @@ export const action = defineAction(
 						await TournamentLFGRepository.startLooking({ teamId: team.id });
 					ChatSystemMessage.notifyRoomsChanged(roomsChangedUserIds);
 				} else {
+					await TeamEligibility.requireEligible({
+						tournament,
+						userId: user.id,
+					});
 					await TournamentLFGRepository.insertPlaceholderTeam({
 						tournamentId,
 						userId: user.id,
@@ -223,6 +227,7 @@ export const action = defineAction(
 				// the merged team is a registered one, so placeholder groups' members join a team only now
 				await TeamJoin.afterJoined({
 					tournament,
+					teamId: surviving,
 					userIds: [ownGroup, theirGroup].flatMap((group) =>
 						group.id === surviving && !group.isPlaceholder
 							? []

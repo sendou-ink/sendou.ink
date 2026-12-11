@@ -141,7 +141,11 @@ export const action = defineAction(
 					});
 					errorToastIfFalsy(createdTeam, "You are already in a team");
 					ChatSystemMessage.notifyRoomsChanged(createdTeam.roomsChangedUserIds);
-					await TeamJoin.afterJoined({ tournament, userIds: [user.id] });
+					await TeamJoin.afterJoined({
+						tournament,
+						teamId: null,
+						userIds: [user.id],
+					});
 					statusChangedUserIds = [user.id];
 				}
 				break;
@@ -331,6 +335,7 @@ export const action = defineAction(
 
 				await TeamJoin.afterJoined({
 					tournament,
+					teamId: ownTeam.id,
 					userIds: [data.userId],
 					addedBy: { username: user.username, team: ownTeam },
 				});
@@ -401,6 +406,7 @@ export const action = defineAction(
 
 				await TeamJoin.afterJoined({
 					tournament,
+					teamId: ownTeam.id,
 					userIds: addedUserIds,
 					addedBy: { username: user.username, team: ownTeam },
 				});

@@ -412,13 +412,15 @@ function ResultsBanner({
 	customUrl: string;
 	results: NonNullable<TeamLoaderData["results"]>;
 }) {
+	const { t } = useTranslation(["team"]);
+
 	return (
 		<Link
 			className={styles.results}
 			to={teamResultsPage(customUrl)}
 			preventScrollReset
 		>
-			<div>View {results.count} results</div>
+			<div>{t("team:results.view", { count: results.count })}</div>
 			<ul className={styles.resultsPlacements}>
 				{results.placements.map(({ placement, count }) => {
 					return (

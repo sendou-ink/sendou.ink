@@ -231,81 +231,95 @@ export default [
 		"features/tournament-stream-queue/routes/to.$id.stream-queue.ts",
 	),
 	route("/to/:id", "features/tournament/routes/to.$id.tsx", [
-		index("features/tournament/routes/to.$id.index.ts"),
-		route("info", "features/tournament/routes/to.$id.info.tsx"),
-		route("register", "features/tournament/routes/to.$id.register.tsx"),
-		route("rules", "features/tournament/routes/to.$id.rules.tsx"),
-		route("teams", "features/tournament/routes/to.$id.teams.tsx"),
-		route("teams/:tid", "features/tournament/routes/to.$id.teams.$tid.tsx"),
-		route("join", "features/tournament/routes/to.$id.join.tsx"),
-		route("admin", "features/tournament-admin/routes/to.$id.admin.tsx", [
-			layout("features/tournament-admin/routes/to.$id.admin.index.tsx", [
-				index("features/tournament-admin/routes/to.$id.admin._index.tsx"),
+		layout("features/tournament/routes/to.$id.layout.tsx", [
+			index("features/tournament/routes/to.$id.index.ts"),
+			route("info", "features/tournament/routes/to.$id.info.tsx"),
+			route("register", "features/tournament/routes/to.$id.register.tsx"),
+			route("rules", "features/tournament/routes/to.$id.rules.tsx"),
+			route("teams", "features/tournament/routes/to.$id.teams.tsx"),
+			route("teams/:tid", "features/tournament/routes/to.$id.teams.$tid.tsx"),
+			route("join", "features/tournament/routes/to.$id.join.tsx"),
+			route("admin", "features/tournament-admin/routes/to.$id.admin.tsx", [
+				layout("features/tournament-admin/routes/to.$id.admin.index.tsx", [
+					index("features/tournament-admin/routes/to.$id.admin._index.tsx"),
+					route(
+						"registration/:tid?",
+						"features/tournament-admin/routes/to.$id.admin.registration.$tid.tsx",
+					),
+				]),
 				route(
-					"registration/:tid?",
-					"features/tournament-admin/routes/to.$id.admin.registration.$tid.tsx",
+					"import-teams",
+					"features/tournament-admin/routes/to.$id.admin.import-teams.ts",
+				),
+				route(
+					"seeds",
+					"features/tournament-admin/routes/to.$id.admin.seeds.tsx",
+				),
+				route(
+					"staff",
+					"features/tournament-admin/routes/to.$id.admin.staff.tsx",
+				),
+				route(
+					"stream",
+					"features/tournament-admin/routes/to.$id.admin.stream.tsx",
+				),
+				route(
+					"brackets",
+					"features/tournament-admin/routes/to.$id.admin.brackets.tsx",
+				),
+				route(
+					"stations",
+					"features/tournament-admin/routes/to.$id.admin.stations.tsx",
+				),
+				route(
+					"board",
+					"features/tournament-admin/routes/to.$id.admin.board.tsx",
+				),
+				route(
+					"audit",
+					"features/tournament-admin/routes/to.$id.admin.audit.tsx",
 				),
 			]),
+			route("results", "features/tournament/routes/to.$id.results.tsx"),
 			route(
-				"import-teams",
-				"features/tournament-admin/routes/to.$id.admin.import-teams.ts",
+				"teams/:tid/comps",
+				"features/tournament/routes/to.$id.teams.$tid.comps.ts",
 			),
-			route("seeds", "features/tournament-admin/routes/to.$id.admin.seeds.tsx"),
-			route("staff", "features/tournament-admin/routes/to.$id.admin.staff.tsx"),
+			route("streams", "features/tournament/routes/to.$id.streams.tsx"),
+			route("broadcast", "features/broadcast-cast/routes/to.$id.broadcast.tsx"),
 			route(
-				"stream",
-				"features/tournament-admin/routes/to.$id.admin.stream.tsx",
+				"broadcast/:channel",
+				"features/broadcast-cast/routes/to.$id.broadcast.$channel.tsx",
+			),
+			route(
+				"broadcast/:channel/design",
+				"features/broadcast-cast/routes/to.$id.broadcast.$channel.design.tsx",
+			),
+
+			route("looking", "features/tournament-lfg/routes/to.$id.looking.tsx"),
+
+			route("subs", "features/tournament-subs/routes/to.$id.subs.tsx"),
+
+			route(
+				"divisions",
+				"features/tournament-bracket/routes/to.$id.divisions.tsx",
 			),
 			route(
 				"brackets",
-				"features/tournament-admin/routes/to.$id.admin.brackets.tsx",
+				"features/tournament-bracket/routes/to.$id.brackets.tsx",
+				[
+					route(
+						"finalize",
+						"features/tournament-bracket/routes/to.$id.brackets.finalize.tsx",
+					),
+				],
 			),
+			route("matches", "features/tournament-match/routes/to.$id.matches.tsx"),
 			route(
-				"stations",
-				"features/tournament-admin/routes/to.$id.admin.stations.tsx",
+				"matches/:mid",
+				"features/tournament-match/routes/to.$id.matches.$mid.tsx",
 			),
-			route("board", "features/tournament-admin/routes/to.$id.admin.board.tsx"),
-			route("audit", "features/tournament-admin/routes/to.$id.admin.audit.tsx"),
 		]),
-		route("results", "features/tournament/routes/to.$id.results.tsx"),
-		route(
-			"teams/:tid/comps",
-			"features/tournament/routes/to.$id.teams.$tid.comps.ts",
-		),
-		route("streams", "features/tournament/routes/to.$id.streams.tsx"),
-		route("broadcast", "features/broadcast-cast/routes/to.$id.broadcast.tsx"),
-		route(
-			"broadcast/:channel",
-			"features/broadcast-cast/routes/to.$id.broadcast.$channel.tsx",
-		),
-		route(
-			"broadcast/:channel/design",
-			"features/broadcast-cast/routes/to.$id.broadcast.$channel.design.tsx",
-		),
-
-		route("looking", "features/tournament-lfg/routes/to.$id.looking.tsx"),
-
-		route("subs", "features/tournament-subs/routes/to.$id.subs.tsx"),
-
-		route(
-			"divisions",
-			"features/tournament-bracket/routes/to.$id.divisions.tsx",
-		),
-		route(
-			"brackets",
-			"features/tournament-bracket/routes/to.$id.brackets.tsx",
-			[
-				route(
-					"finalize",
-					"features/tournament-bracket/routes/to.$id.brackets.finalize.tsx",
-				),
-			],
-		),
-		route("matches", "features/tournament-match/routes/to.$id.matches.tsx"),
-		route(
-			"matches/:mid",
-			"features/tournament-match/routes/to.$id.matches.$mid.tsx",
-		),
 	]),
 
 	route(

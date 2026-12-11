@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as VodFactory from "~/db/seed/factories/VodFactory";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { wrappedAction } from "~/utils/Test";
 import * as VodRepository from "../VodRepository.server";
@@ -13,6 +14,7 @@ const newVodAction = wrappedAction<typeof vodFormSchemaServer>({
 
 const users = UserFactory.pool();
 const povUserId = () => users.id(1);
+const submitterId = () => users.id(2);
 
 const weaponPoolOf = (count: number) =>
 	Array.from({ length: count }, () => ({
@@ -54,7 +56,7 @@ const vodFields = ({
 describe("new vod action", () => {
 	beforeEach(async () => {
 		await UserFactory.createRegular(null, { roles: ["VIDEO_ADDER"] });
-		await users.create(1);
+		await users.create(2);
 	});
 
 	test.each([
@@ -111,5 +113,56 @@ describe("new vod action", () => {
 
 		expect(vod!.pov).toBeUndefined();
 		expect(await VodRepository.findByUserId(povUserId())).toEqual([]);
+	});
+
+	test("lets the POV player edit the vod without the video adder role", async () => {
+		const vod = await VodFactory.create({
+			submitterUserId: submitterId(),
+			pov: { type: "USER", userId: povUserId() },
+		});
+
+		const response = await newVodAction(
+			{
+				...vodFields({
+					type: "TOURNAMENT",
+					weapon: 1000,
+					pov: { type: "USER", userId: povUserId() },
+				}),
+				vodToEditId: vod.id,
+			},
+			{ user: povUserId() },
+		);
+
+		expect(response.headers.get("Location")).toBe(`/vods/${vod.id}`);
+	});
+
+	test("lets the POV player change the video, title, type and POV without the video adder role", async () => {
+		const vod = await VodFactory.create({
+			submitterUserId: submitterId(),
+			title: "Original title",
+			youtubeUrl: "https://www.youtube.com/watch?v=original",
+			pov: { type: "USER", userId: povUserId() },
+		});
+
+		await newVodAction(
+			{
+				...vodFields({
+					type: "CAST",
+					teamOneCount: 4,
+					teamTwoCount: 4,
+				}),
+				vodToEditId: vod.id,
+			},
+			{ user: povUserId() },
+		);
+
+		const edited = await VodRepository.findVodById(vod.id);
+
+		expect(edited).toMatchObject({
+			title: "Grand finals",
+			youtubeId: "dQw4w9WgXcQ",
+			type: "CAST",
+		});
+		expect(edited?.pov).toBeUndefined();
 	});
 });

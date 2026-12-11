@@ -96,7 +96,12 @@ function PostsList({ posts }: { posts: LFGLoaderData["posts"] }) {
 
 	return posts.map((post) => (
 		<React.Fragment key={post.id}>
-			{showExpiryAlert(post) ? <PostExpiryAlert postId={post.id} /> : null}
+			{showExpiryAlert(post) ? (
+				<PostExpiryAlert
+					postId={post.id}
+					isExpired={LFGPost.isExpired(databaseTimestampToDate(post.updatedAt))}
+				/>
+			) : null}
 			<div id={String(post.id)} className={styles.post}>
 				<LFGPostCard post={post} />
 			</div>
@@ -335,7 +340,13 @@ function TierSelect({
 	);
 }
 
-function PostExpiryAlert({ postId }: { postId: number }) {
+function PostExpiryAlert({
+	postId,
+	isExpired,
+}: {
+	postId: number;
+	isExpired: boolean;
+}) {
 	const { t } = useTranslation(["common", "lfg"]);
 
 	return (
@@ -353,7 +364,7 @@ function PostExpiryAlert({ postId }: { postId: number }) {
 				</ActionButton>
 			}
 		>
-			{t("lfg:expiring")}
+			{isExpired ? t("lfg:expired") : t("lfg:expiring")}
 		</Alert>
 	);
 }

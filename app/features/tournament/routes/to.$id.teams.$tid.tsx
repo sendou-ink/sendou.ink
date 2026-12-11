@@ -19,6 +19,7 @@ import {
 } from "~/features/img-export/components/TournamentRunGraphic";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { tournamentJoinPage } from "~/features/tournament/tournament-urls";
+import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import {
 	UserCard,
@@ -67,9 +68,7 @@ export default function TournamentTeamPage() {
 	const { t } = useTranslation(["tournament"]);
 	const data = useLoaderData<typeof loader>();
 	const tournament = useTournament();
-	const teamIndex = tournament.ctx.teams.findIndex(
-		(candidate) => candidate.id === data.tournamentTeamId,
-	);
+	const seedInfo = divisionSeedInfo(tournament, data.tournamentTeamId);
 	const team = data.team;
 
 	return (
@@ -92,12 +91,8 @@ export default function TournamentTeamPage() {
 					<AddSubPopover inviteCode={data.subInviteCode} />
 				) : null}
 			</div>
-			{data.record ? (
-				<StatSquares
-					record={data.record}
-					seed={teamIndex + 1}
-					teamsCount={tournament.ctx.teams.length}
-				/>
+			{data.record && seedInfo ? (
+				<StatSquares record={data.record} {...seedInfo} />
 			) : null}
 			<RunImageExport />
 			<div className={styles.teamSets}>
@@ -181,6 +176,21 @@ function StatSquares({
 			</div>
 		</div>
 	);
+}
+
+/** Seeds count within the team's division (starting bracket), as on the teams list and in the bracket, the placement square names the division. */
+function divisionSeedInfo(tournament: Tournament, tournamentTeamId: number) {
+	const team = tournament.teamById(tournamentTeamId);
+	if (!team) return null;
+
+	const startingBracketIdx = team.startingBracketIdx ?? 0;
+
+	return {
+		seed: team.seed,
+		teamsCount: tournament.ctx.teams.filter(
+			(candidate) => (candidate.startingBracketIdx ?? 0) === startingBracketIdx,
+		).length,
+	};
 }
 
 function AddSubPopover({ inviteCode }: { inviteCode: string }) {

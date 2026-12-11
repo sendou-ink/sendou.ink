@@ -1,16 +1,19 @@
 import type { LoaderFunctionArgs } from "react-router";
+import * as R from "remeda";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import { getUser } from "~/features/auth/core/user.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import type { SerializeFrom } from "~/utils/remix";
+import { type SerializeFrom, skipPlainRevalidation } from "~/utils/remix";
 import { queryToUserIdentifier } from "~/utils/users";
 import { searchSearchParams } from "../search-search-params";
 import { SEARCH_TYPES, type SearchType } from "../search-types";
 
 export type SearchLoaderData = SerializeFrom<typeof loader>;
+
+export const shouldRevalidate = skipPlainRevalidation;
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
 	if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
@@ -57,10 +60,7 @@ async function searchByType({
 }) {
 	switch (type) {
 		case "users": {
-			const identifier = queryToUserIdentifier(query);
-			const users = identifier
-				? await UserRepository.searchExact(identifier)
-				: await UserRepository.search({ query, limit });
+			const users = await searchUsers({ query, limit });
 			return users.map((u) => ({
 				type: "user" as const,
 				id: u.id,
@@ -117,4 +117,20 @@ async function searchByType({
 			}));
 		}
 	}
+}
+
+async function searchUsers({ query, limit }: { query: string; limit: number }) {
+	const identifier = queryToUserIdentifier(query);
+	if (!identifier) return UserRepository.search({ query, limit });
+
+	const exactMatches = await UserRepository.searchExact(identifier);
+	// an all-digit query is a username too, not only an id
+	if (!/^\d+$/.test(query)) return exactMatches;
+
+	const nameMatches = await UserRepository.search({ query, limit });
+
+	return R.uniqueBy([...exactMatches, ...nameMatches], (user) => user.id).slice(
+		0,
+		limit,
+	);
 }

@@ -83,11 +83,13 @@ async function resolveMapByMap({
 	const pool = mapLists.length > 0 ? ScrimMapByMap.unionPool(mapLists) : null;
 	const currentMap = maps.find((m) => m.reportedAt === null) ?? null;
 	const viewerSide = Scrim.sideOfUser(post, user.id);
-	const locked = Scrim.isTrackingLocked({
-		startTime: post.startsAt,
-		maps,
-		mapLists,
-	});
+	const locked =
+		post.canceled !== null ||
+		Scrim.isTrackingLocked({
+			startTime: post.startsAt,
+			maps,
+			mapLists,
+		});
 
 	const ownList = viewerSide
 		? mapLists.find((l) => l.side === viewerSide)

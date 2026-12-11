@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider, useFetcher } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import type { ServerEvent } from "~/features/events/events-types";
+import { getSessionId } from "~/utils/session-id";
 import {
 	useHoldRevalidationsDuringSubmissions,
 	useLiveRevalidation,
@@ -120,12 +121,28 @@ describe("useServerRevalidationEvents", () => {
 		);
 	});
 
-	test("skips the current user's own broadcast", async () => {
+	test("skips a broadcast this tab's own submission caused", async () => {
 		await renderWithRouter(<RevalidationEvents />);
 
-		emitServerEvent({ kind: "revalidate", authorUserId: 1 });
+		emitServerEvent({
+			kind: "revalidate",
+			authorUserId: 1,
+			authorSessionId: getSessionId(),
+		});
 
 		expect(mocks.scheduleBroadcastRevalidation).not.toHaveBeenCalled();
+	});
+
+	test("schedules a revalidation for the current user's action in another tab", async () => {
+		await renderWithRouter(<RevalidationEvents />);
+
+		emitServerEvent({
+			kind: "revalidate",
+			authorUserId: 1,
+			authorSessionId: "other-tab",
+		});
+
+		expect(mocks.scheduleBroadcastRevalidation).toHaveBeenCalled();
 	});
 
 	test("ignores events of other kinds", async () => {

@@ -66,6 +66,7 @@ import {
 } from "./features/theme/core/provider";
 import { getThemeSession } from "./features/theme/core/theme-session.server";
 import { getViewerTimezone } from "./features/timezone/timezone-context.server";
+import { useRevalidateOnStaleTimezone } from "./features/timezone/timezone-hooks";
 import { timezoneMiddleware } from "./features/timezone/timezone-middleware.server";
 import { TranslationPreview } from "./features/translate/components/TranslationPreview";
 import { VoiceCallHost } from "./features/voice/components/VoiceCallHost";
@@ -232,6 +233,10 @@ function Document({
 	usePreloadTranslation();
 	useLoadingIndicator();
 	useTriggerToasts();
+	useRevalidateOnStaleTimezone({
+		isLoggedIn: Boolean(rootData?.user),
+		serverTimezone: rootData?.intl.timezone,
+	});
 
 	const preloadLinks = rootData?.i18nPreloadUrls?.map((url) => (
 		<link

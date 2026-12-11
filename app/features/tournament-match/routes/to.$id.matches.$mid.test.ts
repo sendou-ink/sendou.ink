@@ -219,6 +219,25 @@ describe("Tournament match page", () => {
 		});
 	});
 
+	describe("revalidate scope", () => {
+		test("a game report leaving the set going only changes match results", async () => {
+			await setActiveRosterAction();
+
+			expect(await reportScoreAction({ position: 0 })).toEqual({
+				revalidateScope: "MATCH_RESULTS",
+			});
+		});
+
+		test("a game report ending the set changes the brackets' state too", async () => {
+			await setActiveRosterAction();
+			await reportScoreAction({ position: 0 });
+
+			expect(await reportScoreAction({ position: 1 })).toEqual({
+				revalidateScope: "BRACKET_PROGRESS",
+			});
+		});
+	});
+
 	describe("undoing a reported score", () => {
 		const undoScoreAction = (position: number) =>
 			tournamentMatchAction(
@@ -319,7 +338,7 @@ describe("Tournament match page", () => {
 
 			const res = await reportScoreAction({ position: 0 });
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 		});
 
 		test("does not require setting active roster if both teams have no subs", async () => {
@@ -343,7 +362,7 @@ describe("Tournament match page", () => {
 				winnerTeamId: subLessTeam.id,
 			});
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 		});
 	});
 
@@ -422,9 +441,15 @@ describe("Tournament match page", () => {
 		let banningTeamMemberId: number;
 		let otherTeamMemberId: number;
 
-		const banAction = (user: number) =>
+		const banAction = (user: number, { mapListIndex = 0 } = {}) =>
 			tournamentMatchAction(
-				{ _action: "BAN_PICK", mode: "SZ", stageId: 1, mapListIndex: 0 },
+				{
+					_action: "BAN_PICK",
+					pickBanEventCount: 0,
+					mode: "SZ",
+					stageId: 1,
+					mapListIndex,
+				},
 				{ user, params: pickBanParams },
 			);
 
@@ -461,7 +486,7 @@ describe("Tournament match page", () => {
 		test("lets a team member who is not the captain ban", async () => {
 			const res = await banAction(banningTeamMemberId);
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 
 			const data = await tournamentMatchLoader({ params: pickBanParams });
 			expect(data.pickBanEvents.length).toBe(1);
@@ -474,7 +499,7 @@ describe("Tournament match page", () => {
 
 		test("returns error if a BAN_2 ban doesn't say which map list entry it bans", async () => {
 			const res = await tournamentMatchAction(
-				{ _action: "BAN_PICK", mode: "SZ", stageId: 1 },
+				{ _action: "BAN_PICK", pickBanEventCount: 0, mode: "SZ", stageId: 1 },
 				{ user: banningTeamMemberId, params: pickBanParams },
 			);
 
@@ -485,6 +510,16 @@ describe("Tournament match page", () => {
 			const res = await banAction(otherTeamMemberId);
 
 			assertResponseErrored(res, "Unauthorized");
+		});
+
+		test("ignores a ban sent from a page that didn't show the previous ban yet", async () => {
+			await banAction(banningTeamMemberId);
+
+			const res = await banAction(banningTeamMemberId, { mapListIndex: 1 });
+
+			expect(res).toBeNull();
+			const data = await tournamentMatchLoader({ params: pickBanParams });
+			expect(data.pickBanEvents.length).toBe(1);
 		});
 	});
 
@@ -509,7 +544,7 @@ describe("Tournament match page", () => {
 				user: poolCaptainId(),
 			});
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 			const result = await db
 				.selectFrom("TournamentMatchGameResult")
 				.select("reporterId")
@@ -526,7 +561,7 @@ describe("Tournament match page", () => {
 				user: poolCaptainId(),
 			});
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "BRACKET_PROGRESS" });
 			expect((await loadMatchData()).results).toHaveLength(0);
 		});
 
@@ -557,7 +592,7 @@ describe("Tournament match page", () => {
 				user: streamerId(),
 			});
 
-			expect(res).toBe(null);
+			expect(res).toEqual({ revalidateScope: "MATCH_RESULTS" });
 		});
 	});
 

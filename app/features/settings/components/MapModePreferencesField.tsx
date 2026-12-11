@@ -29,20 +29,6 @@ const SORT_ORDERS: MapWinRates.SortOrder[] = ["DEFAULT", "BEST", "WORST"];
 
 type PreferenceOption = (typeof PREFERENCE_OPTIONS)[number];
 
-export function preferencesFromRaw(
-	raw: UserMapModePreferences | null | undefined,
-): UserMapModePreferences {
-	if (!raw) return { pool: [], modes: [] };
-
-	return {
-		modes: raw.modes,
-		pool: raw.pool.map((p) => ({
-			mode: p.mode,
-			stages: p.stages.filter((s) => !BANNED_MAPS[p.mode].includes(s)),
-		})),
-	};
-}
-
 /** Mode preferences and the map pool of each mode. With `mapResults` the win rate of every mode and map is shown alongside. */
 export function MapModePreferencesField({
 	value,

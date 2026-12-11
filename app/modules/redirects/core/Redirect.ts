@@ -1,21 +1,40 @@
+import { tournamentBracketsSearchParams } from "~/features/tournament-bracket/tournament-bracket-search-params";
+import * as SearchParams from "~/modules/search-params/search-params";
+
 type RedirectRule = {
 	/** Path to redirect from. A trailing `/*` matches the path and anything below it. */
 	from: string;
 	/** Ends with `/*` if `from` does (matched suffix appended). A query string here is merged with the original. */
 	to: string;
+	/** Rewrites the original query string, for params whose meaning changed with the move. */
+	search?: (searchParams: URLSearchParams) => URLSearchParams;
 };
 
 const WILDCARD_SUFFIX = "/*";
 
+/** A season's divisions in order, two brackets each (group stage and playoffs) like the division tournaments had. */
 const leagueDivisionRedirects = (args: {
 	firstDivisionTournamentId: number;
 	divisionsCount: number;
 	seasonTournamentId: number;
 }): RedirectRule[] =>
-	Array.from({ length: args.divisionsCount }, (_, idx) => ({
-		from: `/to/${args.firstDivisionTournamentId + idx}/*`,
-		to: `/to/${args.seasonTournamentId}/*`,
-	}));
+	Array.from({ length: args.divisionsCount }, (_, idx) => {
+		const divisionTournamentId = args.firstDivisionTournamentId + idx;
+		const groupStageBracketIdx = idx * 2;
+
+		return [
+			{
+				from: `/to/${divisionTournamentId}/brackets`,
+				to: `/to/${args.seasonTournamentId}/brackets`,
+				search: (searchParams: URLSearchParams) =>
+					seasonBracketsSearch(searchParams, groupStageBracketIdx),
+			},
+			{
+				from: `/to/${divisionTournamentId}/*`,
+				to: `/to/${args.seasonTournamentId}/*`,
+			},
+		];
+	}).flat();
 
 const REDIRECTS: RedirectRule[] = [
 	// LUTI seasons used to be one tournament per division, now they are one tournament per season
@@ -51,10 +70,33 @@ export function resolve(location: {
 
 	for (const redirect of REDIRECTS) {
 		const target = resolvedTarget(redirect, pathname);
-		if (target) return withSearch(target, location.search);
+		if (!target) continue;
+
+		const search = redirect.search
+			? `?${redirect.search(new URLSearchParams(location.search))}`
+			: location.search;
+
+		return withSearch(target, search);
 	}
 
 	return null;
+}
+
+/** The division tournament's bracket `idx` (0 group stage, 1 playoffs) as the season's, else the division's page. */
+function seasonBracketsSearch(
+	searchParams: URLSearchParams,
+	groupStageBracketIdx: number,
+) {
+	const { idx, group } = tournamentBracketsSearchParams.parse(searchParams);
+	const isDivisionBracketIdx = idx === 0 || idx === 1;
+
+	return SearchParams.applyToSearchParams(
+		tournamentBracketsSearchParams,
+		searchParams,
+		isDivisionBracketIdx
+			? { idx: groupStageBracketIdx + idx, group }
+			: { division: groupStageBracketIdx },
+	).next;
 }
 
 function withSearch(target: string, search?: string) {

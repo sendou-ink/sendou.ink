@@ -28,9 +28,17 @@ export function chatRoomChannel(roomId: number): string {
 
 export type ServerEvent =
 	| { kind: "chatMessage"; roomId: number; message: ChatMessageWithAuthor }
-	| { kind: "revalidate"; scope?: RevalidateScope; authorUserId?: number }
+	| {
+			kind: "revalidate";
+			scope?: RevalidateScope;
+			authorUserId?: number;
+			/** Browser tab that caused it, see `getSessionId` */
+			authorSessionId?: string;
+	  }
 	| { kind: "notificationsChanged" }
 	| { kind: "roomsChanged" }
+	/** The user read the room up to the message, in one of their tabs or devices */
+	| { kind: "roomRead"; roomId: number; lastSeenMessageId: number }
 	| { kind: "statusChanged" }
 	| { kind: "voicePresence"; roomId: number; userIds: number[] }
 	/** Only sent by the e2e stand-in of Daily, which has no call connection to end. */

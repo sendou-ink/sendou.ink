@@ -1,6 +1,7 @@
 import { type MetaFunction, useLoaderData } from "react-router";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
+import { LogOutButton } from "~/features/auth/components/LogOutButton";
 import { metaTags } from "~/utils/remix";
 import * as BanStatus from "../core/BanStatus";
 import { loader } from "../loaders/suspended.server";
@@ -43,6 +44,7 @@ export default function SuspendedPage() {
 					Ends: <i>no end time set</i>
 				</div>
 			)}
+			<LogOutButton className="mt-4" />
 		</Main>
 	);
 }

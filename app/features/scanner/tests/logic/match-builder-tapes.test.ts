@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import {
 	type BuiltMatch,
 	buildScannerMatches,
@@ -13,6 +13,8 @@ import * as Tape from "../tape";
 const GOLDEN_LINE_WIDTH = 140;
 /** how many events arrive between two rebuilds of the growing timeline */
 const INCREMENTAL_REBUILD_STEP = 97;
+/** VoD scans settle a replay timestamp's day/month order against the wall clock: pinned to when the goldens were made */
+const GOLDEN_CLOCK = new Date("2026-11-20T12:00:00Z");
 
 const tapes = Tape.loadAll();
 
@@ -23,8 +25,11 @@ describe("buildScannerMatches", () => {
 	const originalTimezone = process.env.TZ;
 	beforeAll(() => {
 		process.env.TZ = "UTC";
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(GOLDEN_CLOCK);
 	});
 	afterAll(() => {
+		vi.useRealTimers();
 		if (originalTimezone === undefined) {
 			delete process.env.TZ;
 		} else {

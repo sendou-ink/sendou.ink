@@ -409,13 +409,21 @@ describe("lobby action", () => {
 
 		await expect(
 			lobbyAction(
-				{ _action: "HOST_CONFIRM_SET", setId: set.id },
+				{
+					_action: "HOST_CONFIRM_SET",
+					setId: set.id,
+					...LobbySet.shownResult(set),
+				},
 				{ user: nonHostId, params: { id: String(lobby.id) } },
 			),
 		).rejects.toBeTruthy();
 
 		await lobbyAction(
-			{ _action: "HOST_CONFIRM_SET", setId: set.id },
+			{
+				_action: "HOST_CONFIRM_SET",
+				setId: set.id,
+				...LobbySet.shownResult(set),
+			},
 			{ user: playerIds[0], params: { id: String(lobby.id) } },
 		);
 		const [confirmed] = await LobbyMatchRepository.findAllSetsByLobbyId(
@@ -480,13 +488,63 @@ describe("lobby action", () => {
 		);
 		const confirm = (userId: number) =>
 			lobbyAction(
-				{ _action: "CONFIRM_SET", setId: set.id },
+				{ _action: "CONFIRM_SET", setId: set.id, ...LobbySet.shownResult(set) },
 				{ user: userId, params: { id: String(lobby.id) } },
 			);
 
 		await confirm(firstConfirmerId);
 
 		await expect(confirm(secondConfirmerId)).resolves.toBeNull();
+	});
+
+	test("confirming a result that changed since the page showed it changes nothing", async () => {
+		const playerIds = users.ids(8);
+		const lobby = await LobbyFactory.create(
+			{
+				hostUserId: playerIds[0],
+				startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 30)),
+			},
+			{
+				signedUpUserIds: playerIds.slice(1),
+				checkedInUserIds: playerIds,
+				reportedMapCount: 2,
+			},
+		);
+		const [set] = await LobbyMatchRepository.findAllSetsByLobbyId(lobby.id);
+		const shownToConfirmer = LobbySet.shownResult(set);
+		const [reporterId] = LobbySet.playersOf(set, "ALPHA");
+		const [confirmerId] = LobbySet.playersOf(set, "BRAVO");
+		const actAs = (userId: number, body: Parameters<typeof lobbyAction>[0]) =>
+			lobbyAction(body, { user: userId, params: { id: String(lobby.id) } });
+
+		await actAs(reporterId, {
+			_action: "UNDO_MAP_REPORT",
+			setId: set.id,
+			reportedCount: 2,
+		});
+		for (const [reportedCount, winnerSide] of [
+			[1, "BRAVO"],
+			[2, "ALPHA"],
+		] as const) {
+			await actAs(reporterId, {
+				_action: "REPORT_MAP",
+				setId: set.id,
+				winnerSide,
+				reportedCount,
+			});
+		}
+
+		const response = await actAs(confirmerId, {
+			_action: "CONFIRM_SET",
+			setId: set.id,
+			...shownToConfirmer,
+		});
+
+		expect(response).toBeNull();
+		const [unconfirmed] = await LobbyMatchRepository.findAllSetsByLobbyId(
+			lobby.id,
+		);
+		expect(LobbySet.status(unconfirmed)).toBe("AWAITING_CONFIRMATION");
 	});
 
 	test("only the host can end the lobby", async () => {

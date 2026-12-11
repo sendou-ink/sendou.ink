@@ -193,6 +193,32 @@ describe("validateField", () => {
 			expect(validateField(linksSchema, "links[0]", value)).toBe(expected);
 		},
 	);
+
+	const nameSchema = v.object({
+		name: textField({ label: "labels.name", minLength: 2, maxLength: 32 }),
+		bio: textFieldOptional({
+			label: "labels.name",
+			minLength: 2,
+			maxLength: 32,
+		}),
+	});
+
+	test.each([
+		{ why: "whitespace only", value: "   ", expected: "forms:errors.required" },
+		{
+			why: "invisible characters only",
+			value: "​",
+			expected: "forms:errors.required",
+		},
+		{ why: "under min length", value: "a", expected: "forms:errors.tooShort" },
+		{ why: "valid", value: "ab", expected: undefined },
+	])("validates a required text field ($why)", ({ value, expected }) => {
+		expect(validateField(nameSchema, "name", value)).toBe(expected);
+	});
+
+	test("gives an optional text field under min length the too short error", () => {
+		expect(validateField(nameSchema, "bio", "a")).toBe("forms:errors.tooShort");
+	});
 });
 
 describe("wallClocksToInstants", () => {

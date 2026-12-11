@@ -68,6 +68,11 @@ export function needsBump(updatedAt: Date, now = new Date()) {
 	return now >= sub(expiresAt, { days: BUMP_REMINDER_DAYS });
 }
 
+/** Whether the post has gone unbumped for so long that it is hidden from everyone but its author. */
+export function isExpired(updatedAt: Date, now = new Date()) {
+	return now >= add(updatedAt, { days: LFG.POST_FRESHNESS_DAYS });
+}
+
 /**
  * Whether a post matches the min and max tier filters, given every accurate SendouQ tier its
  * participants (the author and the team's members) have this season or the previous one: one at

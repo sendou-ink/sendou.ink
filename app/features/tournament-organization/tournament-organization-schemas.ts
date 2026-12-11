@@ -8,6 +8,7 @@ import {
 	badges,
 	datetimeOptional,
 	fieldset,
+	idConstantOptional,
 	image,
 	select,
 	stringConstant,
@@ -77,6 +78,7 @@ export const organizationEditFormSchema = v.pipe(
 			max: TOURNAMENT_ORGANIZATION.MAX_SERIES,
 			field: fieldset({
 				fields: v.object({
+					seriesId: idConstantOptional(),
 					name: textField({
 						label: "labels.orgSeriesName",
 						minLength: 1,

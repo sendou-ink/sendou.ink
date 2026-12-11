@@ -16,6 +16,7 @@ import {
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
 import { InviteLinkInput } from "~/components/InviteLinkInput";
+import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
 import { containerClassName } from "~/components/Main";
 import { SubmitButton } from "~/components/SubmitButton";
 import { Config } from "~/config";
@@ -57,11 +58,7 @@ import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import {
-	LOG_IN_URL,
-	SENDOU_INK_BASE_URL,
-	userEditProfilePage,
-} from "~/utils/urls";
+import { SENDOU_INK_BASE_URL, userEditProfilePage } from "~/utils/urls";
 import { action } from "../actions/to.$id.register.server";
 import type { TournamentRegisterPageLoader } from "../loaders/to.$id.register.server";
 import { loader } from "../loaders/to.$id.register.server";
@@ -227,11 +224,11 @@ function PleaseLogIn() {
 	const { t } = useTranslation(["tournament"]);
 
 	return (
-		<form className="stack items-center mt-4" action={LOG_IN_URL} method="post">
+		<LogInButtonContainer className="stack items-center mt-4">
 			<SendouButton size="big" type="submit">
 				{t("tournament:pre.logIn")}
 			</SendouButton>
-		</form>
+		</LogInButtonContainer>
 	);
 }
 

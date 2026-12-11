@@ -2,8 +2,12 @@ import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
+import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import { userPageUserId } from "~/features/user-page/user-page-context.server";
-import { databaseTimestampToDate, dateToYYYYMMDD } from "~/utils/dates";
+import {
+	databaseTimestampToDate,
+	dateToYYYYMMDDInTimeZone,
+} from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import type { SerializeFrom } from "~/utils/remix";
 import type { SeasonResultSource } from "../user-page-constants";
@@ -36,7 +40,7 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 	return seasonResults({ season, userId, page, source });
 };
 
-/** A page of season results grouped by day (UTC), each day summarized including its sets on other pages. */
+/** A page of season results grouped by day in the viewer's time zone, each day summarized including its sets on other pages. */
 async function seasonResults(args: {
 	season: number;
 	userId: number;
@@ -44,10 +48,14 @@ async function seasonResults(args: {
 	source: SeasonResultSource;
 }) {
 	const results = await SQMatchRepository.findSeasonResultsByUserId(args);
+	const timeZone = getViewerTimezone() ?? "UTC";
 
 	const resultsByDate = new Map<string, typeof results>();
 	for (const result of results) {
-		const date = dateToYYYYMMDD(databaseTimestampToDate(result.createdAt));
+		const date = dateToYYYYMMDDInTimeZone(
+			databaseTimestampToDate(result.createdAt),
+			timeZone,
+		);
 		resultsByDate.set(date, [...(resultsByDate.get(date) ?? []), result]);
 	}
 
@@ -56,6 +64,7 @@ async function seasonResults(args: {
 			? await SQMatchRepository.findSeasonDaySummariesByUserId({
 					...args,
 					dates: Array.from(resultsByDate.keys()),
+					timeZone,
 				})
 			: [];
 

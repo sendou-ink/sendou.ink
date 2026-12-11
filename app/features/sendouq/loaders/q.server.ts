@@ -1,9 +1,10 @@
-import type { LoaderFunctionArgs } from "react-router";
+import { type LoaderFunctionArgs, redirect } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
 import { SendouQ, sqRedirectIfNeeded } from "../core/SendouQ.server";
-import { qSearchParams } from "../q-search-params";
+import { qLookingSearchParams, qSearchParams } from "../q-search-params";
 import { userCanJoinQueueAt } from "../q-utils";
 
 export const loader = async ({ url }: LoaderFunctionArgs) => {
@@ -13,13 +14,24 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 
 	const ownGroup = user ? SendouQ.findOwnGroup(user.id) : undefined;
 
+	if (
+		code &&
+		ownGroup?.status === "ACTIVE" &&
+		!ownGroup.matchId &&
+		ownGroup.inviteCode !== code
+	) {
+		throw redirect(
+			qLookingSearchParams.href(SENDOUQ_LOOKING_PAGE, { joining: true }),
+		);
+	}
+
 	await sqRedirectIfNeeded({
 		ownGroup,
 		currentLocation: "default",
 	});
 
 	const groupInvitedTo =
-		code && user ? SendouQ.findGroupByInviteCode(code) : undefined;
+		code && user ? (SendouQ.findGroupByInviteCode(code) ?? null) : undefined;
 
 	const season = Seasons.current();
 	const upcomingSeason = !season ? Seasons.next() : undefined;

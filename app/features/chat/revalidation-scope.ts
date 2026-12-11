@@ -2,6 +2,7 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { isRevalidation } from "~/utils/remix";
 import type { RevalidateScope } from "./chat-types";
+import * as RevalidateScopes from "./core/RevalidateScopes";
 
 const BROADCAST_REVALIDATE_MAX_JITTER_MS = IS_E2E_TEST_RUN ? 250 : 1_500;
 // past this a revalidation still counted as in flight is taken to be orphaned, not slow
@@ -57,25 +58,23 @@ export function revalidateWithScope(
 	scope: RevalidateScope | undefined,
 ) {
 	if (heldSubmissions > 0) {
-		// like an absorbed broadcast, a deferred revalidation of a different scope widens to unscoped
-		const widens =
-			deferredRevalidation !== null &&
-			deferredRevalidation.scope !== (scope ?? null);
+		// like an absorbed broadcast, a deferred revalidation widens to cover both scopes
 		deferredRevalidation = {
 			revalidate,
-			scope: widens ? null : (scope ?? null),
+			scope: deferredRevalidation
+				? widerScope(deferredRevalidation.scope, scope)
+				: (scope ?? null),
 		};
 		return;
 	}
 
 	forgetStalePendingRevalidations();
 
-	if (!scope) {
-		activeScope = null;
-	} else if (pendingRevalidations === 0) {
-		// never narrow the scope of an unscoped revalidation already in flight
-		activeScope = scope;
-	}
+	// never narrow the scope of a revalidation already in flight
+	activeScope =
+		pendingRevalidations === 0
+			? (scope ?? null)
+			: widerScope(activeScope, scope);
 
 	const generation = revalidationGeneration;
 	if (pendingRevalidations === 0) {
@@ -103,9 +102,7 @@ export function scheduleBroadcastRevalidation(
 	scope: RevalidateScope | undefined,
 ) {
 	if (scheduledBroadcast) {
-		if (scheduledBroadcast.scope !== (scope ?? null)) {
-			scheduledBroadcast.scope = null;
-		}
+		scheduledBroadcast.scope = widerScope(scheduledBroadcast.scope, scope);
 		return;
 	}
 
@@ -118,14 +115,31 @@ export function scheduleBroadcastRevalidation(
 }
 
 /**
- * Whether the pending revalidation is scoped to match results (reported scores, pick/ban events).
- * Loaders not derived from match data can return `false` from `shouldRevalidate` for these — the
- * most frequent broadcast during a live tournament, one per reported game.
+ * Whether the pending revalidation was triggered by a broadcast whose scope lies within `scope`, see
+ * `RevalidateScopes`. A loader the scope's changes can't touch returns `false` from `shouldRevalidate`
+ * for these, e.g. the tournament layout for match results, the most frequent broadcast of a live tournament.
  */
-export function isMatchResultsScopedRevalidation(
+export function isRevalidationWithinScope(
 	args: ShouldRevalidateFunctionArgs,
+	scope: RevalidateScope,
 ) {
-	return isRevalidation(args) && activeScope === "MATCH_RESULTS";
+	return (
+		isRevalidation(args) &&
+		RevalidateScopes.isWithin(activeScope ?? undefined, scope)
+	);
+}
+
+/** The submitter's counterpart of {@link isRevalidationWithinScope}: whether the action answered with a `revalidateScope` within `scope`. */
+export function isSubmissionWithinScope(
+	args: ShouldRevalidateFunctionArgs,
+	scope: RevalidateScope,
+) {
+	const actionResult = args.actionResult as
+		| { revalidateScope?: RevalidateScope }
+		| null
+		| undefined;
+
+	return RevalidateScopes.isWithin(actionResult?.revalidateScope, scope);
 }
 
 /**
@@ -156,4 +170,11 @@ function forgetStalePendingRevalidations() {
 	oldestPendingStartedAt = null;
 	activeScope = null;
 	revalidationGeneration++;
+}
+
+function widerScope(
+	a: RevalidateScope | null,
+	b: RevalidateScope | null | undefined,
+) {
+	return RevalidateScopes.wider(a ?? undefined, b ?? undefined) ?? null;
 }

@@ -31,6 +31,11 @@ import {
 } from "../scrims-constants";
 import type { ScrimFilters, ScrimPost, ScrimSide } from "../scrims-types";
 
+/** Whether the team has enough members to post or request a scrim with. */
+export function hasEnoughMembersToScrim(team: { members: unknown[] }) {
+	return team.members.length >= SCRIM.MIN_MEMBERS_PER_TEAM;
+}
+
 /** Returns true if the original poster has accepted any of the requests. */
 export function isAccepted(post: ScrimPost) {
 	return post.requests.some((request) => request.isAccepted);

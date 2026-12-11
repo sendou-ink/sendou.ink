@@ -7,14 +7,18 @@ import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactor
 import * as PlusVoteFactory from "~/db/seed/factories/PlusVoteFactory";
 import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
+import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as TournamentStreamerFactory from "~/db/seed/factories/TournamentStreamerFactory";
 import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
 import { db } from "~/db/sql";
 import * as ApiRepository from "~/features/api/ApiRepository.server";
+import { SPLATOON_3_XP_BADGE_VALUES } from "~/features/badges/badges-constants";
+import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import { userIdsToIdentifier } from "~/features/mmr/mmr-utils";
 import { lastCompletedVoting } from "~/features/plus-voting/core/voting-time";
 import * as PlusVotingRepository from "~/features/plus-voting/PlusVotingRepository.server";
@@ -25,6 +29,7 @@ import {
 import { pinClockInsideSeason } from "~/features/sendouq/tests/season-clock";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { TEAM } from "~/features/team/team-constants";
+import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import * as AdminRepository from "./AdminRepository.server";
@@ -38,11 +43,18 @@ const createUsers = (count: number) =>
 describe("migrate", () => {
 	let oldUserId: number;
 	let newUserId: number;
+	const teammateIds = () => users.ids(3);
+	const opponentIds = () => users.ids(7).slice(3);
+
+	pinClockInsideSeason();
 
 	beforeEach(async () => {
 		oldUserId = (await UserFactory.create()).id;
 		newUserId = (await UserFactory.create()).id;
+		await users.create(7);
 	});
+
+	const cancelReport = { reason: "No show", nominatedUserIds: [] };
 
 	const insertOwnership = async (args: {
 		trophyId: number;
@@ -109,6 +121,42 @@ describe("migrate", () => {
 			.where("teamId", "=", team.id)
 			.execute();
 		expect(stints).toEqual([{ userId: oldUserId }]);
+	});
+
+	test("rejects a new user who has finished a SendouQ set", async () => {
+		await SQMatchFactory.create(
+			{
+				alphaUserIds: [newUserId, ...teammateIds()],
+				bravoUserIds: opponentIds(),
+			},
+			{ isConcluded: true },
+		);
+
+		expect(await AdminRepository.migrate({ newUserId, oldUserId })).toBe(
+			"new user has finished SendouQ sets",
+		);
+	});
+
+	test("moves a canceled SendouQ set the new user requested the cancel of to the remaining user", async () => {
+		const match = await SQMatchFactory.create(
+			{
+				alphaUserIds: [newUserId, ...teammateIds()],
+				bravoUserIds: opponentIds(),
+			},
+			{
+				reportedMapCount: 2,
+				cancel: { requested: cancelReport, accepted: cancelReport },
+			},
+		);
+
+		expect(await AdminRepository.migrate({ newUserId, oldUserId })).toBe(null);
+
+		const canceledMatch = await db
+			.selectFrom("GroupMatch")
+			.select("cancelRequestedByUserId")
+			.where("id", "=", match.id)
+			.executeTakeFirstOrThrow();
+		expect(canceledMatch.cancelRequestedByUserId).toBe(oldUserId);
 	});
 
 	test("re-points trophy data to the remaining user", async () => {
@@ -923,5 +971,41 @@ describe("replacePlusTiers", () => {
 		]);
 
 		expect(await sortValueByBuildId(build.id)).toBe(NO_TIER_SORT_VALUE);
+	});
+});
+
+describe("linkUserAndPlayer", () => {
+	const SPLATTERSHOT = 40;
+	const previousUserId = () => users.id(1);
+	const newUserId = () => users.id(2);
+
+	beforeEach(async () => {
+		await createUsers(2);
+		await BadgeFactory.createMany(SPLATOON_3_XP_BADGE_VALUES.length, (i) => ({
+			code: String(SPLATOON_3_XP_BADGE_VALUES[i]),
+		}));
+	});
+
+	test("removes the top 500 mark from the builds of the user the player was linked to before", async () => {
+		await XRankPlacementFactory.create({
+			playerUserId: previousUserId(),
+			weaponSplId: SPLATTERSHOT,
+			rank: 1,
+		});
+		await BuildFactory.create({
+			ownerId: previousUserId(),
+			weaponSplIds: [SPLATTERSHOT],
+		});
+		const [placement] = await XRankPlacementRepository.findPlacementsByUserId(
+			previousUserId(),
+		);
+
+		await AdminRepository.linkUserAndPlayer({
+			userId: newUserId(),
+			playerId: placement.playerId,
+		});
+
+		const [build] = await BuildRepository.findAllByUserId(previousUserId());
+		expect(build.weapons[0].isTop500).toBe(0);
 	});
 });

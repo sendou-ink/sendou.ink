@@ -59,20 +59,7 @@ export default function BadgeDetailsPage() {
 					<Trans
 						t={t}
 						i18nKey="managedBy"
-						components={[
-							<span key="managers">
-								{data.badge.managers.length > 0 ? (
-									data.badge.managers.map((manager, idx) => (
-										<span key={manager.userId}>
-											<Link to={userPage(manager)}>{manager.username}</Link>
-											{idx < data.badge.managers.length - 1 ? ", " : ""}
-										</span>
-									))
-								) : (
-									<span>???</span>
-								)}
-							</span>,
-						]}
+						components={[<BadgeManagers key="managers" badge={data.badge} />]}
 					/>{" "}
 					(
 					<Trans
@@ -109,6 +96,25 @@ export default function BadgeDetailsPage() {
 				</ul>
 			</div>
 		</div>
+	);
+}
+
+function BadgeManagers({
+	badge,
+}: {
+	badge: SerializeFrom<typeof loader>["badge"];
+}) {
+	if (badge.managers.length === 0) return <span>???</span>;
+
+	return (
+		<span>
+			{badge.managers.map((manager, idx) => (
+				<span key={manager.userId}>
+					<Link to={userPage(manager)}>{manager.username}</Link>
+					{idx < badge.managers.length - 1 ? ", " : ""}
+				</span>
+			))}
+		</span>
 	);
 }
 

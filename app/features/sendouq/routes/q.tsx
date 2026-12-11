@@ -13,6 +13,7 @@ import { FriendCodePopover } from "~/components/FriendCodePopover";
 import { Image } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
+import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
@@ -23,7 +24,6 @@ import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	LEADERBOARDS_PAGE,
-	LOG_IN_URL,
 	MATCH_PROFILE_PAGE,
 	navIconUrl,
 	SENDOUQ_INFO_PAGE,
@@ -92,6 +92,10 @@ export default function QPage() {
 					{data.groupInvitedTo === null ? (
 						<Alert variation="WARNING">{t("q:front.inviteCodeWrong")}</Alert>
 					) : null}
+					{data.groupInvitedTo &&
+					data.groupInvitedTo.members.length >= FULL_GROUP_SIZE ? (
+						<Alert variation="WARNING">{t("q:front.inviteGroupFull")}</Alert>
+					) : null}
 					{!user?.friendCode &&
 					data.groupInvitedTo &&
 					data.groupInvitedTo.members.length < FULL_GROUP_SIZE ? (
@@ -147,15 +151,11 @@ export default function QPage() {
 							</div>
 						</div>
 					) : (
-						<form
-							className="stack md items-center"
-							action={LOG_IN_URL}
-							method="post"
-						>
+						<LogInButtonContainer className="stack md items-center">
 							<SendouButton size="big" type="submit">
 								{t("q:front.actions.logIn")}
 							</SendouButton>
-						</form>
+						</LogInButtonContainer>
 					)}
 				</>
 			) : null}

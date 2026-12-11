@@ -1,4 +1,5 @@
 import type { RevalidateScope } from "./chat-types";
+import * as RevalidateScopes from "./core/RevalidateScopes";
 
 interface ThrottleableMessage {
 	channel: string;
@@ -23,7 +24,7 @@ export const MAX_ENTRIES = 5_000;
  * Rate limits revalidation broadcasts per channel so a burst (every player of a forming SendouQ
  * match confirming, every reported game of a live tournament) fans out at most twice per window:
  * the first is delivered immediately, the rest coalesce into one trailing broadcast at the
- * window's end whose scope is the broadest seen and which carries no author.
+ * window's end whose scope covers all of theirs and which carries no author.
  *
  * Broadcasts marking a moment (starting match, ready check) bypass it, see `unthrottled` in
  * `ChatSystemMessage.send`: coalescing would delay them, and they are rare.
@@ -66,10 +67,10 @@ export function createRevalidateBroadcastThrottle({
 			}
 
 			if (entry.trailing) {
-				// an unset scope means anything may have changed, so differing scopes widen to unset
-				if (entry.trailing.scope !== msg.revalidateScope) {
-					entry.trailing.scope = undefined;
-				}
+				entry.trailing.scope = RevalidateScopes.wider(
+					entry.trailing.scope,
+					msg.revalidateScope,
+				);
 				return;
 			}
 

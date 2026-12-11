@@ -35,29 +35,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 		});
 	}
 
+	const { inviteCode } = associationsSearchParams.parse(request);
+	const associationByInviteCode = inviteCode
+		? await AssociationRepository.findByInviteCode(inviteCode)
+		: null;
+	const isAlreadyMember =
+		associationByInviteCode?.members.some((member) => member.id === user.id) ??
+		false;
+
 	return {
 		associations: associationsWithManagerData,
-		toJoin: await associationToJoin(request, user.id),
+		toJoin:
+			inviteCode && associationByInviteCode && !isAlreadyMember
+				? { association: associationByInviteCode, inviteCode }
+				: null,
+		isInviteCodeInvalid: Boolean(inviteCode) && !associationByInviteCode,
 	};
 };
-
-async function associationToJoin(
-	request: LoaderFunctionArgs["request"],
-	userId: number,
-) {
-	const { inviteCode } = associationsSearchParams.parse(request);
-
-	if (!inviteCode) return null;
-
-	const association = await AssociationRepository.findByInviteCode(inviteCode);
-	if (!association) return null;
-
-	if (association.members.some((member) => member.id === userId)) {
-		return null;
-	}
-
-	return {
-		association,
-		inviteCode,
-	};
-}

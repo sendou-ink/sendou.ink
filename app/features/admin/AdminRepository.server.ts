@@ -4,6 +4,7 @@ import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
+import { CANCELED_MATCH_SEASON } from "~/features/mmr/mmr-constants";
 import {
 	identifierToUserIds,
 	userIdsToIdentifier,
@@ -95,11 +96,7 @@ async function mergeAccountRows(
 		.execute();
 	await trx.deleteFrom("BanLog").where("userId", "=", args.newUserId).execute();
 
-	await trx
-		.updateTable("GroupMember")
-		.where("userId", "=", args.newUserId)
-		.set({ userId: args.oldUserId })
-		.execute();
+	await moveUnfinishedSendouQHistory(trx, args);
 	await trx
 		.updateTable("UnvalidatedUserSubmittedImage")
 		.where("submitterUserId", "=", args.newUserId)
@@ -427,7 +424,60 @@ async function validateMigration(
 		return "both old and new user are in teams";
 	}
 
+	const newUserFinishedSendouQSet = await trx
+		.selectFrom("GroupMember")
+		.innerJoin("GroupMatch", (join) =>
+			join.on((eb) =>
+				eb.or([
+					eb("GroupMatch.alphaGroupId", "=", eb.ref("GroupMember.groupId")),
+					eb("GroupMatch.bravoGroupId", "=", eb.ref("GroupMember.groupId")),
+				]),
+			),
+		)
+		.innerJoin("Skill", "Skill.groupMatchId", "GroupMatch.id")
+		.select("GroupMatch.id")
+		.where("GroupMember.userId", "=", args.newUserId)
+		.where("Skill.season", "!=", CANCELED_MATCH_SEASON)
+		.executeTakeFirst();
+
+	if (newUserFinishedSendouQSet) {
+		return "new user has finished SendouQ sets";
+	}
+
 	return null;
+}
+
+/** Finished sets are rejected by {@link validateMigration}, so only canceled or ongoing ones are left to move. */
+async function moveUnfinishedSendouQHistory(
+	trx: Transaction<DB>,
+	args: { newUserId: number; oldUserId: number },
+) {
+	await trx
+		.updateTable("GroupMember")
+		.where("userId", "=", args.newUserId)
+		.set({ userId: args.oldUserId })
+		.execute();
+	await trx
+		.updateTable("ReportedWeapon")
+		.where("userId", "=", args.newUserId)
+		.set({ userId: args.oldUserId })
+		.execute();
+	await trx
+		.updateTable("GroupMatchMap")
+		.where("reportedByUserId", "=", args.newUserId)
+		.set({ reportedByUserId: args.oldUserId })
+		.execute();
+	for (const column of [
+		"confirmedByUserId",
+		"cancelRequestedByUserId",
+		"cancelAcceptedByUserId",
+	] as const) {
+		await trx
+			.updateTable("GroupMatch")
+			.where(column, "=", args.newUserId)
+			.set({ [column]: args.oldUserId })
+			.execute();
+	}
 }
 
 interface ClaimArgs {
@@ -864,6 +914,14 @@ export async function linkUserAndPlayer({
 	userId: number;
 	playerId: number;
 }) {
+	const previousUserId = (
+		await db
+			.selectFrom("SplatoonPlayer")
+			.select("userId")
+			.where("id", "=", playerId)
+			.executeTakeFirst()
+	)?.userId;
+
 	await db
 		.updateTable("SplatoonPlayer")
 		.set({ userId: null })
@@ -881,6 +939,11 @@ export async function linkUserAndPlayer({
 
 	await BuildRepository.recalculateAllSortValues(userId);
 	await XRankPlacementRepository.refreshTenStarWeapons(userId);
+
+	if (previousUserId && previousUserId !== userId) {
+		await BuildRepository.recalculateAllSortValues(previousUserId);
+		await XRankPlacementRepository.refreshTenStarWeapons(previousUserId);
+	}
 }
 
 export async function forcePatron(args: {

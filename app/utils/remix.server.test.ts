@@ -174,6 +174,9 @@ describe("safeReturnTo()", () => {
 		["https://evil.com", "absolute URL"],
 		["evil.com", "no leading slash"],
 		["\\/evil.com", "leading backslash"],
+		["/\t/evil.com", "tab the browser drops"],
+		["/\n/evil.com", "line break the browser drops"],
+		["/u/名前", "non-ASCII character"],
 	])("returns null for %s (%s)", (value) => {
 		expect(safeReturnTo(value)).toBeNull();
 	});

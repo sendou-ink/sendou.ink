@@ -172,10 +172,9 @@ export async function fetchTournamentStreams(
 
 export type TournamentData = NonNullable<Unwrapped<typeof tournamentData>>;
 
-/** What the layout ships: everything every view needs. Match data is loaded per bracket by the bracket views. */
+/** What the layout ships: everything every view needs but the brackets' state (`bracketsMetaCached`, loaded apart as set endings change it). Match data is loaded per bracket by the bracket views. */
 export type TournamentLayoutData = {
 	ctx: TournamentData["ctx"];
-	bracketsMeta: BracketDerivedMeta[];
 };
 
 /** No per member profile data, map pool or invite code, see {@link tournamentTeamsFullCached} for those. */

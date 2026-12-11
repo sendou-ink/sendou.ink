@@ -7,6 +7,7 @@ import { MatchActionTab } from "~/components/match-page/MatchActionTab";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
 import { useUser } from "~/features/auth/core/user";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import * as Scrim from "../core/Scrim";
 import * as ScrimMapByMap from "../core/ScrimMapByMap";
 import type { loader } from "../loaders/scrims.$id.server";
@@ -84,23 +85,26 @@ function ReportMapSection({ viewerSide }: { viewerSide: ScrimSide }) {
 					winnerSide: winnerId === ALPHA_TEAM_ID ? "ALPHA" : "BRAVO",
 				});
 			}}
-			actionButtons={<MapActionButtons />}
+			actionButtons={<MapActionButtons currentMap={map} />}
 			secondaryAction={<ScrimMapListManager viewerSide={viewerSide} />}
 		/>
 	);
 }
 
-function MapActionButtons() {
+function MapActionButtons({
+	currentMap,
+}: {
+	currentMap: { id: number; mode: ModeShort; stageId: StageId };
+}) {
 	const { t } = useTranslation(["scrims"]);
 	const data = useLoaderData<typeof loader>();
 	const undoMap = useActionSubmit(scrimIdActionSchema);
 	const replayMap = useActionSubmit(scrimIdActionSchema);
 
 	const maps = data.mapByMap?.maps ?? [];
-	const currentMap = data.mapByMap?.currentMap;
 	const latest = Scrim.lastReportedMap(maps);
 	const undoAllowed = ScrimMapByMap.canUndo(latest, maps);
-	const replayAllowed = Boolean(latest && currentMap);
+	const replayAllowed = Boolean(latest);
 
 	return (
 		<>
@@ -112,7 +116,8 @@ function MapActionButtons() {
 				isPending={undoMap.state !== "idle"}
 				isDisabled={!undoAllowed}
 				onClick={() => {
-					undoMap.submit("UNDO_MAP");
+					if (!latest) return;
+					undoMap.submit("UNDO_MAP", { mapId: latest.id });
 				}}
 			>
 				{t("scrims:mapByMap.undo")}
@@ -125,17 +130,14 @@ function MapActionButtons() {
 				isPending={replayMap.state !== "idle"}
 				isDisabled={!replayAllowed}
 				onClick={() => {
-					replayMap.submit("REPLAY_MAP");
+					replayMap.submit("REPLAY_MAP", { mapId: currentMap.id });
 				}}
 			>
 				{t("scrims:mapByMap.replay")}
 			</SendouButton>
 			<PickMapDialog
-				key={
-					currentMap
-						? `${currentMap.id}-${currentMap.mode}-${currentMap.stageId}`
-						: "no-map"
-				}
+				key={`${currentMap.id}-${currentMap.mode}-${currentMap.stageId}`}
+				mapId={currentMap.id}
 				heading={t("scrims:mapByMap.pickDialog.heading")}
 				trigger={
 					<SendouButton
