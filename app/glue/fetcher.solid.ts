@@ -1,13 +1,13 @@
 /**
  * The Solid side of React Router's `useFetcher()`: submits to a page route's action (through its
  * remote module) or a resource route, and loads a page route's loader data or a resource route's JSON.
- * After a submission the router's single-flight consumer follows a redirect and revalidates the
- * queries on screen, as React Router revalidates loaders after an action.
+ * After a submission the queries on screen are revalidated, as React Router revalidates loaders after
+ * an action: the router's single-flight consumer does it when following a redirect, the fetcher otherwise.
  *
  * Fetchers given the same `key` share their state and data, as React Router's keyed fetchers do: the
  * data is dropped once the last fetcher of the key unmounts and nothing of it is in flight.
  */
-import { useLocation } from "@solidjs/router";
+import { revalidate, useLocation } from "@solidjs/router";
 import { isServer } from "@solidjs/web";
 import {
 	type Accessor,
@@ -106,7 +106,8 @@ export function useFetcher<T = unknown>(
 	// `submit` and `load` act on the slot of the latest key; reading the memo there would be an untracked
 	// read when they are called from an effect
 	let activeSlot: FetcherSlot | undefined;
-	const currentSlot = () => activeSlot ?? slot();
+	const currentSlot = () =>
+		activeSlot ?? (fetcherOptions?.key === undefined ? ownSlot : slot());
 
 	createEffect(slot, (current) => {
 		activeSlot = current;
@@ -154,8 +155,10 @@ export function useFetcher<T = unknown>(
 					body: options?.encType === "application/json" ? asJson(body) : body,
 					encType: options?.encType === "application/json" ? "json" : "form",
 				};
+				const pageBeforeSubmit = window.location.href;
 				const result = (await act(input)) as T;
 				setData(() => result);
+				if (window.location.href === pageBeforeSubmit) revalidate();
 			} else if (actionPath) {
 				setData(() => undefined);
 				const response = await fetch(actionPath, {
@@ -240,18 +243,30 @@ function dropIfUnused(slot: FetcherSlot) {
 }
 
 function toBody(payload: SubmitPayload): RemoteActionInput["body"] {
-	if (payload instanceof HTMLFormElement) return new FormData(payload);
-	if (payload instanceof FormData) return payload;
-	if (payload instanceof URLSearchParams) {
-		const result: Record<string, string | string[]> = {};
-		for (const key of new Set(payload.keys())) {
-			const values = payload.getAll(key);
-			result[key] = values.length === 1 ? values[0] : values;
-		}
-		return result;
-	}
+	if (payload instanceof HTMLFormElement)
+		return formDataBody(new FormData(payload));
+	if (payload instanceof FormData) return formDataBody(payload);
+	if (payload instanceof URLSearchParams) return fieldsRecord(payload);
 
 	return payload;
+}
+
+// server function arguments are sent as JSON, which a FormData can't be: only a form with files stays one
+function formDataBody(formData: FormData): RemoteActionInput["body"] {
+	const hasFiles = [...formData.values()].some(
+		(value) => typeof value !== "string",
+	);
+
+	return hasFiles ? formData : fieldsRecord(formData);
+}
+
+function fieldsRecord(fields: URLSearchParams | FormData) {
+	const result: Record<string, string | string[]> = {};
+	for (const key of new Set(fields.keys())) {
+		const values = fields.getAll(key) as string[];
+		result[key] = values.length === 1 ? values[0] : values;
+	}
+	return result;
 }
 
 function resourceRequestBody(
