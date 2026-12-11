@@ -238,7 +238,7 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 			return () => {
 				items.delete(entry);
 				unregisteredContent.set(entry.id(), entry.content);
-				setItemsVersion((version) => version + 1);
+				if (!isServer) setItemsVersion((version) => version + 1);
 			};
 		},
 		select: (key) => commitSelection(key),
