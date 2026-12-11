@@ -54,7 +54,7 @@ export function InputFormField(props: InputFormFieldProps) {
 					type={props.inputType ?? "text"}
 					inputmode={props.inputMode}
 					autocapitalize={props.inputMode ? "off" : undefined}
-					spellcheck={props.inputMode ? false : undefined}
+					spellcheck={props.inputMode ? "false" : undefined}
 					value={props.value}
 					onInput={(e) => {
 						const typed = e.currentTarget.value;
