@@ -19,7 +19,7 @@ export function Main(props: {
 				{ [styles.narrow]: props.halfWidth, [styles.wide]: props.bigger },
 				props.class,
 			]}
-			data-main-breakout={props.breakoutContainer || undefined}
+			data-main-breakout={props.breakoutContainer ? "true" : undefined}
 			data-testid={props.testId}
 			style={props.style}
 		>

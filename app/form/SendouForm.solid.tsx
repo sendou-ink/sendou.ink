@@ -381,7 +381,11 @@ function SendouFormInner(props: AnyFormProps) {
 
 	const formContent = () => (
 		<>
-			{props.title ? <h2 class={styles.title}>{props.title}</h2> : null}
+			{/* read once without a children() memo: its owner nodes shift the hydration keys of the form */}
+			{(() => {
+				const title = props.title;
+				return title ? <h2 class={styles.title}>{title}</h2> : null;
+			})()}
 			{steps() ? <FormStepper /> : null}
 			<FormChildren>{props.children}</FormChildren>
 			{steps() ? (
