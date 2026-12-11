@@ -14,7 +14,6 @@ import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
 import {
 	errorToast,
 	errorToastIfFalsy,
-	errorToastPageOutOfDate,
 	notFoundIfNullish,
 } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
@@ -269,7 +268,6 @@ export const action = defineAction(
 					},
 				});
 				if (result === "STALE") return null;
-				if (result === "CHANGED") errorToastPageOutOfDate();
 				if (result === "NOT_ALLOWED") errorToast("Can't confirm");
 				break;
 			}
@@ -283,7 +281,6 @@ export const action = defineAction(
 					},
 				});
 				if (result === "STALE") return null;
-				if (result === "CHANGED") errorToastPageOutOfDate();
 				if (result === "NOT_ALLOWED") errorToast("Can't dispute");
 				break;
 			}
@@ -298,7 +295,6 @@ export const action = defineAction(
 					},
 				});
 				if (result === "STALE") return null;
-				if (result === "CHANGED") errorToastPageOutOfDate();
 				if (result === "NOT_ALLOWED") errorToast("Can't confirm");
 				break;
 			}

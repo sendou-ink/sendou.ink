@@ -40,7 +40,6 @@ import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import {
 	errorToastIfFalsy,
-	errorToastPageOutOfDate,
 	notFound,
 	notFoundIfNullish,
 	parseParams,
@@ -350,7 +349,7 @@ export const action = defineAction(
 				const currentPickBanEvents =
 					await TournamentRepository.findPickBanEventsByMatchId(match.id);
 				if (body.pickBanEventCount !== currentPickBanEvents.length) {
-					errorToastPageOutOfDate();
+					return null;
 				}
 
 				const mapList = await resolveMatchMapList({

@@ -6,7 +6,7 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { notify } from "~/features/notifications/core/notify.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { assertResponseErrored, withUserId, wrappedAction } from "~/utils/Test";
+import { withUserId, wrappedAction } from "~/utils/Test";
 import * as ScrimMapRepository from "../ScrimMapRepository.server";
 import * as ScrimPostRepository from "../ScrimPostRepository.server";
 import { SCRIMS_CHANNEL } from "../scrims-constants";
@@ -163,7 +163,7 @@ describe("Changing the maps of a scrim from an out of date page", () => {
 			mapId: latestId,
 		});
 
-		assertResponseErrored(response, "out of date");
+		expect(response).toBeNull();
 		expect((await mapsOf(postId)).map((map) => map.winnerSide)).toEqual([
 			"ALPHA",
 			null,
@@ -185,7 +185,7 @@ describe("Changing the maps of a scrim from an out of date page", () => {
 			mapId: staleCurrentId,
 		});
 
-		assertResponseErrored(response, "out of date");
+		expect(response).toBeNull();
 		expect(await mapsOf(postId)).toEqual(mapsBefore);
 	});
 });

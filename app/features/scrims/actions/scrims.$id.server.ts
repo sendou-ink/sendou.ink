@@ -8,7 +8,6 @@ import { requirePermission } from "~/modules/permissions/guards.server";
 import {
 	errorToast,
 	errorToastIfFalsy,
-	errorToastPageOutOfDate,
 	notFoundIfNullish,
 } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
@@ -177,7 +176,7 @@ export const action = defineAction(
 					scrimPostId: post.id,
 					mapId: body.mapId,
 				});
-				if (!undone) errorToastPageOutOfDate();
+				if (!undone) return null;
 
 				broadcastRevalidate(post);
 				break;
@@ -194,7 +193,7 @@ export const action = defineAction(
 					mode: latest!.mode,
 					stageId: latest!.stageId,
 				});
-				if (!replaced) errorToastPageOutOfDate();
+				if (!replaced) return null;
 
 				broadcastMapChange({ post, type: "MAP_REPLAYED", user });
 				break;
@@ -208,7 +207,7 @@ export const action = defineAction(
 					mode: body.mode,
 					stageId: body.stageId,
 				});
-				if (!replaced) errorToastPageOutOfDate();
+				if (!replaced) return null;
 
 				broadcastMapChange({ post, type: "MAP_PICKED", user });
 				break;
