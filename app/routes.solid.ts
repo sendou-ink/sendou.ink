@@ -1837,17 +1837,40 @@ export const routes = [
 		: []),
 	...(devOnly
 		? [
-				placeholder({
+				page({
 					id: "features/bracket-test/routes/bracket-test",
 					path: "/bracket-test",
 					pattern: "/bracket-test",
+					module: lazyModule(
+						() =>
+							import("./features/bracket-test/routes/bracket-test.solid.tsx"),
+					),
+					component: lazy(
+						() =>
+							import("./features/bracket-test/routes/bracket-test.solid.tsx"),
+					),
+					search: "all",
 					children: [
 						...(devOnly
 							? [
-									placeholder({
+									page({
 										id: "features/bracket-test/routes/bracket-test.index",
 										path: "/",
 										pattern: "/bracket-test",
+										module: lazyModule(
+											() =>
+												import(
+													"./features/bracket-test/routes/bracket-test.index.solid.tsx"
+												),
+										),
+										component: lazy(
+											() =>
+												import(
+													"./features/bracket-test/routes/bracket-test.index.solid.tsx"
+												),
+										),
+										search: "all",
+										index: true,
 									}),
 								]
 							: []),
@@ -1857,10 +1880,23 @@ export const routes = [
 		: []),
 	...(devOnly
 		? [
-				placeholder({
+				page({
 					id: "features/match-page-test/routes/match-page-test",
 					path: "/match-page-test",
 					pattern: "/match-page-test",
+					module: lazyModule(
+						() =>
+							import(
+								"./features/match-page-test/routes/match-page-test.solid.tsx"
+							),
+					),
+					component: lazy(
+						() =>
+							import(
+								"./features/match-page-test/routes/match-page-test.solid.tsx"
+							),
+					),
+					search: "all",
 				}),
 			]
 		: []),

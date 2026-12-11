@@ -28,6 +28,10 @@ const RESOURCES_OUT = path.join(
 );
 
 const isCheck = process.argv.includes("--check");
+/** Routes whose custom `shouldRevalidate` skips navigations within them (their loader reads no search params), which `searchSpec` can't tell from the source. */
+const SEARCH_NONE_ROUTE_FILES = new Set([
+	"features/tournament/routes/to.$id.tsx",
+]);
 
 process.env.NODE_ENV = "development";
 const { default: routes } = (await import(path.join(APP, "routes.ts"))) as {
@@ -335,6 +339,7 @@ function exportedImportPath(source: string, name: "loader" | "action") {
 
 function searchSpec(routeFile: string, source: string) {
 	if (
+		SEARCH_NONE_ROUTE_FILES.has(routeFile) ||
 		/shouldRevalidate\s*=\s*SearchParams\.skipSearchOnlyRevalidation/.test(
 			source,
 		) ||
