@@ -7,6 +7,7 @@ import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactor
 import * as PlusVoteFactory from "~/db/seed/factories/PlusVoteFactory";
 import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
+import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
@@ -42,11 +43,18 @@ const createUsers = (count: number) =>
 describe("migrate", () => {
 	let oldUserId: number;
 	let newUserId: number;
+	const teammateIds = () => users.ids(3);
+	const opponentIds = () => users.ids(7).slice(3);
+
+	pinClockInsideSeason();
 
 	beforeEach(async () => {
 		oldUserId = (await UserFactory.create()).id;
 		newUserId = (await UserFactory.create()).id;
+		await users.create(7);
 	});
+
+	const cancelReport = { reason: "No show", nominatedUserIds: [] };
 
 	const insertOwnership = async (args: {
 		trophyId: number;
@@ -113,6 +121,42 @@ describe("migrate", () => {
 			.where("teamId", "=", team.id)
 			.execute();
 		expect(stints).toEqual([{ userId: oldUserId }]);
+	});
+
+	test("rejects a new user who has finished a SendouQ set", async () => {
+		await SQMatchFactory.create(
+			{
+				alphaUserIds: [newUserId, ...teammateIds()],
+				bravoUserIds: opponentIds(),
+			},
+			{ isConcluded: true },
+		);
+
+		expect(await AdminRepository.migrate({ newUserId, oldUserId })).toBe(
+			"new user has finished SendouQ sets",
+		);
+	});
+
+	test("moves a canceled SendouQ set the new user requested the cancel of to the remaining user", async () => {
+		const match = await SQMatchFactory.create(
+			{
+				alphaUserIds: [newUserId, ...teammateIds()],
+				bravoUserIds: opponentIds(),
+			},
+			{
+				reportedMapCount: 2,
+				cancel: { requested: cancelReport, accepted: cancelReport },
+			},
+		);
+
+		expect(await AdminRepository.migrate({ newUserId, oldUserId })).toBe(null);
+
+		const canceledMatch = await db
+			.selectFrom("GroupMatch")
+			.select("cancelRequestedByUserId")
+			.where("id", "=", match.id)
+			.executeTakeFirstOrThrow();
+		expect(canceledMatch.cancelRequestedByUserId).toBe(oldUserId);
 	});
 
 	test("re-points trophy data to the remaining user", async () => {
