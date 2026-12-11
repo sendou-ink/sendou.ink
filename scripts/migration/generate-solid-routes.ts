@@ -470,10 +470,18 @@ function writeOrCheck(file: string, unformatted: string) {
 	fs.writeFileSync(file, content);
 }
 
-/** The content as Biome formats it, so the output passes `checks` and `--check` compares formatted files. */
+/** The content as Biome formats it with imports sorted, so the output is what `checks` leaves and `--check` compares formatted files. */
 function formatted(file: string, content: string) {
-	return execFileSync("npx", ["biome", "format", `--stdin-file-path=${file}`], {
-		input: content,
-		encoding: "utf8",
-	});
+	return execFileSync(
+		"npx",
+		[
+			"biome",
+			"check",
+			"--write",
+			"--skip=plugin",
+			"--linter-enabled=false",
+			`--stdin-file-path=${file}`,
+		],
+		{ input: content, encoding: "utf8" },
+	);
 }

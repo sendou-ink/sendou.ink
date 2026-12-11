@@ -1,8 +1,8 @@
 // twin-of: q.ready.browser.test.tsx@94ca8b97a1e3
 import { subSeconds } from "date-fns";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import type { LoggedInUser } from "~/root-loader.server";
 import { type LazyRouteModule, page } from "~/glue/route-table.solid";
+import type { LoggedInUser } from "~/root-loader.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { renderRoutes } from "~/utils/test-render.solid";
 import QReadyPage from "./q.ready";

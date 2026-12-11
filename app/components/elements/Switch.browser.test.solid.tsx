@@ -54,7 +54,9 @@ describe("SendouSwitch", () => {
 	});
 
 	test("renders a smaller indicator with size small", async () => {
-		const defaultSize = await render(() => <SendouSwitch aria-label="Default" />);
+		const defaultSize = await render(() => (
+			<SendouSwitch aria-label="Default" />
+		));
 		const smallSize = await render(() => (
 			<SendouSwitch aria-label="Small" size="small" />
 		));

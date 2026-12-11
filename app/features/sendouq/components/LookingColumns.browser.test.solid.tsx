@@ -28,7 +28,9 @@ function ColumnsWithRemovableReceivedCard() {
 	const [receivedIds, setReceivedIds] = createSignal([1, 2]);
 
 	return (
-		<div style={{ "container-type": "inline-size", width: `${NARROW_WIDTH}px` }}>
+		<div
+			style={{ "container-type": "inline-size", width: `${NARROW_WIDTH}px` }}
+		>
 			<button type="button" onClick={() => setReceivedIds([1])}>
 				Remove
 			</button>

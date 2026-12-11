@@ -2,13 +2,13 @@
 import type { ComponentProps } from "solid-js";
 import { describe, expect, test } from "vitest";
 import type { TieredSkill } from "~/features/mmr/tiered.server";
+import { render } from "~/utils/test-render.solid";
 import type {
 	SQGroup,
 	SQGroupMember,
 	SQOwnGroup,
 } from "../core/SendouQ.server";
 import type { TierRange } from "../q-types";
-import { render } from "~/utils/test-render.solid";
 import { GroupCard } from "./GroupCard";
 
 function createMember(overrides: Partial<SQGroupMember> = {}): SQGroupMember {
