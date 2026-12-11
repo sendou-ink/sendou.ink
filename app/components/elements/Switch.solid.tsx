@@ -53,8 +53,13 @@ export function SendouSwitch(props: SendouSwitchProps) {
 				}
 				aria-errormessage={props["aria-errormessage"]}
 				onChange={(event) => {
-					setUncontrolledSelected(event.currentTarget.checked);
-					props.onChange?.(event.currentTarget.checked);
+					const checked = event.currentTarget.checked;
+					setUncontrolledSelected(checked);
+					// a controlled switch shows `isSelected` until the parent changes it, as React does
+					if (props.isSelected !== undefined) {
+						event.currentTarget.checked = props.isSelected;
+					}
+					props.onChange?.(checked);
 				}}
 			/>
 			<div class={styles.indicator} />

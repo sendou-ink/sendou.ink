@@ -26,7 +26,7 @@ export default defineConfig((config) => {
 
 	return {
 		// apart from the React build's, which re-optimizing one would invalidate
-		cacheDir: "node_modules/.vite-solid",
+		cacheDir: env.VITE_CACHE_DIR || "node_modules/.vite-solid",
 		server: {
 			port: Number(env.SOLID_PORT) || 5174,
 			watch: { ignored: ["**/docs/**"] },

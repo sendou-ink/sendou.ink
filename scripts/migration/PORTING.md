@@ -168,3 +168,45 @@ lists the originals main changed since the merge base.
   write your code against the conventions above and say so in your report.
 - `npx biome format --write <your files>` (do not run repo-wide fixers).
 - Re-read every ported file once against "Reactivity" above before reporting.
+
+## Porting a feature: the workflow
+
+Several agents port features at the same time in the same working tree. Stay inside your file list (your
+feature folder, plus anything the coordinator named), never edit a React original or a `.module.css`, and
+**do not commit, do not run `pnpm run checks`, `biome:fix` or e2e**: the coordinator does those.
+
+1. Port the component and hook twins, then the route twins (`routes/X.solid.tsx`: default component,
+   `handle`, `meta`). Then `pnpm run migration:routes` (regenerates `app/routes.solid.ts` and the route's
+   `X.remote.ts`; safe to rerun) and `pnpm run migration:twins --add-missing` (headers).
+2. Port the browser tests: `X.browser.test.tsx` → `X.browser.test.solid.tsx`, same test names. `render`
+   comes from `~/utils/test-render.solid` and takes a function: `await render(() => <C />, { loaderData,
+   user, path, rootData, wrapper })`; it returns Vitest locators like `vitest-browser-react` did. Solid
+   diagnostics printed during a test fail it. A React test that needed `createMemoryRouter` just passes
+   `path`/`loaderData`. Run them with `pnpm run test:browser:solid <files>` and the React originals with
+   `pnpm run test:browser <files>`.
+3. `node scripts/migration/typecheck-solid.ts` (filter the output to your files; errors in files another
+   agent owns are theirs) and `npx biome check --write <your files>` (fix what it reports).
+4. Run your own Solid dev server and check every route of the feature, logged out and as admin, desktop
+   and mobile, with zero problems:
+   ```sh
+   # pick a slot number nobody else uses (the coordinator gives you one)
+   VITE_CACHE_DIR=node_modules/.vite-solid-<slot> SOLID_PORT=53<slot>0 pnpm run dev:solid   # background
+   node scripts/migration/diagnostics.ts --base=http://localhost:53<slot>0 /url1 /url2 …
+   ```
+   It fails on any `[CODE]` diagnostic, hydration message, console error or page error. Restart the dev
+   server after creating a new twin file (Vite caches resolutions). Use real URLs from the dev database
+   (`db.sqlite3`; `sqlite3 db.sqlite3 "select …"` to find ids). Also click through the main interactions
+   (forms, tabs, dialogs, menus) with a small Playwright script under `scripts/migration/zz-*.tmp.ts` (delete
+   it after) and look at the console while doing so.
+5. Parity against React: start a React dev server too and run the parity sweep for the feature's URLs:
+   ```sh
+   VITE_CACHE_DIR=node_modules/.vite-react-<slot> PORT=53<slot>1 npx react-router dev --host   # background
+   node scripts/migration/parity.ts --react=http://localhost:53<slot>1 --solid=http://localhost:53<slot>0 \
+     --viewers=anon,admin --viewports=desktop,mobile --out=parity-output-<slot> /url1 …
+   ```
+   Fix every DOM difference that is not one of the accepted ones listed in the plan (router link state,
+   generated ids). Pixel differences from data that changes between loads (times, random order) are fine
+   when the DOM matches; say so in your report. Stop both servers (by their process id) when done and
+   delete `parity-output-<slot>`.
+6. Report: the files ported, the URLs checked, anything you could not port identically and why, and any
+   shared twin (outside your folder) you believe is wrong, with the evidence.

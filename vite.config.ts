@@ -12,6 +12,8 @@ export default defineConfig((config) => {
 	const env = loadEnv(config.mode, process.cwd(), "");
 	const isBuild = config.command === "build";
 	return {
+		// a second dev server next to the default one needs its own, they invalidate each other's optimized deps
+		cacheDir: env.VITE_CACHE_DIR || undefined,
 		server: {
 			port: Number(env.PORT) || 5173,
 			warmup: {

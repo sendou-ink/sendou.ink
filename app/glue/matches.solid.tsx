@@ -129,6 +129,20 @@ export function RouteMatchesProvider(props: {
 	return <MatchesContext value={matches}>{props.children}</MatchesContext>;
 }
 
+/** Fixed matched routes for component tests, the last one being the page that {@link useLoaderData} reads. */
+export function StaticMatchesProvider(props: {
+	matches: Match[];
+	children: JSX.Element;
+}) {
+	return (
+		<MatchesContext value={() => props.matches}>
+			<RouteIdContext value={props.matches.at(-1)?.id ?? null}>
+				{props.children}
+			</RouteIdContext>
+		</MatchesContext>
+	);
+}
+
 /** The matched routes, root first. */
 export function useMatches(): Accessor<Match[]> {
 	return useContext(MatchesContext);
