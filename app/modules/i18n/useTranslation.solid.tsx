@@ -86,14 +86,17 @@ export function useTranslation<
 }
 
 /**
- * `<Trans>` of react-i18next for the cases the app uses: a translation whose `<0>…</0>`-style tags are
- * replaced with the given components (each rendering the tag's inner text as its children).
+ * `<Trans>` of react-i18next for the cases the app uses: a translation whose `<0>…</0>`-style tags (an array of
+ * components) or `<name>…</name>`-style tags (a record) are replaced with the given components, each rendering the
+ * tag's inner text as its children.
  */
 export function Trans(props: {
 	t: (key: string, options?: Record<string, unknown>) => string;
 	i18nKey: string;
 	values?: Record<string, unknown>;
-	components?: Array<(children: string) => JSX.Element>;
+	components?:
+		| Array<(children: string) => JSX.Element>
+		| Record<string, (children: string) => JSX.Element>;
 }) {
 	const parts = () => splitTags(props.t(props.i18nKey, props.values ?? {}));
 
@@ -102,7 +105,11 @@ export function Trans(props: {
 			{(part) =>
 				typeof part === "string"
 					? part
-					: (props.components?.[part.index]?.(part.text) ?? part.text)
+					: ((
+							props.components as
+								| Record<string, (children: string) => JSX.Element>
+								| undefined
+						)?.[part.tag]?.(part.text) ?? part.text)
 			}
 		</For>
 	);
@@ -163,13 +170,13 @@ function serverScope(instance: i18n, scopeKey: string) {
 }
 
 function splitTags(text: string) {
-	const result: Array<string | { index: number; text: string }> = [];
-	const tagRegex = /<(\d+)>(.*?)<\/\1>/g;
+	const result: Array<string | { tag: string; text: string }> = [];
+	const tagRegex = /<(\w+)>(.*?)<\/\1>/g;
 	let lastIndex = 0;
 	for (const match of text.matchAll(tagRegex)) {
 		if (match.index > lastIndex)
 			result.push(text.slice(lastIndex, match.index));
-		result.push({ index: Number(match[1]), text: match[2] });
+		result.push({ tag: match[1], text: match[2] });
 		lastIndex = match.index + match[0].length;
 	}
 	if (lastIndex < text.length) result.push(text.slice(lastIndex));
