@@ -2,10 +2,14 @@
  * Runs the unchanged React Router style loaders and actions behind the per-route `"use server"`
  * modules (`*.remote.ts`). Builds the request they expect from the incoming one, with the page's
  * URL in place of the server function endpoint's, and turns what they throw into what the Solid
- * router understands: redirects stay redirects, other `Response`s become a {@link RouteErrorValue}.
+ * router understands: redirects stay redirects, anything else thrown (other `Response`s, `data()` with
+ * a status, unexpected errors) becomes a {@link RouteErrorValue} the route's error boundary renders.
  */
 import { getRequestEvent, redirect } from "@solidjs/web";
 import { RouterContextProvider } from "react-router";
+import { languageSearchParams } from "~/modules/i18n/i18n-search-params";
+import { i18nMiddleware } from "~/modules/i18n/i18next.server";
+import { logger } from "~/utils/logger";
 import { runWithRequestContext } from "~/utils/request-context.server";
 import type {
 	RemoteActionInput,
@@ -48,16 +52,26 @@ export async function runLoader<T extends AnyLoader>(
 		pattern: input.pathname,
 	};
 
+	let loaderReached = false;
 	try {
 		const result = await runWithRequestContext({ url }, () =>
-			runWithMiddleware(middleware as RouteMiddleware[], args, () =>
-				loader(args),
+			withPageLanguage(args, () =>
+				runWithMiddleware(middleware as RouteMiddleware[], args, () => {
+					loaderReached = true;
+					return loader(args);
+				}),
 			),
 		);
 
-		return unwrapResult(result) as Awaited<ReturnType<T>>;
+		return (await unwrapResult(result)) as Awaited<ReturnType<T>>;
 	} catch (error) {
-		return fromThrown(error);
+		const value = await fromThrown(error, request);
+		// React Router runs no loader when a middleware throws, so the document has no root data either
+		if (!loaderReached && isDocumentRender()) {
+			value.__routeError.beforeLoaders = true;
+		}
+
+		return value;
 	}
 }
 
@@ -83,14 +97,16 @@ export async function runAction<T extends AnyLoader>(
 
 	try {
 		const result = await runWithRequestContext({ url }, () =>
-			runWithMiddleware(middleware as RouteMiddleware[], args, () =>
-				action(args),
+			withPageLanguage(args, () =>
+				runWithMiddleware(middleware as RouteMiddleware[], args, () =>
+					action(args),
+				),
 			),
 		);
 
-		return unwrapResult(result) as Awaited<ReturnType<T>>;
+		return (await unwrapResult(result)) as Awaited<ReturnType<T>>;
 	} catch (error) {
-		return fromThrown(error);
+		return fromThrown(error, request);
 	}
 }
 
@@ -122,6 +138,40 @@ async function runWithMiddleware(
 	};
 
 	return run(0);
+}
+
+/**
+ * The server function request ran `i18nMiddleware` with its own URL, so a language picked with the
+ * page's `?lng=` / `?gameLng=` (which only the page URL carries) is detected and remembered here.
+ */
+async function withPageLanguage(
+	args: LoaderArgs,
+	work: () => Promise<unknown>,
+): Promise<unknown> {
+	// a document request's middleware already saw the page URL
+	const { lng, gameLng } = languageSearchParams.parse(args.request);
+	if (isDocumentRender() || (!lng && !gameLng)) {
+		return work();
+	}
+
+	let result: unknown;
+	const response = await (i18nMiddleware as unknown as RouteMiddleware)(
+		args,
+		async () => {
+			result = await work();
+			return new Response(null);
+		},
+	);
+	if (response instanceof Response) {
+		applyResponseInit({ headers: response.headers });
+	}
+
+	return result;
+}
+
+/** Whether this runs for the server render of a page, not for a server function call of the client. */
+function isDocumentRender() {
+	return !new URL(incomingRequest().url).pathname.startsWith("/_server");
 }
 
 function incomingRequest() {
@@ -164,7 +214,7 @@ function actionBody(input: RemoteActionInput) {
 	return { headers, body: fields };
 }
 
-function unwrapResult(result: unknown) {
+async function unwrapResult(result: unknown) {
 	if (result instanceof Response) return fromThrown(result);
 	if (isDataWithResponseInit(result)) {
 		applyResponseInit(result.init);
@@ -174,18 +224,69 @@ function unwrapResult(result: unknown) {
 	return result;
 }
 
-function fromThrown(error: unknown): RouteErrorValue {
-	if (!(error instanceof Response)) throw error;
+async function fromThrown(
+	error: unknown,
+	request?: Request,
+): Promise<RouteErrorValue> {
+	if (error instanceof Response) {
+		const location = error.headers.get("Location");
+		if (location && error.status >= 300 && error.status < 400) {
+			throw redirect(location, {
+				status: error.status,
+				headers: forwardedHeaders(error.headers),
+			});
+		}
 
-	const location = error.headers.get("Location");
-	if (location && error.status >= 300 && error.status < 400) {
-		throw redirect(location, {
-			status: error.status,
-			headers: forwardedHeaders(error.headers),
-		});
+		return {
+			__routeError: {
+				status: error.status,
+				statusText: error.statusText,
+				data: await responseBody(error),
+			},
+		};
+	}
+	if (isDataWithResponseInit(error)) {
+		return {
+			__routeError: {
+				status: error.init?.status ?? 500,
+				statusText: error.init?.statusText ?? "",
+				data: error.data,
+			},
+		};
 	}
 
-	return { __routeError: { status: error.status } };
+	if (!request?.signal.aborted) logger.error(error);
+
+	return {
+		__routeError: {
+			status: 500,
+			statusText: "",
+			error: unexpectedError(error),
+		},
+	};
+}
+
+async function responseBody(response: Response) {
+	const text = await response.text();
+	if (response.headers.get("Content-Type")?.includes("application/json")) {
+		try {
+			return JSON.parse(text);
+		} catch {
+			return text;
+		}
+	}
+
+	return text;
+}
+
+/** As React Router sanitizes it: the message and stack in development, a generic message in production. */
+function unexpectedError(error: unknown) {
+	if (!import.meta.env.DEV) return { message: "Unexpected Server Error" };
+	if (error instanceof Error) {
+		return { message: error.message, stack: error.stack };
+	}
+
+	return { message: String(error) };
 }
 
 function forwardedHeaders(headers: Headers) {

@@ -58,7 +58,8 @@ DOM differences to handle by hand:
   `ref={el}` or `ref={(el) => …}`; `forwardRef` → a `ref` prop typed `(el: T) => void` or the element type.
 - `<Ctx.Provider value={v}>` → `<Ctx value={v}>`; `createContext<T>()` without a default throws when no
   provider is mounted: use `createContext<T | null>(null)` when optional.
-- `React.lazy` → `lazy`; `<Suspense>` → `<Loading>`; `react-error-boundary` → `<Errored>`;
+- `React.lazy` → `lazy` (for a named export use `lazy(() => import(…), { export: "Name" })`: the
+  `.then((m) => ({ default: m.Name }))` form breaks hydration of a server-rendered lazy component); `<Suspense>` → `<Loading>`; `react-error-boundary` → `<Errored>`;
   `createPortal(x, el)` → `<Portal mount={el}>` — `Portal` throws on the server, render it only after
   hydration (`<Show when={hydrated()}>`) or from client-only state.
 - `memo`, `useMemo`, `useCallback` disappear (`createMemo` only when a derivation is expensive or shared).

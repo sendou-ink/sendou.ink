@@ -4,9 +4,13 @@
  * ({@link RouteMatchesProvider}) so the layout (breadcrumbs, nav item, meta tags) and the pages read
  * the same loader data. Each route's data is an async memo over its cached loader `query`, so a
  * pending one holds the navigation until it lands; the data itself is plain, not a store.
+ *
+ * A loader that threw answers with a route error value instead of data. As in React Router, the
+ * shallowest erroring route's error renders in the closest route at or above it that exports an
+ * `ErrorBoundary` (the root's being the app's `Catcher`), replacing that route and everything below it.
  */
 import { useLocation, useRouteMatches } from "@solidjs/router";
-import { httpStatus, isServer, type JSX } from "@solidjs/web";
+import { dynamic, httpStatus, isServer, type JSX } from "@solidjs/web";
 import { isDeepEqual } from "remeda";
 import {
 	type Accessor,
@@ -23,7 +27,12 @@ import {
 	type PageRouteInfo,
 	type RouteModule,
 } from "./route-table.solid";
-import type { RouteErrorValue } from "./types";
+import {
+	isRouteErrorValue,
+	type RouteErrorResponse,
+	type RouteErrorValue,
+	routeErrorOf,
+} from "./types";
 
 export interface Match {
 	id: string;
@@ -32,14 +41,42 @@ export interface Match {
 	params: Record<string, string>;
 	handle: SendouRouteHandle | undefined;
 	module: RouteModule | undefined;
-	/** The route's loader data (plain, replaced on revalidation); `undefined` for routes without a loader. */
+	/** The route's loader data (plain, replaced on revalidation); `undefined` for routes without a loader or whose loader threw. */
 	data: Record<string, unknown> | undefined;
 	/** Same as `data`, the name React Router's matches use. */
 	loaderData: Record<string, unknown> | undefined;
+	/** What the route's loader threw, `undefined` if it answered with data. */
+	error: RouteErrorValue | undefined;
 	info: PageRouteInfo | undefined;
 }
 
+/** The route rendering the error of the shallowest route whose loader threw. */
+export interface ErrorBoundaryMatch {
+	/** Id of the route whose `ErrorBoundary` renders, `"root"` for the app's. */
+	id: string;
+	/** Its position in the matches, root being 0. */
+	index: number;
+	/** The error as React Router's `useRouteError()` gives it. */
+	error: RouteErrorResponse | Error;
+	status: number;
+	/** A middleware threw while rendering the document: React Router had no loader data, root's included. */
+	beforeLoaders: boolean;
+}
+
+function notFoundError(pathname: string): RouteErrorValue {
+	return {
+		__routeError: {
+			status: 404,
+			statusText: "Not Found",
+			data: `Error: No route matches URL "${pathname}"`,
+		},
+	};
+}
+
 const MatchesContext = createContext<Accessor<Match[]>>();
+const ErrorBoundaryContext = createContext<Accessor<ErrorBoundaryMatch | null>>(
+	() => null,
+);
 /** Id of the closest page route. */
 export const RouteIdContext = createContext<string | null>(null);
 
@@ -82,6 +119,17 @@ export function RouteMatchesProvider(props: {
 				info.module ? (info.module.peek() ?? info.module.preload()) : undefined,
 			{ transparent: true },
 		);
+		const error = (): RouteErrorValue | undefined => {
+			if (info.notFound) return notFoundError(location.pathname);
+			const value = data?.();
+
+			return isRouteErrorValue(value) ? value : undefined;
+		};
+		const loaderData = () => {
+			const value = data?.();
+
+			return isRouteErrorValue(value) ? undefined : value;
+		};
 
 		const match: Match = {
 			id: info.id,
@@ -98,10 +146,13 @@ export function RouteMatchesProvider(props: {
 				return module()?.handle as SendouRouteHandle | undefined;
 			},
 			get data() {
-				return data?.();
+				return loaderData();
 			},
 			get loaderData() {
-				return data?.();
+				return loaderData();
+			},
+			get error() {
+				return error();
 			},
 			info,
 		};
@@ -121,12 +172,37 @@ export function RouteMatchesProvider(props: {
 		get loaderData() {
 			return props.rootData;
 		},
+		error: undefined,
 		info: undefined,
 	};
 
 	const matches = createMemo(() => [rootMatch, ...pageMatches()]);
 
-	return <MatchesContext value={matches}>{props.children}</MatchesContext>;
+	const errorBoundary = createMemo((): ErrorBoundaryMatch | null => {
+		const all = matches();
+		const errorIndex = all.findIndex((match) => match.error);
+		if (errorIndex === -1) return null;
+
+		let index = errorIndex;
+		while (index > 0 && !all[index].module?.ErrorBoundary) index--;
+		const value = all[errorIndex].error!;
+
+		return {
+			id: all[index].id,
+			index,
+			error: routeErrorOf(value),
+			status: value.__routeError.status,
+			beforeLoaders: value.__routeError.beforeLoaders === true,
+		};
+	});
+
+	return (
+		<MatchesContext value={matches}>
+			<ErrorBoundaryContext value={errorBoundary}>
+				{props.children}
+			</ErrorBoundaryContext>
+		</MatchesContext>
+	);
 }
 
 /** Fixed matched routes for component tests, the last one being the page that {@link useLoaderData} reads. */
@@ -148,36 +224,50 @@ export function useMatches(): Accessor<Match[]> {
 	return useContext(MatchesContext);
 }
 
-/** Renders a page route: knows which route it is for {@link useLoaderData} and shows its loader's error status. */
-export function RouteScope(props: { id: string; children: JSX.Element }) {
-	const matches = useMatches();
-	const routeError = () =>
-		(
-			matches().find((match) => match.id === props.id)?.data as
-				| Partial<RouteErrorValue>
-				| undefined
-		)?.__routeError;
+/** The route rendering a loader's error and the error, `null` when no loader threw. */
+export function useErrorBoundary(): Accessor<ErrorBoundaryMatch | null> {
+	return useContext(ErrorBoundaryContext);
+}
+
+/** Renders a page route: knows which route it is for {@link useLoaderData}, or renders its `ErrorBoundary` when it is the one showing a loader's error. */
+export function RouteScope(props: {
+	id: string;
+	module: () => RouteModule | undefined;
+	children: JSX.Element;
+}) {
+	const errorBoundary = useErrorBoundary();
+	const ownError = () => {
+		const boundary = errorBoundary();
+
+		return boundary?.id === props.id ? boundary : null;
+	};
 
 	return (
 		<RouteIdContext value={props.id}>
-			<Show
-				when={!routeError()}
-				fallback={<RouteErrorView status={routeError()?.status ?? 500} />}
-			>
-				{props.children}
+			<Show when={ownError()} fallback={props.children}>
+				{(boundary) => (
+					<RouteErrorBoundary
+						status={boundary().status}
+						error={boundary().error}
+						component={props.module()?.ErrorBoundary}
+					/>
+				)}
 			</Show>
 		</RouteIdContext>
 	);
 }
 
-function RouteErrorView(props: { status: number }) {
+/** A route's `ErrorBoundary` showing `error`, answering the document request with its status. */
+export function RouteErrorBoundary(props: {
+	status: number;
+	error: unknown;
+	component: RouteModule["ErrorBoundary"];
+}) {
 	if (isServer) httpStatus(props.status);
 
-	return (
-		<main data-testid="route-error">
-			<h2>{props.status}</h2>
-		</main>
-	);
+	const ErrorBoundary = dynamic(() => props.component);
+
+	return <ErrorBoundary error={props.error} />;
 }
 
 /** Data of the closest route's loader: reading a key tracks the loader, the values are plain. Never destructure it. */

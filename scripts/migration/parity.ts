@@ -218,8 +218,9 @@ function normalizedDom() {
 	];
 
 	const root = document.documentElement.cloneNode(true) as HTMLElement;
+	// React preloads the always loaded translation JSONs, the Solid client has its translations compiled in
 	for (const element of root.querySelectorAll(
-		"script, style, link[rel=modulepreload], link[rel=stylesheet], link[rel=preload][as=style], vite-error-overlay, [data-dev-toolbar], #nprogress",
+		'script, style, link[rel=modulepreload], link[rel=stylesheet], link[rel=preload][as=style], link[rel=preload][as=fetch][href^="/locales/"], vite-error-overlay, [data-dev-toolbar], #nprogress',
 	)) {
 		element.remove();
 	}

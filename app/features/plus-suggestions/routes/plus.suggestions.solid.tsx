@@ -1,9 +1,11 @@
 // twin-of: plus.suggestions.tsx@4717493fcce0
+
 import type { JSX } from "@solidjs/web";
 import type { MetaFunction } from "react-router";
 import { For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
+import { Catcher } from "~/components/Catcher";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
@@ -418,3 +420,5 @@ function findEntryById(
 	}
 	return null;
 }
+
+export const ErrorBoundary = Catcher;

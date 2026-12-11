@@ -1,7 +1,9 @@
 // twin-of: admin.tsx@fc1aa8607327
+
 import type { MetaFunction } from "react-router";
 import { createSignal, For, Show } from "solid-js";
 import type * as v from "valibot";
+import { Catcher } from "~/components/Catcher";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouTab,
@@ -506,3 +508,5 @@ function RefreshPlusTiers() {
 		</SendouForm>
 	);
 }
+
+export const ErrorBoundary = Catcher;

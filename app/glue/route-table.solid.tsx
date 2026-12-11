@@ -6,7 +6,7 @@
  */
 import { query, type RouteDefinition } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import type { ParentComponent } from "solid-js";
+import type { Component, ParentComponent } from "solid-js";
 import { RouteScope } from "./matches.solid";
 import type { RemoteActionInput, RemoteLoaderInput } from "./types";
 
@@ -14,6 +14,8 @@ export type RouteModule = {
 	default: ParentComponent;
 	handle?: unknown;
 	meta?: unknown;
+	/** Renders in place of the route when its loader or one below it threw, as React Router's `ErrorBoundary` export. */
+	ErrorBoundary?: Component<{ error: unknown }>;
 };
 
 export type LazyRouteModule = (() => Promise<RouteModule>) & {
@@ -34,9 +36,17 @@ export interface PageRouteInfo {
 	/** The full path pattern of the route, parents included. */
 	pattern: string;
 	module?: LazyRouteModule;
-	loaderQuery?: (input: RemoteLoaderInput) => Promise<unknown>;
+	/** The route's cached loader `query`, `key` being its name the query keys start with. */
+	loaderQuery?: ((input: RemoteLoaderInput) => Promise<unknown>) & {
+		key: string;
+		keyFor: (input: RemoteLoaderInput) => string;
+	};
 	act?: (input: RemoteActionInput) => Promise<unknown>;
 	search: LoaderSearch;
+	/** An index route (React Router's `index()`), whose forms post to `?index`. */
+	index?: boolean;
+	/** The catch-all route of URLs no page matches, rendering the root's 404. */
+	notFound?: boolean;
 }
 
 declare module "@solidjs/router" {
@@ -53,6 +63,7 @@ interface PageOptions {
 	component: ParentComponent;
 	remote?: RemoteModule;
 	search?: LoaderSearch;
+	index?: boolean;
 	children?: RouteDefinition[];
 }
 
@@ -67,6 +78,7 @@ export function page(options: PageOptions): RouteDefinition {
 			: undefined,
 		act: options.remote?.act,
 		search: options.search ?? "all",
+		index: options.index,
 	};
 	const RouteComponent = options.component;
 
@@ -81,7 +93,7 @@ export function page(options: PageOptions): RouteDefinition {
 			}
 		},
 		component: (props: { children?: JSX.Element }) => (
-			<RouteScope id={info.id}>
+			<RouteScope id={info.id} module={options.module.peek}>
 				<RouteComponent>{props.children}</RouteComponent>
 			</RouteScope>
 		),
@@ -123,6 +135,22 @@ export function placeholder(options: {
 				{props.children}
 			</>
 		),
+	};
+}
+
+/** The route of every URL no page matches: renders the root error boundary's 404, as React Router does. */
+export function notFound(): RouteDefinition {
+	return {
+		path: "*404",
+		info: {
+			page: {
+				id: "not-found",
+				pattern: "/*404",
+				search: "none",
+				notFound: true,
+			},
+		},
+		component: () => null,
 	};
 }
 

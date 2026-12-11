@@ -1,4 +1,5 @@
 // twin-of: useChangeLanguage.ts@888c160d16a1
+import { useLocation } from "@solidjs/router";
 import { type Accessor, createEffect } from "solid-js";
 import type { GameLanguageCode, LanguageCode } from "~/modules/i18n/config";
 
@@ -11,6 +12,7 @@ export function useChangeLanguage(languages: {
 	locale: Accessor<LanguageCode>;
 	gameLanguage: Accessor<GameLanguageCode>;
 }) {
+	const location = useLocation();
 	let loaded:
 		| { locale: LanguageCode; gameLanguage: GameLanguageCode }
 		| undefined;
@@ -19,6 +21,8 @@ export function useChangeLanguage(languages: {
 		() => ({
 			locale: languages.locale(),
 			gameLanguage: languages.gameLanguage(),
+			// the root data arrives before the navigation that asked for it (`?lng=`) reaches the address bar
+			href: `${location.pathname}${location.search}${location.hash}`,
 		}),
 		(current) => {
 			if (!loaded) {
@@ -32,7 +36,7 @@ export function useChangeLanguage(languages: {
 				return;
 			}
 
-			window.location.reload();
+			window.location.assign(current.href);
 		},
 	);
 }

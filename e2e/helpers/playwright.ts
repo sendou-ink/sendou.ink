@@ -7,6 +7,7 @@ import {
 	expect,
 	type Locator,
 	type Page,
+	type Request,
 } from "@playwright/test";
 import { format } from "date-fns";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
@@ -697,7 +698,9 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	await armRouterProbe(page);
 
 	const responsePromise = page.waitForResponse(
-		(res) => res.request().method() === "POST" && isDataRequest(res.url()),
+		(res) =>
+			res.request().method() === "POST" &&
+			(isDataRequest(res.url()) || isResourceRoutePost(page, res.request())),
 		{ timeout: 10_000 },
 	);
 	await cb();
@@ -726,6 +729,14 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	await expectRouterIdle(page);
 
 	return response;
+}
+
+/** A fetcher submission to a resource route (`/theme`, `/user-report/:id`), which the Solid build posts to the route's own URL. */
+function isResourceRoutePost(page: Page, request: Request) {
+	return (
+		request.resourceType() === "fetch" &&
+		new URL(request.url()).origin === new URL(page.url()).origin
+	);
 }
 
 function isDataRequest(url: string) {

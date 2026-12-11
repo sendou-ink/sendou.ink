@@ -14,6 +14,7 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
+	onSettled,
 	runWithOwner,
 	type Setter,
 	useContext,
@@ -156,12 +157,9 @@ export function useFetcher<T = unknown>(
 					body: options?.encType === "application/json" ? asJson(body) : body,
 					encType: options?.encType === "application/json" ? "json" : "form",
 				};
-				const pageBeforeSubmit = window.location.href;
 				const result = (await act(input)) as T;
 				setData(() => result);
-				if (window.location.href === pageBeforeSubmit) {
-					revalidateAfterSubmission(matches(), body);
-				}
+				revalidateAfterSubmission(matches(), body);
 			} else if (actionPath) {
 				setData(() => undefined);
 				const response = await fetch(actionPath, {
@@ -180,7 +178,18 @@ export function useFetcher<T = unknown>(
 		}
 	};
 
-	const load = async (href: string) => {
+	let loadedHref: string | undefined;
+	onSettled(() => {
+		const reload = () => {
+			if (loadedHref) void trackPending(() => load(loadedHref!, true));
+		};
+		loadedFetchers.add(reload);
+
+		return () => loadedFetchers.delete(reload);
+	});
+
+	const load = async (href: string, isRevalidation = false) => {
+		loadedHref = href;
 		const url = new URL(href, window.location.href);
 		const pathname = url.pathname;
 		const target = leafPageMatch(routes, pathname);
@@ -191,9 +200,11 @@ export function useFetcher<T = unknown>(
 		fetcherSlot.inFlight++;
 		try {
 			if (target?.info.loaderQuery) {
-				const result = await target.info.loaderQuery(
-					loaderInput(target.info, target.params, url.search),
-				);
+				const input = loaderInput(target.info, target.params, url.search);
+				if (isRevalidation) {
+					revalidate(target.info.loaderQuery.keyFor(input));
+				}
+				const result = await target.info.loaderQuery(input);
 				setData(() => result as T);
 			} else {
 				const response = await fetch(`${pathname}${url.search}`);
@@ -246,9 +257,13 @@ function dropIfUnused(slot: FetcherSlot) {
 	if (keyedSlots.get(slot.key) === slot) keyedSlots.delete(slot.key);
 }
 
+// browser only: reruns the last load of every mounted fetcher that loaded something
+const loadedFetchers = new Set<() => void>();
+
 /**
- * Refetches the loaders on screen after a submission, as React Router revalidates them after an action.
- * The root's only when the submission asks for it with `revalidateRoot` (root.tsx's `shouldRevalidate`).
+ * Refetches the loaders on screen and reruns fetcher loads after a submission, as React Router
+ * revalidates them after every action (a redirect's navigation included). The root's loader only
+ * when the submission asks for it with `revalidateRoot` (root.tsx's `shouldRevalidate`).
  */
 function revalidateAfterSubmission(
 	matches: Match[],
@@ -264,9 +279,9 @@ function revalidateAfterSubmission(
 		.map((match) => match.info?.loaderQuery?.key)
 		.filter((key): key is string => Boolean(key));
 	if (revalidateRoot) keys.push(rootQuery.key);
-	if (keys.length === 0) return;
+	if (keys.length > 0) revalidate(keys);
 
-	revalidate(keys);
+	for (const reload of loadedFetchers) reload();
 }
 
 function toBody(payload: SubmitPayload): RemoteActionInput["body"] {

@@ -14,6 +14,7 @@ import {
 } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { type Fetcher, useFetcher } from "~/glue/fetcher";
+import { useFormAction } from "~/glue/form-action";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { FormMessage } from "./FormMessage";
@@ -53,6 +54,7 @@ export function FormWithConfirm(props: {
 	const { t } = useTranslation(["common"]);
 	const [internalOpen, setInternalOpen] = createSignal(false);
 	const id = createUniqueId();
+	const formAction = useFormAction(() => props.action);
 	const trigger = children(() => props.children);
 	const description = children(() => props.description);
 
@@ -109,7 +111,7 @@ export function FormWithConfirm(props: {
 						id={id}
 						class="hidden"
 						method="post"
-						action={props.action}
+						action={formAction()}
 						onSubmit={onSubmit}
 					>
 						<For each={props.fields ?? []} keyed={false}>

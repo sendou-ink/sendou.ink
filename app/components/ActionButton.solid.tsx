@@ -1,9 +1,8 @@
 // twin-of: ActionButton.tsx@2ab2acae13f6
-import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { For, omit, Show, useContext } from "solid-js";
+import { For, omit, Show } from "solid-js";
 import { type Fetcher, useFetcher } from "~/glue/fetcher";
-import { RouteIdContext, useMatches } from "~/glue/matches";
+import { useFormAction } from "~/glue/form-action";
 import {
 	type ActionsOf,
 	type FieldsOf,
@@ -74,7 +73,7 @@ export function ActionButton<
 	);
 	const ownFetcher = useFetcher();
 	const fetcher = () => props.fetcher ?? ownFetcher;
-	const currentRouteAction = useCurrentRouteAction();
+	const formAction = useFormAction(() => props.formAction);
 
 	const fieldEntries = () =>
 		Object.entries((props.fields ?? {}) as Record<string, unknown>).flatMap(
@@ -100,7 +99,7 @@ export function ActionButton<
 			fallback={
 				<form
 					method="post"
-					action={props.formAction ?? currentRouteAction()}
+					action={formAction()}
 					class={props.formClassName}
 					onSubmit={onSubmit}
 				>
@@ -135,20 +134,4 @@ export function ActionButton<
 			)}
 		</Show>
 	);
-}
-
-/** The `action` attribute React Router's `<Form>` renders without one: the closest route's path and the current search. */
-function useCurrentRouteAction() {
-	const location = useLocation();
-	const matches = useMatches();
-	const routeId = useContext(RouteIdContext);
-
-	return () => {
-		const pathname =
-			matches().find((match) => match.id === routeId)?.pathname ??
-			location.pathname;
-		const search = new URLSearchParams(location.search).toString();
-
-		return search ? `${pathname}?${search}` : pathname;
-	};
 }

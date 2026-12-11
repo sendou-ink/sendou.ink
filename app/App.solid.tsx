@@ -25,6 +25,7 @@ import { BroadcastOnAirGuard } from "~/features/broadcast/components/BroadcastOn
 import { useDebounce } from "~/hooks/useDebounce";
 import lexendLatinUrl from "~/styles/fonts/lexend-latin.woff2?url";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { Catcher } from "./components/Catcher";
 import { SendouToastRegion, toastQueue } from "./components/elements/Toast";
 import {
 	FusePageInit,
@@ -41,6 +42,7 @@ import { LayoutDataProvider } from "./features/layout/LayoutDataProvider";
 import { NotificationsProvider } from "./features/notifications/NotificationsProvider";
 import {
 	isTheme,
+	Theme,
 	ThemeHead,
 	ThemeProvider,
 	useTheme,
@@ -51,7 +53,9 @@ import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
 import { pendingFetchers } from "./glue/fetcher.solid";
 import {
 	loaderDataView,
+	RouteErrorBoundary,
 	RouteMatchesProvider,
+	useErrorBoundary,
 	useMatches,
 } from "./glue/matches.solid";
 import { Meta } from "./glue/meta.solid";
@@ -123,24 +127,66 @@ function Root(props: { children: JSX.Element }) {
 			rootData={rootData as unknown as Record<string, unknown>}
 			rootHandle={ROOT_HANDLE}
 		>
-			<ThemeProvider
-				specifiedTheme={isTheme(rootData.theme) ? rootData.theme : null}
-				themeSource="user-preference"
-			>
-				<Document data={rootData}>{props.children}</Document>
-			</ThemeProvider>
+			<RootDocument data={rootData}>{props.children}</RootDocument>
 		</RouteMatchesProvider>
 	);
 }
 
-function Document(props: { children: JSX.Element; data: RootLoaderData }) {
+/** root.tsx's `App`, or its `ErrorBoundary` without root data when a middleware threw before any loader ran. */
+function RootDocument(props: { data: RootLoaderData; children: JSX.Element }) {
+	const errorBoundary = useErrorBoundary();
+	const hasRootData = () => errorBoundary()?.beforeLoaders !== true;
+
+	return (
+		<ThemeProvider
+			specifiedTheme={
+				!hasRootData()
+					? Theme.DARK
+					: isTheme(props.data.theme)
+						? props.data.theme
+						: null
+			}
+			themeSource={hasRootData() ? "user-preference" : "static"}
+		>
+			<Document data={hasRootData() ? props.data : undefined}>
+				<RootErrorBoundary>{props.children}</RootErrorBoundary>
+			</Document>
+		</ThemeProvider>
+	);
+}
+
+/** root.tsx's `ErrorBoundary`: the error page in place of the routes when no route below has a boundary for a loader's error. */
+function RootErrorBoundary(props: { children: JSX.Element }) {
+	const errorBoundary = useErrorBoundary();
+	const location = useLocation();
+	const rootError = () => {
+		const boundary = errorBoundary();
+
+		return boundary?.id === "root" ? boundary : null;
+	};
+
+	return (
+		<Show when={rootError()} fallback={props.children}>
+			{(boundary) => (
+				<RouteErrorBoundary
+					status={boundary().status}
+					error={boundary().error}
+					// drawn over footage, the error page would go on air (the on-air guard loads the page again)
+					component={isOverlayPath(location.pathname) ? undefined : Catcher}
+				/>
+			)}
+		</Show>
+	);
+}
+
+function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 	const theme = useTheme();
 	const { i18n } = useTranslation();
 	const location = useLocation();
-	const locale = () => props.data.locale ?? DEFAULT_LANGUAGE;
-	const gameLanguage = () => props.data.gameLanguage ?? DEFAULT_LANGUAGE;
+	const locale = () => props.data?.locale ?? DEFAULT_LANGUAGE;
+	const gameLanguage = () => props.data?.gameLanguage ?? DEFAULT_LANGUAGE;
 	const customThemeStyle = useCustomThemeVars();
-	const adsShown = useAdsShown(() => props.data.user);
+	const adsShown = useAdsShown(() => props.data?.user);
 	const isBare = useIsBareRoute();
 
 	useChangeLanguage({ locale, gameLanguage });
@@ -150,7 +196,7 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 	const htmlStyle = (): JSX.CSSProperties | undefined => {
 		const style = {
 			...Object.fromEntries(customThemeStyle()),
-			...(props.data.user?.roles.includes("MINOR_SUPPORT")
+			...(props.data?.user?.roles.includes("MINOR_SUPPORT")
 				? { "--layout-fuse-bottom-height": "0px" }
 				: {}),
 		};
@@ -181,8 +227,8 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 					<body style={{ background: "transparent" }}>
 						{isOnAirPath(location.pathname) ? <BroadcastOnAirGuard /> : null}
 						{IS_E2E_TEST_RUN ? <HydrationTestIndicator /> : null}
-						<UserProvider user={props.data.user}>
-							<ServerIntlProvider value={props.data.intl}>
+						<UserProvider user={props.data?.user}>
+							<ServerIntlProvider value={props.data?.intl}>
 								<SearchParamsProvider>{props.children}</SearchParamsProvider>
 							</ServerIntlProvider>
 						</UserProvider>
@@ -201,6 +247,8 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 				<head>
 					<meta charset="utf-8" />
 					{Config.fuseEnabled &&
+					// check for data so supporters don't see ads on error page
+					props.data &&
 					!props.data.user?.roles.includes("MINOR_SUPPORT") ? (
 						<script
 							async
@@ -220,32 +268,33 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 					<meta name="theme-color" content="#010115" />
 					<Meta rootMeta={rootMeta} />
 					<ThemeHead />
-					<link rel="icon" href={faviconHref(props.data.devFaviconColors)} />
 					<link rel="manifest" href="/app.webmanifest" />
 					<PWALinks />
 					<Fonts />
+					{/* where React hoisted `UnreadFavicon`'s link to */}
+					<link rel="icon" href={faviconHref(props.data?.devFaviconColors)} />
 					<HydrationScript />
 				</head>
 				<body>
 					{IS_E2E_TEST_RUN ? <HydrationTestIndicator /> : null}
-					<UserProvider user={props.data.user}>
-						<ServerIntlProvider value={props.data.intl}>
+					<UserProvider user={props.data?.user}>
+						<ServerIntlProvider value={props.data?.intl}>
 							<SearchParamsProvider>
 								<SendouToastRegion />
 								<UnsavedChangesGuard />
 								<TranslationPreview />
 								<MyFuse data={props.data} />
 								<ChatProvider
-									user={props.data.user}
-									roomList={props.data.chatRoomList}
+									user={props.data?.user}
+									roomList={props.data?.chatRoomList}
 								>
-									{props.data.user ? <VoiceCallHost /> : null}
-									<NotificationsProvider user={props.data.user}>
+									{props.data?.user ? <VoiceCallHost /> : null}
+									<NotificationsProvider user={props.data?.user}>
 										<UnreadFavicon
-											baseHref={faviconHref(props.data.devFaviconColors)}
+											baseHref={faviconHref(props.data?.devFaviconColors)}
 										/>
 										<LayoutDataProvider data={props.data}>
-											<GlobalStatusProvider user={props.data.user}>
+											<GlobalStatusProvider user={props.data?.user}>
 												<Layout data={props.data}>{props.children}</Layout>
 											</GlobalStatusProvider>
 										</LayoutDataProvider>
@@ -583,9 +632,11 @@ function PWALinks() {
 	);
 }
 
-function MyFuse(props: { data: RootLoaderData }) {
+function MyFuse(props: { data: RootLoaderData | undefined }) {
 	return (
-		<Show when={!props.data.user?.roles.includes("MINOR_SUPPORT")}>
+		<Show
+			when={props.data && !props.data.user?.roles.includes("MINOR_SUPPORT")}
+		>
 			<Errored fallback={null}>
 				<FusePageInit />
 				<SimulatedStickyFooterAd />

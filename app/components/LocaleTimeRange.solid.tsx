@@ -36,7 +36,14 @@ export function LocaleTimeRange(props: LocaleTimeRangeProps) {
 	return (
 		<span
 			data-testid={props["data-testid"]}
-			class={[{ block: !props.inline, invisible: !isLoaded() }, props.class]}
+			// a string, so that no class left renders `class=""` as React's `clsx` result did
+			class={[
+				props.inline ? null : "block",
+				isLoaded() ? null : "invisible",
+				props.class,
+			]
+				.filter(Boolean)
+				.join(" ")}
 		>
 			{formatter().formatRange(fromDate(), toDate())}
 		</span>

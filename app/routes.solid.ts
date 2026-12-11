@@ -45,7 +45,12 @@ import * as remote_features_tournament_routes_to__id_teams__tid from "./features
 import * as remote_features_tournament_routes_to__id_join from "./features/tournament/routes/to.$id.join.remote";
 import * as remote_features_tournament_routes_to__id_results from "./features/tournament/routes/to.$id.results.remote";
 import * as remote_features_tournament_routes_to__id_streams from "./features/tournament/routes/to.$id.streams.remote";
+import * as remote_features_broadcast_cast_routes_to__id_broadcast from "./features/broadcast-cast/routes/to.$id.broadcast.remote";
+import * as remote_features_broadcast_cast_routes_to__id_broadcast__channel from "./features/broadcast-cast/routes/to.$id.broadcast.$channel.remote";
+import * as remote_features_broadcast_cast_routes_to__id_broadcast__channel_design from "./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.remote";
 import * as remote_features_tournament_routes_to__id from "./features/tournament/routes/to.$id.remote";
+import * as remote_features_broadcast_cast_routes_to__id_broadcast__channel_program from "./features/broadcast-cast/routes/to.$id.broadcast.$channel.program.remote";
+import * as remote_features_broadcast_cast_routes_broadcast_program from "./features/broadcast-cast/routes/broadcast.program.remote";
 import * as remote_features_tournament_organization_routes_org_new from "./features/tournament-organization/routes/org.new.remote";
 import * as remote_features_tournament_organization_routes_org__slug from "./features/tournament-organization/routes/org.$slug.remote";
 import * as remote_features_tournament_organization_routes_org__slug_edit from "./features/tournament-organization/routes/org.$slug.edit.remote";
@@ -840,20 +845,63 @@ export const routes = [
 				remote: remote_features_tournament_routes_to__id_streams,
 				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/broadcast-cast/routes/to.$id.broadcast",
 				path: "/broadcast",
 				pattern: "/to/:id/broadcast",
+				module: lazyModule(
+					() =>
+						import(
+							"./features/broadcast-cast/routes/to.$id.broadcast.solid.tsx"
+						),
+				),
+				component: lazy(
+					() =>
+						import(
+							"./features/broadcast-cast/routes/to.$id.broadcast.solid.tsx"
+						),
+				),
+				remote: remote_features_broadcast_cast_routes_to__id_broadcast,
+				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/broadcast-cast/routes/to.$id.broadcast.$channel",
 				path: "/broadcast/:channel",
 				pattern: "/to/:id/broadcast/:channel",
+				module: lazyModule(
+					() =>
+						import(
+							"./features/broadcast-cast/routes/to.$id.broadcast.$channel.solid.tsx"
+						),
+				),
+				component: lazy(
+					() =>
+						import(
+							"./features/broadcast-cast/routes/to.$id.broadcast.$channel.solid.tsx"
+						),
+				),
+				remote: remote_features_broadcast_cast_routes_to__id_broadcast__channel,
+				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/broadcast-cast/routes/to.$id.broadcast.$channel.design",
 				path: "/broadcast/:channel/design",
 				pattern: "/to/:id/broadcast/:channel/design",
+				module: lazyModule(
+					() =>
+						import(
+							"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.solid.tsx"
+						),
+				),
+				component: lazy(
+					() =>
+						import(
+							"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.solid.tsx"
+						),
+				),
+				remote:
+					remote_features_broadcast_cast_routes_to__id_broadcast__channel_design,
+				search: "all",
 			}),
 			placeholder({
 				id: "features/tournament-lfg/routes/to.$id.looking",
@@ -890,20 +938,58 @@ export const routes = [
 			}),
 		],
 	}),
-	placeholder({
+	page({
 		id: "features/broadcast-cast/routes/to.$id.broadcast.$channel.program",
 		path: "/to/:id/broadcast/:channel/program",
 		pattern: "/to/:id/broadcast/:channel/program",
+		module: lazyModule(
+			() =>
+				import(
+					"./features/broadcast-cast/routes/to.$id.broadcast.$channel.program.solid.tsx"
+				),
+		),
+		component: lazy(
+			() =>
+				import(
+					"./features/broadcast-cast/routes/to.$id.broadcast.$channel.program.solid.tsx"
+				),
+		),
+		remote:
+			remote_features_broadcast_cast_routes_to__id_broadcast__channel_program,
+		search: "none",
 	}),
-	placeholder({
+	page({
 		id: "features/broadcast-cast/routes/to.$id.broadcast.$channel.design.canvas",
 		path: "/to/:id/broadcast/:channel/design/canvas",
 		pattern: "/to/:id/broadcast/:channel/design/canvas",
+		module: lazyModule(
+			() =>
+				import(
+					"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.canvas.solid.tsx"
+				),
+		),
+		component: lazy(
+			() =>
+				import(
+					"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.canvas.solid.tsx"
+				),
+		),
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/broadcast-cast/routes/broadcast.program",
 		path: "/broadcast/program",
 		pattern: "/broadcast/program",
+		module: lazyModule(
+			() =>
+				import("./features/broadcast-cast/routes/broadcast.program.solid.tsx"),
+		),
+		component: lazy(
+			() =>
+				import("./features/broadcast-cast/routes/broadcast.program.solid.tsx"),
+		),
+		remote: remote_features_broadcast_cast_routes_broadcast_program,
+		search: "none",
 	}),
 	page({
 		id: "features/tournament-organization/routes/org.new",

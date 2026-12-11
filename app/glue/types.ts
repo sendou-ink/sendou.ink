@@ -21,9 +21,29 @@ export interface RemoteActionInput {
 	encType?: "form" | "json";
 }
 
-/** A loader that threw a non-redirect `Response` (404, 401…) answers with this instead of data. */
+/**
+ * A loader or action that threw instead of returning answers with this: a non-redirect `Response` (404,
+ * 401…) or `data(value, { status })` as its status and body, anything else as a 500 with the error.
+ */
 export interface RouteErrorValue {
-	__routeError: { status: number };
+	__routeError: {
+		status: number;
+		statusText: string;
+		/** The thrown response's body (text or the `data()` value), `undefined` for an unexpected error. */
+		data?: unknown;
+		/** An unexpected error's message and stack (the stack in development only). */
+		error?: { message: string; stack?: string };
+		/** Thrown by a route middleware while rendering the document, so (as in React Router) no loader ran. */
+		beforeLoaders?: boolean;
+	};
+}
+
+/** What React Router's `useRouteError()` gives for a thrown response: status and body. */
+export interface RouteErrorResponse {
+	status: number;
+	statusText: string;
+	data: unknown;
+	internal: boolean;
 }
 
 export function isRouteErrorValue(value: unknown): value is RouteErrorValue {
@@ -33,4 +53,32 @@ export function isRouteErrorValue(value: unknown): value is RouteErrorValue {
 		"__routeError" in value &&
 		typeof (value as RouteErrorValue).__routeError?.status === "number"
 	);
+}
+
+/** React Router's `isRouteErrorResponse`: whether a route error is a thrown response rather than an unexpected error. */
+export function isRouteErrorResponse(
+	error: unknown,
+): error is RouteErrorResponse {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		typeof (error as RouteErrorResponse).status === "number" &&
+		typeof (error as RouteErrorResponse).statusText === "string" &&
+		typeof (error as RouteErrorResponse).internal === "boolean" &&
+		"data" in error
+	);
+}
+
+/** The error a route's error boundary gets, as React Router's `useRouteError()` would give it. */
+export function routeErrorOf(
+	value: RouteErrorValue,
+): RouteErrorResponse | Error {
+	const { status, statusText, data, error } = value.__routeError;
+	if (error) {
+		const result = new Error(error.message);
+		result.stack = error.stack;
+		return result;
+	}
+
+	return { status, statusText, data, internal: false };
 }
