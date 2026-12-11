@@ -18,7 +18,9 @@
 			"!playwright-report/**/*",
 			"!.react-router/**/*",
 			"!**/*.svg",
-			"!app/components/qrcodegen.solid.ts"
+			"!app/components/qrcodegen.solid.ts",
+			"!parity-output*/**/*",
+			"!scripts/migration/zz-*"
 		]
 	},
 	"linter": {

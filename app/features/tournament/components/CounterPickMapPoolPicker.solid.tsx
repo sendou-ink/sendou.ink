@@ -84,18 +84,16 @@ export function MapPoolValidationStatusMessage(props: {
 			: null;
 
 	return (
-		<>
-			<Show when={explainedStatus()}>
-				{(status) => (
-					<div class="mt-4">
-						<Alert alertClassName="w-max" variation="WARNING" tiny>
-							{t(`common:maps.validation.${status()}`, {
-								maxStageRepeat: tournament().stageRepeatCap ?? 1,
-							})}
-						</Alert>
-					</div>
-				)}
-			</Show>
-		</>
+		<Show when={explainedStatus()}>
+			{(status) => (
+				<div class="mt-4">
+					<Alert alertClassName="w-max" variation="WARNING" tiny>
+						{t(`common:maps.validation.${status()}`, {
+							maxStageRepeat: tournament().stageRepeatCap ?? 1,
+						})}
+					</Alert>
+				</div>
+			)}
+		</Show>
 	);
 }

@@ -37,6 +37,7 @@ const englishResources = resources as unknown as Parameters<
 // Solid's dev build reports reactivity defects and hydration problems on the console, every one fails the test
 const diagnostics: string[] = [];
 for (const level of ["warn", "error"] as const) {
+	// biome-ignore lint/suspicious/noConsole: wraps the console to collect Solid's diagnostics
 	const original = console[level].bind(console);
 	console[level] = (...args: unknown[]) => {
 		const message = args.map(String).join(" ");

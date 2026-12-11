@@ -132,7 +132,7 @@ function looksLikeNaturalLanguage(key: string) {
 	const keySeparatorIndex = key.indexOf(".");
 	return !(
 		keySeparatorIndex > 0 &&
-		!NATURAL_LANGUAGE_CHARACTERS.test(key.substring(0, keySeparatorIndex))
+		!NATURAL_LANGUAGE_CHARACTERS.test(key.slice(0, keySeparatorIndex))
 	);
 }
 
