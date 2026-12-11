@@ -56,7 +56,6 @@ import { NotificationPopover, useNotifications } from "./NotificationPopover";
 import { TopNavMenus } from "./TopNavMenus";
 import { TopRightButtons } from "./TopRightButtons";
 
-const MAX_DESKTOP_FRIENDS = 4;
 const SIDENAV_ACTION = "/sidenav";
 
 // lazy loaded to stay out of the eager bundle
@@ -300,7 +299,7 @@ export function Layout({
 								prefetch="intent"
 								className={styles.viewAllLink}
 							>
-								{t("common:actions.viewAll")}
+								{t("common:actions.manage")}
 								<ChevronRight size={14} />
 							</Link>
 						</>
@@ -310,9 +309,11 @@ export function Layout({
 				{t("front:sideNav.friends")}
 			</SideNavHeader>
 			{friends.length > 0 ? (
-				friends
-					.slice(0, MAX_DESKTOP_FRIENDS)
-					.map((friend) => <FriendMenu key={friend.id} {...friend} />)
+				<div className={styles.sideNavFriends}>
+					{friends.map((friend) => (
+						<FriendMenu key={friend.id} {...friend} />
+					))}
+				</div>
 			) : (
 				<div className={styles.sideNavEmpty}>
 					{user

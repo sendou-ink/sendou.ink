@@ -56,33 +56,14 @@ describe("orderSidebarFriends", () => {
 		expect(idsOf(ordered)).toEqual(["q3", "q1", "q2", "sub1"]);
 	});
 
-	test("shows a pinned friend that would otherwise fall past the visible quota", () => {
+	test("keeps every friend, however many there are", () => {
 		const ordered = orderSidebarFriends([
-			...Array.from({ length: 10 }, (_, i) => entry(`idle${i}`)),
+			...Array.from({ length: 12 }, (_, i) => entry(`idle${i}`)),
 			entry("pinned", { isPinned: true }),
 		]);
 
-		expect(ordered).toHaveLength(8);
+		expect(ordered).toHaveLength(13);
 		expect(idsOf(ordered)[0]).toBe("pinned");
-	});
-
-	test("drops active friends past the visible quota", () => {
-		const ordered = orderSidebarFriends(
-			Array.from({ length: 12 }, (_, i) =>
-				entry(`match${i}`, { activityType: "TOURNAMENT_MATCH" }),
-			),
-		);
-
-		expect(idsOf(ordered)).toEqual([
-			"match0",
-			"match1",
-			"match2",
-			"match3",
-			"match4",
-			"match5",
-			"match6",
-			"match7",
-		]);
 	});
 
 	test("places friends before team members sharing their activity", () => {

@@ -191,7 +191,7 @@ test.describe("Sidebar friends", () => {
 		await expectNoErrorPage(page);
 	});
 
-	test("shows four friends on desktop, eight in the mobile panel", async ({
+	test("shows every friend on desktop and in the mobile panel", async ({
 		page,
 		factories,
 	}) => {
@@ -210,16 +210,20 @@ test.describe("Sidebar friends", () => {
 		await front.goto();
 
 		const sideNav = new SideNav(page);
-		await expect(sideNav.locators.friendItems).toHaveCount(4);
+		await expect(sideNav.locators.friendItems).toHaveCount(names.length);
+		const lastFriend = sideNav.locators.friendItems.last();
+		await expect(lastFriend).not.toBeInViewport();
+		await lastFriend.scrollIntoViewIfNeeded();
+		await expect(lastFriend).toBeInViewport();
 
 		await page.setViewportSize(MOBILE_VIEWPORT);
 		await front.goto();
 
 		const mobileNav = new MobileNav(page);
 		await mobileNav.openPanel("friends");
-		await expect(mobileNav.locators.friendItems).toHaveCount(8);
+		await expect(mobileNav.locators.friendItems).toHaveCount(names.length);
 
-		await mobileNav.locators.viewAllLink.click();
+		await mobileNav.locators.manageLink.click();
 		await expect(page).toHaveURL(FRIENDS_PAGE);
 
 		const friendsPage = new FriendsPage(page);
@@ -266,13 +270,13 @@ test.describe("Sidebar friends", () => {
 
 		const sideNav = new SideNav(page);
 		await expect(sideNav.emptyText(LOGGED_OUT_FRIENDS_TEXT)).toBeVisible();
-		await expect(sideNav.viewAllLink("Friends")).toHaveCount(0);
+		await expect(sideNav.manageFriendsLink).toHaveCount(0);
 
 		await impersonate(page, NZAP_TEST_ID);
 		await front.goto();
 
 		await expect(sideNav.emptyText(NO_FRIENDS_TEXT)).toBeVisible();
-		await expect(sideNav.viewAllLink("Friends")).toBeVisible();
+		await expect(sideNav.manageFriendsLink).toBeVisible();
 	});
 });
 

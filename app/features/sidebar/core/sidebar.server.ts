@@ -58,7 +58,6 @@ type SidebarFriend = {
 };
 
 const MAX_EVENTS_VISIBLE = 5;
-const MAX_FRIENDS_VISIBLE = 8;
 const MAX_STREAMS_VISIBLE = 5;
 const UPCOMING_TOURNAMENT_WINDOW_DAYS = 3;
 const SENDOUQ_QUOTA = 2;
@@ -320,7 +319,7 @@ type OrderableFriend = {
 };
 
 /**
- * Pinned friends with activity, the rest with activity, pinned friends without activity, the rest (those two by status), truncated to what fits. Each section keeps its own order of activity type quotas, friends before team members.
+ * Pinned friends with activity, the rest with activity, pinned friends without activity, the rest (those two by status). Each section keeps its own order of activity type quotas, friends before team members.
  * @internal
  */
 export function orderSidebarFriends<T extends OrderableFriend>(entries: T[]) {
@@ -361,10 +360,7 @@ export function orderSidebarFriends<T extends OrderableFriend>(entries: T[]) {
 		...idleTeamMembers,
 	];
 
-	return R.sortBy(ordered, friendSectionSortValue).slice(
-		0,
-		MAX_FRIENDS_VISIBLE,
-	);
+	return R.sortBy(ordered, friendSectionSortValue);
 }
 
 function rowToSidebarFriend({

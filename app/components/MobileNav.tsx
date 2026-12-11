@@ -486,6 +486,16 @@ function FriendsPanel({
 			id={id}
 			title={t("front:sideNav.friends")}
 			icon={<Users size={18} />}
+			headerActions={
+				<Link
+					to={FRIENDS_PAGE}
+					prefetch="intent"
+					className={styles.panelHeaderLink}
+				>
+					{t("common:actions.manage")}
+					<ChevronRight size={14} />
+				</Link>
+			}
 			skipAnimation={skipAnimation}
 			onToggle={onToggle}
 		>
@@ -496,14 +506,6 @@ function FriendsPanel({
 					{t("front:sideNav.friends.noFriends")}
 				</div>
 			)}
-			<Link
-				to={FRIENDS_PAGE}
-				prefetch="intent"
-				className={styles.panelSectionLink}
-			>
-				{t("common:actions.viewAll")}
-				<ChevronRight size={14} />
-			</Link>
 		</SendouBottomSheet>
 	);
 }

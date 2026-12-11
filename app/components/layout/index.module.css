@@ -141,6 +141,17 @@
 	font-style: italic;
 }
 
+.sideNavFriends {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	flex-shrink: 0;
+	max-height: 16.5rem;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
+}
+
 .viewAllLink {
 	display: flex;
 	align-items: center;

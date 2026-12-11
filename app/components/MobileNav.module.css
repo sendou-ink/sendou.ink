@@ -293,6 +293,12 @@
 	}
 }
 
+.panelHeaderLink {
+	composes: panelSectionLink;
+	margin: 0;
+	margin-inline-start: auto;
+}
+
 .tabBadge {
 	position: absolute;
 	top: -4px;
