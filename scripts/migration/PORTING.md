@@ -80,7 +80,10 @@ DOM differences to handle by hand:
   `const x = () => props.a + 1`. Read accessors/props/stores in JSX, memos, effect computes or handlers.
 - **Early returns that depend on props/state/data become `<Show>`/`<Switch>`/ternaries in JSX.**
 - `useState` → `createSignal` (setter with a function value: `set(() => fn)`); object state →
-  `createStore` with draft setters; "state initialised from a prop" → `createSignal(() => props.x)`.
+  `createStore` with draft setters; "state initialised from a prop" (`useState(props.x)`) → `createSeededSignal(() => props.x)`
+  (`~/hooks/seeded-signal.solid`). NOT `createSignal(() => props.x)`: that is a derived signal that
+  recomputes and drops local writes whenever `props.x` changes (e.g. after a revalidation). Use the
+  derived form only where React reset the state on purpose (a `key`, or an effect syncing it).
 - `useEffect(fn, [])` (mount) → `onSettled(() => { …; return cleanup })`. Effects with deps →
   `createEffect(() => deps, (value) => { …; return cleanup })` (two functions!). Most effects that only
   sync derived state should become memos/derivations. Never write signals in a component body or a
