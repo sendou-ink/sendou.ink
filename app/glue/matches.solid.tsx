@@ -33,6 +33,7 @@ import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import type { SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { useFreshLoadersOnBackForward } from "./back-forward.solid";
+import { exposeLoaderDataUrlsToE2E } from "./e2e-loader-urls.solid";
 import {
 	loaderInput,
 	type PageRouteInfo,
@@ -141,7 +142,12 @@ export function RouteMatchesProvider(props: {
 	const pageMatches = mapArray(pages, (info) => {
 		const input = createMemo(
 			(previous: RemoteLoaderInput | undefined) => {
-				const next = loaderInput(info, params(), location.search);
+				const next = loaderInput(
+					info,
+					params(),
+					location.pathname,
+					location.search,
+				);
 				// a write of params no loader reads (React Router's `history.replaceState`) refetches nothing
 				return previous &&
 					isClientOnlySearchWrite(location.state) &&
@@ -231,7 +237,10 @@ export function RouteMatchesProvider(props: {
 	};
 
 	const matches = createMemo(() => [rootMatch, ...pageMatches()]);
-	if (IS_E2E_TEST_RUN && !isServer) exposeLoaderDataToE2E(matches);
+	if (IS_E2E_TEST_RUN && !isServer) {
+		exposeLoaderDataToE2E(matches);
+		exposeLoaderDataUrlsToE2E();
+	}
 	useFreshLoadersOnBackForward(matches);
 
 	// what a fetcher's action threw, shown until the location changes as React Router does

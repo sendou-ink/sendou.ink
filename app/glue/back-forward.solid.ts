@@ -26,7 +26,12 @@ export function useFreshLoadersOnBackForward(matches: Accessor<Match[]>) {
 					match.info?.loaderQuery
 						? [
 								match.info.loaderQuery.keyFor(
-									loaderInput(match.info, match.params, location.search),
+									loaderInput(
+										match.info,
+										match.params,
+										location.pathname,
+										location.search,
+									),
 								),
 							]
 						: [],
@@ -38,7 +43,9 @@ export function useFreshLoadersOnBackForward(matches: Accessor<Match[]>) {
 			for (const info of pageInfosMatching(routes, pathname)) {
 				if (!info.loaderQuery) continue;
 
-				const key = info.loaderQuery.keyFor(loaderInput(info, params, search));
+				const key = info.loaderQuery.keyFor(
+					loaderInput(info, params, pathname, search),
+				);
 				if (!shownKeys.has(key)) query.delete(key);
 			}
 		};

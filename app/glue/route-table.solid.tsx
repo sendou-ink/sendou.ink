@@ -44,8 +44,12 @@ export interface PageRouteInfo {
 		key: string;
 		keyFor: (input: RemoteLoaderInput) => string;
 	};
+	/** The route's loader server function, which `loaderQuery` caches. */
+	load?: (input: RemoteLoaderInput) => Promise<unknown>;
 	act?: (input: RemoteActionInput) => Promise<unknown>;
 	search: LoaderSearch;
+	/** The loader is called with the page's whole path rather than the part its route matched (refetching on every child route). */
+	pagePath?: boolean;
 	/** An index route (React Router's `index()`), whose forms post to `?index`. */
 	index?: boolean;
 	/** The catch-all route of URLs no page matches, rendering the root's 404. */
@@ -66,6 +70,8 @@ interface PageOptions {
 	component: ParentComponent;
 	remote?: RemoteModule;
 	search?: LoaderSearch;
+	/** The loader reads the page's whole path, e.g. to redirect to one of its child routes. */
+	pagePath?: boolean;
 	index?: boolean;
 	/** The module exports an `ErrorBoundary` (render errors of the route and below show in it). */
 	errorBoundary?: boolean;
@@ -81,8 +87,10 @@ export function page(options: PageOptions): RouteDefinition {
 		loaderQuery: options.remote?.load
 			? query(options.remote.load, options.id)
 			: undefined,
+		load: options.remote?.load,
 		act: options.remote?.act,
 		search: options.search ?? "all",
+		pagePath: options.pagePath,
 		index: options.index,
 	};
 	const RouteComponent = options.component;
@@ -94,7 +102,9 @@ export function page(options: PageOptions): RouteDefinition {
 		preload: ({ params, location }) => {
 			void options.module.preload();
 			if (info.loaderQuery) {
-				void info.loaderQuery(loaderInput(info, params, location.search));
+				void info.loaderQuery(
+					loaderInput(info, params, location.pathname, location.search),
+				);
 			}
 		},
 		component: (props: { children?: JSX.Element }) => (
@@ -163,10 +173,11 @@ export function notFound(): RouteDefinition {
 	};
 }
 
-/** The input the route's loader is called with for the given params and search. */
+/** The input the route's loader is called with on the page of the given params, path and search. */
 export function loaderInput(
-	info: Pick<PageRouteInfo, "pattern" | "search">,
+	info: Pick<PageRouteInfo, "pattern" | "search" | "pagePath">,
 	allParams: Record<string, string | undefined>,
+	pagePathname: string,
 	search: string,
 ): RemoteLoaderInput {
 	const params: Record<string, string> = {};
@@ -177,7 +188,7 @@ export function loaderInput(
 
 	return {
 		params,
-		pathname: fillPattern(info.pattern, params),
+		pathname: info.pagePath ? pagePathname : fillPattern(info.pattern, params),
 		search: loaderSearch(info.search, search),
 	};
 }

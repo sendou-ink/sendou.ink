@@ -7,12 +7,13 @@
  * Fetchers given the same `key` share their state and data, as React Router's keyed fetchers do: the
  * data is dropped once the last fetcher of the key unmounts and nothing of it is in flight.
  */
-import { revalidate, useLocation } from "@solidjs/router";
+import { revalidate, useIsRouting, useLocation } from "@solidjs/router";
 import { isServer } from "@solidjs/web";
 import {
 	type Accessor,
 	createEffect,
 	createMemo,
+	createRoot,
 	createSignal,
 	flush,
 	getOwner,
@@ -103,6 +104,7 @@ export function useFetcher<T = unknown>(
 	const closestRouteId = useContext(RouteIdContext);
 	// the revalidation's reads run under it so a loader redirecting is followed by the router, not a document load
 	const owner = getOwner();
+	const isRouting = isServer ? () => false : useIsRouting();
 	const reportActionError = useReportActionError();
 	const ownSlot = createSlot(null);
 	const key = () =>
@@ -182,7 +184,12 @@ export function useFetcher<T = unknown>(
 				showResult(fetcherSlot, outcome.result);
 				if (outcome.revalidate) {
 					await runWithOwner(owner, () =>
-						revalidateAfterSubmission(matches(), body, location.search),
+						revalidateAfterSubmission(
+							matches(),
+							body,
+							location.search,
+							isRouting,
+						),
 					);
 				}
 			} else if (actionPath) {
@@ -194,7 +201,12 @@ export function useFetcher<T = unknown>(
 				const result = (await readJson(response)) as T;
 				showResult(fetcherSlot, result);
 				await runWithOwner(owner, () =>
-					revalidateAfterSubmission(matches(), body, location.search),
+					revalidateAfterSubmission(
+						matches(),
+						body,
+						location.search,
+						isRouting,
+					),
 				);
 			} else {
 				throw new Error("No action to submit to");
@@ -227,12 +239,20 @@ export function useFetcher<T = unknown>(
 		fetcherSlot.inFlight++;
 		try {
 			if (target?.info.loaderQuery) {
-				const input = loaderInput(target.info, target.params, url.search);
+				const input = loaderInput(
+					target.info,
+					target.params,
+					pathname,
+					url.search,
+				);
 				if (isRevalidation) {
 					revalidate(target.info.loaderQuery.keyFor(input));
 				}
-				const result = await target.info.loaderQuery(input);
-				setData(() => result as T);
+				const read = await settledOrNavigating(
+					target.info.loaderQuery(input),
+					isRouting,
+				);
+				if (read) setData(() => read.value as T);
 			} else {
 				const response = await fetch(`${pathname}${url.search}`);
 				const result = (await readJson(response)) as T;
@@ -324,6 +344,7 @@ async function revalidateAfterSubmission(
 	matches: Match[],
 	body: RemoteActionInput["body"],
 	search: string,
+	isRouting: Accessor<boolean>,
 ) {
 	const revalidateRoot =
 		body instanceof FormData
@@ -340,10 +361,40 @@ async function revalidateAfterSubmission(
 	for (const reload of loadedFetchers) reload();
 
 	// the refetches revalidate() started (asking again joins them): done when they have landed
-	await Promise.allSettled([
-		...pages.map((match) => match.info!.loaderQuery!(match.input!)),
-		...(revalidateRoot ? [rootQuery(rootInput(search))] : []),
-	]);
+	await settledOrNavigating(
+		Promise.allSettled([
+			...pages.map((match) => match.info!.loaderQuery!(match.input!)),
+			...(revalidateRoot ? [rootQuery(rootInput(search))] : []),
+		]),
+		isRouting,
+	);
+}
+
+/**
+ * The read's value, or `null` once a navigation is in flight first: a loader read that redirects starts
+ * the redirect's navigation and never settles, the router's pending navigation being what to wait on then.
+ */
+async function settledOrNavigating<T>(
+	read: Promise<T>,
+	isRouting: Accessor<boolean>,
+): Promise<{ value: T } | null> {
+	let stopWatching = () => {};
+	const navigating = new Promise<null>((resolve) => {
+		runWithOwner(null, () =>
+			createRoot((dispose) => {
+				stopWatching = dispose;
+				createEffect(isRouting, (routing) => {
+					if (routing) resolve(null);
+				});
+			}),
+		);
+	});
+
+	try {
+		return await Promise.race([read.then((value) => ({ value })), navigating]);
+	} finally {
+		stopWatching();
+	}
 }
 
 function toBody(payload: SubmitPayload): RemoteActionInput["body"] {

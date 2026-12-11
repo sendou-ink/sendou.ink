@@ -248,6 +248,7 @@ export const routes = [
 		),
 		remote: remote_features_user_page_routes_u__identifier,
 		search: "none",
+		pagePath: true,
 		children: [
 			page({
 				id: "features/user-page/routes/u.$identifier.index",
