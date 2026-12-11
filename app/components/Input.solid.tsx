@@ -61,11 +61,11 @@ export function Input(props: {
 				maxlength={props.maxLength}
 				min={props.min}
 				max={props.max}
-				defaultValue={props.defaultValue}
 				pattern={props.pattern}
 				list={props.list}
 				data-testid={props.testId}
-				value={props.value}
+				// one `value` binding: with `defaultValue` next to it the server render drops the attribute
+				value={props.value ?? props.defaultValue}
 				onInput={(event) => props.onChange?.(event)}
 				onKeyDown={(event) => props.onKeyDown?.(event)}
 				onBlur={(event) => props.onBlur?.(event)}
