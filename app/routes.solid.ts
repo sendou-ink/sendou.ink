@@ -80,6 +80,7 @@ import * as remote_features_team_routes_t__customUrl_roster from "./features/tea
 import * as remote_features_team_routes_t_new from "./features/team/routes/t.new.remote";
 import * as remote_features_top_search_routes_xsearch_player__id from "./features/top-search/routes/xsearch.player.$id.remote";
 import * as remote_features_top_search_routes_xsearch from "./features/top-search/routes/xsearch.remote";
+import * as remote_features_tournament_routes_to__id_index from "./features/tournament/routes/to.$id.index.remote";
 import * as remote_features_tournament_routes_to__id_info from "./features/tournament/routes/to.$id.info.remote";
 import * as remote_features_tournament_routes_to__id_join from "./features/tournament/routes/to.$id.join.remote";
 import * as remote_features_tournament_routes_to__id_register from "./features/tournament/routes/to.$id.register.remote";
@@ -142,6 +143,7 @@ import * as remote_features_vods_routes_vods_new from "./features/vods/routes/vo
 import * as remote_features_vods_routes_vods from "./features/vods/routes/vods.remote";
 import * as remote_features_voice_routes_admin_voice from "./features/voice/routes/admin.voice.remote";
 import {
+	loaderOnlyPage,
 	notFound,
 	page,
 	placeholder,
@@ -775,6 +777,14 @@ export const routes = [
 		remote: remote_features_tournament_routes_to__id,
 		search: "none",
 		children: [
+			loaderOnlyPage({
+				id: "features/tournament/routes/to.$id.index",
+				path: "/",
+				pattern: "/to/:id",
+				remote: remote_features_tournament_routes_to__id_index,
+				search: "none",
+				index: true,
+			}),
 			page({
 				id: "features/tournament/routes/to.$id.info",
 				path: "/info",
@@ -2457,7 +2467,6 @@ export const resourcePatterns: string[] = [
 	"/to/search",
 	"/to/:id/stations/display/stream",
 	"/to/:id/stream-queue",
-	"/to/:id",
 	"/to/:id/admin/import-teams",
 	"/to/:id/teams/:tid/comps",
 	"/to/:id/subs",

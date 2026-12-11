@@ -32,7 +32,10 @@ import {
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import type { SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { useFreshLoadersOnBackForward } from "./back-forward.solid";
+import {
+	useDropLoaderResultsOfLeftPages,
+	useFreshLoadersOnBackForward,
+} from "./back-forward.solid";
 import { exposeLoaderDataUrlsToE2E } from "./e2e-loader-urls.solid";
 import {
 	loaderInput,
@@ -242,6 +245,7 @@ export function RouteMatchesProvider(props: {
 		exposeLoaderDataUrlsToE2E();
 	}
 	useFreshLoadersOnBackForward(matches);
+	useDropLoaderResultsOfLeftPages(matches);
 
 	// what a fetcher's action threw, shown until the location changes as React Router does
 	const [actionError, setActionError] = createSignal<{

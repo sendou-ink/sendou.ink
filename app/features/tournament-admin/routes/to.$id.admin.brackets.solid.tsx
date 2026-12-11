@@ -215,10 +215,13 @@ function BracketReset() {
 					class="stack horizontal sm items-end"
 					onSubmit={(event) => {
 						event.preventDefault();
-						void fetcher.submit(event.currentTarget, {
-							method: "post",
-							action: formAction(),
-						});
+						void fetcher.submit(
+							new FormData(event.currentTarget, event.submitter),
+							{
+								method: "post",
+								action: formAction(),
+							},
+						);
 					}}
 				>
 					<div class="flex-same-size">

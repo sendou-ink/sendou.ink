@@ -248,8 +248,11 @@ export function useFetcher<T = unknown>(
 				if (isRevalidation) {
 					revalidate(target.info.loaderQuery.keyFor(input));
 				}
+				const loaderQuery = target.info.loaderQuery;
 				const read = await settledOrNavigating(
-					target.info.loaderQuery(input),
+					isRevalidation
+						? runWithOwner(owner, () => loaderQuery(input))
+						: loaderQuery(input),
 					isRouting,
 				);
 				if (read) setData(() => read.value as T);
@@ -358,7 +361,10 @@ async function revalidateAfterSubmission(
 	if (revalidateRoot) keys.push(rootQuery.key);
 	if (keys.length > 0) revalidate(keys);
 
-	for (const reload of loadedFetchers) reload();
+	// the reloads write fetcher state, which the submitting component's scope must not
+	runWithOwner(null, () => {
+		for (const reload of loadedFetchers) reload();
+	});
 
 	// the refetches revalidate() started (asking again joins them): done when they have landed
 	await settledOrNavigating(
