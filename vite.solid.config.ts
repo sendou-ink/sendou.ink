@@ -5,6 +5,7 @@ import {
 	cssModulesLayer,
 	hoverOnlyOnHoverDevices,
 } from "./vite-css-plugins.ts";
+import { compiledTranslations } from "./vite-i18n-plugin.ts";
 
 /** Twin files (`X.solid.tsx` next to `X.tsx`) win over their React original in this build. */
 const TWIN_EXTENSIONS = [
@@ -35,6 +36,7 @@ export default defineConfig((config) => {
 			keepSetupFiles(),
 			cssModulesLayer(),
 			serverFileBoundary(),
+			compiledTranslations(),
 			solid({
 				ssr: true,
 				env: false,

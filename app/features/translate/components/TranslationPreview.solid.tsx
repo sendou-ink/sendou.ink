@@ -22,8 +22,11 @@ import styles from "./TranslationPreview.module.css";
 const EMPTY_LANGUAGE: TranslationUnits.TranslationDrafts = {};
 
 /**
- * Overrides the site's translations with the drafts kept in this browser when a preview was started on the
- * /translate page. Applied after hydration as the server never sees the drafts.
+ * Shows the drafts kept in this browser in place of the site's translations when a preview was started on
+ * the /translate page. The client's texts are compiled in (`vite-i18n-plugin.ts`), so the rendered page is
+ * rewritten instead: every text and labelling attribute showing a draft's current translation (with any
+ * `{{variables}}` filled in) is replaced by the draft, also as the page updates. Applied after hydration as
+ * the server never sees the drafts.
  */
 export function TranslationPreview() {
 	const { i18n } = useTranslation();
@@ -53,48 +56,21 @@ export function TranslationPreview() {
 	createEffect(
 		() => ({
 			isActive: isActive(),
-			previewLanguage: previewLanguage(),
 			catalog: catalog(),
 			drafts: drafts(),
 		}),
 		(current) => {
-			const language = current.previewLanguage;
 			const currentCatalog = current.catalog;
-			if (!current.isActive || !language || !currentCatalog) return;
+			if (!current.isActive || !currentCatalog) return;
 
 			const { pending } = TranslationDrafts.sort({
 				catalog: currentCatalog,
 				drafts: current.drafts,
 			});
-			const apply = (namespaces: string[]) => {
-				let applied = false;
-				for (const namespace of namespaces) {
-					if (!pending[namespace]) continue;
-					if (!i18n.hasResourceBundle(language, namespace)) continue;
+			const replacements = draftReplacements(currentCatalog, pending);
+			if (replacements.length === 0) return;
 
-					i18n.addResourceBundle(
-						language,
-						namespace,
-						pending[namespace],
-						true,
-						true,
-					);
-					applied = true;
-				}
-
-				// re-renders every component using translations
-				if (applied) i18n.emit("languageChanged", i18n.language);
-			};
-
-			const onLoaded = (loaded: Record<string, Record<string, boolean>>) =>
-				apply(Object.keys(loaded[language] ?? {}));
-
-			apply(Object.keys(pending));
-			i18n.on("loaded", onLoaded);
-
-			return () => {
-				i18n.off("loaded", onLoaded);
-			};
+			return showDrafts(replacements);
 		},
 	);
 
@@ -132,4 +108,109 @@ export function TranslationPreview() {
 			)}
 		</Show>
 	);
+}
+
+interface DraftReplacement {
+	/** Matches a text showing the current translation, capturing the values of its variables. */
+	pattern: RegExp;
+	variables: string[];
+	draft: string;
+}
+
+const PREVIEWED_ATTRIBUTES = ["aria-label", "placeholder", "title", "alt"];
+
+function draftReplacements(
+	catalog: TranslationDrafts.Catalog,
+	pending: TranslationUnits.Translations,
+): DraftReplacement[] {
+	const replacements: DraftReplacement[] = [];
+	for (const [namespace, namespaceDrafts] of Object.entries(pending)) {
+		for (const [key, draft] of Object.entries(namespaceDrafts)) {
+			const current =
+				catalog.translations[namespace]?.[key] ||
+				catalog.english[namespace]?.[key];
+			if (!current) continue;
+
+			const variables: string[] = [];
+			const source = current
+				.split(/(\{\{-?.+?\}\})/)
+				.map((part) => {
+					const variable = part.match(/^\{\{-?(.+?)\}\}$/);
+					if (!variable) return escapeRegExp(part);
+					variables.push(variable[1].trim());
+					return "(.*?)";
+				})
+				.join("");
+			replacements.push({
+				pattern: new RegExp(`^(\\s*)${source}(\\s*)$`),
+				variables,
+				draft,
+			});
+		}
+	}
+
+	return replacements;
+}
+
+/** Replaces the drafts' current texts in the page until the returned cleanup runs. */
+function showDrafts(replacements: DraftReplacement[]) {
+	const replace = (text: string) => {
+		for (const { pattern, variables, draft } of replacements) {
+			const match = text.match(pattern);
+			if (!match) continue;
+
+			const values = match.slice(2, -1);
+			const filled = draft.replace(/\{\{-?(.+?)\}\}/g, (variable, name) => {
+				const index = variables.indexOf(name.trim());
+				return index === -1 ? variable : values[index];
+			});
+			return `${match[1]}${filled}${match[match.length - 1]}`;
+		}
+		return text;
+	};
+
+	const apply = (root: Node) => {
+		const walker = document.createTreeWalker(
+			root,
+			NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+		);
+		for (let node: Node | null = root; node; node = walker.nextNode()) {
+			if (node instanceof Text) {
+				const replaced = replace(node.data);
+				if (replaced !== node.data) node.data = replaced;
+				continue;
+			}
+			if (!(node instanceof Element)) continue;
+			for (const attribute of PREVIEWED_ATTRIBUTES) {
+				const value = node.getAttribute(attribute);
+				if (value === null) continue;
+				const replaced = replace(value);
+				if (replaced !== value) node.setAttribute(attribute, replaced);
+			}
+		}
+	};
+
+	apply(document.body);
+	const observer = new MutationObserver((mutations) => {
+		for (const mutation of mutations) {
+			if (mutation.type === "childList") {
+				for (const node of mutation.addedNodes) apply(node);
+			} else {
+				apply(mutation.target);
+			}
+		}
+	});
+	observer.observe(document.body, {
+		childList: true,
+		subtree: true,
+		characterData: true,
+		attributes: true,
+		attributeFilter: PREVIEWED_ATTRIBUTES,
+	});
+
+	return () => observer.disconnect();
+}
+
+function escapeRegExp(value: string) {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

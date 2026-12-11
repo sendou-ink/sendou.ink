@@ -3,7 +3,13 @@ const config = {
 	ignoreBinaries: ["ffmpeg", "ffprobe", "yt-dlp", "diff"],
 	// Solid migration: knip can't resolve `~/x` to its `x.solid.tsx` twin, so the Solid build's files and
 	// the packages only they import are left out until cutover
-	ignore: ["app/**/*.solid.{ts,tsx}", "app/**/*.remote.ts", "app/glue/**"],
+	ignore: [
+		"app/**/*.solid.{ts,tsx}",
+		"app/**/*.remote.ts",
+		"app/glue/**",
+		"vite-i18n-plugin.ts",
+		"app/modules/i18n/catalog.ts",
+	],
 	ignoreDependencies: [
 		"@solidjs/router",
 		"@solidjs/meta",

@@ -11,23 +11,10 @@ import {
 	useLocation,
 	useNavigate,
 } from "@solidjs/router";
-import {
-	getRequestEvent,
-	HydrationScript,
-	isServer,
-	type JSX,
-} from "@solidjs/web";
-import generalI18next from "i18next";
+import { HydrationScript, isServer, type JSX } from "@solidjs/web";
 import NProgress from "nprogress";
 import { isDeepEqual } from "remeda";
-import {
-	createEffect,
-	createMemo,
-	Errored,
-	For,
-	onSettled,
-	Show,
-} from "solid-js";
+import { createEffect, createMemo, Errored, onSettled, Show } from "solid-js";
 import { Config } from "~/config";
 import type { CustomTheme } from "~/db/tables-json";
 import {
@@ -75,12 +62,11 @@ import {
 	DEFAULT_LANGUAGE,
 } from "./modules/i18n/config";
 import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
-import { I18nProvider, useTranslation } from "./modules/i18n/useTranslation";
+import { useTranslation } from "./modules/i18n/useTranslation";
 import { SearchParamsProvider } from "./modules/search-params/hooks";
 import type { RootLoaderData } from "./root-loader.server";
 import { routes } from "./routes.solid";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
-import { allI18nNamespaces } from "./utils/i18n";
 import { metaTags } from "./utils/remix";
 import { APP_ICON_URL, pwaSplashScreenImageUrl } from "./utils/urls";
 import "~/styles/fonts.css";
@@ -91,8 +77,6 @@ import "~/styles/scrollbar.css";
 import "~/styles/utils.css";
 import "~/styles/flags.css";
 import "nprogress/nprogress.css";
-
-const PRELOAD_TRANSLATION_TIMEOUT_MS = 3000;
 
 const ROOT_HANDLE: SendouRouteHandle = {
 	i18n: [...ALWAYS_LOADED_NAMESPACES],
@@ -132,24 +116,18 @@ function Root(props: { children: JSX.Element }) {
 	);
 	const rootData = loaderDataView(rootDataValue) as unknown as RootLoaderData;
 
-	const i18nInstance = isServer
-		? (getRequestEvent()?.locals.i18n ?? generalI18next)
-		: generalI18next;
-
 	return (
-		<I18nProvider instance={i18nInstance}>
-			<RouteMatchesProvider
-				rootData={rootData as unknown as Record<string, unknown>}
-				rootHandle={ROOT_HANDLE}
+		<RouteMatchesProvider
+			rootData={rootData as unknown as Record<string, unknown>}
+			rootHandle={ROOT_HANDLE}
+		>
+			<ThemeProvider
+				specifiedTheme={isTheme(rootData.theme) ? rootData.theme : null}
+				themeSource="user-preference"
 			>
-				<ThemeProvider
-					specifiedTheme={isTheme(rootData.theme) ? rootData.theme : null}
-					themeSource="user-preference"
-				>
-					<Document data={rootData}>{props.children}</Document>
-				</ThemeProvider>
-			</RouteMatchesProvider>
-		</I18nProvider>
+				<Document data={rootData}>{props.children}</Document>
+			</ThemeProvider>
+		</RouteMatchesProvider>
 	);
 }
 
@@ -162,20 +140,10 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 	const customThemeStyle = useCustomThemeVars();
 	const adsShown = useAdsShown(() => props.data.user);
 	const isBare = useIsBareRoute();
-	const i18nNamespaces = initialI18nNamespaces();
 
 	useChangeLanguage({ locale, gameLanguage });
-	usePreloadTranslation();
 	useLoadingIndicator();
 	useTriggerToasts();
-
-	const preloadLinks = () => (
-		<For each={props.data.i18nPreloadUrls ?? []}>
-			{(url) => (
-				<link rel="preload" as="fetch" crossorigin="anonymous" href={url} />
-			)}
-		</For>
-	);
 
 	const htmlStyle = (): JSX.CSSProperties | undefined => {
 		const style = {
@@ -195,7 +163,6 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 				<html
 					lang={locale()}
 					data-game-language={gameLanguage()}
-					data-i18n-namespaces={i18nNamespaces}
 					dir={i18n.dir()}
 					style={{ "color-scheme": "light" }}
 				>
@@ -206,7 +173,6 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 							content="width=device-width, initial-scale=1"
 						/>
 						<Meta rootMeta={rootMeta} />
-						{preloadLinks()}
 						<Fonts />
 						<HydrationScript />
 					</head>
@@ -225,7 +191,6 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 			<html
 				lang={locale()}
 				data-game-language={gameLanguage()}
-				data-i18n-namespaces={i18nNamespaces}
 				dir={i18n.dir()}
 				class={theme.htmlThemeClass()}
 				style={htmlStyle()}
@@ -252,7 +217,6 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 					<meta name="mobile-web-app-capable" content="yes" />
 					<meta name="theme-color" content="#010115" />
 					<Meta rootMeta={rootMeta} />
-					{preloadLinks()}
 					<ThemeHead />
 					{props.data.devFaviconColors ? (
 						<DevFavicon colors={props.data.devFaviconColors} />
@@ -291,15 +255,6 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 			</html>
 		</Show>
 	);
-}
-
-/** Namespaces the server rendered with, so the client loads them before hydrating (see client-setup). */
-function initialI18nNamespaces() {
-	if (isServer) {
-		return getRequestEvent()?.locals.i18nNamespaces?.join(",") ?? "";
-	}
-
-	return document.documentElement.dataset.i18nNamespaces ?? "";
 }
 
 function useTriggerToasts() {
@@ -392,26 +347,6 @@ function useLoadingIndicator() {
 		150,
 		() => isRouting(),
 	);
-}
-
-function usePreloadTranslation() {
-	onSettled(() => {
-		const loadAll = () =>
-			void generalI18next.loadNamespaces(allI18nNamespaces());
-
-		if (typeof window.requestIdleCallback !== "function") {
-			const timeoutId = window.setTimeout(
-				loadAll,
-				PRELOAD_TRANSLATION_TIMEOUT_MS,
-			);
-			return () => window.clearTimeout(timeoutId);
-		}
-
-		const idleId = window.requestIdleCallback(loadAll, {
-			timeout: PRELOAD_TRANSLATION_TIMEOUT_MS,
-		});
-		return () => window.cancelIdleCallback(idleId);
-	});
 }
 
 function useCustomThemeVars() {

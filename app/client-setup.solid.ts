@@ -1,13 +1,13 @@
 // twin-of: entry.client.tsx@69930a89bee0
 /**
  * Runs in the browser before hydration: request headers and retries for same-origin fetches, the
- * timezone cookie, the service worker, and translations plus the date-fns locale the server rendered with.
+ * timezone cookie, the service worker, and the date-fns locale the server rendered with (translations are
+ * compiled into the client, see `vite-i18n-plugin.ts`).
  */
 import { onHydrationEnd } from "solid-js";
 import * as ConsoleCapture from "~/features/dev-tools/core/ConsoleCapture";
 import type { LanguageCode } from "~/modules/i18n/config";
 import { writeViewerTimezoneCookie } from "./features/timezone/timezone-cookie";
-import { i18nLoader } from "./modules/i18n/loader";
 import { loadDateFnsLocale } from "./utils/dates";
 import { logger } from "./utils/logger";
 import { getSessionId } from "./utils/session-id";
@@ -114,10 +114,7 @@ onHydrationEnd(() => {
 
 // the server rendered with the page language's date-fns locale, so cache it before hydration
 try {
-	await Promise.all([
-		i18nLoader(),
-		loadDateFnsLocale(document.documentElement.lang as LanguageCode),
-	]);
+	await loadDateFnsLocale(document.documentElement.lang as LanguageCode);
 } catch (error) {
 	logger.error(error);
 }
