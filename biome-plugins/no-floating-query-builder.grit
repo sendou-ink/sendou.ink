@@ -21,7 +21,8 @@ language js
 			`executeTakeFirst`,
 			`executeTakeFirstOrThrow`,
 			`stream`,
-			`compile`
+			`compile`,
+			`precompileSelect`
 		},
 		$statement <: not contains JsAssignmentExpression()
 	},

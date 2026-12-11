@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { DEV_TEST_ID, STAFF_TEST_ID } from "~/db/seed/constants";
+import {
+	DEV_TEST_ID,
+	REGULAR_USER_TEST_ID,
+	STAFF_TEST_ID,
+} from "~/db/seed/constants";
+import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { SerializeFrom } from "~/utils/remix";
 import { wrappedLoader } from "~/utils/Test";
+import { adminSearchParams } from "../admin-search-params";
 import { loader } from "./admin.server";
 
 const adminLoader = wrappedLoader<SerializeFrom<typeof loader>>({ loader });
@@ -38,5 +44,20 @@ describe("loader", () => {
 		},
 	])("rejects $why", async ({ user, error }) => {
 		await expect(adminLoader({ user })).rejects.toThrow(error);
+	});
+
+	test("looks up a custom chat emote with its owner for staff", async () => {
+		const emote = await ChatCustomImageFactory.create({
+			userId: REGULAR_USER_TEST_ID,
+			kind: "EMOTE",
+		});
+
+		const data = await adminLoader({
+			user: STAFF_TEST_ID,
+			url: adminSearchParams.href("/admin", { chatCustomImage: emote.id }),
+		});
+
+		expect(data.chatCustomImage?.kind).toBe("EMOTE");
+		expect(data.chatCustomImage?.owner.id).toBe(REGULAR_USER_TEST_ID);
 	});
 });

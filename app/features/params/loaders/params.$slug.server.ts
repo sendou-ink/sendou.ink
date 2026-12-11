@@ -6,6 +6,7 @@ import type {
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
 import {
+	kitSiblingIds,
 	specialWeaponIds,
 	subWeaponIds,
 	weaponIdToBaseWeaponId,
@@ -118,7 +119,7 @@ function mainWeaponData(
 ) {
 	const categoryWeaponIds = WeaponParams.categoryWeaponIds(weaponId);
 
-	const kits = WeaponParams.kitSiblingIds(weaponId).map((id) => {
+	const kits = kitSiblingIds(weaponId).map((id) => {
 		const { subWeaponId, specialWeaponId } = mainWeaponParams(id);
 		return { weaponId: id, subWeaponId, specialWeaponId };
 	});
@@ -135,7 +136,7 @@ function mainWeaponData(
 
 	const specialPoints: Record<string, SpecialPointWithHistory[]> = {};
 	for (const id of categoryWeaponIds) {
-		specialPoints[String(id)] = WeaponParams.kitSiblingIds(id).map((kitId) => ({
+		specialPoints[String(id)] = kitSiblingIds(id).map((kitId) => ({
 			weaponId: kitId,
 			current: mainWeaponParams(kitId).SpecialPoint,
 			history: allSpecialPoints?.[String(kitId)]?.history ?? [],

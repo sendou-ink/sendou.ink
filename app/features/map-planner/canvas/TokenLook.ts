@@ -2,7 +2,8 @@
  * How a token looks: the weapon (or the special while in special and the
  * Rainmaker while carrying it, the weapon small at its bottom right), plain for team A and tinted red for team B, the enemy, with a ▼ above it while
  * selected and its status on top: greyed with a cross when dead, dimmed over
- * an ink ripple when sharking, a badge when jumping. A state the player just
+ * an ink ripple when sharking, a badge when jumping, the tower's anchor on a
+ * badge when playing the tower. A state the player just
  * got (at the end of a tab switch) is slapped on: its mark comes down onto the
  * token from big to its size. Shared by the token layer and the ghost dragged
  * onto the map, so both draw exactly the same pixels. Plain Konva, no React.
@@ -12,14 +13,13 @@ import {
 	outlinedMainWeaponImageUrl,
 	specialWeaponImageUrl,
 } from "~/utils/urls";
-import type { PlanPlayer } from "../core/PlanDocument";
+import { type PlanPlayer, TOKEN_RADIUS } from "../core/PlanDocument";
 import * as PlanKit from "../core/PlanKit";
 import { plannerRainmakerUrl } from "../plans-urls";
+import anchorUrl from "../zone-anchor.png";
 
 /** Width and height of a token's weapon image in map coordinates. */
 const TOKEN_IMAGE_SIZE = 56;
-/** Grabbable area around the token's center, in map coordinates. */
-const TOKEN_RADIUS = 32;
 /** The ▼ above the selected token: width, height and gap to the weapon image. */
 const POINTER_SIZE = { width: 20, height: 14, gap: 2, cornerRadius: 3 };
 const POINTER_STROKE_WIDTH = 2;
@@ -46,6 +46,8 @@ const RIPPLE_CENTER_Y = 18;
 const WEAPON_BADGE = { x: 19, y: 19, size: 29 };
 /** The jumping badge at the token's top right. */
 const JUMP_BADGE = { x: 21, y: -19, radius: 11 };
+/** The badge of a player on the tower at the token's top left, the anchor's height on it. */
+const TOWER_BADGE = { x: -21, y: -19, radius: 12, anchorHeight: 15 };
 /** A mark being slapped on starts this many times its size and see-through. */
 const SLAP_START_SCALE = 1.9;
 /** The share of the slap after which the mark is down, the rest being its squash by {@link SLAP_SQUASH} and back. */
@@ -58,7 +60,10 @@ const SLAP_OPAQUE_AT = 0.3;
 const images = new Map<string, HTMLImageElement>();
 
 /** A player as their token shows them. */
-export type TokenPlayer = PlanPlayer & { carriesRainmaker?: boolean };
+export type TokenPlayer = PlanPlayer & {
+	carriesRainmaker?: boolean;
+	ridesTower?: boolean;
+};
 
 /** The Konva nodes of one token, centered on (0, 0), see {@link createParts}. */
 export interface TokenParts {
@@ -70,6 +75,7 @@ export interface TokenParts {
 	cross: Konva.Shape;
 	ripple: Konva.Shape;
 	jumpBadge: Konva.Shape;
+	towerBadge: Konva.Shape;
 }
 
 /** A token's nodes, see {@link TokenParts.nodes}. Shows nothing until {@link update}. */
@@ -193,14 +199,36 @@ export function createParts(): TokenParts {
 		visible: false,
 	});
 
+	const towerBadge = new Konva.Shape({
+		x: TOWER_BADGE.x,
+		y: TOWER_BADGE.y,
+		sceneFunc: (context, shape) => {
+			context.beginPath();
+			context.arc(0, 0, TOWER_BADGE.radius, 0, Math.PI * 2);
+			context.closePath();
+			context.fillStrokeShape(shape);
+
+			const anchor = loadImage(anchorUrl);
+			if (!anchor.complete || anchor.naturalWidth === 0) return;
+			const height = TOWER_BADGE.anchorHeight;
+			const width = (anchor.naturalWidth / anchor.naturalHeight) * height;
+			context.drawImage(anchor, -width / 2, -height / 2, width, height);
+		},
+		stroke: OUTLINE_COLOR,
+		strokeWidth: 1.5,
+		listening: false,
+		visible: false,
+	});
+
 	return {
-		nodes: [ripple, image, weaponBadge, cross, jumpBadge, pointer],
+		nodes: [ripple, image, weaponBadge, cross, jumpBadge, towerBadge, pointer],
 		image,
 		weaponBadge,
 		pointer,
 		cross,
 		ripple,
 		jumpBadge,
+		towerBadge,
 	};
 }
 
@@ -224,7 +252,8 @@ export function update(
 		teamColor: string;
 		/**
 		 * The player as the token showed them until now and how far (0–1) what they got since is in
-		 * being slapped on: the mark of a new status, the special's icon, the Rainmaker, another weapon.
+		 * being slapped on: the mark of a new status, the special's icon, the Rainmaker, the tower's
+		 * badge, another weapon.
 		 */
 		slap?: { previous: TokenPlayer; progress: number };
 	},
@@ -254,6 +283,13 @@ export function update(
 	parts.jumpBadge.visible(player.status === "jumping");
 	parts.jumpBadge.fill(teamColor);
 	land(parts.jumpBadge, gotStatus("jumping"));
+	const ridesTower = player.ridesTower ?? false;
+	parts.towerBadge.visible(ridesTower);
+	parts.towerBadge.fill(teamColor);
+	land(
+		parts.towerBadge,
+		ridesTower && slap !== undefined && !slap.previous.ridesTower,
+	);
 	const opacity = isDead
 		? DEAD_OPACITY
 		: player.status === "sharking"
@@ -277,7 +313,9 @@ export function update(
 	const badgeLoading = hasBadge
 		? showImage(parts.weaponBadge, { url: weaponUrl, isEnemy, isDead })
 		: null;
-	return loading ?? badgeLoading;
+	const anchor = ridesTower ? loadImage(anchorUrl) : null;
+	const anchorLoading = anchor && !anchor.complete ? anchor : null;
+	return loading ?? badgeLoading ?? anchorLoading;
 }
 
 /** The image at `url`, loaded once and shared by everything drawn on a canvas, CORS-enabled so the canvas stays readable. */

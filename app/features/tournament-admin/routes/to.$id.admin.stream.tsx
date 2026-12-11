@@ -1,17 +1,80 @@
-import { Redirect } from "~/components/Redirect";
+import { Pencil } from "lucide-react";
+import * as React from "react";
+import { useTranslation } from "react-i18next";
+import { useLoaderData } from "react-router";
+import { Alert } from "~/components/Alert";
+import { SendouButton } from "~/components/elements/Button";
 import type { CastAccount } from "~/db/tables-json";
+import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
+import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { useTournament } from "~/features/tournament/tournament-context";
+import { StreamQueueManager } from "~/features/tournament-stream-queue/components/StreamQueues";
 import { SendouForm } from "~/form/SendouForm";
-import { tournamentAdminPage, youtubeUrl } from "~/utils/urls";
+import { youtubeUrl } from "~/utils/urls";
+import type { TournamentAdminStreamLoaderData } from "../loaders/to.$id.admin.stream.server";
 import { adminStreamFormSchema } from "../tournament-admin-staff-schemas";
+import styles from "./to.$id.admin.stream.module.css";
 
 export { action } from "../actions/to.$id.admin.stream.server";
+export { loader } from "../loaders/to.$id.admin.stream.server";
 
 export default function TournamentAdminStreamPage() {
-	const tournament = useTournament();
+	const { t } = useTranslation(["tournament"]);
+	const data = useLoaderData<TournamentAdminStreamLoaderData>();
 
-	if (tournament.ctx.isFinalized) {
-		return <Redirect to={tournamentAdminPage(tournament.ctx.id)} />;
+	return (
+		<div className="stack xl">
+			{data.channels.length > 0 ? (
+				<StreamQueueManager
+					channels={data.channels}
+					upcoming={data.upcoming}
+					now={data.now}
+					topics={data.topics}
+				/>
+			) : !data.canEditChannels ? (
+				<Alert>{t("tournament:streamQueue.noChannels.askOrganizer")}</Alert>
+			) : null}
+			{data.canEditChannels ? <Channels /> : null}
+		</div>
+	);
+}
+
+/** The cast channels as a list once there are some, the form to edit them behind an Edit button. */
+function Channels() {
+	const { t } = useTranslation(["forms", "common"]);
+	const tournament = useTournament();
+	const castAccounts = tournament.ctx.castAccounts ?? [];
+	const [isEditing, setIsEditing] = React.useState(false);
+
+	if (castAccounts.length > 0 && !isEditing) {
+		return (
+			<section className={styles.channels} data-testid="cast-accounts">
+				<h2 className={styles.channelsHeading}>
+					{t("forms:labels.castAccounts")}
+				</h2>
+				<ul className={styles.channelList}>
+					{castAccounts.map((castAccount) => (
+						<li key={LiveStream.key(castAccount)} className={styles.channel}>
+							<StreamPlatformIcon
+								platform={castAccount.platform}
+								className={styles.platformIcon}
+							/>
+							{castAccount.name}
+						</li>
+					))}
+				</ul>
+				<SendouButton
+					variant="outlined"
+					size="small"
+					icon={<Pencil />}
+					onClick={() => setIsEditing(true)}
+					className={styles.editButton}
+					testId="edit-cast-accounts-button"
+				>
+					{t("common:actions.edit")}
+				</SendouButton>
+			</section>
+		);
 	}
 
 	return (
@@ -19,8 +82,19 @@ export default function TournamentAdminStreamPage() {
 			schema={adminStreamFormSchema}
 			fullWidth
 			submitButtonTestId="save-cast-accounts-button"
+			onSuccess={() => setIsEditing(false)}
+			secondarySubmit={
+				castAccounts.length > 0 ? (
+					<SendouButton
+						variant="minimal-destructive"
+						onClick={() => setIsEditing(false)}
+					>
+						{t("common:actions.cancel")}
+					</SendouButton>
+				) : null
+			}
 			defaultValues={{
-				castAccounts: (tournament.ctx.castAccounts ?? []).map(castAccountInput),
+				castAccounts: castAccounts.map(castAccountInput),
 			}}
 		>
 			{({ FormField }) => <FormField name="castAccounts" />}

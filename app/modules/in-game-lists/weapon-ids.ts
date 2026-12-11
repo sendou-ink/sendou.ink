@@ -281,6 +281,22 @@ export const exampleMainWeaponIdWithSpecialWeaponId = (
 export const weaponIdToBaseWeaponId = (id: MainWeaponId) =>
 	(id - (id % 10)) as MainWeaponId;
 
+/**
+ * Main weapons sharing the base weapon, the weapon itself included: 41 (Tentatek) → [40, 41, 42].
+ * Alt skins (45 Hero Shot Replica) are left out unless `withAltSkins` is set.
+ */
+export function kitSiblingIds(
+	weaponId: MainWeaponId,
+	{ withAltSkins = false } = {},
+): MainWeaponId[] {
+	const baseId = weaponIdToBaseWeaponId(weaponId);
+	return mainWeaponIds.filter(
+		(id) =>
+			weaponIdToBaseWeaponId(id) === baseId &&
+			(withAltSkins || weaponIdToType(id) !== "ALT_SKIN"),
+	);
+}
+
 /** Category (e.g. "SHOOTERS") the main weapon belongs to. */
 export function weaponIdToCategory(weaponId: MainWeaponId) {
 	const category = weaponCategories.find((weaponCategory) =>

@@ -1,6 +1,7 @@
 import { subHours } from "date-fns";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import { chatRoomChannel, userChannel } from "~/features/events/events-types";
@@ -12,8 +13,11 @@ import {
 import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
 import { withUserId } from "~/utils/Test";
+import * as ChatCustomImageRepository from "../ChatCustomImageRepository.server";
 import * as ChatRepository from "../ChatRepository.server";
+import * as Emotes from "../core/Emotes";
 import * as Mentions from "../core/Mentions";
+import * as Stickers from "../core/Stickers";
 import { setupSqMatch } from "../tests/fixtures";
 import { loader as roomsLoader } from "./api.chat.rooms";
 import { loader as roomLoader } from "./api.chat.rooms.$id";
@@ -249,6 +253,224 @@ describe("chat messages action", () => {
 				}),
 			),
 		).toBe(404);
+	});
+});
+
+describe("chat messages action, custom stickers", () => {
+	test("sends a supporter's own sticker, resolved in the returned message", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+		const sticker = await ChatCustomImageFactory.create({
+			userId: alphaUserIds[0],
+			name: "GG",
+		});
+
+		const message = await sendMessageOk(alphaUserIds[0], match.chatRoomId!, {
+			publicId: "ssssssssss",
+			contents: `gg ${Stickers.token(sticker.id)}`,
+		});
+
+		expect(message.customSticker).toEqual({
+			id: sticker.id,
+			name: "GG",
+			fileName: expect.any(String),
+			removed: false,
+		});
+	});
+
+	test.each([
+		{ why: "another user's sticker", isOwn: false, isDeleted: false },
+		{ why: "a sticker its owner deleted", isOwn: true, isDeleted: true },
+	])("400s $why", async ({ isOwn, isDeleted }) => {
+		const { match, alphaUserIds, bravoUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+		const sticker = await ChatCustomImageFactory.create(
+			{ userId: isOwn ? alphaUserIds[0] : bravoUserIds[0] },
+			{ isDeleted },
+		);
+
+		expect(
+			await statusOf(
+				sendMessage(alphaUserIds[0], match.chatRoomId!, {
+					publicId: "tttttttttt",
+					contents: Stickers.token(sticker.id),
+				}),
+			),
+		).toBe(400);
+	});
+
+	test("400s an own sticker once its owner is no longer a supporter", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		const sticker = await ChatCustomImageFactory.create({
+			userId: alphaUserIds[0],
+		});
+
+		expect(
+			await statusOf(
+				sendMessage(alphaUserIds[0], match.chatRoomId!, {
+					publicId: "uuuuuuuuuu",
+					contents: Stickers.token(sticker.id),
+				}),
+			),
+		).toBe(400);
+	});
+
+	test("400s an unknown sticker id", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+
+		expect(
+			await statusOf(
+				sendMessage(alphaUserIds[0], match.chatRoomId!, {
+					publicId: "vvvvvvvvvv",
+					contents: Stickers.token(424242),
+				}),
+			),
+		).toBe(400);
+	});
+
+	test("history keeps a sticker its owner deleted and hides one a moderator removed", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+		const deleted = await ChatCustomImageFactory.create({
+			userId: alphaUserIds[0],
+		});
+		const removed = await ChatCustomImageFactory.create({
+			userId: alphaUserIds[0],
+		});
+		for (const [i, sticker] of [deleted, removed].entries()) {
+			await sendMessageOk(alphaUserIds[0], match.chatRoomId!, {
+				publicId: `history${i}xx`,
+				contents: Stickers.token(sticker.id),
+			});
+		}
+		await withUserId(alphaUserIds[0], () =>
+			ChatCustomImageRepository.deleteOwnById({
+				id: deleted.id,
+				kind: "STICKER",
+			}),
+		);
+		await withUserId(alphaUserIds[0], () =>
+			ChatCustomImageRepository.removeByModerator(removed.id),
+		);
+
+		const { messages } = await loadMessages(alphaUserIds[0], match.chatRoomId!);
+
+		expect(messages.map((message) => message.customSticker)).toEqual([
+			expect.objectContaining({ id: deleted.id, removed: false }),
+			{ id: removed.id, removed: true },
+		]);
+	});
+});
+
+describe("chat messages action, custom emotes", () => {
+	const emoteOf = (userId: number, name = "moon") =>
+		ChatCustomImageFactory.create({ userId, kind: "EMOTE", name });
+
+	test("sends a supporter's own emotes, resolved in the returned message", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+		const moon = await emoteOf(alphaUserIds[0], "moon");
+		const star = await emoteOf(alphaUserIds[0], "star");
+
+		const message = await sendMessageOk(alphaUserIds[0], match.chatRoomId!, {
+			publicId: "eeeeeeeee1",
+			contents: `gg ${Emotes.customToken(moon.id)} ${Emotes.customToken(star.id)}`,
+		});
+
+		expect(message.customEmotes).toEqual([
+			{
+				id: moon.id,
+				name: "moon",
+				fileName: expect.any(String),
+				removed: false,
+			},
+			{
+				id: star.id,
+				name: "star",
+				fileName: expect.any(String),
+				removed: false,
+			},
+		]);
+	});
+
+	test.each([
+		{
+			why: "another user's emote",
+			isOwn: false,
+			isDeleted: false,
+			kind: "EMOTE",
+		},
+		{
+			why: "an emote its owner deleted",
+			isOwn: true,
+			isDeleted: true,
+			kind: "EMOTE",
+		},
+		{
+			why: "an own sticker as an emote",
+			isOwn: true,
+			isDeleted: false,
+			kind: "STICKER",
+		},
+	] as const)("400s $why", async ({ isOwn, isDeleted, kind }) => {
+		const { match, alphaUserIds, bravoUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+		const own = await emoteOf(alphaUserIds[0]);
+		const emote = await ChatCustomImageFactory.create(
+			{ userId: isOwn ? alphaUserIds[0] : bravoUserIds[0], kind, name: "x" },
+			{ isDeleted },
+		);
+
+		expect(
+			await statusOf(
+				sendMessage(alphaUserIds[0], match.chatRoomId!, {
+					publicId: "eeeeeeeee2",
+					contents: `${Emotes.customToken(own.id)} ${Emotes.customToken(emote.id)}`,
+				}),
+			),
+		).toBe(400);
+	});
+
+	test("400s an own emote once its owner is no longer a supporter", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		const emote = await emoteOf(alphaUserIds[0]);
+
+		expect(
+			await statusOf(
+				sendMessage(alphaUserIds[0], match.chatRoomId!, {
+					publicId: "eeeeeeeee3",
+					contents: Emotes.customToken(emote.id),
+				}),
+			),
+		).toBe(400);
+	});
+
+	test("history keeps an emote its owner deleted and hides one a moderator removed", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		await UserFactory.grant(alphaUserIds[0], { patronTier: 2 });
+		const deleted = await emoteOf(alphaUserIds[0], "deleted");
+		const removed = await emoteOf(alphaUserIds[0], "removed");
+		await sendMessageOk(alphaUserIds[0], match.chatRoomId!, {
+			publicId: "eeeeeeeee4",
+			contents: `${Emotes.customToken(deleted.id)}${Emotes.customToken(removed.id)}`,
+		});
+		await withUserId(alphaUserIds[0], () =>
+			ChatCustomImageRepository.deleteOwnById({
+				id: deleted.id,
+				kind: "EMOTE",
+			}),
+		);
+		await withUserId(alphaUserIds[0], () =>
+			ChatCustomImageRepository.removeByModerator(removed.id),
+		);
+
+		const { messages } = await loadMessages(alphaUserIds[0], match.chatRoomId!);
+
+		expect(messages.at(-1)?.customEmotes).toEqual([
+			expect.objectContaining({ id: deleted.id, removed: false }),
+			{ id: removed.id, removed: true },
+		]);
 	});
 });
 

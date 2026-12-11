@@ -24,6 +24,8 @@ import {
 	DRAWING_SIZES,
 	type DrawingSize,
 	type InkCell,
+	LINE_STYLES,
+	type LineStyle,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanHotkeys from "../core/PlanHotkeys";
@@ -60,10 +62,11 @@ const INK_CHOICES = [
 ] as const satisfies Array<{ value: InkCell; name: string }>;
 
 /**
- * The drawing tools on the left of the map: the tool in hand, the colour and size of what it
- * draws (with the ink tool, which team's ink), deleting the selection, undo and redo. With
- * drawings selected the colour and size show and restyle theirs (none pressed when they differ). On narrow screens the tools, colours
- * and sizes fold away behind a button showing the tool in hand.
+ * The drawing tools on the left of the map: the tool in hand, the colour, size and line style of
+ * what it draws (with the ink tool, which team's ink), deleting the selection, undo and redo.
+ * With drawings selected the colour, size and line style show and restyle theirs (none pressed
+ * when they differ). On narrow screens the tools and styles fold away behind a button showing
+ * the tool in hand.
  */
 export function ToolSidebar({
 	editor,
@@ -93,8 +96,11 @@ export function ToolSidebar({
 
 	const selectedIds = PlanSelection.selectedDrawingIds(currentSelection);
 
-	const applyStyle = (style: { color?: string; size?: DrawingSize }) =>
-		PlanTools.applyStyle({ tools, editor, selection }, style);
+	const applyStyle = (style: {
+		color?: string;
+		size?: DrawingSize;
+		lineStyle?: LineStyle;
+	}) => PlanTools.applyStyle({ tools, editor, selection }, style);
 	const ToolInHandIcon = TOOL_ICONS[toolState.tool];
 	const isInkTool = toolState.tool === "ink";
 
@@ -190,6 +196,22 @@ export function ToolSidebar({
 								onMouseDown={keepFocus}
 								onClick={() => applyStyle({ size })}
 								data-testid={`plan-size-${size}`}
+							/>
+						))}
+					</div>
+					<div className={clsx(styles.group, styles.lineStyles)}>
+						{LINE_STYLES.map((lineStyle) => (
+							<button
+								key={lineStyle}
+								type="button"
+								className={styles.lineStyle}
+								data-line-style={lineStyle}
+								aria-label={t(`plans:lineStyle.${lineStyle}`)}
+								title={`${t(`plans:lineStyle.${lineStyle}`)} (${PlanHotkeys.hint({ type: "nextLineStyle" }, { isMac })})`}
+								aria-pressed={shown.lineStyle === lineStyle}
+								onMouseDown={keepFocus}
+								onClick={() => applyStyle({ lineStyle })}
+								data-testid={`plan-line-style-${lineStyle}`}
 							/>
 						))}
 					</div>

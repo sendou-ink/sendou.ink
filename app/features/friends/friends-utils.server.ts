@@ -318,9 +318,7 @@ function tournamentMatchStream({
 
 /** Stream of the account casting the match, only when it is actually streaming right now. */
 function liveCastStream(tournament: Tournament, matchId: number) {
-	const castAccount = tournament.ctx.castedMatchesInfo?.castedMatches.find(
-		(castedMatch) => castedMatch.matchId === matchId,
-	);
+	const castAccount = tournament.castChannelOfMatch(matchId);
 	if (!castAccount) return null;
 
 	return (

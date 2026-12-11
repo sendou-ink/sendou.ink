@@ -1,7 +1,6 @@
 import { Lock, LogOut } from "lucide-react";
 import type React from "react";
 import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { ExpandableText } from "~/components/ExpandableText";
@@ -132,15 +131,13 @@ function LobbyInfoItem({
 function LobbyCardActions({ lobby }: { lobby: LobbyListItem }) {
 	const { t } = useTranslation(["lobbies", "common"]);
 	const user = useUser();
-	const data = useLoaderData<typeof loader>();
 
 	const isOpen = lobby.endedAt === null;
 	const canJoin =
 		isOpen &&
-		Boolean(user) &&
+		Boolean(user?.friendCode) &&
 		!lobby.viewerStatus &&
-		!lobby.hasViewerApplied &&
-		data.hasFriendCode;
+		!lobby.hasViewerApplied;
 	// in the room leaving might forfeit a set, done from the lobby page instead
 	const canLeave =
 		isOpen &&

@@ -1,4 +1,4 @@
-import { hourDifferenceBetweenTimezones } from "~/features/lfg/core/timezone";
+import * as TimezoneDistance from "~/features/lfg/core/TimezoneDistance";
 import {
 	FEED_LFG_FULL_MATCH_HOURS,
 	FEED_LFG_MIN_MATCH,
@@ -27,7 +27,7 @@ export function match(
 	if (!sharesLanguage(own.languages, other.languages)) return null;
 
 	const timezone = timezoneScore(
-		Math.abs(hourDifferenceBetweenTimezones(own.timezone, other.timezone)),
+		Math.abs(TimezoneDistance.hourDifference(own.timezone, other.timezone)),
 	);
 	const skill = skillScore(
 		own.tierRank !== null && other.tierRank !== null
@@ -56,18 +56,6 @@ export function levelMatch(
 	);
 
 	return result >= FEED_LFG_MIN_MATCH ? result : null;
-}
-
-/** Median of the tier ranks, how a team post's skill is measured. `null` when there are none. */
-export function medianTierRank(tierRanks: number[]) {
-	if (tierRanks.length === 0) return null;
-
-	const sorted = tierRanks.toSorted((a, b) => a - b);
-	const middle = Math.floor(sorted.length / 2);
-
-	return sorted.length % 2 === 1
-		? sorted[middle]
-		: (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
 /** Timezone part of `match`, 0–1 from the hours between the posts' timezones */

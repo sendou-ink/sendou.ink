@@ -11,10 +11,8 @@ import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tour
 import * as CSV from "~/modules/csv";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { downloadBlob, downloadCsv } from "~/utils/download";
-import { teamPage, userPage } from "~/utils/urls";
+import { SENDOU_INK_BASE_URL, teamPage, userPage } from "~/utils/urls";
 import styles from "./ExportDialog.module.css";
-
-const BASE_URL = "https://sendou.ink";
 
 const EXPORT_FORMATS = ["list", "csv"] as const;
 const EXPORT_STATUSES = ["all", "checkedIn", "notCheckedIn"] as const;
@@ -359,7 +357,7 @@ function teamFieldValue(
 				: opts.notCheckedInLabel;
 		case "teamPageUrl":
 			return team.team?.customUrl
-				? `${BASE_URL}${teamPage(team.team.customUrl)}`
+				? `${SENDOU_INK_BASE_URL}${teamPage(team.team.customUrl)}`
 				: "";
 	}
 }
@@ -379,7 +377,7 @@ function memberFieldValue(
 				? `<@${memberDiscordIds[member.userId]}>`
 				: "";
 		case "memberProfileUrl":
-			return `${BASE_URL}${userPage({ ...member, id: member.userId })}`;
+			return `${SENDOU_INK_BASE_URL}${userPage({ ...member, id: member.userId })}`;
 	}
 }
 

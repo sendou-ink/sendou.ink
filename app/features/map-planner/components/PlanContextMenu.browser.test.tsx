@@ -13,6 +13,7 @@ async function renderMenu(
 	const onClose = vi.fn();
 	const onSwitchWeapon = vi.fn();
 	const onRenameTab = vi.fn();
+	const towerPoint = (): PlanDocument.Point => [900, 600];
 
 	const screen = await render(
 		<PlanContextMenu
@@ -22,6 +23,7 @@ async function renderMenu(
 			onClose={onClose}
 			onSwitchWeapon={onSwitchWeapon}
 			onRenameTab={onRenameTab}
+			towerPoint={towerPoint}
 		/>,
 	);
 	await expect.element(screen.getByTestId("plan-context-menu")).toBeVisible();
@@ -102,6 +104,55 @@ describe("PlanContextMenu", () => {
 
 		await expect
 			.element(screen.getByTestId("plan-menu-rainmaker"))
+			.not.toBeInTheDocument();
+	});
+
+	test("Ride tower puts the player on the tower, snapped beside it", async () => {
+		const plan = typicalPlan();
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: [],
+			tower: null,
+			riders: [],
+		};
+		const { screen, editor } = await renderMenu(
+			{ type: "player", slot: 2 },
+			planOf(plan),
+		);
+
+		await screen.getByTestId("plan-menu-tower").click();
+
+		expect(PlanDocument.towerRiders(editor.getDocument())).toEqual([2]);
+		const [x, y] = editor.getDocument().slots[2]!.position!;
+		expect(Math.round(Math.hypot(x - 900, y - 600))).toBe(58);
+	});
+
+	test("Get off tower takes the player off the tower", async () => {
+		const plan = typicalPlan();
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: [],
+			tower: null,
+			riders: [2],
+		};
+		const { screen, editor } = await renderMenu(
+			{ type: "player", slot: 2 },
+			planOf(plan),
+		);
+
+		await expect
+			.element(screen.getByTestId("plan-menu-tower"))
+			.toHaveTextContent("Get off tower");
+		await screen.getByTestId("plan-menu-tower").click();
+
+		expect(PlanDocument.towerRiders(editor.getDocument())).toEqual([]);
+	});
+
+	test("Ride tower is only offered in Tower Control", async () => {
+		const { screen } = await renderMenu({ type: "player", slot: 2 });
+
+		await expect
+			.element(screen.getByTestId("plan-menu-tower"))
 			.not.toBeInTheDocument();
 	});
 

@@ -47,6 +47,12 @@ const SWITCHES: Array<{
 		description:
 			"isVotingActive() is true, as during the monthly voting (locks new suggestions)",
 	},
+	{
+		key: "slowLoaders",
+		label: "Slow loaders",
+		description:
+			"Every loader request (page loads, navigations, revalidations, resource routes) waits 2.5s before it runs",
+	},
 ];
 
 function ServerApp() {

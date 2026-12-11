@@ -11,10 +11,10 @@ import {
 	SpecialWeaponImage,
 	WeaponImage,
 } from "~/components/Image";
+import { formatMinutesSeconds } from "~/utils/duration";
 import { abilityImageUrl } from "~/utils/urls";
 import * as CoachEvents from "../core/CoachEvents";
 import { WEAPON_KITS } from "../core/detectors/scoreboard/kits";
-import { formatClock } from "../core/format";
 import type { ScannerMatch } from "../core/scanner-match";
 import { victimSlot } from "../core/scanner-match";
 import styles from "./CoachLifeCard.module.css";
@@ -63,7 +63,9 @@ export function CoachLifeCard({
 				<span className={styles.life}>
 					Life {index + 1}/{lives.length}
 				</span>
-				<span className={styles.duration}>{formatClock(summary.duration)}</span>
+				<span className={styles.duration}>
+					{formatMinutesSeconds(summary.duration)}
+				</span>
 			</div>
 			{summary.kills ? (
 				<Row icon={<Crosshair />}>

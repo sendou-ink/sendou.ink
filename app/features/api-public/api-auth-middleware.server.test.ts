@@ -1,8 +1,10 @@
+import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ApiTokenFactory from "~/db/seed/factories/ApiTokenFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { ApiTokenType } from "~/features/api/api-types";
 import * as Bans from "~/features/ban/core/Bans.server";
+import { invariant } from "~/utils/invariant";
 import { apiAuthMiddleware } from "./api-auth-middleware.server";
 import { refreshApiTokensCache } from "./api-public-utils.server";
 
@@ -12,20 +14,29 @@ const bannedUserId = () => users.id(2);
 
 const NEXT_RESPONSE_BODY = "next() reached";
 
-const callMiddleware = (
+const callMiddleware = async (
 	token: string,
 	{ method = "GET" }: { method?: string } = {},
-) =>
-	apiAuthMiddleware(
+) => {
+	const request = new Request("http://app.com/api/tournament/1/teams", {
+		method,
+		headers: { Authorization: `Bearer ${token}` },
+	});
+
+	const response = await apiAuthMiddleware(
 		{
-			request: new Request("http://app.com/api/tournament/1/teams", {
-				method,
-				headers: { Authorization: `Bearer ${token}` },
-			}),
-			context: {},
+			request,
+			url: new URL(request.url),
+			params: {},
+			pattern: "/api/*",
+			context: new RouterContextProvider(),
 		},
 		async () => new Response(NEXT_RESPONSE_BODY),
 	);
+	invariant(response, "apiAuthMiddleware returned no response");
+
+	return response;
+};
 
 const tokenOf = async (userId: number, type: ApiTokenType = "write") => {
 	const { token } = await ApiTokenFactory.create({ userId, type });

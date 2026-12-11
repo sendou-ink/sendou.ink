@@ -13,7 +13,9 @@ export const loader = async ({ request }: { request: Request }) => {
 		return new Response(null, { status: 404 });
 	}
 
-	const events = UserEvents.goingTo(await UserEvents.byCategory(userId));
+	const events = UserEvents.flatten(await UserEvents.own(userId), {
+		unbookedScrims: false,
+	});
 
 	const iCalData = ICal.feed({
 		productId: "sendou.ink/events",

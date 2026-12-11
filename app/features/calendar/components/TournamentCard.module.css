@@ -41,6 +41,7 @@
 }
 
 .rankedSeasonCorner {
+	position: relative;
 	flex: none;
 	align-self: flex-start;
 	margin-block-start: calc(-1 * var(--s-1));

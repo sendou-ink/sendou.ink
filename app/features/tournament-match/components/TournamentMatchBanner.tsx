@@ -224,8 +224,8 @@ export function TournamentMatchBanner({
 					<IconBanner
 						{...joinInfo}
 						icon={<Lock size={32} />}
-						header={t("tournament:match.locked.header")}
-						subtitle={t("tournament:match.locked.subtitle")}
+						header={t("tournament:match.held.header")}
+						subtitle={t("tournament:match.held.subtitle")}
 						screenLegal={screenLegal}
 					/>
 				) : isMissingTeam ? (
@@ -310,7 +310,7 @@ function TournamentMatchBannerTopRow({
 }) {
 	const tournament = useTournament();
 	const currentTime = useAutoRerender("ten seconds");
-	const { scores } = useMatch();
+	const { scores, matchIsLocked } = useMatch();
 
 	if (!data.match.opponentOne || !data.match.opponentTwo) return null;
 
@@ -356,7 +356,7 @@ function TournamentMatchBannerTopRow({
 		<MatchBannerTopRow score={score}>
 			{data.matchIsOver ? (
 				<MatchBannerStartedAt time={startedAt} endTime={endedAt} />
-			) : tournament.isLan ? null : (
+			) : tournament.isLan || matchIsLocked ? null : (
 				<MatchBannerTimer time={{ currentMinutes, totalMinutes }} />
 			)}
 		</MatchBannerTopRow>

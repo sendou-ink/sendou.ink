@@ -7,7 +7,6 @@ import { resolveNotifications } from "~/features/notifications/core/resolve.serv
 import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerIngestRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
-import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { databaseTimestampNow } from "~/utils/dates";
 import type { SerializeFrom } from "~/utils/remix";
@@ -79,9 +78,6 @@ export const loader = async ({ params, request, url }: LoaderFunctionArgs) => {
 	}
 
 	const latestSet = sets.at(-1) ?? null;
-	const hasFriendCode = user
-		? Boolean(await UserRepository.findCurrentFriendCodeByUserId(user.id))
-		: false;
 	const {
 		status,
 		isCheckInOpen,
@@ -92,7 +88,7 @@ export const loader = async ({ params, request, url }: LoaderFunctionArgs) => {
 		lobby,
 		sets,
 		viewer,
-		hasFriendCode,
+		hasFriendCode: Boolean(user?.friendCode),
 		now: databaseTimestampNow(),
 	});
 
@@ -140,7 +136,6 @@ export const loader = async ({ params, request, url }: LoaderFunctionArgs) => {
 				}
 			: null,
 		viewerActions,
-		hasFriendCode,
 		/** The viewer's team chat while they play a set, a voice call in their previous one follows them into it. */
 		teamChatRoomId: viewerTeamChatRoomId,
 		chatRooms: await RouteChatRooms.resolve(

@@ -18,8 +18,11 @@ import {
 	DRAWING_TEXT_MAX_LENGTH,
 	INK_GRID,
 	type InkCell,
+	LINE_STYLES,
+	type LineStyle,
 	MAP_VARIANTS,
 	MAX_TABS,
+	type PieceRef,
 	PLAYER_LABEL_MAX_LENGTH,
 	PLAYER_STATUSES,
 	type Plan,
@@ -78,7 +81,7 @@ const DEFAULT_DRAWING_SIZE = "M";
 const OBJECTIVE_KEYS = {
 	TW: [],
 	SZ: ["z"],
-	TC: ["c", "t"],
+	TC: ["c", "t", "p"],
 	RM: ["c", "r"],
 	CB: ["b"],
 } as const satisfies Record<PlanObjective["mode"], string[]>;
@@ -97,6 +100,19 @@ const drawingStyle = {
 	c: color,
 	z: v.optional(v.picklist(DRAWING_SIZES)),
 };
+const linedDrawingStyle = {
+	...drawingStyle,
+	/** line style, left out when solid */
+	y: v.optional(
+		v.picklist(
+			LINE_STYLES.filter(
+				(style): style is Exclude<LineStyle, "solid"> => style !== "solid",
+			),
+		),
+	),
+};
+/** the slot of a player or the id of a marker */
+const storedPiece = v.union([slotIndex, id]);
 
 const storedPlayerSchema = v.object({
 	w: numericEnum(mainWeaponIds),
@@ -119,7 +135,7 @@ const storedPlayerSchema = v.object({
 
 const storedDrawingSchema = v.variant("t", [
 	v.object({
-		...drawingStyle,
+		...linedDrawingStyle,
 		t: v.literal(DRAWING_TYPE_KEYS.stroke),
 		/** x and y of each point in turn */
 		p: v.pipe(
@@ -130,15 +146,26 @@ const storedDrawingSchema = v.variant("t", [
 		),
 	}),
 	v.object({
-		...drawingStyle,
+		...linedDrawingStyle,
 		t: v.picklist([
-			DRAWING_TYPE_KEYS.arrow,
 			DRAWING_TYPE_KEYS.line,
 			DRAWING_TYPE_KEYS.rectangle,
 			DRAWING_TYPE_KEYS.ellipse,
 		]),
 		/** from x, from y, to x, to y */
 		p: v.tuple([coordinate, coordinate, coordinate, coordinate]),
+	}),
+	v.object({
+		...linedDrawingStyle,
+		t: v.literal(DRAWING_TYPE_KEYS.arrow),
+		/** from x, from y, to x, to y */
+		p: v.tuple([coordinate, coordinate, coordinate, coordinate]),
+		/** bend, left out when straight */
+		b: v.optional(coordinate),
+		/** the piece the tail is attached to */
+		f: v.optional(storedPiece),
+		/** the piece the tip is attached to */
+		g: v.optional(storedPiece),
 	}),
 	v.object({
 		...drawingStyle,
@@ -196,6 +223,10 @@ const storedBoardObjectSchema = v.object({
 			t: v.optional(v.pipe(v.number(), v.minValue(0), v.maxValue(1))),
 			/** dropped at a point or carried by the player of a slot */
 			r: v.optional(v.union([storedPoint, slotIndex])),
+			/** slots of the players playing the tower */
+			p: v.optional(
+				v.pipe(v.array(slotIndex), v.maxLength(SLOTS_PER_TEAM * 2)),
+			),
 		}),
 	),
 });
@@ -431,11 +462,17 @@ function toStoredDrawing(drawing: PlanDrawing): StoredDrawing {
 		c: normalizedColor(drawing.color, FALLBACK_DRAWING_COLOR),
 		...(drawing.size !== DEFAULT_DRAWING_SIZE ? { z: drawing.size } : {}),
 	};
+	const linedStyle = {
+		...style,
+		...(drawing.type !== "text" && drawing.lineStyle
+			? { y: drawing.lineStyle }
+			: {}),
+	};
 
 	switch (drawing.type) {
 		case "stroke":
 			return {
-				...style,
+				...linedStyle,
 				t: DRAWING_TYPE_KEYS.stroke,
 				p: simplifyStroke(drawing.points.map(roundPoint))
 					.slice(0, MAX_STROKE_POINTS)
@@ -455,13 +492,35 @@ function toStoredDrawing(drawing: PlanDrawing): StoredDrawing {
 				...(scale !== 1 ? { k: scale } : {}),
 			};
 		}
+		case "arrow": {
+			const bend = Math.round(drawing.bend ?? 0);
+
+			return {
+				...linedStyle,
+				t: DRAWING_TYPE_KEYS.arrow,
+				p: [...roundPoint(drawing.from), ...roundPoint(drawing.to)],
+				...(bend !== 0 ? { b: bend } : {}),
+				...(drawing.fromPiece ? { f: toStoredPiece(drawing.fromPiece) } : {}),
+				...(drawing.toPiece ? { g: toStoredPiece(drawing.toPiece) } : {}),
+			};
+		}
 		default:
 			return {
-				...style,
+				...linedStyle,
 				t: DRAWING_TYPE_KEYS[drawing.type],
 				p: [...roundPoint(drawing.from), ...roundPoint(drawing.to)],
 			};
 	}
+}
+
+function toStoredPiece(piece: PieceRef) {
+	return piece.type === "player" ? piece.slot : piece.id;
+}
+
+function toPiece(stored: v.InferOutput<typeof storedPiece>): PieceRef {
+	return typeof stored === "number"
+		? { type: "player", slot: stored }
+		: { type: "marker", id: stored };
 }
 
 function toStoredObjective(objective: PlanObjective) {
@@ -482,6 +541,9 @@ function toStoredObjective(objective: PlanObjective) {
 			min: 0,
 			max: 1,
 		});
+	}
+	if (objective.mode === "TC" && objective.riders.length > 0) {
+		stored.p = R.unique(objective.riders);
 	}
 	if (objective.mode === "RM" && objective.rainmaker) {
 		stored.r =
@@ -531,6 +593,7 @@ function toObjective(
 				mode,
 				clearedCheckpoints: stored.c ?? [],
 				tower: stored.t ?? null,
+				riders: R.unique(stored.p ?? []),
 			};
 		case "RM":
 			return {
@@ -569,9 +632,24 @@ function toDrawing(stored: StoredDrawing): PlanDrawing {
 		case DRAWING_TYPE_KEYS.stroke:
 			return {
 				...style,
+				...lineStyleOf(stored),
 				type: "stroke",
 				points: R.chunk(stored.p, 2) as Point[],
 			};
+		case DRAWING_TYPE_KEYS.arrow: {
+			const [fromX, fromY, toX, toY] = stored.p;
+
+			return {
+				...style,
+				...lineStyleOf(stored),
+				type: "arrow",
+				from: [fromX, fromY],
+				to: [toX, toY],
+				...(stored.b ? { bend: stored.b } : {}),
+				...(stored.f !== undefined ? { fromPiece: toPiece(stored.f) } : {}),
+				...(stored.g !== undefined ? { toPiece: toPiece(stored.g) } : {}),
+			};
+		}
 		case DRAWING_TYPE_KEYS.text:
 			return {
 				...style,
@@ -586,9 +664,19 @@ function toDrawing(stored: StoredDrawing): PlanDrawing {
 			) as SpanDrawing["type"];
 			const [fromX, fromY, toX, toY] = stored.p;
 
-			return { ...style, type, from: [fromX, fromY], to: [toX, toY] };
+			return {
+				...style,
+				...lineStyleOf(stored),
+				type,
+				from: [fromX, fromY],
+				to: [toX, toY],
+			};
 		}
 	}
+}
+
+function lineStyleOf(stored: { y?: Exclude<LineStyle, "solid"> }) {
+	return stored.y ? { lineStyle: stored.y } : {};
 }
 
 function toRainmaker(

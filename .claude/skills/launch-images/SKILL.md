@@ -69,7 +69,7 @@ Top level:
 - `page`: the OG page / nav icon name. Colors come from its `PAGE_COLORS` entry in `app/features/admin/routes/og-images.tsx` (`accent` = ring, icon and picture shadows, `second` = NEW pill, timeline line, nodes and highlight). Override with `"colors": { "accent": "pink", "second": "cyan" }`; `navItem` overrides the icon
 - `images[]`: one entry per image, `template` plus that template's fields; `name` overrides the file name suffix (default: the template name), files are `<slug>-<name>.png`
 
-`changelog-card` fields: `kicker` (default `NEW`), `title`, `headline`, `bullets`.
+`changelog-card` fields: `kicker` (default `NEW`), `title`, `headline`, `bullets`, `compact` (smaller icon and text, for 10+ bullets: the map planner launch fit 13).
 
 `timeline` fields: `wordmark` (e.g. `sendou.ink · Lobbies`), `title`, `steps[]` of `title`, `text`, `alt` (screenshot description for the alt text) and `crops[]`:
 

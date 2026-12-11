@@ -1,3 +1,9 @@
+/**
+ * Queries of LFG posts (`LFGPost`). Every read goes through the same visibility rule (see
+ * `findBoardPage`), and a post carries its author and, for a team type, its team with the members,
+ * each with their weapon pool and plus tier, the things the board shows and filters by.
+ */
+
 import { sub } from "date-fns";
 import {
 	type Expression,
@@ -13,10 +19,7 @@ import type { DB, TablesInsertable } from "~/db/tables";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import {
-	mainWeaponIds,
-	weaponIdToBaseWeaponId,
-} from "~/modules/in-game-lists/weapon-ids";
+import { kitSiblingIds } from "~/modules/in-game-lists/weapon-ids";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	commonUserSelect,
@@ -150,6 +153,7 @@ export async function findAllVisibleParticipantIds() {
 	}));
 }
 
+/** Inserts a post, counting as bumped now. */
 export function insertPost(
 	args: Omit<TablesInsertable["LFGPost"], "updatedAt">,
 ) {
@@ -160,6 +164,7 @@ export function insertPost(
 		.executeTakeFirstOrThrow();
 }
 
+/** Replaces the fields of a post, which also bumps it. */
 export function updatePost(
 	postId: number,
 	args: Omit<TablesInsertable["LFGPost"], "updatedAt" | "authorId">,
@@ -179,6 +184,7 @@ export function updatePost(
 		.execute();
 }
 
+/** Bumps a post: it counts as updated now, which keeps it from expiring and moves it to the top of the board. */
 export function bumpPost(postId: number) {
 	return db
 		.updateTable("LFGPost")
@@ -189,10 +195,12 @@ export function bumpPost(postId: number) {
 		.execute();
 }
 
+/** Deletes a post. */
 export function deletePost(id: number) {
 	return db.deleteFrom("LFGPost").where("id", "=", id).execute();
 }
 
+/** Deletes every post made for the team, e.g. when it is deleted. */
 export function deletePostsByTeamId(teamId: number, trx?: Transaction<DB>) {
 	return (trx ?? db)
 		.deleteFrom("LFGPost")
@@ -320,7 +328,9 @@ function filteredBoardPosts(filters: BoardFilters, viewerId: number | null) {
 		query = query.where("LFGPost.type", "=", filters.type);
 	}
 	if (filters.weapons.length > 0) {
-		const weaponIds = filters.weapons.flatMap(weaponIdToKits);
+		const weaponIds = filters.weapons.flatMap((weaponSplId) =>
+			kitSiblingIds(weaponSplId, { withAltSkins: true }),
+		);
 
 		query = query
 			.where("LFGPost.type", "!=", "COACH_FOR_TEAM")
@@ -392,10 +402,4 @@ function hasParticipant(
 // one bound parameter however long the list, and an empty list matches nothing instead of being invalid SQL
 function jsonEachValues<T extends string | number>(values: T[]) {
 	return sql<T>`(select "value" from json_each(${JSON.stringify(values)}))`;
-}
-
-function weaponIdToKits(weaponSplId: MainWeaponId) {
-	return mainWeaponIds.filter(
-		(id) => weaponIdToBaseWeaponId(id) === weaponIdToBaseWeaponId(weaponSplId),
-	);
 }

@@ -1,5 +1,3 @@
-import type { Tables } from "~/db/tables";
-
 export const LFG_TYPES = [
 	"PLAYER_FOR_TEAM",
 	"PLAYER_FOR_COACH",
@@ -19,12 +17,6 @@ export const LFG = {
 	POSTS_PER_PAGE: 24,
 	types: LFG_TYPES,
 };
-
-export const TEAM_POST_TYPES: Array<Tables["LFGPost"]["type"]> = [
-	"TEAM_FOR_COACH",
-	"TEAM_FOR_PLAYER",
-	"TEAM_FOR_SCRIM",
-];
 
 export const TIMEZONES = [
 	"Africa/Abidjan",

@@ -150,6 +150,13 @@
 	max-width: 110px;
 }
 
+.userCardTrigger {
+	&:hover > .messageUser,
+	&:hover > .mention {
+		text-decoration: underline;
+	}
+}
+
 .messageTime {
 	font-size: var(--font-2xs);
 	color: var(--color-text-high);
@@ -158,6 +165,7 @@
 .messageContents {
 	font-size: var(--font-sm);
 	word-break: break-word;
+	white-space: pre-line;
 }
 
 .messageContentsPending {
@@ -182,10 +190,26 @@
 	border-radius: var(--radius-field);
 }
 
-.roomLink {
+.link {
 	color: var(--color-fg-accent);
 	text-decoration: underline;
 	word-break: break-all;
+}
+
+.sitePillLabel {
+	flex-shrink: 0;
+}
+
+.sitePillPath {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.sitePillPathAfterLabel {
+	font-weight: var(--weight-body);
+	color: var(--color-text-high);
 }
 
 .mention {
@@ -194,6 +218,38 @@
 	font-weight: var(--weight-semi);
 	color: var(--color-fg-accent);
 	background-color: var(--color-bg-accent);
+}
+
+.emoji {
+	font-size: 1.25em;
+	line-height: 1;
+}
+
+.emote {
+	display: inline-block;
+	width: 1.5em;
+	height: 1.5em;
+	object-fit: contain;
+	vertical-align: -0.4em;
+}
+
+.emoteCopyButton {
+	all: unset;
+	cursor: copy;
+	border-radius: var(--radius-field);
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+	}
+}
+
+.emoteRemoved {
+	padding-inline: var(--s-1);
+	border: 1px dashed var(--color-border);
+	border-radius: var(--radius-field);
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-style: italic;
 }
 
 .messageMentionsYou {
@@ -221,6 +277,29 @@
 
 .sticker {
 	margin-block-start: var(--s-1);
+}
+
+.stickerCopyButton {
+	all: unset;
+	display: block;
+	width: fit-content;
+	cursor: copy;
+	border-radius: var(--radius-field);
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+	}
+}
+
+.stickerRemoved {
+	width: fit-content;
+	margin-block-start: var(--s-1);
+	padding: var(--s-1) var(--s-2);
+	border: 1px dashed var(--color-border);
+	border-radius: var(--radius-field);
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-style: italic;
 }
 
 .continuationGutter {

@@ -1,20 +1,19 @@
 /**
  * Per-player splatted / special-held bands over a game's scanned icon-strip reads, rendered above
- * the ObjectiveTimeline on the same `t` axis (pass `domain` to share the range). Reads re-confirm
+ * the ObjectiveTimeline on the same `t` axis (`domain`). Reads re-confirm
  * an unchanged state every few seconds; a longer gap means the HUD was not observed, so bands never
  * bridge across one. A known POV player gets a highlighted row; each player whose kills the
  * footage's kill feed showed (the POV player, or on a cast whoever the camera was on) gets them as
  * ticks, and the splatted bands those kills opened stand out on the victims' rows.
  */
+
 import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { formatDuration } from "~/utils/duration";
 import { abilityImageUrl } from "~/utils/urls";
 import { Image, WeaponImage } from "./Image";
-import {
-	formatElapsed,
-	TIMELINE_PLOT_GUTTER_PX,
-} from "./objective-timeline-utils";
+import { TIMELINE_PLOT_GUTTER_PX } from "./objective-timeline-utils";
 import styles from "./PlayerStatusTimeline.module.css";
 
 /** Consecutive reads further apart than this leave an unknown gap. */
@@ -74,17 +73,17 @@ export function PlayerStatusTimeline({
 }: {
 	samples: readonly PlayerStatusTimelineSample[];
 	teams: readonly [PlayerStatusTimelineTeam, PlayerStatusTimelineTeam];
-	/** x-axis range override, to share the objective chart's axis */
-	domain?: [number, number];
+	/** x-axis range, shared with the objective chart */
+	domain: [number, number];
 	killers?: readonly PlayerStatusTimelineKiller[];
 }) {
 	const { t } = useTranslation(["common"]);
 	const sorted = samples.toSorted((a, b) => a.t - b.t);
 	if (sorted.length === 0) return null;
 
-	const min = Math.min(domain?.[0] ?? Number.POSITIVE_INFINITY, sorted[0]!.t);
+	const min = Math.min(domain[0], sorted[0]!.t);
 	const max = Math.max(
-		domain?.[1] ?? 0,
+		domain[1],
 		sorted[sorted.length - 1]!.t + PLAYER_STATUS_TAIL_SECONDS,
 	);
 	const range = Math.max(1, max - min);
@@ -92,7 +91,7 @@ export function PlayerStatusTimeline({
 	const widthOf = (span: StatusSpan) =>
 		`${((span.end - span.start) / range) * 100}%`;
 	const titleOf = (label: string, span: StatusSpan) =>
-		`${label} · ${formatElapsed(span.start)}–${formatElapsed(span.end)}`;
+		`${label} · ${formatDuration(span.start)}–${formatDuration(span.end)}`;
 	const killerAt = (side: 0 | 1, slot: number) =>
 		killers.find((killer) => killer.side === side && killer.slot === slot);
 	const killsOfVictim = (side: 0 | 1, slot: number) =>
@@ -197,7 +196,7 @@ export function PlayerStatusTimeline({
 											key={i}
 											className={styles.killTick}
 											style={{ left: leftOf(kill.t) }}
-											title={`${t("common:playerStatusTimeline.kill")} · ${kill.name ?? "?"} · ${formatElapsed(kill.t)}`}
+											title={`${t("common:playerStatusTimeline.kill")} · ${kill.name ?? "?"} · ${formatDuration(kill.t)}`}
 										/>
 									))}
 								</div>

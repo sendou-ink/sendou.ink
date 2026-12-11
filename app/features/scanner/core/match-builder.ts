@@ -34,6 +34,7 @@ import {
 	harvestCardMains,
 } from "./ability-harvest";
 import * as Clock from "./clock";
+import * as ConsoleClock from "./console-clock";
 import type { DeathData } from "./detectors/death/index";
 import type { KillData } from "./detectors/kill/index";
 import { MAP_START_EVENT_TYPE } from "./detectors/map-start/index";
@@ -2351,7 +2352,7 @@ function consoleClockOffset<E extends DetectedEvent>(
 		const recorded = shown ? GameIdentity.recordedAt(shown) : null;
 		return shown && recorded !== null ? [{ shown, recorded }] : [];
 	});
-	const pairs: { game: number; shown: number; offset: number }[] = [];
+	const pairs: ConsoleClock.ClockPairing[] = [];
 	for (const [gameIndex, game] of games.entries()) {
 		const firstRead = firstReadAt(game);
 		if (firstRead === null) continue;
@@ -2359,45 +2360,17 @@ function consoleClockOffset<E extends DetectedEvent>(
 			if (shown.t <= segments[gameIndex]!.to) continue;
 			if (contradictsReads(shown, game)) continue;
 			pairs.push({
+				read: shownIndex,
 				game: gameIndex,
-				shown: shownIndex,
 				offset: recorded - firstRead,
 			});
 		}
 	}
 
-	let best = { offset: 0, support: 0 };
-	for (const candidate of pairs) {
-		const support = oneToOnePairings(
-			pairs.filter(
-				(pair) =>
-					Math.abs(pair.offset - candidate.offset) <=
-					CONSOLE_OFFSET_AGREEMENT_MS,
-			),
-		);
-		if (
-			support > best.support ||
-			(support === best.support &&
-				Math.abs(candidate.offset) < Math.abs(best.offset))
-		) {
-			best = { offset: candidate.offset, support };
-		}
-	}
-	return best.support >= CONSOLE_OFFSET_MIN_SUPPORT ? best.offset : 0;
-}
-
-/** How many of the pairs hold no game and no screen twice (greedy, in order). */
-function oneToOnePairings(
-	pairs: readonly { game: number; shown: number }[],
-): number {
-	const games = new Set<number>();
-	const shown = new Set<number>();
-	for (const pair of pairs) {
-		if (games.has(pair.game) || shown.has(pair.shown)) continue;
-		games.add(pair.game);
-		shown.add(pair.shown);
-	}
-	return games.size;
+	return ConsoleClock.agreedOffset(pairs, {
+		agreementMs: CONSOLE_OFFSET_AGREEMENT_MS,
+		minSupport: CONSOLE_OFFSET_MIN_SUPPORT,
+	});
 }
 
 /** When the earliest of the game's reads was seen (wall clock); null on VoD scans. */

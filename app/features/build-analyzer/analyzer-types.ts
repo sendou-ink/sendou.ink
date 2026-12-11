@@ -217,6 +217,8 @@ export interface SubWeaponParams {
 	DirectDamage?: number;
 	/** HP of the placed sub (e.g. Sprinkler), when it doesn't scale with Sub Power Up */
 	ObjectHP?: number;
+	/** How far the sub lands from its thrower on flat ground at 0 AP, absent for a sub put down where the player stands */
+	Reach_ThrowDistance?: number;
 }
 
 type SpecialWeaponParamsObject = (typeof weaponParams)["specialWeapons"];

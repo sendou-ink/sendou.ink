@@ -107,8 +107,12 @@ declare global {
 globalThis.__broadcastHubs ??= new Map();
 globalThis.__broadcastStandbyClients ??= new Set();
 const hubs = globalThis.__broadcastHubs;
-// the dev server evaluating changed code counts too, its hubs' clients reconnecting as after a restart
-const startedAt = Date.now();
+/**
+ * When the server started, catching up on an automatic Take that came due as it restarted. The dev server evaluating
+ * changed code counts too, its hubs' clients reconnecting as after a restart.
+ * @internal
+ */
+export const startedAt = Date.now();
 const standbyClients = globalThis.__broadcastStandbyClients;
 const RECONNECT_MESSAGE = JSON.stringify({
 	kind: "reconnect",
@@ -299,6 +303,13 @@ export function refresh(key: HubKey) {
 	if (!hub) return;
 
 	void rebuild(hub);
+}
+
+/** Rebuilds the state of every broadcast of the tournament, e.g. after its stream queues changed. */
+export function refreshTournament(tournamentId: number) {
+	for (const hub of hubs.values()) {
+		if (hub.tournamentId === tournamentId) void rebuild(hub);
+	}
 }
 
 /** Applies what the scanner saw to the broadcast, see `Producer.applyGameSignal`. */

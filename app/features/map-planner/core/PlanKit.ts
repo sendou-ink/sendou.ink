@@ -19,15 +19,13 @@ import {
 	canonicalWeaponSplId,
 	INK_STORM_ID,
 	KILLER_WAIL_ID,
-	mainWeaponIds,
+	kitSiblingIds,
 	SPLATTERCOLOR_SCREEN_ID,
 	SUPER_CHUMP_ID,
 	TACTICOOLER_ID,
 	TENTA_MISSILES_ID,
 	TRIPLE_INKSTRIKE_ID,
 	WAVE_BREAKER_ID,
-	weaponIdToBaseWeaponId,
-	weaponIdToType,
 } from "~/modules/in-game-lists/weapon-ids";
 import type { PlanPlayer } from "./PlanDocument";
 
@@ -71,12 +69,7 @@ export function specialOf(weaponId: MainWeaponId): SpecialWeaponId {
  * kit they copy and switch to the plain weapon's next kit.
  */
 export function nextKit(weaponId: MainWeaponId): MainWeaponId {
-	const baseWeaponId = weaponIdToBaseWeaponId(weaponId);
-	const kits = mainWeaponIds.filter(
-		(id) =>
-			weaponIdToBaseWeaponId(id) === baseWeaponId &&
-			weaponIdToType(id) !== "ALT_SKIN",
-	);
+	const kits = kitSiblingIds(weaponId);
 	const index = kits.indexOf(canonicalWeaponSplId(weaponId));
 
 	return kits[(index + 1) % kits.length];

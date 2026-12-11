@@ -165,6 +165,7 @@ describe("CoachPlan.planAt", () => {
 				mode: "TC",
 				clearedCheckpoints: [],
 				tower: expected,
+				riders: [],
 			});
 		},
 	);

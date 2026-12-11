@@ -2,7 +2,6 @@ import type { LoaderFunctionArgs } from "react-router";
 import * as AssociationRepository from "~/features/associations/AssociationRepository.server";
 import * as Visibility from "~/features/associations/core/Visibility";
 import { requireUser } from "~/features/auth/core/user.server";
-import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { notFoundIfNullish } from "~/utils/remix.server";
@@ -16,12 +15,9 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 
 	const associations =
 		await AssociationRepository.findVisibilityOptionsByUserId(user.id);
-	const hasFriendCode = Boolean(
-		await UserRepository.findCurrentFriendCodeByUserId(user.id),
-	);
 
 	if (lobbyId === null) {
-		return { associations, hasFriendCode, lobbyToEdit: null };
+		return { associations, lobbyToEdit: null };
 	}
 
 	const lobby = notFoundIfNullish(await LobbyRepository.findById(lobbyId));
@@ -31,7 +27,6 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 
 	return {
 		associations: Visibility.withAudiencesOf(associations, visibilityRows),
-		hasFriendCode,
 		lobbyToEdit: {
 			id: lobby.id,
 			name: lobby.name,

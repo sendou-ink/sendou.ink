@@ -662,7 +662,9 @@ function RoomChat({ room }: { room: ChatRoomListItem }) {
 			})}
 			onSend={(message) => chatContext.sendMessage(room.id, message)}
 			onRetry={(publicId) => chatContext.retryMessage(room.id, publicId)}
+			onMarkRead={() => chatContext.markAllRead(room.id)}
 			labelByUserId={room.labelByUserId}
+			noteSentimentByUserId={room.noteSentimentByUserId}
 			mentionableUsers={room.participants}
 			disabled={expired}
 			readOnly={!expired && !room.canPost}

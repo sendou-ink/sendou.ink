@@ -160,7 +160,14 @@ export function useFloatingLayer({
 			resizeObserver.observe(anchor);
 		}
 
+		// released as it closes, not a render later: a popover shown while
+		// closed (the top nav preview) is never painted at its open place
+		const onBeforeToggle = (event: ToggleEvent) => {
+			if (event.newState === "closed") releasePlacement(floating);
+		};
+
 		floating.addEventListener("toggle", update);
+		floating.addEventListener("beforetoggle", onBeforeToggle);
 		window.addEventListener("scroll", onScroll, {
 			capture: true,
 			passive: true,
@@ -172,6 +179,7 @@ export function useFloatingLayer({
 		return () => {
 			resizeObserver.disconnect();
 			floating.removeEventListener("toggle", update);
+			floating.removeEventListener("beforetoggle", onBeforeToggle);
 			window.removeEventListener("scroll", onScroll, { capture: true });
 			window.removeEventListener("resize", scheduleUpdate);
 			window.visualViewport?.removeEventListener("resize", scheduleUpdate);
@@ -179,18 +187,22 @@ export function useFloatingLayer({
 			if (frameId !== null) {
 				cancelAnimationFrame(frameId);
 			}
-			for (const property of [
-				"position",
-				"visibility",
-				...INSET_PROPERTIES,
-				...OUTPUT_PROPERTIES,
-			]) {
-				floating.style.removeProperty(property);
-			}
-			delete floating.dataset.side;
-			delete floating.dataset.align;
+			releasePlacement(floating);
 		};
 	}, [isOpen, floatingRef, placement]);
+}
+
+function releasePlacement(floating: HTMLElement) {
+	for (const property of [
+		"position",
+		"visibility",
+		...INSET_PROPERTIES,
+		...OUTPUT_PROPERTIES,
+	]) {
+		floating.style.removeProperty(property);
+	}
+	delete floating.dataset.side;
+	delete floating.dataset.align;
 }
 
 function naturalSize(

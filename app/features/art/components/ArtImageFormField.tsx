@@ -113,7 +113,9 @@ async function compressorFormatOptions(
 		new Uint8Array(await file.slice(0, 16).arrayBuffer()),
 	);
 
-	if (!extension) return { mimeType: "image/png", strict: false };
+	if (!extension || extension === "gif") {
+		return { mimeType: "image/png", strict: false };
+	}
 
 	return { mimeType: `image/${extension}` };
 }

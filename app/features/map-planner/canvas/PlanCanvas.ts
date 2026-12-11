@@ -110,6 +110,8 @@ export interface PlanCanvas {
 	setCalloutsShown: (shown: boolean) => void;
 	/** Shows the Rainmaker count a team's carrier would have all over the map, `null` hiding it as it starts. */
 	setRainmakerCountTeam: (team: TeamIndex | null) => void;
+	/** Where the Tower Control tower stands on the map, `null` while it isn't shown. */
+	towerPoint: () => Point | null;
 	/** Shows or hides where clams appear on a Clam Blitz map, which starts hidden. */
 	setClamSpawnsShown: (shown: boolean) => void;
 	/** Settles once the plan's map is on the board with its marks, or failed to load. */
@@ -343,11 +345,13 @@ export function create({
 		capture: true,
 		passive: true,
 	});
+	const drawingArea = () => PlanCamera.drawingArea(viewport());
 	drawings = DrawingLayer.create({
 		parent: drawingLayer,
 		overlay: overlayLayer,
 		editor,
 		selection,
+		drawingArea,
 	});
 	textEditor = TextEditor.create({
 		container,
@@ -370,6 +374,7 @@ export function create({
 			tower.checkpointAt(point) ?? marks.checkpointAt(point),
 		basketAt: marks.basketAt,
 		toMap: (point) => PlanCamera.toMap(camera, point),
+		drawingArea,
 		zoom: () => camera.scale,
 	};
 	const pointerInput = !isInteractive
@@ -550,6 +555,17 @@ export function create({
 		canGrab: canGrabPieces,
 		onContextMenu: (slot, clientPoint) =>
 			onContextMenu({ type: "player", slot }, clientPoint),
+		onDrop: (slot, point) => {
+			const towerPoint = tower.towerPoint();
+			if (!towerPoint || !tower.isOnTower(point)) return;
+
+			editor.apply(
+				PlanCommands.rideTower(editor.getDocument(), slot, {
+					tower: towerPoint,
+					near: point,
+				}),
+			);
+		},
 	});
 	const aimLayer = AimLayer.create({
 		parent: pieceLayer,
@@ -681,6 +697,7 @@ export function create({
 		},
 		setCalloutsShown: callouts.setShown,
 		setRainmakerCountTeam: rainmakerCount.setTeam,
+		towerPoint: tower.towerPoint,
 		setClamSpawnsShown: clams.setSpawnsShown,
 		whenMapLoaded: () => mapLoaded,
 		exportImage: async () => {
@@ -695,7 +712,10 @@ export function create({
 			await callouts.ready();
 			await TokenLook.imagesLoaded();
 
-			const bounds = PlanMap.boundsOf(mapKey);
+			const bounds = exportedBox(
+				PlanMap.boundsOf(mapKey),
+				drawings?.extent() ?? null,
+			);
 			overlayLayer.visible(false);
 			stage.scale({ x: 1, y: 1 });
 			stage.position({ x: -bounds.x, y: -bounds.y });
@@ -762,6 +782,28 @@ export function create({
 			view.destroy();
 			stage.destroy();
 		},
+	};
+}
+
+/** The map's bounds grown to take in the drawings beside the map. */
+function exportedBox(bounds: Box, drawingsExtent: Box | null): Box {
+	if (!drawingsExtent) return bounds;
+
+	const left = Math.min(bounds.x, drawingsExtent.x);
+	const top = Math.min(bounds.y, drawingsExtent.y);
+	const right = Math.max(
+		bounds.x + bounds.width,
+		drawingsExtent.x + drawingsExtent.width,
+	);
+	const bottom = Math.max(
+		bounds.y + bounds.height,
+		drawingsExtent.y + drawingsExtent.height,
+	);
+	return {
+		x: Math.floor(left),
+		y: Math.floor(top),
+		width: Math.ceil(right - left),
+		height: Math.ceil(bottom - top),
 	};
 }
 

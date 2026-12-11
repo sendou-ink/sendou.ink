@@ -1,10 +1,18 @@
 import { describe, expect, test } from "vitest";
+import {
+	matchesOfRound,
+	playedOut,
+	playedWhile,
+	reportWinner,
+	teamIds,
+} from "../tests/bracket-fixtures";
 import { createResolved } from "./create";
 import {
 	eliminationRoundCounts,
 	losersRoundOfWinnersRound,
+	unneededBracketResetMatchIds,
 } from "./elimination-rounds";
-import type { StageSettings } from "./types";
+import type { BracketData, Side, StageSettings } from "./types";
 
 describe("eliminationRoundCounts", () => {
 	test.each([
@@ -79,4 +87,106 @@ describe("losersRoundOfWinnersRound", () => {
 			expect(losersRoundOfWinnersRound(winnersRound)).toBe(losersRound);
 		},
 	);
+});
+
+describe("unneededBracketResetMatchIds", () => {
+	const doubleElimination = (settings: StageSettings = {}) =>
+		createResolved({
+			type: "double_elimination",
+			seeding: teamIds(8),
+			settings,
+		});
+	const isFinals = (data: BracketData, roundId: number) =>
+		data.round.some(
+			(round) => round.id === roundId && round.section === "finals",
+		);
+	const playedToGrandFinals = (data: BracketData) =>
+		playedWhile(data, (match, played) => !isFinals(played, match.roundId));
+	const withGrandFinalsWonBy = (
+		data: BracketData,
+		winnerSide: Side,
+		groupId?: number,
+	) =>
+		reportWinner(
+			data,
+			matchesOfRound(data, "finals", 1, groupId)[0].id,
+			winnerSide,
+		);
+	const bracketResetId = (data: BracketData, groupId?: number) =>
+		matchesOfRound(data, "finals", 2, groupId)[0].id;
+
+	test("is the bracket reset once the winners bracket team won the grand finals", () => {
+		const data = withGrandFinalsWonBy(
+			playedToGrandFinals(doubleElimination()),
+			"opponent1",
+		);
+
+		expect(unneededBracketResetMatchIds(data)).toEqual(
+			new Set([bracketResetId(data)]),
+		);
+	});
+
+	test.each([
+		{
+			why: "the bracket has just started",
+			played: (data: BracketData) => data,
+		},
+		{ why: "the grand finals are undecided", played: playedToGrandFinals },
+		{
+			why: "the losers bracket team won the grand finals",
+			played: (data: BracketData) =>
+				withGrandFinalsWonBy(playedToGrandFinals(data), "opponent2"),
+		},
+		{
+			why: "the bracket reset was played",
+			played: (data: BracketData) =>
+				reportWinner(
+					withGrandFinalsWonBy(playedToGrandFinals(data), "opponent2"),
+					bracketResetId(data),
+					"opponent1",
+				),
+		},
+	])("is empty when $why", ({ played }) => {
+		expect(unneededBracketResetMatchIds(played(doubleElimination()))).toEqual(
+			new Set(),
+		);
+	});
+
+	test("is empty with the bracket reset skipped", () => {
+		const data = playedOut(
+			doubleElimination({ skippedRounds: ["BRACKET_RESET"] }),
+		);
+
+		expect(unneededBracketResetMatchIds(data)).toEqual(new Set());
+	});
+
+	test("goes by the grand finals of each group", () => {
+		const created = doubleElimination({ groupCount: 2 });
+		const [firstGroup, secondGroup] = created.group.map((group) => group.id);
+		const data = withGrandFinalsWonBy(
+			withGrandFinalsWonBy(
+				playedToGrandFinals(created),
+				"opponent1",
+				firstGroup,
+			),
+			"opponent2",
+			secondGroup,
+		);
+
+		expect(unneededBracketResetMatchIds(data)).toEqual(
+			new Set([bracketResetId(data, firstGroup)]),
+		);
+	});
+
+	test("is empty for single elimination with a third place match", () => {
+		const data = playedOut(
+			createResolved({
+				type: "single_elimination",
+				seeding: teamIds(8),
+				settings: { consolationFinal: true },
+			}),
+		);
+
+		expect(unneededBracketResetMatchIds(data)).toEqual(new Set());
+	});
 });

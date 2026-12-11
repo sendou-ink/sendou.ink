@@ -1368,11 +1368,11 @@ async function buildTournamentLfg(ctx: FeedContext) {
 	const scored = candidates.flatMap((candidate) => {
 		const match = FeedLfgMatch.levelMatch(
 			ownTierRank,
-			FeedLfgMatch.medianTierRank(
+			R.median(
 				candidate.members
 					.map((member) => tierRankOf(member.userId))
 					.filter((tierRank) => tierRank !== null),
-			),
+			) ?? null,
 		);
 		if (match === null) return [];
 
@@ -2478,11 +2478,11 @@ async function bestMatchingLfgPost(
 		tierRank:
 			post.teamId === null
 				? tierRankOf(post.authorId)
-				: FeedLfgMatch.medianTierRank(
+				: (R.median(
 						post.teamMembers
 							.map((member) => tierRankOf(member.userId))
 							.filter((tierRank) => tierRank !== null),
-					),
+					) ?? null),
 	});
 	const ownProfiles = ownPosts.map(profileOf);
 

@@ -1,0 +1,12 @@
+.customImages {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+	gap: var(--s-2);
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.preview {
+	object-fit: contain;
+}

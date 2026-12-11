@@ -29,6 +29,7 @@ import { USER_SUBMITTED_IMAGE_ROOT } from "./urls";
 
 // LIKE folds ASCII case only, but it's much cheaper than calling `unicode_lower` for every row
 const NON_ASCII_CASED_LETTER_REGEX = /(?=\P{ASCII})\p{Cased}/u;
+const NON_ASCII_REGEX = /\P{ASCII}/u;
 
 /** Base query selecting the user by URL identifier (user id, Discord id or custom URL). */
 export function userByIdentifierQuery(identifier: string) {
@@ -154,7 +155,8 @@ export type UserWithPlusTier = Tables["User"] & {
 	plusTier: Tables["PlusTier"]["tier"] | null;
 };
 
-const userIsSupporter = sql<SqlBool>`COALESCE("User"."patronTier", 0) >= ${sql.lit(SUPPORTER_MIN_PATRON_TIER)}`;
+/** Whether the joined `User` is a supporter now. */
+export const userIsSupporter = sql<SqlBool>`COALESCE("User"."patronTier", 0) >= ${sql.lit(SUPPORTER_MIN_PATRON_TIER)}`;
 
 /** The user's custom theme, null unless they are a supporter (lapsed supporters lose theirs). */
 export const supporterCustomTheme = asJson(
@@ -295,22 +297,41 @@ export function containsIgnoringCase(
 	substring: string,
 ) {
 	if (NON_ASCII_CASED_LETTER_REGEX.test(substring)) {
-		return sql<SqlBool>`instr(unicode_lower(${text}), ${substring.toLowerCase()}) > 0`;
+		return sql<SqlBool>`instr(${unicodeLower(text, substring)}, ${substring.toLowerCase()}) > 0`;
 	}
 
 	return sql<SqlBool>`${text} like ${`%${escapeLikeWildcards(substring)}%`} escape '\\'`;
 }
 
-/** Whether the text equals the value, ignoring case the way JS `toLowerCase` does (so "É" matches "é"). */
+/**
+ * Whether the text equals the value, ignoring case the way JS `toLowerCase` does (so "É" matches "é").
+ * Unless the value has non-ASCII cased letters, a `collate nocase` index on the column serves it.
+ */
 export function equalsIgnoringCase(
 	text: Expression<string | null>,
 	value: string,
 ) {
 	if (NON_ASCII_CASED_LETTER_REGEX.test(value)) {
-		return sql<SqlBool>`unicode_lower(${text}) = ${value.toLowerCase()}`;
+		return sql<SqlBool>`${unicodeLower(text, value)} = ${value.toLowerCase()}`;
 	}
 
-	return sql<SqlBool>`${text} like ${escapeLikeWildcards(value)} escape '\\'`;
+	return sql<SqlBool>`${text} = ${value} collate nocase`;
+}
+
+/**
+ * Whether the text starts with the prefix, ignoring case the way JS `toLowerCase` does (so "É" matches "é").
+ * `%` and `_` are matched literally. Unless the prefix has non-ASCII cased letters, a `collate nocase`
+ * index on the column serves it.
+ */
+export function startsWithIgnoringCase(
+	text: Expression<string | null>,
+	prefix: string,
+) {
+	if (NON_ASCII_CASED_LETTER_REGEX.test(prefix)) {
+		return sql<SqlBool>`instr(${unicodeLower(text, prefix)}, ${prefix.toLowerCase()}) = 1`;
+	}
+
+	return sql<SqlBool>`${text} like ${`${escapeLikeWildcards(prefix)}%`} escape '\\'`;
 }
 
 /** Subquery counting all of a tournament's non-placeholder teams, checked in or not (see {@link tournamentActiveTeamCount}). Correlates on `"Tournament"."id"`. */
@@ -709,6 +730,20 @@ function jsonObjectArgs(
 	}
 
 	return args;
+}
+
+/**
+ * `unicode_lower(text)`, null for all-ASCII text when the lowered value has other characters: such text
+ * can't match it, and the check is much cheaper than the JS function call.
+ */
+function unicodeLower(text: Expression<string | null>, value: string) {
+	if (!NON_ASCII_REGEX.test(value.toLowerCase())) {
+		return sql<string | null>`unicode_lower(${text})`;
+	}
+
+	return sql<
+		string | null
+	>`case when length(cast(${text} as blob)) > length(${text}) then unicode_lower(${text}) end`;
 }
 
 function escapeLikeWildcards(value: string) {

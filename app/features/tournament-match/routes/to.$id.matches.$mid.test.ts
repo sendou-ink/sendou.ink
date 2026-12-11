@@ -872,6 +872,53 @@ describe("LAN match page", () => {
 		expect(second.eta!.earliest).toBeGreaterThan(Date.now());
 	});
 
+	test("tells the stream station playing the queue the match is in, and whether it plays the match now", async () => {
+		const {
+			tournamentId: lanTournamentId,
+			semifinalIds: [first, second],
+		} = await createStartedLanTournament({
+			authorId: lanUsers.id(1),
+			teamRosters: R.chunk(lanUsers.ids().slice(1), 4),
+			stationNames: ["Main stage", "Station 2"],
+			autoAssign: false,
+			streamAccount: "lan_cast",
+		});
+		await TournamentFactory.castMatch({
+			tournamentId: lanTournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+		await TournamentFactory.queueMatch({
+			tournamentId: lanTournamentId,
+			matchId: second,
+			twitchAccount: "lan_cast",
+		});
+
+		expect((await loadLanMatch(lanTournamentId, first)).streamStation).toEqual({
+			name: "Main stage",
+			isPlayingMatch: true,
+		});
+		expect((await loadLanMatch(lanTournamentId, second)).streamStation).toEqual(
+			{ name: "Main stage", isPlayingMatch: false },
+		);
+	});
+
+	test("has no stream station for a match in the queue of a channel without one", async () => {
+		const {
+			tournamentId: lanTournamentId,
+			semifinalIds: [first],
+		} = await createLan();
+		await TournamentFactory.castMatch({
+			tournamentId: lanTournamentId,
+			matchId: first,
+			twitchAccount: "lan_cast",
+		});
+
+		expect(
+			(await loadLanMatch(lanTournamentId, first)).streamStation,
+		).toBeNull();
+	});
+
 	test("marks the player's station notifications of the match as seen", async () => {
 		const {
 			tournamentId: lanTournamentId,

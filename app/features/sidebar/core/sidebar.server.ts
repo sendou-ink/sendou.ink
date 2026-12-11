@@ -1,13 +1,12 @@
 import { cachified } from "@epic-web/cachified";
-import { addDays, subHours } from "date-fns";
-import { href } from "react-router";
+import { addDays } from "date-fns";
 import * as R from "remeda";
 import * as ExternalStreamRepository from "~/features/admin/ExternalStreamRepository.server";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import * as AvailabilityRepository from "~/features/availability/AvailabilityRepository.server";
 import * as Availability from "~/features/availability/core/Availability";
 import * as Bans from "~/features/ban/core/Bans.server";
-import type { ShowcaseCalendarEvent } from "~/features/calendar/calendar-types";
+import * as UserEvents from "~/features/calendar/core/UserEvents.server";
 import {
 	COMBINED_STREAMS_KEY,
 	fetchRunningTournamentStreams,
@@ -29,48 +28,18 @@ import {
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as LiveStreamRepository from "~/features/live-streams/LiveStreamRepository.server";
-import * as LobbyRepository from "~/features/lobbies/LobbyRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import type { SidebarScrim } from "~/features/scrims/ScrimPostRepository.server";
-import * as ScrimPostRepository from "~/features/scrims/ScrimPostRepository.server";
-import { scrimsSearchParams } from "~/features/scrims/scrims-search-params";
 import { getSendouQSidebarStreams } from "~/features/sendouq-streams/core/streams.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import {
 	type TournamentTierNumber,
 	WORST_TIER_NUMBER,
 } from "~/features/tournament/core/tiering";
-import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
-import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { cache, ttl } from "~/utils/cache.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
-import {
-	avatarUrl,
-	BLANK_IMAGE_URL,
-	LOBBIES_ICON_URL,
-	lobbyPage,
-	navIconUrl,
-	SCRIMS_ICON_URL,
-	teamSchedulePage,
-	tournamentMatchPage,
-	userPage,
-} from "~/utils/urls";
+import { avatarUrl, BLANK_IMAGE_URL, userPage } from "~/utils/urls";
 import * as StreamRanking from "./StreamRanking";
-
-export type SidebarEvent = {
-	id: number;
-	name: string;
-	url: string;
-	logoUrl: string | null;
-	/** Whose avatar the event shows instead of a logo of its own. */
-	user: CommonUser | null;
-	startsAt: number;
-	/** Only for events with a set end, others last an unknown time. */
-	endsAt?: number;
-	type: "tournament" | "scrim" | "teamEvent" | "leagueMatch" | "lobby";
-	scrimStatus?: "booked" | "looking" | "requestPending";
-};
 
 type SidebarFriend = {
 	id: number;
@@ -93,14 +62,13 @@ const UPCOMING_TOURNAMENT_WINDOW_DAYS = 3;
 const SENDOUQ_QUOTA = 2;
 const TOURNAMENT_SUB_QUOTA = 2;
 const LOBBY_QUOTA = 2;
-const UPCOMING_LOBBY_WINDOW_DAYS = 14;
 
 export async function resolveSidebarData(user: AuthenticatedUser | undefined) {
 	const userId = user?.id ?? null;
 
 	if (!userId) {
 		return {
-			events: [] as SidebarEvent[],
+			events: [] as UserEvents.SidebarEvent[],
 			friends: [] as SidebarFriend[],
 			streams: await combinedStreamsCached(),
 			savedTournamentIds: [] as number[],
@@ -109,67 +77,24 @@ export async function resolveSidebarData(user: AuthenticatedUser | undefined) {
 		};
 	}
 
-	const tournamentsData = await ShowcaseTournaments.upcomingOfUser(userId);
-	const scrimsData = await ScrimPostRepository.findUserScrims(userId);
+	const ownEvents = await UserEvents.own(userId);
 	const friendsWithActivity =
 		await FriendRepository.findByUserIdWithActivity(userId);
-	const savedTournaments =
-		await SavedCalendarEventRepository.findAllUpcomingByUserId(userId);
 	const incomingFriendRequestIds =
 		await FriendRepository.findPendingReceivedRequestIds(userId);
-	const lobbies = await findUpcomingLobbies(userId);
-	const teamEvents = await findUpcomingTeamEvents(userId);
-	const leagueMatches = await findUpcomingLeagueMatches(userId);
 	const scheduleNudge = await showScheduleNudge(user);
 
-	const seenTournamentIds = new Set<number>();
-	const tournamentEvents: SidebarEvent[] = [
-		...tournamentsData.participatingFor,
-		...tournamentsData.organizingFor,
-	]
-		.filter((t) => {
-			if (seenTournamentIds.has(t.id)) return false;
-			seenTournamentIds.add(t.id);
-			return true;
-		})
-		.map(tournamentToSidebarEvent);
-
-	const savedEvents: SidebarEvent[] = savedTournaments
-		.filter((t) => !seenTournamentIds.has(t.id))
-		.map((t) => {
-			seenTournamentIds.add(t.id);
-			return tournamentToSidebarEvent(t);
-		});
-
-	const scrimEvents: SidebarEvent[] = scrimsData.map(scrimToSidebarEvent);
-
-	const teamEventEvents: SidebarEvent[] = teamEvents.map(
-		teamEventToSidebarEvent,
+	const events = UserEvents.flatten(ownEvents, { unbookedScrims: true }).slice(
+		0,
+		MAX_EVENTS_VISIBLE,
 	);
-
-	const leagueMatchEvents: SidebarEvent[] = leagueMatches.map(
-		leagueMatchToSidebarEvent,
-	);
-
-	const lobbyEvents: SidebarEvent[] = lobbies.map(lobbyToSidebarEvent);
-
-	const events = [
-		...tournamentEvents,
-		...savedEvents,
-		...scrimEvents,
-		...teamEventEvents,
-		...leagueMatchEvents,
-		...lobbyEvents,
-	]
-		.sort((a, b) => a.startsAt - b.startsAt)
-		.slice(0, MAX_EVENTS_VISIBLE);
 
 	const friends = await resolveFriends({
 		viewerId: userId,
 		friendsWithActivity,
 	});
 
-	const savedTournamentIds = savedTournaments.map((t) => t.id);
+	const savedTournamentIds = ownEvents.saved.map((event) => event.id);
 
 	return {
 		events,
@@ -457,137 +382,5 @@ function rowToSidebarFriend({
 		tournamentId: activity.tournamentId,
 		lobbyId: activity.lobbyId,
 		stream: activity.stream,
-	};
-}
-
-export function tournamentToSidebarEvent(
-	t: ShowcaseCalendarEvent,
-): SidebarEvent {
-	return {
-		id: t.id,
-		name: t.name,
-		url: t.url,
-		logoUrl: t.logoUrl,
-		user: null,
-		startsAt: t.startsAt,
-		type: "tournament" as const,
-	};
-}
-
-const TEAM_EVENT_WINDOW_DAYS = 14;
-
-/** Ongoing team events and those starting within two weeks. */
-export function findUpcomingTeamEvents(userId: number) {
-	const now = new Date();
-
-	return AvailabilityRepository.findAllUpcomingTeamEventsByUserId({
-		userId,
-		startsAt: dateToDatabaseTimestamp(now),
-		endsAt: dateToDatabaseTimestamp(addDays(now, TEAM_EVENT_WINDOW_DAYS)),
-	});
-}
-
-/** A league set already started counts as an event for an hour, its players may still be looking for the page. */
-const LEAGUE_MATCH_STARTED_GRACE_HOURS = 1;
-
-/** The user's league sets agreed to be played within two weeks, ongoing ones included. */
-export function findUpcomingLeagueMatches(userId: number) {
-	const now = new Date();
-
-	return TournamentMatchRepository.findScheduledByUserId({
-		userId,
-		startsAt: dateToDatabaseTimestamp(
-			subHours(now, LEAGUE_MATCH_STARTED_GRACE_HOURS),
-		),
-		endsAt: dateToDatabaseTimestamp(addDays(now, TEAM_EVENT_WINDOW_DAYS)),
-	});
-}
-
-type UpcomingLeagueMatch = Awaited<
-	ReturnType<typeof TournamentMatchRepository.findScheduledByUserId>
->[number];
-
-export function leagueMatchToSidebarEvent(
-	match: UpcomingLeagueMatch,
-): SidebarEvent {
-	return {
-		id: match.id,
-		name: `${match.ownTeamName} vs. ${match.opponentTeamName}`,
-		url: tournamentMatchPage({
-			tournamentId: match.tournamentId,
-			matchId: match.id,
-		}),
-		logoUrl: match.logoUrl,
-		user: null,
-		startsAt: match.scheduledAt,
-		type: "leagueMatch" as const,
-	};
-}
-
-type UpcomingTeamEvent = Awaited<
-	ReturnType<typeof AvailabilityRepository.findAllUpcomingTeamEventsByUserId>
->[number];
-
-const TEAM_ICON_URL = `${navIconUrl("t")}.avif`;
-
-export function teamEventToSidebarEvent(
-	event: UpcomingTeamEvent,
-): SidebarEvent {
-	return {
-		id: event.id,
-		name: event.name,
-		url: teamSchedulePage(event.teamCustomUrl),
-		logoUrl: event.teamAvatarUrl ?? TEAM_ICON_URL,
-		user: null,
-		startsAt: event.startsAt,
-		endsAt: event.endsAt,
-		type: "teamEvent" as const,
-	};
-}
-
-/** Unended lobbies the user signed up for (or hosts), running or starting within the window. */
-export function findUpcomingLobbies(userId: number) {
-	return LobbyRepository.findAllUpcomingByUserId({
-		userId,
-		startsBefore: dateToDatabaseTimestamp(
-			addDays(new Date(), UPCOMING_LOBBY_WINDOW_DAYS),
-		),
-	});
-}
-
-export function lobbyToSidebarEvent(lobby: {
-	id: number;
-	name: string;
-	startsAt: number;
-}): SidebarEvent {
-	return {
-		id: lobby.id,
-		name: lobby.name,
-		url: lobbyPage(lobby.id),
-		logoUrl: LOBBIES_ICON_URL,
-		user: null,
-		startsAt: lobby.startsAt,
-		type: "lobby" as const,
-	};
-}
-
-export function scrimToSidebarEvent(s: SidebarScrim): SidebarEvent {
-	return {
-		id: s.id,
-		name: s.opponentName ?? "Scrim",
-		url:
-			s.status === "booked"
-				? href("/scrims/:id", { id: String(s.id) })
-				: s.status === "requestPending"
-					? scrimsSearchParams.href(href("/scrims"), {
-							pendingRequestPostId: s.id,
-						})
-					: href("/scrims"),
-		// an opponent without a team is shown by their owner's avatar instead
-		logoUrl: s.opponentAvatarUrl ?? (s.opponentUser ? null : SCRIMS_ICON_URL),
-		user: s.opponentUser,
-		startsAt: s.startsAt,
-		type: "scrim" as const,
-		scrimStatus: s.status,
 	};
 }

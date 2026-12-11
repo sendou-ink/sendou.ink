@@ -10,6 +10,7 @@ import { parseMaplistSource } from "~/modules/tournament-map-list-generator/sour
 import { jsonArrayFrom } from "~/utils/kysely.server";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
+import { SENDOU_INK_BASE_URL, tournamentMatchPage } from "~/utils/urls";
 import type { GetTournamentMatchesResponse } from "../schema";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
@@ -107,7 +108,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 								replays: replaysByMatchGameResultId.get(playedMap.id) ?? [],
 							}),
 						),
-						url: `https://sendou.ink/to/${tournamentId}/matches/${match.id}`,
+						url: `${SENDOU_INK_BASE_URL}${tournamentMatchPage({ tournamentId, matchId: match.id })}`,
 					},
 				];
 			});

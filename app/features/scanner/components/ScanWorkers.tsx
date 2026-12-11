@@ -5,7 +5,7 @@
  */
 import clsx from "clsx";
 import { Check, X } from "lucide-react";
-import { formatPosition } from "../core/format";
+import { formatDuration } from "~/utils/duration";
 import { buildScannerMatches } from "../core/match-builder";
 import styles from "./ScanWorkers.module.css";
 import { StatusPill } from "./SessionHeader";
@@ -44,7 +44,7 @@ function ProgressText() {
 	return (
 		<span className={styles.progressText}>
 			{progress
-				? `${Math.round((progress.t / Math.max(1, progress.duration)) * 100)}% · ${formatPosition(progress.t)} / ${formatPosition(progress.duration)}${progress.rate > 0 ? ` · ${progress.rate.toFixed(1)}× realtime` : ""}`
+				? `${Math.round((progress.t / Math.max(1, progress.duration)) * 100)}% · ${formatDuration(progress.t)} / ${formatDuration(progress.duration)}${progress.rate > 0 ? ` · ${progress.rate.toFixed(1)}× realtime` : ""}`
 				: "opening the file…"}
 		</span>
 	);
@@ -116,7 +116,7 @@ function LaneTile({
 					)}
 				</span>
 				<div className={styles.laneFooter}>
-					<span className={styles.laneClock}>{formatPosition(lane.t)}</span>
+					<span className={styles.laneClock}>{formatDuration(lane.t)}</span>
 					<div className={styles.laneBar}>
 						<div
 							className={styles.laneBarFill}
@@ -127,7 +127,7 @@ function LaneTile({
 			</div>
 			<div className={styles.laneMeta}>
 				<span>
-					{formatPosition(lane.tStart)} – {formatPosition(lane.tEnd)}
+					{formatDuration(lane.tStart)} – {formatDuration(lane.tEnd)}
 				</span>
 				<span className={styles.laneGames}>
 					{games} {games === 1 ? "game" : "games"}

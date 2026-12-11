@@ -75,7 +75,7 @@ export const action = defineAction(
 			rules: CAST_PRODUCER_RULES,
 		};
 		const featuredMatchId = CastChannel.featuredMatchId({
-			castedMatchesInfo: tournament.ctx.castedMatchesInfo,
+			streamQueue: tournament.ctx.streamQueue,
 			channel,
 		});
 		const hasMatch = featuredMatchId !== null;
@@ -300,7 +300,6 @@ export const action = defineAction(
 						const liveResults = Producer.resultsToAir(state, {
 							requested,
 							matchId: featuredMatchId,
-							featuredMatchId,
 							reportedCount,
 						});
 						if (liveResults === undefined) {
@@ -329,8 +328,7 @@ export const action = defineAction(
 				await updateProducer((state) => {
 					const liveResults = Producer.resultsToAir(state, {
 						requested,
-						matchId: Producer.onAirMatchId(state, featuredMatchId),
-						featuredMatchId,
+						matchId: Producer.onAirMatchId(state),
 						reportedCount,
 					});
 					if (!liveResults) return null;

@@ -7,6 +7,7 @@ import Konva from "konva";
 import { specialWeaponImageUrl, subWeaponImageUrl } from "~/utils/urls";
 import * as PlanCommands from "../core/PlanCommands";
 import {
+	MARKER_RADIUS,
 	type PlanDocument,
 	type PlanMarker,
 	type Point,
@@ -18,8 +19,6 @@ import * as LongPress from "./LongPress";
 import * as TokenLook from "./TokenLook";
 
 const LEFT_MOUSE_BUTTON = 0;
-/** Radius of a marker's disc in map coordinates. */
-const MARKER_RADIUS = 17;
 const MARKER_IMAGE_SIZE = 26;
 const DISC_COLOR = "rgba(16, 16, 24, 0.85)";
 const RING_WIDTH = 3;

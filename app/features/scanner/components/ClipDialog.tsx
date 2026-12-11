@@ -17,9 +17,9 @@ import { Spinner } from "~/components/elements/Spinner";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { downloadBlob } from "~/utils/download";
+import { formatDuration } from "~/utils/duration";
 import { muteClipMusic } from "../capture/clip-music";
 import { trimClip } from "../capture/clip-trim";
-import { formatPosition } from "../core/format";
 import { clipTitle, modeLabel, stageLabel } from "../core/labels";
 import { deleteClip, loadClipBlob, type ScannerClip } from "../store/clips";
 import styles from "./ClipDialog.module.css";
@@ -197,7 +197,7 @@ export function ClipDialog({
 							</span>
 						) : null}
 						<span className={styles.meta}>
-							{formatPosition(clip.end - clip.start)}
+							{formatDuration(clip.end - clip.start)}
 							{clip.hasAudio ? null : " · no audio"}
 						</span>
 						{musicToggle}

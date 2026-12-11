@@ -7,6 +7,7 @@ import { FriendCodePopover } from "~/components/FriendCodePopover";
 import { useUser } from "~/features/auth/core/user";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { databaseTimestampToDate } from "~/utils/dates";
+import { formatMinutesSeconds } from "~/utils/duration";
 import type { LobbyLoaderData } from "../loaders/lobbies.$id.server";
 import { PLAYERS_PER_SET } from "../lobbies-constants";
 import { useLobbyView } from "../lobbies-hooks";
@@ -38,13 +39,13 @@ export function LobbyViewerPanel() {
 							? t("lobbies:viewer.applicationDeclined")
 							: viewerApplication === "PENDING"
 								? t("lobbies:viewer.applied")
-								: !data.hasFriendCode
+								: !user.friendCode
 									? t("lobbies:viewer.friendCodeNeeded")
 									: isApplicationRequired
 										? t("lobbies:viewer.notApplied")
 										: t("lobbies:viewer.notSignedUp")}
 				</div>
-				{!data.hasFriendCode && !isViewerKicked && !viewerApplication ? (
+				{!user.friendCode && !isViewerKicked && !viewerApplication ? (
 					<FriendCodePopover size="small" />
 				) : null}
 				{viewerActions.SIGN_UP ? (
@@ -217,7 +218,7 @@ function PriorityCountdown({ endsAt }: { endsAt: number }) {
 		>
 			{secondsLeft > 0
 				? t("lobbies:readyCheck.priorityEndsIn", {
-						time: `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`,
+						time: formatMinutesSeconds(secondsLeft),
 					})
 				: t("lobbies:readyCheck.firstComeFirstServed")}
 		</div>

@@ -9,6 +9,7 @@ import * as PlanCommands from "./PlanCommands";
 import {
 	DRAWING_SIZES,
 	type DrawingSize,
+	LINE_STYLES,
 	type PlayerStatus,
 	SLOTS_PER_TEAM,
 	type SlotIndex,
@@ -31,6 +32,7 @@ export type HotkeyCommand =
 	| { type: "nextColor" }
 	| { type: "smaller" }
 	| { type: "bigger" }
+	| { type: "nextLineStyle" }
 	| { type: "deleteDrawings" }
 	| { type: "editText" }
 	| { type: "bringToFront" }
@@ -177,6 +179,12 @@ export const HOTKEYS: Hotkey[] = [
 	{
 		command: { type: "bigger" },
 		keys: ["=", "+"],
+		scope: "always",
+		group: "drawings",
+	},
+	{
+		command: { type: "nextLineStyle" },
+		keys: ["Shift+l"],
 		scope: "always",
 		group: "drawings",
 	},
@@ -500,6 +508,13 @@ export function runOnPlan(
 				{ tools, editor, selection },
 				{ size: DRAWING_SIZES[index] as DrawingSize },
 			);
+			return true;
+		}
+		case "nextLineStyle": {
+			const current = shownStyle().lineStyle ?? tools.get().lineStyle;
+			const next =
+				LINE_STYLES[(LINE_STYLES.indexOf(current) + 1) % LINE_STYLES.length];
+			PlanTools.applyStyle({ tools, editor, selection }, { lineStyle: next });
 			return true;
 		}
 		case "deleteDrawings":

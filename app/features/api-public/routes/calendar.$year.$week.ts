@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
 import { db } from "~/db/sql";
+import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
@@ -8,6 +9,7 @@ import {
 } from "~/utils/dates";
 import { parseParams } from "~/utils/remix.server";
 import { coerceNumber } from "~/utils/schema";
+import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import type { GetCalendarWeekResponse } from "../schema";
 
 const paramsSchema = v.object({
@@ -28,7 +30,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		startTime: databaseTimestampToDate(event.startsAt).toISOString(),
 		tournamentId: event.tournamentId,
 		tournamentUrl: event.tournamentId
-			? `https://sendou.ink/to/${event.tournamentId}/brackets`
+			? `${SENDOU_INK_BASE_URL}${tournamentBracketsPage({ tournamentId: event.tournamentId })}`
 			: null,
 	}));
 

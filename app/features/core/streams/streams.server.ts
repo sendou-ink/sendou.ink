@@ -130,19 +130,12 @@ interface LeagueSet {
 	hasWinner: boolean;
 	teamNames: [string, string];
 	memberUserIds: number[];
-	/** The account the organizer marked the set to be casted on, if any. */
+	/** The channel whose stream queue the set is in, if any. */
 	castAccount: StreamAccount | null;
 }
 
 /** Every set of the league with an agreed time and both teams. */
 function leagueSets(tournament: Tournament): LeagueSet[] {
-	const castByMatchId = new Map(
-		[
-			...(tournament.ctx.castedMatchesInfo?.lockedMatches ?? []),
-			...(tournament.ctx.castedMatchesInfo?.castedMatches ?? []),
-		].map((cast) => [cast.matchId, cast]),
-	);
-
 	return tournament.brackets.flatMap((bracket, bracketIdx) => {
 		if (bracket.preview) return [];
 
@@ -165,7 +158,7 @@ function leagueSets(tournament: Tournament): LeagueSet[] {
 					hasWinner: match.winnerSide !== null,
 					teamNames: [teamOne.name, teamTwo.name] as [string, string],
 					memberUserIds: [...teamOne.memberUserIds, ...teamTwo.memberUserIds],
-					castAccount: castByMatchId.get(match.id) ?? null,
+					castAccount: castAccountOf(tournament, match.id),
 				},
 			];
 		});
@@ -246,4 +239,10 @@ function deriveCurrentRound(tournament: Tournament): string {
 	}
 
 	return "";
+}
+
+function castAccountOf(tournament: Tournament, matchId: number) {
+	const entry = tournament.publicStreamQueueEntryByMatchId(matchId);
+
+	return entry ? { platform: entry.platform, account: entry.account } : null;
 }

@@ -385,7 +385,6 @@ export function buildCases(fx: Fixtures): {
 	add("BuildRepository.findAllByUserId", fx.heavyBuildUserId, (userId) =>
 		BuildRepository.findAllByUserId(userId, {
 			showPrivate: true,
-			sortAbilities: true,
 		}),
 	);
 	add("BuildRepository.findOwnerIdById", fx.buildId, (buildId) =>
@@ -1398,6 +1397,12 @@ export function buildCases(fx: Fixtures): {
 		(skillBatch) =>
 			SkillRepository.findOrderedUserOrdinalsBySeason(skillBatch.season),
 	);
+	add("SkillRepository.findUserOrdinalsBySeason", fx.skillBatch, (skillBatch) =>
+		SkillRepository.findUserOrdinalsBySeason({
+			season: skillBatch.season,
+			userIds: skillBatch.userIds,
+		}),
+	);
 	add(
 		"SkillRepository.findLatestUserSkillsBySeason",
 		fx.skillBatch,
@@ -1596,6 +1601,16 @@ export function buildCases(fx: Fixtures): {
 			ScannerIngestRepository.lobbyGamesPlayedByUserSince({
 				userId: lobby.userId,
 				since: lobby.sinceTimestamp,
+			}),
+	);
+	add(
+		"ScannerIngestRepository.findMatchesCreatedBetween",
+		fx.scannerIngest,
+		(ingest) =>
+			ScannerIngestRepository.findMatchesCreatedBetween({
+				povUserId: ingest.povUserId,
+				createdFrom: Math.floor(ingest.atMs / 1000) - 3 * 60 * 60,
+				createdTo: Math.floor(ingest.atMs / 1000) + 3 * 60 * 60,
 			}),
 	);
 	add("ScannerIngestRepository.lobbySetIdAt", fx.heavyLobby, (lobby) =>
@@ -2538,6 +2553,12 @@ export function buildCases(fx: Fixtures): {
 		UserRepository.findResultPlacementsByUserId(user.id),
 	);
 	addStatic("UserRepository.search", () => UserRepository.search(SEARCH_QUERY));
+	addStatic("UserRepository.search.twoCharacters", () =>
+		UserRepository.search({ ...SEARCH_QUERY, query: "se" }),
+	);
+	addStatic("UserRepository.search.threeCharacters", () =>
+		UserRepository.search({ ...SEARCH_QUERY, query: "sen" }),
+	);
 	add("UserRepository.searchExact", fx.userCustomUrl, (customUrl) =>
 		UserRepository.searchExact({ customUrl }),
 	);

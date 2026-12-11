@@ -8,7 +8,15 @@ import { settingsSearchParams } from "./settings-search-params";
 describe("settingsSearchParams", () => {
 	test("round-trips", () => {
 		assertRoundTrips(settingsSearchParams, {
-			tab: [null, "preferences", "match-profile", "locale", "theme", "sounds"],
+			tab: [
+				null,
+				"preferences",
+				"match-profile",
+				"locale",
+				"theme",
+				"sounds",
+				"chat",
+			],
 		});
 	});
 

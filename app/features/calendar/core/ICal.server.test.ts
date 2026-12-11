@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { SidebarEvent } from "~/features/sidebar/core/sidebar.server";
+import type { SidebarEvent } from "~/features/calendar/core/UserEvents.server";
 import type { CalendarEvent } from "../calendar-types";
 import * as ICal from "./ICal.server";
 

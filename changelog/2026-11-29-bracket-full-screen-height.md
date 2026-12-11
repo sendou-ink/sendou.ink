@@ -10,4 +10,4 @@ Tournament bracket view rework
 - Opens zoomed out to fit, or at your team's next match
 - Round names stay in view while scrolling
 - On phones two rounds show at a time, swipe to move between them
-- Organizer controls moved next to the bracket tabs
+- Finalize, spoiler toggle and hiding finished rounds moved next to the bracket tabs

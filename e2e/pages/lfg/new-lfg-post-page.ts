@@ -4,13 +4,21 @@ import { lfgNewPostPage } from "~/features/lfg/lfg-urls";
 import { navigate, submit } from "../../helpers/playwright";
 import { createFormHelpers } from "../../helpers/playwright-form";
 
+/** The form of a new LFG post (`/lfg/new`), and of an existing one when editing it. */
 export class NewLFGPostPage {
 	private readonly page: Page;
 	readonly form;
+	readonly locators;
 
 	constructor(page: Page) {
 		this.page = page;
 		this.form = createFormHelpers(page, lfgNewSchema);
+		this.locators = {
+			typeSelect: page.locator('select[name="type"]'),
+			/** The types the user can still pick, by their name e.g. "Looking for team". */
+			typeOptions: page.locator('select[name="type"] option'),
+			noMorePostsText: page.getByText("You can't create any more posts"),
+		};
 	}
 
 	async goto() {

@@ -92,7 +92,7 @@ export default function QPage() {
 					{data.groupInvitedTo === null ? (
 						<Alert variation="WARNING">{t("q:front.inviteCodeWrong")}</Alert>
 					) : null}
-					{!data.friendCode &&
+					{!user?.friendCode &&
 					data.groupInvitedTo &&
 					data.groupInvitedTo.members.length < FULL_GROUP_SIZE ? (
 						<Alert variation="WARNING">{t("q:front.noFriendCode")}</Alert>

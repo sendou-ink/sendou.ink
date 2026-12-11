@@ -24,7 +24,7 @@ Commands:
   request <id>                Every query of one request
   log-in-as <userId> [path]   Link that logs in as the user ("me" = stop impersonating)
   server                      Database, switches and routines of the dev server
-  switch <name> <on|off>      Flip a switch (seasonEnded, plusVotingActive)
+  switch <name> <on|off>      Flip a switch (seasonEnded, plusVotingActive, slowLoaders)
   routine <name>              Run a routine now, web push off
   refresh-caches              Clear the server's in-process caches
 

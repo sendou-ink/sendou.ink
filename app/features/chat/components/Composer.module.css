@@ -1,5 +1,8 @@
 .sendButton {
 	flex-shrink: 0;
+	width: var(--field-size);
+	height: auto;
+	aspect-ratio: auto;
 	border-start-start-radius: 0;
 	border-end-start-radius: 0;
 
@@ -63,24 +66,11 @@
 
 .composerRow {
 	display: flex;
-	align-items: center;
 	border-radius: var(--radius-field);
 
 	&:has(:focus-visible) {
 		outline: var(--focus-ring);
 		outline-offset: 1px;
-	}
-
-	& > input {
-		flex: 1;
-		min-width: 0;
-		border-inline-end: none;
-		border-start-end-radius: 0;
-		border-end-end-radius: 0;
-
-		&:focus-within {
-			outline: none;
-		}
 	}
 }
 
@@ -96,4 +86,17 @@
 	&:hover {
 		text-decoration: underline;
 	}
+}
+
+.emoteSuggestionImage {
+	flex-shrink: 0;
+	object-fit: contain;
+}
+
+.emojiSuggestionGlyph {
+	flex-shrink: 0;
+	width: 24px;
+	font-size: var(--font-lg);
+	line-height: 1;
+	text-align: center;
 }

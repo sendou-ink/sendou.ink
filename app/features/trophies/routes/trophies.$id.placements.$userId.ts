@@ -26,5 +26,5 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		{ weaponIds: XpTrophy.categoryWeaponIds(xpVariant.category) },
 	);
 
-	return { placements: placements ?? [] };
+	return { placements };
 };

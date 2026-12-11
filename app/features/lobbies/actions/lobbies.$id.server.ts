@@ -7,7 +7,6 @@ import { notify } from "~/features/notifications/core/notify.server";
 import { linkStoredMatches } from "~/features/scanner-ingest/core/relink.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as UserActivity from "~/features/user-activity/core/UserActivity.server";
-import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
@@ -81,9 +80,7 @@ export const action = defineAction(
 				lobby,
 				sets,
 				viewer: viewer ?? null,
-				hasFriendCode: Boolean(
-					await UserRepository.findCurrentFriendCodeByUserId(user.id),
-				),
+				hasFriendCode: Boolean(user.friendCode),
 				now,
 			}).actions;
 		const autoAcceptedUserIds: number[] = [];

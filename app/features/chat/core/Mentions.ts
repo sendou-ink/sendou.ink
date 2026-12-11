@@ -1,7 +1,11 @@
+/**
+ * Mentions in chat messages, sent as `<mention-…>` tokens holding the user's id. The chat box turns a
+ * picked or typed `@name` into the token; whatever `@name` text is left is matched to users on send.
+ */
 import * as R from "remeda";
 
 const MENTION_TOKEN_REGEX = /<mention-(\d+)>/g;
-const MAX_MENTION_SUGGESTIONS = 6;
+const MAX_MENTION_SUGGESTIONS = 8;
 const WORD_CHARACTER_REGEX = /[\p{L}\p{N}_]/u;
 const MENTION_QUERY_REGEX = /(?:^|[^\p{L}\p{N}_])@([^\s@]*)$/u;
 
@@ -9,13 +13,7 @@ type MessagePart =
 	| { type: "text"; text: string }
 	| { type: "mention"; userId: number };
 
-export interface PickedMention {
-	userId: number;
-	username: string;
-	start: number;
-}
-
-/** @internal */
+/** The token a mention of the user is sent as. */
 export function token(userId: number) {
 	return `<mention-${userId}>`;
 }
@@ -61,11 +59,8 @@ export function visibleLength(contents: string) {
 export function encode(
 	text: string,
 	users: Array<{ id: number; username: string }>,
-	pickedMentions: PickedMention[] = [],
 ) {
-	const longestNameFirst = users.toSorted(
-		(a, b) => b.username.length - a.username.length,
-	);
+	const longestNameFirst = byLongestName(users);
 
 	let result = "";
 	let index = 0;
@@ -74,13 +69,15 @@ export function encode(
 		if (atIndex === -1) break;
 
 		result += text.slice(index, atIndex);
-		const mention = isWordCharacter(text[atIndex - 1])
+		const user = isWordCharacter(text[atIndex - 1])
 			? undefined
-			: mentionAt(text, atIndex, longestNameFirst, pickedMentions);
+			: longestNameFirst.find((candidate) =>
+					namedAt(text, atIndex + 1, candidate.username),
+				);
 
-		if (mention) {
-			result += token(mention.userId);
-			index = atIndex + 1 + mention.username.length;
+		if (user) {
+			result += token(user.id);
+			index = atIndex + 1 + user.username.length;
 		} else {
 			result += "@";
 			index = atIndex + 1;
@@ -90,36 +87,41 @@ export function encode(
 	return result + text.slice(index);
 }
 
-export function shiftPicked(
-	pickedMentions: PickedMention[],
-	previousText: string,
-	nextText: string,
-): PickedMention[] {
-	const maxCommon = Math.min(previousText.length, nextText.length);
-	let prefix = 0;
-	while (prefix < maxCommon && previousText[prefix] === nextText[prefix]) {
-		prefix++;
-	}
-	let suffix = 0;
-	while (
-		suffix < maxCommon - prefix &&
-		previousText[previousText.length - 1 - suffix] ===
-			nextText[nextText.length - 1 - suffix]
-	) {
-		suffix++;
+/**
+ * The mention the character just typed before the caret has closed: `@name` of a user followed by a
+ * character that can't continue a name, with where it starts, so the chat box can turn it into a mention
+ * right away. Left open while the name could still grow into another user's (`@Ana` with "Ana Banana" around).
+ */
+export function completedAt(
+	text: string,
+	caret: number,
+	users: Array<{ id: number; username: string }>,
+) {
+	const closingCharacter = text[caret - 1];
+	if (closingCharacter === undefined || isWordCharacter(closingCharacter)) {
+		return null;
 	}
 
-	const editedEnd = previousText.length - suffix;
-	const shift = nextText.length - previousText.length;
-
-	return pickedMentions.flatMap((mention) => {
-		const end = mention.start + 1 + mention.username.length;
-		if (end <= prefix) return [mention];
-		if (mention.start >= editedEnd) {
-			return [{ ...mention, start: mention.start + shift }];
-		}
-		return [];
+	const typed = text.slice(0, caret - 1);
+	const user = byLongestName(users).find((candidate) => {
+		const atIndex = typed.length - candidate.username.length - 1;
+		return (
+			atIndex >= 0 &&
+			typed[atIndex] === "@" &&
+			!isWordCharacter(typed[atIndex - 1]) &&
+			namedAt(typed, atIndex + 1, candidate.username)
+		);
 	});
+	if (!user) return null;
+
+	const start = typed.length - user.username.length - 1;
+	const typedName = text.slice(start + 1, caret).toLowerCase();
+	const couldGrow = users.some((candidate) =>
+		candidate.username.toLowerCase().startsWith(typedName),
+	);
+	if (couldGrow) return null;
+
+	return { start, userId: user.id };
 }
 
 export function activeQuery(text: string, caret: number) {
@@ -144,22 +146,8 @@ export function suggestions<T extends { username: string }>(
 	return [...startingWith, ...containing].slice(0, MAX_MENTION_SUGGESTIONS);
 }
 
-function mentionAt(
-	text: string,
-	atIndex: number,
-	longestNameFirst: Array<{ id: number; username: string }>,
-	pickedMentions: PickedMention[],
-) {
-	const picked = pickedMentions.find(
-		(mention) =>
-			mention.start === atIndex && namedAt(text, atIndex + 1, mention.username),
-	);
-	if (picked) return picked;
-
-	const user = longestNameFirst.find((candidate) =>
-		namedAt(text, atIndex + 1, candidate.username),
-	);
-	return user ? { userId: user.id, username: user.username } : undefined;
+function byLongestName<T extends { username: string }>(users: T[]) {
+	return users.toSorted((a, b) => b.username.length - a.username.length);
 }
 
 function namedAt(text: string, index: number, username: string) {

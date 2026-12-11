@@ -1,5 +1,10 @@
 import * as React from "react";
-import { useFetchers, useNavigation, useRevalidator } from "react-router";
+import {
+	useFetcher,
+	useFetchers,
+	useNavigation,
+	useRevalidator,
+} from "react-router";
 import * as R from "remeda";
 import {
 	useEventStreamCatchUp,
@@ -8,7 +13,8 @@ import {
 } from "~/features/events/events-hooks";
 import { useLatestRef } from "~/hooks/useLatestRef";
 import { useUser } from "../auth/core/user";
-import type { ClientChatMessage } from "./chat-types";
+import type { ClientChatMessage, CustomChatImage } from "./chat-types";
+import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";
 import * as Attention from "./core/Attention";
 import {
 	holdRevalidations,
@@ -35,7 +41,10 @@ export function useChatAutoScroll(
 	} = {},
 ) {
 	const user = useUser();
-	const [unseenMessages, setUnseenMessages] = React.useState(false);
+	/** The first message that arrived while the user was scrolled up, `null` once they reach the end. */
+	const [firstUnseenMessageId, setFirstUnseenMessageId] = React.useState<
+		number | null
+	>(null);
 	const pinnedToBottomRef = React.useRef(true);
 	/** Where the view is held (the first unread, a jumped-to message) until the user scrolls, while the virtualizer measures the rows above it. */
 	const anchorOffsetRef = React.useRef<(() => number | null) | null>(null);
@@ -51,7 +60,7 @@ export function useChatAutoScroll(
 		pinnedToBottomRef.current = true;
 		anchorOffsetRef.current = null;
 		messagesContainer.scrollTop = messagesContainer.scrollHeight;
-		setUnseenMessages(false);
+		setFirstUnseenMessageId(null);
 	}, [ref]);
 
 	const scrollToAnchor = React.useCallback(() => {
@@ -117,7 +126,7 @@ export function useChatAutoScroll(
 			pinnedToBottomRef.current = isScrolledToBottom;
 			lastStableScrollTopRef.current = messagesContainer.scrollTop;
 			if (isScrolledToBottom) {
-				setUnseenMessages(false);
+				setFirstUnseenMessageId(null);
 			}
 		}
 
@@ -169,6 +178,7 @@ export function useChatAutoScroll(
 
 	const latestMessage = messages.at(-1);
 	const latestMessagePublicId = latestMessage?.publicId;
+	const latestMessageId = latestMessage?.id;
 	const latestMessageIsOwn =
 		user !== undefined && latestMessage?.authorUserId === user.id;
 
@@ -182,18 +192,32 @@ export function useChatAutoScroll(
 
 		if (latestMessageIsOwn || pinnedToBottomRef.current || everyMessageFits) {
 			scrollToBottom();
-		} else {
-			setUnseenMessages(true);
+		} else if (latestMessageId !== undefined) {
+			setFirstUnseenMessageId((previous) => previous ?? latestMessageId);
 		}
-	}, [ref, latestMessagePublicId, latestMessageIsOwn, scrollToBottom]);
+	}, [
+		ref,
+		latestMessagePublicId,
+		latestMessageId,
+		latestMessageIsOwn,
+		scrollToBottom,
+	]);
 
+	const firstUnreadAnchor = React.useCallback(
+		() => firstUnreadOffsetRef.current(),
+		[firstUnreadOffsetRef],
+	);
 	React.useEffect(() => {
-		anchorOffsetRef.current =
-			firstUnreadMessageId !== null
-				? () => firstUnreadOffsetRef.current()
-				: null;
+		if (firstUnreadMessageId === null) {
+			if (anchorOffsetRef.current === firstUnreadAnchor) {
+				anchorOffsetRef.current = null;
+			}
+			return;
+		}
+
+		anchorOffsetRef.current = firstUnreadAnchor;
 		scrollToAnchor();
-	}, [firstUnreadMessageId, scrollToAnchor]);
+	}, [firstUnreadMessageId, firstUnreadAnchor, scrollToAnchor]);
 
 	const scrollToOffset = React.useCallback(
 		(getOffset: () => number | null) => {
@@ -203,10 +227,25 @@ export function useChatAutoScroll(
 		[scrollToAnchor],
 	);
 
+	/** Keeps the row starting at `rowStart()` where it is on screen while the rows above it change height. */
+	const holdRowInView = (rowStart: () => number | null) => {
+		const messagesContainer = ref.current;
+		const startNow = rowStart();
+		if (!messagesContainer || startNow === null) return;
+
+		const distanceFromTop = startNow - messagesContainer.scrollTop;
+		scrollToOffset(() => {
+			const start = rowStart();
+			return start === null ? null : start - distanceFromTop + ANCHOR_MARGIN;
+		});
+	};
+
 	return {
-		unseenMessagesInTheRoom: unseenMessages,
+		firstUnseenMessageId,
+		dismissUnseenMessages: () => setFirstUnseenMessageId(null),
 		scrollToBottom,
 		scrollToOffset,
+		holdRowInView,
 	};
 }
 
@@ -276,4 +315,27 @@ export function useHoldRevalidationsDuringSubmissions() {
 
 function isMutationMethod(formMethod: string | undefined) {
 	return formMethod !== undefined && formMethod.toUpperCase() !== "GET";
+}
+
+/**
+ * The custom stickers and emotes the logged in user can send, `null` until `load` fetched them. One fetch
+ * shared by every chat of the page, refreshed after actions like a loader (an upload in the settings).
+ */
+export function useOwnCustomImages() {
+	const fetcher = useFetcher<{
+		stickers: CustomChatImage[];
+		emotes: CustomChatImage[];
+	}>({
+		key: "chat-own-custom-images",
+	});
+
+	return {
+		stickers: fetcher.data?.stickers ?? null,
+		emotes: fetcher.data?.emotes ?? null,
+		load: () => {
+			if (fetcher.data || fetcher.state !== "idle") return;
+
+			fetcher.load(CHAT_CUSTOM_IMAGES_API_URL);
+		},
+	};
 }

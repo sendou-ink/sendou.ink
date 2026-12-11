@@ -1,0 +1,29 @@
+import Mermaid from "../../components/Mermaid.astro";
+
+The LFG board (`/lfg`) is where players, teams and coaches say they are looking for each other: a player for a team or a personal coach, a team for players, a coach or scrim partners, or a coach for a team to coach. Nothing is matched or booked here, a post is an ad and people get in touch through the author's profile. For finding a team for one tournament there is the tournament's own LFG page (`tournament-lfg`), for a scrim the scrims page.
+
+A **post** (`LFGPost`) has a **type**, a timezone, optional languages and free text. The type says who is looking for what: a **team type** (`TEAM_FOR_PLAYER`, `TEAM_FOR_COACH`, `TEAM_FOR_SCRIM`) is made for the author's main team, which is attached to the post and shown with its members, while a **coaching offer** (`COACH_FOR_TEAM`) is about the author alone and leaves their weapons and tier out. The post's **participants**, the author and the team's members, are what the board filters by: their weapon pools (from the SendouQ match profile), plus tiers and SendouQ tiers. **Bumping** a post marks it updated now, which moves it up the board and keeps it from expiring. A plus member can give a post a **plus tier visibility**, hiding it from everyone outside that tier. The rules are listed under Behaviour below, each with the tests that establish it.
+
+## Lifecycle
+
+<Mermaid code={`stateDiagram-v2
+	[*] --> Listed: posted on /lfg/new
+	Listed --> Listed: edited or bumped
+	Listed --> Expiring: a week left
+	Expiring --> Listed: bumped
+	Expiring --> Expired: 30 days without a bump
+	Expired --> Listed: bumped by its author
+	Listed --> [*]: deleted
+	Expired --> [*]: deleted`} />
+
+An expired post is never deleted, it just stops being shown to anyone but its author. A team post is deleted with its team, and when its author leaves the team (`TeamRepository`).
+
+## Elsewhere on the site
+
+- A fresh "looking for team" post marks its author as a free agent on their user card, linking to the post (`/lfg?post=<id>` serves the board page holding it).
+- The user page's LFG posts widget lists the user's posts.
+- The author can export a post as an image with a QR code leading back to it (`components/LFGPostGraphic.tsx`).
+
+## Where to start reading
+
+The board is `routes/lfg.tsx`, its loader (`loaders/lfg.server.ts`) turning the filters of `lfg-search-params.ts` into one page of `LFGRepository.findBoardPage`, the visibility rule of every read living in that repository. The tier filter is the exception: SendouQ tiers aren't stored, so the loader computes the matching post ids from the season's skills. Bumping and deleting are the `_action`s of `actions/lfg.server.ts`. The post form is `routes/lfg.new.tsx`, saved by `actions/lfg.new.server.ts`. The rules of a post, shared by the pages, loaders and actions, are in `core/LFGPost.ts`, and how far apart two timezones are, for the timezone pill and filter, in `core/TimezoneDistance.ts`.

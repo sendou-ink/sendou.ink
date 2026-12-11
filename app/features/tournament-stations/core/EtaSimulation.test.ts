@@ -18,6 +18,15 @@ import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as EtaSimulation from "./EtaSimulation";
 
 const NOW = Date.UTC(2026, 10, 14, 12);
+const LAN_VENUE = {
+	name: "Austin Convention Center",
+	address: "500 East Cesar Chavez Street, 78701 Austin, Texas, United States",
+	city: "Austin",
+	countryCode: "US",
+	latitude: 30.2635,
+	longitude: -97.7396,
+	timezone: "America/Chicago",
+};
 const { MINUTES_PER_GAME, SETUP_MINUTES } = EtaSimulation.ETA_CONSTANTS;
 const SETUP = minutesToMilliseconds(SETUP_MINUTES);
 
@@ -48,16 +57,22 @@ const simulate = ({
 	type = "single_elimination",
 	stationIds = [],
 	placements = [],
+	streamQueues,
+	startTime,
 }: {
 	data: BracketData;
 	type?: "single_elimination" | "double_elimination" | "round_robin";
 	stationIds?: number[];
 	placements?: Array<{ matchId: number; stationId: number | null }>;
+	streamQueues?: EtaSimulation.StreamQueueOfChannel[];
+	/** Of the bracket, timestamp in milliseconds. */
+	startTime?: number;
 }) =>
 	EtaSimulation.simulate({
 		tournament: testTournament({
 			data,
 			ctx: {
+				venue: LAN_VENUE,
 				settings: {
 					bracketProgression: [
 						{
@@ -65,6 +80,10 @@ const simulate = ({
 							type,
 							requiresCheckIn: false,
 							settings: {},
+							startTime:
+								startTime === undefined
+									? undefined
+									: dateToDatabaseTimestamp(new Date(startTime)),
 						},
 					],
 				},
@@ -73,7 +92,19 @@ const simulate = ({
 		stationIds,
 		placements,
 		now: NOW,
+		streamQueues,
 	});
+
+const slot = (
+	matchId: number,
+	{ isHeld = false, isOnStream = false } = {},
+): EtaSimulation.StreamQueueSlot => ({
+	entryId: matchId,
+	matchId,
+	pairKey: null,
+	isHeld,
+	isOnStream,
+});
 
 const withRoundMaps = (
 	data: BracketData,
@@ -111,6 +142,60 @@ describe("EtaSimulation.simulate", () => {
 		);
 		expect(matchStarts.get(final)).toEqual(
 			range(2 * (BEST_OF_3.best + SETUP), 2 * (BEST_OF_3.worst + SETUP)),
+		);
+	});
+
+	test("a stream station plays only its channel's stream queue", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+		const final = finalId(data);
+
+		const { matchStarts } = simulate({
+			data,
+			stationIds: [101, 102],
+			streamQueues: [
+				{
+					stationId: 101,
+					slots: [
+						{
+							entryId: 1,
+							matchId: final,
+							pairKey: null,
+							isHeld: false,
+							isOnStream: false,
+						},
+					],
+				},
+			],
+		});
+
+		expect(matchStarts.get(first)).toEqual(range(0));
+		expect(matchStarts.get(second)).toEqual(
+			range(BEST_OF_3.best + SETUP, BEST_OF_3.worst + SETUP),
+		);
+		expect(matchStarts.get(final)).toEqual(
+			range(2 * BEST_OF_3.best + 2 * SETUP, 2 * BEST_OF_3.worst + 2 * SETUP),
+		);
+	});
+
+	test("a stream station plays the on-stream match first wherever it is in the queue's order", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+
+		const { matchStarts } = simulate({
+			data,
+			stationIds: [101],
+			streamQueues: [
+				{
+					stationId: 101,
+					slots: [slot(first), slot(second, { isOnStream: true })],
+				},
+			],
+		});
+
+		expect(matchStarts.get(second)).toEqual(range(0));
+		expect(matchStarts.get(first)).toEqual(
+			range(BEST_OF_3.best, BEST_OF_3.worst),
 		);
 	});
 
@@ -264,6 +349,48 @@ describe("EtaSimulation.simulate", () => {
 		);
 	});
 
+	test("starts the playable matches of a started bracket now even if its start time is yet to come", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+
+		const { matchStarts } = simulate({
+			data,
+			startTime: NOW + minutesToMilliseconds(30),
+		});
+
+		expect(matchStarts.get(first)).toEqual(range(0));
+		expect(matchStarts.get(second)).toEqual(range(0));
+	});
+
+	test("starts a pair of a bracket yet to start at the bracket's start time", () => {
+		const startsIn = minutesToMilliseconds(30);
+
+		const { pairStarts } = EtaSimulation.simulate({
+			tournament: testTournament({
+				ctx: {
+					venue: LAN_VENUE,
+					settings: {
+						bracketProgression: [
+							{
+								name: "Main Bracket",
+								type: "single_elimination",
+								requiresCheckIn: false,
+								settings: {},
+								startTime: dateToDatabaseTimestamp(new Date(NOW + startsIn)),
+							},
+						],
+					},
+				},
+			}),
+			stationIds: [],
+			placements: [],
+			now: NOW,
+			pairs: [{ key: "pair", bracketIdx: 0, roundNumber: 1, teamIds: [1, 2] }],
+		});
+
+		expect(pairStarts.get("pair")).toEqual(range(startsIn));
+	});
+
 	test("estimates nothing for finished matches", () => {
 		const data = singleElimination(4);
 		const [first] = firstRoundIds(data);
@@ -361,6 +488,7 @@ describe("EtaSimulation.simulate bracketStarts", () => {
 			tournament: testTournament({
 				data,
 				ctx: {
+					venue: LAN_VENUE,
 					settings: {
 						bracketProgression: [
 							progressions.roundRobinToSingleElimination[0],
@@ -406,6 +534,7 @@ describe("EtaSimulation.simulate bracketStarts", () => {
 			tournament: testTournament({
 				data: groups(),
 				ctx: {
+					venue: LAN_VENUE,
 					settings: {
 						bracketProgression: [
 							groupsStage,
@@ -427,5 +556,341 @@ describe("EtaSimulation.simulate bracketStarts", () => {
 
 		expect(bracketStarts.has(1)).toBe(true);
 		expect(bracketStarts.has(2)).toBe(false);
+	});
+});
+
+describe("EtaSimulation.simulate online", () => {
+	const ONLINE = EtaSimulation.ETA_CONSTANTS.ONLINE;
+	const TURNAROUND = minutesToMilliseconds(
+		EtaSimulation.ETA_CONSTANTS.STREAM_TURNAROUND_MINUTES,
+	);
+	const FOLLOW_UP = minutesToMilliseconds(ONLINE.followUpMinutes);
+	/** Milliseconds a best of 3 not started yet is expected to take, its teams' seeding skill not known. */
+	const SET = minutesToMilliseconds(
+		ONLINE.startOverheadMinutes +
+			EtaSimulation.expectedGamesLeft({
+				favouriteWinrate: 0.7,
+				scores: [0, 0],
+				maps: null,
+			}) *
+				ONLINE.minutesPerGame,
+	);
+
+	const simulateOnline = ({
+		data,
+		streamQueues,
+		pairs,
+		isLan = false,
+	}: {
+		data: BracketData;
+		streamQueues?: EtaSimulation.StreamQueueSlot[][];
+		pairs?: EtaSimulation.SimulatedPair[];
+		isLan?: boolean;
+	}) =>
+		EtaSimulation.simulate({
+			tournament: testTournament({
+				data,
+				ctx: {
+					venue: isLan ? LAN_VENUE : null,
+					settings: {
+						bracketProgression: [
+							{
+								name: "Main Bracket",
+								type: "single_elimination",
+								requiresCheckIn: false,
+								settings: {},
+							},
+						],
+					},
+				},
+			}),
+			stationIds: [],
+			placements: [],
+			now: NOW,
+			streamQueues: streamQueues?.map((slots) => ({ stationId: null, slots })),
+			pairs,
+		});
+
+	/** Middle of the range in milliseconds from now. */
+	const middleOf = (eta: EtaSimulation.EtaRange | undefined) => {
+		if (!eta) throw new Error("No estimate");
+		return (eta.earliest + eta.latest) / 2 - NOW;
+	};
+	/** The range of an estimate that many milliseconds out, its start cut at now as a close one's is. */
+	const rangeAround = (estimate: number) => {
+		const halfWidth = minutesToMilliseconds(
+			ONLINE.rangeSpread * Math.sqrt(estimate / 60_000),
+		);
+		return range(Math.max(0, estimate - halfWidth), estimate + halfWidth);
+	};
+
+	test("starts a match once the sets it waits on are expected to end, a little later", () => {
+		const data = singleElimination(4);
+		const [first] = firstRoundIds(data);
+
+		const { matchStarts } = simulateOnline({ data });
+
+		expect(matchStarts.get(first)).toEqual(range(0));
+		expect(middleOf(matchStarts.get(finalId(data)))).toBeCloseTo(
+			SET + FOLLOW_UP,
+		);
+	});
+
+	test("widens the range the further out the estimate is", () => {
+		const data = singleElimination(8);
+		const [semifinal] = matchesOfRound(data, "winners", 2);
+		const [final] = matchesOfRound(data, "winners", 3);
+
+		const { matchStarts } = simulateOnline({ data });
+		const width = (matchId: number) => {
+			const eta = matchStarts.get(matchId)!;
+			return eta.latest - eta.earliest;
+		};
+
+		expect(width(semifinal.id)).toBeGreaterThan(0);
+		expect(width(final.id)).toBeGreaterThan(width(semifinal.id));
+	});
+
+	test("counts a set underway from when it became playable", () => {
+		let data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+		data = reportWinner(data, second, "opponent1");
+		data = {
+			...data,
+			match: data.match.map((match) =>
+				match.id === first
+					? { ...match, startedAt: (NOW - minutesToMilliseconds(1)) / 1000 }
+					: match,
+			),
+		};
+
+		const { matchStarts } = simulateOnline({ data });
+
+		expect(middleOf(matchStarts.get(finalId(data)))).toBeCloseTo(
+			SET - minutesToMilliseconds(1) + FOLLOW_UP,
+		);
+	});
+
+	test("takes the game being played in a set behind pace to be almost over", () => {
+		let data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+		data = reportWinner(data, second, "opponent1");
+		data = Engine.reportResult(data, { matchId: first, scores: [1, 1] }).data;
+		data = {
+			...data,
+			match: data.match.map((match) =>
+				match.id === first
+					? { ...match, startedAt: (NOW - minutesToMilliseconds(60)) / 1000 }
+					: match,
+			),
+		};
+
+		const { matchStarts } = simulateOnline({ data });
+
+		const expected = rangeAround(
+			minutesToMilliseconds(ONLINE.overdueGameMinutes) + FOLLOW_UP,
+		);
+		const estimate = matchStarts.get(finalId(data));
+		expect(estimate?.earliest).toBeCloseTo(expected.earliest);
+		expect(estimate?.latest).toBeCloseTo(expected.latest);
+	});
+
+	test("puts a queued match on stream once the one before it has ended and the turnaround is over", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+
+		const { matchStarts, streamQueueSlots } = simulateOnline({
+			data,
+			streamQueues: [[slot(first, { isOnStream: true }), slot(second)]],
+		});
+
+		expect(matchStarts.get(second)).toEqual(range(0));
+		expect(middleOf(streamQueueSlots.get(second)?.teamsReady)).toBe(0);
+		expect(middleOf(streamQueueSlots.get(second)?.onStream)).toBeCloseTo(
+			SET + TURNAROUND,
+		);
+		expect(streamQueueSlots.has(first)).toBe(false);
+	});
+
+	test("plays the on-stream match first wherever it is in the queue's order", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+
+		const { streamQueueSlots } = simulateOnline({
+			data,
+			streamQueues: [[slot(first), slot(second, { isOnStream: true })]],
+		});
+
+		expect(middleOf(streamQueueSlots.get(first)?.onStream)).toBeCloseTo(
+			SET + TURNAROUND,
+		);
+		expect(streamQueueSlots.has(second)).toBe(false);
+	});
+
+	test("starts a held match only when it goes on stream, pushing back the matches after it", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+
+		const { matchStarts, streamQueueSlots } = simulateOnline({
+			data,
+			streamQueues: [[slot(first), slot(second, { isHeld: true })]],
+		});
+
+		expect(matchStarts.get(first)).toEqual(range(0));
+		expect(middleOf(matchStarts.get(second))).toBeCloseTo(SET + TURNAROUND);
+		expect(middleOf(streamQueueSlots.get(second)?.teamsReady)).toBe(0);
+		expect(middleOf(matchStarts.get(finalId(data)))).toBeCloseTo(
+			2 * SET + TURNAROUND + FOLLOW_UP,
+		);
+	});
+
+	test("holds nothing in a LAN", () => {
+		const data = singleElimination(4);
+		const [first, second] = firstRoundIds(data);
+
+		const { matchStarts, streamQueueSlots } = simulateOnline({
+			data,
+			isLan: true,
+			streamQueues: [[slot(first), slot(second, { isHeld: true })]],
+		});
+
+		expect(matchStarts.get(second)).toEqual(range(0));
+		expect(streamQueueSlots.get(second)?.onStream).toEqual(
+			range(BEST_OF_3.best + TURNAROUND, BEST_OF_3.worst + TURNAROUND),
+		);
+	});
+
+	test("takes an entry the bracket can't play in queue order out of the order", () => {
+		const data = singleElimination(4);
+		const [first] = firstRoundIds(data);
+		const final = finalId(data);
+
+		const { matchStarts, streamQueueSlots } = simulateOnline({
+			data,
+			streamQueues: [
+				[slot(final, { isHeld: true }), slot(first, { isHeld: true })],
+			],
+		});
+
+		expect(matchStarts.get(first)).toEqual(range(0));
+		expect(matchStarts.has(final)).toBe(true);
+		expect(streamQueueSlots.has(final)).toBe(false);
+		expect(streamQueueSlots.has(first)).toBe(true);
+	});
+
+	test("starts a pair of a started bracket (the next swiss round) now", () => {
+		const { pairStarts } = simulateOnline({
+			data: singleElimination(4),
+			pairs: [
+				{ key: "pair", bracketIdx: 0, roundNumber: 2, teamIds: [101, 102] },
+			],
+		});
+
+		expect(pairStarts.get("pair")).toEqual(range(0));
+	});
+
+	test("puts a queued pair on stream like a match", () => {
+		const data = singleElimination(4);
+		const [first] = firstRoundIds(data);
+
+		const { streamQueueSlots } = simulateOnline({
+			data,
+			pairs: [
+				{ key: "pair", bracketIdx: 0, roundNumber: 2, teamIds: [101, 102] },
+			],
+			streamQueues: [
+				[
+					slot(first, { isOnStream: true }),
+					{
+						entryId: 99,
+						matchId: null,
+						pairKey: "pair",
+						isHeld: true,
+						isOnStream: false,
+					},
+				],
+			],
+		});
+
+		expect(middleOf(streamQueueSlots.get(99)?.onStream)).toBeCloseTo(
+			SET + TURNAROUND,
+		);
+	});
+
+	test("starts a pair of a bracket yet to start once its source bracket's matches end", () => {
+		const groupsData = Engine.create({
+			type: "round_robin",
+			seeding: teamIds(4),
+			settings: null,
+		});
+		const startTime = dateToDatabaseTimestamp(new Date(NOW));
+		const [groupsStage, topCut] = progressions.roundRobinToSingleElimination;
+
+		const { pairStarts, bracketStarts } = EtaSimulation.simulate({
+			tournament: testTournament({
+				data: groupsData,
+				ctx: {
+					settings: {
+						bracketProgression: [groupsStage, { ...topCut, startTime }],
+					},
+				},
+			}),
+			stationIds: [],
+			placements: [],
+			now: NOW,
+			pairs: [
+				{ key: "pair", bracketIdx: 1, roundNumber: 1, teamIds: [101, 102] },
+			],
+		});
+
+		expect(middleOf(pairStarts.get("pair"))).toBeCloseTo(
+			middleOf(bracketStarts.get(1)) + FOLLOW_UP,
+		);
+	});
+});
+
+describe("EtaSimulation.expectedGamesLeft", () => {
+	test.each([
+		{
+			why: "even best of 3",
+			winrate: 0.5,
+			scores: [0, 0],
+			maps: null,
+			expected: 2.5,
+		},
+		{
+			why: "a game each",
+			winrate: 0.5,
+			scores: [1, 1],
+			maps: null,
+			expected: 1,
+		},
+		{ why: "decided", winrate: 0.9, scores: [2, 0], maps: null, expected: 0 },
+		{
+			why: "play all",
+			winrate: 0.9,
+			scores: [1, 0],
+			maps: roundMaps.playAll3,
+			expected: 2,
+		},
+	] as const)("$why: $expected", ({ winrate, scores, maps, expected }) => {
+		expect(
+			EtaSimulation.expectedGamesLeft({
+				favouriteWinrate: winrate,
+				scores: [...scores],
+				maps,
+			}),
+		).toBeCloseTo(expected);
+	});
+
+	test("expects a one-sided set to be shorter", () => {
+		const gamesLeft = (favouriteWinrate: number) =>
+			EtaSimulation.expectedGamesLeft({
+				favouriteWinrate,
+				scores: [0, 0],
+				maps: null,
+			});
+
+		expect(gamesLeft(0.95)).toBeLessThan(gamesLeft(0.6));
 	});
 });

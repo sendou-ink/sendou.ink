@@ -43,6 +43,8 @@ import {
 	useAdsShown,
 } from "./components/fuse/Fuse";
 import { Layout, NPROGRESS_ANCHOR_ID } from "./components/layout";
+import * as NavigationProgress from "./components/layout/navigation-progress";
+import { UnreadFavicon } from "./components/layout/UnreadFavicon";
 import { UserProvider } from "./features/auth/core/user";
 import { userMiddleware } from "./features/auth/core/user-middleware.server";
 import { ChatProvider } from "./features/chat/ChatProvider";
@@ -259,9 +261,6 @@ function Document({
 				<Links />
 				{preloadLinks}
 				<ThemeHead />
-				{rootData?.devFaviconColors ? (
-					<DevFavicon colors={rootData.devFaviconColors} />
-				) : null}
 				<link rel="manifest" href="/app.webmanifest" />
 				<PWALinks />
 				<Fonts />
@@ -283,6 +282,9 @@ function Document({
 								>
 									{rootData?.user ? <VoiceCallHost /> : null}
 									<NotificationsProvider user={rootData?.user}>
+										<UnreadFavicon
+											baseHref={faviconHref(rootData?.devFaviconColors)}
+										/>
 										<LayoutDataProvider data={rootData}>
 											<GlobalStatusProvider user={rootData?.user}>
 												<Layout data={rootData}>{children}</Layout>
@@ -387,17 +389,7 @@ function useLoadingIndicator() {
 		);
 	const isLoading = navigation.state === "loading" && !isSubmissionFollowUp;
 
-	useDebounce(
-		() => {
-			if (isLoading) {
-				NProgress.start();
-			} else {
-				NProgress.done();
-			}
-		},
-		150,
-		[isLoading],
-	);
+	useDebounce(() => NavigationProgress.setLoading(isLoading), 150, [isLoading]);
 }
 
 function usePreloadTranslation() {
@@ -548,16 +540,12 @@ function HydrationTestIndicator() {
 	);
 }
 
-function DevFavicon({ colors }: { colors: DevFaviconColors }) {
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${colors.fill}" stroke="${colors.stroke}" stroke-width="4" /></svg>`;
+function faviconHref(devColors?: DevFaviconColors) {
+	if (!devColors) return "/favicon.ico";
 
-	return (
-		<link
-			rel="icon"
-			type="image/svg+xml"
-			href={`data:image/svg+xml,${encodeURIComponent(svg)}`}
-		/>
-	);
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${devColors.fill}" stroke="${devColors.stroke}" stroke-width="4" /></svg>`;
+
+	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 /**

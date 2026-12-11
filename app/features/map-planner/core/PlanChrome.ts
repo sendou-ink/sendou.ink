@@ -8,11 +8,11 @@ import * as R from "remeda";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import * as Derived from "./Derived";
 import {
-	type DrawingSize,
 	type MapVariant,
 	type PlanPlayer,
 	rainmakerCarrier,
 	type SlotIndex,
+	towerRiders,
 } from "./PlanDocument";
 import type { PlanEditor } from "./PlanEditor";
 import type { PlanSelection } from "./PlanSelection";
@@ -29,6 +29,8 @@ export interface SlotsShown {
 	players: Array<SlotPlayer | null>;
 	teamColors: [string, string];
 	rainmakerCarrier: SlotIndex | null;
+	/** See `towerRiders`. */
+	towerRiders: SlotIndex[];
 }
 
 /** The map of the tab shown. */
@@ -46,7 +48,7 @@ export interface TabShown {
 	mode: ModeShort;
 }
 
-/** The players of the tab shown, its team colours and who carries the Rainmaker. */
+/** The players of the tab shown, its team colours, who carries the Rainmaker and who plays the tower. */
 export function slots(editor: PlanEditor): Derived.Derived<SlotsShown> {
 	return Derived.create({
 		sources: [editor],
@@ -61,6 +63,7 @@ export function slots(editor: PlanEditor): Derived.Derived<SlotsShown> {
 				}),
 				teamColors: teamColorsOf(editor),
 				rainmakerCarrier: rainmakerCarrier(document),
+				towerRiders: towerRiders(document),
 			};
 		},
 		isEqual: R.isDeepEqual,
@@ -105,7 +108,7 @@ export function teamColors(
 	});
 }
 
-/** The colour and size the style choices show pressed, see `PlanTools.shownStyle`. */
+/** The colour, size and line style the style choices show pressed, see `PlanTools.shownStyle`. */
 export function drawingStyle({
 	editor,
 	selection,
@@ -114,7 +117,7 @@ export function drawingStyle({
 	editor: PlanEditor;
 	selection: PlanSelection;
 	tools: PlanTools.PlanTools;
-}): Derived.Derived<{ color: string | null; size: DrawingSize | null }> {
+}): Derived.Derived<ReturnType<typeof PlanTools.shownStyle>> {
 	return Derived.create({
 		sources: [editor, selection, tools],
 		compute: () =>

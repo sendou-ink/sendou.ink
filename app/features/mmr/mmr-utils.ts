@@ -91,6 +91,21 @@ export function identifierToUserIds(identifier: SkillTeamIdentifier) {
 	return identifier.split("-").map(Number);
 }
 
+/** Leaderboard placements of entries already ordered by ordinal, best first. Tied ordinals share a placement, the next one skipping as many as tied ("1224"). */
+export function competitionRanks<T extends { ordinal: number }>(
+	ordered: T[],
+): Array<T & { placementRank: number }> {
+	let placementRank = 0;
+
+	return ordered.map((entry, index) => {
+		if (index === 0 || entry.ordinal !== ordered[index - 1].ordinal) {
+			placementRank = index + 1;
+		}
+
+		return { ...entry, placementRank };
+	});
+}
+
 /** Ordinal of a player without a skill of the season. */
 export function defaultOrdinal() {
 	return ordinal(NEW_PLAYER_RATING);

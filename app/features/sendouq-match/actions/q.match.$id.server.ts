@@ -4,7 +4,7 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { chatRoomChannel } from "~/features/events/events-types";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { refreshUserSkills } from "~/features/mmr/tiered.server";
+import { refreshUserSkillsOf } from "~/features/mmr/tiered.server";
 import { linkStoredMatches } from "~/features/scanner-ingest/core/relink.server";
 import {
 	refreshSendouQInstance,
@@ -89,7 +89,10 @@ export const action = defineAction(
 
 					if (result.status === "MATCH_FINALIZED") {
 						try {
-							await refreshUserSkills(Seasons.currentOrPrevious()!.nth);
+							await refreshUserSkillsOf({
+								season: Seasons.currentOrPrevious()!.nth,
+								userIds: SendouQMatch.allMembers(match).map((m) => m.id),
+							});
 						} catch (error) {
 							logger.warn("Error refreshing user skills", error);
 						}
@@ -432,11 +435,6 @@ export const action = defineAction(
 					const result = await SQMatchRepository.staffCancelMatch(matchId);
 
 					if (result.status === "CANCEL_CONFIRMED") {
-						try {
-							await refreshUserSkills(Seasons.currentOrPrevious()!.nth);
-						} catch (error) {
-							logger.warn("Error refreshing user skills", error);
-						}
 						refreshStreamsCache();
 					}
 

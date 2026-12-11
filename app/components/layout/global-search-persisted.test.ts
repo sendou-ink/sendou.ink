@@ -11,6 +11,7 @@ import {
 describe("searchTypePersisted", () => {
 	test("round-trips", () => {
 		assertRoundTrips(searchTypePersisted, [
+			"all",
 			"weapons",
 			"users",
 			"teams",

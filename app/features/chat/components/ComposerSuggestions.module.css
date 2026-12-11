@@ -4,6 +4,7 @@
 	width: var(--floating-anchor-width);
 	max-height: var(--floating-available-height, none);
 	overflow: auto;
+	overscroll-behavior: contain;
 	padding: var(--s-1);
 	border: var(--border-style);
 	border-radius: var(--radius-box);

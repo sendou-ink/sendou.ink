@@ -13,7 +13,12 @@ import {
 	userByIdentifierQuery,
 } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
-import { avatarUrl, badgeUrl } from "~/utils/urls";
+import {
+	avatarUrl,
+	badgeUrl,
+	SENDOU_INK_BASE_URL,
+	userPage,
+} from "~/utils/urls";
 import type { GetUserResponse } from "../schema";
 
 const paramsSchema = v.object({
@@ -81,7 +86,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		name: user.defaultName,
 		discordId: user.discordId,
 		avatarUrl: user.avatar ? avatarUrl(user.avatar, "lg") : null,
-		url: `https://sendou.ink/u/${user.customUrl ?? user.discordId}`,
+		url: `${SENDOU_INK_BASE_URL}${userPage(user)}`,
 		country: user.country,
 		inGameName: user.inGameName,
 		pronouns: user.pronouns,

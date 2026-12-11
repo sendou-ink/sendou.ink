@@ -1,0 +1,16 @@
+/* rendered where its trigger is, so the text styles of the line it opens from are reset */
+.dialog {
+	max-width: 62rem;
+	font-size: var(--font-md);
+	white-space: normal;
+}
+
+.trigger {
+	min-width: 0;
+}
+
+.triggerLabel {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

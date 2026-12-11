@@ -901,8 +901,16 @@ describe("UserRepository", () => {
 
 	describe("UserRepository.search", () => {
 		beforeEach(async () => {
-			await UserFactory.create({ defaultName: "Братислава" });
-			await UserFactory.create({ defaultName: "Ángel_2" });
+			for (const defaultName of [
+				"Братислава",
+				"Ángel_2",
+				"Abc",
+				"Xab",
+				"ab",
+				"A",
+			]) {
+				await UserFactory.create({ defaultName, profile: null });
+			}
 		});
 
 		const searchUsernames = async (query: string) =>
@@ -912,16 +920,70 @@ describe("UserRepository", () => {
 
 		test.each([
 			{ query: "братислава", expected: ["Братислава"], why: "indexed" },
-			{ query: "бр", expected: ["Братислава"], why: "short, unindexed" },
 			{ query: "ángel", expected: ["Ángel_2"], why: "accented capital" },
 			{ query: "l_2", expected: ["Ángel_2"], why: "_ literal" },
 			{ query: "l%2", expected: [], why: "% literal" },
+			{ query: "GEL", expected: ["Ángel_2"], why: "3 characters, anywhere" },
+			{
+				query: "AB",
+				expected: ["ab", "Abc"],
+				why: "2 characters, exact first",
+			},
+			{ query: "бр", expected: ["Братислава"], why: "2 characters, non-ASCII" },
+			{ query: "a", expected: ["A"], why: "1 character, whole names" },
+			{ query: "_", expected: [], why: "1 character, _ literal" },
 		])(
-			"finds users ignoring case of any letter ($why)",
+			"finds users by name ignoring case ($why)",
 			async ({ query, expected }) => {
 				expect(await searchUsernames(query)).toEqual(expected);
 			},
 		);
+
+		test.each<{
+			why: string;
+			user: Parameters<typeof UserFactory.create>[0];
+			query: string;
+		}>([
+			{
+				why: "in-game name, 1 character",
+				user: { profile: { inGameName: "Q" } },
+				query: "q",
+			},
+			{
+				why: "in-game name, 2 characters",
+				user: { profile: { inGameName: "Qz#1234" } },
+				query: "QZ",
+			},
+			{
+				why: "Discord name, 1 character",
+				user: { discordUniqueName: "q" },
+				query: "Q",
+			},
+			{
+				why: "Discord name, 2 characters",
+				user: { discordUniqueName: "qz_ink" },
+				query: "QZ",
+			},
+			{
+				why: "custom URL, 1 character",
+				user: { profile: { customUrl: "q" } },
+				query: "Q",
+			},
+			{
+				why: "custom URL, 2 characters",
+				user: { profile: { customUrl: "qz" } },
+				query: "QZ",
+			},
+			{
+				why: "custom URL, 3 characters",
+				user: { profile: { customUrl: "qzy" } },
+				query: "QZY",
+			},
+		])("finds users by their other names ($why)", async ({ user, query }) => {
+			await UserFactory.create({ defaultName: "Unrelated", ...user });
+
+			expect(await searchUsernames(query)).toEqual(["Unrelated"]);
+		});
 	});
 });
 

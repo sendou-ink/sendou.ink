@@ -59,6 +59,21 @@ The settings for the hook are global CSS properties in `vars.css`:
 
 The calculations live in `floating-layer.ts` as pure functions.
 
+### Styling the popover element
+
+The browser hides a closed popover with its own `display: none`, and any `display` an author rule sets wins over it. So a class that lands on the `[popover]` element itself (`popoverClassName`, or a class on a raw `popover` element) must set its `display` under `:popover-open`, or the closed popover stays on screen as an empty box in the top-left corner:
+
+```css
+.popover {
+	font-size: var(--font-sm);
+
+	&:popover-open {
+		display: flex;
+		flex-direction: column;
+	}
+}
+```
+
 ## Context menu
 
 `SendouContextMenu` opens a menu at a point of the page (a right click, a long press) instead of next to a trigger: the parent renders it to open it and stops on `onClose`. Its anchor is a 1px fixed element at the point. It is a `manual` popover that closes itself on a press outside, Escape, focus leaving and window blur, because the browser's light dismiss would close an `auto` popover opened by a right click when the button is released.
@@ -79,3 +94,4 @@ iOS doesn't shrink the page for the keyboard. It moves the visible part down to 
 
 - keeps covering the whole page while the keyboard is open, and fits only its content to `--visual-viewport-height`, starting at `--visual-viewport-offset-top` (both written by `useVisualViewport`, along with `html[data-keyboard-open]`). The keyboard is translucent and starts a little below the visible part iOS reports, so anything not covered shows through
 - passes `focusWithoutPanning` as its `onTouchEnd`: a tap on a text field that isn't focused yet focuses it with `preventScroll`, so iOS doesn't move the page
+- sets `overscroll-behavior: contain` on itself and on every scroll container shown on it, popovers too (they chain to the page, not to the panel): with the keyboard open the scroll lock doesn't hold, so a scroll reaching their end would move the page

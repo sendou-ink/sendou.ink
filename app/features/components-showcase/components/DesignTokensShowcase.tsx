@@ -157,7 +157,11 @@ const BORDERS = [
 
 const LAYOUT = [
 	{ token: "--layout-nav-height", use: "Height of the top nav" },
-	{ token: "--layout-sidenav-width", use: "Width of the side navs" },
+	{ token: "--layout-sidenav-width", use: "Width of the left side nav" },
+	{
+		token: "--layout-chat-sidebar-width",
+		use: "Width of the chat sidebar and the tablet chat drawer",
+	},
 	{ token: "--layout-main-padding", use: "Padding around the main content" },
 	{
 		token: "--layout-sticky-top",

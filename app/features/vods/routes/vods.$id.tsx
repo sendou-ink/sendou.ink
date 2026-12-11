@@ -17,6 +17,7 @@ import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { shortStageName } from "~/modules/in-game-lists/stage-ids";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import { formatDuration } from "~/utils/duration";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { Unpacked } from "~/utils/types";
@@ -33,10 +34,7 @@ import { PovUser } from "../components/VodPov";
 import { loader } from "../loaders/vods.$id.server";
 import { vodsVodSearchParams } from "../vods-search-params";
 import type { Vod } from "../vods-types";
-import {
-	generateYoutubeTimestamps,
-	secondsToHoursMinutesSecondString,
-} from "../vods-utils";
+import { generateYoutubeTimestamps } from "../vods-utils";
 import styles from "./vods.$id.module.css";
 
 export { action, loader };
@@ -232,7 +230,7 @@ function Match({
 				onClick={() => setStart(match.startsAt)}
 				variant="outlined"
 			>
-				{secondsToHoursMinutesSecondString(match.startsAt)}
+				{formatDuration(match.startsAt)}
 			</SendouButton>
 		</div>
 	);

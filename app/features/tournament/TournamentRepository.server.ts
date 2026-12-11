@@ -12,7 +12,6 @@ import { db } from "~/db/sql";
 import type { DB, DBBoolean, Tables } from "~/db/tables";
 import type {
 	CastAccount,
-	CastedMatchesInfo,
 	PreparedMaps,
 	TournamentSettings,
 } from "~/db/tables-json";
@@ -28,6 +27,8 @@ import type {
 	TournamentTrophyReceiver,
 } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import type { TournamentOrganizationRole } from "~/features/tournament-organization/tournament-organization-constants";
+import type * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
+import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { isSupporter } from "~/modules/permissions/utils";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
@@ -50,7 +51,6 @@ import type { Unwrapped } from "~/utils/types";
 import { accountCreatedInTheLastSixMonths } from "~/utils/users";
 import type { TournamentTierNumber } from "./core/tiering";
 import type { TournamentStaffRole } from "./tournament-constants";
-import { updatedCastedMatchesInfo } from "./tournament-utils";
 
 export type FindById = NonNullable<Unwrapped<typeof findById>>;
 export async function findById(id: number) {
@@ -69,7 +69,6 @@ export async function findById(id: number) {
 			"CalendarEvent.tags",
 			"Tournament.settings",
 			"Tournament.castAccounts",
-			"Tournament.castedMatchesInfo",
 			"Tournament.mapPickingStyle",
 			sql<boolean>`"Tournament"."rules" is not null`.as("hasRules"),
 			"Tournament.tier",
@@ -263,6 +262,29 @@ export async function findById(id: number) {
 					.select(["MapPoolMap.mode", "MapPoolMap.stageId"])
 					.whereRef("MapPoolMap.calendarEventId", "=", "CalendarEvent.id"),
 			).as("toSetMapPool"),
+			jsonArrayFrom(
+				eb
+					.selectFrom("TournamentStreamQueueEntry")
+					.select([
+						"TournamentStreamQueueEntry.id",
+						"TournamentStreamQueueEntry.platform",
+						"TournamentStreamQueueEntry.account",
+						"TournamentStreamQueueEntry.matchId",
+						"TournamentStreamQueueEntry.bracketIdx",
+						"TournamentStreamQueueEntry.roundNumber",
+						"TournamentStreamQueueEntry.teamOneId",
+						"TournamentStreamQueueEntry.teamTwoId",
+						"TournamentStreamQueueEntry.isHeld",
+						"TournamentStreamQueueEntry.isOnStream",
+					])
+					.whereRef(
+						"TournamentStreamQueueEntry.tournamentId",
+						"=",
+						"Tournament.id",
+					)
+					.orderBy("TournamentStreamQueueEntry.position", "asc")
+					.orderBy("TournamentStreamQueueEntry.id", "asc"),
+			).as("streamQueue"),
 		])
 		.where("Tournament.id", "=", id)
 		.$narrowType<{ author: NotNull }>()
@@ -283,6 +305,13 @@ export async function findById(id: number) {
 				}
 			: organization,
 		permissions: permissionsOf(result),
+		streamQueue: result.streamQueue.map(
+			(entry): StreamQueue.StreamQueueEntry => ({
+				...entry,
+				isHeld: Boolean(entry.isHeld),
+				isOnStream: Boolean(entry.isOnStream),
+			}),
+		),
 		teams: result.teams.map(({ members, ...team }) => ({
 			...team,
 			avgSeedingSkillOrdinal:
@@ -1419,128 +1448,16 @@ export function updateCastAccounts({
 	tournamentId: number;
 	castAccounts: CastAccount[];
 }) {
-	return db
-		.updateTable("Tournament")
-		.set({ castAccounts: JSON.stringify(castAccounts) })
-		.where("id", "=", tournamentId)
-		.execute();
-}
-
-const castedMatchesInfoByTournamentId = async (
-	trx: Transaction<DB>,
-	tournamentId: number,
-) =>
-	(
-		await trx
-			.selectFrom("Tournament")
-			.select("castedMatchesInfo")
-			.where("id", "=", tournamentId)
-			.executeTakeFirstOrThrow()
-	).castedMatchesInfo ??
-	({
-		castedMatches: [],
-		lockedMatches: [],
-	} as CastedMatchesInfo);
-
-export function lockMatch({
-	matchId,
-	tournamentId,
-	castAccount,
-}: {
-	matchId: number;
-	tournamentId: number;
-	castAccount: StreamAccount;
-}) {
 	return db.transaction().execute(async (trx) => {
-		const castedMatchesInfo = await castedMatchesInfoByTournamentId(
-			trx,
-			tournamentId,
-		);
-
-		if (!castedMatchesInfo.lockedMatches.some((lm) => lm.matchId === matchId)) {
-			castedMatchesInfo.lockedMatches.push({
-				matchId,
-				platform: castAccount.platform,
-				account: castAccount.account,
-			});
-		}
-
 		await trx
 			.updateTable("Tournament")
-			.set({
-				castedMatchesInfo: JSON.stringify(castedMatchesInfo),
-			})
+			.set({ castAccounts: JSON.stringify(castAccounts) })
 			.where("id", "=", tournamentId)
 			.execute();
-	});
-}
-
-export function unlockMatch({
-	matchId,
-	tournamentId,
-}: {
-	matchId: number;
-	tournamentId: number;
-}) {
-	return db.transaction().execute(async (trx) => {
-		const castedMatchesInfo = await castedMatchesInfoByTournamentId(
+		await TournamentStreamQueueRepository.removeOtherChannels(
+			{ tournamentId, channels: castAccounts },
 			trx,
-			tournamentId,
 		);
-
-		castedMatchesInfo.lockedMatches = castedMatchesInfo.lockedMatches.filter(
-			(lm) => lm.matchId !== matchId,
-		);
-
-		await trx
-			.updateTable("Tournament")
-			.set({
-				castedMatchesInfo: JSON.stringify(castedMatchesInfo),
-			})
-			.where("id", "=", tournamentId)
-			.execute();
-
-		// startedAt drives the match deadline, which must not run while locked: restart it now
-		// (but only if it was ever set)
-		await trx
-			.updateTable("TournamentMatch")
-			.set({
-				startedAt: databaseTimestampNow(),
-			})
-			.where("id", "=", matchId)
-			.where("TournamentMatch.startedAt", "is not", null)
-			.execute();
-	});
-}
-
-export function setMatchAsCasted({
-	matchId,
-	tournamentId,
-	castAccount,
-}: {
-	matchId: number;
-	tournamentId: number;
-	castAccount: StreamAccount | null;
-}) {
-	return db.transaction().execute(async (trx) => {
-		const castedMatchesInfo = await castedMatchesInfoByTournamentId(
-			trx,
-			tournamentId,
-		);
-
-		const newCastedMatchesInfo = updatedCastedMatchesInfo(castedMatchesInfo, {
-			matchId,
-			castAccount,
-			timestamp: databaseTimestampNow(),
-		});
-
-		await trx
-			.updateTable("Tournament")
-			.set({
-				castedMatchesInfo: JSON.stringify(newCastedMatchesInfo),
-			})
-			.where("id", "=", tournamentId)
-			.execute();
 	});
 }
 
@@ -1880,8 +1797,8 @@ async function seasonMatchesCountsBySkillOwner(
 }
 
 /**
- * Flips `isFinalized` on, atomically. False means another finalization got there first, in which
- * case the caller must not apply any summary of its own.
+ * Flips `isFinalized` on, atomically, and empties the tournament's stream queues (the on-stream matches stay). False
+ * means another finalization got there first, in which case the caller must not apply any summary of its own.
  */
 async function claimFinalization(
 	trx: Kysely<DB> | Transaction<DB>,
@@ -1893,8 +1810,16 @@ async function claimFinalization(
 		.where("id", "=", tournamentId)
 		.where("isFinalized", "=", 0)
 		.executeTakeFirst();
+	const isClaimed = result.numUpdatedRows > 0n;
 
-	return result.numUpdatedRows > 0n;
+	if (isClaimed) {
+		await TournamentStreamQueueRepository.deleteQueuedByTournamentId(
+			tournamentId,
+			trx,
+		);
+	}
+
+	return isClaimed;
 }
 
 /** How close to its start time a tournament counts as happening right now. */

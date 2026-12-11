@@ -2,10 +2,10 @@ import type { Page } from "@playwright/test";
 
 const TYPE_LABELS = {
 	weapons: "Weapons",
-	users: "Users",
-	teams: "Teams",
-	organizations: "Organizations",
 	tournaments: "Tournaments",
+	users: "Users",
+	organizations: "Organizations",
+	teams: "Teams",
 };
 
 export class GlobalSearchDialog {
@@ -19,6 +19,9 @@ export class GlobalSearchDialog {
 			openButton: page.getByRole("link", { name: /^Search/ }),
 			dialog: page.getByRole("dialog", { name: "Search" }),
 			input: page.getByPlaceholder("Search..."),
+			firstOption: page.getByRole("option").first(),
+			/** The site-wide navigation loading bar under the top nav. */
+			siteLoadingBar: page.locator("#nprogress .bar"),
 		};
 	}
 
@@ -44,9 +47,11 @@ export class GlobalSearchDialog {
 		await this.locators.dialog.waitFor({ state: "hidden" });
 	}
 
-	/** Which kind of entity the query searches; remembered across dialog openings. */
+	/** Which kind of entity the query searches, all of them when none is selected (clicking the selected one deselects it); remembered across dialog openings. */
 	async selectType(type: keyof typeof TYPE_LABELS) {
-		await this.locators.dialog.getByText(TYPE_LABELS[type]).click();
+		await this.locators.dialog
+			.getByText(TYPE_LABELS[type], { exact: true })
+			.click();
 	}
 
 	async search(query: string) {

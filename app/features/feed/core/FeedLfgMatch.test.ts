@@ -84,13 +84,3 @@ describe("FeedLfgMatch.levelMatch", () => {
 		}
 	});
 });
-
-describe("FeedLfgMatch.medianTierRank", () => {
-	test.each([
-		{ why: "no tiers", tierRanks: [], expected: null },
-		{ why: "odd count", tierRanks: [5, 1, 3], expected: 3 },
-		{ why: "even count", tierRanks: [4, 1, 3, 2], expected: 2.5 },
-	])("$why", ({ tierRanks, expected }) => {
-		expect(FeedLfgMatch.medianTierRank(tierRanks)).toBe(expected);
-	});
-});

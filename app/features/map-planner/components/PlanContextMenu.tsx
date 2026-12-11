@@ -36,12 +36,14 @@ import {
 	rainmakerCarrier,
 	type SlotIndex,
 	type TeamIndex,
+	towerRiders,
 } from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanKit from "../core/PlanKit";
 import type { PlanOperation } from "../core/PlanOperation";
 import * as PlanTabs from "../core/PlanTabs";
 import { plannerRainmakerUrl } from "../plans-urls";
+import anchorUrl from "../zone-anchor.png";
 
 const ITEM_IMAGE_SIZE = 18;
 
@@ -65,6 +67,7 @@ export function PlanContextMenu({
 	onClose,
 	onSwitchWeapon,
 	onRenameTab,
+	towerPoint,
 }: {
 	editor: PlanEditor;
 	target: PlanContextMenuTarget;
@@ -74,6 +77,8 @@ export function PlanContextMenu({
 	onSwitchWeapon: (slot: SlotIndex) => void;
 	/** Starts typing the name of the tab. */
 	onRenameTab: (id: string) => void;
+	/** Where the Tower Control tower stands on the map, `null` while it isn't shown. */
+	towerPoint: () => Point | null;
 }) {
 	const plan = React.useSyncExternalStore(editor.subscribe, editor.getPlan);
 	const document = React.useSyncExternalStore(
@@ -139,6 +144,7 @@ export function PlanContextMenu({
 			clientPoint={point}
 			onClose={onClose}
 			onSwitchWeapon={onSwitchWeapon}
+			towerPoint={towerPoint}
 		/>
 	);
 }
@@ -150,6 +156,7 @@ function PlayerMenu({
 	clientPoint,
 	onClose,
 	onSwitchWeapon,
+	towerPoint,
 }: {
 	editor: PlanEditor;
 	document: PlanDocument;
@@ -157,6 +164,7 @@ function PlayerMenu({
 	clientPoint: { x: number; y: number };
 	onClose: () => void;
 	onSwitchWeapon: (slot: SlotIndex) => void;
+	towerPoint: () => Point | null;
 }) {
 	const { t } = useTranslation(["plans", "common", "weapons"]);
 	const player = document.slots[slot];
@@ -164,6 +172,7 @@ function PlayerMenu({
 
 	const isOnMap = PlanCommands.isOnMap(document, slot);
 	const carriesRainmaker = rainmakerCarrier(document) === slot;
+	const ridesTower = towerRiders(document).includes(slot);
 	const weaponName = t(`weapons:MAIN_${player.weaponId}`);
 	const apply = (
 		command: (document: PlanDocument, slot: SlotIndex) => PlanOperation[],
@@ -285,6 +294,30 @@ function PlayerMenu({
 						{carriesRainmaker
 							? t("plans:menu.dropRainmaker")
 							: t("plans:menu.carryRainmaker")}
+					</SendouMenuItem>
+				) : null}
+				{document.objective.mode === "TC" ? (
+					<SendouMenuItem
+						icon={<img src={anchorUrl} alt="" height={ITEM_IMAGE_SIZE} />}
+						isActive={ridesTower}
+						isDisabled={!isOnMap}
+						onAction={() => {
+							const tower = towerPoint();
+							if (!tower) return;
+
+							editor.apply(
+								PlanCommands.toggleTowerRider(
+									editor.getDocument(),
+									slot,
+									tower,
+								),
+							);
+						}}
+						data-testid="plan-menu-tower"
+					>
+						{ridesTower
+							? t("plans:menu.leaveTower")
+							: t("plans:menu.rideTower")}
 					</SendouMenuItem>
 				) : null}
 			</SendouMenuSection>

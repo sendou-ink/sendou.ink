@@ -21,7 +21,6 @@
  *    A Wiener post-filter then lowers what the subtraction misses.
  */
 import * as R from "remeda";
-import { median } from "~/utils/number";
 import { fft, nextPowerOfTwo } from "./fft";
 import {
 	FINGERPRINT_FRAME_SECONDS,
@@ -308,25 +307,24 @@ function alignSegments(
 	);
 	const drift = Math.max(
 		-MAX_DRIFT,
-		Math.min(MAX_DRIFT, slopes.length > 0 ? median(slopes) : 0),
+		Math.min(MAX_DRIFT, R.median(slopes) ?? 0),
 	);
 
 	const offsets = measured.map(({ windows, whole }) => {
 		const peaks = windows.length > 0 ? windows : whole ? [whole] : [];
-		return peaks.length > 0
-			? median(peaks.map((peak) => peak.offset - drift * peak.t))
-			: null;
+		return R.median(peaks.map((peak) => peak.offset - drift * peak.t)) ?? null;
 	});
 	const middle = (segment: MusicSegment) => (segment.start + segment.end) / 2;
 	// the fingerprints were taken off another MP3 decoder, whose delay differs
-	const decoderBias = median(
-		segments.flatMap((segment, i) => {
-			const offset = offsets[i];
-			return offset === null || offset === undefined
-				? []
-				: [offset + drift * middle(segment) - segment.offset];
-		}),
-	);
+	const decoderBias =
+		R.median(
+			segments.flatMap((segment, i) => {
+				const offset = offsets[i];
+				return offset === null || offset === undefined
+					? []
+					: [offset + drift * middle(segment) - segment.offset];
+			}),
+		) ?? 0;
 	return segments.map((segment, i) => ({
 		...segment,
 		offset:

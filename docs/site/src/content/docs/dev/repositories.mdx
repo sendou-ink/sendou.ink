@@ -139,6 +139,17 @@ Writes block the whole server (see [architecture.md](/dev/architecture/)), and o
 - Every list read is bounded — a `limit` parameter or a key that limits the result set.
 - Check `EXPLAIN QUERY PLAN` for new queries: no unexpected full table scans, indexes actually used.
 - Read functions on hot paths get a case in `scripts/benchmark-db/cases.ts` (run with `pnpm run bench:db`).
+- A select that runs on every request (the user middleware, the root loader) is built with `precompileSelect` (`~/db/precompiled-select`): Kysely builds and compiles it once, each call only swaps in the values, as building a query with subqueries can cost more than SQLite takes to run it. Its SQL can't depend on the values, so no variable length `in` list (pass the list as one JSON parameter to `json_each`), no conditional `where` and no "now" read while building: every value is a parameter. It throws on import when a value isn't bound as a parameter.
+
+```ts
+const findLeanByIdQuery = precompileSelect(({ id }: { id: number }) =>
+	db.selectFrom("User").select("User.username").where("User.id", "=", id),
+);
+
+export function findLeanById(id: number) {
+	return findLeanByIdQuery.executeTakeFirst({ id });
+}
+```
 
 ## Pagination
 

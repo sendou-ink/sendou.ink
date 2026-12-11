@@ -37,7 +37,6 @@ export class TournamentBracketsPage {
 			streamPopover: page.getByTestId("stream-popover"),
 			finalizeTournamentButton: page.getByTestId("finalize-tournament-button"),
 			finalizeBracketButton: page.getByTestId("finalize-bracket-button"),
-			teamsStatusButton: page.getByTestId("bracket-teams-status"),
 			teamsPendingFromSourcesText: page.getByText(
 				"Teams pending from the source brackets",
 			),
@@ -55,18 +54,9 @@ export class TournamentBracketsPage {
 		});
 	}
 
-	/** Opens the organizer's chip of how many teams are in the unstarted bracket and when it can be started. */
-	async openTeamsStatus() {
-		await this.locators.teamsStatusButton.click();
-	}
-
-	/** The opened teams status chip's line of how many teams the bracket has, e.g. "5 teams". */
+	/** The organizer bar's line of how many teams the unstarted bracket has, e.g. "5 teams". */
 	teamsStatusText(text: string) {
 		return this.page.getByText(text, { exact: true });
-	}
-
-	async closeTeamsStatus() {
-		await this.page.keyboard.press("Escape");
 	}
 
 	async reload() {

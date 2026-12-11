@@ -41,6 +41,35 @@
 
 .menuPopover {
 	background-color: var(--color-bg-high);
+
+	/* closed, it is the icon-only preview shown on hover (display on a closed popover is deliberate) */
+	&:not(:popover-open) {
+		display: block;
+		visibility: hidden;
+		inset: calc(100% + var(--floating-gap)) auto auto 0;
+		z-index: 1;
+		width: max-content;
+		overflow: visible;
+		transition: visibility 0s linear 0.3s;
+
+		.menuWrapper:hover & {
+			visibility: visible;
+			transition-delay: 0s;
+		}
+
+		.container:hover .menuWrapper:not(:hover) &,
+		.container:has(:popover-open) &,
+		.previewSuppressed & {
+			display: none;
+		}
+
+		&::before {
+			content: "";
+			position: absolute;
+			z-index: -1;
+			inset: calc(-1 * (var(--floating-gap) + var(--border-width)));
+		}
+	}
 }
 
 .menuContent {
@@ -52,7 +81,7 @@
 .menuItem {
 	display: flex;
 	align-items: center;
-	gap: var(--s-2);
+	gap: 0;
 	padding: var(--s-1-5) var(--s-2);
 	border-radius: var(--radius-field);
 	color: var(--color-text);
@@ -67,59 +96,62 @@
 	&:focus-visible {
 		background-color: var(--color-bg-higher);
 	}
+
+	.menuPopover:popover-open & {
+		gap: var(--s-2);
+
+		@starting-style {
+			gap: 0;
+		}
+
+		@media (prefers-reduced-motion: no-preference) {
+			transition:
+				background-color 0.15s,
+				color 0.15s,
+				gap 200ms ease-out;
+		}
+
+		.switchedTo & {
+			transition:
+				background-color 0.15s,
+				color 0.15s;
+		}
+	}
 }
 
 .menuItemIcon {
 	flex-shrink: 0;
 }
 
-.preview {
-	position: absolute;
-	top: calc(100% + var(--floating-gap));
-	left: 0;
-	z-index: 1;
+.menuItemLabel {
 	display: grid;
-	visibility: hidden;
-	width: max-content;
-	grid-auto-flow: column;
-	grid-template-rows: repeat(2, auto);
-	gap: var(--s-1);
-	padding: var(--s-1) var(--s-1-5);
-	border: var(--border-style);
-	border-radius: var(--radius-field);
-	background-color: var(--color-bg-high);
-	transition: visibility 0s linear 0.3s;
+	grid-template-columns: 0fr;
+	overflow: hidden;
+	opacity: 0;
 
-	.menuWrapper:hover & {
-		visibility: visible;
-		transition-delay: 0s;
-	}
+	.menuPopover:popover-open & {
+		grid-template-columns: 1fr;
+		opacity: 1;
 
-	/* a menu opened before hydration has no state to unmount the preview */
-	.menuWrapper:has(:popover-open) & {
-		display: none;
-	}
+		@starting-style {
+			grid-template-columns: 0fr;
+			opacity: 0;
+		}
 
-	.container:hover .menuWrapper:not(:hover) & {
-		display: none;
-	}
+		@media (prefers-reduced-motion: no-preference) {
+			transition:
+				grid-template-columns 200ms ease-out,
+				opacity 200ms ease-out;
+		}
 
-	&::before {
-		content: "";
-		position: absolute;
-		z-index: -1;
-		inset: calc(-1 * (var(--floating-gap) + var(--border-width)));
+		.switchedTo & {
+			transition: none;
+		}
 	}
 }
 
-.previewIcon {
-	display: flex;
-	flex-shrink: 0;
-	padding: var(--s-1);
-	border-radius: var(--radius-full);
-	transition: background-color 0.15s;
-
-	&:hover {
-		background-color: var(--color-bg-higher);
-	}
+.menuItemLabelText {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
 }

@@ -4,10 +4,14 @@ import { defineAction } from "~/form/define-action.server";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
 import { id, idObject } from "~/utils/schema";
 import { wrapActionForApi } from "../api-action-wrapper.server";
+import { publishedBodySchema } from "../published-body-schema";
+import type { TournamentSeedsBody } from "../schema";
 
-const bodySchema = v.object({
-	tournamentTeamIds: v.array(id),
-});
+const bodySchema = publishedBodySchema<TournamentSeedsBody>()(
+	v.object({
+		tournamentTeamIds: v.array(id),
+	}),
+);
 
 export const action = defineAction(
 	{ params: idObject, body: bodySchema, onInvalidBody: "badRequest" },

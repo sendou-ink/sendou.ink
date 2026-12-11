@@ -1,13 +1,23 @@
 /**
  * The plan's drawings as `DrawingLook` draws them, in the plan's order, plus
  * what the drawing tools show while they work: the drawing being drawn, the
- * selection box, outlines of the selected drawings and handles resizing a
- * single selected rectangle, ellipse or text. Answers what is under a point
- * or inside a box for the tools. Plain Konva, no React.
+ * selection box, outlines of the selected drawings, handles resizing a single
+ * selected rectangle, ellipse or text and handles moving the ends of a single
+ * selected arrow or line and bending an arrow. Arrows attached to pieces are
+ * redrawn as the pieces move. Answers what is under a point or inside a box
+ * for the tools. Plain Konva, no React.
  */
 import Konva from "konva";
+import * as R from "remeda";
+import * as PlanArrows from "../core/PlanArrows";
 import * as PlanCommands from "../core/PlanCommands";
-import type { PlanDrawing, Point } from "../core/PlanDocument";
+import type {
+	ArrowDrawing,
+	PlanDocument,
+	PlanDrawing,
+	Point,
+	SpanDrawing,
+} from "../core/PlanDocument";
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanGeometry from "../core/PlanGeometry";
 import * as PlanSelection from "../core/PlanSelection";
@@ -19,6 +29,8 @@ const SELECTION_COLOR = "#38bdf8";
 /** Outline of a selected drawing: gap to the drawing and line width, in screen pixels. */
 const SELECTION_OUTLINE = { padding: 6, width: 1.5 };
 const HANDLE_SIZE = 10;
+/** Radius of the handles at an arrow's or line's ends and an arrow's middle, in screen pixels. */
+const LINE_HANDLE_RADIUS = { end: 6, bend: 5 };
 /** Smallest a rectangle, ellipse or text can be resized to, in screen pixels. */
 const MIN_RESIZE = 8;
 const SELECTION_BOX_FILL = "rgba(56, 189, 248, 0.12)";
@@ -38,6 +50,8 @@ export interface DrawingLayer {
 	drawingAt: (containerPoint: Point) => string | null;
 	/** Ids of the drawings whose line (or, for a text, its box) touches the box, in map coordinates. */
 	drawingsInBox: (box: PlanGeometry.Box) => string[];
+	/** The box around everything drawn, in map coordinates, `null` while there are no drawings. */
+	extent: () => PlanGeometry.Box | null;
 	/** Whether a point of the stage's container is on a resize handle. */
 	isOnHandle: (containerPoint: Point) => boolean;
 	/** Draws a drawing that isn't part of the plan yet on top of the others, `null` to stop. */
@@ -60,11 +74,14 @@ export function create({
 	overlay,
 	editor,
 	selection,
+	drawingArea,
 }: {
 	parent: Konva.Layer;
 	overlay: Konva.Layer;
 	editor: PlanEditor;
 	selection: PlanSelection.PlanSelection;
+	/** Where drawings are kept, see `PlanCamera.drawingArea`. */
+	drawingArea: () => PlanGeometry.Box;
 }): DrawingLayer {
 	const root = new Konva.Group();
 	const nodes = new Map<string, Konva.Shape>();
@@ -101,7 +118,56 @@ export function create({
 				? oldBox
 				: newBox,
 	});
-	overlay.add(outlines, selectionBox, transformer);
+	const lineHandles = new Konva.Group();
+	overlay.add(outlines, selectionBox, transformer, lineHandles);
+	/** The arrow or line the line handles are on. */
+	let lineHandleTarget: string | null = null;
+	let draggedLineHandle: LineHandle | null = null;
+	const lineHandleNodes = {
+		from: lineHandleNode("end"),
+		to: lineHandleNode("end"),
+		bend: lineHandleNode("bend"),
+	} satisfies Record<LineHandle, Konva.Circle>;
+	for (const [handle, node] of R.entries(lineHandleNodes)) {
+		lineHandles.add(node);
+		node.on("dragstart", () => {
+			draggedLineHandle = handle;
+			editor.beginGroup();
+		});
+		node.on("dragmove", () => {
+			if (!lineHandleTarget) return;
+
+			const document = editor.getDocument();
+			const area = drawingArea();
+			const point: Point = [
+				R.clamp(node.x(), { min: area.x, max: area.x + area.width }),
+				R.clamp(node.y(), { min: area.y, max: area.y + area.height }),
+			];
+			node.position({ x: point[0], y: point[1] });
+			editor.apply(
+				handle === "bend"
+					? PlanCommands.bendArrow(document, lineHandleTarget, point)
+					: PlanCommands.moveDrawingEnd(
+							document,
+							lineHandleTarget,
+							handle,
+							point,
+							drawingArea(),
+						),
+			);
+		});
+		node.on("dragend", () => {
+			draggedLineHandle = null;
+			editor.endGroup();
+			renderSelection();
+		});
+		node.on("mouseenter", () => {
+			parent.getStage()!.container().style.cursor = "move";
+		});
+		node.on("mouseleave", () => {
+			parent.getStage()!.container().style.cursor = "";
+		});
+	}
 
 	const zoom = () => parent.getStage()?.scaleX() ?? 1;
 
@@ -121,30 +187,42 @@ export function create({
 
 		if (drawing.type === "text") {
 			editor.apply(
-				PlanCommands.scaleText(editor.getDocument(), id, {
-					position: [node.x(), node.y()],
-					scale: node.scaleX(),
-				}),
+				PlanCommands.scaleText(
+					editor.getDocument(),
+					id,
+					{ position: [node.x(), node.y()], scale: node.scaleX() },
+					drawingArea(),
+				),
 			);
 		} else if (drawing.type === "rectangle") {
 			editor.apply(
-				PlanCommands.resizeShape(editor.getDocument(), id, {
-					x: node.x(),
-					y: node.y(),
-					width: node.width() * node.scaleX(),
-					height: node.height() * node.scaleY(),
-				}),
+				PlanCommands.resizeShape(
+					editor.getDocument(),
+					id,
+					{
+						x: node.x(),
+						y: node.y(),
+						width: node.width() * node.scaleX(),
+						height: node.height() * node.scaleY(),
+					},
+					drawingArea(),
+				),
 			);
 		} else if (node instanceof Konva.Ellipse) {
 			const radiusX = node.radiusX() * node.scaleX();
 			const radiusY = node.radiusY() * node.scaleY();
 			editor.apply(
-				PlanCommands.resizeShape(editor.getDocument(), id, {
-					x: node.x() - radiusX,
-					y: node.y() - radiusY,
-					width: radiusX * 2,
-					height: radiusY * 2,
-				}),
+				PlanCommands.resizeShape(
+					editor.getDocument(),
+					id,
+					{
+						x: node.x() - radiusX,
+						y: node.y() - radiusY,
+						width: radiusX * 2,
+						height: radiusY * 2,
+					},
+					drawingArea(),
+				),
 			);
 		}
 	});
@@ -152,16 +230,41 @@ export function create({
 	const boundsOfNode = (node: Konva.Shape): PlanGeometry.Box =>
 		node.getClientRect({ relativeTo: parent });
 
+	const renderLineHandles = (drawing: ArrowDrawing | SpanDrawing | null) => {
+		lineHandleTarget = drawing?.id ?? null;
+		lineHandles.visible(Boolean(drawing));
+		if (!drawing) return;
+
+		const document = editor.getDocument();
+		const places = lineHandlePlaces(document, drawing);
+		for (const [handle, node] of R.entries(lineHandleNodes)) {
+			const place = places[handle];
+			node.visible(Boolean(place));
+			if (!place) continue;
+
+			node.radius(
+				LINE_HANDLE_RADIUS[handle === "bend" ? "bend" : "end"] / zoom(),
+			);
+			node.fill(place.isAttached ? SELECTION_COLOR : "#ffffff");
+			if (handle !== draggedLineHandle) {
+				node.position({ x: place.point[0], y: place.point[1] });
+			}
+		}
+	};
+
 	const renderSelection = () => {
 		const ids = PlanSelection.selectedDrawingIds(selection.get()).filter(
 			(id) => id !== hiddenId,
 		);
 		const selectedNodes = ids.flatMap((id) => nodes.get(id) ?? []);
+		const single = selectedNodes.length === 1 ? drawingById(ids[0]) : null;
 		const resizable =
-			selectedNodes.length === 1 &&
-			["rectangle", "ellipse", "text"].includes(drawingById(ids[0])?.type ?? "")
+			single && ["rectangle", "ellipse", "text"].includes(single.type)
 				? selectedNodes[0]
 				: null;
+		const withLineHandles =
+			single?.type === "arrow" || single?.type === "line" ? single : null;
+		renderLineHandles(withLineHandles);
 
 		if (resizable) {
 			const isText = drawingById(ids[0])?.type === "text";
@@ -173,7 +276,7 @@ export function create({
 		}
 
 		outlines.destroyChildren();
-		if (resizable) return;
+		if (resizable || withLineHandles) return;
 
 		const padding = SELECTION_OUTLINE.padding / zoom();
 		for (const node of selectedNodes) {
@@ -192,18 +295,31 @@ export function create({
 		}
 	};
 
-	/** What was drawn last, so a change of anything else (a token dragged, ink painted) leaves the drawings be. */
-	let rendered: { drawings: PlanDrawing[]; hiddenId: string | null } | null =
-		null;
+	/**
+	 * What was drawn last, so a change of anything else (ink painted, a token dragged while no
+	 * arrow is attached to a piece) leaves the drawings be.
+	 */
+	let rendered: {
+		drawings: PlanDrawing[];
+		hiddenId: string | null;
+		pieces: Pick<PlanDocument, "slots" | "markers"> | null;
+	} | null = null;
 	const render = () => {
 		const document = editor.getDocument();
+		const pieces = PlanArrows.hasAttachedEnds(document)
+			? { slots: document.slots, markers: document.markers }
+			: null;
+		const havePiecesMoved =
+			rendered?.pieces?.slots !== pieces?.slots ||
+			rendered?.pieces?.markers !== pieces?.markers;
 		if (
 			rendered?.drawings === document.drawings &&
-			rendered.hiddenId === hiddenId
+			rendered.hiddenId === hiddenId &&
+			!havePiecesMoved
 		) {
 			return;
 		}
-		rendered = { drawings: document.drawings, hiddenId };
+		rendered = { drawings: document.drawings, hiddenId, pieces };
 
 		const existingIds = new Set(document.drawings.map((drawing) => drawing.id));
 
@@ -223,8 +339,10 @@ export function create({
 				idsOfNodes.set(node, drawing.id);
 				root.add(node);
 			}
-			if (drawnAs.get(node) !== drawing) {
-				DrawingLook.update(node, drawing);
+			const isAttached =
+				drawing.type === "arrow" && (drawing.fromPiece || drawing.toPiece);
+			if (drawnAs.get(node) !== drawing || (isAttached && havePiecesMoved)) {
+				DrawingLook.update(node, drawing, document);
 				node.hitStrokeWidth(hitStrokeWidthOf(drawing));
 				drawnAs.set(node, drawing);
 			}
@@ -251,19 +369,26 @@ export function create({
 			const shape = parent.getIntersection({ x, y });
 			return shape ? (idsOfNodes.get(shape) ?? null) : null;
 		},
-		drawingsInBox: (box) =>
-			editor
-				.getDocument()
-				.drawings.filter((drawing) => {
+		drawingsInBox: (box) => {
+			const document = editor.getDocument();
+
+			return document.drawings
+				.filter((drawing) => {
 					const outline =
-						PlanGeometry.outlineOf(drawing) ??
+						PlanGeometry.outlineOf(document, drawing) ??
 						PlanGeometry.boxOutline(boundsOfNode(nodes.get(drawing.id)!));
 					return PlanGeometry.polylineTouchesBox(outline, box);
 				})
-				.map((drawing) => drawing.id),
+				.map((drawing) => drawing.id);
+		},
+		extent: () =>
+			editor.getDocument().drawings.length > 0
+				? root.getClientRect({ relativeTo: parent })
+				: null,
 		isOnHandle: ([x, y]) => {
 			const shape = overlay.getIntersection({ x, y });
-			return Boolean(shape && shape.getParent() === transformer);
+			const handleParent = shape?.getParent();
+			return handleParent === transformer || handleParent === lineHandles;
 		},
 		showPreview: (drawing) => {
 			if (!drawing) {
@@ -281,7 +406,7 @@ export function create({
 				preview.node.listening(false);
 				parent.add(preview.node);
 			}
-			DrawingLook.update(preview.node, drawing);
+			DrawingLook.update(preview.node, drawing, editor.getDocument());
 		},
 		showSelectionBox: (box) => {
 			selectionBox.visible(Boolean(box));
@@ -305,6 +430,45 @@ export function create({
 			outlines.destroy();
 			selectionBox.destroy();
 			transformer.destroy();
+			lineHandles.destroy();
 		},
+	};
+}
+
+type LineHandle = PlanArrows.ArrowEnd | "bend";
+
+function lineHandleNode(kind: "end" | "bend") {
+	return new Konva.Circle({
+		draggable: true,
+		stroke: SELECTION_COLOR,
+		strokeWidth: kind === "end" ? 2 : 1.5,
+		strokeScaleEnabled: false,
+	});
+}
+
+/** Where the handles of an arrow or a line are: at its drawn ends and, for an arrow, the middle of its curve. */
+function lineHandlePlaces(
+	document: PlanDocument,
+	drawing: ArrowDrawing | SpanDrawing,
+): Record<LineHandle, { point: Point; isAttached: boolean } | null> {
+	if (drawing.type !== "arrow") {
+		return {
+			from: { point: drawing.from, isAttached: false },
+			to: { point: drawing.to, isAttached: false },
+			bend: null,
+		};
+	}
+
+	const path = PlanArrows.pathOf(document, drawing);
+	const isAttached = (piece: ArrowDrawing["fromPiece"]) =>
+		Boolean(piece && PlanArrows.pieceOnMap(document, piece));
+
+	return {
+		from: { point: path[0], isAttached: isAttached(drawing.fromPiece) },
+		to: {
+			point: path[path.length - 1],
+			isAttached: isAttached(drawing.toPiece),
+		},
+		bend: { point: PlanArrows.middleOf(document, drawing), isAttached: false },
 	};
 }

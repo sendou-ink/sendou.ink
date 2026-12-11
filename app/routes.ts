@@ -103,6 +103,8 @@ export default [
 
 	route("/user-card/edit", "features/user-card/routes/user-card.edit.tsx"),
 
+	route("/user-card/:id", "features/user-card/routes/user-card.$id.ts"),
+
 	route(
 		"/user-card/:id/friendship",
 		"features/user-card/routes/user-card.$id.friendship.ts",
@@ -223,6 +225,10 @@ export default [
 	route(
 		"/to/:id/stations/display/stream",
 		"features/tournament-stations/routes/to.$id.stations.display.stream.ts",
+	),
+	route(
+		"/to/:id/stream-queue",
+		"features/tournament-stream-queue/routes/to.$id.stream-queue.ts",
 	),
 	route("/to/:id", "features/tournament/routes/to.$id.tsx", [
 		index("features/tournament/routes/to.$id.index.ts"),
@@ -462,6 +468,11 @@ export default [
 		"/api/chat/rooms/:id/mentions/seen",
 		"features/chat/routes/api.chat.rooms.$id.mentions.seen.ts",
 	),
+	route(
+		"/api/chat/custom-images",
+		"features/chat/routes/api.chat.custom-images.ts",
+	),
+	route("/link-embed/*", "features/chat/routes/link-embed.$.ts"),
 	route("/api/voice/rooms/:id", "features/voice/routes/api.voice.rooms.$id.ts"),
 	route("/api/voice/telemetry", "features/voice/routes/api.voice.telemetry.ts"),
 	route("/api/voice/webhook", "features/voice/routes/api.voice.webhook.ts"),

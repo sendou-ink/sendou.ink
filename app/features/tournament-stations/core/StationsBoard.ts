@@ -2,8 +2,11 @@
  * The stations board of a LAN tournament: which unfinished matches are queued on each station and in
  * what order, which of them is played now and next, the playable matches still waiting for a station
  * (in play order), when the matches not played yet are expected to start and the name a match goes by on the board.
+ * A stream station's queue is its cast channel's stream queue, the on-stream match first.
  */
 import type { Tables } from "~/db/tables";
+import * as LiveStream from "~/features/live-streams/core/LiveStream";
+import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import type { MatchStatus } from "~/features/tournament-bracket/core/engine/status";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type * as EtaSimulation from "./EtaSimulation";
@@ -29,6 +32,8 @@ export interface StationsBoardMatch {
 	isAutoAssigned: boolean;
 	/** Kept in the Waiting lane by an organizer while the tournament auto-assigns stations, which leaves it there. */
 	isHeld: boolean;
+	/** Its stream station's channel is casting it. */
+	isOnStream: boolean;
 	/** Estimated minutes until it starts, `null` for the match played now or when there's no estimate worth showing. */
 	startsIn: { min: number; max: number } | null;
 }
@@ -42,6 +47,8 @@ export interface StationsBoardStation {
 	id: number;
 	name: string;
 	locationNote: string | null;
+	/** Name of the cast channel whose stream queue the station plays, `null` unless it is a stream station. */
+	streamChannelName: string | null;
 	/** Unfinished matches queued on the station, in the order they are played. */
 	matches: StationsBoardMatch[];
 }
@@ -60,7 +67,9 @@ export function build({
 	tournament: Tournament;
 	/** In their order. */
 	stations: Array<
-		Pick<Tables["TournamentStation"], "id" | "name" | "locationNote">
+		Pick<Tables["TournamentStation"], "id" | "name" | "locationNote"> & {
+			castAccount: StreamAccount | null;
+		}
 	>;
 	/** Each station's queue in order, finished matches included, and the matches kept in Waiting (`stationId: null`). */
 	placements: Array<
@@ -90,11 +99,27 @@ export function build({
 			: StartsIn.minutesFromNow(range, now);
 	};
 
+	const onStreamMatchIds = new Set(
+		tournament.ctx.streamQueue.flatMap((entry) =>
+			entry.isOnStream && entry.matchId !== null ? [entry.matchId] : [],
+		),
+	);
+	const channelNameOf = (castAccount: StreamAccount | null) => {
+		if (!castAccount) return null;
+
+		return (
+			(tournament.ctx.castAccounts ?? []).find((channel) =>
+				LiveStream.isSameAccount(channel, castAccount),
+			)?.name ?? null
+		);
+	};
+
 	return {
 		stations: stations.map((station) => ({
 			id: station.id,
 			name: station.name,
 			locationNote: station.locationNote,
+			streamChannelName: channelNameOf(station.castAccount),
 			matches: withSlots(
 				placements
 					.filter((row) => row.stationId === station.id)
@@ -105,6 +130,9 @@ export function build({
 									{
 										...match.boardMatch,
 										isAutoAssigned: Boolean(row.isAutoAssigned),
+										isOnStream:
+											station.castAccount !== null &&
+											onStreamMatchIds.has(row.matchId),
 									},
 								]
 							: [];
@@ -175,6 +203,7 @@ function boardMatchesById(tournament: Tournament) {
 					slot: null,
 					isAutoAssigned: false,
 					isHeld: false,
+					isOnStream: false,
 					startsIn: null,
 				},
 			});

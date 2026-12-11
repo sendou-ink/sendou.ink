@@ -3,7 +3,6 @@ import {
 	reportWeaponSchema,
 	undoWeaponReportSchema,
 } from "~/components/match-page/match-page-schemas";
-import { streamAccountSchema } from "~/features/live-streams/live-streams-schemas";
 import {
 	ACTION_TYPES,
 	WHO_SIDES,
@@ -80,21 +79,6 @@ export const matchSchema = v.union([
 	}),
 	v.object({
 		_action: _action("REOPEN_MATCH"),
-	}),
-	v.object({
-		_action: _action("SET_AS_CASTED"),
-		// "not casted" is sent as no cast account at all
-		castAccount: v.optional(
-			preprocess(safeJSONParse, v.nullable(streamAccountSchema)),
-			null,
-		),
-	}),
-	v.object({
-		_action: _action("LOCK"),
-		castAccount: preprocess(safeJSONParse, streamAccountSchema),
-	}),
-	v.object({
-		_action: _action("UNLOCK"),
 	}),
 	v.object({
 		_action: _action("END_SET"),

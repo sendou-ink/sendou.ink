@@ -4,6 +4,7 @@ import {
 	TRIZOOKA_ID,
 } from "~/modules/in-game-lists/weapon-ids";
 import { typicalPlan } from "../tests/fixtures";
+import * as PlanArrows from "./PlanArrows";
 import * as PlanCommands from "./PlanCommands";
 import * as PlanDocument from "./PlanDocument";
 import * as PlanEditor from "./PlanEditor";
@@ -15,6 +16,10 @@ vi.mock("../map-cutouts.json", () => ({
 	default: { "5-SZ": [400, 100, 800, 600], "5-RM": [300, 100, 700, 600] },
 }));
 const CUTOUT_STAGE_ID = 5;
+/** Where the tower stands in `towerPlan`, away from every token. */
+const TOWER: PlanDocument.Point = [900, 600];
+/** Where drawings are kept in the tests: the whole render. */
+const DRAWING_AREA = { x: 0, y: 0, width: 1920, height: 1080 };
 
 describe("PlanCommands.switchMap", () => {
 	test("keeps the players in their slots and clears the board", () => {
@@ -515,6 +520,90 @@ describe("PlanCommands.throwSub", () => {
 
 		expect(PlanCommands.throwSub(plan, 2)).toEqual([]);
 	});
+
+	test("drops the marker within a short throw", () => {
+		// .52 Gal: Splash Wall
+		const plan = typicalPlan();
+		plan.slots[2] = { ...plan.slots[2]!, weaponId: 50 };
+		const thrower = plan.slots[2]!.position!;
+
+		const [operation] = PlanCommands.throwSub(plan, 2);
+
+		expect(operation).toMatchObject({ type: "addMarker" });
+		const position =
+			operation.type === "addMarker" ? operation.marker.position : thrower;
+		expect(position[0] - thrower[0]).toBeCloseTo(
+			8.88 * PlanMap.scaleOf(PlanMap.keyOfPlan(plan)),
+			0,
+		);
+	});
+
+	test("replaces the oldest sub marker once the player has two", () => {
+		const editor = PlanEditor.create(typicalPlan());
+
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		const [first, second] = editor
+			.getDocument()
+			.markers.filter((marker) => marker.owner === 2);
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+
+		const subs = editor
+			.getDocument()
+			.markers.filter((marker) => marker.owner === 2);
+		expect(subs).toHaveLength(2);
+		expect(subs[0]).toEqual(second);
+		expect([first.id, second.id]).not.toContain(subs[1].id);
+		expect(
+			Math.hypot(
+				subs[1].position[0] - first.position[0],
+				subs[1].position[1] - first.position[1],
+			),
+		).toBeGreaterThan(20);
+	});
+
+	test("lands the replacing sub away from the player's other markers", () => {
+		const editor = PlanEditor.create(typicalPlan());
+
+		for (const _ of [1, 2, 3, 4]) {
+			editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		}
+
+		const [older, newer] = editor
+			.getDocument()
+			.markers.filter((marker) => marker.owner === 2);
+		expect(older.position).not.toEqual(newer.position);
+	});
+
+	test("leaves the other players' subs and the player's special marker", () => {
+		const editor = PlanEditor.create(typicalPlan());
+
+		for (const _ of [1, 2, 3]) {
+			editor.apply(PlanCommands.throwSub(editor.getDocument(), 5));
+		}
+
+		const markers = editor.getDocument().markers;
+		expect(markers.filter((marker) => marker.owner === 5)).toMatchObject([
+			{ kind: "special" },
+			{ kind: "sub" },
+			{ kind: "sub" },
+		]);
+		expect(markers.find((marker) => marker.owner === 0)).toEqual(
+			typicalPlan().markers[0],
+		);
+	});
+
+	test("replacing the oldest is undone in one step", () => {
+		const editor = PlanEditor.create(typicalPlan());
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		const withTwo = editor.getDocument();
+
+		editor.apply(PlanCommands.throwSub(editor.getDocument(), 2));
+		editor.undo();
+
+		expect(editor.getDocument()).toEqual(withTwo);
+	});
 });
 
 describe("PlanCommands.switchKit", () => {
@@ -548,7 +637,9 @@ describe("PlanCommands.toggleHidden", () => {
 
 describe("PlanCommands.moveMarker", () => {
 	test("moves the marker, kept on the map", () => {
-		const editor = PlanEditor.create(typicalPlan());
+		const plan = typicalPlan();
+		plan.slots[0] = { ...plan.slots[0]!, hidden: true };
+		const editor = PlanEditor.create(plan);
 
 		editor.apply(
 			PlanCommands.moveMarker(editor.getDocument(), "mrk00001", [-40, 300.4]),
@@ -579,6 +670,17 @@ describe("PlanCommands.moveMarker", () => {
 		);
 	});
 
+	test("keeps a thrown sub within its throw", () => {
+		const plan = withThrownSub();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.moveMarker(plan, "sprink01", [1900, 300]));
+
+		expect(
+			distance(editor.getDocument().markers[0].position, [400, 300]),
+		).toBeCloseTo(subThrowDistance(plan), 0);
+	});
+
 	test("moves a thrown special anywhere within its throw", () => {
 		const plan = withThrownSpecial();
 		const editor = PlanEditor.create(plan);
@@ -604,6 +706,17 @@ describe("PlanCommands.placePlayer thrown specials", () => {
 		).toBeCloseTo(reach, 0);
 		editor.undo();
 		expect(editor.getDocument().markers).toEqual(plan.markers);
+	});
+
+	test("a thrown sub too far from the token's new place comes along", () => {
+		const plan = withThrownSub();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.placePlayer(plan, 0, [1400, 300]));
+
+		expect(
+			distance(editor.getDocument().markers[0].position, [1400, 300]),
+		).toBeCloseTo(subThrowDistance(plan), 0);
 	});
 
 	test("a thrown special still within the throw stays where it landed", () => {
@@ -639,6 +752,20 @@ describe("PlanCommands.aimSpecial", () => {
 	});
 });
 
+function withThrownSub() {
+	// Aerospray RG: Sprinkler
+	const plan = withThrownSpecial();
+	plan.markers = [
+		{ id: "sprink01", kind: "sub", owner: 0, position: [450, 300] },
+	];
+
+	return plan;
+}
+
+function subThrowDistance(plan: PlanDocument.PlanDocument) {
+	return 17.12 * PlanMap.scaleOf(PlanMap.keyOfPlan(plan));
+}
+
 function withThrownSpecial() {
 	// Aerospray RG: Booyah Bomb
 	const plan = typicalPlan();
@@ -662,8 +789,12 @@ describe("PlanCommands.moveDrawings", () => {
 			["rect0001", "text0001"].includes(drawing.id),
 		);
 
-		editor.apply(PlanCommands.moveDrawings(plan, originals, [10.4, -20]));
-		editor.apply(PlanCommands.moveDrawings(plan, originals, [30, 40]));
+		editor.apply(
+			PlanCommands.moveDrawings(plan, originals, [10.4, -20], DRAWING_AREA),
+		);
+		editor.apply(
+			PlanCommands.moveDrawings(plan, originals, [30, 40], DRAWING_AREA),
+		);
 
 		const moved = editor
 			.getDocument()
@@ -675,13 +806,15 @@ describe("PlanCommands.moveDrawings", () => {
 		]);
 	});
 
-	test("a move the map's edge stops entirely leaves no undo step", () => {
+	test("a move the area's edge stops entirely leaves no undo step", () => {
 		const plan = typicalPlan();
 		const editor = PlanEditor.create(plan);
 		const originals = plan.drawings.filter(
 			(drawing) => drawing.id === "rect0001",
 		);
-		editor.apply(PlanCommands.moveDrawings(plan, originals, [0, -1000]));
+		editor.apply(
+			PlanCommands.moveDrawings(plan, originals, [0, -1000], DRAWING_AREA),
+		);
 		const atEdge = editor.getDocument();
 		const undoneOnce = () => {
 			editor.undo();
@@ -694,6 +827,7 @@ describe("PlanCommands.moveDrawings", () => {
 				atEdge,
 				atEdge.drawings.filter((drawing) => drawing.id === "rect0001"),
 				[0, -50],
+				DRAWING_AREA,
 			),
 		);
 		editor.endGroup();
@@ -702,13 +836,18 @@ describe("PlanCommands.moveDrawings", () => {
 		expect(undoneOnce()).toEqual(plan);
 	});
 
-	test("stops the drawings at the map's edge, keeping their arrangement", () => {
+	test("stops the drawings at the area's edge, keeping their arrangement", () => {
 		const plan = typicalPlan();
 		const originals = plan.drawings.filter((drawing) =>
 			["rect0001", "text0001"].includes(drawing.id),
 		);
 
-		const operations = PlanCommands.moveDrawings(plan, originals, [0, -1000]);
+		const operations = PlanCommands.moveDrawings(
+			plan,
+			originals,
+			[0, -1000],
+			DRAWING_AREA,
+		);
 
 		expect(operations).toEqual([
 			{
@@ -717,6 +856,36 @@ describe("PlanCommands.moveDrawings", () => {
 				patch: { from: [880, 40], to: [1040, 180] },
 			},
 			{ type: "updateDrawing", id: "text0001", patch: { position: [900, 0] } },
+		]);
+	});
+});
+
+describe("PlanCommands.moveDrawings past the map", () => {
+	test("moves drawings off the map's bounds, within the area they are kept in", () => {
+		const plan = PlanDocument.empty({ stageId: CUTOUT_STAGE_ID, mode: "SZ" });
+		const line: PlanDocument.PlanDrawing = {
+			id: "line",
+			type: "line",
+			color: "#ffffff",
+			size: "M",
+			from: [500, 200],
+			to: [700, 200],
+		};
+		plan.drawings = [line];
+
+		expect(
+			PlanCommands.moveDrawings(plan, [line], [-450, -500], {
+				x: 100,
+				y: 10,
+				width: 1000,
+				height: 800,
+			}),
+		).toEqual([
+			{
+				type: "updateDrawing",
+				id: "line",
+				patch: { from: [100, 10], to: [300, 10] },
+			},
 		]);
 	});
 });
@@ -797,6 +966,270 @@ describe("PlanCommands.styleDrawings", () => {
 	});
 });
 
+describe("PlanCommands.styleDrawings line style", () => {
+	test("dashes the lined drawings, leaving texts and those already dashed", () => {
+		const plan = typicalPlan();
+
+		expect(
+			PlanCommands.styleDrawings(plan, ["arrow000", "arrow004", "text0001"], {
+				lineStyle: "dashed",
+			}),
+		).toEqual([
+			{
+				type: "updateDrawing",
+				id: "arrow000",
+				patch: { lineStyle: "dashed" },
+			},
+		]);
+	});
+
+	test("makes a dotted stroke solid again, undone in one step", () => {
+		const plan = typicalPlan();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(
+			PlanCommands.styleDrawings(plan, ["stroke05"], { lineStyle: "solid" }),
+		);
+		expect(
+			editor
+				.getDocument()
+				.drawings.find((drawing) => drawing.id === "stroke05"),
+		).not.toHaveProperty("lineStyle", "dotted");
+
+		editor.undo();
+		expect(editor.getDocument()).toEqual(plan);
+	});
+});
+
+describe("PlanCommands.bendArrow", () => {
+	const plan = () => ({
+		...PlanDocument.empty({ stageId: 0, mode: "SZ" }),
+		drawings: [
+			{
+				id: "arrow",
+				type: "arrow",
+				color: "#ffffff",
+				size: "M",
+				from: [100, 100],
+				to: [500, 100],
+			},
+			{
+				id: "line",
+				type: "line",
+				color: "#ffffff",
+				size: "M",
+				from: [100, 100],
+				to: [500, 100],
+			},
+		] satisfies PlanDocument.PlanDrawing[],
+	});
+
+	test.each<{
+		why: string;
+		point: PlanDocument.Point;
+		bend: number | undefined;
+	}>([
+		{ why: "right of its way", point: [300, 160.4], bend: 60 },
+		{ why: "left of its way", point: [200, 40], bend: -60 },
+		{
+			why: "near the straight line, straightened",
+			point: [300, 108],
+			bend: undefined,
+		},
+	])("bends the arrow towards a point $why", ({ point, bend }) => {
+		expect(PlanCommands.bendArrow(plan(), "arrow", point)).toEqual([
+			{ type: "updateDrawing", id: "arrow", patch: { bend } },
+		]);
+	});
+
+	test("bends nothing but arrows", () => {
+		expect(PlanCommands.bendArrow(plan(), "line", [300, 200])).toEqual([]);
+	});
+});
+
+describe("PlanCommands.moveDrawingEnd", () => {
+	const plan = () => {
+		const document = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		document.slots[0] = {
+			...PlanDocument.newPlayer(40),
+			position: [700, 300],
+		};
+		document.slots[1] = {
+			...PlanDocument.newPlayer(40),
+			position: [100, 100],
+		};
+		document.drawings = [
+			{
+				id: "arrow",
+				type: "arrow",
+				color: "#ffffff",
+				size: "M",
+				from: [100, 100],
+				to: [500, 100],
+				fromPiece: { type: "player", slot: 1 },
+			},
+			{
+				id: "line",
+				type: "line",
+				color: "#ffffff",
+				size: "M",
+				from: [100, 100],
+				to: [500, 100],
+			},
+		];
+		return document;
+	};
+	const arrowOf = (document: PlanDocument.PlanDocument) =>
+		document.drawings.find((drawing) => drawing.id === "arrow");
+
+	test("attaches an arrow's end let go on a token to it, from its middle", () => {
+		const editor = PlanEditor.create(plan());
+
+		editor.apply(
+			PlanCommands.moveDrawingEnd(
+				editor.getDocument(),
+				"arrow",
+				"to",
+				[710, 290],
+				DRAWING_AREA,
+			),
+		);
+
+		expect(arrowOf(editor.getDocument())).toMatchObject({
+			to: [700, 300],
+			toPiece: { type: "player", slot: 0 },
+		});
+	});
+
+	test("lets go of the piece when the end is moved off it", () => {
+		const editor = PlanEditor.create(plan());
+
+		editor.apply(
+			PlanCommands.moveDrawingEnd(
+				editor.getDocument(),
+				"arrow",
+				"from",
+				[300.4, 400],
+				DRAWING_AREA,
+			),
+		);
+
+		const arrow = arrowOf(editor.getDocument());
+		expect(arrow).toMatchObject({ from: [300, 400] });
+		expect(arrow).not.toHaveProperty("fromPiece", expect.anything());
+	});
+
+	test("doesn't attach both ends to the same piece", () => {
+		const editor = PlanEditor.create(plan());
+
+		editor.apply(
+			PlanCommands.moveDrawingEnd(
+				editor.getDocument(),
+				"arrow",
+				"to",
+				[105, 100],
+				DRAWING_AREA,
+			),
+		);
+
+		expect(arrowOf(editor.getDocument())).toMatchObject({
+			to: [105, 100],
+			toPiece: undefined,
+		});
+	});
+
+	test("keeps the moved end in the area", () => {
+		expect(
+			PlanCommands.moveDrawingEnd(plan(), "line", "to", [2500.4, -40], {
+				x: 10,
+				y: 10,
+				width: 1900,
+				height: 1060,
+			}),
+		).toEqual([
+			{ type: "updateDrawing", id: "line", patch: { to: [1910, 10] } },
+		]);
+	});
+
+	test("moves a line's end without attaching it", () => {
+		expect(
+			PlanCommands.moveDrawingEnd(
+				plan(),
+				"line",
+				"to",
+				[700, 300],
+				DRAWING_AREA,
+			),
+		).toEqual([
+			{ type: "updateDrawing", id: "line", patch: { to: [700, 300] } },
+		]);
+	});
+});
+
+describe("PlanCommands.moveDrawings attached arrows", () => {
+	test("keeps a bent arrow's curve where it was, moved by the delta", () => {
+		const document = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		document.slots[0] = { ...PlanDocument.newPlayer(40), position: [200, 300] };
+		document.slots[4] = { ...PlanDocument.newPlayer(40), position: [800, 300] };
+		const arrow: PlanDocument.ArrowDrawing = {
+			id: "arrow",
+			type: "arrow",
+			color: "#ffffff",
+			size: "M",
+			from: [200, 300],
+			to: [800, 300],
+			bend: 150,
+			fromPiece: { type: "player", slot: 0 },
+			toPiece: { type: "player", slot: 4 },
+		};
+		document.drawings = [arrow];
+		const middleBefore = PlanArrows.middleOf(document, arrow);
+		const editor = PlanEditor.create(document);
+
+		editor.apply(
+			PlanCommands.moveDrawings(document, [arrow], [10, 20], DRAWING_AREA),
+		);
+
+		const moved = editor.getDocument().drawings[0];
+		if (moved.type !== "arrow") throw new Error("not an arrow");
+		const [x, y] = PlanArrows.middleOf(editor.getDocument(), moved);
+		expect(moved.fromPiece).toBeUndefined();
+		expect(Math.abs(x - (middleBefore[0] + 10))).toBeLessThanOrEqual(1);
+		expect(Math.abs(y - (middleBefore[1] + 20))).toBeLessThanOrEqual(1);
+	});
+
+	test("lets go of the pieces where the arrow is drawn and moves it from there", () => {
+		const document = PlanDocument.empty({ stageId: 0, mode: "SZ" });
+		document.slots[0] = { ...PlanDocument.newPlayer(40), position: [200, 300] };
+		const arrow: PlanDocument.ArrowDrawing = {
+			id: "arrow",
+			type: "arrow",
+			color: "#ffffff",
+			size: "M",
+			from: [0, 0],
+			to: [600, 300],
+			fromPiece: { type: "player", slot: 0 },
+		};
+		document.drawings = [arrow];
+
+		expect(
+			PlanCommands.moveDrawings(document, [arrow], [10, 20], DRAWING_AREA),
+		).toEqual([
+			{
+				type: "updateDrawing",
+				id: "arrow",
+				patch: {
+					from: [248, 320],
+					to: [610, 320],
+					bend: undefined,
+					fromPiece: undefined,
+					toPiece: undefined,
+				},
+			},
+		]);
+	});
+});
+
 describe("PlanCommands.removeDrawings", () => {
 	test("removes the drawings as one undo step", () => {
 		const editor = PlanEditor.create(typicalPlan());
@@ -841,14 +1274,14 @@ describe("PlanCommands.setText", () => {
 });
 
 describe("PlanCommands.resizeShape", () => {
-	test("spans the shape over the box, kept on the map", () => {
+	test("spans the shape over the box, kept in the area", () => {
 		expect(
-			PlanCommands.resizeShape(typicalPlan(), "rect0001", {
-				x: -10.2,
-				y: 20.6,
-				width: 100,
-				height: 50,
-			}),
+			PlanCommands.resizeShape(
+				typicalPlan(),
+				"rect0001",
+				{ x: -10.2, y: 20.6, width: 100, height: 50 },
+				DRAWING_AREA,
+			),
 		).toEqual([
 			{
 				type: "updateDrawing",
@@ -860,12 +1293,12 @@ describe("PlanCommands.resizeShape", () => {
 
 	test("changes nothing for a drawing that isn't a rectangle or an ellipse", () => {
 		expect(
-			PlanCommands.resizeShape(typicalPlan(), "arrow000", {
-				x: 0,
-				y: 0,
-				width: 10,
-				height: 10,
-			}),
+			PlanCommands.resizeShape(
+				typicalPlan(),
+				"arrow000",
+				{ x: 0, y: 0, width: 10, height: 10 },
+				DRAWING_AREA,
+			),
 		).toEqual([]);
 	});
 });
@@ -877,10 +1310,12 @@ describe("PlanCommands.scaleText", () => {
 		{ scale: 100, expected: PlanDocument.TEXT_SCALE_LIMITS.max },
 	])("scales a label by $scale to $expected", ({ scale, expected }) => {
 		expect(
-			PlanCommands.scaleText(typicalPlan(), "text0001", {
-				position: [10, 20],
-				scale,
-			}),
+			PlanCommands.scaleText(
+				typicalPlan(),
+				"text0001",
+				{ position: [10, 20], scale },
+				DRAWING_AREA,
+			),
 		).toEqual([
 			{
 				type: "updateDrawing",
@@ -1093,7 +1528,12 @@ describe("PlanCommands.toggleCheckpoint", () => {
 
 	test("leaves the rest of the objective as it is", () => {
 		const plan = PlanDocument.empty({ stageId: 3, mode: "TC" });
-		plan.objective = { mode: "TC", clearedCheckpoints: [], tower: 0.7 };
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: [],
+			tower: 0.7,
+			riders: [],
+		};
 		const editor = PlanEditor.create(plan);
 
 		editor.apply(PlanCommands.toggleCheckpoint(editor.getDocument(), "0-0"));
@@ -1102,6 +1542,7 @@ describe("PlanCommands.toggleCheckpoint", () => {
 			mode: "TC",
 			clearedCheckpoints: ["0-0"],
 			tower: 0.7,
+			riders: [],
 		});
 	});
 
@@ -1146,17 +1587,25 @@ describe("PlanCommands.moveTower", () => {
 
 	test("clears the checkpoints the tower got past, the ones cleared before staying so", () => {
 		const plan = PlanDocument.empty({ stageId: 3, mode: "TC" });
-		plan.objective = { mode: "TC", clearedCheckpoints: ["1-0"], tower: null };
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: ["1-0"],
+			tower: null,
+			riders: [],
+		};
 		const editor = PlanEditor.create(plan);
 
 		editor.apply(
-			PlanCommands.moveTower(editor.getDocument(), 0.8, ["0-0", "1-0", "0-1"]),
+			PlanCommands.moveTower(editor.getDocument(), 0.8, {
+				passedCheckpoints: ["0-0", "1-0", "0-1"],
+			}),
 		);
 
 		expect(editor.getDocument().objective).toEqual({
 			mode: "TC",
 			clearedCheckpoints: ["1-0", "0-0", "0-1"],
 			tower: 0.8,
+			riders: [],
 		});
 		editor.undo();
 		expect(editor.getDocument().objective).toEqual(plan.objective);
@@ -1174,6 +1623,264 @@ describe("PlanCommands.moveTower", () => {
 		).toEqual([]);
 	});
 });
+
+describe("PlanCommands.moveTower with players on the tower", () => {
+	const SHIFT: PlanDocument.Point = [30, -20];
+
+	test("moves the riders' tokens by the tower's shift, the others staying, in one undo step", () => {
+		const plan = towerPlan([1, 2]);
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(
+			PlanCommands.moveTower(editor.getDocument(), 0.4, { shift: SHIFT }),
+		);
+
+		const slots = editor.getDocument().slots;
+		expect(slots[1]?.position).toEqual(shifted(plan.slots[1]!.position!));
+		expect(slots[2]?.position).toEqual(shifted(plan.slots[2]!.position!));
+		expect(slots[3]?.position).toEqual(plan.slots[3]!.position);
+		editor.undo();
+		expect(editor.getDocument()).toEqual(plan);
+	});
+
+	test("leaves a rider whose token is off the map where it is", () => {
+		const plan = towerPlan([1]);
+		plan.slots[1] = { ...plan.slots[1]!, hidden: true };
+
+		const operations = PlanCommands.moveTower(plan, 0.4, { shift: SHIFT });
+
+		expect(operations.map((operation) => operation.type)).toEqual([
+			"updateObjective",
+		]);
+	});
+
+	test("moves nobody when the tower doesn't move", () => {
+		expect(
+			PlanCommands.moveTower(towerPlan([1]), 0.3, { shift: SHIFT }),
+		).toEqual([]);
+	});
+
+	test("a rider's thrown special too far after the shift comes along, other players' markers staying, one undo step", () => {
+		const plan: PlanDocument.PlanDocument = {
+			...withThrownSpecial(),
+			objective: {
+				mode: "TC",
+				clearedCheckpoints: [],
+				tower: 0.3,
+				riders: [0],
+			},
+		};
+		plan.markers = [
+			...plan.markers,
+			{ id: "sub00001", kind: "sub", owner: 1, position: [520, 410] },
+		];
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(
+			PlanCommands.moveTower(editor.getDocument(), 0.4, { shift: [1000, 0] }),
+		);
+
+		const reach =
+			PlanReach.reachOf(BOOYAH_BOMB_ID)!.maxDistance *
+			PlanMap.scaleOf(PlanMap.keyOfPlan(plan));
+		const [special, sub] = editor.getDocument().markers;
+		expect(distance(special.position, [1400, 300])).toBeCloseTo(reach, 0);
+		expect(sub).toEqual(plan.markers[1]);
+		editor.undo();
+		expect(editor.getDocument()).toEqual(plan);
+	});
+
+	test("small shifts add up exactly, so riders don't drift from the tower over a long drag", () => {
+		const plan = towerPlan([1]);
+		const editor = PlanEditor.create(plan);
+		const [startX, startY] = plan.slots[1]!.position!;
+
+		for (let step = 1; step <= 10; step++) {
+			editor.apply(
+				PlanCommands.moveTower(editor.getDocument(), 0.3 + step / 100, {
+					shift: [0.4, 0.4],
+				}),
+			);
+		}
+
+		const [x, y] = editor.getDocument().slots[1]!.position!;
+		expect(x).toBeCloseTo(startX + 4, 6);
+		expect(y).toBeCloseTo(startY + 4, 6);
+	});
+
+	test("keeps a rider shifted past the map's edge on the map", () => {
+		const plan = towerPlan([1]);
+
+		const editor = PlanEditor.create(plan);
+		editor.apply(
+			PlanCommands.moveTower(editor.getDocument(), 0.4, { shift: [-5000, 0] }),
+		);
+
+		expect(editor.getDocument().slots[1]?.position).toEqual([
+			PlanMap.boundsOfPlan(plan).x,
+			plan.slots[1]!.position![1],
+		]);
+	});
+
+	function shifted([x, y]: PlanDocument.Point): PlanDocument.Point {
+		return [x + SHIFT[0], y + SHIFT[1]];
+	}
+});
+
+describe("PlanCommands.toggleTowerRider", () => {
+	const ridersOf = (document: PlanDocument.PlanDocument) =>
+		PlanDocument.towerRiders(document);
+
+	test("puts the player on the tower, and off it again", () => {
+		const editor = PlanEditor.create(towerPlan([2]));
+
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 5, TOWER));
+		expect(ridersOf(editor.getDocument())).toEqual([2, 5]);
+
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 2, TOWER));
+		expect(ridersOf(editor.getDocument())).toEqual([5]);
+	});
+
+	test("snaps the token to the seat beside the tower nearest to where it was, in one undo step", () => {
+		const plan = towerPlan();
+		const editor = PlanEditor.create(plan);
+
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 1, TOWER));
+
+		// the inner ring's upper left seat, the token coming from the upper left
+		expect(editor.getDocument().slots[1]?.position).toEqual([850, 571]);
+		editor.undo();
+		expect(editor.getDocument()).toEqual(plan);
+	});
+
+	test("seats the players side by side, the inner ring first, never on another token", () => {
+		const editor = PlanEditor.create(towerPlan());
+		const slots = [0, 1, 2, 3, 4, 5, 7] as const;
+
+		for (const slot of slots) {
+			editor.apply(
+				PlanCommands.toggleTowerRider(editor.getDocument(), slot, TOWER),
+			);
+		}
+
+		const seats = slots.map(
+			(slot) => editor.getDocument().slots[slot]!.position!,
+		);
+		for (const [index, seat] of seats.entries()) {
+			for (const other of seats.slice(index + 1)) {
+				expect(distance(seat, other)).toBeGreaterThanOrEqual(50);
+			}
+		}
+		const fromTower = seats.map((seat) => Math.round(distance(seat, TOWER)));
+		expect(fromTower.filter((radius) => radius === 58)).toHaveLength(6);
+		expect(fromTower.filter((radius) => radius === 116)).toHaveLength(1);
+	});
+
+	test("brings a dead player back to normal status, keeping a special going", () => {
+		const editor = PlanEditor.create(towerPlan());
+
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 6, TOWER));
+		editor.apply(PlanCommands.toggleTowerRider(editor.getDocument(), 5, TOWER));
+
+		expect(editor.getDocument().slots[6]?.status).toBe("normal");
+		expect(editor.getDocument().slots[5]?.specialActive).toBe(true);
+	});
+
+	test.each([
+		{ why: "outside Tower Control", plan: () => typicalPlan() },
+		{
+			why: "while the token is hidden",
+			plan: () => {
+				const plan = towerPlan();
+				plan.slots[1] = { ...plan.slots[1]!, hidden: true };
+				return plan;
+			},
+		},
+		{
+			why: "for an empty slot",
+			plan: () => {
+				const plan = towerPlan();
+				plan.slots[1] = null;
+				return plan;
+			},
+		},
+	])("does nothing $why", ({ plan }) => {
+		expect(PlanCommands.toggleTowerRider(plan(), 1, TOWER)).toEqual([]);
+	});
+});
+
+describe("PlanCommands.rideTower", () => {
+	test("a player on the tower already changes seats, to the one nearest the point", () => {
+		const editor = PlanEditor.create(towerPlan());
+		editor.apply(
+			PlanCommands.rideTower(editor.getDocument(), 1, { tower: TOWER }),
+		);
+
+		editor.apply(
+			PlanCommands.rideTower(editor.getDocument(), 1, {
+				tower: TOWER,
+				near: [TOWER[0], TOWER[1] + 10],
+			}),
+		);
+
+		expect(editor.getDocument().slots[1]?.position).toEqual([900, 658]);
+		expect(PlanDocument.towerRiders(editor.getDocument())).toEqual([1]);
+	});
+});
+
+describe("Getting off the tower", () => {
+	test.each([
+		{
+			why: "dead",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.setStatus(plan, 1, "dead"),
+		},
+		{
+			why: "sharking",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.setStatus(plan, 1, "sharking"),
+		},
+		{
+			why: "jumping",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.setStatus(plan, 1, "jumping"),
+		},
+		{
+			why: "hidden",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.toggleHidden(plan, 1),
+		},
+		{
+			why: "the slot emptied",
+			command: (plan: PlanDocument.PlanDocument) =>
+				PlanCommands.emptySlot(plan, 1),
+		},
+	])("a player gets off the tower when $why", ({ command }) => {
+		const editor = PlanEditor.create(towerPlan([1, 2]));
+
+		editor.apply(command(editor.getDocument()));
+
+		expect(PlanDocument.towerRiders(editor.getDocument())).toEqual([2]);
+	});
+
+	test("switching the mode takes everyone off the tower", () => {
+		const editor = PlanEditor.create(towerPlan([1, 2]));
+
+		editor.apply(PlanCommands.switchMode(editor.getDocument(), "SZ"));
+		editor.apply(PlanCommands.switchMode(editor.getDocument(), "TC"));
+
+		expect(PlanDocument.towerRiders(editor.getDocument())).toEqual([]);
+	});
+});
+
+function towerPlan(
+	riders: PlanDocument.SlotIndex[] = [],
+): PlanDocument.PlanDocument {
+	return {
+		...typicalPlan(),
+		objective: { mode: "TC", clearedCheckpoints: [], tower: 0.3, riders },
+	};
+}
 
 describe("PlanCommands.moveRainmaker", () => {
 	const rainmakerOf = (document: PlanDocument.PlanDocument) =>
@@ -1423,7 +2130,12 @@ describe("PlanCommands.switchPhase", () => {
 
 	test("keeps everything on the board", () => {
 		const plan = PlanDocument.empty({ stageId: 11, mode: "TC" });
-		plan.objective = { mode: "TC", clearedCheckpoints: ["0-0"], tower: 0.6 };
+		plan.objective = {
+			mode: "TC",
+			clearedCheckpoints: ["0-0"],
+			tower: 0.6,
+			riders: [],
+		};
 		plan.ink = plan.ink.map(() => 1);
 		const editor = PlanEditor.create(plan);
 

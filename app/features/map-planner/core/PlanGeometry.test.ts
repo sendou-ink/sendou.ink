@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { PlanDrawing, Point } from "./PlanDocument";
+import { empty, type PlanDrawing, type Point } from "./PlanDocument";
 import * as PlanGeometry from "./PlanGeometry";
 
 const BOX = { x: 100, y: 100, width: 100, height: 50 };
+const BOARD = empty({ stageId: 1, mode: "SZ" });
 
 describe("PlanGeometry.polylineTouchesBox", () => {
 	test.each<{ why: string; points: Point[]; expected: boolean }>([
@@ -90,7 +91,7 @@ describe("PlanGeometry.outlineOf", () => {
 			to: [100, 50],
 		};
 
-		expect(PlanGeometry.outlineOf(rectangle)).toEqual([
+		expect(PlanGeometry.outlineOf(BOARD, rectangle)).toEqual([
 			[100, 50],
 			[300, 50],
 			[300, 200],
@@ -100,7 +101,7 @@ describe("PlanGeometry.outlineOf", () => {
 	});
 
 	test("goes around an ellipse within its box", () => {
-		const outline = PlanGeometry.outlineOf({
+		const outline = PlanGeometry.outlineOf(BOARD, {
 			id: "e",
 			type: "ellipse",
 			color: "#ffffff",
@@ -131,7 +132,7 @@ describe("PlanGeometry.outlineOf", () => {
 
 	test("leaves a text's extent to the renderer", () => {
 		expect(
-			PlanGeometry.outlineOf({
+			PlanGeometry.outlineOf(BOARD, {
 				id: "t",
 				type: "text",
 				color: "#ffffff",

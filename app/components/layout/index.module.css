@@ -200,13 +200,13 @@
 	--dot-right: 2px;
 
 	&:has(.sideNavCollapseButton) {
-		@media screen and (min-width: 1000px) {
+		@media screen and (min-width: 1100px) {
 			display: flex;
 		}
 	}
 
 	&:has(.sideNavModalTrigger) {
-		@media screen and (min-width: 600px) and (max-width: 999px) {
+		@media screen and (min-width: 600px) and (max-width: 1099px) {
 			display: flex;
 		}
 	}
@@ -224,13 +224,13 @@
 	}
 
 	&.sideNavCollapseButton {
-		@media screen and (min-width: 1000px) {
+		@media screen and (min-width: 1100px) {
 			display: flex;
 		}
 	}
 
 	&.sideNavModalTrigger {
-		@media screen and (min-width: 600px) and (max-width: 999px) {
+		@media screen and (min-width: 600px) and (max-width: 1099px) {
 			display: flex;
 		}
 	}
@@ -252,7 +252,7 @@ shown, so the popover's user agent styles are reset here.
 	color: inherit;
 	outline: none;
 
-	@media screen and (min-width: 600px) and (max-width: 999px) {
+	@media screen and (min-width: 600px) and (max-width: 1099px) {
 		&:popover-open {
 			display: flex;
 			position: fixed;
@@ -293,8 +293,8 @@ shown, so the popover's user agent styles are reset here.
 .chatSidebar {
 	display: none;
 	background-color: var(--color-bg-nav);
-	min-width: var(--layout-sidenav-width);
-	max-width: var(--layout-sidenav-width);
+	min-width: var(--layout-chat-sidebar-width);
+	max-width: var(--layout-chat-sidebar-width);
 	border-left: 1.5px solid var(--color-border);
 	position: sticky;
 	top: 0;
@@ -303,7 +303,7 @@ shown, so the popover's user agent styles are reset here.
 	flex-direction: column;
 	overflow: hidden;
 
-	@media screen and (min-width: 1000px) {
+	@media screen and (min-width: 1100px) {
 		display: flex;
 	}
 }

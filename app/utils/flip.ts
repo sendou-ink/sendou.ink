@@ -78,26 +78,32 @@ export function play(
  * `element.animate` from the first value of each property to the second, the first held as an inline style until the
  * animation ends: WebKit paints the first animation of a page a frame late, which would show that frame the element
  * at its end state, jumping back to the start the frame after. Stop it with {@link cancel}, which lets go of the held
- * style at once.
+ * style at once. A later animation of the same property takes the hold over, so letting go always brings back the
+ * value from before any animation held it.
  */
 export function animate(
 	element: HTMLElement,
 	keyframes: Record<string, [string, string]>,
 	options: KeyframeAnimationOptions,
 ) {
-	const held = Object.entries(keyframes).map(([property, [from]]) => {
+	const holder = Symbol("held style holder");
+	const heldStyles = heldStylesOf(element);
+	const names = Object.entries(keyframes).map(([property, [from]]) => {
 		const name = toKebabCase(property);
-		const previous = element.style.getPropertyValue(name);
+		const base =
+			heldStyles.get(name)?.base ?? element.style.getPropertyValue(name);
+		heldStyles.set(name, { base, holder });
 		element.style.setProperty(name, from);
-		return { name, previous };
+		return name;
 	});
 
-	let isReleased = false;
 	const release = () => {
-		if (isReleased) return;
-		isReleased = true;
-		for (const { name, previous } of held) {
-			if (previous) element.style.setProperty(name, previous);
+		for (const name of names) {
+			const held = heldStyles.get(name);
+			if (held?.holder !== holder) continue;
+
+			heldStyles.delete(name);
+			if (held.base) element.style.setProperty(name, held.base);
 			else element.style.removeProperty(name);
 		}
 	};
@@ -116,6 +122,21 @@ export function cancel(animation: Animation) {
 }
 
 const heldStyleReleases = new WeakMap<Animation, () => void>();
+
+/** Per element and style property: the inline value from before {@link animate} held it, and which animation holds it now. */
+const heldStylesByElement = new WeakMap<
+	HTMLElement,
+	Map<string, { base: string; holder: symbol }>
+>();
+
+function heldStylesOf(element: HTMLElement) {
+	let heldStyles = heldStylesByElement.get(element);
+	if (!heldStyles) {
+		heldStyles = new Map();
+		heldStylesByElement.set(element, heldStyles);
+	}
+	return heldStyles;
+}
 
 function flipElements(root: ParentNode) {
 	return root.querySelectorAll<HTMLElement>(`[${FLIP_ID_ATTRIBUTE}]`);

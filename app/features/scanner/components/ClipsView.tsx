@@ -10,8 +10,8 @@ import { Link } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { downloadBlob } from "~/utils/download";
+import { formatDuration } from "~/utils/duration";
 import { SCANNER_PAGE } from "~/utils/urls";
-import { formatPosition } from "../core/format";
 import { clipTitle, modeLabel, stageLabel } from "../core/labels";
 import { scannerSearchParams } from "../scanner-search-params";
 import {
@@ -182,7 +182,7 @@ function ClipCard({
 					</Link>
 					<span className={styles.cardActions}>
 						<span className={styles.length}>
-							{formatPosition(clip.end - clip.start)}
+							{formatDuration(clip.end - clip.start)}
 							{clip.hasAudio ? null : " · no audio"}
 						</span>
 						<SendouButton

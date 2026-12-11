@@ -1,7 +1,11 @@
 import { type RawBuilder, type SqlBool, sql } from "kysely";
 import { describe, expect, test } from "vitest";
 import { db } from "~/db/sql";
-import { containsIgnoringCase, equalsIgnoringCase } from "./kysely.server";
+import {
+	containsIgnoringCase,
+	equalsIgnoringCase,
+	startsWithIgnoringCase,
+} from "./kysely.server";
 
 const matches = async (
 	condition: (text: RawBuilder<string>) => RawBuilder<SqlBool>,
@@ -58,6 +62,25 @@ describe("equalsIgnoringCase", () => {
 			expect(await matches((ref) => equalsIgnoringCase(ref, value), text)).toBe(
 				expected,
 			);
+		},
+	);
+});
+
+describe("startsWithIgnoringCase", () => {
+	test.each([
+		{ text: "Sendou", prefix: "se", expected: true, why: "ASCII" },
+		{ text: "Братислава", prefix: "бр", expected: true, why: "Cyrillic" },
+		{ text: "Ángel", prefix: "án", expected: true, why: "Á" },
+		{ text: "Kalle", prefix: "al", expected: false, why: "not at start" },
+		{ text: "S_ndou", prefix: "s_", expected: true, why: "_ literal" },
+		{ text: "Sendou", prefix: "s_", expected: false, why: "_ not wildcard" },
+		{ text: "Sendou", prefix: "%n", expected: false, why: "% not wildcard" },
+	])(
+		"$why: '$text' starts with '$prefix' is $expected",
+		async ({ text, prefix, expected }) => {
+			expect(
+				await matches((ref) => startsWithIgnoringCase(ref, prefix), text),
+			).toBe(expected);
 		},
 	);
 });

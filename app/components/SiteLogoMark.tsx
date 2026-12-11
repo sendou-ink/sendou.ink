@@ -11,9 +11,9 @@ export function SiteLogoMark({
 	style?: React.CSSProperties;
 }) {
 	return (
-		<div className={clsx(styles.logo, className)} style={style}>
+		<span className={clsx(styles.logo, className)} style={style}>
 			<span className={styles.logoS}>S</span>
 			<span className={styles.logoInk}>ink</span>
-		</div>
+		</span>
 	);
 }

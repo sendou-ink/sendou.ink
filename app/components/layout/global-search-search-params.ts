@@ -5,11 +5,12 @@ import { SP } from "~/modules/search-params/search-params";
 import { numericEnum } from "~/utils/schema";
 
 export const GLOBAL_SEARCH_TYPES = [
+	"all",
 	"weapons",
-	"users",
-	"teams",
-	"organizations",
 	"tournaments",
+	"users",
+	"organizations",
+	"teams",
 ] as const;
 export type GlobalSearchType = (typeof GLOBAL_SEARCH_TYPES)[number];
 

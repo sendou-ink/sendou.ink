@@ -335,6 +335,7 @@ html,
 	);
 	--mobile-tab-bar-display: flex;
 	--layout-sidenav-width: 250px;
+	--layout-chat-sidebar-width: 350px;
 	--layout-fuse-bottom-height: 90px;
 	--layout-main-padding: var(--s-3);
 	--layout-sticky-top: calc(

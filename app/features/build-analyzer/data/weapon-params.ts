@@ -2850,6 +2850,7 @@ export const weaponParams = {
 					Distance: 7,
 				},
 			],
+			Reach_ThrowDistance: 17.12,
 		},
 		"1": {
 			overwrites: {
@@ -2872,6 +2873,7 @@ export const weaponParams = {
 					Distance: 8,
 				},
 			],
+			Reach_ThrowDistance: 17.12,
 		},
 		"2": {
 			overwrites: {
@@ -2895,6 +2897,7 @@ export const weaponParams = {
 				},
 			],
 			DirectDamage: 250,
+			Reach_ThrowDistance: 17.12,
 		},
 		"3": {
 			overwrites: {
@@ -2913,6 +2916,7 @@ export const weaponParams = {
 			InkConsume: 0.6,
 			InkRecoverStop: 60,
 			ObjectHP: 1200,
+			Reach_ThrowDistance: 17.12,
 		},
 		"4": {
 			overwrites: {
@@ -2925,6 +2929,7 @@ export const weaponParams = {
 			SubInkSaveLv: 2,
 			InkConsume: 0.6,
 			InkRecoverStop: 85,
+			Reach_ThrowDistance: 8.88,
 		},
 		"5": {
 			overwrites: {
@@ -2969,6 +2974,7 @@ export const weaponParams = {
 					},
 				],
 			],
+			Reach_ThrowDistance: 21.11,
 		},
 		"6": {
 			overwrites: {
@@ -3026,6 +3032,7 @@ export const weaponParams = {
 					Distance: 6.5,
 				},
 			],
+			Reach_ThrowDistance: 17.12,
 		},
 		"8": {
 			overwrites: {
@@ -3056,6 +3063,7 @@ export const weaponParams = {
 			SubInkSaveLv: 1,
 			InkConsume: 0.45,
 			InkRecoverStop: 75,
+			Reach_ThrowDistance: 21.44,
 		},
 		"10": {
 			overwrites: {
@@ -3100,6 +3108,7 @@ export const weaponParams = {
 			SubInkSaveLv: 1,
 			InkConsume: 0.55,
 			InkRecoverStop: 80,
+			Reach_ThrowDistance: 17.12,
 		},
 		"12": {
 			overwrites: {
@@ -3118,6 +3127,7 @@ export const weaponParams = {
 			InkConsume: 0.4,
 			InkRecoverStop: 50,
 			DirectDamage: 400,
+			Reach_ThrowDistance: 44.1,
 		},
 		"13": {
 			overwrites: {
@@ -3147,6 +3157,7 @@ export const weaponParams = {
 					Distance: 2.6,
 				},
 			],
+			Reach_ThrowDistance: 21.77,
 		},
 	},
 	specialWeapons: {

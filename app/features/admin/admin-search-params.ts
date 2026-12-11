@@ -10,4 +10,9 @@ export const adminSearchParams = SearchParams.define({
 			loader: true,
 		},
 	),
+	/** Id of a custom chat sticker or emote looked up to remove it. */
+	chatCustomImage: SP.param(
+		v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))),
+		{ loader: true },
+	),
 });

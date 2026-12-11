@@ -1,0 +1,562 @@
+.queues {
+	display: grid;
+	align-items: start;
+	/* as wide as the upcoming matches under it */
+	max-width: 62rem;
+	gap: var(--s-8);
+	grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+}
+
+.channel {
+	container-type: inline-size;
+
+	/* queued entries' text starts after their position number, the on-stream row's at the same spot */
+	--position-width: 1.25rem;
+	--entry-indent: calc(var(--position-width) + var(--s-2));
+
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	gap: var(--s-2);
+}
+
+.channelHeader {
+	display: flex;
+	align-items: center;
+	gap: var(--s-2);
+	padding-block-end: var(--s-2);
+	border-block-end: 1px solid var(--color-border);
+}
+
+.platformIcon {
+	flex-shrink: 0;
+	width: 1rem;
+	height: 1rem;
+	color: var(--color-text-high);
+}
+
+.channelName {
+	overflow: hidden;
+	flex-grow: 1;
+	min-width: 0;
+	margin: 0;
+	font-size: var(--font-md);
+	font-weight: var(--weight-semi);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	padding: 0;
+	margin: 0;
+	list-style: none;
+}
+
+.onStreamRow {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	padding: var(--s-2) var(--s-3) var(--s-2) var(--entry-indent);
+	margin-block-end: var(--s-1);
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-accent-subtle);
+	gap: var(--s-1);
+
+	/* stops before the rounded corners, like the comp analyzer's exported image */
+	&::before {
+		content: "";
+		position: absolute;
+		inset-block: var(--radius-box);
+		left: 0;
+		width: 4px;
+		background-color: var(--color-fg-accent);
+		border-radius: 0 4px 4px 0;
+	}
+
+	& .row {
+		padding: 0;
+		border: none;
+	}
+}
+
+.onStreamLabel {
+	color: var(--color-fg-accent);
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-bold);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	padding: var(--s-2) 0;
+	gap: var(--s-2);
+
+	& + & {
+		border-block-start: 1px solid var(--color-border);
+	}
+}
+
+.position {
+	flex-shrink: 0;
+	width: var(--position-width);
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.summary {
+	display: flex;
+	flex-direction: column;
+	flex-grow: 1;
+	min-width: 0;
+	gap: var(--s-0-5);
+}
+
+.statusLine {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	margin-block-start: var(--s-0-5);
+	gap: var(--s-1) var(--s-2);
+}
+
+.rowActions {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+	gap: var(--s-1);
+}
+
+/* phone width: big enough to hit with a thumb */
+.rowActionButton {
+	@container (width < 26rem) {
+		height: var(--field-size-sm);
+	}
+}
+
+.matchLink {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	color: var(--color-text);
+	gap: var(--s-0-5);
+
+	&:is(a):hover .teams,
+	&:focus-visible .teams {
+		text-decoration: underline;
+	}
+}
+
+/* a team per line once the two don't fit side by side, so a name is only cut when it alone is too long */
+.teams {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	min-width: 0;
+	font-size: var(--font-sm);
+	font-weight: var(--weight-semi);
+	gap: 0 var(--s-1-5);
+}
+
+.teamName {
+	overflow: hidden;
+	min-width: 0;
+	max-width: 100%;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.teamWithCount {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	max-width: 100%;
+	gap: var(--s-1);
+}
+
+.queuedCount {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	padding: var(--s-0-5) var(--s-1-5);
+	border-radius: var(--radius-full);
+	background-color: var(--color-bg-accent);
+	color: var(--color-fg-accent);
+	font-size: var(--font-2xs);
+	font-variant-numeric: tabular-nums;
+	font-weight: var(--weight-bold);
+	gap: var(--s-1);
+	line-height: 1;
+	/* centered on the name's capitals rather than its line box */
+	translate: 0 -1px;
+
+	& svg {
+		display: block;
+		width: 0.75rem;
+		height: 0.75rem;
+		flex-shrink: 0;
+	}
+}
+
+/* the line box trimmed to the digits so they center against the icon */
+.queuedCountNumber {
+	text-box: trim-both cap alphabetic;
+}
+
+.tbd {
+	color: var(--color-text-high);
+	font-weight: var(--weight-body);
+}
+
+.versus {
+	flex-shrink: 0;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-body);
+}
+
+.score {
+	flex-shrink: 0;
+	font-variant-numeric: tabular-nums;
+	font-weight: var(--weight-bold);
+}
+
+.roundName {
+	overflow: hidden;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.matchGone {
+	color: var(--color-text-high);
+	font-size: var(--font-sm);
+	font-style: italic;
+}
+
+.status {
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+}
+
+.statusButton {
+	color: var(--color-text-high);
+
+	&.statusFlagged {
+		color: var(--color-error);
+	}
+}
+
+.statusInfo {
+	max-width: 16rem;
+	margin: 0;
+	font-size: var(--font-sm);
+}
+
+.heldButton {
+	color: var(--color-fg-warning);
+}
+
+.nextBlockedInfo {
+	max-width: 16rem;
+	margin: 0;
+	font-size: var(--font-sm);
+}
+
+.heldPopover {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	max-width: 16rem;
+	font-size: var(--font-sm);
+	gap: var(--s-2);
+
+	& p {
+		margin: 0;
+	}
+}
+
+.note {
+	margin: 0;
+	padding: var(--s-1) 0;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+}
+
+.upcoming {
+	container-type: inline-size;
+	display: flex;
+	max-width: 62rem;
+	flex-direction: column;
+	gap: var(--s-2);
+}
+
+.heading {
+	display: flex;
+	align-items: baseline;
+	margin: 0;
+	padding-block-end: var(--s-2);
+	border-block-end: 1px solid var(--color-border);
+	font-size: var(--font-md);
+	font-weight: var(--weight-semi);
+	gap: var(--s-2);
+}
+
+.count {
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-body);
+}
+
+.round {
+	display: flex;
+	flex-direction: column;
+}
+
+.roundHeader {
+	display: flex;
+	align-items: center;
+	padding: var(--s-1-5) var(--s-2);
+	border: none;
+	border-radius: var(--radius-field);
+	background-color: var(--color-bg-high);
+	color: var(--color-text);
+	cursor: pointer;
+	font-size: var(--font-sm);
+	font-weight: var(--weight-semi);
+	gap: var(--s-2);
+	text-align: start;
+
+	&:hover {
+		background-color: var(--color-bg-higher);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: 2px;
+	}
+}
+
+.roundChevron {
+	width: 1rem;
+	height: 1rem;
+	flex-shrink: 0;
+	color: var(--color-text-high);
+	transition: rotate 0.15s ease;
+}
+
+.roundChevronOpen {
+	rotate: 90deg;
+}
+
+.roundTitle {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.roundPicked {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	margin-inline-start: auto;
+	color: var(--color-fg-accent);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+	gap: var(--s-1);
+
+	& svg {
+		width: 0.875rem;
+		height: 0.875rem;
+	}
+}
+
+.upcomingList {
+	display: flex;
+	flex-direction: column;
+	padding: 0 var(--s-2);
+	margin: 0;
+	list-style: none;
+}
+
+.upcomingRow {
+	display: grid;
+	align-items: center;
+	padding: var(--s-1-5) 0;
+	gap: var(--s-1) var(--s-3);
+	grid-template-areas: "match eta ratings add";
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
+
+	& + & {
+		border-block-start: 1px solid var(--color-border);
+	}
+
+	& > .matchLink {
+		grid-area: match;
+	}
+
+	@container (width < 34rem) {
+		grid-template-areas:
+			"match add"
+			"meta add";
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+}
+
+/* the ratings and the estimate: a column each when wide, one wrapping line under the teams when narrow */
+.upcomingMeta {
+	display: contents;
+
+	@container (width < 34rem) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		grid-area: meta;
+		min-width: 0;
+		gap: var(--s-1) var(--s-3);
+	}
+}
+
+.addCell {
+	grid-area: add;
+}
+
+.playableEta {
+	display: inline-flex;
+	align-items: center;
+	grid-area: eta;
+	min-width: 6rem;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-variant-numeric: tabular-nums;
+	gap: var(--s-1);
+	white-space: nowrap;
+
+	@container (width < 34rem) {
+		order: 1;
+		min-width: 0;
+
+		&:empty {
+			display: none;
+		}
+	}
+}
+
+.etaIcon {
+	width: 0.875rem;
+	height: 0.875rem;
+	flex-shrink: 0;
+}
+
+.streamEta {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-variant-numeric: tabular-nums;
+	gap: var(--s-1);
+}
+
+.gap {
+	color: var(--color-fg-warning);
+
+	&::before {
+		content: "·";
+		margin-inline-end: var(--s-1);
+		color: var(--color-text-high);
+	}
+}
+
+.showAllButton {
+	align-self: flex-start;
+}
+
+.upcomingTools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--s-2);
+}
+
+.teamSearch {
+	flex: 1 1 12rem;
+}
+
+.toolSelect {
+	width: auto;
+	max-width: 14rem;
+	flex: 1 1 9rem;
+}
+
+.upcomingRatings {
+	flex-direction: column;
+	align-items: flex-start;
+	grid-area: ratings;
+	min-width: 6.5rem;
+	gap: var(--s-1);
+
+	@container (width < 34rem) {
+		flex-direction: row;
+		min-width: 0;
+		gap: var(--s-3);
+	}
+}
+
+.entryRatings {
+	gap: var(--s-3);
+}
+
+.ratings {
+	display: flex;
+}
+
+.rating {
+	display: inline-flex;
+	align-items: center;
+	color: var(--color-text-high);
+	font-size: var(--font-xs);
+	font-variant-numeric: tabular-nums;
+	gap: var(--s-1);
+}
+
+.ratingIcon {
+	width: 0.875rem;
+	height: 0.875rem;
+	flex-shrink: 0;
+}
+
+.meter {
+	display: inline-flex;
+	gap: 2px;
+}
+
+.pip {
+	width: 0.4375rem;
+	height: 0.4375rem;
+	border-radius: var(--radius-full);
+	background-color: var(--color-bg-higher);
+}
+
+.pipFilled {
+	background-color: var(--color-fg-accent);
+}
+
+.winrate {
+	min-width: 2.25em;
+}
+
+.estimatedTeam {
+	/* room for the slant of the last letter, which overflow: hidden would cut */
+	padding-inline-end: 2px;
+	color: var(--color-text-high);
+	font-style: italic;
+}

@@ -204,12 +204,12 @@ export type GetTournamentPlayersResponse = Array<{
 /** GET /api/tournament/{tournamentId}/casted */
 
 export interface GetCastedTournamentMatchesResponse {
-	/** Match currently assigned to each casting channel. Stays until the next match is assigned, so it may already be finished. */
+	/** Match on stream on each casting channel. Stays until the channel moves on to the next match, so it may already be finished. */
 	current: Array<{
 		matchId: number;
 		channel: TournamentCastChannel;
 	}>;
-	/** Matches that are locked to be casted. */
+	/** Matches waiting in the channels' stream queues, in queue order. */
 	future: Array<{
 		matchId: number;
 		channel: TournamentCastChannel;
@@ -487,7 +487,6 @@ type TournamentBracketData = BracketData;
 
 /** POST /api/tournament/{id}/seeds */
 
-/** @lintignore */
 export interface TournamentSeedsBody {
 	/** Ids of teams not registered to the tournament are ignored. */
 	tournamentTeamIds: number[];
@@ -495,7 +494,6 @@ export interface TournamentSeedsBody {
 
 /** POST /api/tournament/{id}/starting-brackets */
 
-/** @lintignore */
 export interface TournamentStartingBracketsBody {
 	/** Entries of teams not registered to the tournament are ignored. */
 	startingBrackets: Array<{
@@ -506,7 +504,6 @@ export interface TournamentStartingBracketsBody {
 
 /** POST /api/tournament/{id}/teams/upsert */
 
-/** @lintignore */
 export interface TournamentUpsertTeamBody {
 	/** Present when editing an existing registration, absent when adding a new team. */
 	tournamentTeamId?: number;
@@ -526,14 +523,12 @@ export interface TournamentUpsertTeamBody {
 /** POST /api/tournament/{id}/teams/{tournamentTeamId}/add-member */
 /** POST /api/tournament/{id}/teams/{tournamentTeamId}/remove-member */
 
-/** @lintignore */
 export interface TournamentTeamMemberBody {
 	userId: number;
 }
 
 /** POST /api/tournament/{id}/teams/{tournamentTeamId}/update-member-ign */
 
-/** @lintignore */
 export interface TournamentUpdateMemberIgnBody {
 	userId: number;
 	inGameName: string;

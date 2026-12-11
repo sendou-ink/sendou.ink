@@ -27,7 +27,8 @@ describe("imageExtensionFromMagicBytes", () => {
 			bytes: header("RIFF", [0, 0, 0, 0], "WEBPVP8 "),
 			expected: "webp",
 		},
-		{ why: "gif", bytes: header("GIF89a", [0, 2, 0, 2]), expected: null },
+		{ why: "gif", bytes: header("GIF89a", [0, 2, 0, 2]), expected: "gif" },
+		{ why: "old gif", bytes: header("GIF87a", [0, 2, 0, 2]), expected: "gif" },
 		{
 			why: "avif",
 			bytes: header([0, 0, 0, 0x1c], "ftypavif", [0, 0, 0, 0]),

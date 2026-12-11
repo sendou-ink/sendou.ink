@@ -6,8 +6,8 @@ import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { LFG_PAGE } from "~/utils/urls";
+import * as LFGPost from "../core/LFGPost";
 import * as LFGRepository from "../LFGRepository.server";
-import { TEAM_POST_TYPES } from "../lfg-constants";
 import { lfgNewSchema } from "../lfg-schemas";
 
 export const action = defineAction({ body: lfgNewSchema }, async ({ body }) => {
@@ -20,16 +20,16 @@ export const action = defineAction({ body: lfgNewSchema }, async ({ body }) => {
 
 	const team = await TeamRepository.findMainTeamByUserId(user.id);
 
-	const shouldIncludeTeam = TEAM_POST_TYPES.includes(type);
+	const shouldIncludeTeam = LFGPost.isTeamType(type);
 
 	errorToastIfFalsy(
 		!shouldIncludeTeam || team,
 		"Team needs to be set for this type of post",
 	);
 
-	const plusTierVisibility = resolvePlusTierVisibility({
-		requested: body.plusTierVisibility,
-		userPlusTier: user.plusTier,
+	const plusTierVisibility = LFGPost.plusTierVisibility({
+		requested: body.plusTierVisibility ? Number(body.plusTierVisibility) : null,
+		authorPlusTier: user.plusTier,
 		type,
 	});
 
@@ -71,19 +71,4 @@ const findPostToEdit = async (postId: number) => {
 	requirePermission(post, "EDIT");
 
 	return post;
-};
-
-/** Only plus members can restrict a post, to their own tier at most. A tier dropped since the post was made is clamped to the current one. */
-const resolvePlusTierVisibility = ({
-	requested,
-	userPlusTier,
-	type,
-}: {
-	requested: string | null | undefined;
-	userPlusTier: number | null;
-	type: Tables["LFGPost"]["type"];
-}) => {
-	if (!requested || !userPlusTier || type === "COACH_FOR_TEAM") return null;
-
-	return Math.max(Number(requested), userPlusTier);
 };

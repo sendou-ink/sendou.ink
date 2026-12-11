@@ -7,18 +7,21 @@ import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.
 /**
  * A LAN tournament of the four teams of `teamRosters` (seed order) in a started single elimination
  * bracket: the two semifinals playable, the final not. Has the stations named in `stationNames`, nothing on
- * them yet, and auto-assigns them unless `autoAssign` is `false`.
+ * them yet, and auto-assigns them unless `autoAssign` is `false`. With `streamAccount` the first station is the stream
+ * station of that Twitch cast account.
  */
 export async function createStartedLanTournament({
 	authorId,
 	teamRosters,
 	stationNames = ["Station 1", "Station 2"],
 	autoAssign = true,
+	streamAccount,
 }: {
 	authorId: number;
 	teamRosters: number[][];
 	stationNames?: string[];
 	autoAssign?: boolean;
+	streamAccount?: string;
 }) {
 	const tournament = await TournamentFactory.create({ authorId });
 	await CalendarEventVenueFactory.create({ eventId: tournament.eventId });
@@ -30,14 +33,22 @@ export async function createStartedLanTournament({
 		);
 	}
 
+	const castAccount = streamAccount
+		? await TournamentFactory.addCastAccount({
+				tournamentId: tournament.id,
+				twitchAccount: streamAccount,
+			})
+		: null;
+
 	const stationIds: number[] = [];
-	for (const name of stationNames) {
+	for (const [idx, name] of stationNames.entries()) {
 		stationIds.push(
 			(
 				await TournamentStationFactory.create({
 					tournamentId: tournament.id,
 					name,
 					autoAssign,
+					castAccount: idx === 0 ? castAccount : null,
 				})
 			).id,
 		);

@@ -156,21 +156,17 @@ export async function findPlacementsByPlayerId(
 	return result.length ? result : null;
 }
 
+/** Placements of the user's linked players, highest power first, optionally limited to the given weapons. */
 export async function findPlacementsByUserId(
 	userId: Tables["User"]["id"],
 	options?: {
 		limit?: number;
-		weaponId?: MainWeaponId;
 		weaponIds?: readonly MainWeaponId[];
 	},
 ) {
 	let query = xRankPlacementsQueryBase()
 		.where("SplatoonPlayer.userId", "=", userId)
 		.orderBy("XRankPlacement.power", "desc");
-
-	if (typeof options?.weaponId === "number") {
-		query = query.where("XRankPlacement.weaponSplId", "=", options.weaponId);
-	}
 
 	if (options?.weaponIds) {
 		query = query.where("XRankPlacement.weaponSplId", "in", [
@@ -182,8 +178,7 @@ export async function findPlacementsByUserId(
 		query = query.limit(options.limit);
 	}
 
-	const result = await query.execute();
-	return result.length ? result : null;
+	return query.execute();
 }
 
 /** Every month with placements, newest first. */

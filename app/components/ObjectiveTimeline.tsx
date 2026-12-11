@@ -7,13 +7,11 @@
  */
 
 import clsx from "clsx";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
 import * as R from "remeda";
 import { useElementSize } from "~/hooks/useElementSize";
+import { formatDuration } from "~/utils/duration";
 import styles from "./ObjectiveTimeline.module.css";
 import {
-	formatElapsed,
 	smoothPenalties,
 	TIMELINE_PLOT_GUTTER_PX,
 	timelineTimeTicks,
@@ -31,9 +29,6 @@ const TIME_LABELS_HEIGHT_PX = 18;
 const Y_LABEL_GAP_PX = 6;
 /** Time labels closer than this to a plot edge are aligned inwards so they stay inside the card */
 const TIME_LABEL_EDGE_PX = 14;
-const TOOLTIP_CURSOR_GAP_PX = 12;
-/** Cursor position past this fraction of the chart flips the tooltip to its left side */
-const TOOLTIP_FLIP_RATIO = 0.55;
 
 const SIDES = [0, 1] as const;
 
@@ -64,18 +59,13 @@ export function ObjectiveTimeline({
 	events,
 	teamLabels,
 	domain,
-	showTooltip = true,
 }: {
 	events: readonly ObjectiveTimelineEvent[];
 	teamLabels: readonly [string, string];
-	/** x-axis range override, to share the player-status timeline's axis */
-	domain?: [number, number];
-	/** off when a parent renders its own scrub readout over the chart */
-	showTooltip?: boolean;
+	/** x-axis range, shared with the player-status timeline */
+	domain: [number, number];
 }) {
-	const { t } = useTranslation(["common"]);
 	const { ref: measureRef, size } = useElementSize<HTMLDivElement>();
-	const [hoveredIndex, setHoveredIndex] = React.useState<number | null>(null);
 
 	const sorted = events.toSorted((a, b) => a.t - b.t);
 	if (sorted.length === 0) return null;
@@ -108,8 +98,7 @@ export function ObjectiveTimeline({
 			),
 		),
 	);
-	const xMin = domain?.[0] ?? sorted[0]!.t;
-	const xMax = domain?.[1] ?? sorted[sorted.length - 1]!.t;
+	const [xMin, xMax] = domain;
 	const xRange = Math.max(xMax - xMin, 1);
 
 	const plotLeft = TIMELINE_PLOT_GUTTER_PX;
@@ -133,24 +122,6 @@ export function ObjectiveTimeline({
 		plotWidth: plotRight - plotLeft,
 	});
 
-	const handlePointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
-		const rect = event.currentTarget.getBoundingClientRect();
-		const pointerX = ((event.clientX - rect.left) / rect.width) * width;
-		const closestIndex = R.firstBy(R.range(0, sorted.length), (index) =>
-			Math.abs(xAt(sorted[index]!.t) - pointerX),
-		);
-
-		setHoveredIndex(closestIndex ?? null);
-	};
-
-	const hoveredEvent =
-		showTooltip && typeof hoveredIndex === "number"
-			? sorted[hoveredIndex]
-			: undefined;
-	const hovered = hoveredEvent
-		? hoveredState({ event: hoveredEvent, xAt, yAt, plotTop, plotBottom })
-		: null;
-
 	return (
 		<div className={styles.container}>
 			<div className={styles.legend}>
@@ -163,15 +134,10 @@ export function ObjectiveTimeline({
 			</div>
 			<div ref={measureRef} className={styles.plot}>
 				<svg
-					className={clsx(styles.chart, {
-						[styles.interactive]: showTooltip,
-					})}
+					className={styles.chart}
 					viewBox={`0 0 ${width} ${height}`}
 					role="img"
 					aria-label={`${teamLabels[0]} / ${teamLabels[1]}`}
-					onPointerMove={showTooltip ? handlePointerMove : undefined}
-					onPointerDown={showTooltip ? handlePointerMove : undefined}
-					onPointerLeave={showTooltip ? () => setHoveredIndex(null) : undefined}
 				>
 					{timeTicks.map((tick) => (
 						<line
@@ -246,29 +212,6 @@ export function ObjectiveTimeline({
 							))}
 						</g>
 					))}
-					{hovered ? (
-						<>
-							<line
-								className={styles.hoverLine}
-								x1={hovered.x}
-								y1={plotTop}
-								x2={hovered.x}
-								y2={plotBottom}
-							/>
-							{SIDES.map((side) => {
-								const y = hovered.scoreYs[side];
-								return typeof y === "number" ? (
-									<circle
-										key={side}
-										className={clsx(styles.dot, sideClassName(side))}
-										cx={hovered.x}
-										cy={y}
-										r={4}
-									/>
-								) : null;
-							})}
-						</>
-					) : null}
 					{timeTicks.map((tick) => (
 						<text
 							key={tick}
@@ -281,53 +224,10 @@ export function ObjectiveTimeline({
 								plotRight,
 							})}
 						>
-							{formatElapsed(tick)}
+							{formatDuration(tick)}
 						</text>
 					))}
 				</svg>
-				{hovered && hoveredEvent ? (
-					<div
-						className={styles.tooltip}
-						style={
-							hovered.x > width * TOOLTIP_FLIP_RATIO
-								? {
-										top: hovered.y,
-										right: width - hovered.x + TOOLTIP_CURSOR_GAP_PX,
-									}
-								: { top: hovered.y, left: hovered.x + TOOLTIP_CURSOR_GAP_PX }
-						}
-					>
-						<div className={styles.tooltipTitle}>
-							{formatElapsed(hoveredEvent.t)}
-							{typeof hoveredEvent.data.time === "number"
-								? ` · ${t("common:objectiveTimeline.timeLeft", {
-										time: formatClock(hoveredEvent.data.time),
-									})}`
-								: null}
-						</div>
-						{SIDES.map((side) => {
-							const { score, penalty, control } = hoveredEvent.data;
-							return (
-								<div key={side} className={styles.tooltipRow}>
-									<span className={clsx(styles.swatch, sideClassName(side))} />
-									{[
-										`${teamLabels[side]}: ${score[side] ?? "?"}`,
-										typeof penalty[side] === "number"
-											? t("common:objectiveTimeline.penalty", {
-													value: penalty[side],
-												})
-											: null,
-										control === side
-											? t("common:objectiveTimeline.inControl")
-											: null,
-									]
-										.filter(Boolean)
-										.join(" · ")}
-								</div>
-							);
-						})}
-					</div>
-				) : null}
 			</div>
 		</div>
 	);
@@ -395,34 +295,6 @@ function sideClassName(side: 0 | 1) {
 	return side === 0 ? styles.alpha : styles.bravo;
 }
 
-function hoveredState({
-	event,
-	xAt,
-	yAt,
-	plotTop,
-	plotBottom,
-}: {
-	event: ObjectiveTimelineEvent;
-	xAt: (time: number) => number;
-	yAt: (count: number) => number;
-	plotTop: number;
-	plotBottom: number;
-}) {
-	const scoreYs = event.data.score.map((score) =>
-		typeof score === "number" ? yAt(score) : null,
-	);
-	const knownYs = scoreYs.filter((y) => typeof y === "number");
-
-	return {
-		x: xAt(event.t),
-		y:
-			knownYs.length > 0
-				? R.mean(knownYs)!
-				: plotTop + (plotBottom - plotTop) / 2,
-		scoreYs,
-	};
-}
-
 /** Last readable value at or before each index; null until the first one. */
 function carryForward(values: (number | null)[]) {
 	let last: number | null = null;
@@ -470,13 +342,6 @@ function timeLabelAnchor({
 	if (x - plotLeft < TIME_LABEL_EDGE_PX) return "start";
 	if (plotRight - x < TIME_LABEL_EDGE_PX) return "end";
 	return "middle";
-}
-
-/** the match timer's M:SS (215 → "3:35") */
-function formatClock(seconds: number): string {
-	const minutes = Math.floor(seconds / 60);
-	const rest = String(Math.floor(seconds % 60)).padStart(2, "0");
-	return `${minutes}:${rest}`;
 }
 
 interface Point {

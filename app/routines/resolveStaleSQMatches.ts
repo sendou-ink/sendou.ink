@@ -2,7 +2,7 @@ import { sub } from "date-fns";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { chatRoomChannel } from "~/features/events/events-types";
 import * as Seasons from "~/features/mmr/core/Seasons";
-import { refreshUserSkills } from "~/features/mmr/tiered.server";
+import { refreshUserSkillsOf } from "~/features/mmr/tiered.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { refreshStreamsCache } from "~/features/sendouq-streams/core/streams.server";
@@ -23,18 +23,21 @@ export const ResolveStaleSQMatchesRoutine = new Routine({
 		let canceledCount = 0;
 		let confirmedCount = 0;
 		const resolvedParticipantIds: number[] = [];
+		const confirmedParticipantIds: number[] = [];
 		for (const staleMatch of staleMatches) {
 			const result = await SQMatchRepository.resolveUnfinishedMatch(
 				staleMatch.id,
 			);
 			if (result.status === "ALREADY_LOCKED") continue;
 
+			const participantIds = staleMatch.members.map((member) => member.userId);
 			if (result.status === "CANCELED") canceledCount++;
-			if (result.status === "CONFIRMED") confirmedCount++;
+			if (result.status === "CONFIRMED") {
+				confirmedCount++;
+				confirmedParticipantIds.push(...participantIds);
+			}
 
-			resolvedParticipantIds.push(
-				...staleMatch.members.map((member) => member.userId),
-			);
+			resolvedParticipantIds.push(...participantIds);
 
 			if (staleMatch.chatRoomId) {
 				ChatSystemMessage.send({
@@ -47,7 +50,10 @@ export const ResolveStaleSQMatchesRoutine = new Routine({
 			const season = Seasons.currentOrPrevious();
 			if (season) {
 				try {
-					await refreshUserSkills(season.nth);
+					await refreshUserSkillsOf({
+						season: season.nth,
+						userIds: confirmedParticipantIds,
+					});
 				} catch (error) {
 					logger.warn("Error refreshing user skills", error);
 				}

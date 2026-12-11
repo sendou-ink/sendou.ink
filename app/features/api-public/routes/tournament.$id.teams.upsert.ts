@@ -8,25 +8,29 @@ import { existingImage } from "~/form/image-field";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
 import { id, idObject } from "~/utils/schema";
 import { wrapActionForApi } from "../api-action-wrapper.server";
+import { publishedBodySchema } from "../published-body-schema";
+import type { TournamentUpsertTeamBody } from "../schema";
 
-const bodySchema = v.object({
-	tournamentTeamId: v.optional(id),
-	name: v.optional(
-		v.pipe(v.string(), v.maxLength(TOURNAMENT.TEAM_NAME_MAX_LENGTH)),
-	),
-	teamId: v.optional(id),
-	ownerUserId: id,
-	members: v.pipe(
-		v.array(
-			v.object({
-				userId: id,
-				inGameName: v.optional(v.string()),
-			}),
+const bodySchema = publishedBodySchema<TournamentUpsertTeamBody>()(
+	v.object({
+		tournamentTeamId: v.optional(id),
+		name: v.optional(
+			v.pipe(v.string(), v.maxLength(TOURNAMENT.TEAM_NAME_MAX_LENGTH)),
 		),
-		v.minLength(1),
-		v.maxLength(ADMIN_REGISTRATION_MAX_MEMBERS),
-	),
-});
+		teamId: v.optional(id),
+		ownerUserId: id,
+		members: v.pipe(
+			v.array(
+				v.object({
+					userId: id,
+					inGameName: v.optional(v.string()),
+				}),
+			),
+			v.minLength(1),
+			v.maxLength(ADMIN_REGISTRATION_MAX_MEMBERS),
+		),
+	}),
+);
 
 export const action = defineAction(
 	{ params: idObject, body: bodySchema, onInvalidBody: "badRequest" },

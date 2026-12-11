@@ -179,7 +179,7 @@ describe("refreshTenStarWeapons", () => {
 });
 
 describe("findPlacementsByUserId", () => {
-	test("weaponId filter returns only Sploosh-o-matic (weapon id 0) placements", async () => {
+	test("weaponIds filter returns only Sploosh-o-matic (weapon id 0) placements", async () => {
 		const user = await UserFactory.create();
 
 		await XRankPlacementFactory.create({
@@ -195,12 +195,22 @@ describe("findPlacementsByUserId", () => {
 
 		const placements = await XRankPlacementRepository.findPlacementsByUserId(
 			user.id,
-			{ weaponId: SPLOOSH_O_MATIC, limit: 1 },
+			{ weaponIds: [SPLOOSH_O_MATIC], limit: 1 },
 		);
 
-		expect(placements?.map((placement) => placement.weaponSplId)).toEqual([
+		expect(placements.map((placement) => placement.weaponSplId)).toEqual([
 			SPLOOSH_O_MATIC,
 		]);
+	});
+
+	test("returns an empty array when the user has no placements", async () => {
+		const user = await UserFactory.create();
+
+		const placements = await XRankPlacementRepository.findPlacementsByUserId(
+			user.id,
+		);
+
+		expect(placements).toEqual([]);
 	});
 });
 

@@ -151,6 +151,16 @@
 	left: calc(var(--s-1) * -1);
 }
 
+.towerBadge {
+	right: auto;
+	left: calc(var(--s-1) * -1);
+	background-color: var(--team-color);
+}
+
+.towerBadgeIcon {
+	height: 0.8rem;
+}
+
 .badgeIcon {
 	width: 0.75rem;
 	height: 0.75rem;

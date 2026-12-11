@@ -8,11 +8,14 @@ import type {
 	ModeShort,
 	StageId,
 } from "~/modules/in-game-lists/types";
+import * as PlanArrows from "./PlanArrows";
 import {
+	type ArrowDrawing,
 	DRAWING_TEXT_MAX_LENGTH,
 	type DrawingSize,
 	emptyObjective,
 	type InkCell,
+	type LineStyle,
 	type MapVariant,
 	newId,
 	newPlayer,
@@ -27,6 +30,7 @@ import {
 	TEXT_SCALE_LIMITS,
 	type TeamIndex,
 	teamOfSlot,
+	towerRiders,
 } from "./PlanDocument";
 import * as PlanGeometry from "./PlanGeometry";
 import * as PlanInk from "./PlanInk";
@@ -43,10 +47,23 @@ const PLACED_TOKEN_SPACING = 140;
 const MARKER_DISTANCE = 70;
 /** Angle between the markers of one player, so a new one doesn't land on the last. */
 const MARKER_ANGLE_STEP = Math.PI / 5;
+/** A marker this close to a spot round the token takes it, the next marker going a step further. */
+const MARKER_SPOT_RADIUS = 20;
+/** Most sub markers a player has on the map, a new throw replacing the oldest. */
+const MAX_SUBS_PER_PLAYER = 2;
 /** A team painting over a zone takes it once its ink covers this share of the zone's area. */
 const ZONE_INKED_SHARE = 0.5;
+/** Seats beside the tower, rings around its middle in map pixels, the inner one filled first. Six tokens fit the inner ring side by side. */
+const TOWER_SEAT_RINGS = [
+	{ radius: 58, seats: 6 },
+	{ radius: 116, seats: 12 },
+];
+/** A seat this near another token, in map pixels, is taken. */
+const TOWER_SEAT_SPACING = 50;
 /** Statuses a player can carry the Rainmaker in, any other dropping it. */
 const RAINMAKER_STATUSES: PlayerStatus[] = ["normal", "sharking"];
+/** A bent arrow straightens when its middle is dragged nearer than this to the straight line, in map pixels. */
+const STRAIGHT_ARROW_SNAP = 12;
 
 /**
  * Moves the plan to another map, or another layout of the same stage. The players stay in their
@@ -212,7 +229,7 @@ export function setWeapon(
 
 /**
  * Empties the slot, taking the token and everything it threw or placed off the map. A Rainmaker
- * the player carried is dropped where they stood.
+ * the player carried is dropped where they stood, and the tower they played goes on without them.
  */
 export function emptySlot(
 	document: PlanDocument,
@@ -223,6 +240,7 @@ export function emptySlot(
 	return [
 		...removedMarkersOf(document, slot),
 		...droppedRainmakerOf(document, slot),
+		...leftTowerOf(document, slot),
 		{ type: "setPlayer", slot, player: null },
 	];
 }
@@ -258,8 +276,8 @@ export function placePlayer(
 
 /**
  * Puts the player in `status`. Any status but normal ends the special, the special's marker
- * staying where it was placed, and dead or jumping drops the Rainmaker where they stand. Nothing
- * when it already is.
+ * staying where it was placed, and gets them off the tower, and dead or jumping drops the
+ * Rainmaker where they stand. Nothing when it already is.
  */
 export function setStatus(
 	document: PlanDocument,
@@ -273,6 +291,7 @@ export function setStatus(
 		...(RAINMAKER_STATUSES.includes(status)
 			? []
 			: droppedRainmakerOf(document, slot)),
+		...(status === "normal" ? [] : leftTowerOf(document, slot)),
 		{
 			type: "updatePlayer",
 			slot,
@@ -310,7 +329,10 @@ export function toggleSpecial(
 	const nextPosition = nextMarkerPosition(document, slot);
 	const markerPosition =
 		nextPosition &&
-		clampedToMap(document, PlanReach.withinThrow(document, slot, nextPosition));
+		clampedToMap(
+			document,
+			PlanReach.withinThrow(document, slot, nextPosition, "special"),
+		);
 	const dropsMarker =
 		PlanKit.isPlacedSpecial(PlanKit.specialOf(player.weaponId)) &&
 		specialMarkers.length === 0 &&
@@ -329,15 +351,38 @@ export function toggleSpecial(
 	];
 }
 
-/** Drops a marker of the player's sub next to the token. Nothing while the token is off the map. */
+/**
+ * Drops a marker of the player's sub next to the token, within its throw, replacing their oldest
+ * sub marker when they already have {@link MAX_SUBS_PER_PLAYER} on the map. Nothing while the
+ * token is off the map.
+ */
 export function throwSub(
 	document: PlanDocument,
 	slot: SlotIndex,
 ): PlanOperation[] {
+	const subMarkers = document.markers.filter(
+		(marker) => marker.owner === slot && marker.kind === "sub",
+	);
+	const replaced = subMarkers.slice(
+		0,
+		Math.max(0, subMarkers.length - MAX_SUBS_PER_PLAYER + 1),
+	);
 	const position = nextMarkerPosition(document, slot);
 	if (!position) return [];
 
-	return [newMarker({ kind: "sub", owner: slot, position })];
+	return [
+		...replaced.map(
+			(marker): PlanOperation => ({ type: "removeMarker", id: marker.id }),
+		),
+		newMarker({
+			kind: "sub",
+			owner: slot,
+			position: clampedToMap(
+				document,
+				PlanReach.withinThrow(document, slot, position, "sub"),
+			),
+		}),
+	];
 }
 
 /**
@@ -356,7 +401,8 @@ export function switchKit(
 
 /**
  * Takes the token off the map, the slot keeping everything else but the Rainmaker, dropped where
- * the token was, or puts a token that is off the map back on it (see {@link placePlayer}).
+ * the token was, and its place on the tower, or puts a token that is off the map back on it (see
+ * {@link placePlayer}).
  */
 export function toggleHidden(
 	document: PlanDocument,
@@ -368,13 +414,14 @@ export function toggleHidden(
 
 	return [
 		...droppedRainmakerOf(document, slot),
+		...leftTowerOf(document, slot),
 		{ type: "updatePlayer", slot, patch: { hidden: true } },
 	];
 }
 
 /**
- * Moves a marker to `position`, clamped to the map. A thrown special's marker stays where the
- * special can be thrown from its player's token.
+ * Moves a marker to `position`, clamped to the map. A thrown sub's or special's marker stays where
+ * it can be thrown from its player's token.
  */
 export function moveMarker(
 	document: PlanDocument,
@@ -384,10 +431,12 @@ export function moveMarker(
 	const marker = document.markers.find((candidate) => candidate.id === id);
 	if (!marker) return [];
 
-	const landing =
-		marker.kind === "special"
-			? PlanReach.withinThrow(document, marker.owner, position)
-			: position;
+	const landing = PlanReach.withinThrow(
+		document,
+		marker.owner,
+		position,
+		marker.kind,
+	);
 
 	return [
 		{
@@ -422,20 +471,24 @@ export function aimSpecial(
 /**
  * Moves drawings by `delta` from where they were in `originals` (e.g. at the start of a drag),
  * the same delta for all so they keep their arrangement, shortened so that none of them leaves
- * the map.
+ * `area`, where drawings are kept (see `PlanCamera.drawingArea`).
  */
 export function moveDrawings(
 	document: PlanDocument,
 	originals: PlanDrawing[],
 	delta: Point,
+	area: PlanGeometry.Box,
 ): PlanOperation[] {
+	const placed = originals.map((original) =>
+		original.type === "arrow" ? detachedArrow(document, original) : original,
+	);
 	const [dx, dy] = PlanGeometry.deltaKeepingInBox(
-		originals.flatMap(PlanGeometry.anchorsOf),
+		placed.flatMap(PlanGeometry.anchorsOf),
 		delta,
-		PlanMap.boundsOfPlan(document),
+		area,
 	);
 
-	return originals.map((original): PlanOperation => {
+	return placed.map((original): PlanOperation => {
 		const moved = PlanGeometry.translated(original, [
 			Math.round(dx),
 			Math.round(dy),
@@ -454,6 +507,18 @@ export function moveDrawings(
 					id: moved.id,
 					patch: { position: moved.position },
 				};
+			case "arrow":
+				return {
+					type: "updateDrawing",
+					id: moved.id,
+					patch: {
+						from: moved.from,
+						to: moved.to,
+						bend: moved.bend,
+						fromPiece: undefined,
+						toPiece: undefined,
+					},
+				};
 			default:
 				return {
 					type: "updateDrawing",
@@ -462,6 +527,74 @@ export function moveDrawings(
 				};
 		}
 	});
+}
+
+/**
+ * Bends an arrow so that the middle of its curve is as near `point` as it gets, straightening
+ * it when that is close to the straight line between its ends.
+ */
+export function bendArrow(
+	document: PlanDocument,
+	id: string,
+	point: Point,
+): PlanOperation[] {
+	const drawing = drawingOf(document, id);
+	if (drawing?.type !== "arrow") return [];
+
+	const bend = Math.round(PlanArrows.bendTowards(document, drawing, point));
+
+	return [
+		{
+			type: "updateDrawing",
+			id,
+			patch: {
+				bend: Math.abs(bend) < STRAIGHT_ARROW_SNAP ? undefined : bend,
+			},
+		},
+	];
+}
+
+/**
+ * Moves one end of an arrow or a line to `point`, kept in `area`. An arrow's end let go on a
+ * token or a marker (other than the one its other end is attached to) is attached to that piece,
+ * anywhere else it is no longer attached to any.
+ */
+export function moveDrawingEnd(
+	document: PlanDocument,
+	id: string,
+	end: PlanArrows.ArrowEnd,
+	point: Point,
+	area: PlanGeometry.Box,
+): PlanOperation[] {
+	const drawing = drawingOf(document, id);
+	if (drawing?.type === "line") {
+		return [
+			{
+				type: "updateDrawing",
+				id,
+				patch: { [end]: clampedToBox(area, point) },
+			},
+		];
+	}
+	if (drawing?.type !== "arrow") return [];
+
+	const pieceKey = end === "from" ? "fromPiece" : "toPiece";
+	const otherPiece = end === "from" ? drawing.toPiece : drawing.fromPiece;
+	const piece = PlanArrows.pieceAt(document, point);
+	const piecePosition =
+		piece && !PlanArrows.isSamePiece(piece, otherPiece)
+			? PlanArrows.pieceOnMap(document, piece)
+			: null;
+
+	return [
+		{
+			type: "updateDrawing",
+			id,
+			patch: piecePosition
+				? { [end]: clampedToBox(area, piecePosition), [pieceKey]: piece }
+				: { [end]: clampedToBox(area, point), [pieceKey]: undefined },
+		},
+	];
 }
 
 /** Removes the drawings of `ids` that exist. */
@@ -508,21 +641,30 @@ export function reorderDrawings(
 	]);
 }
 
-/** Gives the drawings of `ids` a colour or size, leaving out those already having it. */
+/**
+ * Gives the drawings of `ids` a colour, size or line style, leaving out those already having it.
+ * Texts have no line to style.
+ */
 export function styleDrawings(
 	document: PlanDocument,
 	ids: string[],
-	style: { color?: string; size?: DrawingSize },
+	style: { color?: string; size?: DrawingSize; lineStyle?: LineStyle },
 ): PlanOperation[] {
 	return document.drawings.flatMap((drawing): PlanOperation[] => {
 		if (!ids.includes(drawing.id)) return [];
 
+		const lineStyle = style.lineStyle === "solid" ? undefined : style.lineStyle;
 		const patch = {
 			...(style.color && style.color !== drawing.color
 				? { color: style.color }
 				: {}),
 			...(style.size && style.size !== drawing.size
 				? { size: style.size }
+				: {}),
+			...(style.lineStyle &&
+			drawing.type !== "text" &&
+			lineStyle !== drawing.lineStyle
+				? { lineStyle }
 				: {}),
 		};
 		if (R.isEmpty(patch)) return [];
@@ -547,11 +689,12 @@ export function setText(
 	return [{ type: "updateDrawing", id, patch: { text: nextText } }];
 }
 
-/** Spans a rectangle or an ellipse over `box`, kept on the map. */
+/** Spans a rectangle or an ellipse over `box`, kept in `area`. */
 export function resizeShape(
 	document: PlanDocument,
 	id: string,
 	box: PlanGeometry.Box,
+	area: PlanGeometry.Box,
 ): PlanOperation[] {
 	const drawing = drawingOf(document, id);
 	if (drawing?.type !== "rectangle" && drawing?.type !== "ellipse") return [];
@@ -561,18 +704,22 @@ export function resizeShape(
 			type: "updateDrawing",
 			id,
 			patch: {
-				from: clampedToMap(document, [box.x, box.y]),
-				to: clampedToMap(document, [box.x + box.width, box.y + box.height]),
+				from: clampedToBox(area, [box.x, box.y]),
+				to: clampedToBox(area, [box.x + box.width, box.y + box.height]),
 			},
 		},
 	];
 }
 
-/** Moves a text drawing's top left corner to `position` and resizes it by `scale`, within {@link TEXT_SCALE_LIMITS}. */
+/**
+ * Moves a text drawing's top left corner to `position`, kept in `area`, and resizes it by
+ * `scale`, within {@link TEXT_SCALE_LIMITS}.
+ */
 export function scaleText(
 	document: PlanDocument,
 	id: string,
 	{ position, scale }: { position: Point; scale: number },
+	area: PlanGeometry.Box,
 ): PlanOperation[] {
 	const drawing = drawingOf(document, id);
 	if (drawing?.type !== "text") return [];
@@ -582,7 +729,7 @@ export function scaleText(
 			type: "updateDrawing",
 			id,
 			patch: {
-				position: clampedToMap(document, position),
+				position: clampedToBox(area, position),
 				scale: Math.min(
 					Math.max(scale, TEXT_SCALE_LIMITS.min),
 					TEXT_SCALE_LIMITS.max,
@@ -691,12 +838,16 @@ export function toggleCheckpoint(
 /**
  * Moves the tower to a place on its track (see `MapTower`), `null` putting it back where it
  * starts, and marks the checkpoints it got past on the way (`MapTower.checkpointsPassed`) as
- * cleared. Nothing outside Tower Control or when nothing changes.
+ * cleared. The tokens of the players playing it move along by `shift`, how far the tower moved on
+ * the map, kept on the map. Nothing outside Tower Control or when nothing changes.
  */
 export function moveTower(
 	document: PlanDocument,
 	fraction: number | null,
-	passedCheckpoints: string[] = [],
+	{
+		passedCheckpoints = [],
+		shift = [0, 0],
+	}: { passedCheckpoints?: string[]; shift?: Point } = {},
 ): PlanOperation[] {
 	const { objective } = document;
 	if (objective.mode !== "TC") return [];
@@ -707,6 +858,7 @@ export function moveTower(
 	);
 	if (objective.tower === tower && newlyCleared.length === 0) return [];
 
+	const isShifted = shift[0] !== 0 || shift[1] !== 0;
 	return [
 		{
 			type: "updateObjective",
@@ -723,7 +875,82 @@ export function moveTower(
 					: {}),
 			},
 		},
+		...(isShifted
+			? objective.riders.flatMap((slot) => {
+					const position = document.slots[slot]?.position;
+					if (!position || !isOnMap(document, slot)) return [];
+
+					const moved = keptInMap(document, [
+						position[0] + shift[0],
+						position[1] + shift[1],
+					]);
+					return [
+						{
+							type: "updatePlayer",
+							slot,
+							patch: { position: moved },
+						} satisfies PlanOperation,
+						...thrownMarkersFollowing(document, slot, moved),
+					];
+				})
+			: []),
 	];
+}
+
+/**
+ * Puts the player on the tower, playing it: their token snaps to a seat beside the tower standing
+ * at `tower` (a map point), the free one nearest to `near` (the token's own place when left out),
+ * and moves along when the tower is moved (see {@link moveTower}). Brings them back to normal
+ * status. A player on the tower already just changes seats. Nothing outside Tower Control or while
+ * the token is off the map.
+ */
+export function rideTower(
+	document: PlanDocument,
+	slot: SlotIndex,
+	{ tower, near }: { tower: Point; near?: Point },
+): PlanOperation[] {
+	const player = document.slots[slot];
+	const { objective } = document;
+	if (
+		objective.mode !== "TC" ||
+		!player?.position ||
+		!isOnMap(document, slot)
+	) {
+		return [];
+	}
+
+	const seat = towerSeat(document, slot, tower, near ?? player.position);
+	return [
+		...(objective.riders.includes(slot)
+			? []
+			: [
+					{
+						type: "updateObjective",
+						patch: { mode: "TC", riders: [...objective.riders, slot] },
+					} satisfies PlanOperation,
+				]),
+		...placePlayer(document, slot, seat),
+		...(player.status === "normal"
+			? []
+			: [
+					{
+						type: "updatePlayer",
+						slot,
+						patch: { status: "normal" },
+					} satisfies PlanOperation,
+				]),
+	];
+}
+
+/** Gets the player off the tower when they play it, on it otherwise (see {@link rideTower}). */
+export function toggleTowerRider(
+	document: PlanDocument,
+	slot: SlotIndex,
+	tower: Point,
+): PlanOperation[] {
+	return towerRiders(document).includes(slot)
+		? leftTowerOf(document, slot)
+		: rideTower(document, slot, { tower });
 }
 
 /**
@@ -828,16 +1055,55 @@ function teamSidePosition(slot: SlotIndex, bounds: PlanGeometry.Box): Point {
 	];
 }
 
-function clampedToMap(document: PlanDocument, [x, y]: Point): Point {
-	const bounds = PlanMap.boundsOfPlan(document);
+/** The arrow where it is drawn now, its ends no longer attached to pieces, its curve kept. */
+function detachedArrow(
+	document: PlanDocument,
+	arrow: ArrowDrawing,
+): ArrowDrawing {
+	if (!arrow.fromPiece && !arrow.toPiece) return arrow;
 
+	const path = PlanArrows.pathOf(document, arrow);
+	const middle = PlanArrows.middleOf(document, arrow);
+	const detached: ArrowDrawing = {
+		...arrow,
+		from: roundedPoint(path[0]),
+		to: roundedPoint(path[path.length - 1]),
+		fromPiece: undefined,
+		toPiece: undefined,
+	};
+	if (!arrow.bend) return detached;
+
+	return {
+		...detached,
+		bend: Math.round(PlanArrows.bendTowards(document, detached, middle)),
+	};
+}
+
+function roundedPoint([x, y]: Point): Point {
+	return [Math.round(x), Math.round(y)];
+}
+
+function clampedToMap(document: PlanDocument, point: Point): Point {
+	return clampedToBox(PlanMap.boundsOfPlan(document), point);
+}
+
+/** Like {@link clampedToMap} but unrounded, so a token moved along by many small steps doesn't drift from what moves it. */
+function keptInMap(document: PlanDocument, point: Point): Point {
+	return keptInBox(PlanMap.boundsOfPlan(document), point);
+}
+
+function clampedToBox(bounds: PlanGeometry.Box, point: Point): Point {
+	return roundedPoint(keptInBox(bounds, point));
+}
+
+function keptInBox(bounds: PlanGeometry.Box, [x, y]: Point): Point {
 	return [
-		Math.round(Math.min(Math.max(x, bounds.x), bounds.x + bounds.width)),
-		Math.round(Math.min(Math.max(y, bounds.y), bounds.y + bounds.height)),
+		Math.min(Math.max(x, bounds.x), bounds.x + bounds.width),
+		Math.min(Math.max(y, bounds.y), bounds.y + bounds.height),
 	];
 }
 
-/** The slot's thrown specials brought back within the throw of their player moving to `position`. */
+/** The slot's thrown subs and specials brought back within the throw of their player moving to `position`. */
 function thrownMarkersFollowing(
 	document: PlanDocument,
 	slot: SlotIndex,
@@ -853,9 +1119,14 @@ function thrownMarkersFollowing(
 		),
 	};
 	return document.markers
-		.filter((marker) => marker.owner === slot && marker.kind === "special")
+		.filter((marker) => marker.owner === slot)
 		.flatMap((marker): PlanOperation[] => {
-			const landing = PlanReach.withinThrow(moved, slot, marker.position);
+			const landing = PlanReach.withinThrow(
+				moved,
+				slot,
+				marker.position,
+				marker.kind,
+			);
 			if (landing === marker.position) return [];
 
 			return [
@@ -895,6 +1166,56 @@ function droppedRainmakerOf(
 	];
 }
 
+/** The free seat beside the tower nearest to `near`, in the innermost ring with one free, see {@link TOWER_SEAT_RINGS}. */
+function towerSeat(
+	document: PlanDocument,
+	slot: SlotIndex,
+	[towerX, towerY]: Point,
+	near: Point,
+): Point {
+	const others = document.slots.flatMap((player, index) =>
+		index !== slot && player?.position && isOnMap(document, index as SlotIndex)
+			? [player.position]
+			: [],
+	);
+	const rings = TOWER_SEAT_RINGS.map(({ radius, seats }) =>
+		R.range(0, seats).map((index) => {
+			const angle = -Math.PI / 2 + (index / seats) * Math.PI * 2;
+			return clampedToMap(document, [
+				towerX + Math.cos(angle) * radius,
+				towerY + Math.sin(angle) * radius,
+			]);
+		}),
+	);
+	const isFree = (seat: Point) =>
+		others.every((other) => distanceBetween(seat, other) >= TOWER_SEAT_SPACING);
+	const candidates =
+		rings.map((ring) => ring.filter(isFree)).find((free) => free.length > 0) ??
+		rings[0];
+
+	return R.firstBy(candidates, (seat) => distanceBetween(seat, near))!;
+}
+
+function distanceBetween([ax, ay]: Point, [bx, by]: Point) {
+	return Math.hypot(ax - bx, ay - by);
+}
+
+/** Gets the slot's player off the tower if they play it. */
+function leftTowerOf(document: PlanDocument, slot: SlotIndex): PlanOperation[] {
+	const { objective } = document;
+	if (objective.mode !== "TC" || !objective.riders.includes(slot)) return [];
+
+	return [
+		{
+			type: "updateObjective",
+			patch: {
+				mode: "TC",
+				riders: objective.riders.filter((rider) => rider !== slot),
+			},
+		},
+	];
+}
+
 function clearedInk(document: PlanDocument): PlanOperation[] {
 	const cells: Array<[number, 0]> = [];
 	for (const [index, cell] of document.ink.entries()) {
@@ -905,8 +1226,8 @@ function clearedInk(document: PlanDocument): PlanOperation[] {
 }
 
 /**
- * Around the token, starting towards the enemy's side and turning a step further for every
- * marker the player already has. `null` while the token is off the map.
+ * Around the token, starting towards the enemy's side, at the first step no marker of the player
+ * sits near. `null` while the token is off the map.
  */
 function nextMarkerPosition(
 	document: PlanDocument,
@@ -915,16 +1236,26 @@ function nextMarkerPosition(
 	const position = document.slots[slot]?.position;
 	if (!position || !isOnMap(document, slot)) return null;
 
-	const markerCount = document.markers.filter(
-		(marker) => marker.owner === slot,
-	).length;
+	const ownMarkers = document.markers.filter((marker) => marker.owner === slot);
 	const towardsEnemy = teamOfSlot(slot) === 0 ? 0 : Math.PI;
-	const angle = towardsEnemy + markerCount * MARKER_ANGLE_STEP;
+	const spotAt = (step: number) => {
+		const angle = towardsEnemy + step * MARKER_ANGLE_STEP;
+		return clampedToMap(document, [
+			position[0] + Math.cos(angle) * MARKER_DISTANCE,
+			position[1] + Math.sin(angle) * MARKER_DISTANCE,
+		]);
+	};
+	const isTaken = (spot: Point) =>
+		ownMarkers.some(
+			(marker) =>
+				Math.hypot(marker.position[0] - spot[0], marker.position[1] - spot[1]) <
+				MARKER_SPOT_RADIUS,
+		);
 
-	return clampedToMap(document, [
-		position[0] + Math.cos(angle) * MARKER_DISTANCE,
-		position[1] + Math.sin(angle) * MARKER_DISTANCE,
-	]);
+	const freeStep = R.range(0, ownMarkers.length).find(
+		(step) => !isTaken(spotAt(step)),
+	);
+	return spotAt(freeStep ?? ownMarkers.length);
 }
 
 function drawingOf(document: PlanDocument, id: string) {

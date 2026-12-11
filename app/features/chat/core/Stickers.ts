@@ -1,3 +1,10 @@
+/**
+ * Stickers in chat messages: one big image after the text, sent as a `<sticker-…>` token. A built-in
+ * sticker's id is its slug (`<sticker-booyah>`), a supporter's custom sticker's id its number
+ * (`<sticker-12>`); built-in slugs all have letters, so the two never clash.
+ */
+const MAX_SUGGESTIONS = 8;
+
 /** @internal */
 export const CHAT_STICKERS = [
 	{ id: "booyah", name: "Booyah" },
@@ -28,20 +35,36 @@ export type ChatSticker = (typeof CHAT_STICKERS)[number];
 const STICKER_TOKEN_REGEX = /<sticker-([a-z0-9-]+)>/g;
 const STICKER_QUERY_REGEX = /(?:^|[^\p{L}\p{N}_])\+([^\s+]*)$/u;
 
-export function token(stickerId: string) {
+const CUSTOM_STICKER_ID_REGEX = /^[1-9]\d*$/;
+
+/** The token of a built-in sticker (by slug) or a custom sticker (by id). */
+export function token(stickerId: string | number) {
 	return `<sticker-${stickerId}>`;
 }
 
+/** The message text without its sticker token, and the sticker: a built-in one, or a custom one's id. */
 export function split(contents: string) {
+	const stickerId = stickerIds(contents)[0];
+
 	return {
 		text: contents.replace(STICKER_TOKEN_REGEX, "").trim(),
-		sticker: findSticker(stickerIds(contents)[0]),
+		sticker: findSticker(stickerId),
+		customStickerId: customId(stickerId),
 	};
 }
 
+/** The id of the message's custom sticker, `null` when it has none. */
+export function customStickerId(contents: string) {
+	return customId(stickerIds(contents)[0]);
+}
+
+/** Whether the message has at most one sticker, a known built-in one or a well-formed custom sticker id. Whether the custom sticker exists and may be sent is up to the server. */
 export function hasValid(contents: string) {
 	const ids = stickerIds(contents);
-	return ids.length <= 1 && ids.every((id) => findSticker(id) !== null);
+	return (
+		ids.length <= 1 &&
+		ids.every((id) => findSticker(id) !== null || customId(id) !== null)
+	);
 }
 
 export function activeQuery(text: string, caret: number) {
@@ -51,15 +74,37 @@ export function activeQuery(text: string, caret: number) {
 	return { query: match[1], start: caret - match[1].length - 1 };
 }
 
-export function suggestions(query: string) {
+/** The stickers whose name contains the query, at most eight: the sender's own custom stickers first, then the built-in ones. */
+export function suggestions<T extends { name: string }>(
+	query: string,
+	customStickers: readonly T[],
+): Array<
+	{ type: "custom"; sticker: T } | { type: "builtIn"; sticker: ChatSticker }
+> {
 	const normalizedQuery = query.toLowerCase();
-	return CHAT_STICKERS.filter((sticker) =>
-		sticker.name.toLowerCase().includes(normalizedQuery),
-	);
+	const matches = (sticker: { name: string }) =>
+		sticker.name.toLowerCase().includes(normalizedQuery);
+
+	return [
+		...customStickers
+			.filter(matches)
+			.map((sticker) => ({ type: "custom" as const, sticker })),
+		...CHAT_STICKERS.filter(matches).map((sticker) => ({
+			type: "builtIn" as const,
+			sticker,
+		})),
+	].slice(0, MAX_SUGGESTIONS);
 }
 
 function findSticker(stickerId: string | undefined): ChatSticker | null {
 	return CHAT_STICKERS.find((sticker) => sticker.id === stickerId) ?? null;
+}
+
+function customId(stickerId: string | undefined) {
+	if (!stickerId || !CUSTOM_STICKER_ID_REGEX.test(stickerId)) return null;
+
+	const id = Number(stickerId);
+	return Number.isSafeInteger(id) ? id : null;
 }
 
 function stickerIds(contents: string) {

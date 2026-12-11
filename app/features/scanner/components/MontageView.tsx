@@ -36,7 +36,7 @@ import {
 import { WeaponImage } from "~/components/Image";
 import { Placement } from "~/components/Placement";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
-import { formatPosition } from "../core/format";
+import { formatDuration } from "~/utils/duration";
 import { mainWeaponLabel, modeLabel, stageLabel } from "../core/labels";
 import {
 	candidatesByBaseWeapon,
@@ -377,7 +377,7 @@ function PicksPanel({ montage }: { montage: MontageSnapshot }) {
 			<div className={styles.panelHeader}>
 				<span className={styles.panelTitle}>
 					Montage · {picks.length} {picks.length === 1 ? "clip" : "clips"} ·{" "}
-					{formatPosition(montageDuration(topTeams.length, picks))}
+					{formatDuration(montageDuration(topTeams.length, picks))}
 				</span>
 				{rendering ? (
 					<SendouButton
@@ -403,7 +403,7 @@ function PicksPanel({ montage }: { montage: MontageSnapshot }) {
 				<div className={styles.renderProgress}>
 					<progress value={render.done} max={Math.max(1, render.total)} />
 					<span>
-						{formatPosition(render.done)} / {formatPosition(render.total)}
+						{formatDuration(render.done)} / {formatDuration(render.total)}
 					</span>
 				</div>
 			) : render?.state === "done" ? (
@@ -759,9 +759,9 @@ function CandidateSummary({ candidate }: { candidate: MontageCandidate }) {
 				{window.kills} splats · {vod.team?.name ?? "Cast"}
 			</span>
 			<span className={styles.summaryMeta}>
-				{formatPosition(candidate.duration)}
+				{formatDuration(candidate.duration)}
 				{candidate.duration < window.end - window.start
-					? ` (${formatPosition(window.end - window.start)} raw)`
+					? ` (${formatDuration(window.end - window.start)} raw)`
 					: null}
 				{where ? ` · ${where}` : null} · {vod.account} · match {vod.matchId}
 			</span>

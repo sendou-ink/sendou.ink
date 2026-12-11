@@ -46,5 +46,5 @@ Who may do what is the `permissions` object `CalendarRepository.findById` builds
 - `routes/calendar.tsx` with `loaders/calendar.server.ts`: the week, read through `CalendarRepository.findAllBetweenTwoTimestamps` and split by `CalendarEvent.applyFilters`. The filter bar is `components/FiltersBar.tsx`, the cards `components/TournamentCard.tsx`, and `CalendarWeek` the days shown.
 - `routes/calendar.new.tsx`, `loaders/calendar.new.server.ts` and `actions/calendar.new.server.ts`: the new event form, for both kinds of event. Its schema is `calendar-new-schemas.ts`, a tournament's format the builder of `components/BracketProgressionBuilder.tsx` working through `core/BracketBuilder.ts`, its form values turned into a bracket progression by `calendar-progression-form.ts`.
 - `CalendarRepository.server.ts`: reading and writing events, the tournament tables of a new tournament included.
-- `core/UserEvents.server.ts` and `core/ICal.server.ts`: the events page's categories and both iCal feeds.
+- `core/UserEvents.server.ts` and `core/ICal.server.ts`: a user's upcoming events (the events page's categories, the sidebar's list) and both iCal feeds.
 - `core/LanVenue.ts` and `components/LanMap.tsx`: the LAN map.

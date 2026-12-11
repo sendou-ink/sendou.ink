@@ -13,6 +13,9 @@ import type { Box } from "./PlanGeometry";
  */
 export const MAX_ZOOM = 4;
 
+/** How far inside the fitted view's edges drawings are kept, in map coordinates: more than half the widest stroke, so a line or an arrow's head drawn at the edge isn't cut off. */
+const DRAWING_AREA_INSET = 10;
+
 /** Screen point = map point × `scale` + (`x`, `y`). */
 export interface Camera {
 	scale: number;
@@ -31,6 +34,23 @@ export interface Viewport {
 /** The whole map centered in the viewport, the smallest zoom there is. */
 export function fit(viewport: Viewport): Camera {
 	return clamp({ scale: fitScale(viewport), x: 0, y: 0 }, viewport);
+}
+
+/**
+ * Where drawings are kept: everything the viewport can show at any zoom and pan, which is what
+ * the fitted view shows (the map and the margins left around it to center it), a little inside
+ * its edges. The map's bounds while the viewport has no size yet.
+ */
+export function drawingArea(viewport: Viewport): Box {
+	if (viewport.width <= 0 || viewport.height <= 0) return viewport.bounds;
+
+	const camera = fit(viewport);
+	return {
+		x: -camera.x / camera.scale + DRAWING_AREA_INSET,
+		y: -camera.y / camera.scale + DRAWING_AREA_INSET,
+		width: viewport.width / camera.scale - DRAWING_AREA_INSET * 2,
+		height: viewport.height / camera.scale - DRAWING_AREA_INSET * 2,
+	};
 }
 
 /** The camera moved and zoomed back inside the map's edges and the zoom limits. */

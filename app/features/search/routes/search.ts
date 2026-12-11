@@ -8,7 +8,7 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import type { SerializeFrom } from "~/utils/remix";
 import { queryToUserIdentifier } from "~/utils/users";
 import { searchSearchParams } from "../search-search-params";
-import type { SearchType } from "../search-types";
+import { SEARCH_TYPES, type SearchType } from "../search-types";
 
 export type SearchLoaderData = SerializeFrom<typeof loader>;
 
@@ -24,10 +24,27 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 	if (!query) return { results: [], query, type };
 
-	const results = await searchByType({ query, type, limit });
+	const results =
+		type === "all"
+			? await searchAllTypes({ query, limit })
+			: await searchByType({ query, type, limit });
 
 	return { results, query, type };
 };
+
+async function searchAllTypes({
+	query,
+	limit,
+}: {
+	query: string;
+	limit: number;
+}) {
+	const results: Awaited<ReturnType<typeof searchByType>>[number][] = [];
+	for (const type of SEARCH_TYPES) {
+		results.push(...(await searchByType({ query, type, limit })));
+	}
+	return results;
+}
 
 async function searchByType({
 	query,

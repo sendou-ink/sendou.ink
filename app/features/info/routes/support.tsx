@@ -133,6 +133,11 @@ const PERKS = [
 	},
 	{
 		tier: 2,
+		name: "customChatImages",
+		extraInfo: true,
+	},
+	{
+		tier: 2,
 		name: "seePlusPercentage",
 		extraInfo: true,
 	},

@@ -19,9 +19,11 @@
  * Usage: pnpm scanner:build-glyph-atlas
  * Writes GLYPH_ATLAS_DIR/*.{png,json}
  */
+
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
+import * as R from "remeda";
 import {
 	DEATH_MESSAGE_TEMPLATES,
 	LOCALIZED_WEAPON_NAMES,
@@ -40,7 +42,6 @@ import {
 import { LANGUAGE_ENTRIES } from "../../app/features/scanner/core/localized-entries";
 import { GLYPH_ATLAS_DIR } from "../../app/features/scanner/node/assets-dir";
 import { readImage, writePng } from "../../app/features/scanner/node/image-io";
-import { median } from "../../app/utils/number";
 import { readFontCoverage } from "./otf-cmap";
 
 /**
@@ -279,13 +280,14 @@ function placeFixtureBaselines(name: string, glyphs: GlyphBitmap[]): void {
 		const implied = crops.flatMap((crop) => {
 			const descent = descents.get(crop.char);
 			return descent
-				? [crop.line!.top + inkBottom(crop) - median(descent)]
+				? [crop.line!.top + inkBottom(crop) - (R.median(descent) ?? 0)]
 				: [];
 		});
+		const impliedBaseline = R.median(implied);
 		for (const crop of crops) {
 			crop.baseline =
-				implied.length > 0
-					? round2(median(implied) - crop.line!.top)
+				impliedBaseline !== undefined
+					? round2(impliedBaseline - crop.line!.top)
 					: undefined;
 		}
 		if (implied.length === 0) unplaced += crops.length;

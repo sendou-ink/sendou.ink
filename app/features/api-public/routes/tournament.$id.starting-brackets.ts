@@ -4,15 +4,19 @@ import { defineAction } from "~/form/define-action.server";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
 import { id, idObject } from "~/utils/schema";
 import { wrapActionForApi } from "../api-action-wrapper.server";
+import { publishedBodySchema } from "../published-body-schema";
+import type { TournamentStartingBracketsBody } from "../schema";
 
-const bodySchema = v.object({
-	startingBrackets: v.array(
-		v.object({
-			tournamentTeamId: id,
-			startingBracketIdx: v.pipe(v.number(), v.integer(), v.minValue(0)),
-		}),
-	),
-});
+const bodySchema = publishedBodySchema<TournamentStartingBracketsBody>()(
+	v.object({
+		startingBrackets: v.array(
+			v.object({
+				tournamentTeamId: id,
+				startingBracketIdx: v.pipe(v.number(), v.integer(), v.minValue(0)),
+			}),
+		),
+	}),
+);
 
 export const action = defineAction(
 	{ params: idObject, body: bodySchema, onInvalidBody: "badRequest" },

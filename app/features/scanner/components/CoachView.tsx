@@ -19,6 +19,7 @@ import { GameTimeline } from "~/components/GameTimeline";
 import { WeaponImage } from "~/components/Image";
 import { planLinkPath } from "~/features/map-planner/plans-urls";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import { formatDuration, formatMinutesSeconds } from "~/utils/duration";
 import { logger } from "~/utils/logger";
 import { SCANNER_PAGE } from "~/utils/urls";
 import * as CoachEvents from "../core/CoachEvents";
@@ -26,7 +27,6 @@ import * as CoachFilters from "../core/CoachFilters";
 import * as CoachPlan from "../core/CoachPlan";
 import * as CoachPlayback from "../core/CoachPlayback";
 import { povDeathTimes } from "../core/clips/scoring";
-import { formatClock, formatPosition } from "../core/format";
 import { modeLabel, stageLabel } from "../core/labels";
 import { type BuiltMatch, isHistoryOnly } from "../core/match-builder";
 import type { ScannerMatch } from "../core/scanner-match";
@@ -496,13 +496,15 @@ function CoachSession({
 											{CoachEvents.label(entry.type)}
 										</span>
 										<span className={styles.entryTime}>
-											{entry.time !== null ? formatClock(entry.time) : null}
+											{entry.time !== null
+												? formatMinutesSeconds(entry.time)
+												: null}
 										</span>
 										<span className={styles.entryWhere}>
 											{gameLabel(entry)}
 										</span>
 										<span className={styles.entryPosition}>
-											{formatPosition(entry.start)}
+											{formatDuration(entry.start)}
 										</span>
 									</button>
 								</li>

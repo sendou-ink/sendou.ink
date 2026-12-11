@@ -2,8 +2,8 @@
  * Tower Control's objective over the map: the tower's track, each team's
  * checkpoints with the counts the game shows at them (on arrival and once
  * cleared, `79-67`), and the tower itself, dragged along the track with the
- * select tool, snapping to the checkpoints and to where it starts and
- * clearing the checkpoints it is pushed past. During a tab switch the tower
+ * select tool, snapping to the checkpoints and to where it starts, clearing
+ * the checkpoints it is pushed past and taking the players on it along. During a tab switch the tower
  * glides along the track and a checkpoint cleared on one tab only fades. What
  * the counts are is `MapTower`'s to say. Plain Konva and DOM, no React.
  */
@@ -42,6 +42,8 @@ const CHECKPOINT = {
 const TOWER_ICON_HEIGHT = 28;
 /** Dragged this near a checkpoint or its start, in map pixels, the tower stops right at it. */
 const SNAP_DISTANCE = 9;
+/** A token dropped this near the tower's middle, in map pixels, gets on it. */
+const BOARD_DISTANCE = 30;
 
 type TrackCheckpoint = MapTower.Track["checkpoints"][number];
 
@@ -56,6 +58,10 @@ export interface TowerLayer {
 	setShown: (shown: boolean) => void;
 	/** The id of the checkpoint at a map point, `null` when there is none, it is hidden or the mode isn't Tower Control. */
 	checkpointAt: (point: Point) => string | null;
+	/** Where the tower stands on the map, `null` when it is hidden, the map has no track or the mode isn't Tower Control. */
+	towerPoint: () => Point | null;
+	/** Whether a token dropped at a map point is dropped on the tower. */
+	isOnTower: (point: Point) => boolean;
 	/** Settles once the tower's icon has loaded, or failed to. */
 	ready: Promise<void>;
 	destroy: () => void;
@@ -88,6 +94,12 @@ export function create({
 		MapProjection.toRender(
 			map!.projection,
 			MapTower.positionAt(map!.track, fraction),
+		);
+	/** Where the tower of the document stands on the map, the editor's when left out. */
+	const towerPoint = (document = editor.getDocument()) =>
+		pointAt(
+			(document.objective.mode === "TC" ? document.objective.tower : null) ??
+				map!.track.startFraction,
 		);
 
 	const trackShape = new Konva.Shape({
@@ -212,14 +224,15 @@ export function create({
 			const document = editor.getDocument();
 			const from =
 				document.objective.mode === "TC" ? document.objective.tower : null;
+			const [fromX, fromY] = towerPoint(document);
+			const to = pointAt(place ?? map.track.startFraction);
 			editor.apply(
-				PlanCommands.moveTower(
-					document,
-					place,
-					MapTower.checkpointsPassed(map.track, from, place),
-				),
+				PlanCommands.moveTower(document, place, {
+					passedCheckpoints: MapTower.checkpointsPassed(map.track, from, place),
+					shift: [to[0] - fromX, to[1] - fromY],
+				}),
 			);
-			return pointAt(place ?? map.track.startFraction);
+			return to;
 		},
 	});
 
@@ -265,6 +278,13 @@ export function create({
 					return Math.hypot(atX - x, atY - y) <= CHECKPOINT.hitRadius;
 				})?.id ?? null
 			);
+		},
+		towerPoint: () => (shownMap() ? towerPoint() : null),
+		isOnTower: ([x, y]) => {
+			if (!shownMap()) return false;
+
+			const [towerX, towerY] = towerPoint();
+			return Math.hypot(x - towerX, y - towerY) <= BOARD_DISTANCE;
 		},
 		ready: tower.ready,
 		destroy: () => {

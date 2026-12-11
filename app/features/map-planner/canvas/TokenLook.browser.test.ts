@@ -78,6 +78,16 @@ describe("TokenLook.update", () => {
 		expect(player.weaponBadge.isVisible()).toBe(false);
 	});
 
+	test("a player on the tower has the tower's badge, slapped on when they just got on it", () => {
+		const rider = { ...PLAYER, ridesTower: true };
+
+		expect(updated(PLAYER).towerBadge.visible()).toBe(false);
+		expect(updated(rider).towerBadge.visible()).toBe(true);
+		expect(
+			updated(rider, { previous: PLAYER, progress: 0.2 }).towerBadge.scaleX(),
+		).toBeGreaterThan(1);
+	});
+
 	test("draws everything at its size when nothing is slapped on", () => {
 		const parts = updated({ ...PLAYER, status: "jumping" });
 

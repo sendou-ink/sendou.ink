@@ -69,7 +69,11 @@ describe("PlanChrome.drawingStyle", () => {
 
 		selection.set({ type: "drawings", ids: ["arrow000"] });
 
-		expect(style.get()).toEqual({ color: "#ff4d4d", size: "M" });
+		expect(style.get()).toEqual({
+			color: "#ff4d4d",
+			size: "M",
+			lineStyle: "solid",
+		});
 		expect(listener).toHaveBeenCalledOnce();
 	});
 });

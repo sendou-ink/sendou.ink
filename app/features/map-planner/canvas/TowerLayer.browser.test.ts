@@ -44,7 +44,13 @@ const boardWith = (
 	objective: Partial<Extract<PlanDocument.PlanObjective, { mode: "TC" }>>,
 ): PlanDocument.PlanDocument => ({
 	...PlanDocument.empty({ stageId: 0, mode: "TC" }),
-	objective: { mode: "TC", clearedCheckpoints: [], tower: null, ...objective },
+	objective: {
+		mode: "TC",
+		clearedCheckpoints: [],
+		tower: null,
+		riders: [],
+		...objective,
+	},
 });
 
 let cleanup: (() => void) | null = null;
@@ -79,11 +85,14 @@ function setUp({
 	mode = "TC",
 	canGrab = true,
 	tabs,
+	board,
 }: {
 	mode?: PlanDocument.PlanDocument["objective"]["mode"];
 	canGrab?: boolean;
 	/** Boards of a plan whose tab switches glide, in place of one empty board. */
 	tabs?: PlanDocument.PlanDocument[];
+	/** The board shown, in place of an empty one. */
+	board?: PlanDocument.PlanDocument;
 } = {}) {
 	const container = window.document.createElement("div");
 	Object.assign(container.style, { position: "fixed", left: "0", top: "0" });
@@ -93,7 +102,9 @@ function setUp({
 	stage.add(parent);
 
 	const editor = PlanEditor.create(
-		tabs ? planOf(...tabs) : PlanDocument.empty({ stageId: 0, mode }),
+		tabs
+			? planOf(...tabs)
+			: (board ?? PlanDocument.empty({ stageId: 0, mode })),
 	);
 	const view = BoardView.create({ editor, isAnimated: () => Boolean(tabs) });
 	const layer = TowerLayer.create({
@@ -221,6 +232,22 @@ describe("TowerLayer.create", () => {
 		expect(editor.canUndo()).toBe(false);
 	});
 
+	test("a drag takes the players on the tower along by as far as it moved, in the same undo step", () => {
+		const board = boardWith({ riders: [0] });
+		board.slots[0] = { ...PlanDocument.newPlayer(40), position: [600, 300] };
+		board.slots[4] = { ...PlanDocument.newPlayer(40), position: [700, 300] };
+		const { drag, editor } = setUp({ board });
+		const positions = () =>
+			editor.getDocument().slots.map((player) => player?.position);
+
+		drag([START, [220, 100], [240, 100]]);
+
+		expect(positions()[0]).toEqual([640, 300]);
+		expect(positions()[4]).toEqual([700, 300]);
+		editor.undo();
+		expect(positions()[0]).toEqual([600, 300]);
+	});
+
 	test("the tower stays put while it can't be grabbed", () => {
 		const { drag, tower, editor } = setUp({ canGrab: false });
 
@@ -279,6 +306,24 @@ describe("TowerLayer.create", () => {
 		const { layer } = setUp();
 
 		expect(layer.checkpointAt([...point])).toBe(id);
+	});
+
+	test.each([
+		{ why: "a few pixels off its middle", point: [205, 100], isOn: true },
+		{ why: "beside it", point: [240, 100], isOn: false },
+	] as const)(
+		"a token dropped $why is on the tower: $isOn",
+		({ point, isOn }) => {
+			const { layer } = setUp();
+
+			expect(layer.isOnTower([...point])).toBe(isOn);
+		},
+	);
+
+	test("tells where the tower stands, nowhere outside Tower Control", () => {
+		expect(setUp().layer.towerPoint()).toEqual(START);
+		cleanup?.();
+		expect(setUp({ mode: "RM" }).layer.towerPoint()).toBeNull();
 	});
 
 	test("has no checkpoints while hidden", () => {

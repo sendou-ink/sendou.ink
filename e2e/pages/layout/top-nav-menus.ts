@@ -10,9 +10,9 @@ export class TopNavMenus {
 	constructor(page: Page) {
 		this.page = page;
 		this.locators = {
-			// a closed menu renders the same links as an icon-only preview, so
+			// a closed menu stays rendered as the icon-only hover preview, so
 			// anything asserted about an open menu has to be scoped to it
-			openMenu: page.locator("[class*='menuContent']"),
+			openMenu: page.locator(":popover-open > [class*='menuContent']"),
 		};
 	}
 

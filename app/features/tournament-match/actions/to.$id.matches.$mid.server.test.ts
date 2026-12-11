@@ -10,15 +10,15 @@ import type { matchSchema } from "~/features/tournament-bracket/tournament-brack
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import { createStartedLanTournament } from "~/features/tournament-stations/tests/fixtures";
+import {
+	CAST_ACCOUNT,
+	createStartedTournament,
+} from "~/features/tournament-stream-queue/tests/fixtures";
 import { databaseTimestampNow } from "~/utils/dates";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import { action } from "./to.$id.matches.$mid.server";
 
 const matchAction = wrappedAction<typeof matchSchema>({ action });
-const jsonMatchAction = wrappedAction<typeof matchSchema>({
-	action,
-	isJsonSubmission: true,
-});
 
 const users = UserFactory.pool();
 const organizerId = () => users.id(1);
@@ -65,6 +65,128 @@ describe("Match action REPORT_SCORE", () => {
 		).toEqual([
 			{ matchId: first, stationId, isAutoAssigned: 0 },
 			{ matchId: second, stationId, isAutoAssigned: 1 },
+		]);
+	});
+});
+
+describe("Match action REPORT_SCORE on a stream station", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	test("puts the next match of the stream queue on stream once the on-stream match is over", async () => {
+		const {
+			tournamentId,
+			stationIds: [streamStationId],
+			semifinalIds: [first, second],
+		} = await createStartedLanTournament({
+			authorId: organizerId(),
+			teamRosters: R.chunk(users.ids().slice(1), 4),
+			stationNames: ["Main stage"],
+			streamAccount: CAST_ACCOUNT,
+		});
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: second,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		const winnerTeamId = (
+			await tournamentFromDB(tournamentId)
+		).brackets[0].data.match.find((match) => match.id === first)?.opponent1?.id;
+		if (!winnerTeamId) throw new Error("Semifinal has no team");
+		const onStream = async () =>
+			(await tournamentFromDB(tournamentId)).ctx.streamQueue.flatMap((entry) =>
+				entry.isOnStream ? [entry.matchId] : [],
+			);
+		const report = (position: number) =>
+			matchAction(
+				{ _action: "REPORT_SCORE", winnerTeamId, position },
+				{
+					user: organizerId(),
+					params: { id: String(tournamentId), mid: String(first) },
+				},
+			);
+
+		await report(0);
+
+		expect(await onStream()).toEqual([first]);
+
+		await report(1);
+
+		expect(await onStream()).toEqual([second]);
+		expect(
+			await TournamentStationRepository.findMatchPlacementsByTournamentId(
+				tournamentId,
+			),
+		).toEqual([
+			{ matchId: second, stationId: streamStationId, isAutoAssigned: 0 },
+		]);
+	});
+});
+
+describe("Match action REOPEN_MATCH on a stream station", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	test("puts the reopened match back in front of the stream queue the station has moved on from", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [first, second],
+			finalId,
+		} = await createStartedLanTournament({
+			authorId: organizerId(),
+			teamRosters: R.chunk(users.ids().slice(1), 4),
+			stationNames: ["Main stage", "Station 2"],
+			streamAccount: CAST_ACCOUNT,
+		});
+		await TournamentFactory.castMatch({
+			tournamentId,
+			matchId: first,
+			twitchAccount: CAST_ACCOUNT,
+		});
+		for (const matchId of [finalId, second]) {
+			await TournamentFactory.queueMatch({
+				tournamentId,
+				matchId,
+				twitchAccount: CAST_ACCOUNT,
+			});
+		}
+		const winnerTeamId = (
+			await tournamentFromDB(tournamentId)
+		).brackets[0].data.match.find((match) => match.id === first)?.opponent1?.id;
+		if (!winnerTeamId) throw new Error("Semifinal has no team");
+		const firstParams = { id: String(tournamentId), mid: String(first) };
+		const streamQueue = async () =>
+			(await tournamentFromDB(tournamentId)).ctx.streamQueue.map((entry) => ({
+				matchId: entry.matchId,
+				isOnStream: entry.isOnStream,
+			}));
+		for (const position of [0, 1]) {
+			await matchAction(
+				{ _action: "REPORT_SCORE", winnerTeamId, position },
+				{ user: organizerId(), params: firstParams },
+			);
+		}
+		expect(await streamQueue()).toEqual([
+			{ matchId: finalId, isOnStream: false },
+			{ matchId: second, isOnStream: true },
+		]);
+
+		await matchAction(
+			{ _action: "REOPEN_MATCH" },
+			{ user: organizerId(), params: firstParams },
+		);
+
+		expect(await streamQueue()).toEqual([
+			{ matchId: first, isOnStream: false },
+			{ matchId: finalId, isOnStream: false },
+			{ matchId: second, isOnStream: true },
 		]);
 	});
 });
@@ -207,95 +329,53 @@ describe("Match action REOPEN_MATCH", () => {
 			{ matchId: first, stationId, isAutoAssigned: 0 },
 		]);
 	});
-});
 
-describe("Match action LOCK", () => {
-	beforeEach(async () => {
-		await users.create(17);
-	});
-
-	test("rejects locking a LAN match to be casted", async () => {
-		const { tournamentId, finalId } = await createStartedLanTournament({
+	test("a held stream queue entry doesn't hold its match once the match has other teams", async () => {
+		const {
+			tournamentId,
+			semifinalIds: [first],
+			finalId,
+		} = await createStartedTournament({
 			authorId: organizerId(),
 			teamRosters: R.chunk(users.ids().slice(1), 4),
 		});
-
-		const response = await jsonMatchAction(
-			{
-				_action: "LOCK",
-				castAccount: { platform: "TWITCH", account: "lan_stream" },
-			},
-			{
-				user: organizerId(),
-				params: { id: String(tournamentId), mid: String(finalId) },
-			},
-		);
-
-		assertResponseErrored(response, "LAN matches can't be locked");
-		expect(
-			(await tournamentFromDB(tournamentId)).ctx.castedMatchesInfo
-				?.lockedMatches ?? [],
-		).toEqual([]);
-	});
-});
-
-describe("Match action SET_AS_CASTED", () => {
-	beforeEach(async () => {
-		await users.create(17);
-	});
-
-	const broadcasting = () =>
-		TournamentFactory.createBroadcasting(
-			{ authorId: organizerId() },
-			{
-				teamRosters: R.chunk(users.ids().slice(1), 4),
-				twitchAccount: "first_channel",
-			},
-		);
-	const castedMatches = async (tournamentId: number) =>
-		(await tournamentFromDB(tournamentId)).ctx.castedMatchesInfo
-			?.castedMatches ?? [];
-
-	test("uncasts the match from the match page, which sends no cast account for none", async () => {
-		const tournament = await broadcasting();
-
-		const response = await matchAction(
-			{ _action: "SET_AS_CASTED" } as Parameters<typeof matchAction>[0],
-			{
-				user: organizerId(),
-				params: { id: String(tournament.id), mid: String(tournament.matchId) },
-			},
-		);
-
-		expect(response).toBeNull();
-		expect(await castedMatches(tournament.id)).toEqual([]);
-	});
-
-	test("refuses casting a match another channel is casting, naming it", async () => {
-		const tournament = await broadcasting();
-		await TournamentFactory.addCastAccount({
-			tournamentId: tournament.id,
-			twitchAccount: "second_channel",
+		const firstSemifinal = () =>
+			tournamentFromDB(tournamentId).then(
+				(tournament) =>
+					tournament.brackets[0].data.match.find(
+						(match) => match.id === first,
+					)!,
+			);
+		await TournamentFactory.playMatches(tournamentId);
+		const { opponent1, opponent2, winnerSide } = await firstSemifinal();
+		const loserTeamId =
+			winnerSide === "opponent1" ? opponent2?.id : opponent1?.id;
+		if (!loserTeamId) throw new Error("Semifinal has no loser");
+		await TournamentFactory.queueMatch({
+			tournamentId,
+			matchId: finalId,
+			twitchAccount: CAST_ACCOUNT,
+			isHeld: true,
 		});
+		const firstParams = { id: String(tournamentId), mid: String(first) };
 
-		const response = await jsonMatchAction(
-			{
-				_action: "SET_AS_CASTED",
-				castAccount: { platform: "TWITCH", account: "second_channel" },
-			},
-			{
-				user: organizerId(),
-				params: { id: String(tournament.id), mid: String(tournament.matchId) },
-			},
+		await matchAction(
+			{ _action: "REOPEN_MATCH" },
+			{ user: organizerId(), params: firstParams },
 		);
+		for (const position of [1, 2]) {
+			await matchAction(
+				{ _action: "REPORT_SCORE", winnerTeamId: loserTeamId, position },
+				{ user: organizerId(), params: firstParams },
+			);
+		}
 
-		assertResponseErrored(response, "first_channel");
-		expect(await castedMatches(tournament.id)).toEqual([
-			{
-				platform: "TWITCH",
-				account: "first_channel",
-				matchId: tournament.matchId,
-			},
-		]);
+		const after = await tournamentFromDB(tournamentId);
+		expect(after.streamQueueEntryByMatchId(finalId)).toMatchObject({
+			isHeld: true,
+			status: "FLAGGED",
+		});
+		expect(after.matchStatusById(finalId)).toBe("STARTED");
+		expect(after.isMatchHeldForCast(finalId)).toBe(false);
 	});
 });

@@ -66,6 +66,27 @@ export async function findOrderedUserOrdinalsBySeason(season: number) {
 		.select(["latest.ordinal", "latest.matchesCount", "latest.userId"])
 		.where("User.isPlaceholder", "=", 0)
 		.orderBy("latest.ordinal", "desc")
+		.$narrowType<{ userId: number }>()
+		.execute();
+}
+
+/** Ordinals of the season's latest skill of the given users, leaving out those without one and placeholder players (as {@link findOrderedUserOrdinalsBySeason}). */
+export async function findUserOrdinalsBySeason({
+	season,
+	userIds,
+}: {
+	season: number;
+	userIds: Array<number>;
+}) {
+	if (userIds.length === 0) return [];
+
+	return db
+		.selectFrom("Skill")
+		.innerJoin("User", "User.id", "Skill.userId")
+		.select(["Skill.ordinal", "Skill.matchesCount", "Skill.userId"])
+		.where("Skill.id", "in", latestSkillIdsOfSeason(season, "userId", userIds))
+		.where("User.isPlaceholder", "=", 0)
+		.$narrowType<{ userId: number }>()
 		.execute();
 }
 

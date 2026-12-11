@@ -31,6 +31,9 @@ const MAX_STORED_MATCHES_PER_HOUR = 200;
 /** Real senders store a couple hundred kilobytes a day at most (timelines compressed). */
 const MAX_STORED_BYTES_PER_DAY = 2 * 1024 * 1024;
 
+/** Stored matches created this close to a sent read's detection time are from the same capture. */
+const SAME_CAPTURE_WINDOW_SECONDS = 3 * 60 * 60;
+
 export const action = defineAction(
 	{ body: ingestBodySchema, onInvalidBody: "badRequest" },
 	async ({ body }) => {
@@ -65,10 +68,15 @@ export const action = defineAction(
 			context: null,
 		});
 
+		const clockOffset = await consoleClockOffsetOf({ matches, povUserId });
+		const alignedMatches = matches.map((match) =>
+			Scoreboards.withConsoleClockOffset(match, clockOffset),
+		);
+
 		const resolved =
 			matches.length > 0
 				? await resolveIngestContext({
-						matches,
+						matches: alignedMatches,
 						povUserId,
 						casterUserId: user.id,
 					})
@@ -88,7 +96,9 @@ export const action = defineAction(
 		let linkedMatches: IngestResponse["linkedMatches"] = [];
 		if (resolved) {
 			const matched = Scoreboards.matchedGames({
-				matches: effectiveMatches.map((effective) => effective.data),
+				matches: effectiveMatches.map((effective) =>
+					Scoreboards.withConsoleClockOffset(effective.data, clockOffset),
+				),
 				games: resolved.games,
 				povUserId,
 			});
@@ -384,6 +394,69 @@ async function resolveIngestContext({
 		`ingest: no context for user ${povUserId} at ${new Date(at).toISOString()}`,
 	);
 	return null;
+}
+
+/**
+ * The sender's console clock offset (`Scoreboards.consoleClockOffset`), 0 unless the request holds
+ * battle log screens browsed later. A live capture sends each browsed replay on its own, so the
+ * capture's earlier stored reads count too: alone, one read can't tell an offset from another play
+ * of the same map.
+ */
+async function consoleClockOffsetOf({
+	matches,
+	povUserId,
+}: {
+	matches: ScannerMatch[];
+	povUserId: number;
+}): Promise<number> {
+	const consoleReads = matches.filter(Scoreboards.isConsoleClockRead);
+	if (consoleReads.length === 0) return 0;
+
+	const shownAts = consoleReads.map((match) => match.startsAt!);
+	const capturedMatches =
+		await ScannerIngestRepository.findMatchesCreatedBetween({
+			povUserId,
+			createdFrom: Math.min(...shownAts) - SAME_CAPTURE_WINDOW_SECONDS,
+			createdTo: Math.max(...shownAts) + SAME_CAPTURE_WINDOW_SECONDS,
+		});
+	const candidates = [
+		...consoleReads,
+		...capturedMatches.filter(Scoreboards.isConsoleClockRead),
+	];
+
+	const since = dateToDatabaseTimestamp(
+		new Date(
+			Math.min(...candidates.map((match) => match.playedAt!)) -
+				Scoreboards.MAX_CONSOLE_CLOCK_OFFSET_MS,
+		),
+	);
+	const games = [
+		...(await ScannerIngestRepository.gamesPlayedByUserSince({
+			userId: povUserId,
+			since,
+		})),
+		...(await ScannerIngestRepository.sendouqGamesPlayedByUserSince({
+			userId: povUserId,
+			since,
+		})),
+		...(await ScannerIngestRepository.lobbyGamesPlayedByUserSince({
+			userId: povUserId,
+			since,
+		})),
+	];
+
+	const offset = Scoreboards.consoleClockOffset({
+		matches: candidates,
+		games,
+		povUserId,
+	});
+	if (offset !== 0) {
+		logger.debug(
+			`ingest: console clock of user ${povUserId} runs ${Math.round(offset / 60_000)} min off ` +
+				`(${consoleReads.length} reads sent, ${capturedMatches.length} stored from the capture)`,
+		);
+	}
+	return offset;
 }
 
 /** Matches that could link to a reported game: their winner is known. */

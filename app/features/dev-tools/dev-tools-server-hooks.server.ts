@@ -2,9 +2,10 @@ import type { LogEvent } from "kysely";
 import type { MiddlewareFunction } from "react-router";
 import * as RequestLog from "./core/RequestLog.server";
 import * as ServerConsole from "./core/ServerConsole.server";
+import * as SlowLoaders from "./core/SlowLoaders.server";
 
 export interface DevToolsServerHooks {
-	/** Records each request's database queries and the server's console errors. */
+	/** Records each request's database queries and the server's console errors, and delays loaders while "Slow loaders" is on. */
 	middleware: MiddlewareFunction<Response>;
 	/** Records a query against the request being handled, from the database's log hook. */
 	recordQuery: (event: LogEvent) => void;
@@ -17,8 +18,9 @@ export interface DevToolsServerHooks {
  * `dev-tools-server-hooks.stub.ts` (`vite.config.ts`), so `null` there and none of the dev tools bundled.
  */
 export const devToolsServerHooks: DevToolsServerHooks | null = {
-	middleware: ({ request }, next) => {
+	middleware: async ({ request }, next) => {
 		ServerConsole.install();
+		await SlowLoaders.delay(request);
 
 		return RequestLog.track(request, next);
 	},

@@ -135,6 +135,34 @@ describe("SkillRepository.findOrderedUserOrdinalsBySeason", () => {
 	});
 });
 
+describe("SkillRepository.findUserOrdinalsBySeason", () => {
+	test("returns the latest ordinal of the given users, leaving out placeholder players", async () => {
+		const user = await UserFactory.create();
+		const otherUser = await UserFactory.create();
+		const placeholder = await UserFactory.createPlaceholder();
+		for (const userId of [user.id, otherUser.id, placeholder.id]) {
+			await SkillFactory.create({ userId, season: SEASON, mu: 20 });
+		}
+		await SkillFactory.create(
+			{ userId: user.id, season: SEASON, mu: 30 },
+			{ matchesCount: 3 },
+		);
+
+		const ordinals = await SkillRepository.findUserOrdinalsBySeason({
+			season: SEASON,
+			userIds: [user.id, placeholder.id],
+		});
+
+		expect(ordinals).toEqual([
+			{
+				userId: user.id,
+				ordinal: expect.closeTo(5),
+				matchesCount: 3,
+			},
+		]);
+	});
+});
+
 describe("SkillRepository.findLatestUserSkillsBySeason", () => {
 	test("returns the latest skill of each user, leaving out placeholder players", async () => {
 		const user = await UserFactory.create();

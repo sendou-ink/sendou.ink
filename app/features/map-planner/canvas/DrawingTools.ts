@@ -2,12 +2,16 @@
  * What a press on the map does with the tool in hand, from pointer down to
  * up: select (click, Shift+click, box) and move drawings, draw with the pen,
  * erase whole drawings, span arrows, lines and shapes, place a text, paint
- * ink. New drawings are only previewed until the pointer goes up, then added
- * as one operation. Plain Konva and DOM, no React.
+ * ink. An arrow started or ended on a token or marker is attached to it. New
+ * drawings are only previewed until the pointer goes up, then added as one
+ * operation. Plain Konva and DOM, no React.
  */
+import * as PlanArrows from "../core/PlanArrows";
 import * as PlanCommands from "../core/PlanCommands";
 import {
+	type ArrowDrawing,
 	type InkCell,
+	type LineStyle,
 	newId,
 	type Point,
 	type SpanDrawing,
@@ -17,7 +21,6 @@ import {
 import type { PlanEditor } from "../core/PlanEditor";
 import * as PlanGeometry from "../core/PlanGeometry";
 import * as PlanInk from "../core/PlanInk";
-import * as PlanMap from "../core/PlanMap";
 import * as PlanSelection from "../core/PlanSelection";
 import type { PlanTools } from "../core/PlanTools";
 import type { DrawingLayer } from "./DrawingLayer";
@@ -56,6 +59,8 @@ export interface ToolContext {
 	/** The team whose Clam Blitz basket is at a map point, `null` for none. */
 	basketAt: (mapPoint: Point) => TeamIndex | null;
 	toMap: (containerPoint: Point) => Point;
+	/** Where drawings are kept, see `PlanCamera.drawingArea`. */
+	drawingArea: () => PlanGeometry.Box;
 	/** Screen pixels per map pixel. */
 	zoom: () => number;
 }
@@ -128,10 +133,12 @@ function selectGesture(
 
 				const [x, y] = context.toMap(point);
 				editor.apply(
-					PlanCommands.moveDrawings(editor.getDocument(), originals, [
-						x - startMap[0],
-						y - startMap[1],
-					]),
+					PlanCommands.moveDrawings(
+						editor.getDocument(),
+						originals,
+						[x - startMap[0], y - startMap[1]],
+						context.drawingArea(),
+					),
 				);
 			},
 			end: () => {
@@ -198,20 +205,21 @@ function selectGesture(
 }
 
 function penGesture(context: ToolContext, start: Point): Gesture {
-	const { color, size } = context.tools.get();
-	const points: Point[] = [onMap(context, context.toMap(start))];
+	const { color, size, lineStyle } = context.tools.get();
+	const points: Point[] = [withinArea(context, context.toMap(start))];
 	const stroke = (): StrokeDrawing => ({
 		id: "preview",
 		type: "stroke",
 		color,
 		size,
+		...lineStyleOf(lineStyle),
 		points,
 	});
 	context.drawings.showPreview(stroke());
 
 	return {
 		move: (point) => {
-			const mapPoint = onMap(context, context.toMap(point));
+			const mapPoint = withinArea(context, context.toMap(point));
 			const last = points[points.length - 1];
 			if (
 				Math.hypot(mapPoint[0] - last[0], mapPoint[1] - last[1]) *
@@ -357,32 +365,62 @@ function textGesture(context: ToolContext, start: Point): Gesture {
 				context.textEditor.openExisting(existing.id);
 				return;
 			}
-			context.textEditor.openNew(rounded(onMap(context, context.toMap(start))));
+			context.textEditor.openNew(
+				rounded(withinArea(context, context.toMap(start))),
+			);
 		},
 		cancel: () => {},
 	};
 }
 
-/** Arrows, lines, rectangles and ellipses span from where the press starts to where it ends. */
+/**
+ * Arrows, lines, rectangles and ellipses span from where the press starts to where it ends. An
+ * arrow starting or ending on a token or marker is attached to it, from its middle.
+ */
 function spanGesture(context: ToolContext, start: Point): Gesture {
-	const { tool, color, size } = context.tools.get();
-	const from = onMap(context, context.toMap(start));
+	const { tool, color, size, lineStyle } = context.tools.get();
+	const document = () => context.editor.getDocument();
+	const startPoint = withinArea(context, context.toMap(start));
+	const fromPiece =
+		tool === "arrow" ? PlanArrows.pieceAt(document(), startPoint) : null;
+	const from =
+		(fromPiece && PlanArrows.pieceOnMap(document(), fromPiece)) ?? startPoint;
 	const drag = dragTracker(start);
 	let to = from;
-	const span = (): SpanDrawing => ({
-		id: "preview",
-		type: tool as SpanDrawing["type"],
-		color,
-		size,
-		from,
-		to,
-	});
+	let toPiece: ArrowDrawing["toPiece"];
+	const span = (): SpanDrawing | ArrowDrawing => {
+		const common = {
+			id: "preview",
+			color,
+			size,
+			...lineStyleOf(lineStyle),
+			from,
+			to,
+		};
+		if (tool !== "arrow") {
+			return { ...common, type: tool as SpanDrawing["type"] };
+		}
+
+		return {
+			...common,
+			type: "arrow",
+			...(fromPiece ? { fromPiece } : {}),
+			...(toPiece ? { toPiece } : {}),
+		};
+	};
 
 	return {
 		move: (point) => {
 			if (!drag.moved(point)) return;
 
-			to = onMap(context, context.toMap(point));
+			to = withinArea(context, context.toMap(point));
+			if (tool === "arrow") {
+				const piece = PlanArrows.pieceAt(document(), to);
+				const isOtherPiece =
+					piece && !PlanArrows.isSamePiece(piece, fromPiece ?? undefined);
+				toPiece = isOtherPiece ? piece : undefined;
+				to = (isOtherPiece && PlanArrows.pieceOnMap(document(), piece)) || to;
+			}
 			context.drawings.showPreview(span());
 		},
 		end: () => {
@@ -429,12 +467,16 @@ function dragTracker(start: Point) {
 	};
 }
 
-function onMap(context: ToolContext, [x, y]: Point): Point {
-	const bounds = PlanMap.boundsOfPlan(context.editor.getDocument());
+function lineStyleOf(lineStyle: LineStyle) {
+	return lineStyle === "solid" ? {} : { lineStyle };
+}
+
+function withinArea(context: ToolContext, [x, y]: Point): Point {
+	const box = context.drawingArea();
 
 	return [
-		Math.min(Math.max(x, bounds.x), bounds.x + bounds.width),
-		Math.min(Math.max(y, bounds.y), bounds.y + bounds.height),
+		Math.min(Math.max(x, box.x), box.x + box.width),
+		Math.min(Math.max(y, box.y), box.y + box.height),
 	];
 }
 

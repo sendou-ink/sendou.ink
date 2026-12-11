@@ -10,6 +10,7 @@
 //   --theme=dark|light          (default dark)
 //   --lang=<code>               the site's language (default English)
 //   --read-only                 let no write out of the page: any button can be clicked (how the sweep's explore pass works)
+//   --dev-toolbar               keep the dev server's toolbar in the picture (hidden by default)
 //   --plain                     a page that is not the app (POLISH_BASE_URL): no login, no hydration marker
 //   --full                      the whole page instead of the viewport
 //   --tiles                     the whole page as viewport sized pictures (<out>-tile-1.png ...): a long page at full size
@@ -76,6 +77,7 @@ const session = await openSession(browser, {
 	videoDir,
 	readOnly: Boolean(flags["read-only"]),
 	lang: flags.lang ? String(flags.lang) : undefined,
+	devToolbar: Boolean(flags["dev-toolbar"]),
 });
 const page = await session.newPage();
 const pageErrors = [];

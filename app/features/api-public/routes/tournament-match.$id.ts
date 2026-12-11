@@ -7,6 +7,7 @@ import { parseMaplistSource } from "~/modules/tournament-map-list-generator/sour
 import { jsonArrayFrom } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
+import { SENDOU_INK_BASE_URL, tournamentMatchPage } from "~/utils/urls";
 import type { GetTournamentMatchResponse } from "../schema";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
@@ -130,7 +131,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 					score: match.opponentTwo.score ?? 0,
 				}
 			: null,
-		url: `https://sendou.ink/to/${match.tournamentId}/matches/${matchId}`,
+		url: `${SENDOU_INK_BASE_URL}${tournamentMatchPage({ tournamentId: match.tournamentId, matchId })}`,
 		mapList: await mapList(),
 		bracketName: bracketName ?? null,
 		roundName: roundNameWithoutMatchIdentifier ?? null,

@@ -1,3 +1,4 @@
+import type { MiddlewareFunction } from "react-router";
 import {
 	AUTH_SESSION_COOKIE_NAME,
 	legacySessionMigrationCookies,
@@ -7,18 +8,10 @@ import {
 	userAsyncLocalStorage,
 } from "./user-context.server";
 
-type MiddlewareArgs = {
-	request: Request;
-	url: URL;
-	context: unknown;
-};
-
-type MiddlewareFn = (
-	args: MiddlewareArgs,
-	next: () => Promise<Response>,
-) => Promise<Response>;
-
-export const userMiddleware: MiddlewareFn = async ({ request, url }, next) => {
+export const userMiddleware: MiddlewareFunction<Response> = async (
+	{ request, url },
+	next,
+) => {
 	const { user, staleSessionCookie } = await getUserFromRequest(request, url);
 
 	const response = await userAsyncLocalStorage.run({ user }, () => next());

@@ -32,6 +32,7 @@ function room(overrides: Partial<ChatRoomListItem> = {}): ChatRoomListItem {
 		imageUrl: null,
 		participantUserIds: [1, 2],
 		participants: [],
+		noteSentimentByUserId: {},
 		labelByUserId: {},
 		expiresAt: 2_000_000_000,
 		inactive: false,
@@ -925,6 +926,24 @@ describe("createChatClient", () => {
 		// the debounce it flushed has nothing left to post
 		await flushReadDebounce();
 		expect(harness.postRead).toHaveBeenCalledTimes(1);
+	});
+
+	test("markAllRead drops the divider and posts the read for the newest message right away", async () => {
+		const harness = createHarness();
+		const client = await startedClient(harness);
+		client.ensureMessagesLoaded(1);
+		await flush();
+		harness.emit({
+			kind: "chatMessage",
+			roomId: 1,
+			message: message({ id: 5 }),
+		});
+		client.setViewedRoomIds([1]);
+
+		client.markAllRead(1);
+
+		expect(client.getSnapshot().unreadDividerByRoomId.has(1)).toBe(false);
+		expect(harness.postRead).toHaveBeenCalledWith(1, 5);
 	});
 
 	test("a rooms refetch cannot resurrect the unread count of a locally read room", async () => {

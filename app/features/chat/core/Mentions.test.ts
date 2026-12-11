@@ -50,78 +50,62 @@ describe("Mentions.encode", () => {
 		expect(Mentions.encode(text, USERS)).toBe(expected);
 	});
 
-	const SAME_NAME_USERS = [
-		{ id: 1, username: "Bob" },
-		{ id: 4, username: "Bob" },
-	];
+	test("users sharing a name get the first one", () => {
+		expect(
+			Mentions.encode("@Bob", [
+				{ id: 1, username: "Bob" },
+				{ id: 4, username: "Bob" },
+			]),
+		).toBe("<mention-1>");
+	});
 
-	test.each([
-		{
-			why: "picked mentions tell users sharing a name apart",
-			text: "@Bob @Bob",
-			picked: [
-				{ userId: 4, username: "Bob", start: 0 },
-				{ userId: 1, username: "Bob", start: 5 },
-			],
-			expected: "<mention-4> <mention-1>",
-		},
-		{
-			why: "a typed name next to picked ones falls back to the first match",
-			text: "@Bob @Bob",
-			picked: [{ userId: 4, username: "Bob", start: 5 }],
-			expected: "<mention-1> <mention-4>",
-		},
-		{
-			why: "a picked mention whose name was edited is not a mention",
-			text: "@Bobx",
-			picked: [{ userId: 4, username: "Bob", start: 0 }],
-			expected: "@Bobx",
-		},
-	])("$why", ({ text, picked, expected }) => {
-		expect(Mentions.encode(text, SAME_NAME_USERS, picked)).toBe(expected);
+	test("leaves existing tokens alone", () => {
+		expect(Mentions.encode("<mention-2> @Bob", USERS)).toBe(
+			"<mention-2> <mention-1>",
+		);
 	});
 });
 
-describe("Mentions.shiftPicked", () => {
-	const bobAt = (start: number) => ({ userId: 1, username: "Bob", start });
-
+describe("Mentions.completedAt", () => {
 	test.each([
 		{
-			why: "typing after a mention keeps it",
-			previous: "@Bob ",
-			next: "@Bob hi",
-			expected: [bobAt(0)],
+			why: "a name closed by a space",
+			text: "hi @Bobby ",
+			expected: { start: 3, userId: 2 },
 		},
 		{
-			why: "typing before a mention moves it",
-			previous: "@Bob ",
-			next: "hi @Bob ",
-			expected: [bobAt(3)],
+			why: "a name closed by punctuation",
+			text: "@bob,",
+			expected: { start: 0, userId: 1 },
 		},
 		{
-			why: "deleting before a mention moves it back",
-			previous: "hi @Bob ",
-			next: "@Bob ",
-			expected: [bobAt(0)],
+			why: "a name with a space, closed",
+			text: "@Ana Banana!",
+			expected: { start: 0, userId: 3 },
 		},
 		{
-			why: "editing inside a mention drops it",
-			previous: "@Bob ",
-			next: "@Bb ",
-			expected: [],
+			why: "a name that could still grow into a longer one",
+			text: "@Ana ",
+			expected: null,
 		},
+		{ why: "a name not closed yet", text: "@Bob", expected: null },
 		{
-			why: "replacing a selection over a mention drops it",
-			previous: "a @Bob b",
-			next: "a x b",
-			expected: [],
+			why: "a name continued by a word character",
+			text: "@Bobb",
+			expected: null,
 		},
-	])("$why", ({ previous, next, expected }) => {
-		const start = previous.indexOf("@");
+		{ why: "an @ glued to a word", text: "mail@Bob ", expected: null },
+		{ why: "an unknown name", text: "@Carol ", expected: null },
+		{ why: "a lone @", text: "@ ", expected: null },
+	])("$why", ({ text, expected }) => {
+		expect(Mentions.completedAt(text, text.length, USERS)).toEqual(expected);
+	});
 
-		expect(Mentions.shiftPicked([bobAt(start)], previous, next)).toEqual(
-			expected,
-		);
+	test("only looks before the caret", () => {
+		expect(Mentions.completedAt("@Bob and more", 5, USERS)).toEqual({
+			start: 0,
+			userId: 1,
+		});
 	});
 });
 
@@ -195,12 +179,12 @@ describe("Mentions.suggestions", () => {
 		).toEqual(expected);
 	});
 
-	test("lists at most six", () => {
+	test("lists at most eight", () => {
 		const many = Array.from({ length: 10 }, (_, i) => ({
 			username: `User${i}`,
 		}));
 
-		expect(Mentions.suggestions(many, "user")).toHaveLength(6);
+		expect(Mentions.suggestions(many, "user")).toHaveLength(8);
 	});
 });
 

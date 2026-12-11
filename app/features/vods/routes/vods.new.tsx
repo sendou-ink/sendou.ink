@@ -22,6 +22,7 @@ import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { useRecentlyReportedWeapons } from "~/hooks/useRecentlyReportedWeapons";
 import type { MainWeaponId, StageId } from "~/modules/in-game-lists/types";
 import { useHasRole } from "~/modules/permissions/hooks";
+import { formatDuration } from "~/utils/duration";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SCANNER_PAGE } from "~/utils/urls";
@@ -427,7 +428,7 @@ function MatchFieldsetContent({
 			try {
 				const time = player.getCurrentTime();
 				if (time) {
-					setCurrentTime(formatTime(time));
+					setCurrentTime(formatDuration(time));
 				}
 			} catch {
 				// Silently ignore errors when getting current time
@@ -655,16 +656,4 @@ function TeamWeaponSelects({
 			<FormFieldMessages name={name} error={error} />
 		</div>
 	);
-}
-
-export function formatTime(seconds: number): string {
-	const hours = Math.floor(seconds / 3600);
-	const minutes = Math.floor((seconds % 3600) / 60);
-	const secs = Math.floor(seconds % 60);
-
-	if (hours > 0) {
-		return `${hours}:${minutes.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-	}
-
-	return `${minutes}:${secs.toString().padStart(2, "0")}`;
 }
