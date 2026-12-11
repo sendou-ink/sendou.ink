@@ -137,6 +137,7 @@ function staticMatch(
 		module: undefined,
 		data,
 		loaderData: data,
+		error: undefined,
 		info: undefined,
 	};
 }

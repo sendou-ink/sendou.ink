@@ -2,6 +2,7 @@
 import { useLocation } from "@solidjs/router";
 import { For } from "solid-js";
 import { Image } from "~/components/Image";
+import { isNavLinkActive } from "~/glue/nav-link.solid";
 import { navIconUrl } from "~/utils/urls";
 import styles from "./UserPageIconNav.module.css";
 
@@ -19,17 +20,8 @@ export function UserPageIconNav(props: { items: UserPageNavItem[] }) {
 	const location = useLocation();
 	const visibleItems = () => props.items.filter((item) => item.isVisible);
 
-	const isActive = (item: UserPageNavItem) => {
-		const locationPathname = location.pathname.toLowerCase();
-		const toPathname = item.to.toLowerCase();
-		if (locationPathname === toPathname) return true;
-
-		return (
-			!(item.end ?? true) &&
-			locationPathname.startsWith(toPathname) &&
-			locationPathname.charAt(toPathname.length) === "/"
-		);
-	};
+	const isActive = (item: UserPageNavItem) =>
+		isNavLinkActive(location.pathname, item.to, item.end);
 
 	return (
 		<nav class={styles.iconNav}>
@@ -39,6 +31,7 @@ export function UserPageIconNav(props: { items: UserPageNavItem[] }) {
 						href={item().to}
 						data-testid={item().testId}
 						class={[styles.iconNavItem, { [styles.active]: isActive(item()) }]}
+						aria-current={isActive(item()) ? "page" : undefined}
 						aria-label={
 							item().count !== undefined
 								? `${item().label} (${item().count})`

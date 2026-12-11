@@ -25,6 +25,7 @@ import { useUser } from "~/features/auth/core/user";
 import { tournamentBroadcastsPage } from "~/features/broadcast/broadcast-urls";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
+import { isNavLinkActive } from "~/glue/nav-link.solid";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	tournamentAdminPage,
@@ -107,7 +108,13 @@ export function TournamentNav(props: {
 		<nav class={styles.nav} aria-label={t("tournament:nav.label")}>
 			<a
 				href={homeHref()}
-				class={[styles.identity, { active: location.pathname === homeHref() }]}
+				class={[
+					styles.identity,
+					{ active: isNavLinkActive(location.pathname, homeHref()) },
+				]}
+				aria-current={
+					isNavLinkActive(location.pathname, homeHref()) ? "page" : undefined
+				}
 				noscroll=""
 			>
 				<Avatar url={props.tournament.ctx.logoUrl} size="sm" alt="" />
@@ -365,17 +372,8 @@ function NavItemLink(props: {
 	const location = useLocation();
 	const Icon = dynamic(() => props.item.icon);
 
-	const isActive = () => {
-		const locationPathname = location.pathname.toLowerCase();
-		const toPathname = props.item.to.toLowerCase();
-		if (locationPathname === toPathname) return true;
-
-		return (
-			!(props.item.end ?? true) &&
-			locationPathname.startsWith(toPathname) &&
-			locationPathname.charAt(toPathname.length) === "/"
-		);
-	};
+	const isActive = () =>
+		isNavLinkActive(location.pathname, props.item.to, props.item.end);
 
 	return (
 		<a
@@ -385,6 +383,7 @@ function NavItemLink(props: {
 				props.overflow ? styles.overflowLink : styles.link,
 				{ [styles.linkActive]: isActive() },
 			]}
+			aria-current={isActive() ? "page" : undefined}
 			onClick={() => props.onNavigate?.()}
 			data-testid={props.item.testId}
 		>

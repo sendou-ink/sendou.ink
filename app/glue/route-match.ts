@@ -26,10 +26,14 @@ export function pageInfosMatching(
 	return result;
 }
 
-/** The page route the path fully matches (the deepest one, static segments preferred) and its params. */
+/**
+ * The page route the path fully matches (the deepest one, static segments preferred) and its params. With
+ * `index` (a form posted to `?index`) an index route wins over the layout on the same path.
+ */
 export function leafPageMatch(
 	routes: RouteDefinition[],
 	pathname: string,
+	options: { index?: boolean } = {},
 ): { info: PageRouteInfo; params: Record<string, string> } | null {
 	let best: {
 		info: PageRouteInfo;
@@ -43,7 +47,14 @@ export function leafPageMatch(
 			if (info) {
 				const params = matchPattern(info.pattern, pathname, false);
 				const score = patternScore(info.pattern);
-				if (params && (!best || score > best.score)) {
+				const isBetter =
+					!best ||
+					score > best.score ||
+					(options.index === true &&
+						score === best.score &&
+						info.index === true &&
+						best.info.index !== true);
+				if (params && isBetter) {
 					best = { info, params, score };
 				}
 			}
@@ -54,6 +65,25 @@ export function leafPageMatch(
 	visit(routes);
 
 	return best;
+}
+
+/** Whether a resource route (not a page) serves the path, ranked like the server ranks them, so a link to it needs a document request. */
+export function isResourcePath(
+	routes: RouteDefinition[],
+	resourcePatterns: readonly string[],
+	pathname: string,
+): boolean {
+	const page = leafPageMatch(routes, pathname);
+	const pageScore =
+		page && !page.info.notFound
+			? patternScore(page.info.pattern)
+			: Number.NEGATIVE_INFINITY;
+
+	return resourcePatterns.some(
+		(pattern) =>
+			patternScore(pattern) >= pageScore &&
+			matchPattern(pattern, pathname, false) !== null,
+	);
 }
 
 /** Params of the path if it matches the pattern (as a prefix if `asPrefix`), `null` otherwise. @internal */

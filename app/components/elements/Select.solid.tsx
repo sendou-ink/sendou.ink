@@ -18,6 +18,7 @@ import {
 } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { ChevronsUpDown, Search, X } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { type FocusMove, rovingFocusIndex } from "~/utils/roving-focus";
 import {
@@ -145,9 +146,10 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 		props["aria-label"] ? `${uid}-select-aria-label` : undefined;
 
 	const isControlled = () => props.selectedKey !== undefined;
-	const [uncontrolledKey, setUncontrolledKey] = createSignal<SelectKey | null>(
-		() => props.defaultSelectedKey ?? null,
-	);
+	const [uncontrolledKey, setUncontrolledKey] =
+		createSeededSignal<SelectKey | null>(
+			() => props.defaultSelectedKey ?? null,
+		);
 	const currentKey = () =>
 		isControlled() ? (props.selectedKey ?? null) : uncontrolledKey();
 
@@ -166,7 +168,9 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 	};
 
 	const [open, setOpenState] = createSignal(false);
-	const [focusedKey, setFocusedKey] = createSignal<SelectKey | null>(null);
+	const [chosenFocusedKey, setFocusedKey] = createSignal<SelectKey | null>(
+		null,
+	);
 
 	const items = new Set<ItemEntry>();
 	/** Content of every item ever registered, kept past unregistration so the trigger can render a filtered-out selection. */
@@ -229,6 +233,39 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 			normalizedSearchValue(),
 		);
 	};
+
+	/** Keys of the shown, enabled options in list order: the order of `items` when given, else the one they rendered in. */
+	const actionableKeys = createMemo(() => {
+		itemsVersion();
+		const keys: SelectKey[] = [];
+		for (const entry of items) {
+			if (entry.visible() && !entry.disabled()) keys.push(entry.id());
+		}
+		if (!props.items) return keys;
+
+		const order = new Map(
+			[...props.items].map((item, index) => [itemKey(item), index]),
+		);
+		return keys.sort(
+			(a, b) =>
+				(order.get(a) ?? Number.POSITIVE_INFINITY) -
+				(order.get(b) ?? Number.POSITIVE_INFINITY),
+		);
+	});
+
+	// while searching, an actionable item stays focused so Enter commits the top
+	// result the moment it appears, also when controlled results arrive without
+	// the search value changing
+	const focusedKey = createMemo(() => {
+		const chosen = chosenFocusedKey();
+		const isSearching = open() && !!props.search && searchValue() !== "";
+		if (!isSearching) return chosen;
+
+		const keys = actionableKeys();
+		return chosen !== null && keys.includes(chosen)
+			? chosen
+			: (keys[0] ?? null);
+	});
 
 	const context: SelectContextValue = {
 		registerItem: (entry) => {
@@ -440,44 +477,6 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 			}
 		}
 	};
-
-	// while searching, keep an actionable item focused so Enter commits the top
-	// result the moment it appears, also when controlled results arrive without
-	// the search value changing
-	createEffect(
-		() => {
-			itemsVersion();
-			const isSearching = open() && !!props.search && searchValue() !== "";
-			const actionableKeys = new Map<string, SelectKey>();
-			for (const entry of items) {
-				if (entry.visible() && !entry.disabled()) {
-					actionableKeys.set(context.optionIdFor(entry.id()), entry.id());
-				}
-			}
-			return { isSearching, actionableKeys };
-		},
-		({ isSearching, actionableKeys }) => {
-			if (!isSearching) return;
-
-			// the focused key is read through the updater, the effect does not depend on what it writes
-			setFocusedKey((focused) => {
-				if (
-					focused !== null &&
-					actionableKeys.has(context.optionIdFor(focused))
-				) {
-					return focused;
-				}
-
-				// the first actionable option in DOM order
-				for (const option of listbox?.querySelectorAll('[role="option"]') ??
-					[]) {
-					const key = actionableKeys.get(option.id);
-					if (key !== undefined) return key;
-				}
-				return null;
-			});
-		},
-	);
 
 	const visibleItemCount = () => {
 		itemsVersion();

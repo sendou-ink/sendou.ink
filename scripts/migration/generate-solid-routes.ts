@@ -42,6 +42,8 @@ const devRouteFiles = await devOnlyRouteFiles();
 const pageImports: string[] = [];
 const searchImports = new Map<string, string>();
 const resourceEntries: string[] = [];
+const resourcePatterns: string[] = [];
+const devResourcePatterns: string[] = [];
 const pagePatterns = new Set<string>();
 const remoteFilesWritten: string[] = [];
 let hasNotFoundRoute = false;
@@ -60,6 +62,11 @@ const devOnly = import.meta.env.DEV;
 
 export const routes = [
 ${pageTree},${hasNotFoundRoute ? "" : "\n\tnotFound(),"}
+];
+
+/** Paths of the resource routes, which links reach with a document request instead of a client navigation. */
+export const resourcePatterns: string[] = [
+${[...resourcePatterns.map((pattern) => `\t${JSON.stringify(pattern)},`), `\t...(devOnly ? ${JSON.stringify(devResourcePatterns)} : []),`].join("\n")}
 ];
 `;
 
@@ -108,6 +115,7 @@ function convert(
 
 	if (!/export default/.test(source)) {
 		if (/\b(loader|action)\b/.test(source)) {
+			(isDevOnly ? devResourcePatterns : resourcePatterns).push(pattern);
 			resourceEntries.push(
 				`\t{ pattern: ${JSON.stringify(pattern)}, devOnly: ${isDevOnly}, load: () => import(${JSON.stringify(`../${route.file.replace(/\.tsx?$/, "")}`)}), middleware: async () => [${middleware.map((mw) => `(await import(${JSON.stringify(mw.from)})).${mw.name}${mw.call}`).join(", ")}] }`,
 			);
@@ -158,6 +166,7 @@ function convert(
 			remoteName ? `remote: ${remoteName}` : null,
 			`search: ${searchSpec(route.file, source)}`,
 			route.index ? "index: true" : null,
+			hasErrorBoundary(twin) ? "errorBoundary: true" : null,
 			childrenSource,
 		].filter(Boolean);
 		entry = `page({ ${fields.join(", ")} })`;
@@ -235,6 +244,13 @@ function joinPattern(parent: string, child: string | undefined) {
 	if (child.startsWith("/")) return child;
 
 	return `${parent.replace(/\/$/, "")}/${child}`;
+}
+
+/** Whether the route twin exports an `ErrorBoundary`, which then also catches render errors of the route and below. */
+function hasErrorBoundary(twin: string) {
+	return /export (function|const) ErrorBoundary\b/.test(
+		fs.readFileSync(path.join(APP, twin), "utf8"),
+	);
 }
 
 function twinFileOf(file: string) {

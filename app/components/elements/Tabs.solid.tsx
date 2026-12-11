@@ -3,13 +3,13 @@ import type { JSX } from "@solidjs/web";
 import {
 	createContext,
 	createEffect,
-	createSignal,
+	createMemo,
 	onCleanup,
-	onSettled,
 	Show,
 	useContext,
 } from "solid-js";
 import { TriangleAlert } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMainContentWidth } from "~/hooks/useMainContentWidth";
 import { useSwipeablePanes } from "~/hooks/useSwipeablePanes";
@@ -96,9 +96,9 @@ export function SendouTabs(props: SendouTabsProps) {
 	const mainWidth = useMainContentWidth();
 
 	const isControlled = () => props.selectedKey !== undefined;
-	const [uncontrolledKey, setUncontrolledKey] = createSignal<string | null>(
-		() => props.defaultSelectedKey ?? null,
-	);
+	const [uncontrolledKey, setUncontrolledKey] = createSeededSignal<
+		string | null
+	>(() => props.defaultSelectedKey ?? null);
 	// the first enabled tab is the default, claimed while rendering so the first panel is server rendered
 	const defaultClaims: Array<() => string | null> = [];
 	const claimedDefault = () => {
@@ -245,10 +245,13 @@ export function SendouTab(props: SendouTabProps) {
 
 	onCleanup(tabs.claimDefault(() => (props.isDisabled ? null : props.id)));
 
-	onSettled(() => {
-		if (!element || props.isDisabled) return;
-		return tabs.registerTab(props.id, element);
-	});
+	createEffect(
+		() => (props.isDisabled ? null : props.id),
+		(id) => {
+			if (!element || id === null) return;
+			return tabs.registerTab(id, element);
+		},
+	);
 
 	const selected = () => tabs.selectedKey === props.id;
 
@@ -432,6 +435,11 @@ export function SendouTabPanel(props: SendouTabPanelProps) {
 	// as the server can't know where the strip is scrolled to
 	const isVisible = () => selected() || (tabs.swipeable && hydrated());
 	const isMounted = () => selected() || (tabs.keepPanelsMounted && hydrated());
+	const isHidden = () => tabs.keepPanelsMounted && !isVisible();
+	// React's `<Activity>` leaves an empty style behind on a panel it hid and showed again
+	const wasHidden = createMemo(
+		(previous: boolean | undefined) => previous === true || isHidden(),
+	);
 
 	return (
 		<Show when={isMounted()}>
@@ -448,9 +456,11 @@ export function SendouTabPanel(props: SendouTabPanelProps) {
 				data-selected={selected() ? "true" : undefined}
 				inert={tabs.swipeable && !selected()}
 				style={
-					tabs.keepPanelsMounted && !isVisible()
+					isHidden()
 						? "display: none !important;"
-						: undefined
+						: wasHidden()
+							? ""
+							: undefined
 				}
 			>
 				{props.children}

@@ -2,6 +2,7 @@
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { merge, omit } from "solid-js";
+import { isNavLinkActive } from "~/glue/nav-link.solid";
 import styles from "./SubNav.module.css";
 
 export function SubNav(props: {
@@ -60,25 +61,16 @@ export function SubNavLink(props: SubNavLinkProps) {
 	const href = () =>
 		/^[?#]/.test(props.to) ? `${location.pathname}${props.to}` : props.to;
 
-	const isActive = () => {
-		if (props.controlled) return Boolean(props.active);
-
-		const locationPathname = location.pathname.toLowerCase();
-		const toPathname =
-			props.to.split(/[?#]/)[0].toLowerCase() || locationPathname;
-		if (locationPathname === toPathname) return true;
-
-		return (
-			!merged.end &&
-			locationPathname.startsWith(toPathname) &&
-			locationPathname.charAt(toPathname.length) === "/"
-		);
-	};
+	const isRouteActive = () =>
+		isNavLinkActive(location.pathname, props.to, merged.end);
+	const isActive = () =>
+		props.controlled ? Boolean(props.active) : isRouteActive();
 
 	return (
 		<a
 			class={[styles.linkContainer, { [styles.active]: isActive() }]}
 			href={href()}
+			aria-current={isRouteActive() ? "page" : undefined}
 			preload={props.prefetch === "none" ? "false" : undefined}
 			noscroll={props.preventScrollReset ? "" : undefined}
 			{...rest}

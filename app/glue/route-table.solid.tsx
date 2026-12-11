@@ -64,6 +64,8 @@ interface PageOptions {
 	remote?: RemoteModule;
 	search?: LoaderSearch;
 	index?: boolean;
+	/** The module exports an `ErrorBoundary` (render errors of the route and below show in it). */
+	errorBoundary?: boolean;
 	children?: RouteDefinition[];
 }
 
@@ -93,7 +95,11 @@ export function page(options: PageOptions): RouteDefinition {
 			}
 		},
 		component: (props: { children?: JSX.Element }) => (
-			<RouteScope id={info.id} module={options.module.peek}>
+			<RouteScope
+				id={info.id}
+				module={options.module.peek}
+				errorBoundary={options.errorBoundary}
+			>
 				<RouteComponent>{props.children}</RouteComponent>
 			</RouteScope>
 		),

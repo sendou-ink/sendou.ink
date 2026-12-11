@@ -34,11 +34,14 @@ export default defineConfig((config) => {
 					"**/docs/**",
 					"**/parity-output*/**",
 					"**/*.tmp.*",
+					"**/*.tmp/**",
 					"**/test-results/**",
 				],
 			},
 		},
 		plugins: [
+			reloadOnDocumentShellUpdate(),
+			reloadOnTwinAdded(),
 			cacheFontsInDev(),
 			keepSetupFiles(),
 			cssModulesLayer(),
@@ -99,6 +102,65 @@ export default defineConfig((config) => {
 		},
 	};
 });
+
+/** Modules rendering the `<html>` element, which a hot update can't re-render (it re-hydrates a live document). */
+const DOCUMENT_SHELL_FILES = ["/app/App.solid.tsx"];
+
+/**
+ * The Solid plugin declines hot updates for the generated `Document` only, but the app's root layout
+ * renders the html shell: an update reaching it reloads the page instead (it halted the page before).
+ */
+function reloadOnDocumentShellUpdate(): Plugin {
+	return {
+		name: "reload-on-document-shell-update",
+		apply: "serve",
+		hotUpdate({ modules }) {
+			if (this.environment.config.consumer !== "client") return;
+
+			const seen = new Set<(typeof modules)[number]>();
+			const queue = [...modules];
+			while (queue.length > 0) {
+				const module = queue.pop()!;
+				if (seen.has(module)) continue;
+				seen.add(module);
+
+				if (DOCUMENT_SHELL_FILES.some((file) => module.file?.endsWith(file))) {
+					this.environment.hot.send({ type: "full-reload" });
+					return [];
+				}
+				if (module.isSelfAccepting) continue;
+
+				queue.push(...module.importers);
+			}
+		},
+	};
+}
+
+/**
+ * Imports already resolved to a React original keep pointing at it when its twin is created (the server
+ * rendered the old module while the client got the new one): adding or removing a twin re-transforms
+ * every module, so imports resolve again, and reloads the server program and the pages.
+ */
+function reloadOnTwinAdded(): Plugin {
+	return {
+		name: "reload-on-twin-added",
+		apply: "serve",
+		configureServer(server) {
+			const reload = (file: string) => {
+				if (!/\.solid\.tsx?$/.test(file) || /\.test\.solid\./.test(file)) {
+					return;
+				}
+
+				for (const environment of Object.values(server.environments)) {
+					environment.moduleGraph.invalidateAll();
+					environment.hot.send({ type: "full-reload" });
+				}
+			};
+			server.watcher.on("add", reload);
+			server.watcher.on("unlink", reload);
+		},
+	};
+}
 
 function cacheFontsInDev(): Plugin {
 	return {

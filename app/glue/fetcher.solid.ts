@@ -14,17 +14,23 @@ import {
 	createEffect,
 	createMemo,
 	createSignal,
+	flush,
 	onSettled,
 	runWithOwner,
 	type Setter,
 	useContext,
 } from "solid-js";
-import { routes } from "~/routes.solid";
-import { type Match, RouteIdContext, useMatches } from "./matches.solid";
-import { rootQuery } from "./root-data.solid";
-import { leafPageMatch } from "./route-match";
+import { resourcePatterns, routes } from "~/routes.solid";
+import {
+	type Match,
+	RouteIdContext,
+	useMatches,
+	useReportActionError,
+} from "./matches.solid";
+import { rootInput, rootQuery } from "./root-data.solid";
+import { isResourcePath, leafPageMatch } from "./route-match";
 import { loaderInput } from "./route-table.solid";
-import type { RemoteActionInput } from "./types";
+import { isRouteErrorValue, type RemoteActionInput } from "./types";
 
 export type FetcherState = "idle" | "submitting" | "loading";
 
@@ -93,6 +99,7 @@ export function useFetcher<T = unknown>(
 	const location = useLocation();
 	const matches = useMatches();
 	const closestRouteId = useContext(RouteIdContext);
+	const reportActionError = useReportActionError();
 	const ownSlot = createSlot(null);
 	const key = () =>
 		typeof fetcherOptions?.key === "function"
@@ -136,9 +143,9 @@ export function useFetcher<T = unknown>(
 			return;
 		}
 
-		const target = actionPath ? leafPageMatch(routes, actionPath) : null;
-		const act = target
-			? target.info.act
+		const target = actionPath ? pageMatch(actionPath) : null;
+		const act = actionPath
+			? target?.info.act
 			: matches().find((match) => match.id === closestRouteId)?.info?.act;
 		const params = target
 			? target.params
@@ -157,9 +164,17 @@ export function useFetcher<T = unknown>(
 					body: options?.encType === "application/json" ? asJson(body) : body,
 					encType: options?.encType === "application/json" ? "json" : "form",
 				};
-				const result = (await act(input)) as T;
-				setData(() => result);
-				revalidateAfterSubmission(matches(), body);
+				const result = await act(input);
+				if (isRouteErrorValue(result)) {
+					// as React Router: the route's error boundary shows it, no revalidation
+					reportActionError(
+						target?.info.id ?? closestRouteId ?? "root",
+						result,
+					);
+					return;
+				}
+				showResult(fetcherSlot, result);
+				await revalidateAfterSubmission(matches(), body, location.search);
 			} else if (actionPath) {
 				setData(() => undefined);
 				const response = await fetch(actionPath, {
@@ -167,8 +182,8 @@ export function useFetcher<T = unknown>(
 					...resourceRequestBody(body, options?.encType),
 				});
 				const result = (await readJson(response)) as T;
-				setData(() => result);
-				revalidateAfterSubmission(matches(), body);
+				showResult(fetcherSlot, result);
+				await revalidateAfterSubmission(matches(), body, location.search);
 			} else {
 				throw new Error("No action to submit to");
 			}
@@ -192,7 +207,7 @@ export function useFetcher<T = unknown>(
 		loadedHref = href;
 		const url = new URL(href, window.location.href);
 		const pathname = url.pathname;
-		const target = leafPageMatch(routes, pathname);
+		const target = pageMatch(pathname);
 
 		const fetcherSlot = currentSlot();
 		const setData = (value: () => T | undefined) => fetcherSlot.setData(value);
@@ -224,6 +239,13 @@ export function useFetcher<T = unknown>(
 	};
 }
 
+/** The page route serving the path, `null` for a resource route (fetched as is, like React Router does). */
+function pageMatch(pathname: string) {
+	if (isResourcePath(routes, resourcePatterns, pathname)) return null;
+
+	return leafPageMatch(routes, pathname);
+}
+
 function createSlot(key: string | null): FetcherSlot {
 	// owned by no component: a keyed slot outlives the fetcher that created it
 	return runWithOwner(null, () => {
@@ -242,6 +264,16 @@ function keyedSlot(key: string) {
 	keyedSlots.set(key, slot);
 
 	return slot;
+}
+
+/**
+ * The action's result and the `"loading"` state of the revalidation that follows, as React Router shows
+ * them: committed before the revalidation starts, which would otherwise hold them until it lands.
+ */
+function showResult(slot: FetcherSlot, result: unknown) {
+	slot.setData(() => result);
+	slot.setState("loading");
+	flush();
 }
 
 function settle(slot: FetcherSlot) {
@@ -265,23 +297,30 @@ const loadedFetchers = new Set<() => void>();
  * revalidates them after every action (a redirect's navigation included). The root's loader only
  * when the submission asks for it with `revalidateRoot` (root.tsx's `shouldRevalidate`).
  */
-function revalidateAfterSubmission(
+async function revalidateAfterSubmission(
 	matches: Match[],
 	body: RemoteActionInput["body"],
+	search: string,
 ) {
 	const revalidateRoot =
 		body instanceof FormData
 			? body.get("revalidateRoot") === "true"
 			: body.revalidateRoot === true || body.revalidateRoot === "true";
 
-	const keys = matches
+	const pages = matches
 		.slice(1)
-		.map((match) => match.info?.loaderQuery?.key)
-		.filter((key): key is string => Boolean(key));
+		.filter((match) => match.info?.loaderQuery && match.input);
+	const keys = pages.map((match) => match.info!.loaderQuery!.key);
 	if (revalidateRoot) keys.push(rootQuery.key);
 	if (keys.length > 0) revalidate(keys);
 
 	for (const reload of loadedFetchers) reload();
+
+	// the refetches revalidate() started (asking again joins them): done when they have landed
+	await Promise.allSettled([
+		...pages.map((match) => match.info!.loaderQuery!(match.input!)),
+		...(revalidateRoot ? [rootQuery(rootInput(search))] : []),
+	]);
 }
 
 function toBody(payload: SubmitPayload): RemoteActionInput["body"] {

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { isDeepEqual } from "remeda";
 import { type Accessor, createMemo, onSettled } from "solid-js";
+import { clientOnlySearchState } from "~/glue/matches.solid";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
 import type {
 	ParamDef,
@@ -16,7 +17,7 @@ type AnyShape = Record<string, ParamDef<any>>;
 interface SetSearchParamsOptions {
 	replace?: boolean;
 	preventScrollReset?: boolean;
-	/** Unused in the Solid build: a write only refetches the loaders whose params it changes. */
+	/** Overrides the write channel derived from the written params' `loader`: `false` refetches no loader. */
 	loader?: boolean;
 }
 
@@ -32,7 +33,8 @@ export function SearchParamsProvider(props: { children: JSX.Element }) {
 
 /**
  * Writes are merges (unmentioned params preserved, `resets` applied, defaults removed), done as one
- * navigation that refetches only the loaders reading a changed param.
+ * navigation that refetches only the loaders reading a changed param, none when every written param is
+ * `loader: false` (React Router's `history.replaceState`).
  */
 export function useSearchParamsTyped<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
@@ -95,7 +97,7 @@ function useSetSearchParams<Shape extends AnyShape>(
 
 	return (updates, opts) => {
 		const current = new URLSearchParams(window.location.search);
-		const { next } = SearchParams.applyToSearchParams(
+		const { next, navigationNeeded } = SearchParams.applyToSearchParams(
 			definition,
 			current,
 			updates,
@@ -109,6 +111,10 @@ function useSetSearchParams<Shape extends AnyShape>(
 			{
 				replace: opts?.replace ?? true,
 				scroll: !(opts?.preventScrollReset ?? true),
+				state:
+					(opts?.loader ?? navigationNeeded)
+						? undefined
+						: clientOnlySearchState,
 			},
 		);
 	};

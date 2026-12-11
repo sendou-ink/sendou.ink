@@ -3,12 +3,14 @@
  * same viewer at the same viewport, normalizes the DOM (framework markers, generated ids, hashed asset
  * URLs, dev-only UI) and diffs it, and diffs full-page screenshots pixel by pixel. The Solid router's link
  * state (`data-active`, `aria-current="page"`) and link options (`noscroll`, `replace`, `state`,
- * `preload`) on anchors count as framework markers; their styling effect still shows in the pixels.
+ * `preload`) on anchors count as framework markers; their styling effect still shows in the pixels. Also
+ * accepted: `xmlns` on `<svg>`, React 19's image preload links, form controls compared by their live value
+ * and checked state (React also writes them as attributes on the client) and style numbers past 3 decimals.
  *
  * node scripts/migration/parity.ts --react=http://localhost:5198 --solid=http://localhost:5199 \
  *   [--out=dir] [--viewers=anon,admin] [--viewports=desktop,mobile] /builds /builds/splattershot ...
  *
- * Both apps must read the same database. `admin` logs in through `/dev/log-in-as` (dev servers only).
+ * Both apps must read the same database. `admin` (or `user:<id>`) logs in through `/dev/log-in-as` (dev servers only).
  * Exits 1 when any page differs. Writes `<out>/<case>/{react,solid}.html`, `.png`, `diff.png`, `dom.diff`.
  */
 import { execFileSync } from "node:child_process";
@@ -123,9 +125,10 @@ async function capture(
 	);
 	page.on("pageerror", (error) => consoleLines.push(`[pageerror] ${error}`));
 
-	if (viewer === "admin") {
+	if (viewer === "admin" || viewer.startsWith("user:")) {
+		const userId = viewer === "admin" ? ADMIN_ID : viewer.slice("user:".length);
 		await page.goto(
-			`${base}/dev/log-in-as?userId=${ADMIN_ID}&returnTo=${encodeURIComponent(url)}`,
+			`${base}/dev/log-in-as?userId=${userId}&returnTo=${encodeURIComponent(url)}`,
 		);
 	} else {
 		await page.goto(`${base}${url}`);
@@ -218,9 +221,26 @@ function normalizedDom() {
 	];
 
 	const root = document.documentElement.cloneNode(true) as HTMLElement;
-	// React preloads the always loaded translation JSONs, the Solid client has its translations compiled in
+	// what a form control shows is its live value: React also writes a client-rendered control's `value` /
+	// `checked` as attributes, Solid sets only the properties
+	const liveControls = document.querySelectorAll("input, textarea, select");
+	const clonedControls = root.querySelectorAll("input, textarea, select");
+	for (const [index, live] of liveControls.entries()) {
+		const cloned = clonedControls[index];
+		if (live instanceof HTMLInputElement) {
+			if (live.type === "checkbox" || live.type === "radio") {
+				cloned.toggleAttribute("checked", live.checked);
+			} else if (live.type !== "file") {
+				cloned.setAttribute("value", live.value);
+			}
+		} else if (live instanceof HTMLTextAreaElement) {
+			cloned.textContent = live.value;
+		}
+	}
+	// React preloads the always loaded translation JSONs, the Solid client has its translations compiled in;
+	// React 19 also hints the page's images with preload links
 	for (const element of root.querySelectorAll(
-		'script, style, link[rel=modulepreload], link[rel=stylesheet], link[rel=preload][as=style], link[rel=preload][as=fetch][href^="/locales/"], vite-error-overlay, [data-dev-toolbar], #nprogress',
+		'script, style, link[rel=modulepreload], link[rel=stylesheet], link[rel=preload][as=style], link[rel=preload][as=fetch][href^="/locales/"], link[rel=preload][as=image], vite-error-overlay, [data-dev-toolbar], #nprogress',
 	)) {
 		element.remove();
 	}
@@ -256,6 +276,11 @@ function normalizedDom() {
 		const element = node as Element;
 		const attributes = [...element.attributes]
 			.filter((attribute) => !FRAMEWORK_ATTRIBUTES.has(attribute.name))
+			// an svg Solid creates on the client is namespaced without the attribute
+			.filter(
+				(attribute) =>
+					!(element.tagName === "svg" && attribute.name.startsWith("xmlns")),
+			)
 			.filter(
 				(attribute) =>
 					!(
@@ -287,7 +312,13 @@ function normalizedDom() {
 				if (attribute.name === "style") {
 					value = value
 						.split(";")
-						.map((declaration) => declaration.trim().replace(/\s*:\s*/, ":"))
+						.map((declaration) =>
+							declaration
+								.trim()
+								.replace(/\s*:\s*/, ":")
+								// computed percentages and lengths, written unrounded by one side
+								.replace(/(\d+\.\d{3})\d+/g, "$1"),
+						)
 						.filter(Boolean)
 						.sort((a, b) => a.localeCompare(b))
 						.join(";");

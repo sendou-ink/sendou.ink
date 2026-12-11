@@ -1,14 +1,19 @@
 /**
  * Diagnostics sweep of the Solid dev build (plan 6.5): loads each URL as each viewer at each viewport, waits
  * for hydration and collects the console. Fails on any Solid diagnostic (`[CODE] …`), hydration message,
- * console error or uncaught page error. Only dev builds print diagnostics, so point it at `pnpm run dev:solid`.
+ * console error, uncaught page error, 5xx document or document with an empty (doctype-only) body. Only dev builds print diagnostics, so point it at `pnpm run dev:solid`.
  *
  * node scripts/migration/diagnostics.ts --base=http://localhost:5174 \
  *   [--viewers=anon,admin] [--viewports=desktop,mobile] /builds /u/sendou ...
  *
  * `admin` logs in as user 274 through `/dev/log-in-as`, `user:<id>` as any user.
  */
-import { type Browser, chromium, type Page } from "@playwright/test";
+import {
+	type Browser,
+	chromium,
+	type Page,
+	type Response,
+} from "@playwright/test";
 
 const ADMIN_ID = 274;
 const VIEWPORTS = {
@@ -80,7 +85,8 @@ async function sweep(
 		: `${args.base}${url}`;
 
 	try {
-		await page.goto(target, { timeout: 60_000 });
+		const response = await page.goto(target, { timeout: 60_000 });
+		lines.push(...(await documentProblems(response)));
 		await waitForHydration(page);
 		if (lines.some((line) => line.includes("Outdated Optimize Dep"))) {
 			lines.length = 0;
@@ -96,6 +102,21 @@ async function sweep(
 	return lines.filter(
 		(line) => PROBLEM.test(line) && !IGNORED.some((re) => re.test(line)),
 	);
+}
+
+async function documentProblems(response: Response | null) {
+	if (!response) return ["[error] no document response"];
+
+	const problems: string[] = [];
+	if (response.status() >= 500) {
+		problems.push(`[error] document responded with ${response.status()}`);
+	}
+	const body = await response.text().catch(() => null);
+	if (body !== null && body.replace(/<!DOCTYPE html>/i, "").trim() === "") {
+		problems.push("[error] document body is empty (doctype only)");
+	}
+
+	return problems;
 }
 
 async function waitForHydration(page: Page) {

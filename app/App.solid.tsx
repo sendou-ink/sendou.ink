@@ -53,6 +53,7 @@ import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
 import { pendingFetchers } from "./glue/fetcher.solid";
 import {
 	loaderDataView,
+	RenderErrorBoundary,
 	RouteErrorBoundary,
 	RouteMatchesProvider,
 	useErrorBoundary,
@@ -61,6 +62,7 @@ import {
 import { Meta } from "./glue/meta.solid";
 import "./glue/request-locals";
 import { rootInput, rootQuery } from "./glue/root-data.solid";
+import { isResourcePath } from "./glue/route-match";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
 import { useHydrated } from "./hooks/useHydrated";
 import {
@@ -71,7 +73,7 @@ import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
 import { useTranslation } from "./modules/i18n/useTranslation";
 import { SearchParamsProvider } from "./modules/search-params/hooks";
 import type { RootLoaderData } from "./root-loader.server";
-import { routes } from "./routes.solid";
+import { resourcePatterns, routes } from "./routes.solid";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
 import { metaTags } from "./utils/remix";
 import { APP_ICON_URL, pwaSplashScreenImageUrl } from "./utils/urls";
@@ -114,6 +116,7 @@ function rootMeta(args: { location: { pathname: string } }) {
 
 function Root(props: { children: JSX.Element }) {
 	const location = useLocation();
+	useResourceRouteLinks();
 	const input = createMemo(() => rootInput(location.search), {
 		equals: isDeepEqual,
 	});
@@ -130,6 +133,39 @@ function Root(props: { children: JSX.Element }) {
 			<RootDocument data={rootData}>{props.children}</RootDocument>
 		</RouteMatchesProvider>
 	);
+}
+
+/**
+ * Lets a link to a resource route (`/dev/log-in-as`, an API route…) make a document request, as React
+ * Router does, instead of the router navigating to its 404: marks it `rel="external"` for the click.
+ */
+function useResourceRouteLinks() {
+	onSettled(() => {
+		const onClick = (event: MouseEvent) => {
+			const anchor = event
+				.composedPath()
+				.find((node) => node instanceof HTMLAnchorElement);
+			if (
+				!anchor ||
+				anchor.origin !== window.location.origin ||
+				!isResourcePath(routes, resourcePatterns, anchor.pathname)
+			) {
+				return;
+			}
+
+			const rel = anchor.getAttribute("rel");
+			anchor.setAttribute("rel", rel ? `${rel} external` : "external");
+			setTimeout(() => {
+				if (rel === null) anchor.removeAttribute("rel");
+				else anchor.setAttribute("rel", rel);
+			});
+		};
+
+		// before the router's own (bubbling) listener
+		document.addEventListener("click", onClick, true);
+
+		return () => document.removeEventListener("click", onClick, true);
+	});
 }
 
 /** root.tsx's `App`, or its `ErrorBoundary` without root data when a middleware threw before any loader ran. */
@@ -165,14 +201,24 @@ function RootErrorBoundary(props: { children: JSX.Element }) {
 		return boundary?.id === "root" ? boundary : null;
 	};
 
+	// drawn over footage, the error page would go on air (the on-air guard loads the page again)
+	const component = () =>
+		isOverlayPath(location.pathname) ? undefined : Catcher;
+
 	return (
-		<Show when={rootError()} fallback={props.children}>
+		<Show
+			when={rootError()}
+			fallback={
+				<RenderErrorBoundary component={component()}>
+					{props.children}
+				</RenderErrorBoundary>
+			}
+		>
 			{(boundary) => (
 				<RouteErrorBoundary
 					status={boundary().status}
 					error={boundary().error}
-					// drawn over footage, the error page would go on air (the on-air guard loads the page again)
-					component={isOverlayPath(location.pathname) ? undefined : Catcher}
+					component={component()}
 				/>
 			)}
 		</Show>

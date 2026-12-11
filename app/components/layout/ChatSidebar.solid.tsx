@@ -413,11 +413,17 @@ function CombinedRoomListItem(props: {
 function ChatView(props: { onClose?: () => void }) {
 	const chatContext = useChatContext()!;
 
-	const activeRooms = createMemo(() =>
-		chatContext
-			.activeRoomIds()
-			.map((roomId) => chatContext.roomForId(roomId))
-			.filter((r): r is ChatRoomListItem => Boolean(r)),
+	// a room vanishing from the list is filtered out here before the provider
+	// prunes it from `activeRoomIds`, so that write changes nothing downstream
+	const activeRooms = createMemo(
+		() =>
+			chatContext
+				.activeRoomIds()
+				.map((roomId) => chatContext.roomForId(roomId))
+				.filter((r): r is ChatRoomListItem => Boolean(r)),
+		{
+			equals: (a, b) => a.length === b.length && a.every((r, i) => r === b[i]),
+		},
 	);
 
 	return (

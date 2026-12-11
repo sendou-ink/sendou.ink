@@ -10,7 +10,9 @@ export function createSeededSignal<T>(initial: () => T): Signal<T> {
 
 	return createSignal<T>((prev) => {
 		if (seeded) return prev as T;
+		// set only once `initial` returns: one that throws (data still loading) is retried
+		const value = initial();
 		seeded = true;
-		return initial();
+		return value;
 	});
 }

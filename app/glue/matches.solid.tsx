@@ -15,13 +15,18 @@ import { isDeepEqual } from "remeda";
 import {
 	type Accessor,
 	createContext,
+	createEffect,
 	createMemo,
+	createSignal,
+	Errored,
 	mapArray,
 	Show,
 	useContext,
 } from "solid-js";
+import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import type { SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { useFreshLoadersOnBackForward } from "./back-forward.solid";
 import {
 	loaderInput,
 	type PageRouteInfo,
@@ -29,6 +34,7 @@ import {
 } from "./route-table.solid";
 import {
 	isRouteErrorValue,
+	type RemoteLoaderInput,
 	type RouteErrorResponse,
 	type RouteErrorValue,
 	routeErrorOf,
@@ -48,6 +54,8 @@ export interface Match {
 	/** What the route's loader threw, `undefined` if it answered with data. */
 	error: RouteErrorValue | undefined;
 	info: PageRouteInfo | undefined;
+	/** What the route's loader is called with, for a page route of the app's routes. */
+	input?: RemoteLoaderInput;
 }
 
 /** The route rendering the error of the shallowest route whose loader threw. */
@@ -77,6 +85,27 @@ const MatchesContext = createContext<Accessor<Match[]>>();
 const ErrorBoundaryContext = createContext<Accessor<ErrorBoundaryMatch | null>>(
 	() => null,
 );
+const CLIENT_ONLY_SEARCH = "__clientOnlySearch";
+
+/** Navigation state of a search param write that changes no loader's params, as React Router's `history.replaceState` would. */
+export const clientOnlySearchState = { [CLIENT_ONLY_SEARCH]: true };
+
+function isClientOnlySearchWrite(state: unknown) {
+	return (
+		typeof state === "object" &&
+		state !== null &&
+		(state as Record<string, unknown>)[CLIENT_ONLY_SEARCH] === true
+	);
+}
+
+type ActionErrorReporter = (routeId: string, value: RouteErrorValue) => void;
+const ActionErrorContext = createContext<ActionErrorReporter>(() => {});
+
+/** Shows what a route's action threw (a non-redirect response or an error) in the route's error boundary. */
+export function useReportActionError(): ActionErrorReporter {
+	return useContext(ActionErrorContext);
+}
+
 /** Id of the closest page route. */
 export const RouteIdContext = createContext<string | null>(null);
 
@@ -103,10 +132,16 @@ export function RouteMatchesProvider(props: {
 
 	const pageMatches = mapArray(pages, (info) => {
 		const input = createMemo(
-			() => loaderInput(info, params(), location.search),
-			{
-				equals: isDeepEqual,
+			(previous: RemoteLoaderInput | undefined) => {
+				const next = loaderInput(info, params(), location.search);
+				// a write of params no loader reads (React Router's `history.replaceState`) refetches nothing
+				return previous &&
+					isClientOnlySearchWrite(location.state) &&
+					previous.pathname === next.pathname
+					? previous
+					: next;
 			},
+			{ equals: isDeepEqual },
 		);
 		const loaderQuery = info.loaderQuery;
 		const data = loaderQuery
@@ -154,6 +189,9 @@ export function RouteMatchesProvider(props: {
 			get error() {
 				return error();
 			},
+			get input() {
+				return input();
+			},
 			info,
 		};
 
@@ -177,15 +215,39 @@ export function RouteMatchesProvider(props: {
 	};
 
 	const matches = createMemo(() => [rootMatch, ...pageMatches()]);
+	if (IS_E2E_TEST_RUN && !isServer) exposeLoaderDataToE2E(matches);
+	useFreshLoadersOnBackForward(matches);
+
+	// what a fetcher's action threw, shown until the location changes as React Router does
+	const [actionError, setActionError] = createSignal<{
+		routeId: string;
+		value: RouteErrorValue;
+		location: string;
+	} | null>(null);
+	const reportActionError: ActionErrorReporter = (routeId, value) =>
+		setActionError({
+			routeId,
+			value,
+			location: `${location.pathname}${location.search}`,
+		});
 
 	const errorBoundary = createMemo((): ErrorBoundaryMatch | null => {
 		const all = matches();
-		const errorIndex = all.findIndex((match) => match.error);
-		if (errorIndex === -1) return null;
+		let errorIndex = all.findIndex((match) => match.error);
+		let value = errorIndex === -1 ? undefined : all[errorIndex].error;
+		const reported = actionError();
+		if (
+			!value &&
+			reported &&
+			reported.location === `${location.pathname}${location.search}`
+		) {
+			errorIndex = all.findIndex((match) => match.id === reported.routeId);
+			value = reported.value;
+		}
+		if (errorIndex === -1 || !value) return null;
 
 		let index = errorIndex;
 		while (index > 0 && !all[index].module?.ErrorBoundary) index--;
-		const value = all[errorIndex].error!;
 
 		return {
 			id: all[index].id,
@@ -199,7 +261,9 @@ export function RouteMatchesProvider(props: {
 	return (
 		<MatchesContext value={matches}>
 			<ErrorBoundaryContext value={errorBoundary}>
-				{props.children}
+				<ActionErrorContext value={reportActionError}>
+					{props.children}
+				</ActionErrorContext>
 			</ErrorBoundaryContext>
 		</MatchesContext>
 	);
@@ -233,6 +297,8 @@ export function useErrorBoundary(): Accessor<ErrorBoundaryMatch | null> {
 export function RouteScope(props: {
 	id: string;
 	module: () => RouteModule | undefined;
+	/** The route exports an `ErrorBoundary`, which also shows what the route or one below it throws while rendering. */
+	errorBoundary?: boolean;
 	children: JSX.Element;
 }) {
 	const errorBoundary = useErrorBoundary();
@@ -244,7 +310,18 @@ export function RouteScope(props: {
 
 	return (
 		<RouteIdContext value={props.id}>
-			<Show when={ownError()} fallback={props.children}>
+			<Show
+				when={ownError()}
+				fallback={
+					props.errorBoundary ? (
+						<RenderErrorBoundary component={props.module()?.ErrorBoundary}>
+							{props.children}
+						</RenderErrorBoundary>
+					) : (
+						props.children
+					)
+				}
+			>
 				{(boundary) => (
 					<RouteErrorBoundary
 						status={boundary().status}
@@ -254,6 +331,51 @@ export function RouteScope(props: {
 				)}
 			</Show>
 		</RouteIdContext>
+	);
+}
+
+/**
+ * Shows what its children throw while rendering in `component` (a route's `ErrorBoundary`) with status 500,
+ * as React Router does, until the location changes.
+ */
+export function RenderErrorBoundary(props: {
+	component: RouteModule["ErrorBoundary"];
+	children: JSX.Element;
+}) {
+	return (
+		<Errored
+			fallback={(error, reset) => (
+				<RenderErrorFallback
+					error={error()}
+					reset={reset}
+					component={props.component}
+				/>
+			)}
+		>
+			{props.children}
+		</Errored>
+	);
+}
+
+function RenderErrorFallback(props: {
+	error: unknown;
+	reset: () => void;
+	component: RouteModule["ErrorBoundary"];
+}) {
+	const location = useLocation();
+
+	createEffect(
+		() => location.pathname,
+		() => props.reset(),
+		{ defer: true },
+	);
+
+	return (
+		<RouteErrorBoundary
+			status={500}
+			error={props.error}
+			component={props.component}
+		/>
 	);
 }
 
@@ -278,12 +400,31 @@ export function useLoaderData<T>(): SerializeFrom<T> {
 	return useRouteLoaderData<T>(id) as SerializeFrom<T>;
 }
 
-/** Data of the matched route with the given id ("root" for the root loader's), `undefined` if not matched. */
+/**
+ * Data of the matched route with the given id ("root" for the root loader's), `undefined` if not matched.
+ * Inside a route being navigated away from it keeps the last data until that route unmounts, as React
+ * Router's leaving page keeps rendering its data.
+ */
 export function useRouteLoaderData<T>(
 	id: string,
 ): SerializeFrom<T> | undefined {
 	const matches = useMatches();
-	const data = () => matches().find((match) => match.id === id)?.data;
+	const callerRouteId = useContext(RouteIdContext);
+	let lastData: Record<string, unknown> | undefined;
+	const data = () => {
+		const all = matches();
+		const match = all.find((candidate) => candidate.id === id);
+		if (match) {
+			lastData = match.data;
+			return lastData;
+		}
+
+		const isCallerLeaving =
+			callerRouteId !== null &&
+			!all.some((candidate) => candidate.id === callerRouteId);
+
+		return isCallerLeaving ? lastData : undefined;
+	};
 
 	return loaderDataView(data) as SerializeFrom<T>;
 }
@@ -307,4 +448,12 @@ export function loaderDataView(
 			};
 		},
 	});
+}
+
+/** `window.__e2eLoaderData()`: the loader data by route id, which e2e helpers read like React Router's `__reactRouterDataRouter.state.loaderData`. */
+function exposeLoaderDataToE2E(matches: Accessor<Match[]>) {
+	(
+		window as unknown as { __e2eLoaderData: () => Record<string, unknown> }
+	).__e2eLoaderData = () =>
+		Object.fromEntries(matches().map((match) => [match.id, match.data]));
 }
