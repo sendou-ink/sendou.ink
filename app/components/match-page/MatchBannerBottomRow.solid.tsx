@@ -48,31 +48,36 @@ function ModeProgress(
 			fallback={
 				<div class={styles.modeProgress}>
 					<For each={props.games} keyed={false}>
-						{(game, i) =>
-							game().mode ? (
-								<div
-									class={[
-										styles.mode,
-										{
-											[styles.modePreviewed]: i === props.previewedGameIndex,
-										},
-									]}
-									data-testid={`mode-progress-${game().mode}`}
-									data-previewed={
-										i === props.previewedGameIndex ? "true" : undefined
-									}
-								>
-									<ModeImage mode={game().mode!} size={16} />
-								</div>
-							) : (
-								<div
-									class={[styles.mode, styles.modePlaceholder]}
-									data-testid="mode-progress-banned"
-								>
-									<MousePointerClick size={16} />
-								</div>
-							)
-						}
+						{(game, i) => (
+							<Show
+								when={game().mode}
+								fallback={
+									<div
+										class={[styles.mode, styles.modePlaceholder]}
+										data-testid="mode-progress-banned"
+									>
+										<MousePointerClick size={16} />
+									</div>
+								}
+							>
+								{(mode) => (
+									<div
+										class={[
+											styles.mode,
+											{
+												[styles.modePreviewed]: i === props.previewedGameIndex,
+											},
+										]}
+										data-testid={`mode-progress-${mode()}`}
+										data-previewed={
+											i === props.previewedGameIndex ? "true" : undefined
+										}
+									>
+										<ModeImage mode={mode()} size={16} />
+									</div>
+								)}
+							</Show>
+						)}
 					</For>
 				</div>
 			}
@@ -93,8 +98,8 @@ function ModeProgress(
 function Roster(props: { users: CommonUser[] }) {
 	return (
 		<div class={styles.team}>
-			<For each={props.users}>
-				{(user) => <Avatar user={user} size="xxs" />}
+			<For each={props.users} keyed={(user) => user.id}>
+				{(user) => <Avatar user={user()} size="xxs" />}
 			</For>
 		</div>
 	);
