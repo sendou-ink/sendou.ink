@@ -351,6 +351,8 @@ interface SendouTabListProps {
 export function SendouTabList(props: SendouTabListProps) {
 	const tabs = useContext(TabsContext);
 	let container: HTMLDivElement | undefined;
+	// read once: every read of a JSX prop creates its elements anew
+	const actions = createMemo(() => props.actions);
 
 	createEffect(
 		() => ({ selectedKey: tabs.selectedKey, orientation: tabs.orientation }),
@@ -385,12 +387,12 @@ export function SendouTabList(props: SendouTabListProps) {
 
 	return (
 		<Show
-			when={props.actions && tabs.orientation !== "vertical"}
+			when={actions() && tabs.orientation !== "vertical"}
 			fallback={tabList()}
 		>
 			<div class={styles.tabListRow}>
 				{tabList()}
-				<div class={styles.tabListActions}>{props.actions}</div>
+				<div class={styles.tabListActions}>{actions()}</div>
 			</div>
 		</Show>
 	);

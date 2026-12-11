@@ -28,6 +28,13 @@ import * as remote_features_build_stats_routes_builds__slug_stats from "./featur
 import { buildsSearchParams } from "./features/builds/builds-search-params";
 import * as remote_features_builds_routes_builds__slug from "./features/builds/routes/builds.$slug.remote";
 import * as remote_features_builds_routes_builds from "./features/builds/routes/builds.remote";
+import { calendarNewSearchParams } from "./features/calendar/calendar-search-params";
+import * as remote_features_calendar_routes_calendar__id from "./features/calendar/routes/calendar.$id.remote";
+import * as remote_features_calendar_routes_calendar__id_report_winners from "./features/calendar/routes/calendar.$id.report-winners.remote";
+import * as remote_features_calendar_routes_calendar_lan_map from "./features/calendar/routes/calendar.lan-map.remote";
+import * as remote_features_calendar_routes_calendar_new from "./features/calendar/routes/calendar.new.remote";
+import * as remote_features_calendar_routes_calendar from "./features/calendar/routes/calendar.remote";
+import * as remote_features_calendar_routes_events from "./features/calendar/routes/events.remote";
 import * as remote_features_changelog_routes_changelog_image from "./features/changelog/routes/changelog-image.remote";
 import { feedSearchParams } from "./features/feed/feed-search-params";
 import * as remote_features_feed_routes_feed__id from "./features/feed/routes/feed.$id.remote";
@@ -93,6 +100,7 @@ import * as remote_features_tournament_admin_routes_to__id_admin_staff from "./f
 import * as remote_features_tournament_admin_routes_to__id_admin_stations from "./features/tournament-admin/routes/to.$id.admin.stations.remote";
 import * as remote_features_tournament_admin_routes_to__id_admin_stream from "./features/tournament-admin/routes/to.$id.admin.stream.remote";
 import * as remote_features_tournament_bracket_routes_to__id_brackets_finalize from "./features/tournament-bracket/routes/to.$id.brackets.finalize.remote";
+import * as remote_features_tournament_bracket_routes_to__id_brackets from "./features/tournament-bracket/routes/to.$id.brackets.remote";
 import * as remote_features_tournament_lfg_routes_to__id_looking from "./features/tournament-lfg/routes/to.$id.looking.remote";
 import * as remote_features_tournament_match_routes_to__id_matches__mid from "./features/tournament-match/routes/to.$id.matches.$mid.remote";
 import * as remote_features_tournament_match_routes_to__id_matches from "./features/tournament-match/routes/to.$id.matches.remote";
@@ -220,10 +228,18 @@ export const routes = [
 		remote: remote_features_user_card_routes_user_card_edit,
 		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/calendar/routes/events",
 		path: "/events",
 		pattern: "/events",
+		module: lazyModule(
+			() => import("./features/calendar/routes/events.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/calendar/routes/events.solid.tsx"),
+		),
+		remote: remote_features_calendar_routes_events,
+		search: "all",
 	}),
 	page({
 		id: "features/ban/routes/suspended",
@@ -572,30 +588,77 @@ export const routes = [
 		remote: remote_features_trophies_routes_trophies_new,
 		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/calendar/routes/calendar",
 		path: "/calendar",
 		pattern: "/calendar",
+		module: lazyModule(
+			() => import("./features/calendar/routes/calendar.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/calendar/routes/calendar.solid.tsx"),
+		),
+		remote: remote_features_calendar_routes_calendar,
+		search: "all",
+		index: true,
 	}),
-	placeholder({
+	page({
 		id: "features/calendar/routes/calendar.new",
 		path: "/calendar/new",
 		pattern: "/calendar/new",
+		module: lazyModule(
+			() => import("./features/calendar/routes/calendar.new.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/calendar/routes/calendar.new.solid.tsx"),
+		),
+		remote: remote_features_calendar_routes_calendar_new,
+		search: searchKeys(calendarNewSearchParams),
 	}),
-	placeholder({
+	page({
 		id: "features/calendar/routes/calendar.lan-map",
 		path: "/calendar/lan-map",
 		pattern: "/calendar/lan-map",
+		module: lazyModule(
+			() => import("./features/calendar/routes/calendar.lan-map.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/calendar/routes/calendar.lan-map.solid.tsx"),
+		),
+		remote: remote_features_calendar_routes_calendar_lan_map,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/calendar/routes/calendar.$id",
 		path: "/calendar/:id",
 		pattern: "/calendar/:id",
+		module: lazyModule(
+			() => import("./features/calendar/routes/calendar.$id.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/calendar/routes/calendar.$id.solid.tsx"),
+		),
+		remote: remote_features_calendar_routes_calendar__id,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/calendar/routes/calendar.$id.report-winners",
 		path: "/calendar/:id/report-winners",
 		pattern: "/calendar/:id/report-winners",
+		module: lazyModule(
+			() =>
+				import(
+					"./features/calendar/routes/calendar.$id.report-winners.solid.tsx"
+				),
+		),
+		component: lazy(
+			() =>
+				import(
+					"./features/calendar/routes/calendar.$id.report-winners.solid.tsx"
+				),
+		),
+		remote: remote_features_calendar_routes_calendar__id_report_winners,
+		search: "all",
 	}),
 	page({
 		id: "features/map-list-generator/routes/maps",
@@ -1124,10 +1187,24 @@ export const routes = [
 				),
 				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/tournament-bracket/routes/to.$id.brackets",
 				path: "/brackets",
 				pattern: "/to/:id/brackets",
+				module: lazyModule(
+					() =>
+						import(
+							"./features/tournament-bracket/routes/to.$id.brackets.solid.tsx"
+						),
+				),
+				component: lazy(
+					() =>
+						import(
+							"./features/tournament-bracket/routes/to.$id.brackets.solid.tsx"
+						),
+				),
+				remote: remote_features_tournament_bracket_routes_to__id_brackets,
+				search: "all",
 				children: [
 					page({
 						id: "features/tournament-bracket/routes/to.$id.brackets.finalize",
