@@ -1,19 +1,38 @@
-// twin-of: Message.tsx@f2a4a86ff27e
+// twin-of: Message.tsx@757b157431de
 import type { JSX } from "@solidjs/web";
 import { sub } from "date-fns";
-import { createMemo, Show, useContext } from "solid-js";
+import { createMemo, Match, Show, Switch, useContext } from "solid-js";
+import { toastQueue } from "~/components/elements/Toast";
 import { Reply as ReplyIcon, RotateCw } from "~/components/icons/lucide";
+import { NoteAvatar } from "~/components/NoteAvatar";
+import { PagePill } from "~/components/PagePill";
 import { QRCodeSVG } from "~/components/QRCodeSVG.solid";
+import { Config } from "~/config";
+import {
+	UserCard,
+	useLoadedUserCardData,
+} from "~/features/user-card/components/UserCard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { useHasRole } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
 import { useDateTimeFormat } from "../../../hooks/intl/useDateTimeFormat";
-import type { ChatMessageAuthor, ClientChatMessage } from "../chat-types";
+import { useOwnCustomImages } from "../chat-hooks";
+import type {
+	ChatMessageAuthor,
+	ClientChatMessage,
+	MessageCustomImage,
+} from "../chat-types";
+import * as Emojis from "../core/Emojis";
+import * as Emotes from "../core/Emotes";
 import * as Mentions from "../core/Mentions";
 import * as MessageLinks from "../core/MessageLinks";
 import * as Replies from "../core/Replies";
 import * as Stickers from "../core/Stickers";
+import { siteEmoteName, siteEmoteShortcode } from "../site-emotes";
+import { LinkEmbedCards } from "./LinkEmbedCards";
 import styles from "./Message.module.css";
 import { MessagesContext } from "./MessagesContext";
 import { StickerImage } from "./StickerImage";
@@ -80,32 +99,49 @@ export function Message(props: {
 			) : null}
 			{props.continuation ? (
 				<div class={styles.continuationGutter} />
-			) : author() ? (
-				<div
-					class={[
-						styles.avatarWrapper,
-						{ [styles.avatarWrapperStaff]: Boolean(props.label) },
-					]}
-				>
-					<Avatar user={author()!} size="xs" />
-					{props.label ? (
-						<span class={styles.avatarBadge}>{props.label}</span>
-					) : null}
-				</div>
-			) : null}
+			) : (
+				<Show when={author()}>
+					{(messageAuthor) => (
+						<div
+							class={[
+								styles.avatarWrapper,
+								{ [styles.avatarWrapperStaff]: Boolean(props.label) },
+							]}
+						>
+							<AuthorAvatar author={messageAuthor()} />
+							{props.label ? (
+								<span class={styles.avatarBadge}>{props.label}</span>
+							) : null}
+						</div>
+					)}
+				</Show>
+			)}
 			<div class={styles.messageBody}>
 				{props.continuation ? null : (
 					<div class={styles.messageInfo}>
-						<div
-							class={[styles.messageUser, "truncate"]}
-							style={
-								author()?.chatNameHue
-									? { "--chat-hue": String(author()?.chatNameHue) }
-									: undefined
-							}
+						<Show
+							when={author()}
+							fallback={<div class={[styles.messageUser, "truncate"]}>???</div>}
 						>
-							{author()?.username ?? "???"}
-						</div>
+							{(messageAuthor) => (
+								<UserCard
+									userId={messageAuthor().id}
+									loadOnOpen
+									class={styles.userCardTrigger}
+								>
+									<span
+										class={[styles.messageUser, "truncate"]}
+										style={
+											messageAuthor().chatNameHue
+												? { "--chat-hue": String(messageAuthor().chatNameHue) }
+												: undefined
+										}
+									>
+										{messageAuthor().username}
+									</span>
+								</UserCard>
+							)}
+						</Show>
 						<PronounsTag author={author()} />
 						{!props.message.pending ? (
 							<MessageTimestamp createdAt={props.message.createdAt} />
@@ -119,18 +155,36 @@ export function Message(props: {
 					]}
 				>
 					{stickerSplit().text ? (
-						<MessageContents text={stickerSplit().text} />
-					) : null}
-					{stickerSplit().sticker ? (
-						<StickerImage
-							sticker={stickerSplit().sticker!}
-							size={STICKER_MESSAGE_SIZE}
-							alt={stickerSplit().sticker?.name}
-							class={styles.sticker}
-							data-testid="chat-message-sticker"
+						<MessageContents
+							text={stickerSplit().text}
+							customEmotes={props.message.customEmotes}
 						/>
 					) : null}
+					<Show
+						when={stickerSplit().sticker}
+						fallback={
+							stickerSplit().customStickerId !== null ? (
+								<CustomSticker
+									id={stickerSplit().customStickerId!}
+									resolved={props.message.customSticker}
+								/>
+							) : null
+						}
+					>
+						{(sticker) => (
+							<StickerImage
+								src={chatStickerUrl(sticker().id)}
+								size={STICKER_MESSAGE_SIZE}
+								alt={sticker().name}
+								class={styles.sticker}
+								data-testid="chat-message-sticker"
+							/>
+						)}
+					</Show>
 				</div>
+				{stickerSplit().text ? (
+					<LinkEmbedCards text={stickerSplit().text} />
+				) : null}
 				{props.message.failed && props.onRetry ? (
 					<SendouButton
 						variant="minimal-destructive"
@@ -159,7 +213,7 @@ export function Message(props: {
 }
 
 function ReplyReference(props: { message: ClientChatMessage | undefined }) {
-	const { t } = useTranslation(["common"]);
+	const { t } = useTranslation(["common", "weapons", "game-misc"]);
 	const context = useContext(MessagesContext);
 
 	return (
@@ -178,14 +232,43 @@ function ReplyReference(props: { message: ClientChatMessage | undefined }) {
 				const split = createMemo(() =>
 					Stickers.split(Replies.split(message().contents ?? "").rest),
 				);
+				const customEmoteSnippet = (id: number) => {
+					const customEmote = message().customEmotes?.find(
+						(emote) => emote.id === id,
+					);
+
+					return customEmote && !customEmote.removed
+						? `:${customEmote.name}:`
+						: t("common:chat.emote.removed");
+				};
 				const snippet = () =>
 					Mentions.split(split().text)
 						.map((part) =>
 							part.type === "mention"
 								? `@${context.usersById().get(part.userId)?.username ?? t("common:chat.mention.unknownUser")}`
-								: part.text,
+								: Emojis.split(part.text)
+										.flatMap((emojiPart) =>
+											emojiPart.type === "emoji"
+												? emojiPart.emoji
+												: Emotes.split(emojiPart.text).map((emotePart) =>
+														emotePart.type === "emote"
+															? `:${siteEmoteShortcode(emotePart.emote, t)}:`
+															: emotePart.type === "customEmote"
+																? customEmoteSnippet(emotePart.id)
+																: emotePart.text,
+													),
+										)
+										.join(""),
 						)
 						.join("");
+				const customStickerSnippet = () => {
+					if (split().customStickerId === null) return null;
+
+					const customSticker = message().customSticker;
+					return customSticker && !customSticker.removed
+						? customSticker.name
+						: t("common:chat.sticker.removed");
+				};
 
 				return (
 					<button
@@ -195,20 +278,105 @@ function ReplyReference(props: { message: ClientChatMessage | undefined }) {
 					>
 						<span class={styles.replyReferenceGutter} />
 						<span class={styles.replyReferenceContent}>
-							{message().author ? (
-								<Avatar user={message().author!} size="xxxs" />
-							) : null}
+							<Show when={message().author}>
+								{(messageAuthor) => (
+									<Avatar user={messageAuthor()} size="xxxs" />
+								)}
+							</Show>
 							<span class={styles.replyReferenceAuthor}>
 								@{message().author?.username ?? "???"}
 							</span>
 							<span class={[styles.replyReferenceText, "truncate"]}>
-								{snippet() || split().sticker?.name}
+								{snippet() || split().sticker?.name || customStickerSnippet()}
 							</span>
 						</span>
 					</button>
 				);
 			}}
 		</Show>
+	);
+}
+
+/** A custom sticker, resolved by the server, or from the sender's own stickers while their send is pending. */
+function CustomSticker(props: {
+	id: number;
+	resolved: MessageCustomImage | undefined;
+}) {
+	const { t } = useTranslation(["common"]);
+	const ownCustomImages = useOwnCustomImages();
+	const isStaff = useHasRole("STAFF");
+
+	const sticker = () => {
+		if (props.resolved) return props.resolved;
+
+		const ownSticker = ownCustomImages
+			.stickers()
+			?.find((own) => own.id === props.id);
+		return ownSticker ? { ...ownSticker, removed: false } : undefined;
+	};
+	const shownSticker = () => {
+		const current = sticker();
+		return current && !current.removed ? current : undefined;
+	};
+
+	return (
+		<Show
+			when={shownSticker()}
+			fallback={
+				<div class={styles.stickerRemoved} data-testid="chat-message-sticker">
+					{t("common:chat.sticker.removed")}
+				</div>
+			}
+		>
+			{(visibleSticker) => {
+				const image = () => (
+					<StickerImage
+						src={customChatImageUrl(visibleSticker().fileName)}
+						size={STICKER_MESSAGE_SIZE}
+						alt={visibleSticker().name}
+						class={isStaff() ? undefined : styles.sticker}
+						data-testid="chat-message-sticker"
+					/>
+				);
+
+				return (
+					<>
+						{isStaff() ? (
+							<button
+								type="button"
+								class={[styles.sticker, styles.stickerCopyButton]}
+								onClick={() => copyCustomImageId(props.id, "Sticker")}
+								aria-label={`Copy sticker id ${props.id}`}
+							>
+								{image()}
+							</button>
+						) : (
+							image()
+						)}
+					</>
+				);
+			}}
+		</Show>
+	);
+}
+
+function AuthorAvatar(props: { author: ChatMessageAuthor }) {
+	const context = useContext(MessagesContext);
+	const cardData = useLoadedUserCardData(() => props.author.id);
+	// a loaded card follows note edits, the room list's sentiment only its next refetch
+	const sentiment = () => {
+		const card = cardData();
+		return card
+			? card.privateNote?.sentiment
+			: context.noteSentimentByUserId()[props.author.id];
+	};
+
+	return (
+		<UserCard userId={props.author.id} loadOnOpen>
+			<NoteAvatar sentiment={sentiment()} size="xs">
+				<Avatar user={props.author} size="xs" alt={props.author.username} />
+			</NoteAvatar>
+		</UserCard>
 	);
 }
 
@@ -247,65 +415,204 @@ export function SystemMessage(props: {
 	);
 }
 
-function MessageContents(props: { text: string }) {
+type ResolvedCustomEmotes = ClientChatMessage["customEmotes"];
+
+function MessageContents(props: {
+	text: string;
+	customEmotes: ResolvedCustomEmotes;
+}) {
 	return (
 		<>
 			{Mentions.split(props.text).map((part) =>
 				part.type === "mention" ? (
 					<Mention userId={part.userId} />
 				) : (
-					<TextWithRoomLinks text={part.text} />
+					<TextWithEmojis text={part.text} customEmotes={props.customEmotes} />
 				),
 			)}
 		</>
 	);
 }
 
-function Mention(props: { userId: number }) {
+function TextWithEmojis(props: {
+	text: string;
+	customEmotes: ResolvedCustomEmotes;
+}) {
+	return (
+		<>
+			{Emojis.split(props.text).map((part) =>
+				part.type === "emoji" ? (
+					<span class={styles.emoji}>{part.emoji}</span>
+				) : (
+					<TextWithEmotes text={part.text} customEmotes={props.customEmotes} />
+				),
+			)}
+		</>
+	);
+}
+
+function TextWithEmotes(props: {
+	text: string;
+	customEmotes: ResolvedCustomEmotes;
+}) {
+	return (
+		<>
+			{Emotes.split(props.text).map((part) =>
+				part.type === "emote" ? (
+					<SiteEmote emote={part.emote} />
+				) : part.type === "customEmote" ? (
+					<CustomEmote
+						id={part.id}
+						resolved={props.customEmotes?.find((emote) => emote.id === part.id)}
+					/>
+				) : (
+					<TextWithLinks text={part.text} />
+				),
+			)}
+		</>
+	);
+}
+
+/** A custom emote, resolved by the server, or from the sender's own emotes while their send is pending. */
+function CustomEmote(props: {
+	id: number;
+	resolved: MessageCustomImage | undefined;
+}) {
+	const { t } = useTranslation(["common"]);
+	const ownCustomImages = useOwnCustomImages();
+	const isStaff = useHasRole("STAFF");
+
+	const emote = () => {
+		if (props.resolved) return props.resolved;
+
+		const ownEmote = ownCustomImages
+			.emotes()
+			?.find((own) => own.id === props.id);
+		return ownEmote ? { ...ownEmote, removed: false } : undefined;
+	};
+	const shownEmote = () => {
+		const current = emote();
+		return current && !current.removed ? current : undefined;
+	};
+
+	return (
+		<Show
+			when={shownEmote()}
+			fallback={
+				<span class={styles.emoteRemoved}>
+					{t("common:chat.emote.removed")}
+				</span>
+			}
+		>
+			{(visibleEmote) => {
+				const image = () => (
+					<img
+						src={customChatImageUrl(visibleEmote().fileName)}
+						alt={`:${visibleEmote().name}:`}
+						title={`:${visibleEmote().name}:`}
+						class={styles.emote}
+						draggable={false}
+					/>
+				);
+
+				return (
+					<>
+						{isStaff() ? (
+							<button
+								type="button"
+								class={styles.emoteCopyButton}
+								onClick={() => copyCustomImageId(props.id, "Emote")}
+								aria-label={`Copy emote id ${props.id}`}
+							>
+								{image()}
+							</button>
+						) : (
+							image()
+						)}
+					</>
+				);
+			}}
+		</Show>
+	);
+}
+
+// staff look a custom sticker or emote up by its id on the admin page to remove it
+async function copyCustomImageId(id: number, kind: "Sticker" | "Emote") {
+	try {
+		await navigator.clipboard.writeText(String(id));
+		toastQueue.add(
+			{ message: `${kind} id ${id} copied`, variant: "success" },
+			{ timeout: 3000 },
+		);
+	} catch {}
+}
+
+function SiteEmote(props: { emote: Emotes.SiteEmote }) {
+	const { t } = useTranslation(["common", "weapons", "game-misc"]);
+
+	return (
+		<img
+			src={Emotes.imageUrl(props.emote)}
+			alt={`:${siteEmoteShortcode(props.emote, t)}:`}
+			title={siteEmoteName(props.emote, t)}
+			class={styles.emote}
+			draggable={false}
+		/>
+	);
+}
+
+export function Mention(props: { userId: number }) {
 	const { t } = useTranslation(["common"]);
 	const context = useContext(MessagesContext);
 
 	return (
-		<span
-			class={[
-				styles.mention,
-				{ [styles.mentionSelf]: props.userId === context.ownUserId() },
-			]}
-		>
-			@
-			{context.usersById().get(props.userId)?.username ??
-				t("common:chat.mention.unknownUser")}
-		</span>
+		<UserCard userId={props.userId} loadOnOpen class={styles.userCardTrigger}>
+			<span
+				class={[
+					styles.mention,
+					{ [styles.mentionSelf]: props.userId === context.ownUserId() },
+				]}
+			>
+				@
+				{context.usersById().get(props.userId)?.username ??
+					t("common:chat.mention.unknownUser")}
+			</span>
+		</UserCard>
 	);
 }
 
-function TextWithRoomLinks(props: { text: string }) {
+function TextWithLinks(props: { text: string }) {
 	const parts = createMemo(() => {
 		const text = props.text;
-		const matches = MessageLinks.findRoomLinks(text);
-		if (matches.length === 0) return [text];
+		const links = MessageLinks.find(text, Config.siteDomain);
+		if (links.length === 0) return [text];
 
 		const result: JSX.Element[] = [];
 		let lastIndex = 0;
 
-		for (const match of matches) {
-			if (match.index > lastIndex) {
-				result.push(text.slice(lastIndex, match.index));
+		for (const [i, link] of links.entries()) {
+			if (link.index > lastIndex) {
+				result.push(text.slice(lastIndex, link.index));
 			}
+			const linkEnd = link.index + link.url.length;
+			const nextLinkIndex = links[i + 1]?.index ?? text.length;
+			// punctuation right after a pill would otherwise wrap to a line of its own
+			const gluedLength =
+				link.type === "site"
+					? text.slice(linkEnd, nextLinkIndex).search(/\s|$/)
+					: 0;
+			lastIndex = linkEnd + gluedLength;
+
 			result.push(
-				<span class={styles.roomLinkBlock}>
-					<QRCodeSVG value={match.url} size={120} class={styles.roomQrCode} />
-					<a
-						href={match.url}
-						target="_blank"
-						rel="noopener noreferrer"
-						class={styles.roomLink}
-					>
-						{match.url}
-					</a>
-				</span>,
+				gluedLength > 0 ? (
+					<span class="whitespace-nowrap">
+						<MessageLink link={link} />
+						{text.slice(linkEnd, lastIndex)}
+					</span>
+				) : (
+					<MessageLink link={link} />
+				),
 			);
-			lastIndex = match.index + match.url.length;
 		}
 
 		if (lastIndex < text.length) {
@@ -316,6 +623,67 @@ function TextWithRoomLinks(props: { text: string }) {
 	});
 
 	return <>{parts()}</>;
+}
+
+function MessageLink(props: { link: MessageLinks.MessageLink }) {
+	const siteLink = () => (props.link.type === "site" ? props.link : null);
+
+	return (
+		<Switch>
+			<Match when={props.link.type === "splatnetRoom"}>
+				<span class={styles.roomLinkBlock}>
+					<QRCodeSVG
+						value={props.link.url}
+						size={120}
+						class={styles.roomQrCode}
+					/>
+					<ExternalLink url={props.link.url} />
+				</span>
+			</Match>
+			<Match when={siteLink()}>
+				{(link) => <SiteLinkPill url={link().url} path={link().path} />}
+			</Match>
+			<Match when={props.link.type === "external"}>
+				<ExternalLink url={props.link.url} />
+			</Match>
+		</Switch>
+	);
+}
+
+function ExternalLink(props: { url: string }) {
+	return (
+		<a
+			href={props.url}
+			target="_blank"
+			rel="noopener noreferrer nofollow ugc"
+			class={styles.link}
+		>
+			{props.url}
+		</a>
+	);
+}
+
+function SiteLinkPill(props: { url: string; path: string }) {
+	const { t } = useTranslation(["common"]);
+	const page = () => MessageLinks.sitePage(props.path);
+
+	return (
+		<PagePill to={props.path} navItem={page().navItem} title={props.url}>
+			{page().labelKey ? (
+				<span class={styles.sitePillLabel}>{t(page().labelKey as any)}</span>
+			) : null}
+			{page().rest || !page().labelKey ? (
+				<span
+					class={[
+						styles.sitePillPath,
+						{ [styles.sitePillPathAfterLabel]: Boolean(page().labelKey) },
+					]}
+				>
+					{page().rest || new URL(props.url).host}
+				</span>
+			) : null}
+		</PagePill>
+	);
 }
 
 function MessageTimestamp(props: { createdAt: number }) {

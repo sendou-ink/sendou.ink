@@ -1,9 +1,9 @@
-// twin-of: MessageLog.tsx@042cc325e15c
+// twin-of: MessageLog.tsx@d5e0b10d3404
 import * as R from "remeda";
 import { createMemo, createSignal, For, onSettled } from "solid-js";
+import { ArrowDown, Check } from "~/components/icons/lucide";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useVirtualizer } from "~/modules/virtualizer/react";
-import { SendouButton } from "../../../components/elements/Button";
 import { useChatAutoScroll } from "../chat-hooks";
 import type { ClientChatMessage } from "../chat-types";
 import * as LogLayout from "../core/LogLayout";
@@ -17,7 +17,11 @@ const ESTIMATED_MESSAGE_HEIGHT = 44;
 export function MessageLog(
 	props: Pick<
 		ChatProps,
-		"messages" | "labelByUserId" | "firstUnreadMessageId" | "onRetry"
+		| "messages"
+		| "labelByUserId"
+		| "firstUnreadMessageId"
+		| "onRetry"
+		| "onMarkRead"
 	> & {
 		/** Receives the function scrolling to a message and flashing it, e.g. for a reply's reference. */
 		jumpToMessageRef: (jumpToMessage: (messageId: number) => void) => void;
@@ -36,21 +40,24 @@ export function MessageLog(
 	const [flashingMessageId, setFlashingMessageId] = createSignal<number | null>(
 		null,
 	);
-	const { unseenMessagesInTheRoom, scrollToBottom, scrollToOffset } =
-		useChatAutoScroll(
-			() => props.messages,
-			() => messagesContainer,
-			{
-				firstUnreadMessageId: () =>
-					firstUnreadIndex() === -1
-						? null
-						: (props.firstUnreadMessageId ?? null),
-				firstUnreadOffset: () =>
-					firstUnreadIndex() === -1
-						? null
-						: virtualizer.startOf(firstUnreadIndex()),
-			},
-		);
+	const {
+		firstUnseenMessageId,
+		dismissUnseenMessages,
+		scrollToBottom,
+		scrollToOffset,
+		holdRowInView,
+	} = useChatAutoScroll(
+		() => props.messages,
+		() => messagesContainer,
+		{
+			firstUnreadMessageId: () =>
+				firstUnreadIndex() === -1 ? null : (props.firstUnreadMessageId ?? null),
+			firstUnreadOffset: () =>
+				firstUnreadIndex() === -1
+					? null
+					: virtualizer.startOf(firstUnreadIndex()),
+		},
+	);
 
 	const systemMessageText = (msg: ClientChatMessage) => {
 		const name = msg.author?.username ?? "";
@@ -155,6 +162,57 @@ export function MessageLog(
 		props.jumpToMessageRef(jumpToMessage);
 	});
 
+	const startOfMessage = (publicId: string) => () => {
+		const index = props.messages.findIndex((msg) => msg.publicId === publicId);
+		return index === -1 ? null : virtualizer.startOf(index);
+	};
+
+	// the first unread message when it is still below the view, else the first one that arrived while scrolled up
+	const jumpToNewMessages = () => {
+		const unseenMessageId = firstUnseenMessageId();
+		dismissUnseenMessages();
+
+		const messages = props.messages;
+		const container = messagesContainer;
+		const firstUnseenIndex = messages.findIndex(
+			(msg) => msg.id === unseenMessageId,
+		);
+		const targetIndex = [firstUnreadIndex(), firstUnseenIndex].find(
+			(index) =>
+				index !== -1 &&
+				container !== undefined &&
+				virtualizer.startOf(index) >=
+					container.scrollTop + container.clientHeight,
+		);
+		if (targetIndex === undefined) {
+			scrollToBottom();
+			return;
+		}
+
+		scrollToOffset(startOfMessage(messages[targetIndex].publicId));
+	};
+
+	const markAllRead = () => {
+		dismissUnseenMessages();
+
+		// the divider going away would otherwise pull the messages below it up when it is above the view
+		const container = messagesContainer;
+		const topRowIndex = virtualizer
+			.items()
+			.find(
+				({ start }) => container !== undefined && start >= container.scrollTop,
+			)?.index;
+		if (
+			firstUnreadIndex() !== -1 &&
+			topRowIndex !== undefined &&
+			topRowIndex > firstUnreadIndex()
+		) {
+			holdRowInView(startOfMessage(props.messages[topRowIndex].publicId));
+		}
+
+		props.onMarkRead?.();
+	};
+
 	return (
 		<>
 			<div
@@ -188,6 +246,8 @@ export function MessageLog(
 										{
 											[styles.messageRowFirst]: item().index === 0,
 											[styles.messageRowContinuation]: continuation(),
+											[styles.messageRowFirstUnread]:
+												item().index === firstUnreadIndex(),
 										},
 									]}
 									data-testid="chat-message-row"
@@ -234,10 +294,26 @@ export function MessageLog(
 					</For>
 				</div>
 			</div>
-			{unseenMessagesInTheRoom() ? (
-				<SendouButton class={styles.unseenMessages} onClick={scrollToBottom}>
-					{t("common:chat.newMessages")}
-				</SendouButton>
+			{firstUnseenMessageId() !== null ? (
+				<div class={styles.newMessagesBar} data-testid="chat-new-messages-bar">
+					<button
+						type="button"
+						class={styles.newMessagesJump}
+						onClick={jumpToNewMessages}
+					>
+						{t("common:chat.newMessages")}
+						<ArrowDown size={14} aria-hidden="true" />
+					</button>
+					<button
+						type="button"
+						class={styles.newMessagesMarkRead}
+						onClick={markAllRead}
+						aria-label={t("common:chat.markAsRead")}
+						title={t("common:chat.markAsRead")}
+					>
+						<Check size={16} aria-hidden="true" />
+					</button>
+				</div>
 			) : null}
 		</>
 	);

@@ -1,4 +1,4 @@
-// twin-of: chat-hooks.ts@c2b67c597d84
+// twin-of: chat-hooks.ts@4fcf4dde25b5
 import { revalidate } from "@solidjs/router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import * as R from "remeda";
@@ -14,10 +14,12 @@ import {
 	useEventsTopic,
 	useServerEventListener,
 } from "~/features/events/events-hooks";
+import { useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { useUser } from "../auth/core/user";
-import type { ClientChatMessage } from "./chat-types";
+import type { ClientChatMessage, CustomChatImage } from "./chat-types";
+import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";
 import * as Attention from "./core/Attention";
 import {
 	isMatchResultsScopedRevalidation,
@@ -43,7 +45,7 @@ const SAME_URL_REVALIDATION = {
 	formMethod: undefined,
 } as unknown as ShouldRevalidateFunctionArgs;
 
-/** Keeps a chat log scrolled to its end (or the given anchor) as messages arrive and rows are measured. `unseenMessagesInTheRoom` is an accessor. */
+/** Keeps a chat log scrolled to its end (or the given anchor) as messages arrive and rows are measured. `firstUnseenMessageId` is an accessor. */
 export function useChatAutoScroll(
 	messages: Accessor<ClientChatMessage[]>,
 	ref: Accessor<HTMLElement | undefined>,
@@ -53,7 +55,10 @@ export function useChatAutoScroll(
 	} = {},
 ) {
 	const user = useUser();
-	const [unseenMessages, setUnseenMessages] = createSignal(false);
+	/** The first message that arrived while the user was scrolled up, `null` once they reach the end. */
+	const [firstUnseenMessageId, setFirstUnseenMessageId] = createSignal<
+		number | null
+	>(null);
 	let pinnedToBottom = true;
 	/** Where the view is held (the first unread, a jumped-to message) until the user scrolls, while the virtualizer measures the rows above it. */
 	let anchorOffset: (() => number | null) | null = null;
@@ -68,7 +73,7 @@ export function useChatAutoScroll(
 		pinnedToBottom = true;
 		anchorOffset = null;
 		messagesContainer.scrollTop = messagesContainer.scrollHeight;
-		setUnseenMessages(false);
+		setFirstUnseenMessageId(null);
 	};
 
 	const scrollToAnchor = () => {
@@ -133,7 +138,7 @@ export function useChatAutoScroll(
 			pinnedToBottom = isScrolledToBottom;
 			lastStableScrollTop = messagesContainer.scrollTop;
 			if (isScrolledToBottom) {
-				setUnseenMessages(false);
+				setFirstUnseenMessageId(null);
 			}
 		}
 
@@ -184,6 +189,7 @@ export function useChatAutoScroll(
 	});
 
 	const latestMessagePublicId = createMemo(() => messages().at(-1)?.publicId);
+	const latestMessageId = createMemo(() => messages().at(-1)?.id);
 	const latestMessageIsOwn = createMemo(() => {
 		const currentUser = user();
 		return (
@@ -193,8 +199,12 @@ export function useChatAutoScroll(
 	});
 
 	createEffect(
-		() => ({ publicId: latestMessagePublicId(), isOwn: latestMessageIsOwn() }),
-		({ publicId, isOwn }) => {
+		() => ({
+			publicId: latestMessagePublicId(),
+			id: latestMessageId(),
+			isOwn: latestMessageIsOwn(),
+		}),
+		({ publicId, id, isOwn }) => {
 			if (!publicId) return;
 
 			const messagesContainer = ref();
@@ -204,8 +214,8 @@ export function useChatAutoScroll(
 
 			if (isOwn || pinnedToBottom || everyMessageFits) {
 				scrollToBottom();
-			} else {
-				setUnseenMessages(true);
+			} else if (id !== undefined) {
+				setFirstUnseenMessageId((previous) => previous ?? id);
 			}
 		},
 	);
@@ -213,9 +223,16 @@ export function useChatAutoScroll(
 	const firstUnreadMessageId = createMemo(
 		() => options.firstUnreadMessageId?.() ?? null,
 	);
+	const firstUnreadAnchor = () => options.firstUnreadOffset?.() ?? null;
 	createEffect(firstUnreadMessageId, (messageId) => {
-		anchorOffset =
-			messageId !== null ? () => options.firstUnreadOffset?.() ?? null : null;
+		if (messageId === null) {
+			if (anchorOffset === firstUnreadAnchor) {
+				anchorOffset = null;
+			}
+			return;
+		}
+
+		anchorOffset = firstUnreadAnchor;
 		scrollToAnchor();
 	});
 
@@ -224,10 +241,25 @@ export function useChatAutoScroll(
 		scrollToAnchor();
 	};
 
+	/** Keeps the row starting at `rowStart()` where it is on screen while the rows above it change height. */
+	const holdRowInView = (rowStart: () => number | null) => {
+		const messagesContainer = ref();
+		const startNow = rowStart();
+		if (!messagesContainer || startNow === null) return;
+
+		const distanceFromTop = startNow - messagesContainer.scrollTop;
+		scrollToOffset(() => {
+			const start = rowStart();
+			return start === null ? null : start - distanceFromTop + ANCHOR_MARGIN;
+		});
+	};
+
 	return {
-		unseenMessagesInTheRoom: unseenMessages,
+		firstUnseenMessageId,
+		dismissUnseenMessages: () => setFirstUnseenMessageId(null),
 		scrollToBottom,
 		scrollToOffset,
+		holdRowInView,
 	};
 }
 
@@ -280,6 +312,29 @@ export function useIsAttending(): Accessor<boolean> {
 		Attention.tracker.isAttending,
 		() => false,
 	);
+}
+
+/**
+ * The custom stickers and emotes the logged in user can send, `null` until `load` fetched them. One fetch
+ * shared by every chat of the page. `stickers` and `emotes` are accessors.
+ */
+export function useOwnCustomImages() {
+	const fetcher = useFetcher<{
+		stickers: CustomChatImage[];
+		emotes: CustomChatImage[];
+	}>({
+		key: "chat-own-custom-images",
+	});
+
+	return {
+		stickers: () => fetcher.data()?.stickers ?? null,
+		emotes: () => fetcher.data()?.emotes ?? null,
+		load: () => {
+			if (fetcher.data() || fetcher.state() !== "idle") return;
+
+			void fetcher.load(CHAT_CUSTOM_IMAGES_API_URL);
+		},
+	};
 }
 
 /**

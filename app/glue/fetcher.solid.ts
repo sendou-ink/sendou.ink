@@ -3,9 +3,21 @@
  * remote module) or a resource route, and loads a page route's loader data or a resource route's JSON.
  * After a submission the router's single-flight consumer follows a redirect and revalidates the
  * queries on screen, as React Router revalidates loaders after an action.
+ *
+ * Fetchers given the same `key` share their state and data, as React Router's keyed fetchers do: the
+ * data is dropped once the last fetcher of the key unmounts and nothing of it is in flight.
  */
 import { useLocation } from "@solidjs/router";
-import { type Accessor, createSignal, useContext } from "solid-js";
+import { isServer } from "@solidjs/web";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	runWithOwner,
+	type Setter,
+	useContext,
+} from "solid-js";
 import { routes } from "~/routes.solid";
 import { RouteIdContext, useMatches } from "./matches.solid";
 import { leafPageMatch } from "./route-match";
@@ -42,6 +54,24 @@ export type SubmitPayload =
 	| Record<string, unknown>
 	| HTMLFormElement;
 
+export interface FetcherOptions {
+	/** Fetchers of the same key share their state and data, e.g. every trigger of one user's card. */
+	key?: string | Accessor<string | undefined>;
+}
+
+interface FetcherSlot {
+	state: Accessor<FetcherState>;
+	setState: Setter<FetcherState>;
+	data: Accessor<unknown>;
+	setData: Setter<unknown>;
+	key: string | null;
+	users: number;
+	inFlight: number;
+}
+
+// browser only: the server renders every fetcher idle and empty
+const keyedSlots = new Map<string, FetcherSlot>();
+
 export interface Fetcher<T> {
 	state: Accessor<FetcherState>;
 	data: Accessor<T | undefined>;
@@ -49,13 +79,36 @@ export interface Fetcher<T> {
 	load: (href: string) => Promise<void>;
 }
 
-/** A fetcher: its own submission/load state and the last result. */
-export function useFetcher<T = unknown>(): Fetcher<T> {
+/** A fetcher: its submission/load state and the last result, shared with the fetchers of the same `key`. */
+export function useFetcher<T = unknown>(
+	fetcherOptions?: FetcherOptions,
+): Fetcher<T> {
 	const location = useLocation();
 	const matches = useMatches();
 	const closestRouteId = useContext(RouteIdContext);
-	const [state, setState] = createSignal<FetcherState>("idle");
-	const [data, setData] = createSignal<T | undefined>(undefined);
+	const ownSlot = createSlot(null);
+	const key = () =>
+		typeof fetcherOptions?.key === "function"
+			? fetcherOptions.key()
+			: fetcherOptions?.key;
+	const slot = createMemo(() => {
+		const currentKey = key();
+		if (currentKey === undefined || isServer) return ownSlot;
+
+		return keyedSlot(currentKey);
+	});
+
+	createEffect(slot, (current) => {
+		if (current.key === null) return;
+
+		current.users++;
+		keyedSlots.set(current.key, current);
+
+		return () => {
+			current.users--;
+			dropIfUnused(current);
+		};
+	});
 
 	const submit = async (payload: SubmitPayload, options?: SubmitOptions) => {
 		const body = toBody(payload);
@@ -77,7 +130,10 @@ export function useFetcher<T = unknown>(): Fetcher<T> {
 			? target.params
 			: (matches().find((match) => match.id === closestRouteId)?.params ?? {});
 
-		setState("submitting");
+		const fetcherSlot = slot();
+		const setData = (value: () => T | undefined) => fetcherSlot.setData(value);
+		fetcherSlot.setState("submitting");
+		fetcherSlot.inFlight++;
 		try {
 			if (act) {
 				const input: RemoteActionInput = {
@@ -100,7 +156,7 @@ export function useFetcher<T = unknown>(): Fetcher<T> {
 				throw new Error("No action to submit to");
 			}
 		} finally {
-			setState("idle");
+			settle(fetcherSlot);
 		}
 	};
 
@@ -109,7 +165,10 @@ export function useFetcher<T = unknown>(): Fetcher<T> {
 		const pathname = url.pathname;
 		const target = leafPageMatch(routes, pathname);
 
-		setState("loading");
+		const fetcherSlot = slot();
+		const setData = (value: () => T | undefined) => fetcherSlot.setData(value);
+		fetcherSlot.setState("loading");
+		fetcherSlot.inFlight++;
 		try {
 			if (target?.info.loaderQuery) {
 				const result = await target.info.loaderQuery(
@@ -122,16 +181,49 @@ export function useFetcher<T = unknown>(): Fetcher<T> {
 				setData(() => result);
 			}
 		} finally {
-			setState("idle");
+			settle(fetcherSlot);
 		}
 	};
 
 	return {
-		state,
-		data,
+		state: () => slot().state(),
+		data: () => slot().data() as T | undefined,
 		submit: (payload, options) => trackPending(() => submit(payload, options)),
 		load: (href) => trackPending(() => load(href)),
 	};
+}
+
+function createSlot(key: string | null): FetcherSlot {
+	// owned by no component: a keyed slot outlives the fetcher that created it
+	return runWithOwner(null, () => {
+		const [state, setState] = createSignal<FetcherState>("idle");
+		const [data, setData] = createSignal<unknown>(undefined);
+
+		return { state, setState, data, setData, key, users: 0, inFlight: 0 };
+	});
+}
+
+function keyedSlot(key: string) {
+	const existing = keyedSlots.get(key);
+	if (existing) return existing;
+
+	const slot = createSlot(key);
+	keyedSlots.set(key, slot);
+
+	return slot;
+}
+
+function settle(slot: FetcherSlot) {
+	slot.inFlight--;
+	if (slot.inFlight > 0) return;
+
+	slot.setState("idle");
+	dropIfUnused(slot);
+}
+
+function dropIfUnused(slot: FetcherSlot) {
+	if (slot.key === null || slot.users > 0 || slot.inFlight > 0) return;
+	if (keyedSlots.get(slot.key) === slot) keyedSlots.delete(slot.key);
 }
 
 function toBody(payload: SubmitPayload): RemoteActionInput["body"] {

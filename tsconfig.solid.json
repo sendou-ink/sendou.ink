@@ -15,6 +15,7 @@
 	],
 	"compilerOptions": {
 		"types": ["vite/client", "node"],
+		"rootDirs": [".", "./.react-router/types"],
 		"paths": {
 			"~/*": ["./app/*"]
 		},

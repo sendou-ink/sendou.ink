@@ -1,4 +1,4 @@
-// twin-of: Popover.tsx@878eb96e3297
+// twin-of: Popover.tsx@a4b237f1c99d
 import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
@@ -101,14 +101,19 @@ export function focusLeftTo(
  * native popover API, placed next to the trigger by `useFloatingLayer`.
  *
  * Opening focuses the popover, or the element inside it marked with `data-autofocus`.
+ *
+ * `keepContentMounted` renders the content while closed too, for a popover whose
+ * `popoverClassName` shows its closed state (the top nav's hover preview).
  */
 export function SendouPopover(props: {
 	children: JSX.Element;
 	trigger: JSX.Element;
+	/** Lands on the `[popover]` element itself: set any `display` under `:popover-open` (see overlays.mdx) */
 	popoverClassName?: string;
 	placement?: PopoverPlacement;
 	onOpenChange?: (isOpen: boolean) => void;
 	isOpen?: boolean;
+	keepContentMounted?: boolean;
 }) {
 	const popoverId = `${createUniqueId()}-popover`;
 	const hydratedTriggerAttributes =
@@ -203,7 +208,7 @@ export function SendouPopover(props: {
 				onFocusOut={onBlur}
 			>
 				<TriggerContext value={null}>
-					{open() ? props.children : null}
+					{open() || props.keepContentMounted ? props.children : null}
 				</TriggerContext>
 			</div>
 		</>

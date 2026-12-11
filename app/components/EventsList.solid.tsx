@@ -1,7 +1,7 @@
-// twin-of: EventsList.tsx@77aefa32d345
+// twin-of: EventsList.tsx@802fdd080284
 import { TZDate } from "@date-fns/tz";
 import { type Accessor, createMemo, For, Show } from "solid-js";
-import type { SidebarEvent } from "~/features/sidebar/core/sidebar.server";
+import type { SidebarEvent } from "~/features/calendar/core/UserEvents.server";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";

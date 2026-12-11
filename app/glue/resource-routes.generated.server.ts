@@ -46,6 +46,12 @@ export const resourceRoutes: ResourceRoute[] = [
 		middleware: async () => [],
 	},
 	{
+		pattern: "/user-card/:id",
+		devOnly: false,
+		load: () => import("../features/user-card/routes/user-card.$id"),
+		middleware: async () => [],
+	},
+	{
 		pattern: "/user-card/:id/friendship",
 		devOnly: false,
 		load: () => import("../features/user-card/routes/user-card.$id.friendship"),
@@ -151,6 +157,19 @@ export const resourceRoutes: ResourceRoute[] = [
 				"../features/tournament-stations/routes/to.$id.stations.display.stream"
 			),
 		middleware: async () => [],
+	},
+	{
+		pattern: "/to/:id/stream-queue",
+		devOnly: false,
+		load: () =>
+			import("../features/tournament-stream-queue/routes/to.$id.stream-queue"),
+		middleware: async () => [
+			(
+				await import("../utils/request-context-middleware.server")
+			).submitterPageContextMiddleware(
+				(params) => `/to/${params.id}/admin/stream`,
+			),
+		],
 	},
 	{
 		pattern: "/to/:id",
@@ -262,6 +281,18 @@ export const resourceRoutes: ResourceRoute[] = [
 		devOnly: false,
 		load: () =>
 			import("../features/chat/routes/api.chat.rooms.$id.mentions.seen"),
+		middleware: async () => [],
+	},
+	{
+		pattern: "/api/chat/custom-images",
+		devOnly: false,
+		load: () => import("../features/chat/routes/api.chat.custom-images"),
+		middleware: async () => [],
+	},
+	{
+		pattern: "/link-embed/*",
+		devOnly: false,
+		load: () => import("../features/chat/routes/link-embed.$"),
 		middleware: async () => [],
 	},
 	{

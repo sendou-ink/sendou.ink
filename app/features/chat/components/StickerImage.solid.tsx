@@ -1,13 +1,12 @@
-// twin-of: StickerImage.tsx@66747061bd72
+// twin-of: StickerImage.tsx@d2c396aad599
 import { onSettled } from "solid-js";
 import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
-import { chatStickerUrl } from "~/utils/urls";
 import { useIsAttending } from "../chat-hooks";
-import type * as Stickers from "../core/Stickers";
 import styles from "./StickerImage.module.css";
 
+/** A sticker drawn within a `size` square, a GIF held on its first frame while the page isn't attended or motion is reduced. */
 export function StickerImage(props: {
-	sticker: Stickers.ChatSticker;
+	src: string;
 	size: number;
 	alt?: string;
 	class?: string;
@@ -42,7 +41,7 @@ export function StickerImage(props: {
 		>
 			<img
 				ref={image}
-				src={chatStickerUrl(props.sticker.id)}
+				src={props.src}
 				alt={alt()}
 				title={alt() || undefined}
 				width={props.size}

@@ -1,4 +1,4 @@
-// twin-of: ChatSidebar.tsx@d5b329f2648d
+// twin-of: ChatSidebar.tsx@c40ab670f728
 import clsx from "clsx";
 import type { TFunction } from "i18next";
 import {
@@ -685,7 +685,9 @@ function RoomChat(props: { room: ChatRoomListItem }) {
 			})}
 			onSend={(message) => chatContext.sendMessage(props.room.id, message)}
 			onRetry={(publicId) => chatContext.retryMessage(props.room.id, publicId)}
+			onMarkRead={() => chatContext.markAllRead(props.room.id)}
 			labelByUserId={props.room.labelByUserId}
+			noteSentimentByUserId={props.room.noteSentimentByUserId}
 			mentionableUsers={props.room.participants}
 			disabled={expired()}
 			readOnly={!expired() && !props.room.canPost}

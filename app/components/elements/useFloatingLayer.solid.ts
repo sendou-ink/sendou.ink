@@ -1,4 +1,4 @@
-// twin-of: useFloatingLayer.ts@86e81ac83ec2
+// twin-of: useFloatingLayer.ts@5db368c21051
 import { type Accessor, createEffect } from "solid-js";
 import { visibleViewportRect } from "~/utils/visual-viewport";
 import * as FloatingLayer from "./floating-layer";
@@ -164,7 +164,14 @@ export function useFloatingLayer(options: {
 				resizeObserver.observe(anchor);
 			}
 
+			// released as it closes, not a render later: a popover shown while
+			// closed (the top nav preview) is never painted at its open place
+			const onBeforeToggle = (event: ToggleEvent) => {
+				if (event.newState === "closed") releasePlacement(floating);
+			};
+
 			floating.addEventListener("toggle", update);
+			floating.addEventListener("beforetoggle", onBeforeToggle);
 			window.addEventListener("scroll", onScroll, {
 				capture: true,
 				passive: true,
@@ -176,6 +183,7 @@ export function useFloatingLayer(options: {
 			return () => {
 				resizeObserver.disconnect();
 				floating.removeEventListener("toggle", update);
+				floating.removeEventListener("beforetoggle", onBeforeToggle);
 				window.removeEventListener("scroll", onScroll, { capture: true });
 				window.removeEventListener("resize", scheduleUpdate);
 				window.visualViewport?.removeEventListener("resize", scheduleUpdate);
@@ -183,19 +191,23 @@ export function useFloatingLayer(options: {
 				if (frameId !== null) {
 					cancelAnimationFrame(frameId);
 				}
-				for (const property of [
-					"position",
-					"visibility",
-					...INSET_PROPERTIES,
-					...OUTPUT_PROPERTIES,
-				]) {
-					floating.style.removeProperty(property);
-				}
-				delete floating.dataset.side;
-				delete floating.dataset.align;
+				releasePlacement(floating);
 			};
 		},
 	);
+}
+
+function releasePlacement(floating: HTMLElement) {
+	for (const property of [
+		"position",
+		"visibility",
+		...INSET_PROPERTIES,
+		...OUTPUT_PROPERTIES,
+	]) {
+		floating.style.removeProperty(property);
+	}
+	delete floating.dataset.side;
+	delete floating.dataset.align;
 }
 
 function naturalSize(

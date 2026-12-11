@@ -1,8 +1,9 @@
-// twin-of: SearchResults.tsx@c21a19e9e7b6
+// twin-of: SearchResults.tsx@0ebbd917f31e
 /** Result list chrome (list box, items, empty state) shared by the global search and its weapon sub-view. */
 
 import type { JSX } from "@solidjs/web";
 import { children, createContext, onSettled, useContext } from "solid-js";
+import { Spinner } from "~/components/elements/Spinner";
 import {
 	type FocusMove,
 	focusMoveForKey,
@@ -12,6 +13,7 @@ import styles from "./SearchResults.module.css";
 
 const ListBoxContext = createContext<{
 	onAction?: (key: string) => void;
+	pendingKey?: () => string | null | undefined;
 }>({});
 
 export function SearchResultsListBox(props: {
@@ -24,6 +26,10 @@ export function SearchResultsListBox(props: {
 	autoFocus?: "first";
 	"aria-label"?: string;
 	selectionMode?: "single" | "none";
+	/** ArrowUp on the first option, e.g. to hand focus back to the search input above the list. */
+	onArrowUpFromFirst?: () => void;
+	/** The option whose page is loading, it shows a spinner. */
+	pendingKey?: string | null;
 }) {
 	let element!: HTMLDivElement;
 
@@ -36,6 +42,10 @@ export function SearchResultsListBox(props: {
 		if (elements.length === 0) return;
 
 		const activeIndex = elements.indexOf(document.activeElement as HTMLElement);
+		if (move === "previous" && activeIndex === 0 && props.onArrowUpFromFirst) {
+			props.onArrowUpFromFirst();
+			return;
+		}
 		elements[
 			rovingFocusIndex(move, activeIndex, elements.length, { wrap: false })
 		].focus();
@@ -76,7 +86,10 @@ export function SearchResultsListBox(props: {
 			}}
 		>
 			<ListBoxContext
-				value={{ onAction: (key: string) => props.onAction?.(key) }}
+				value={{
+					onAction: (key: string) => props.onAction?.(key),
+					pendingKey: () => props.pendingKey,
+				}}
 			>
 				<ListBoxItems renderEmptyState={props.renderEmptyState}>
 					{props.children}
@@ -111,6 +124,14 @@ export function SearchResultsItem(props: {
 	const listBox = useContext(ListBoxContext);
 
 	const onClick = () => listBox.onAction?.(props.id);
+	const isPending = () => listBox.pendingKey?.() === props.id;
+
+	const content = () => (
+		<>
+			{props.children}
+			{isPending() ? <Spinner class={styles.pendingSpinner} /> : null}
+		</>
+	);
 
 	return (
 		<>
@@ -121,9 +142,10 @@ export function SearchResultsItem(props: {
 					tabindex={-1}
 					class={styles.listBoxItem}
 					aria-label={props.textValue}
+					aria-busy={isPending() ? "true" : undefined}
 					onClick={onClick}
 				>
-					{props.children}
+					{content()}
 				</a>
 			) : (
 				// biome-ignore lint/a11y/useFocusableInteractive: focusable through `tabindex`, which the rule does not read in lowercase
@@ -132,6 +154,7 @@ export function SearchResultsItem(props: {
 					tabindex={-1}
 					class={styles.listBoxItem}
 					aria-label={props.textValue}
+					aria-busy={isPending() ? "true" : undefined}
 					onClick={onClick}
 					onKeyDown={(event) => {
 						if (event.key === "Enter" || event.key === " ") {
@@ -140,7 +163,7 @@ export function SearchResultsItem(props: {
 						}
 					}}
 				>
-					{props.children}
+					{content()}
 				</div>
 			)}
 		</>

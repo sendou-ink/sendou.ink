@@ -1,4 +1,4 @@
-// twin-of: Trophy.tsx@92f79514bb7c
+// twin-of: Trophy.tsx@38914a623821
 import type { JSX } from "@solidjs/web";
 import {
 	type ColorScheme,
@@ -183,6 +183,8 @@ export function Trophy(props: {
 	model: string;
 	code?: string | null;
 	preview?: boolean;
+	/** Shows the static preview until hovered, or on touch screens until its rotate button is pressed. */
+	liveOnInteract?: boolean;
 	/** Freezes on the current frame. Unlike toggling `preview`, keeps the viewer so the canvas never blanks. */
 	paused?: boolean;
 	tier?: number | null;
@@ -233,10 +235,20 @@ export function Trophy(props: {
 	// on touch screens the canvas would swallow the swipes that scroll the page, so rotating is opt-in
 	const isCoarsePointer = useMediaQuery("(pointer: coarse)");
 	const [touchRotateOn, setTouchRotateOn] = createSignal(false);
+	const [isHovered, setIsHovered] = createSignal(false);
+	const preview = () =>
+		Boolean(
+			props.preview ||
+				(props.liveOnInteract && !isHovered() && !touchRotateOn()),
+		);
 	const hasCameraControls = () =>
-		!props.preview && !props.disableCameraControls;
+		(!preview() || Boolean(props.liveOnInteract)) &&
+		!props.disableCameraControls;
 	const cameraControlsOn = createMemo(
-		() => hasCameraControls() && (!isCoarsePointer() || touchRotateOn()),
+		() =>
+			hasCameraControls() &&
+			!preview() &&
+			(!isCoarsePointer() || touchRotateOn()),
 	);
 
 	createEffect(
@@ -301,7 +313,7 @@ export function Trophy(props: {
 	const showsPreviewImageOnly = createMemo(() =>
 		Boolean(
 			previewImage() &&
-				(props.preview ||
+				(preview() ||
 					(props.staticOnSoftwareRendering && isSoftwareRendering())),
 		),
 	);
@@ -324,7 +336,7 @@ export function Trophy(props: {
 			modelState: modelState(),
 			previewKey: previewKey(),
 			context: context(),
-			preview: Boolean(props.preview),
+			preview: preview(),
 			staticOnSoftwareRendering: Boolean(props.staticOnSoftwareRendering),
 			colorScheme: colorScheme(),
 			fps: props.fps ?? 60,
@@ -475,6 +487,25 @@ export function Trophy(props: {
 			isCheckingPreviewImage() ||
 			!RENDERS_MODELS
 		);
+	const onPointerEnter = (event: PointerEvent) => {
+		if (props.liveOnInteract && event.pointerType === "mouse") {
+			setIsHovered(true);
+		}
+	};
+	const onPointerLeave = () => setIsHovered(false);
+	const rotateToggle = () =>
+		hasCameraControls() && isCoarsePointer() && everDrawn() ? (
+			<SendouButton
+				class={style.rotateToggle}
+				variant={touchRotateOn() ? "primary" : "outlined"}
+				size="small"
+				shape="circle"
+				icon={<Rotate3d />}
+				aria-label={t("common:trophies.rotate")}
+				aria-pressed={touchRotateOn() ? "true" : "false"}
+				onClick={() => setTouchRotateOn(!touchRotateOn())}
+			/>
+		) : null;
 	const showsPlaceholderImage = () =>
 		Boolean(previewImage() && !drawn() && !swapping());
 
@@ -485,6 +516,8 @@ export function Trophy(props: {
 					class={style.container}
 					style={containerStyle()}
 					aria-busy={drawn() ? "false" : "true"}
+					onPointerEnter={onPointerEnter}
+					onPointerLeave={onPointerLeave}
 				>
 					<Show
 						when={showsCanvas() ? contextGeneration() + 1 : null}
@@ -528,18 +561,7 @@ export function Trophy(props: {
 							<div class={style.spinner} />
 						</div>
 					)}
-					{hasCameraControls() && isCoarsePointer() && everDrawn() ? (
-						<SendouButton
-							class={style.rotateToggle}
-							variant={touchRotateOn() ? "primary" : "outlined"}
-							size="small"
-							shape="circle"
-							icon={<Rotate3d />}
-							aria-label={t("common:trophies.rotate")}
-							aria-pressed={touchRotateOn() ? "true" : "false"}
-							onClick={() => setTouchRotateOn(!touchRotateOn())}
-						/>
-					) : null}
+					{rotateToggle()}
 					{pills()}
 				</div>
 			}
@@ -549,6 +571,8 @@ export function Trophy(props: {
 					class={style.container}
 					style={containerStyle()}
 					aria-busy={drawn() ? "false" : "true"}
+					onPointerEnter={onPointerEnter}
+					onPointerLeave={onPointerLeave}
 				>
 					<Show when={contextGeneration() + 1} keyed>
 						{(_generation) => (
@@ -562,6 +586,7 @@ export function Trophy(props: {
 							/>
 						)}
 					</Show>
+					{rotateToggle()}
 					{pills()}
 				</div>
 			</Match>

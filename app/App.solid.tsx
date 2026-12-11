@@ -1,4 +1,4 @@
-// twin-of: root.tsx@e8c7da628e2d
+// twin-of: root.tsx@a4724499678b
 /**
  * The Solid app: the router and its root layout, the counterpart of `root.tsx`. The root layout
  * renders the whole document (`<html>`, head and body) inside the router so the head and the html
@@ -32,6 +32,8 @@ import {
 	useAdsShown,
 } from "./components/fuse/Fuse";
 import { Layout, NPROGRESS_ANCHOR_ID } from "./components/layout";
+import * as NavigationProgress from "./components/layout/navigation-progress";
+import { UnreadFavicon } from "./components/layout/UnreadFavicon";
 import { UserProvider } from "./features/auth/core/user";
 import { ChatProvider } from "./features/chat/ChatProvider";
 import { GlobalStatusProvider } from "./features/global-status/GlobalStatusProvider";
@@ -218,9 +220,7 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 					<meta name="theme-color" content="#010115" />
 					<Meta rootMeta={rootMeta} />
 					<ThemeHead />
-					{props.data.devFaviconColors ? (
-						<DevFavicon colors={props.data.devFaviconColors} />
-					) : null}
+					<link rel="icon" href={faviconHref(props.data.devFaviconColors)} />
 					<link rel="manifest" href="/app.webmanifest" />
 					<PWALinks />
 					<Fonts />
@@ -241,6 +241,9 @@ function Document(props: { children: JSX.Element; data: RootLoaderData }) {
 								>
 									{props.data.user ? <VoiceCallHost /> : null}
 									<NotificationsProvider user={props.data.user}>
+										<UnreadFavicon
+											baseHref={faviconHref(props.data.devFaviconColors)}
+										/>
 										<LayoutDataProvider data={props.data}>
 											<GlobalStatusProvider user={props.data.user}>
 												<Layout data={props.data}>{props.children}</Layout>
@@ -337,13 +340,7 @@ function useLoadingIndicator() {
 	const isRouting = useIsRouting();
 
 	useDebounce(
-		() => {
-			if (isRouting()) {
-				NProgress.start();
-			} else {
-				NProgress.done();
-			}
-		},
+		() => NavigationProgress.setLoading(isRouting()),
 		150,
 		() => isRouting(),
 	);
@@ -412,17 +409,12 @@ function HydrationTestIndicator() {
 	);
 }
 
-function DevFavicon(props: { colors: DevFaviconColors }) {
-	const svg = () =>
-		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${props.colors.fill}" stroke="${props.colors.stroke}" stroke-width="4" /></svg>`;
+function faviconHref(devColors?: DevFaviconColors) {
+	if (!devColors) return "/favicon.ico";
 
-	return (
-		<link
-			rel="icon"
-			type="image/svg+xml"
-			href={`data:image/svg+xml,${encodeURIComponent(svg())}`}
-		/>
-	);
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="${devColors.fill}" stroke="${devColors.stroke}" stroke-width="4" /></svg>`;
+
+	return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 function Fonts() {

@@ -1,4 +1,4 @@
-// twin-of: tournament-stations-hooks.ts@2e1cd28623b0
+// twin-of: tournament-stations-hooks.ts@5f0ee66dcc6b
 import type { Accessor } from "solid-js";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
@@ -17,6 +17,21 @@ export function useStartsInText(
 	eta: Accessor<EtaRange | null | undefined>,
 ): Accessor<string | null> {
 	const formatStartsIn = useFormatStartsIn();
+	const minutes = useStartsInMinutes(eta);
+
+	return () => {
+		const value = minutes();
+		if (!value || value.max === 0) return null;
+
+		return formatStartsIn(value);
+	};
+}
+
+/**
+ * Minutes until the estimate ({@link StartsIn.minutesFromNow}), counted down every minute. `null` when it's too far out
+ * to show or before hydration (the server's clock is not the viewer's).
+ */
+export function useStartsInMinutes(eta: Accessor<EtaRange | null | undefined>) {
 	const now = useAutoRerender("minute", MINUTE_TICKS);
 	const isHydrated = useHydrated();
 
@@ -24,10 +39,7 @@ export function useStartsInText(
 		const range = eta();
 		if (!range || !isHydrated()) return null;
 
-		const minutes = StartsIn.minutesFromNow(range, now().getTime());
-		if (!minutes || minutes.max === 0) return null;
-
-		return formatStartsIn(minutes);
+		return StartsIn.minutesFromNow(range, now().getTime());
 	};
 }
 

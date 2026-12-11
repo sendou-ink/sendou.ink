@@ -73,6 +73,13 @@ export const ArrowUp = createIcon({
 		["path", { d: "M12 19V5" }],
 	],
 });
+export const ArrowUpRight = createIcon({
+	name: "arrow-up-right",
+	node: [
+		["path", { d: "M7 7h10v10" }],
+		["path", { d: "M7 17 17 7" }],
+	],
+});
 export const BadgeCheck = createIcon({
 	name: "badge-check",
 	aliases: ["verified"],
@@ -486,6 +493,19 @@ export const CircleOff = createIcon({
 		["path", { d: "M19.08 19.08A10 10 0 1 1 4.92 4.92" }],
 	],
 });
+export const CirclePlay = createIcon({
+	name: "circle-play",
+	aliases: ["play-circle"],
+	node: [
+		[
+			"path",
+			{
+				d: "M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z",
+			},
+		],
+		["circle", { cx: "12", cy: "12", r: "10" }],
+	],
+});
 export const CircleStop = createIcon({
 	name: "circle-stop",
 	aliases: ["stop-circle"],
@@ -545,14 +565,11 @@ export const ClipboardCheck = createIcon({
 export const ClipboardCopy = createIcon({
 	name: "clipboard-copy",
 	node: [
-		["rect", { width: "8", height: "4", x: "8", y: "2", rx: "1", ry: "1" }],
-		[
-			"path",
-			{ d: "M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" },
-		],
-		["path", { d: "M16 4h2a2 2 0 0 1 2 2v4" }],
-		["path", { d: "M21 14H11" }],
-		["path", { d: "m15 10-4 4 4 4" }],
+		["path", { d: "m15 11-3 3 3 3" }],
+		["path", { d: "M16 4h2a2 2 0 012 2v4" }],
+		["path", { d: "M20 14h-8" }],
+		["path", { d: "M8 4H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2v-2" }],
+		["rect", { x: "8", y: "2", width: "8", height: "4", rx: "1" }],
 	],
 });
 export const ClipboardList = createIcon({
@@ -597,8 +614,8 @@ export const CloudUpload = createIcon({
 	aliases: ["upload-cloud"],
 	node: [
 		["path", { d: "M12 13v8" }],
-		["path", { d: "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" }],
-		["path", { d: "m8 17 4-4 4 4" }],
+		["path", { d: "M5 16.75A7 7 0 1115.71 9h1.79a4.5 4.5 0 011.5 8.742" }],
+		["path", { d: "m9 16 3-3 3 3" }],
 	],
 });
 export const Coffee = createIcon({
@@ -1022,11 +1039,11 @@ export const Handshake = createIcon({
 export const HardDriveDownload = createIcon({
 	name: "hard-drive-download",
 	node: [
-		["path", { d: "M12 2v8" }],
-		["path", { d: "m16 6-4 4-4-4" }],
-		["rect", { width: "20", height: "8", x: "2", y: "14", rx: "2" }],
-		["path", { d: "M6 18h.01" }],
 		["path", { d: "M10 18h.01" }],
+		["path", { d: "M12 2v8" }],
+		["path", { d: "m15 7-3 3-3-3" }],
+		["path", { d: "M6 18h.01" }],
+		["rect", { x: "2", y: "14", width: "20", height: "8", rx: "2" }],
 	],
 });
 export const Hash = createIcon({
@@ -1129,6 +1146,16 @@ export const Hourglass = createIcon({
 		],
 	],
 });
+export const IdCard = createIcon({
+	name: "id-card",
+	node: [
+		["path", { d: "M13 19a4 4 0 00-8 0" }],
+		["path", { d: "M16 10h2" }],
+		["path", { d: "M16 14h2" }],
+		["circle", { cx: "9", cy: "12", r: "3" }],
+		["rect", { x: "2", y: "5", width: "20", height: "14", rx: "2" }],
+	],
+});
 export const Image = createIcon({
 	name: "image",
 	node: [
@@ -1186,6 +1213,14 @@ export const Import = createIcon({
 				d: "M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4",
 			},
 		],
+	],
+});
+export const Info = createIcon({
+	name: "info",
+	node: [
+		["circle", { cx: "12", cy: "12", r: "10" }],
+		["path", { d: "M12 16v-4" }],
+		["path", { d: "M12 8h.01" }],
 	],
 });
 export const Key = createIcon({
@@ -1543,6 +1578,24 @@ export const Minus = createIcon({
 	name: "minus",
 	node: [["path", { d: "M5 12h14" }]],
 });
+export const Monitor = createIcon({
+	name: "monitor",
+	node: [
+		["rect", { width: "20", height: "14", x: "2", y: "3", rx: "2" }],
+		["line", { x1: "8", x2: "16", y1: "21", y2: "21" }],
+		["line", { x1: "12", x2: "12", y1: "17", y2: "21" }],
+	],
+});
+export const MonitorOff = createIcon({
+	name: "monitor-off",
+	node: [
+		["path", { d: "M12 17v4" }],
+		["path", { d: "M17 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 1.184-1.826" }],
+		["path", { d: "m2 2 20 20" }],
+		["path", { d: "M8 21h8" }],
+		["path", { d: "M8.656 3H20a2 2 0 0 1 2 2v10a2 2 0 0 1-.293 1.042" }],
+	],
+});
 export const MonitorPlay = createIcon({
 	name: "monitor-play",
 	node: [
@@ -1630,6 +1683,16 @@ export const Music = createIcon({
 		],
 		["circle", { cx: "18", cy: "16", r: "3" }],
 		["circle", { cx: "6", cy: "19", r: "3" }],
+	],
+});
+export const Network = createIcon({
+	name: "network",
+	node: [
+		["rect", { x: "16", y: "16", width: "6", height: "6", rx: "1" }],
+		["rect", { x: "2", y: "16", width: "6", height: "6", rx: "1" }],
+		["rect", { x: "9", y: "2", width: "6", height: "6", rx: "1" }],
+		["path", { d: "M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" }],
+		["path", { d: "M12 12V8" }],
 	],
 });
 export const NotebookPen = createIcon({
@@ -2565,14 +2628,6 @@ export const User = createIcon({
 	node: [
 		["path", { d: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" }],
 		["circle", { cx: "12", cy: "7", r: "4" }],
-	],
-});
-export const UserCheck = createIcon({
-	name: "user-check",
-	node: [
-		["path", { d: "m16 11 2 2 4-4" }],
-		["path", { d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" }],
-		["circle", { cx: "9", cy: "7", r: "4" }],
 	],
 });
 export const UserCog = createIcon({

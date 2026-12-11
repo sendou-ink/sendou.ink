@@ -1,4 +1,4 @@
-// twin-of: react.ts@266d122e52fd
+// twin-of: react.ts@cd41e970fcdb
 import {
 	type Accessor,
 	createEffect,
@@ -18,6 +18,10 @@ import { type VirtualItem, VirtualizerCore } from "./core";
  * height, which is the scroll container's only child. `measureElement` is
  * called while rendering a row (it owns the row's measuring), with an
  * accessor of the row's current index: `ref={virtualizer.measureElement(() => item().index)}`.
+ *
+ * A row above the scroll position changing size (measured for the first time,
+ * an image in it loading) shifts the scroll position by the same amount, so
+ * the rows in view stay where they are.
  */
 export function useVirtualizer(options: {
 	count: Accessor<number>;
@@ -90,6 +94,30 @@ export function useVirtualizer(options: {
 		};
 	});
 
+	let pendingScrollAdjustment = 0;
+	const measure = (index: number, size: number) => {
+		const previousSize = core.sizeOf(index);
+		if (!core.measure(index, size)) return false;
+
+		const container = options.scrollRef();
+		if (
+			container &&
+			core.startOf(index) < container.scrollTop + pendingScrollAdjustment
+		) {
+			pendingScrollAdjustment += size - previousSize;
+		}
+		return true;
+	};
+
+	createEffect(snapshot, () => {
+		const adjustment = pendingScrollAdjustment;
+		const container = options.scrollRef();
+		if (adjustment === 0 || !container) return;
+
+		pendingScrollAdjustment = 0;
+		container.scrollTop += adjustment;
+	});
+
 	const indexByElement = new WeakMap<Element, number>();
 	let rowObserver: ResizeObserver | null = null;
 	const resizeObserver = () => {
@@ -99,7 +127,7 @@ export function useVirtualizer(options: {
 				const index = indexByElement.get(entry.target);
 				if (index === undefined || !isLaidOut(entry.target)) continue;
 				const size = (entry.target as HTMLElement).offsetHeight;
-				if (core.measure(index, size)) changed = true;
+				if (measure(index, size)) changed = true;
 			}
 			if (changed) rerender();
 		});
@@ -114,10 +142,7 @@ export function useVirtualizer(options: {
 			if (!element) return;
 
 			indexByElement.set(element, currentIndex);
-			if (
-				isLaidOut(element) &&
-				core.measure(currentIndex, element.offsetHeight)
-			) {
+			if (isLaidOut(element) && measure(currentIndex, element.offsetHeight)) {
 				rerender();
 			}
 		});

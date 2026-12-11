@@ -1,4 +1,4 @@
-// twin-of: WeaponSearch.tsx@b283555ab4ab
+// twin-of: WeaponSearch.tsx@af832675a76d
 import type { Namespace, TFunction } from "i18next";
 import { For } from "solid-js";
 import { Image } from "~/components/Image";
@@ -122,11 +122,14 @@ export function WeaponDestinationMenu(props: {
 	onBack: () => void;
 	onSelect: (key: string) => void;
 	listBoxRef?: (element: HTMLDivElement) => void;
+	/** The destination whose page is loading. */
+	pendingKey: string | null;
 }) {
 	const { t } = useTranslation(["common"]);
 
 	const handleKeyDown = (e: KeyboardEvent) => {
-		if (e.key === "Escape") {
+		// while a destination loads, Escape closes the whole search instead
+		if (e.key === "Escape" && !props.pendingKey) {
 			e.stopPropagation();
 			props.onBack();
 		}
@@ -158,6 +161,7 @@ export function WeaponDestinationMenu(props: {
 				aria-label={props.selectedWeapon.name}
 				onAction={props.onSelect}
 				autoFocus="first"
+				pendingKey={props.pendingKey}
 			>
 				<SearchResultsItem
 					id="builds"
@@ -258,6 +262,7 @@ export function WeaponResultsList(props: {
 	onSelect: (key: string) => void;
 	hasQuery: boolean;
 	listBoxRef?: (element: HTMLDivElement) => void;
+	onArrowUpFromFirst: () => void;
 }) {
 	const { t } = useTranslation(["common"]);
 
@@ -273,6 +278,7 @@ export function WeaponResultsList(props: {
 			aria-label={t("common:search")}
 			selectionMode="single"
 			onAction={props.onSelect}
+			onArrowUpFromFirst={props.onArrowUpFromFirst}
 			renderEmptyState={() =>
 				showNoResults() ? (
 					<SearchResultsEmptyState>
@@ -286,15 +292,20 @@ export function WeaponResultsList(props: {
 			}
 		>
 			<For each={displayedWeapons()} keyed={(weapon) => weapon.id}>
-				{(weapon) => (
-					<SearchResultsItem id={`weapon-${weapon().id}`}>
-						<SearchResultsItemRow>
-							<Image path={mainWeaponImageUrl(weapon().id)} size={24} alt="" />
-							<SearchResultsItemName>{weapon().name}</SearchResultsItemName>
-						</SearchResultsItemRow>
-					</SearchResultsItem>
-				)}
+				{(weapon) => <WeaponResultItem weapon={weapon()} />}
 			</For>
 		</SearchResultsListBox>
+	);
+}
+
+/** One weapon of the results, selecting it opens {@link WeaponDestinationMenu}. */
+export function WeaponResultItem(props: { weapon: SelectedWeapon }) {
+	return (
+		<SearchResultsItem id={`weapon-${props.weapon.id}`}>
+			<SearchResultsItemRow>
+				<Image path={mainWeaponImageUrl(props.weapon.id)} size={24} alt="" />
+				<SearchResultsItemName>{props.weapon.name}</SearchResultsItemName>
+			</SearchResultsItemRow>
+		</SearchResultsItem>
 	);
 }

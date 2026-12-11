@@ -127,7 +127,7 @@ Ready-made pieces (import these, do not re-create):
 | `useLoaderData<typeof loader>()` | `import { useLoaderData } from "~/glue/matches"` → a read-only store of the route's loader data. Never destructure. |
 | `useRouteLoaderData("root")` / root data | `useRouteLoaderData<RootLoaderData>("root")` from `~/glue/matches` (proxy store) |
 | `useMatches()` | `useMatches()` from `~/glue/matches` → `Accessor<Match[]>`; `Match` has `id, pathname, params, handle, data, loaderData`. Root first. |
-| `useFetcher()` | `useFetcher<T>()` from `~/glue/fetcher` → `{ state(), data(), submit(payload, { action?, method?, encType? }), load(href) }`. `<fetcher.Form method="post">` → `<form method="post" onSubmit={(e) => { e.preventDefault(); void fetcher.submit(e.currentTarget, …) }}>`. |
+| `useFetcher()` / `useFetcher({ key })` | `useFetcher<T>({ key? })` from `~/glue/fetcher` → `{ state(), data(), submit(payload, { action?, method?, encType? }), load(href) }`; `key` (a string or an accessor) shares state and data between fetchers as in React Router. `<fetcher.Form method="post">` → `<form method="post" onSubmit={(e) => { e.preventDefault(); void fetcher.submit(e.currentTarget, …) }}>`. |
 | `useNavigate`, `useLocation`, `useParams`, `useSearchParams` | `@solidjs/router` (location fields are reactive getters: read `location.pathname` in JSX/memos). `navigate(to, { replace, scroll: false /* preventScrollReset */, state })`. |
 | `useNavigation().state !== "idle"` | `useIsRouting()()` from `@solidjs/router` |
 | `useRevalidator().revalidate()` | `revalidate()` from `@solidjs/router` |

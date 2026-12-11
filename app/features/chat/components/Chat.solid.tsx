@@ -1,12 +1,13 @@
-// twin-of: Chat.tsx@823fbb07d199
+// twin-of: Chat.tsx@ee8fdbd4ba81
 import { createMemo, createSignal, Show } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
-import type { ClientChatMessage } from "../chat-types";
+import type { ChatRoomListItem, ClientChatMessage } from "../chat-types";
 import styles from "./Chat.module.css";
 import { Composer } from "./Composer";
+import type { ComposerInputHandle } from "./ComposerInput";
 import { MessageLog, MessageLogFallback } from "./MessageLog";
 import { MessagesContext } from "./MessagesContext";
 
@@ -15,8 +16,12 @@ export interface ChatProps {
 	/** Hands a validated composer send to the chat client (optimistic append + POST). */
 	onSend: (message: { publicId: string; contents: string }) => void;
 	onRetry?: (publicId: string) => void;
+	/** Marks every message of the room read, from the "new messages" bar. */
+	onMarkRead?: () => void;
 	/** Role labels (e.g. "TO") shown next to the author, keyed by user id. */
 	labelByUserId?: Record<number, string>;
+	/** The viewer's private note sentiments, keyed by user id, shown on the authors' avatars. */
+	noteSentimentByUserId?: ChatRoomListItem["noteSentimentByUserId"];
 	firstUnreadMessageId?: number | null;
 	mentionableUsers?: CommonUser[];
 	class?: string;
@@ -59,7 +64,7 @@ export function Chat(props: ChatProps) {
 			),
 	);
 	const [replyTo, setReplyTo] = createSignal<ClientChatMessage | null>(null);
-	let composerInput: HTMLInputElement | undefined;
+	let composerInput: ComposerInputHandle | undefined;
 	let jumpToMessage: ((messageId: number) => void) | undefined;
 	const canPost = () => !props.readOnly && !props.disabled;
 
@@ -72,6 +77,7 @@ export function Chat(props: ChatProps) {
 		<MessagesContext
 			value={{
 				usersById: mentionableById,
+				noteSentimentByUserId: () => props.noteSentimentByUserId ?? {},
 				ownUserId: () => user()?.id ?? null,
 				messagesById,
 				onReply: () => (canPost() ? reply : null),
@@ -95,6 +101,7 @@ export function Chat(props: ChatProps) {
 							labelByUserId={props.labelByUserId}
 							firstUnreadMessageId={props.firstUnreadMessageId}
 							onRetry={props.onRetry}
+							onMarkRead={props.onMarkRead}
 							class={props.messagesContainerClassName}
 						/>
 					</Show>
@@ -111,8 +118,8 @@ export function Chat(props: ChatProps) {
 							mentionCandidates={mentionCandidates()}
 							replyTo={replyTo()}
 							onCancelReply={() => setReplyTo(null)}
-							inputRef={(el) => {
-								composerInput = el;
+							inputRef={(handle) => {
+								composerInput = handle;
 							}}
 						/>
 					)}
