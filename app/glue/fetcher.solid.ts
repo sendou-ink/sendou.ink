@@ -15,12 +15,14 @@ import {
 	createMemo,
 	createSignal,
 	flush,
+	getOwner,
 	onSettled,
 	runWithOwner,
 	type Setter,
 	useContext,
 } from "solid-js";
 import { resourcePatterns, routes } from "~/routes.solid";
+import { runClientAction } from "./client-action.solid";
 import {
 	type Match,
 	RouteIdContext,
@@ -99,6 +101,8 @@ export function useFetcher<T = unknown>(
 	const location = useLocation();
 	const matches = useMatches();
 	const closestRouteId = useContext(RouteIdContext);
+	// the revalidation's reads run under it so a loader redirecting is followed by the router, not a document load
+	const owner = getOwner();
 	const reportActionError = useReportActionError();
 	const ownSlot = createSlot(null);
 	const key = () =>
@@ -144,12 +148,12 @@ export function useFetcher<T = unknown>(
 		}
 
 		const target = actionPath ? pageMatch(actionPath) : null;
-		const act = actionPath
-			? target?.info.act
-			: matches().find((match) => match.id === closestRouteId)?.info?.act;
-		const params = target
-			? target.params
-			: (matches().find((match) => match.id === closestRouteId)?.params ?? {});
+		const closestMatch = matches().find((match) => match.id === closestRouteId);
+		const act = actionPath ? target?.info.act : closestMatch?.info?.act;
+		const params = target ? target.params : (closestMatch?.params ?? {});
+		const clientAction = (
+			actionPath ? target?.info.module?.peek() : closestMatch?.module
+		)?.clientAction;
 
 		const fetcherSlot = currentSlot();
 		const setData = (value: () => T | undefined) => fetcherSlot.setData(value);
@@ -164,17 +168,23 @@ export function useFetcher<T = unknown>(
 					body: options?.encType === "application/json" ? asJson(body) : body,
 					encType: options?.encType === "application/json" ? "json" : "form",
 				};
-				const result = await act(input);
-				if (isRouteErrorValue(result)) {
+				const outcome = clientAction
+					? await runClientAction(clientAction, act, input)
+					: await serverActionOutcome(act, input);
+				if (outcome.error) {
 					// as React Router: the route's error boundary shows it, no revalidation
 					reportActionError(
 						target?.info.id ?? closestRouteId ?? "root",
-						result,
+						outcome.error,
 					);
 					return;
 				}
-				showResult(fetcherSlot, result);
-				await revalidateAfterSubmission(matches(), body, location.search);
+				showResult(fetcherSlot, outcome.result);
+				if (outcome.revalidate) {
+					await runWithOwner(owner, () =>
+						revalidateAfterSubmission(matches(), body, location.search),
+					);
+				}
 			} else if (actionPath) {
 				setData(() => undefined);
 				const response = await fetch(actionPath, {
@@ -183,7 +193,9 @@ export function useFetcher<T = unknown>(
 				});
 				const result = (await readJson(response)) as T;
 				showResult(fetcherSlot, result);
-				await revalidateAfterSubmission(matches(), body, location.search);
+				await runWithOwner(owner, () =>
+					revalidateAfterSubmission(matches(), body, location.search),
+				);
 			} else {
 				throw new Error("No action to submit to");
 			}
@@ -237,6 +249,17 @@ export function useFetcher<T = unknown>(
 		submit: (payload, options) => trackPending(() => submit(payload, options)),
 		load: (href) => trackPending(() => load(href)),
 	};
+}
+
+async function serverActionOutcome(
+	act: (input: RemoteActionInput) => Promise<unknown>,
+	input: RemoteActionInput,
+) {
+	const result = await act(input);
+
+	return isRouteErrorValue(result)
+		? { error: result }
+		: { result, revalidate: true, error: undefined };
 }
 
 /** The page route serving the path, `null` for a resource route (fetched as is, like React Router does). */

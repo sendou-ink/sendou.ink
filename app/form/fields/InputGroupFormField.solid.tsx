@@ -4,6 +4,7 @@ import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
+import { initialCheckedAttribute } from "~/glue/form-controls";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { FormFieldItemsWithImage, FormFieldProps } from "../types";
 import { ariaAttributes, labelId } from "../utils";
@@ -87,6 +88,9 @@ export function RadioGroupFormField<V extends string>(
 									name={id}
 									value={item().value}
 									checked={props.value === item().value}
+									ref={initialCheckedAttribute(
+										() => props.value === item().value,
+									)}
 									onChange={() => props.onChange(item().value)}
 									onBlur={() => props.onBlur?.()}
 									disabled={props.disabled}
@@ -168,6 +172,9 @@ export function CheckboxGroupFormField<V extends string>(
 								id={`${id}-${item().value}`}
 								value={item().value}
 								checked={props.value.includes(item().value)}
+								ref={initialCheckedAttribute(() =>
+									props.value.includes(item().value),
+								)}
 								onChange={(e) =>
 									handleChange(item().value, e.currentTarget.checked)
 								}

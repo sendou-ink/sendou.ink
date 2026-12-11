@@ -266,7 +266,8 @@ export function transformToString(
 ) {
 	if (!transform) return undefined;
 
-	const translate = `translate3d(${transform.x}px, ${transform.y}px, 0)`;
+	// rounded as dnd-kit's `CSS.Transform` does
+	const translate = `translate3d(${transform.x ? Math.round(transform.x) : 0}px, ${transform.y ? Math.round(transform.y) : 0}px, 0)`;
 	return scale ? `${translate} scaleX(1) scaleY(1)` : translate;
 }
 

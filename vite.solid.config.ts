@@ -1,6 +1,6 @@
 import path from "node:path";
 import solid from "@solidjs/vite-plugin";
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, type HotPayload, loadEnv, type Plugin } from "vite";
 import {
 	cssModulesLayer,
 	hoverOnlyOnHoverDevices,
@@ -40,6 +40,7 @@ export default defineConfig((config) => {
 			},
 		},
 		plugins: [
+			settleServerReloadsBetweenRequests(),
 			reloadOnDocumentShellUpdate(),
 			reloadOnTwinAdded(),
 			cacheFontsInDev(),
@@ -160,6 +161,106 @@ function reloadOnTwinAdded(): Plugin {
 			server.watcher.on("unlink", reload);
 		},
 	};
+}
+
+/** How long a server module update waits for running requests, which a stream never finishes. */
+const MAX_UPDATE_HOLD_MS = 3000;
+
+/**
+ * A file change re-evaluates the server modules, the Solid packages among them, under requests still
+ * rendering, which then mix two Solid instances ("Context can only be accessed under a reactive root"),
+ * and concurrent requests evaluating the fresh modules read circular imports half evaluated ("Cannot
+ * access '__vite_ssr_import_N__' before initialization"). An update waits for the running requests,
+ * new ones wait for it, and the first request after it (or after the start) evaluates the modules alone.
+ */
+function settleServerReloadsBetweenRequests(): Plugin {
+	return {
+		name: "settle-server-reloads-between-requests",
+		apply: "serve",
+		configureServer(server) {
+			const hot = server.environments.ssr.hot;
+			const send = hot.send.bind(hot) as (payload: HotPayload) => void;
+			const heldPayloads: HotPayload[] = [];
+			let runningRequests = 0;
+			let holdTimeout: ReturnType<typeof setTimeout> | undefined;
+			let gate: Promise<void> | null = null;
+			let openGate = () => {};
+			let needsWarmUp = true;
+
+			const closeGate = () => {
+				if (gate) return;
+				const { promise, resolve } = Promise.withResolvers<void>();
+				gate = promise;
+				openGate = () => {
+					gate = null;
+					resolve();
+				};
+			};
+
+			const deliverHeld = () => {
+				clearTimeout(holdTimeout);
+				holdTimeout = undefined;
+				const payloads = heldPayloads.splice(0);
+				for (const payload of payloads) send(payload);
+				if (!payloads.some(reevaluatesModules)) {
+					openGate();
+					return;
+				}
+				needsWarmUp = true;
+				// the module runner clears its modules a few microtasks after the payload arrives
+				setImmediate(openGate);
+			};
+
+			hot.send = ((...args: [HotPayload] | [string, unknown]) => {
+				const payload: HotPayload =
+					typeof args[0] === "string"
+						? { type: "custom", event: args[0], data: args[1] }
+						: args[0];
+				if (heldPayloads.length === 0 && !reevaluatesModules(payload)) {
+					send(payload);
+					return;
+				}
+				heldPayloads.push(payload);
+				closeGate();
+				if (runningRequests === 0) {
+					deliverHeld();
+				} else {
+					holdTimeout ??= setTimeout(deliverHeld, MAX_UPDATE_HOLD_MS);
+				}
+			}) as typeof hot.send;
+
+			const admit = async () => {
+				while (gate) await gate;
+				runningRequests++;
+				if (needsWarmUp) {
+					needsWarmUp = false;
+					closeGate();
+					return true;
+				}
+				return false;
+			};
+
+			return () => {
+				server.middlewares.use((_req, res, next) => {
+					void admit().then((isWarmUp) => {
+						res.once("close", () => {
+							runningRequests--;
+							if (heldPayloads.length > 0) {
+								if (runningRequests === 0) deliverHeld();
+							} else if (isWarmUp) {
+								openGate();
+							}
+						});
+						next();
+					});
+				});
+			};
+		},
+	};
+}
+
+function reevaluatesModules(payload: HotPayload) {
+	return payload.type === "full-reload" || payload.type === "update";
 }
 
 function cacheFontsInDev(): Plugin {

@@ -811,15 +811,16 @@ export function SendouSelectItem(props: SendouSelectItemProps) {
 				data-disabled={isDisabled() ? "true" : undefined}
 				data-testid={props["data-testid"]}
 				data-status={props["data-status"]}
+				// a string rebuilt in order, as `clsx` does: toggled classes would append in the order they changed
 				class={[
 					styles.item,
 					"truncate",
 					props.class,
-					{
-						[styles.itemFocused]: isFocused(),
-						[styles.itemSelected]: isSelected(),
-					},
-				]}
+					isFocused() ? styles.itemFocused : null,
+					isSelected() ? styles.itemSelected : null,
+				]
+					.filter(Boolean)
+					.join(" ")}
 				onClick={() => {
 					if (!isDisabled()) select.select(props.id);
 				}}

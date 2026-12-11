@@ -86,6 +86,27 @@ export function isResourcePath(
 	);
 }
 
+/** The most specific of the patterns that fully matches the path, and its params. */
+export function leafPatternMatch(
+	patterns: readonly string[],
+	pathname: string,
+): { pattern: string; params: Record<string, string> } | null {
+	let best: {
+		pattern: string;
+		params: Record<string, string>;
+		score: number;
+	} | null = null;
+	for (const pattern of patterns) {
+		const params = matchPattern(pattern, pathname, false);
+		const score = patternScore(pattern);
+		if (params && (!best || score > best.score)) {
+			best = { pattern, params, score };
+		}
+	}
+
+	return best ? { pattern: best.pattern, params: best.params } : null;
+}
+
 /** Params of the path if it matches the pattern (as a prefix if `asPrefix`), `null` otherwise. @internal */
 export function matchPattern(
 	pattern: string,

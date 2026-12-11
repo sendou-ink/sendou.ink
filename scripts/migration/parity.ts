@@ -247,11 +247,11 @@ function normalizedDom() {
 
 	const generatedIds = new Map<string, string>();
 	const isGeneratedId = (value: string) =>
-		/^(cl-|_?\d+-?\d*$|[a-z0-9]{1,3}-\d+$)/.test(value);
+		/^(_?\d+-?\d*$|[a-z0-9]{1,3}-\d+$)/.test(value);
 	// React's useId (`_R_…_`, `«…»`, `:r…:`) and Solid's createUniqueId (the render's id prefix followed by a
-	// hydration key), also inside a longer id such as `chip-radio-<id>-AVERAGE`
+	// hydration key, `cl-N` for one created on the client), also inside a longer id such as `chip-radio-<id>-AVERAGE`
 	const EMBEDDED_ID =
-		/_[rR]_[0-9A-Za-z]+_|«[^»]*»|:r[0-9a-z]*:|(?<![0-9A-Za-z])(?=[0-9a-z]{0,40}\d)(?=[0-9a-z]{0,40}[a-z])[0-9a-z]{8,}[0-9A-Za-z]*/g;
+		/\bcl-\d+|_[rR]_[0-9A-Za-z]+_|«[^»]*»|:r[0-9a-z]*:|(?<![0-9A-Za-z])(?=[0-9a-z]{0,40}\d)(?=[0-9a-z]{0,40}[a-z])[0-9a-z]{8,}[0-9A-Za-z]*/g;
 	const token = (raw: string) => {
 		let mapped = generatedIds.get(raw);
 		if (!mapped) {

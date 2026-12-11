@@ -7,6 +7,7 @@
 import { query, type RouteDefinition } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import type { Component, ParentComponent } from "solid-js";
+import type { ClientAction } from "./client-action.solid";
 import { RouteScope } from "./matches.solid";
 import type { RemoteActionInput, RemoteLoaderInput } from "./types";
 
@@ -16,6 +17,8 @@ export type RouteModule = {
 	meta?: unknown;
 	/** Renders in place of the route when its loader or one below it threw, as React Router's `ErrorBoundary` export. */
 	ErrorBoundary?: Component<{ error: unknown }>;
+	/** Runs in place of the action for fetcher submissions, as React Router's `clientAction` export. */
+	clientAction?: ClientAction;
 };
 
 export type LazyRouteModule = (() => Promise<RouteModule>) & {

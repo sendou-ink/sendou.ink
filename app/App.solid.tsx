@@ -14,7 +14,14 @@ import {
 import { HydrationScript, isServer, type JSX } from "@solidjs/web";
 import NProgress from "nprogress";
 import { isDeepEqual } from "remeda";
-import { createEffect, createMemo, Errored, onSettled, Show } from "solid-js";
+import {
+	createEffect,
+	createMemo,
+	Errored,
+	latest,
+	onSettled,
+	Show,
+} from "solid-js";
 import { Config } from "~/config";
 import type { CustomTheme } from "~/db/tables-json";
 import {
@@ -61,8 +68,8 @@ import {
 } from "./glue/matches.solid";
 import { Meta } from "./glue/meta.solid";
 import "./glue/request-locals";
+import { useResourceRouteNavigation } from "./glue/resource-navigation.solid";
 import { rootInput, rootQuery } from "./glue/root-data.solid";
-import { isResourcePath } from "./glue/route-match";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
 import { useHydrated } from "./hooks/useHydrated";
 import {
@@ -116,7 +123,7 @@ function rootMeta(args: { location: { pathname: string } }) {
 
 function Root(props: { children: JSX.Element }) {
 	const location = useLocation();
-	useResourceRouteLinks();
+	useResourceRouteNavigation(routes, resourcePatterns);
 	const input = createMemo(() => rootInput(location.search), {
 		equals: isDeepEqual,
 	});
@@ -133,39 +140,6 @@ function Root(props: { children: JSX.Element }) {
 			<RootDocument data={rootData}>{props.children}</RootDocument>
 		</RouteMatchesProvider>
 	);
-}
-
-/**
- * Lets a link to a resource route (`/dev/log-in-as`, an API route…) make a document request, as React
- * Router does, instead of the router navigating to its 404: marks it `rel="external"` for the click.
- */
-function useResourceRouteLinks() {
-	onSettled(() => {
-		const onClick = (event: MouseEvent) => {
-			const anchor = event
-				.composedPath()
-				.find((node) => node instanceof HTMLAnchorElement);
-			if (
-				!anchor ||
-				anchor.origin !== window.location.origin ||
-				!isResourcePath(routes, resourcePatterns, anchor.pathname)
-			) {
-				return;
-			}
-
-			const rel = anchor.getAttribute("rel");
-			anchor.setAttribute("rel", rel ? `${rel} external` : "external");
-			setTimeout(() => {
-				if (rel === null) anchor.removeAttribute("rel");
-				else anchor.setAttribute("rel", rel);
-			});
-		};
-
-		// before the router's own (bubbling) listener
-		document.addEventListener("click", onClick, true);
-
-		return () => document.removeEventListener("click", onClick, true);
-	});
 }
 
 /** root.tsx's `App`, or its `ErrorBoundary` without root data when a middleware threw before any loader ran. */
@@ -486,7 +460,8 @@ function HydrationTestIndicator() {
 
 	const busy = () =>
 		[
-			isRouting() ? `nav:loading:${location.pathname}` : null,
+			// the in-flight navigation's target, as React Router's `navigation.location`
+			isRouting() ? `nav:loading:${latest(() => location.pathname)}` : null,
 			pendingFetchers() > 0 ? `fetchers:${pendingFetchers()}` : null,
 		].filter(Boolean);
 

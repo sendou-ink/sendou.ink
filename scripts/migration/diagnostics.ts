@@ -20,9 +20,19 @@ const VIEWPORTS = {
 	desktop: { width: 1440, height: 900 },
 	mobile: { width: 390, height: 844 },
 } as const;
-const PROBLEM =
-	/^\[(error|pageerror)\]|\[[A-Z][A-Z0-9_]{3,}\]|hydrat|Hydration/i;
+const PROBLEM_TYPE = /^\[(error|pageerror|warning)\]/;
+const SOLID_DIAGNOSTIC = /\[[A-Z][A-Z0-9_]{3,}\]/;
+const HYDRATION = /hydrat/i;
+/** Third-party warnings the React build logs as well, not something the port caused. */
+const KNOWN_THIRD_PARTY_WARNINGS = [
+	/Konva warning: The stage has \d+ layers/,
+	/An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing/,
+	/GPU stall due to ReadPixels/,
+	/was preloaded using link preload but not used within a few seconds/,
+	/\[\.WebGL-[0-9a-fx]+\]/,
+];
 const IGNORED = [
+	...KNOWN_THIRD_PARTY_WARNINGS,
 	/Download the React DevTools/,
 	/\[vite\]/,
 	/Failed to load resource: the server responded with a status of 404 .*\/(cdn|img|static-assets)\//,
@@ -100,7 +110,16 @@ async function sweep(
 	await context.close();
 
 	return lines.filter(
-		(line) => PROBLEM.test(line) && !IGNORED.some((re) => re.test(line)),
+		(line) => isProblem(line) && !IGNORED.some((re) => re.test(line)),
+	);
+}
+
+/** A console error/warning or page error, a Solid diagnostic (`[CODE] …`, uppercase) in any message, or a hydration message. */
+function isProblem(line: string) {
+	return (
+		PROBLEM_TYPE.test(line) ||
+		SOLID_DIAGNOSTIC.test(line) ||
+		HYDRATION.test(line)
 	);
 }
 

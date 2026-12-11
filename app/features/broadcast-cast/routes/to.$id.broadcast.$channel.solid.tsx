@@ -39,6 +39,7 @@ import {
 	SendouTabPanel,
 	SendouTabs,
 } from "~/components/elements/Tabs";
+import { toastQueue } from "~/components/elements/Toast";
 import { InfoPopover } from "~/components/InfoPopover";
 import { InviteLinkInput } from "~/components/InviteLinkInput";
 import {
@@ -117,7 +118,12 @@ import { StreamQueueDialog } from "~/features/tournament-stream-queue/components
 import { streamQueueActionSchema } from "~/features/tournament-stream-queue/tournament-stream-queue-schemas";
 import { tournamentStreamQueueRoute } from "~/features/tournament-stream-queue/tournament-stream-queue-urls";
 import { SendouForm } from "~/form/SendouForm";
+import {
+	type ClientActionArgs,
+	data as withStatus,
+} from "~/glue/client-action";
 import { useLoaderData } from "~/glue/matches";
+import { isRouteErrorResponse } from "~/glue/types";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -177,6 +183,33 @@ import type { loader } from "../loaders/to.$id.broadcast.$channel.server";
 import styles from "./to.$id.broadcast.$channel.module.css";
 
 const QUEUE_DRAG_DISTANCE_PX = 5;
+const NOT_DONE_TOAST_MS = 8_000;
+
+/**
+ * An action the server can't be reached for (it is restarting for a deploy, the network dropped) is told as not done
+ * instead of replacing the dashboard with an error page. Its error status also skips the revalidation, which would
+ * fail the same way.
+ */
+export async function clientAction({ serverAction }: ClientActionArgs) {
+	try {
+		return await serverAction();
+	} catch (error) {
+		// a redirect, e.g. the toast of a stale Take, or an answer such as not logged in anymore
+		if (
+			error instanceof Response ||
+			(isRouteErrorResponse(error) && error.status < 500)
+		) {
+			throw error;
+		}
+
+		const { t } = useTranslation(["broadcast"]);
+		toastQueue.add(
+			{ message: t("broadcast:dashboard.notDone"), variant: "error" },
+			{ timeout: NOT_DONE_TOAST_MS },
+		);
+		return withStatus(null, { status: 503 });
+	}
+}
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast", "q"],

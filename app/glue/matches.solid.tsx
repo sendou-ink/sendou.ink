@@ -10,7 +10,13 @@
  * `ErrorBoundary` (the root's being the app's `Catcher`), replacing that route and everything below it.
  */
 import { useLocation, useRouteMatches } from "@solidjs/router";
-import { dynamic, httpStatus, isServer, type JSX } from "@solidjs/web";
+import {
+	dynamic,
+	getRequestEvent,
+	httpStatus,
+	isServer,
+	type JSX,
+} from "@solidjs/web";
 import { isDeepEqual } from "remeda";
 import {
 	type Accessor,
@@ -56,6 +62,8 @@ export interface Match {
 	info: PageRouteInfo | undefined;
 	/** What the route's loader is called with, for a page route of the app's routes. */
 	input?: RemoteLoaderInput;
+	/** The server render's loader redirected: the document answers with the redirect, the route renders nothing (as in React Router). */
+	redirected?: boolean;
 }
 
 /** The route rendering the error of the shallowest route whose loader threw. */
@@ -165,6 +173,11 @@ export function RouteMatchesProvider(props: {
 
 			return isRouteErrorValue(value) ? undefined : value;
 		};
+		// the router resolves a redirecting query to `undefined` on the server, the client's stays pending
+		const redirected = () =>
+			isServer && data !== undefined && data() === undefined
+				? isRedirectResponse()
+				: false;
 
 		const match: Match = {
 			id: info.id,
@@ -191,6 +204,9 @@ export function RouteMatchesProvider(props: {
 			},
 			get input() {
 				return input();
+			},
+			get redirected() {
+				return redirected();
 			},
 			info,
 		};
@@ -302,33 +318,39 @@ export function RouteScope(props: {
 	children: JSX.Element;
 }) {
 	const errorBoundary = useErrorBoundary();
+	const matches = useMatches();
 	const ownError = () => {
 		const boundary = errorBoundary();
 
 		return boundary?.id === props.id ? boundary : null;
 	};
+	const redirected = () =>
+		isServer &&
+		matches().some((match) => match.id === props.id && match.redirected);
 
 	return (
 		<RouteIdContext value={props.id}>
-			<Show
-				when={ownError()}
-				fallback={
-					props.errorBoundary ? (
-						<RenderErrorBoundary component={props.module()?.ErrorBoundary}>
-							{props.children}
-						</RenderErrorBoundary>
-					) : (
-						props.children
-					)
-				}
-			>
-				{(boundary) => (
-					<RouteErrorBoundary
-						status={boundary().status}
-						error={boundary().error}
-						component={props.module()?.ErrorBoundary}
-					/>
-				)}
+			<Show when={!redirected()}>
+				<Show
+					when={ownError()}
+					fallback={
+						props.errorBoundary ? (
+							<RenderErrorBoundary component={props.module()?.ErrorBoundary}>
+								{props.children}
+							</RenderErrorBoundary>
+						) : (
+							props.children
+						)
+					}
+				>
+					{(boundary) => (
+						<RouteErrorBoundary
+							status={boundary().status}
+							error={boundary().error}
+							component={props.module()?.ErrorBoundary}
+						/>
+					)}
+				</Show>
 			</Show>
 		</RouteIdContext>
 	);
@@ -448,6 +470,15 @@ export function loaderDataView(
 			};
 		},
 	});
+}
+
+function isRedirectResponse() {
+	const event = getRequestEvent() as
+		| { response?: { status?: number } }
+		| undefined;
+	const status = event?.response?.status;
+
+	return status !== undefined && status >= 300 && status < 400;
 }
 
 /** `window.__e2eLoaderData()`: the loader data by route id, which e2e helpers read like React Router's `__reactRouterDataRouter.state.loaderData`. */

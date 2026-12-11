@@ -1,5 +1,6 @@
 // twin-of: ChipRadio.tsx@5e56cf80d8ca
 import type { JSX } from "@solidjs/web";
+import { initialCheckedAttribute } from "~/glue/form-controls";
 import styles from "./ChipRadio.module.css";
 
 type AriaBoolean = boolean | "true" | "false";
@@ -57,6 +58,7 @@ export function SendouChipRadio(props: SendouChipRadioProps) {
 				name={props.name}
 				value={props.value}
 				checked={props.checked}
+				ref={initialCheckedAttribute(() => props.checked)}
 				onChange={() => props.onChange(props.value)}
 				class={styles.radio}
 			/>

@@ -1,5 +1,6 @@
 // twin-of: Switch.tsx@06954cf20210
 import type { JSX } from "@solidjs/web";
+import { initialCheckedAttribute } from "~/glue/form-controls";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import styles from "./Switch.module.css";
 
@@ -41,6 +42,9 @@ export function SendouSwitch(props: SendouSwitchProps) {
 				role="switch"
 				class={styles.input}
 				checked={props.isSelected ?? uncontrolledSelected()}
+				ref={initialCheckedAttribute(
+					() => props.isSelected ?? uncontrolledSelected(),
+				)}
 				disabled={props.isDisabled}
 				aria-label={props["aria-label"]}
 				aria-describedby={props["aria-describedby"]}

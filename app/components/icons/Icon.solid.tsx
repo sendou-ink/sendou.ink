@@ -2,8 +2,14 @@
  * Lucide icons for Solid, rendering the same SVG as `lucide-react`. A parent can add classes to the icon it
  * renders (e.g. a button styling its `icon` prop) through {@link IconClassContext}.
  */
-import type { JSX } from "@solidjs/web";
-import { type Accessor, createContext, omit, useContext } from "solid-js";
+import { dynamic, type JSX } from "@solidjs/web";
+import {
+	type Accessor,
+	children,
+	createContext,
+	omit,
+	useContext,
+} from "solid-js";
 
 interface IconData {
 	name: string;
@@ -42,6 +48,10 @@ export function createIcon(data: IconData): LucideIcon {
 	const innerMarkup = data.node
 		.map(([tag, attrs]) => nodeMarkup(tag, attrs))
 		.join("");
+	const nodeElements = data.node.map(([tag, attrs]) => ({
+		Element: dynamic(() => tag, { static: true }),
+		attrs,
+	}));
 
 	return (props) => {
 		const iconClass = useContext(IconClassContext);
@@ -54,26 +64,61 @@ export function createIcon(data: IconData): LucideIcon {
 			"children",
 		);
 		const hasA11yProp = () =>
-			Boolean(props.children) ||
-			Object.entries(props).some(
-				([key, value]) =>
+			Object.keys(props).some(
+				(key) =>
 					(key.startsWith("aria-") || key === "role" || key === "title") &&
-					value !== null &&
-					value !== undefined,
+					props[key as keyof IconProps] !== null &&
+					props[key as keyof IconProps] !== undefined,
 			);
+		const size = () => props.size ?? 24;
+		const stroke = () => props.color ?? "currentColor";
+		const strokeWidth = () => props.strokeWidth ?? 2;
+		const svgClass = () => mergeClasses(baseClass, props.class, iconClass());
+
+		// JSX children (e.g. a `<title>`) follow the icon's own nodes, as in `lucide-react`; a static
+		// check of the props' shape, the usual icon without them keeps the static markup
+		if ("children" in props) {
+			const extraChildren = children(() => props.children);
+
+			return (
+				<svg
+					xmlns="http://www.w3.org/2000/svg"
+					width={size()}
+					height={size()}
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke={stroke()}
+					stroke-width={strokeWidth()}
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					class={svgClass()}
+					aria-hidden={
+						extraChildren.toArray().length > 0 || hasA11yProp()
+							? undefined
+							: "true"
+					}
+					{...rest}
+				>
+					{nodeElements.map(({ Element, attrs }) => (
+						<Element {...attrs} />
+					))}
+					{extraChildren()}
+				</svg>
+			);
+		}
 
 		return (
 			<svg
 				xmlns="http://www.w3.org/2000/svg"
-				width={props.size ?? 24}
-				height={props.size ?? 24}
+				width={size()}
+				height={size()}
 				viewBox="0 0 24 24"
 				fill="none"
-				stroke={props.color ?? "currentColor"}
-				stroke-width={props.strokeWidth ?? 2}
+				stroke={stroke()}
+				stroke-width={strokeWidth()}
 				stroke-linecap="round"
 				stroke-linejoin="round"
-				class={mergeClasses(baseClass, props.class, iconClass())}
+				class={svgClass()}
 				aria-hidden={hasA11yProp() ? undefined : "true"}
 				{...rest}
 				innerHTML={innerMarkup}

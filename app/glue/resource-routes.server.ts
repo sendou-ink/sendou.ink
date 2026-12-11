@@ -33,6 +33,8 @@ export interface ResourceRoute {
 }
 
 const IS_DEV = process.env.NODE_ENV === "development";
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const VALID_METHODS = new Set(["GET", "HEAD", "OPTIONS", ...MUTATION_METHODS]);
 
 const compiled = resourceRoutes
 	.filter((route) => IS_DEV || !route.devOnly)
@@ -53,12 +55,10 @@ export const resourceRouteMiddleware: StartMiddleware = async (event, next) => {
 	const module = (await match.route.load()) as RouteModule;
 	const middleware = (await match.route.middleware()) as RouteMiddleware[];
 
-	const isGet =
-		event.request.method === "GET" || event.request.method === "HEAD";
-	const handler = isGet ? module.loader : module.action;
-	if (!handler) {
-		return new Response(null, { status: isGet ? 404 : 405 });
-	}
+	const method = event.request.method.toUpperCase();
+	if (!VALID_METHODS.has(method)) return new Response(null, { status: 405 });
+	const isMutation = MUTATION_METHODS.has(method);
+	const handler = isMutation ? module.action : module.loader;
 
 	const args = {
 		request: event.request,
@@ -75,10 +75,13 @@ export const resourceRouteMiddleware: StartMiddleware = async (event, next) => {
 			return response instanceof Response ? response : run(index + 1);
 		}
 
+		// as React Router, the route's middleware runs even when the method has no handler (CORS preflight)
+		if (!handler) return new Response(null, { status: isMutation ? 405 : 400 });
 		try {
 			return toResponse(await handler(args));
 		} catch (error) {
 			if (error instanceof Response) return error;
+			if (isDataWithResponseInit(error)) return toResponse(error);
 			throw error;
 		}
 	};
@@ -112,14 +115,13 @@ export function matchResourceRoute(pathname: string) {
 	return null;
 }
 
+/** React Router's resource route answer: a string as text, anything else (`null` included) as JSON. */
 function toResponse(result: unknown): Response {
 	if (result instanceof Response) return result;
 	if (isDataWithResponseInit(result)) {
 		return Response.json(result.data, result.init ?? undefined);
 	}
-	if (result === undefined || result === null) {
-		return new Response(null, { status: 204 });
-	}
+	if (typeof result === "string") return new Response(result);
 
 	return Response.json(result);
 }

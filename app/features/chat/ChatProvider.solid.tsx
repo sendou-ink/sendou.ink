@@ -64,6 +64,8 @@ interface ChatContextValue {
 	rooms: Accessor<ChatRoomListItem[]>;
 	/** Looks a room up from the list or the route-opened observed rooms (observer access). */
 	roomForId: (roomId: number) => ChatRoomListItem | undefined;
+	/** The route-opened rooms outside the user's own list, in the route's order. */
+	observedRooms: Accessor<ChatRoomListItem[]>;
 	messagesForRoom: (roomId: number) => ClientChatMessage[];
 	/** What was unread as the room last came into view, for the "new messages" divider. */
 	unreadDividerForRoom: (roomId: number) => UnreadDivider | undefined;
@@ -307,6 +309,14 @@ function ChatProviderInner(props: {
 		roomsLoaded: () => chatSnapshot().roomsLoaded,
 		rooms,
 		roomForId: (roomId) => chatSnapshot().roomsById.get(roomId),
+		observedRooms: () => {
+			const snapshot = chatSnapshot();
+
+			return [...snapshot.observedRoomIds].flatMap((roomId) => {
+				const room = snapshot.roomsById.get(roomId);
+				return room ? [room] : [];
+			});
+		},
 		messagesForRoom: (roomId) =>
 			chatSnapshot().messagesByRoomId.get(roomId) ?? EMPTY_MESSAGES,
 		unreadDividerForRoom: (roomId) =>

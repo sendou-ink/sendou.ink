@@ -106,15 +106,14 @@ function useSetSearchParams<Shape extends AnyShape>(
 		const queryString = next.toString();
 		if (queryString === current.toString()) return;
 
+		const isLoaderWrite = opts?.loader ?? navigationNeeded;
 		navigate(
 			`${window.location.pathname}${queryString ? `?${queryString}` : ""}${window.location.hash}`,
 			{
-				replace: opts?.replace ?? true,
-				scroll: !(opts?.preventScrollReset ?? true),
-				state:
-					(opts?.loader ?? navigationNeeded)
-						? undefined
-						: clientOnlySearchState,
+				// React's write of params no loader reads is a `history.replaceState`, whatever the options
+				replace: isLoaderWrite ? (opts?.replace ?? true) : true,
+				scroll: isLoaderWrite ? !(opts?.preventScrollReset ?? true) : false,
+				state: isLoaderWrite ? undefined : clientOnlySearchState,
 			},
 		);
 	};

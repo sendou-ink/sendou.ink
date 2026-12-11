@@ -5,6 +5,7 @@ import { sessionIdMiddleware } from "./features/session-id/session-id-middleware
 import { timezoneMiddleware } from "./features/timezone/timezone-middleware.server";
 import { cacheControlMiddleware } from "./glue/cache-control-middleware.server";
 import { fromRouterMiddleware } from "./glue/middleware.server";
+import { pageRouteMiddleware } from "./glue/page-middleware.server";
 import { resourceRouteMiddleware } from "./glue/resource-routes.server";
 import { compiledTranslationsMiddleware } from "./modules/i18n/compiled-translations-middleware.server.solid";
 import { i18nMiddleware } from "./modules/i18n/i18next.server";
@@ -24,4 +25,5 @@ export default [
 	compiledTranslationsMiddleware,
 	fromRouterMiddleware(timezoneMiddleware),
 	resourceRouteMiddleware,
+	pageRouteMiddleware,
 ] satisfies StartMiddleware[];

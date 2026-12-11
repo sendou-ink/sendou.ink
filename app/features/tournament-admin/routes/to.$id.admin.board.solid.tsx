@@ -1036,7 +1036,9 @@ function MatchCardContent(props: {
 							role="img"
 							aria-label={t("tournament:streamQueue.onStream")}
 							data-testid="board-match-on-stream"
-						/>
+						>
+							<title>{t("tournament:streamQueue.onStream")}</title>
+						</Tv>
 					) : null}
 					{props.match.isAutoAssigned ? <AutoAssignedPopover /> : null}
 					<a

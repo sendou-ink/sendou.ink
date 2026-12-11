@@ -1,4 +1,5 @@
 // twin-of: Select.browser.test.tsx@91f8c2606633
+import { For, Show } from "solid-js";
 import { describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "~/utils/test-render.solid";
@@ -274,4 +275,51 @@ describe("SendouSelect", () => {
 			.toHaveAccessibleDescription("Pick a season first");
 		await expect.element(trigger).toHaveAttribute("aria-invalid", "true");
 	});
+
+	test("shows the selection of JSX `<For>` children while closed", async () => {
+		const screen = await render(() => (
+			<SendouSelect aria-label="Season" selectedKey={1}>
+				<For each={SECTIONS[0].items}>
+					{(item) => (
+						<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
+					)}
+				</For>
+			</SendouSelect>
+		));
+
+		await expect
+			.element(screen.getByRole("button"))
+			.toHaveTextContent("Season 1");
+	});
+
+	test("shows the selection of keyed `<For>` children after a static item while closed", async () => {
+		const screen = await render(() => (
+			<SendouSelect aria-label="Season" selectedKey="season-1">
+				<SendouSelectItem id="all">All</SendouSelectItem>
+				<Show when={false} fallback={seasonItems()}>
+					{null}
+				</Show>
+			</SendouSelect>
+		));
+
+		await expect
+			.element(screen.getByRole("button"))
+			.toHaveTextContent("Season 1");
+	});
 });
+
+function seasonItems() {
+	return (
+		<For
+			each={SECTIONS[0].items.map((item) => ({
+				...item,
+				key: `season-${item.id}`,
+			}))}
+			keyed={(item) => item.key}
+		>
+			{(item) => (
+				<SendouSelectItem id={item().key}>{item().name}</SendouSelectItem>
+			)}
+		</For>
+	);
+}

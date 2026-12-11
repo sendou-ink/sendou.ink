@@ -20,6 +20,10 @@ const AUTO_SCROLL_EDGE_SHARE = 0.2;
 const AUTO_SCROLL_MAX_SPEED_PX = 20;
 const OVERLAY_Z_INDEX = 999;
 const KEYBOARD_OVERLAY_TRANSITION = "transform 250ms ease";
+/** dnd-kit's default drop animation of a `DragOverlay`: the preview moves into the item's new place. */
+const DROP_ANIMATION_MS = 250;
+const DROP_ANIMATION_TRANSITION = `transform ${DROP_ANIMATION_MS}ms ease`;
+const FOCUSABLE = "a, button, input, select, textarea, [tabindex]";
 
 interface Rect {
 	top: number;
@@ -42,6 +46,15 @@ interface Drag<Id> {
 	/** How far the pointer moved on screen, without scrolling. */
 	pointerDelta: Point;
 	isKeyboard: boolean;
+	/** What had focus when a keyboard drag started, focus returns there as dnd-kit's `RestoreFocus` does. */
+	keyboardTarget: EventTarget | null;
+}
+
+interface Drop<Id> {
+	id: Id;
+	startViewportRect: Rect;
+	transform: Point;
+	isAnimating: boolean;
 }
 
 /**
@@ -64,16 +77,23 @@ export function createVerticalSort<Id extends string | number>(args: {
 	disabled?: () => boolean;
 }) {
 	const [drag, setDrag] = createSignal<Drag<Id> | null>(null);
+	const [drop, setDrop] = createSignal<Drop<Id> | null>(null);
+	// React's `style` stays as an empty attribute on the items once a drag has styled them
+	const [hasDragged, setHasDragged] = createSignal(false);
 	const accessibility = createDndAccessibility({ id: args.contextId });
 	const itemElements = new Map<Id, HTMLElement>();
 	// signal reads lag writes until the next flush, handlers read this one
 	let latestDrag: Drag<Id> | null = null;
 	let stopTracking: (() => void) | undefined;
 	let stopAutoScroll: (() => void) | undefined;
+	let stopKeyboard: (() => void) | undefined;
+	let finishDrop: (() => void) | undefined;
 
 	onSettled(() => () => {
 		stopTracking?.();
 		stopAutoScroll?.();
+		stopKeyboard?.();
+		finishDrop?.();
 	});
 
 	const writeDrag = (value: Drag<Id> | null) => {
@@ -81,7 +101,8 @@ export function createVerticalSort<Id extends string | number>(args: {
 		setDrag(value);
 	};
 
-	const start = (id: Id, isKeyboard: boolean) => {
+	const start = (id: Id, keyboardEvent?: KeyboardEvent) => {
+		finishDrop?.();
 		const ids = args.ids();
 		const fromIndex = ids.indexOf(id);
 		if (fromIndex === -1) return false;
@@ -102,8 +123,19 @@ export function createVerticalSort<Id extends string | number>(args: {
 			startViewportRect: viewportRects[fromIndex],
 			delta: { x: 0, y: 0 },
 			pointerDelta: { x: 0, y: 0 },
-			isKeyboard,
+			isKeyboard: keyboardEvent !== undefined,
+			keyboardTarget: keyboardEvent?.target ?? null,
 		});
+		setHasDragged(true);
+		// as dnd-kit's keyboard sensor: the window's keys drive the drag, the handle may lose focus (an invisible item)
+		if (keyboardEvent) {
+			const onKeyDown = (event: KeyboardEvent) => {
+				// the starting key bubbles on to the window, the handle's listener being delegated to the document
+				if (event !== keyboardEvent) onKeyboardDragKey(event);
+			};
+			window.addEventListener("keydown", onKeyDown);
+			stopKeyboard = () => window.removeEventListener("keydown", onKeyDown);
+		}
 		args.onDragStart?.(id);
 		accessibility.announce(announcements.dragStart(String(id)));
 
@@ -133,6 +165,8 @@ export function createVerticalSort<Id extends string | number>(args: {
 		const current = latestDrag;
 		stopAutoScroll?.();
 		stopAutoScroll = undefined;
+		stopKeyboard?.();
+		stopKeyboard = undefined;
 		writeDrag(null);
 		if (!current) return;
 
@@ -142,10 +176,65 @@ export function createVerticalSort<Id extends string | number>(args: {
 				? announcements.dragEnd(String(current.id), String(overId))
 				: announcements.dragCancel(String(current.id)),
 		);
-		args.onDragEnd?.();
 		if (shouldDrop && current.overIndex !== current.fromIndex) {
 			args.onDrop(current.id, overId);
 		}
+		if (args.withOverlay) {
+			// the item is hidden under the overlay until then
+			animateDrop(current);
+		} else {
+			args.onDragEnd?.();
+			if (current.isKeyboard) restoreFocus(current);
+		}
+	};
+
+	/** The overlay moves into the item's place (measured once the list has rendered the drop) before the drag ends. */
+	const animateDrop = (current: Drag<Id>) => {
+		let frame = 0;
+		let timeout: ReturnType<typeof setTimeout> | undefined;
+		const end = () => {
+			cancelAnimationFrame(frame);
+			clearTimeout(timeout);
+			finishDrop = undefined;
+			setDrop(null);
+			args.onDragEnd?.();
+			if (current.isKeyboard) restoreFocus(current);
+		};
+		finishDrop = end;
+
+		setDrop({
+			id: current.id,
+			startViewportRect: current.startViewportRect,
+			transform: current.pointerDelta,
+			isAnimating: false,
+		});
+		frame = requestAnimationFrame(() => {
+			const rect = itemElements.get(current.id)?.getBoundingClientRect();
+			if (!rect) return end();
+
+			setDrop({
+				id: current.id,
+				startViewportRect: current.startViewportRect,
+				transform: {
+					x: rect.left - current.startViewportRect.left,
+					y: rect.top - current.startViewportRect.top,
+				},
+				isAnimating: true,
+			});
+			timeout = setTimeout(end, DROP_ANIMATION_MS);
+		});
+	};
+
+	const restoreFocus = (current: Drag<Id>) => {
+		requestAnimationFrame(() => {
+			if (document.activeElement === current.keyboardTarget) return;
+
+			const element = itemElements.get(current.id);
+			const target = element?.matches(FOCUSABLE)
+				? element
+				: element?.querySelector<HTMLElement>(FOCUSABLE);
+			target?.focus();
+		});
 	};
 
 	const onHandlePointerDown = (event: PointerEvent, id: Id) => {
@@ -167,7 +256,7 @@ export function createVerticalSort<Id extends string | number>(args: {
 			event,
 			{
 				onStart: (delta, point) => {
-					if (!start(id, false)) return;
+					if (!start(id)) return;
 					pointerDelta = delta;
 					pointer = point;
 					update();
@@ -186,17 +275,17 @@ export function createVerticalSort<Id extends string | number>(args: {
 	};
 
 	const onHandleKeyDown = (event: KeyboardEvent, id: Id) => {
-		if (args.disabled?.()) return;
-		const current = latestDrag;
+		if (args.disabled?.() || latestDrag) return;
 
-		if (!current) {
-			if (event.code === "Space" || event.code === "Enter") {
-				event.preventDefault();
-				start(id, true);
-			}
-			return;
+		if (event.code === "Space" || event.code === "Enter") {
+			event.preventDefault();
+			start(id, event);
 		}
-		if (!current.isKeyboard) return;
+	};
+
+	const onKeyboardDragKey = (event: KeyboardEvent) => {
+		const current = latestDrag;
+		if (!current?.isKeyboard) return;
 
 		if (event.code === "Space" || event.code === "Enter") {
 			event.preventDefault();
@@ -233,7 +322,10 @@ export function createVerticalSort<Id extends string | number>(args: {
 
 	const itemStyle = (id: Id): JSX.CSSProperties | undefined => {
 		const current = drag();
-		if (!current) return undefined;
+		if (!current) {
+			if (drop()?.id === id) return { opacity: 0 };
+			return hasDragged() ? {} : undefined;
+		}
 
 		const isActive = current.id === id;
 
@@ -247,10 +339,12 @@ export function createVerticalSort<Id extends string | number>(args: {
 	};
 
 	const overlayStyle = (): JSX.CSSProperties | undefined => {
-		const current = drag();
-		if (!current || !args.withOverlay) return undefined;
+		if (!args.withOverlay) return undefined;
 
-		const rect = current.startViewportRect;
+		const current = drag();
+		const dropping = current ? null : drop();
+		const rect = current?.startViewportRect ?? dropping?.startViewportRect;
+		if (!rect) return undefined;
 
 		return {
 			position: "fixed",
@@ -259,8 +353,16 @@ export function createVerticalSort<Id extends string | number>(args: {
 			height: `${rect.height}px`,
 			top: `${rect.top}px`,
 			left: `${rect.left}px`,
-			transform: transformToString(current.pointerDelta),
-			transition: current.isKeyboard ? KEYBOARD_OVERLAY_TRANSITION : undefined,
+			transform: transformToString(
+				current ? current.pointerDelta : dropping!.transform,
+			),
+			transition: current
+				? current.isKeyboard
+					? KEYBOARD_OVERLAY_TRANSITION
+					: undefined
+				: dropping!.isAnimating
+					? DROP_ANIMATION_TRANSITION
+					: undefined,
 			"z-index": OVERLAY_Z_INDEX,
 		};
 	};

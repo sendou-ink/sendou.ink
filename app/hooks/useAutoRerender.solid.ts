@@ -5,6 +5,7 @@ import {
 	createMemo,
 	createSignal,
 } from "solid-js";
+import { renderTimeNow } from "~/glue/render-time";
 
 interface AutoRerenderOptions {
 	alignTo: Date;
@@ -61,12 +62,13 @@ function getTickStore(everyMs: number, alignToMs: number): TickStore {
 }
 
 function tickOf(everyMs: number, alignToMs: number) {
-	return Math.floor((Date.now() - alignToMs) / everyMs);
+	return Math.floor((renderTimeNow() - alignToMs) / everyMs);
 }
 
 /**
  * The latest tick's `Date`, updating periodically. Readers on the same interval and `alignTo` share one timer,
- * ticking at exactly `alignTo + N*interval`. `options` can be an accessor.
+ * ticking at exactly `alignTo + N*interval`. `options` can be an accessor. The server render and the hydration
+ * read the server render's time (React's `suppressHydrationWarning` on what shows it), the real clock follows at once.
  */
 export function useAutoRerender(
 	every?: "second" | "ten seconds",

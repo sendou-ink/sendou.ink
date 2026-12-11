@@ -6,6 +6,7 @@ import {
 	createUniqueId,
 	useContext,
 } from "solid-js";
+import { initialCheckedAttribute } from "~/glue/form-controls";
 import styles from "./Radio.module.css";
 
 interface RadioGroupContextValue {
@@ -99,6 +100,7 @@ export function SendouRadio(props: {
 				name={group.name}
 				value={props.value}
 				checked={isSelected()}
+				ref={initialCheckedAttribute(isSelected)}
 				disabled={group.isDisabled}
 				aria-label={props["aria-label"]}
 				onChange={() => group.onChange(props.value)}

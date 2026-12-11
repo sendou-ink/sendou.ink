@@ -129,9 +129,11 @@ function useRealVoiceActivities(): Accessor<VoiceActivity[]> {
 		const call = snapshot().call;
 		const callRoom = call ? chatContext?.roomForId(call.roomId) : undefined;
 		const listedRooms = chatContext?.rooms() ?? [];
-		const observedRouteRooms = routeRooms()
-			.filter((entry) => !listedRooms.some((room) => room.id === entry.room.id))
-			.map((entry) => chatContext?.roomForId(entry.room.id) ?? entry.room);
+		// the chat client's route rooms, not the route's own: the client takes them in an effect, reading both would
+		// show the new route's rooms before the client has them
+		const observedRouteRooms = chatContext
+			? chatContext.observedRooms()
+			: routeRooms().map((entry) => entry.room);
 		const joinableRooms = [...listedRooms, ...observedRouteRooms].filter(
 			(room) => !room.inactive && room.id !== callRoom?.id,
 		);
