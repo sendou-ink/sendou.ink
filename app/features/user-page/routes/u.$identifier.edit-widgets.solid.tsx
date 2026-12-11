@@ -23,6 +23,7 @@ import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
 import { useFetcher } from "~/glue/fetcher";
 import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
@@ -51,7 +52,7 @@ export default function EditWidgetsPage() {
 	// countdown dates are ISO strings in the db, typed as the form's Date output
 	const currentWidgets = () =>
 		data.currentWidgets as unknown as Array<StoredWidget>;
-	const [selectedWidgets, setSelectedWidgets] = createSignal(() =>
+	const [selectedWidgets, setSelectedWidgets] = createSeededSignal(() =>
 		currentWidgets(),
 	);
 	const [expandedWidgetId, setExpandedWidgetId] = createSignal<string | null>(

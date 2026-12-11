@@ -22,6 +22,7 @@ import {
 import { useFetcher } from "~/glue/fetcher";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
@@ -418,7 +419,7 @@ function PostExpandableText(props: {
 	alwaysExpandable?: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
-	const [isClipped, setIsClipped] = createSignal(
+	const [isClipped, setIsClipped] = createSeededSignal(
 		() =>
 			props.text.length > CLIPPED_TEXT_GUESS.length ||
 			props.text.split("\n").length > CLIPPED_TEXT_GUESS.lines,

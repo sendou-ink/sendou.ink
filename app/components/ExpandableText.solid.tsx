@@ -1,5 +1,6 @@
 // twin-of: ExpandableText.tsx@d706a40dba9f
 import { createEffect, createMemo, createSignal } from "solid-js";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./ExpandableText.module.css";
 
@@ -10,7 +11,7 @@ export function ExpandableText(props: { text: string; class?: string }) {
 	const { t } = useTranslation(["common"]);
 	const [isExpanded, setIsExpanded] = createSignal(false);
 	const text = createMemo(() => props.text);
-	const [isOverflowing, setIsOverflowing] = createSignal(
+	const [isOverflowing, setIsOverflowing] = createSeededSignal(
 		() =>
 			text().length > OVERFLOW_GUESS.length ||
 			text().split("\n").length > OVERFLOW_GUESS.lines,

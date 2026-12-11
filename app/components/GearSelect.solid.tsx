@@ -1,5 +1,5 @@
 // twin-of: GearSelect.tsx@78ba0824eb7b
-import { createMemo, createSignal, For, omit } from "solid-js";
+import { createMemo, For, omit } from "solid-js";
 import {
 	createProgressiveOptions,
 	firstScreenGroups,
@@ -11,6 +11,7 @@ import {
 	SendouSelectItemSection,
 } from "~/components/elements/Select";
 import { Image } from "~/components/Image";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { brandIds } from "~/modules/in-game-lists/brand-ids";
 import {
@@ -62,7 +63,7 @@ export function GearSelect<Clearable extends boolean | undefined = undefined>(
 		"type",
 	);
 	const options = createProgressiveOptions();
-	const [uncontrolledKey, setUncontrolledKey] = createSignal(
+	const [uncontrolledKey, setUncontrolledKey] = createSeededSignal(
 		() => props.initialValue ?? null,
 	);
 	const selectedKey = () =>

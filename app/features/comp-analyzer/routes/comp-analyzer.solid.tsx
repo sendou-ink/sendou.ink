@@ -12,6 +12,7 @@ import { Main } from "~/components/Main";
 import { Placeholder } from "~/components/Placeholder";
 import { CompGraphic } from "~/features/img-export/components/CompGraphic";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
@@ -74,8 +75,8 @@ function CompAnalyzerPage() {
 		() => selectedWeaponIds().length >= MAX_WEAPONS,
 	);
 	// starts collapsed when the comp is already full, later picks don't move it
-	const [isGridCollapsed, setIsGridCollapsed] = createSignal<boolean>(
-		(collapsed) => collapsed ?? isMaxSelected(),
+	const [isGridCollapsed, setIsGridCollapsed] = createSeededSignal(() =>
+		isMaxSelected(),
 	);
 	const [excludedDamageKeys, setExcludedDamageKeys] = createSignal<
 		DamageCombos.ExcludedDamageKey[]

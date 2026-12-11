@@ -7,6 +7,7 @@ import {
 	SendouSelectItem,
 } from "~/components/elements/Select";
 import { StageImage } from "~/components/Image";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { StageId } from "~/modules/in-game-lists/types";
@@ -46,9 +47,8 @@ export function StageSelect<Clearable extends boolean | undefined = undefined>(
 		"isDisabled",
 	);
 	const isControlled = () => props.value !== undefined;
-	const [uncontrolledKey, setUncontrolledKey] = createSignal<StageId | null>(
-		() => props.initialValue ?? null,
-	);
+	const [uncontrolledKey, setUncontrolledKey] =
+		createSeededSignal<StageId | null>(() => props.initialValue ?? null);
 	const selectedKey = () =>
 		isControlled() ? (props.value ?? null) : uncontrolledKey();
 	const [hasOpened, setHasOpened] = createSignal(false);

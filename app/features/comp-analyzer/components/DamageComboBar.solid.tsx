@@ -9,6 +9,7 @@ import {
 } from "~/components/Image";
 import { MAX_AP } from "~/features/build-analyzer/analyzer-constants";
 import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { abilityImageUrl } from "~/utils/urls";
@@ -232,10 +233,10 @@ export function DamageComboList(props: DamageComboListProps) {
 	const [initialTargetResAp, commitTargetResAp] = useTargetResAp();
 	const [initialTargetSubDefenseAp, commitTargetSubDefenseAp] =
 		useTargetSubDefenseAp();
-	const [targetResAp, setTargetResAp] = createSignal(() =>
+	const [targetResAp, setTargetResAp] = createSeededSignal(() =>
 		initialTargetResAp(),
 	);
-	const [targetSubDefenseAp, setTargetSubDefenseAp] = createSignal(() =>
+	const [targetSubDefenseAp, setTargetSubDefenseAp] = createSeededSignal(() =>
 		initialTargetSubDefenseAp(),
 	);
 	const [isCollapsed, setIsCollapsed] = createSignal(false);

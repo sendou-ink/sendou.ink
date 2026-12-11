@@ -1,5 +1,5 @@
 // twin-of: badges.$id.edit.tsx@9bc3b37a640c
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -7,6 +7,7 @@ import { SendouDialog } from "~/components/elements/Dialog";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { Trash } from "~/components/icons/lucide";
 import { useMatches } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { editBadgeActionSchema } from "../badges-schemas";
 import * as BadgeOwners from "../core/BadgeOwners";
@@ -37,7 +38,7 @@ export default function EditBadgePage() {
 }
 
 function Managers(props: { data: BadgeDetailsLoaderData }) {
-	const [managers, setManagers] = createSignal(() =>
+	const [managers, setManagers] = createSeededSignal(() =>
 		props.data.badge.managers.map((m) => ({ id: m.id, name: m.username })),
 	);
 
@@ -123,7 +124,7 @@ function submitButtonText(count: number) {
 }
 
 function Owners(props: { data: BadgeDetailsLoaderData }) {
-	const [owners, setOwners] = createSignal<
+	const [owners, setOwners] = createSeededSignal<
 		Array<{ id: number; name: string; count: number }>
 	>(() =>
 		props.data.badge.owners.map((o) => ({

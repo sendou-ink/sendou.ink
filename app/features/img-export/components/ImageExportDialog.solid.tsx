@@ -17,6 +17,7 @@ import {
 } from "~/components/icons/lucide";
 import { useTheme } from "~/features/theme/core/provider";
 import { useMatches } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCopyPngToClipboard } from "~/hooks/useCopyToClipboard";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -103,13 +104,12 @@ function ImageExportDialogContent(
 	const location = useLocation();
 	const pageHasCustomTheme = usePageHasCustomTheme();
 	const isMobile = useIsMobile();
-	const [themeSelection, setThemeSelection] = createSignal<ThemeSelection>(
-		(): ThemeSelection => {
+	const [themeSelection, setThemeSelection] =
+		createSeededSignal<ThemeSelection>((): ThemeSelection => {
 			const mode = htmlThemeClass() === "light" ? "light" : "dark";
 
 			return pageHasCustomTheme() ? `${mode}-custom` : mode;
-		},
-	);
+		});
 	const [withQrCode, setWithQrCode] = createSignal(true);
 	const [exportAction, setExportAction] = createSignal<
 		"download" | "copy" | null

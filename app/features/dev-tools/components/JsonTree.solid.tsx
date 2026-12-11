@@ -1,5 +1,6 @@
 // twin-of: JsonTree.tsx@2b680222b848
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createMemo, For, Match, Show, Switch } from "solid-js";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import styles from "./JsonTree.module.css";
 
 const MAX_CHILDREN = 100;
@@ -24,7 +25,9 @@ function JsonNode(props: {
 	depth: number;
 	openDepth: number;
 }) {
-	const [isOpen, setIsOpen] = createSignal(() => props.depth < props.openDepth);
+	const [isOpen, setIsOpen] = createSeededSignal(
+		() => props.depth < props.openDepth,
+	);
 	const label = () =>
 		props.name === null ? null : <span class={styles.key}>{props.name}:</span>;
 

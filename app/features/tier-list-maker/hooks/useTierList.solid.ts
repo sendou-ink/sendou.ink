@@ -1,6 +1,7 @@
 // twin-of: useTierList.ts@bfa9c0672397
 import { createMemo, createSignal } from "solid-js";
 import * as v from "valibot";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { useSearchParam } from "~/modules/search-params/hooks";
@@ -41,13 +42,8 @@ export function useTierList() {
 		placementModePersisted,
 	);
 	// starts on the top tier in click mode, as React's initial state did
-	const [selectedTierId, setSelectedTierId] = createSignal<string | null>(
-		(selected) =>
-			selected !== undefined
-				? selected
-				: placementMode() === "click"
-					? (tiers().tiers[0]?.id ?? null)
-					: null,
+	const [selectedTierId, setSelectedTierId] = createSeededSignal<string | null>(
+		() => (placementMode() === "click" ? (tiers().tiers[0]?.id ?? null) : null),
 	);
 
 	const handleChangePlacementMode = (mode: TierListPlacementMode) => {
@@ -281,8 +277,8 @@ function useSearchParamTiersState() {
 		"state",
 	);
 	// starts from the URL, later URL writes come from this state
-	const [tiers, setTiers] = createSignal<TierListState>(
-		(current) => current ?? stateParam(),
+	const [tiers, setTiers] = createSeededSignal<TierListState>(() =>
+		stateParam(),
 	);
 
 	return {

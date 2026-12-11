@@ -1,9 +1,10 @@
 // twin-of: CustomThemeSelector.tsx@a2109429450a
-import { createSignal, For } from "solid-js";
+import { For } from "solid-js";
 import { Check, Clipboard, PencilLine } from "~/components/icons/lucide";
 import type { CustomTheme } from "~/db/tables-json";
 import * as ThemePalette from "~/features/theme/core/ThemePalette";
 import { CUSTOM_THEME_VARS } from "~/features/theme/theme-constants";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { THEME_INPUT_LIMITS } from "~/utils/schema";
@@ -197,12 +198,12 @@ export function CustomThemeSelector(props: {
 }) {
 	const { t } = useTranslation(["common"]);
 
-	const [themeInput, setThemeInput] = createSignal<ThemePalette.ThemeInput>(
-		() =>
+	const [themeInput, setThemeInput] =
+		createSeededSignal<ThemePalette.ThemeInput>(() =>
 			props.initialTheme
 				? ThemePalette.toThemeInput(props.initialTheme)
 				: ThemePalette.DEFAULT_THEME_INPUT,
-	);
+		);
 
 	const updateThemeInput = (updatedInput: ThemePalette.ThemeInput) => {
 		setThemeInput(updatedInput);

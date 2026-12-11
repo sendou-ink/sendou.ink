@@ -14,16 +14,10 @@ import {
 	startOfWeek,
 } from "date-fns";
 import * as R from "remeda";
-import {
-	createMemo,
-	createSignal,
-	createUniqueId,
-	For,
-	flush,
-	Show,
-} from "solid-js";
+import { createMemo, createUniqueId, For, flush, Show } from "solid-js";
 import { ChevronLeft, ChevronRight } from "~/components/icons/lucide";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import styles from "./Calendar.module.css";
 
 const DAYS_IN_WEEK = 7;
@@ -70,10 +64,10 @@ export function SendouCalendar(props: SendouCalendarProps) {
 
 	const value = createMemo(() => props.value);
 	const weekStartsOn = () => (props.firstDayOfWeek === "mon" ? 1 : 0);
-	const [viewMonth, setViewMonth] = createSignal(() =>
+	const [viewMonth, setViewMonth] = createSeededSignal(() =>
 		startOfMonth(value() ?? new Date()),
 	);
-	const [focusedDate, setFocusedDate] = createSignal(
+	const [focusedDate, setFocusedDate] = createSeededSignal(
 		() => value() ?? startOfDay(new Date()),
 	);
 

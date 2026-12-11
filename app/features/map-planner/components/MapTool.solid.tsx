@@ -7,6 +7,7 @@ import {
 } from "~/components/elements/ChipRadio";
 import { ChevronLeft, ChevronRight } from "~/components/icons/lucide";
 import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
@@ -219,7 +220,7 @@ interface EditorProps {
 
 /** What is edited per stage and kept while its modes are flipped through: the callouts and the zoom. Remounted for another stage. */
 function StageEditor(props: EditorProps) {
-	const [callouts, setCallouts] = createSignal<PlanCallouts.Callout[]>(
+	const [callouts, setCallouts] = createSeededSignal<PlanCallouts.Callout[]>(
 		() => props.storedCallouts,
 	);
 	const [selectedCallout, setSelectedCallout] = createSignal<number | null>(
@@ -259,7 +260,7 @@ function MapEditor(
 	},
 ) {
 	const parsed = () => PlanMap.parseKey(props.mapKey)!;
-	const [settings, setSettings] = createSignal<MapCutout.Settings>(() =>
+	const [settings, setSettings] = createSeededSignal<MapCutout.Settings>(() =>
 		MapCutout.settingsOf(props.storedSettings),
 	);
 	const [view, setView] = createSignal<View>("cutout");

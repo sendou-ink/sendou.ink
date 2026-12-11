@@ -19,6 +19,7 @@ import {
 } from "~/features/events/events-hooks";
 import { chatRoomChannel } from "~/features/events/events-types";
 import { useMatches } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
@@ -193,8 +194,8 @@ function ChatProviderInner(props: {
 	// null until the route sync has settled it
 	const [chatOpenState, setChatOpenState] = createSignal<boolean | null>(null);
 	// seeded from the route once, the route sync takes it from there
-	const [activeRoomIds, setActiveRoomIds] = createSignal<number[]>(
-		(previous) => previous ?? roomIdsFromKey(autoOpenRoomIdsKey()),
+	const [activeRoomIds, setActiveRoomIds] = createSeededSignal<number[]>(() =>
+		roomIdsFromKey(autoOpenRoomIdsKey()),
 	);
 	const [selectedTabRoomId, setSelectedTabRoomId] = createSignal<number | null>(
 		null,

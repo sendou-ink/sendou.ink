@@ -25,6 +25,7 @@ import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { DualSelectFormField } from "~/form/fields/DualSelectFormField";
 import { TimeRangeFormField } from "~/form/fields/TimeRangeFormField";
 import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -375,7 +376,7 @@ function TimeRangePopover(props: {
 	onChange: (value: ScrimFilters["weekdayTimes"]) => void;
 }) {
 	const { t } = useTranslation(["forms"]);
-	const [draft, setDraft] = createSignal(() => props.value);
+	const [draft, setDraft] = createSeededSignal(() => props.value);
 
 	const handleChange = (timeRange: { start: string; end: string } | null) => {
 		setDraft(timeRange);
@@ -409,7 +410,7 @@ function DivsPopover(props: {
 	onChange: (value: ScrimFilters["divs"]) => void;
 }) {
 	const { t } = useTranslation(["forms"]);
-	const [draft, setDraft] = createSignal(
+	const [draft, setDraft] = createSeededSignal(
 		(): [LutiDiv | null, LutiDiv | null] => [
 			props.value?.max ?? null,
 			props.value?.min ?? null,
@@ -471,7 +472,7 @@ function ScrimsDaySection(props: {
 }) {
 	const user = useUser();
 	const [showFiltered, setShowFiltered] = createSignal(false);
-	const [showRequestPending, setShowRequestPending] = createSignal(
+	const [showRequestPending, setShowRequestPending] = createSeededSignal(
 		() => props.pendingRequestPostId !== null,
 	);
 

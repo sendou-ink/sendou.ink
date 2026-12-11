@@ -8,6 +8,7 @@ import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
 import { MapPoolPicker, useMapPoolQuickFill } from "~/components/MapPoolPicker";
 import { MapPoolStages } from "~/components/MapPoolStages";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
@@ -76,13 +77,15 @@ export default function MapListPage() {
 	);
 }
 
-/** The map pool of the `pool` search param, kept in step with it. `mapPool` and `readonly` are accessors. */
+/** The map pool seeded from the `pool` search param, its changes written back to it. `mapPool` and `readonly` are accessors. */
 export function useSearchParamPersistedMapPool() {
 	const [params, setParams] = useSearchParamsTyped(
 		mapListGeneratorSearchParams,
 	);
 
-	const [mapPool, setMapPool] = createSignal(() => new MapPool(params().pool));
+	const [mapPool, setMapPool] = createSeededSignal(
+		() => new MapPool(params().pool),
+	);
 
 	const handleMapPoolChange = (newMapPool: MapPool) => {
 		setMapPool(newMapPool);

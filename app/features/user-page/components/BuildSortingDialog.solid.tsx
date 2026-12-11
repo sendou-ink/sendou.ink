@@ -1,6 +1,6 @@
 // twin-of: BuildSortingDialog.tsx@a28aa1b8906d
 import { useLocation } from "@solidjs/router";
-import { createSignal, createUniqueId, For } from "solid-js";
+import { createUniqueId, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { InfoPopover } from "~/components/InfoPopover";
@@ -11,6 +11,7 @@ import {
 	SORTABLE_KEYBOARD_INSTRUCTIONS,
 } from "~/components/sortable";
 import type { Fetcher } from "~/glue/fetcher";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	BUILD_SORT_IDENTIFIERS,
@@ -54,9 +55,9 @@ export function BuildSortingDialog(props: {
 	const { t } = useTranslation(["common", "user"]);
 	const location = useLocation();
 	const instructionsId = `DndDescribedBy-${createUniqueId()}`;
-	const [buildSorting, setBuildSorting] = createSignal<BuildSort[]>(() => [
-		...(props.initialSorting ?? DEFAULT_BUILD_SORT),
-	]);
+	const [buildSorting, setBuildSorting] = createSeededSignal<BuildSort[]>(
+		() => [...(props.initialSorting ?? DEFAULT_BUILD_SORT)],
+	);
 
 	const addableSortGroups = () => {
 		const unavailableSorts = new Set(buildSorting());

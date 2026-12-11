@@ -24,6 +24,7 @@ import { SEARCH_DEBOUNCE_MS } from "~/features/search/search-constants";
 import { searchSearchParams } from "~/features/search/search-search-params";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { useFetcher } from "~/glue/fetcher";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -270,11 +271,11 @@ function GlobalSearchContent(props: {
 }) {
 	const { t } = useTranslation(["common", "weapons"]);
 	const [query, setQuery] = createSignal("");
-	const [searchType, setSearchType] = createSignal<SearchType>(
+	const [searchType, setSearchType] = createSeededSignal<SearchType>(
 		() => props.initialSearchType ?? PersistedState.read(searchTypePersisted),
 	);
 	const [selectedWeaponId, setSelectedWeaponId] =
-		createSignal<MainWeaponId | null>(() => props.initialWeaponId);
+		createSeededSignal<MainWeaponId | null>(() => props.initialWeaponId);
 	const selectedWeapon = createMemo(() => resolveWeapon(selectedWeaponId(), t));
 
 	let inputElement: HTMLInputElement | undefined;

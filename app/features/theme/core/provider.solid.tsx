@@ -9,6 +9,7 @@ import {
 	useContext,
 } from "solid-js";
 import { useFetcher } from "~/glue/fetcher";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 
 const Theme = {
 	DARK: "dark",
@@ -64,11 +65,12 @@ function colorScheme(theme: Theme | "") {
 
 function ThemeProvider(props: ThemeProviderProps) {
 	const isStatic = () => props.themeSource === "static";
-	const [userPreference, setUserPreference] = createSignal<Theme | "auto">(
-		() =>
-			isStatic()
-				? (props.specifiedTheme ?? Theme.DARK)
-				: (props.specifiedTheme ?? "auto"),
+	const [userPreference, setUserPreference] = createSeededSignal<
+		Theme | "auto"
+	>(() =>
+		isStatic()
+			? (props.specifiedTheme ?? Theme.DARK)
+			: (props.specifiedTheme ?? "auto"),
 	);
 
 	const systemTheme = useSystemTheme();

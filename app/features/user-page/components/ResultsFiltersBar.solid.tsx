@@ -1,5 +1,4 @@
 // twin-of: ResultsFiltersBar.tsx@80a70714fe40
-import { createSignal } from "solid-js";
 import {
 	type SelectKey,
 	SendouSelect,
@@ -18,6 +17,7 @@ import {
 } from "~/features/tournament/core/tiering";
 import { RadioGroupFormField } from "~/form/fields/InputGroupFormField";
 import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
@@ -394,9 +394,7 @@ function DebouncedNameFilter(props: {
 	onChange: (value: string | null) => void;
 }) {
 	// seeded once: a later value is the draft's own trimmed write, re-seeding would drop typed spaces
-	const [draft, setDraft] = createSignal<string>(
-		(previous) => previous ?? props.value ?? "",
-	);
+	const [draft, setDraft] = createSeededSignal(() => props.value ?? "");
 
 	useDebounce(
 		() => {

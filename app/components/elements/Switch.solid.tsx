@@ -1,6 +1,6 @@
 // twin-of: Switch.tsx@06954cf20210
 import type { JSX } from "@solidjs/web";
-import { createSignal } from "solid-js";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import styles from "./Switch.module.css";
 
 interface SendouSwitchProps {
@@ -19,7 +19,7 @@ interface SendouSwitchProps {
 }
 
 export function SendouSwitch(props: SendouSwitchProps) {
-	const [uncontrolledSelected, setUncontrolledSelected] = createSignal(
+	const [uncontrolledSelected, setUncontrolledSelected] = createSeededSignal(
 		() => props.defaultSelected ?? false,
 	);
 

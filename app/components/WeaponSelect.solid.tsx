@@ -14,6 +14,7 @@ import {
 	SendouSelectItemSection,
 } from "~/components/elements/Select";
 import { Image, WeaponImage } from "~/components/Image";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { filterWeapon } from "~/modules/in-game-lists/utils";
@@ -70,7 +71,7 @@ export function WeaponSelect<Clearable extends boolean | undefined = undefined>(
 		"placeholder",
 	);
 	const isControlled = () => props.value !== undefined;
-	const [lastUncontrolledKey, setLastUncontrolledKey] = createSignal<
+	const [lastUncontrolledKey, setLastUncontrolledKey] = createSeededSignal<
 		string | null
 	>(() => keyify(props.initialValue) ?? null);
 	const selectedKey = () =>

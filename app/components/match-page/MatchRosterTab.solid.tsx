@@ -98,10 +98,17 @@ function TeamRoster(props: {
 
 	// the editing state resets when the roster changes
 	const rosterIdentity = createMemo(() => rosterIdentityKey(props.team));
-	const [isEditing, setIsEditing] = createSignal(() => {
-		rosterIdentity();
-		return props.defaultIsEditing;
-	});
+	// a changed default alone, without a roster change, does not reset it
+	const editingSeed = createMemo(
+		(previous?: { rosterIdentity: string; isEditing: boolean }) => {
+			const identity = rosterIdentity();
+			const isEditing = props.defaultIsEditing;
+			return previous?.rosterIdentity === identity
+				? previous
+				: { rosterIdentity: identity, isEditing };
+		},
+	);
+	const [isEditing, setIsEditing] = createSignal(() => editingSeed().isEditing);
 	const [selectedMemberIds, setSelectedMemberIds] = createSignal<number[]>(
 		() => {
 			rosterIdentity();

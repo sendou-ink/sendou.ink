@@ -12,6 +12,7 @@ import { TAB_KEYS } from "~/components/match-page/MatchTabs";
 import { Table } from "~/components/Table";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import * as ScrimMapByMap from "../core/ScrimMapByMap";
@@ -42,7 +43,9 @@ export function ScrimMatchStatsTab() {
 
 	const [view, setView] = createSignal<View>("BOTH");
 	const hasOwnPool = createMemo(() => Boolean(data.mapByMap?.ownPool));
-	const [restrictToPool, setRestrictToPool] = createSignal(() => hasOwnPool());
+	const [restrictToPool, setRestrictToPool] = createSeededSignal(() =>
+		hasOwnPool(),
+	);
 
 	const stats = createMemo(() => {
 		const side = viewerSide();

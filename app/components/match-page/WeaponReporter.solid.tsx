@@ -1,9 +1,10 @@
 // twin-of: WeaponReporter.tsx@621a8cbb1194
 import { createSignal, For, Repeat, Show } from "solid-js";
+import { Crosshair } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { weaponReportDefaultOpenSchema } from "~/features/settings/settings-schemas";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
-import { Crosshair } from "~/components/icons/lucide";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
@@ -46,7 +47,7 @@ export function WeaponReporter(props: WeaponReporterProps) {
 		action: SETTINGS_PAGE,
 		encType: "application/json",
 	});
-	const [isOpen, setIsOpen] = createSignal(
+	const [isOpen, setIsOpen] = createSeededSignal(
 		() => user()?.preferences.weaponReportDefaultOpen ?? false,
 	);
 

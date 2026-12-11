@@ -1,10 +1,11 @@
 // twin-of: ScrimMapListManager.tsx@5c157439f402
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Map as MapIcon, Trash2 } from "~/components/icons/lucide";
 import { SecondaryAction } from "~/components/match-page/SecondaryAction";
 import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { loader } from "../loaders/scrims.$id.server";
 import type { ScrimSide } from "../scrims-types";
@@ -25,9 +26,7 @@ export function ScrimMapListManager(props: Props) {
 		data.mapByMap.mapLists.some((l) => l.side === props.viewerSide),
 	);
 	// seeded once like React's useState initializer: submitting the own list keeps it open
-	const [isOpen, setIsOpen] = createSignal<boolean>(
-		(prev) => prev ?? !hasOwnList(),
-	);
+	const [isOpen, setIsOpen] = createSeededSignal(() => !hasOwnList());
 
 	return (
 		<SecondaryAction
