@@ -355,11 +355,17 @@ function exportedImportPath(source: string, name: "loader" | "action") {
 
 function searchSpec(routeFile: string, source: string) {
 	if (
+		/export const shouldRevalidate(?::\s*ShouldRevalidateFunction)?\s*=\s*\(\)\s*=>\s*false/.test(
+			source,
+		)
+	) {
+		// never revalidated, but the first load still sees the search params its loader parses
+		return loaderParsedSearchKeys(routeFile, source) ?? `"none"`;
+	}
+
+	if (
 		SEARCH_NONE_ROUTE_FILES.has(routeFile) ||
 		/shouldRevalidate\s*=\s*SearchParams\.skipSearchOnlyRevalidation/.test(
-			source,
-		) ||
-		/export const shouldRevalidate(?::\s*ShouldRevalidateFunction)?\s*=\s*\(\)\s*=>\s*false/.test(
 			source,
 		)
 	) {
@@ -371,15 +377,39 @@ function searchSpec(routeFile: string, source: string) {
 	)?.[1];
 	if (!definition) return `"all"`;
 
+	return searchKeysOf(definition, routeFile, source) ?? `"all"`;
+}
+
+function loaderParsedSearchKeys(routeFile: string, source: string) {
+	const loaderPath = source.match(
+		/import\s*\{[^}]*\bloader\b[^}]*\}\s*from\s*"([^"]+)"/,
+	)?.[1];
+	if (!loaderPath) return null;
+
+	const loaderFile = path.relative(
+		APP,
+		path.resolve(path.dirname(path.join(APP, routeFile)), loaderPath),
+	);
+	const loaderSource = fs.readFileSync(
+		path.join(APP, `${loaderFile}.ts`),
+		"utf8",
+	);
+	const definition = loaderSource.match(/\b(\w+SearchParams)\.parse\(/)?.[1];
+	if (!definition) return null;
+
+	return searchKeysOf(definition, `${loaderFile}.ts`, loaderSource);
+}
+
+function searchKeysOf(definition: string, file: string, source: string) {
 	const importPath = source.match(
 		new RegExp(
 			`import\\s*\\{[^}]*\\b${definition}\\b[^}]*\\}\\s*from\\s*"([^"]+)"`,
 		),
 	)?.[1];
-	if (!importPath) return `"all"`;
+	if (!importPath) return null;
 
 	const resolved = importPath.startsWith(".")
-		? `./${path.relative(APP, path.resolve(path.dirname(path.join(APP, routeFile)), importPath))}`
+		? `./${path.relative(APP, path.resolve(path.dirname(path.join(APP, file)), importPath))}`
 		: importPath.replace(/^~\//, "./");
 	searchImports.set(
 		`${definition}:${resolved}`,

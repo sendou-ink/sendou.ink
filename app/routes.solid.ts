@@ -131,6 +131,7 @@ import { userSeasonResultsSearchParams } from "./features/user-page/user-page-se
 import { userSeasonsSearchParams } from "./features/user-page/user-page-search-params";
 import { userSeasonsStatsSearchParams } from "./features/user-page/user-page-search-params";
 import { userBuildsSearchParams } from "./features/user-page/user-page-search-params";
+import { broadcastProgramSearchParams } from "./features/broadcast/broadcast-search-params";
 import { translateLanguageSearchParams } from "./features/translate/translate-search-params";
 import { buildsSearchParams } from "./features/builds/builds-search-params";
 import { buildStatsSearchParams } from "./features/build-stats/build-stats-search-params";
@@ -1241,7 +1242,7 @@ export const routes = [
 				import("./features/broadcast-cast/routes/broadcast.program.solid.tsx"),
 		),
 		remote: remote_features_broadcast_cast_routes_broadcast_program,
-		search: "none",
+		search: searchKeys(broadcastProgramSearchParams),
 		errorBoundary: true,
 	}),
 	page({
