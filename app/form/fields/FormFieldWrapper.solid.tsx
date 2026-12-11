@@ -12,6 +12,8 @@ import {
 } from "../utils";
 import styles from "./FormFieldWrapper.module.css";
 
+const FORM_ERRORS_PREFIX = "forms:errors.";
+
 /** Translates the texts that are translation keys (`ns:key`), keeping plain texts as they are. Fields are accessors. */
 export function useTranslatedTexts(texts: {
 	label?: () => string | undefined;
@@ -19,8 +21,18 @@ export function useTranslatedTexts(texts: {
 	bottomText?: () => string | undefined;
 }) {
 	const { t } = useTranslation(["forms"]);
-	const translate = (text: string | undefined) =>
-		text?.includes(":") ? t(text as never) : text;
+	const translate = (text: string | undefined) => {
+		if (!text?.includes(":")) return text;
+		// actions return `forms:errors.*` keys only server code names: a key built from a template makes
+		// the compiled client ship every one of them (`vite-i18n-plugin.ts`)
+		if (text.startsWith(FORM_ERRORS_PREFIX)) {
+			return t(
+				`forms:errors.${text.slice(FORM_ERRORS_PREFIX.length)}` as never,
+			);
+		}
+
+		return t(text as never);
+	};
 
 	return {
 		translatedLabel: () => translate(texts.label?.()),
