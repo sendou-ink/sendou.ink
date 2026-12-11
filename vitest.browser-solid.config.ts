@@ -9,7 +9,16 @@ const headless = process.env.BROWSER_HEADLESS === "true";
 /** Browser tests of the Solid twins (`*.browser.test.solid.tsx`), resolving twins first as the Solid build does. */
 export default defineConfig({
 	cacheDir: "node_modules/.vite-solid-test",
-	plugins: [cssModulesLayer(), solid()],
+	plugins: [
+		cssModulesLayer(),
+		// remote modules ("use server") compile to client references, keeping loaders out of the browser
+		solid({
+			serverFunctions: {
+				filter: { include: ["app/**/*.ts", "app/**/*.tsx"] },
+				devMiddleware: false,
+			},
+		}),
+	],
 	define: {
 		"process.env.NODE_ENV": JSON.stringify("test"),
 	},

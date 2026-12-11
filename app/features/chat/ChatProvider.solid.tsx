@@ -29,7 +29,11 @@ import {
 	chatClient,
 	snapshotFromLoaderData,
 } from "./chat-client";
-import { useIsAttending, useServerRevalidationEvents } from "./chat-hooks";
+import {
+	useHoldRevalidationsDuringSubmissions,
+	useIsAttending,
+	useServerRevalidationEvents,
+} from "./chat-hooks";
 import { chatSearchParams } from "./chat-search-params";
 import type {
 	ChatRoomListItem,
@@ -121,6 +125,7 @@ function ChatProviderInner(props: {
 	const userId = createMemo(() => props.user.id);
 	useEventsConnection(() => true);
 	useServerRevalidationEvents(userId);
+	useHoldRevalidationsDuringSubmissions();
 
 	const hydrated = useHydrated();
 	const layoutSize = useLayoutSize();

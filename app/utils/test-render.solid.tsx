@@ -4,18 +4,29 @@
  * logged in user, and returns Vitest locators for the document. Solid diagnostics printed while the test
  * runs fail it (`browser-test-setup.solid.ts`).
  */
-import { createRouter, memoryHistory } from "@solidjs/router";
+import {
+	browserHistory,
+	createRouter,
+	memoryHistory,
+	type RouteDefinition,
+} from "@solidjs/router";
 import { type JSX, render as solidRender } from "@solidjs/web";
-import { flush } from "solid-js";
+import { flush, Loading } from "solid-js";
 import { afterEach } from "vitest";
 import { page, utils } from "vitest/browser";
 import { UserProvider } from "~/features/auth/core/user";
-import { type Match, StaticMatchesProvider } from "~/glue/matches.solid";
+import {
+	type Match,
+	RouteMatchesProvider,
+	StaticMatchesProvider,
+} from "~/glue/matches.solid";
 import type { LoggedInUser } from "~/root-loader.server";
 
 interface RenderOptions {
 	/** URL the memory router starts at, "/" by default. */
 	path?: string;
+	/** "browser" routes on the test page's own URL and history (`path` is then ignored), as `createBrowserRouter` did. */
+	history?: "memory" | "browser";
 	/** Loader data of the page route, what `useLoaderData()` returns. */
 	loaderData?: Record<string, unknown>;
 	/** Id of the page route, for `useRouteLoaderData(id)`. */
@@ -34,28 +45,64 @@ afterEach(() => {
 });
 
 /** Mounts the component into the document. */
-export async function render(
-	ui: () => JSX.Element,
-	options: RenderOptions = {},
-) {
-	const container = document.body.appendChild(document.createElement("div"));
+export function render(ui: () => JSX.Element, options: RenderOptions = {}) {
+	const Wrapper = options.wrapper ?? ((props) => props.children);
+
 	const matches: Match[] = [
 		staticMatch("root", options.rootData ?? { user: options.user }),
 		staticMatch(options.routeId ?? "test", options.loaderData),
 	];
-	const Wrapper = options.wrapper ?? ((props) => props.children);
+
+	return mount(
+		[{ path: "/*rest", component: () => <Wrapper>{ui()}</Wrapper> }],
+		options,
+		(props) => (
+			<StaticMatchesProvider matches={matches}>
+				{props.children}
+			</StaticMatchesProvider>
+		),
+	);
+}
+
+/**
+ * Mounts a route tree into the document instead of one component, e.g. to test navigating between routes.
+ * The matches are the real ones: the loader queries of `page()` routes run as the location changes.
+ */
+export function renderRoutes(
+	routes: RouteDefinition[],
+	options: Pick<RenderOptions, "path" | "history" | "rootData" | "user"> = {},
+) {
+	return mount(routes, options, (props) => (
+		<RouteMatchesProvider
+			rootData={options.rootData ?? { user: options.user }}
+			rootHandle={{}}
+		>
+			<Loading>{props.children}</Loading>
+		</RouteMatchesProvider>
+	));
+}
+
+async function mount(
+	routes: RouteDefinition[],
+	options: RenderOptions,
+	MatchesProvider: (props: { children: JSX.Element }) => JSX.Element,
+) {
+	const container = document.body.appendChild(document.createElement("div"));
 	const Router = createRouter({
-		routes: [{ path: "/*rest", component: () => <Wrapper>{ui()}</Wrapper> }],
-		history: memoryHistory(options.path ?? "/"),
+		routes,
+		history:
+			options.history === "browser"
+				? browserHistory()
+				: memoryHistory(options.path ?? "/"),
 	});
 
 	const dispose = solidRender(
 		() => (
-			<StaticMatchesProvider matches={matches}>
-				<UserProvider user={options.user}>
-					<Router />
-				</UserProvider>
-			</StaticMatchesProvider>
+			<UserProvider user={options.user}>
+				<Router>
+					{(props) => <MatchesProvider>{props.children}</MatchesProvider>}
+				</Router>
+			</UserProvider>
 		),
 		container,
 	);
