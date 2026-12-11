@@ -54,8 +54,7 @@ export function useSwipeablePanes(options: {
 		});
 	};
 
-	const alignToSelectedPane = () => {
-		const selectedKey = options.selectedKey();
+	const alignToSelectedPane = (selectedKey: string | null) => {
 		if (!strip || !selectedKey) return;
 		if (isTouching || clickedPane) return;
 
@@ -80,7 +79,9 @@ export function useSwipeablePanes(options: {
 		paneKeys = currentPaneKeys;
 		knownSelectedKey = selectedKey;
 
-		if (havePanesChanged || isSelectedFromElsewhere) alignToSelectedPane();
+		if (havePanesChanged || isSelectedFromElsewhere) {
+			alignToSelectedPane(selectedKey);
+		}
 	};
 
 	createEffect(options.selectedKey, alignIfChanged);
@@ -96,7 +97,7 @@ export function useSwipeablePanes(options: {
 			width = element.clientWidth;
 			// a resize cuts a tab click's scroll short, its scroll events may never come
 			clickedPane = null;
-			alignToSelectedPane();
+			alignToSelectedPane(options.selectedKey());
 		});
 		resizeObserver.observe(element);
 
