@@ -1,4 +1,5 @@
 import type { StartMiddleware } from "@solidjs/vite-plugin";
+import { devToolsServerHooks } from "~/features/dev-tools/dev-tools-server-hooks.server";
 import { userMiddleware } from "./features/auth/core/user-middleware.server";
 import { sessionIdMiddleware } from "./features/session-id/session-id-middleware.server";
 import { timezoneMiddleware } from "./features/timezone/timezone-middleware.server";
@@ -11,6 +12,9 @@ import { redirectsMiddleware } from "./modules/redirects/redirects-middleware.se
 import { requestContextMiddleware } from "./utils/request-context-middleware.server";
 
 export default [
+	...(devToolsServerHooks
+		? [fromRouterMiddleware(devToolsServerHooks.middleware)]
+		: []),
 	cacheControlMiddleware,
 	fromRouterMiddleware(redirectsMiddleware),
 	fromRouterMiddleware(requestContextMiddleware),
