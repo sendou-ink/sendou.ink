@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import * as R from "remeda";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
@@ -8,6 +7,7 @@ import { FilterBar } from "~/components/filter-bar/FilterBar";
 import { WeaponImage } from "~/components/Image";
 import { WeaponsPopover } from "~/features/lfg/components/WeaponsPopover";
 import { TIERS, type TierName } from "~/features/mmr/mmr-constants";
+import { sqTierLabel } from "~/features/mmr/mmr-utils";
 import { LUTI_DIVS } from "~/features/scrims/scrims-constants";
 import { DualSelectFormField } from "~/form/fields/DualSelectFormField";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
@@ -18,7 +18,7 @@ const MATCH_MODES = ["ALL", "ANY"] as const;
 
 const DIV_ITEMS = LUTI_DIVS.map((div) => ({ label: div, value: div }));
 const TIER_ITEMS = TIERS.map((tier) => ({
-	label: tierLabel(tier.name),
+	label: sqTierLabel(tier.name),
 	value: tier.name,
 }));
 
@@ -191,9 +191,5 @@ function rangeText(min: string | null, max: string | null) {
 }
 
 function tierRangeText(min: TierName | null, max: TierName | null) {
-	return rangeText(min && tierLabel(min), max && tierLabel(max));
-}
-
-function tierLabel(tier: TierName) {
-	return R.capitalize(tier.toLowerCase());
+	return rangeText(min && sqTierLabel(min), max && sqTierLabel(max));
 }

@@ -113,7 +113,7 @@ export function defaultOrdinal() {
 }
 
 /** Tier name as shown in the UI, e.g. "Leviathan". */
-export function tierLabel(tier: TierName) {
+export function sqTierLabel(tier: TierName) {
 	return R.capitalize(tier.toLowerCase());
 }
 
