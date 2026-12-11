@@ -35,11 +35,10 @@ export function UnsavedChangesGuard() {
 		};
 		const nextLocation = navigationTarget(event.to);
 
-		const shouldBlock = nextLocation
-			? (currentLocation.pathname !== nextLocation.pathname ||
-					currentLocation.search !== nextLocation.search) &&
-				hasUnsavedChanges({ currentLocation, nextLocation })
-			: hasUnsavedChanges();
+		const shouldBlock =
+			(currentLocation.pathname !== nextLocation.pathname ||
+				currentLocation.search !== nextLocation.search) &&
+			hasUnsavedChanges({ currentLocation, nextLocation });
 		if (!shouldBlock) return;
 
 		event.preventDefault();
@@ -107,11 +106,12 @@ function hasUnsavedChanges(navigation?: Parameters<UnsavedChangesChecker>[0]) {
 	return false;
 }
 
-/** The location a navigation goes to, `null` for a history step (`navigate(-1)`) whose target isn't known. */
-function navigationTarget(to: string | number): NavigationLocation | null {
-	if (typeof to === "number") return null;
-
-	const url = new URL(to, window.location.href);
+/** The location a navigation goes to. A history step (browser back/forward, `navigate(-1)`) is asked about on `popstate`, when the browser is already there. */
+function navigationTarget(to: string | number): NavigationLocation {
+	const url = new URL(
+		typeof to === "number" ? window.location.href : to,
+		window.location.href,
+	);
 
 	return { pathname: url.pathname, search: url.search, hash: url.hash };
 }

@@ -281,6 +281,7 @@ function SendouFormInner(props: AnyFormProps) {
 	const pushStepToUrl = (stepIdx: number) =>
 		setStepInUrl(stepIdx === 0 ? null : (steps()?.[stepIdx]?.name ?? null), {
 			// a navigation, not a replace, so browser back goes to the previous step
+			loader: true,
 			replace: false,
 		});
 
