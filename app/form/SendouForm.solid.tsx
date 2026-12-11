@@ -497,11 +497,20 @@ export function FormStep(props: { name: string; children: JSX.Element }) {
  */
 export function useFormSteps() {
 	const context = useContext(FormContext);
-	if (!context?.steps()) {
+	if (!context) {
 		throw new Error("useFormSteps must be used within a SendouForm with steps");
 	}
 
-	const steps = () => context.steps() ?? [];
+	const steps = () => {
+		const formSteps = context.steps();
+		if (!formSteps) {
+			throw new Error(
+				"useFormSteps must be used within a SendouForm with steps",
+			);
+		}
+
+		return formSteps;
+	};
 
 	return {
 		steps,
