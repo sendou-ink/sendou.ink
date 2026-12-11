@@ -34,8 +34,22 @@ import * as remote_features_trophies_routes_trophies__id from "./features/trophi
 import * as remote_features_trophies_routes_trophies from "./features/trophies/routes/trophies.remote";
 import * as remote_features_trophies_routes_trophies_new from "./features/trophies/routes/trophies.new.remote";
 import * as remote_features_img_upload_routes_upload_admin from "./features/img-upload/routes/upload.admin.remote";
+import * as remote_features_map_planner_routes_plans from "./features/map-planner/routes/plans.remote";
 import * as remote_features_build_analyzer_routes_analyzer from "./features/build-analyzer/routes/analyzer.remote";
 import * as remote_features_object_damage_calculator_routes_object_damage_calculator from "./features/object-damage-calculator/routes/object-damage-calculator.remote";
+import * as remote_features_tournament_routes_to__id_info from "./features/tournament/routes/to.$id.info.remote";
+import * as remote_features_tournament_routes_to__id_register from "./features/tournament/routes/to.$id.register.remote";
+import * as remote_features_tournament_routes_to__id_rules from "./features/tournament/routes/to.$id.rules.remote";
+import * as remote_features_tournament_routes_to__id_teams from "./features/tournament/routes/to.$id.teams.remote";
+import * as remote_features_tournament_routes_to__id_teams__tid from "./features/tournament/routes/to.$id.teams.$tid.remote";
+import * as remote_features_tournament_routes_to__id_join from "./features/tournament/routes/to.$id.join.remote";
+import * as remote_features_tournament_routes_to__id_results from "./features/tournament/routes/to.$id.results.remote";
+import * as remote_features_tournament_routes_to__id_streams from "./features/tournament/routes/to.$id.streams.remote";
+import * as remote_features_tournament_routes_to__id from "./features/tournament/routes/to.$id.remote";
+import * as remote_features_tournament_organization_routes_org_new from "./features/tournament-organization/routes/org.new.remote";
+import * as remote_features_tournament_organization_routes_org__slug from "./features/tournament-organization/routes/org.$slug.remote";
+import * as remote_features_tournament_organization_routes_org__slug_edit from "./features/tournament-organization/routes/org.$slug.edit.remote";
+import * as remote_features_tournament_organization_routes_org__slug_stats from "./features/tournament-organization/routes/org.$slug.stats.remote";
 import * as remote_features_translate_routes_translate from "./features/translate/routes/translate.remote";
 import * as remote_features_translate_routes_translate__language_index from "./features/translate/routes/translate.$language.index.remote";
 import * as remote_features_translate_routes_translate__language from "./features/translate/routes/translate.$language.remote";
@@ -59,9 +73,22 @@ import * as remote_features_top_search_routes_xsearch_player__id from "./feature
 import * as remote_features_leaderboards_routes_leaderboards from "./features/leaderboards/routes/leaderboards.remote";
 import * as remote_features_art_routes_art from "./features/art/routes/art.remote";
 import * as remote_features_art_routes_art_new from "./features/art/routes/art.new.remote";
+import * as remote_features_sendouq_routes_q from "./features/sendouq/routes/q.remote";
+import * as remote_features_sendouq_routes_q_looking from "./features/sendouq/routes/q.looking.remote";
+import * as remote_features_sendouq_routes_q_preparing from "./features/sendouq/routes/q.preparing.remote";
+import * as remote_features_sendouq_routes_q_ready from "./features/sendouq/routes/q.ready.remote";
+import * as remote_features_sendouq_match_routes_q_match__id from "./features/sendouq-match/routes/q.match.$id.remote";
+import * as remote_features_sendouq_streams_routes_q_streams from "./features/sendouq-streams/routes/q.streams.remote";
 import * as remote_features_params_routes_params__slug from "./features/params/routes/params.$slug.remote";
+import * as remote_features_sendouq_routes_tiers from "./features/sendouq/routes/tiers.remote";
 import * as remote_features_lfg_routes_lfg from "./features/lfg/routes/lfg.remote";
 import * as remote_features_lfg_routes_lfg_new from "./features/lfg/routes/lfg.new.remote";
+import * as remote_features_lobbies_routes_lobbies from "./features/lobbies/routes/lobbies.remote";
+import * as remote_features_lobbies_routes_lobbies_new from "./features/lobbies/routes/lobbies.new.remote";
+import * as remote_features_lobbies_routes_lobbies__id from "./features/lobbies/routes/lobbies.$id.remote";
+import * as remote_features_scrims_routes_scrims from "./features/scrims/routes/scrims.remote";
+import * as remote_features_scrims_routes_scrims_new from "./features/scrims/routes/scrims.new.remote";
+import * as remote_features_scrims_routes_scrims__id from "./features/scrims/routes/scrims.$id.remote";
 import * as remote_features_associations_routes_associations_new from "./features/associations/routes/associations.new.remote";
 import * as remote_features_associations_routes_associations from "./features/associations/routes/associations.remote";
 import * as remote_features_admin_routes_admin from "./features/admin/routes/admin.remote";
@@ -75,6 +102,8 @@ import * as remote_features_plus_suggestions_routes_plus_suggestions from "./fea
 import * as remote_features_plus_voting_routes_plus_voting from "./features/plus-voting/routes/plus.voting.remote";
 import * as remote_features_plus_voting_routes_plus_voting_results from "./features/plus-voting/routes/plus.voting.results.remote";
 import * as remote_features_changelog_routes_changelog_image from "./features/changelog/routes/changelog-image.remote";
+import * as remote_features_map_planner_routes_plans_map_tool from "./features/map-planner/routes/plans.map-tool.remote";
+import * as remote_features_map_planner_routes_plans_map_gallery from "./features/map-planner/routes/plans.map-gallery.remote";
 import { feedSearchParams } from "./features/feed/feed-search-params";
 import { friendsSearchParams } from "./features/friends/friends-search-params";
 import { userSeasonResultsSearchParams } from "./features/user-page/user-page-search-params";
@@ -568,10 +597,18 @@ export const routes = [
 		remote: remote_features_img_upload_routes_upload_admin,
 		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/map-planner/routes/plans",
 		path: "/plans",
 		pattern: "/plans",
+		module: lazyModule(
+			() => import("./features/map-planner/routes/plans.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/map-planner/routes/plans.solid.tsx"),
+		),
+		remote: remote_features_map_planner_routes_plans,
+		search: "all",
 	}),
 	page({
 		id: "features/build-analyzer/routes/analyzer",
@@ -623,40 +660,100 @@ export const routes = [
 		path: "/to/:id/stations/display",
 		pattern: "/to/:id/stations/display",
 	}),
-	placeholder({
+	page({
 		id: "features/tournament/routes/to.$id",
 		path: "/to/:id",
 		pattern: "/to/:id",
+		module: lazyModule(
+			() => import("./features/tournament/routes/to.$id.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/tournament/routes/to.$id.solid.tsx"),
+		),
+		remote: remote_features_tournament_routes_to__id,
+		search: "none",
 		children: [
-			placeholder({
+			page({
 				id: "features/tournament/routes/to.$id.info",
 				path: "/info",
 				pattern: "/to/:id/info",
+				module: lazyModule(
+					() => import("./features/tournament/routes/to.$id.info.solid.tsx"),
+				),
+				component: lazy(
+					() => import("./features/tournament/routes/to.$id.info.solid.tsx"),
+				),
+				remote: remote_features_tournament_routes_to__id_info,
+				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/tournament/routes/to.$id.register",
 				path: "/register",
 				pattern: "/to/:id/register",
+				module: lazyModule(
+					() =>
+						import("./features/tournament/routes/to.$id.register.solid.tsx"),
+				),
+				component: lazy(
+					() =>
+						import("./features/tournament/routes/to.$id.register.solid.tsx"),
+				),
+				remote: remote_features_tournament_routes_to__id_register,
+				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/tournament/routes/to.$id.rules",
 				path: "/rules",
 				pattern: "/to/:id/rules",
+				module: lazyModule(
+					() => import("./features/tournament/routes/to.$id.rules.solid.tsx"),
+				),
+				component: lazy(
+					() => import("./features/tournament/routes/to.$id.rules.solid.tsx"),
+				),
+				remote: remote_features_tournament_routes_to__id_rules,
+				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/tournament/routes/to.$id.teams",
 				path: "/teams",
 				pattern: "/to/:id/teams",
+				module: lazyModule(
+					() => import("./features/tournament/routes/to.$id.teams.solid.tsx"),
+				),
+				component: lazy(
+					() => import("./features/tournament/routes/to.$id.teams.solid.tsx"),
+				),
+				remote: remote_features_tournament_routes_to__id_teams,
+				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/tournament/routes/to.$id.teams.$tid",
 				path: "/teams/:tid",
 				pattern: "/to/:id/teams/:tid",
+				module: lazyModule(
+					() =>
+						import("./features/tournament/routes/to.$id.teams.$tid.solid.tsx"),
+				),
+				component: lazy(
+					() =>
+						import("./features/tournament/routes/to.$id.teams.$tid.solid.tsx"),
+				),
+				remote: remote_features_tournament_routes_to__id_teams__tid,
+				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/tournament/routes/to.$id.join",
 				path: "/join",
 				pattern: "/to/:id/join",
+				module: lazyModule(
+					() => import("./features/tournament/routes/to.$id.join.solid.tsx"),
+				),
+				component: lazy(
+					() => import("./features/tournament/routes/to.$id.join.solid.tsx"),
+				),
+				remote: remote_features_tournament_routes_to__id_join,
+				search: "all",
 			}),
 			placeholder({
 				id: "features/tournament-admin/routes/to.$id.admin",
@@ -717,15 +814,31 @@ export const routes = [
 					{ path: "/" },
 				],
 			}),
-			placeholder({
+			page({
 				id: "features/tournament/routes/to.$id.results",
 				path: "/results",
 				pattern: "/to/:id/results",
+				module: lazyModule(
+					() => import("./features/tournament/routes/to.$id.results.solid.tsx"),
+				),
+				component: lazy(
+					() => import("./features/tournament/routes/to.$id.results.solid.tsx"),
+				),
+				remote: remote_features_tournament_routes_to__id_results,
+				search: "all",
 			}),
-			placeholder({
+			page({
 				id: "features/tournament/routes/to.$id.streams",
 				path: "/streams",
 				pattern: "/to/:id/streams",
+				module: lazyModule(
+					() => import("./features/tournament/routes/to.$id.streams.solid.tsx"),
+				),
+				component: lazy(
+					() => import("./features/tournament/routes/to.$id.streams.solid.tsx"),
+				),
+				remote: remote_features_tournament_routes_to__id_streams,
+				search: "all",
 			}),
 			placeholder({
 				id: "features/broadcast-cast/routes/to.$id.broadcast",
@@ -792,25 +905,74 @@ export const routes = [
 		path: "/broadcast/program",
 		pattern: "/broadcast/program",
 	}),
-	placeholder({
+	page({
 		id: "features/tournament-organization/routes/org.new",
 		path: "/org/new",
 		pattern: "/org/new",
+		module: lazyModule(
+			() =>
+				import("./features/tournament-organization/routes/org.new.solid.tsx"),
+		),
+		component: lazy(
+			() =>
+				import("./features/tournament-organization/routes/org.new.solid.tsx"),
+		),
+		remote: remote_features_tournament_organization_routes_org_new,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/tournament-organization/routes/org.$slug",
 		path: "/org/:slug",
 		pattern: "/org/:slug",
+		module: lazyModule(
+			() =>
+				import("./features/tournament-organization/routes/org.$slug.solid.tsx"),
+		),
+		component: lazy(
+			() =>
+				import("./features/tournament-organization/routes/org.$slug.solid.tsx"),
+		),
+		remote: remote_features_tournament_organization_routes_org__slug,
+		search: "all",
+		index: true,
 	}),
-	placeholder({
+	page({
 		id: "features/tournament-organization/routes/org.$slug.edit",
 		path: "/org/:slug/edit",
 		pattern: "/org/:slug/edit",
+		module: lazyModule(
+			() =>
+				import(
+					"./features/tournament-organization/routes/org.$slug.edit.solid.tsx"
+				),
+		),
+		component: lazy(
+			() =>
+				import(
+					"./features/tournament-organization/routes/org.$slug.edit.solid.tsx"
+				),
+		),
+		remote: remote_features_tournament_organization_routes_org__slug_edit,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/tournament-organization/routes/org.$slug.stats",
 		path: "/org/:slug/stats",
 		pattern: "/org/:slug/stats",
+		module: lazyModule(
+			() =>
+				import(
+					"./features/tournament-organization/routes/org.$slug.stats.solid.tsx"
+				),
+		),
+		component: lazy(
+			() =>
+				import(
+					"./features/tournament-organization/routes/org.$slug.stats.solid.tsx"
+				),
+		),
+		remote: remote_features_tournament_organization_routes_org__slug_stats,
+		search: "all",
 	}),
 	page({
 		id: "features/info/routes/faq",
@@ -1164,41 +1326,102 @@ export const routes = [
 		remote: remote_features_art_routes_art_new,
 		search: "all",
 	}),
-	placeholder({ id: "features/sendouq/routes/q", path: "/q", pattern: "/q" }),
-	placeholder({
+	page({
+		id: "features/sendouq/routes/q",
+		path: "/q",
+		pattern: "/q",
+		module: lazyModule(() => import("./features/sendouq/routes/q.solid.tsx")),
+		component: lazy(() => import("./features/sendouq/routes/q.solid.tsx")),
+		remote: remote_features_sendouq_routes_q,
+		search: "all",
+		index: true,
+	}),
+	page({
 		id: "features/sendouq/routes/q.rules",
 		path: "/q/rules",
 		pattern: "/q/rules",
+		module: lazyModule(
+			() => import("./features/sendouq/routes/q.rules.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/sendouq/routes/q.rules.solid.tsx"),
+		),
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/sendouq/routes/q.info",
 		path: "/q/info",
 		pattern: "/q/info",
+		module: lazyModule(
+			() => import("./features/sendouq/routes/q.info.solid.tsx"),
+		),
+		component: lazy(() => import("./features/sendouq/routes/q.info.solid.tsx")),
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/sendouq/routes/q.looking",
 		path: "/q/looking",
 		pattern: "/q/looking",
+		module: lazyModule(
+			() => import("./features/sendouq/routes/q.looking.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/sendouq/routes/q.looking.solid.tsx"),
+		),
+		remote: remote_features_sendouq_routes_q_looking,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/sendouq/routes/q.preparing",
 		path: "/q/preparing",
 		pattern: "/q/preparing",
+		module: lazyModule(
+			() => import("./features/sendouq/routes/q.preparing.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/sendouq/routes/q.preparing.solid.tsx"),
+		),
+		remote: remote_features_sendouq_routes_q_preparing,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/sendouq/routes/q.ready",
 		path: "/q/ready",
 		pattern: "/q/ready",
+		module: lazyModule(
+			() => import("./features/sendouq/routes/q.ready.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/sendouq/routes/q.ready.solid.tsx"),
+		),
+		remote: remote_features_sendouq_routes_q_ready,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/sendouq-match/routes/q.match.$id",
 		path: "/q/match/:id",
 		pattern: "/q/match/:id",
+		module: lazyModule(
+			() => import("./features/sendouq-match/routes/q.match.$id.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/sendouq-match/routes/q.match.$id.solid.tsx"),
+		),
+		remote: remote_features_sendouq_match_routes_q_match__id,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/sendouq-streams/routes/q.streams",
 		path: "/q/streams",
 		pattern: "/q/streams",
+		module: lazyModule(
+			() => import("./features/sendouq-streams/routes/q.streams.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/sendouq-streams/routes/q.streams.solid.tsx"),
+		),
+		remote: remote_features_sendouq_streams_routes_q_streams,
+		search: "all",
 	}),
 	page({
 		id: "features/params/routes/params.$slug",
@@ -1213,10 +1436,16 @@ export const routes = [
 		remote: remote_features_params_routes_params__slug,
 		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/sendouq/routes/tiers",
 		path: "/tiers",
 		pattern: "/tiers",
+		module: lazyModule(
+			() => import("./features/sendouq/routes/tiers.solid.tsx"),
+		),
+		component: lazy(() => import("./features/sendouq/routes/tiers.solid.tsx")),
+		remote: remote_features_sendouq_routes_tiers,
+		search: "all",
 	}),
 	page({
 		id: "features/tier-list-maker/routes/tier-list-maker",
@@ -1251,35 +1480,83 @@ export const routes = [
 		remote: remote_features_lfg_routes_lfg_new,
 		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/lobbies/routes/lobbies",
 		path: "/lobbies",
 		pattern: "/lobbies",
+		module: lazyModule(
+			() => import("./features/lobbies/routes/lobbies.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/lobbies/routes/lobbies.solid.tsx"),
+		),
+		remote: remote_features_lobbies_routes_lobbies,
+		search: "all",
+		index: true,
 	}),
-	placeholder({
+	page({
 		id: "features/lobbies/routes/lobbies.new",
 		path: "/lobbies/new",
 		pattern: "/lobbies/new",
+		module: lazyModule(
+			() => import("./features/lobbies/routes/lobbies.new.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/lobbies/routes/lobbies.new.solid.tsx"),
+		),
+		remote: remote_features_lobbies_routes_lobbies_new,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/lobbies/routes/lobbies.$id",
 		path: "/lobbies/:id",
 		pattern: "/lobbies/:id",
+		module: lazyModule(
+			() => import("./features/lobbies/routes/lobbies.$id.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/lobbies/routes/lobbies.$id.solid.tsx"),
+		),
+		remote: remote_features_lobbies_routes_lobbies__id,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/scrims/routes/scrims",
 		path: "/scrims",
 		pattern: "/scrims",
+		module: lazyModule(
+			() => import("./features/scrims/routes/scrims.solid.tsx"),
+		),
+		component: lazy(() => import("./features/scrims/routes/scrims.solid.tsx")),
+		remote: remote_features_scrims_routes_scrims,
+		search: "all",
+		index: true,
 	}),
-	placeholder({
+	page({
 		id: "features/scrims/routes/scrims.new",
 		path: "/scrims/new",
 		pattern: "/scrims/new",
+		module: lazyModule(
+			() => import("./features/scrims/routes/scrims.new.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/scrims/routes/scrims.new.solid.tsx"),
+		),
+		remote: remote_features_scrims_routes_scrims_new,
+		search: "all",
 	}),
-	placeholder({
+	page({
 		id: "features/scrims/routes/scrims.$id",
 		path: "/scrims/:id",
 		pattern: "/scrims/:id",
+		module: lazyModule(
+			() => import("./features/scrims/routes/scrims.$id.solid.tsx"),
+		),
+		component: lazy(
+			() => import("./features/scrims/routes/scrims.$id.solid.tsx"),
+		),
+		remote: remote_features_scrims_routes_scrims__id,
+		search: "all",
 	}),
 	page({
 		id: "features/associations/routes/associations",
@@ -1605,28 +1882,65 @@ export const routes = [
 		: []),
 	...(devOnly
 		? [
-				placeholder({
+				page({
 					id: "features/map-planner/routes/plans.map-tool",
 					path: "/plans/map-tool",
 					pattern: "/plans/map-tool",
+					module: lazyModule(
+						() =>
+							import("./features/map-planner/routes/plans.map-tool.solid.tsx"),
+					),
+					component: lazy(
+						() =>
+							import("./features/map-planner/routes/plans.map-tool.solid.tsx"),
+					),
+					remote: remote_features_map_planner_routes_plans_map_tool,
+					search: "all",
 				}),
 			]
 		: []),
 	...(devOnly
 		? [
-				placeholder({
+				page({
 					id: "features/map-planner/routes/plans.map-gallery",
 					path: "/plans/map-gallery",
 					pattern: "/plans/map-gallery",
+					module: lazyModule(
+						() =>
+							import(
+								"./features/map-planner/routes/plans.map-gallery.solid.tsx"
+							),
+					),
+					component: lazy(
+						() =>
+							import(
+								"./features/map-planner/routes/plans.map-gallery.solid.tsx"
+							),
+					),
+					remote: remote_features_map_planner_routes_plans_map_gallery,
+					search: "all",
 				}),
 			]
 		: []),
 	...(devOnly
 		? [
-				placeholder({
+				page({
 					id: "features/lobbies/routes/lobbies.weapon-roll-test",
 					path: "/lobbies/weapon-roll-test",
 					pattern: "/lobbies/weapon-roll-test",
+					module: lazyModule(
+						() =>
+							import(
+								"./features/lobbies/routes/lobbies.weapon-roll-test.solid.tsx"
+							),
+					),
+					component: lazy(
+						() =>
+							import(
+								"./features/lobbies/routes/lobbies.weapon-roll-test.solid.tsx"
+							),
+					),
+					search: "all",
 				}),
 			]
 		: []),

@@ -52,7 +52,10 @@ export function Avatar(
 	// an <img> can finish loading (and fail) before hydration attaches onError, so that
 	// error is missed — re-check on mount and fall back manually so SSR'd avatars still heal
 	onSettled(() => {
-		if (img.complete && img.naturalWidth === 0) setIsErrored(true);
+		// a client-mounted <img> may still be detached here, where it reads as complete with no width
+		if (img.isConnected && img.complete && img.naturalWidth === 0) {
+			setIsErrored(true);
+		}
 	});
 
 	const alt = () => props.alt ?? "";

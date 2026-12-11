@@ -454,27 +454,28 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 					actionableKeys.set(context.optionIdFor(entry.id()), entry.id());
 				}
 			}
-			const focused = focusedKey();
-			return {
-				isSearching,
-				actionableKeys,
-				focusedIsActionable:
-					focused !== null && actionableKeys.has(context.optionIdFor(focused)),
-			};
+			return { isSearching, actionableKeys };
 		},
-		({ isSearching, actionableKeys, focusedIsActionable }) => {
-			if (!isSearching || focusedIsActionable) return;
+		({ isSearching, actionableKeys }) => {
+			if (!isSearching) return;
 
-			// the first actionable option in DOM order
-			let firstKey: SelectKey | null = null;
-			for (const option of listbox?.querySelectorAll('[role="option"]') ?? []) {
-				const key = actionableKeys.get(option.id);
-				if (key !== undefined) {
-					firstKey = key;
-					break;
+			// the focused key is read through the updater, the effect does not depend on what it writes
+			setFocusedKey((focused) => {
+				if (
+					focused !== null &&
+					actionableKeys.has(context.optionIdFor(focused))
+				) {
+					return focused;
 				}
-			}
-			setFocusedKey(firstKey);
+
+				// the first actionable option in DOM order
+				for (const option of listbox?.querySelectorAll('[role="option"]') ??
+					[]) {
+					const key = actionableKeys.get(option.id);
+					if (key !== undefined) return key;
+				}
+				return null;
+			});
 		},
 	);
 
