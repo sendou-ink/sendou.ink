@@ -1,7 +1,6 @@
 // twin-of: useEntitySearch.ts@c3c1ecb19aec
 import { type Accessor, createMemo, createSignal } from "solid-js";
 import { SEARCH_DEBOUNCE_MS } from "~/features/search/search-constants";
-import { useFetcher } from "~/glue/fetcher";
 import { useDebounce } from "~/hooks/useDebounce";
 
 /** Sentinel items rendered in place of real results while loading, when empty or when the search failed. */
@@ -52,7 +51,8 @@ export function useEntitySearch<TItem extends { id: number }>(
 	const [pickedItem, setPickedItem] = createSignal<TItem | null>(null);
 	const [isOpen, setIsOpen] = createSignal(false);
 
-	const queryFetcher = useFetcher<unknown>();
+	// a plain fetch, not a fetcher: the searched resource routes (`/to/search`) can share a path with a page route (`/to/:id`)
+	const [queryData, setQueryData] = createSignal<unknown>(undefined);
 
 	const query = createMemo(() => filterText().trim());
 
@@ -60,7 +60,9 @@ export function useEntitySearch<TItem extends { id: number }>(
 		() => {
 			const currentQuery = query();
 			if (!currentQuery) return;
-			void queryFetcher.load(args.buildUrl(currentQuery));
+			void loadJson(args.buildUrl(currentQuery)).then((data) =>
+				setQueryData(() => data),
+			);
 		},
 		SEARCH_DEBOUNCE_MS,
 		query,
@@ -68,7 +70,7 @@ export function useEntitySearch<TItem extends { id: number }>(
 
 	// loads are not aborted when the query changes, so a slower stale response is ignored
 	const latestMatchingData = createMemo<unknown>((prev) => {
-		const data = queryFetcher.data();
+		const data = queryData();
 		return args.parseResults(data, query()) === null ? prev : data;
 	});
 
@@ -114,4 +116,15 @@ function toEntitySearchItems<TItem extends { id: number }>(
 	if (parsed === "UNAVAILABLE") return [{ id: "UNAVAILABLE" }];
 	if (parsed.length === 0) return [{ id: "NO_RESULTS" }];
 	return parsed;
+}
+
+async function loadJson(url: string): Promise<unknown> {
+	try {
+		const response = await fetch(url);
+		if (!response.ok) return undefined;
+
+		return await response.json();
+	} catch {
+		return undefined;
+	}
 }

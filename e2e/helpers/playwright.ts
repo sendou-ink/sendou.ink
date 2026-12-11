@@ -895,17 +895,20 @@ export async function expectNoErrorPage(page: Page) {
 	await expect(page.getByTestId("error-page")).toHaveCount(0);
 }
 
-/** The loader data of every route rendered on the page, as JSON, e.g. to assert a secret never reaches the client. */
+/** The loader data of every route rendered on the page, as JSON, e.g. to assert a secret never reaches the client. Reads React Router's state, or what the Solid build exposes in e2e runs. */
 export function loaderDataJson(page: Page): Promise<string> {
-	return page.evaluate(() =>
-		JSON.stringify(
-			(
-				window as unknown as {
-					__reactRouterDataRouter: { state: { loaderData: unknown } };
-				}
-			).__reactRouterDataRouter.state.loaderData,
-		),
-	);
+	return page.evaluate(() => {
+		const appWindow = window as unknown as {
+			__reactRouterDataRouter?: { state: { loaderData: unknown } };
+			__e2eLoaderData?: () => unknown;
+		};
+
+		return JSON.stringify(
+			appWindow.__reactRouterDataRouter
+				? appWindow.__reactRouterDataRouter.state.loaderData
+				: appWindow.__e2eLoaderData?.(),
+		);
+	});
 }
 
 const SMALL_IMAGE_COPY_WIDTH_PX = 80;
