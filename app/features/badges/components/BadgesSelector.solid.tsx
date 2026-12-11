@@ -77,8 +77,10 @@ export function BadgesSelector(
 					data-testid="badges-selector"
 				>
 					<option>{t("common:badges.selector.select")}</option>
-					<For each={selectableBadges()}>
-						{(badge) => <option value={badge.id}>{badge.displayName}</option>}
+					<For each={selectableBadges()} keyed={(badge) => badge.id}>
+						{(badge) => (
+							<option value={badge().id}>{badge().displayName}</option>
+						)}
 					</For>
 				</select>
 			)}
