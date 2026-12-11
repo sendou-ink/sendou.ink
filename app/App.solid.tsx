@@ -7,6 +7,7 @@
 import {
 	createRouter,
 	intentPreload,
+	useBeforeLeave,
 	useIsRouting,
 	useLocation,
 	useNavigate,
@@ -83,7 +84,11 @@ import type { RootLoaderData } from "./root-loader.server";
 import { resourcePatterns, routes } from "./routes.solid";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
 import { metaTags } from "./utils/remix";
-import { APP_ICON_URL, pwaSplashScreenImageUrl } from "./utils/urls";
+import {
+	APP_ICON_URL,
+	pwaSplashScreenImageUrl,
+	SUSPENDED_PAGE,
+} from "./utils/urls";
 import "~/styles/fonts.css";
 import "~/styles/vars.css";
 import "~/styles/normalize.css";
@@ -124,6 +129,7 @@ function rootMeta(args: { location: { pathname: string } }) {
 function Root(props: { children: JSX.Element }) {
 	const location = useLocation();
 	useResourceRouteNavigation(routes, resourcePatterns);
+	useDocumentNavigationToSuspendedPage();
 	const input = createMemo(() => rootInput(location.search), {
 		equals: isDeepEqual,
 	});
@@ -403,6 +409,28 @@ function useScrollBeforeToast() {
 	});
 
 	return position;
+}
+
+/**
+ * The suspended page loads as a document: while the user is banned the server redirects every server
+ * function call to it, those loading the page itself included (they don't carry the page's URL for the
+ * redirect to exempt it), where React Router's `/suspended.data` was exempt.
+ */
+function useDocumentNavigationToSuspendedPage() {
+	useBeforeLeave((event) => {
+		if (event.defaultPrevented || typeof event.to !== "string") return;
+
+		const target = new URL(event.to, window.location.href);
+		if (
+			target.origin !== window.location.origin ||
+			target.pathname !== SUSPENDED_PAGE
+		) {
+			return;
+		}
+
+		event.preventDefault();
+		window.location.replace(target.href);
+	});
 }
 
 function useLoadingIndicator() {

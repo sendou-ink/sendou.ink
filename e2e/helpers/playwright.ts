@@ -739,6 +739,11 @@ function isResourceRoutePost(page: Page, request: Request) {
 	);
 }
 
+/** The next response to a request for page loader data (React Router's `.data`, a Solid server function call). */
+export function waitForLoaderDataResponse(page: Page) {
+	return page.waitForResponse((res) => isDataRequest(res.url()));
+}
+
 function isDataRequest(url: string) {
 	const { pathname } = new URL(url);
 

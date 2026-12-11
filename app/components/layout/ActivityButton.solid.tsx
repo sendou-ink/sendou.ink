@@ -1,8 +1,9 @@
 // twin-of: ActivityButton.tsx@224fa76cd8d6
-import { useLocation } from "@solidjs/router";
+
 import type { JSX } from "@solidjs/web";
 import { createSignal, Show } from "solid-js";
 import { X } from "~/components/icons/lucide";
+import { useLocationKey } from "~/glue/location-key";
 import { SendouPopover } from "../elements/Popover";
 import { NotificationDot } from "../NotificationDot";
 import styles from "./ActivityButton.module.css";
@@ -21,15 +22,15 @@ export function ActivityButton(props: {
 	class?: string;
 	children: JSX.Element;
 }) {
-	const location = useLocation();
+	const locationKey = useLocationKey();
 	const [openedAtKey, setOpenedAtKey] = createSignal<string | null>(null);
 
 	return (
 		<span class={[styles.item, props.class]}>
 			<SendouPopover
 				placement="bottom end"
-				isOpen={openedAtKey() === location.key}
-				onOpenChange={(open) => setOpenedAtKey(open ? location.key : null)}
+				isOpen={openedAtKey() === locationKey()}
+				onOpenChange={(open) => setOpenedAtKey(open ? locationKey() : null)}
 				trigger={
 					<button
 						type="button"

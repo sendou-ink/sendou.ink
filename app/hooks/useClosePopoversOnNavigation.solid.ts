@@ -1,6 +1,6 @@
 // twin-of: useClosePopoversOnNavigation.ts@4f4572ada474
-import { useLocation } from "@solidjs/router";
 import { createEffect, onSettled } from "solid-js";
+import { useLocationKey } from "~/glue/location-key";
 import { DESKTOP_LAYOUT_QUERY, MOBILE_LAYOUT_QUERY } from "./useLayoutSize";
 
 /**
@@ -12,14 +12,12 @@ import { DESKTOP_LAYOUT_QUERY, MOBILE_LAYOUT_QUERY } from "./useLayoutSize";
 export function useClosePopoversOnNavigation(
 	getElement: () => HTMLElement | undefined,
 ) {
-	const location = useLocation();
+	const locationKey = useLocationKey();
 
 	// hydration must not close a popover opened before it, hence only changes count
-	createEffect(
-		() => location.key,
-		() => hidePopoversWithin(getElement()),
-		{ defer: true },
-	);
+	createEffect(locationKey, () => hidePopoversWithin(getElement()), {
+		defer: true,
+	});
 
 	onSettled(() => {
 		const breakpoints = [MOBILE_LAYOUT_QUERY, DESKTOP_LAYOUT_QUERY].map(

@@ -108,13 +108,16 @@ export function GlobalSearch() {
 		isHydrated() && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
 
 	const searchParamOpen = createMemo(() => params().search === "open");
-	const [isOpen, setIsOpen] = createSignal(() => searchParamOpen());
+	// seeded rather than derived from the location: a derived one would have its writes (closing the
+	// search while the picked page loads) held by the navigation until the page lands
+	const [isOpen, setIsOpen] = createSeededSignal(() => searchParamOpen());
 	// a result was picked and its page is loading
 	const [isNavigationPending, setIsNavigationPending] = createSignal(false);
 
 	createEffect(
 		searchParamOpen,
 		(open) => {
+			setIsOpen(open);
 			if (open) setIsNavigationPending(false);
 		},
 		{ defer: true },

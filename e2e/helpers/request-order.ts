@@ -14,7 +14,11 @@ export async function holdRequests(
 	let heldCount = 0;
 
 	await page.route(
-		(url) => url.pathname.endsWith(".data") || url.pathname === "/__manifest",
+		(url) =>
+			url.pathname.endsWith(".data") ||
+			url.pathname === "/__manifest" ||
+			url.pathname.startsWith("/_server/") ||
+			url.pathname.startsWith("/assets/"),
 		async (route) => {
 			const request = route.request();
 			if (!holding || !matches(request, new URL(request.url()))) {
@@ -46,4 +50,28 @@ export async function routerInFlight(page: Page) {
 		.getAttribute("data-router-busy");
 
 	return busy ?? "";
+}
+
+/** A reload of the front page's loader data: React Router's `/_.data`, a Solid server function read. */
+export function isFrontPageDataReload(request: Request, url: URL) {
+	return (
+		(request.method() === "GET" && url.pathname === "/_.data") ||
+		url.pathname.startsWith("/_server/data/")
+	);
+}
+
+/**
+ * The client looking up a route it has not loaded yet: React Router asks `/__manifest` for the path, the
+ * Solid build loads the route's module (`routeFile` as built, e.g. `badges._id`).
+ */
+export function isRouteLookup(
+	url: URL,
+	{ path, routeFile }: { path: string; routeFile: string },
+) {
+	return (
+		(url.pathname === "/__manifest" &&
+			(url.searchParams.get("paths") ?? "").includes(path)) ||
+		(url.pathname.startsWith(`/assets/${routeFile}.solid-`) &&
+			url.pathname.endsWith(".js"))
+	);
 }

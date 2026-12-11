@@ -1,5 +1,4 @@
 // twin-of: NotificationsProvider.tsx@320df0a27a70
-import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
@@ -13,6 +12,7 @@ import {
 	useEventsConnected,
 	useServerEventListener,
 } from "~/features/events/events-hooks";
+import { useLocationKey } from "~/glue/location-key";
 import { useBackgroundResource } from "~/hooks/useBackgroundResource";
 import type { SerializeFrom } from "~/utils/remix";
 import { NOTIFICATIONS_DATA_ROUTE } from "~/utils/urls";
@@ -103,14 +103,12 @@ function useFallbackRefreshOnPotentialResolution(options: {
 	notifications: Accessor<NotificationsData | undefined>;
 	refresh: () => void;
 }) {
-	const location = useLocation();
-
 	const hasUnseen = () =>
 		(options.enabled() &&
 			options.notifications()?.some((notification) => !notification.seen)) ??
 		false;
 
-	const locationKey = createMemo(() => location.key);
+	const locationKey = useLocationKey();
 	let previousLocationKey: string | undefined;
 
 	createEffect(

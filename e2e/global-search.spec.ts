@@ -160,10 +160,16 @@ async function holdPageData(page: Page) {
 	const released = new Promise<void>((resolve) => {
 		release = resolve;
 	});
-	await page.route(/\.data(\?|$)/, async (route) => {
-		await released;
-		await route.continue();
-	});
+	// React Router's `.data` requests, the Solid build's server function reads
+	await page.route(
+		(url) =>
+			url.pathname.endsWith(".data") ||
+			url.pathname.startsWith("/_server/data/"),
+		async (route) => {
+			await released;
+			await route.continue();
+		},
+	);
 
 	return release;
 }
