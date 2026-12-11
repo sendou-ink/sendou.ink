@@ -136,43 +136,47 @@ export function ArrayFormField(props: ArrayFormFieldProps) {
 				{(_, index) => {
 					const itemName = () => `${props.name}[${index()}]`;
 
-					return props.isObjectArray ? (
-						<ArrayItemFieldset
-							index={index()}
-							canRemove={canRemoveAt(index())}
-							removeButtonTestId={`${props.name}-remove-item-button`}
-							onRemove={() => handleRemoveAt(index())}
-							sortable={isSortable()}
-							canMoveUp={index() > 0}
-							canMoveDown={index() < count() - 1}
-							onMoveUp={() => handleMoveAt(index(), -1)}
-							onMoveDown={() => handleMoveAt(index(), 1)}
-						>
-							{props.renderItem(index, itemName)}
-						</ArrayItemFieldset>
-					) : (
-						<div class={styles.itemRow}>
-							<div class={styles.itemInput}>
-								{props.renderItem(index, itemName)}
-							</div>
-							{canRemoveAt(index()) ? (
-								<div class={styles.removeButtonColumn}>
-									{/* same height as the item's label so the button lines up with the input, not the error below it */}
-									<span aria-hidden="true" class={styles.labelSpacer}>
-										<SendouLabel>{" "}</SendouLabel>
-									</span>
-									<SendouButton
-										icon={<Trash />}
-										aria-label="Remove item"
-										size="small"
-										variant="minimal-destructive"
-										onClick={() => handleRemoveAt(index())}
-										class={styles.removeButton}
-										data-testid={`${props.name}-remove-item-button`}
-									/>
+					return (
+						<>
+							{props.isObjectArray ? (
+								<ArrayItemFieldset
+									index={index()}
+									canRemove={canRemoveAt(index())}
+									removeButtonTestId={`${props.name}-remove-item-button`}
+									onRemove={() => handleRemoveAt(index())}
+									sortable={isSortable()}
+									canMoveUp={index() > 0}
+									canMoveDown={index() < count() - 1}
+									onMoveUp={() => handleMoveAt(index(), -1)}
+									onMoveDown={() => handleMoveAt(index(), 1)}
+								>
+									{props.renderItem(index, itemName)}
+								</ArrayItemFieldset>
+							) : (
+								<div class={styles.itemRow}>
+									<div class={styles.itemInput}>
+										{props.renderItem(index, itemName)}
+									</div>
+									{canRemoveAt(index()) ? (
+										<div class={styles.removeButtonColumn}>
+											{/* same height as the item's label so the button lines up with the input, not the error below it */}
+											<span aria-hidden="true" class={styles.labelSpacer}>
+												<SendouLabel>{" "}</SendouLabel>
+											</span>
+											<SendouButton
+												icon={<Trash />}
+												aria-label="Remove item"
+												size="small"
+												variant="minimal-destructive"
+												onClick={() => handleRemoveAt(index())}
+												class={styles.removeButton}
+												data-testid={`${props.name}-remove-item-button`}
+											/>
+										</div>
+									) : null}
 								</div>
-							) : null}
-						</div>
+							)}
+						</>
 					);
 				}}
 			</For>

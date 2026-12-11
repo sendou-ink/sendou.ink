@@ -14,7 +14,7 @@ import {
 	useEventsTopic,
 	useServerEventListener,
 } from "~/features/events/events-hooks";
-import { useFetcher } from "~/glue/fetcher";
+import { pendingSubmissions, useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { useUser } from "../auth/core/user";
@@ -22,6 +22,7 @@ import type { ClientChatMessage, CustomChatImage } from "./chat-types";
 import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";
 import * as Attention from "./core/Attention";
 import {
+	holdRevalidations,
 	isMatchResultsScopedRevalidation,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
@@ -76,9 +77,10 @@ export function useChatAutoScroll(
 		setFirstUnseenMessageId(null);
 	};
 
-	const scrollToAnchor = () => {
+	const scrollToAnchor = () => scrollToAnchorAt(anchorOffset?.() ?? null);
+
+	const scrollToAnchorAt = (offset: number | null) => {
 		const messagesContainer = ref();
-		const offset = anchorOffset?.() ?? null;
 		if (!messagesContainer || offset === null) return;
 
 		const bottom =
@@ -224,17 +226,31 @@ export function useChatAutoScroll(
 		() => options.firstUnreadMessageId?.() ?? null,
 	);
 	const firstUnreadAnchor = () => options.firstUnreadOffset?.() ?? null;
-	createEffect(firstUnreadMessageId, (messageId) => {
-		if (messageId === null) {
-			if (anchorOffset === firstUnreadAnchor) {
-				anchorOffset = null;
-			}
-			return;
-		}
+	// the offset is read here, not in the effect, but only a new unread message moves the view
+	let anchoredUnreadMessageId: number | null = null;
+	createEffect(
+		() => {
+			const messageId = firstUnreadMessageId();
+			return {
+				messageId,
+				offset: messageId === null ? null : firstUnreadAnchor(),
+			};
+		},
+		({ messageId, offset }) => {
+			if (messageId === anchoredUnreadMessageId) return;
+			anchoredUnreadMessageId = messageId;
 
-		anchorOffset = firstUnreadAnchor;
-		scrollToAnchor();
-	});
+			if (messageId === null) {
+				if (anchorOffset === firstUnreadAnchor) {
+					anchorOffset = null;
+				}
+				return;
+			}
+
+			anchorOffset = firstUnreadAnchor;
+			scrollToAnchorAt(offset);
+		},
+	);
 
 	const scrollToOffset = (getOffset: () => number | null) => {
 		anchorOffset = getOffset;
@@ -302,6 +318,17 @@ export function useServerRevalidationEvents(userId: Accessor<number>) {
 		// jittered so a broadcast fanning out to a whole room does not make
 		// every subscribed client refetch in the same instant
 		scheduleBroadcastRevalidation(revalidateLoaders, event.scope);
+	});
+}
+
+/** Holds broadcast revalidations while any fetcher submission is in flight, also covering those not going through `holdRevalidationsDuring` (e.g. a plain fetcher form). */
+export function useHoldRevalidationsDuringSubmissions() {
+	const isSubmitting = createMemo(() => pendingSubmissions() > 0);
+
+	createEffect(isSubmitting, (submitting) => {
+		if (!submitting) return;
+
+		return holdRevalidations();
 	});
 }
 

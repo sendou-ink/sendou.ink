@@ -259,8 +259,9 @@ function SendouFormInner(props: AnyFormProps) {
 	const state = createFormState(initial.values, initial.clientErrors);
 
 	const [hasSubmitted, setHasSubmitted] = createSignal(initial.saveAttempted);
+	// follows the action's latest field errors, an edit clears its own
 	const [visibleServerErrors, setVisibleServerErrors] =
-		createSignal<FieldErrors>({});
+		createSignal<FieldErrors>(() => fetcher.data()?.fieldErrors ?? {});
 	const [fallbackError, setFallbackError] = createSignal<string | null>(null);
 	const [stepInUrl, setStepInUrl] = useSearchParam(formSearchParams, "step");
 	// follows the URL, so browser back/forward moves between steps
@@ -322,10 +323,7 @@ function SendouFormInner(props: AnyFormProps) {
 	createEffect(
 		() => fetcher.data(),
 		(data) => {
-			const serverFieldErrors = data?.fieldErrors ?? {};
-			setVisibleServerErrors(serverFieldErrors);
-
-			const errorEntries = Object.entries(serverFieldErrors);
+			const errorEntries = Object.entries(data?.fieldErrors ?? {});
 			if (errorEntries.length === 0) {
 				setFallbackError(null);
 				return;
@@ -333,7 +331,6 @@ function SendouFormInner(props: AnyFormProps) {
 
 			onSettled(() => actions.focusServerErrors(errorEntries));
 		},
-		{ defer: true },
 	);
 
 	useUnsavedChangesChecker(

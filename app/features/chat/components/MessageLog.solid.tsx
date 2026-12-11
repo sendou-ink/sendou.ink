@@ -37,6 +37,13 @@ export function MessageLog(
 			? -1
 			: props.messages.findIndex((msg) => msg.id === firstUnreadMessageId);
 	});
+	// before the auto scroll, which reads row offsets as soon as it is created
+	const virtualizer = useVirtualizer({
+		count: () => props.messages.length,
+		scrollRef: () => messagesContainer,
+		estimatedSize: ESTIMATED_MESSAGE_HEIGHT,
+	});
+
 	const [flashingMessageId, setFlashingMessageId] = createSignal<number | null>(
 		null,
 	);
@@ -137,12 +144,6 @@ export function MessageLog(
 			}
 		}
 	};
-
-	const virtualizer = useVirtualizer({
-		count: () => props.messages.length,
-		scrollRef: () => messagesContainer,
-		estimatedSize: ESTIMATED_MESSAGE_HEIGHT,
-	});
 
 	const jumpToMessage = (messageId: number) => {
 		const indexOfMessage = () =>

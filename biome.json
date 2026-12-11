@@ -341,7 +341,7 @@
 			"plugins": ["./biome-plugins/no-raw-action-forms.grit"]
 		},
 		{
-			"includes": ["**/*.test.ts", "**/*.test.tsx"],
+			"includes": ["**/*.test.ts", "**/*.test.tsx", "**/*.test.solid.tsx"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -383,7 +383,12 @@
 			"plugins": ["./biome-plugins/no-dynamic-sql-raw.grit"]
 		},
 		{
-			"includes": ["**", "!**/*.test.ts", "!**/*.test.tsx"],
+			"includes": [
+				"**",
+				"!**/*.test.ts",
+				"!**/*.test.tsx",
+				"!**/*.test.solid.tsx"
+			],
 			"plugins": ["./biome-plugins/no-promise-all-queries.grit"]
 		},
 		{
@@ -399,7 +404,8 @@
 				"app/**",
 				"!app/modules/persisted-state/**",
 				"!**/*.test.ts",
-				"!**/*.test.tsx"
+				"!**/*.test.tsx",
+				"!**/*.test.solid.tsx"
 			],
 			"plugins": ["./biome-plugins/no-raw-web-storage.grit"]
 		},

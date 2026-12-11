@@ -31,6 +31,11 @@ const [pendingFetcherCount, setPendingFetcherCount] = createSignal(0);
 /** How many fetcher submissions and loads are in flight app-wide (client only), for the e2e idle marker. */
 export const pendingFetchers = pendingFetcherCount;
 
+const [pendingSubmissionCount, setPendingSubmissionCount] = createSignal(0);
+
+/** How many fetcher submissions (not GET) are in flight app-wide (client only). */
+export const pendingSubmissions = pendingSubmissionCount;
+
 function trackPending<T>(work: () => Promise<T>) {
 	setPendingFetcherCount((count) => count + 1);
 	return work().finally(() =>
@@ -98,7 +103,13 @@ export function useFetcher<T = unknown>(
 		return keyedSlot(currentKey);
 	});
 
+	// `submit` and `load` act on the slot of the latest key; reading the memo there would be an untracked
+	// read when they are called from an effect
+	let activeSlot: FetcherSlot | undefined;
+	const currentSlot = () => activeSlot ?? slot();
+
 	createEffect(slot, (current) => {
+		activeSlot = current;
 		if (current.key === null) return;
 
 		current.users++;
@@ -130,10 +141,11 @@ export function useFetcher<T = unknown>(
 			? target.params
 			: (matches().find((match) => match.id === closestRouteId)?.params ?? {});
 
-		const fetcherSlot = slot();
+		const fetcherSlot = currentSlot();
 		const setData = (value: () => T | undefined) => fetcherSlot.setData(value);
 		fetcherSlot.setState("submitting");
 		fetcherSlot.inFlight++;
+		setPendingSubmissionCount((count) => count + 1);
 		try {
 			if (act) {
 				const input: RemoteActionInput = {
@@ -156,6 +168,7 @@ export function useFetcher<T = unknown>(
 				throw new Error("No action to submit to");
 			}
 		} finally {
+			setPendingSubmissionCount((count) => Math.max(0, count - 1));
 			settle(fetcherSlot);
 		}
 	};
@@ -165,7 +178,7 @@ export function useFetcher<T = unknown>(
 		const pathname = url.pathname;
 		const target = leafPageMatch(routes, pathname);
 
-		const fetcherSlot = slot();
+		const fetcherSlot = currentSlot();
 		const setData = (value: () => T | undefined) => fetcherSlot.setData(value);
 		fetcherSlot.setState("loading");
 		fetcherSlot.inFlight++;
