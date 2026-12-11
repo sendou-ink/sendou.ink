@@ -28,9 +28,10 @@ const RESOURCES_OUT = path.join(
 );
 
 const isCheck = process.argv.includes("--check");
-/** Routes whose custom `shouldRevalidate` skips navigations within them (their loader reads no search params), which `searchSpec` can't tell from the source. */
+/** Routes whose loader reads no search params, so navigations within them don't refetch it (a custom `shouldRevalidate` or links with `defaultShouldRevalidate={false}` in React), which `searchSpec` can't tell from the source. */
 const SEARCH_NONE_ROUTE_FILES = new Set([
 	"features/tournament/routes/to.$id.tsx",
+	"features/calendar/routes/events.tsx",
 ]);
 /** Layout routes whose loader reads the page's whole path (e.g. redirecting to one of its child routes), which a loader called with only its own path can't. */
 const PAGE_PATH_ROUTE_FILES = new Set([

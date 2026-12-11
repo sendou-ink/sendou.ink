@@ -239,7 +239,7 @@ export const routes = [
 			() => import("./features/calendar/routes/events.solid.tsx"),
 		),
 		remote: remote_features_calendar_routes_events,
-		search: "all",
+		search: "none",
 	}),
 	page({
 		id: "features/ban/routes/suspended",
