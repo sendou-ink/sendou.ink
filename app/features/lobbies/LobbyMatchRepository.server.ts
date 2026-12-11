@@ -227,8 +227,8 @@ export function insertSet({
 	});
 }
 
-/** `CHANGED`: the result isn't the one the actor's page showed */
-type ReportResult = "REPORTED" | "STALE" | "CHANGED" | "NOT_ALLOWED";
+/** `STALE`: the actor's page was out of date */
+type ReportResult = "REPORTED" | "STALE" | "NOT_ALLOWED";
 
 /** How a set ends when one of its players leaves, see {@link endLeftSet}. */
 export type LeftSetEnding = "CONFIRMED" | "CALLED_OFF" | "FORFEITED";
@@ -331,7 +331,7 @@ export function confirmSet({
 	return db.transaction().execute(async (trx) => {
 		const set = await findSetForUpdate(setId, trx);
 		if (set && LobbySet.status(set) === "CONFIRMED") return "STALE";
-		if (set && isResultChanged(set, shown)) return "CHANGED";
+		if (set && isResultChanged(set, shown)) return "STALE";
 		if (!set || !LobbySet.canConfirm(set, userId)) return "NOT_ALLOWED";
 
 		await trx
@@ -358,7 +358,7 @@ export function confirmDisputedSet({
 	return db.transaction().execute(async (trx) => {
 		const set = await findSetForUpdate(setId, trx);
 		if (set && LobbySet.status(set) === "CONFIRMED") return "STALE";
-		if (set && isResultChanged(set, shown)) return "CHANGED";
+		if (set && isResultChanged(set, shown)) return "STALE";
 		if (!set || LobbySet.status(set) !== "DISPUTED") return "NOT_ALLOWED";
 
 		await trx
@@ -385,7 +385,7 @@ export function disputeSet({
 	return db.transaction().execute(async (trx) => {
 		const set = await findSetForUpdate(setId, trx);
 		if (set && LobbySet.status(set) === "DISPUTED") return "STALE";
-		if (set && isResultChanged(set, shown)) return "CHANGED";
+		if (set && isResultChanged(set, shown)) return "STALE";
 		if (!set || !LobbySet.canDispute(set, userId)) return "NOT_ALLOWED";
 
 		await trx

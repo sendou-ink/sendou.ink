@@ -512,12 +512,12 @@ describe("Tournament match page", () => {
 			assertResponseErrored(res, "Unauthorized");
 		});
 
-		test("rejects a ban sent from a page that didn't show the previous ban yet", async () => {
+		test("ignores a ban sent from a page that didn't show the previous ban yet", async () => {
 			await banAction(banningTeamMemberId);
 
 			const res = await banAction(banningTeamMemberId, { mapListIndex: 1 });
 
-			assertResponseErrored(res, "out of date");
+			expect(res).toBeNull();
 			const data = await tournamentMatchLoader({ params: pickBanParams });
 			expect(data.pickBanEvents.length).toBe(1);
 		});

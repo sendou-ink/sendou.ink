@@ -9,7 +9,7 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
-import { assertResponseErrored, withUserId, wrappedAction } from "~/utils/Test";
+import { withUserId, wrappedAction } from "~/utils/Test";
 import { lobbiesPage, lobbyPage } from "~/utils/urls";
 import * as LobbyActivity from "../core/LobbyActivity.server";
 import * as LobbySet from "../core/LobbySet";
@@ -497,7 +497,7 @@ describe("lobby action", () => {
 		await expect(confirm(secondConfirmerId)).resolves.toBeNull();
 	});
 
-	test("confirming a result that changed since the page showed it is rejected", async () => {
+	test("confirming a result that changed since the page showed it changes nothing", async () => {
 		const playerIds = users.ids(8);
 		const lobby = await LobbyFactory.create(
 			{
@@ -540,7 +540,7 @@ describe("lobby action", () => {
 			...shownToConfirmer,
 		});
 
-		assertResponseErrored(response, "out of date");
+		expect(response).toBeNull();
 		const [unconfirmed] = await LobbyMatchRepository.findAllSetsByLobbyId(
 			lobby.id,
 		);
