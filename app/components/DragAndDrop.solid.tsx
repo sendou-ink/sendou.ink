@@ -184,8 +184,11 @@ export function trackPointerDrag(
  * `announce` for the live region and `Markup`, the hidden instructions and the live region, rendered once
  * mounted (where the `DndContext` rendered them, after its children).
  */
-export function createDndAccessibility() {
-	const describedById = uniqueId("DndDescribedBy");
+export function createDndAccessibility(options?: {
+	/** The `id` the `DndContext` was given, which dnd-kit takes as the instructions' id. */
+	id?: string;
+}) {
+	const describedById = options?.id ?? uniqueId("DndDescribedBy");
 	const liveRegionId = uniqueId("DndLiveRegion");
 	const [isMounted, setIsMounted] = createSignal(false);
 	const [announcement, setAnnouncement] = createSignal("");
