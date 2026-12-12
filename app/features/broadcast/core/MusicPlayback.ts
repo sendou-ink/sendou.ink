@@ -34,6 +34,7 @@ export function start({
 		startedAt: now,
 		pausedAtMs: null,
 		volume,
+		volumeUnderCasters: volume,
 		shuffleSeed: null,
 	};
 }

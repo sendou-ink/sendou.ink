@@ -54,6 +54,10 @@
 	);
 	clip-path: inset(calc((1 - var(--level)) * 100%) 0 0 0);
 	transition: clip-path 150ms linear;
+
+	.meter[data-muted] & {
+		background: var(--color-text-high);
+	}
 }
 
 .fader {
