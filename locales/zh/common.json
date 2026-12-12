@@ -275,7 +275,6 @@
 	"fc.onceSetStaffOnly": "设置完成后，只有工作人员能修改",
 	"fc.set": "设置好友编号",
 	"fc.altingWarning": "您必须始终使用与此好友代码绑定的账号进行游戏。使用其他账号将被视为开小号，这违反了相关规则。",
-	"fc.changeHelp": "如果您想修改好友编号，请在本网站的 Discord 服务器的 helpdesk 频道联系工作人员。",
 	"settings.notifications.title": "推送通知",
 	"settings.notifications.description": "即使您当前没有打开 sendou.ink，也能在您的设备上接收推送通知。",
 	"settings.notifications.disableInfo": "如需关闭推送通知，请检查您的浏览器设置",

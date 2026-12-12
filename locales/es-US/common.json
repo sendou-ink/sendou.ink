@@ -72,7 +72,6 @@
 	"xsearch.link.about.endPower": "solo cuenta la fuerza X con la que terminaste; si no terminaste en el top 500, no estás en el sistema",
 	"xsearch.link.about.notPeak": "no toma en cuenta tu récord, solo la fuerza X con la que terminaste",
 	"xsearch.link.about.wait": "si la temporada acaba de terminar, tienes que esperar a que los resultados se suban al sitio",
-	"xsearch.link.exampleRequest": "Por favor, vinculen mis resultados del rango X:",
 	"leaderboard.teams.best": "Clasificados para la final",
 	"leaderboard.noPlayers": "Aún no hay jugadores en la tabla de posiciones",
 	"leaderboard.noTeams": "Aún no hay equipos en la tabla de posiciones",

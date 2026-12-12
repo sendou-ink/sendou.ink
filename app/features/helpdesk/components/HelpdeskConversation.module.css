@@ -18,6 +18,28 @@
 	background-color: var(--color-bg-high);
 }
 
+.chatInternal {
+	--message-hover-bg: color-mix(
+		in oklch,
+		var(--color-warning) 18%,
+		var(--color-warning-low)
+	);
+	border-color: var(--color-warning);
+	background-color: var(--color-warning-low);
+}
+
+/* a long name must not push the notes tab out of view */
+.replyTabLabel {
+	max-inline-size: min(16rem, 45vw);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.noteTabIcon {
+	color: var(--color-fg-warning);
+}
+
 .log {
 	height: auto;
 	max-height: min(60dvh, 520px);

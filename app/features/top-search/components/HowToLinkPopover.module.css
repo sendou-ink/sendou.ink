@@ -13,11 +13,3 @@
 	flex-direction: column;
 	gap: var(--s-1);
 }
-
-.example {
-	display: block;
-	padding: var(--s-2);
-	border-radius: var(--radius-box);
-	background-color: var(--color-bg-higher);
-	word-break: break-word;
-}

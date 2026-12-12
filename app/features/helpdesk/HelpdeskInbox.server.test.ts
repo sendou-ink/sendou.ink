@@ -71,6 +71,18 @@ describe("HelpdeskInbox.load", () => {
 		]);
 	});
 
+	test("only the admin is told which posts are by supporters", async () => {
+		const { bySupporter } = await createQueue();
+		const staff = await UserFactory.createStaff();
+		const supporterPostIds = async (userId: number) =>
+			(await loadInbox(userId)).posts
+				.filter((post) => post.isBySupporter)
+				.map((post) => post.id);
+
+		expect(await supporterPostIds(adminId())).toEqual([bySupporter.id]);
+		expect(await supporterPostIds(staff.id)).toEqual([]);
+	});
+
 	test("each tab lists its own posts and the counts cover every tab", async () => {
 		const open = await HelpdeskPostFactory.create({ authorId: requesterId() });
 		const assigned = await HelpdeskPostFactory.create(

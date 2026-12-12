@@ -9,6 +9,7 @@ import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
 import { WeaponSelect } from "~/components/WeaponSelect";
 import { YouTubeEmbed } from "~/components/YouTubeEmbed";
+import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import type { ArrayItemRenderContext, CustomFieldRenderProps } from "~/form";
 import { FormFieldMessages } from "~/form/fields/FormFieldWrapper";
 import type { WeaponPoolItem } from "~/form/fields/WeaponPoolFormField";
@@ -56,7 +57,17 @@ export default function NewVodPage() {
 	if (!isVideoAdder && !data.vodToEdit) {
 		return (
 			<Main className="stack items-center">
-				<Alert variation="WARNING">{t("vods:gainPerms")}</Alert>
+				<Alert variation="WARNING">
+					<Trans
+						t={t}
+						i18nKey="vods:gainPerms"
+						components={{
+							helpdeskLink: (
+								<Link to={helpdeskNewPage({ category: "REQUEST_ROLE" })} />
+							),
+						}}
+					/>
+				</Alert>
 			</Main>
 		);
 	}

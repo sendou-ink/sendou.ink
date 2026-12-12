@@ -273,7 +273,6 @@
 	"fc.onceSetStaffOnly": "フレンドコードは一度設定すると、変更できるのはスタッフのみです。",
 	"fc.set": "フレンドコードを設定",
 	"fc.altingWarning": "このサイトを使用する際には、必ずこのフレンドコードが設定されているアカウントを使用してください。違うアカウントを使用するのはサブ垢行為とみなされ、規約違反です。",
-	"fc.changeHelp": "フレンドコードを変更する場合、Discord の helpdesk でスタッフに頼んでください",
 	"settings.notifications.title": "プッシュ通知",
 	"settings.notifications.description": "sendou.ink を開いていなくても、使用デバイスに通知が届きます。",
 	"settings.notifications.disableInfo": "ブラウザー設定からプッシュ通知をオフにできます。",

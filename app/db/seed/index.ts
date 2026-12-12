@@ -8,6 +8,7 @@ import { seedAvailability } from "./dev/availability";
 import { seedBadgeOwnerWidgets, seedBadges } from "./dev/badges";
 import { seedBuilds } from "./dev/builds";
 import { seedCalendarEvents } from "./dev/calendar";
+import { seedHelpdesk } from "./dev/helpdesk";
 import { seedResultHighlights } from "./dev/highlights";
 import { seedLobbies } from "./dev/lobbies";
 import { seedMapNotes } from "./dev/map-notes";
@@ -55,6 +56,7 @@ export async function seed() {
 	await runModule(() =>
 		seedAvailability({ users, teams, tournaments, scrims, misc }),
 	);
+	await runModule(() => seedHelpdesk({ users, tournaments }));
 	await runModule(() => seedTestTournament(users));
 	await runModule(() => FeedIndexer.run());
 

@@ -161,6 +161,7 @@ export function HelpdeskPostDetail({
 					postId={post.id}
 					threadRoomId={detail.threadRoomId}
 					notesRoomId={detail.notesRoomId}
+					requesterUsername={post.author.username}
 					canHandle={canHandle}
 					isResolved={post.status === "RESOLVED"}
 					isOutOfSight={isOutOfSight}

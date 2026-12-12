@@ -266,6 +266,8 @@ export type SeededTournaments = {
 	};
 	/** Teams N-ZAP played on in the tournaments that were played to the end. */
 	nzapTeamIds: number[];
+	/** Started with its helpdesk on, N-ZAP's team with a match going. */
+	paddlingPool: { id: number };
 	/** Cast accounts of a tournament in progress, each to be seeded live. */
 	castAccounts: CastAccount[];
 	/** The league in progress, with the pieces other seeds hang their data on. */
@@ -305,7 +307,11 @@ export async function seedTournaments({
 		teams,
 		trophies,
 	});
-	await seedPaddlingPool({ users, organizations, rosters });
+	const paddlingPool = await seedPaddlingPool({
+		users,
+		organizations,
+		rosters,
+	});
 	await seedLowInk({ users, organizations, rosters });
 	const swimOrSink = await seedSwimOrSink({ users, organizations, rosters });
 	const luti = await seedLuti({
@@ -358,6 +364,7 @@ export async function seedTournaments({
 	return {
 		regOpen: inTheZone,
 		nzapTeamIds,
+		paddlingPool: { id: paddlingPool.id },
 		castAccounts: PADDLING_POOL_CAST_ACCOUNTS,
 		luti,
 	};
@@ -464,7 +471,7 @@ async function seedInTheZone({
 	};
 }
 
-/** #2 double elim + underground, team picked SZ ×6 + TC ×3 from a custom pool, ranked, hosted by sendou.ink — started, nothing reported, WB 1.2 cast on paddling_cast so its broadcast has a match. N-ZAP is seeded past the byes so he has a match going. */
+/** #2 double elim + underground, team picked SZ ×6 + TC ×3 from a custom pool, ranked, hosted by sendou.ink, helpdesk on — started, nothing reported, WB 1.2 cast on paddling_cast so its broadcast has a match. N-ZAP is seeded past the byes so he has a match going. */
 async function seedPaddlingPool({ users, organizations, rosters }: Ctx) {
 	const tournament = await TournamentFactory.create(
 		{
@@ -478,6 +485,11 @@ async function seedPaddlingPool({ users, organizations, rosters }: Ctx) {
 			mapPoolMaps: PADDLING_POOL_MAP_POOL,
 			bracketProgression: DOUBLE_ELIMINATION_WITH_UNDERGROUND,
 			isRanked: true,
+			helpdesk: {
+				enabled: true,
+				readBeforeAsking:
+					"Check the rules page first, most map list and scoring questions are answered there.\n\nRoster changes after check-in are only allowed for disconnects or no-shows.",
+			},
 		},
 		{ castAccounts: PADDLING_POOL_CAST_ACCOUNTS },
 	);
@@ -503,6 +515,8 @@ async function seedPaddlingPool({ users, organizations, rosters }: Ctx) {
 		twitchAccount: PADDLING_POOL_CAST_ACCOUNTS[0].account,
 	});
 	await seedSubs(tournament.id, users);
+
+	return tournament;
 }
 
 /** #3 swiss → SE, TO maps — swiss played to the end, the top cut waiting to be started. */

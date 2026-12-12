@@ -27,6 +27,7 @@ pnpm run dev:tools scenarios                     # list, with parameters
 pnpm run dev:tools scenario tournament-organizer --teams=16 --format=swiss
 pnpm run dev:tools scenario tournament-broadcast --role=streamer
 pnpm run dev:tools scenario tournament-broadcast-design
+pnpm run dev:tools scenario tournament-helpdesk --role=player
 pnpm run dev:tools requests 10                   # latest requests with query counts
 pnpm run dev:tools request 42                    # every query of one request
 pnpm run dev:tools log-in-as 274 /admin          # link that logs in as user 274

@@ -18,6 +18,10 @@
 	gap: var(--s-1);
 	padding: var(--s-2);
 	border-top: 1.5px solid var(--color-border);
+
+	&.composerNoSeparator {
+		border-top: none;
+	}
 }
 
 .composerAttachment {

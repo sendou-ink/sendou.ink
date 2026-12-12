@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { Lock } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -29,6 +30,7 @@ export function HelpdeskConversation({
 	postId,
 	threadRoomId,
 	notesRoomId,
+	requesterUsername,
 	canHandle,
 	isResolved,
 	isOutOfSight = false,
@@ -37,6 +39,7 @@ export function HelpdeskConversation({
 	threadRoomId: number;
 	/** `null` until the first note, and for viewers who aren't handlers. */
 	notesRoomId: number | null;
+	requesterUsername: string;
 	canHandle: boolean;
 	isResolved: boolean;
 	/** Whether the page has it mounted but hidden (the inbox's detail on a narrow screen): neither room is read then. */
@@ -101,10 +104,13 @@ export function HelpdeskConversation({
 							number={unreadCountOf(threadRoomId)}
 							data-testid="helpdesk-reply-tab"
 						>
-							{t("helpdesk:thread.reply")}
+							<span className={styles.replyTabLabel}>
+								{t("helpdesk:thread.reply", { username: requesterUsername })}
+							</span>
 						</SendouTab>
 						<SendouTab
 							id="NOTE"
+							icon={<Lock className={styles.noteTabIcon} />}
 							number={unreadCountOf(notesRoomId)}
 							data-testid="helpdesk-note-tab"
 						>
@@ -120,6 +126,7 @@ export function HelpdeskConversation({
 							roomId={notesRoomId}
 							closedNote={t("helpdesk:thread.resolved")}
 							isResolved={isResolved}
+							isInternal
 						/>
 					</SendouTabPanel>
 				</SendouTabs>
@@ -139,12 +146,15 @@ function RoomConversation({
 	roomId,
 	closedNote,
 	isResolved,
+	isInternal = false,
 }: {
 	postId: number;
 	roomId: number | null;
 	/** Shown in place of the composer once the room takes no messages. */
 	closedNote: string;
 	isResolved: boolean;
+	/** The handlers' notes room, tinted so it isn't mistaken for the requester's thread. */
+	isInternal?: boolean;
 }) {
 	const chatContext = useChatContext();
 	const user = useUser();
@@ -185,7 +195,8 @@ function RoomConversation({
 			mentionableUsers={room?.participants}
 			readOnly={room ? !room.canPost : isResolved}
 			readOnlyNote={closedNote}
-			className={styles.chat}
+			hideComposerSeparator={messages.length === 0}
+			className={clsx(styles.chat, isInternal && styles.chatInternal)}
 			messagesContainerClassName={clsx(
 				styles.log,
 				messages.length === 0 && styles.logEmpty,

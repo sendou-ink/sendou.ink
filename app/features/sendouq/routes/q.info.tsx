@@ -3,12 +3,14 @@ import { Link } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { Image } from "~/components/Image";
 import { Main } from "~/components/Main";
+import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import { USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN } from "~/features/mmr/mmr-constants";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import {
 	CALENDAR_PAGE,
 	FAQ_PAGE,
+	HELPDESK_PAGE,
 	MATCH_PROFILE_PAGE,
 	navIconUrl,
 	SENDOUQ_RULES_PAGE,
@@ -236,8 +238,12 @@ function BeforeJoining() {
 				On the SendouQ front page enter your friend code. It&apos;s your
 				responsibility to make sure it matches the account you will be playing
 				on. Anything else will be considered alting by default which is against
-				the rules. If you need to change friend code after setting it use the
-				helpdesk on our Discord server.
+				the rules. If you need to change friend code after setting it make a
+				request on the{" "}
+				<Link to={helpdeskNewPage({ category: "CHANGE_FRIEND_CODE" })}>
+					helpdesk
+				</Link>
+				.
 			</p>
 			<h3>Reading rules</h3>
 			<p>
@@ -377,8 +383,8 @@ function PlayingTheMatch() {
 			<h3>Enemy not reporting</h3>
 			<p>
 				As the first measure contact the opponent and politely remind them to.
-				If that is not working then come to the helpdesk channel on our Discord
-				to get help from admin.
+				If that is not working then ask the staff for help on the{" "}
+				<Link to={HELPDESK_PAGE}>helpdesk</Link>.
 			</p>
 			<h3>Private note</h3>
 			<p>

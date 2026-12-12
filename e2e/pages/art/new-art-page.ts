@@ -25,7 +25,7 @@ export class NewArtPage {
 			}),
 			/** Shown instead of the form to users without the artist role. */
 			gainPermissionsText: this.page.getByText(
-				/to gain permissions to upload art/,
+				/To upload art, request the Artist role/,
 			),
 		};
 	}

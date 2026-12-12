@@ -31,6 +31,8 @@ export interface ChatProps {
 	readOnly?: boolean;
 	/** Shown in place of the composer of a read-only room, defaults to "Read-only". */
 	readOnlyNote?: string;
+	/** Leaves out the line above the composer, e.g. while a collapsed log has no messages above it. */
+	hideComposerSeparator?: boolean;
 }
 
 export function Chat({
@@ -47,6 +49,7 @@ export function Chat({
 	disabled,
 	readOnly,
 	readOnlyNote,
+	hideComposerSeparator = false,
 }: ChatProps) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
@@ -120,6 +123,7 @@ export function Chat({
 							replyTo={replyTo}
 							onCancelReply={() => setReplyTo(null)}
 							inputRef={composerInputRef}
+							hideSeparator={hideComposerSeparator}
 						/>
 					)}
 				</div>

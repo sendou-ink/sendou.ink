@@ -13,7 +13,7 @@ import {
 	SPLATTERCOLOR_SCREEN_WEAPON_IDS,
 } from "~/features/match-profile/match-profile-constants";
 import { SPLATTERCOLOR_SCREEN_ID } from "~/modules/in-game-lists/weapon-ids";
-import { SENDOU_INK_DISCORD_URL, SENDOUQ_RULES_PAGE } from "~/utils/urls";
+import { HELPDESK_PAGE, SENDOUQ_RULES_PAGE } from "~/utils/urls";
 import { enableNoScreenSchema } from "../match-profile-schemas";
 import styles from "./NoScreenSetting.module.css";
 
@@ -59,14 +59,7 @@ export function NoScreenSetting({ isEnabled }: { isEnabled: boolean }) {
 						t={t}
 						i18nKey="settings:matchProfile.noScreen.locked"
 						components={{
-							helpdeskLink: (
-								// biome-ignore lint/a11y/useAnchorContent: the translation is the content
-								<a
-									href={SENDOU_INK_DISCORD_URL}
-									target="_blank"
-									rel="noreferrer"
-								/>
-							),
+							helpdeskLink: <Link to={HELPDESK_PAGE} />,
 						}}
 					/>
 				</FormMessage>

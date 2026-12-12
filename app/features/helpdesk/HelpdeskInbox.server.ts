@@ -6,7 +6,7 @@ import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import type { Role } from "~/modules/permissions/types";
-import { isAdmin } from "~/modules/permissions/utils";
+import { isAdmin, isSupporter } from "~/modules/permissions/utils";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as HelpdeskPostDetail from "./HelpdeskPostDetail.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
@@ -41,13 +41,12 @@ export async function load({
 		status,
 		category,
 	});
+	// escalations and supporters' priority are the site helpdesk's, for the admin
+	const isSiteAdmin = tournamentId === null && isAdmin(user);
 	const posts =
 		status === "RESOLVED"
 			? rows
-			: HelpdeskPost.sortUnresolvedForViewer(rows, {
-					// escalations and supporters' priority are the site helpdesk's
-					isAdmin: tournamentId === null && isAdmin(user),
-				});
+			: HelpdeskPost.sortUnresolvedForViewer(rows, { isAdmin: isSiteAdmin });
 
 	const unreadCountByRoomId = new Map(
 		(
@@ -79,8 +78,11 @@ export async function load({
 
 	return {
 		posts: posts.map(
-			({ chatRoomId, internalChatRoomId, authorPatronTier: _, ...post }) => ({
+			({ chatRoomId, internalChatRoomId, authorPatronTier, ...post }) => ({
 				...post,
+				/** Only told to the admin, who gets supporters' posts first. */
+				isBySupporter:
+					isSiteAdmin && isSupporter({ patronTier: authorPatronTier }),
 				status: HelpdeskPost.statusOf(post),
 				isEscalated: Boolean(post.isEscalated),
 				unreadCount:

@@ -322,12 +322,15 @@ export async function createInProgressMatch(
 		teammateId,
 		opponentId,
 		tier,
+		helpdesk = false,
 	}: {
 		name: string;
 		friendId: number;
 		teammateId?: number;
 		opponentId?: number;
 		tier?: TournamentTierNumber;
+		/** Turns the tournament's helpdesk on, which also offers the teams "Request TO". */
+		helpdesk?: boolean;
 	},
 ) {
 	const tournament = await factories.TournamentFactory.create(
@@ -335,6 +338,9 @@ export async function createInProgressMatch(
 			authorId: ADMIN_ID,
 			name,
 			startTimes: startedTournamentTimes(),
+			helpdesk: helpdesk
+				? { enabled: true, readBeforeAsking: null }
+				: undefined,
 		},
 		{ tier },
 	);

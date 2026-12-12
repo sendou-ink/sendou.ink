@@ -282,8 +282,6 @@
 	"xsearch.link.about.endPower": "seul le X Power avec lequel vous avez fini la saison compte, si vous n'avez pas fini top 500 vous n'êtes pas dans le système",
 	"xsearch.link.about.notPeak": "ne prend pas en compte votre X Power le plus haut, seulement celui avec lequel vous avez fini la saison.",
 	"xsearch.link.about.wait": "si la saison vient de se terminée vous devre attendre que les X Powers soient publiés sur le site",
-	"xsearch.link.example": "Envoyez ce message en remplaçant le lien sur notre Discord (<1>discord.gg/sendou</1>), sur le salon #helpdesk :",
-	"xsearch.link.noScreenshots": "Sans lien vers la page joueur, la requête ne sera pas considérée. Si besoin, une capture d'écran vous sera demandée.",
 	"build.private": "Privé",
 	"leaderboard.season": "Saison",
 	"leaderboard.filter.allModes": "Tous",

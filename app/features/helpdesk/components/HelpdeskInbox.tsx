@@ -3,6 +3,7 @@ import {
 	ArrowUpFromLine,
 	CircleCheck,
 	Clock,
+	Heart,
 	type LucideIcon,
 	UserCheck,
 } from "lucide-react";
@@ -236,6 +237,12 @@ function PostCard({
 						{t("helpdesk:handler.unassigned")}
 					</span>
 				)}
+				{post.isBySupporter ? (
+					<span className={styles.supporter}>
+						<Heart size={12} fill="currentColor" aria-hidden />
+						{t("helpdesk:post.supporter")}
+					</span>
+				) : null}
 				{post.isEscalated && status !== "RESOLVED" ? (
 					<span className={styles.escalated}>
 						<ArrowUpFromLine size={12} aria-hidden />

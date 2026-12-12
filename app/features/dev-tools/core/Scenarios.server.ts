@@ -4,6 +4,7 @@ import * as showcaseNames from "~/db/seed/core/showcaseNames";
 import { showcaseOptions } from "~/db/seed/dev/users";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
 import * as CalendarEventVenueFactory from "~/db/seed/factories/CalendarEventVenueFactory";
+import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
 import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
@@ -13,6 +14,7 @@ import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentLFGTeamFactory from "~/db/seed/factories/TournamentLFGTeamFactory";
 import * as TournamentMatchStationFactory from "~/db/seed/factories/TournamentMatchStationFactory";
+import * as TournamentMatchToRequestFactory from "~/db/seed/factories/TournamentMatchToRequestFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as TournamentStaffFactory from "~/db/seed/factories/TournamentStaffFactory";
 import * as TournamentStationFactory from "~/db/seed/factories/TournamentStationFactory";
@@ -25,6 +27,7 @@ import {
 	broadcastDesignPage,
 	broadcastProgramPage,
 } from "~/features/broadcast/broadcast-urls";
+import { tournamentHelpdeskPage } from "~/features/helpdesk/helpdesk-urls";
 import * as LobbyProgression from "~/features/lobbies/core/LobbyProgression.server";
 import * as LobbySet from "~/features/lobbies/core/LobbySet";
 import * as LobbyMatchRepository from "~/features/lobbies/LobbyMatchRepository.server";
@@ -345,6 +348,108 @@ const SCENARIOS: Scenario[] = [
 					tournamentId: tournament.id,
 					matchId: match.matchId,
 				}),
+			};
+		},
+	}),
+	defineScenario({
+		id: "tournament-helpdesk",
+		title: "Answering a tournament's helpdesk",
+		description:
+			"The bracket just started with the helpdesk on: a TO requested on the first match and a helpdesk request open, one being handled and one resolved. You organize it, or captain the team that asked.",
+		category: "Tournaments",
+		params: {
+			teams: teamsParam,
+			role: selectParam(
+				"You are",
+				[
+					{ value: "organizer", label: "Organizer" },
+					{ value: "player", label: "Player" },
+				],
+				"organizer",
+			),
+		},
+		run: async ({ teams, role }) => {
+			const [organizerId, subId, outsiderId] = await freshUserIds(3);
+			const tournament = await TournamentFactory.create({
+				authorId: organizerId,
+				bracketProgression: BRACKET_FORMATS.single_elimination,
+				startTimes: [dateToDatabaseTimestamp(subMinutes(new Date(), 30))],
+				helpdesk: { enabled: true, readBeforeAsking: null },
+			});
+			const registeredTeams = await registerTeams(tournament.id, teams, {
+				isCheckedIn: true,
+			});
+			await TournamentFactory.startBracket(tournament.id);
+
+			const match = await TournamentFactory.firstPlayableMatch(tournament.id);
+			const team = registeredTeams.find(
+				(registeredTeam) => registeredTeam.id === match.teamId,
+			);
+			invariant(team, "Match team is not one of the registered teams");
+
+			await TournamentMatchToRequestFactory.create(
+				{
+					matchId: match.matchId,
+					tournamentTeamId: team.id,
+					requestedByUserId: team.ownerUserId,
+				},
+				{ createdAt: subMinutes(new Date(), 2) },
+			);
+			await HelpdeskPostFactory.create(
+				{
+					authorId: team.ownerUserId,
+					tournamentId: tournament.id,
+					tournamentTeamId: team.id,
+					category: "ADD_PLAYER",
+					fields: { player: subId },
+					message: "Our 4th is stuck in traffic, they are subbing.",
+				},
+				{ createdAt: subMinutes(new Date(), 6) },
+			);
+			await HelpdeskPostFactory.create(
+				{
+					authorId: outsiderId,
+					tournamentId: tournament.id,
+					category: "RULES_QUESTION",
+					message: "Are weapon swaps allowed after a lobby restart?",
+				},
+				{ createdAt: subMinutes(new Date(), 15), assignedUserId: organizerId },
+			);
+			await HelpdeskPostFactory.create(
+				{
+					authorId: team.ownerUserId,
+					tournamentId: tournament.id,
+					tournamentTeamId: team.id,
+					category: "CHECK_IN_PROBLEM",
+				},
+				{
+					createdAt: subMinutes(new Date(), 40),
+					resolved: { outcome: "RESOLVED", resolvedByUserId: organizerId },
+				},
+			);
+
+			const matchPath = tournamentMatchPage({
+				tournamentId: tournament.id,
+				matchId: match.matchId,
+			});
+
+			if (role === "player") {
+				return {
+					userId: team.ownerUserId,
+					path: matchPath,
+					links: [
+						{
+							label: "Helpdesk",
+							path: tournamentHelpdeskPage(tournament.id),
+						},
+					],
+				};
+			}
+
+			return {
+				userId: organizerId,
+				path: tournamentHelpdeskPage(tournament.id),
+				links: [{ label: "Match with the TO request", path: matchPath }],
 			};
 		},
 	}),

@@ -57,12 +57,14 @@ export function Composer({
 	replyTo,
 	onCancelReply,
 	inputRef,
+	hideSeparator = false,
 }: {
 	onSend: ChatProps["onSend"];
 	mentionCandidates: CommonUser[];
 	replyTo: ClientChatMessage | null;
 	onCancelReply: () => void;
 	inputRef: React.RefObject<ComposerInputHandle | null>;
+	hideSeparator?: boolean;
 }) {
 	const { t } = useTranslation(["common", "forms", "weapons", "game-misc"]);
 	const { onJumpToMessage } = React.use(MessagesContext);
@@ -423,7 +425,13 @@ export function Composer({
 			>
 				{status}
 			</div>
-			<form ref={formRef} className={styles.composer} onSubmit={handleSubmit}>
+			<form
+				ref={formRef}
+				className={clsx(styles.composer, {
+					[styles.composerNoSeparator]: hideSeparator,
+				})}
+				onSubmit={handleSubmit}
+			>
 				<div ref={composerRowRef} className={styles.composerRow}>
 					<ComposerInput
 						ref={inputRef}

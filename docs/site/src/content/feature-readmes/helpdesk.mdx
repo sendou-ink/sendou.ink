@@ -1,0 +1,39 @@
+import Mermaid from "../../components/Mermaid.astro";
+
+The helpdesk is where users ask for help on the site instead of on Discord. The **site helpdesk** (`/helpdesk`) is answered by the site staff: role requests, friend code changes, linking X Rank results, merging accounts, bug reports and questions. Each tournament can turn on its own **tournament helpdesk** (`/to/:id/helpdesk`), answered by its organizers: roster changes, check-in problems and rules questions. Players of a tournament match can also **request a TO** straight from the match page, which is no helpdesk post but a flag on the match.
+
+## Vocabulary
+
+- **Post** (`HelpdeskPost`): one request. It has a **category** (`HelpdeskCategory`, defined in code, each with its own form fields stored in `fields`), an optional message and up to three images (`HelpdeskPostImage`, never validated and never in the image queue). `tournamentId` is `null` for a site post.
+- **Requester**: the post's author. On a tournament post the requester's team (`tournamentTeamId`) sees it and can reply too.
+- **Handler**: who answers a post: the site staff for a site post, the tournament's organizers (`ORGANIZE`, not streamers) for a tournament post. Site staff can open a tournament post by link but it isn't in their inbox.
+- **Thread**: the post's chat room (`HELPDESK_POST`), shown full page on the post. Handlers have a second room per post, the **internal notes** (`HELPDESK_NOTES`), which the requester never sees.
+- **One-click action**: a button that does what a post asks and resolves it in the same press (grant a role, change the friend code, link the X Rank player, add or remove a player, change the captain, check the team in). Picked by `HelpdeskCategory.oneClickActionOf`.
+- **Inbox**: the handlers' master–detail list of posts, on `/admin` (its Helpdesk tab) for the site, on `/to/:id/helpdesk` for a tournament.
+- **TO request** (`TournamentMatchToRequest`): a player asking an organizer to come to their match, one open per match.
+
+The rules (limits, who may post and see what, when notifications go out) are listed under Behaviour below, each with the tests that establish it.
+
+## Lifecycle
+
+<Mermaid code={`stateDiagram-v2
+	[*] --> Open: filed on /helpdesk/new
+	Open --> Assigned: a handler replies or takes it
+	Assigned --> Assigned: another handler takes it over
+	Assigned --> Open: the handler unassigns
+	Open --> Resolved: a handler resolves it, or the requester cancels
+	Assigned --> Resolved: a handler resolves it, or the requester cancels
+	Resolved --> Assigned: a handler reopens it
+	Resolved --> Open: a handler reopens an unassigned one`} />
+
+Nothing stores the status, it is derived from `assignedUserId` and `resolvedAt` (`HelpdeskPost.statusOf`). A resolved post's `outcome` says whether a handler resolved it or the requester canceled it. Posts are never deleted, and their rooms are kept out of the routine that closes expired chat rooms, so a resolved thread stays readable. A status change writes a line in the thread (`HelpdeskThread.announceStatusChange`).
+
+A tournament's helpdesk is off by default. Turning it on in the tournament form (`TournamentSettings.helpdesk`) turns on the Helpdesk tab, the Request TO button and the Discord messages together. It takes no new posts once the tournament is finalized.
+
+## Notifications and Discord
+
+The requester (and their team) is notified when a handler replies and when a handler resolves the post, the assignee when the requester replies (`HelpdeskNotifications.server.ts`). The site staff get a daily recap on Discord at 15:00 UTC (`core/HelpdeskRecap.ts`, `routines/helpdeskRecap.ts`). A tournament's new posts and TO requests go to the Discord webhook of its organization's series, else the organization's (`core/HelpdeskWebhook.ts`, set on the organization's edit page).
+
+## Where to start reading
+
+Each category's form is a schema of `helpdesk-schemas.ts`, and `core/HelpdeskCategory.ts` reads a post's fields back as facts through the form's field metadata, so a new category needs no display code. `core/HelpdeskPost.ts` has the post's status, the lifecycle actions a handler is offered, the inbox order and when a new post is refused. `HelpdeskRepository.server.ts` reads and writes posts and computes who may view, handle and cancel each. The pages are thin: `/helpdesk/new` and `/to/:id/helpdesk/new` share `HelpdeskNewPost`, the inboxes share `HelpdeskInbox` (+ `HelpdeskInbox.server.ts`), and every post page and inbox detail is `HelpdeskPostDetail` (+ `HelpdeskPostDetail.server.ts`), whose buttons all post to the `/helpdesk/:id` action. One-click actions run from `HelpdeskOneClick.server.ts`, the tournament ones through the checks of `core/TournamentHelpdesk.ts` and the roster changes of `tournament/core/OrganizerTeamActions.server.ts`. TO requests live in the `tournament-match` feature (`core/ToRequest.ts`, the match page's action).
