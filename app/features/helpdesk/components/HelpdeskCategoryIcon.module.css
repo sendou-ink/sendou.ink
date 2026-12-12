@@ -1,0 +1,30 @@
+.icon {
+	display: grid;
+	flex-shrink: 0;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: var(--radius-field);
+	background-color: var(--color-info-low);
+	color: var(--color-info-high);
+
+	&.success {
+		background-color: var(--color-success-low);
+		color: var(--color-success-high);
+	}
+
+	&.warning {
+		background-color: var(--color-warning-low);
+		color: var(--color-warning-high);
+	}
+
+	&.error {
+		background-color: var(--color-error-low);
+		color: var(--color-error-high);
+	}
+
+	&.small {
+		width: 32px;
+		height: 32px;
+	}
+}

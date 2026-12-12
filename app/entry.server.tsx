@@ -16,6 +16,7 @@ import { getI18nInstance } from "~/modules/i18n/i18next.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
 import {
 	daily,
+	dailyAt15,
 	everyHourAt00,
 	everyHourAt30,
 	everyTwoMinutes,
@@ -127,6 +128,16 @@ if (!global.appStartSignal && ServerConfig.isProduction && !IS_E2E_TEST_RUN) {
 			await routine.run();
 		}
 	});
+
+	cron.schedule(
+		"0 15 * * *",
+		async () => {
+			for (const routine of dailyAt15) {
+				await routine.run();
+			}
+		},
+		{ timezone: "UTC" },
+	);
 
 	cron.schedule("*/2 * * * *", async () => {
 		for (const routine of everyTwoMinutes) {

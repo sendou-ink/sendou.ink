@@ -34,6 +34,7 @@ const ALL_NAMESPACES = [
 	"friends",
 	"settings",
 	"trophies",
+	"helpdesk",
 	"params",
 	"plans",
 	"welcome",

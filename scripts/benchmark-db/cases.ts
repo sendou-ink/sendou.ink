@@ -1,5 +1,9 @@
 import { eachDayOfInterval, subDays } from "date-fns";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
+import {
+	ADMIN_MODERATION_RECENT_LIMIT,
+	ADMIN_MODERATION_TOP_USERS_LIMIT,
+} from "~/features/admin/admin-constants";
 import * as ExternalStreamRepository from "~/features/admin/ExternalStreamRepository.server";
 import * as ModAuditLogRepository from "~/features/admin/ModAuditLogRepository.server";
 import * as ApiRepository from "~/features/api/ApiRepository.server";
@@ -30,6 +34,7 @@ import {
 	FEED_SCRIM_LOOKING_NOW_HOURS,
 } from "~/features/feed/feed-constants";
 import * as FriendRepository from "~/features/friends/FriendRepository.server";
+import * as HelpdeskRepository from "~/features/helpdesk/HelpdeskRepository.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as LeaderboardRepository from "~/features/leaderboards/LeaderboardRepository.server";
 import * as LFGRepository from "~/features/lfg/LFGRepository.server";
@@ -74,6 +79,7 @@ import * as TournamentStationRepository from "~/features/tournament-stations/Tou
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import * as UserReportRepository from "~/features/user-report/UserReportRepository.server";
 import * as VodRepository from "~/features/vods/VodRepository.server";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import {
@@ -1132,6 +1138,70 @@ export function buildCases(fx: Fixtures): {
 			FeedReactionRepository.findByItemIds({ itemIds, userId: user.id }),
 	);
 
+	// HelpdeskRepository
+	add("HelpdeskRepository.findById", fx.helpdeskPostId, (postId) =>
+		HelpdeskRepository.findById(postId),
+	);
+	for (const status of ["OPEN", "ASSIGNED", "RESOLVED"] as const) {
+		addStatic(`HelpdeskRepository.findAllForInbox (${status})`, () =>
+			HelpdeskRepository.findAllForInbox({
+				tournamentId: null,
+				status,
+				category: null,
+			}),
+		);
+	}
+	addStatic("HelpdeskRepository.findAllForInbox (category)", () =>
+		HelpdeskRepository.findAllForInbox({
+			tournamentId: null,
+			status: "OPEN",
+			category: "BUG_REPORT",
+		}),
+	);
+	addStatic("HelpdeskRepository.countAllForInboxByStatus", () =>
+		HelpdeskRepository.countAllForInboxByStatus({
+			tournamentId: null,
+			category: null,
+		}),
+	);
+	addStatic("HelpdeskRepository.findAllUnresolvedSiteForRecap", () =>
+		HelpdeskRepository.findAllUnresolvedSiteForRecap(),
+	);
+	add("HelpdeskRepository.findAllByAuthorId", fx.heavyUser, (user) =>
+		HelpdeskRepository.findAllByAuthorId(user.id),
+	);
+	add(
+		"HelpdeskRepository.findAllByTournamentIdForRequester",
+		both(fx.lfgTournament, fx.heavyUser),
+		([lfg, user]) =>
+			HelpdeskRepository.findAllByTournamentIdForRequester({
+				tournamentId: lfg.tournamentId,
+				userId: user.id,
+				tournamentTeamId: lfg.teamId,
+			}),
+	);
+	add("HelpdeskRepository.countOpenByAuthorId", fx.heavyUser, (user) =>
+		HelpdeskRepository.countOpenByAuthorId({
+			authorId: user.id,
+			tournamentId: null,
+		}),
+	);
+	add("HelpdeskRepository.findAllUsersByIds", fx.manyUserIds, (userIds) =>
+		HelpdeskRepository.findAllUsersByIds(userIds),
+	);
+	add(
+		"HelpdeskRepository.findAllByChatRoomIds",
+		fx.openChatRoomIdsByType?.HELPDESK_POST ?? null,
+		(roomIds) => HelpdeskRepository.findAllByChatRoomIds(roomIds, "chatRoomId"),
+	);
+	add(
+		"HelpdeskRepository.findAllByChatRoomIds (notes)",
+		fx.openChatRoomIdsByType?.HELPDESK_NOTES ?? null,
+		(roomIds) =>
+			HelpdeskRepository.findAllByChatRoomIds(roomIds, "internalChatRoomId"),
+	);
+
+	// FriendRepository
 	add("FriendRepository.findByUserIdWithActivity", fx.heavyFriendPair, (pair) =>
 		FriendRepository.findByUserIdWithActivity(pair.userId),
 	);
@@ -1818,6 +1888,15 @@ export function buildCases(fx: Fixtures): {
 				season: sq.season,
 			}),
 	);
+	add("SQMatchRepository.findTopCancelNominatedUsers", fx.sq, (sq) =>
+		SQMatchRepository.findTopCancelNominatedUsers({
+			season: sq.season,
+			limit: ADMIN_MODERATION_TOP_USERS_LIMIT,
+		}),
+	);
+	addStatic("SQMatchRepository.findRecentFinalizedCancels", () =>
+		SQMatchRepository.findRecentFinalizedCancels(ADMIN_MODERATION_RECENT_LIMIT),
+	);
 
 	addStatic("QStreamsRepository.findAllActiveMatchPlayers", () =>
 		QStreamsRepository.findAllActiveMatchPlayers(),
@@ -2018,6 +2097,19 @@ export function buildCases(fx: Fixtures): {
 		(matchId) => TournamentMatchRepository.findMatchById(matchId),
 	);
 	add(
+		"TournamentMatchRepository.findOpenToRequestByMatchId",
+		fx.heavyTournamentMatchId,
+		(matchId) => TournamentMatchRepository.findOpenToRequestByMatchId(matchId),
+	);
+	add(
+		"TournamentMatchRepository.findAllOpenToRequestsByTournamentId",
+		fx.heavyTournamentId,
+		(tournamentId) =>
+			TournamentMatchRepository.findAllOpenToRequestsByTournamentId(
+				tournamentId,
+			),
+	);
+	add(
 		"TournamentMatchRepository.findResultById",
 		fx.tournamentMatchGameResultId,
 		(resultId) => TournamentMatchRepository.findResultById(resultId),
@@ -2097,6 +2189,12 @@ export function buildCases(fx: Fixtures): {
 
 	add("TournamentOrganizationRepository.findBySlug", fx.heavyOrg, (org) =>
 		TournamentOrganizationRepository.findBySlug(org.slug),
+	);
+	add(
+		"TournamentOrganizationRepository.findHelpdeskWebhookUrlsById",
+		fx.heavyOrg,
+		(org) =>
+			TournamentOrganizationRepository.findHelpdeskWebhookUrlsById(org.id),
 	);
 	add("TournamentOrganizationRepository.findByUserId", fx.heavyOrg, (org) =>
 		TournamentOrganizationRepository.findByUserId(org.memberUserId),
@@ -2464,6 +2562,16 @@ export function buildCases(fx: Fixtures): {
 	);
 	add("TrophyRepository.findWinsByOwner", fx.trophy, (trophy) =>
 		TrophyRepository.findWinsByOwner(trophy.wins),
+	);
+
+	add("UserReportRepository.findTopReportedUsers", fx.sq, (sq) =>
+		UserReportRepository.findTopReportedUsers({
+			season: sq.season,
+			limit: ADMIN_MODERATION_TOP_USERS_LIMIT,
+		}),
+	);
+	addStatic("UserReportRepository.findRecent", () =>
+		UserReportRepository.findRecent(ADMIN_MODERATION_RECENT_LIMIT),
 	);
 
 	add("UserCardRepository.findAllByUserIds", fx.manyUserIds, (userIds) =>

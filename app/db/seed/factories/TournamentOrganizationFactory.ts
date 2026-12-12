@@ -20,7 +20,13 @@ type Options = {
 	isEstablished?: boolean;
 	description?: string | null;
 	socials?: string[] | null;
-	series?: UpdateArgs["series"];
+	series?: Array<
+		Omit<UpdateArgs["series"][number], "helpdeskWebhookUrl"> & {
+			helpdeskWebhookUrl?: string | null;
+		}
+	>;
+	/** The organization-wide helpdesk Discord webhook. */
+	helpdeskWebhookUrl?: string | null;
 	/** Filename of the logo; one seeded to the local image storage renders in dev. */
 	avatarFileName?: string;
 	/** Users banned from the organization's events, without an expiry. */
@@ -44,6 +50,7 @@ export const { create, createMany } = defineFactory({
 			description,
 			socials,
 			series,
+			helpdeskWebhookUrl,
 			avatarFileName,
 			bannedUserIds,
 		}: Options,
@@ -66,6 +73,7 @@ export const { create, createMany } = defineFactory({
 			description !== undefined ||
 			socials ||
 			series ||
+			helpdeskWebhookUrl !== undefined ||
 			avatarFileName
 		) {
 			await applyUpdate(org, {
@@ -73,6 +81,7 @@ export const { create, createMany } = defineFactory({
 				description,
 				socials,
 				series,
+				helpdeskWebhookUrl,
 				avatarFileName,
 			});
 		}
@@ -86,11 +95,14 @@ async function applyUpdate(
 		description,
 		socials,
 		series,
+		helpdeskWebhookUrl,
 		avatarFileName,
 	}: Omit<Options, "isEstablished">,
 ) {
 	const org = await TournamentOrganizationRepository.findBySlug(slug);
 	invariant(org, "Organization not found");
+	const webhookUrls =
+		await TournamentOrganizationRepository.findHelpdeskWebhookUrlsById(org.id);
 
 	const avatar = avatarFileName
 		? await ImageFactory.create(
@@ -105,6 +117,10 @@ async function applyUpdate(
 		name: org.name,
 		description: description !== undefined ? description : org.description,
 		socials: socials ?? org.socials,
+		helpdeskWebhookUrl:
+			helpdeskWebhookUrl !== undefined
+				? helpdeskWebhookUrl
+				: (webhookUrls?.helpdeskWebhookUrl ?? null),
 		avatarImgId: avatar?.id,
 		members: [
 			...org.members.map((member) => ({
@@ -117,7 +133,10 @@ async function applyUpdate(
 				roleDisplayName: member.roleDisplayName ?? null,
 			})),
 		],
-		series: series ?? [],
+		series: (series ?? []).map((oneSeries) => ({
+			...oneSeries,
+			helpdeskWebhookUrl: oneSeries.helpdeskWebhookUrl ?? null,
+		})),
 		badges: [],
 	});
 }

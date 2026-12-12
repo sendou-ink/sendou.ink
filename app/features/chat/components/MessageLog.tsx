@@ -132,6 +132,30 @@ export function MessageLog({
 			case "LEAGUE_TIME_SET_BY_ORGANIZER": {
 				return t("common:chat.systemMsg.leagueTimeSetByOrganizer", { name });
 			}
+			case "HELPDESK_CREATED": {
+				return t("common:chat.systemMsg.helpdeskCreated", { name });
+			}
+			case "HELPDESK_ASSIGNED": {
+				return t("common:chat.systemMsg.helpdeskAssigned", { name });
+			}
+			case "HELPDESK_UNASSIGNED": {
+				return t("common:chat.systemMsg.helpdeskUnassigned", { name });
+			}
+			case "HELPDESK_RESOLVED": {
+				return t("common:chat.systemMsg.helpdeskResolved", { name });
+			}
+			case "HELPDESK_CANCELED": {
+				return t("common:chat.systemMsg.helpdeskCanceled", { name });
+			}
+			case "HELPDESK_REOPENED": {
+				return t("common:chat.systemMsg.helpdeskReopened", { name });
+			}
+			case "TO_REQUESTED": {
+				return t("common:chat.systemMsg.toRequested", { name });
+			}
+			case "TO_REQUEST_TAKEN": {
+				return t("common:chat.systemMsg.toRequestTaken", { name });
+			}
 			default: {
 				return null;
 			}

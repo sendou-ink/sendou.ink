@@ -1,5 +1,15 @@
-import { Trash } from "lucide-react";
+import {
+	CircleSlash,
+	Flag,
+	Images,
+	LifeBuoy,
+	Search,
+	Sticker,
+	Trash,
+	Wrench,
+} from "lucide-react";
 import * as React from "react";
+import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
 import { Form, useLoaderData } from "react-router";
 import type * as v from "valibot";
@@ -17,12 +27,20 @@ import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
 import { CustomImageTile } from "~/features/chat/components/CustomImageTile";
+import { HelpdeskInbox } from "~/features/helpdesk/components/HelpdeskInbox";
+import {
+	SITE_HELPDESK_CATEGORIES,
+	SITE_HELPDESK_INBOX_CHANNEL,
+} from "~/features/helpdesk/helpdesk-constants";
+import { ImageValidationQueue } from "~/features/img-upload/components/ImageValidationQueue";
 import { SendouForm } from "~/form/SendouForm";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { metaTags } from "~/utils/remix";
+import type { SendouRouteHandle } from "~/utils/remix.server";
 import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
 import { action } from "../actions/admin.server";
+import { ADMIN_TABS } from "../admin-constants";
 import {
 	banUserSchema,
 	chatCustomImageSearchSchema,
@@ -42,11 +60,16 @@ import {
 	updateFriendCodeSchema,
 } from "../admin-schemas";
 import { adminSearchParams } from "../admin-search-params";
+import { AdminCancels, AdminReports } from "../components/AdminModeration";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "../core/dev-controls";
 import { loader } from "../loaders/admin.server";
 import styles from "./admin.module.css";
 
 export { action, loader };
+
+export const handle: SendouRouteHandle = {
+	i18n: ["helpdesk"],
+};
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -68,24 +91,89 @@ export default function AdminPage() {
 	}
 
 	return (
-		<Main halfWidth>
-			<SendouTabs>
-				<SendouTabList>
-					<SendouTab id="actions">Actions</SendouTab>
-					<SendouTab id="friend-code-look-up">Friend code look-up</SendouTab>
-					<SendouTab id="chat-custom-images">Stickers & emotes</SendouTab>
-				</SendouTabList>
-				<SendouTabPanel id="actions">
-					<AdminActions />
-				</SendouTabPanel>
-				<SendouTabPanel id="friend-code-look-up">
-					<FriendCodeLookUp />
-				</SendouTabPanel>
-				<SendouTabPanel id="chat-custom-images">
-					<ChatCustomImageLookUp />
-				</SendouTabPanel>
-			</SendouTabs>
+		<Main bigger>
+			<AdminTabs />
 		</Main>
+	);
+}
+
+function AdminTabs() {
+	const { t } = useTranslation(["helpdesk"]);
+	const data = useLoaderData<typeof loader>();
+	const [tab, setTab] = useSearchParam(adminSearchParams, "tab");
+
+	return (
+		<SendouTabs
+			selectedKey={tab}
+			onSelectionChange={(key) =>
+				setTab(ADMIN_TABS.find((candidate) => candidate === key) ?? "HELPDESK")
+			}
+		>
+			<SendouTabList>
+				<SendouTab
+					id="HELPDESK"
+					icon={<LifeBuoy />}
+					number={data.inbox?.openCount}
+					data-testid="admin-helpdesk-tab"
+				>
+					{t("helpdesk:title")}
+				</SendouTab>
+				<SendouTab
+					id="IMAGES"
+					icon={<Images />}
+					number={data.images?.unvalidatedCount}
+				>
+					Images
+				</SendouTab>
+				<SendouTab id="CANCELS" icon={<CircleSlash />}>
+					SendouQ cancels
+				</SendouTab>
+				<SendouTab id="REPORTS" icon={<Flag />}>
+					Reports
+				</SendouTab>
+				<SendouTab id="ACTIONS" icon={<Wrench />}>
+					Actions
+				</SendouTab>
+				<SendouTab id="FRIEND_CODE" icon={<Search />}>
+					Friend code look-up
+				</SendouTab>
+				<SendouTab id="CHAT_CUSTOM_IMAGES" icon={<Sticker />}>
+					Stickers & emotes
+				</SendouTab>
+			</SendouTabList>
+			<SendouTabPanel id="HELPDESK">
+				{data.inbox ? (
+					<HelpdeskInbox
+						inbox={data.inbox}
+						categories={SITE_HELPDESK_CATEGORIES}
+						channel={SITE_HELPDESK_INBOX_CHANNEL}
+					/>
+				) : null}
+			</SendouTabPanel>
+			<SendouTabPanel id="IMAGES">
+				{data.images ? (
+					<ImageValidationQueue
+						images={data.images.unvalidated}
+						unvalidatedCount={data.images.unvalidatedCount}
+					/>
+				) : null}
+			</SendouTabPanel>
+			<SendouTabPanel id="CANCELS">
+				{data.cancels ? <AdminCancels cancels={data.cancels} /> : null}
+			</SendouTabPanel>
+			<SendouTabPanel id="REPORTS">
+				{data.reports ? <AdminReports reports={data.reports} /> : null}
+			</SendouTabPanel>
+			<SendouTabPanel id="ACTIONS" className={styles.tools}>
+				<AdminActions />
+			</SendouTabPanel>
+			<SendouTabPanel id="FRIEND_CODE" className={styles.tools}>
+				<FriendCodeLookUp />
+			</SendouTabPanel>
+			<SendouTabPanel id="CHAT_CUSTOM_IMAGES" className={styles.tools}>
+				<ChatCustomImageLookUp />
+			</SendouTabPanel>
+		</SendouTabs>
 	);
 }
 

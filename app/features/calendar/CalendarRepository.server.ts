@@ -18,7 +18,11 @@ import { sql } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, Tables } from "~/db/tables";
-import type { TeamPickSettings, TournamentSettings } from "~/db/tables-json";
+import type {
+	TeamPickSettings,
+	TournamentHelpdeskSettings,
+	TournamentSettings,
+} from "~/db/tables-json";
 import {
 	CALENDAR_EVENT,
 	EXCLUDED_TAGS,
@@ -701,6 +705,7 @@ type CreateArgs = Pick<
 	isInvitational?: boolean;
 	enableSubs?: boolean;
 	autonomousSubs?: boolean;
+	helpdesk?: TournamentHelpdeskSettings;
 	regClosesAt?: number;
 	rules: string | null;
 	tournamentToCopyId?: number | null;
@@ -978,6 +983,7 @@ function buildTournamentSettings(
 		isRanked: args.isRanked,
 		isTest,
 		autoAssignStations,
+		helpdesk: args.helpdesk,
 		isLeague: args.isLeague,
 		isDraft: args.isDraft,
 		isInvitational: args.isInvitational,

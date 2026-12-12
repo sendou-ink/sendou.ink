@@ -14,6 +14,7 @@ import { DeleteOldVoiceTelemetryRoutine } from "./deleteOldVoiceTelemetry";
 import { DeleteOrphanArtTagsRoutine } from "./deleteOrphanArtTags";
 import { EvictStaleRunningTournamentsRoutine } from "./evictStaleRunningTournaments";
 import { ExpireReadyChecksRoutine } from "./expireReadyChecks";
+import { HelpdeskRecapRoutine } from "./helpdeskRecap";
 import { IndexFeedEventsRoutine } from "./indexFeedEvents";
 import { LobbiesRoutine } from "./lobbies";
 import { NotifyCheckInStartRoutine } from "./notifyCheckInStart";
@@ -75,6 +76,9 @@ export const daily = [
 	OptimizeDatabaseRoutine,
 	SyncDiscordLinkedRolesRoutine,
 ];
+
+/** daily at 15:00 UTC, when the staff are around */
+export const dailyAt15 = [HelpdeskRecapRoutine];
 
 export const everyTwoMinutes = [
 	SyncLiveStreamsRoutine,

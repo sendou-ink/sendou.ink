@@ -44,6 +44,11 @@ import type {
 	FeedItemType,
 } from "~/features/feed/feed-constants";
 import type { FeedEventData, FeedEventType } from "~/features/feed/feed-types";
+import type {
+	HelpdeskCategory,
+	HelpdeskOutcome,
+	HelpdeskPostFields,
+} from "~/features/helpdesk/helpdesk-constants";
 import type { LFGType } from "~/features/lfg/lfg-constants";
 import type {
 	StreamAccount,
@@ -603,6 +608,44 @@ interface LogInLink {
 	userId: number;
 }
 
+/**
+ * A request for help, filed on the site helpdesk (handled by site staff) or a tournament's helpdesk (handled by its organizers).
+ * Its status is derived: resolved when `resolvedAt` is set, else assigned when `assignedUserId` is set, else open.
+ */
+interface HelpdeskPost {
+	id: GeneratedAlways<number>;
+	authorId: number;
+	/** `null` for a post on the site helpdesk. */
+	tournamentId: number | null;
+	/** The requester's team when the post is about it. */
+	tournamentTeamId: number | null;
+	category: HelpdeskCategory;
+	/** The category's own fields, see the category registry (`helpdesk/core/HelpdeskCategory.ts`). */
+	fields: JSONColumnType<HelpdeskPostFields>;
+	message: string | null;
+	/** Handler who has the post, `null` while it is waiting for one. */
+	assignedUserId: number | null;
+	resolvedAt: number | null;
+	/** Who resolved it: a handler, or the requester for a canceled post. */
+	resolvedByUserId: number | null;
+	/** How it ended, set together with `resolvedAt`. */
+	outcome: HelpdeskOutcome | null;
+	/** Handed over to the admin by a staff member. */
+	isEscalated: Generated<DBBoolean>;
+	/** The thread where the requester talks with the handlers, created with the post. */
+	chatRoomId: number | null;
+	/** The handlers' own notes on the post, hidden from the requester. Created on the first note. */
+	internalChatRoomId: number | null;
+	createdAt: Generated<number>;
+}
+
+/** An image attached to a helpdesk post. Shown to the post's audience without validation and never in the image validation queue. */
+interface HelpdeskPostImage {
+	postId: number;
+	/** `UnvalidatedUserSubmittedImage` id. */
+	imgId: number;
+}
+
 interface LFGPost {
 	id: GeneratedAlways<number>;
 	type: LFGType;
@@ -888,6 +931,20 @@ interface TournamentMatchPickBanEvent {
 	createdAt: Generated<number>;
 }
 
+/** A team asking the tournament's organizers to come to their match. At most one open (`clearedAt` null) per match. */
+interface TournamentMatchToRequest {
+	id: GeneratedAlways<number>;
+	matchId: number;
+	/** The team that asked. */
+	tournamentTeamId: number;
+	requestedByUserId: number;
+	createdAt: Generated<number>;
+	/** Set when an organizer takes it ("I'm on it" or a chat message), or when the match goes back to waiting for a team. */
+	clearedAt: number | null;
+	/** The organizer who took it, `null` while open and when the match going back to waiting cleared it. */
+	clearedByUserId: number | null;
+}
+
 interface TournamentMatchGameResult {
 	createdAt: Generated<number>;
 	id: GeneratedAlways<number>;
@@ -1109,6 +1166,8 @@ interface TournamentOrganization {
 	socials: JSONColumnTypeNullable<string[]>;
 	avatarImgId: number | null;
 	isEstablished: Generated<DBBoolean>;
+	/** Discord webhook the tournament helpdesk's new posts and TO requests go to, for tournaments outside a series that has its own. Secret: only for the organization's admins. */
+	helpdeskWebhookUrl: string | null;
 }
 
 interface TournamentOrganizationMember {
@@ -1131,6 +1190,8 @@ interface TournamentOrganizationSeries {
 	substringMatches: JSONColumnType<string[]>;
 	showLeaderboard: Generated<DBBoolean>;
 	tierHistory: JSONColumnTypeNullable<TournamentTierNumber[]>;
+	/** Discord webhook the series' tournament helpdesk messages go to, overriding the organization's. Secret: only for the organization's admins. */
+	helpdeskWebhookUrl: string | null;
 }
 
 interface TournamentBracketProgressionOverride {
@@ -1966,6 +2027,8 @@ export interface DB {
 	MapNote: MapNote;
 	MapNoteTab: MapNoteTab;
 	LogInLink: LogInLink;
+	HelpdeskPost: HelpdeskPost;
+	HelpdeskPostImage: HelpdeskPostImage;
 	LFGPost: LFGPost;
 	MapPoolMap: MapPoolMap;
 	MapResult: MapResult;
@@ -2001,6 +2064,7 @@ export interface DB {
 	TournamentMatch: TournamentMatch;
 	TournamentMatchScheduleProposal: TournamentMatchScheduleProposal;
 	TournamentMatchPickBanEvent: TournamentMatchPickBanEvent;
+	TournamentMatchToRequest: TournamentMatchToRequest;
 	TournamentMatchGameResult: TournamentMatchGameResult;
 	TournamentMatchGameResultParticipant: TournamentMatchGameResultParticipant;
 	TournamentResult: TournamentResult;

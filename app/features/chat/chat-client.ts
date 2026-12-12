@@ -1,6 +1,5 @@
 import * as R from "remeda";
 import type { ServerEvent } from "~/features/events/events-types";
-import { databaseTimestampNow } from "~/utils/dates";
 import { logger } from "~/utils/logger";
 import {
 	CHAT_ROOMS_DATA_ROUTE,
@@ -11,6 +10,7 @@ import {
 } from "~/utils/urls";
 import { eventsClient } from "../events/events-client";
 import { CHAT_MENTION_SOUND } from "./chat-constants";
+import { pendingMessage } from "./chat-pending-message";
 import type {
 	ChatMessageAuthor,
 	ChatMessageWithAuthor,
@@ -46,8 +46,12 @@ interface ChatClientDeps {
 	readDebounceMs?: number;
 }
 
-/** A known room, flagged when it is only observed: route-opened outside the user's own list (an observer on a match page), never unread, kept across list refetches. */
-type TrackedRoom = ChatRoomListItem & { observed: boolean };
+/**
+ * A known room, flagged when it is only observed: route-opened outside the user's own list (an observer on
+ * a match page), never unread, kept across list refetches. An observed room a page embeds (a helpdesk
+ * post's rooms for its handlers) is the exception: it counts unread like a room of the list.
+ */
+type TrackedRoom = ChatRoomListItem & { observed: boolean; embedded?: boolean };
 
 export interface ChatSnapshot {
 	/** False until the first rooms fetch has landed. */
@@ -245,8 +249,13 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 			latestMessageId: Math.max(room.latestMessageId ?? 0, message.id),
 			latestMessageAt: Math.max(room.latestMessageAt ?? 0, message.createdAt),
 		};
-		// observed rooms never count unread — the observer opted in by viewing
-		if (!room.observed && !isOwn && !viewedRoomIds.has(message.roomId)) {
+		// observed rooms never count unread — the observer opted in by viewing —
+		// unless a page embeds them
+		if (
+			(!room.observed || room.embedded) &&
+			!isOwn &&
+			!viewedRoomIds.has(message.roomId)
+		) {
 			patch.unreadCount = room.unreadCount + 1;
 		}
 		setRoom(message.roomId, patch);
@@ -417,8 +426,9 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 			replaceRooms(
 				new Map(roomsById).set(roomId, {
 					...data.room,
-					unreadCount: 0,
+					unreadCount: known?.embedded ? data.room.unreadCount : 0,
 					observed: true,
+					embedded: known?.embedded,
 				}),
 			);
 			notify();
@@ -561,16 +571,18 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 		},
 		applyRoomList: mergeRoomList,
 		applyRouteRooms: (routeRooms) => {
-			for (const { room, messages } of routeRooms) {
+			for (const { room, messages, embedded } of routeRooms) {
 				if (!roomsById.has(room.id)) {
 					// a room outside the user's own list is only observed: it never
 					// accrues unread, so it must not start out with the server's count
-					// of everything said in it before the observer showed up
+					// of everything said in it before the observer showed up. One the
+					// page embeds keeps counting, its tab showing what is new in it
 					replaceRooms(
 						new Map(roomsById).set(room.id, {
 							...room,
-							unreadCount: 0,
+							unreadCount: embedded ? room.unreadCount : 0,
 							observed: true,
+							embedded,
 						}),
 					);
 				}
@@ -637,17 +649,7 @@ export function createChatClient(deps: ChatClientDeps): ChatClient {
 			const existing = messagesByRoomId.get(roomId) ?? [];
 			setMessages(roomId, [
 				...existing,
-				{
-					id: 0,
-					roomId,
-					authorUserId: author.id,
-					type: null,
-					contents,
-					publicId,
-					createdAt: databaseTimestampNow(),
-					author,
-					pending: true,
-				},
+				pendingMessage({ roomId, publicId, contents, author }),
 			]);
 			notify();
 

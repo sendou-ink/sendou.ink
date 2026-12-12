@@ -3,6 +3,7 @@ import {
 	CalendarClock,
 	ClipboardCheck,
 	LayoutGrid,
+	LifeBuoy,
 	Medal,
 	Menu,
 	RadioTower,
@@ -22,6 +23,8 @@ import { SendouPopover } from "~/components/elements/Popover";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import { useUser } from "~/features/auth/core/user";
 import { tournamentBroadcastsPage } from "~/features/broadcast/broadcast-urls";
+import * as TournamentHelpdesk from "~/features/helpdesk/core/TournamentHelpdesk";
+import { tournamentHelpdeskPage } from "~/features/helpdesk/helpdesk-urls";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
 import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
@@ -51,6 +54,7 @@ type NavItemKey =
 	| "results"
 	| "rules"
 	| "lfg"
+	| "helpdesk"
 	| "admin";
 
 interface NavItem {
@@ -72,6 +76,7 @@ const PRIORITY_ORDER: NavItemKey[] = [
 	"lfg",
 	"streams",
 	"rules",
+	"helpdesk",
 	"broadcast",
 	"admin",
 ];
@@ -294,6 +299,17 @@ function useNavItems({
 				: t("tournament:nav.subs"),
 			to: tournamentSubsPage(tournament.ctx.id),
 			icon: <UserPlus />,
+		};
+	}
+
+	if (user && TournamentHelpdesk.settingsOf(tournament.ctx.settings).enabled) {
+		items.helpdesk = {
+			key: "helpdesk",
+			label: t("tournament:nav.helpdesk"),
+			to: tournamentHelpdeskPage(tournament.ctx.id),
+			icon: <LifeBuoy />,
+			end: false,
+			testId: "helpdesk-tab",
 		};
 	}
 

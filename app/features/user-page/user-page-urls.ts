@@ -28,6 +28,19 @@ export const userSeasonsPage = ({
 		season: season ?? null,
 	});
 
+/** The user's season page with the staff dialog of their canceled matches open. */
+export const userSeasonCanceledMatchesPage = ({
+	user,
+	season,
+}: {
+	user: UserLinkArgs;
+	season: number;
+}) =>
+	userSeasonsSearchParams.href(`${userPage(user)}/seasons`, {
+		season,
+		staffDialog: "canceled-matches",
+	});
+
 export const userSeasonSummaryGraphicPage = ({
 	user,
 	season,

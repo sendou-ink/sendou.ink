@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import * as HelpdeskWebhook from "~/features/helpdesk/core/HelpdeskWebhook";
 import {
 	TOURNAMENT_ORGANIZATION,
 	TOURNAMENT_ORGANIZATION_ROLES,
@@ -29,6 +30,23 @@ const orgNameField = textField({
 		message: "forms:errors.noOnlySpecialCharacters",
 	},
 });
+
+const helpdeskWebhookUrlField = (
+	bottomText:
+		| "bottomTexts.orgHelpdeskWebhookUrl"
+		| "bottomTexts.orgSeriesHelpdeskWebhookUrl",
+) =>
+	textFieldOptional({
+		label: "labels.helpdeskWebhookUrl",
+		bottomText,
+		placeholder: "placeholders.discordWebhookUrl",
+		maxLength: TOURNAMENT_ORGANIZATION.HELPDESK_WEBHOOK_URL_MAX_LENGTH,
+		inputMode: "url",
+		validate: {
+			func: HelpdeskWebhook.isValidUrl,
+			message: "forms:errors.invalidDiscordWebhookUrl",
+		},
+	});
 
 export const newOrganizationSchema = v.object({
 	name: orgNameField,
@@ -72,6 +90,9 @@ export const organizationEditFormSchema = v.pipe(
 				maxLength: TOURNAMENT_ORGANIZATION.SOCIAL_LINK_MAX_LENGTH,
 			}),
 		}),
+		helpdeskWebhookUrl: helpdeskWebhookUrlField(
+			"bottomTexts.orgHelpdeskWebhookUrl",
+		),
 		series: array({
 			label: "labels.orgSeries",
 			max: TOURNAMENT_ORGANIZATION.MAX_SERIES,
@@ -87,6 +108,9 @@ export const organizationEditFormSchema = v.pipe(
 						maxLength: TOURNAMENT_ORGANIZATION.DESCRIPTION_MAX_LENGTH,
 					}),
 					showLeaderboard: toggle({ label: "labels.orgSeriesShowLeaderboard" }),
+					helpdeskWebhookUrl: helpdeskWebhookUrlField(
+						"bottomTexts.orgSeriesHelpdeskWebhookUrl",
+					),
 				}),
 			}),
 		}),

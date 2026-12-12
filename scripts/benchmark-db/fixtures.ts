@@ -98,6 +98,8 @@ export interface Fixtures {
 	heavyFriendPair: { userId: number; otherUserId: number } | null;
 	friendRequest: { id: number; receiverId: number } | null;
 	heavyBadgeId: number | null;
+	/** The helpdesk post with the longest message. */
+	helpdeskPostId: number | null;
 	badgeOwnerUserId: number | null;
 	badgeAuthorId: number | null;
 	badgeManagerUserId: number | null;
@@ -259,6 +261,7 @@ export async function resolveFixtures(): Promise<Fixtures> {
 		heavyFriendPair: await resolveHeavyFriendPair(),
 		friendRequest: await resolveFriendRequest(),
 		heavyBadgeId: await resolveHeavyBadgeId(),
+		helpdeskPostId: await resolveHelpdeskPostId(),
 		badgeOwnerUserId: await resolveBadgeOwnerUserId(),
 		badgeAuthorId: await resolveBadgeAuthorId(),
 		badgeManagerUserId: await resolveBadgeManagerUserId(),
@@ -1107,6 +1110,17 @@ async function resolveHeavyBadgeId() {
 		.executeTakeFirst();
 
 	return row?.badgeId ?? null;
+}
+
+async function resolveHelpdeskPostId() {
+	const row = await db
+		.selectFrom("HelpdeskPost")
+		.select("id")
+		.orderBy((eb) => eb.fn("length", ["HelpdeskPost.message"]), "desc")
+		.limit(1)
+		.executeTakeFirst();
+
+	return row?.id ?? null;
 }
 
 async function resolveBadgeOwnerUserId() {

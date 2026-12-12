@@ -14,6 +14,9 @@ const editOrgAction = wrappedAction<typeof organizationEditFormSchema>({
 	isJsonSubmission: true,
 });
 
+const ORG_WEBHOOK_URL = "https://discord.com/api/webhooks/1/org";
+const SERIES_WEBHOOK_URL = "https://discord.com/api/webhooks/2/series";
+
 const users = UserFactory.pool();
 const adminId = () => users.id(1);
 const otherAdminId = () => users.id(2);
@@ -125,6 +128,71 @@ describe("action", () => {
 			expect(await organizationNow()).toEqual(untouchedOrganization());
 		});
 	});
+
+	test("saves the organization's and its series' helpdesk webhooks", async () => {
+		const org = await TournamentOrganizationFactory.create({
+			ownerId: adminId(),
+			name: "My Org",
+		});
+
+		const response = await editOrgAction(
+			{
+				...editFields("My Org"),
+				helpdeskWebhookUrl: ORG_WEBHOOK_URL,
+				series: [
+					{
+						name: "PICNIC",
+						description: null,
+						showLeaderboard: false,
+						helpdeskWebhookUrl: SERIES_WEBHOOK_URL,
+					},
+					{
+						name: "Other Cup",
+						description: null,
+						showLeaderboard: false,
+						helpdeskWebhookUrl: null,
+					},
+				],
+			},
+			{ user: adminId(), params: { slug: org.slug } },
+		);
+
+		expect(response.status).toBe(302);
+		const saved =
+			await TournamentOrganizationRepository.findHelpdeskWebhookUrlsById(
+				org.id,
+			);
+		expect(saved?.helpdeskWebhookUrl).toBe(ORG_WEBHOOK_URL);
+		expect(saved?.series.map((series) => series.helpdeskWebhookUrl)).toEqual(
+			expect.arrayContaining([SERIES_WEBHOOK_URL, null]),
+		);
+	});
+
+	test("refuses a helpdesk webhook that isn't a Discord webhook link", async () => {
+		const org = await TournamentOrganizationFactory.create({
+			ownerId: adminId(),
+			name: "My Org",
+		});
+
+		const response = await editOrgAction(
+			{
+				...editFields("My Org"),
+				helpdeskWebhookUrl: "https://example.com/api/webhooks/1/abc",
+			},
+			{ user: adminId(), params: { slug: org.slug } },
+		);
+
+		expect(response.fieldErrors?.helpdeskWebhookUrl).toBe(
+			"forms:errors.invalidDiscordWebhookUrl",
+		);
+		expect(
+			(
+				await TournamentOrganizationRepository.findHelpdeskWebhookUrlsById(
+					org.id,
+				)
+			)?.helpdeskWebhookUrl,
+		).toBeNull();
+	});
 });
 
 // the action reads the request's i18n store, which the root middleware sets up in the app
@@ -149,6 +217,7 @@ function editFields(name: string) {
 		members: [{ userId: adminId(), role: "ADMIN", roleDisplayName: null }],
 		socials: [],
 		series: [],
+		helpdeskWebhookUrl: null,
 		badges: [],
 	} as any;
 }

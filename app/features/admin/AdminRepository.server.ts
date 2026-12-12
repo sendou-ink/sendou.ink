@@ -261,6 +261,13 @@ async function mergeAccountRows(
 		.set({ userId: args.oldUserId })
 		.execute();
 
+	// a merge is asked for on the helpdesk from the account it deletes
+	await trx
+		.updateTable("HelpdeskPost")
+		.where("authorId", "=", args.newUserId)
+		.set({ authorId: args.oldUserId })
+		.execute();
+
 	await migrateBadges(trx, args);
 	await trx
 		.updateTable("TournamentStreamer")

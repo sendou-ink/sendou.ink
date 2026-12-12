@@ -144,6 +144,36 @@ export async function findBySlug(slug: string) {
 	};
 }
 
+/**
+ * The organization's helpdesk Discord webhooks, organization-wide and per series. Secret: only for
+ * sending the messages and for the organization's admins on its edit page.
+ */
+export async function findHelpdeskWebhookUrlsById(id: number) {
+	const organization = await db
+		.selectFrom("TournamentOrganization")
+		.select(({ eb }) => [
+			"TournamentOrganization.helpdeskWebhookUrl",
+			jsonArrayFrom(
+				eb
+					.selectFrom("TournamentOrganizationSeries")
+					.select([
+						"TournamentOrganizationSeries.id",
+						"TournamentOrganizationSeries.substringMatches",
+						"TournamentOrganizationSeries.helpdeskWebhookUrl",
+					])
+					.whereRef(
+						"TournamentOrganizationSeries.organizationId",
+						"=",
+						"TournamentOrganization.id",
+					),
+			).as("series"),
+		])
+		.where("TournamentOrganization.id", "=", id)
+		.executeTakeFirst();
+
+	return organization ?? null;
+}
+
 export function findByUserId(
 	userId: number,
 	{
@@ -668,7 +698,7 @@ export async function countActiveParticipants({
 interface UpdateArgs
 	extends Pick<
 		Tables["TournamentOrganization"],
-		"id" | "name" | "description" | "socials"
+		"id" | "name" | "description" | "socials" | "helpdeskWebhookUrl"
 	> {
 	/** Omit to leave the current logo unchanged; `null` clears it. */
 	avatarImgId?: number | null;
@@ -679,7 +709,10 @@ interface UpdateArgs
 		>
 	>;
 	series: Array<
-		Pick<Tables["TournamentOrganizationSeries"], "description" | "name"> & {
+		Pick<
+			Tables["TournamentOrganizationSeries"],
+			"description" | "name" | "helpdeskWebhookUrl"
+		> & {
 			showLeaderboard: boolean;
 		}
 	>;
@@ -691,6 +724,7 @@ export function update({
 	name,
 	description,
 	socials,
+	helpdeskWebhookUrl,
 	avatarImgId,
 	members,
 	series,
@@ -720,6 +754,7 @@ export function update({
 				description,
 				slug: mySlugify(name),
 				socials: socials ? JSON.stringify(socials) : null,
+				helpdeskWebhookUrl,
 				...(avatarImgId !== undefined ? { avatarImgId } : {}),
 			})
 			.where("id", "=", id)
@@ -756,6 +791,7 @@ export function update({
 						description: s.description,
 						substringMatches: JSON.stringify([s.name.toLowerCase()]),
 						showLeaderboard: toDBBoolean(s.showLeaderboard),
+						helpdeskWebhookUrl: s.helpdeskWebhookUrl,
 					})),
 				)
 				.returning(["id", "substringMatches"])

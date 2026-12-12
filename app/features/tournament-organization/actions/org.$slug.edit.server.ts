@@ -48,6 +48,7 @@ export const action = defineAction(
 			name: data.name,
 			description: data.description,
 			socials: socials.length > 0 ? socials : null,
+			helpdeskWebhookUrl: data.helpdeskWebhookUrl,
 			avatarImgId: data.logo,
 			members: data.members,
 			series: data.series,

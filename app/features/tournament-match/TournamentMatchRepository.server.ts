@@ -3,8 +3,10 @@ import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import type { TournamentRoundMaps } from "~/db/tables-json";
+import { actorId } from "~/features/auth/core/user.server";
 import type { Side } from "~/features/tournament-bracket/core/engine/types";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
+import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import {
 	commonUserJsonObject,
@@ -645,6 +647,50 @@ export function findScheduleProposalsByMatchId(matchId: number) {
 		.execute();
 }
 
+/** The match's open TO request. */
+export function findOpenToRequestByMatchId(matchId: number) {
+	return db
+		.selectFrom("TournamentMatchToRequest")
+		.select([
+			"TournamentMatchToRequest.id",
+			"TournamentMatchToRequest.tournamentTeamId",
+			"TournamentMatchToRequest.requestedByUserId",
+			"TournamentMatchToRequest.createdAt",
+		])
+		.where("TournamentMatchToRequest.matchId", "=", matchId)
+		.where("TournamentMatchToRequest.clearedAt", "is", null)
+		.executeTakeFirst();
+}
+
+/** Open TO requests of the tournament's matches, oldest first, with who asked. */
+export function findAllOpenToRequestsByTournamentId(tournamentId: number) {
+	return db
+		.selectFrom("TournamentMatchToRequest")
+		.innerJoin(
+			"TournamentMatch",
+			"TournamentMatch.id",
+			"TournamentMatchToRequest.matchId",
+		)
+		.innerJoin(
+			"TournamentStage",
+			"TournamentStage.id",
+			"TournamentMatch.stageId",
+		)
+		.innerJoin("User", "User.id", "TournamentMatchToRequest.requestedByUserId")
+		.select((eb) => [
+			"TournamentMatchToRequest.id",
+			"TournamentMatchToRequest.matchId",
+			"TournamentMatchToRequest.tournamentTeamId",
+			"TournamentMatchToRequest.createdAt",
+			commonUserJsonObject(eb).as("requestedBy"),
+		])
+		.where("TournamentMatchToRequest.clearedAt", "is", null)
+		.where("TournamentStage.tournamentId", "=", tournamentId)
+		.orderBy("TournamentMatchToRequest.createdAt", "asc")
+		.orderBy("TournamentMatchToRequest.id", "asc")
+		.execute();
+}
+
 /** Per match of the tournament, when its last game was reported. */
 export function findLastResultAtsByTournamentId(tournamentId: number) {
 	return db
@@ -933,6 +979,53 @@ export function scheduleMatch({
 			.where("TournamentMatchScheduleProposal.matchId", "=", matchId)
 			.execute();
 	});
+}
+
+/**
+ * Opens a TO request on the match for `tournamentTeamId`, `requestedByUserId` = the actor.
+ * Throws a unique constraint error when the match already has one open.
+ */
+export async function insertToRequest({
+	matchId,
+	tournamentTeamId,
+}: {
+	matchId: number;
+	tournamentTeamId: number;
+}) {
+	const row = await db
+		.insertInto("TournamentMatchToRequest")
+		.values({ matchId, tournamentTeamId, requestedByUserId: actorId() })
+		.returning("id")
+		.executeTakeFirstOrThrow();
+
+	return row.id;
+}
+
+/** Clears the match's open TO request, `clearedByUserId` = the actor. Returns whether one was open. */
+export async function clearOpenToRequestByMatchId(matchId: number) {
+	const result = await db
+		.updateTable("TournamentMatchToRequest")
+		.set({ clearedAt: databaseTimestampNow(), clearedByUserId: actorId() })
+		.where("TournamentMatchToRequest.matchId", "=", matchId)
+		.where("TournamentMatchToRequest.clearedAt", "is", null)
+		.executeTakeFirst();
+
+	return Number(result.numUpdatedRows) > 0;
+}
+
+/** Clears the open TO requests of the matches without anyone clearing them, as when a match goes back to waiting for a team. */
+export async function clearOpenToRequestsByMatchIds(
+	matchIds: number[],
+	trx: Transaction<DB>,
+) {
+	if (matchIds.length === 0) return;
+
+	await trx
+		.updateTable("TournamentMatchToRequest")
+		.set({ clearedAt: databaseTimestampNow() })
+		.where("TournamentMatchToRequest.matchId", "in", matchIds)
+		.where("TournamentMatchToRequest.clearedAt", "is", null)
+		.execute();
 }
 
 /** Undecided matches with an agreed time and one of their teams joined as `TournamentTeam`. */

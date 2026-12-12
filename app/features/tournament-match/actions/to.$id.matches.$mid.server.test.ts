@@ -3,8 +3,12 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchScheduleFactory from "~/db/seed/factories/TournamentMatchScheduleFactory";
 import * as TournamentMatchStationFactory from "~/db/seed/factories/TournamentMatchStationFactory";
+import * as TournamentMatchToRequestFactory from "~/db/seed/factories/TournamentMatchToRequestFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import { db } from "~/db/sql";
+import type { sendChatMessageSchema } from "~/features/chat/chat-schemas";
+import { action as sendChatMessageAction } from "~/features/chat/routes/api.chat.rooms.$id.messages";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import type { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
@@ -19,6 +23,10 @@ import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import { action } from "./to.$id.matches.$mid.server";
 
 const matchAction = wrappedAction<typeof matchSchema>({ action });
+const sendChatMessage = wrappedAction<typeof sendChatMessageSchema>({
+	action: sendChatMessageAction,
+	isJsonSubmission: true,
+});
 
 const users = UserFactory.pool();
 const organizerId = () => users.id(1);
@@ -377,5 +385,253 @@ describe("Match action REOPEN_MATCH", () => {
 		});
 		expect(after.matchStatusById(finalId)).toBe("STARTED");
 		expect(after.isMatchHeldForCast(finalId)).toBe(false);
+	});
+});
+
+describe("Match actions REQUEST_TO and CLEAR_TO_REQUEST", () => {
+	beforeEach(async () => {
+		await users.create(17);
+	});
+
+	/** A started single elimination bracket of four teams, the helpdesk on unless `helpdesk` is false; its first semifinal. */
+	const startTournament = async ({ helpdesk = true } = {}) => {
+		const tournament = await TournamentFactory.create({
+			authorId: organizerId(),
+			helpdesk: helpdesk
+				? { enabled: true, readBeforeAsking: null }
+				: undefined,
+		});
+		for (const memberUserIds of R.chunk(users.ids().slice(1), 4)) {
+			await TournamentTeamFactory.create(
+				{ tournamentId: tournament.id, memberUserIds },
+				{ isCheckedIn: true },
+			);
+		}
+		await TournamentFactory.startBracket(tournament.id);
+		const { matchId, teamId } = await TournamentFactory.firstPlayableMatch(
+			tournament.id,
+		);
+		const match = await TournamentMatchRepository.findMatchById(matchId);
+		const memberOf = (ofTeam: boolean) =>
+			match!.players.find(
+				(player) => (player.tournamentTeamId === teamId) === ofTeam,
+			)!.id;
+		const playingUserIds = match!.players.map((player) => player.id);
+
+		return {
+			matchId,
+			teamId,
+			params: { id: String(tournament.id), mid: String(matchId) },
+			memberId: memberOf(true),
+			opponentId: memberOf(false),
+			outsiderId: users
+				.ids()
+				.slice(1)
+				.find((userId) => !playingUserIds.includes(userId))!,
+		};
+	};
+
+	const openRequest = (matchId: number) =>
+		TournamentMatchRepository.findOpenToRequestByMatchId(matchId);
+
+	test("opens a request for the team of the member asking", async () => {
+		const { matchId, teamId, params, memberId } = await startTournament();
+
+		await matchAction({ _action: "REQUEST_TO" }, { user: memberId, params });
+
+		expect(await openRequest(matchId)).toMatchObject({
+			tournamentTeamId: teamId,
+			requestedByUserId: memberId,
+		});
+	});
+
+	test("keeps the first request when the other team asks too", async () => {
+		const { matchId, teamId, params, memberId, opponentId } =
+			await startTournament();
+
+		await matchAction({ _action: "REQUEST_TO" }, { user: memberId, params });
+		const response = await matchAction(
+			{ _action: "REQUEST_TO" },
+			{ user: opponentId, params },
+		);
+
+		expect(response).toBeNull();
+		expect(await openRequest(matchId)).toMatchObject({
+			tournamentTeamId: teamId,
+		});
+	});
+
+	test("refuses a request from someone not playing in the match", async () => {
+		const { matchId, params, outsiderId } = await startTournament();
+
+		const response = await matchAction(
+			{ _action: "REQUEST_TO" },
+			{ user: outsiderId, params },
+		);
+
+		assertResponseErrored(response, "Can't request a TO");
+		expect(await openRequest(matchId)).toBeUndefined();
+	});
+
+	test("refuses a request while the tournament's helpdesk is off", async () => {
+		const { matchId, params, memberId } = await startTournament({
+			helpdesk: false,
+		});
+
+		const response = await matchAction(
+			{ _action: "REQUEST_TO" },
+			{ user: memberId, params },
+		);
+
+		assertResponseErrored(response, "Can't request a TO");
+		expect(await openRequest(matchId)).toBeUndefined();
+	});
+
+	test.each([
+		{ why: "the requesting team", clearer: "member" as const },
+		{ why: "the other team", clearer: "opponent" as const },
+	])("refuses clearing the request by $why", async ({ clearer }) => {
+		const { matchId, teamId, params, memberId, opponentId } =
+			await startTournament();
+		await TournamentMatchToRequestFactory.create({
+			matchId,
+			tournamentTeamId: teamId,
+			requestedByUserId: memberId,
+		});
+
+		const response = await matchAction(
+			{ _action: "CLEAR_TO_REQUEST" },
+			{ user: clearer === "member" ? memberId : opponentId, params },
+		);
+
+		assertResponseErrored(response, "Not an organizer");
+		expect(await openRequest(matchId)).toBeDefined();
+	});
+
+	test("clears the request by an organizer", async () => {
+		const { matchId, teamId, params, memberId } = await startTournament();
+		await TournamentMatchToRequestFactory.create({
+			matchId,
+			tournamentTeamId: teamId,
+			requestedByUserId: memberId,
+		});
+
+		await matchAction(
+			{ _action: "CLEAR_TO_REQUEST" },
+			{ user: organizerId(), params },
+		);
+
+		expect(await openRequest(matchId)).toBeUndefined();
+	});
+
+	test.each([
+		{
+			why: "an organizer's message closes it, recording them as the one who took it",
+			writer: "organizer" as const,
+		},
+		{ why: "a player's message leaves it open", writer: "player" as const },
+	])("in the match chat $why", async ({ writer }) => {
+		const { matchId, teamId, memberId, opponentId } = await startTournament();
+		await TournamentMatchToRequestFactory.create({
+			matchId,
+			tournamentTeamId: teamId,
+			requestedByUserId: memberId,
+		});
+		const { chatRoomId } = (await TournamentMatchRepository.findMatchById(
+			matchId,
+		))!;
+		const writerId = writer === "organizer" ? organizerId() : opponentId;
+
+		await sendChatMessage(
+			{ publicId: "aaaaaaaaaa", contents: "on my way" },
+			{ user: writerId, params: { id: String(chatRoomId) } },
+		);
+
+		const open = await openRequest(matchId);
+		if (writer === "organizer") {
+			expect(open).toBeUndefined();
+			expect(
+				await db
+					.selectFrom("TournamentMatchToRequest")
+					.select("clearedByUserId")
+					.where("matchId", "=", matchId)
+					.executeTakeFirst(),
+			).toEqual({ clearedByUserId: organizerId() });
+		} else {
+			expect(open).toBeDefined();
+		}
+	});
+
+	test("keeps the request open when the set ends, for an organizer to answer", async () => {
+		const { matchId, teamId, params, memberId } = await startTournament();
+		await TournamentMatchToRequestFactory.create({
+			matchId,
+			tournamentTeamId: teamId,
+			requestedByUserId: memberId,
+		});
+
+		for (const position of [0, 1]) {
+			await matchAction(
+				{ _action: "REPORT_SCORE", winnerTeamId: teamId, position },
+				{ user: organizerId(), params },
+			);
+		}
+
+		expect(await openRequest(matchId)).toBeDefined();
+	});
+
+	test("opens a request on a finished set", async () => {
+		const { matchId, teamId, params, opponentId } = await startTournament();
+		for (const position of [0, 1]) {
+			await matchAction(
+				{ _action: "REPORT_SCORE", winnerTeamId: teamId, position },
+				{ user: organizerId(), params },
+			);
+		}
+
+		await matchAction({ _action: "REQUEST_TO" }, { user: opponentId, params });
+
+		expect(await openRequest(matchId)).toBeDefined();
+	});
+
+	test("clears the request of a match a reopened previous set takes a team back out of", async () => {
+		const { params } = await startTournament();
+		const tournamentId = Number(params.id);
+		const [semifinal] = await TournamentFactory.playMatches(tournamentId);
+		const final = await TournamentFactory.firstPlayableMatch(tournamentId);
+		const finalMemberId = (await TournamentMatchRepository.findMatchById(
+			final.matchId,
+		))!.players.find((player) => player.tournamentTeamId === final.teamId)!.id;
+		await TournamentMatchToRequestFactory.create({
+			matchId: final.matchId,
+			tournamentTeamId: final.teamId,
+			requestedByUserId: finalMemberId,
+		});
+
+		await matchAction(
+			{ _action: "REOPEN_MATCH" },
+			{
+				user: organizerId(),
+				params: { id: params.id, mid: String(semifinal.id) },
+			},
+		);
+
+		expect(await openRequest(final.matchId)).toBeUndefined();
+	});
+
+	test("keeps the request open while the set goes on", async () => {
+		const { matchId, teamId, params, memberId } = await startTournament();
+		await TournamentMatchToRequestFactory.create({
+			matchId,
+			tournamentTeamId: teamId,
+			requestedByUserId: memberId,
+		});
+
+		await matchAction(
+			{ _action: "REPORT_SCORE", winnerTeamId: teamId, position: 0 },
+			{ user: organizerId(), params },
+		);
+
+		expect(await openRequest(matchId)).toBeDefined();
 	});
 });

@@ -5,6 +5,8 @@ const EMBED_FIELD_VALUE_MAX_LENGTH = 1000;
 
 interface ModWebhookEmbed {
 	title: string;
+	/** Makes the title a link. */
+	url?: string;
 	fields: Array<{ name: string; value: string }>;
 }
 
@@ -24,8 +26,27 @@ export function sendSQCancelDiscordWebhook(embed: ModWebhookEmbed) {
 	sendDiscordWebhook("SQ_CANCEL_DISCORD_WEBHOOK_URL", embed);
 }
 
+/** Embed to the site staff's helpdesk channel (the daily recap), fire-and-forget like {@link sendModDiscordWebhook}. */
+export function sendHelpdeskDiscordWebhook(embed: ModWebhookEmbed) {
+	sendDiscordWebhook("HELPDESK_DISCORD_WEBHOOK_URL", embed);
+}
+
+/**
+ * Embed to a webhook a user set (e.g. an organization's helpdesk channel), fire-and-forget like
+ * {@link sendModDiscordWebhook}. The URL must be validated as a Discord webhook link before it's stored.
+ */
+export function sendDiscordWebhookToUrl(
+	webhookUrl: string,
+	embed: ModWebhookEmbed,
+) {
+	postEmbed(webhookUrl, embed);
+}
+
 function sendDiscordWebhook(
-	envVarName: "MOD_DISCORD_WEBHOOK_URL" | "SQ_CANCEL_DISCORD_WEBHOOK_URL",
+	envVarName:
+		| "MOD_DISCORD_WEBHOOK_URL"
+		| "SQ_CANCEL_DISCORD_WEBHOOK_URL"
+		| "HELPDESK_DISCORD_WEBHOOK_URL",
 	embed: ModWebhookEmbed,
 ) {
 	const webhookUrl = process.env[envVarName];
@@ -34,6 +55,10 @@ function sendDiscordWebhook(
 		return;
 	}
 
+	postEmbed(webhookUrl, embed);
+}
+
+function postEmbed(webhookUrl: string, embed: ModWebhookEmbed) {
 	const body = {
 		embeds: [{ ...embed, timestamp: new Date().toISOString() }],
 		allowed_mentions: { parse: [] },

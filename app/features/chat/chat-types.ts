@@ -15,7 +15,11 @@ export type ChatRoomType =
 	/** A lobby's common room: everyone signed up */
 	| "LOBBY"
 	/** One side of a lobby room's current set */
-	| "LOBBY_TEAM";
+	| "LOBBY_TEAM"
+	/** A helpdesk post's thread: its requester and the handlers */
+	| "HELPDESK_POST"
+	/** A helpdesk post's internal notes, only the handlers see it */
+	| "HELPDESK_NOTES";
 
 export type SystemMessageType =
 	| "USER_JOINED"
@@ -40,7 +44,15 @@ export type SystemMessageType =
 	| "LEAGUE_TIMES_PROPOSED"
 	| "LEAGUE_TIME_PICKED"
 	| "LEAGUE_RESCHEDULE_DECLINED"
-	| "LEAGUE_TIME_SET_BY_ORGANIZER";
+	| "LEAGUE_TIME_SET_BY_ORGANIZER"
+	| "HELPDESK_CREATED"
+	| "HELPDESK_ASSIGNED"
+	| "HELPDESK_UNASSIGNED"
+	| "HELPDESK_RESOLVED"
+	| "HELPDESK_CANCELED"
+	| "HELPDESK_REOPENED"
+	| "TO_REQUESTED"
+	| "TO_REQUEST_TAKEN";
 
 export interface ChatMessageAuthor extends CommonUser {
 	pronouns: Tables["User"]["pronouns"];
@@ -289,6 +301,8 @@ export interface RouteChatRoomInput {
 	autoOpen: boolean;
 	/** Names the room in the sidebar, where its own title can't tell it apart (the two group chats of one match). */
 	label?: string;
+	/** Whether the page renders the room itself (a helpdesk post's thread): its history comes along as for `autoOpen`, but the sidebar neither opens nor lists it. */
+	embedded?: boolean;
 }
 
 /** A room the current route surfaces to the viewer, from its loader's `chatRooms`, arriving with everything the chat opens with. */

@@ -37,6 +37,7 @@ const REDIRECTS: RedirectRule[] = [
 	{ from: "/plus", to: "/plus/suggestions" },
 	{ from: "/u", to: "/?search=open&type=users" },
 	{ from: "/t", to: "/?search=open&type=teams" },
+	{ from: "/upload/admin", to: "/admin?tab=IMAGES" },
 ];
 
 /**

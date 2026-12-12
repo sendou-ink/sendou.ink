@@ -122,6 +122,12 @@ export default [
 
 	route("/suspended", "features/ban/routes/suspended.tsx"),
 
+	...prefix("/helpdesk", [
+		index("features/helpdesk/routes/helpdesk.tsx"),
+		route("new", "features/helpdesk/routes/helpdesk.new.tsx"),
+		route(":id", "features/helpdesk/routes/helpdesk.$id.tsx"),
+	]),
+
 	route("/search", "features/search/routes/search.ts"),
 
 	route("/u/:identifier", "features/user-page/routes/u.$identifier.tsx", [
@@ -203,8 +209,6 @@ export default [
 
 	route("/maps", "features/map-list-generator/routes/maps.tsx"),
 
-	route("/upload/admin", "features/img-upload/routes/upload.admin.tsx"),
-
 	route("/plans", "features/map-planner/routes/plans.tsx"),
 	route("/map-notes", "features/map-notes/routes/map-notes.ts"),
 
@@ -238,6 +242,11 @@ export default [
 		route("teams", "features/tournament/routes/to.$id.teams.tsx"),
 		route("teams/:tid", "features/tournament/routes/to.$id.teams.$tid.tsx"),
 		route("join", "features/tournament/routes/to.$id.join.tsx"),
+		...prefix("helpdesk", [
+			index("features/helpdesk/routes/to.$id.helpdesk.tsx"),
+			route("new", "features/helpdesk/routes/to.$id.helpdesk.new.tsx"),
+			route(":hid", "features/helpdesk/routes/to.$id.helpdesk.$hid.tsx"),
+		]),
 		route("admin", "features/tournament-admin/routes/to.$id.admin.tsx", [
 			layout("features/tournament-admin/routes/to.$id.admin.index.tsx", [
 				index("features/tournament-admin/routes/to.$id.admin._index.tsx"),

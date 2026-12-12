@@ -36,7 +36,13 @@ export default function TournamentOrganizationEditPage() {
 						name: series.name,
 						description: series.description ?? "",
 						showLeaderboard: Boolean(series.showLeaderboard),
+						helpdeskWebhookUrl:
+							data.helpdeskWebhookUrls?.series.find(
+								(withUrl) => withUrl.id === series.id,
+							)?.helpdeskWebhookUrl ?? "",
 					})),
+					helpdeskWebhookUrl:
+						data.helpdeskWebhookUrls?.helpdeskWebhookUrl ?? "",
 					badges: data.organization.badges.map((badge) => badge.id),
 				}}
 			>
@@ -47,6 +53,7 @@ export default function TournamentOrganizationEditPage() {
 						<FormField name="description" />
 						<FormField name="members" />
 						<FormField name="socials" />
+						<FormField name="helpdeskWebhookUrl" />
 						<FormField name="series" />
 						<FormField name="badges" options={data.badgeOptions} />
 					</>
