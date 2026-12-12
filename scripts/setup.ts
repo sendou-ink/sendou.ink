@@ -3,7 +3,12 @@ import { logger } from "~/utils/logger";
 import { seedImages } from "./seed-images";
 
 async function main() {
-	const dbEmpty = !(await db.selectFrom("User").selectAll().executeTakeFirst());
+	// the fake player pool is inserted by a migration, so it is there before seeding
+	const dbEmpty = !(await db
+		.selectFrom("User")
+		.select("id")
+		.where("isFakePlayer", "=", 0)
+		.executeTakeFirst());
 
 	if (dbEmpty) {
 		logger.info("🌱 Seeding database...");
