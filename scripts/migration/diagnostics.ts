@@ -4,7 +4,8 @@
  * console error, uncaught page error, 5xx document or document with an empty (doctype-only) body. Only dev builds print diagnostics, so point it at `pnpm run dev:solid`.
  *
  * node scripts/migration/diagnostics.ts --base=http://localhost:5174 \
- *   [--viewers=anon,admin] [--viewports=desktop,mobile] /builds /u/sendou ...
+ *   [--viewers=anon,admin] [--viewports=desktop,mobile] [--concurrency=4] [--only=<regex>] \
+ *   [--urls=scripts/migration/urls.txt] /builds /u/sendou ...
  *
  * `admin` logs in as user 274 through `/dev/log-in-as`, `user:<id>` as any user.
  */
@@ -14,6 +15,7 @@ import {
 	type Page,
 	type Response,
 } from "@playwright/test";
+import { caseName, runPool, sweepCases, type Viewport } from "./url-list.ts";
 
 const ADMIN_ID = 274;
 const VIEWPORTS = {
@@ -30,12 +32,16 @@ const KNOWN_THIRD_PARTY_WARNINGS = [
 	/GPU stall due to ReadPixels/,
 	/was preloaded using link preload but not used within a few seconds/,
 	/\[\.WebGL-[0-9a-fx]+\]/,
+	// the YouTube embed's own console
+	/No available adapters\. \(https:\/\/www\.youtube\.com\/embed\//,
 ];
 const IGNORED = [
 	...KNOWN_THIRD_PARTY_WARNINGS,
 	/Download the React DevTools/,
 	/\[vite\]/,
 	/Failed to load resource: the server responded with a status of 404 .*\/(cdn|img|static-assets)\//,
+	// the seeded videos' made up YouTube ids have no thumbnails
+	/Failed to load resource: the server responded with a status of 404 .*https:\/\/i\.ytimg\.com\//,
 	/net::ERR_/,
 ];
 
@@ -43,25 +49,26 @@ const args = parseArgs(process.argv.slice(2));
 const browser = await chromium.launch();
 let failures = 0;
 
-for (const viewer of args.viewers) {
-	for (const viewport of args.viewports) {
-		for (const url of args.urls) {
-			const problems = await sweep(browser, url, viewer, viewport);
-			const name = `${viewer} ${viewport} ${url}`;
-			if (problems.length === 0) {
-				// biome-ignore lint/suspicious/noConsole: CLI output
-				console.log(`OK   ${name}`);
-				continue;
-			}
-			failures++;
-			// biome-ignore lint/suspicious/noConsole: CLI output
-			console.log(
-				`FAIL ${name}\n${problems.map((p) => `     ${p}`).join("\n")}`,
-			);
-		}
+await runPool(args.cases, args.concurrency, async (sweepCase) => {
+	const problems = await sweep(
+		browser,
+		sweepCase.url,
+		sweepCase.viewer,
+		sweepCase.viewport,
+	);
+	const name = caseName(sweepCase);
+	if (problems.length === 0) {
+		// biome-ignore lint/suspicious/noConsole: CLI output
+		console.log(`OK   ${name}`);
+		return;
 	}
-}
+	failures++;
+	// biome-ignore lint/suspicious/noConsole: CLI output
+	console.log(`FAIL ${name}\n${problems.map((p) => `     ${p}`).join("\n")}`);
+});
 
+// biome-ignore lint/suspicious/noConsole: CLI output
+console.log(`\n${args.cases.length - failures}/${args.cases.length} clean`);
 await browser.close();
 process.exit(failures > 0 ? 1 : 0);
 
@@ -110,7 +117,10 @@ async function sweep(
 	await context.close();
 
 	return lines.filter(
-		(line) => isProblem(line) && !IGNORED.some((re) => re.test(line)),
+		(line) =>
+			isProblem(line) &&
+			!IGNORED.some((re) => re.test(line)) &&
+			!isDocumentClientErrorStatus(line, `${args.base}${url}`),
 	);
 }
 
@@ -123,6 +133,15 @@ function isProblem(line: string) {
 	);
 }
 
+/** The browser logs the document's own 4xx status (a guard's 401/403/404) as an error, in the React build as well. */
+function isDocumentClientErrorStatus(line: string, documentUrl: string) {
+	const match = line.match(
+		/^\[error\] Failed to load resource: the server responded with a status of 4\d\d .*\((.+):0\)$/,
+	);
+
+	return match !== null && match[1] === documentUrl;
+}
+
 async function documentProblems(response: Response | null) {
 	if (!response) return ["[error] no document response"];
 
@@ -130,7 +149,11 @@ async function documentProblems(response: Response | null) {
 	if (response.status() >= 500) {
 		problems.push(`[error] document responded with ${response.status()}`);
 	}
-	const body = await response.text().catch(() => null);
+	// a 4xx with no body is a `Response` a middleware threw, which React Router returns as is
+	const body =
+		response.status() >= 400 && response.status() < 500
+			? null
+			: await response.text().catch(() => null);
 	if (body !== null && body.replace(/<!DOCTYPE html>/i, "").trim() === "") {
 		problems.push("[error] document body is empty (doctype only)");
 	}
@@ -162,11 +185,16 @@ function parseArgs(argv: string[]) {
 
 	return {
 		base: options.base ?? "http://localhost:5174",
-		viewers: (options.viewers ?? "anon,admin").split(","),
-		viewports: (options.viewports ?? "desktop,mobile").split(",") as Array<
-			keyof typeof VIEWPORTS
-		>,
 		settleMs: Number(options.settle ?? 1000),
-		urls: urls.length > 0 ? urls : ["/"],
+		concurrency: Number(options.concurrency ?? 1),
+		cases: sweepCases({
+			urlsFile: options.urls,
+			urls: urls.length > 0 || options.urls ? urls : ["/"],
+			viewers: (options.viewers ?? "anon,admin").split(","),
+			viewports: (options.viewports ?? "desktop,mobile").split(
+				",",
+			) as Viewport[],
+			only: options.only,
+		}),
 	};
 }

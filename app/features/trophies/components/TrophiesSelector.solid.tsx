@@ -1,12 +1,10 @@
 // twin-of: TrophiesSelector.tsx@f8b14349d02d
 import type { JSX } from "@solidjs/web";
-import { createMemo, createUniqueId, For } from "solid-js";
+import { createMemo, For } from "solid-js";
+import { createDndAccessibility } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import { Trash } from "~/components/icons/lucide";
-import {
-	createSortable,
-	SORTABLE_KEYBOARD_INSTRUCTIONS,
-} from "~/components/sortable";
+import { createSortable } from "~/components/sortable";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./TrophiesSelector.module.css";
 import { Trophy, TrophyContextProvider } from "./Trophy";
@@ -29,7 +27,7 @@ export function TrophiesSelector(
 	>,
 ) {
 	const { t } = useTranslation(["common"]);
-	const instructionsId = `${createUniqueId()}-sort-instructions`;
+	const dndAccessibility = createDndAccessibility();
 
 	const selectedTrophiesInOrder = createMemo(() =>
 		props.selectedTrophies
@@ -76,7 +74,7 @@ export function TrophiesSelector(
 										sortable.isDragging(trophy.id) ? "true" : undefined
 									}
 									aria-roledescription="sortable"
-									aria-describedby={instructionsId}
+									aria-describedby={dndAccessibility.describedById}
 								>
 									<button
 										type="button"
@@ -107,9 +105,7 @@ export function TrophiesSelector(
 							)}
 						</For>
 					</ul>
-					<span id={instructionsId} hidden>
-						{SORTABLE_KEYBOARD_INSTRUCTIONS}
-					</span>
+					<dndAccessibility.Markup />
 				</TrophyContextProvider>
 			) : (
 				<div class="text-lighter text-md font-bold">

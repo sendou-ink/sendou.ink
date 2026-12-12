@@ -10,6 +10,7 @@ import styles from "./AbilitiesSelector.module.css";
 import { Ability } from "./Ability";
 import { AbilityPalette, AbilityPaletteButton } from "./AbilityPalette";
 import * as AbilitySlots from "./AbilitySlots";
+import { createDndAccessibility } from "./DragAndDrop";
 import { Image } from "./Image";
 
 const SLOTS_DROPPABLE_ID = "slots";
@@ -42,6 +43,8 @@ interface AbilitiesSelectorProps {
 
 export function AbilitiesSelector(props: AbilitiesSelectorProps) {
 	const [dragging, setDragging] = createSignal<ActiveDrag | null>(null);
+	// the hidden instructions and live region dnd-kit's `DndContext` renders in the React build
+	const dndAccessibility = createDndAccessibility();
 	const [pointerDelta, setPointerDelta] = createSignal<Point>({ x: 0, y: 0 });
 	const [dropTarget, setDropTarget] = createSignal<DropTarget>(null);
 	const [previewAbility, setPreviewAbility] = createSignal<AbilityName | null>(
@@ -264,6 +267,7 @@ export function AbilitiesSelector(props: AbilitiesSelectorProps) {
 					</div>
 				)}
 			</Show>
+			<dndAccessibility.Markup />
 		</>
 	);
 }

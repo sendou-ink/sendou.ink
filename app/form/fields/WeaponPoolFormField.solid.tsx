@@ -1,13 +1,11 @@
 // twin-of: WeaponPoolFormField.tsx@6ddec211ca14
 import type { JSX } from "@solidjs/web";
 import { createMemo, createUniqueId, For } from "solid-js";
+import { createDndAccessibility } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import { WeaponImage } from "~/components/Image";
 import { Star, Trash } from "~/components/icons/lucide";
-import {
-	createSortable,
-	SORTABLE_KEYBOARD_INSTRUCTIONS,
-} from "~/components/sortable";
+import { createSortable } from "~/components/sortable";
 import { WeaponSelect } from "~/components/WeaponSelect";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
@@ -32,6 +30,8 @@ type WeaponPoolFormFieldProps = FormFieldProps<"weapon-pool"> & {
 export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 	const { t } = useTranslation(["forms"]);
 	const id = createUniqueId();
+	// dnd-kit takes the `DndContext`'s id as its instructions' id
+	const dndAccessibility = createDndAccessibility({ id });
 	const isFull = () => props.value.length >= props.maxCount;
 	const isSortable = () => !props.disableSorting && !props.disabled;
 
@@ -151,7 +151,7 @@ export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 											sortable.isDragging(weapon().id) ? "true" : undefined
 										}
 										aria-roledescription="sortable"
-										aria-describedby={`${id}-sort-instructions`}
+										aria-describedby={dndAccessibility.describedById}
 										onPointerDown={(event) =>
 											sortable.startPointerDrag(event, weapon().id)
 										}
@@ -209,9 +209,7 @@ export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 				</ul>
 			) : null}
 			{isSortable() && props.value.length > 0 ? (
-				<span id={`${id}-sort-instructions`} hidden>
-					{SORTABLE_KEYBOARD_INSTRUCTIONS}
-				</span>
+				<dndAccessibility.Markup />
 			) : null}
 		</FormFieldWrapper>
 	);

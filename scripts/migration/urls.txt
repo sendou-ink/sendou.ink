@@ -1,0 +1,246 @@
+# Full URL list of the migration's final gates: every page route of app/routes.solid.ts with ids from the
+# seeded dev database (db.sqlite3, `pnpm run seed` plus the scenarios it already holds).
+# Line: <url> [extra viewer …]. The sweeps cross every line with --viewers (anon,admin,user:2) and
+# --viewports (desktop,mobile); the extra viewers are page participants. Format: url-list.ts.
+#
+# node scripts/migration/parity.ts --react=http://localhost:53201 --solid=http://localhost:53200 \
+#   --viewers=anon,admin,user:2 --viewports=desktop,mobile --concurrency=3 --out=parity-output \
+#   --urls=scripts/migration/urls.txt
+# node scripts/migration/diagnostics.ts --base=http://localhost:53200 \
+#   --viewers=anon,admin,user:2 --viewports=desktop,mobile --concurrency=3 --urls=scripts/migration/urls.txt
+#
+# Accepted differences: ACCEPTED-DIFFS.md.
+
+# front page, feed, account
+/
+/feed/ARTICLE_NEW-1796688000-3jt35y
+/notifications
+/settings
+/friends
+/user-card/edit
+/suspended
+/this-page-does-not-exist
+
+# user pages
+/u/sendou
+/u/sendou/art
+/u/sendou/edit
+/u/sendou/edit-widgets
+/u/sendou/seasons
+/u/sendou/seasons/stats
+/u/sendou/vods
+/u/sendou/builds
+/u/sendou/builds/new
+/u/sendou/results
+/u/sendou/results/highlights
+/u/sendou/admin
+/u/nzap
+/u/nzap/edit
+/u/nzap/builds
+/u/277
+/u/277/results
+/u/306/seasons
+/u/no-such-user-anywhere
+
+# badges, trophies
+/badges
+/badges/1
+/badges/1/edit
+/trophies
+/trophies/1
+/trophies/new
+
+# calendar
+/events
+/calendar
+/calendar?year=2026&month=10&day=20
+/calendar?year=2025&month=11&day=20
+/calendar/new
+/calendar/new?eventId=1
+/calendar/lan-map
+/calendar/1
+/calendar/2
+/calendar/206
+/calendar/1/report-winners
+
+# tools
+/maps
+/upload/admin
+/plans
+/analyzer
+/comp-analyzer
+/object-damage-calculator
+/tier-list-maker
+/params/splattershot
+/scanner
+
+# tournament: registration open (21), before the bracket (1), not started (4)
+/to/21
+/to/21/info
+/to/21/register
+/to/21/rules
+/to/21/teams
+/to/21/teams/270
+/to/21/join
+/to/21/brackets
+/to/21/admin
+/to/21/admin/registration
+/to/21/admin/seeds
+/to/21/admin/staff
+/to/21/admin/stream
+/to/21/admin/brackets
+/to/21/admin/stations
+/to/21/admin/board
+/to/21/admin/audit
+/to/1/register
+/to/1/looking
+/to/1/brackets
+/to/4/brackets
+/to/4/teams
+
+# tournament: brackets in progress
+/to/2/brackets
+/to/2/matches/2 user:279
+/to/3/brackets
+/to/3/register
+/to/3/matches/32
+/to/6/brackets
+/to/6/teams
+/to/6/teams/107
+/to/6/matches
+/to/6/matches/123
+/to/6/matches/212 user:413
+/to/6/streams
+/to/6/results
+/to/6/admin
+/to/6/admin/seeds
+/to/16/brackets
+/to/17/brackets
+/to/17/stations/display
+/to/17/admin/stations
+/to/18/brackets
+/to/19/brackets
+/to/19/matches/429 user:12518
+/to/20/brackets
+/to/20/brackets/finalize
+
+# tournament: divisions and broadcast
+/to/5/divisions
+/to/5/brackets
+/to/5/matches/54 user:451
+/to/5/broadcast
+/to/5/broadcast/luti_cast
+/to/5/broadcast/luti_cast/design
+/to/5/broadcast/luti_cast/program
+/to/5/broadcast/luti_cast/design/canvas
+/to/15/broadcast/sendouink
+/to/27/broadcast
+/to/27/broadcast/sendouink
+/to/27/broadcast/sendouink/design
+/broadcast/program
+
+# tournament: finalized
+/to/22/brackets
+/to/22/results
+/to/22/teams/282
+/to/22/matches/454
+/to/7/brackets
+/to/7/results
+/to/9/brackets
+/to/99999
+
+# organizations
+/org/new
+/org/leagues-under-the-ink
+/org/leagues-under-the-ink/edit
+/org/leagues-under-the-ink/stats
+
+# info
+/faq
+/welcome
+/contributions
+/support
+/translate
+/translate/fi
+/links
+/api
+/a
+/a/sendouq-season-10-finale-recap
+
+# teams
+/t/new
+/t/alliance-rogue
+/t/alliance-rogue/edit
+/t/alliance-rogue/roster
+/t/alliance-rogue/join
+/t/alliance-rogue/results
+/t/alliance-rogue/schedule
+/t/team-olive
+
+# vods, builds, x search, leaderboards, art
+/vods
+/vods/new
+/vods/1
+/builds
+/builds/splattershot
+/builds/splattershot/stats
+/builds/splattershot/popular
+/xsearch
+/xsearch/player/1
+/leaderboards
+/leaderboards?type=TEAM
+/leaderboards?type=XP-ALL
+/art
+/art/new
+
+# SendouQ
+/q
+/q/rules
+/q/info
+/q/looking user:12403
+/q/preparing
+/q/ready
+/q/match/505 user:12388
+/q/match/503 user:677
+/q/match/500
+/q/streams
+/tiers
+
+# LFG, lobbies, scrims, associations
+/lfg
+/lfg/new
+/lobbies
+/lobbies/new
+/lobbies/4 user:12396 user:12397
+/lobbies/2
+/scrims
+/scrims/new
+/scrims/1
+/scrims/21
+/associations
+/associations/new
+
+# admin
+/admin
+/admin/streams
+/admin/voice
+
+# plus server
+/plus
+/plus/suggestions
+/plus/suggestions/new
+/plus/suggestions/comment/2/477
+/plus/voting
+/plus/voting/results
+
+# dev-only pages
+/admin/generate-images
+/admin/og-images
+/admin/changelog-image
+/comp-analyzer/all-ranges
+/bracket-test
+/match-page-test
+/feed-sources
+/plans/map-tool
+/plans/map-gallery
+/lobbies/weapon-roll-test

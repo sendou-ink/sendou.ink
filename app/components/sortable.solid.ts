@@ -4,13 +4,10 @@
  */
 import type { JSX } from "@solidjs/web";
 import { createSignal, flush, onSettled } from "solid-js";
+import { IDLE_SORTABLE_TRANSITION } from "~/components/DragAndDrop";
 
 const DRAG_ACTIVATION_DISTANCE_PX = 4;
 const SORT_TRANSITION = "transform 200ms ease";
-
-/** dnd-kit's screen reader instructions, referenced by every drag handle's `aria-describedby`. */
-export const SORTABLE_KEYBOARD_INSTRUCTIONS =
-	"To pick up a draggable item, press the space bar. While dragging, use the arrow keys to move the item. Press space again to drop the item in its new position, or press escape to cancel.";
 
 interface PointerDrag {
 	itemId: number;
@@ -31,6 +28,7 @@ export function createSortable(args: {
 }) {
 	const [pointerDrag, setPointerDrag] = createSignal<PointerDrag | null>(null);
 	const [keyboardDragId, setKeyboardDragId] = createSignal<number | null>(null);
+	const [isMounted, setIsMounted] = createSignal(false);
 	const itemElements = new Map<number, HTMLElement>();
 	let listElement: HTMLElement | undefined;
 	let orderBeforeKeyboardDrag: number[] | null = null;
@@ -38,7 +36,11 @@ export function createSortable(args: {
 	let isMovingFocusedItem = false;
 	let stopTracking: (() => void) | undefined;
 
-	onSettled(() => () => stopTracking?.());
+	onSettled(() => {
+		setIsMounted(true);
+
+		return () => stopTracking?.();
+	});
 
 	const moved = (ids: number[], from: number, to: number) => {
 		const next = [...ids];
@@ -172,7 +174,9 @@ export function createSortable(args: {
 
 	const itemStyle = (index: number): JSX.CSSProperties | undefined => {
 		const drag = pointerDrag();
-		if (!drag) return undefined;
+		if (!drag) {
+			return isMounted() ? { transition: IDLE_SORTABLE_TRANSITION } : undefined;
+		}
 
 		if (index === drag.fromIndex) {
 			return { transform: `translate3d(0px, ${drag.deltaY}px, 0)` };

@@ -1,15 +1,13 @@
 // twin-of: BuildSortingDialog.tsx@a28aa1b8906d
 import { useLocation } from "@solidjs/router";
-import { createUniqueId, For } from "solid-js";
+import { For } from "solid-js";
+import { createDndAccessibility } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { InfoPopover } from "~/components/InfoPopover";
 import { GripVertical, Plus, RotateCcw, X } from "~/components/icons/lucide";
 import { SubmitButton } from "~/components/SubmitButton";
-import {
-	createSortable,
-	SORTABLE_KEYBOARD_INSTRUCTIONS,
-} from "~/components/sortable";
+import { createSortable } from "~/components/sortable";
 import type { Fetcher } from "~/glue/fetcher";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -54,7 +52,7 @@ export function BuildSortingDialog(props: {
 }) {
 	const { t } = useTranslation(["common", "user"]);
 	const location = useLocation();
-	const instructionsId = `DndDescribedBy-${createUniqueId()}`;
+	const dndAccessibility = createDndAccessibility();
 	const [buildSorting, setBuildSorting] = createSeededSignal<BuildSort[]>(
 		() => [...(props.initialSorting ?? DEFAULT_BUILD_SORT)],
 	);
@@ -134,7 +132,7 @@ export function BuildSortingDialog(props: {
 										<SortableRule
 											sort={sort}
 											position={i() + 1}
-											instructionsId={instructionsId}
+											instructionsId={dndAccessibility.describedById}
 											sortable={sortable}
 											index={i()}
 											onRemove={() => removeSort(sort)}
@@ -142,9 +140,7 @@ export function BuildSortingDialog(props: {
 									)}
 								</For>
 							</ol>
-							<div id={instructionsId} style={{ display: "none" }}>
-								{SORTABLE_KEYBOARD_INSTRUCTIONS}
-							</div>
+							<dndAccessibility.Markup />
 						</>
 					)}
 				</section>

@@ -189,7 +189,12 @@ export function createDndAccessibility(options?: {
 	id?: string;
 }) {
 	const describedById = options?.id ?? uniqueId("DndDescribedBy");
-	const liveRegionId = uniqueId("DndLiveRegion");
+	// numbered when first rendered, as dnd-kit numbers it only once a `DndContext` renders
+	let liveRegionId: string | undefined;
+	const liveRegionIdOnRender = () => {
+		liveRegionId ??= uniqueId("DndLiveRegion");
+		return liveRegionId;
+	};
 	const [isMounted, setIsMounted] = createSignal(false);
 	const [announcement, setAnnouncement] = createSignal("");
 
@@ -206,7 +211,7 @@ export function createDndAccessibility(options?: {
 							{SCREEN_READER_INSTRUCTIONS}
 						</div>
 						<div
-							id={liveRegionId}
+							id={liveRegionIdOnRender()}
 							style={LIVE_REGION_STYLE}
 							role="status"
 							aria-live="assertive"
