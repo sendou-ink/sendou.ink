@@ -311,11 +311,18 @@ function MapEditor(
 	createEffect(
 		() => ({ loaded: render(), drawn: settings(), shown: shownView() }),
 		({ loaded, drawn, shown }) => {
-			if (!canvas || !cutter || !loaded || loaded === "failed") return;
+			const target = canvas;
+			const currentCutter = cutter;
+			if (!target || !currentCutter || !loaded || loaded === "failed") return;
 
-			const { segmentation, cutout } = cutter.cut(drawn);
-			draw(canvas, loaded, cutout, shown);
-			setStats({ box: cutout.box, gapsRemoved: segmentation.gapsRemoved });
+			// deferred like React's `useDeferredValue`: the slider updates first and a fast drag cuts only its latest settings
+			const timeout = setTimeout(() => {
+				const { segmentation, cutout } = currentCutter.cut(drawn);
+				draw(target, loaded, cutout, shown);
+				setStats({ box: cutout.box, gapsRemoved: segmentation.gapsRemoved });
+			});
+
+			return () => clearTimeout(timeout);
 		},
 	);
 

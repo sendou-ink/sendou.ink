@@ -177,9 +177,6 @@ export function MobileNav(props: { sidebarData: SidebarData }) {
 	const onTabClick =
 		(panel: PanelType): TabClickHandler =>
 		(event) => {
-			// a click made before hydration is replayed after it: the tab's popovertarget handled it already
-			if (event.eventPhase === Event.NONE) return;
-
 			const target = document.getElementById(panelIds[panel]);
 			if (!target) return;
 			event.preventDefault();

@@ -4,6 +4,7 @@ import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "~/utils/test-render.solid";
+import { CALENDAR_VENUE_SEARCH_ROUTE } from "~/utils/urls";
 import { FormField } from "./FormField";
 import {
 	addressSearchOptional,
@@ -1055,6 +1056,20 @@ describe("SendouForm", () => {
 	});
 
 	describe("address search field", () => {
+		// the search loads its results with a plain fetch, not a fetcher
+		beforeEach(() => {
+			const realFetch = window.fetch;
+			const fetchSpy = vi
+				.spyOn(window, "fetch")
+				.mockImplementation((input, init) =>
+					String(input).startsWith(CALENDAR_VENUE_SEARCH_ROUTE)
+						? Promise.resolve(Response.json(mockFetcherData ?? null))
+						: realFetch(input, init),
+				);
+
+			return () => fetchSpy.mockRestore();
+		});
+
 		const ADDRESS_SEARCH = v.object({
 			venue: addressSearchOptional({ label: "labels.venueAddress" }),
 		});

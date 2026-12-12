@@ -30,6 +30,7 @@ import {
 	useMatches,
 	useReportActionError,
 } from "./matches.solid";
+import { loadForPage } from "./page-path.solid";
 import { rootInput, rootQuery } from "./root-data.solid";
 import { isResourcePath, leafPageMatch } from "./route-match";
 import { loaderInput } from "./route-table.solid";
@@ -239,20 +240,17 @@ export function useFetcher<T = unknown>(
 		fetcherSlot.inFlight++;
 		try {
 			if (target?.info.loaderQuery) {
-				const input = loaderInput(
-					target.info,
-					target.params,
-					pathname,
-					url.search,
-				);
+				const input = loaderInput(target.info, target.params, url.search);
 				if (isRevalidation) {
 					revalidate(target.info.loaderQuery.keyFor(input));
 				}
 				const loaderQuery = target.info.loaderQuery;
 				const read = await settledOrNavigating(
-					isRevalidation
-						? runWithOwner(owner, () => loaderQuery(input))
-						: loaderQuery(input),
+					loadForPage(`${pathname}${url.search}`, () =>
+						isRevalidation
+							? runWithOwner(owner, () => loaderQuery(input))
+							: loaderQuery(input),
+					),
 					isRouting,
 				);
 				if (read) setData(() => read.value as T);
@@ -349,6 +347,14 @@ async function revalidateAfterSubmission(
 	search: string,
 	isRouting: Accessor<boolean>,
 ) {
+	// the reloads write fetcher state, which the submitting component's scope must not
+	runWithOwner(null, () => {
+		for (const reload of loadedFetchers) reload();
+	});
+
+	// following the action's redirect, whose response the router's single-flight consumer already revalidated every query for
+	if (isRouting()) return;
+
 	const revalidateRoot =
 		body instanceof FormData
 			? body.get("revalidateRoot") === "true"
@@ -360,11 +366,6 @@ async function revalidateAfterSubmission(
 	const keys = pages.map((match) => match.info!.loaderQuery!.key);
 	if (revalidateRoot) keys.push(rootQuery.key);
 	if (keys.length > 0) revalidate(keys);
-
-	// the reloads write fetcher state, which the submitting component's scope must not
-	runWithOwner(null, () => {
-		for (const reload of loadedFetchers) reload();
-	});
 
 	// the refetches revalidate() started (asking again joins them): done when they have landed
 	await settledOrNavigating(

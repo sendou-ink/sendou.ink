@@ -26,7 +26,7 @@ export function exposeLoaderDataUrlsToE2E() {
 
 			urls[info.id] = serverFunctionUrl(
 				GET(info.load),
-				loaderInput(info, params, pathname, ""),
+				loaderInput(info, params, ""),
 			);
 		}
 

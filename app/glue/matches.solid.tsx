@@ -37,6 +37,7 @@ import {
 	useFreshLoadersOnBackForward,
 } from "./back-forward.solid";
 import { exposeLoaderDataUrlsToE2E } from "./e2e-loader-urls.solid";
+import { loadForPage } from "./page-path.solid";
 import {
 	loaderInput,
 	type PageRouteInfo,
@@ -49,6 +50,12 @@ import {
 	type RouteErrorValue,
 	routeErrorOf,
 } from "./types";
+
+/** A page route's loader input, and the page whose navigation asks for it. */
+interface LoaderCall {
+	input: RemoteLoaderInput;
+	pagePath: string;
+}
 
 export interface Match {
 	id: string;
@@ -143,28 +150,31 @@ export function RouteMatchesProvider(props: {
 	);
 
 	const pageMatches = mapArray(pages, (info) => {
-		const input = createMemo(
-			(previous: RemoteLoaderInput | undefined) => {
-				const next = loaderInput(
-					info,
-					params(),
-					location.pathname,
-					location.search,
-				);
+		const loaderCall = createMemo(
+			(previous: LoaderCall | undefined): LoaderCall => {
+				const next = loaderInput(info, params(), location.search);
 				// a write of params no loader reads (React Router's `history.replaceState`) refetches nothing
 				return previous &&
 					isClientOnlySearchWrite(location.state) &&
-					previous.pathname === next.pathname
+					previous.input.pathname === next.pathname
 					? previous
-					: next;
+					: {
+							input: next,
+							pagePath: `${location.pathname}${location.search}`,
+						};
 			},
-			{ equals: isDeepEqual },
+			{ equals: (a, b) => isDeepEqual(a.input, b.input) },
 		);
+		const input = () => loaderCall().input;
 		const loaderQuery = info.loaderQuery;
 		const data = loaderQuery
-			? createMemo(
-					() => loaderQuery(input()) as Promise<Record<string, unknown>>,
-				)
+			? createMemo(() => {
+					const call = loaderCall();
+
+					return loadForPage(call.pagePath, () =>
+						loaderQuery(call.input),
+					) as Promise<Record<string, unknown>>;
+				})
 			: undefined;
 		const module = createMemo(
 			() =>

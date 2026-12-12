@@ -6,6 +6,8 @@
  */
 import { onHydrationEnd } from "solid-js";
 import * as ConsoleCapture from "~/features/dev-tools/core/ConsoleCapture";
+import { skipReplayOfNativelyHandledClicks } from "~/glue/hydration-replay";
+import { sendPagePathWithServerFunctionCalls } from "~/glue/page-path";
 import type { LanguageCode } from "~/modules/i18n/config";
 import { writeViewerTimezoneCookie } from "./features/timezone/timezone-cookie";
 import { loadDateFnsLocale } from "./utils/dates";
@@ -20,6 +22,8 @@ const FETCH_RETRY_JITTER_MS = 1000;
 if (import.meta.env.DEV) ConsoleCapture.install();
 
 writeViewerTimezoneCookie();
+skipReplayOfNativelyHandledClicks();
+sendPagePathWithServerFunctionCalls();
 
 const originalFetch = window.fetch;
 window.fetch = (input, init) => {

@@ -9,6 +9,7 @@ import type { JSX } from "@solidjs/web";
 import type { Component, ParentComponent } from "solid-js";
 import type { ClientAction } from "./client-action.solid";
 import { RouteScope } from "./matches.solid";
+import { loadForPage } from "./page-path.solid";
 import type { RemoteActionInput, RemoteLoaderInput } from "./types";
 
 export type RouteModule = {
@@ -48,8 +49,6 @@ export interface PageRouteInfo {
 	load?: (input: RemoteLoaderInput) => Promise<unknown>;
 	act?: (input: RemoteActionInput) => Promise<unknown>;
 	search: LoaderSearch;
-	/** The loader is called with the page's whole path rather than the part its route matched (refetching on every child route). */
-	pagePath?: boolean;
 	/** An index route (React Router's `index()`), whose forms post to `?index`. */
 	index?: boolean;
 	/** The catch-all route of URLs no page matches, rendering the root's 404. */
@@ -70,8 +69,6 @@ interface PageOptions {
 	component: ParentComponent;
 	remote?: RemoteModule;
 	search?: LoaderSearch;
-	/** The loader reads the page's whole path, e.g. to redirect to one of its child routes. */
-	pagePath?: boolean;
 	index?: boolean;
 	/** The module exports an `ErrorBoundary` (render errors of the route and below show in it). */
 	errorBoundary?: boolean;
@@ -90,7 +87,6 @@ export function page(options: PageOptions): RouteDefinition {
 		load: options.remote?.load,
 		act: options.remote?.act,
 		search: options.search ?? "all",
-		pagePath: options.pagePath,
 		index: options.index,
 	};
 	const RouteComponent = options.component;
@@ -101,9 +97,10 @@ export function page(options: PageOptions): RouteDefinition {
 		children: options.children,
 		preload: ({ params, location }) => {
 			void options.module.preload();
-			if (info.loaderQuery) {
-				void info.loaderQuery(
-					loaderInput(info, params, location.pathname, location.search),
+			const loaderQuery = info.loaderQuery;
+			if (loaderQuery) {
+				void loadForPage(`${location.pathname}${location.search}`, () =>
+					loaderQuery(loaderInput(info, params, location.search)),
 				);
 			}
 		},
@@ -193,11 +190,10 @@ export function notFound(): RouteDefinition {
 	};
 }
 
-/** The input the route's loader is called with on the page of the given params, path and search. */
+/** The input the route's loader is called with on the page of the given params and search. */
 export function loaderInput(
-	info: Pick<PageRouteInfo, "pattern" | "search" | "pagePath">,
+	info: Pick<PageRouteInfo, "pattern" | "search">,
 	allParams: Record<string, string | undefined>,
-	pagePathname: string,
 	search: string,
 ): RemoteLoaderInput {
 	const params: Record<string, string> = {};
@@ -208,7 +204,7 @@ export function loaderInput(
 
 	return {
 		params,
-		pathname: info.pagePath ? pagePathname : fillPattern(info.pattern, params),
+		pathname: fillPattern(info.pattern, params),
 		search: loaderSearch(info.search, search),
 	};
 }

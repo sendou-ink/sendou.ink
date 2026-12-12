@@ -1,5 +1,5 @@
 // twin-of: UnreadFavicon.tsx@b70bd9be75f1
-import { createEffect } from "solid-js";
+import { createEffect, createMemo } from "solid-js";
 import { useChatContext } from "~/features/chat/ChatProvider";
 import { useNotificationsData } from "~/features/notifications/NotificationsProvider";
 
@@ -18,7 +18,10 @@ export function UnreadFavicon(props: { baseHref: string }) {
 	const chatContext = useChatContext();
 	const notificationsData = useNotificationsData();
 
-	const badgeText = () => {
+	// memos: the link is only redrawn when what it shows changed, not on every
+	// root revalidation or chat update
+	const baseHref = createMemo(() => props.baseHref);
+	const badgeText = createMemo(() => {
 		const unseenNotificationCount =
 			notificationsData
 				.notifications()
@@ -27,10 +30,10 @@ export function UnreadFavicon(props: { baseHref: string }) {
 		return faviconBadgeText(
 			(chatContext?.totalUnreadCount() ?? 0) + unseenNotificationCount,
 		);
-	};
+	});
 
 	createEffect(
-		() => ({ baseHref: props.baseHref, badgeText: badgeText() }),
+		() => ({ baseHref: baseHref(), badgeText: badgeText() }),
 		(current) => {
 			const link =
 				document.head.querySelector<HTMLLinkElement>('link[rel="icon"]');

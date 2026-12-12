@@ -11,6 +11,7 @@ import { languageSearchParams } from "~/modules/i18n/i18n-search-params";
 import { i18nMiddleware } from "~/modules/i18n/i18next.server";
 import { logger } from "~/utils/logger";
 import { runWithRequestContext } from "~/utils/request-context.server";
+import { claimedPagePath, isPathWithin } from "./page-path-header";
 import type {
 	RemoteActionInput,
 	RemoteLoaderInput,
@@ -39,7 +40,7 @@ export async function runLoader<T extends AnyLoader>(
 	input: RemoteLoaderInput,
 	middleware: readonly unknown[] = [],
 ): Promise<Awaited<ReturnType<T>> | RouteErrorValue> {
-	const url = pageUrl(`${input.pathname}${input.search}`);
+	const url = pageUrl(`${loaderPathname(input)}${input.search}`);
 	const request = new Request(url, {
 		headers: incomingRequest().headers,
 		signal: incomingRequest().signal,
@@ -167,6 +168,20 @@ async function withPageLanguage(
 	}
 
 	return result;
+}
+
+/**
+ * The path the loader sees: the page's, as React Router gave every loader the page URL (a layout redirecting
+ * to the canonical URL of the page below it), when the page is below the route; its own path otherwise.
+ */
+function loaderPathname(input: RemoteLoaderInput) {
+	const pagePathname = isDocumentRender()
+		? new URL(incomingRequest().url).pathname
+		: claimedPagePath(incomingRequest())?.split("?")[0];
+
+	return pagePathname && isPathWithin(pagePathname, input.pathname)
+		? pagePathname
+		: input.pathname;
 }
 
 /** Whether this runs for the server render of a page, not for a server function call of the client. */

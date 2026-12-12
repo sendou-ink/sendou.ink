@@ -1,5 +1,6 @@
 // twin-of: voice-activity.ts@1e799a352b1b
 import type { TFunction } from "i18next";
+import { isDeepEqual } from "remeda";
 import { type Accessor, createMemo } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -125,24 +126,28 @@ function useRealVoiceActivities(): Accessor<VoiceActivity[]> {
 
 	const routeRooms = useCurrentRouteChatRooms();
 
-	const roomList = createMemo(() => {
-		const call = snapshot().call;
-		const callRoom = call ? chatContext?.roomForId(call.roomId) : undefined;
-		const listedRooms = chatContext?.rooms() ?? [];
-		// the chat client's route rooms, not the route's own: the client takes them in an effect, reading both would
-		// show the new route's rooms before the client has them
-		const observedRouteRooms = chatContext
-			? chatContext.observedRooms()
-			: routeRooms().map((entry) => entry.room);
-		const joinableRooms = [...listedRooms, ...observedRouteRooms].filter(
-			(room) => !room.inactive && room.id !== callRoom?.id,
-		);
+	// equal rooms on a chat update (every message is one) are no change
+	const roomList = createMemo(
+		() => {
+			const call = snapshot().call;
+			const callRoom = call ? chatContext?.roomForId(call.roomId) : undefined;
+			const listedRooms = chatContext?.rooms() ?? [];
+			// the chat client's route rooms, not the route's own: the client takes them in an effect, reading both would
+			// show the new route's rooms before the client has them
+			const observedRouteRooms = chatContext
+				? chatContext.observedRooms()
+				: routeRooms().map((entry) => entry.room);
+			const joinableRooms = [...listedRooms, ...observedRouteRooms].filter(
+				(room) => !room.inactive && room.id !== callRoom?.id,
+			);
 
-		return {
-			callRoom,
-			rooms: callRoom ? [callRoom, ...joinableRooms] : joinableRooms,
-		};
-	});
+			return {
+				callRoom,
+				rooms: callRoom ? [callRoom, ...joinableRooms] : joinableRooms,
+			};
+		},
+		{ equals: isDeepEqual },
+	);
 	const voiceRoomsById = useVoiceRooms(() => roomList().rooms);
 
 	return createMemo(() => {

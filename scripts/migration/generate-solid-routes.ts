@@ -33,10 +33,6 @@ const SEARCH_NONE_ROUTE_FILES = new Set([
 	"features/tournament/routes/to.$id.tsx",
 	"features/calendar/routes/events.tsx",
 ]);
-/** Layout routes whose loader reads the page's whole path (e.g. redirecting to one of its child routes), which a loader called with only its own path can't. */
-const PAGE_PATH_ROUTE_FILES = new Set([
-	"features/user-page/routes/u.$identifier.tsx",
-]);
 
 process.env.NODE_ENV = "development";
 const { default: routes } = (await import(path.join(APP, "routes.ts"))) as {
@@ -210,7 +206,6 @@ function convert(
 			`component: lazy(() => import("${importPath}"))`,
 			remoteName ? `remote: ${remoteName}` : null,
 			`search: ${searchSpec(route.file, source)}`,
-			PAGE_PATH_ROUTE_FILES.has(route.file) ? "pagePath: true" : null,
 			route.index ? "index: true" : null,
 			hasErrorBoundary(twin) ? "errorBoundary: true" : null,
 			childrenSource,

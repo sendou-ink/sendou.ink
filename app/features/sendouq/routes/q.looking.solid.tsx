@@ -455,72 +455,45 @@ function JoinQueuePrompt() {
 /**
  * Keeps the viewer's scroll position when a card floats up its list. React reinserts every card the floating card jumped
  * over, which stops the browser's scroll anchoring from following them, while Solid moves only the floating card and the
- * browser scrolls along with the cards that were pushed down.
+ * browser would scroll along with the cards pushed down: anchoring is off for that update.
  */
 function useKeepScrollWhenCardsFloatUp(
 	lists: Accessor<Array<Array<{ id: number }>>>,
 ) {
+	// the compute phase runs before the DOM is updated, the effect after the layout Flipper measures (or forces it)
 	createEffect(
-		() => ({
-			ids: lists().map((list) => list.map((group) => group.id)),
-			scrollY: isServer ? 0 : window.scrollY,
-		}),
-		(current, previous) => {
-			if (!previous) return;
-
-			const reactReinsertsKeptCards = current.ids.some((ids, index) =>
-				reinsertsCardsSolidKeeps(previous.ids[index] ?? [], ids),
-			);
-			if (reactReinsertsKeptCards && window.scrollY !== current.scrollY) {
-				window.scrollTo({
-					left: window.scrollX,
-					top: current.scrollY,
-					behavior: "instant",
-				});
+		(previous: number[][] | undefined) => {
+			const ids = lists().map((list) => list.map((group) => group.id));
+			const aCardFloatsUp =
+				previous !== undefined &&
+				ids.some((listIds, index) =>
+					floatsCardUp(previous[index] ?? [], listIds),
+				);
+			if (aCardFloatsUp && !isServer) {
+				document.documentElement.style.overflowAnchor = "none";
 			}
+
+			return ids;
+		},
+		() => {
+			if (isServer || !document.documentElement.style.overflowAnchor) return;
+
+			document.documentElement.getBoundingClientRect();
+			document.documentElement.style.overflowAnchor = "";
 		},
 	);
 }
 
-/**
- * Whether React reinserts a card Solid leaves in place: React keeps the cards up to the first one out of order and
- * reinserts the rest of the out of order ones, Solid keeps the longest run still in order.
- */
-function reinsertsCardsSolidKeeps(previousIds: number[], ids: number[]) {
-	const previousIndexes = new Map(previousIds.map((id, index) => [id, index]));
-	const order = ids
-		.map((id) => previousIndexes.get(id))
-		.filter((index) => index !== undefined);
+/** Whether the first card out of its old place came from further down than the next place, i.e. jumped over others to get there. */
+function floatsCardUp(previousIds: number[], ids: number[]) {
+	const keptIds = ids.filter((id) => previousIds.includes(id));
+	const previousKeptIds = previousIds.filter((id) => ids.includes(id));
+	const firstMovedIndex = keptIds.findIndex(
+		(id, index) => id !== previousKeptIds[index],
+	);
+	if (firstMovedIndex === -1) return false;
 
-	const reactReinserted: number[] = [];
-	let lastPlacedIndex = 0;
-	for (const [position, previousIndex] of order.entries()) {
-		if (previousIndex < lastPlacedIndex) reactReinserted.push(position);
-		else lastPlacedIndex = previousIndex;
-	}
-	if (reactReinserted.length === 0) return false;
-
-	const keptBySolid = longestIncreasingRun(order);
-	return reactReinserted.some((position) => keptBySolid.has(position));
-}
-
-function longestIncreasingRun(values: number[]) {
-	const lengths = values.map(() => 1);
-	const predecessors = values.map(() => -1);
-	let end = 0;
-	for (let i = 0; i < values.length; i++) {
-		for (let j = 0; j < i; j++) {
-			if (values[j] < values[i] && lengths[j] + 1 > lengths[i]) {
-				lengths[i] = lengths[j] + 1;
-				predecessors[i] = j;
-			}
-		}
-		if (lengths[i] > lengths[end]) end = i;
-	}
-
-	const positions = new Set<number>();
-	for (let i = values.length > 0 ? end : -1; i !== -1; i = predecessors[i]) {
-		positions.add(i);
-	}
-	return positions;
+	return (
+		previousKeptIds.indexOf(keptIds[firstMovedIndex]) - firstMovedIndex > 1
+	);
 }

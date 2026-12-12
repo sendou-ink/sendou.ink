@@ -1,6 +1,7 @@
 // twin-of: ChatProvider.tsx@c2cb850e9a60
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
+import { isDeepEqual } from "remeda";
 import {
 	type Accessor,
 	createContext,
@@ -133,8 +134,11 @@ function ChatProviderInner(props: {
 	const hydrated = useHydrated();
 	const layoutSize = useLayoutSize();
 	const routeRooms = useCurrentRouteChatRooms();
-	// the root loader data is a store, the chat client takes plain data
-	const roomList = createMemo(() => deep(props.roomList));
+	// the root loader data is a store, the chat client takes plain data; a root
+	// revalidation handing over an equal list doesn't reach the client
+	const roomList = createMemo(() => deep(props.roomList), {
+		equals: isDeepEqual,
+	});
 
 	const storeSnapshot = useExternalStore<ChatSnapshot>(
 		chatClient.subscribe,
@@ -149,6 +153,24 @@ function ChatProviderInner(props: {
 	const chatSnapshot = createMemo(() =>
 		storeSnapshot().roomsLoaded ? storeSnapshot() : loaderSnapshot(),
 	);
+	// every client change (a message, the loader data it takes over) is a new
+	// snapshot: readers of one part re-run only when that part changed
+	const roomsLoaded = createMemo(() => chatSnapshot().roomsLoaded);
+	const rooms = createMemo(() => chatSnapshot().rooms, {
+		equals: isDeepEqual,
+	});
+	const observedRooms = createMemo(
+		() => {
+			const snapshot = chatSnapshot();
+
+			return [...snapshot.observedRoomIds].flatMap((roomId) => {
+				const room = snapshot.roomsById.get(roomId);
+				return room ? [room] : [];
+			});
+		},
+		{ equals: isDeepEqual },
+	);
+	const totalUnreadCount = createMemo(() => chatSnapshot().totalUnreadCount);
 
 	createEffect(roomList, (list) => {
 		chatClient.applyRoomList(list);
@@ -222,17 +244,15 @@ function ChatProviderInner(props: {
 		},
 	);
 
-	const rooms = () => chatSnapshot().rooms;
-
 	// a room that vanished from the list is one the user lost access to (e.g.
 	// left the group) — close its open view. Only ever-listed rooms count: a
 	// just-created room the loader knows before the list does must not have
 	// the view it just opened closed underneath it.
 	let previouslyListedRoomIds = new Set<number>();
 	createEffect(
-		() => ({ roomsLoaded: chatSnapshot().roomsLoaded, listed: rooms() }),
-		({ roomsLoaded, listed }) => {
-			if (!roomsLoaded) return;
+		() => ({ isLoaded: roomsLoaded(), listed: rooms() }),
+		({ isLoaded, listed }) => {
+			if (!isLoaded) return;
 
 			const listedRoomIds = new Set(listed.map((room) => room.id));
 			const previouslyListed = previouslyListedRoomIds;
@@ -265,7 +285,8 @@ function ChatProviderInner(props: {
 		userId,
 		hydrated,
 		layoutSize,
-		chatSnapshot,
+		roomsLoaded,
+		rooms,
 		routeRooms,
 		autoOpenRoomIdsKey,
 		setActiveRoomIds,
@@ -275,6 +296,7 @@ function ChatProviderInner(props: {
 	const [chatOpenRequest, setChatOpenRequest] = createSignal(0);
 	useOpenChatFromSearchParam({
 		hydrated,
+		roomsLoaded,
 		chatSnapshot,
 		autoOpenRoomIdsKey,
 		openChat: (roomIds, selectedRoomId) => {
@@ -306,17 +328,10 @@ function ChatProviderInner(props: {
 	};
 
 	const contextValue: ChatContextValue = {
-		roomsLoaded: () => chatSnapshot().roomsLoaded,
+		roomsLoaded,
 		rooms,
 		roomForId: (roomId) => chatSnapshot().roomsById.get(roomId),
-		observedRooms: () => {
-			const snapshot = chatSnapshot();
-
-			return [...snapshot.observedRoomIds].flatMap((roomId) => {
-				const room = snapshot.roomsById.get(roomId);
-				return room ? [room] : [];
-			});
-		},
+		observedRooms,
 		messagesForRoom: (roomId) =>
 			chatSnapshot().messagesByRoomId.get(roomId) ?? EMPTY_MESSAGES,
 		unreadDividerForRoom: (roomId) =>
@@ -326,7 +341,7 @@ function ChatProviderInner(props: {
 		sendMessage,
 		retryMessage: chatClient.retry,
 		setHiddenRoomIds: chatClient.setHiddenRoomIds,
-		totalUnreadCount: () => chatSnapshot().totalUnreadCount,
+		totalUnreadCount,
 		chatOpen,
 		setChatOpen,
 		activeRoomIds,
@@ -341,26 +356,34 @@ function ChatProviderInner(props: {
 
 function useOpenChatFromSearchParam(options: {
 	hydrated: Accessor<boolean>;
+	roomsLoaded: Accessor<boolean>;
 	chatSnapshot: Accessor<ChatSnapshot>;
 	autoOpenRoomIdsKey: Accessor<string>;
 	openChat: (roomIds: number[], selectedRoomId: number) => void;
 }) {
 	const [chatRoomId, setChatRoomId] = useSearchParam(chatSearchParams, "chat");
 
-	// declared after the route sync so the room opened here is not replaced by the route's own
+	// declared after the route sync so the room opened here is not replaced by the route's own; the rooms
+	// are only looked at once a room is asked for and they have loaded
 	createEffect(
-		() => ({
-			roomId: chatRoomId(),
-			roomsLoaded: options.chatSnapshot().roomsLoaded,
-			roomsById: options.chatSnapshot().roomsById,
-			isHydrated: options.hydrated(),
-			autoOpenRoomIdsKey: options.autoOpenRoomIdsKey(),
-		}),
-		({ roomId, roomsLoaded, roomsById, isHydrated, autoOpenRoomIdsKey }) => {
-			if (roomId === null || !roomsLoaded || !isHydrated) return;
+		() => {
+			const roomId = chatRoomId();
+			if (roomId === null || !options.roomsLoaded() || !options.hydrated()) {
+				return null;
+			}
 
+			return {
+				roomId,
+				isKnownRoom: options.chatSnapshot().roomsById.has(roomId),
+				autoOpenRoomIdsKey: options.autoOpenRoomIdsKey(),
+			};
+		},
+		(request) => {
+			if (!request) return;
+
+			const { roomId, isKnownRoom, autoOpenRoomIdsKey } = request;
 			setChatRoomId(null);
-			if (!roomsById.has(roomId)) return;
+			if (!isKnownRoom) return;
 
 			const autoOpenRoomIds = roomIdsFromKey(autoOpenRoomIdsKey);
 			options.openChat(
@@ -375,7 +398,8 @@ function useChatRouteSync(options: {
 	userId: Accessor<number>;
 	hydrated: Accessor<boolean>;
 	layoutSize: Accessor<"mobile" | "tablet" | "desktop">;
-	chatSnapshot: Accessor<ChatSnapshot>;
+	roomsLoaded: Accessor<boolean>;
+	rooms: Accessor<ChatRoomListItem[]>;
 	routeRooms: Accessor<RouteChatRoom[]>;
 	autoOpenRoomIdsKey: Accessor<string>;
 	setActiveRoomIds: (
@@ -413,9 +437,8 @@ function useChatRouteSync(options: {
 	createEffect(
 		() => ({
 			isHydrated: options.hydrated(),
-			roomsLoaded: options.chatSnapshot().roomsLoaded,
-			rooms: options.chatSnapshot().rooms,
-			observedRoomIds: options.chatSnapshot().observedRoomIds,
+			roomsLoaded: options.roomsLoaded(),
+			rooms: options.rooms(),
 			routeRoomIdsKey: routeRoomIdsKey(),
 			autoOpenRoomIdsKey: options.autoOpenRoomIdsKey(),
 			routeRooms: options.routeRooms(),
@@ -446,12 +469,14 @@ function useChatRouteSync(options: {
 			if (routeRoomIdsChanged) {
 				// an observed room is only reachable from the route that surfaced it (an
 				// admin reading a chat they are not in), so leaving that route closes it
-				// and returns to the room list
+				// and returns to the room list. Observed are the open rooms outside the
+				// user's own list: the client takes the route's rooms in an effect of
+				// its own, so its observed set can lag this route by a flush
 				const routeRoomIds = new Set(roomIdsFromKey(current.routeRoomIdsKey));
+				const listedRoomIds = new Set(current.rooms.map((room) => room.id));
 				options.setActiveRoomIds((openRoomIds) => {
 					const kept = openRoomIds.filter(
-						(roomId) =>
-							routeRoomIds.has(roomId) || !current.observedRoomIds.has(roomId),
+						(roomId) => routeRoomIds.has(roomId) || listedRoomIds.has(roomId),
 					);
 					return kept.length === openRoomIds.length ? openRoomIds : kept;
 				});
@@ -513,18 +538,22 @@ function useChatRouteSync(options: {
 export function useCurrentRouteChatRooms(): Accessor<RouteChatRoom[]> {
 	const matches = useMatches();
 
-	return createMemo(() => {
-		for (const match of matches()) {
-			const matchData = match.loaderData as
-				| { chatRooms?: RouteChatRoom[] }
-				| undefined;
-			if (matchData?.chatRooms && matchData.chatRooms.length > 0) {
-				return deep(matchData.chatRooms);
+	// a revalidation handing over equal rooms is no change
+	return createMemo(
+		() => {
+			for (const match of matches()) {
+				const matchData = match.loaderData as
+					| { chatRooms?: RouteChatRoom[] }
+					| undefined;
+				if (matchData?.chatRooms && matchData.chatRooms.length > 0) {
+					return deep(matchData.chatRooms);
+				}
 			}
-		}
 
-		return EMPTY_ROUTE_ROOMS;
-	});
+			return EMPTY_ROUTE_ROOMS;
+		},
+		{ equals: isDeepEqual },
+	);
 }
 
 function roomIdsFromKey(key: string) {
