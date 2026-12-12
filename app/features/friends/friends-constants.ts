@@ -20,10 +20,12 @@ export type FriendActivityType =
 	| "TOURNAMENT_SUB"
 	/** Present in a lobby, i.e. checked in or playing, with a spot free and the viewer not in it */
 	| "LOBBY"
+	/** Present in a lobby with no spot free and the viewer not in it */
+	| "LOBBY_PLAYING"
 	/** Signed up for a lobby starting soon that the viewer could join too */
 	| "LOBBY_UPCOMING";
 
-export type FriendActivityBadge = "MATCH" | "NEXT" | "LOOKING";
+export type FriendActivityBadge = "MATCH" | "NEXT" | "LOOKING" | "IN_LOBBY";
 
 const PRESENCE_SORT_VALUE: Record<PresenceStatus, number> = {
 	FREE_TO_PLAY: 0,
@@ -40,6 +42,7 @@ const ACTIVITY_BADGE: Record<FriendActivityType, FriendActivityBadge | null> = {
 	SENDOUQ_LOOKING: "LOOKING",
 	TOURNAMENT_SUB: null,
 	LOBBY: null,
+	LOBBY_PLAYING: "IN_LOBBY",
 	LOBBY_UPCOMING: null,
 };
 

@@ -80,6 +80,7 @@ describe("friendActivitySortValue", () => {
 		{ activityType: "LOBBY_UPCOMING", expected: 3 },
 		{ activityType: "SENDOUQ_MATCH", expected: 2 },
 		{ activityType: "SENDOUQ_LOOKING", expected: 2 },
+		{ activityType: "LOBBY_PLAYING", expected: 2 },
 		{ activityType: "TOURNAMENT_MATCH", expected: 2 },
 		{ activityType: "TOURNAMENT_WAITING", expected: 2 },
 		{ activityType: null, expected: 0 },

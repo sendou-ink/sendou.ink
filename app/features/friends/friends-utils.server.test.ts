@@ -160,10 +160,18 @@ describe("friendActivityResolver lobbies", () => {
 		expect(activity.badge).toBe("2/8");
 	});
 
-	test("a full lobby is not shown", async () => {
-		await friendInStartedLobby(null, { signedUpUserIds: fullRoomOthers() });
+	test("a full lobby shows as playing in it", async () => {
+		const lobby = await friendInStartedLobby(null, {
+			name: "Evening 8s",
+			signedUpUserIds: fullRoomOthers(),
+		});
 
-		expect((await activityOfFriend()).type).toBeNull();
+		const activity = await activityOfFriend();
+
+		expect(activity.type).toBe("LOBBY_PLAYING");
+		expect(activity.subtitle).toBe("Evening 8s");
+		expect(activity.lobbyId).toBe(lobby.id);
+		expect(activity.badge).toBeNull();
 	});
 
 	test("a lobby the viewer is already in is not shown", async () => {
@@ -172,11 +180,19 @@ describe("friendActivityResolver lobbies", () => {
 		expect((await activityOfFriend()).type).toBeNull();
 	});
 
-	test("a full lobby falls through to the next activity", async () => {
+	test("a full lobby comes before an upcoming lobby", async () => {
 		await friendInStartedLobby(null, { signedUpUserIds: fullRoomOthers() });
 		await friendInUpcomingLobby();
 
-		expect((await activityOfFriend()).type).toBe("LOBBY_UPCOMING");
+		expect((await activityOfFriend()).type).toBe("LOBBY_PLAYING");
+	});
+
+	test("a full lobby the viewer is in is not shown", async () => {
+		await friendInStartedLobby(null, {
+			signedUpUserIds: [viewerId(), ...fullRoomOthers().slice(1)],
+		});
+
+		expect((await activityOfFriend()).type).toBeNull();
 	});
 
 	test("a full upcoming lobby is not shown", async () => {
@@ -216,10 +232,11 @@ function fullRoomOthers() {
 
 async function friendInStartedLobby(
 	visibility: { forAssociation: number } | null = null,
-	{ signedUpUserIds }: { signedUpUserIds?: number[] } = {},
+	{ name, signedUpUserIds }: { name?: string; signedUpUserIds?: number[] } = {},
 ) {
 	const lobby = await LobbyFactory.create(
 		{
+			...(name ? { name } : {}),
 			hostUserId: friendId(),
 			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
 			visibility,

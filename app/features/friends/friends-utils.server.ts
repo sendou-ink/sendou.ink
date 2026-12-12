@@ -131,8 +131,8 @@ async function resolveSendouQMatchStreams() {
 
 /**
  * What a friend is currently doing: an ongoing SendouQ match, a full SendouQ group looking for one or a tournament
- * match first, then being in a lobby the viewer could join them in, then looking for members and last an upcoming
- * lobby the viewer could join.
+ * match first, then being in a lobby the viewer isn't in (joinable when it has a free spot), then looking for members
+ * and last an upcoming lobby the viewer could join.
  */
 function resolveFriendActivity({
 	friendId,
@@ -198,15 +198,13 @@ function resolveFriendActivity({
 	const presentLobby = activity.lobby
 		? visibleLobbies.get(activity.lobby.lobbyId)
 		: undefined;
-	if (
-		activity.lobby &&
-		presentLobby?.hasOpenSlot &&
-		!presentLobby.isUserParticipant
-	) {
+	if (activity.lobby && presentLobby && !presentLobby.isUserParticipant) {
 		return {
-			type: "LOBBY",
+			type: presentLobby.hasOpenSlot ? "LOBBY" : "LOBBY_PLAYING",
 			subtitle: activity.lobby.lobbyName,
-			badge: `${presentLobby.playerCount}/${presentLobby.roomSize}`,
+			badge: presentLobby.hasOpenSlot
+				? `${presentLobby.playerCount}/${presentLobby.roomSize}`
+				: null,
 			matchId: null,
 			tournamentId: null,
 			lobbyId: activity.lobby.lobbyId,

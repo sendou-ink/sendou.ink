@@ -35,6 +35,7 @@ const ACTIVITY_BADGE_TRANSLATION_KEY = {
 	MATCH: "friends:friendsList.inMatch",
 	NEXT: "friends:friendsList.nextMatch",
 	LOOKING: "friends:friendsList.lookingForMatch",
+	IN_LOBBY: "friends:friendsList.inLobby",
 } as const satisfies Record<FriendActivityBadge, string>;
 
 export function FriendMenu({
@@ -218,6 +219,7 @@ function resolveActivity(friend: {
 }) {
 	switch (friend.activityType) {
 		case "LOBBY":
+		case "LOBBY_PLAYING":
 		case "LOBBY_UPCOMING":
 			return friend.lobbyId
 				? ({ type: "view-lobby", url: lobbyPage(friend.lobbyId) } as const)
