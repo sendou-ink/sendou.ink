@@ -1,4 +1,4 @@
-import { createSignal, For } from "solid-js";
+import { createMemo, createSignal, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Trash } from "~/components/icons/lucide";
 import type { CustomFieldRenderProps } from "~/form/FormField";
@@ -21,15 +21,18 @@ export function GameBadgeSelectField(
 
 	const selectedIds = () => props.value ?? [];
 
-	const filteredBadges = () =>
-		search().length >= MIN_SEARCH_LENGTH
-			? GAME_BADGE_IDS.filter(
-					(id) =>
-						t(`game-badges:${id}`)
-							.toLowerCase()
-							.includes(search().toLowerCase()) && !selectedIds().includes(id),
-				)
-			: [];
+	const filteredBadges = createMemo(() => {
+		if (search().length < MIN_SEARCH_LENGTH) return [];
+
+		const query = search().toLowerCase();
+		const selected = selectedIds();
+
+		return GAME_BADGE_IDS.filter(
+			(id) =>
+				t(`game-badges:${id}`).toLowerCase().includes(query) &&
+				!selected.includes(id),
+		);
+	});
 
 	const handleAdd = (id: string) => {
 		if (selectedIds().length >= props.maxCount) return;

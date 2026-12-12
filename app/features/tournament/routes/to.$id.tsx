@@ -14,13 +14,6 @@ import { metaTags } from "../../../utils/remix";
 import { TournamentNav } from "../components/TournamentNav";
 import type { loader, TournamentLoaderData } from "../loaders/to.$id.server";
 
-export {
-	useBracketExpanded,
-	useTournamentFriendCodes,
-	useTournamentPreparedMaps,
-	useTournamentVods,
-} from "~/features/tournament/tournament-context";
-
 export const meta: MetaFunction = (args) => {
 	const data = args.loaderData as TournamentLoaderData | undefined;
 
@@ -58,7 +51,8 @@ export const handle: SendouRouteHandle = {
 export default function TournamentLayout(props: { children?: JSX.Element }) {
 	const data = useLoaderData<typeof loader>();
 	// the loader data is plain and replaced on revalidation, rebuilding the tournament
-	const tournament = createMemo(() => new Tournament(data.tournament));
+	const tournamentData = createMemo(() => data.tournament);
+	const tournament = createMemo(() => new Tournament(tournamentData()));
 	const [bracketExpanded, setBracketExpanded] = createSignal(true);
 
 	// for debugging in the browser console

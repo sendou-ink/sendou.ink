@@ -51,7 +51,7 @@ export function RangeVisualization(props: RangeVisualizationProps) {
 	);
 	const benchmarkTrajectories = WeaponRange.benchmarkTrajectories();
 
-	const maxY = () => {
+	const maxY = createMemo(() => {
 		const allYValues: number[] = [];
 		for (const weapon of shownWeapons()) {
 			for (const variant of weapon.variants) {
@@ -64,7 +64,7 @@ export function RangeVisualization(props: RangeVisualizationProps) {
 		}
 
 		return Math.max(...allYValues, 2);
-	};
+	});
 
 	const handleToggleVariant = (
 		weapon: WeaponRange.WeaponWithRange,

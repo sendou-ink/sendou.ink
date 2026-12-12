@@ -27,7 +27,7 @@ interface EliminationBracketSideProps {
 	/** Shows the rounds hidden as finished when not expanded. */
 	onExpand?: () => void;
 	exitGroups?: MatchExitGroupsById;
-	/** The viewer's team, whose round the side opens at below 600px. */
+	/** The viewer's team: highlighted, and its round is the one the side opens at below 600px. */
 	teamId?: number | null;
 }
 
@@ -118,7 +118,7 @@ export function EliminationBracketSide(props: EliminationBracketSideProps) {
 		layout().compactedFirstRoundId === baseRound()?.id
 			? layout().compactedFirstRoundId
 			: null;
-	const baseRoundMatchCount = () => {
+	const baseRoundMatchCount = createMemo(() => {
 		const baseRoundMatchCountRaw = props.bracket.data.match.filter(
 			(match) => match.roundId === baseRound()?.id,
 		).length;
@@ -126,7 +126,7 @@ export function EliminationBracketSide(props: EliminationBracketSideProps) {
 		return compactedFirstRoundId() !== null
 			? baseRoundMatchCountRaw / 2
 			: baseRoundMatchCountRaw;
-	};
+	});
 
 	const collapsedRoundCount = () => layout().hiddenRoundIds.size;
 
@@ -158,14 +158,14 @@ export function EliminationBracketSide(props: EliminationBracketSideProps) {
 
 						const isLastRound = () => roundIdx() === rounds().length - 1;
 						const nextRound = () => rounds()[roundIdx() + 1];
-						const nextRoundMatchCount = () => {
+						const nextRoundMatchCount = createMemo(() => {
 							const next = nextRound();
 							return next
 								? props.bracket.data.match.filter(
 										(match) => match.roundId === next.id,
 									).length
 								: 0;
-						};
+						});
 
 						const someMatchOngoing = () =>
 							matches().some(
@@ -207,6 +207,14 @@ export function EliminationBracketSide(props: EliminationBracketSideProps) {
 						const isGrands = () =>
 							round().name === TOURNAMENT.ROUND_NAMES.GRAND_FINALS ||
 							round().name === TOURNAMENT.ROUND_NAMES.BRACKET_RESET;
+						const matchType = () =>
+							isGrands()
+								? "grands"
+								: props.type === "winners"
+									? "winners"
+									: props.type === "losers"
+										? "losers"
+										: undefined;
 
 						return (
 							<Show when={!hiddenRoundIds().has(round().id)}>
@@ -280,15 +288,7 @@ export function EliminationBracketSide(props: EliminationBracketSideProps) {
 															TOURNAMENT.ROUND_NAMES.BRACKET_RESET
 														}
 														bracket={props.bracket}
-														type={
-															isGrands()
-																? "grands"
-																: props.type === "winners"
-																	? "winners"
-																	: props.type === "losers"
-																		? "losers"
-																		: undefined
-														}
+														type={matchType()}
 														spoilerCensor={matchCensorLevel({
 															bracketType:
 																props.type === "single"
@@ -309,6 +309,7 @@ export function EliminationBracketSide(props: EliminationBracketSideProps) {
 															match().id,
 														)}
 														exitGroups={props.exitGroups?.[match().id]}
+														ownTeamId={props.teamId}
 													/>
 												);
 											}}

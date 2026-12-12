@@ -1,8 +1,10 @@
 import { createMemo, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { useUser } from "~/features/auth/core/user";
-import { useBracketExpanded } from "~/features/tournament/routes/to.$id";
-import { useTournament } from "~/features/tournament/tournament-context";
+import {
+	useBracketExpanded,
+	useTournament,
+} from "~/features/tournament/tournament-context";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { MatchData as MatchType } from "~/features/tournament-bracket/core/engine/types";
 import type { Bracket as BracketType } from "../../core/Bracket";
@@ -18,6 +20,8 @@ export function SwissBracket(props: {
 	bracketIdx: number;
 	/** Group whose matches were loaded, null when every group's were. */
 	groupId?: number | null;
+	/** The viewer's team, highlighted in the matches it plays. */
+	teamId?: number | null;
 }) {
 	const user = useUser();
 	const tournament = useTournament();
@@ -209,6 +213,7 @@ export function SwissBracket(props: {
 																roundIdx: roundI(),
 																matchType: "groups",
 															})}
+															ownTeamId={props.teamId}
 														/>
 													</Show>
 												)}

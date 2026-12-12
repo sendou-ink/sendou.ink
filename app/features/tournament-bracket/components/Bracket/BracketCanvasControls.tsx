@@ -361,10 +361,7 @@ function BracketMinimap(props: {
 				isDragging = false;
 			}}
 		>
-			<For
-				each={props.layout.matches}
-				keyed={(match) => `${match.x}-${match.y}`}
-			>
+			<For each={props.layout.matches} keyed={false}>
 				{(match) => (
 					<rect
 						class={styles.minimapMatch}

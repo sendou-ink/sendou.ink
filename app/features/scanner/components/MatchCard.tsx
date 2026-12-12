@@ -9,7 +9,7 @@
  * the game's data as a zip to report a misread with.
  */
 import clsx from "clsx";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Repeat, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -381,34 +381,39 @@ function scoreLabel(
 function TeamWeapons(props: { match: ScannerMatch }) {
 	return (
 		<span class={styles.teamWeapons}>
-			{displayOrder(props.match).map((team, side) => (
-				<span class={styles.weaponRow}>
-					{side === 1 ? <span class={styles.vs}>vs</span> : null}
-					{Array.from({ length: PLAYERS_PER_TEAM }, (_, index) => {
-						const weaponId =
-							props.match.teams[team].players[index]?.weaponId ?? null;
-						const isPov =
-							props.match.pov?.team === team && props.match.pov.index === index;
-						return weaponId !== null ? (
-							<CircleBackdrop
-								class={clsx(styles.weaponBackdrop, {
-									[styles.pov]: isPov,
-								})}
-							>
-								<WeaponImage weaponSplId={weaponId} variant="badge" size={32} />
-							</CircleBackdrop>
-						) : (
-							<CircleBackdrop
-								class={clsx(styles.weaponBackdrop, {
-									[styles.pov]: isPov,
-								})}
-							>
-								<UnreadWeaponImage />
-							</CircleBackdrop>
-						);
-					})}
-				</span>
-			))}
+			<For each={displayOrder(props.match)}>
+				{(team, side) => (
+					<span class={styles.weaponRow}>
+						{side() === 1 ? <span class={styles.vs}>vs</span> : null}
+						<Repeat count={PLAYERS_PER_TEAM}>
+							{(index) => {
+								const weaponId = () =>
+									props.match.teams[team].players[index]?.weaponId ?? null;
+								const isPov = () =>
+									props.match.pov?.team === team &&
+									props.match.pov.index === index;
+								return (
+									<CircleBackdrop
+										class={clsx(styles.weaponBackdrop, {
+											[styles.pov]: isPov(),
+										})}
+									>
+										{weaponId() !== null ? (
+											<WeaponImage
+												weaponSplId={weaponId()!}
+												variant="badge"
+												size={32}
+											/>
+										) : (
+											<UnreadWeaponImage />
+										)}
+									</CircleBackdrop>
+								);
+							}}
+						</Repeat>
+					</span>
+				)}
+			</For>
 		</span>
 	);
 }
@@ -502,7 +507,7 @@ function DeathsAndKills(props: {
 	onPlayClip: (clip: ScannerClip) => void;
 }) {
 	const match = () => props.built.match;
-	const deaths = (): DeathRow[] =>
+	const deaths = createMemo((): DeathRow[] =>
 		props.built.sources
 			.filter((event) => event.type === DEATH_EVENT_TYPE)
 			.map((event) => {
@@ -513,7 +518,8 @@ function DeathsAndKills(props: {
 					label:
 						weaponLabel(data.weaponType, data.weaponId) ?? data.name ?? "?",
 				};
-			});
+			}),
+	);
 	const kills = () => match().kills ?? [];
 	const clipAt = (t: number) => props.clips.find((clip) => clipCovers(clip, t));
 

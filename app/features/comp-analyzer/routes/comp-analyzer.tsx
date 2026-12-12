@@ -231,14 +231,15 @@ function CompGraphicWithCombos(
 	const { hiddenWeaponIds } = useHiddenRanges();
 	const [showSpecialRanges] = useSpecialRanges();
 
-	const combos = () =>
+	const combos = createMemo(() =>
 		DamageCombos.calculate(
 			props.weaponIds,
 			props.excludedDamageKeys,
 			targetSubDefenseAp(),
 			undefined,
 			props.weaponIds.length === 1 || singleWeaponCombos(),
-		);
+		),
+	);
 
 	return (
 		<CompGraphic

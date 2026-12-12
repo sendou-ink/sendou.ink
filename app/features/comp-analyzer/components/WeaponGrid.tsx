@@ -83,7 +83,10 @@ export function WeaponGrid(props: WeaponGridProps) {
 					data-testid="weapon-grid-toggle"
 				>
 					<span
-						class={`${styles.collapseArrow} ${props.isCollapsed ? styles.collapseArrowCollapsed : ""}`}
+						class={[
+							styles.collapseArrow,
+							{ [styles.collapseArrowCollapsed]: props.isCollapsed },
+						]}
 					>
 						▼
 					</span>
@@ -179,7 +182,10 @@ export function WeaponGrid(props: WeaponGridProps) {
 												return (
 													<button
 														type="button"
-														class={`${styles.weaponButton} ${isSelected() ? styles.weaponButtonSelected : ""}`}
+														class={[
+															styles.weaponButton,
+															{ [styles.weaponButtonSelected]: isSelected() },
+														]}
 														onClick={() => handleWeaponClick(weaponId)}
 														disabled={isDisabled()}
 														title={t(`weapons:MAIN_${weaponId}`)}

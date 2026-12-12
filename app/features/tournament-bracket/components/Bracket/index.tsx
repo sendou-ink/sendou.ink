@@ -12,7 +12,7 @@ import {
 } from "solid-js";
 import { FUSE_STICKY_FOOTER_SELECTOR } from "~/components/fuse/Fuse";
 import { useUser } from "~/features/auth/core/user";
-import { useBracketExpanded } from "~/features/tournament/routes/to.$id";
+import { useBracketExpanded } from "~/features/tournament/tournament-context";
 import { useNavigationType } from "~/glue/navigation-type";
 import { useDragToScroll } from "~/hooks/useDragToScroll";
 import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
@@ -44,13 +44,17 @@ interface BracketProps {
 }
 
 export function Bracket(props: BracketProps) {
+	const user = useUser();
 	const scrollMemoryKey = () => scrollMemoryKeyOf(props);
+	const teamId = createMemo(
+		() => props.bracket.tournament.teamMemberOfByUser(user())?.id ?? null,
+	);
 
 	return (
-		<Switch fallback={<EliminationBracket {...props} />}>
+		<Switch fallback={<EliminationBracket {...props} teamId={teamId()} />}>
 			<Match when={props.bracket.type === "round_robin"}>
 				<StaticBracketContainer scrollMemoryKey={scrollMemoryKey()}>
-					<RoundRobinBracket bracket={props.bracket} />
+					<RoundRobinBracket bracket={props.bracket} teamId={teamId()} />
 				</StaticBracketContainer>
 			</Match>
 			<Match when={props.bracket.type === "swiss"}>
@@ -59,6 +63,7 @@ export function Bracket(props: BracketProps) {
 						bracket={props.bracket}
 						bracketIdx={props.bracketIdx}
 						groupId={props.groupId}
+						teamId={teamId()}
 					/>
 				</StaticBracketContainer>
 			</Match>
@@ -66,20 +71,13 @@ export function Bracket(props: BracketProps) {
 	);
 }
 
-function EliminationBracket(props: BracketProps) {
+function EliminationBracket(props: BracketProps & { teamId: number | null }) {
 	const { bracketExpanded, setBracketExpanded } = useBracketExpanded();
-	const user = useUser();
 	const scrollMemoryKey = () => scrollMemoryKeyOf(props);
 
 	// group of the shipped matches rather than the search param's, so a switch shows once its matches loaded
 	const selectedGroupId = () =>
 		props.groupId ?? props.bracket.data.group[0]?.id;
-	const teamId = () => {
-		const viewer = user();
-		return viewer
-			? (props.bracket.tournament.teamMemberOfByUser(viewer)?.id ?? null)
-			: null;
-	};
 	const sides = createMemo(() =>
 		props.bracket.type === "single_elimination"
 			? (["single"] as const)
@@ -97,7 +95,7 @@ function EliminationBracket(props: BracketProps) {
 						}).map((round) => round.id),
 					),
 			matches: props.bracket.data.match,
-			teamId: teamId(),
+			teamId: props.teamId,
 		}),
 	);
 
@@ -122,7 +120,7 @@ function EliminationBracket(props: BracketProps) {
 							isExpanded={bracketExpanded()}
 							onExpand={() => setBracketExpanded(true)}
 							exitGroups={props.exitGroups}
-							teamId={teamId()}
+							teamId={props.teamId}
 						/>
 					)}
 				</For>
@@ -580,10 +578,11 @@ function useBracketScrollMemory(
 	zoomedContentRef?: Accessor<HTMLElement | undefined>,
 ) {
 	const restoring = useIsRestoringBracketView();
+	const currentKey = createMemo(key);
 
 	createEffect(
 		() => ({
-			key: key(),
+			key: currentKey(),
 			navigationType: restoring.navigationType(),
 			isBackFromMatch: restoring.isBackFromMatch(),
 			isRestoring: restoring.any(),

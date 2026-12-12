@@ -65,11 +65,9 @@ const DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 // lazy so the WebGL renderer stays out of the chat's bundle until a trophy link is shown
-const LazyTrophy = lazy(() =>
-	import("~/features/trophies/components/Trophy").then((module) => ({
-		default: module.Trophy,
-	})),
-);
+const LazyTrophy = lazy(() => import("~/features/trophies/components/Trophy"), {
+	export: "Trophy",
+});
 const MAX_MEMBERS_SHOWN = 8;
 const MAX_WEAPONS_SHOWN = 16;
 
@@ -264,12 +262,7 @@ function TournamentEmbed(props: {
 							{props.embed.status === "UPCOMING" ? (
 								<LocaleTime
 									date={props.embed.startsAt}
-									options={{
-										day: "numeric",
-										month: "short",
-										hour: "numeric",
-										minute: "numeric",
-									}}
+									options={DATE_TIME_OPTIONS}
 									inline
 								/>
 							) : (

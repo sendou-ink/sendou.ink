@@ -7,6 +7,7 @@ import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import { rawSensToString } from "~/utils/strings";
 import {
 	getWidgetFormSchema,
 	TIMEZONE_OPTIONS,
@@ -201,9 +202,6 @@ function SensFields() {
 
 	const motionSens = () => (values().motionSens as number | null) ?? null;
 	const stickSens = () => (values().stickSens as number | null) ?? null;
-
-	const rawSensToString = (sens: number) =>
-		`${sens > 0 ? "+" : ""}${sens / 10}`;
 
 	const handleMotionSensChange = (sens: number | null) => {
 		setValue("motionSens", sens);

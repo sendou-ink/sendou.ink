@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from "@solidjs/router";
-import { createSignal } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
@@ -30,7 +30,7 @@ export default function FeedItemPage() {
 		Boolean((location.state as FeedItemPageState | null)?.fromFeed);
 	const [sent, setSent] = createSignal<ClientChatMessage[]>([]);
 
-	const comments = (): ClientChatMessage[] => {
+	const comments = createMemo((): ClientChatMessage[] => {
 		const savedPublicIds = new Set(
 			data.comments.map((comment) => comment.publicId),
 		);
@@ -39,7 +39,7 @@ export default function FeedItemPage() {
 			...data.comments,
 			...sent().filter((comment) => !savedPublicIds.has(comment.publicId)),
 		];
-	};
+	});
 
 	const backTo = () =>
 		feedSearchParams.href("/", {

@@ -1,5 +1,5 @@
 import { roundToNearestHours } from "date-fns";
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { SendouTabPanel } from "~/components/elements/Tabs";
@@ -87,16 +87,19 @@ function ScheduleBoard(props: {
 		schedule().phase === "SCHEDULED" || schedule().phase === "SCHEDULED_LOCKED";
 	const boardClosed = () => schedule().scheduleSetByOrganizer;
 
-	const playableWindows = () => {
-		const availability = schedule().availability;
+	const playableWindows = createMemo(
+		() => {
+			const availability = schedule().availability;
 
-		return availability
-			? Availability.playableWindows({
-					members: availability.members,
-					minPlayers: availability.minPlayers,
-				})
-			: null;
-	};
+			return availability
+				? Availability.playableWindows({
+						members: availability.members,
+						minPlayers: availability.minPlayers,
+					})
+				: null;
+		},
+		{ lazy: true },
+	);
 	const candidateTier = (proposedAt: number): PlayableWindowTier | null => {
 		const windows = playableWindows();
 		if (!windows) return null;

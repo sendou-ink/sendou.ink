@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { Dropzone, DropzoneAction } from "~/components/Dropzone";
 import { SendouButton } from "~/components/elements/Button";
 import { Input } from "~/components/Input";
@@ -47,8 +47,9 @@ export function MusicControls(props: {
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
 	const libraryTracks = () => props.library.tracks() ?? [];
-	const playing = () =>
-		props.now === null ? null : MusicPlayback.current(props.music, props.now);
+	const playing = createMemo(() =>
+		props.now === null ? null : MusicPlayback.current(props.music, props.now),
+	);
 	const isOtherLibrary = () => {
 		const tracks = props.library.tracks();
 

@@ -21,7 +21,7 @@ function renderNodes(nodes: MarkdownTree.MarkdownTreeNode[]): JSX.Element[] {
 	return nodes.map((node) => {
 		if (typeof node === "string") return node;
 
-		const Element = dynamic(() => htmlTagName(node.tag));
+		const Element = dynamic(() => htmlTagName(node.tag), { static: true });
 		return (
 			<Element {...node.attrs}>
 				{node.children.length > 0 ? renderNodes(node.children) : undefined}

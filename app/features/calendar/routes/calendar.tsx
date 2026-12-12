@@ -1,6 +1,7 @@
 import { TZDate } from "@date-fns/tz";
 import { useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
+import * as R from "remeda";
 import { createMemo, For, onSettled, Show } from "solid-js";
 import { CopyToClipboardPopover } from "~/components/CopyToClipboardPopover";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -79,6 +80,12 @@ export default function CalendarPage() {
 		const first = week().shown[0];
 		return `${first.year}-${first.month}-${first.day}`;
 	};
+	const eventTimesByDay = createMemo(() =>
+		R.groupBy(data.eventTimes, (eventTime) => {
+			const eventDate = inViewerZone(eventTime.at);
+			return dayKey({ month: eventDate.getMonth(), day: eventDate.getDate() });
+		}),
+	);
 
 	return (
 		<Main
@@ -124,10 +131,7 @@ export default function CalendarPage() {
 			<Show when={shownStartKey()} keyed>
 				{(_shownStartKey) => (
 					<ColumnsContainer>
-						<For
-							each={week().shown}
-							keyed={(date) => `${date.month}-${date.day}`}
-						>
+						<For each={week().shown} keyed={dayKey}>
 							{(date) => (
 								<DayEventsColumn
 									date={date().day}
@@ -138,14 +142,7 @@ export default function CalendarPage() {
 										date().month === today().month &&
 										date().year === today().year
 									}
-									eventTimes={data.eventTimes.filter((event) => {
-										const eventDate = inViewerZone(event.at);
-
-										return (
-											eventDate.getDate() === date().day &&
-											eventDate.getMonth() === date().month
-										);
-									})}
+									eventTimes={eventTimesByDay()[dayKey(date())] ?? []}
 								/>
 							)}
 						</For>
@@ -232,6 +229,10 @@ function useCalendarDayHref() {
 
 	return (dayMonthYear: DayMonthYear) =>
 		calendarSearchParams.href(CALENDAR_PAGE, { ...params(), ...dayMonthYear });
+}
+
+function dayKey(date: Pick<DayMonthYear, "day" | "month">) {
+	return `${date.month}-${date.day}`;
 }
 
 function ColumnsContainer(props: { children: JSX.Element }) {

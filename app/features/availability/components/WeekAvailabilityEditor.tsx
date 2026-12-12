@@ -1,5 +1,5 @@
 import * as R from "remeda";
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouAnchoredPopover } from "~/components/elements/Popover";
 import { Input } from "~/components/Input";
@@ -527,14 +527,14 @@ export function WeekAvailabilityEditor(props: {
 											keyed={(range) => `${range.start}-${range.end}`}
 										>
 											{(range) => {
-												const shown = () => {
+												const shown = createMemo(() => {
 													const current = dayGesture();
 													const isDragged =
 														(current?.type === "move" ||
 															current?.type === "resize") &&
 														sameRange(range(), current.original);
 													return isDragged && current ? current.range : range();
-												};
+												});
 
 												return (
 													<button

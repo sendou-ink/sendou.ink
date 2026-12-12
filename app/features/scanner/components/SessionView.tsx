@@ -308,17 +308,20 @@ function MatchList(props: {
 	return (
 		<div class={styles.matches}>
 			<For each={rows()} keyed={(row) => keyOf(row.built)}>
-				{(row) => (
-					<>
-						{row().setDivider !== null ? (
-							<div class={styles.setDivider}>Set {row().setDivider}</div>
-						) : null}
-						{row().xCards.result || row().xCards.position ? (
-							<XSetDivider cards={row().xCards} />
-						) : null}
-						{props.renderMatch(() => row().built)}
-					</>
-				)}
+				{(row) => {
+					const built = createMemo(() => row().built);
+					return (
+						<>
+							{row().setDivider !== null ? (
+								<div class={styles.setDivider}>Set {row().setDivider}</div>
+							) : null}
+							{row().xCards.result || row().xCards.position ? (
+								<XSetDivider cards={row().xCards} />
+							) : null}
+							{props.renderMatch(built)}
+						</>
+					);
+				}}
 			</For>
 		</div>
 	);

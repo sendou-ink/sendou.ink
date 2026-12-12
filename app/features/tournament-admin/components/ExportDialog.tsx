@@ -1,4 +1,4 @@
-import { createSignal, createUniqueId, For } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -116,7 +116,7 @@ export function ExportDialog(props: {
 				)
 			: null;
 	};
-	const teams = () =>
+	const teams = createMemo(() =>
 		scopedAndSortedTeams({
 			teams: props.teams,
 			status: status(),
@@ -125,8 +125,9 @@ export function ExportDialog(props: {
 			bracketParticipantIds: new Set(
 				tournament().eligibleTeamIdsOfBracket(bracketIdx()),
 			),
-		});
-	const content = () =>
+		}),
+	);
+	const content = createMemo(() =>
 		buildContent({
 			teams: teams(),
 			memberDiscordIds: props.memberDiscordIds,
@@ -136,7 +137,8 @@ export function ExportDialog(props: {
 			checkInBracketIdxs: checkInBracketIdxs(),
 			checkedInLabel: "Checked in",
 			notCheckedInLabel: "Not checked in",
-		});
+		}),
+	);
 	const nothingToExportReason = () =>
 		teams().length === 0
 			? "No teams match the selected bracket and status"

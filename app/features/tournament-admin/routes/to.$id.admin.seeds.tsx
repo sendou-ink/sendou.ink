@@ -22,6 +22,7 @@ import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tour
 import { UserCard } from "~/features/user-card/components/UserCard";
 import { useLoaderData } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
+import { arrayMove } from "~/utils/arrays";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { ordinalToRoundedSp } from "../../mmr/mmr-utils";
 import type { loader } from "../loaders/to.$id.admin.seeds.server";
@@ -196,34 +197,36 @@ export default function TournamentAdminSeedsPage() {
 					</div>
 					<div>Players</div>
 				</li>
-				<For each={teamsSorted()}>
+				<For each={teamsSorted()} keyed={(team) => team.id}>
 					{(team, i) => (
 						<SeedingDraggable
-							ref={(element) => sort.itemRef(element, team.id)}
-							testId={`seed-team-${team.id}`}
+							ref={(element) => sort.itemRef(element, team().id)}
+							testId={`seed-team-${team().id}`}
 							disabled={isRouting()}
-							isActive={activeTeamId() === team.id}
-							isDragging={sort.isDragging(team.id)}
+							isActive={activeTeamId() === team().id}
+							isDragging={sort.isDragging(team().id)}
 							describedById={sort.describedById}
-							style={sort.itemStyle(team.id)}
+							style={sort.itemStyle(team().id)}
 							onHandlePointerDown={(event) =>
-								sort.onHandlePointerDown(event, team.id)
+								sort.onHandlePointerDown(event, team().id)
 							}
-							onHandleKeyDown={(event) => sort.onHandleKeyDown(event, team.id)}
+							onHandleKeyDown={(event) =>
+								sort.onHandleKeyDown(event, team().id)
+							}
 						>
 							<RowContents
-								team={team}
+								team={team()}
 								seed={i() + 1}
 								teamSeedingSkill={{
-									sp: team.avgSeedingSkillOrdinal
-										? ordinalToRoundedSp(team.avgSeedingSkillOrdinal)
+									sp: team().avgSeedingSkillOrdinal
+										? ordinalToRoundedSp(team().avgSeedingSkillOrdinal!)
 										: null,
-									outOfOrder: isOutOfOrder(team, teamsSorted()[i() - 1]),
+									outOfOrder: isOutOfOrder(team(), teamsSorted()[i() - 1]),
 								}}
-								isNewTeam={newTeamIds().has(team.id)}
-								newPlayerIds={newPlayersByTeam().get(team.id)}
-								removedPlayers={removedPlayersByTeam().get(team.id)}
-								onSeedChange={(newSeed) => handleSeedChange(team.id, newSeed)}
+								isNewTeam={newTeamIds().has(team().id)}
+								newPlayerIds={newPlayersByTeam().get(team().id)}
+								removedPlayers={removedPlayersByTeam().get(team().id)}
+								onSeedChange={(newSeed) => handleSeedChange(team().id, newSeed)}
 							/>
 						</SeedingDraggable>
 					)}
@@ -719,14 +722,6 @@ function RowContents(props: {
 			</div>
 		</>
 	);
-}
-
-function arrayMove<T>(array: T[], from: number, to: number) {
-	const result = [...array];
-	const [moved] = result.splice(from, 1);
-	result.splice(to, 0, moved);
-
-	return result;
 }
 
 function computeNewTeamIds(

@@ -6,10 +6,7 @@ import {
 	useContext,
 } from "solid-js";
 import { BroadcastClipsContext } from "~/features/broadcast/broadcast-clips-context";
-import type {
-	BroadcastMusic,
-	BroadcastView,
-} from "~/features/broadcast/broadcast-types";
+import type { BroadcastView } from "~/features/broadcast/broadcast-types";
 import * as MusicPlayback from "~/features/broadcast/core/MusicPlayback";
 import { keepOnly } from "~/features/broadcast/store/clip-cache";
 import { logger } from "~/utils/logger";
@@ -43,31 +40,10 @@ export function MusicPlayer(props: {
 	);
 }
 
-interface MusicSnapshot {
-	music: BroadcastMusic | null;
-	urls: ReadonlyMap<string, string>;
-	clockOffsetMs: number;
-	isOnMusicScene: boolean;
-}
-
 function MusicAudio(props: { state: CastBroadcastState; view: BroadcastView }) {
 	const clips = useContext(BroadcastClipsContext);
 	let audio!: HTMLAudioElement;
-	let latest: MusicSnapshot | null = null;
 
-	createEffect(
-		(): MusicSnapshot => ({
-			music: props.state.music,
-			urls: clips.files.music,
-			clockOffsetMs: clips.clockOffsetMs,
-			isOnMusicScene: BROADCAST_MUSIC_SCENES.includes(
-				props.state[props.view].scene,
-			),
-		}),
-		(snapshot) => {
-			latest = snapshot;
-		},
-	);
 	useKeptMusicOnly(
 		() => props.state.music?.tracks.map((track) => track.id) ?? null,
 	);
@@ -78,21 +54,21 @@ function MusicAudio(props: { state: CastBroadcastState; view: BroadcastView }) {
 		const fadeStep = TICK_MS / BROADCAST_MUSIC_FADE_MS;
 
 		const tick = () => {
-			if (!latest) return;
-
-			const { music, urls, isOnMusicScene } = latest;
+			const music = props.state.music;
 			const playing = MusicPlayback.current(
 				music,
-				Date.now() + latest.clockOffsetMs,
+				Date.now() + clips.clockOffsetMs,
 			);
-			const url = playing ? urls.get(playing.track.id) : undefined;
+			const url = playing ? clips.files.music.get(playing.track.id) : undefined;
 			if (!music || !playing || !url) {
 				gain = 0;
 				audio.pause();
 				return;
 			}
 
-			const isHeard = !playing.isPaused && isOnMusicScene;
+			const isHeard =
+				!playing.isPaused &&
+				BROADCAST_MUSIC_SCENES.includes(props.state[props.view].scene);
 			gain = isHeard
 				? Math.min(1, gain + fadeStep)
 				: Math.max(0, gain - fadeStep);

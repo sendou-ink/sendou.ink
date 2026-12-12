@@ -407,7 +407,6 @@ function DiscoverFeatures() {
 							weapon: weaponId,
 						})
 					}
-					defaultShouldRevalidate={false}
 					preventScrollReset
 				/>
 			) : null}

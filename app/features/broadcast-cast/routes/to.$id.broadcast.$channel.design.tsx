@@ -351,20 +351,16 @@ function DesignPreview(props: {
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	let iframe: HTMLIFrameElement | undefined;
-	let latest!: Pick<BroadcastDesignMessage, "state" | "rehearsals" | "stinger">;
+	const design = () => ({
+		state: props.state,
+		rehearsals: props.rehearsals,
+		stinger: props.stinger,
+	});
 
-	createEffect(
-		() => ({
-			state: props.state,
-			rehearsals: props.rehearsals,
-			stinger: props.stinger,
-		}),
-		(design) => {
-			latest = design;
-			const iframeWindow = iframe?.contentWindow;
-			if (iframeWindow) postDesign(iframeWindow, design);
-		},
-	);
+	createEffect(design, (changed) => {
+		const iframeWindow = iframe?.contentWindow;
+		if (iframeWindow) postDesign(iframeWindow, changed);
+	});
 
 	onSettled(() => {
 		const onMessage = (event: MessageEvent) => {
@@ -378,7 +374,7 @@ function DesignPreview(props: {
 				return;
 			}
 
-			postDesign(iframeWindow, latest);
+			postDesign(iframeWindow, design());
 		};
 
 		window.addEventListener("message", onMessage);

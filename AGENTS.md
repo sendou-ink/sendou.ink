@@ -45,7 +45,7 @@
 - avoid effects: derive the value or do the work in the event handler. When one is needed it is `createEffect(compute, apply)` with two functions, or `onSettled(() => { …; return cleanup; })` for setup once mounted. Never write a signal in a component body, a memo or an effect's compute
 - `createMemo` only when a derivation is expensive or shared, a plain function otherwise
 - lists that can change render with `<For>`; a list rebuilt from fresh objects (a mapped or translated array) needs `<For keyed={(item) => item.id}>`
-- an inline conditional passed as a component prop (`size={big() ? "lg" : "sm"}`) creates a memo on every read: in hot lists hoist it into a function and pass `size={size()}`
+- an inline conditional passed as a component prop creates a memo on every read when one of its branches is itself dynamic (`team={isAlpha() ? props.alpha : props.bravo}`, a `t()` call or JSX in a branch, `a() && b()`): in hot lists hoist it into a function and pass `team={team()}`. Literal or plain-variable branches (`size={big() ? "lg" : "sm"}`) create none
 - read a JSX-valued prop once, through `children(() => props.icon)`
 - lazy load a named export with `lazy(() => import("./X"), { export: "X" })`
 - JSX uses HTML names: `class` (our own components' props too, never `className`), `for`, `tabindex`, kebab-case `style` keys with units. Conditional classes go in an array or object (`class={[styles.row, active() && styles.active]}`), and `aria-*` values are `"true"`/`"false"` strings

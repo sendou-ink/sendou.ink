@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { TierImage, WeaponImage } from "~/components/Image";
 import { Main } from "~/components/Main";
 import {
@@ -94,15 +94,15 @@ function RelativeStartTime(props: { startedAt: Date }) {
 	const isHydrated = useHydrated();
 	const now = useAutoRerender();
 
+	const minutesAgo = createMemo(() =>
+		Math.floor((props.startedAt.getTime() - now().getTime()) / 1000 / 60),
+	);
 	const formatted = () => {
-		const minutesAgo = Math.floor(
-			(props.startedAt.getTime() - now().getTime()) / 1000 / 60,
-		);
 		const formatter = new Intl.RelativeTimeFormat(i18n.language, {
 			style: "short",
 		});
 
-		return formatter.format(minutesAgo, "minute");
+		return formatter.format(minutesAgo(), "minute");
 	};
 
 	return (

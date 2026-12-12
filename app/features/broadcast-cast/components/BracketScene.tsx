@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { useCamera } from "~/features/broadcast/broadcast-hooks";
 import type { BroadcastView } from "~/features/broadcast/broadcast-types";
 import { combineStyles } from "~/features/broadcast/broadcast-utils";
@@ -42,6 +42,13 @@ export function BracketScene(props: {
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	const viewBracket = () => props.state.bracket[props.view];
+	const groupNumber = () => {
+		const current = viewBracket();
+
+		return current && current.type !== "elimination"
+			? current.groupNumber
+			: null;
+	};
 	const cameraRef = useCamera<HTMLDivElement>({
 		content: viewBracket,
 		zoomTarget: "[data-featured]",
@@ -79,17 +86,13 @@ export function BracketScene(props: {
 									</div>
 									<h1 class={styles.bracketName} {...part("bracket-name")}>
 										{bracket().name}
-										{(() => {
-											const current = bracket();
-											return current.type !== "elimination" &&
-												typeof current.groupNumber === "number" ? (
-												<span class={styles.groupName} {...part("group-name")}>
-													{t("broadcast:overlay.group", {
-														group: groupNumberToLetters(current.groupNumber),
-													})}
-												</span>
-											) : null;
-										})()}
+										{typeof groupNumber() === "number" ? (
+											<span class={styles.groupName} {...part("group-name")}>
+												{t("broadcast:overlay.group", {
+													group: groupNumberToLetters(groupNumber()!),
+												})}
+											</span>
+										) : null}
 									</h1>
 								</div>
 							</header>
@@ -188,7 +191,7 @@ function Group(props: {
 	state: Pick<CastBroadcastState, "swapSides">;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const featuredMatch = () => {
+	const featuredMatch = createMemo(() => {
 		const group = props.group;
 		const matches =
 			group.type === "swiss"
@@ -196,7 +199,7 @@ function Group(props: {
 				: group.rounds.flatMap((round) => round.matches);
 
 		return matches.find((match) => match.isFeatured);
-	};
+	});
 	const runs = () =>
 		props.group.standings.map((run, runIdx) => ({
 			run,

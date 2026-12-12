@@ -1,6 +1,6 @@
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import { merge, omit } from "solid-js";
+import { omit } from "solid-js";
 import { isNavLinkActive } from "~/glue/nav-link";
 import styles from "./SubNav.module.css";
 
@@ -41,7 +41,6 @@ type SubNavLinkProps = Omit<
 };
 
 export function SubNavLink(props: SubNavLinkProps) {
-	const merged = merge({ end: true }, props);
 	const rest = omit(
 		props,
 		"to",
@@ -61,7 +60,7 @@ export function SubNavLink(props: SubNavLinkProps) {
 		/^[?#]/.test(props.to) ? `${location.pathname}${props.to}` : props.to;
 
 	const isRouteActive = () =>
-		isNavLinkActive(location.pathname, props.to, merged.end);
+		isNavLinkActive(location.pathname, props.to, props.end ?? true);
 	const isActive = () =>
 		props.controlled ? Boolean(props.active) : isRouteActive();
 

@@ -1,4 +1,4 @@
-import { createMemo, For, merge, Show } from "solid-js";
+import { createMemo, For, Repeat, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { Image, WeaponImage } from "~/components/Image";
@@ -57,14 +57,10 @@ export function BuildGraphic(props: {
 	showAbilityPoints?: boolean;
 	showAbilityChunks?: boolean;
 }) {
-	const merged = merge(
-		{ showTitle: true, showAbilityPoints: true, showAbilityChunks: false },
-		props,
-	);
 	const { t } = useTranslation(["weapons", "game-misc", "common"]);
 
 	const abilityPoints = createMemo(() =>
-		merged.showAbilityPoints
+		(props.showAbilityPoints ?? true)
 			? buildToAbilityPoints(props.build.abilities)
 			: null,
 	);
@@ -93,7 +89,7 @@ export function BuildGraphic(props: {
 				<WeaponCircle weapon={mainWeapon()} />
 				<div class={styles.titleBlock}>
 					<div class={styles.title}>
-						{merged.showTitle
+						{(props.showTitle ?? true)
 							? props.build.title
 							: t(`weapons:MAIN_${mainWeapon().weaponSplId}`)}
 					</div>
@@ -149,7 +145,7 @@ export function BuildGraphic(props: {
 					abilityPoints={abilityPoints()}
 				/>
 			</div>
-			<Show when={merged.showAbilityChunks}>
+			<Show when={props.showAbilityChunks}>
 				<AbilityChunksRow abilities={props.build.abilities} />
 			</Show>
 			<Show when={props.build.description}>
@@ -208,9 +204,9 @@ function GearRow(props: {
 			<For each={subAbilitySegments(props.abilities.slice(1))} keyed={false}>
 				{(segment) => (
 					<div class={styles.subAbilitySegment}>
-						<For each={Array.from({ length: segment().count })} keyed={false}>
+						<Repeat count={segment().count}>
 							{() => <AbilityIcon ability={segment().ability} />}
-						</For>
+						</Repeat>
 						<Show when={props.abilityPoints}>
 							{(abilityPoints) => (
 								<div class={styles.abilityPointsLabel}>

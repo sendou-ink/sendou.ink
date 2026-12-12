@@ -26,10 +26,8 @@ export function NotificationsList(props: {
 				{(notification, i) => (
 					<>
 						<NotificationItem
-							notification={{
-								...notification(),
-								seen: Number(!props.unseenIds.has(notification().id)),
-							}}
+							notification={notification()}
+							isUnseen={props.unseenIds.has(notification().id)}
 						/>
 						{i() !== props.notifications.length - 1 ? (
 							<NotificationItemDivider />
@@ -41,7 +39,10 @@ export function NotificationsList(props: {
 	);
 }
 
-function NotificationItem(props: { notification: LoaderNotification }) {
+function NotificationItem(props: {
+	notification: LoaderNotification;
+	isUnseen: boolean;
+}) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
 
@@ -52,7 +53,7 @@ function NotificationItem(props: { notification: LoaderNotification }) {
 			data-testid="notification-item"
 		>
 			<NotificationImage notification={props.notification}>
-				{!props.notification.seen ? (
+				{props.isUnseen ? (
 					<div class={styles.unseenDot} data-testid="notification-unseen-dot" />
 				) : null}
 			</NotificationImage>

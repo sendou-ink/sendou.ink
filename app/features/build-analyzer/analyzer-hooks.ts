@@ -109,7 +109,6 @@ export function useAnalyzeBuild(mainWeaponId: Accessor<MainWeaponId>) {
 		build2,
 		focusedBuild,
 		focused,
-		mainWeaponId,
 		handleChange,
 		analyzed,
 		analyzed2,

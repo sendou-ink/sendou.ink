@@ -10,7 +10,7 @@ import {
 	useLocation,
 	useNavigate,
 } from "@solidjs/router";
-import { HydrationScript, isServer, type JSX } from "@solidjs/web";
+import { HydrationScript, type JSX } from "@solidjs/web";
 import NProgress from "nprogress";
 import { isDeepEqual } from "remeda";
 import {
@@ -81,7 +81,6 @@ import {
 } from "./modules/i18n/config";
 import { useChangeLanguage } from "./modules/i18n/useChangeLanguage";
 import { useTranslation } from "./modules/i18n/useTranslation";
-import { SearchParamsProvider } from "./modules/search-params/hooks";
 import type { RootLoaderData } from "./root-loader.server";
 import { resourcePatterns, routes } from "./routes";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
@@ -272,7 +271,7 @@ function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 						{IS_E2E_TEST_RUN ? <HydrationTestIndicator /> : null}
 						<UserProvider user={props.data?.user}>
 							<ServerIntlProvider value={props.data?.intl}>
-								<SearchParamsProvider>{props.children}</SearchParamsProvider>
+								{props.children}
 							</ServerIntlProvider>
 						</UserProvider>
 					</body>
@@ -322,29 +321,27 @@ function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 					{IS_E2E_TEST_RUN ? <HydrationTestIndicator /> : null}
 					<UserProvider user={props.data?.user}>
 						<ServerIntlProvider value={props.data?.intl}>
-							<SearchParamsProvider>
-								<SendouToastRegion />
-								<UnsavedChangesGuard />
-								<TranslationPreview />
-								{DevToolbar ? <DevToolbarMount Toolbar={DevToolbar} /> : null}
-								<MyFuse data={props.data} />
-								<ChatProvider
-									user={props.data?.user}
-									roomList={props.data?.chatRoomList}
-								>
-									{props.data?.user ? <VoiceCallHost /> : null}
-									<NotificationsProvider user={props.data?.user}>
-										<UnreadFavicon
-											baseHref={faviconHref(props.data?.devFaviconColors)}
-										/>
-										<LayoutDataProvider data={props.data}>
-											<GlobalStatusProvider user={props.data?.user}>
-												<Layout data={props.data}>{props.children}</Layout>
-											</GlobalStatusProvider>
-										</LayoutDataProvider>
-									</NotificationsProvider>
-								</ChatProvider>
-							</SearchParamsProvider>
+							<SendouToastRegion />
+							<UnsavedChangesGuard />
+							<TranslationPreview />
+							{DevToolbar ? <DevToolbarMount Toolbar={DevToolbar} /> : null}
+							<MyFuse data={props.data} />
+							<ChatProvider
+								user={props.data?.user}
+								roomList={props.data?.chatRoomList}
+							>
+								{props.data?.user ? <VoiceCallHost /> : null}
+								<NotificationsProvider user={props.data?.user}>
+									<UnreadFavicon
+										baseHref={faviconHref(props.data?.devFaviconColors)}
+									/>
+									<LayoutDataProvider data={props.data}>
+										<GlobalStatusProvider user={props.data?.user}>
+											<Layout data={props.data}>{props.children}</Layout>
+										</GlobalStatusProvider>
+									</LayoutDataProvider>
+								</NotificationsProvider>
+							</ChatProvider>
 						</ServerIntlProvider>
 					</UserProvider>
 				</body>
@@ -371,7 +368,7 @@ function useTriggerToasts() {
 	);
 
 	createEffect(toast, ({ error, success, rest }) => {
-		if (isServer || (!error && !success)) return;
+		if (!error && !success) return;
 
 		if (error) {
 			toastQueue.add({

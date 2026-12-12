@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import {
 	resolveTimelineScoreboard,
 	resolveTimelineWeapons,
@@ -82,17 +82,22 @@ function BothTeamsTabs(props: {
 			: null;
 	};
 
-	const pickBanData = () =>
-		resolveTimelinePickBanData(props.data, opponentOneId(), props.teams);
-	const timelineMaps = () => {
-		const pickedBySlot = pickBanData()?.pickedBySlot;
+	const pickBanData = createMemo(
+		() => resolveTimelinePickBanData(props.data, opponentOneId(), props.teams),
+		{ lazy: true },
+	);
+	const timelineMaps = createMemo(
+		() => {
+			const pickedBySlot = pickBanData()?.pickedBySlot;
 
-		return resolveTimelineMaps(
-			props.data,
-			opponentOneId(),
-			opponentTwoId(),
-		).map((m, i) => ({ ...m, pickedBy: pickedBySlot?.get(i) }));
-	};
+			return resolveTimelineMaps(
+				props.data,
+				opponentOneId(),
+				opponentTwoId(),
+			).map((m, i) => ({ ...m, pickedBy: pickedBySlot?.get(i) }));
+		},
+		{ lazy: true },
+	);
 
 	const pickBanStep = () => {
 		const turnOfResult = match.turnOfResult();

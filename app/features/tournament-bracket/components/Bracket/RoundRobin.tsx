@@ -11,7 +11,11 @@ import { PlacementsTable } from "./PlacementsTable";
 import { RoundHeader } from "./RoundHeader";
 import { useBracketSpoilerCensor } from "./useBracketSpoilerCensor";
 
-export function RoundRobinBracket(props: { bracket: BracketType }) {
+export function RoundRobinBracket(props: {
+	bracket: BracketType;
+	/** The viewer's team, highlighted in the matches it plays. */
+	teamId?: number | null;
+}) {
 	const { censored, matchCensorLevel } = useBracketSpoilerCensor();
 	const groups = () => bracketGroups(props.bracket);
 
@@ -85,6 +89,7 @@ export function RoundRobinBracket(props: { bracket: BracketType }) {
 																		roundIdx: 0,
 																		matchType: "groups",
 																	})}
+																	ownTeamId={props.teamId}
 																/>
 															</Show>
 														)}

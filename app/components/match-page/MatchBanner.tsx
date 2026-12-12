@@ -1,4 +1,4 @@
-import { isServer, type JSX } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
 	children,
@@ -158,8 +158,6 @@ export function MatchBanner(props: MatchBannerProps) {
  */
 export function preloadStageBanners(stageIds: Accessor<StageId[]>) {
 	createEffect(stageIds, (ids) => {
-		if (isServer) return;
-
 		for (const stageId of new Set(ids)) {
 			preloadImage(stageBannerImageUrl(stageId));
 		}

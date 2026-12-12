@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { FoldHorizontal, UnfoldHorizontal } from "~/components/icons/lucide";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
@@ -30,18 +30,18 @@ interface BuildStackProps {
 export function BuildStack(props: BuildStackProps) {
 	const { t } = useTranslation(["builds", "common"]);
 	let ref!: HTMLDivElement;
-	const [isFanningOut, setIsFanningOut] = createSignal(false);
+	let isFanningOut = false;
 
 	const stackedBuildIds = () =>
 		props.stack && !props.stack.isExpanded ? props.stack.buildIds : [];
 
 	const expand = async () => {
 		const stack = props.stack;
-		if (!stack || isFanningOut()) return;
+		if (!stack || isFanningOut) return;
 
-		setIsFanningOut(true);
+		isFanningOut = true;
 		await fanOutLayers(ref);
-		setIsFanningOut(false);
+		isFanningOut = false;
 		stack.onToggle();
 	};
 

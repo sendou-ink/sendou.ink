@@ -37,11 +37,12 @@ export function Chat(props: ChatProps) {
 	// the log is laid out in the browser only, it opens scrolled to its end
 	const hydrated = useHydrated();
 
+	const messages = createMemo(() => props.messages);
 	const mentionableById = createMemo(() => {
 		const byId = new Map<number, CommonUser>();
 		for (const mentionable of [
 			...(props.mentionableUsers ?? []),
-			...props.messages.flatMap((message) =>
+			...messages().flatMap((message) =>
 				message.author ? [message.author] : [],
 			),
 		]) {
@@ -57,7 +58,7 @@ export function Chat(props: ChatProps) {
 	const messagesById = createMemo(
 		() =>
 			new Map(
-				props.messages.flatMap((message) =>
+				messages().flatMap((message) =>
 					message.pending ? [] : [[message.id, message] as const],
 				),
 			),
@@ -93,7 +94,7 @@ export function Chat(props: ChatProps) {
 						}
 					>
 						<MessageLog
-							messages={props.messages}
+							messages={messages()}
 							jumpToMessageRef={(jump) => {
 								jumpToMessage = jump;
 							}}

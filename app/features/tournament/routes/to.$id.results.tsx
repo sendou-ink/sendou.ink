@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import { differenceInDays } from "date-fns";
-import { For, Match, Show, Switch } from "solid-js";
+import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import {
@@ -122,7 +122,9 @@ function ResultsTable(props: { standings: ResultsStanding[] }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 
-	const darkerBgByRow = () => alternatingPlacementGroups(props.standings);
+	const darkerBgByRow = createMemo(() =>
+		alternatingPlacementGroups(props.standings),
+	);
 
 	return (
 		<Table noRowHover>

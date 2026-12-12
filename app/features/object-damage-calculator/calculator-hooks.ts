@@ -65,7 +65,6 @@ export function useObjectDamage(anyWeapon: Accessor<AnyWeapon>) {
 	};
 
 	return {
-		weapon: anyWeapon,
 		isMultiShot,
 		multiShotCount: () =>
 			analyzed().stats.damages.find(

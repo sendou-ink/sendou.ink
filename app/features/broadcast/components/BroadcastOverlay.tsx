@@ -1,5 +1,5 @@
 import { dynamic } from "@solidjs/web";
-import { type Component, createSignal, For, Show } from "solid-js";
+import { type Component, createMemo, createSignal, For, Show } from "solid-js";
 import { useHydrated } from "~/hooks/useHydrated";
 import {
 	type BroadcastThemeClasses,
@@ -258,8 +258,10 @@ function ThemeStyles(props: {
 	classes: BroadcastThemeClasses;
 }) {
 	const isHydrated = useHydrated();
-	const split = () => splitLeadingImports(props.css);
-	const settings = () => ThemeSettings.block(props.variables);
+	// a `<style>` is written again whenever what it reads runs: these change with the theme only, not with every state
+	const css = createMemo(() => props.css);
+	const split = createMemo(() => splitLeadingImports(css()));
+	const settings = createMemo(() => ThemeSettings.block(props.variables));
 
 	return (
 		<>

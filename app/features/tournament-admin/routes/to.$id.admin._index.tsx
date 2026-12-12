@@ -1,4 +1,4 @@
-import { createSignal, For, Repeat, Show } from "solid-js";
+import { createMemo, createSignal, For, Repeat, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -74,10 +74,11 @@ export default function TournamentAdminTeamsPage() {
 		() => !tournament().hasStarted,
 	);
 
-	const maxRosterSize = () =>
-		Math.max(1, ...data.teams.map((team) => team.members.length));
+	const maxRosterSize = createMemo(() =>
+		Math.max(1, ...data.teams.map((team) => team.members.length)),
+	);
 
-	const sortedTeams = () =>
+	const sortedTeams = createMemo(() =>
 		sortTeams(
 			data.teams.filter((team) =>
 				teamMatchesQuery({
@@ -87,7 +88,8 @@ export default function TournamentAdminTeamsPage() {
 				}),
 			),
 			sort(),
-		);
+		),
+	);
 
 	return (
 		<div class="stack md">

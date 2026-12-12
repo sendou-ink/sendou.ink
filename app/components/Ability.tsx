@@ -1,4 +1,5 @@
 import { dynamic } from "@solidjs/web";
+import { isStatic } from "solid-js";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { AbilityWithUnknown } from "~/modules/in-game-lists/types";
 import { abilityImageUrl } from "~/utils/urls";
@@ -31,7 +32,9 @@ export function Ability(props: {
 			? t(`game-misc:ABILITY_${props.ability}`)
 			: t("builds:emptyAbilitySlot");
 
-	const Root = dynamic(() => (readonly() ? "div" : "button"));
+	const Root = dynamic(() => (readonly() ? "div" : "button"), {
+		static: isStatic(props, "onClick") && !props.onClick,
+	});
 
 	return (
 		<Root

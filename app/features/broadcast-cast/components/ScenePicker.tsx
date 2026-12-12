@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createEffect, For } from "solid-js";
+import { For, onSettled } from "solid-js";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { BROADCAST_SCENE_GROUPS } from "../broadcast-cast-constants";
 import { SCENE_ICONS } from "../broadcast-cast-icons";
@@ -90,13 +90,17 @@ export function useSceneHotkeys(options: {
 	isDisabled?: (scene: CastScene) => boolean;
 	onSelect: (scene: CastScene) => void;
 }) {
-	createEffect(options.selected, (selected) => {
+	onSettled(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (!isShortcut(event) || !/^\d$/.test(event.key)) return;
 
 			// 1 is the first scene, 0 the tenth
 			const scene = SCENES_BY_HOTKEY[(Number(event.key) + 9) % 10];
-			if (!scene || scene === selected || options.isDisabled?.(scene)) {
+			if (
+				!scene ||
+				scene === options.selected() ||
+				options.isDisabled?.(scene)
+			) {
 				return;
 			}
 

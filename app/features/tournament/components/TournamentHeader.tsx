@@ -1,7 +1,7 @@
 import { tz } from "@date-fns/tz";
 import { isThisYear } from "date-fns";
 import * as R from "remeda";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton } from "~/components/elements/Button";
@@ -167,15 +167,9 @@ function SaveTournamentButton(props: {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
 	const fetcher = useFetcher();
-	const [pendingAction, setPendingAction] = createSignal<
+	const [submittedAction, setSubmittedAction] = createSignal<
 		"SAVE_TOURNAMENT" | "UNSAVE_TOURNAMENT" | null
 	>(null);
-	createEffect(
-		() => fetcher.state(),
-		(state) => {
-			if (state === "idle") setPendingAction(null);
-		},
-	);
 
 	const isVisible = () =>
 		Boolean(user()) &&
@@ -183,7 +177,7 @@ function SaveTournamentButton(props: {
 		!props.tournament.teamMemberOfByUser(user());
 
 	const displayedSaved = () => {
-		const pending = pendingAction();
+		const pending = fetcher.state() === "idle" ? null : submittedAction();
 		return pending === "SAVE_TOURNAMENT"
 			? true
 			: pending === "UNSAVE_TOURNAMENT"
@@ -207,7 +201,7 @@ function SaveTournamentButton(props: {
 						: t("common:actions.save")
 				}
 				onClick={() =>
-					setPendingAction(
+					setSubmittedAction(
 						displayedSaved() ? "UNSAVE_TOURNAMENT" : "SAVE_TOURNAMENT",
 					)
 				}

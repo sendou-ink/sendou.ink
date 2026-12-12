@@ -1,4 +1,4 @@
-import { For, Match, Switch } from "solid-js";
+import { createMemo, For, Match, Switch } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Table } from "~/components/Table";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -15,7 +15,7 @@ export function LobbyHeadToHeadGrid(props: {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
 
-	const records = () => Leaderboard.headToHead(data.sets);
+	const records = createMemo(() => Leaderboard.headToHead(data.sets));
 
 	return (
 		<section class={styles.root}>

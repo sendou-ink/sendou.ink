@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { truncateWithOverflow } from "./arrays";
+import { arrayMove, truncateWithOverflow } from "./arrays";
 
 describe("truncateWithOverflow", () => {
 	test.each([
@@ -12,5 +12,18 @@ describe("truncateWithOverflow", () => {
 
 		expect(result.shown).toHaveLength(shown);
 		expect(result.hiddenCount).toBe(hiddenCount);
+	});
+});
+
+describe("arrayMove", () => {
+	test.each([
+		{ why: "forward", from: 0, to: 2, expected: ["b", "c", "a", "d"] },
+		{ why: "backward", from: 3, to: 1, expected: ["a", "d", "b", "c"] },
+		{ why: "same index", from: 1, to: 1, expected: ["a", "b", "c", "d"] },
+	])("$why", ({ from, to, expected }) => {
+		const items = ["a", "b", "c", "d"];
+
+		expect(arrayMove(items, from, to)).toEqual(expected);
+		expect(items).toEqual(["a", "b", "c", "d"]);
 	});
 });

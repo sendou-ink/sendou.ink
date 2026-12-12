@@ -1,5 +1,5 @@
 import type { JSX } from "@solidjs/web";
-import { createUniqueId } from "solid-js";
+import { createUniqueId, onSettled } from "solid-js";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { FormFieldProps } from "../types";
 import { ariaAttributes } from "../utils";
@@ -18,6 +18,12 @@ type InputFormFieldProps = FormFieldProps<"text-field"> & {
 export function InputFormField(props: InputFormFieldProps) {
 	const id = createUniqueId();
 	const { t } = useTranslation(["forms"]);
+	let input!: HTMLInputElement;
+
+	// the attribute only focuses on the server render, and once per document
+	onSettled(() => {
+		if (props.autoFocus && document.activeElement !== input) input.focus();
+	});
 
 	const translatedPlaceholder = () =>
 		props.placeholder?.includes(":")
@@ -48,6 +54,7 @@ export function InputFormField(props: InputFormFieldProps) {
 					<span class="input-addon">{props.leftAddon}</span>
 				) : null}
 				<input
+					ref={input}
 					id={id}
 					class={props.leftAddon ? "in-container" : undefined}
 					type={props.inputType ?? "text"}

@@ -531,11 +531,11 @@ function CurrentMapPickInfo(props: {
 				<SendouPopover
 					trigger={
 						<MatchBannerInfoBadge>
-							<For each={info().teams}>
+							<For each={info().teams} keyed={(team) => team.id}>
 								{(team) => (
 									<Avatar
-										url={team.logoUrl}
-										identiconInput={team.name}
+										url={team().logoUrl}
+										identiconInput={team().name}
 										size="xxs"
 									/>
 								)}

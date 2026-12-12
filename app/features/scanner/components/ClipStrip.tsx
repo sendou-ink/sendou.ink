@@ -40,10 +40,10 @@ export function ClipStrip(props: {
 					) : null}
 				</div>
 				<div class={styles.tiles}>
-					<For each={props.clips}>
+					<For each={props.clips} keyed={(clip) => clip.id}>
 						{(clip) => (
 							<ClipTile
-								clip={clip}
+								clip={clip()}
 								onPlay={props.onPlay}
 								sourceLabel={props.sourceLabel}
 							/>

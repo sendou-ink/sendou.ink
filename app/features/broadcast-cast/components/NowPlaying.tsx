@@ -1,4 +1,4 @@
-import { Show, useContext } from "solid-js";
+import { createMemo, Show, useContext } from "solid-js";
 import { Music } from "~/components/icons/lucide";
 import { BroadcastClipsContext } from "~/features/broadcast/broadcast-clips-context";
 import { useServerNow } from "~/features/broadcast/broadcast-hooks";
@@ -26,7 +26,7 @@ export function NowPlaying(props: {
 }) {
 	const clips = useContext(BroadcastClipsContext);
 	const now = useServerNow(() => clips.clockOffsetMs);
-	const track = () => {
+	const track = createMemo(() => {
 		const currentNow = now();
 		const playing =
 			currentNow === null
@@ -34,7 +34,7 @@ export function NowPlaying(props: {
 				: MusicPlayback.current(props.state.music, currentNow);
 
 		return playing && !playing.isPaused ? playing.track : null;
-	};
+	});
 	const text = () => props.state.settings.nowPlaying;
 	const trackKey = () => track()?.id;
 

@@ -115,11 +115,11 @@ function TeamRoster(props: {
 		},
 	);
 
-	const subbedOutSet = () => new Set(props.team.subbedOut);
+	const isSubbedOut = (member: RosterTabMember) =>
+		props.team.subbedOut?.includes(member.id) ?? false;
 	const activeMembers = () =>
-		props.team.members.filter((member) => !subbedOutSet().has(member.id));
-	const subbedOutMembers = () =>
-		props.team.members.filter((member) => subbedOutSet().has(member.id));
+		props.team.members.filter((member) => !isSubbedOut(member));
+	const subbedOutMembers = () => props.team.members.filter(isSubbedOut);
 
 	const showEditButton = () =>
 		props.canEditSubbedOut && props.team.team && !isEditing();

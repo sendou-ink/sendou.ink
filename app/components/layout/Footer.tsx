@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { createSignal, For, onSettled, Show } from "solid-js";
+import { createSignal, For, onSettled } from "solid-js";
 import { Config } from "~/config";
 import type { PatronsListLoaderData } from "~/features/front-page/routes/patrons-list";
 import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
@@ -363,31 +363,19 @@ function FooterCard(props: {
 	href?: string;
 	to?: string;
 }) {
-	const content = () => (
-		<>
+	return (
+		<a
+			class={styles.card}
+			href={props.href ?? props.to ?? "/"}
+			target={props.href ? "_blank" : undefined}
+			rel={props.href ? "noreferrer" : undefined}
+		>
 			{props.icon}
 			<span class={styles.cardHeader}>
 				{props.title}
 				<span>{props.subtitle}</span>
 			</span>
-		</>
-	);
-
-	return (
-		<Show
-			when={props.href}
-			fallback={
-				<a class={styles.card} href={props.to ?? "/"}>
-					{content()}
-				</a>
-			}
-		>
-			{(href) => (
-				<a class={styles.card} href={href()} target="_blank" rel="noreferrer">
-					{content()}
-				</a>
-			)}
-		</Show>
+		</a>
 	);
 }
 

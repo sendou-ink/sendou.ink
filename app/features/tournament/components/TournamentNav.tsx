@@ -1,6 +1,12 @@
 import { useLocation } from "@solidjs/router";
 import { dynamic } from "@solidjs/web";
-import { type Accessor, createEffect, createSignal, For } from "solid-js";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -207,7 +213,7 @@ function useNavItems(
 	const { t } = useTranslation(["tournament"]);
 	const user = useUser();
 
-	return () => {
+	return createMemo(() => {
 		const tournamentValue = tournament();
 		const items: Partial<Record<NavItemKey, NavItem>> = {};
 
@@ -360,7 +366,7 @@ function useNavItems(
 		}
 
 		return PRIORITY_ORDER.flatMap((key) => (items[key] ? [items[key]!] : []));
-	};
+	});
 }
 
 function NavItemLink(props: {
@@ -407,7 +413,7 @@ function useNavOverflow(itemKeys: Accessor<string>) {
 	let list: HTMLUListElement | undefined;
 	const [visibleCount, setVisibleCount] = createSignal<number | null>(null);
 
-	createEffect(itemKeys, () => {
+	createEffect(createMemo(itemKeys), () => {
 		if (!container || !list) return;
 		const measuredContainer = container;
 		const measuredList = list;

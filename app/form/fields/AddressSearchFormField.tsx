@@ -1,10 +1,11 @@
 import type { JSX } from "@solidjs/web";
-import { createSignal, Show, untrack } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import {
 	AddressSearch,
 	type AddressSearchResult,
 } from "~/components/elements/AddressSearch";
 import { SendouButton } from "~/components/elements/Button";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCountryOptions } from "~/hooks/useCountryOptions";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { parseCoordinates } from "~/utils/coordinates";
@@ -45,9 +46,9 @@ export function AddressSearchFormField(props: AddressSearchFormFieldProps) {
 	const { translatedLabel } = useTranslatedTexts({ label: () => props.label });
 	const [isManual, setIsManual] = createSignal(false);
 	// the stored value lacks a result's extras, the search only needs it to render the selection;
-	// a one-time snapshot like React's state initializer, a picked address must not replace it
-	const [initialAddress, setInitialAddress] = createSignal(
-		untrack(() => valueToSearchResult(props.value)),
+	// seeded once, a picked address must not replace it
+	const [initialAddress, setInitialAddress] = createSeededSignal(() =>
+		valueToSearchResult(props.value),
 	);
 
 	const switchToSearch = () => {
@@ -146,9 +147,9 @@ function ManualAddressFields(props: {
 }) {
 	const { t } = useTranslation(["common"]);
 	const countryOptions = useCountryOptions();
-	// a one-time snapshot like React's state initializer, the typed fields are the source of truth
-	const [manualAddress, setManualAddress] = createSignal<ManualAddress>(
-		untrack(() => valueToManualAddress(props.value)),
+	// seeded once, the typed fields are the source of truth
+	const [manualAddress, setManualAddress] = createSeededSignal(() =>
+		valueToManualAddress(props.value),
 	);
 
 	const update = (changes: Partial<ManualAddress>) => {

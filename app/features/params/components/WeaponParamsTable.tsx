@@ -1,5 +1,5 @@
 import * as R from "remeda";
-import { createMemo, createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, createStore, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SpecialWeaponImage,
@@ -85,7 +85,9 @@ function useWeaponParamNaming(kind: () => WeaponParamKind) {
 export function WeaponParamsTable(props: WeaponParamsTableProps) {
 	const { t } = useTranslation(["weapons", "common", "analyzer", "params"]);
 	const naming = useWeaponParamNaming(() => props.kind);
-	const [expandedRows, setExpandedRows] = createSignal<Set<string>>(new Set());
+	const [expandedRows, setExpandedRows] = createStore<Record<string, boolean>>(
+		{},
+	);
 	const [comparison, setComparison] = createSignal<{
 		label: string;
 		entries: ParamComparisonEntry[];
@@ -101,14 +103,8 @@ export function WeaponParamsTable(props: WeaponParamsTableProps) {
 	);
 
 	const toggleRow = (fullKey: string) => {
-		setExpandedRows((prev) => {
-			const next = new Set(prev);
-			if (next.has(fullKey)) {
-				next.delete(fullKey);
-			} else {
-				next.add(fullKey);
-			}
-			return next;
+		setExpandedRows((rows) => {
+			rows[fullKey] = !rows[fullKey];
 		});
 	};
 
@@ -223,7 +219,7 @@ export function WeaponParamsTable(props: WeaponParamsTableProps) {
 							<SpecialPointsRow
 								visibleWeaponIds={visibleWeaponIds()}
 								specialPoints={props.specialPoints}
-								isExpanded={expandedRows().has(SPECIAL_POINTS_PARAM_KEY)}
+								isExpanded={Boolean(expandedRows[SPECIAL_POINTS_PARAM_KEY])}
 								onToggle={() => toggleRow(SPECIAL_POINTS_PARAM_KEY)}
 							/>
 						) : null}
@@ -252,7 +248,7 @@ export function WeaponParamsTable(props: WeaponParamsTableProps) {
 										>
 											{(param) => {
 												const isExpanded = () =>
-													expandedRows().has(param().fullKey);
+													Boolean(expandedRows[param().fullKey]);
 												const hasHistory = () =>
 													rowHasHistory(category(), param().key);
 												const explanation = () =>
@@ -330,7 +326,7 @@ export function WeaponParamsTable(props: WeaponParamsTableProps) {
 								visibleWeaponIds={visibleWeaponIds()}
 								currentWeaponId={props.currentWeaponId}
 								damageMultipliers={props.damageMultipliers}
-								expandedRows={expandedRows()}
+								expandedRows={expandedRows}
 								onToggle={toggleRow}
 								comparisonEntries={comparisonEntries}
 								onCompare={openComparison}
@@ -402,7 +398,7 @@ function DamageRateInfoSection(props: {
 	visibleWeaponIds: number[];
 	currentWeaponId: number;
 	damageMultipliers: Record<string, DamageMultiplierWithHistory[]>;
-	expandedRows: Set<string>;
+	expandedRows: Record<string, boolean>;
 	onToggle: (fullKey: string) => void;
 	comparisonEntries: (
 		getValue: (weaponId: number) => number | string | undefined,
@@ -433,7 +429,7 @@ function DamageRateInfoSection(props: {
 			<For each={targets()}>
 				{(target) => {
 					const fullKey = `${DAMAGE_RATE_INFO_CATEGORY}.${target}`;
-					const isExpanded = () => props.expandedRows.has(fullKey);
+					const isExpanded = () => Boolean(props.expandedRows[fullKey]);
 					const hasHistory = () =>
 						props.visibleWeaponIds.some(
 							(id) => (multiplierFor(id, target)?.history.length ?? 0) > 0,

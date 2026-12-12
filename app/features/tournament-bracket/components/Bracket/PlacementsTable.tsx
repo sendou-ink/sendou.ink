@@ -121,13 +121,13 @@ function StandingsTable(props: {
 	allMatchesFinished: boolean;
 }) {
 	const advanceThreshold = () => props.bracket.settings?.advanceThreshold;
-	const qualifiedDividerIdx = () => {
+	const qualifiedDividerIdx = createMemo(() => {
 		const threshold = advanceThreshold();
 
 		return threshold
 			? props.standings.findIndex((s) => s.stats && s.stats.setWins < threshold)
 			: -1;
-	};
+	});
 	const eliminationThreshold = () => {
 		const threshold = advanceThreshold();
 
@@ -138,7 +138,7 @@ function StandingsTable(props: {
 				})
 			: null;
 	};
-	const eliminatedDividerIdx = () => {
+	const eliminatedDividerIdx = createMemo(() => {
 		const threshold = advanceThreshold();
 
 		return threshold
@@ -153,7 +153,7 @@ function StandingsTable(props: {
 						}) === "eliminated",
 				)
 			: -1;
-	};
+	});
 	const teamSeedAndDestinationColumnCount = 3;
 	const columnCount = () =>
 		props.bracket.tiebreakers.length +

@@ -1,6 +1,13 @@
-import { useLocation } from "@solidjs/router";
 import * as R from "remeda";
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import {
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	Repeat,
+	Show,
+	Switch,
+} from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -51,6 +58,7 @@ import { LUTI_ORGANIZATION_ID } from "~/features/tournament-organization/tournam
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
 import { useFetcher } from "~/glue/fetcher";
+import { useFormAction } from "~/glue/form-action";
 import { useLoaderData } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
@@ -869,7 +877,7 @@ function FillRoster(props: {
 							/>
 						)}
 					</For>
-					<For each={Array.from({ length: missingMembers() })} keyed={false}>
+					<Repeat count={missingMembers()}>
 						{() => (
 							<li class={styles.emptySlotRow}>
 								<span class={styles.emptySlotCircle}>
@@ -878,8 +886,8 @@ function FillRoster(props: {
 								{t("tournament:pre.roster.emptySlot")}
 							</li>
 						)}
-					</For>
-					<For each={Array.from({ length: optionalMembers() })} keyed={false}>
+					</Repeat>
+					<Repeat count={optionalMembers()}>
 						{() => (
 							<li class={[styles.emptySlotRow, styles.emptySlotRowOptional]}>
 								<span
@@ -893,7 +901,7 @@ function FillRoster(props: {
 								{t("tournament:pre.roster.emptySlot.optional")}
 							</li>
 						)}
-					</For>
+					</Repeat>
 				</AvailabilityMemberRows>
 				<Show when={entryByUserId()}>
 					{(entries) => (
@@ -962,7 +970,7 @@ function QuickAddPlayers(props: {
 }) {
 	const { t } = useTranslation(["tournament", "common"]);
 	const fetcher = useFetcher();
-	const formAction = useFormAction();
+	const formAction = useFormAction(() => undefined);
 
 	const statusOf = (playerId: number) =>
 		props.entryByUserId
@@ -1184,7 +1192,7 @@ function TeamCounterPickMapPoolPicker(props: {
 }) {
 	const { t } = useTranslation(["common", "game-misc", "tournament"]);
 	const fetcher = useFetcher();
-	const formAction = useFormAction();
+	const formAction = useFormAction(() => undefined);
 	const data = useLoaderData<TournamentRegisterPageLoader>();
 	// `null` until the user picks: the saved pool shows until then
 	const [pickedMaps, setPickedMaps] = createSignal<CounterPickMapPool | null>(
@@ -1291,16 +1299,6 @@ function SelectedTeamAvailability() {
 			)}
 		</Show>
 	);
-}
-
-/** The `action` React Router's `<fetcher.Form>` renders without one: the page's path and the current search. */
-function useFormAction() {
-	const location = useLocation();
-
-	return () => {
-		const search = new URLSearchParams(location.search).toString();
-		return search ? `${location.pathname}?${search}` : location.pathname;
-	};
 }
 
 function availabilityEntryByUserId(data: RegisterPageData) {

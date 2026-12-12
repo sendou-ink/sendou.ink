@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal } from "solid-js";
+import { createMemo, createSignal, onSettled } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { Image, RotateCw } from "~/components/icons/lucide";
@@ -33,50 +33,41 @@ export function ImageCropDialog(props: ImageCropDialogProps) {
 		aspectRatio: props.aspectRatio,
 	});
 
-	createEffect(
-		() => ({
-			imageSize: {
-				width: props.imageSize.width,
-				height: props.imageSize.height,
+	onSettled(() => {
+		if (!viewport) return;
+
+		return attachCropGestures(viewport, {
+			onPan: (delta) => {
+				const rect = frameRect(frame);
+				if (!rect) return;
+
+				setCrop((current) =>
+					ImageCrop.pan(current, delta, rect.width, bounds()),
+				);
 			},
-			aspectRatio: props.aspectRatio,
-		}),
-		(cropBounds) => {
-			if (!viewport) return;
+			onZoom: (factor, anchor) => {
+				const rect = frameRect(frame);
+				if (!rect) return;
 
-			return attachCropGestures(viewport, {
-				onPan: (delta) => {
-					const rect = frameRect(frame);
-					if (!rect) return;
+				const anchorFromFrameCenter = anchor
+					? {
+							x: anchor.x - (rect.left + rect.width / 2),
+							y: anchor.y - (rect.top + rect.height / 2),
+						}
+					: { x: 0, y: 0 };
 
-					setCrop((current) =>
-						ImageCrop.pan(current, delta, rect.width, cropBounds),
-					);
-				},
-				onZoom: (factor, anchor) => {
-					const rect = frameRect(frame);
-					if (!rect) return;
-
-					const anchorFromFrameCenter = anchor
-						? {
-								x: anchor.x - (rect.left + rect.width / 2),
-								y: anchor.y - (rect.top + rect.height / 2),
-							}
-						: { x: 0, y: 0 };
-
-					setCrop((current) =>
-						ImageCrop.zoomAround(
-							current,
-							current.zoom * factor,
-							anchorFromFrameCenter,
-							rect.width,
-							cropBounds,
-						),
-					);
-				},
-			});
-		},
-	);
+				setCrop((current) =>
+					ImageCrop.zoomAround(
+						current,
+						current.zoom * factor,
+						anchorFromFrameCenter,
+						rect.width,
+						bounds(),
+					),
+				);
+			},
+		});
+	});
 
 	const handleZoomSliderInput = (
 		event: InputEvent & { currentTarget: HTMLInputElement },

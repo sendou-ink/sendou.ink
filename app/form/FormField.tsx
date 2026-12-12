@@ -68,11 +68,9 @@ import {
 } from "./utils";
 
 // keeps the trophies field's WebGL renderer out of every form-rendering page's eager bundle
-const TrophiesFormField = lazy(() =>
-	import("./fields/TrophiesFormField").then((module) => ({
-		default: module.TrophiesFormField,
-	})),
-);
+const TrophiesFormField = lazy(() => import("./fields/TrophiesFormField"), {
+	export: "TrophiesFormField",
+});
 
 export type { CustomFieldRenderProps };
 
@@ -194,10 +192,7 @@ export function FormField(props: FormFieldProps) {
 	const clientError = createMemo(
 		() => context?.state.clientErrors()[props.name],
 	);
-	const serverError = createMemo(
-		() =>
-			context?.serverErrors()[props.name as keyof typeof context.serverErrors],
-	);
+	const serverError = createMemo(() => context?.serverErrors()[props.name]);
 	const displayedError = () => serverError() ?? clientError();
 
 	const runValidation = (val: unknown) => {
@@ -631,7 +626,6 @@ function ArrayField(props: {
 	onBlur: (latestValue?: unknown) => void;
 	onChange: (value: unknown) => void;
 }) {
-	const context = useOptionalFormFieldContext();
 	const formField = () => props.settings;
 	const innerFieldMeta = () =>
 		formRegistry.get(formField().field) as FormFieldType | undefined;
@@ -673,15 +667,6 @@ function ArrayField(props: {
 								props: ArrayItemRenderContext,
 							) => JSX.Element
 						}
-						getArray={() =>
-							context
-								? ((getNestedValue(
-										context.state.latest.values,
-										props.arrayProps.name,
-									) ?? []) as unknown[])
-								: []
-						}
-						setValueFromPrev={context?.setValueFromPrev}
 					/>
 				) : (
 					<FormField
@@ -703,10 +688,6 @@ interface ArrayItemCustomRenderProps {
 	canRemove: boolean;
 	onArrayChange: (value: unknown[]) => void;
 	renderChildren: (props: ArrayItemRenderContext) => JSX.Element;
-	getArray: () => unknown[];
-	setValueFromPrev:
-		| ((name: string, updater: (prev: unknown) => unknown) => void)
-		| undefined;
 }
 
 /**
@@ -714,8 +695,10 @@ interface ArrayItemCustomRenderProps {
  * so the item updates in place. Callbacks read the array when called, never acting on stale values.
  */
 function ArrayItemCustomRender(props: ArrayItemCustomRenderProps) {
+	const context = useOptionalFormFieldContext();
+
 	const setItemField = (fieldName: string, fieldValue: unknown) => {
-		props.setValueFromPrev?.(props.arrayName, (prev) => {
+		context?.setValueFromPrev(props.arrayName, (prev) => {
 			const currentArray = (prev ?? []) as Record<string, unknown>[];
 			const newArray = [...currentArray];
 			newArray[props.index] = {
@@ -727,7 +710,13 @@ function ArrayItemCustomRender(props: ArrayItemCustomRenderProps) {
 	};
 
 	const remove = () => {
-		props.onArrayChange(props.getArray().filter((_, i) => i !== props.index));
+		if (!context) return;
+
+		const currentArray = (getNestedValue(
+			context.state.latest.values,
+			props.arrayName,
+		) ?? []) as unknown[];
+		props.onArrayChange(currentArray.filter((_, i) => i !== props.index));
 	};
 
 	return untrack(() =>

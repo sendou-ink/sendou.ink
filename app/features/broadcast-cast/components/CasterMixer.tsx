@@ -1,11 +1,12 @@
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { TriangleAlert } from "~/components/icons/lucide";
 import type { BroadcastAudioFeed } from "~/features/broadcast/broadcast-types";
 import type * as AudioFeeds from "~/features/broadcast/core/AudioFeeds";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useVolumeFader } from "../broadcast-cast-hooks";
 import { broadcastActionSchema } from "../broadcast-cast-schemas";
@@ -175,17 +176,11 @@ function Fader(props: { caster: BroadcastCaster; loudness: number }) {
 
 /** The store's feeds, none on the server and as the page hydrates. */
 function useFeeds(feedStore: () => AudioFeeds.Store) {
-	const [feeds, setFeeds] =
-		createSignal<ReadonlyMap<number, BroadcastAudioFeed>>(NO_FEEDS);
-
-	createEffect(feedStore, (store) => {
-		const sync = () => setFeeds(() => store.getSnapshot());
-		sync();
-
-		return store.subscribe(sync);
-	});
-
-	return feeds;
+	return useExternalStore(
+		(listener) => feedStore().subscribe(listener),
+		() => feedStore().getSnapshot(),
+		() => NO_FEEDS,
+	);
 }
 
 /** `unknown` while no OBS page reports the caster, e.g. none is open. */

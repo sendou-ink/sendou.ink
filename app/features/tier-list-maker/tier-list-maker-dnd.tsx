@@ -4,6 +4,7 @@
  * shared by both kinds, each colliding only with its own kind of target, as the React page's
  * `tierAwareCollisionDetection` did.
  */
+
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import {
@@ -23,6 +24,7 @@ import {
 	SORT_TRANSITION,
 	trackPointerDrag,
 } from "~/components/DragAndDrop";
+import { arrayMove } from "~/utils/arrays";
 import { useTierListState } from "./contexts/TierListContext";
 import * as DragIds from "./core/DragIds";
 import * as TierList from "./core/TierList";
@@ -91,15 +93,11 @@ interface TierListDnd {
 	) => string | undefined;
 }
 
-const TierListDndContext = createContext<TierListDnd | null>(null);
+const TierListDndContext = createContext<TierListDnd>();
 
 /** The drag and drop of the tier list maker, see {@link TierListDndProvider}. */
 export function useTierListDnd() {
-	const context = useContext(TierListDndContext);
-	if (!context) {
-		throw new Error("useTierListDnd must be used within TierListDndProvider");
-	}
-	return context;
+	return useContext(TierListDndContext);
 }
 
 /** Runs the drags of the tier list; renders the drag preview and dnd-kit's screen reader markup after its children. */
@@ -447,64 +445,67 @@ export function TierListDndProvider(props: {
 	const activeId = () => active()?.id ?? null;
 
 	/** Where every sortable is displaced while sorting, as dnd-kit's strategies place them. */
-	const transforms = createMemo(() => {
-		const current = active();
-		const over = overId();
-		const result = new Map<string, Point>();
-		if (!current || !over) return result;
+	const transforms = createMemo(
+		() => {
+			const current = active();
+			const over = overId();
+			const result = new Map<string, Point>();
+			if (!current || !over) return result;
 
-		const measured = rects();
-		const state = tierList.state();
+			const measured = rects();
+			const state = tierList.state();
 
-		if (current.isTierDrag) {
-			const ids = state.tiers.map((tier) => DragIds.tierSortableId(tier.id));
-			const activeIndex = ids.indexOf(current.id);
-			const overIndex = ids.indexOf(over);
-			if (activeIndex === -1 || overIndex === -1) return result;
+			if (current.isTierDrag) {
+				const ids = state.tiers.map((tier) => DragIds.tierSortableId(tier.id));
+				const activeIndex = ids.indexOf(current.id);
+				const overIndex = ids.indexOf(over);
+				if (activeIndex === -1 || overIndex === -1) return result;
 
-			const tierRects = ids.map((id) => measured.get(id));
-			const activeRect = tierRects[activeIndex];
-			if (!activeRect) return result;
+				const tierRects = ids.map((id) => measured.get(id));
+				const activeRect = tierRects[activeIndex];
+				if (!activeRect) return result;
 
-			for (const [index, id] of ids.entries()) {
-				if (index === activeIndex) {
-					result.set(id, { x: 0, y: delta().y });
-					continue;
+				for (const [index, id] of ids.entries()) {
+					if (index === activeIndex) {
+						result.set(id, { x: 0, y: delta().y });
+						continue;
+					}
+					const gap = verticalGap(tierRects, index, activeIndex);
+					if (index > activeIndex && index <= overIndex) {
+						result.set(id, { x: 0, y: -activeRect.height - gap });
+					} else if (index < activeIndex && index >= overIndex) {
+						result.set(id, { x: 0, y: activeRect.height + gap });
+					} else {
+						result.set(id, { x: 0, y: 0 });
+					}
 				}
-				const gap = verticalGap(tierRects, index, activeIndex);
-				if (index > activeIndex && index <= overIndex) {
-					result.set(id, { x: 0, y: -activeRect.height - gap });
-				} else if (index < activeIndex && index >= overIndex) {
-					result.set(id, { x: 0, y: activeRect.height + gap });
-				} else {
-					result.set(id, { x: 0, y: 0 });
+
+				return result;
+			}
+
+			for (const tier of state.tiers) {
+				const ids = (state.tierItems.get(tier.id) ?? []).map(DragIds.itemId);
+				const activeIndex = ids.indexOf(current.id);
+				const overIndex = ids.indexOf(over);
+				if (activeIndex === -1 || overIndex === -1) continue;
+
+				const itemRects = ids.map((id) => measured.get(id));
+				const sortedRects = arrayMove(itemRects, overIndex, activeIndex);
+				for (const [index, id] of ids.entries()) {
+					const oldRect = itemRects[index];
+					const newRect = sortedRects[index];
+					if (!oldRect || !newRect) continue;
+					result.set(id, {
+						x: newRect.left - oldRect.left,
+						y: newRect.top - oldRect.top,
+					});
 				}
 			}
 
 			return result;
-		}
-
-		for (const tier of state.tiers) {
-			const ids = (state.tierItems.get(tier.id) ?? []).map(DragIds.itemId);
-			const activeIndex = ids.indexOf(current.id);
-			const overIndex = ids.indexOf(over);
-			if (activeIndex === -1 || overIndex === -1) continue;
-
-			const itemRects = ids.map((id) => measured.get(id));
-			const sortedRects = arrayMove(itemRects, overIndex, activeIndex);
-			for (const [index, id] of ids.entries()) {
-				const oldRect = itemRects[index];
-				const newRect = sortedRects[index];
-				if (!oldRect || !newRect) continue;
-				result.set(id, {
-					x: newRect.left - oldRect.left,
-					y: newRect.top - oldRect.top,
-				});
-			}
-		}
-
-		return result;
-	});
+		},
+		{ equals: isSameTransforms },
+	);
 
 	const transformOf = (id: string) => transforms().get(id) ?? null;
 
@@ -738,9 +739,13 @@ function verticalGap(
 			: 0;
 }
 
-function arrayMove<T>(array: T[], from: number, to: number) {
-	const result = [...array];
-	result.splice(to, 0, result.splice(from, 1)[0]);
+function isSameTransforms(a: Map<string, Point>, b: Map<string, Point>) {
+	if (a.size !== b.size) return false;
 
-	return result;
+	for (const [id, point] of a) {
+		const other = b.get(id);
+		if (!other || other.x !== point.x || other.y !== point.y) return false;
+	}
+
+	return true;
 }

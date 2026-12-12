@@ -183,11 +183,13 @@ function FriendsListSection() {
 	const data = useLoaderData<FriendsLoaderData>();
 	const [viewParam] = useSearchParam(friendsSearchParams, "view");
 
-	const filterCounts = (): Record<ViewFilter, number> => ({
-		friends: data.friends.length,
-		team: data.teamMembers.length,
-		all: resolveShownItems("all", data).length,
-	});
+	const filterCounts = createMemo(
+		(): Record<ViewFilter, number> => ({
+			friends: data.friends.length,
+			team: data.teamMembers.length,
+			all: resolveShownItems("all", data).length,
+		}),
+	);
 
 	const filter = () =>
 		viewParam() ??

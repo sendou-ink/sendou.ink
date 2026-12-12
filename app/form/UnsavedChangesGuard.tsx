@@ -68,7 +68,7 @@ export function UnsavedChangesGuard() {
 				onClose={reset}
 				isDismissable
 			>
-				<div class="stack md stack md text-sm text-lighter">
+				<div class="stack md text-sm text-lighter">
 					{t("forms:unsavedChanges.body")}
 					<div class="stack horizontal md justify-center">
 						<SendouButton variant="outlined" onClick={reset}>

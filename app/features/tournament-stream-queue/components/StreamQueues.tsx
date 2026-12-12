@@ -135,10 +135,6 @@ function useStreamQueueRoute() {
 function ChannelQueue(props: { channel: StreamQueueBoardChannel }) {
 	const { t } = useTranslation(["tournament"]);
 	const formAction = useStreamQueueRoute();
-	const channelFields = () => ({
-		platform: props.channel.platform,
-		account: props.channel.account,
-	});
 	const nextMatchId = () =>
 		props.channel.nextBlockedReason ? null : props.channel.nextMatchId;
 	const hasStation = () => props.channel.stationName !== null;
@@ -183,7 +179,10 @@ function ChannelQueue(props: { channel: StreamQueueBoardChannel }) {
 					<ActionButton
 						schema={streamQueueActionSchema}
 						action="NEXT_MATCH"
-						fields={{ channel: channelFields(), matchId: nextMatchId()! }}
+						fields={{
+							channel: channelFieldsOf(props.channel),
+							matchId: nextMatchId()!,
+						}}
 						formAction={formAction()}
 						size="small"
 						icon={<SkipForward />}
@@ -886,63 +885,12 @@ function AddToQueue(props: {
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const formAction = useStreamQueueRoute();
-	const { submit, state } = useActionSubmit(streamQueueActionSchema, {
-		get action() {
-			return formAction();
-		},
-	});
-	const channelFields = (channel: Channel) => ({
-		platform: channel.platform,
-		account: channel.account,
-	});
-
-	const add = (channel: Channel) => {
-		if (props.match.pair) {
-			submit("ADD_PAIR_TO_QUEUE", {
-				...props.match.pair,
-				channel: channelFields(channel),
-			});
-		} else if (props.match.id !== null) {
-			submit("ADD_TO_QUEUE", {
-				matchId: props.match.id,
-				channel: channelFields(channel),
-			});
-		}
-	};
 
 	return (
 		<Show
 			when={props.channels.length === 1 ? props.channels[0] : null}
 			fallback={
-				<SendouMenu
-					opensLeft
-					trigger={
-						<SendouButton
-							size="miniscule"
-							variant="minimal"
-							icon={<Plus />}
-							isPending={state() !== "idle"}
-							testId="add-to-queue-button"
-						>
-							{t("tournament:streamQueue.add")}
-						</SendouButton>
-					}
-				>
-					<For
-						each={props.channels}
-						keyed={(channel) => LiveStream.key(channel)}
-					>
-						{(channel) => (
-							<SendouMenuItem
-								icon={<StreamPlatformIcon platform={channel().platform} />}
-								onAction={() => add(channel())}
-								data-testid={`add-to-queue-${channel().account}-button`}
-							>
-								{channel().name}
-							</SendouMenuItem>
-						)}
-					</For>
-				</SendouMenu>
+				<AddToQueueMenu match={props.match} channels={props.channels} />
 			}
 		>
 			{(channel) => (
@@ -958,7 +906,7 @@ function AddToQueue(props: {
 							action="ADD_TO_QUEUE"
 							fields={{
 								matchId: props.match.id!,
-								channel: channelFields(channel()),
+								channel: channelFieldsOf(channel()),
 							}}
 							testId={`add-to-queue-${channel().account}-button`}
 						>
@@ -974,7 +922,7 @@ function AddToQueue(props: {
 							variant="minimal"
 							icon={<Plus />}
 							action="ADD_PAIR_TO_QUEUE"
-							fields={{ ...pair(), channel: channelFields(channel()) }}
+							fields={{ ...pair(), channel: channelFieldsOf(channel()) }}
 							testId={`add-to-queue-${channel().account}-button`}
 						>
 							{t("tournament:streamQueue.add")}
@@ -983,6 +931,63 @@ function AddToQueue(props: {
 				</Show>
 			)}
 		</Show>
+	);
+}
+
+/** With several channels the one the match is queued on is picked from a menu. */
+function AddToQueueMenu(props: {
+	match: StreamQueueUpcomingMatch;
+	channels: Channel[];
+}) {
+	const { t } = useTranslation(["tournament"]);
+	const formAction = useStreamQueueRoute();
+	const { submit, state } = useActionSubmit(streamQueueActionSchema, {
+		get action() {
+			return formAction();
+		},
+	});
+
+	const add = (channel: Channel) => {
+		if (props.match.pair) {
+			submit("ADD_PAIR_TO_QUEUE", {
+				...props.match.pair,
+				channel: channelFieldsOf(channel),
+			});
+		} else if (props.match.id !== null) {
+			submit("ADD_TO_QUEUE", {
+				matchId: props.match.id,
+				channel: channelFieldsOf(channel),
+			});
+		}
+	};
+
+	return (
+		<SendouMenu
+			opensLeft
+			trigger={
+				<SendouButton
+					size="miniscule"
+					variant="minimal"
+					icon={<Plus />}
+					isPending={state() !== "idle"}
+					testId="add-to-queue-button"
+				>
+					{t("tournament:streamQueue.add")}
+				</SendouButton>
+			}
+		>
+			<For each={props.channels} keyed={(channel) => LiveStream.key(channel)}>
+				{(channel) => (
+					<SendouMenuItem
+						icon={<StreamPlatformIcon platform={channel().platform} />}
+						onAction={() => add(channel())}
+						data-testid={`add-to-queue-${channel().account}-button`}
+					>
+						{channel().name}
+					</SendouMenuItem>
+				)}
+			</For>
+		</SendouMenu>
 	);
 }
 
@@ -1234,4 +1239,8 @@ function PlayableEta(props: { eta: EtaRange | null }) {
 
 function hasScore(match: StreamQueueMatch) {
 	return match.score[0] + match.score[1] > 0;
+}
+
+function channelFieldsOf(channel: Channel) {
+	return { platform: channel.platform, account: channel.account };
 }

@@ -1,5 +1,4 @@
 import { useLocation, useNavigate } from "@solidjs/router";
-import type { JSX } from "@solidjs/web";
 import { isDeepEqual } from "remeda";
 import { type Accessor, createMemo, onSettled } from "solid-js";
 import { clientOnlySearchState } from "~/glue/matches";
@@ -24,11 +23,6 @@ type SetSearchParams<Shape extends AnyShape> = (
 	updates: Partial<SearchParamsValues<Shape>>,
 	opts?: SetSearchParamsOptions,
 ) => void;
-
-/** Kept for parity with the React build, where it pins the hydration search. The router's location covers it here. */
-export function SearchParamsProvider(props: { children: JSX.Element }) {
-	return props.children;
-}
 
 /**
  * Writes are merges (unmentioned params preserved, `resets` applied, defaults removed), done as one
@@ -77,11 +71,9 @@ function useDecodedValues<Shape extends AnyShape>(
 		SearchParams.pickRelevantSearch(keys, location.search),
 	);
 
-	onSettled(() => {
-		if (!IS_DEV_BUILD) return;
-
-		return SearchParams.trackReaderForDevTools(definition);
-	});
+	if (IS_DEV_BUILD) {
+		onSettled(() => SearchParams.trackReaderForDevTools(definition));
+	}
 
 	return createMemo(
 		() => definition.parse(new URLSearchParams(relevantSearch())),

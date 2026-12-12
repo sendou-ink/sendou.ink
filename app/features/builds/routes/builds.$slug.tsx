@@ -112,21 +112,19 @@ function BuildCards(props: { data: SerializeFrom<typeof loader> }) {
 					const build = () => group()[0];
 					const otherBuilds = () => group().slice(1);
 					const isExpanded = () => expandedOwnerIds().has(build().owner.id);
+					const stack = createMemo(() =>
+						otherBuilds().length > 0
+							? {
+									buildIds: otherBuilds().map((b) => b.id),
+									isExpanded: isExpanded(),
+									onToggle: () => toggleExpanded(build().owner.id),
+								}
+							: undefined,
+					);
 
 					return (
 						<>
-							<BuildStack
-								buildId={build().id}
-								stack={
-									otherBuilds().length > 0
-										? {
-												buildIds: otherBuilds().map((b) => b.id),
-												isExpanded: isExpanded(),
-												onToggle: () => toggleExpanded(build().owner.id),
-											}
-										: undefined
-								}
-							>
+							<BuildStack buildId={build().id} stack={stack()}>
 								{card(build)}
 							</BuildStack>
 							<Show when={isExpanded()}>

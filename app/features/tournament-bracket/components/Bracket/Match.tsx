@@ -4,12 +4,13 @@ import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { Eye, Gamepad2 } from "~/components/icons/lucide";
-import { useUser } from "~/features/auth/core/user";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import { TournamentStream } from "~/features/tournament/components/TournamentStream";
-import { useTournamentVods } from "~/features/tournament/routes/to.$id";
-import { useTournament } from "~/features/tournament/tournament-context";
+import {
+	useTournament,
+	useTournamentVods,
+} from "~/features/tournament/tournament-context";
 import { matchEndedEarly } from "~/features/tournament-bracket/core/engine";
 import { useMatchStation } from "~/features/tournament-stations/match-stations-context";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
@@ -50,14 +51,12 @@ interface MatchProps {
 	exitDestinations?: MatchExitDestinations;
 	/** Groups of the destination brackets the teams leaving from this match landed in. */
 	exitGroups?: MatchExitGroups;
+	/** The viewer's team, highlighted in the matches it plays. */
+	ownTeamId?: number | null;
 }
 
 export function Match(props: MatchProps) {
-	const user = useUser();
-	const tournament = useTournament();
 	const isBye = () => !props.match.opponent1 || !props.match.opponent2;
-
-	const ownTeamId = () => tournament().teamMemberOfByUser(user())?.id;
 
 	return (
 		<Show
@@ -81,7 +80,7 @@ export function Match(props: MatchProps) {
 				data-flip-id={props.match.id}
 				data-minimap-match={minimapState({
 					match: props.match,
-					ownTeamId: ownTeamId(),
+					ownTeamId: props.ownTeamId,
 					isPreview: props.isPreview,
 				})}
 			>
@@ -114,11 +113,11 @@ export function Match(props: MatchProps) {
 /** How the match shows on the bracket's minimap, see `BracketCanvasControls`: the viewer's team's matches whatever their state, then the ones with both teams known (played or being played) so the bracket's progress shows at a glance. */
 function minimapState(args: {
 	match: MatchProps["match"];
-	ownTeamId?: number;
+	ownTeamId?: number | null;
 	isPreview?: boolean;
 }) {
 	const teamIds = [args.match.opponent1?.id, args.match.opponent2?.id];
-	if (args.ownTeamId !== undefined && teamIds.includes(args.ownTeamId)) {
+	if (typeof args.ownTeamId === "number" && teamIds.includes(args.ownTeamId)) {
 		return "own";
 	}
 	if (args.isPreview) return "pending";
@@ -371,7 +370,6 @@ function MatchContent(props: {
 }
 
 function MatchRow(props: MatchProps & { side: 1 | 2 }) {
-	const user = useUser();
 	const tournament = useTournament();
 
 	const opponentKey = () => `opponent${props.side}` as const;
@@ -427,8 +425,6 @@ function MatchRow(props: MatchProps & { side: 1 | 2 }) {
 	const team = () => teamOfRow().team;
 	const simulated = () => teamOfRow().simulated;
 
-	const ownTeam = () => tournament().teamMemberOfByUser(user());
-
 	const showAvatar = () =>
 		props.spoilerCensor === "full" ? false : !simulated() && team();
 
@@ -470,7 +466,9 @@ function MatchRow(props: MatchProps & { side: 1 | 2 }) {
 					"truncate",
 					{
 						"text-theme-secondary": Boolean(
-							!simulated() && ownTeam() && ownTeam()?.id === team()?.id,
+							!simulated() &&
+								typeof props.ownTeamId === "number" &&
+								props.ownTeamId === team()?.id,
 						),
 						"text-lighter italic opaque": simulated(),
 						[styles.matchTeamNameNarrow]: Boolean(

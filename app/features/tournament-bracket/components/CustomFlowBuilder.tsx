@@ -36,6 +36,7 @@ import {
 } from "~/features/tournament-bracket/tournament-bracket-constants";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { arrayMove } from "~/utils/arrays";
 import {
 	type CustomFlowValidationError,
 	validateCustomFlowSection,
@@ -638,13 +639,6 @@ function stepsToFlow(steps: PartialStep[]): CustomPickBanStep[] | null {
 			side: step.action === "ROLL" ? undefined : step.side,
 		});
 	}
-	return result;
-}
-
-function arrayMove<T>(array: T[], from: number, to: number) {
-	const result = [...array];
-	result.splice(to, 0, result.splice(from, 1)[0]);
-
 	return result;
 }
 

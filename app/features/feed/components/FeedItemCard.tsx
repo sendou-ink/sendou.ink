@@ -1,13 +1,7 @@
 import { useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { isDeepEqual } from "remeda";
-import {
-	children,
-	createEffect,
-	createMemo,
-	createSignal,
-	Show,
-} from "solid-js";
+import { children, createMemo, createSignal, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
 import { SendouPopover } from "~/components/elements/Popover";
@@ -290,20 +284,15 @@ function PostActions(props: {
 	href?: string;
 }) {
 	const user = useUser();
-	const { submit, fetcher } = useActionSubmit(feedItemActionSchema, {
+	const { submit, state } = useActionSubmit(feedItemActionSchema, {
 		get action() {
 			return feedItemPage(props.itemId);
 		},
 	});
-	const [pendingAction, setPendingAction] = createSignal<
+	const [submittedAction, setSubmittedAction] = createSignal<
 		"REACT" | "UNREACT" | null
 	>(null);
-	createEffect(
-		() => fetcher.state(),
-		(state) => {
-			if (state === "idle") setPendingAction(null);
-		},
-	);
+	const pendingAction = () => (state() === "idle" ? null : submittedAction());
 
 	const isReacted = () => {
 		const pending = pendingAction();
@@ -366,7 +355,7 @@ function PostActions(props: {
 				disabled={!user()}
 				onClick={() => {
 					const action = isReacted() ? "UNREACT" : "REACT";
-					setPendingAction(action);
+					setSubmittedAction(action);
 					submit(action);
 				}}
 			>
@@ -551,7 +540,7 @@ function itemContent(item: FeedItem, now: () => number): FeedItemContent {
 		tournamentItemContent(item, now) ??
 		teamItemContent(item) ??
 		creatorItemContent(item) ??
-		communityItemContent(item, now) ?? {
+		communityItemContent(item) ?? {
 			avatar: null,
 			line: item.type,
 			body: null,

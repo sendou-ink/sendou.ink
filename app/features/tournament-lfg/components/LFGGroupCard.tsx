@@ -231,13 +231,10 @@ function LFGGroupMemberRow(props: {
 					</UserCard>
 				</div>
 				<div class="ml-auto stack horizontal sm items-center">
-					{props.showActions ||
-					(!props.showActions && props.member.role === "OWNER") ? (
-						<LFGMemberRoleManager
-							member={props.member}
-							showActions={props.showActions}
-						/>
-					) : null}
+					<LFGMemberRoleManager
+						member={props.member}
+						showActions={props.showActions}
+					/>
 				</div>
 			</div>
 			<div class="stack horizontal justify-between">

@@ -344,7 +344,9 @@ function SendouFormInner(props: AnyFormProps) {
 	);
 
 	const contextValue: FormFieldContextValue = {
-		schema: props.schema as FormObjectSchema,
+		get schema() {
+			return schema();
+		},
 		get defaultValues() {
 			return props.defaultValues as FormFieldContextValue["defaultValues"];
 		},
@@ -1031,8 +1033,6 @@ function createFormActions({
 		goToStep,
 		registerFieldRevealer,
 		focusServerErrors,
-		/** Whether the form has been submitted, current also within the event that submitted it. */
-		hasSubmittedNow: () => hasSubmittedNow,
 	};
 }
 
@@ -1192,7 +1192,9 @@ export function useFormFieldContext(): FormContextValue {
 	}
 
 	return {
-		schema: context.schema,
+		get schema() {
+			return context.schema;
+		},
 		get defaultValues() {
 			return context.defaultValues;
 		},

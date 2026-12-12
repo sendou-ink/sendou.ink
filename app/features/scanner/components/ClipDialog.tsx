@@ -8,7 +8,6 @@ import {
 	createEffect,
 	createSignal,
 	Match,
-	onSettled,
 	Show,
 	Switch,
 } from "solid-js";
@@ -24,6 +23,7 @@ import {
 	Scissors,
 	Trash2,
 } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { downloadBlob } from "~/utils/download";
 import { formatDuration } from "~/utils/duration";
 import { muteClipMusic } from "../capture/clip-music";
@@ -54,10 +54,9 @@ export function ClipDialog(props: {
 		const current = media();
 		return current?.clipId === props.clip.id ? current.duration : null;
 	};
-	const [trimmingClipId, setTrimmingClipId] = createSignal<number | null>(null);
-	onSettled(() => {
-		if (props.startTrimming) setTrimmingClipId(props.clip.id);
-	});
+	const [trimmingClipId, setTrimmingClipId] = createSeededSignal<number | null>(
+		() => (props.startTrimming ? props.clip.id : null),
+	);
 	const trimming = () => trimmingClipId() === props.clip.id;
 	const [musicState, setMusicState] = createSignal<MusicState | null>(null);
 	const music = () => {

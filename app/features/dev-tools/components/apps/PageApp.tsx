@@ -757,12 +757,12 @@ function hasPermission(userId: number | undefined, ids: number[]) {
 	return userId !== undefined && ids.includes(userId);
 }
 
-/** The module of the route as the Solid build renders it: the twin of a ported page, the original of a placeholder. */
+/** The module file of the route a match renders. */
 function routeModuleFile(match: Match) {
 	if (match.id === "root") return "app/App.tsx";
 	if (!match.info || match.info.notFound) return null;
 
-	return match.info.module ? `app/${match.id}.tsx` : `app/${match.id}.tsx`;
+	return `app/${match.id}.tsx`;
 }
 
 const moduleCodeByUrl = new Map<string, Promise<string>>();

@@ -543,12 +543,12 @@ function EditReportedScoreForm(props: {
 			}}
 		>
 			<div class={styles.rosterColumns}>
-				<For each={props.teams}>
+				<For each={props.teams} keyed={(team) => team.id}>
 					{(team, teamIdx) => (
 						<fieldset class={styles.teamFieldset}>
-							<legend>{team.name}</legend>
+							<legend>{team().name}</legend>
 							<div class="stack sm">
-								<For each={team.members} keyed={(member) => member.userId}>
+								<For each={team().members} keyed={(member) => member.userId}>
 									{(member, memberIdx) => (
 										<label class="stack horizontal sm items-center">
 											<input

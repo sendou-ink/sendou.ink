@@ -4,7 +4,10 @@ import { ModeImage, StageImage } from "~/components/Image";
 import { NoteAvatar } from "~/components/NoteAvatar";
 import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
-import { useTournament } from "~/features/tournament/tournament-context";
+import {
+	useTournament,
+	useTournamentFriendCodes,
+} from "~/features/tournament/tournament-context";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import {
 	UserCard,
@@ -12,7 +15,6 @@ import {
 } from "~/features/user-card/components/UserCard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
-import { useTournamentFriendCodes } from "../routes/to.$id";
 import styles from "./TeamWithRoster.module.css";
 
 export function TeamWithRoster(props: {

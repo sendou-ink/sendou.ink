@@ -761,10 +761,10 @@ export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 		const drag = activeDrag();
 		return drag?.kind === "connect" ? drag : null;
 	};
-	const moveDrag = () => {
+	const moveDrag = createMemo(() => {
 		const drag = activeDrag();
 		return drag?.kind === "move" ? drag : null;
-	};
+	});
 	const dropIndicator = () => {
 		const drag = moveDrag();
 		return drag?.target && !isCurrentPlace(drag.bracketIdx, drag.target)
@@ -774,7 +774,10 @@ export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 				}
 			: null;
 	};
-	const linkingFromIdx = () => connectDrag()?.fromIdx ?? linkFromIdx();
+	const linkingFromIdx = createMemo(
+		() => connectDrag()?.fromIdx ?? linkFromIdx(),
+	);
+	const linkHoveredIdx = createMemo(() => connectDrag()?.hoveredIdx ?? null);
 	const draftLine = () => {
 		const drag = connectDrag();
 		return drag ? draftLineOf(drag, positions()) : null;
@@ -810,7 +813,9 @@ export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 			toIdx: line.toIdx,
 			sourceIdx: line.sourceIdx,
 		});
-	const highlightedLineKey = () => (activeDrag() ? null : hoveredLineKey());
+	const highlightedLineKey = createMemo(() =>
+		activeDrag() ? null : hoveredLineKey(),
+	);
 	const highlightedLine = () =>
 		lines().find((line) => lineKey(line) === highlightedLineKey());
 
@@ -1024,8 +1029,7 @@ export function BracketProgressionBuilder(props: { isInvitational: boolean }) {
 												selectedBracketIdx() === bracketIdx,
 											[styles.cardLinkTarget]: isLinkTarget(),
 											[styles.cardLinkSource]: linkingFromIdx() === bracketIdx,
-											[styles.cardLinkHovered]:
-												connectDrag()?.hoveredIdx === bracketIdx,
+											[styles.cardLinkHovered]: linkHoveredIdx() === bracketIdx,
 											[styles.cardLineHighlighted]:
 												highlightedLine()?.fromIdx === bracketIdx ||
 												highlightedLine()?.toIdx === bracketIdx,
@@ -1415,8 +1419,9 @@ function ConnectionPanel(props: {
 			placements: props.line.placements,
 		});
 
-	const taken = () =>
-		takenPlacements(props.lines, props.line, props.bracketName);
+	const taken = createMemo(() =>
+		takenPlacements(props.lines, props.line, props.bracketName),
+	);
 
 	return (
 		<div class={styles.panelContent}>

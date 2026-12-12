@@ -35,7 +35,6 @@ export function useTierList() {
 	const [activeItem, setActiveItem] = createSignal<TierListItem | null>(null);
 	const [isReorderingTiers, setIsReorderingTiers] = createSignal(false);
 	const [isPlacingFromPool, setIsPlacingFromPool] = createSignal(false);
-	const [isOverPool, setIsOverPool] = createSignal(false);
 
 	const [placementMode, setPlacementMode] = usePersistedState(
 		placementModePersisted,
@@ -106,8 +105,6 @@ export function useTierList() {
 		/** The dragged item is past the over item's right edge. */
 		insertAfterOverItem: boolean;
 	}) => {
-		setIsOverPool(overId === DragIds.POOL_ID);
-
 		if (!overId || DragIds.tierIdFromSortableId(activeId)) {
 			return;
 		}
@@ -147,7 +144,6 @@ export function useTierList() {
 		setActiveItem(null);
 		setIsReorderingTiers(false);
 		setIsPlacingFromPool(false);
-		setIsOverPool(false);
 
 		const draggedTierId = DragIds.tierIdFromSortableId(activeId);
 		if (draggedTierId) {
@@ -184,7 +180,6 @@ export function useTierList() {
 		setActiveItem(null);
 		setIsReorderingTiers(false);
 		setIsPlacingFromPool(false);
-		setIsOverPool(false);
 	};
 
 	const handleAddItemToTier = (item: TierListItem, tierId: string) => {
@@ -237,7 +232,6 @@ export function useTierList() {
 		activeItem,
 		isReorderingTiers,
 		isPlacingFromPool,
-		isOverPool,
 		handleDragStart,
 		handleDragOver,
 		handleDragEnd,

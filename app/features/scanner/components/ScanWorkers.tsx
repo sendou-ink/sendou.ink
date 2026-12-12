@@ -4,13 +4,13 @@
  * skimming past dead air, and how many games it has found.
  */
 import type { JSX } from "@solidjs/web";
-import { For, onSettled } from "solid-js";
+import { createMemo, For, onSettled } from "solid-js";
 import { Check, X } from "~/components/icons/lucide";
 import { formatDuration } from "~/utils/duration";
-import { buildScannerMatches } from "../core/match-builder";
 import styles from "./ScanWorkers.module.css";
 import { StatusPill } from "./SessionHeader";
 import type { ScanEvent } from "./session-data";
+import { cachedBuild } from "./vod-data";
 import {
 	setVodLaneCanvas,
 	useVodScanProgress,
@@ -21,10 +21,11 @@ export function ScanWorkers(props: {
 	events: ScanEvent[];
 	children?: JSX.Element;
 }) {
-	const gameStarts = () =>
-		buildScannerMatches(props.events).flatMap(({ match }) =>
+	const gameStarts = createMemo(() =>
+		cachedBuild(props.events).flatMap(({ match }) =>
 			match.startsAt === null ? [] : [match.startsAt],
-		);
+		),
+	);
 
 	return (
 		<div class={styles.scanWorkers}>

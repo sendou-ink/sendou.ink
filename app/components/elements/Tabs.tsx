@@ -437,10 +437,6 @@ export function SendouTabPanel(props: SendouTabPanelProps) {
 	const isVisible = () => selected() || (tabs.swipeable && hydrated());
 	const isMounted = () => selected() || (tabs.keepPanelsMounted && hydrated());
 	const isHidden = () => tabs.keepPanelsMounted && !isVisible();
-	// React's `<Activity>` leaves an empty style behind on a panel it hid and showed again
-	const wasHidden = createMemo(
-		(previous: boolean | undefined) => previous === true || isHidden(),
-	);
 
 	return (
 		<Show when={isMounted()}>
@@ -456,13 +452,7 @@ export function SendouTabPanel(props: SendouTabPanelProps) {
 				data-pane={tabs.swipeable ? props.id : undefined}
 				data-selected={selected() ? "true" : undefined}
 				inert={tabs.swipeable && !selected()}
-				style={
-					isHidden()
-						? "display: none !important;"
-						: wasHidden()
-							? ""
-							: undefined
-				}
+				style={isHidden() ? "display: none !important;" : undefined}
 			>
 				{props.children}
 			</div>

@@ -106,9 +106,7 @@ function ListPane() {
 					{t("tier-list-maker:showTierHeaders")}
 				</SendouSwitch>
 				<div class={styles.reset}>
-					<For each={[state().tierItems.size]}>
-						{() => <ResetPopover handleReset={handleReset} />}
-					</For>
+					<ResetPopover handleReset={handleReset} />
 				</div>
 			</div>
 
@@ -181,9 +179,12 @@ function TierListExportDialog() {
 
 function ResetPopover(props: { handleReset: () => void }) {
 	const { t } = useTranslation(["tier-list-maker", "common"]);
+	const [isOpen, setIsOpen] = createSignal(false);
 
 	return (
 		<SendouPopover
+			isOpen={isOpen()}
+			onOpenChange={setIsOpen}
 			trigger={
 				<SendouButton
 					size="small"
@@ -202,6 +203,7 @@ function ResetPopover(props: { handleReset: () => void }) {
 						variant="destructive"
 						onClick={() => {
 							props.handleReset();
+							setIsOpen(false);
 						}}
 					>
 						{t("common:actions.reset")}

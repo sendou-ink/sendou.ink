@@ -19,6 +19,7 @@ import {
 import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { arrayMove } from "~/utils/arrays";
 import { abilityImageUrl } from "~/utils/urls";
 import { MAX_WEAPONS } from "../comp-analyzer-constants";
 import styles from "./SelectedWeapons.module.css";
@@ -333,11 +334,4 @@ function closestRowIndex(drag: ActiveDrag, deltaY: number) {
 	}
 
 	return closest;
-}
-
-function arrayMove<T>(array: T[], from: number, to: number) {
-	const result = [...array];
-	result.splice(to, 0, result.splice(from, 1)[0]);
-
-	return result;
 }

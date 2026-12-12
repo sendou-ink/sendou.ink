@@ -21,11 +21,9 @@ import { Tags } from "./Tags";
 import styles from "./TournamentCard.module.css";
 
 // lazy so the WebGL renderer stays out of every tournament card page's eager bundle; it only renders inside a popover
-const Trophy = lazy(() =>
-	import("~/features/trophies/components/Trophy").then((module) => ({
-		default: module.Trophy,
-	})),
-);
+const Trophy = lazy(() => import("~/features/trophies/components/Trophy"), {
+	export: "Trophy",
+});
 
 export function TournamentCard(props: {
 	tournament: CalendarEvent | ShowcaseCalendarEvent;

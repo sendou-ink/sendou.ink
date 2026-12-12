@@ -76,11 +76,9 @@ const MAX_DESKTOP_FRIENDS = 4;
 const SIDENAV_ACTION = "/sidenav";
 
 // lazy loaded to stay out of the eager bundle
-const AuthErrorDialog = lazy(() =>
-	import("./AuthErrorDialog").then((module) => ({
-		default: module.AuthErrorDialog,
-	})),
-);
+const AuthErrorDialog = lazy(() => import("./AuthErrorDialog"), {
+	export: "AuthErrorDialog",
+});
 
 /** Loading-bar track inside the header that NProgress mounts into; styled in common.css. */
 export const NPROGRESS_ANCHOR_ID = "nprogress-anchor";

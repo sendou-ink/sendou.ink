@@ -5,7 +5,7 @@
  * an image opens the screenshot view instead, through the same handoff
  * Inspect uses.
  */
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { Play, SquareArrowOutUpRight, Upload } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
@@ -61,7 +61,7 @@ export function LandingView() {
 
 	const canCapture = supportsCapture();
 	const history = () => clips().filter((clip) => clip.bucket === "history");
-	const rows = () => sessionRows(feed(), vods(), clips());
+	const rows = createMemo(() => sessionRows(feed(), vods(), clips()));
 
 	const startLive = async () => {
 		if (live().status === "running") {

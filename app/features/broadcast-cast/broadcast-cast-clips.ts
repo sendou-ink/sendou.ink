@@ -29,32 +29,31 @@ export function useScannerClips(
 ): Accessor<ScannerClip[]> {
 	const [clips, setClips] = createSignal<ScannerClip[]>([]);
 
-	createEffect(
-		() => ({
-			tournamentId: broadcast()?.tournamentId ?? null,
-			slug: broadcast()?.slug ?? null,
-		}),
-		({ tournamentId, slug }) => {
-			if (tournamentId === null || slug === null) return;
+	const target = createMemo(broadcast, {
+		equals: (a, b) =>
+			a?.tournamentId === b?.tournamentId && a?.slug === b?.slug,
+	});
 
-			let isCancelled = false;
-			const refresh = () =>
-				listClips()
-					.then((all) => {
-						if (!isCancelled) setClips(clipsFor(all, { tournamentId, slug }));
-					})
-					.catch(() => {
-						// storage unavailable: no clips to pick
-					});
-			void refresh();
-			const interval = setInterval(refresh, SCANNER_CLIPS_REFRESH_MS);
+	createEffect(target, (followed) => {
+		if (!followed) return;
 
-			return () => {
-				isCancelled = true;
-				clearInterval(interval);
-			};
-		},
-	);
+		let isCancelled = false;
+		const refresh = () =>
+			listClips()
+				.then((all) => {
+					if (!isCancelled) setClips(clipsFor(all, followed));
+				})
+				.catch(() => {
+					// storage unavailable: no clips to pick
+				});
+		void refresh();
+		const interval = setInterval(refresh, SCANNER_CLIPS_REFRESH_MS);
+
+		return () => {
+			isCancelled = true;
+			clearInterval(interval);
+		};
+	});
 
 	return () => (broadcast() ? clips() : []);
 }

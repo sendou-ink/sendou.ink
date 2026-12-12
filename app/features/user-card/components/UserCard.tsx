@@ -77,15 +77,12 @@ import type {
 import styles from "./UserCard.module.css";
 
 // lazy so the form stack (SendouForm, dnd-kit, search fields) stays out of every page that renders a user card
-const AddPrivateNoteDialog = lazy(() =>
-	import("./AddPrivateNoteDialog").then((module) => ({
-		default: module.AddPrivateNoteDialog,
-	})),
-);
-const ReportUserDialog = lazy(() =>
-	import("~/features/user-report/components/ReportUserDialog").then(
-		(module) => ({ default: module.ReportUserDialog }),
-	),
+const AddPrivateNoteDialog = lazy(() => import("./AddPrivateNoteDialog"), {
+	export: "AddPrivateNoteDialog",
+});
+const ReportUserDialog = lazy(
+	() => import("~/features/user-report/components/ReportUserDialog"),
+	{ export: "ReportUserDialog" },
 );
 
 const TENTATEK_BRAND_ID: BrandId = "B10";

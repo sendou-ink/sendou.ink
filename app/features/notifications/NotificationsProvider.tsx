@@ -108,14 +108,11 @@ function useFallbackRefreshOnPotentialResolution(options: {
 		false;
 
 	const locationKey = useLocationKey();
-	let previousLocationKey: string | undefined;
 
 	createEffect(
 		() => ({ key: locationKey(), unseen: hasUnseen() }),
-		({ key, unseen }) => {
-			const isFirstRun = previousLocationKey === undefined;
-			const navigated = !isFirstRun && previousLocationKey !== key;
-			previousLocationKey = key;
+		({ key, unseen }, previous) => {
+			const navigated = previous !== undefined && previous.key !== key;
 
 			if (navigated && unseen) {
 				options.refresh();

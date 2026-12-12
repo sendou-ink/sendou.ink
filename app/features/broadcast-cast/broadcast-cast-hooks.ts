@@ -27,7 +27,6 @@ const RELEASED_VOLUME_HOLD_MS = 3000;
 export function useObsCaptureMute(isFootageShown: Accessor<boolean>) {
 	const obsAudio = useContext(BroadcastObsAudioContext);
 	let connection: ObsWebSocket.ObsConnection | null = null;
-	let isFootageShownNow = true;
 	// effects run on every change of what they read, these only change with the values themselves
 	const isFootageShownMemo = createMemo(isFootageShown);
 	const inputName = createMemo(() => obsAudio()?.inputName);
@@ -37,7 +36,6 @@ export function useObsCaptureMute(isFootageShown: Accessor<boolean>) {
 	createEffect(
 		() => ({ isShown: isFootageShownMemo(), name: inputName() }),
 		({ isShown, name }) => {
-			isFootageShownNow = isShown;
 			connection?.request("SetInputMute", {
 				inputName: name,
 				inputMuted: !isShown,
@@ -56,7 +54,7 @@ export function useObsCaptureMute(isFootageShown: Accessor<boolean>) {
 				onIdentified: () =>
 					connected.request("SetInputMute", {
 						inputName: name,
-						inputMuted: !isFootageShownNow,
+						inputMuted: !isFootageShownMemo(),
 					}),
 			});
 			connection = connected;

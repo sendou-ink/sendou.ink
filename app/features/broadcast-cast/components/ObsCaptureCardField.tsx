@@ -27,17 +27,16 @@ export function ObsCaptureCardField() {
 	const [sourceNames, setSourceNames] = createSignal<string[] | null>(null);
 	const [problem, setProblem] = createSignal<LoadProblem | null>(null);
 	let latestLoad = 0;
-	let latestPort: unknown;
-	let latestPassword: unknown;
 
 	useDebounce(
 		async () => {
 			const load = ++latestLoad;
+			const currentPassword = password();
 			const result = await ObsWebSocket.listCaptureCardSources({
-				port: Number(latestPort),
+				port: Number(port()),
 				password:
-					typeof latestPassword === "string" && latestPassword
-						? latestPassword
+					typeof currentPassword === "string" && currentPassword
+						? currentPassword
 						: null,
 			});
 			if (load !== latestLoad) return;
@@ -53,12 +52,7 @@ export function ObsCaptureCardField() {
 			);
 		},
 		LOAD_SOURCES_DEBOUNCE_MS,
-		() => {
-			latestPort = port();
-			latestPassword = password();
-
-			return [latestPort, latestPassword];
-		},
+		() => [port(), password()],
 	);
 
 	const options = () => {

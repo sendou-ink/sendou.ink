@@ -1616,12 +1616,10 @@ function QueueTab(props: {
 	const SceneIcon = dynamic(() => SCENE_ICONS[props.item.scene]);
 	let tab: HTMLDivElement | undefined;
 
-	createEffect(
-		() => props.isSelected,
-		(isSelected) => {
-			if (isSelected && tab) scrollIntoQueueView(tab);
-		},
-	);
+	const isSelected = createMemo(() => props.isSelected);
+	createEffect(isSelected, (selected) => {
+		if (selected && tab) scrollIntoQueueView(tab);
+	});
 
 	const warning = () => {
 		const item = props.item;

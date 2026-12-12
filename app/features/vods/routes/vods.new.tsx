@@ -276,6 +276,7 @@ const FormField = FormFieldComponent as TypedFormFieldComponent<
 
 function VodFormFields(props: { player: YT.Player | null }) {
 	const videoType = useFormValue("type") as () => string;
+	const currentTime = usePlayerTime(() => props.player);
 
 	return (
 		<>
@@ -300,7 +301,7 @@ function VodFormFields(props: { player: YT.Player | null }) {
 						}
 						canRemove={ctx.canRemove}
 						remove={ctx.remove}
-						player={props.player}
+						currentTime={currentTime()}
 						videoType={videoType()}
 					/>
 				)}
@@ -411,36 +412,16 @@ interface MatchFieldValues {
 }
 
 type MatchFieldsetContentProps = ArrayItemRenderContext<MatchFieldValues> & {
-	player: YT.Player | null;
+	/** Where the embedded video is at, empty until known. */
+	currentTime: string;
 	videoType: string;
 };
 
 function MatchFieldsetContent(props: MatchFieldsetContentProps) {
 	const { t } = useTranslation(["vods", "common"]);
-	const [currentTime, setCurrentTime] = createSignal<string>("");
 	const previousMatch = useFormValue(() => `matches[${props.index - 1}]`);
 	const previousWeapons = () =>
 		(previousMatch() ?? null) as MatchFieldValues | null;
-
-	createEffect(
-		() => props.player,
-		(player) => {
-			if (!player) return;
-
-			const interval = setInterval(() => {
-				try {
-					const time = player.getCurrentTime();
-					if (time) {
-						setCurrentTime(formatDuration(time));
-					}
-				} catch {
-					// Silently ignore errors when getting current time
-				}
-			}, 250);
-
-			return () => clearInterval(interval);
-		},
-	);
 
 	return (
 		<>
@@ -462,14 +443,14 @@ function MatchFieldsetContent(props: MatchFieldsetContentProps) {
 			<div class="stack md mt-4">
 				<div>
 					<FormField name={`${props.itemName}.startsAt`} />
-					{currentTime() ? (
+					{props.currentTime ? (
 						<SendouButton
 							variant="minimal"
 							size="miniscule"
-							onClick={() => props.setItemField("startsAt", currentTime())}
+							onClick={() => props.setItemField("startsAt", props.currentTime)}
 							class="mt-2"
 						>
-							{t("vods:forms.action.setAsCurrent", { time: currentTime() })}
+							{t("vods:forms.action.setAsCurrent", { time: props.currentTime })}
 						</SendouButton>
 					) : null}
 				</div>
@@ -649,4 +630,28 @@ function TeamWeaponSelects(props: {
 			<FormFieldMessages name={props.name} error={props.error} />
 		</div>
 	);
+}
+
+/** Where the player is at as `formatDuration` text, polled while there is a player. Empty until known. */
+function usePlayerTime(player: () => YT.Player | null) {
+	const [currentTime, setCurrentTime] = createSignal("");
+
+	createEffect(player, (current) => {
+		if (!current) return;
+
+		const interval = setInterval(() => {
+			try {
+				const time = current.getCurrentTime();
+				if (time) {
+					setCurrentTime(formatDuration(time));
+				}
+			} catch {
+				// Silently ignore errors when getting current time
+			}
+		}, 250);
+
+		return () => clearInterval(interval);
+	});
+
+	return currentTime;
 }

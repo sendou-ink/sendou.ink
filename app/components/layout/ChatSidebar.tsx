@@ -679,15 +679,18 @@ function RoomChat(props: { room: ChatRoomListItem }) {
 
 	const expired = () => props.room.expiresAt <= databaseTimestampNow();
 	const messages = () => chatContext.messagesForRoom(props.room.id);
+	const firstUnreadMessageId = createMemo(() =>
+		LogLayout.firstUnreadMessageId({
+			messages: messages(),
+			divider: chatContext.unreadDividerForRoom(props.room.id),
+			ownUserId: user()?.id ?? 0,
+		}),
+	);
 
 	return (
 		<Chat
 			messages={messages()}
-			firstUnreadMessageId={LogLayout.firstUnreadMessageId({
-				messages: messages(),
-				divider: chatContext.unreadDividerForRoom(props.room.id),
-				ownUserId: user()?.id ?? 0,
-			})}
+			firstUnreadMessageId={firstUnreadMessageId()}
 			onSend={(message) => chatContext.sendMessage(props.room.id, message)}
 			onRetry={(publicId) => chatContext.retryMessage(props.room.id, publicId)}
 			onMarkRead={() => chatContext.markAllRead(props.room.id)}

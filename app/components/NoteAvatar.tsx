@@ -1,4 +1,5 @@
 import { dynamic, type JSX } from "@solidjs/web";
+import { isStatic } from "solid-js";
 import { Check, type LucideIcon, Minus, X } from "~/components/icons/lucide";
 import type { Tables } from "~/db/tables";
 import styles from "./NoteAvatar.module.css";
@@ -36,7 +37,9 @@ export function NoteAvatar(props: {
 	onClick?: () => void;
 	children: JSX.Element;
 }) {
-	const Wrapper = dynamic(() => (props.onClick ? "button" : "div"));
+	const Wrapper = dynamic(() => (props.onClick ? "button" : "div"), {
+		static: isStatic(props, "onClick"),
+	});
 	const BadgeIcon = dynamic(() =>
 		props.sentiment ? BADGE_ICON[props.sentiment] : null,
 	);

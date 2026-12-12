@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -244,7 +244,7 @@ function RunImageExport() {
 		}
 	};
 
-	const graphicProps = () => {
+	const graphicProps = createMemo(() => {
 		const placement = data.placement!;
 		const compByMatchId = new Map(
 			fetcher
@@ -307,7 +307,7 @@ function RunImageExport() {
 		});
 
 		return { seriesWins, graphicTeam, matches };
-	};
+	});
 
 	return (
 		<Show when={isOwnTeam() && typeof data.placement === "number"}>

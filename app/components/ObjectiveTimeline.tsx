@@ -208,13 +208,13 @@ export function ObjectiveTimeline(props: {
 							))}
 							{SIDES.map((side) => (
 								<g class={sideClassName(side)}>
-									<For each={controlRuns(sorted(), side)}>
+									<For each={controlRuns(sorted(), side)} keyed={false}>
 										{(run) => (
 											<line
 												class={styles.controlLane}
-												x1={xAt(run.start)}
+												x1={xAt(run().start)}
 												y1={yAt(CONTROL_LANE_Y)}
-												x2={xAt(run.end)}
+												x2={xAt(run().end)}
 												y2={yAt(CONTROL_LANE_Y)}
 											/>
 										)}

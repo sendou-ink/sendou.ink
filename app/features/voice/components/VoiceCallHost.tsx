@@ -11,13 +11,9 @@ import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { voiceClient } from "../voice-client";
 import { useVoiceSnapshot } from "../voice-hooks";
 
-const VoiceCall = lazy(() =>
-	IS_E2E_TEST_RUN
-		? import("./FakeVoiceCall").then((module) => ({
-				default: module.FakeVoiceCall,
-			}))
-		: import("./VoiceCall").then((module) => ({ default: module.VoiceCall })),
-);
+const VoiceCall = IS_E2E_TEST_RUN
+	? lazy(() => import("./FakeVoiceCall"), { export: "FakeVoiceCall" })
+	: lazy(() => import("./VoiceCall"), { export: "VoiceCall" });
 
 export function VoiceCallHost() {
 	const snapshot = useVoiceSnapshot();

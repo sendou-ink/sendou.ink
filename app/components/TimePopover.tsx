@@ -1,4 +1,4 @@
-import { createSignal, merge } from "solid-js";
+import { createSignal } from "solid-js";
 import { Check, Clipboard } from "~/components/icons/lucide";
 import { useVenueTimeFormat } from "~/hooks/intl/useVenueTimeFormat";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
@@ -7,6 +7,13 @@ import { SendouButton } from "./elements/Button";
 import { SendouAnchoredPopover } from "./elements/Popover";
 import { LocaleTime } from "./LocaleTime";
 import styles from "./TimePopover.module.css";
+
+const DEFAULT_OPTIONS: Intl.DateTimeFormatOptions = {
+	minute: "numeric",
+	hour: "numeric",
+	day: "numeric",
+	month: "numeric",
+};
 
 export function TimePopover(props: {
 	date: Date;
@@ -17,18 +24,6 @@ export function TimePopover(props: {
 	/** Shows the time in the venue's zone ("10:00 local") instead of the viewer's. */
 	venueTimezone?: string | null;
 }) {
-	const merged = merge(
-		{
-			options: {
-				minute: "numeric",
-				hour: "numeric",
-				day: "numeric",
-				month: "numeric",
-			} as Intl.DateTimeFormatOptions,
-			underline: true,
-		},
-		props,
-	);
 	const [open, setOpen] = createSignal(false);
 
 	let trigger: HTMLButtonElement | undefined;
@@ -37,10 +32,9 @@ export function TimePopover(props: {
 
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
 
-	const venueTime = useVenueTimeFormat(
-		() => merged.options,
-		() => props.venueTimezone,
-	);
+	const options = () => props.options ?? DEFAULT_OPTIONS;
+
+	const venueTime = useVenueTimeFormat(options, () => props.venueTimezone);
 
 	return (
 		<div>
@@ -51,7 +45,7 @@ export function TimePopover(props: {
 					props.class,
 					"clickable",
 					styles.textOnlyButton,
-					merged.underline ? styles.dotted : "",
+					(props.underline ?? true) ? styles.dotted : "",
 				]}
 				onClick={() => {
 					setOpen(true);
@@ -65,7 +59,7 @@ export function TimePopover(props: {
 						{venueTime.format(props.date).venue}
 					</time>
 				) : (
-					<LocaleTime date={props.date} options={merged.options} inline />
+					<LocaleTime date={props.date} options={options()} inline />
 				)}
 			</button>
 			<SendouAnchoredPopover

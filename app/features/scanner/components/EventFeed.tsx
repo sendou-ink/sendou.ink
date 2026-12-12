@@ -1,6 +1,6 @@
 /** The latest reads of a running capture as one-line rows, newest first. */
 import * as R from "remeda";
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { formatDuration } from "~/utils/duration";
 import { DEATH_EVENT_TYPE } from "../core/detectors/death/index";
 import { JUDD_FLAG_EVENT_TYPE } from "../core/detectors/judd/index";
@@ -37,7 +37,7 @@ export function EventFeed(props: {
 	matches: ScannerMatch[];
 	originT: number;
 }) {
-	const items = () =>
+	const items = createMemo(() =>
 		R.pipe(
 			[
 				...props.events.flatMap((event) => {
@@ -60,7 +60,8 @@ export function EventFeed(props: {
 			R.sortBy([R.prop("t"), "desc"]),
 			R.take(FEED_LENGTH),
 			withUniqueKeys,
-		);
+		),
+	);
 
 	return (
 		<ol class={styles.feed}>

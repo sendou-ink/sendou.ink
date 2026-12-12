@@ -1,8 +1,6 @@
-import { Portal } from "@solidjs/web";
 import { Match, Show, Switch } from "solid-js";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { useUser } from "~/features/auth/core/user";
-import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { SENDOU_INK_DISCORD_URL } from "~/utils/urls";
@@ -11,27 +9,24 @@ import styles from "./UserItem.module.css";
 
 export function AuthErrorDialog() {
 	const { t } = useTranslation();
-	const isHydrated = useHydrated();
 	const user = useUser();
 	const [authError] = useSearchParam(authErrorSearchParams, "authError");
 
 	return (
-		<Show when={authError() !== null && isHydrated() && !user()}>
-			<Portal mount={document.body}>
-				<SendouDialog
-					isDismissable
-					onCloseTo="/"
-					heading={
-						authError() === "aborted"
-							? t("auth.errors.aborted")
-							: t("auth.errors.failed")
-					}
-				>
-					<div class={["stack md", styles.userItem]}>
-						<AuthErrorContent authError={authError() ?? ""} />
-					</div>
-				</SendouDialog>
-			</Portal>
+		<Show when={authError() !== null && !user()}>
+			<SendouDialog
+				isDismissable
+				onCloseTo="/"
+				heading={
+					authError() === "aborted"
+						? t("auth.errors.aborted")
+						: t("auth.errors.failed")
+				}
+			>
+				<div class={["stack md", styles.userItem]}>
+					<AuthErrorContent authError={authError() ?? ""} />
+				</div>
+			</SendouDialog>
 		</Show>
 	);
 }

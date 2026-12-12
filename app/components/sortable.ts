@@ -4,10 +4,12 @@
  */
 import type { JSX } from "@solidjs/web";
 import { createSignal, flush, onSettled } from "solid-js";
-import { IDLE_SORTABLE_TRANSITION } from "~/components/DragAndDrop";
+import {
+	IDLE_SORTABLE_TRANSITION,
+	SORT_TRANSITION,
+} from "~/components/DragAndDrop";
 
 const DRAG_ACTIVATION_DISTANCE_PX = 4;
-const SORT_TRANSITION = "transform 200ms ease";
 
 interface PointerDrag {
 	itemId: number;

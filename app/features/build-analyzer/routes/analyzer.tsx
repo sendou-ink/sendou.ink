@@ -452,6 +452,17 @@ function BuildAnalyzerPage(props: { mainWeaponId: MainWeaponId }) {
 	const specialWeaponName = () =>
 		t(`weapons:SPECIAL_${analyzed().weapon.specialWeaponSplId}`);
 
+	const subWeaponDefenseComparisonDamages = createMemo(() => {
+		const damages = analyzed().stats.subWeaponDefenseDamages;
+		const damages2 = analyzed2().stats.subWeaponDefenseDamages;
+
+		return damages2.some(
+			(dmg, i) => dmg.value !== damages[i].value && dmg.baseValue !== dmg.value,
+		)
+			? damages2
+			: undefined;
+	});
+
 	return (
 		<Main bigger class="stack md-plus">
 			<WeaponHeader mainWeaponId={props.mainWeaponId} />
@@ -943,16 +954,7 @@ function BuildAnalyzerPage(props: { mainWeaponId: MainWeaponId }) {
 							<DamageTable
 								showPopovers
 								values={analyzed().stats.subWeaponDefenseDamages}
-								comparisonValues={
-									analyzed2().stats.subWeaponDefenseDamages.some(
-										(dmg, i) =>
-											dmg.value !==
-												analyzed().stats.subWeaponDefenseDamages[i].value &&
-											dmg.baseValue !== dmg.value,
-									)
-										? analyzed2().stats.subWeaponDefenseDamages
-										: undefined
-								}
+								comparisonValues={subWeaponDefenseComparisonDamages()}
 							/>
 						</StatCategory>
 					) : null}

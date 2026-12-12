@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
-import { children, omit, Show } from "solid-js";
+import { children, omit } from "solid-js";
 import { IconClassContext } from "~/components/icons/Icon";
 import { assertUnreachable } from "~/utils/types";
 import styles from "./Button.module.css";
@@ -149,48 +149,32 @@ export function LinkButton(props: LinkButtonProps) {
 		props.onClick?.(event);
 		trigger?.onClick?.(event);
 	};
-	const icon = () => (
-		<ButtonIcon
-			icon={props.icon}
-			class={iconClassName(hasContent(resolvedChildren.toArray()), props.size)}
-		/>
-	);
 
 	return (
-		<Show
-			when={props.isExternal}
-			fallback={
-				<a
-					class={className()}
-					href={props.to}
-					data-testid={props.testId}
-					preload={props.prefetch === "none" ? "false" : undefined}
-					noscroll={props.preventScrollReset ? "" : undefined}
-					aria-label={props["aria-label"]}
-					{...(trigger?.attributes ?? {})}
-					ref={(element) => trigger?.ref(element)}
-					onClick={onClick}
-				>
-					{icon()}
-					{resolvedChildren()}
-				</a>
+		<a
+			class={className()}
+			href={props.to}
+			target={props.isExternal ? "_blank" : undefined}
+			rel={props.isExternal ? "noreferrer" : undefined}
+			data-testid={props.testId}
+			preload={
+				!props.isExternal && props.prefetch === "none" ? "false" : undefined
 			}
+			noscroll={!props.isExternal && props.preventScrollReset ? "" : undefined}
+			aria-label={props["aria-label"]}
+			{...(trigger?.attributes ?? {})}
+			ref={(element) => trigger?.ref(element)}
+			onClick={onClick}
 		>
-			<a
-				class={className()}
-				href={props.to}
-				target="_blank"
-				rel="noreferrer"
-				onClick={onClick}
-				data-testid={props.testId}
-				aria-label={props["aria-label"]}
-				{...(trigger?.attributes ?? {})}
-				ref={(element) => trigger?.ref(element)}
-			>
-				{icon()}
-				{resolvedChildren()}
-			</a>
-		</Show>
+			<ButtonIcon
+				icon={props.icon}
+				class={iconClassName(
+					hasContent(resolvedChildren.toArray()),
+					props.size,
+				)}
+			/>
+			{resolvedChildren()}
+		</a>
 	);
 }
 

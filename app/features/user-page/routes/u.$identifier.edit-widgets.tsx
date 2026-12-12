@@ -1,5 +1,5 @@
 import * as R from "remeda";
-import { createSignal, For, flush, Show } from "solid-js";
+import { createMemo, createSignal, For, flush, Show } from "solid-js";
 import * as v from "valibot";
 import { SendouButton } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
@@ -26,6 +26,7 @@ import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import { arrayMove } from "~/utils/arrays";
 import { SUPPORT_PAGE } from "~/utils/urls";
 import { SelectedWidgetsEditor } from "../components/SelectedWidgetsEditor";
 import { SubPageHeader } from "../components/SubPageHeader";
@@ -65,17 +66,19 @@ export default function EditWidgetsPage() {
 			!R.isDeepEqual(selectedWidgets(), currentWidgets()),
 	);
 
-	const mainWidgets = () =>
+	const mainWidgets = createMemo(() =>
 		selectedWidgets().filter((w) => {
 			const def = findWidgetById(w.id);
 			return def?.slot === "main";
-		});
+		}),
+	);
 
-	const sideWidgets = () =>
+	const sideWidgets = createMemo(() =>
 		selectedWidgets().filter((w) => {
 			const def = findWidgetById(w.id);
 			return def?.slot === "side";
-		});
+		}),
+	);
 
 	const saveRejected = () =>
 		fetcher.state() === "idle" && Boolean(fetcher.data()?.fieldErrors);
@@ -404,11 +407,4 @@ function computeInvalidWidgetIds(widgets: Array<StoredWidget>): Set<string> {
 		}
 	}
 	return invalid;
-}
-
-function arrayMove<T>(items: T[], from: number, to: number) {
-	const result = [...items];
-	const [moved] = result.splice(from, 1);
-	result.splice(to, 0, moved);
-	return result;
 }

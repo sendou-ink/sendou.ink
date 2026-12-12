@@ -46,6 +46,7 @@ import { stationsBoardActionSchema } from "~/features/tournament-stations/tourna
 import { useLoaderData } from "~/glue/matches";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { arrayMove } from "~/utils/arrays";
 import {
 	tournamentAdminPage,
 	tournamentMatchPage,
@@ -1131,13 +1132,6 @@ function stationIdOfLane(lane: LaneId) {
 	if (lane === WAITING_LANE) return undefined;
 
 	return Number(lane.replace("station-", ""));
-}
-
-function arrayMove<T>(array: T[], from: number, to: number) {
-	const result = [...array];
-	result.splice(to, 0, result.splice(from, 1)[0]);
-
-	return result;
 }
 
 /** The element's rect without the transform it is displaced by while sorting, as dnd-kit measures droppables. */

@@ -53,29 +53,27 @@ export function ComposerInput(props: {
 	const [isEmpty, setIsEmpty] = createSignal(true);
 
 	// read at call time, so the editor always reaches the latest props
-	const callbacks: { current: ComposerEditorCallbacks } = {
-		current: {
-			onChange: (draft, caret, typed) => {
-				setIsEmpty(draft === "");
-				props.onChange(draft, caret, typed);
-			},
-			onCaretChange: (caret) => props.onCaretChange(caret),
-			onAtomsChange: (next) =>
-				setAtoms((current) =>
-					current.length === next.length &&
-					current.every((atom, i) => atom === next[i])
-						? current
-						: next,
-				),
-			isAllowed: (draft) => props.isAllowed(draft),
-			transformPasted: (text) => props.transformPasted(text),
-			createAtom: (token) =>
-				createAtom(token, {
-					usersById: messagesContext.usersById(),
-					customEmotes: props.customEmotes,
-					t,
-				}),
+	const callbacks: ComposerEditorCallbacks = {
+		onChange: (draft, caret, typed) => {
+			setIsEmpty(draft === "");
+			props.onChange(draft, caret, typed);
 		},
+		onCaretChange: (caret) => props.onCaretChange(caret),
+		onAtomsChange: (next) =>
+			setAtoms((current) =>
+				current.length === next.length &&
+				current.every((atom, i) => atom === next[i])
+					? current
+					: next,
+			),
+		isAllowed: (draft) => props.isAllowed(draft),
+		transformPasted: (text) => props.transformPasted(text),
+		createAtom: (token) =>
+			createAtom(token, {
+				usersById: messagesContext.usersById(),
+				customEmotes: props.customEmotes,
+				t,
+			}),
 	};
 
 	onSettled(() => {

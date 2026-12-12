@@ -26,10 +26,7 @@ import {
 } from "./FeedParts";
 import partsStyles from "./FeedParts.module.css";
 
-export function communityItemContent(
-	item: FeedItem,
-	_now: () => number,
-): FeedItemContent | null {
+export function communityItemContent(item: FeedItem): FeedItemContent | null {
 	switch (item.type) {
 		case "FRIEND_NEW": {
 			const { data } = item;

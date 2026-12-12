@@ -1,5 +1,4 @@
-import * as R from "remeda";
-import { createSignal, For } from "solid-js";
+import { createSignal, For, Repeat } from "solid-js";
 import { Divider } from "~/components/Divider";
 import { ModeImage } from "~/components/Image";
 import { Check } from "~/components/icons/lucide";
@@ -23,17 +22,12 @@ export function ModeMapPoolPicker(props: {
 		null,
 	);
 
-	const stages = (): (StageId | null)[] => [
-		...props.pool,
-		...R.times(props.amountToPick - props.pool.length, () => null),
-	];
-
 	const handlePickedStageClick = (stageId: StageId) => {
 		props.onChange(props.pool.filter((s) => s !== stageId));
 	};
 
 	const handleUnpickedStageClick = (stageId: StageId) => {
-		if (stages()[props.amountToPick - 1] !== null) {
+		if (props.pool.length >= props.amountToPick) {
 			setWigglingStageId(stageId);
 			return;
 		}
@@ -53,11 +47,11 @@ export function ModeMapPoolPicker(props: {
 			aria-label={t(`game-misc:MODE_LONG_${props.mode}`)}
 		>
 			<div class="stack sm horizontal justify-center">
-				<For each={R.times(props.amountToPick, (index) => index)}>
+				<Repeat count={props.amountToPick}>
 					{(index) => (
-						<MapSlot number={index + 1} picked={stages()[index] !== null} />
+						<MapSlot number={index + 1} picked={index < props.pool.length} />
 					)}
-				</For>
+				</Repeat>
 			</div>
 			<Divider class={styles.divider}>
 				<ModeImage mode={props.mode} size={32} />
@@ -69,7 +63,7 @@ export function ModeMapPoolPicker(props: {
 					)}
 				>
 					{(stageId) => {
-						const selected = () => stages().includes(stageId);
+						const selected = () => props.pool.includes(stageId);
 
 						const onClick = () => {
 							if (props.disabled) return;

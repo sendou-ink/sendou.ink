@@ -1,4 +1,3 @@
-import { createMemo } from "solid-js";
 import { Bell } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
@@ -29,9 +28,7 @@ export default function NotificationsPage() {
 		() => true,
 	);
 
-	const unSeenIdsArr = createMemo(() => Array.from(unseenIds()));
-
-	useMarkNotificationsAsSeen(unSeenIdsArr);
+	useMarkNotificationsAsSeen(() => Array.from(unseenIds()));
 
 	return (
 		<Main class="stack md">

@@ -20,11 +20,9 @@ import {
 import styles from "./ScannerActivity.module.css";
 import { ScannerActivityPanel } from "./ScannerActivityPanel";
 
-const ScannerActivityLive = lazy(() =>
-	import("./ScannerActivityLive").then((module) => ({
-		default: module.ScannerActivityLive,
-	})),
-);
+const ScannerActivityLive = lazy(() => import("./ScannerActivityLive"), {
+	export: "ScannerActivityLive",
+});
 
 /**
  * The scanner's capture in the header: shown while one runs or failed, and

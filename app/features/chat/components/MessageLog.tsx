@@ -230,8 +230,14 @@ export function MessageLog(
 						keyed={(item) => props.messages[item.index]?.publicId}
 					>
 						{(item) => {
-							const msg = () => props.messages[item().index];
+							const msg = createMemo(() => props.messages[item().index]);
 							const systemMessage = () => systemMessageText(msg());
+							const label = () => {
+								const authorUserId = msg().authorUserId;
+								return R.isNonNullish(authorUserId)
+									? props.labelByUserId?.[authorUserId]
+									: undefined;
+							};
 							const continuation = () =>
 								LogLayout.continuesBatch(
 									props.messages[item().index - 1],
@@ -275,11 +281,7 @@ export function MessageLog(
 									) : (
 										<Message
 											message={msg()}
-											label={
-												R.isNonNullish(msg().authorUserId)
-													? props.labelByUserId?.[msg().authorUserId!]
-													: undefined
-											}
+											label={label()}
 											onRetry={props.onRetry}
 											continuation={continuation()}
 											flashing={

@@ -1,4 +1,4 @@
-import { createUniqueId } from "solid-js";
+import { createUniqueId, onSettled } from "solid-js";
 import type { FormFieldProps } from "../types";
 import { ariaAttributes } from "../utils";
 import { FormFieldWrapper } from "./FormFieldWrapper";
@@ -12,6 +12,15 @@ type TextareaFormFieldProps = FormFieldProps<"text-area"> & {
 
 export function TextareaFormField(props: TextareaFormFieldProps) {
 	const id = createUniqueId();
+	let textarea!: HTMLTextAreaElement;
+
+	// the attribute only focuses on the server render, and once per document
+	onSettled(() => {
+		if (!props.autoFocus) return;
+
+		if (document.activeElement !== textarea) textarea.focus();
+		moveCaretToEnd(textarea);
+	});
 
 	const aria = () =>
 		ariaAttributes({
@@ -37,9 +46,7 @@ export function TextareaFormField(props: TextareaFormFieldProps) {
 		>
 			<textarea
 				id={id}
-				ref={(element) => {
-					if (props.autoFocus) moveCaretToEnd(element);
-				}}
+				ref={textarea}
 				value={props.value ?? ""}
 				onInput={(e) => props.onChange(e.currentTarget.value)}
 				onBlur={() => props.onBlur?.()}
@@ -58,7 +65,5 @@ export function TextareaFormField(props: TextareaFormFieldProps) {
 
 /** Autofocus leaves the caret before existing text. */
 function moveCaretToEnd(element: HTMLTextAreaElement) {
-	queueMicrotask(() =>
-		element.setSelectionRange(element.value.length, element.value.length),
-	);
+	element.setSelectionRange(element.value.length, element.value.length);
 }

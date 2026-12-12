@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
-import { createSignal, For, merge, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import type { Tables } from "~/db/tables";
 import { analyzerPage } from "~/features/build-analyzer/analyzer-urls";
 import type { BuildWeaponWithTop500Info } from "~/features/builds/builds-types";
@@ -78,7 +78,6 @@ export interface BuildCardProps {
 }
 
 export function BuildCard(props: BuildCardProps) {
-	const merged = merge({ showOwner: true, canEdit: false }, props);
 	const { t } = useTranslation([
 		"weapons",
 		"builds",
@@ -88,9 +87,11 @@ export function BuildCard(props: BuildCardProps) {
 	]);
 
 	const patch = () => Patches.ofTimestamp(props.build.updatedAt);
-	const isOwnerShown = () => Boolean(props.owner && merged.showOwner);
+	const isOwnerShown = () => Boolean(props.owner && (props.showOwner ?? true));
 	const mainWeapon = () => props.build.weapons[0];
 	const otherWeapons = () => props.build.weapons.slice(1);
+	const headerWeapons = () =>
+		isOwnerShown() ? props.build.weapons : [mainWeapon()];
 	const modes = () => props.build.modes;
 
 	return (
@@ -138,9 +139,7 @@ export function BuildCard(props: BuildCardProps) {
 				</Show>
 			</div>
 			<div class={styles.header}>
-				<BuildWeapons
-					weapons={isOwnerShown() ? props.build.weapons : [mainWeapon()]}
-				/>
+				<BuildWeapons weapons={headerWeapons()} />
 				<div class={styles.titleBlock}>
 					<div class={styles.title}>
 						<h2 class={styles.titleText} data-testid="build-title">
@@ -268,7 +267,7 @@ export function BuildCard(props: BuildCardProps) {
 						</SendouPopover>
 					)}
 				</Show>
-				<Show when={merged.canEdit ? props.owner : undefined}>
+				<Show when={props.canEdit ? props.owner : undefined}>
 					{(owner) => (
 						<>
 							<LinkButton

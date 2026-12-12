@@ -17,6 +17,7 @@ import { useFetcher } from "~/glue/fetcher";
 import { useFormAction } from "~/glue/form-action";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { arrayMove } from "~/utils/arrays";
 import { invariant } from "~/utils/invariant";
 import { tournamentAdminPage } from "~/utils/urls";
 import {
@@ -367,12 +368,4 @@ function ReopenTournament() {
 			</FormMessage>
 		</div>
 	);
-}
-
-function arrayMove<T>(array: T[], from: number, to: number) {
-	const result = [...array];
-	const [moved] = result.splice(from, 1);
-	result.splice(to, 0, moved);
-
-	return result;
 }

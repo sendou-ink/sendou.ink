@@ -1,6 +1,6 @@
 import { isServer, type JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { ModeImage, WeaponImage } from "~/components/Image";
 import { useFitText } from "~/features/broadcast/broadcast-hooks";
@@ -286,24 +286,16 @@ function ResultTeam(props: {
 							{...part("player")}
 						>
 							<span class={styles.weapon} {...part("player-weapon")}>
-								<Show
-									when={
-										player().weaponSplId !== null
-											? player().weaponSplId
-											: undefined
-									}
-								>
-									{(weaponSplId) => (
-										<WeaponImage
-											weaponSplId={weaponSplId()}
-											variant={
-												props.weaponImages === "outlined" ? "badge" : "build"
-											}
-											size={72}
-											loading="eager"
-										/>
-									)}
-								</Show>
+								{player().weaponSplId !== null ? (
+									<WeaponImage
+										weaponSplId={player().weaponSplId!}
+										variant={
+											props.weaponImages === "outlined" ? "badge" : "build"
+										}
+										size={72}
+										loading="eager"
+									/>
+								) : null}
 							</span>
 							<span class={styles.playerName} {...part("player-name")}>
 								<Show when={player().name}>
@@ -369,7 +361,7 @@ function ObjectiveChart(props: {
 	reads: BroadcastObjectiveRead[];
 	sides: [MatchSide, MatchSide];
 }) {
-	const sorted = () => props.reads.toSorted((a, b) => a.t - b.t);
+	const sorted = createMemo(() => props.reads.toSorted((a, b) => a.t - b.t));
 	const start = () => sorted()[0]?.t ?? 0;
 	const duration = () => Math.max((sorted().at(-1)?.t ?? 0) - start(), 1);
 	const plotBottom =

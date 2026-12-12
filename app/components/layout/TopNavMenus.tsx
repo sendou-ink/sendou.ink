@@ -96,12 +96,11 @@ export function TopNavMenus() {
 
 	return (
 		<nav class={styles.container}>
-			{NAV_CATEGORIES.map((category) => (
-				<CategoryMenu
-					category={category}
-					openState={openStateOf(category.name)}
-				/>
-			))}
+			{NAV_CATEGORIES.map((category) => {
+				const openState = openStateOf(category.name);
+
+				return <CategoryMenu category={category} openState={openState} />;
+			})}
 		</nav>
 	);
 }

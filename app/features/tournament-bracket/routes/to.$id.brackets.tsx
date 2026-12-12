@@ -33,7 +33,9 @@ import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import {
 	TournamentProvider,
+	useBracketExpanded,
 	useTournament,
+	useTournamentPreparedMaps,
 } from "~/features/tournament/tournament-context";
 import { MatchStationsProvider } from "~/features/tournament-stations/match-stations-context";
 import { tournamentStationsChannel } from "~/features/tournament-stations/tournament-stations-utils";
@@ -45,10 +47,6 @@ import { MOBILE_LAYOUT_QUERY } from "~/hooks/useLayoutSize";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import {
-	useBracketExpanded,
-	useTournamentPreparedMaps,
-} from "../../tournament/routes/to.$id";
 import { Bracket } from "../components/Bracket";
 import { useBracketSpoilerCensor } from "../components/Bracket/useBracketSpoilerCensor";
 import { BracketCheckIn } from "../components/BracketCheckIn";

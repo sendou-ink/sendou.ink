@@ -1,4 +1,11 @@
-import { createSignal, For, onSettled, type Setter, Show } from "solid-js";
+import {
+	createMemo,
+	createSignal,
+	For,
+	onSettled,
+	type Setter,
+	Show,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { SendouButton } from "~/components/elements/Button";
@@ -475,9 +482,9 @@ function PostExpandableText(props: {
 function useViewerTimezone() {
 	const { timeZone, isLoaded } = useUserIntlPreference();
 
-	return () => {
+	return createMemo(() => {
 		if (!isLoaded()) return null;
 
 		return timeZone() ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-	};
+	});
 }

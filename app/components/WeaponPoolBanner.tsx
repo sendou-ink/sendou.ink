@@ -9,15 +9,12 @@ import styles from "./WeaponPoolBanner.module.css";
 type WeaponPoolBannerTarget =
 	| {
 			weaponHref: (weaponId: MainWeaponId) => string;
-			/** No equivalent in the Solid router, accepted so call sites stay as they are. */
-			defaultShouldRevalidate?: boolean;
 			preventScrollReset?: boolean;
 			onWeaponPress?: never;
 	  }
 	| {
 			onWeaponPress: (weaponId: MainWeaponId) => void;
 			weaponHref?: never;
-			defaultShouldRevalidate?: never;
 			preventScrollReset?: never;
 	  };
 
