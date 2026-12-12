@@ -2,7 +2,7 @@
  * One-click actions of helpdesk posts: what a handler does for the requester in one press (grant the
  * role, update the friend code, link the player, and on a tournament's helpdesk add or remove a player,
  * hand the team to a new captain or check the team in). A site action needs the same global role as the same action in `/admin`, a
- * tournament action runs the checks of `TournamentHelpdesk` first. Resolving the post afterwards is up
+ * tournament action runs the checks of `TournamentHelpdesk` first (the roster rules every organizer path shares). Resolving the post afterwards is up
  * to the caller.
  */
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
@@ -10,6 +10,7 @@ import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as OrganizerTeamActions from "~/features/tournament/core/OrganizerTeamActions.server";
+import * as TeamEligibility from "~/features/tournament/core/TeamEligibility.server";
 import { isBannedByOrganization } from "~/features/tournament/tournament-utils.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
@@ -102,16 +103,24 @@ const ACTIONS: Record<HelpdeskOneClickAction, OneClickDefinition> = {
 	},
 	ADD_PLAYER_TO_TEAM: {
 		role: null,
-		checks: async (post, tournament) =>
-			TournamentHelpdesk.addPlayerChecks({
+		checks: async (post, tournament) => {
+			const userId = Number(post.fields.player);
+
+			return TournamentHelpdesk.addPlayerChecks({
 				tournament,
 				team: teamOf(post, tournament),
-				userId: Number(post.fields.player),
+				userId,
+				ineligibleReason: await TeamEligibility.ineligibleReason({
+					tournament,
+					userId,
+					skip: ["ORG_BANNED"],
+				}),
 				isBannedByOrganization: await isBannedByOrganization({
 					tournament,
-					userId: Number(post.fields.player),
+					userId,
 				}),
-			}),
+			});
+		},
 		execute: async (post, tournament) => {
 			await OrganizerTeamActions.addMember({
 				tournament,

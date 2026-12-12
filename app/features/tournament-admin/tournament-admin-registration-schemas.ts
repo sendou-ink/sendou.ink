@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import * as OrganizerRoster from "~/features/tournament/core/OrganizerRoster";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
 import {
 	array,
@@ -17,8 +18,6 @@ import {
 import { modeShort, stageId, superRefine } from "~/utils/schema";
 import { IN_GAME_NAME_MAX_LENGTH } from "../user-page/in-game-name";
 import { USER } from "../user-page/user-page-constants";
-/** Safety ceiling for organizer-managed rosters; the tournament's `maxMembersPerTeam` intentionally doesn't apply to them. */
-export const ADMIN_REGISTRATION_MAX_MEMBERS = 12;
 
 /** `ownerId` prefix of a captain that is a new player without an account, who has no user id yet: `new:<name>`. */
 const NEW_PLACEHOLDER_OWNER_ID_PREFIX = "new:";
@@ -70,7 +69,7 @@ export const adminRegistrationFormSchema = v.pipe(
 		members: array({
 			label: "labels.members",
 			min: 1,
-			max: ADMIN_REGISTRATION_MAX_MEMBERS,
+			max: OrganizerRoster.MAX_MEMBERS,
 			field: memberFieldset,
 		}),
 		mapPool: customField(

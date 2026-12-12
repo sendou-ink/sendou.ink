@@ -7,6 +7,8 @@ import type {
 	TournamentHelpdeskSettings,
 	TournamentSettings,
 } from "~/db/tables-json";
+import * as OrganizerRoster from "~/features/tournament/core/OrganizerRoster";
+import type * as TeamEligibility from "~/features/tournament/core/TeamEligibility.server";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
 	TOURNAMENT_HELPDESK_CATEGORIES,
@@ -37,7 +39,12 @@ type OneClickCheckKey =
 	| "ORG_BANNED"
 	| "ON_OTHER_TEAM"
 	| "NOT_ON_OTHER_TEAM"
+	| "USER_NOT_FOUND"
+	| "SITE_BANNED"
+	| "NO_FRIEND_CODE"
+	| "NO_IN_GAME_NAME"
 	| "ROSTER_SIZE"
+	| "ROSTER_ABOVE_MAX"
 	| "ROSTER_FULL"
 	| "REGISTRATION_CLOSED"
 	| "NOT_ON_TEAM"
@@ -105,63 +112,78 @@ export function teamMatchesOf(
 	return result;
 }
 
-/** What the "add player" action checks before putting the player on the team. */
+/** What the "add player" action checks before putting the player on the team, the rules of `OrganizerRoster` plus eligibility. */
 export function addPlayerChecks({
 	tournament,
 	team,
 	userId,
+	ineligibleReason,
 	isBannedByOrganization,
 }: {
 	tournament: Tournament;
 	team: TournamentTeam | undefined;
 	userId: number;
+	/** Why the player can't play in the tournament, checked without the organization ban (`isBannedByOrganization`). */
+	ineligibleReason: TeamEligibility.IneligibleReason | null;
 	/** A warning only: organizers may add players their organization banned, as everywhere else. */
 	isBannedByOrganization: boolean;
 }): OneClickCheck[] {
 	if (!team) return [{ key: "NO_TEAM", status: "BLOCKER" }];
-	if (team.memberUserIds.includes(userId)) {
+
+	const issues = OrganizerRoster.addMemberIssues({ tournament, team, userId });
+	if (issueOf(issues, "ALREADY_ON_TEAM")) {
 		return [{ key: "ALREADY_ON_TEAM", status: "BLOCKER" }];
 	}
 
-	const result: OneClickCheck[] = isBannedByOrganization
-		? [{ key: "ORG_BANNED", status: "WARNING" }]
-		: [];
+	const result: OneClickCheck[] = [];
+	if (ineligibleReason) {
+		result.push({ key: ineligibleReason, status: "BLOCKER" });
+	}
+	if (isBannedByOrganization) {
+		result.push({ key: "ORG_BANNED", status: "WARNING" });
+	}
 
-	const otherTeam = tournament.teamMemberOfByUser({ id: userId });
-	if (otherTeam) {
+	const otherTeam = issueOf(issues, "ON_OTHER_TEAM");
+	result.push(
+		otherTeam
+			? {
+					key: "ON_OTHER_TEAM",
+					status: otherTeam.severity,
+					values: { team: otherTeam.teamName },
+				}
+			: {
+					key: "NOT_ON_OTHER_TEAM",
+					status: "OK",
+					values: { tournament: tournament.ctx.name },
+				},
+	);
+
+	const from = team.memberUserIds.length;
+	const to = from + 1;
+	if (issueOf(issues, "TOO_MANY_MEMBERS")) {
 		result.push({
-			key: "ON_OTHER_TEAM",
-			// after the start a sub may play for a second team, as when an organizer adds them otherwise
-			status: tournament.hasStarted ? "WARNING" : "BLOCKER",
-			values: { team: otherTeam.name },
+			key: "ROSTER_FULL",
+			status: "BLOCKER",
+			values: { from, max: OrganizerRoster.MAX_MEMBERS },
 		});
 	} else {
 		result.push({
-			key: "NOT_ON_OTHER_TEAM",
-			status: "OK",
-			values: { tournament: tournament.ctx.name },
+			key: issueOf(issues, "ABOVE_TOURNAMENT_MAX")
+				? "ROSTER_ABOVE_MAX"
+				: "ROSTER_SIZE",
+			status: issueOf(issues, "ABOVE_TOURNAMENT_MAX") ? "WARNING" : "OK",
+			values: { from, to, max: tournament.maxMembersPerTeam },
 		});
 	}
 
-	const values = {
-		from: team.memberUserIds.length,
-		to: team.memberUserIds.length + 1,
-		max: tournament.maxMembersPerTeam,
-	};
-	result.push(
-		values.to > values.max
-			? { key: "ROSTER_FULL", status: "BLOCKER", values }
-			: { key: "ROSTER_SIZE", status: "OK", values },
-	);
-
-	if (!tournament.registrationOpen) {
+	if (issueOf(issues, "REGISTRATION_CLOSED")) {
 		result.push({ key: "REGISTRATION_CLOSED", status: "WARNING" });
 	}
 
 	return result;
 }
 
-/** What the "remove player" action checks before taking the player off the team. */
+/** What the "remove player" action checks before taking the player off the team, the rules of `OrganizerRoster`. */
 export function removePlayerChecks({
 	tournament,
 	team,
@@ -172,18 +194,21 @@ export function removePlayerChecks({
 	userId: number;
 }): OneClickCheck[] {
 	if (!team) return [{ key: "NO_TEAM", status: "BLOCKER" }];
-	if (!team.memberUserIds.includes(userId)) {
+
+	const issues = OrganizerRoster.removeMemberIssues({
+		tournament,
+		team,
+		userId,
+	});
+	if (issueOf(issues, "NOT_ON_TEAM")) {
 		return [{ key: "NOT_ON_TEAM", status: "BLOCKER" }];
 	}
 
 	const result: OneClickCheck[] = [];
-	if (team.ownerUserId === userId) {
+	if (issueOf(issues, "REMOVES_CAPTAIN")) {
 		result.push({ key: "IS_OWNER", status: "BLOCKER" });
 	}
-	if (
-		tournament.hasStarted &&
-		tournament.participatedPlayerUserIdsByTeamId(team.id).includes(userId)
-	) {
+	if (issueOf(issues, "REMOVES_PARTICIPANT")) {
 		result.push({ key: "HAS_PLAYED", status: "BLOCKER" });
 	}
 
@@ -192,16 +217,16 @@ export function removePlayerChecks({
 		to: team.memberUserIds.length - 1,
 		min: tournament.minMembersPerTeam,
 	};
-	if (team.checkIns.length > 0 && values.to < values.min) {
-		result.push({ key: "BELOW_MIN_ROSTER", status: "BLOCKER", values });
-	} else {
-		result.push({ key: "ROSTER_SIZE_AFTER_REMOVE", status: "OK", values });
-	}
+	result.push(
+		issueOf(issues, "BELOW_MIN_ROSTER")
+			? { key: "BELOW_MIN_ROSTER", status: "BLOCKER", values }
+			: { key: "ROSTER_SIZE_AFTER_REMOVE", status: "OK", values },
+	);
 
 	return result;
 }
 
-/** What the "change captain" action checks before handing the team to the member. */
+/** What the "change captain" action checks before handing the team to the member, the rules of `OrganizerRoster`. */
 export function changeCaptainChecks({
 	team,
 	userId,
@@ -210,14 +235,11 @@ export function changeCaptainChecks({
 	userId: number;
 }): OneClickCheck[] {
 	if (!team) return [{ key: "NO_TEAM", status: "BLOCKER" }];
-	if (!team.memberUserIds.includes(userId)) {
-		return [{ key: "NOT_ON_TEAM", status: "BLOCKER" }];
-	}
-	if (team.ownerUserId === userId) {
-		return [{ key: "ALREADY_CAPTAIN", status: "BLOCKER" }];
-	}
 
-	return [];
+	return OrganizerRoster.captainIssues({ team, userId }).map((issue) => ({
+		key: issue.type === "NOT_ON_TEAM" ? "NOT_ON_TEAM" : "ALREADY_CAPTAIN",
+		status: "BLOCKER",
+	}));
 }
 
 /**
@@ -293,4 +315,14 @@ export function checkInChecks({
 /** Whether none of the checks keeps the action from running. */
 export function passes(checks: OneClickCheck[]) {
 	return checks.every((check) => check.status !== "BLOCKER");
+}
+
+function issueOf<T extends OrganizerRoster.RosterIssue["type"]>(
+	issues: OrganizerRoster.RosterIssue[],
+	type: T,
+) {
+	return issues.find(
+		(issue): issue is Extract<OrganizerRoster.RosterIssue, { type: T }> =>
+			issue.type === type,
+	);
 }

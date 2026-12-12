@@ -6,6 +6,7 @@
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournaments.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
+import * as OrganizerRoster from "~/features/tournament/core/OrganizerRoster";
 import * as PendingCheckIns from "~/features/tournament/core/PendingCheckIns.server";
 import * as TeamEligibility from "~/features/tournament/core/TeamEligibility.server";
 import * as TeamJoin from "~/features/tournament/core/TeamJoin.server";
@@ -18,14 +19,14 @@ import {
 } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { tournamentLFGChannel } from "~/features/tournament-lfg/tournament-lfg-utils";
 import { invariant } from "~/utils/invariant";
-import { errorToastIfFalsy } from "~/utils/remix.server";
+import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
+import { assertUnreachable } from "~/utils/types";
 
 type TournamentTeam = NonNullable<ReturnType<Tournament["teamById"]>>;
 
 /**
- * Puts the user on the team. Before the start they may not be on another team; after it they may (a sub
- * playing for a second team), unless that team never checked in, which is then deleted. Organization bans
- * don't apply, the organizer decides.
+ * Puts the user on the team, see `OrganizerRoster` for the rules. After the start a player on another team
+ * that never checked in leaves it, and it is deleted. Organization bans don't apply, the organizer decides.
  */
 export async function addMember({
 	tournament,
@@ -41,13 +42,8 @@ export async function addMember({
 	const tournamentId = tournament.ctx.id;
 	const previousTeam = tournament.teamMemberOfByUser({ id: userId });
 
-	errorToastIfFalsy(
-		!previousTeam?.id || previousTeam.id !== team.id,
-		"User is already in this team",
-	);
-	errorToastIfFalsy(
-		tournament.hasStarted || !previousTeam,
-		"User is already in a team",
+	requireNoBlocker(
+		OrganizerRoster.addMemberIssues({ tournament, team, userId }),
 	);
 
 	await TeamEligibility.requireEligible({
@@ -88,10 +84,7 @@ export async function addMember({
 	sendRosterChanged({ tournamentId, teamId: team.id });
 }
 
-/**
- * Takes the user off the team. Not its owner, not a player who already played in the tournament and not
- * below the minimum roster once the team checked in.
- */
+/** Takes the user off the team, see `OrganizerRoster` for the rules. */
 export async function removeMember({
 	tournament,
 	team,
@@ -103,16 +96,8 @@ export async function removeMember({
 }) {
 	const tournamentId = tournament.ctx.id;
 
-	errorToastIfFalsy(
-		team.checkIns.length === 0 ||
-			team.memberUserIds.length > tournament.minMembersPerTeam,
-		"Can't remove last member from checked in team",
-	);
-	errorToastIfFalsy(team.ownerUserId !== userId, "Cannot remove team owner");
-	errorToastIfFalsy(
-		!tournament.hasStarted ||
-			!tournament.participatedPlayerUserIdsByTeamId(team.id).includes(userId),
-		"Cannot remove player that has participated in the tournament",
+	requireNoBlocker(
+		OrganizerRoster.removeMemberIssues({ tournament, team, userId }),
 	);
 
 	if (team.activeRosterUserIds?.includes(userId)) {
@@ -144,11 +129,7 @@ export async function changeCaptain({
 	team: TournamentTeam;
 	userId: number;
 }) {
-	errorToastIfFalsy(
-		team.memberUserIds.includes(userId),
-		"User is not in this team",
-	);
-	errorToastIfFalsy(team.ownerUserId !== userId, "User is already captain");
+	requireNoBlocker(OrganizerRoster.captainIssues({ team, userId }));
 
 	await TournamentTeamRepository.updateOwner({
 		tournamentTeamId: team.id,
@@ -202,6 +183,37 @@ export async function checkIn({
 			type: "TO_CHECK_IN_OPENED",
 			meta: { tournamentId },
 		});
+	}
+}
+
+function requireNoBlocker(issues: OrganizerRoster.RosterIssue[]) {
+	const blocker = OrganizerRoster.blockerOf(issues);
+	if (blocker) errorToast(blockerMessage(blocker));
+}
+
+function blockerMessage(issue: OrganizerRoster.RosterIssue) {
+	switch (issue.type) {
+		case "ALREADY_ON_TEAM":
+			return "User is already in this team";
+		case "ON_OTHER_TEAM":
+			return "User is already in a team";
+		case "NOT_ON_TEAM":
+			return "User is not in this team";
+		case "ALREADY_CAPTAIN":
+			return "User is already captain";
+		case "TOO_MANY_MEMBERS":
+			return `Team can't have more than ${OrganizerRoster.MAX_MEMBERS} members`;
+		case "BELOW_MIN_ROSTER":
+			return "Can't remove last member from checked in team";
+		case "REMOVES_CAPTAIN":
+			return "Cannot remove team owner";
+		case "REMOVES_PARTICIPANT":
+			return "Cannot remove player that has participated in the tournament";
+		case "ABOVE_TOURNAMENT_MAX":
+		case "REGISTRATION_CLOSED":
+			throw new Error(`Not a blocker: ${issue.type}`);
+		default:
+			assertUnreachable(issue);
 	}
 }
 

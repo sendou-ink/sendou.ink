@@ -1,11 +1,13 @@
 import { describe, expect, test } from "vitest";
-import * as Engine from "~/features/tournament-bracket/core/engine";
-import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
-	checkedInTo,
+	member,
+	startedTournament,
+	upcomingTournament,
+} from "~/features/tournament/core/tests/fixtures";
+import * as Engine from "~/features/tournament-bracket/core/engine";
+import {
 	progressions,
 	testTournament,
-	testTournamentData,
 	tournamentCtxTeam,
 } from "~/features/tournament-bracket/core/tests/test-utils";
 import * as TournamentHelpdesk from "./TournamentHelpdesk";
@@ -51,77 +53,6 @@ describe("TournamentHelpdesk.categoriesOf", () => {
 		expect(TournamentHelpdesk.categoriesOf(requester)).toEqual(expected);
 	});
 });
-
-const SINGLE_BRACKET = [
-	{
-		name: "Main Bracket",
-		type: "single_elimination" as const,
-		requiresCheckIn: false,
-		settings: {},
-	},
-];
-
-const member = (teamId: number, index: number) => teamId * 10 + index;
-const roster = (teamId: number, size: number) =>
-	Array.from({ length: size }, (_, index) => member(teamId, index));
-
-/** Team 1 and 2 registered to a tournament that hasn't started, team 1 checked in with `teamOneSize` members owned by its first. */
-const upcomingTournament = ({
-	teamOneSize = 4,
-	teamOneCheckedIn = true,
-}: {
-	teamOneSize?: number;
-	teamOneCheckedIn?: boolean;
-} = {}) =>
-	testTournament({
-		ctx: {
-			settings: { bracketProgression: SINGLE_BRACKET },
-			teams: [
-				tournamentCtxTeam(1, {
-					memberUserIds: roster(1, teamOneSize),
-					ownerUserId: member(1, 0),
-					checkIns: teamOneCheckedIn ? checkedInTo() : [],
-				}),
-				tournamentCtxTeam(2, {
-					memberUserIds: roster(2, 4),
-					ownerUserId: member(2, 0),
-				}),
-			],
-		},
-	});
-
-/** Teams 1 and 2 of 4 members playing their first swiss match, `participatedUserIds` having played already. */
-const startedTournament = (participatedUserIds: number[] = []) => {
-	const data = testTournamentData({
-		data: Engine.create({
-			type: "swiss",
-			seeding: [1, 2],
-			settings: {},
-		}),
-		ctx: {
-			settings: {
-				bracketProgression: [
-					{
-						name: "Main Bracket",
-						type: "swiss",
-						requiresCheckIn: false,
-						settings: {},
-					},
-				],
-			},
-		},
-	});
-	data.ctx.teams = data.ctx.teams.map((team) => ({
-		...team,
-		memberUserIds: roster(team.id, 4),
-		ownerUserId: member(team.id, 0),
-	}));
-
-	return new Tournament({
-		...data,
-		participatedUsers: participatedUserIds,
-	});
-};
 
 const summary = (checks: TournamentHelpdesk.OneClickCheck[]) =>
 	checks.map((check) => `${check.key}:${check.status}`);
@@ -181,8 +112,19 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 			],
 		},
 		{
-			why: "a full roster",
+			why: "above the tournament's max roster only warns",
 			tournament: () => upcomingTournament({ teamOneSize: 6 }),
+			userId: 999,
+			isBannedByOrganization: false,
+			expected: [
+				"NOT_ON_OTHER_TEAM:OK",
+				"ROSTER_ABOVE_MAX:WARNING",
+				"REGISTRATION_CLOSED:WARNING",
+			],
+		},
+		{
+			why: "a roster at the organizer ceiling",
+			tournament: () => upcomingTournament({ teamOneSize: 12 }),
 			userId: 999,
 			isBannedByOrganization: false,
 			expected: [
@@ -191,20 +133,43 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 				"REGISTRATION_CLOSED:WARNING",
 			],
 		},
-	])("$why", ({ tournament, userId, isBannedByOrganization, expected }) => {
-		const built = tournament();
+		{
+			why: "a player who can't play in the tournament",
+			tournament: () => upcomingTournament(),
+			userId: 999,
+			ineligibleReason: "NO_FRIEND_CODE" as const,
+			isBannedByOrganization: false,
+			expected: [
+				"NO_FRIEND_CODE:BLOCKER",
+				"NOT_ON_OTHER_TEAM:OK",
+				"ROSTER_SIZE:OK",
+				"REGISTRATION_CLOSED:WARNING",
+			],
+		},
+	])(
+		"$why",
+		({
+			tournament,
+			userId,
+			ineligibleReason = null,
+			isBannedByOrganization,
+			expected,
+		}) => {
+			const built = tournament();
 
-		expect(
-			summary(
-				TournamentHelpdesk.addPlayerChecks({
-					tournament: built,
-					team: built.teamById(1),
-					userId,
-					isBannedByOrganization,
-				}),
-			),
-		).toEqual(expected);
-	});
+			expect(
+				summary(
+					TournamentHelpdesk.addPlayerChecks({
+						tournament: built,
+						team: built.teamById(1),
+						userId,
+						ineligibleReason,
+						isBannedByOrganization,
+					}),
+				),
+			).toEqual(expected);
+		},
+	);
 
 	test("the requester's team is gone", () => {
 		expect(
@@ -213,6 +178,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 					tournament: upcomingTournament(),
 					team: undefined,
 					userId: 999,
+					ineligibleReason: null,
 					isBannedByOrganization: false,
 				}),
 			),
