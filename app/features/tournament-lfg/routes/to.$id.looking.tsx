@@ -10,7 +10,6 @@ import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouPopover } from "~/components/elements/Popover";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { WeaponImage } from "~/components/Image";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { useUser } from "~/features/auth/core/user";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import {
@@ -252,9 +251,12 @@ function SubCard({ sub }: { sub: SubEntry }) {
 			<section className={styles.subsSection}>
 				<div className={styles.subsSectionAvatar}>
 					<UserCard userId={sub.userId} withMutualFriends>
-						<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="sm">
-							<Avatar user={{ ...sub, id: sub.userId }} size="sm" />
-						</NoteAvatar>
+						<Avatar
+							user={{ ...sub, id: sub.userId }}
+							size="sm"
+							sentiment={cardData?.privateNote?.sentiment}
+							withStatus
+						/>
 					</UserCard>
 				</div>
 				<div className={styles.subsSectionName}>

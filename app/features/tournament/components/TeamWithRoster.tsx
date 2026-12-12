@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Avatar } from "~/components/Avatar";
 import { ModeImage, StageImage } from "~/components/Image";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
@@ -132,15 +131,14 @@ function TeamMember({
 					[styles.teamWithRosterMemberInactive]: isInactive,
 				})}
 			>
-				<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="xs">
-					<Avatar
-						user={{ ...member, id: member.userId }}
-						size="xxs"
-						className={clsx({
-							[styles.teamWithRosterMemberAvatarInactive]: isInactive,
-						})}
-					/>
-				</NoteAvatar>
+				<Avatar
+					user={{ ...member, id: member.userId }}
+					size="xxs"
+					className={clsx({
+						[styles.teamWithRosterMemberAvatarInactive]: isInactive,
+					})}
+					sentiment={cardData?.privateNote?.sentiment}
+				/>
 				<span
 					className={clsx(styles.teamMemberName, "truncate")}
 					data-testid="team-member-name"

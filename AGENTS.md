@@ -46,7 +46,7 @@
 
 ## Showing a user
 
-- wrap a user in `<UserCard>` (`~/features/user-card/components/UserCard`, its loader spreads `UserCardRepository.findAllByUserIds(Cached)`) when the viewer is sizing them up: people they might play with or against (SendouQ, lobbies, scrims, LFG, match and tournament rosters), people they judge (plus voting/suggestions, seeding) and pages about people (team members, streams, profile). Pair it with `NoteAvatar` so private note sentiment shows
+- wrap a user in `<UserCard>` (`~/features/user-card/components/UserCard`, its loader spreads `UserCardRepository.findAllByUserIds(Cached)`) when the viewer is sizing them up: people they might play with or against (SendouQ, lobbies, scrims, LFG, match and tournament rosters), people they judge (plus voting/suggestions, seeding) and pages about people (team members, streams, profile). Give its `<Avatar>` the private note `sentiment` so it shows, and `withStatus` for their live status dot only where the existing usages have it
 - link straight to the user page (`<UserLink>` or `userPage()`) when the name is a credit (author, organizer, creator, reporter), part of a record (results tables, leaderboards, season history, audit logs), navigation (own account, sidebar, search) or on admin/dev pages
 - `withMutualFriends` only where the existing usages have it
 

@@ -9,7 +9,6 @@ import { Catcher } from "~/components/Catcher";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { RelativeTime } from "~/components/RelativeTime";
 import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
@@ -206,9 +205,11 @@ function SuggestedUser({
 				<h2 className={styles.suggestedUserHeading}>
 					<UserCard userId={suggestion.suggested.id}>
 						<span className={styles.suggestedUserTrigger}>
-							<NoteAvatar sentiment={suggestedUserCard?.privateNote?.sentiment}>
-								<Avatar user={suggestion.suggested} size="md" />
-							</NoteAvatar>
+							<Avatar
+								user={suggestion.suggested}
+								size="md"
+								sentiment={suggestedUserCard?.privateNote?.sentiment}
+							/>
 							<span className="truncate">{suggestion.suggested.username}</span>
 						</span>
 					</UserCard>

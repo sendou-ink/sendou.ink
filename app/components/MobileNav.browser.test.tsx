@@ -3,10 +3,17 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import type { PresenceChoice } from "~/features/presence/presence-types";
+import { PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { MobileNav } from "./MobileNav";
 
 const loggedInUser = vi.hoisted(() => ({
-	current: null as { id: number; username: string; roles: string[] } | null,
+	current: null as {
+		id: number;
+		username: string;
+		roles: string[];
+		presenceChoice?: PresenceChoice;
+	} | null,
 }));
 
 vi.mock("~/features/auth/core/user", () => ({
@@ -21,6 +28,7 @@ beforeEach(async () => {
 
 afterEach(() => {
 	loggedInUser.current = null;
+	vi.restoreAllMocks();
 	for (const cleanup of cleanupFns) {
 		cleanup();
 	}
@@ -92,6 +100,43 @@ describe("MobileNav", () => {
 
 		expect(touchEnd.defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(input);
+	});
+
+	test("the You panel shows the own status on the avatar and saves a picked one", async () => {
+		loggedInUser.current = {
+			id: 1,
+			username: "Sendou",
+			roles: [],
+			presenceChoice: "ONLINE",
+		};
+		const fetchSpy = vi
+			.spyOn(window, "fetch")
+			.mockResolvedValue(new Response(null, { status: 200 }));
+		await render(withRouter(<MobileNav sidebarData={undefined} />));
+
+		await page.getByRole("button", { name: "You" }).click();
+		const panel = page.getByRole("dialog", { name: "You" });
+		await expect
+			.element(panel.getByRole("img", { name: "Online" }))
+			.toBeVisible();
+		await expect
+			.element(panel.getByRole("radio", { name: "Online" }))
+			.toBeChecked();
+
+		await panel.getByTestId("presence-choice-FREE_TO_PLAY").click();
+
+		await expect
+			.element(panel.getByRole("radio", { name: "Free to play" }))
+			.toBeChecked();
+		await expect
+			.element(panel.getByRole("img", { name: "Free to play" }))
+			.toBeVisible();
+		expect(fetchSpy).toHaveBeenCalledWith(
+			PRESENCE_CHOICE_ROUTE,
+			expect.objectContaining({
+				body: JSON.stringify({ choice: "FREE_TO_PLAY" }),
+			}),
+		);
 	});
 });
 

@@ -28,7 +28,6 @@ import {
 	SendouTabs,
 } from "~/components/elements/Tabs";
 import { WeaponImage } from "~/components/Image";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
 import type { TeamLoaderData } from "~/features/team/loaders/t.$customUrl.server";
@@ -454,11 +453,13 @@ function MemberRow({
 			<div className={styles.memberSection}>
 				<UserCard userId={member.id}>
 					<span className={styles.memberAvatarNameContainer}>
-						<NoteAvatar sentiment={cardData?.privateNote?.sentiment}>
-							<div className={styles.memberAvatar}>
-								<Avatar user={member} size="md" />
-							</div>
-						</NoteAvatar>
+						<Avatar
+							user={member}
+							size="md"
+							className={styles.memberAvatar}
+							sentiment={cardData?.privateNote?.sentiment}
+							withStatus
+						/>
 						<span className="truncate">{member.username}</span>
 					</span>
 				</UserCard>
@@ -489,9 +490,12 @@ function MobileMemberCard({
 			<div className={styles.memberCard}>
 				<UserCard userId={member.id}>
 					<span className={styles.memberCardUser}>
-						<NoteAvatar sentiment={cardData?.privateNote?.sentiment}>
-							<Avatar user={member} size="md" />
-						</NoteAvatar>
+						<Avatar
+							user={member}
+							size="md"
+							sentiment={cardData?.privateNote?.sentiment}
+							withStatus
+						/>
 						<span className={styles.memberCardName}>{member.username}</span>
 					</span>
 				</UserCard>

@@ -191,7 +191,7 @@ test.describe("Sidebar friends", () => {
 		await expectNoErrorPage(page);
 	});
 
-	test("shows four friends on desktop, eight in the mobile panel", async ({
+	test("shows every friend on desktop and in the mobile panel", async ({
 		page,
 		factories,
 	}) => {
@@ -210,16 +210,20 @@ test.describe("Sidebar friends", () => {
 		await front.goto();
 
 		const sideNav = new SideNav(page);
-		await expect(sideNav.locators.friendItems).toHaveCount(4);
+		await expect(sideNav.locators.friendItems).toHaveCount(names.length);
+		const lastFriend = sideNav.locators.friendItems.last();
+		await expect(lastFriend).not.toBeInViewport();
+		await lastFriend.scrollIntoViewIfNeeded();
+		await expect(lastFriend).toBeInViewport();
 
 		await page.setViewportSize(MOBILE_VIEWPORT);
 		await front.goto();
 
 		const mobileNav = new MobileNav(page);
 		await mobileNav.openPanel("friends");
-		await expect(mobileNav.locators.friendItems).toHaveCount(8);
+		await expect(mobileNav.locators.friendItems).toHaveCount(names.length);
 
-		await mobileNav.locators.viewAllLink.click();
+		await mobileNav.locators.manageLink.click();
 		await expect(page).toHaveURL(FRIENDS_PAGE);
 
 		const friendsPage = new FriendsPage(page);
@@ -266,18 +270,53 @@ test.describe("Sidebar friends", () => {
 
 		const sideNav = new SideNav(page);
 		await expect(sideNav.emptyText(LOGGED_OUT_FRIENDS_TEXT)).toBeVisible();
-		await expect(sideNav.viewAllLink("Friends")).toHaveCount(0);
+		await expect(sideNav.manageFriendsLink).toHaveCount(0);
 
 		await impersonate(page, NZAP_TEST_ID);
 		await front.goto();
 
 		await expect(sideNav.emptyText(NO_FRIENDS_TEXT)).toBeVisible();
-		await expect(sideNav.viewAllLink("Friends")).toBeVisible();
+		await expect(sideNav.manageFriendsLink).toBeVisible();
 	});
 });
 
 test.describe("Sidebar friend streams", () => {
-	test("picks the best available stream for a friend's tournament match", async ({
+	test("a live friend shows as streaming with their own stream to watch", async ({
+		page,
+		factories,
+	}) => {
+		const [friend, outsider] = await createNamedUsers(factories, [
+			"StreamFriend",
+			"Outsider",
+		]);
+		await befriend(factories, [friend.id]);
+		await factories.LiveStreamFactory.replaceAll([{ userId: outsider.id }]);
+
+		await impersonate(page, NZAP_TEST_ID);
+		const front = new FrontPage(page);
+		await front.goto();
+
+		const friendRow = new SideNav(page).friend("StreamFriend");
+		await expect(friendRow.locators.statusDot).toHaveAccessibleName("Offline");
+		await friendRow.openMenu();
+		await expect(friendRow.menuItem("View user page")).toBeVisible();
+		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
+
+		await factories.LiveStreamFactory.replaceAll([{ userId: friend.id }]);
+		await front.goto();
+
+		await expect(friendRow.locators.statusDot).toHaveAccessibleName(
+			"Streaming",
+		);
+		await expect(friendRow.locators.badge).toHaveCount(0);
+		await friendRow.openMenu();
+		await expect(friendRow.menuItem("Watch stream")).toHaveAttribute(
+			"href",
+			twitchUrl(streamAccountOf(friend.id)),
+		);
+	});
+
+	test("only the friend's own stream is watchable from their match", async ({
 		page,
 		factories,
 	}) => {
@@ -299,42 +338,36 @@ test.describe("Sidebar friend streams", () => {
 			matchId,
 			twitchAccount: CAST_ACCOUNT,
 		});
-
-		await impersonate(page, NZAP_TEST_ID);
-		const front = new FrontPage(page);
-		const friendRow = new SideNav(page).friend("StreamFriend");
-
-		const expectWatchStream = async (account: string) => {
-			await front.goto();
-			await expect(friendRow.locators.badge).toHaveText("Live");
-			await friendRow.openMenu();
-			await expect(friendRow.menuItem("Watch stream")).toHaveAttribute(
-				"href",
-				twitchUrl(account),
-			);
-		};
-
-		await factories.LiveStreamFactory.replaceAll([{ userId: friend.id }]);
-		await expectWatchStream(streamAccountOf(friend.id));
-
-		await factories.LiveStreamFactory.replaceAll([{ userId: teammate.id }]);
-		await expectWatchStream(streamAccountOf(teammate.id));
-
 		await factories.LiveStreamFactory.replaceAll([
-			{ userId: null, account: CAST_ACCOUNT },
-		]);
-		await expectWatchStream(CAST_ACCOUNT);
-
-		await factories.LiveStreamFactory.replaceAll([{ userId: opponent.id }]);
-		await expectWatchStream(streamAccountOf(opponent.id));
-
-		await factories.LiveStreamFactory.replaceAll([
-			{ userId: friend.id },
 			{ userId: teammate.id },
 			{ userId: opponent.id },
 			{ userId: null, account: CAST_ACCOUNT },
 		]);
-		await expectWatchStream(streamAccountOf(friend.id));
+
+		await impersonate(page, NZAP_TEST_ID);
+		const front = new FrontPage(page);
+		await front.goto();
+
+		const friendRow = new SideNav(page).friend("StreamFriend");
+		await expect(friendRow.locators.badge).toHaveText("Match");
+		await friendRow.openMenu();
+		await expect(friendRow.menuItem("View match")).toHaveAttribute(
+			"href",
+			tournamentMatchPage({ tournamentId: tournament.id, matchId }),
+		);
+		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
+		await page.keyboard.press("Escape");
+
+		await factories.LiveStreamFactory.replaceAll([{ userId: friend.id }]);
+		await front.goto();
+
+		await expect(friendRow.locators.badge).toHaveText("Match");
+		await friendRow.openMenu();
+		await expect(friendRow.menuItem("View match")).toBeVisible();
+		await expect(friendRow.menuItem("Watch stream")).toHaveAttribute(
+			"href",
+			twitchUrl(streamAccountOf(friend.id)),
+		);
 	});
 
 	test("watch stream opens Twitch, not an in-app error page", async ({
@@ -343,11 +376,6 @@ test.describe("Sidebar friend streams", () => {
 	}) => {
 		const [friend] = await createNamedUsers(factories, ["StreamFriend"]);
 		await befriend(factories, [friend.id]);
-
-		await createInProgressMatch(factories, {
-			name: "Match Tournament",
-			friendId: friend.id,
-		});
 		await factories.LiveStreamFactory.replaceAll([{ userId: friend.id }]);
 
 		// stubbed rather than aborted so the popup keeps the URL it was opened with
@@ -383,131 +411,31 @@ test.describe("Sidebar friend streams", () => {
 		await expectNoErrorPage(page);
 	});
 
-	test("shows no stream when nobody streams the friend's match", async ({
+	test("a friend's SendouQ match keeps its badge while they stream it", async ({
 		page,
 		factories,
 	}) => {
-		// the friend has a Twitch account on their profile throughout: only an
-		// actually live stream may turn the row live
-		const [friend, outsider] = await createNamedUsers(
-			factories,
-			["StreamFriend", "Outsider"],
-			{ twitch: "friend_twitch" },
-		);
+		const [friend, groupMate] = await createNamedUsers(factories, [
+			"MatchFriend",
+			"MatchGroupMate",
+		]);
 		await befriend(factories, [friend.id]);
 
-		const { tournament, matchId } = await createInProgressMatch(factories, {
-			name: "Match Tournament",
-			friendId: friend.id,
-		});
-
-		await impersonate(page, NZAP_TEST_ID);
-		const front = new FrontPage(page);
-		await front.goto();
-
-		const friendRow = new SideNav(page).friend("StreamFriend");
-		await expect(friendRow.locators.badge).toHaveText("Match");
-		await friendRow.openMenu();
-		await expect(friendRow.menuItem("View user page")).toBeVisible();
-		await expect(friendRow.menuItem("View match")).toHaveAttribute(
-			"href",
-			tournamentMatchPage({ tournamentId: tournament.id, matchId }),
-		);
-		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
-
-		await factories.LiveStreamFactory.replaceAll([{ userId: outsider.id }]);
-		await front.goto();
-
-		await expect(friendRow.locators.badge).toHaveText("Match");
-		await friendRow.openMenu();
-		await expect(friendRow.menuItem("View match")).toBeVisible();
-		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
-	});
-
-	test("a casted match whose caster is offline is not live", async ({
-		page,
-		factories,
-	}) => {
-		const [friend] = await createNamedUsers(factories, ["StreamFriend"]);
-		await befriend(factories, [friend.id]);
-
-		const { tournament, matchId } = await createInProgressMatch(factories, {
-			name: "Match Tournament",
-			friendId: friend.id,
-		});
-		await factories.TournamentFactory.castMatch({
-			tournamentId: tournament.id,
-			matchId,
-			twitchAccount: CAST_ACCOUNT,
-		});
-
-		await impersonate(page, NZAP_TEST_ID);
-		await new FrontPage(page).goto();
-
-		const friendRow = new SideNav(page).friend("StreamFriend");
-		await expect(friendRow.locators.badge).toHaveText("Match");
-		await friendRow.openMenu();
-		await expect(friendRow.menuItem("View match")).toBeVisible();
-		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
-	});
-
-	test("a friend waiting for their next match is never live", async ({
-		page,
-		factories,
-	}) => {
-		const [friend] = await createNamedUsers(factories, ["WaitingFriend"]);
-		await befriend(factories, [friend.id]);
-
-		await createTournamentWithByeTeam(factories, {
-			name: "Waiting Tournament",
-			waitingUserId: friend.id,
+		const { match } = await createSendouQMatch(factories, {
+			alpha: [friend, groupMate],
 		});
 		await factories.LiveStreamFactory.replaceAll([{ userId: friend.id }]);
 
 		await impersonate(page, NZAP_TEST_ID);
 		await new FrontPage(page).goto();
 
-		const friendRow = new SideNav(page).friend("WaitingFriend");
-		await expect(friendRow.locators.badge).toHaveText("Next");
-		await friendRow.openMenu();
-		await expect(friendRow.menuItem("View tournament")).toBeVisible();
-		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
-	});
-
-	test("shows the stream of a friend's SendouQ match", async ({
-		page,
-		factories,
-	}) => {
-		const [friend, streamer] = await createNamedUsers(factories, [
-			"MatchFriend",
-			"MatchStreamer",
-		]);
-		await befriend(factories, [friend.id]);
-
-		const { match } = await createSendouQMatch(factories, {
-			alpha: [friend, streamer],
-		});
-		await factories.LiveStreamFactory.replaceAll([{ userId: streamer.id }]);
-
-		await impersonate(page, NZAP_TEST_ID);
-		const front = new FrontPage(page);
-		await front.goto();
-
 		const friendRow = new SideNav(page).friend("MatchFriend");
-		await expect(friendRow.locators.badge).toHaveText("Live");
-		await friendRow.openMenu();
-		await expect(friendRow.menuItem("Watch stream")).toHaveAttribute(
-			"href",
-			twitchUrl(streamAccountOf(streamer.id)),
-		);
-
-		await factories.LiveStreamFactory.replaceAll([]);
-		await front.goto();
-
 		await expect(friendRow.locators.badge).toHaveText("Match");
+		await expect(friendRow.locators.statusDot).toHaveAccessibleName(
+			"Streaming",
+		);
 		await friendRow.openMenu();
-		await expect(friendRow.menuItem("View match")).toBeVisible();
-		await expect(friendRow.menuItem("Watch stream")).toHaveCount(0);
+		await expect(friendRow.menuItem("Watch stream")).toBeVisible();
 		await friendRow.menuItem("View match").click();
 
 		await expect(page).toHaveURL(sendouQMatchPage(match.id));
@@ -599,7 +527,7 @@ test.describe("Sidebar form factors", () => {
 		await mobileNav.openPanel("friends");
 
 		const friendRow = mobileNav.friend("StreamFriend");
-		await expect(friendRow.locators.badge).toHaveText("Live");
+		await expect(friendRow.locators.badge).toHaveText("Match");
 		await friendRow.openMenu();
 		await expect(friendRow.menuItem("Watch stream")).toHaveAttribute(
 			"href",

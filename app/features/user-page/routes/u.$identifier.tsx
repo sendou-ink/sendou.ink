@@ -2,27 +2,18 @@ import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
 import { Outlet, useLoaderData, useLocation } from "react-router";
 import { Main } from "~/components/Main";
-import { userArtPage } from "~/features/art/art-urls";
 import { useUser } from "~/features/auth/core/user";
 import { userPageMiddleware } from "~/features/user-page/user-page-middleware.server";
-import { userSeasonsPage } from "~/features/user-page/user-page-urls";
 import { useHasRole } from "~/modules/permissions/hooks";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import {
-	avatarUrl,
-	userAdminPage,
-	userBuildsPage,
-	userPage,
-	userResultsPage,
-	userVodsPage,
-} from "~/utils/urls";
-import type { UserPageNavItem } from "../components/UserPageIconNav";
+import { avatarUrl, userPage } from "~/utils/urls";
 import {
 	loader,
 	type UserPageLoaderData,
 } from "../loaders/u.$identifier.server";
+import { userPageNavItems } from "../user-page-nav";
 import type { Route } from "./+types/u.$identifier";
 
 export { loader };
@@ -75,62 +66,26 @@ export default function UserPageLayout() {
 	const user = useUser();
 	const isStaff = useHasRole("STAFF");
 	const location = useLocation();
-	const { t } = useTranslation(["common", "user"]);
+	const { t } = useTranslation(["common"]);
 
 	const isOwnPage = data.user.id === user?.id;
 
 	const allResultsCount =
 		data.user.calendarEventResultsCount + data.user.tournamentResultsCount;
 
-	const navItems: UserPageNavItem[] = [
-		{
-			to: userSeasonsPage({ user: data.user }),
-			iconName: "sendouq",
-			label: t("user:seasons"),
-			isVisible: true,
-			testId: "user-seasons-tab",
+	const navItems = userPageNavItems({
+		user: data.user,
+		t,
+		isOwnPage,
+		isStaff,
+		hasResults: allResultsCount > 0,
+		counts: {
+			results: allResultsCount,
+			builds: data.user.buildsCount,
+			vods: data.user.vodsCount,
+			art: data.user.artCount,
 		},
-		{
-			to: userResultsPage(data.user),
-			iconName: "medal",
-			label: t("common:results"),
-			count: allResultsCount,
-			isVisible: allResultsCount > 0,
-			testId: "user-results-tab",
-		},
-		{
-			to: userBuildsPage(data.user),
-			iconName: "builds",
-			label: t("common:pages.builds"),
-			count: data.user.buildsCount,
-			isVisible: data.user.buildsCount > 0 || isOwnPage,
-			testId: "user-builds-tab",
-		},
-		{
-			to: userVodsPage(data.user),
-			iconName: "vods",
-			label: t("common:pages.vods"),
-			count: data.user.vodsCount,
-			isVisible: data.user.vodsCount > 0 || isOwnPage,
-			testId: "user-vods-tab",
-		},
-		{
-			to: userArtPage(data.user),
-			iconName: "art",
-			label: t("common:pages.art"),
-			count: data.user.artCount,
-			isVisible: data.user.artCount > 0 || isOwnPage,
-			testId: "user-art-tab",
-			end: false,
-		},
-		{
-			to: userAdminPage(data.user),
-			iconName: "admin",
-			label: "Admin",
-			isVisible: isStaff,
-			testId: "user-admin-tab",
-		},
-	];
+	});
 
 	return (
 		<Main

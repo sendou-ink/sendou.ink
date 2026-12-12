@@ -52,11 +52,11 @@ export class FriendsPage {
 		);
 	}
 
-	/** Scoped to the page content: the mobile friends panel still shows the same name for a frame after navigating here from it. Exact, as the pin button's label names the friend too. */
+	/** Scoped to the page content: the mobile friends panel still shows the same name for a frame after navigating here from it. */
 	friendButton(name: string) {
 		return this.page
 			.getByRole("main")
-			.getByRole("button", { name, exact: true });
+			.getByRole("button", { name: friendButtonName(name) });
 	}
 
 	friend(name: string) {
@@ -65,6 +65,11 @@ export class FriendsPage {
 
 	row(userId: number) {
 		return this.page.getByTestId(`friend-row-${userId}`);
+	}
+
+	/** The friend's status dot, named by their status. */
+	statusDot(userId: number) {
+		return this.row(userId).locator("[data-status]");
 	}
 
 	scheduleButton(userId: number) {
@@ -92,11 +97,10 @@ class FriendMenu {
 	constructor(page: Page, name: string) {
 		this.page = page;
 		// scoped to the page content because the sidebar's friends section shows
-		// a button with the same name once the friendship data refreshes, exact
-		// because the pin button's label names the friend too
+		// a button with the same name once the friendship data refreshes
 		this.trigger = page
 			.getByRole("main")
-			.getByRole("button", { name, exact: true });
+			.getByRole("button", { name: friendButtonName(name) });
 	}
 
 	async deleteFriend() {
@@ -106,4 +110,13 @@ class FriendMenu {
 			this.page.getByRole("button", { name: "Delete" }).click(),
 		);
 	}
+}
+
+const STATUS_LABELS = ["Free to play", "Online", "Idle", "Offline"];
+
+/** The friend's name, after their status dot's label once it has loaded. Whole, as the pin button's label names the friend too. */
+function friendButtonName(name: string) {
+	const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+	return new RegExp(`^(?:(?:${STATUS_LABELS.join("|")}) )?${escapedName}$`);
 }

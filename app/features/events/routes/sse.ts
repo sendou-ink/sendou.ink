@@ -1,10 +1,17 @@
 import { nanoid } from "nanoid";
 import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
+import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
+import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
+import * as PresenceWatchers from "~/features/presence/core/PresenceWatchers.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
 import * as EventBus from "../core/EventBus.server";
 import * as SseConnections from "../core/SseConnections.server";
-import { HEARTBEAT_INTERVAL_MS, userChannel } from "../events-types";
+import {
+	connectionChannel,
+	HEARTBEAT_INTERVAL_MS,
+	userChannel,
+} from "../events-types";
 
 export const loader = ({ request }: LoaderFunctionArgs) => {
 	const user = requireUser();
@@ -44,6 +51,8 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 				clearInterval(heartbeat);
 				stopOnShutdown();
 				SseConnections.unregister(connectionId);
+				PresenceWatchers.remove(connectionId);
+				PresenceEvents.publish(PresenceStore.disconnect(user.id));
 				resubscribe.abort();
 				try {
 					controller.close();
@@ -51,6 +60,9 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 					// stream already closed by the client
 				}
 			};
+			PresenceEvents.publish(
+				PresenceStore.connect(user.id, user.presenceChoice),
+			);
 			if (request.signal.aborted) {
 				close();
 				return;
@@ -68,7 +80,11 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 			const pump = async () => {
 				while (!closed) {
 					resubscribe = new AbortController();
-					const channels = [userChannel(user.id), ...topics];
+					const channels = [
+						userChannel(user.id),
+						connectionChannel(connectionId),
+						...topics,
+					];
 					for await (const event of EventBus.subscribe(
 						channels,
 						resubscribe.signal,
@@ -80,6 +96,8 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 
 			void pump();
 			send({ kind: "hello", connectionId });
+			const ownPresence = PresenceEvents.ownPresenceEvent(user.id);
+			if (ownPresence) send(ownPresence);
 		},
 		cancel() {
 			close();

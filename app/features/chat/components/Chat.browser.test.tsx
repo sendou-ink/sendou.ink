@@ -7,7 +7,7 @@ import {
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Locator, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import noteAvatarStyles from "~/components/NoteAvatar.module.css";
+import avatarStyles from "~/components/Avatar.module.css";
 import { Config } from "~/config";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
@@ -1661,7 +1661,7 @@ describe("Chat", () => {
 				.element(
 					avatarTrigger.element().querySelector<HTMLElement>("[aria-hidden]"),
 				)
-				.toHaveClass(noteAvatarStyles.negative);
+				.toHaveClass(avatarStyles.negative);
 
 			await avatarTrigger.click();
 			await expect.element(screen.getByRole("dialog")).toBeVisible();
@@ -1674,7 +1674,7 @@ describe("Chat", () => {
 						.element()
 						.querySelector<HTMLElement>("[aria-hidden]"),
 				)
-				.toHaveClass(noteAvatarStyles.positive);
+				.toHaveClass(avatarStyles.positive);
 		});
 	});
 

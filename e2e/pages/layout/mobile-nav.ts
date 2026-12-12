@@ -30,6 +30,7 @@ export class MobileNav {
 			menuPanel: page.getByRole("dialog", { name: "Menu", exact: true }),
 			streamsHeading: page.locator("h3").filter({ hasText: "Streams" }),
 			viewAllLink: page.getByRole("link", { name: "View all", exact: true }),
+			manageLink: page.getByRole("link", { name: "Manage", exact: true }),
 			youPanelUsername: page.locator("[class*='youPanelUsername']"),
 			youPanelSettingsLink: this.openPanelDialog.getByRole("link", {
 				name: "Settings",

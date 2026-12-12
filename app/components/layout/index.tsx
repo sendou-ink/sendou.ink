@@ -17,6 +17,7 @@ import { useChatContext } from "~/features/chat/ChatProvider";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
+import { OwnPresencePopover } from "~/features/presence/components/OwnPresencePopover";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
 import { MOBILE_LAYOUT_QUERY, useLayoutSize } from "~/hooks/useLayoutSize";
@@ -35,9 +36,7 @@ import {
 	SETTINGS_PAGE,
 	smallImageUrl,
 	teamPage,
-	userPage,
 } from "~/utils/urls";
-import { Avatar } from "../Avatar";
 import { SendouButton, type SendouButtonProps } from "../elements/Button";
 import { isOwnToggle } from "../elements/Popover";
 import { Flipper } from "../Flipper";
@@ -57,7 +56,6 @@ import { NotificationPopover, useNotifications } from "./NotificationPopover";
 import { TopNavMenus } from "./TopNavMenus";
 import { TopRightButtons } from "./TopRightButtons";
 
-const MAX_DESKTOP_FRIENDS = 4;
 const SIDENAV_ACTION = "/sidenav";
 
 // lazy loaded to stay out of the eager bundle
@@ -301,7 +299,7 @@ export function Layout({
 								prefetch="intent"
 								className={styles.viewAllLink}
 							>
-								{t("common:actions.viewAll")}
+								{t("common:actions.manage")}
 								<ChevronRight size={14} />
 							</Link>
 						</>
@@ -311,9 +309,11 @@ export function Layout({
 				{t("front:sideNav.friends")}
 			</SideNavHeader>
 			{friends.length > 0 ? (
-				friends
-					.slice(0, MAX_DESKTOP_FRIENDS)
-					.map((friend) => <FriendMenu key={friend.id} {...friend} />)
+				<div className={styles.sideNavFriends}>
+					{friends.map((friend) => (
+						<FriendMenu key={friend.id} {...friend} />
+					))}
+				</div>
 			) : (
 				<div className={styles.sideNavEmpty}>
 					{user
@@ -625,14 +625,7 @@ function SideNavUserPanel() {
 	if (user) {
 		return (
 			<>
-				<Link
-					to={userPage(user)}
-					prefetch="intent"
-					className={styles.sideNavFooterUser}
-				>
-					<Avatar user={user} size="xs" />
-					<span className="truncate">{user.username}</span>
-				</Link>
+				<OwnPresencePopover triggerClassName={styles.sideNavFooterUser} />
 				<div className={styles.sideNavFooterActions}>
 					{user.team ? (
 						<Link
