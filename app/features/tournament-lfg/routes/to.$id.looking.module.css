@@ -21,6 +21,11 @@
 	border: var(--border-style);
 }
 
+.subsSectionMatching {
+	background-color: var(--color-bg-second);
+	border-color: var(--color-success-low);
+}
+
 .subsSectionAvatar {
 	grid-area: avatar;
 	align-self: center;
