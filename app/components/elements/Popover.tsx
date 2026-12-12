@@ -211,12 +211,17 @@ export function SendouAnchoredPopover({
 	isOpen,
 	onOpenChange,
 	triggerRef,
+	placement,
+	popoverClassName,
 	"aria-label": ariaLabel,
 }: {
 	children: React.ReactNode;
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 	triggerRef: React.RefObject<HTMLElement | null>;
+	placement?: PopoverPlacement;
+	/** Lands on the `[popover]` element itself, like `SendouPopover`'s */
+	popoverClassName?: string;
 	"aria-label"?: string;
 }) {
 	const popoverRef = React.useRef<HTMLDivElement>(null);
@@ -240,6 +245,7 @@ export function SendouAnchoredPopover({
 		isOpen,
 		floatingRef: popoverRef,
 		getAnchor: () => triggerRef.current,
+		placement,
 	});
 
 	const onToggle = (event: React.ToggleEvent<HTMLDivElement>) => {
@@ -260,7 +266,7 @@ export function SendouAnchoredPopover({
 		<div
 			ref={popoverRef}
 			popover="auto"
-			className={styles.content}
+			className={clsx(styles.content, popoverClassName)}
 			role="dialog"
 			tabIndex={-1}
 			aria-label={ariaLabel}

@@ -7,6 +7,7 @@
 	"friendsList.empty": "No friends yet",
 	"friendsList.friendSince": "Friends since {{date}}",
 	"friendsList.viewUserPage": "View user page",
+	"friendsList.viewUserCard": "View user card",
 	"friendsList.viewTournament": "View tournament",
 	"friendsList.viewMatch": "View match",
 	"friendsList.viewLobby": "View lobby",

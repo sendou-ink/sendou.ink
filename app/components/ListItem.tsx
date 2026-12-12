@@ -67,7 +67,7 @@ export function ListButton({
 	subtitle?: string | null;
 	badge?: string | null;
 	badgeVariant?: "default" | "warning";
-} & Omit<React.ComponentPropsWithoutRef<"button">, "children">) {
+} & Omit<React.ComponentProps<"button">, "children">) {
 	return (
 		<button type="button" className={styles.listButton} {...rest}>
 			<ListItemContent
