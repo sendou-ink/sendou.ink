@@ -13,6 +13,8 @@ import look from "./NowPlaying.module.css";
 const styles = combineStyles(look, layout);
 
 const part = scenePart("nowPlaying");
+// a plain object, not a call in the spread: an icon checks its props' keys, which a call would make reactive
+const iconPart = part("now-playing-icon");
 
 /**
  * One line behind a note icon: the title and artist of the track the producer's music is playing or, while none plays
@@ -44,11 +46,7 @@ export function NowPlaying(props: {
 				data-source={track() ? "track" : "text"}
 				{...part("now-playing")}
 			>
-				<Music
-					class={styles.icon}
-					aria-hidden="true"
-					{...part("now-playing-icon")}
-				/>
+				<Music class={styles.icon} aria-hidden="true" {...iconPart} />
 				<Show
 					when={trackKey()}
 					keyed
