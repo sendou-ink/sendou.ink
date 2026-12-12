@@ -51,12 +51,6 @@ import {
 	routeErrorOf,
 } from "./types";
 
-/** A page route's loader input, and the page whose navigation asks for it. */
-interface LoaderCall {
-	input: RemoteLoaderInput;
-	pagePath: string;
-}
-
 export interface Match {
 	id: string;
 	/** The route's own path, its pattern filled with the params. */
@@ -150,30 +144,29 @@ export function RouteMatchesProvider(props: {
 	);
 
 	const pageMatches = mapArray(pages, (info) => {
-		const loaderCall = createMemo(
-			(previous: LoaderCall | undefined): LoaderCall => {
+		// the page a read is made for: where the router is or is heading, a redirect's target included
+		let pagePath = "";
+		const input = createMemo(
+			(previous: RemoteLoaderInput | undefined) => {
+				pagePath = `${location.pathname}${location.search}`;
 				const next = loaderInput(info, params(), location.search);
 				// a write of params no loader reads (React Router's `history.replaceState`) refetches nothing
 				return previous &&
 					isClientOnlySearchWrite(location.state) &&
-					previous.input.pathname === next.pathname
+					previous.pathname === next.pathname
 					? previous
-					: {
-							input: next,
-							pagePath: `${location.pathname}${location.search}`,
-						};
+					: next;
 			},
-			{ equals: (a, b) => isDeepEqual(a.input, b.input) },
+			{ equals: isDeepEqual },
 		);
-		const input = () => loaderCall().input;
 		const loaderQuery = info.loaderQuery;
 		const data = loaderQuery
 			? createMemo(() => {
-					const call = loaderCall();
+					const value = input();
 
-					return loadForPage(call.pagePath, () =>
-						loaderQuery(call.input),
-					) as Promise<Record<string, unknown>>;
+					return loadForPage(pagePath, () => loaderQuery(value)) as Promise<
+						Record<string, unknown>
+					>;
 				})
 			: undefined;
 		const module = createMemo(

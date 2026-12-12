@@ -6,7 +6,6 @@
  */
 
 import type { StartMiddleware, StartRequestEvent } from "@solidjs/vite-plugin";
-import * as serverFunctions from "@solidjs/web/server-functions";
 import { RouterContextProvider } from "react-router";
 import { claimedPagePath } from "./page-path-header";
 import { pageInfosMatching } from "./route-match";
@@ -66,11 +65,11 @@ async function pageUrlOfLoaderRead(request: Request, url: URL) {
 	if (!functionId || !pagePath) return url;
 
 	const pageUrl = new URL(pagePath, url.origin);
+	const calledId = decodeURIComponent(functionId);
 	const loaders = await loadersOfPage(pageUrl.pathname);
 
-	const called = serverFunction(decodeURIComponent(functionId));
-
-	return loaders.some((load) => load !== undefined && load === called)
+	// by id: the registered function is the bare one, a module's export the reference wrapping it
+	return loaders.some((load) => serverFunctionId(load) === calledId)
 		? pageUrl
 		: url;
 }
@@ -87,17 +86,8 @@ async function loadersOfPage(pathname: string) {
 	];
 }
 
-// a server-only export, which the browser types the Solid type check reads lack
-const { getServerFunction } = serverFunctions as unknown as {
-	getServerFunction: (id: string) => unknown;
-};
-
-function serverFunction(id: string) {
-	try {
-		return getServerFunction(id);
-	} catch {
-		return null;
-	}
+function serverFunctionId(load: unknown) {
+	return (load as { id?: unknown } | undefined)?.id;
 }
 
 /**

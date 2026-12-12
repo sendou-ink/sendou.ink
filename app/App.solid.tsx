@@ -68,6 +68,7 @@ import {
 } from "./glue/matches.solid";
 import { Meta } from "./glue/meta.solid";
 import "./glue/request-locals";
+import { loadForPage } from "./glue/page-path.solid";
 import { useResourceRouteNavigation } from "./glue/resource-navigation.solid";
 import { rootInput, rootQuery } from "./glue/root-data.solid";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
@@ -124,12 +125,22 @@ function rootMeta(args: { location: { pathname: string } }) {
 function Root(props: { children: JSX.Element }) {
 	const location = useLocation();
 	useResourceRouteNavigation(routes, resourcePatterns);
-	const input = createMemo(() => rootInput(location.search), {
-		equals: isDeepEqual,
-	});
-	const rootDataValue = createMemo(
-		() => rootQuery(input()) as Promise<Record<string, unknown>>,
+	// the page a read is made for: where the router is or is heading, a redirect's target included
+	let pagePath = "";
+	const input = createMemo(
+		() => {
+			pagePath = `${location.pathname}${location.search}`;
+			return rootInput(location.search);
+		},
+		{ equals: isDeepEqual },
 	);
+	const rootDataValue = createMemo(() => {
+		const value = input();
+
+		return loadForPage(pagePath, () => rootQuery(value)) as Promise<
+			Record<string, unknown>
+		>;
+	});
 	const rootData = loaderDataView(rootDataValue) as unknown as RootLoaderData;
 
 	return (

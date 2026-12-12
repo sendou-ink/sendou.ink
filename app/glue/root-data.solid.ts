@@ -1,9 +1,11 @@
 import { query } from "@solidjs/router";
 import * as rootRemote from "../root.remote";
+import { registerLoaderQuery } from "./page-path.solid";
 import type { RemoteLoaderInput } from "./types";
 
 /** The root loader's data: user, theme, locale, layout data. */
 export const rootQuery = query(rootRemote.load, "root");
+registerLoaderQuery(rootRemote.load, rootQuery.key);
 
 const ROOT_SEARCH_PARAMS = ["lng", "gameLng"];
 

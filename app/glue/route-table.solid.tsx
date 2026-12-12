@@ -9,7 +9,7 @@ import type { JSX } from "@solidjs/web";
 import type { Component, ParentComponent } from "solid-js";
 import type { ClientAction } from "./client-action.solid";
 import { RouteScope } from "./matches.solid";
-import { loadForPage } from "./page-path.solid";
+import { loadForPage, registerLoaderQuery } from "./page-path.solid";
 import type { RemoteActionInput, RemoteLoaderInput } from "./types";
 
 export type RouteModule = {
@@ -89,6 +89,7 @@ export function page(options: PageOptions): RouteDefinition {
 		search: options.search ?? "all",
 		index: options.index,
 	};
+	registerLoaderQuery(options.remote?.load, options.id);
 	const RouteComponent = options.component;
 
 	return {
