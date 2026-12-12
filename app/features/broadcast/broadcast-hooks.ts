@@ -1,5 +1,11 @@
-import * as React from "react";
 import * as R from "remeda";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+} from "solid-js";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import {
@@ -37,34 +43,34 @@ export type BroadcastConnection =
  * kept while disconnected and the stream is reopened with backoff, the server sends a fresh state on reconnect.
  * States of another version than this code's (see `BROADCAST_STATE_VERSION`) are not shown, the last one of its own
  * staying instead and `isOutdated` telling it apart. Also how far ahead the server's clock is of this one's
- * (`clockOffsetMs`), to time the scenes by.
+ * (`clockOffsetMs`).
+ *
+ * `url` and `initialState` are accessors; `state`, `connection`, `isConnected`, `isOutdated` and `clockOffsetMs`
+ * of the result are accessors.
  */
 export function useBroadcastStream<
 	Initial extends BroadcastState | null,
 	State extends BroadcastState = NonNullable<Initial>,
->({
-	url,
-	initialState,
-	onMessage,
-}: {
-	url: string;
+>(options: {
+	url: () => string;
 	/** `null` while there is none yet, e.g. an OBS URL not pointed at a broadcast. */
-	initialState: Initial;
+	initialState: () => Initial;
 	/** Gets the messages other than heartbeats, reconnects and restarts, the states shown too, e.g. for clip signaling. */
 	onMessage?: (message: BroadcastStreamMessage<State>) => void;
 }) {
-	const [state, setState] = React.useState<State | Initial>(initialState);
-	const [connection, setConnection] = React.useState<BroadcastConnection>({
+	const [state, setState] = createSeededSignal<State | Initial>(
+		options.initialState,
+	);
+	const [connection, setConnection] = createSignal<BroadcastConnection>({
 		status: "connecting",
 	});
-	const [isOutdated, setIsOutdated] = React.useState(false);
-	const [clockOffsetMs, setClockOffsetMs] = React.useState(0);
-	const onMessageRef = React.useRef(onMessage);
-	React.useLayoutEffect(() => {
-		onMessageRef.current = onMessage;
-	});
+	const [isOutdated, setIsOutdated] = createSignal(false);
+	const [clockOffsetMs, setClockOffsetMs] = createSignal(0);
 
-	React.useEffect(() => {
+	// effects run on every change of what they read, the memo only when the URL itself changes
+	const url = createMemo(options.url);
+
+	createEffect(url, (streamUrl) => {
 		let source: EventSource | null = null;
 		let reopenTimeout: ReturnType<typeof setTimeout> | undefined;
 		let failedReopens = 0;
@@ -88,7 +94,7 @@ export function useBroadcastStream<
 
 		const open = () => {
 			aliveAt = Date.now();
-			source = new EventSource(url);
+			source = new EventSource(streamUrl);
 			source.onmessage = (event) => {
 				lastMessageAt = Date.now();
 				aliveAt = lastMessageAt;
@@ -118,8 +124,8 @@ export function useBroadcastStream<
 				) {
 					return;
 				}
-				if (message.kind === "state") setState(message.state);
-				if (message.kind !== "heartbeat") onMessageRef.current?.(message);
+				if (message.kind === "state") setState(() => message.state);
+				if (message.kind !== "heartbeat") options.onMessage?.(message);
 				if (message.kind === "hello") {
 					setClockOffsetMs(message.now - Date.now());
 					setIsOutdated(message.v !== BROADCAST_STATE_VERSION);
@@ -167,12 +173,12 @@ export function useBroadcastStream<
 			window.removeEventListener("online", reopenNow);
 			source?.close();
 		};
-	}, [url]);
+	});
 
 	return {
 		state,
 		connection,
-		isConnected: connection.status === "connected",
+		isConnected: () => connection().status === "connected",
 		isOutdated,
 		clockOffsetMs,
 	};
@@ -189,61 +195,66 @@ function reopenDelay(failedReopens: number) {
 }
 
 /** The server's clock (epoch ms) ticking every second, `null` until hydrated as the server rendered another time. */
-export function useServerNow(clockOffsetMs: number) {
+export function useServerNow(
+	clockOffsetMs: Accessor<number>,
+): Accessor<number | null> {
 	const tick = useAutoRerender("second");
 	const isHydrated = useHydrated();
 
-	return isHydrated ? tick.getTime() + clockOffsetMs : null;
+	return () => (isHydrated() ? tick().getTime() + clockOffsetMs() : null);
 }
 
-/** Sends the clips to the broadcast's overlays, see `ClipTransfer.createSender`. Pass `onMessage` to `useBroadcastStream`. */
-export function useClipSender({
-	signalUrl,
-	clips,
-	onFeeds,
-}: {
-	signalUrl: string;
+/**
+ * Sends the clips to the broadcast's overlays, see `ClipTransfer.createSender`. Pass `onMessage` to
+ * `useBroadcastStream`. `signalUrl` and `clips` are accessors, so is `statuses` of the result.
+ */
+export function useClipSender(options: {
+	signalUrl: () => string;
 	/** Changing them keeps the connections, the overlays get the new ones and drop the ones left out. */
-	clips: ReadonlyArray<ClipTransfer.ClipSource>;
+	clips: () => ReadonlyArray<ClipTransfer.ClipSource>;
 	/** Gets the audio feeds an overlay reports, `null` once it's gone. */
 	onFeeds?: (peerId: string, feeds: BroadcastAudioFeed[] | null) => void;
 }) {
-	const [statuses, setStatuses] = React.useState<ClipTransfer.ClipPeerStatus[]>(
+	const [statuses, setStatuses] = createSignal<ClipTransfer.ClipPeerStatus[]>(
 		[],
 	);
-	const senderRef = React.useRef<ClipTransfer.ClipSender | null>(null);
-	const onFeedsRef = React.useRef(onFeeds);
-	const clipsRef = React.useRef(clips);
-	React.useLayoutEffect(() => {
-		onFeedsRef.current = onFeeds;
-		clipsRef.current = clips;
-	});
+	let sender: ClipTransfer.ClipSender | null = null;
+	let latestClips: ReadonlyArray<ClipTransfer.ClipSource> = [];
 
-	React.useEffect(() => {
-		const sender = ClipTransfer.createSender({
-			signalUrl,
-			clips: clipsRef.current,
+	const signalUrl = createMemo(options.signalUrl);
+
+	createEffect(signalUrl, (url) => {
+		const created = ClipTransfer.createSender({
+			signalUrl: url,
+			clips: latestClips,
 			onChange: setStatuses,
-			onFeeds: (peerId, feeds) => onFeedsRef.current?.(peerId, feeds),
+			onFeeds: (peerId, feeds) => options.onFeeds?.(peerId, feeds),
 		});
-		senderRef.current = sender;
+		sender = created;
 
 		return () => {
-			sender.close();
-			senderRef.current = null;
+			created.close();
+			sender = null;
 		};
-	}, [signalUrl]);
+	});
 
-	const clipIds = clips.map((clip) => clip.id).join(",");
 	// the ids say when the clips changed, a new array of the same clips doesn't
-	React.useEffect(() => {
-		senderRef.current?.setClips(clipsRef.current);
-	}, [clipIds]);
+	const clips = createMemo(() => options.clips(), {
+		equals: (a, b) => clipIdsOf(a) === clipIdsOf(b),
+	});
+	createEffect(clips, (changed) => {
+		latestClips = changed;
+		sender?.setClips(changed);
+	});
 
 	const onMessage = (message: BroadcastStreamMessage) =>
-		senderRef.current?.handleMessage(message);
+		sender?.handleMessage(message);
 
 	return { statuses, onMessage };
+}
+
+function clipIdsOf(clips: ReadonlyArray<ClipTransfer.ClipSource>) {
+	return clips.map((clip) => clip.id).join(",");
 }
 
 const NO_CLIPS: ClipTransfer.ReceivedClips = {
@@ -253,36 +264,33 @@ const NO_CLIPS: ClipTransfer.ReceivedClips = {
 
 /**
  * Object URLs of the clips received from the dashboard by kind and clip id, see `ClipTransfer.createReceiver`. Pass
- * `onMessage` to `useBroadcastStream`.
+ * `onMessage` to `useBroadcastStream`. `cache` is an accessor, so is `clips` of the result.
  */
-export function useClipReceiver({
-	cache,
-}: {
-	/** Kept the same between renders. */
-	cache?: ClipTransfer.ClipCache;
-} = {}) {
-	const [clips, setClips] =
-		React.useState<ClipTransfer.ReceivedClips>(NO_CLIPS);
-	const receiverRef = React.useRef<ClipTransfer.ClipReceiver | null>(null);
+export function useClipReceiver(
+	options: { cache?: () => ClipTransfer.ClipCache | undefined } = {},
+) {
+	const [clips, setClips] = createSignal<ClipTransfer.ReceivedClips>(NO_CLIPS);
+	let receiver: ClipTransfer.ClipReceiver | null = null;
 
-	React.useEffect(() => {
-		const receiver = ClipTransfer.createReceiver({
+	const cache = createMemo(() => options.cache?.());
+
+	createEffect(cache, (clipCache) => {
+		const created = ClipTransfer.createReceiver({
 			onChange: setClips,
-			cache,
+			cache: clipCache,
 		});
-		receiverRef.current = receiver;
+		receiver = created;
 
 		return () => {
-			receiver.close();
-			receiverRef.current = null;
+			created.close();
+			receiver = null;
 			setClips(NO_CLIPS);
 		};
-	}, [cache]);
+	});
 
 	const onMessage = (message: BroadcastStreamMessage) =>
-		receiverRef.current?.handleMessage(message);
-	const sendFeeds = (feeds: BroadcastAudioFeed[]) =>
-		receiverRef.current?.sendFeeds(feeds);
+		receiver?.handleMessage(message);
+	const sendFeeds = (feeds: BroadcastAudioFeed[]) => receiver?.sendFeeds(feeds);
 
 	return { clips, onMessage, sendFeeds };
 }
@@ -293,48 +301,53 @@ const OVERFLOW_TOLERANCE_PX = 1;
 
 /**
  * Shrinks the element's font size from its styled size, down to `minScale` of it, until the text fits the
- * element: within its `-webkit-line-clamp` lines (one without) and not overflowing it sideways.
+ * element: within its `-webkit-line-clamp` lines (one without) and not overflowing it sideways. `text` is an
+ * accessor; the result is the element's `ref`.
  */
-export function useFitText<T extends HTMLElement>({
-	text,
-	minScale = 0.6,
-}: {
-	text: string;
+export function useFitText<T extends HTMLElement>(options: {
+	text: () => string;
 	minScale?: number;
 }) {
-	const ref = React.useRef<T>(null);
+	let element: T | undefined;
 
-	React.useLayoutEffect(() => {
-		const element = ref.current;
-		if (!element) return;
+	const text = createMemo(options.text);
 
-		let isCancelled = false;
-		const fit = () => {
-			if (isCancelled) return;
+	createEffect(
+		() => ({ text: text(), minScale: options.minScale ?? 0.6 }),
+		({ minScale }) => {
+			if (!element) return;
+			const fitted = element;
 
-			element.style.fontSize = "";
-			const styledSize = Number.parseFloat(getComputedStyle(element).fontSize);
-			for (
-				let size = styledSize - FIT_TEXT_STEP_PX;
-				size >= styledSize * minScale && !fits(element);
-				size -= FIT_TEXT_STEP_PX
-			) {
-				element.style.fontSize = `${size}px`;
-			}
-		};
+			let isCancelled = false;
+			const fit = () => {
+				if (isCancelled) return;
 
-		fit();
-		// the text is measured again with the real font once it has loaded
-		document.fonts.ready.then(fit);
-		document.fonts.addEventListener("loadingdone", fit);
+				fitted.style.fontSize = "";
+				const styledSize = Number.parseFloat(getComputedStyle(fitted).fontSize);
+				for (
+					let size = styledSize - FIT_TEXT_STEP_PX;
+					size >= styledSize * minScale && !fits(fitted);
+					size -= FIT_TEXT_STEP_PX
+				) {
+					fitted.style.fontSize = `${size}px`;
+				}
+			};
 
-		return () => {
-			isCancelled = true;
-			document.fonts.removeEventListener("loadingdone", fit);
-		};
-	}, [text, minScale]);
+			fit();
+			// the text is measured again with the real font once it has loaded
+			document.fonts.ready.then(fit);
+			document.fonts.addEventListener("loadingdone", fit);
 
-	return ref;
+			return () => {
+				isCancelled = true;
+				document.fonts.removeEventListener("loadingdone", fit);
+			};
+		},
+	);
+
+	return (el: T) => {
+		element = el;
+	};
 }
 
 function fits(element: HTMLElement) {
@@ -368,106 +381,115 @@ const MAX_ZOOM_TARGET_OFF_CENTER = 0.1;
  * past the element's edges (an element smaller than the box is centered as a whole). A target near the element's
  * edge still stays close to the middle and within the padding, showing some empty space past that edge instead.
  * Without a target the overview stays put. Sets the `--camera-overview` and `--camera-zoom` transforms on the element
- * for its animation between them. Framed again whenever `content` changes.
+ * for its animation between them. Framed again whenever `content` (an accessor) changes. The result is the
+ * element's `ref`.
  */
-export function useCamera<T extends HTMLElement>({
-	content,
-	zoomTarget,
-	zoomedOut,
-}: {
-	content: unknown;
+export function useCamera<T extends HTMLElement>(options: {
+	content: () => unknown;
 	/** Selector of the element zoomed to. */
 	zoomTarget: string;
 	/** Selector of an element at the top only shown in the overview, e.g. a header. */
 	zoomedOut?: string;
 }) {
-	const ref = React.useRef<T>(null);
+	let cameraElement: T | undefined;
 
-	React.useLayoutEffect(() => {
-		const element = ref.current;
-		const parent = element?.parentElement;
-		if (!element || !parent) return;
+	createEffect(
+		() => ({
+			content: options.content(),
+			zoomTarget: options.zoomTarget,
+			zoomedOut: options.zoomedOut,
+		}),
+		({ zoomTarget, zoomedOut }) => {
+			const element = cameraElement;
+			const parent = element?.parentElement;
+			if (!element || !parent) return;
 
-		let isCancelled = false;
-		const frame = () => {
-			if (isCancelled) return;
+			let isCancelled = false;
+			const frame = () => {
+				if (isCancelled) return;
 
-			const style = getComputedStyle(parent);
-			const padding = {
-				top: Number.parseFloat(style.paddingTop),
-				right: Number.parseFloat(style.paddingRight),
-				bottom: Number.parseFloat(style.paddingBottom),
-				left: Number.parseFloat(style.paddingLeft),
-			};
-			const contentBox = {
-				x: padding.left,
-				y: padding.top,
-				width: parent.clientWidth - padding.left - padding.right,
-				height: parent.clientHeight - padding.top - padding.bottom,
-			};
-			const size = { width: element.offsetWidth, height: element.offsetHeight };
-			const overviewScale = Math.min(
-				MAX_OVERVIEW_SCALE,
-				contentBox.width / size.width,
-				contentBox.height / size.height,
-			);
-			const overview = cameraTransform({
-				box: contentBox,
-				size,
-				scale: overviewScale,
-				center: { x: size.width / 2, y: size.height / 2 },
-			});
+				const style = getComputedStyle(parent);
+				const padding = {
+					top: Number.parseFloat(style.paddingTop),
+					right: Number.parseFloat(style.paddingRight),
+					bottom: Number.parseFloat(style.paddingBottom),
+					left: Number.parseFloat(style.paddingLeft),
+				};
+				const contentBox = {
+					x: padding.left,
+					y: padding.top,
+					width: parent.clientWidth - padding.left - padding.right,
+					height: parent.clientHeight - padding.top - padding.bottom,
+				};
+				const size = {
+					width: element.offsetWidth,
+					height: element.offsetHeight,
+				};
+				const overviewScale = Math.min(
+					MAX_OVERVIEW_SCALE,
+					contentBox.width / size.width,
+					contentBox.height / size.height,
+				);
+				const overview = cameraTransform({
+					box: contentBox,
+					size,
+					scale: overviewScale,
+					center: { x: size.width / 2, y: size.height / 2 },
+				});
 
-			const targets = Array.from(
-				element.querySelectorAll<HTMLElement>(zoomTarget),
-			);
-			const hidden = zoomedOut
-				? element.querySelector<HTMLElement>(zoomedOut)
-				: null;
-			const targetBounds =
-				targets.length > 0 ? boundsWithin(targets, element) : null;
-			const zoom = targetBounds
-				? cameraTransform({
-						box: {
-							x: 0,
-							y: 0,
-							width: parent.clientWidth,
-							height: parent.clientHeight,
-						},
-						size,
-						scale: Math.max(
-							overviewScale,
-							Math.min(
-								Math.max(MIN_ZOOM_SCALE, overviewScale * ZOOM_FACTOR),
-								contentBox.width / targetBounds.width,
-								contentBox.height / targetBounds.height,
+				const targets = Array.from(
+					element.querySelectorAll<HTMLElement>(zoomTarget),
+				);
+				const hidden = zoomedOut
+					? element.querySelector<HTMLElement>(zoomedOut)
+					: null;
+				const targetBounds =
+					targets.length > 0 ? boundsWithin(targets, element) : null;
+				const zoom = targetBounds
+					? cameraTransform({
+							box: {
+								x: 0,
+								y: 0,
+								width: parent.clientWidth,
+								height: parent.clientHeight,
+							},
+							size,
+							scale: Math.max(
+								overviewScale,
+								Math.min(
+									Math.max(MIN_ZOOM_SCALE, overviewScale * ZOOM_FACTOR),
+									contentBox.width / targetBounds.width,
+									contentBox.height / targetBounds.height,
+								),
 							),
-						),
-						center: {
-							x: targetBounds.x + targetBounds.width / 2,
-							y: targetBounds.y + targetBounds.height / 2,
-						},
-						hiddenAbove: hidden ? hidden.offsetTop + hidden.offsetHeight : 0,
-						target: { bounds: targetBounds, padding },
-					})
-				: overview;
+							center: {
+								x: targetBounds.x + targetBounds.width / 2,
+								y: targetBounds.y + targetBounds.height / 2,
+							},
+							hiddenAbove: hidden ? hidden.offsetTop + hidden.offsetHeight : 0,
+							target: { bounds: targetBounds, padding },
+						})
+					: overview;
 
-			element.style.setProperty("--camera-overview", overview);
-			element.style.setProperty("--camera-zoom", zoom);
-		};
+				element.style.setProperty("--camera-overview", overview);
+				element.style.setProperty("--camera-zoom", zoom);
+			};
 
-		frame();
-		// measured again with the real font once it has loaded
-		document.fonts.ready.then(frame);
-		document.fonts.addEventListener("loadingdone", frame);
+			frame();
+			// measured again with the real font once it has loaded
+			document.fonts.ready.then(frame);
+			document.fonts.addEventListener("loadingdone", frame);
 
-		return () => {
-			isCancelled = true;
-			document.fonts.removeEventListener("loadingdone", frame);
-		};
-	}, [content, zoomTarget, zoomedOut]);
+			return () => {
+				isCancelled = true;
+				document.fonts.removeEventListener("loadingdone", frame);
+			};
+		},
+	);
 
-	return ref;
+	return (el: T) => {
+		cameraElement = el;
+	};
 }
 
 type Box = { x: number; y: number; width: number; height: number };

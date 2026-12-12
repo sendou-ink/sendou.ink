@@ -1,4 +1,4 @@
-import type * as React from "react";
+import { omit } from "solid-js";
 import type { SearchLoaderData } from "~/features/search/routes/search";
 import { searchSearchParams } from "~/features/search/search-search-params";
 import {
@@ -19,15 +19,12 @@ interface TeamSearchProps extends SearchSelectFieldProps {
 	/** preselected on mount (e.g. when editing a linked team) */
 	initialTeam?: { id: number; name: string; avatarUrl?: string | null };
 	onChange?: (team: TeamSearchResult | null) => void;
-	ref?: React.Ref<HTMLButtonElement>;
+	ref?: (element: HTMLButtonElement) => void;
 }
 
-export function TeamSearch({
-	initialTeam,
-	onChange,
-	ref,
-	...rest
-}: TeamSearchProps) {
+export function TeamSearch(props: TeamSearchProps) {
+	const rest = omit(props, "initialTeam", "onChange", "ref");
+
 	const search = useEntitySearch<TeamSearchResult>({
 		buildUrl: (query) =>
 			searchSearchParams.href("/search", {
@@ -36,9 +33,9 @@ export function TeamSearch({
 				limit: 6,
 			}),
 		parseResults: parseTeamResults,
-		initialItem: initialTeam as TeamSearchResult | undefined,
-		initialSelectedId: initialTeam?.id,
-		onChange,
+		initialItem: () => props.initialTeam as TeamSearchResult | undefined,
+		initialSelectedId: () => props.initialTeam?.id,
+		onChange: (team) => props.onChange?.(team),
 	});
 
 	return (
@@ -48,7 +45,7 @@ export function TeamSearch({
 			inputTestId="team-search-input"
 			i18nKey="teamSearch"
 			search={search}
-			buttonRef={ref}
+			buttonRef={props.ref}
 			renderItem={(item) => <TeamItem item={item} />}
 		/>
 	);
@@ -65,21 +62,21 @@ function parseTeamResults(
 	);
 }
 
-function TeamItem({ item }: { item: TeamSearchResult }) {
+function TeamItem(props: { item: TeamSearchResult }) {
 	return (
 		<SearchSelectItem
-			id={item.id}
-			textValue={item.name}
+			id={props.item.id}
+			textValue={props.item.name}
 			testId="team-search-item"
 			leading={
-				item.avatarUrl ? (
-					<SearchSelectItemLogo src={item.avatarUrl} />
+				props.item.avatarUrl ? (
+					<SearchSelectItemLogo src={props.item.avatarUrl} />
 				) : (
-					<div className={teamSearchStyles.logoPlaceholder} />
+					<div class={teamSearchStyles.logoPlaceholder} />
 				)
 			}
 		>
-			<span>{item.name}</span>
+			<span>{props.item.name}</span>
 		</SearchSelectItem>
 	);
 }

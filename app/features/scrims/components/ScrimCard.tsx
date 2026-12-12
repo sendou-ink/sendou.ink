@@ -1,18 +1,14 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import { formatDistance } from "date-fns";
 import {
-	Check,
-	Download,
-	EyeOff,
-	MessageCircleMore,
-	Trash,
-	Upload,
-	Users,
-} from "lucide-react";
-import type React from "react";
-import { useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	Show,
+	Switch,
+} from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { ExpandableText } from "~/components/ExpandableText";
@@ -21,6 +17,15 @@ import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouPopover } from "~/components/elements/Popover";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { ModeImage } from "~/components/Image";
+import {
+	Check,
+	Download,
+	EyeOff,
+	MessageCircleMore,
+	Trash,
+	Upload,
+	Users,
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { NoteAvatar } from "~/components/NoteAvatar";
 import { TimePopover } from "~/components/TimePopover";
@@ -30,6 +35,7 @@ import {
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
@@ -42,122 +48,137 @@ import { ScrimFitStripe } from "./ScrimAvailability";
 import styles from "./ScrimCard.module.css";
 import { ScrimRequestModal } from "./ScrimRequestModal";
 
+type ScrimPostCardAction = "DELETE" | "REQUEST" | "VIEW_REQUEST" | "CONTACT";
+
 interface ScrimPostCardProps {
 	post: ScrimPost;
-	action?: "DELETE" | "REQUEST" | "VIEW_REQUEST" | "CONTACT";
+	action?: ScrimPostCardAction;
 	isFilteredOut?: boolean;
 	autoScrollIntoView?: boolean;
 }
 
-export function ScrimPostCard({
-	post,
-	action,
-	isFilteredOut,
-	autoScrollIntoView,
-}: ScrimPostCardProps) {
+export function ScrimPostCard(props: ScrimPostCardProps) {
 	const { t } = useTranslation(["scrims"]);
-	const cardRef = useRef<HTMLDivElement>(null);
+	let card: HTMLDivElement | undefined;
 	const [, setPendingRequestPostId] = useSearchParam(
 		scrimsSearchParams,
 		"pendingRequestPostId",
 	);
 
-	const owner = post.users.find((user) => user.isOwner) ?? post.users[0];
-	const isPickup = !post.team?.name;
-	const teamName = post.team?.name ?? owner.username;
+	const owner = () =>
+		props.post.users.find((user) => user.isOwner) ?? props.post.users[0];
+	const isPickup = () => !props.post.team?.name;
+	const teamName = () => props.post.team?.name ?? owner().username;
 
-	const flexTimeDisplay = post.rangeEndsAt
-		? formatFlexTimeDisplay(post.startsAt, post.rangeEndsAt)
-		: null;
+	const flexTimeDisplay = () =>
+		props.post.rangeEndsAt
+			? formatFlexTimeDisplay(props.post.startsAt, props.post.rangeEndsAt)
+			: null;
 
-	useEffect(() => {
-		if (!autoScrollIntoView) return;
+	// a memo so the effect only runs when it flips, not on every revalidation of the post
+	const autoScrollIntoView = createMemo(() =>
+		Boolean(props.autoScrollIntoView),
+	);
 
-		// deferred so it runs after <ScrollRestoration />'s scroll to top
+	createEffect(autoScrollIntoView, (shouldScroll) => {
+		if (!shouldScroll) return;
+
+		// deferred so it runs after the router's scroll to top
 		const timeout = setTimeout(() => {
-			cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+			card?.scrollIntoView({ behavior: "smooth", block: "center" });
 			setPendingRequestPostId(null);
 		}, 0);
 
 		return () => clearTimeout(timeout);
-	}, [autoScrollIntoView, setPendingRequestPostId]);
+	});
 
 	return (
-		<div className={styles.card} ref={cardRef} data-testid="scrim-post-card">
-			<div className={styles.header}>
-				<div className={styles.avatarContainer}>
+		<div class={styles.card} ref={card} data-testid="scrim-post-card">
+			<div class={styles.header}>
+				<div class={styles.avatarContainer}>
 					<ScrimTeamAvatar
-						teamAvatarUrl={post.team?.avatarUrl}
-						teamName={teamName}
-						owner={owner}
+						teamAvatarUrl={props.post.team?.avatarUrl}
+						teamName={teamName()}
+						owner={owner()}
 					/>
 				</div>
-				<h3 className={styles.teamName}>
-					{isPickup ? (
+				<h3 class={styles.teamName}>
+					{isPickup() ? (
 						<>
-							<span className={styles.pickupLabel}>{t("scrims:pickupBy")}</span>
-							<span>{owner.username}</span>
+							<span class={styles.pickupLabel}>{t("scrims:pickupBy")}</span>
+							<span>{owner().username}</span>
 						</>
 					) : (
-						teamName
+						teamName()
 					)}
 				</h3>
-				<div className={styles.rightIconsContainer}>
-					{post.isPrivate ? <ScrimVisibilityPopover /> : null}
-					<ScrimTeamMembersPopover users={post.users} />
+				<div class={styles.rightIconsContainer}>
+					{props.post.isPrivate ? <ScrimVisibilityPopover /> : null}
+					<ScrimTeamMembersPopover users={props.post.users} />
 				</div>
 			</div>
 
-			<div className={styles.infoRow}>
+			<div class={styles.infoRow}>
 				<ScrimInfoItem label="Start">
 					<ScrimStartTimeDisplay
-						isScheduledForFuture={post.isScheduledForFuture}
-						startTimestamp={post.startsAt}
-						createdAtTimestamp={post.createdAt}
-						canceled={post.canceled}
+						isScheduledForFuture={props.post.isScheduledForFuture}
+						startTimestamp={props.post.startsAt}
+						createdAtTimestamp={props.post.createdAt}
+						canceled={props.post.canceled}
 					/>
 				</ScrimInfoItem>
 
-				{flexTimeDisplay ? (
-					<ScrimInfoItem label="Flex">{flexTimeDisplay}</ScrimInfoItem>
+				{flexTimeDisplay() ? (
+					<ScrimInfoItem label="Flex">{flexTimeDisplay()}</ScrimInfoItem>
 				) : null}
-				{post.divs ? (
-					<ScrimInfoItem label="Div">
-						{post.divs.max === post.divs.min
-							? post.divs.max
-							: `${post.divs.min}-${post.divs.max}`}
-					</ScrimInfoItem>
-				) : null}
+				<Show when={props.post.divs}>
+					{(divs) => (
+						<ScrimInfoItem label="Div">
+							{divs().max === divs().min
+								? divs().max
+								: `${divs().min}-${divs().max}`}
+						</ScrimInfoItem>
+					)}
+				</Show>
 
-				{post.maps || post.mapsTournament ? (
+				{props.post.maps || props.post.mapsTournament ? (
 					<ScrimInfoItem label="Modes">
-						{post.mapsTournament ? (
-							<ScrimTournamentPopover tournament={post.mapsTournament} />
-						) : (
-							getModesList(post.maps!).map((mode) => (
-								<ModeImage key={mode} mode={mode} size={18} />
-							))
-						)}
+						<Show
+							when={props.post.mapsTournament}
+							fallback={
+								<For each={getModesList(props.post.maps!)}>
+									{(mode) => <ModeImage mode={mode} size={18} />}
+								</For>
+							}
+						>
+							{(tournament) => (
+								<ScrimTournamentPopover tournament={tournament()} />
+							)}
+						</Show>
 					</ScrimInfoItem>
 				) : null}
 			</div>
 
-			{post.text ? (
-				<ExpandableText text={post.text} className={styles.textContent} />
+			{props.post.text ? (
+				<ExpandableText text={props.post.text} class={styles.textContent} />
 			) : null}
 
-			<div className={styles.bottom}>
-				{action === "REQUEST" || action === "VIEW_REQUEST" ? (
-					<ScrimFitStripe post={post} />
+			<div class={styles.bottom}>
+				{props.action === "REQUEST" || props.action === "VIEW_REQUEST" ? (
+					<ScrimFitStripe post={props.post} />
 				) : null}
 
 				<div
-					className={clsx(
+					class={[
 						styles.footer,
-						isFilteredOut && styles.filteredFooter,
-					)}
+						{ [styles.filteredFooter]: props.isFilteredOut },
+					]}
 				>
-					<ScrimActionButtons action={action} post={post} key={action} />
+					<Show when={props.action} keyed>
+						{(action) => (
+							<ScrimActionButtons action={action} post={props.post} />
+						)}
+					</Show>
 				</div>
 			</div>
 		</div>
@@ -174,27 +195,26 @@ function getModesList(maps: string): ModeShort[] {
 	return ["TW", "SZ", "TC", "RM", "CB"];
 }
 
-function ScrimTeamAvatar({
-	teamAvatarUrl,
-	teamName,
-	owner,
-}: {
+function ScrimTeamAvatar(props: {
 	teamAvatarUrl: string | null | undefined;
 	teamName: string;
 	owner: ScrimPost["users"][number];
 }) {
-	const cardData = useUserCardData(owner.id);
-
-	if (teamAvatarUrl) {
-		return <Avatar size="xs" url={teamAvatarUrl} alt={teamName} />;
-	}
+	const cardData = useUserCardData(() => props.owner.id);
 
 	return (
-		<UserCard userId={owner.id} withMutualFriends>
-			<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="sm">
-				<Avatar size="xs" user={owner} alt={owner.username} />
-			</NoteAvatar>
-		</UserCard>
+		<Show
+			when={props.teamAvatarUrl}
+			fallback={
+				<UserCard userId={props.owner.id} withMutualFriends>
+					<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="sm">
+						<Avatar size="xs" user={props.owner} alt={props.owner.username} />
+					</NoteAvatar>
+				</UserCard>
+			}
+		>
+			{(url) => <Avatar size="xs" url={url()} alt={props.teamName} />}
+		</Show>
 	);
 }
 
@@ -205,7 +225,7 @@ function ScrimVisibilityPopover() {
 			trigger={
 				<SendouButton
 					variant="minimal"
-					icon={<EyeOff className={styles.usersIcon} />}
+					icon={<EyeOff class={styles.usersIcon} />}
 					data-testid="limited-visibility-popover"
 				/>
 			}
@@ -215,91 +235,85 @@ function ScrimVisibilityPopover() {
 	);
 }
 
-function ScrimTeamMembersPopover({ users }: { users: ScrimPost["users"] }) {
+function ScrimTeamMembersPopover(props: { users: ScrimPost["users"] }) {
 	return (
 		<SendouPopover
 			trigger={
 				<SendouButton
 					variant="minimal"
-					icon={<Users className={styles.usersIcon} />}
+					icon={<Users class={styles.usersIcon} />}
 				/>
 			}
 		>
-			<div className="stack md">
-				{users.map((user) => (
-					<ScrimTeamMemberRow key={user.id} user={user} />
-				))}
+			<div class="stack md">
+				<For each={props.users} keyed={(user) => user.id}>
+					{(user) => <ScrimTeamMemberRow user={user()} />}
+				</For>
 			</div>
 		</SendouPopover>
 	);
 }
 
-function ScrimTeamMemberRow({ user }: { user: ScrimPost["users"][number] }) {
-	const cardData = useUserCardData(user.id);
+function ScrimTeamMemberRow(props: { user: ScrimPost["users"][number] }) {
+	const cardData = useUserCardData(() => props.user.id);
 
 	return (
-		<UserCard userId={user.id} withMutualFriends>
-			<span
-				className={clsx(styles.teamMember, "stack horizontal sm items-center")}
-			>
-				<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="xs">
-					<Avatar size="xxs" user={user} />
+		<UserCard userId={props.user.id} withMutualFriends>
+			<span class={[styles.teamMember, "stack horizontal sm items-center"]}>
+				<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="xs">
+					<Avatar size="xxs" user={props.user} />
 				</NoteAvatar>
-				<span className="truncate">{user.username}</span>
+				<span class="truncate">{props.user.username}</span>
 			</span>
 		</UserCard>
 	);
 }
 
-function ScrimRequestMembersList({ users }: { users: ScrimPost["users"] }) {
+function ScrimRequestMembersList(props: { users: ScrimPost["users"] }) {
 	const { t } = useTranslation(["scrims"]);
 
-	const sortedUsers = [...users].sort(
-		(a, b) => Number(b.isOwner) - Number(a.isOwner),
-	);
+	const sortedUsers = () =>
+		[...props.users].sort((a, b) => Number(b.isOwner) - Number(a.isOwner));
 
 	return (
-		<div className="stack md">
-			{sortedUsers.map((user) => (
-				<ScrimRequestMemberRow key={user.id} user={user}>
-					{user.isOwner ? (
-						<div className="text-lighter text-xs">
-							{t("scrims:cancelRequestModal.requester")}
-						</div>
-					) : null}
-				</ScrimRequestMemberRow>
-			))}
+		<div class="stack md">
+			<For each={sortedUsers()} keyed={(user) => user.id}>
+				{(user) => (
+					<ScrimRequestMemberRow user={user()}>
+						{user().isOwner ? (
+							<div class="text-lighter text-xs">
+								{t("scrims:cancelRequestModal.requester")}
+							</div>
+						) : null}
+					</ScrimRequestMemberRow>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function ScrimRequestMemberRow({
-	user,
-	children,
-}: {
+function ScrimRequestMemberRow(props: {
 	user: ScrimPost["users"][number];
-	children?: React.ReactNode;
+	children?: JSX.Element;
 }) {
-	const cardData = useUserCardData(user.id);
+	const cardData = useUserCardData(() => props.user.id);
 
 	return (
-		<UserCard userId={user.id} withMutualFriends>
-			<span className="stack horizontal sm items-center">
-				<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="sm">
-					<Avatar size="xs" user={user} />
+		<UserCard userId={props.user.id} withMutualFriends>
+			<span class="stack horizontal sm items-center">
+				<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="sm">
+					<Avatar size="xs" user={props.user} />
 				</NoteAvatar>
 				<span>
-					{user.username}
-					{children}
+					{props.user.username}
+					{props.children}
 				</span>
 			</span>
 		</UserCard>
 	);
 }
 
-function ScrimTournamentPopover({
-	tournament,
-}: {
+function ScrimTournamentPopover(props: {
 	tournament: NonNullable<ScrimPost["mapsTournament"]>;
 }) {
 	return (
@@ -307,35 +321,30 @@ function ScrimTournamentPopover({
 			trigger={
 				<SendouButton
 					variant="minimal"
-					className={styles.tournamentPopoverTrigger}
+					class={styles.tournamentPopoverTrigger}
 					data-testid="tournament-popover-trigger"
 				>
 					<Avatar
 						size="xxxsm"
-						url={tournament.avatarUrl}
-						alt={tournament.name}
+						url={props.tournament.avatarUrl}
+						alt={props.tournament.name}
 					/>
 				</SendouButton>
 			}
 		>
-			<div className="stack sm text-center">
-				<Link
-					to={`${tournamentRegisterPage(tournament.id)}?tab=description`}
-					className="text-theme text-xxs"
+			<div class="stack sm text-center">
+				<a
+					href={`${tournamentRegisterPage(props.tournament.id)}?tab=description`}
+					class="text-theme text-xxs"
 				>
-					{tournament.name}
-				</Link>
+					{props.tournament.name}
+				</a>
 			</div>
 		</SendouPopover>
 	);
 }
 
-function ScrimStartTimeDisplay({
-	isScheduledForFuture,
-	startTimestamp,
-	createdAtTimestamp,
-	canceled,
-}: {
+function ScrimStartTimeDisplay(props: {
 	isScheduledForFuture: boolean;
 	startTimestamp: number;
 	createdAtTimestamp: number;
@@ -343,84 +352,97 @@ function ScrimStartTimeDisplay({
 }) {
 	const { t } = useTranslation(["scrims"]);
 
-	if (!isScheduledForFuture) {
-		return canceled ? (
-			<div className={styles.canceledContainer}>
-				<span className={styles.strikethrough}>{t("scrims:now")}</span>
-				<span className={styles.canceledLabel}>Canceled</span>
-			</div>
-		) : (
-			t("scrims:now")
-		);
-	}
+	const timePopoverFooterText = () =>
+		t("scrims:postModal.footer", {
+			time: formatDistance(
+				databaseTimestampToDate(props.createdAtTimestamp),
+				new Date(),
+				{
+					addSuffix: true,
+				},
+			),
+		});
 
-	const startTime = databaseTimestampToDate(startTimestamp);
-	const timePopoverFooterText = t("scrims:postModal.footer", {
-		time: formatDistance(
-			databaseTimestampToDate(createdAtTimestamp),
-			new Date(),
-			{
-				addSuffix: true,
-			},
-		),
-	});
-
-	const timeDisplay = (
+	const timeDisplay = () => (
 		<TimePopover
-			date={startTime}
+			date={databaseTimestampToDate(props.startTimestamp)}
 			options={{
 				hour: "numeric",
 				minute: "numeric",
 			}}
 			underline={false}
-			footerText={timePopoverFooterText}
+			footerText={timePopoverFooterText()}
 		/>
 	);
 
-	return canceled ? (
-		<div className={styles.canceledContainer}>
-			<span className={styles.strikethrough}>{timeDisplay}</span>
-			<span className={styles.canceledLabel}>Canceled</span>
-		</div>
-	) : (
-		timeDisplay
-	);
-}
-
-function ScrimInfoItem({
-	label,
-	children,
-}: {
-	label: string;
-	children: React.ReactNode;
-}) {
 	return (
-		<div className={styles.infoItem}>
-			<div className={styles.infoLabel}>{label}</div>
-			<div className={styles.infoValue}>{children}</div>
+		<Show
+			when={props.isScheduledForFuture}
+			fallback={
+				props.canceled ? (
+					<div class={styles.canceledContainer}>
+						<span class={styles.strikethrough}>{t("scrims:now")}</span>
+						<span class={styles.canceledLabel}>Canceled</span>
+					</div>
+				) : (
+					t("scrims:now")
+				)
+			}
+		>
+			{props.canceled ? (
+				<div class={styles.canceledContainer}>
+					<span class={styles.strikethrough}>{timeDisplay()}</span>
+					<span class={styles.canceledLabel}>Canceled</span>
+				</div>
+			) : (
+				timeDisplay()
+			)}
+		</Show>
+	);
+}
+
+function ScrimInfoItem(props: { label: string; children: JSX.Element }) {
+	return (
+		<div class={styles.infoItem}>
+			<div class={styles.infoLabel}>{props.label}</div>
+			<div class={styles.infoValue}>{props.children}</div>
 		</div>
 	);
 }
 
-function ScrimActionButtons({
-	action,
-	post,
-}: {
-	action: ScrimPostCardProps["action"];
+function ScrimActionButtons(props: {
+	action: ScrimPostCardAction;
 	post: ScrimPost;
 }) {
 	const { t } = useTranslation(["scrims", "common"]);
 	const user = useUser();
-	const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
-	const [isViewRequestModalOpen, setIsViewRequestModalOpen] = useState(false);
+	const [isRequestModalOpen, setIsRequestModalOpen] = createSignal(false);
+	const [isViewRequestModalOpen, setIsViewRequestModalOpen] =
+		createSignal(false);
 
-	if (!action) {
-		return null;
-	}
+	const userRequest = () =>
+		props.post.requests.find((request) =>
+			request.users.some((rUser) => user()?.id === rUser.id),
+		);
 
-	if (action === "REQUEST") {
-		return (
-			<>
+	return (
+		<Switch
+			fallback={
+				<FormWithConfirm
+					dialogHeading={t("scrims:deleteModal.title")}
+					submitButtonText={t("common:actions.delete")}
+					fields={[
+						["scrimPostId", props.post.id],
+						["_action", "DELETE_POST"],
+					]}
+				>
+					<SendouButton size="small" variant="destructive" icon={<Trash />}>
+						{t("common:actions.delete")}
+					</SendouButton>
+				</FormWithConfirm>
+			}
+		>
+			<Match when={props.action === "REQUEST"}>
 				<SendouButton
 					size="small"
 					onClick={() => setIsRequestModalOpen(true)}
@@ -429,23 +451,14 @@ function ScrimActionButtons({
 				>
 					{t("scrims:actions.request")}
 				</SendouButton>
-				{isRequestModalOpen ? (
+				{isRequestModalOpen() ? (
 					<ScrimRequestModal
-						post={post}
+						post={props.post}
 						close={() => setIsRequestModalOpen(false)}
 					/>
 				) : null}
-			</>
-		);
-	}
-
-	if (action === "VIEW_REQUEST") {
-		const userRequest = post.requests.find((request) =>
-			request.users.some((rUser) => user?.id === rUser.id),
-		);
-
-		return (
-			<>
+			</Match>
+			<Match when={props.action === "VIEW_REQUEST"}>
 				<SendouButton
 					size="small"
 					onClick={() => setIsViewRequestModalOpen(true)}
@@ -455,79 +468,65 @@ function ScrimActionButtons({
 				>
 					{t("scrims:actions.viewRequest")}
 				</SendouButton>
-				{isViewRequestModalOpen && userRequest ? (
-					<SendouDialog
-						heading={t("scrims:cancelRequestModal.title")}
-						onClose={() => setIsViewRequestModalOpen(false)}
-					>
-						<div className="stack md">
-							<ScrimRequestMembersList users={userRequest.users} />
-							{userRequest.message ? (
-								<div>
-									<div className="text-sm font-semi-bold mb-1">
-										{t("scrims:requestModal.message.label")}
+				<Show when={isViewRequestModalOpen() ? userRequest() : undefined}>
+					{(request) => (
+						<SendouDialog
+							heading={t("scrims:cancelRequestModal.title")}
+							onClose={() => setIsViewRequestModalOpen(false)}
+						>
+							<div class="stack md">
+								<ScrimRequestMembersList users={request().users} />
+								{request().message ? (
+									<div>
+										<div class="text-sm font-semi-bold mb-1">
+											{t("scrims:requestModal.message.label")}
+										</div>
+										<div class="text-lighter">{request().message}</div>
 									</div>
-									<div className="text-lighter">{userRequest.message}</div>
-								</div>
-							) : null}
-							{userRequest.startsAt ? (
-								<div>
-									<div className="text-sm font-semi-bold mb-1">
-										{t("scrims:requestModal.at.label")}
-									</div>
-									<LocaleTime
-										date={userRequest.startsAt}
-										options={{
-											hour: "numeric",
-											minute: "2-digit",
-											day: "numeric",
-											month: "numeric",
-										}}
-										className="text-lighter"
-									/>
-								</div>
-							) : null}
-							<ActionButton
-								schema={scrimsActionSchema}
-								action="CANCEL_REQUEST"
-								fields={{ scrimPostRequestId: userRequest.id }}
-								variant="destructive"
-								icon={<Trash />}
-							>
-								{t("common:actions.cancel")}
-							</ActionButton>
-						</div>
-					</SendouDialog>
-				) : null}
-			</>
-		);
-	}
-
-	if (action === "CONTACT") {
-		return (
-			<LinkButton
-				to={scrimPage(post.id)}
-				size="small"
-				icon={<MessageCircleMore />}
-			>
-				{t("scrims:actions.contact")}
-			</LinkButton>
-		);
-	}
-
-	return (
-		<FormWithConfirm
-			dialogHeading={t("scrims:deleteModal.title")}
-			submitButtonText={t("common:actions.delete")}
-			fields={[
-				["scrimPostId", post.id],
-				["_action", "DELETE_POST"],
-			]}
-		>
-			<SendouButton size="small" variant="destructive" icon={<Trash />}>
-				{t("common:actions.delete")}
-			</SendouButton>
-		</FormWithConfirm>
+								) : null}
+								<Show when={request().startsAt}>
+									{(startsAt) => (
+										<div>
+											<div class="text-sm font-semi-bold mb-1">
+												{t("scrims:requestModal.at.label")}
+											</div>
+											<LocaleTime
+												date={startsAt()}
+												options={{
+													hour: "numeric",
+													minute: "2-digit",
+													day: "numeric",
+													month: "numeric",
+												}}
+												class="text-lighter"
+											/>
+										</div>
+									)}
+								</Show>
+								<ActionButton
+									schema={scrimsActionSchema}
+									action="CANCEL_REQUEST"
+									fields={{ scrimPostRequestId: request().id }}
+									variant="destructive"
+									icon={<Trash />}
+								>
+									{t("common:actions.cancel")}
+								</ActionButton>
+							</div>
+						</SendouDialog>
+					)}
+				</Show>
+			</Match>
+			<Match when={props.action === "CONTACT"}>
+				<LinkButton
+					to={scrimPage(props.post.id)}
+					size="small"
+					icon={<MessageCircleMore />}
+				>
+					{t("scrims:actions.contact")}
+				</LinkButton>
+			</Match>
+		</Switch>
 	);
 }
 
@@ -538,68 +537,73 @@ interface ScrimRequestCardProps {
 	showFooter?: boolean;
 }
 
-export function ScrimRequestCard({
-	request,
-	postStartTime,
-	canAccept,
-	showFooter = true,
-}: ScrimRequestCardProps) {
+export function ScrimRequestCard(props: ScrimRequestCardProps) {
 	const { t } = useTranslation(["scrims", "common"]);
 	const { formatter: timeFormatter } = useDateTimeFormat({
 		hour: "numeric",
 		minute: "2-digit",
 	});
 
-	const owner = request.users.find((user) => user.isOwner) ?? request.users[0];
-	const isPickup = !request.team?.name;
-	const teamName = request.team?.name ?? owner.username;
+	const owner = () =>
+		props.request.users.find((user) => user.isOwner) ?? props.request.users[0];
+	const isPickup = () => !props.request.team?.name;
+	const teamName = () => props.request.team?.name ?? owner().username;
 
-	const confirmedTime = request.startsAt
-		? databaseTimestampToDate(request.startsAt)
-		: databaseTimestampToDate(postStartTime);
+	const confirmForText = () =>
+		t("scrims:acceptModal.confirmFor", {
+			time:
+				timeFormatter().format(
+					databaseTimestampToDate(
+						props.request.startsAt ?? props.postStartTime,
+					),
+				) ?? "",
+		});
 
 	return (
 		<div
-			className={clsx(styles.card, styles.requestCard)}
+			class={[styles.card, styles.requestCard]}
 			data-testid="scrim-request-card"
 		>
-			<div className={styles.header}>
-				<div className={styles.avatarContainer}>
+			<div class={styles.header}>
+				<div class={styles.avatarContainer}>
 					<ScrimTeamAvatar
-						teamAvatarUrl={request.team?.avatarUrl}
-						teamName={teamName}
-						owner={owner}
+						teamAvatarUrl={props.request.team?.avatarUrl}
+						teamName={teamName()}
+						owner={owner()}
 					/>
 				</div>
-				<h3 className={styles.teamName}>
-					{isPickup ? (
+				<h3 class={styles.teamName}>
+					{isPickup() ? (
 						<>
-							<span className={styles.pickupLabel}>{t("scrims:pickupBy")}</span>
-							<span>{owner.username}</span>
+							<span class={styles.pickupLabel}>{t("scrims:pickupBy")}</span>
+							<span>{owner().username}</span>
 						</>
 					) : (
-						teamName
+						teamName()
 					)}
 				</h3>
-				<div className={styles.rightIconsContainer}>
-					<ScrimTeamMembersPopover users={request.users} />
+				<div class={styles.rightIconsContainer}>
+					<ScrimTeamMembersPopover users={props.request.users} />
 				</div>
 			</div>
 
-			{request.message ? (
-				<ExpandableText text={request.message} className={styles.textContent} />
+			{props.request.message ? (
+				<ExpandableText
+					text={props.request.message}
+					class={styles.textContent}
+				/>
 			) : null}
 
-			{showFooter ? (
-				<div className={clsx(styles.footer, styles.requestFooter)}>
-					{canAccept ? (
+			{(props.showFooter ?? true) ? (
+				<div class={[styles.footer, styles.requestFooter]}>
+					{props.canAccept ? (
 						<FormWithConfirm
 							dialogHeading={t("scrims:acceptModal.title", {
-								groupName: teamName,
+								groupName: teamName(),
 							})}
 							description={t("scrims:autoCancelInfo")}
 							fields={[
-								["scrimPostRequestId", request.id],
+								["scrimPostRequestId", props.request.id],
 								["_action", "ACCEPT_REQUEST"],
 							]}
 							submitButtonVariant="primary"
@@ -610,19 +614,13 @@ export function ScrimRequestCard({
 								icon={<Check />}
 								data-testid="confirm-modal-trigger-button"
 							>
-								{t("scrims:acceptModal.confirmFor", {
-									time: timeFormatter.format(confirmedTime) ?? "",
-								})}
+								{confirmForText()}
 							</SendouButton>
 						</FormWithConfirm>
 					) : (
 						<SendouPopover
 							trigger={
-								<SendouButton size="small">
-									{t("scrims:acceptModal.confirmFor", {
-										time: timeFormatter.format(confirmedTime) ?? "",
-									})}
-								</SendouButton>
+								<SendouButton size="small">{confirmForText()}</SendouButton>
 							}
 						>
 							{t("scrims:acceptModal.prevented")}

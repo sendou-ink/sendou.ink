@@ -1,4 +1,4 @@
-import * as React from "react";
+import { type Accessor, createEffect } from "solid-js";
 import * as v from "valibot";
 import * as Attention from "~/features/chat/core/Attention";
 import * as Sounds from "~/features/chat/core/Sounds";
@@ -32,22 +32,22 @@ const lastSeenStatusPersisted = PersistedState.define({
  * would hold its sound back until it is. A status already seen doesn't play
  * either, so a backgrounded tab catching up once switched to stays silent.
  */
-export function useGlobalStatusSounds(status: GlobalStatus | null) {
-	const previousRef = React.useRef<GlobalStatus | null | undefined>(undefined);
+export function useGlobalStatusSounds(status: Accessor<GlobalStatus | null>) {
+	let previous: GlobalStatus | null | undefined;
 
-	React.useEffect(() => {
-		const previous = previousRef.current;
-		previousRef.current = status;
+	createEffect(status, (current) => {
+		const before = previous;
+		previous = current;
 
 		if (!Attention.tracker.isLastActiveTab()) return;
 
-		const seenByAnotherTab = markSeenAcrossTabs(status);
+		const seenByAnotherTab = markSeenAcrossTabs(current);
 
-		if (previous === undefined || !status || seenByAnotherTab) return;
+		if (before === undefined || !current || seenByAnotherTab) return;
 
-		const sound = soundForTransition(previous, status);
+		const sound = soundForTransition(before, current);
 		if (sound) Sounds.play(sound);
-	}, [status]);
+	});
 }
 
 /** Records the status as the latest seen by any tab, returning whether it already was. */

@@ -1,8 +1,7 @@
-import type { ComponentProps } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import type { ComponentProps } from "solid-js";
+import { describe, expect, test } from "vitest";
 import type { TieredSkill } from "~/features/mmr/tiered.server";
+import { render } from "~/utils/test-render";
 import type {
 	SQGroup,
 	SQGroupMember,
@@ -10,10 +9,6 @@ import type {
 } from "../core/SendouQ.server";
 import type { TierRange } from "../q-types";
 import { GroupCard } from "./GroupCard";
-
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => undefined,
-}));
 
 function createMember(overrides: Partial<SQGroupMember> = {}): SQGroupMember {
 	return {
@@ -124,19 +119,10 @@ function renderGroupCard(
 ) {
 	const group = props.group ?? createGroup();
 	const { displayOnly = true, ...restProps } = props;
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: (
-					<GroupCard group={group} displayOnly={displayOnly} {...restProps} />
-				),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
 
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<GroupCard group={group} displayOnly={displayOnly} {...restProps} />
+	));
 }
 
 describe("GroupCard", () => {

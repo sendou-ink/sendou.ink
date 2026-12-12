@@ -1,6 +1,6 @@
 /** Matching a path against the Solid route table outside the router, e.g. to load route modules before rendering. */
 import type { RouteDefinition } from "@solidjs/router";
-import type { PageRouteInfo } from "./route-table.solid";
+import type { PageRouteInfo } from "./route-table";
 
 const compiledPatterns = new Map<string, { regex: RegExp; names: string[] }>();
 
@@ -67,6 +67,23 @@ export function leafPageMatch(
 	return best;
 }
 
+/** The full patterns of every page route, the catch-all 404 route left out. */
+export function pagePatternsOf(routes: RouteDefinition[]): string[] {
+	const patterns: string[] = [];
+
+	const visit = (definitions: RouteDefinition[]) => {
+		for (const definition of definitions) {
+			const info = definition.info?.page as PageRouteInfo | undefined;
+			if (info && !info.notFound) patterns.push(info.pattern);
+			const children = definition.children as RouteDefinition[] | undefined;
+			if (children) visit(children);
+		}
+	};
+	visit(routes);
+
+	return patterns;
+}
+
 /** Whether a resource route (not a page) serves the path, ranked like the server ranks them, so a link to it needs a document request. */
 export function isResourcePath(
 	routes: RouteDefinition[],
@@ -108,7 +125,7 @@ export function leafPatternMatch(
 }
 
 /** Params of the path if it matches the pattern (as a prefix if `asPrefix`), `null` otherwise. @internal */
-export function matchPattern(
+function matchPattern(
 	pattern: string,
 	pathname: string,
 	asPrefix: boolean,

@@ -1,6 +1,5 @@
-import clsx from "clsx";
-import { Plus } from "lucide-react";
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { createSignal, onSettled, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -8,6 +7,7 @@ import {
 } from "~/components/elements/ChipRadio";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { Input } from "~/components/Input";
+import { Plus } from "~/components/icons/lucide";
 import { Table } from "~/components/Table";
 import { THEME_INPUT_LIMITS } from "~/utils/schema";
 import styles from "./DesignTokensShowcase.module.css";
@@ -200,27 +200,25 @@ const LAYOUT = [
 ] as const;
 
 export function DesignTokensShowcase() {
-	const [preset, setPreset] = React.useState<Preset>("default");
-	const presetInputs = PRESET_INPUTS[preset];
+	const [preset, setPreset] = createSignal<Preset>("default");
 
 	return (
-		<div className="stack lg">
-			<p className="text-lighter">
+		<div class="stack lg">
+			<p class="text-lighter">
 				Live documentation of the tokens in <code>app/styles/vars.css</code>{" "}
 				that are not colors. Custom themes scale spacing, field and selector
 				sizes, radii and border width, pick a preview to see the extremes a user
 				can choose.
 			</p>
 
-			<div className="stack horizontal sm items-center flex-wrap">
-				<span className="text-sm text-lighter">Preview with</span>
+			<div class="stack horizontal sm items-center flex-wrap">
+				<span class="text-sm text-lighter">Preview with</span>
 				<SendouChipRadioGroup>
 					{PRESETS.map((option) => (
 						<SendouChipRadio
-							key={option.id}
 							name="preset"
 							value={option.id}
-							checked={preset === option.id}
+							checked={preset() === option.id}
 							onChange={() => setPreset(option.id)}
 						>
 							{option.label}
@@ -229,20 +227,26 @@ export function DesignTokensShowcase() {
 				</SendouChipRadioGroup>
 			</div>
 
-			<div
-				key={preset}
-				data-custom-theme={presetInputs ? true : undefined}
-				style={presetInputs ?? undefined}
-				className={clsx(styles.preview, "stack xl")}
-			>
-				<KindsSection />
-				<SpacingSection />
-				<SizesSection />
-				<TypographySection />
-				<BordersSection />
-				<LayoutSection />
-				<ThemeInputsSection />
-			</div>
+			{/* a new preset remounts the preview so every token value is measured again */}
+			<Show when={preset()} keyed>
+				{(currentPreset) => (
+					<div
+						data-custom-theme={
+							PRESET_INPUTS[currentPreset] ? "true" : undefined
+						}
+						style={PRESET_INPUTS[currentPreset] ?? undefined}
+						class={[styles.preview, "stack xl"]}
+					>
+						<KindsSection />
+						<SpacingSection />
+						<SizesSection />
+						<TypographySection />
+						<BordersSection />
+						<LayoutSection />
+						<ThemeInputsSection />
+					</div>
+				)}
+			</Show>
 		</div>
 	);
 }
@@ -250,7 +254,7 @@ export function DesignTokensShowcase() {
 function KindsSection() {
 	return (
 		<DocSection title="Boxes, fields and selectors">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					Every element is one of three kinds and takes the radius and size of
 					its kind. Pick the kind first, the tokens follow from it.
@@ -266,7 +270,7 @@ function KindsSection() {
 					</thead>
 					<tbody>
 						{KINDS.map((row) => (
-							<tr key={row.kind}>
+							<tr>
 								<td>{row.kind}</td>
 								<td>
 									<code>{row.radius}</code>
@@ -280,19 +284,19 @@ function KindsSection() {
 					</tbody>
 				</Table>
 				<Annotated notes={KIND_NOTES}>
-					<div data-note="box" className={clsx(styles.mockCard, "stack md")}>
-						<div className="stack horizontal sm items-center">
-							<span data-note="full" className={styles.mockAvatar} />
-							<span className={styles.mockTitle}>Team Olive Branch</span>
-							<span data-note="selector" className={styles.mockBadge}>
+					<div data-note="box" class={[styles.mockCard, "stack md"]}>
+						<div class="stack horizontal sm items-center">
+							<span data-note="full" class={styles.mockAvatar} />
+							<span class={styles.mockTitle}>Team Olive Branch</span>
+							<span data-note="selector" class={styles.mockBadge}>
 								Verified
 							</span>
 						</div>
-						<div data-note="field" className="stack horizontal sm">
+						<div data-note="field" class="stack horizontal sm">
 							<Input placeholder="Invite a player" aria-label="Player name" />
 							<SendouButton icon={<Plus />}>Invite</SendouButton>
 						</div>
-						<div data-note="row" className={styles.mockRow}>
+						<div data-note="row" class={styles.mockRow}>
 							<span>Inkling Squad</span>
 							<SendouSwitch size="small" defaultSelected>
 								Notify
@@ -308,7 +312,7 @@ function KindsSection() {
 function SpacingSection() {
 	return (
 		<DocSection title="Spacing">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					Padding, margins and gaps come from the <code>--s-*</code> scale: a
 					0.25rem grid (<code>--s-4</code> is 1rem) multiplied by the spacing
@@ -316,18 +320,18 @@ function SpacingSection() {
 					theme. For gaps between children prefer the <code>.stack</code>{" "}
 					utility classes, they use the same scale.
 				</p>
-				<div className={styles.scale}>
+				<div class={styles.scale}>
 					{SPACING.map((step) => (
-						<div key={step.token} className={styles.scaleRow}>
+						<div class={styles.scaleRow}>
 							<TokenName token={step.token} />
-							<span className={styles.scaleBarTrack}>
+							<span class={styles.scaleBarTrack}>
 								<span
-									className={styles.spacingBar}
+									class={styles.spacingBar}
 									style={{ width: `var(${step.token})` }}
 								/>
 							</span>
 							<TokenValue token={step.token} />
-							<span className="text-xs text-lighter">
+							<span class="text-xs text-lighter">
 								{step.stack ? <code>.stack.{step.stack}</code> : null}
 							</span>
 						</div>
@@ -341,12 +345,12 @@ function SpacingSection() {
 function SizesSection() {
 	return (
 		<DocSection title="Field and selector sizes">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					Fields and selectors come in a few sizes, scaled by their own size
 					setting of the theme. Use the shared components where possible.
 				</p>
-				<div className={styles.sizes}>
+				<div class={styles.sizes}>
 					<SizeRow token="--field-size-xs" example='size="miniscule"'>
 						<SendouButton size="miniscule">Button</SendouButton>
 					</SizeRow>
@@ -354,7 +358,7 @@ function SizesSection() {
 						<SendouButton size="small">Button</SendouButton>
 					</SizeRow>
 					<SizeRow token="--field-size" example="default, inputs and selects">
-						<div className="stack horizontal sm">
+						<div class="stack horizontal sm">
 							<SendouButton>Button</SendouButton>
 							<Input placeholder="Input" aria-label="Example input" />
 						</div>
@@ -366,9 +370,9 @@ function SizesSection() {
 						<SendouSwitch size="small" aria-label="Small switch" />
 					</SizeRow>
 					<SizeRow token="--selector-size-sm" example="switch, checkbox">
-						<div className="stack horizontal md items-center">
+						<div class="stack horizontal md items-center">
 							<SendouSwitch defaultSelected aria-label="Switch" />
-							<input type="checkbox" defaultChecked aria-label="Checkbox" />
+							<input type="checkbox" checked aria-label="Checkbox" />
 						</div>
 					</SizeRow>
 					<SizeRow token="--selector-size" example="chip radio">
@@ -392,24 +396,20 @@ function SizesSection() {
 	);
 }
 
-function SizeRow({
-	token,
-	example,
-	children,
-}: {
+function SizeRow(props: {
 	token: string;
 	example: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
-		<div className={styles.sizeRow}>
-			<div className="stack xxs">
-				<TokenName token={token} />
-				<span className="text-xs text-lighter">
-					<TokenValue token={token} /> · {example}
+		<div class={styles.sizeRow}>
+			<div class="stack xxs">
+				<TokenName token={props.token} />
+				<span class="text-xs text-lighter">
+					<TokenValue token={props.token} /> · {props.example}
 				</span>
 			</div>
-			<div>{children}</div>
+			<div>{props.children}</div>
 		</div>
 	);
 }
@@ -417,42 +417,42 @@ function SizeRow({
 function TypographySection() {
 	return (
 		<DocSection title="Typography">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					Font sizes and weights are fixed, custom themes don&apos;t change
 					them. <code>--line-height</code> (<TokenValue token="--line-height" />
 					) is set on the body, so there is rarely a reason to touch it.
 				</p>
-				<div className={styles.typeScale}>
+				<div class={styles.typeScale}>
 					{FONT_SIZES.map((size) => (
-						<div key={size.token} className={styles.typeRow}>
-							<div className="stack xxs">
+						<div class={styles.typeRow}>
+							<div class="stack xxs">
 								<TokenName token={size.token} />
-								<span className="text-xs text-lighter">
+								<span class="text-xs text-lighter">
 									<TokenValue token={size.token} /> · {size.use}
 								</span>
 							</div>
 							<span
-								className={styles.typeSample}
-								style={{ fontSize: `var(${size.token})` }}
+								class={styles.typeSample}
+								style={{ "font-size": `var(${size.token})` }}
 							>
 								Check in for Swim or Sink
 							</span>
 						</div>
 					))}
 				</div>
-				<div className={styles.typeScale}>
+				<div class={styles.typeScale}>
 					{FONT_WEIGHTS.map((weight) => (
-						<div key={weight.token} className={styles.typeRow}>
-							<div className="stack xxs">
+						<div class={styles.typeRow}>
+							<div class="stack xxs">
 								<TokenName token={weight.token} />
-								<span className="text-xs text-lighter">
+								<span class="text-xs text-lighter">
 									<TokenValue token={weight.token} /> · {weight.use}
 								</span>
 							</div>
 							<span
-								className={styles.typeSample}
-								style={{ fontWeight: `var(${weight.token})` }}
+								class={styles.typeSample}
+								style={{ "font-weight": `var(${weight.token})` }}
 							>
 								Check in for Swim or Sink
 							</span>
@@ -467,7 +467,7 @@ function TypographySection() {
 function BordersSection() {
 	return (
 		<DocSection title="Borders and focus">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					Borders are shorthands of <code>--border-width</code> (
 					<TokenValue token="--border-width" />, set by the theme) and a border
@@ -475,22 +475,22 @@ function BordersSection() {
 					<code>border: var(--border-style)</code>, and only reach for{" "}
 					<code>--border-width</code> when a side or color differs.
 				</p>
-				<div className={styles.borders}>
+				<div class={styles.borders}>
 					{BORDERS.map((border) => (
-						<div key={border.token} className={styles.borderSample}>
+						<div class={styles.borderSample}>
 							<div
-								className={styles.borderBox}
+								class={styles.borderBox}
 								style={
 									border.token.startsWith("--focus")
 										? {
 												outline: `var(${border.token})`,
-												outlineOffset: "2px",
+												"outline-offset": "2px",
 											}
 										: { border: `var(${border.token})` }
 								}
 							/>
 							<TokenName token={border.token} />
-							<span className="text-xs text-lighter">{border.use}</span>
+							<span class="text-xs text-lighter">{border.use}</span>
 						</div>
 					))}
 				</div>
@@ -502,7 +502,7 @@ function BordersSection() {
 function LayoutSection() {
 	return (
 		<DocSection title="Layout and overlays">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					Fixed dimensions of the app shell and the floating layer. Read them
 					instead of repeating their values, they change with the screen size,
@@ -519,7 +519,7 @@ function LayoutSection() {
 					</thead>
 					<tbody>
 						{LAYOUT.map((row) => (
-							<tr key={row.token}>
+							<tr>
 								<td>
 									<TokenName token={row.token} />
 								</td>
@@ -574,7 +574,7 @@ function ThemeInputsSection() {
 
 	return (
 		<DocSection title="Custom theme inputs">
-			<div className="stack md">
+			<div class="stack md">
 				<p>
 					Like the color inputs, the <code>--_*</code> values are never consumed
 					directly. Sizes and border width only ever come from the viewer&apos;s
@@ -593,7 +593,7 @@ function ThemeInputsSection() {
 					</thead>
 					<tbody>
 						{rows.map((row) => (
-							<tr key={row.input}>
+							<tr>
 								<td>
 									<code>{row.input}</code>
 								</td>
@@ -611,15 +611,12 @@ function ThemeInputsSection() {
 	);
 }
 
-function TokenValue({ token }: { token: string }) {
-	const probeRef = React.useRef<HTMLSpanElement>(null);
-	const [value, setValue] = React.useState<string | null>(null);
+function TokenValue(props: { token: string }) {
+	let probe!: HTMLSpanElement;
+	const [value, setValue] = createSignal<string | null>(null);
 
-	React.useLayoutEffect(() => {
-		const probe = probeRef.current;
-		if (!probe) return;
-
-		const raw = getComputedStyle(probe).getPropertyValue(token).trim();
+	onSettled(() => {
+		const raw = getComputedStyle(probe).getPropertyValue(props.token).trim();
 		if (UNITLESS_VALUE.test(raw)) {
 			setValue(raw);
 			return;
@@ -627,15 +624,15 @@ function TokenValue({ token }: { token: string }) {
 
 		const px = probe.getBoundingClientRect().width;
 		setValue(`${Math.round(px * 10) / 10}px`);
-	}, [token]);
+	});
 
 	return (
-		<span className={styles.tokenValue}>
-			{value}
+		<span class={styles.tokenValue}>
+			{value()}
 			<span
-				ref={probeRef}
-				className={styles.probe}
-				style={{ width: `var(${token})` }}
+				ref={probe}
+				class={styles.probe}
+				style={{ width: `var(${props.token})` }}
 			/>
 		</span>
 	);

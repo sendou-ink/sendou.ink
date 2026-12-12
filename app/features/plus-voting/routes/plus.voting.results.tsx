@@ -1,14 +1,11 @@
-import clsx from "clsx";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { For } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
+import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import { PLUS_SERVER_DISCORD_URL, userPage } from "~/utils/urls";
-
-import { loader } from "../loaders/plus.voting.results.server";
+import type { loader } from "../loaders/plus.voting.results.server";
 import styles from "../plus-voting-results.module.css";
-
-export { loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -25,8 +22,8 @@ export default function PlusVotingResultsPage() {
 	const data = useLoaderData<typeof loader>();
 
 	return (
-		<div className="stack md">
-			<h2 className="text-center">
+		<div class="stack md">
+			<h2 class="text-center">
 				Voting results for{" "}
 				<LocaleTime
 					date={
@@ -45,27 +42,29 @@ export default function PlusVotingResultsPage() {
 			</h2>
 			{data.ownScores && data.ownScores.length > 0 ? (
 				<>
-					<ul className={clsx(styles.ownScores, "stack sm")}>
-						{data.ownScores.map((result) => (
-							<li key={result.tier}>
-								You{" "}
-								{result.passedVoting ? (
-									<span className={styles.success}>passed</span>
-								) : (
-									<span className={styles.fail}>didn&apos;t pass</span>
-								)}{" "}
-								the +{result.tier} voting
-								{typeof result.score === "number"
-									? `, your score was ${result.score}% ${
-											result.betterThan
-												? `(better than ${result.betterThan}% others)`
-												: ""
-										}`
-									: ""}
-							</li>
-						))}
+					<ul class={[styles.ownScores, "stack sm"]}>
+						<For each={data.ownScores}>
+							{(result) => (
+								<li>
+									You{" "}
+									{result.passedVoting ? (
+										<span class={styles.success}>passed</span>
+									) : (
+										<span class={styles.fail}>didn&apos;t pass</span>
+									)}{" "}
+									the +{result.tier} voting
+									{typeof result.score === "number"
+										? `, your score was ${result.score}% ${
+												result.betterThan
+													? `(better than ${result.betterThan}% others)`
+													: ""
+											}`
+										: ""}
+								</li>
+							)}
+						</For>
 					</ul>
-					<div className="text-sm text-center text-lighter">
+					<div class="text-sm text-center text-lighter">
 						<a href={PLUS_SERVER_DISCORD_URL} target="_blank" rel="noreferrer">
 							Join the Discord server
 						</a>{" "}
@@ -75,7 +74,7 @@ export default function PlusVotingResultsPage() {
 				</>
 			) : null}
 			{!data.ownScores ? (
-				<div className="text-center text-sm">
+				<div class="text-center text-sm">
 					You weren&apos;t in the voting this month.
 				</div>
 			) : null}
@@ -84,44 +83,46 @@ export default function PlusVotingResultsPage() {
 	);
 }
 
-function Results({
-	results,
-}: {
+function Results(props: {
 	results: NonNullable<SerializeFrom<typeof loader>["results"]>;
 }) {
 	return (
 		<div>
-			<div className="text-xs text-lighter">S = Suggested user</div>
-			<div className="stack lg">
-				{results.map((tiersResults) => (
-					<div className="stack md" key={tiersResults.tier}>
-						<h3 className={styles.tierHeader}>
-							<span>+{tiersResults.tier}</span>
-						</h3>
-						{(["passed", "failed"] as const).map((status) => (
-							<div key={status} className={styles.passedInfoContainer}>
-								<h4 className={styles.passedHeader}>
-									{status === "passed" ? "Passed" : "Didn't pass"} (
-									{tiersResults[status].length})
-								</h4>
-								{tiersResults[status].map((user) => (
-									<Link
-										to={userPage(user)}
-										className={clsx(styles.userStatus, {
-											[styles.userStatusFailed]: status === "failed",
-										})}
-										key={user.id}
-									>
-										{user.wasSuggested ? (
-											<span className={styles.suggestionS}>S</span>
-										) : null}
-										{user.username}
-									</Link>
-								))}
-							</div>
-						))}
-					</div>
-				))}
+			<div class="text-xs text-lighter">S = Suggested user</div>
+			<div class="stack lg">
+				<For each={props.results}>
+					{(tiersResults) => (
+						<div class="stack md">
+							<h3 class={styles.tierHeader}>
+								<span>+{tiersResults.tier}</span>
+							</h3>
+							{(["passed", "failed"] as const).map((status) => (
+								<div class={styles.passedInfoContainer}>
+									<h4 class={styles.passedHeader}>
+										{status === "passed" ? "Passed" : "Didn't pass"} (
+										{tiersResults[status].length})
+									</h4>
+									<For each={tiersResults[status]}>
+										{(user) => (
+											<a
+												href={userPage(user)}
+												class={[
+													styles.userStatus,
+													{ [styles.userStatusFailed]: status === "failed" },
+												]}
+											>
+												{user.wasSuggested ? (
+													<span class={styles.suggestionS}>S</span>
+												) : null}
+												{user.username}
+											</a>
+										)}
+									</For>
+								</div>
+							))}
+						</div>
+					)}
+				</For>
 			</div>
 		</div>
 	);

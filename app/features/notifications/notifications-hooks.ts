@@ -1,47 +1,44 @@
-import * as React from "react";
-import { useFetcher } from "react-router";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+} from "solid-js";
+import { useFetcher } from "~/glue/fetcher";
 import { NOTIFICATIONS_MARK_AS_SEEN_ROUTE } from "~/utils/urls";
 import { useNotificationsData } from "./NotificationsProvider";
 
-export function useMarkNotificationsAsSeen(unseenIds: number[]) {
+export function useMarkNotificationsAsSeen(unseenIds: Accessor<number[]>) {
 	const fetcher = useFetcher();
 	const { refresh } = useNotificationsData();
-	const submittedIdsRef = React.useRef(new Set<number>());
-	const refreshPendingRef = React.useRef(false);
+	const submittedIds = new Set<number>();
+	// submissions run one after another, ids arriving mid-flight go in the next one
+	let previousSubmission = Promise.resolve();
 
-	const { submit } = fetcher;
-	React.useEffect(() => {
-		// a submit while one is in flight would abort it; ids arriving mid-flight
-		// get submitted when the fetcher returns to idle
-		if (fetcher.state !== "idle") return;
-
-		// the action's notificationsChanged event also triggers a refetch, but only
-		// for clients with a live event stream; refetching here keeps the dot
-		// clearing promptly for the tab that did the marking either way
-		if (refreshPendingRef.current) {
-			refreshPendingRef.current = false;
-			refresh();
-		}
-
-		const idsToSubmit = unseenIds.filter(
-			(id) => !submittedIdsRef.current.has(id),
-		);
+	createEffect(unseenIds, (ids) => {
+		const idsToSubmit = ids.filter((id) => !submittedIds.has(id));
 		if (idsToSubmit.length === 0) return;
 
 		for (const id of idsToSubmit) {
-			submittedIdsRef.current.add(id);
+			submittedIds.add(id);
 		}
-		refreshPendingRef.current = true;
 
-		submit(
-			{ notificationIds: idsToSubmit },
-			{
-				method: "post",
-				encType: "application/json",
-				action: NOTIFICATIONS_MARK_AS_SEEN_ROUTE,
-			},
-		);
-	}, [submit, unseenIds, fetcher.state, refresh]);
+		previousSubmission = previousSubmission
+			.then(() =>
+				fetcher.submit(
+					{ notificationIds: idsToSubmit },
+					{
+						method: "post",
+						encType: "application/json",
+						action: NOTIFICATIONS_MARK_AS_SEEN_ROUTE,
+					},
+				),
+			)
+			// the action's notificationsChanged event also triggers a refetch, but only
+			// for clients with a live event stream; refetching here keeps the dot
+			// clearing promptly for the tab that did the marking either way
+			.then(refresh, refresh);
+	});
 }
 
 const UNSEEN_DOT_GRACE_MS = 10_000;
@@ -54,37 +51,44 @@ const UNSEEN_DOT_GRACE_MS = 10_000;
  * already ran before the first fetch.
  */
 export function useShowUnseenDot(
-	notifications: Array<{ createdAt: number; seen: number }> | undefined,
-) {
-	// time lives in state (only advanced by the timer below) because reading
-	// Date.now() during render would be frozen by the React Compiler's memoization
-	const [mountedAt] = React.useState(() => Date.now());
-	const [now, setNow] = React.useState(mountedAt);
+	notifications: Accessor<
+		Array<{ createdAt: number; seen: number }> | undefined
+	>,
+): Accessor<boolean> {
+	const mountedAt = Date.now();
+	const [now, setNow] = createSignal(mountedAt);
 
-	const dotShowTimes =
-		notifications
-			?.filter((notification) => !notification.seen)
-			.map((notification) => {
-				const createdAtMs = notification.createdAt * 1000;
+	const dotShowTimes = createMemo(
+		() =>
+			notifications()
+				?.filter((notification) => !notification.seen)
+				.map((notification) => {
+					const createdAtMs = notification.createdAt * 1000;
 
-				return createdAtMs <= mountedAt
-					? mountedAt
-					: createdAtMs + UNSEEN_DOT_GRACE_MS;
-			}) ?? [];
+					return createdAtMs <= mountedAt
+						? mountedAt
+						: createdAtMs + UNSEEN_DOT_GRACE_MS;
+				}) ?? [],
+	);
 
-	const showDot = dotShowTimes.some((showTime) => showTime <= now);
-	const nextShowTime =
-		!showDot && dotShowTimes.length > 0 ? Math.min(...dotShowTimes) : null;
+	const showDot = createMemo(() =>
+		dotShowTimes().some((showTime) => showTime <= now()),
+	);
+	const nextShowTime = createMemo(() =>
+		!showDot() && dotShowTimes().length > 0
+			? Math.min(...dotShowTimes())
+			: null,
+	);
 
-	React.useEffect(() => {
-		if (nextShowTime === null) return;
+	createEffect(nextShowTime, (showTime) => {
+		if (showTime === null) return;
 
 		const timeout = setTimeout(
 			() => setNow(Date.now()),
-			Math.max(0, nextShowTime - Date.now()) + 100,
+			Math.max(0, showTime - Date.now()) + 100,
 		);
 		return () => clearTimeout(timeout);
-	}, [nextShowTime]);
+	});
 
 	return showDot;
 }
@@ -97,39 +101,28 @@ export function useShowUnseenDot(
  * over from what is unseen then.
  */
 export function useStickyUnseenIds(
-	notifications: Array<{ id: number; seen: number }>,
-	isOpen: boolean,
-) {
-	const [unseenIds, setUnseenIds] = React.useState(
-		() => new Set(unseenIdsOf(notifications)),
-	);
-	const [prevNotifications, setPrevNotifications] =
-		React.useState(notifications);
-	const [prevIsOpen, setPrevIsOpen] = React.useState(isOpen);
+	notifications: Accessor<Array<{ id: number; seen: number }>>,
+	isOpen: Accessor<boolean>,
+): Accessor<Set<number>> {
+	let previousIsOpen: boolean | undefined;
 
-	if (prevIsOpen !== isOpen) {
-		setPrevIsOpen(isOpen);
-		if (isOpen) {
-			setUnseenIds(new Set(unseenIdsOf(notifications)));
+	return createMemo((previousUnseenIds: Set<number> | undefined) => {
+		const open = isOpen();
+		const currentUnseenIds = unseenIdsOf(notifications());
+
+		const opened = previousIsOpen !== undefined && open && !previousIsOpen;
+		previousIsOpen = open;
+		if (!previousUnseenIds || opened) return new Set(currentUnseenIds);
+
+		const newUnseenIds = new Set(previousUnseenIds);
+		for (const id of currentUnseenIds) {
+			newUnseenIds.add(id);
 		}
-	}
 
-	if (prevNotifications !== notifications) {
-		setPrevNotifications(notifications);
-		setUnseenIds((prevUnseenIds) => {
-			const newUnseenIds = new Set(prevUnseenIds);
+		if (newUnseenIds.size === previousUnseenIds.size) return previousUnseenIds;
 
-			for (const id of unseenIdsOf(notifications)) {
-				newUnseenIds.add(id);
-			}
-
-			if (newUnseenIds.size === prevUnseenIds.size) return prevUnseenIds;
-
-			return newUnseenIds;
-		});
-	}
-
-	return unseenIds;
+		return newUnseenIds;
+	});
 }
 
 function unseenIdsOf(notifications: Array<{ id: number; seen: number }>) {

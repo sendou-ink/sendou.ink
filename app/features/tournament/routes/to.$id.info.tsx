@@ -1,18 +1,18 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { type Accessor, createMemo, For, Show } from "solid-js";
 import { ModeImage } from "~/components/Image";
 import { containerClassName } from "~/components/Main";
 import { TierPill } from "~/components/TierPill";
 import { VenueInfo } from "~/features/calendar/components/VenueInfo";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { useTournament } from "~/features/tournament/tournament-context";
+import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { removeMarkdown } from "~/utils/strings";
 import { tournamentPage } from "~/utils/urls";
-import { action } from "../actions/to.$id.info.server";
 import { DescriptionTrophy } from "../components/DescriptionTrophy";
 import { FactCardGrid, type FactCardItem } from "../components/FactCard";
 import { MarkdownSection } from "../components/MarkdownSection";
@@ -22,12 +22,10 @@ import {
 	TournamentHeaderActions,
 } from "../components/TournamentHeader";
 import * as TrophyMacro from "../core/TrophyMacro";
-import { loader } from "../loaders/to.$id.info.server";
+import type { loader } from "../loaders/to.$id.info.server";
 import type { TournamentLoaderData } from "../loaders/to.$id.server";
 import { bracketProgressionLabel } from "../tournament-utils";
 import styles from "./to.$id.info.module.css";
-
-export { action, loader };
 
 export const meta: MetaFunction<typeof loader> = (args) => {
 	const tournamentData = (
@@ -61,19 +59,22 @@ export default function TournamentInfoPage() {
 	const facts = useFacts(tournament);
 
 	return (
-		<div className={clsx("stack lg", containerClassName("normal"))}>
-			<TournamentHeader tournament={tournament} estimatedEndsAt={data.endsAt} />
-			{tournament.venue ? (
-				<VenueInfo venue={tournament.venue} className="justify-center" />
-			) : null}
-			<div className="stack md">
-				<FactCardGrid facts={facts} />
+		<div class={["stack lg", containerClassName("normal")]}>
+			<TournamentHeader
+				tournament={tournament()}
+				estimatedEndsAt={data.endsAt}
+			/>
+			<Show when={tournament().venue}>
+				{(venue) => <VenueInfo venue={venue()} class="justify-center" />}
+			</Show>
+			<div class="stack md">
+				<FactCardGrid facts={facts()} />
 				<TournamentHeaderActions
-					tournament={tournament}
+					tournament={tournament()}
 					isSaved={data.isSaved}
 				/>
 			</div>
-			<RegistrationActions tournament={tournament} />
+			<RegistrationActions tournament={tournament()} />
 			{data.description ? (
 				<MarkdownSection overrides={DESCRIPTION_OVERRIDES}>
 					{TrophyMacro.asBlocks(data.description)}
@@ -83,95 +84,103 @@ export default function TournamentInfoPage() {
 	);
 }
 
-function useFacts(
-	tournament: ReturnType<typeof useTournament>,
-): FactCardItem[] {
+function useFacts(tournament: Accessor<Tournament>) {
 	const { t } = useTranslation(["tournament"]);
 
-	const teamSizeValue =
-		tournament.minMembersPerTeam === tournament.maxMembersPerTeam
-			? `${tournament.minMembersPerTeam}`
-			: `${tournament.minMembersPerTeam}–${tournament.maxMembersPerTeam}`;
+	// once per change: the values are elements, created anew on every run
+	return createMemo((): FactCardItem[] => {
+		const current = tournament();
 
-	const showsEstimatedTier = !tournament.ctx.tier && !tournament.hasStarted;
+		const teamSizeValue =
+			current.minMembersPerTeam === current.maxMembersPerTeam
+				? `${current.minMembersPerTeam}`
+				: `${current.minMembersPerTeam}–${current.maxMembersPerTeam}`;
 
-	const rankedSeason = Seasons.current(tournament.ctx.startsAt);
+		const showsEstimatedTier = !current.ctx.tier && !current.hasStarted;
 
-	const bracketProgression = bracketProgressionLabel(
-		tournament.ctx.settings.bracketProgression,
-	);
+		const rankedSeason = Seasons.current(current.ctx.startsAt);
 
-	return [
-		{
-			label: t("tournament:fact.format"),
-			value: `${tournament.minMembersPerTeam}v${tournament.minMembersPerTeam}`,
-		},
-		{
-			label: t("tournament:fact.bracket"),
-			value: (
-				<>
-					{bracketProgression.label}
-					{bracketProgression.hasUnderground ? (
-						<span className={styles.underground}>
-							{t("tournament:fact.bracket.underground")}
-						</span>
-					) : null}
-				</>
-			),
-		},
-		{
-			label: t("tournament:fact.modes"),
-			value: (
-				<div className={styles.modes}>
-					{tournament.modesIncluded.map((mode) => (
-						<ModeImage key={mode} mode={mode} size={20} />
-					))}
-				</div>
-			),
-		},
-		{
-			label: showsEstimatedTier
-				? t("tournament:fact.tier.est")
-				: t("tournament:fact.tier"),
-			value: tournament.ctx.tier ? (
-				<TierPill tier={tournament.ctx.tier} />
-			) : showsEstimatedTier && tournament.ctx.tentativeTier ? (
-				<TierPill tier={tournament.ctx.tentativeTier} isTentative />
-			) : (
-				"-"
-			),
-		},
-		{
-			label: t("tournament:fact.ranked"),
-			value:
-				tournament.ranked && rankedSeason
-					? t("tournament:fact.ranked.yesWithSeason", {
-							season: rankedSeason.nth,
-						})
-					: tournament.ranked
-						? t("tournament:fact.ranked.yes")
-						: t("tournament:fact.ranked.no"),
-		},
-		{
-			label: t("tournament:fact.teamSize"),
-			value: teamSizeValue,
-		},
-	];
+		const bracketProgression = bracketProgressionLabel(
+			current.ctx.settings.bracketProgression,
+		);
+
+		return [
+			{
+				label: t("tournament:fact.format"),
+				value: `${current.minMembersPerTeam}v${current.minMembersPerTeam}`,
+			},
+			{
+				label: t("tournament:fact.bracket"),
+				value: (
+					<>
+						{bracketProgression.label}
+						{bracketProgression.hasUnderground ? (
+							<span class={styles.underground}>
+								{t("tournament:fact.bracket.underground")}
+							</span>
+						) : null}
+					</>
+				),
+			},
+			{
+				label: t("tournament:fact.modes"),
+				value: (
+					<div class={styles.modes}>
+						<For each={current.modesIncluded}>
+							{(mode) => <ModeImage mode={mode} size={20} />}
+						</For>
+					</div>
+				),
+			},
+			{
+				label: showsEstimatedTier
+					? t("tournament:fact.tier.est")
+					: t("tournament:fact.tier"),
+				value: current.ctx.tier ? (
+					<TierPill tier={current.ctx.tier} />
+				) : showsEstimatedTier && current.ctx.tentativeTier ? (
+					<TierPill tier={current.ctx.tentativeTier} isTentative />
+				) : (
+					"-"
+				),
+			},
+			{
+				label: t("tournament:fact.ranked"),
+				value:
+					current.ranked && rankedSeason
+						? t("tournament:fact.ranked.yesWithSeason", {
+								season: rankedSeason.nth,
+							})
+						: current.ranked
+							? t("tournament:fact.ranked.yes")
+							: t("tournament:fact.ranked.no"),
+			},
+			{
+				label: t("tournament:fact.teamSize"),
+				value: teamSizeValue,
+			},
+		];
+	});
 }
 
 function TrophyMacroTrophy() {
 	const data = useLoaderData<typeof loader>();
 	const tournament = useTournament();
 
-	if (!data.trophyModel) return null;
-
-	const showsEstimatedTier = !tournament.ctx.tier && !tournament.hasStarted;
+	const showsEstimatedTier = () =>
+		!tournament().ctx.tier && !tournament().hasStarted;
 
 	return (
-		<DescriptionTrophy
-			model={data.trophyModel}
-			tier={tournament.ctx.tier}
-			tentativeTier={showsEstimatedTier ? tournament.ctx.tentativeTier : null}
-		/>
+		<Show when={data.trophyModel}>
+			{(trophyModel) => (
+				<DescriptionTrophy
+					model={trophyModel()}
+					tier={tournament().ctx.tier}
+					tentativeTier={
+						showsEstimatedTier() ? tournament().ctx.tentativeTier : null
+					}
+				/>
+			)}
+		</Show>
 	);
 }

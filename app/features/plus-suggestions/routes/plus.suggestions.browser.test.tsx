@@ -1,22 +1,14 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
-import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
-import { UserProvider } from "~/features/auth/core/user";
+import { describe, expect, test } from "vitest";
 import type * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
+import type { LoggedInUser } from "~/root-loader.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import { render } from "~/utils/test-render";
 import { PlusSuggestionComments } from "./plus.suggestions";
-
-vi.mock("../actions/plus.suggestions.server", () => ({ action: vi.fn() }));
-vi.mock("../loaders/plus.suggestions.server", () => ({ loader: vi.fn() }));
 
 const AUTHOR = {
 	id: 5,
 	username: "Suggester",
 };
-
-type LoggedInUser = NonNullable<
-	React.ComponentProps<typeof UserProvider>["user"]
->;
 
 const AUTHOR_AS_LOGGED_IN_USER = { id: AUTHOR.id };
 
@@ -59,25 +51,19 @@ describe("PlusSuggestionComments", () => {
 			suggestionOf(suggestedUser(11, "Suggested Two"), 101),
 		];
 
-		const router = createBrowserRouter([
-			{
-				path: "*",
-				element: (
-					<UserProvider user={AUTHOR_AS_LOGGED_IN_USER as LoggedInUser}>
-						<PlusSuggestionComments
-							suggestion={suggestions[0]}
-							deleteButtonArgs={{
-								suggested: suggestions[0].suggested,
-								tier: "2",
-							}}
-							defaultOpen
-						/>
-					</UserProvider>
-				),
-			},
-		]);
-
-		const screen = await render(<RouterProvider router={router} />);
+		const screen = await render(
+			() => (
+				<PlusSuggestionComments
+					suggestion={suggestions[0]}
+					deleteButtonArgs={{
+						suggested: suggestions[0].suggested,
+						tier: "2",
+					}}
+					defaultOpen
+				/>
+			),
+			{ user: AUTHOR_AS_LOGGED_IN_USER as LoggedInUser },
+		);
 
 		await screen.getByLabelText("Delete comment").click();
 

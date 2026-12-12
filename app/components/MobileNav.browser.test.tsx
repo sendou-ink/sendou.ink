@@ -1,17 +1,8 @@
-import type * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render } from "~/utils/test-render";
 import { MobileNav } from "./MobileNav";
-
-const loggedInUser = vi.hoisted(() => ({
-	current: null as { id: number; username: string; roles: string[] } | null,
-}));
-
-vi.mock("~/features/auth/core/user", () => ({
-	useUser: () => loggedInUser.current,
-}));
 
 let cleanupFns: Array<() => void> = [];
 
@@ -20,7 +11,6 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-	loggedInUser.current = null;
 	for (const cleanup of cleanupFns) {
 		cleanup();
 	}
@@ -29,7 +19,7 @@ afterEach(() => {
 
 describe("MobileNav", () => {
 	test("does not cover the consent dialog's buttons", async () => {
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />);
 		const bar = mobileNav();
 		await vi.waitFor(() => expect(bar.matches(":popover-open")).toBe(true));
 
@@ -39,7 +29,7 @@ describe("MobileNav", () => {
 	});
 
 	test("a panel keeps covering the whole page under an open keyboard, its content starting where the visible part does", async () => {
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />);
 
 		await page.getByRole("button", { name: "Menu" }).click();
 		const panel = page.getByRole("dialog", { name: "Menu" });
@@ -62,7 +52,7 @@ describe("MobileNav", () => {
 			pageContent.remove();
 			window.scrollTo(0, 0);
 		});
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />);
 
 		await page.getByRole("button", { name: "Menu" }).click();
 		const panel = page.getByRole("dialog", { name: "Menu" });
@@ -78,8 +68,9 @@ describe("MobileNav", () => {
 	});
 
 	test("the chat panel focuses a tapped text field itself, so iOS doesn't scroll the page", async () => {
-		loggedInUser.current = { id: 1, username: "Sendou", roles: [] };
-		await render(withRouter(<MobileNav sidebarData={undefined} />));
+		await render(() => <MobileNav sidebarData={undefined} />, {
+			user: { id: 1, username: "Sendou", roles: [] } as unknown as LoggedInUser,
+		});
 
 		await page.getByRole("button", { name: "Chat" }).click();
 		const panel = page.getByRole("dialog", { name: "Chat" });
@@ -112,13 +103,6 @@ function simulateOpenKeyboard({
 		root.style.removeProperty("--visual-viewport-offset-top");
 		root.style.removeProperty("--visual-viewport-height");
 	});
-}
-
-function withRouter(element: React.ReactElement) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return <RouterProvider router={router} />;
 }
 
 function mobileNav() {

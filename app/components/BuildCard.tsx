@@ -1,14 +1,6 @@
+import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
-import {
-	Download,
-	Lock,
-	MessageCircleMore,
-	Pencil,
-	Trash2,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { createSignal, For, merge, Show } from "solid-js";
 import type { Tables } from "~/db/tables";
 import { analyzerPage } from "~/features/build-analyzer/analyzer-urls";
 import type { BuildWeaponWithTop500Info } from "~/features/builds/builds-types";
@@ -19,6 +11,7 @@ import {
 } from "~/features/img-export/components/BuildGraphic";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
 import { userEditBuildPage } from "~/features/user-page/user-page-urls";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	Ability as AbilityType,
 	BuildAbilitiesTuple,
@@ -44,8 +37,16 @@ import { CircleBackdrop } from "./CircleBackdrop";
 import { LinkButton, SendouButton } from "./elements/Button";
 import { SendouPopover } from "./elements/Popover";
 import { SendouSwitch } from "./elements/Switch";
+import { WithTriggerProps } from "./elements/Trigger";
 import { FormWithConfirm } from "./FormWithConfirm";
 import { Image, WeaponImage } from "./Image";
+import {
+	Download,
+	Lock,
+	MessageCircleMore,
+	Pencil,
+	Trash2,
+} from "./icons/lucide";
 import { ListLink } from "./ListItem";
 import { LocaleTime } from "./LocaleTime";
 
@@ -72,17 +73,12 @@ export interface BuildCardProps {
 	/** false when the page already shows the owner (e.g. their own builds page) */
 	showOwner?: boolean;
 	/** Shown at the end of the owner row */
-	ownerAction?: React.ReactNode;
+	ownerAction?: JSX.Element;
 	canEdit?: boolean;
 }
 
-export function BuildCard({
-	build,
-	owner,
-	showOwner = true,
-	ownerAction,
-	canEdit = false,
-}: BuildCardProps) {
+export function BuildCard(props: BuildCardProps) {
+	const merged = merge({ showOwner: true, canEdit: false }, props);
 	const { t } = useTranslation([
 		"weapons",
 		"builds",
@@ -91,147 +87,158 @@ export function BuildCard({
 		"forms",
 	]);
 
-	const {
-		id,
-		title,
-		description,
-		clothesGearSplId,
-		headGearSplId,
-		shoesGearSplId,
-		updatedAt,
-		modes,
-		weapons,
-		abilities,
-	} = build;
-
-	const patch = Patches.ofTimestamp(updatedAt);
-	const isOwnerShown = Boolean(owner && showOwner);
-	const [mainWeapon, ...otherWeapons] = weapons;
+	const patch = () => Patches.ofTimestamp(props.build.updatedAt);
+	const isOwnerShown = () => Boolean(props.owner && merged.showOwner);
+	const mainWeapon = () => props.build.weapons[0];
+	const otherWeapons = () => props.build.weapons.slice(1);
+	const modes = () => props.build.modes;
 
 	return (
-		<div className={styles.card} data-testid="build-card">
-			<div className={styles.bar}>
-				{modes && modes.length > 0 ? (
-					<div className={styles.modes}>
-						{modes.map((mode) => (
-							<Image
-								key={mode}
-								alt={t(`game-misc:MODE_LONG_${mode}`)}
-								title={t(`game-misc:MODE_LONG_${mode}`)}
-								path={modeImageUrl(mode)}
-								containerClassName={styles.mode}
-								className={styles.modeImage}
-								testId={`build-mode-${mode}`}
-							/>
-						))}
+		<div class={styles.card} data-testid="build-card">
+			<div class={styles.bar}>
+				<Show when={modes() && modes()!.length > 0}>
+					<div class={styles.modes}>
+						<For each={modes()!}>
+							{(mode) => (
+								<Image
+									alt={t(`game-misc:MODE_LONG_${mode}`)}
+									title={t(`game-misc:MODE_LONG_${mode}`)}
+									path={modeImageUrl(mode)}
+									containerClassName={styles.mode}
+									class={styles.modeImage}
+									testId={`build-mode-${mode}`}
+								/>
+							)}
+						</For>
 					</div>
-				) : null}
-				{patch ? (
-					<SendouPopover
-						trigger={
-							<button type="button" className={styles.patch}>
-								{patch}
-							</button>
-						}
-					>
-						<LocaleTime
-							date={updatedAt}
-							options={{
-								day: "numeric",
-								month: "long",
-								year: "numeric",
-							}}
-						/>
-					</SendouPopover>
-				) : null}
+				</Show>
+				<Show when={patch()}>
+					{(patchName) => (
+						<SendouPopover
+							trigger={
+								<WithTriggerProps>
+									{(trigger) => (
+										<button type="button" class={styles.patch} {...trigger}>
+											{patchName()}
+										</button>
+									)}
+								</WithTriggerProps>
+							}
+						>
+							<LocaleTime
+								date={props.build.updatedAt}
+								options={{
+									day: "numeric",
+									month: "long",
+									year: "numeric",
+								}}
+							/>
+						</SendouPopover>
+					)}
+				</Show>
 			</div>
-			<div className={styles.header}>
-				<BuildWeapons weapons={isOwnerShown ? weapons : [mainWeapon]} />
-				<div className={styles.titleBlock}>
-					<div className={styles.title}>
-						<h2 className={styles.titleText} data-testid="build-title">
-							{title}
+			<div class={styles.header}>
+				<BuildWeapons
+					weapons={isOwnerShown() ? props.build.weapons : [mainWeapon()]}
+				/>
+				<div class={styles.titleBlock}>
+					<div class={styles.title}>
+						<h2 class={styles.titleText} data-testid="build-title">
+							{props.build.title}
 						</h2>
-						{build.isPrivate ? (
+						<Show when={props.build.isPrivate}>
 							<SendouPopover
 								trigger={
-									<button
-										type="button"
-										className={styles.privateButton}
-										data-testid="build-private"
-										aria-label={t("common:build.private")}
-									>
-										<Lock />
-									</button>
+									<WithTriggerProps>
+										{(trigger) => (
+											<button
+												type="button"
+												class={styles.privateButton}
+												data-testid="build-private"
+												aria-label={t("common:build.private")}
+												{...trigger}
+											>
+												<Lock />
+											</button>
+										)}
+									</WithTriggerProps>
 								}
 							>
 								{t("forms:bottomTexts.buildPrivate")}
 							</SendouPopover>
-						) : null}
+						</Show>
 					</div>
-					<div className={styles.details}>
-						{owner && isOwnerShown ? (
-							<div className={styles.owner}>
-								<Link to={userBuildsPage(owner)} className={styles.ownerLink}>
-									<Avatar
-										user={{ id: owner.id, avatar: owner.avatar ?? null }}
-										size="xxxs"
-									/>
-									<span className="truncate">{owner.username}</span>
-								</Link>
-								{owner.plusTier ? (
-									<span className={styles.plusTier}>
-										<Image
-											path={navIconUrl("plus")}
-											alt={t("common:pages.plus")}
-											title={t("common:pages.plus")}
-											size={14}
+					<div class={styles.details}>
+						<Show
+							when={isOwnerShown() ? props.owner : undefined}
+							fallback={
+								<Show when={otherWeapons().length > 0}>
+									<div class={styles.otherWeapons}>
+										<For
+											each={otherWeapons()}
+											keyed={(weapon) => weapon.weaponSplId}
+										>
+											{(weapon) => (
+												<RoundWeaponImage weapon={weapon()} isSmall />
+											)}
+										</For>
+									</div>
+								</Show>
+							}
+						>
+							{(owner) => (
+								<div class={styles.owner}>
+									<a href={userBuildsPage(owner())} class={styles.ownerLink}>
+										<Avatar
+											user={{ id: owner().id, avatar: owner().avatar ?? null }}
+											size="xxxs"
 										/>
-										{owner.plusTier}
-									</span>
-								) : null}
-								{ownerAction}
-							</div>
-						) : otherWeapons.length > 0 ? (
-							<div className={styles.otherWeapons}>
-								{otherWeapons.map((weapon) => (
-									<RoundWeaponImage
-										key={weapon.weaponSplId}
-										weapon={weapon}
-										isSmall
-									/>
-								))}
-							</div>
-						) : null}
+										<span class="truncate">{owner().username}</span>
+									</a>
+									<Show when={owner().plusTier}>
+										<span class={styles.plusTier}>
+											<Image
+												path={navIconUrl("plus")}
+												alt={t("common:pages.plus")}
+												title={t("common:pages.plus")}
+												size={14}
+											/>
+											{owner().plusTier}
+										</span>
+									</Show>
+									{props.ownerAction}
+								</div>
+							)}
+						</Show>
 					</div>
 				</div>
 			</div>
-			<div className={styles.gearAbilities}>
+			<div class={styles.gearAbilities}>
 				<AbilitiesRowWithGear
 					gearType="HEAD"
-					abilities={abilities[0]}
-					gearId={headGearSplId}
+					abilities={props.build.abilities[0]}
+					gearId={props.build.headGearSplId}
 				/>
 				<AbilitiesRowWithGear
 					gearType="CLOTHES"
-					abilities={abilities[1]}
-					gearId={clothesGearSplId}
+					abilities={props.build.abilities[1]}
+					gearId={props.build.clothesGearSplId}
 				/>
 				<AbilitiesRowWithGear
 					gearType="SHOES"
-					abilities={abilities[2]}
-					gearId={shoesGearSplId}
+					abilities={props.build.abilities[2]}
+					gearId={props.build.shoesGearSplId}
 				/>
 			</div>
-			<div className={styles.actions}>
+			<div class={styles.actions}>
 				<LinkButton
 					to={analyzerPage({
-						weaponId: weapons[0].weaponSplId,
-						abilities: abilities.flat(),
+						weaponId: props.build.weapons[0].weaponSplId,
+						abilities: props.build.abilities.flat(),
 					})}
 					shape="circle"
 					variant="minimal"
-					className={styles.action}
+					class={styles.action}
 				>
 					<Image
 						size={20}
@@ -239,66 +246,73 @@ export function BuildCard({
 						path={navIconUrl("analyzer")}
 					/>
 				</LinkButton>
-				{owner ? <BuildImageExportDialog build={build} owner={owner} /> : null}
-				{description ? (
-					<SendouPopover
-						trigger={
-							<SendouButton
+				<Show when={props.owner}>
+					{(owner) => (
+						<BuildImageExportDialog build={props.build} owner={owner()} />
+					)}
+				</Show>
+				<Show when={props.build.description}>
+					{(description) => (
+						<SendouPopover
+							trigger={
+								<SendouButton
+									shape="circle"
+									variant="minimal"
+									icon={<MessageCircleMore />}
+									class={styles.action}
+									aria-label="Description"
+								/>
+							}
+						>
+							{description()}
+						</SendouPopover>
+					)}
+				</Show>
+				<Show when={merged.canEdit ? props.owner : undefined}>
+					{(owner) => (
+						<>
+							<LinkButton
 								shape="circle"
 								variant="minimal"
-								icon={<MessageCircleMore />}
-								className={styles.action}
-								aria-label="Description"
+								class={styles.action}
+								to={userEditBuildPage(owner(), props.build.id)}
+								testId="edit-build"
+								icon={<Pencil />}
 							/>
-						}
-					>
-						{description}
-					</SendouPopover>
-				) : null}
-				{canEdit && owner ? (
-					<>
-						<LinkButton
-							shape="circle"
-							variant="minimal"
-							className={styles.action}
-							to={userEditBuildPage(owner, id)}
-							testId="edit-build"
-							icon={<Pencil />}
-						/>
-						<FormWithConfirm
-							dialogHeading={t("builds:deleteConfirm", { title })}
-							fields={[
-								["buildToDeleteId", id],
-								["_action", "DELETE_BUILD"],
-							]}
-						>
-							<SendouButton
-								shape="circle"
-								icon={<Trash2 />}
-								className={clsx(styles.action, styles.actionDestructive)}
-								variant="minimal-destructive"
-								type="submit"
-								testId="delete-build"
-							/>
-						</FormWithConfirm>
-					</>
-				) : null}
+							<FormWithConfirm
+								dialogHeading={t("builds:deleteConfirm", {
+									title: props.build.title,
+								})}
+								fields={[
+									["buildToDeleteId", props.build.id],
+									["_action", "DELETE_BUILD"],
+								]}
+							>
+								<SendouButton
+									shape="circle"
+									icon={<Trash2 />}
+									class={clsx(styles.action, styles.actionDestructive)}
+									variant="minimal-destructive"
+									type="submit"
+									testId="delete-build"
+								/>
+							</FormWithConfirm>
+						</>
+					)}
+				</Show>
 			</div>
 		</div>
 	);
 }
 
-function BuildImageExportDialog({
-	build,
-	owner,
-}: {
+function BuildImageExportDialog(props: {
 	build: BuildCardProps["build"];
 	owner: BuildGraphicOwner;
 }) {
 	const { t } = useTranslation(["common"]);
-	const [showTitle, setShowTitle] = React.useState(true);
-	const [showAbilityPoints, setShowAbilityPoints] = React.useState(true);
-	const [showAbilityChunks, setShowAbilityChunks] = React.useState(false);
+	const [showTitle, setShowTitle] = createSignal(true);
+	const [showAbilityPoints, setShowAbilityPoints] = createSignal(true);
+	const [showAbilityChunks, setShowAbilityChunks] = createSignal(false);
 
 	return (
 		<ImageExportDialog
@@ -307,29 +321,29 @@ function BuildImageExportDialog({
 					shape="circle"
 					variant="minimal"
 					icon={<Download />}
-					className={styles.action}
+					class={styles.action}
 					aria-label={t("common:imageExport.export")}
 				/>
 			}
 			heading={t("common:imageExport.export")}
-			filename={`build-${mySlugify(build.title)}`}
+			filename={`build-${mySlugify(props.build.title)}`}
 			qrCodePath={analyzerPage({
-				weaponId: build.weapons[0].weaponSplId,
-				abilities: build.abilities.flat(),
+				weaponId: props.build.weapons[0].weaponSplId,
+				abilities: props.build.abilities.flat(),
 			})}
 			settings={
 				<>
-					<SendouSwitch isSelected={showTitle} onChange={setShowTitle}>
+					<SendouSwitch isSelected={showTitle()} onChange={setShowTitle}>
 						{t("common:imageExport.buildTitle")}
 					</SendouSwitch>
 					<SendouSwitch
-						isSelected={showAbilityPoints}
+						isSelected={showAbilityPoints()}
 						onChange={setShowAbilityPoints}
 					>
 						{t("common:imageExport.abilityPoints")}
 					</SendouSwitch>
 					<SendouSwitch
-						isSelected={showAbilityChunks}
+						isSelected={showAbilityChunks()}
 						onChange={setShowAbilityChunks}
 					>
 						{t("common:imageExport.abilityChunks")}
@@ -338,123 +352,116 @@ function BuildImageExportDialog({
 			}
 		>
 			<BuildGraphic
-				build={build}
-				owner={owner}
-				showTitle={showTitle}
-				showAbilityPoints={showAbilityPoints}
-				showAbilityChunks={showAbilityChunks}
+				build={props.build}
+				owner={props.owner}
+				showTitle={showTitle()}
+				showAbilityPoints={showAbilityPoints()}
+				showAbilityChunks={showAbilityChunks()}
 			/>
 		</ImageExportDialog>
 	);
 }
 
-function BuildWeapons({
-	weapons,
-}: {
-	weapons: Array<BuildWeaponWithTop500Info>;
-}) {
-	const [mainWeapon, ...otherWeapons] = weapons;
-	const isOverflowing = otherWeapons.length > MAX_SMALL_WEAPONS;
-	const shownOtherWeapons = isOverflowing
-		? otherWeapons.slice(0, MAX_SMALL_WEAPONS - 1)
-		: otherWeapons;
+function BuildWeapons(props: { weapons: Array<BuildWeaponWithTop500Info> }) {
+	const mainWeapon = () => props.weapons[0];
+	const otherWeapons = () => props.weapons.slice(1);
+	const isOverflowing = () => otherWeapons().length > MAX_SMALL_WEAPONS;
+	const shownOtherWeapons = () =>
+		isOverflowing()
+			? otherWeapons().slice(0, MAX_SMALL_WEAPONS - 1)
+			: otherWeapons();
 
 	return (
-		<div className={styles.weapons}>
-			<RoundWeaponImage weapon={mainWeapon} />
-			{otherWeapons.length > 0 ? (
-				<div className={styles.smallWeapons}>
-					{shownOtherWeapons.map((weapon) => (
-						<RoundWeaponImage
-							key={weapon.weaponSplId}
-							weapon={weapon}
-							isSmall
-						/>
-					))}
-					{isOverflowing ? (
+		<div class={styles.weapons}>
+			<RoundWeaponImage weapon={mainWeapon()} />
+			<Show when={otherWeapons().length > 0}>
+				<div class={styles.smallWeapons}>
+					<For
+						each={shownOtherWeapons()}
+						keyed={(weapon) => weapon.weaponSplId}
+					>
+						{(weapon) => <RoundWeaponImage weapon={weapon()} isSmall />}
+					</For>
+					<Show when={isOverflowing()}>
 						<SendouPopover
 							trigger={
-								<button
-									type="button"
-									className={styles.moreWeapons}
-									aria-label="Show all weapons"
-								>
-									{otherWeapons.length - shownOtherWeapons.length}
-								</button>
+								<WithTriggerProps>
+									{(trigger) => (
+										<button
+											type="button"
+											class={styles.moreWeapons}
+											aria-label="Show all weapons"
+											{...trigger}
+										>
+											{otherWeapons().length - shownOtherWeapons().length}
+										</button>
+									)}
+								</WithTriggerProps>
 							}
 						>
-							<AllWeaponsList weapons={weapons} />
+							<AllWeaponsList weapons={props.weapons} />
 						</SendouPopover>
-					) : null}
+					</Show>
 				</div>
-			) : null}
+			</Show>
 		</div>
 	);
 }
 
-function AllWeaponsList({
-	weapons,
-}: {
-	weapons: Array<BuildWeaponWithTop500Info>;
-}) {
+function AllWeaponsList(props: { weapons: Array<BuildWeaponWithTop500Info> }) {
 	const { t } = useTranslation(["weapons"]);
 
 	return (
-		<div className={styles.allWeapons}>
-			{weapons.map((weapon) => (
-				<ListLink
-					key={weapon.weaponSplId}
-					to={weaponBuildPageUrl(weapon)}
-					icon={<WeaponCircle weapon={weapon} />}
-				>
-					{t(`weapons:MAIN_${weapon.weaponSplId}`)}
-				</ListLink>
-			))}
+		<div class={styles.allWeapons}>
+			<For each={props.weapons} keyed={(weapon) => weapon.weaponSplId}>
+				{(weapon) => (
+					<ListLink
+						to={weaponBuildPageUrl(weapon())}
+						icon={<WeaponCircle weapon={weapon()} />}
+					>
+						{t(`weapons:MAIN_${weapon().weaponSplId}`)}
+					</ListLink>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function RoundWeaponImage({
-	weapon,
-	isSmall = false,
-}: {
+function RoundWeaponImage(props: {
 	weapon: BuildWeaponWithTop500Info;
 	isSmall?: boolean;
 }) {
 	const { t } = useTranslation(["weapons"]);
 
 	return (
-		<Link
-			to={weaponBuildPageUrl(weapon)}
-			title={t(`weapons:MAIN_${weapon.weaponSplId}`)}
-			className={styles.weaponLink}
+		<a
+			href={weaponBuildPageUrl(props.weapon)}
+			title={t(`weapons:MAIN_${props.weapon.weaponSplId}`)}
+			class={styles.weaponLink}
 		>
-			<WeaponCircle weapon={weapon} isSmall={isSmall} />
-		</Link>
+			<WeaponCircle weapon={props.weapon} isSmall={props.isSmall ?? false} />
+		</a>
 	);
 }
 
-function WeaponCircle({
-	weapon,
-	isSmall = false,
-}: {
+function WeaponCircle(props: {
 	weapon: BuildWeaponWithTop500Info;
 	isSmall?: boolean;
 }) {
 	return (
-		<div className={clsx(styles.weapon, { [styles.weaponSmall]: isSmall })}>
-			{weapon.isTop500 ? (
+		<div class={[styles.weapon, { [styles.weaponSmall]: props.isSmall }]}>
+			<Show when={props.weapon.isTop500}>
 				<Image
-					className={styles.top500}
+					class={styles.top500}
 					path={navIconUrl("xsearch")}
 					alt=""
-					size={isSmall ? 10 : 14}
+					size={props.isSmall ? 10 : 14}
 					testId="top500-crown"
 				/>
-			) : null}
-			<CircleBackdrop bordered className={styles.weaponBackdrop}>
+			</Show>
+			<CircleBackdrop bordered class={styles.weaponBackdrop}>
 				<WeaponImage
-					weaponSplId={weapon.weaponSplId}
+					weaponSplId={props.weapon.weaponSplId}
 					variant="build"
 					size={32}
 				/>
@@ -469,59 +476,48 @@ function weaponBuildPageUrl(weapon: BuildWeaponWithTop500Info) {
 	);
 }
 
-function AbilitiesRowWithGear({
-	gearType,
-	abilities,
-	gearId,
-}: {
+function AbilitiesRowWithGear(props: {
 	gearType: GearType;
 	abilities: AbilityType[];
 	gearId: number | null;
 }) {
 	const { t } = useTranslation(["gear"]);
-	const translatedGearName = t(
-		`gear:${gearTypeToInitial(gearType)}_${gearId}` as any,
-	);
+	const translatedGearName = () =>
+		t(`gear:${gearTypeToInitial(props.gearType)}_${props.gearId}` as any);
 
 	return (
-		<div className={styles.gearRow}>
-			{typeof gearId === "number" ? (
-				<CircleBackdrop bordered className={styles.gearBackdrop}>
+		<div class={styles.gearRow}>
+			<Show when={typeof props.gearId === "number"}>
+				<CircleBackdrop bordered class={styles.gearBackdrop}>
 					<Image
 						size={48}
-						alt={translatedGearName}
-						title={translatedGearName}
-						path={gearImageUrl(gearType, gearId)}
+						alt={translatedGearName()}
+						title={translatedGearName()}
+						path={gearImageUrl(props.gearType, props.gearId!)}
 					/>
 				</CircleBackdrop>
-			) : null}
-			{abilities.map((ability, i) => (
-				<AbilityIcon key={i} ability={ability} isMain={i === 0} />
-			))}
+			</Show>
+			<For each={props.abilities} keyed={false}>
+				{(ability, i) => <AbilityIcon ability={ability()} isMain={i === 0} />}
+			</For>
 		</div>
 	);
 }
 
-function AbilityIcon({
-	ability,
-	isMain,
-}: {
-	ability: AbilityType;
-	isMain: boolean;
-}) {
+function AbilityIcon(props: { ability: AbilityType; isMain: boolean }) {
 	const { t } = useTranslation(["game-misc"]);
-	const name = t(`game-misc:ABILITY_${ability}`);
+	const name = () => t(`game-misc:ABILITY_${props.ability}`);
 
 	return (
 		<div
-			className={clsx(styles.ability, { [styles.abilityMain]: isMain })}
-			data-testid={`${ability}-ability`}
-			title={name}
+			class={[styles.ability, { [styles.abilityMain]: props.isMain }]}
+			data-testid={`${props.ability}-ability`}
+			title={name()}
 		>
 			<img
-				alt={name}
-				src={`${abilityImageUrl(ability)}.avif`}
-				className={styles.abilityImage}
+				alt={name()}
+				src={`${abilityImageUrl(props.ability)}.avif`}
+				class={styles.abilityImage}
 				draggable="false"
 				loading="lazy"
 			/>

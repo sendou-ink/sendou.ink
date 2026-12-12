@@ -1,49 +1,41 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import {
-	GAME_NAMESPACES,
-	type GameLanguageCode,
-	type LanguageCode,
-} from "~/modules/i18n/config";
-import { loadDateFnsLocale } from "~/utils/dates";
-import { currentGameLanguage, setGameLanguage } from "./loader";
+import { useLocation } from "@solidjs/router";
+import { type Accessor, createEffect } from "solid-js";
+import type { GameLanguageCode, LanguageCode } from "~/modules/i18n/config";
 
 /**
- * Switches the languages when the root loader's ones change: `i18n.changeLanguage` for the site's language,
- * loading the date-fns locale first so the re-render already has it, and reloading the in-game names for the
- * game language. Vendored from remix-i18next (removed in v8).
+ * Reloads the page when the root loader's languages stop matching the ones the page was loaded in: the
+ * client is compiled per site language and loads in-game names in the game language once (see
+ * `vite-i18n-plugin.ts`), so a language change needs the matching client.
  */
-export function useChangeLanguage({
-	locale,
-	gameLanguage,
-}: {
-	locale: LanguageCode;
-	gameLanguage: GameLanguageCode;
+export function useChangeLanguage(languages: {
+	locale: Accessor<LanguageCode>;
+	gameLanguage: Accessor<GameLanguageCode>;
 }) {
-	const { i18n } = useTranslation();
-	React.useEffect(() => {
-		const changeGameLanguage = async () => {
-			if (currentGameLanguage() === gameLanguage) return;
+	const location = useLocation();
+	let loaded:
+		| { locale: LanguageCode; gameLanguage: GameLanguageCode }
+		| undefined;
 
-			setGameLanguage(gameLanguage);
-			const loadedLanguages = Object.keys(i18n.store.data);
-			await i18n.reloadResources(
-				loadedLanguages,
-				GAME_NAMESPACES.filter((namespace) =>
-					loadedLanguages.some((language) =>
-						i18n.hasResourceBundle(language, namespace),
-					),
-				),
-			);
-			// re-renders every component using translations
-			i18n.emit("languageChanged", i18n.language);
-		};
+	createEffect(
+		() => ({
+			locale: languages.locale(),
+			gameLanguage: languages.gameLanguage(),
+			// the root data arrives before the navigation that asked for it (`?lng=`) reaches the address bar
+			href: `${location.pathname}${location.search}${location.hash}`,
+		}),
+		(current) => {
+			if (!loaded) {
+				loaded = current;
+				return;
+			}
+			if (
+				current.locale === loaded.locale &&
+				current.gameLanguage === loaded.gameLanguage
+			) {
+				return;
+			}
 
-		void changeGameLanguage().then(async () => {
-			if (i18n.language === locale) return;
-
-			await loadDateFnsLocale(locale);
-			await i18n.changeLanguage(locale);
-		});
-	}, [locale, gameLanguage, i18n]);
+			window.location.assign(current.href);
+		},
+	);
 }

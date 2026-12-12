@@ -1,5 +1,6 @@
 /**
- * Parity sweep between the React build and the Solid build (plan 6.4): loads each URL in both apps as the
+ * Parity sweep between the React build (the commit before the cutover, e.g. `scripts/perf`'s `REACT_REF` in a
+ * worktree) and the Solid build: loads each URL in both apps as the
  * same viewer at the same viewport, normalizes the DOM (framework markers, generated ids, hashed asset
  * URLs, dev-only UI) and diffs it, and diffs full-page screenshots pixel by pixel. The Solid router's link
  * state (`data-active`, `aria-current="page"`) and link options (`noscroll`, `replace`, `state`,

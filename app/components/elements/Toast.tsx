@@ -1,8 +1,7 @@
-import clsx from "clsx";
-import { X } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createEffect, createSignal, For, onSettled } from "solid-js";
 import { Alert, type AlertVariation } from "~/components/Alert";
+import { X } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import { Flipper } from "../Flipper";
 import { SendouButton } from "./Button";
@@ -18,6 +17,7 @@ interface QueuedToast {
 	content: SendouToast;
 }
 
+/** Plain (non-reactive) queue: toasts are only added from the browser, regions mirror it into their own signal. */
 class ToastQueue {
 	private toasts: QueuedToast[] = [];
 	private readonly listeners = new Set<() => void>();
@@ -64,66 +64,70 @@ const ALERT_VARIATION: Record<SendouToast["variant"], AlertVariation> = {
 	info: "INFO",
 };
 
-const EMPTY_TOASTS: QueuedToast[] = [];
 const FADE_DURATION_MS = 400;
 
 export function SendouToastRegion() {
 	const { t } = useTranslation(["common"]);
-	const toasts = React.useSyncExternalStore(
-		toastQueue.subscribe,
-		toastQueue.getSnapshot,
-		() => EMPTY_TOASTS,
-	);
-	const regionRef = React.useRef<HTMLDivElement>(null);
+	const [toasts, setToasts] = createSignal<QueuedToast[]>([]);
+	let region: HTMLElement | undefined;
 
-	React.useEffect(() => {
-		const region = regionRef.current;
-		if (!region) return;
-		if (toasts.length > 0 && !region.matches(":popover-open")) {
-			region.showPopover();
-		} else if (toasts.length === 0 && region.matches(":popover-open")) {
-			hideAfterAnimations(region);
-		}
-	}, [toasts.length]);
+	onSettled(() => {
+		const sync = () => setToasts(toastQueue.getSnapshot());
+		sync();
+		return toastQueue.subscribe(sync);
+	});
+
+	createEffect(
+		() => toasts().length,
+		(count) => {
+			if (!region) return;
+			if (count > 0 && !region.matches(":popover-open")) {
+				region.showPopover();
+			} else if (count === 0 && region.matches(":popover-open")) {
+				hideAfterAnimations(region);
+			}
+		},
+	);
 
 	return (
 		<section
-			ref={regionRef}
+			ref={region}
 			popover="manual"
 			aria-label={t("common:notifications.title")}
-			className={clsx(styles.toastRegion, { hidden: IS_E2E_TEST_RUN })}
+			class={[styles.toastRegion, { hidden: IS_E2E_TEST_RUN }]}
 		>
 			<Flipper
-				flipKey={toasts}
+				flipKey={toasts()}
 				fadeDuration={FADE_DURATION_MS}
-				className={styles.toastList}
+				class={styles.toastList}
 			>
-				{toasts.map((toast) => (
-					<div
-						key={toast.key}
-						data-flip-id={toast.key}
-						role={toast.content.variant === "error" ? "alert" : "status"}
-						className={styles.toast}
-					>
-						<Alert
-							variation={ALERT_VARIATION[toast.content.variant]}
-							action={
-								<SendouButton
-									variant="minimal"
-									icon={<X />}
-									className={styles.closeButton}
-									aria-label="Close"
-									onClick={() => toastQueue.close(toast.key)}
-								/>
-							}
+				<For each={toasts()}>
+					{(toast) => (
+						<div
+							data-flip-id={toast.key}
+							role={toast.content.variant === "error" ? "alert" : "status"}
+							class={styles.toast}
 						>
-							<div className={styles.title}>
-								{t(`common:toasts.${toast.content.variant}`)}
-							</div>
-							<div>{toast.content.message}</div>
-						</Alert>
-					</div>
-				))}
+							<Alert
+								variation={ALERT_VARIATION[toast.content.variant]}
+								action={
+									<SendouButton
+										variant="minimal"
+										icon={<X />}
+										class={styles.closeButton}
+										aria-label="Close"
+										onClick={() => toastQueue.close(toast.key)}
+									/>
+								}
+							>
+								<div class={styles.title}>
+									{t(`common:toasts.${toast.content.variant}`)}
+								</div>
+								<div>{toast.content.message}</div>
+							</Alert>
+						</div>
+					)}
+				</For>
 			</Flipper>
 		</section>
 	);

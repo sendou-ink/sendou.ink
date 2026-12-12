@@ -14,37 +14,39 @@ type UserSearchFormFieldProps = FormFieldProps<"user-search"> &
 		disabled?: boolean;
 	};
 
-export function UserSearchFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	required,
-	value,
-	onChange,
-	onUserSelected,
-	onBlur,
-	disabled,
-}: UserSearchFormFieldProps) {
+export function UserSearchFormField(props: UserSearchFormFieldProps) {
 	const { translatedLabel } = useTranslatedTexts({
-		label,
+		label: () => props.label,
 	});
+
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: props.bottomText,
+		});
 
 	return (
 		<SearchFormFieldWrapper>
 			<UserSearch
-				initialUserId={value ?? undefined}
+				initialUserId={props.value ?? undefined}
 				onChange={(user) => {
-					onChange(user?.id ?? null);
-					onUserSelected?.(user);
+					props.onChange(user?.id ?? null);
+					props.onUserSelected?.(user);
 				}}
-				onBlur={() => onBlur?.()}
-				label={translatedLabel}
-				isRequired={required}
-				isDisabled={disabled}
-				{...ariaAttributes({ name, error, bottomText })}
+				onBlur={() => props.onBlur?.()}
+				label={translatedLabel()}
+				isRequired={props.required}
+				isDisabled={props.disabled}
+				aria-invalid={aria()["aria-invalid"]}
+				aria-describedby={aria()["aria-describedby"]}
+				aria-errormessage={aria()["aria-errormessage"]}
 			/>
-			<FormFieldMessages name={name} error={error} bottomText={bottomText} />
+			<FormFieldMessages
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+			/>
 		</SearchFormFieldWrapper>
 	);
 }

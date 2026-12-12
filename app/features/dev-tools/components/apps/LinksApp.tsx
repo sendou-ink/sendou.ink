@@ -1,13 +1,13 @@
-import { BookOpen, Link2 } from "lucide-react";
 import { LinkButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
+import { BookOpen, Link2 } from "~/components/icons/lucide";
 import type { DevApp } from "../../dev-tools-types";
 
 export const linksDevApp: DevApp = {
 	id: "links",
 	title: "Links",
 	description: "The local docs site and the pages only the dev server has",
-	icon: <Link2 />,
+	icon: () => <Link2 />,
 	size: "md",
 	Component: LinksApp,
 };
@@ -27,7 +27,7 @@ const DEV_ONLY_PAGES = [
 
 function LinksApp() {
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<SendouSection
 				title="Docs"
 				icon={BookOpen}
@@ -42,23 +42,18 @@ function LinksApp() {
 					</LinkButton>
 				}
 			>
-				<p className="text-xs text-lighter">
+				<p class="text-xs text-lighter">
 					Served by <code>pnpm run dev:docs</code>, start it first
 				</p>
 			</SendouSection>
 
 			<SendouSection title="Dev only pages">
-				<p className="text-xs text-lighter">
+				<p class="text-xs text-lighter">
 					Registered in the dev only part of <code>routes.ts</code>
 				</p>
-				<div className="stack horizontal sm flex-wrap">
+				<div class="stack horizontal sm flex-wrap">
 					{DEV_ONLY_PAGES.map((page) => (
-						<LinkButton
-							key={page.url}
-							to={page.url}
-							variant="outlined"
-							size="small"
-						>
+						<LinkButton to={page.url} variant="outlined" size="small">
 							{page.label}
 						</LinkButton>
 					))}

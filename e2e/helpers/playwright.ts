@@ -50,8 +50,8 @@ window.YT = {
 };
 `;
 
-/** Minified React errors for a hydration mismatch (418, 425) or a boundary hydration gave up on (421, 422, 423). */
-const HYDRATION_ERROR_REGEX = /Minified React error #(418|421|422|423|425)\b/;
+/** Solid's production error for server HTML hydration could not match. */
+const HYDRATION_ERROR_REGEX = /Hydration Mismatch/;
 
 export const MOBILE_VIEWPORT = { width: 375, height: 667 };
 export const TABLET_VIEWPORT = { width: 768, height: 1024 };
@@ -292,8 +292,7 @@ async function prepareContext(
 	});
 
 	return () => {
-		// React recovers from these silently by rendering the boundary again on the client
-		expect(hydrationErrors, "React hydration errors").toEqual([]);
+		expect(hydrationErrors, "Hydration errors").toEqual([]);
 		// neither shows on the page unless the test happens to look at what broke
 		expect(uncaughtErrors, "Uncaught errors in the page").toEqual([]);
 		expect(
@@ -525,9 +524,7 @@ export async function navigate({ page, url }: { page: Page; url: string }) {
 
 /** Whether the page's scripts execute, which a `javaScriptEnabled: false` test has turned off. */
 function scriptsRan(page: Page) {
-	return page.evaluate(
-		() => "__reactRouterContext" in window || "_$HY" in window,
-	);
+	return page.evaluate(() => "_$HY" in window);
 }
 
 /**
@@ -731,7 +728,7 @@ export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	return response;
 }
 
-/** A fetcher submission to a resource route (`/theme`, `/user-report/:id`), which the Solid build posts to the route's own URL. */
+/** A fetcher submission to a resource route (`/theme`, `/user-report/:id`), posted to the route's own URL. */
 function isResourceRoutePost(page: Page, request: Request) {
 	return (
 		request.resourceType() === "fetch" &&
@@ -739,7 +736,7 @@ function isResourceRoutePost(page: Page, request: Request) {
 	);
 }
 
-/** The next response to a request for page loader data (React Router's `.data`, a Solid server function call). */
+/** The next response to a request for page loader data (a server function call). */
 export function waitForLoaderDataResponse(page: Page) {
 	return page.waitForResponse((res) => isDataRequest(res.url()));
 }
@@ -747,7 +744,7 @@ export function waitForLoaderDataResponse(page: Page) {
 function isDataRequest(url: string) {
 	const { pathname } = new URL(url);
 
-	return pathname.endsWith(".data") || pathname.startsWith("/_server");
+	return pathname.startsWith("/_server");
 }
 
 /** Records whether the router turns busy: a fast action holds the marker for a frame or two, which a polled wait misses. */
@@ -823,17 +820,17 @@ async function expectRouterIdle(page: Page) {
 	}
 }
 
-/** dnd-kit stops every click in the document for this long after a drop (`PointerSensor.detach`). */
-const DND_KIT_CLICK_SUPPRESSION_MS = 50;
+/** The drag and drop (`app/components/DragAndDrop.tsx`) stops every click in the document for this long after a drop. */
+const DROP_CLICK_SUPPRESSION_MS = 50;
 
-/** Waits out dnd-kit's post-drop click suppression, which nothing observable marks the end of. Call after the `mouse.up()` of a drag. */
+/** Waits out the post-drop click suppression, which nothing observable marks the end of. Call after the `mouse.up()` of a drag. */
 export async function waitForDropToSettle(page: Page) {
 	// biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: the suppression window has no observable end
-	await page.waitForTimeout(2 * DND_KIT_CLICK_SUPPRESSION_MS);
+	await page.waitForTimeout(2 * DROP_CLICK_SUPPRESSION_MS);
 }
 
 /**
- * Drags `from` onto `to` with a dnd-kit compatible stepped pointer move, then waits for the drop to settle.
+ * Drags `from` onto `to` with a stepped pointer move, then waits for the drop to settle.
  * Dropped at the center of `to` unless `at` gives the spot, relative to its top left corner.
  */
 export async function dragAndDrop(
@@ -900,40 +897,27 @@ export async function expectNoErrorPage(page: Page) {
 	await expect(page.getByTestId("error-page")).toHaveCount(0);
 }
 
-/** The loader data of every route rendered on the page, as JSON, e.g. to assert a secret never reaches the client. Reads React Router's state, or what the Solid build exposes in e2e runs. */
+/** The loader data of every route rendered on the page, as JSON, e.g. to assert a secret never reaches the client. Reads what the app exposes in e2e runs. */
 export function loaderDataJson(page: Page): Promise<string> {
 	return page.evaluate(() => {
 		const appWindow = window as unknown as {
-			__reactRouterDataRouter?: { state: { loaderData: unknown } };
 			__e2eLoaderData?: () => unknown;
 		};
 
-		return JSON.stringify(
-			appWindow.__reactRouterDataRouter
-				? appWindow.__reactRouterDataRouter.state.loaderData
-				: appWindow.__e2eLoaderData?.(),
-		);
+		return JSON.stringify(appWindow.__e2eLoaderData?.());
 	});
 }
 
 /**
- * URLs requesting a page's loader data on its own, as a client navigation does: React Router's single fetch
- * `.data` request, or the Solid build's server function read of each of the page's loaders. Only the
- * loader of `routeId` when given. The Solid build computes them on the app page `page` has open.
+ * URLs requesting a page's loader data on its own, as a client navigation does: the server function read
+ * of each of the page's loaders. Only the loader of `routeId` when given. Computed on the app page `page`
+ * has open.
  */
 export async function loaderDataUrls(
 	page: Page,
 	pathname: string,
 	options: { routeId?: string } = {},
 ): Promise<string[]> {
-	if (process.env.E2E_TARGET !== "solid") {
-		return [
-			options.routeId
-				? `${pathname}.data?_routes=${options.routeId}`
-				: `${pathname}.data`,
-		];
-	}
-
 	const byRouteId = await page.evaluate(
 		(targetPath) =>
 			(

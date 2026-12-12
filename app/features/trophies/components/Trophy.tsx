@@ -1,27 +1,32 @@
-import { clsx } from "clsx";
-import { Ban, Rotate3d, Trophy as TrophyIcon } from "lucide-react";
+import type { JSX } from "@solidjs/web";
 import {
 	type ColorScheme,
 	PicoCAD2Context,
 	PicoCAD2Viewer,
 	type RenderStats,
 } from "picocad2-web";
+import { isShallowEqual } from "remeda";
 import {
+	type Accessor,
+	children,
 	createContext,
-	useCallback,
+	createEffect,
+	createMemo,
+	createSignal,
+	Match,
+	onSettled,
+	Show,
+	Switch,
 	useContext,
-	useEffect,
-	useRef,
-	useState,
-	useSyncExternalStore,
-} from "react";
-import { useTranslation } from "react-i18next";
+} from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { Ban, Rotate3d, Trophy as TrophyIcon } from "~/components/icons/lucide";
 import { TierPill } from "~/components/TierPill";
 import { useTheme } from "~/features/theme/core/provider";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { usePrefersReducedMotion } from "~/hooks/usePrefersReducedMotion";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 import * as XpTrophy from "../core/XpTrophy";
 import { decompressTrophyModel, useXpTrophyState } from "../trophies-utils";
@@ -37,7 +42,7 @@ type TrophyCtxValue =
 	| { context: undefined; isLoading: true }
 	| { context: undefined; isUnsupported: true };
 
-const TrophyCtx = createContext<TrophyCtxValue | undefined>(undefined);
+const TrophyCtx = createContext<Accessor<TrophyCtxValue> | null>(null);
 
 /**
  * Shares one PicoCAD2 WebGL context across every `Trophy`. Browsers cap active WebGL contexts at 16,
@@ -106,24 +111,20 @@ function subscribeToContextLoss(listener: () => void) {
 }
 
 function useContextGeneration() {
-	return useSyncExternalStore(
+	return useExternalStore(
 		subscribeToContextLoss,
 		() => contextLossGeneration,
 		() => 0,
 	);
 }
 
-export function TrophyContextProvider({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	const [value, setValue] = useState<TrophyCtxValue>({
+export function TrophyContextProvider(props: { children: JSX.Element }) {
+	const [value, setValue] = createSignal<TrophyCtxValue>({
 		context: undefined,
 		isLoading: true,
 	});
 
-	useEffect(() => {
+	onSettled(() => {
 		const syncContext = () => {
 			const context = getSharedTrophyContext();
 			if (context) setValue({ context });
@@ -134,56 +135,50 @@ export function TrophyContextProvider({
 
 		syncContext();
 		return subscribeToContextLoss(syncContext);
-	}, []);
+	});
 
-	return <TrophyCtx.Provider value={value}>{children}</TrophyCtx.Provider>;
+	return <TrophyCtx value={value}>{props.children}</TrophyCtx>;
 }
 
 /** Whether the trophies under the nearest `TrophyContextProvider` can't be drawn in 3D, e.g. WebGL 2 is turned off */
-export function useTrophiesUnsupported() {
+export function useTrophiesUnsupported(): Accessor<boolean> {
 	const ctxValue = useContext(TrophyCtx);
-	return ctxValue !== undefined && "isUnsupported" in ctxValue;
+	return () => {
+		const value = ctxValue?.();
+		return value !== undefined && "isUnsupported" in value;
+	};
 }
 
-export function TrophyGrid({
-	children,
-	columns,
-}: {
-	children: React.ReactNode;
-	columns?: number;
-}) {
+export function TrophyGrid(props: { children: JSX.Element; columns?: number }) {
 	return (
 		<div
-			className={style.grid}
+			class={style.grid}
 			style={
-				columns
-					? ({ "--trophy-grid-columns": columns } as React.CSSProperties)
+				props.columns
+					? { "--trophy-grid-columns": String(props.columns) }
 					: undefined
 			}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }
 
-export function Trophy({
-	model,
-	code,
-	preview: previewProp,
-	liveOnInteract,
-	paused,
-	tier,
-	tentativeTier,
-	disableCameraControls,
-	staticOnSoftwareRendering,
-	pill,
-	onRenderStats,
-	colorScheme: forcedColorScheme,
-	fps = 60,
-	deferred,
-	showAnimationProgress,
-	showUnsupportedText,
-}: {
+type TrophySource = { model: string; code: string | null | undefined };
+
+interface ViewerSetup {
+	modelState: string | null;
+	previewKey: string | null;
+	context: PicoCAD2Context | undefined;
+	preview: boolean;
+	staticOnSoftwareRendering: boolean;
+	colorScheme: ColorScheme;
+	fps: number;
+	showAnimationProgress: boolean;
+	reportsRenderStats: boolean;
+}
+
+export function Trophy(props: {
 	model: string;
 	code?: string | null;
 	preview?: boolean;
@@ -195,7 +190,7 @@ export function Trophy({
 	tentativeTier?: number | null;
 	disableCameraControls?: boolean;
 	staticOnSoftwareRendering?: boolean;
-	pill?: React.ReactNode;
+	pill?: JSX.Element;
 	onRenderStats?: (stats: RenderStats) => void;
 	colorScheme?: ColorScheme;
 	fps?: number;
@@ -206,363 +201,444 @@ export function Trophy({
 }) {
 	const { t } = useTranslation(["common"]);
 	const ctxValue = useContext(TrophyCtx);
-	const context = ctxValue?.context;
-	const isLoadingSharedContext =
-		ctxValue !== undefined && "isLoading" in ctxValue;
-	const [viewerFailed, setViewerFailed] = useState(false);
-	const isUnsupported =
-		viewerFailed || (ctxValue !== undefined && "isUnsupported" in ctxValue);
-	const viewerRef = useRef<PicoCAD2Viewer | null>(null);
-	const [error, setError] = useState<boolean>(false);
-	const [drawn, setDrawn] = useState(false);
-	const [everDrawn, setEverDrawn] = useState(false);
-	const [active, setActive] = useState({ model, code });
-	const [hasAnimation, setHasAnimation] = useState(false);
-	const animationProgressRef = useRef<HTMLDivElement>(null);
+	const ctx = () => ctxValue?.();
+	const context = () => ctx()?.context;
+	const isLoadingSharedContext = () => {
+		const value = ctx();
+		return value !== undefined && "isLoading" in value;
+	};
+	const [viewerFailed, setViewerFailed] = createSignal(false);
+	const isUnsupported = () => {
+		const value = ctx();
+		return viewerFailed() || (value !== undefined && "isUnsupported" in value);
+	};
+	let viewer: PicoCAD2Viewer | null = null;
+	const [liveViewer, setLiveViewer] = createSignal<PicoCAD2Viewer | null>(null);
+	const [error, setError] = createSignal(false);
+	const [drawn, setDrawn] = createSignal(false);
+	const [everDrawn, setEverDrawn] = createSignal(false);
+	const [hasAnimation, setHasAnimation] = createSignal(false);
+	let animationProgressElement: HTMLDivElement | undefined;
 	const reducedMotion = usePrefersReducedMotion();
-
-	const onRenderStatsRef = useLatestRef(onRenderStats);
-	const reportsRenderStats = Boolean(onRenderStats);
-	const pausedRef = useLatestRef(paused);
 	const contextGeneration = useContextGeneration();
+	const pill = children(() => props.pill);
 
-	const [prevContextGeneration, setPrevContextGeneration] =
-		useState(contextGeneration);
-	if (prevContextGeneration !== contextGeneration) {
-		setPrevContextGeneration(contextGeneration);
-		setDrawn(false);
-	}
+	createEffect(
+		contextGeneration,
+		() => {
+			setDrawn(false);
+		},
+		{ defer: true },
+	);
 
 	// on touch screens the canvas would swallow the swipes that scroll the page, so rotating is opt-in
 	const isCoarsePointer = useMediaQuery("(pointer: coarse)");
-	const [touchRotateOn, setTouchRotateOn] = useState(false);
-	const [isHovered, setIsHovered] = useState(false);
-	const preview =
-		previewProp || (liveOnInteract && !isHovered && !touchRotateOn);
-	const hasCameraControls =
-		(!preview || liveOnInteract) && !disableCameraControls;
-	const cameraControlsOn =
-		hasCameraControls && !preview && (!isCoarsePointer || touchRotateOn);
-	const cameraControlsOnRef = useLatestRef(cameraControlsOn);
-
-	useEffect(() => {
-		const viewer = viewerRef.current;
-		if (!viewer) return;
-
-		if (cameraControlsOn) enableCameraControls(viewer);
-		else viewer.disableCameraControls();
-	}, [cameraControlsOn]);
-
-	useEffect(() => {
-		const viewer = viewerRef.current;
-		if (!viewer || !drawn) return;
-
-		if (paused) viewer.stopRenderLoop();
-		else viewer.startRenderLoop(false);
-	}, [paused, drawn]);
-
-	const [prevSource, setPrevSource] = useState({ model, code });
-	if (prevSource.model !== model || prevSource.code !== code) {
-		setPrevSource({ model, code });
-		setError(false);
-		if (!drawn || reducedMotion) setActive({ model, code });
-		setDrawn(false);
-	}
-
-	const swapping = active.model !== model || active.code !== code;
-	const siteColorScheme = useTrophyColorScheme();
-	const colorScheme = forcedColorScheme ?? siteColorScheme;
-	const previewKey = RENDERS_MODELS
-		? trophyPreviewKey({ ...active, colorScheme })
-		: null;
-	const previewImage = useTrophyPreviewImage(previewKey);
-	const isCheckingPreviewImage = previewImage === undefined;
-	const showsPreviewImageOnly = Boolean(
-		previewImage &&
-			(preview || (staticOnSoftwareRendering && isSoftwareRendering())),
+	const [touchRotateOn, setTouchRotateOn] = createSignal(false);
+	const [isHovered, setIsHovered] = createSignal(false);
+	const preview = () =>
+		Boolean(
+			props.preview ||
+				(props.liveOnInteract && !isHovered() && !touchRotateOn()),
+		);
+	const hasCameraControls = () =>
+		(!preview() || Boolean(props.liveOnInteract)) &&
+		!props.disableCameraControls;
+	const cameraControlsOn = createMemo(
+		() =>
+			hasCameraControls() &&
+			!preview() &&
+			(!isCoarsePointer() || touchRotateOn()),
 	);
-	const xpVariant = showsPreviewImageOnly
-		? null
-		: XpTrophy.parseCode(active.code);
-	const xpState = useXpTrophyState(xpVariant);
-	const isLoadingXpState = xpVariant !== null && xpState === null;
-	const modelState = showsPreviewImageOnly
-		? null
-		: xpVariant
-			? xpState
-			: decompressTrophyModel(active.model);
 
-	// stable ref callback identity, else React re-attaches and rebuilds the viewer every render
-	const canvasRef = useCallback(
-		(canvas: HTMLCanvasElement | null) => {
-			if (!canvas) {
-				viewerRef.current?.dispose();
-				viewerRef.current = null;
-				return;
+	createEffect(
+		() => ({ viewer: liveViewer(), on: cameraControlsOn() }),
+		(current, previous) => {
+			if (!current.viewer || current.viewer !== viewer) return;
+
+			if (current.on) enableCameraControls(current.viewer);
+			else if (previous?.viewer === current.viewer) {
+				current.viewer.disableCameraControls();
 			}
-
-			if (modelState === null) return;
-
-			const viewer = createViewerOrNull({
-				canvas,
-				context: context ?? getSharedTrophyContext(),
-				colorScheme,
-			});
-			if (!viewer) {
-				setViewerFailed(true);
-				return;
-			}
-			viewerRef.current = viewer;
-
-			try {
-				viewer.setState(JSON.parse(modelState));
-			} catch {
-				setError(true);
-				return;
-			}
-
-			configureViewer(viewer, fps);
-
-			const presentFrame = (onPresented: () => void) => {
-				if (viewerRef.current !== viewer) return;
-				if (!viewer.draw()) {
-					requestAnimationFrame(() => presentFrame(onPresented));
-					return;
-				}
-				onPresented();
-			};
-
-			// render loops starve the main thread on software WebGL, so surfaces
-			// showing many trophies without GPU acceleration draw a single static frame
-			if (preview || (staticOnSoftwareRendering && isSoftwareRendering())) {
-				viewer.whenReady().then(() =>
-					presentFrame(() => {
-						storeTrophyPreview(previewKey, canvas);
-						viewer.dispose();
-						viewerRef.current = null;
-						setDrawn(true);
-						setEverDrawn(true);
-					}),
-				);
-				return;
-			}
-
-			const animationDuration = viewer.modelInfo?.animationDuration ?? 0;
-			const tracksAnimationProgress = Boolean(
-				showAnimationProgress && animationDuration > 0,
-			);
-			setHasAnimation(tracksAnimationProgress);
-
-			if ((context && reportsRenderStats) || tracksAnimationProgress) {
-				setFrameListener(viewer, () => {
-					if (context) onRenderStatsRef.current?.({ ...context.stats });
-					animationProgressRef.current?.style.setProperty(
-						"--animation-progress",
-						String(viewer.animation.time / animationDuration),
-					);
-				});
-			}
-
-			const markDrawn = () => {
-				setDrawn(true);
-				setEverDrawn(true);
-			};
-			viewer.whenReady().then(() =>
-				presentFrame(() => {
-					storeTrophyPreview(previewKey, canvas);
-					if (!pausedRef.current) viewer.startRenderLoop(false);
-					markDrawn();
-				}),
-			);
-
-			if (cameraControlsOnRef.current) enableCameraControls(viewer);
 		},
-		[
-			modelState,
-			previewKey,
-			context,
-			preview,
-			staticOnSoftwareRendering,
-			colorScheme,
-			fps,
-			showAnimationProgress,
-			reportsRenderStats,
-			onRenderStatsRef,
-			pausedRef,
-			cameraControlsOnRef,
-		],
 	);
 
-	const effectiveTier = tier ?? tentativeTier ?? null;
-	const containerStyle = effectiveTier
-		? ({
-				"--tier-bg": `var(--tier-bg-${effectiveTier})`,
-				"--tier-text": `var(--tier-text-${effectiveTier})`,
-			} as React.CSSProperties)
-		: undefined;
+	createEffect(
+		() => ({ paused: Boolean(props.paused), drawn: drawn() }),
+		(current) => {
+			if (!viewer || !current.drawn) return;
 
-	const tierPill = tier ? (
-		<div className={style.tierPill}>
-			<TierPill tier={tier} />
-		</div>
-	) : tentativeTier ? (
-		<div className={style.tierPill}>
-			<TierPill tier={tentativeTier} isTentative />
-		</div>
-	) : null;
+			if (current.paused) viewer.stopRenderLoop();
+			else viewer.startRenderLoop(false);
+		},
+	);
 
-	const cornerPill = pill ? (
-		<div className={style.cornerPill} data-testid="trophy-corner-pill">
-			{pill}
-		</div>
-	) : null;
+	const source = createMemo<TrophySource>(
+		() => ({ model: props.model, code: props.code }),
+		{ equals: isSameSource },
+	);
+	// the source the viewer shows, trails `source` while a drawn trophy fades out to swap to a new one
+	const [pinnedActive, setActive] = createSignal<TrophySource | null>(null);
+	const active = () => pinnedActive() ?? source();
+
+	createEffect(
+		() => ({
+			source: source(),
+			drawn: drawn(),
+			reducedMotion: reducedMotion(),
+		}),
+		(current, previous) => {
+			if (!previous) {
+				setActive(current.source);
+				return;
+			}
+			if (current.source === previous.source) return;
+
+			setError(false);
+			if (!current.drawn || current.reducedMotion) setActive(current.source);
+			setDrawn(false);
+		},
+	);
+
+	const swapping = () => !isSameSource(active(), source());
+	const siteColorScheme = useTrophyColorScheme();
+	const colorScheme = () => props.colorScheme ?? siteColorScheme();
+	const previewKey = createMemo(() =>
+		RENDERS_MODELS
+			? trophyPreviewKey({ ...active(), colorScheme: colorScheme() })
+			: null,
+	);
+	const previewImage = useTrophyPreviewImage(previewKey);
+	const isCheckingPreviewImage = () => previewImage() === undefined;
+	const showsPreviewImageOnly = createMemo(() =>
+		Boolean(
+			previewImage() &&
+				(preview() ||
+					(props.staticOnSoftwareRendering && isSoftwareRendering())),
+		),
+	);
+	const xpVariant = createMemo(
+		() => (showsPreviewImageOnly() ? null : XpTrophy.parseCode(active().code)),
+		{ equals: isSameXpVariant },
+	);
+	const xpState = useXpTrophyState(xpVariant);
+	const isLoadingXpState = () => xpVariant() !== null && xpState() === null;
+	const modelState = createMemo(() =>
+		showsPreviewImageOnly()
+			? null
+			: xpVariant()
+				? xpState()
+				: decompressTrophyModel(active().model),
+	);
+
+	const viewerSetup = createMemo<ViewerSetup>(
+		() => ({
+			modelState: modelState(),
+			previewKey: previewKey(),
+			context: context(),
+			preview: preview(),
+			staticOnSoftwareRendering: Boolean(props.staticOnSoftwareRendering),
+			colorScheme: colorScheme(),
+			fps: props.fps ?? 60,
+			showAnimationProgress: Boolean(props.showAnimationProgress),
+			reportsRenderStats: Boolean(props.onRenderStats),
+		}),
+		{ equals: isShallowEqual },
+	);
 
 	const markDrawn = () => {
 		setDrawn(true);
 		setEverDrawn(true);
 	};
-	const hoverHandlers = liveOnInteract
-		? {
-				onPointerEnter: (event: React.PointerEvent) => {
-					if (event.pointerType === "mouse") setIsHovered(true);
-				},
-				onPointerLeave: () => setIsHovered(false),
+
+	const buildViewer = (canvas: HTMLCanvasElement, setup: ViewerSetup) => {
+		if (setup.modelState === null) return;
+
+		const newViewer = createViewerOrNull({
+			canvas,
+			context: setup.context ?? getSharedTrophyContext(),
+			colorScheme: setup.colorScheme,
+		});
+		if (!newViewer) {
+			setViewerFailed(true);
+			return;
+		}
+		viewer = newViewer;
+
+		try {
+			newViewer.setState(JSON.parse(setup.modelState));
+		} catch {
+			setError(true);
+			return;
+		}
+
+		configureViewer(newViewer, setup.fps);
+
+		const presentFrame = (onPresented: () => void) => {
+			if (viewer !== newViewer) return;
+			if (!newViewer.draw()) {
+				requestAnimationFrame(() => presentFrame(onPresented));
+				return;
 			}
-		: undefined;
-	const rotateToggle =
-		hasCameraControls && isCoarsePointer && everDrawn ? (
+			onPresented();
+		};
+
+		// render loops starve the main thread on software WebGL, so surfaces
+		// showing many trophies without GPU acceleration draw a single static frame
+		if (
+			setup.preview ||
+			(setup.staticOnSoftwareRendering && isSoftwareRendering())
+		) {
+			newViewer.whenReady().then(() =>
+				presentFrame(() => {
+					storeTrophyPreview(setup.previewKey, canvas);
+					newViewer.dispose();
+					viewer = null;
+					markDrawn();
+				}),
+			);
+			return;
+		}
+
+		const animationDuration = newViewer.modelInfo?.animationDuration ?? 0;
+		const tracksAnimationProgress = Boolean(
+			setup.showAnimationProgress && animationDuration > 0,
+		);
+		setHasAnimation(tracksAnimationProgress);
+
+		const statsContext = setup.context;
+		if ((statsContext && setup.reportsRenderStats) || tracksAnimationProgress) {
+			setFrameListener(newViewer, () => {
+				if (statsContext) props.onRenderStats?.({ ...statsContext.stats });
+				animationProgressElement?.style.setProperty(
+					"--animation-progress",
+					String(newViewer.animation.time / animationDuration),
+				);
+			});
+		}
+
+		newViewer.whenReady().then(() =>
+			presentFrame(() => {
+				storeTrophyPreview(setup.previewKey, canvas);
+				if (!props.paused) newViewer.startRenderLoop(false);
+				markDrawn();
+			}),
+		);
+
+		setLiveViewer(newViewer);
+	};
+
+	// set up with the canvas, torn down with it or rebuilt when what it shows changes
+	const viewerOnCanvas = () => {
+		let canvas: HTMLCanvasElement | undefined;
+		createEffect(viewerSetup, (setup) => {
+			if (canvas) buildViewer(canvas, setup);
+
+			return () => {
+				viewer?.dispose();
+				viewer = null;
+			};
+		});
+
+		return (element: HTMLCanvasElement) => {
+			canvas = element;
+		};
+	};
+
+	const effectiveTier = () => props.tier ?? props.tentativeTier ?? null;
+	const containerStyle = (): JSX.CSSProperties | undefined => {
+		const tier = effectiveTier();
+		return tier
+			? {
+					"--tier-bg": `var(--tier-bg-${tier})`,
+					"--tier-text": `var(--tier-text-${tier})`,
+				}
+			: undefined;
+	};
+
+	const pills = () => (
+		<>
+			{props.tier ? (
+				<div class={style.tierPill}>
+					<TierPill tier={props.tier} />
+				</div>
+			) : props.tentativeTier ? (
+				<div class={style.tierPill}>
+					<TierPill tier={props.tentativeTier} isTentative />
+				</div>
+			) : null}
+			{pill() ? (
+				<div class={style.cornerPill} data-testid="trophy-corner-pill">
+					{pill()}
+				</div>
+			) : null}
+		</>
+	);
+
+	const finishSwap = () => {
+		if (swapping()) setActive(source());
+	};
+
+	const showsCanvas = () =>
+		!(
+			props.deferred ||
+			isLoadingSharedContext() ||
+			isLoadingXpState() ||
+			isCheckingPreviewImage() ||
+			!RENDERS_MODELS
+		);
+	const onPointerEnter = (event: PointerEvent) => {
+		if (props.liveOnInteract && event.pointerType === "mouse") {
+			setIsHovered(true);
+		}
+	};
+	const onPointerLeave = () => setIsHovered(false);
+	const rotateToggle = () =>
+		hasCameraControls() && isCoarsePointer() && everDrawn() ? (
 			<SendouButton
-				className={style.rotateToggle}
-				variant={touchRotateOn ? "primary" : "outlined"}
+				class={style.rotateToggle}
+				variant={touchRotateOn() ? "primary" : "outlined"}
 				size="small"
 				shape="circle"
 				icon={<Rotate3d />}
 				aria-label={t("common:trophies.rotate")}
-				aria-pressed={touchRotateOn}
-				onClick={() => setTouchRotateOn(!touchRotateOn)}
+				aria-pressed={touchRotateOn() ? "true" : "false"}
+				onClick={() => setTouchRotateOn(!touchRotateOn())}
 			/>
 		) : null;
-	const finishSwap = () => {
-		if (swapping) setActive({ model, code });
-	};
-
-	if (previewImage && showsPreviewImageOnly) {
-		return (
-			<div
-				className={style.container}
-				style={containerStyle}
-				aria-busy={!drawn}
-				{...hoverHandlers}
-			>
-				<img
-					key={contextGeneration}
-					src={previewImage}
-					alt=""
-					draggable={false}
-					className={clsx(style.trophy, { [style.visible]: drawn })}
-					onLoad={markDrawn}
-					onTransitionEnd={finishSwap}
-				/>
-				{rotateToggle}
-				{tierPill}
-				{cornerPill}
-			</div>
-		);
-	}
-
-	if (isUnsupported) {
-		return (
-			<div className={style.container} style={containerStyle}>
-				<div
-					className={clsx(
-						style.trophy,
-						style.error,
-						style.unsupported,
-						style.visible,
-					)}
-					role="img"
-					aria-label={t("common:trophies.unsupported")}
-					title={
-						showUnsupportedText ? undefined : t("common:trophies.unsupported")
-					}
-				>
-					<TrophyIcon size={48} />
-					{showUnsupportedText ? (
-						<p className={style.unsupportedText}>
-							{t("common:trophies.unsupported")}
-						</p>
-					) : null}
-				</div>
-				{tierPill}
-				{cornerPill}
-			</div>
-		);
-	}
-
-	if (error || (modelState === null && !isLoadingXpState)) {
-		return (
-			<div className={style.container} style={containerStyle}>
-				<div className={clsx(style.trophy, style.error)}>
-					<Ban size={48} />
-				</div>
-				{tierPill}
-				{cornerPill}
-			</div>
-		);
-	}
-
-	const showsPlaceholderImage = Boolean(previewImage && !drawn && !swapping);
+	const showsPlaceholderImage = () =>
+		Boolean(previewImage() && !drawn() && !swapping());
 
 	return (
-		<div
-			className={style.container}
-			style={containerStyle}
-			aria-busy={!drawn}
-			{...hoverHandlers}
-		>
-			{deferred ||
-			isLoadingSharedContext ||
-			isLoadingXpState ||
-			isCheckingPreviewImage ||
-			!RENDERS_MODELS ? (
-				<div className={style.trophy} />
-			) : (
-				<canvas
-					key={contextGeneration}
-					ref={canvasRef}
-					className={clsx(style.trophy, {
-						[style.visible]: drawn,
-						[style.instant]: previewImage && !swapping,
-						[style.interactive]: cameraControlsOn,
-					})}
-					onTransitionEnd={finishSwap}
-				/>
-			)}
-			{previewImage && showsPlaceholderImage ? (
-				<img
-					src={previewImage}
-					alt=""
-					draggable={false}
-					className={style.placeholderImage}
-				/>
-			) : null}
-			{hasAnimation ? (
+		<Switch
+			fallback={
 				<div
-					ref={animationProgressRef}
-					className={style.animationProgress}
-					data-testid="trophy-animation-progress"
-				/>
-			) : null}
-			{everDrawn || swapping || showsPlaceholderImage ? null : (
-				<div className={style.loading}>
-					<div className={style.spinner} />
+					class={style.container}
+					style={containerStyle()}
+					aria-busy={drawn() ? "false" : "true"}
+					onPointerEnter={onPointerEnter}
+					onPointerLeave={onPointerLeave}
+				>
+					<Show
+						when={showsCanvas() ? contextGeneration() + 1 : null}
+						keyed
+						fallback={<div class={style.trophy} />}
+					>
+						{(_generation) => (
+							<canvas
+								ref={viewerOnCanvas()}
+								class={[
+									style.trophy,
+									{
+										[style.visible]: drawn(),
+										[style.instant]: Boolean(previewImage() && !swapping()),
+										[style.interactive]: cameraControlsOn(),
+									},
+								]}
+								onTransitionEnd={finishSwap}
+							/>
+						)}
+					</Show>
+					{previewImage() && showsPlaceholderImage() ? (
+						<img
+							src={previewImage() ?? undefined}
+							alt=""
+							draggable="false"
+							class={style.placeholderImage}
+						/>
+					) : null}
+					{hasAnimation() ? (
+						<div
+							ref={(element) => {
+								animationProgressElement = element;
+							}}
+							class={style.animationProgress}
+							data-testid="trophy-animation-progress"
+						/>
+					) : null}
+					{everDrawn() || swapping() || showsPlaceholderImage() ? null : (
+						<div class={style.loading}>
+							<div class={style.spinner} />
+						</div>
+					)}
+					{rotateToggle()}
+					{pills()}
 				</div>
-			)}
-			{rotateToggle}
-			{tierPill}
-			{cornerPill}
-		</div>
+			}
+		>
+			<Match when={previewImage() && showsPreviewImageOnly()}>
+				<div
+					class={style.container}
+					style={containerStyle()}
+					aria-busy={drawn() ? "false" : "true"}
+					onPointerEnter={onPointerEnter}
+					onPointerLeave={onPointerLeave}
+				>
+					<Show when={contextGeneration() + 1} keyed>
+						{(_generation) => (
+							<img
+								src={previewImage() ?? undefined}
+								alt=""
+								draggable="false"
+								class={[style.trophy, { [style.visible]: drawn() }]}
+								onLoad={markDrawn}
+								onTransitionEnd={finishSwap}
+							/>
+						)}
+					</Show>
+					{rotateToggle()}
+					{pills()}
+				</div>
+			</Match>
+			<Match when={isUnsupported()}>
+				<div class={style.container} style={containerStyle()}>
+					<div
+						class={[
+							style.trophy,
+							style.error,
+							style.unsupported,
+							style.visible,
+						]}
+						role="img"
+						aria-label={t("common:trophies.unsupported")}
+						title={
+							props.showUnsupportedText
+								? undefined
+								: t("common:trophies.unsupported")
+						}
+					>
+						<TrophyIcon size={48} />
+						{props.showUnsupportedText ? (
+							<p class={style.unsupportedText}>
+								{t("common:trophies.unsupported")}
+							</p>
+						) : null}
+					</div>
+					{pills()}
+				</div>
+			</Match>
+			<Match when={error() || (modelState() === null && !isLoadingXpState())}>
+				<div class={style.container} style={containerStyle()}>
+					<div class={[style.trophy, style.error]}>
+						<Ban size={48} />
+					</div>
+					{pills()}
+				</div>
+			</Match>
+		</Switch>
 	);
+}
+
+function isSameSource(a: TrophySource, b: TrophySource) {
+	return a.model === b.model && a.code === b.code;
+}
+
+function isSameXpVariant(
+	a: XpTrophy.Variant | null,
+	b: XpTrophy.Variant | null,
+) {
+	if (a === null || b === null) return a === b;
+
+	return XpTrophy.code(a) === XpTrophy.code(b);
 }
 
 function createViewerOrNull({
@@ -624,11 +700,14 @@ function setFrameListener(viewer: PicoCAD2Viewer, onFrame: () => void) {
 	viewer.onFrame = onFrame;
 }
 
-function useTrophyColorScheme(): ColorScheme {
+function useTrophyColorScheme(): Accessor<ColorScheme> {
 	const { userTheme, htmlThemeClass } = useTheme();
-	if (userTheme === "auto") return "auto";
 
-	return htmlThemeClass || "auto";
+	return () => {
+		if (userTheme() === "auto") return "auto";
+
+		return htmlThemeClass() || "auto";
+	};
 }
 
 let softwareRenderingDetected: boolean | undefined;

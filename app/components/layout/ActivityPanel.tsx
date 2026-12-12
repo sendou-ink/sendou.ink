@@ -1,65 +1,52 @@
-import clsx from "clsx";
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { Show } from "solid-js";
 import styles from "./ActivityPanel.module.css";
 
 /** Content of an `ActivityButton`'s popover. */
-export function ActivityPanel({
-	className,
-	children,
-}: {
-	className?: string;
-	children: React.ReactNode;
+export function ActivityPanel(props: {
+	class?: string;
+	children: JSX.Element;
 }) {
-	return <div className={clsx(styles.panel, className)}>{children}</div>;
+	return <div class={[styles.panel, props.class]}>{props.children}</div>;
 }
 
-export function ActivityPanelHeader({
-	icon,
-	title,
-	titleClassName,
-	subtitle,
-	end,
-}: {
-	icon?: React.ReactNode;
-	title: React.ReactNode;
+export function ActivityPanelHeader(props: {
+	icon?: JSX.Element;
+	title: JSX.Element;
 	titleClassName?: string;
-	subtitle?: React.ReactNode;
-	end?: React.ReactNode;
+	subtitle?: JSX.Element;
+	end?: JSX.Element;
 }) {
 	return (
-		<div className={styles.header}>
-			{icon}
-			<div className={styles.titles}>
-				<span className={clsx(styles.title, titleClassName)}>{title}</span>
-				{subtitle ? <span className={styles.subtitle}>{subtitle}</span> : null}
+		<div class={styles.header}>
+			{props.icon}
+			<div class={styles.titles}>
+				<span class={[styles.title, props.titleClassName]}>{props.title}</span>
+				<Show when={props.subtitle}>
+					{(subtitle) => <span class={styles.subtitle}>{subtitle()}</span>}
+				</Show>
 			</div>
-			{end}
+			{props.end}
 		</div>
 	);
 }
 
 /** The panel's action row, separated from the content above it. */
-export function ActivityPanelControls({
-	className,
-	children,
-}: {
-	className?: string;
-	children: React.ReactNode;
+export function ActivityPanelControls(props: {
+	class?: string;
+	children: JSX.Element;
 }) {
-	return <div className={clsx(styles.controls, className)}>{children}</div>;
+	return <div class={[styles.controls, props.class]}>{props.children}</div>;
 }
 
-export function ActivityPanelSection({
-	title,
-	children,
-}: {
+export function ActivityPanelSection(props: {
 	title: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
-		<section className={styles.section}>
-			<h3 className={styles.sectionTitle}>{title}</h3>
-			{children}
+		<section class={styles.section}>
+			<h3 class={styles.sectionTitle}>{props.title}</h3>
+			{props.children}
 		</section>
 	);
 }

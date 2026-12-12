@@ -1,24 +1,28 @@
-import type { LoaderFunctionArgs } from "react-router";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, test, vi } from "vitest";
+import { createSignal } from "solid-js";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
+import { render } from "~/utils/test-render";
 import TournamentAdminRegistrationPage from "./to.$id.admin.registration.$tid";
 
-// stubbed so importing the route in a browser test doesn't pull in the database-backed action
-vi.mock(
-	"~/features/tournament-admin/actions/to.$id.admin.registration.server",
-	() => ({ action: vi.fn() }),
-);
+// the action and the search route are stood in for by the fetcher: a load answers the search
+vi.mock("~/glue/fetcher", () => ({
+	useFetcher: () => {
+		const [data, setData] = createSignal<unknown>(undefined);
 
-vi.mock(
-	"~/features/tournament-admin/loaders/to.$id.admin.registration.$tid.server",
-	() => ({ loader: vi.fn() }),
-);
-
-const ROUTE_ID = "registration";
+		return {
+			state: () => "idle",
+			data,
+			submit: async () => {},
+			load: async (href: string) => {
+				setData(() => searchResponse(href));
+			},
+		};
+	},
+	pendingFetchers: () => 0,
+	pendingSubmissions: () => 0,
+}));
 
 const tournament = {
 	ctx: { id: 1, settings: { requireInGameNames: false } },
@@ -39,41 +43,36 @@ const GREY = {
 	plusTier: null,
 };
 
-function renderPage() {
-	const router = createMemoryRouter(
-		[
-			{
-				id: ROUTE_ID,
-				path: "/",
-				element: (
-					<TournamentProvider tournament={tournament}>
-						<TournamentAdminRegistrationPage />
-					</TournamentProvider>
-				),
-				loader: () => LOADER_DATA,
-				action: () => null,
-			},
-			{
-				path: "/search",
-				loader: ({ request }: LoaderFunctionArgs) => {
-					// biome-ignore lint/plugin: stub loader standing in for the real search route, reading the request the component built
-					const query = new URL(request.url).searchParams.get("q") ?? "";
-					return {
-						query,
-						type: "users",
-						results: query === GREY.name ? [GREY] : [],
-					};
-				},
-			},
-		],
-		{
-			initialEntries: ["/"],
-			hydrationData: { loaderData: { [ROUTE_ID]: LOADER_DATA } },
-		},
-	);
-
-	return render(<RouterProvider router={router} />);
+function searchResponse(href: string) {
+	// biome-ignore lint/plugin: stub standing in for the real search route, reading the request the component built
+	const query = new URL(href, window.location.href).searchParams.get("q") ?? "";
+	return {
+		query,
+		type: "users",
+		results: query === GREY.name ? [GREY] : [],
+	};
 }
+
+function renderPage() {
+	return render(() => <TournamentAdminRegistrationPage />, {
+		loaderData: LOADER_DATA,
+		wrapper: (props) => (
+			<TournamentProvider tournament={tournament}>
+				{props.children}
+			</TournamentProvider>
+		),
+	});
+}
+
+beforeEach(() => {
+	vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
+		Response.json(searchResponse(String(input))),
+	);
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
 
 describe("tournament admin registration - captain label", () => {
 	test("captain dropdown shows the searched player's name, not a generic placeholder", async () => {

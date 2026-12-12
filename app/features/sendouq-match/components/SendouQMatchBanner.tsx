@@ -1,6 +1,6 @@
 import { differenceInMinutes } from "date-fns";
-import { Ban } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Show } from "solid-js";
+import { Ban } from "~/components/icons/lucide";
 import {
 	IconBanner,
 	MatchBanner,
@@ -17,160 +17,172 @@ import { resolveRoomPass } from "~/components/match-page/utils";
 import { useUser } from "~/features/auth/core/user";
 import { SENDOUQ_BEST_OF } from "~/features/sendouq/q-constants";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { invariant } from "~/utils/invariant";
 import { resolveGroupNames } from "../core/match-timeline";
 import * as SendouQMatch from "../core/SendouQMatch";
 import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
 
-export function SendouQMatchBanner({ data }: { data: SendouQMatchLoaderData }) {
+export function SendouQMatchBanner(props: { data: SendouQMatchLoaderData }) {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
 
-	const cancelRequested = Boolean(data.match.cancelRequestedByUserId);
-	const cancelRequesterSide = SendouQMatch.resolveGroupMemberOf({
-		groupAlpha: data.match.groupAlpha,
-		groupBravo: data.match.groupBravo,
-		userId: data.match.cancelRequestedByUserId,
-	});
-	const groupNames = resolveGroupNames(data.match, t);
-	const cancelRequesterName = cancelRequested
-		? cancelRequesterSide === "ALPHA"
+	const match = () => props.data.match;
+
+	const cancelRequesterName = () => {
+		if (!match().cancelRequestedByUserId) return undefined;
+
+		const cancelRequesterSide = SendouQMatch.resolveGroupMemberOf({
+			groupAlpha: match().groupAlpha,
+			groupBravo: match().groupBravo,
+			userId: match().cancelRequestedByUserId,
+		});
+		const groupNames = resolveGroupNames(match(), t);
+
+		return cancelRequesterSide === "ALPHA"
 			? groupNames.alpha
-			: groupNames.bravo
-		: undefined;
+			: groupNames.bravo;
+	};
 
-	const awaitingConfirmation =
-		!data.match.isLocked && SendouQMatch.score(data.match).isDecisive;
+	const awaitingConfirmation = () =>
+		!match().isLocked && SendouQMatch.score(match()).isDecisive;
 
-	const bottomRow = data.match.isLocked ? null : (
-		<MatchBannerBottomRow
-			games={data.match.mapList.map((map) => ({
-				mode: map.mode,
-			}))}
-			activeRosters={{
-				alpha: data.match.groupAlpha.members,
-				bravo: data.match.groupBravo.members,
-			}}
-		/>
+	const isFinished = () => Boolean(match().isLocked) || awaitingConfirmation();
+
+	preloadStageBanners(() =>
+		isFinished()
+			? []
+			: match()
+					.mapList.filter((map) => map.winnerGroupId === null)
+					.map((map) => map.stageId),
 	);
 
-	if (data.match.isLocked || awaitingConfirmation) {
-		const playedStageIds = data.match.mapList
-			.filter((m) => m.winnerGroupId !== null)
-			.map((m) => m.stageId);
-
-		return (
-			<MatchBannerContainer>
-				<SendouQMatchBannerTopRow
-					data={data}
-					awaitingConfirmation={awaitingConfirmation}
-				/>
-				{data.match.isCanceled ? (
-					<IconBanner icon={<Ban size={32} />} header={t("q:match.canceled")} />
-				) : (
-					<MultiMatchBanner stageIds={playedStageIds} />
-				)}
-				{bottomRow}
-			</MatchBannerContainer>
+	const isParticipant = () =>
+		Boolean(
+			SendouQMatch.resolveGroupMemberOf({
+				groupAlpha: match().groupAlpha,
+				groupBravo: match().groupBravo,
+				userId: user()?.id,
+			}),
 		);
-	}
 
-	const currentMap = data.match.currentMap;
-	invariant(currentMap);
-
-	preloadStageBanners(
-		data.match.mapList
-			.filter((map) => map.winnerGroupId === null)
-			.map((map) => map.stageId),
-	);
-
-	const isParticipant = Boolean(
-		SendouQMatch.resolveGroupMemberOf({
-			groupAlpha: data.match.groupAlpha,
-			groupBravo: data.match.groupBravo,
-			userId: user?.id,
-		}),
-	);
-
-	const joinPool = isParticipant ? `SQ${String(data.match.id).at(-1)}` : null;
-	const joinPass = isParticipant ? resolveRoomPass(data.match.id) : null;
+	const joinPool = () =>
+		isParticipant() ? `SQ${String(match().id).at(-1)}` : null;
+	const joinPass = () => (isParticipant() ? resolveRoomPass(match().id) : null);
 
 	return (
 		<MatchBannerContainer>
-			<SendouQMatchBannerTopRow data={data} awaitingConfirmation={false} />
-			{cancelRequesterName ? (
-				<IconBanner
-					icon={<Ban size={32} />}
-					header={t("q:match.cancelRequested")}
-					subtitle={t("q:match.cancelRequested.subtitle", {
-						teamName: cancelRequesterName,
-					})}
-					joinPool={joinPool}
-					joinPass={joinPass}
+			<SendouQMatchBannerTopRow
+				data={props.data}
+				awaitingConfirmation={awaitingConfirmation()}
+			/>
+			<Show
+				when={!isFinished()}
+				fallback={
+					match().isCanceled ? (
+						<IconBanner
+							icon={<Ban size={32} />}
+							header={t("q:match.canceled")}
+						/>
+					) : (
+						<MultiMatchBanner
+							stageIds={match()
+								.mapList.filter((m) => m.winnerGroupId !== null)
+								.map((m) => m.stageId)}
+						/>
+					)
+				}
+			>
+				{cancelRequesterName() ? (
+					<IconBanner
+						icon={<Ban size={32} />}
+						header={t("q:match.cancelRequested")}
+						subtitle={t("q:match.cancelRequested.subtitle", {
+							teamName: cancelRequesterName(),
+						})}
+						joinPool={joinPool()}
+						joinPass={joinPass()}
+					/>
+				) : (
+					<Show when={match().currentMap}>
+						{(currentMap) => (
+							<MatchBanner
+								stageId={currentMap().stageId}
+								mode={currentMap().mode}
+								screenLegal={!match().noScreen}
+								joinPool={joinPool()}
+								joinPass={joinPass()}
+							>
+								<MatchBannerVotersBadge voters={currentMap().voters} />
+							</MatchBanner>
+						)}
+					</Show>
+				)}
+			</Show>
+			{!match().isLocked ? (
+				<MatchBannerBottomRow
+					games={match().mapList.map((map) => ({
+						mode: map.mode,
+					}))}
+					activeRosters={{
+						alpha: match().groupAlpha.members,
+						bravo: match().groupBravo.members,
+					}}
 				/>
-			) : (
-				<MatchBanner
-					stageId={currentMap.stageId}
-					mode={currentMap.mode}
-					screenLegal={!data.match.noScreen}
-					joinPool={joinPool}
-					joinPass={joinPass}
-				>
-					<MatchBannerVotersBadge voters={currentMap.voters} />
-				</MatchBanner>
-			)}
-			{bottomRow}
+			) : null}
 		</MatchBannerContainer>
 	);
 }
 
-function SendouQMatchBannerTopRow({
-	data,
-	awaitingConfirmation,
-}: {
+function SendouQMatchBannerTopRow(props: {
 	data: SendouQMatchLoaderData;
 	awaitingConfirmation: boolean;
 }) {
 	const now = useAutoRerender("ten seconds");
 
-	const { alphaWins, bravoWins } = SendouQMatch.score(data.match);
+	const match = () => props.data.match;
+	const score = () => SendouQMatch.score(match());
 
-	const startedAt = databaseTimestampToDate(data.match.createdAt);
+	const startedAt = () => databaseTimestampToDate(match().createdAt);
 
-	const lastMapReportedAt = data.match.mapList.reduce<number | null>(
-		(acc, m) =>
-			m.reportedAt && (!acc || m.reportedAt > acc) ? m.reportedAt : acc,
-		null,
-	);
-	const lastReportAt = lastMapReportedAt
-		? databaseTimestampToDate(lastMapReportedAt)
-		: startedAt;
+	const lastMapReportedAt = () =>
+		match().mapList.reduce<number | null>(
+			(acc, m) =>
+				m.reportedAt && (!acc || m.reportedAt > acc) ? m.reportedAt : acc,
+			null,
+		);
+	const lastReportAt = () => {
+		const reportedAt = lastMapReportedAt();
+		return reportedAt ? databaseTimestampToDate(reportedAt) : startedAt();
+	};
 
 	return (
 		<MatchBannerTopRow
 			score={{
-				alpha: alphaWins,
-				bravo: bravoWins,
-				isFinal: Boolean(data.match.isLocked),
+				alpha: score().alphaWins,
+				bravo: score().bravoWins,
+				isFinal: Boolean(match().isLocked),
 				count: SENDOUQ_BEST_OF,
 				bestOf: true,
 			}}
 		>
-			{data.match.isLocked || awaitingConfirmation ? (
+			{match().isLocked || props.awaitingConfirmation ? (
 				<MatchBannerStartedAt
-					time={startedAt}
+					time={startedAt()}
 					endTime={
-						lastMapReportedAt
-							? databaseTimestampToDate(lastMapReportedAt)
+						lastMapReportedAt()
+							? databaseTimestampToDate(lastMapReportedAt()!)
 							: null
 					}
 				/>
 			) : (
 				<MatchBannerTimer
 					time={{
-						currentMinutes: Math.max(0, differenceInMinutes(now, lastReportAt)),
-						totalMinutes: Math.max(0, differenceInMinutes(now, startedAt)),
+						currentMinutes: Math.max(
+							0,
+							differenceInMinutes(now(), lastReportAt()),
+						),
+						totalMinutes: Math.max(0, differenceInMinutes(now(), startedAt())),
 					}}
 				/>
 			)}

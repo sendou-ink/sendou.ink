@@ -1,7 +1,5 @@
-import clsx from "clsx";
-import { Edit, Mic, Star, Trash, Volume2, VolumeX } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { dynamic } from "@solidjs/web";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
@@ -10,6 +8,14 @@ import { SendouPopover } from "~/components/elements/Popover";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Image, WeaponImage } from "~/components/Image";
+import {
+	Edit,
+	Mic,
+	Star,
+	Trash,
+	Volume2,
+	VolumeX,
+} from "~/components/icons/lucide";
 import { NoteAvatar } from "~/components/NoteAvatar";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
@@ -21,6 +27,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { languagesUnified } from "~/modules/i18n/config";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { navIconUrl } from "~/utils/urls";
@@ -68,11 +75,7 @@ export type LFGOwnTeam = Omit<LFGGroup, "permissions"> & {
 	usersRole: LFGGroupMember["role"] | null;
 };
 
-export function LFGGroupCard({
-	group,
-	action,
-	ownGroup,
-}: {
+export function LFGGroupCard(props: {
 	group: LFGGroup | LFGOwnTeam;
 	action?: "LIKE" | "UNLIKE" | "ACCEPT";
 	ownGroup?: LFGGroup;
@@ -81,241 +84,279 @@ export function LFGGroupCard({
 	const user = useUser();
 	const tournament = useTournament();
 
-	const isOwnGroup = group.id === ownGroup?.id;
-	const canManageInvitations = useHasPermission(ownGroup, "MANAGE_INVITATIONS");
-	const canManageRoles = useHasPermission(ownGroup, "MANAGE_ROLES");
-	const canEditNote = useHasPermission(ownGroup, "EDIT_NOTE");
-	const showActions = isOwnGroup && canManageRoles;
+	const isOwnGroup = () => props.group.id === props.ownGroup?.id;
+	const canManageInvitations = useHasPermission(
+		() => props.ownGroup,
+		"MANAGE_INVITATIONS",
+	);
+	const canManageRoles = useHasPermission(() => props.ownGroup, "MANAGE_ROLES");
+	const canEditNote = useHasPermission(() => props.ownGroup, "EDIT_NOTE");
+	const showActions = () => isOwnGroup() && canManageRoles();
 
-	const currentMember = user
-		? group.members.find((m) => m.id === user.id)
-		: undefined;
+	const currentMember = () => {
+		const loggedInUser = user();
+		return loggedInUser
+			? props.group.members.find((m) => m.id === loggedInUser.id)
+			: undefined;
+	};
 
-	const showOrganizerDelete = !currentMember && tournament.isOrganizer(user);
+	const showOrganizerDelete = () =>
+		!currentMember() && tournament().isOrganizer(user());
 
 	return (
 		<section
-			className={styles.group}
+			class={styles.group}
 			data-testid="lfg-group-card"
-			data-flip-id={isOwnGroup ? undefined : group.id}
+			data-flip-id={isOwnGroup() ? undefined : props.group.id}
 		>
-			{group.teamName ? (
-				<Divider smallText className={styles.teamHeader}>
-					{group.teamAvatarUrl ? (
-						<Avatar size="xxs" url={group.teamAvatarUrl} />
+			{props.group.teamName ? (
+				<Divider smallText class={styles.teamHeader}>
+					{props.group.teamAvatarUrl ? (
+						<Avatar size="xxs" url={props.group.teamAvatarUrl} />
 					) : null}
-					<div className={styles.teamName}>{group.teamName}</div>
+					<div class={styles.teamName}>{props.group.teamName}</div>
 				</Divider>
 			) : null}
-			<div className="stack md">
-				{group.members.map((member) => (
-					<LFGGroupMemberRow
-						key={member.id}
-						member={member}
-						showActions={showActions}
-						isOwnGroup={isOwnGroup}
-					/>
-				))}
+			<div class="stack md">
+				<For each={props.group.members} keyed={(member) => member.id}>
+					{(member) => (
+						<LFGGroupMemberRow
+							member={member()}
+							showActions={showActions()}
+							isOwnGroup={isOwnGroup()}
+						/>
+					)}
+				</For>
 			</div>
-			{isOwnGroup ? (
+			{isOwnGroup() ? (
 				<LFGOwnGroupControls
-					key={group.note ?? ""}
-					note={group.note}
-					editable={canEditNote}
-					isStayAsSub={currentMember?.isStayAsSub ?? false}
-					memberCount={group.members.length}
+					note={props.group.note}
+					editable={canEditNote()}
+					isStayAsSub={currentMember()?.isStayAsSub ?? false}
+					memberCount={props.group.members.length}
 				/>
-			) : group.note ? (
-				<div className="text-lighter text-center text-xs mt-1">
-					{group.note}
+			) : props.group.note ? (
+				<div class="text-lighter text-center text-xs mt-1">
+					{props.group.note}
 				</div>
 			) : null}
-			{action && canManageInvitations ? (
-				<ActionButton
-					schema={lookingSchema}
-					action={action}
-					fields={{ targetTeamId: group.id }}
-					formClassName="stack items-center"
-					size="small"
-					variant={action === "UNLIKE" ? "destructive" : "outlined"}
-				>
-					{action === "LIKE"
-						? t("q:looking.groups.actions.invite")
-						: action === "ACCEPT"
-							? t("common:actions.accept")
-							: t("q:looking.groups.actions.undo")}
-				</ActionButton>
+			<Show when={canManageInvitations() ? props.action : undefined}>
+				{(action) => (
+					<ActionButton
+						schema={lookingSchema}
+						action={action()}
+						fields={{ targetTeamId: props.group.id }}
+						formClassName="stack items-center"
+						size="small"
+						variant={action() === "UNLIKE" ? "destructive" : "outlined"}
+					>
+						{action() === "LIKE"
+							? t("q:looking.groups.actions.invite")
+							: action() === "ACCEPT"
+								? t("common:actions.accept")
+								: t("q:looking.groups.actions.undo")}
+					</ActionButton>
+				)}
+			</Show>
+			{showOrganizerDelete() ? (
+				<LFGOrganizerGroupRemover group={props.group} />
 			) : null}
-			{showOrganizerDelete ? <LFGOrganizerGroupRemover group={group} /> : null}
 		</section>
 	);
 }
 
-function LFGOrganizerGroupRemover({ group }: { group: LFGGroup | LFGOwnTeam }) {
+function LFGOrganizerGroupRemover(props: { group: LFGGroup | LFGOwnTeam }) {
 	const { t } = useTranslation(["common", "q"]);
 
-	const targetUserId = (
-		group.members.find((m) => m.role === "OWNER") ?? group.members[0]
-	)?.id;
-
-	if (typeof targetUserId !== "number") return null;
+	const targetUserId = () =>
+		(
+			props.group.members.find((m) => m.role === "OWNER") ??
+			props.group.members[0]
+		)?.id;
 
 	return (
-		<div className="stack items-center">
-			<FormWithConfirm
-				dialogHeading={t("q:looking.groups.actions.organizerRemove.confirm", {
-					name: group.teamName ?? group.members[0]?.username,
-				})}
-				submitButtonText={t("common:actions.delete")}
-				fields={[
-					["_action", "DELETE_GROUP"],
-					["userId", targetUserId],
-				]}
-			>
-				<SendouButton
-					variant="minimal-destructive"
-					size="small"
-					icon={<Trash />}
-				>
-					{t("common:actions.delete")}
-				</SendouButton>
-			</FormWithConfirm>
-		</div>
+		<Show when={targetUserId()}>
+			{(userId) => (
+				<div class="stack items-center">
+					<FormWithConfirm
+						dialogHeading={t(
+							"q:looking.groups.actions.organizerRemove.confirm",
+							{
+								name: props.group.teamName ?? props.group.members[0]?.username,
+							},
+						)}
+						submitButtonText={t("common:actions.delete")}
+						fields={[
+							["_action", "DELETE_GROUP"],
+							["userId", userId()],
+						]}
+					>
+						<SendouButton
+							variant="minimal-destructive"
+							size="small"
+							icon={<Trash />}
+						>
+							{t("common:actions.delete")}
+						</SendouButton>
+					</FormWithConfirm>
+				</div>
+			)}
+		</Show>
 	);
 }
 
-function LFGGroupMemberRow({
-	member,
-	showActions,
-}: {
+function LFGGroupMemberRow(props: {
 	member: LFGGroupMember;
 	showActions: boolean;
 	isOwnGroup: boolean;
 }) {
-	const cardData = useUserCardData(member.id);
+	const cardData = useUserCardData(() => props.member.id);
 
 	return (
-		<div className="stack xxs">
-			<div className={styles.member}>
-				<div className="text-main-forced stack xs horizontal items-center">
-					<UserCard userId={member.id} withMutualFriends>
-						<span className="stack xs horizontal items-center">
+		<div class="stack xxs">
+			<div class={styles.member}>
+				<div class="text-main-forced stack xs horizontal items-center">
+					<UserCard userId={props.member.id} withMutualFriends>
+						<span class="stack xs horizontal items-center">
 							<NoteAvatar
-								sentiment={cardData?.privateNote?.sentiment}
+								sentiment={cardData()?.privateNote?.sentiment}
 								size="sm"
 							>
-								<Avatar user={member} size="xs" />
+								<Avatar user={props.member} size="xs" />
 							</NoteAvatar>
-							<span className={clsx(styles.name, "truncate")}>
-								{member.username}
+							<span class={`${styles.name} truncate`}>
+								{props.member.username}
 							</span>
 						</span>
 					</UserCard>
 				</div>
-				<div className="ml-auto stack horizontal sm items-center">
-					{showActions || (!showActions && member.role === "OWNER") ? (
-						<LFGMemberRoleManager member={member} showActions={showActions} />
+				<div class="ml-auto stack horizontal sm items-center">
+					{props.showActions ||
+					(!props.showActions && props.member.role === "OWNER") ? (
+						<LFGMemberRoleManager
+							member={props.member}
+							showActions={props.showActions}
+						/>
 					) : null}
 				</div>
 			</div>
-			<div className="stack horizontal justify-between">
-				<div className="stack horizontal items-center xxs">
-					{member.vc ? (
-						<div className={styles.extraInfo}>
-							<LFGVoiceChatInfo member={member} />
+			<div class="stack horizontal justify-between">
+				<div class="stack horizontal items-center xxs">
+					{props.member.vc ? (
+						<div class={styles.extraInfo}>
+							<LFGVoiceChatInfo member={props.member} />
 						</div>
 					) : null}
-					{member.plusTier ? (
-						<div className={styles.extraInfo}>
+					{props.member.plusTier ? (
+						<div class={styles.extraInfo}>
 							<Image path={navIconUrl("plus")} width={20} height={20} alt="" />
-							{member.plusTier}
+							{props.member.plusTier}
 						</div>
 					) : null}
 				</div>
-				{member.weapons && member.weapons.length > 0 ? (
-					<div className={styles.extraInfo}>
-						{member.weapons.map((weapon) => (
-							<WeaponImage key={weapon.weaponSplId} weapon={weapon} size={26} />
-						))}
-					</div>
-				) : null}
+				<Show
+					when={
+						props.member.weapons && props.member.weapons.length > 0
+							? props.member.weapons
+							: null
+					}
+				>
+					{(weapons) => (
+						<div class={styles.extraInfo}>
+							<For each={weapons()}>
+								{(weapon) => <WeaponImage weapon={weapon} size={26} />}
+							</For>
+						</div>
+					)}
+				</Show>
 			</div>
 		</div>
 	);
 }
 
-function LFGOwnGroupControls({
-	note,
-	editable,
-	isStayAsSub,
-	memberCount,
-}: {
+function LFGOwnGroupControls(props: {
 	note: string | null;
 	editable: boolean;
 	isStayAsSub: boolean;
 	memberCount: number;
 }) {
 	const { t } = useTranslation(["q"]);
-	const [editing, setEditing] = React.useState(false);
+	const [editing, setEditing] = createSignal(false);
 
-	if (editing) {
-		return (
-			<LFGEditGroupForm note={note} stopEditing={() => setEditing(false)} />
-		);
-	}
+	// a saved note remounts the controls in React (keyed by the note), closing the form
+	createEffect(
+		() => props.note,
+		() => {
+			setEditing(false);
+		},
+		{ defer: true },
+	);
 
 	return (
-		<div className="stack sm">
-			{note ? (
-				<div className="text-lighter text-center text-xs">{note}</div>
-			) : null}
-			<div className="stack horizontal sm items-center">
-				{memberCount === 1 ? (
-					<LFGStayAsSubSwitch isStayAsSub={isStayAsSub} />
+		<Show
+			when={!editing()}
+			fallback={
+				<LFGEditGroupForm
+					note={props.note}
+					stopEditing={() => setEditing(false)}
+				/>
+			}
+		>
+			<div class="stack sm">
+				{props.note ? (
+					<div class="text-lighter text-center text-xs">{props.note}</div>
 				) : null}
-				{editable ? (
-					<SendouButton
-						size="miniscule"
-						variant="outlined"
-						icon={<Edit />}
-						onClick={() => setEditing(true)}
-						className="ml-auto"
-					>
-						{note
-							? t("q:looking.groups.editNote")
-							: t("q:looking.groups.addNote")}
-					</SendouButton>
-				) : null}
+				<div class="stack horizontal sm items-center">
+					{props.memberCount === 1 ? (
+						<LFGStayAsSubSwitch isStayAsSub={props.isStayAsSub} />
+					) : null}
+					{props.editable ? (
+						<SendouButton
+							size="miniscule"
+							variant="outlined"
+							icon={<Edit />}
+							onClick={() => setEditing(true)}
+							class="ml-auto"
+						>
+							{props.note
+								? t("q:looking.groups.editNote")
+								: t("q:looking.groups.addNote")}
+						</SendouButton>
+					) : null}
+				</div>
 			</div>
-		</div>
+		</Show>
 	);
 }
 
 /** Changes the sub preference in place so the group keeps its spot in the list. */
-function LFGStayAsSubSwitch({ isStayAsSub }: { isStayAsSub: boolean }) {
+function LFGStayAsSubSwitch(props: { isStayAsSub: boolean }) {
 	const { t } = useTranslation(["forms"]);
-	const { submit, fetcher } = useActionSubmit(lookingSchema, {
+	const { submit } = useActionSubmit(lookingSchema, {
 		encType: "application/json",
 	});
 
-	const submitted = fetcher.json as { stayAsSub: boolean } | undefined;
+	// the submitted value until the revalidated loader data brings the saved one (React's `fetcher.json`)
+	const [shownStayAsSub, setShownStayAsSub] = createSignal(
+		() => props.isStayAsSub,
+	);
 
 	return (
 		<SendouSwitch
 			size="small"
 			data-testid="stay-as-sub-switch"
-			isSelected={submitted?.stayAsSub ?? isStayAsSub}
-			onChange={(stayAsSub) => submit("SET_STAY_AS_SUB", { stayAsSub })}
+			isSelected={shownStayAsSub()}
+			onChange={(stayAsSub) => {
+				setShownStayAsSub(stayAsSub);
+				submit("SET_STAY_AS_SUB", { stayAsSub });
+			}}
 		>
 			{t("forms:labels.stayAsSub")}
 		</SendouSwitch>
 	);
 }
 
-function LFGEditGroupForm({
-	note,
-	stopEditing,
-}: {
+function LFGEditGroupForm(props: {
 	note: string | null;
 	stopEditing: () => void;
 }) {
@@ -324,13 +365,13 @@ function LFGEditGroupForm({
 	return (
 		<SendouForm
 			schema={updateGroupFormSchema}
-			defaultValues={{ note: note ?? undefined }}
+			defaultValues={{ note: props.note ?? undefined }}
 			submitButtonText={t("common:actions.save")}
 			secondarySubmit={
 				<SendouButton
 					variant="minimal-destructive"
 					size="miniscule"
-					onClick={stopEditing}
+					onClick={props.stopEditing}
 				>
 					{t("common:actions.cancel")}
 				</SendouButton>
@@ -341,91 +382,91 @@ function LFGEditGroupForm({
 	);
 }
 
-function LFGMemberRoleManager({
-	member,
-	showActions,
-}: {
+function LFGMemberRoleManager(props: {
 	member: Pick<LFGGroupMember, "id" | "role">;
 	showActions: boolean;
 }) {
 	const { t } = useTranslation(["q"]);
-	const isFilled = member.role === "OWNER";
-
-	if (!showActions && member.role !== "OWNER") return null;
+	const isFilled = () => props.member.role === "OWNER";
 
 	return (
-		<SendouPopover
-			trigger={
-				<SendouButton
-					variant="minimal"
-					size="miniscule"
-					icon={
-						<Star
-							className={clsx(styles.star, {
-								[styles.starInactive]: member.role === "REGULAR",
-							})}
-							fill={isFilled ? "currentColor" : "none"}
-						/>
-					}
-				/>
-			}
-		>
-			<div className="stack sm items-center">
-				<div>{t(`q:roles.${member.role}`)}</div>
-				{member.role !== "OWNER" && showActions ? (
-					<div className="stack md items-center">
-						{member.role === "REGULAR" ? (
-							<ActionButton
-								schema={lookingSchema}
-								action="GIVE_MANAGER"
-								fields={{ userId: member.id }}
-								variant="outlined"
-								size="small"
-							>
-								{t("q:looking.groups.actions.giveManager")}
-							</ActionButton>
-						) : null}
-						{member.role === "MANAGER" ? (
-							<ActionButton
-								schema={lookingSchema}
-								action="REMOVE_MANAGER"
-								fields={{ userId: member.id }}
-								variant="destructive"
-								size="small"
-							>
-								{t("q:looking.groups.actions.removeManager")}
-							</ActionButton>
-						) : null}
-					</div>
-				) : null}
-			</div>
-		</SendouPopover>
+		<Show when={props.showActions || props.member.role === "OWNER"}>
+			<SendouPopover
+				trigger={
+					<SendouButton
+						variant="minimal"
+						size="miniscule"
+						icon={
+							<Star
+								class={
+									props.member.role === "REGULAR"
+										? `${styles.star} ${styles.starInactive}`
+										: styles.star
+								}
+								fill={isFilled() ? "currentColor" : "none"}
+							/>
+						}
+					/>
+				}
+			>
+				<div class="stack sm items-center">
+					<div>{t(`q:roles.${props.member.role}`)}</div>
+					{props.member.role !== "OWNER" && props.showActions ? (
+						<div class="stack md items-center">
+							{props.member.role === "REGULAR" ? (
+								<ActionButton
+									schema={lookingSchema}
+									action="GIVE_MANAGER"
+									fields={{ userId: props.member.id }}
+									variant="outlined"
+									size="small"
+								>
+									{t("q:looking.groups.actions.giveManager")}
+								</ActionButton>
+							) : null}
+							{props.member.role === "MANAGER" ? (
+								<ActionButton
+									schema={lookingSchema}
+									action="REMOVE_MANAGER"
+									fields={{ userId: props.member.id }}
+									variant="destructive"
+									size="small"
+								>
+									{t("q:looking.groups.actions.removeManager")}
+								</ActionButton>
+							) : null}
+						</div>
+					) : null}
+				</div>
+			</SendouPopover>
+		</Show>
 	);
 }
 
-function LFGVoiceChatInfo({
-	member,
-}: {
+function LFGVoiceChatInfo(props: {
 	member: Pick<LFGGroupMember, "id" | "vc" | "languages">;
 }) {
 	const user = useUser();
 	const { t } = useTranslation(["q"]);
 
-	if (!member.languages || !member.vc) return null;
-
-	const Icon =
-		member.vc === "YES" ? Mic : member.vc === "LISTEN_ONLY" ? Volume2 : VolumeX;
+	const Icon = dynamic(() =>
+		props.member.vc === "YES"
+			? Mic
+			: props.member.vc === "LISTEN_ONLY"
+				? Volume2
+				: VolumeX,
+	);
 
 	const color = () => {
 		const languagesMatch =
-			member.id === user?.id ||
-			member.languages?.some((l) => user?.languages.includes(l));
+			props.member.id === user()?.id ||
+			props.member.languages?.some((l) => user()?.languages.includes(l));
 
 		if (!languagesMatch) return "text-error";
 
-		return member.vc === "YES"
+		return props.member.vc === "YES"
 			? "text-success"
-			: member.vc === "LISTEN_ONLY"
+			: props.member.vc === "LISTEN_ONLY"
 				? "text-warning"
 				: "text-error";
 	};
@@ -433,23 +474,27 @@ function LFGVoiceChatInfo({
 	const languageToFull = (code: string) =>
 		languagesUnified.find((l) => l.code === code)?.name ?? "";
 
-	const languagesString =
-		member.languages.length > 0
-			? `(${member.languages.map(languageToFull).join(", ")})`
+	const languagesString = () =>
+		props.member.languages.length > 0
+			? `(${props.member.languages.map(languageToFull).join(", ")})`
 			: null;
 
 	return (
-		<SendouPopover
-			trigger={
-				<SendouButton
-					variant="minimal"
-					size="miniscule"
-					aria-label={t(`q:vc.${member.vc}`)}
-					icon={<Icon className={clsx(styles.vcIcon, color())} />}
-				/>
-			}
-		>
-			{t(`q:vc.${member.vc}`)} {languagesString}
-		</SendouPopover>
+		<Show when={props.member.languages && props.member.vc}>
+			{(vc) => (
+				<SendouPopover
+					trigger={
+						<SendouButton
+							variant="minimal"
+							size="miniscule"
+							aria-label={t(`q:vc.${vc()}`)}
+							icon={<Icon class={`${styles.vcIcon} ${color()}`} />}
+						/>
+					}
+				>
+					{t(`q:vc.${vc()}`)} {languagesString()}
+				</SendouPopover>
+			)}
+		</Show>
 	);
 }

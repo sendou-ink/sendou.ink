@@ -1,13 +1,11 @@
-import { useTranslation } from "react-i18next";
-import { Form, useLoaderData } from "react-router";
+import { useLocation } from "@solidjs/router";
 import { Main } from "~/components/Main";
 import { SubmitButton } from "~/components/SubmitButton";
+import { useFetcher } from "~/glue/fetcher";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { action } from "../actions/t.$customUrl.join.server";
-import { loader } from "../loaders/t.$customUrl.join.server";
 import styles from "./t.$customUrl.join.module.css";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["team"],
@@ -15,7 +13,7 @@ export const handle: SendouRouteHandle = {
 
 export default function JoinTeamPage() {
 	const { t } = useTranslation(["team", "common"]);
-	const { validation, teamName } = useLoaderData<{
+	const data = useLoaderData<{
 		// not sure why using typeof loader here results validation in being typed as "string"
 		validation:
 			| "SHORT_CODE"
@@ -25,17 +23,34 @@ export default function JoinTeamPage() {
 			| "VALID";
 		teamName: string;
 	}>();
+	const location = useLocation();
+	const fetcher = useFetcher();
 
 	return (
 		<Main>
-			<Form method="post" className={styles.inviteContainer}>
-				<div className="text-center">
-					{t(`team:validation.${validation}`, { teamName })}
+			<form
+				method="post"
+				action={`${location.pathname}${location.search}`}
+				class={styles.inviteContainer}
+				onSubmit={(event) => {
+					event.preventDefault();
+					void fetcher.submit(event.currentTarget, {
+						method: "post",
+						action: `${location.pathname}${location.search}`,
+					});
+				}}
+			>
+				<div class="text-center">
+					{t(`team:validation.${data.validation}`, {
+						teamName: data.teamName,
+					})}
 				</div>
-				{validation === "VALID" ? (
-					<SubmitButton size="big">{t("common:actions.join")}</SubmitButton>
+				{data.validation === "VALID" ? (
+					<SubmitButton size="big" state={fetcher.state()}>
+						{t("common:actions.join")}
+					</SubmitButton>
 				) : null}
-			</Form>
+			</form>
 		</Main>
 	);
 }

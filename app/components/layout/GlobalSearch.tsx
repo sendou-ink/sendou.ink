@@ -1,22 +1,32 @@
-import clsx from "clsx";
+import { useIsRouting, useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import type { TFunction } from "i18next";
-import { Search } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useFetcher, useLocation, useNavigation } from "react-router";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	onFlush,
+	onSettled,
+	Show,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouModal } from "~/components/elements/Dialog";
 import { SendouRadio, SendouRadioGroup } from "~/components/elements/Radio";
 import { Image } from "~/components/Image";
 import { Input } from "~/components/Input";
+import { Search } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LogInPopover } from "~/components/LogInPopover";
 import type { SearchLoaderData } from "~/features/search/routes/search";
 import { SEARCH_DEBOUNCE_MS } from "~/features/search/search-constants";
 import { searchSearchParams } from "~/features/search/search-search-params";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
+import { useFetcher } from "~/glue/fetcher";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useDebounce } from "~/hooks/useDebounce";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
@@ -89,46 +99,72 @@ function searchTypeIconPath(type: CategoryType): string {
 
 export function GlobalSearch() {
 	const { t } = useTranslation(["common"]);
+	const location = useLocation();
+	const isRouting = useIsRouting();
 	const [params, setParams] = useSearchParamsTyped(globalSearchSearchParams);
 	const isHydrated = useHydrated();
-	const isMac = isHydrated && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+	const isMac = () =>
+		isHydrated() && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
 
-	const searchParamOpen = params.search === "open";
-
-	const [isOpen, setIsOpen] = React.useState(searchParamOpen);
+	const searchParamOpen = createMemo(() => params().search === "open");
+	// seeded rather than derived from the location: a derived one would have its writes (closing the
+	// search while the picked page loads) held by the navigation until the page lands
+	const [isOpen, setIsOpen] = createSeededSignal(() => searchParamOpen());
 	// a result was picked and its page is loading
-	const [isNavigationPending, setIsNavigationPending] = React.useState(false);
+	const [isNavigationPending, setIsNavigationPending] = createSignal(false);
 
-	const [prevSearchParamOpen, setPrevSearchParamOpen] =
-		React.useState(searchParamOpen);
-	if (searchParamOpen !== prevSearchParamOpen) {
-		setPrevSearchParamOpen(searchParamOpen);
-		setIsOpen(searchParamOpen);
-		if (searchParamOpen) setIsNavigationPending(false);
-	}
+	createEffect(
+		searchParamOpen,
+		(open) => {
+			setIsOpen(open);
+			if (open) setIsNavigationPending(false);
+		},
+		{ defer: true },
+	);
 
 	// a picked result keeps the search open, its row showing a spinner, until its page is shown
-	const location = useLocation();
-	const isNavigating = useNavigation().state !== "idle";
-	const [prevLocationKey, setPrevLocationKey] = React.useState(location.key);
-	const [wasNavigating, setWasNavigating] = React.useState(isNavigating);
-	if (location.key !== prevLocationKey) {
-		setPrevLocationKey(location.key);
-		if (isNavigationPending) {
-			setIsNavigationPending(false);
-			setIsOpen(false);
-		}
-	} else if (wasNavigating && !isNavigating && isNavigationPending) {
-		// the navigation was cancelled without leaving the page
-		setIsNavigationPending(false);
-	}
-	if (isNavigating !== wasNavigating) {
-		setWasNavigating(isNavigating);
-	}
+	const currentUrl = createMemo(
+		() => location.pathname + location.search + location.hash,
+	);
+	let navigationStartUrl: string | null = null;
+	let wasRouting = false;
+	createEffect(
+		() => ({
+			url: currentUrl(),
+			routing: isRouting(),
+			pending: isNavigationPending(),
+		}),
+		({ url, routing, pending }) => {
+			const stoppedRouting = wasRouting && !routing;
+			wasRouting = routing;
+			if (!pending) return;
 
-	React.useEffect(() => {
+			if (url !== navigationStartUrl) {
+				setIsNavigationPending(false);
+				setIsOpen(false);
+			} else if (stoppedRouting) {
+				// the navigation was cancelled without leaving the page
+				setIsNavigationPending(false);
+			}
+		},
+	);
+
+	const handleNavigationStart = (href: string | null) => {
+		// the router doesn't navigate to the page already shown, nothing to wait for
+		if (href === currentUrl()) {
+			setIsOpen(false);
+			return;
+		}
+
+		navigationStartUrl = currentUrl();
+		NavigationProgress.claim();
+		// lands on its own, not held until the navigation it waits for is done
+		onFlush(() => setIsNavigationPending(true));
+	};
+
+	onSettled(() => {
 		const handleKeyDown = (e: KeyboardEvent) => {
-			const modifierKey = isMac ? e.metaKey : e.ctrlKey;
+			const modifierKey = isMac() ? e.metaKey : e.ctrlKey;
 			if (modifierKey && e.key === "k") {
 				e.preventDefault();
 				setIsOpen(true);
@@ -138,20 +174,21 @@ export function GlobalSearch() {
 
 		document.addEventListener("keydown", handleKeyDown);
 		return () => document.removeEventListener("keydown", handleKeyDown);
-	}, [isMac]);
+	});
 
 	const handleOpenChange = (open: boolean) => {
 		setIsOpen(open);
 		if (open) return;
 		// clearing the params is a navigation of its own, which would cancel loading the picked page
-		if (isNavigationPending) {
+		if (isNavigationPending()) {
 			NavigationProgress.release();
 			return;
 		}
+		const current = params();
 		if (
-			params.search === null &&
-			params.type === null &&
-			params.weapon === null
+			current.search === null &&
+			current.type === null &&
+			current.weapon === null
 		) {
 			return;
 		}
@@ -161,45 +198,41 @@ export function GlobalSearch() {
 
 	return (
 		<>
-			<Link
-				// biome-ignore lint/plugin: opens the search on whichever page is open
-				to={globalSearchSearchParams.href("", { search: "open" })}
-				defaultShouldRevalidate={false}
-				preventScrollReset
-				className={styles.searchButton}
+			<a
+				href={globalSearchSearchParams.href(location.pathname, {
+					search: "open",
+				})}
+				noscroll
+				class={styles.searchButton}
 			>
-				<Search className={styles.searchIcon} />
-				<span className={styles.searchLabel}>
-					<span className={clsx(styles.searchPlaceholder, "truncate")}>
+				<Search class={styles.searchIcon} />
+				<span class={styles.searchLabel}>
+					<span class={[styles.searchPlaceholder, "truncate"]}>
 						{t("common:search")}
 					</span>
-					<kbd className={styles.searchKbd}>
-						<span className={styles.searchKbdKeys}>
-							<span className={clsx({ [styles.searchKbdHidden]: isMac })}>
-								Ctrl+K
-							</span>
-							<span className={clsx({ [styles.searchKbdHidden]: !isMac })}>
-								Cmd+K
-							</span>
+					<kbd class={styles.searchKbd}>
+						<span class={styles.searchKbdKeys}>
+							<span class={{ [styles.searchKbdHidden]: isMac() }}>Ctrl+K</span>
+							<span class={{ [styles.searchKbdHidden]: !isMac() }}>Cmd+K</span>
 						</span>
 					</kbd>
 				</span>
-			</Link>
-			{isOpen ? (
+			</a>
+			<Show when={isOpen()}>
 				<SendouModal
-					className={styles.modal}
+					class={styles.modal}
 					aria-label={t("common:search")}
 					isDismissable
 					onClose={() => handleOpenChange(false)}
 				>
 					<GlobalSearchContent
-						onNavigationStart={() => setIsNavigationPending(true)}
-						isNavigationPending={isNavigationPending}
-						initialSearchType={params.type}
-						initialWeaponId={params.weapon}
+						onNavigationStart={handleNavigationStart}
+						isNavigationPending={isNavigationPending()}
+						initialSearchType={params().type}
+						initialWeaponId={params().weapon}
 					/>
 				</SendouModal>
-			) : null}
+			</Show>
 		</>
 	);
 }
@@ -210,9 +243,9 @@ export function LoggedOutGlobalSearch() {
 
 	return (
 		<LogInPopover>
-			<button type="button" className={styles.searchButton}>
-				<Search className={styles.searchIcon} />
-				<span className={clsx(styles.searchPlaceholder, "truncate")}>
+			<button type="button" class={styles.searchButton}>
+				<Search class={styles.searchIcon} />
+				<span class={[styles.searchPlaceholder, "truncate"]}>
 					{t("common:search")}
 				</span>
 			</button>
@@ -220,7 +253,7 @@ export function LoggedOutGlobalSearch() {
 	);
 }
 
-function resolveInitialWeapon(
+function resolveWeapon(
 	weaponId: MainWeaponId | null,
 	t: TFunction<["common", "weapons"]>,
 ): SelectedWeapon | null {
@@ -230,131 +263,179 @@ function resolveInitialWeapon(
 	return weaponToSelectedWeapon(weaponId, t);
 }
 
-function GlobalSearchContent({
-	onNavigationStart,
-	isNavigationPending,
-	initialSearchType,
-	initialWeaponId,
-}: {
-	/** A result's page started loading, the search closes once it's shown. */
-	onNavigationStart: () => void;
+function GlobalSearchContent(props: {
+	/** A result's page started loading (`href` of the picked link), the search closes once it's shown. */
+	onNavigationStart: (href: string | null) => void;
 	/** The page picked here is loading, the search stays as it is meanwhile. */
 	isNavigationPending: boolean;
 	initialSearchType: SearchType | null;
 	initialWeaponId: MainWeaponId | null;
 }) {
 	const { t } = useTranslation(["common", "weapons"]);
-	const [query, setQuery] = React.useState("");
-	const [searchType, setSearchType] = React.useState<SearchType>(
-		() => initialSearchType ?? PersistedState.read(searchTypePersisted),
+	const [query, setQuery] = createSignal("");
+	const [searchType, setSearchType] = createSeededSignal<SearchType>(
+		() => props.initialSearchType ?? PersistedState.read(searchTypePersisted),
 	);
-	const [selectedWeapon, setSelectedWeapon] =
-		React.useState<SelectedWeapon | null>(
-			resolveInitialWeapon(initialWeaponId, t),
+	const [selectedWeaponId, setSelectedWeaponId] =
+		createSeededSignal<MainWeaponId | null>(() => props.initialWeaponId);
+	const selectedWeapon = createMemo(() => resolveWeapon(selectedWeaponId(), t));
+
+	let inputElement: HTMLInputElement | undefined;
+	let listBoxElement: HTMLDivElement | undefined;
+	let modifierKey = false;
+	let clickedHref: string | null = null;
+	const [pickedKey, setPickedKey] = createSignal<string | null>(null);
+	const pendingKey = () => (props.isNavigationPending ? pickedKey() : null);
+	const isFrozen = () => pendingKey() !== null;
+
+	const captureClick = (element: HTMLDivElement) => {
+		element.addEventListener(
+			"click",
+			(e) => {
+				modifierKey = e.metaKey || e.ctrlKey;
+				clickedHref =
+					e.target instanceof Element
+						? (e.target.closest("a[href]")?.getAttribute("href") ?? null)
+						: null;
+			},
+			{ capture: true },
 		);
-
-	const inputRef = React.useRef<HTMLInputElement>(null);
-	const listBoxRef = React.useRef<HTMLDivElement>(null);
-	const modifierKeyRef = React.useRef(false);
-	const [pickedKey, setPickedKey] = React.useState<string | null>(null);
-	const pendingKey = isNavigationPending ? pickedKey : null;
-	const isFrozen = pendingKey !== null;
-
-	const handleClickCapture = (e: React.MouseEvent) => {
-		modifierKeyRef.current = e.metaKey || e.ctrlKey;
 	};
 
 	const fetcher = useFetcher<SearchLoaderData>();
-	const trimmedQuery = query.trim();
-	const hasQuery = trimmedQuery.length > 0;
+	const trimmedQuery = createMemo(() => query().trim());
+	const hasQuery = () => trimmedQuery().length > 0;
 	const [recentWeaponIds] = usePersistedState(recentWeaponsPersisted);
 
-	React.useEffect(() => {
-		if (!selectedWeapon) {
-			inputRef.current?.focus();
+	const hasSelectedWeapon = createMemo(() => selectedWeapon() !== null);
+	createEffect(
+		hasSelectedWeapon,
+		(hasWeapon) => {
+			if (!hasWeapon) {
+				inputElement?.focus();
+			}
+		},
+		{ defer: true },
+	);
+	// settled, not an effect: an effect runs before the dialog has opened (and focused itself)
+	onSettled(() => {
+		if (!hasSelectedWeapon()) {
+			inputElement?.focus();
 		}
-	}, [selectedWeapon]);
+	});
 
 	useDebounce(
 		() => {
-			if (searchType === "weapons") return;
-			if (!hasQuery) return;
-			fetcher.load(
+			const type = searchType();
+			if (type === "weapons") return;
+			if (!hasQuery()) return;
+			void fetcher.load(
 				searchSearchParams.href("/search", {
-					q: trimmedQuery,
-					type: searchType,
-					limit: searchType === "all" ? ALL_RESULTS_PER_TYPE : RESULTS_LIMIT,
+					q: trimmedQuery(),
+					type,
+					limit: type === "all" ? ALL_RESULTS_PER_TYPE : RESULTS_LIMIT,
 				}),
 			);
 		},
 		SEARCH_DEBOUNCE_MS,
-		[trimmedQuery, searchType],
+		() => [trimmedQuery(), searchType()],
 	);
 
-	const fetchedQuery = fetcher.data?.query ?? null;
-	const fetchedType = fetcher.data?.type ?? null;
-	const isCurrentFetch =
-		hasQuery && fetchedQuery === trimmedQuery && fetchedType === searchType;
-	const results =
-		hasQuery && fetchedType === searchType ? (fetcher.data?.results ?? []) : [];
+	const fetchedQuery = () => fetcher.data()?.query ?? null;
+	const fetchedType = () => fetcher.data()?.type ?? null;
+	const isCurrentFetch = () =>
+		hasQuery() &&
+		fetchedQuery() === trimmedQuery() &&
+		fetchedType() === searchType();
+	const results = () =>
+		hasQuery() && fetchedType() === searchType()
+			? (fetcher.data()?.results ?? [])
+			: [];
 
-	const weaponResults =
-		searchType === "weapons" && hasQuery ? filterWeaponResults(query, t) : [];
+	const weaponResults = createMemo(() =>
+		searchType() === "weapons" && hasQuery()
+			? filterWeaponResults(query(), t)
+			: [],
+	);
 	// filtered by the query of the shown results, so weapons update together with the other sections
-	const allWeaponResults =
-		searchType === "all" && hasQuery && fetchedType === "all" && fetchedQuery
-			? filterWeaponResults(fetchedQuery, t).slice(0, ALL_RESULTS_PER_TYPE)
+	const allWeaponResults = createMemo(() => {
+		const shownQuery = fetchedQuery();
+		return searchType() === "all" &&
+			hasQuery() &&
+			fetchedType() === "all" &&
+			shownQuery
+			? filterWeaponResults(shownQuery, t).slice(0, ALL_RESULTS_PER_TYPE)
 			: [];
+	});
 
-	const recentWeapons: SelectedWeapon[] =
-		searchType === "weapons"
-			? recentWeaponIds.map((id) => weaponToSelectedWeapon(id, t))
-			: [];
+	const recentWeapons = createMemo((): SelectedWeapon[] =>
+		searchType() === "weapons"
+			? recentWeaponIds().map((id) => weaponToSelectedWeapon(id, t))
+			: [],
+	);
 
-	const handleSelect = (key: React.Key) => {
+	const allSections = createMemo(() =>
+		CATEGORY_TYPES.flatMap((type) => {
+			const sectionResults = results().filter(
+				(result) => resultSearchType(result) === type,
+			);
+			const sectionWeapons = type === "weapons" ? allWeaponResults() : [];
+			if (sectionResults.length === 0 && sectionWeapons.length === 0) {
+				return [];
+			}
+
+			return [{ type, results: sectionResults, weapons: sectionWeapons }];
+		}),
+	);
+
+	const handleSelect = (key: string) => {
 		const weapon = [
-			...weaponResults,
-			...recentWeapons,
-			...allWeaponResults,
+			...weaponResults(),
+			...recentWeapons(),
+			...allWeaponResults(),
 		].find((w) => `weapon-${w.id}` === key);
 		if (weapon) {
-			if (isFrozen) return;
-			setSelectedWeapon(weapon);
+			if (isFrozen()) return;
+			setSelectedWeaponId(weapon.id);
 			setQuery("");
 			return;
 		}
-		if (searchType === "weapons") return;
+		if (searchType() === "weapons") return;
 
-		startNavigation(String(key));
+		startNavigation(key);
 	};
 
 	// a modifier click opens the page in a new tab, this one stays as it is
 	const startNavigation = (key: string) => {
-		if (modifierKeyRef.current) return;
+		if (modifierKey) return;
 
-		setPickedKey(key);
-		NavigationProgress.claim();
-		onNavigationStart();
+		onFlush(() => setPickedKey(key));
+		props.onNavigationStart(clickedHref);
 	};
 
 	const handleSearchTypeChange = (value: SearchType) => {
-		if (isFrozen) return;
+		if (isFrozen()) return;
 		setSearchType(value);
 		PersistedState.write(searchTypePersisted, value);
-		setSelectedWeapon(null);
+		setSelectedWeaponId(null);
 	};
 
 	// clicking the selected type deselects it, back to searching all of them
 	const handleSearchTypeClick = (type: CategoryType) => {
-		if (type === searchType) {
+		if (type === searchType()) {
 			handleSearchTypeChange("all");
 		}
-		inputRef.current?.focus();
+		inputElement?.focus();
 	};
 
-	const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		if (isFrozen) return;
-		const value = e.target.value;
+	const handleQueryChange = (
+		e: Event & { currentTarget: HTMLInputElement },
+	) => {
+		if (isFrozen()) {
+			e.currentTarget.value = query();
+			return;
+		}
+		const value = e.currentTarget.value;
 		const separatorMatch = value.match(/^([a-zA-Z]+)\.$/);
 
 		if (separatorMatch) {
@@ -365,6 +446,7 @@ function GlobalSearchContent({
 			if (matchedType) {
 				handleSearchTypeChange(matchedType);
 				setQuery("");
+				e.currentTarget.value = "";
 				return;
 			}
 		}
@@ -372,231 +454,240 @@ function GlobalSearchContent({
 		setQuery(value);
 	};
 
-	const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+	const handleInputKeyDown = (e: KeyboardEvent) => {
 		const resultCount =
-			searchType === "weapons"
-				? weaponResults.length
-				: results.length + allWeaponResults.length;
+			searchType() === "weapons"
+				? weaponResults().length
+				: results().length + allWeaponResults().length;
 		if (e.key === "ArrowDown" && resultCount > 0) {
 			e.preventDefault();
-			listBoxRef.current?.focus();
+			listBoxElement?.focus();
 		}
 		// erasing past the start of the query erases the type prefix too, like typing one sets it
-		if (e.key === "Backspace" && query === "" && searchType !== "all") {
+		if (e.key === "Backspace" && query() === "" && searchType() !== "all") {
 			handleSearchTypeChange("all");
 		}
 	};
 
 	const focusInputAtEnd = () => {
-		const input = inputRef.current;
+		const input = inputElement;
 		if (!input) return;
 		input.focus();
 		input.setSelectionRange(input.value.length, input.value.length);
 	};
 
-	const handleDestinationSelect = (key: React.Key) => {
-		if (!selectedWeapon) return;
+	const handleDestinationSelect = (key: string) => {
+		const weapon = selectedWeapon();
+		if (!weapon) return;
 
-		saveRecentWeapon(selectedWeapon.id);
-		startNavigation(String(key));
+		saveRecentWeapon(weapon.id);
+		startNavigation(key);
 	};
 
 	const handleBackToWeaponSearch = () => {
-		if (isFrozen) return;
-		setSelectedWeapon(null);
+		if (isFrozen()) return;
+		setSelectedWeaponId(null);
 	};
 
-	if (selectedWeapon) {
-		return (
-			<div className={styles.content} onClickCapture={handleClickCapture}>
-				<WeaponDestinationMenu
-					selectedWeapon={selectedWeapon}
-					onBack={handleBackToWeaponSearch}
-					onSelect={handleDestinationSelect}
-					listBoxRef={listBoxRef}
-					pendingKey={pendingKey}
-				/>
-			</div>
-		);
-	}
+	const setListBoxElement = (element: HTMLDivElement) => {
+		listBoxElement = element;
+	};
 
 	return (
-		<div className={styles.content} onClickCapture={handleClickCapture}>
-			<div className={styles.inputContainer}>
-				{searchType !== "all" ? (
-					<p className={styles.inputPrefix}>
-						{`${SEARCH_TYPE_TO_PREFIX[searchType]}.`}
-					</p>
-				) : null}
-				<Input
-					type="search"
-					ref={inputRef}
-					className={clsx(styles.input, {
-						[styles.inputWithoutPrefix]: searchType === "all",
-					})}
-					placeholder={t("common:search.placeholder")}
-					readOnly={isFrozen}
-					value={query}
-					onChange={handleQueryChange}
-					onKeyDown={handleInputKeyDown}
-					icon={<Search className={styles.inputIcon} />}
-				/>
-			</div>
-			<div className={styles.searchTypeContainer}>
-				<SendouRadioGroup
-					value={searchType === "all" ? null : searchType}
-					onChange={(value) => handleSearchTypeChange(value as SearchType)}
-					aria-label="Search type"
-					className={styles.searchTypeRadioGroup}
-					onMouseDown={preventFocusLeavingInput}
-				>
-					{CATEGORY_TYPES.map((type) => (
-						<SendouRadio
-							key={type}
-							value={type}
-							className={styles.searchTypeRadioWrapper}
-							onClick={() => handleSearchTypeClick(type)}
+		<Show
+			when={selectedWeapon()}
+			fallback={
+				<div class={styles.content} ref={captureClick}>
+					<div class={styles.inputContainer}>
+						{searchType() !== "all" ? (
+							<p class={styles.inputPrefix}>
+								{`${SEARCH_TYPE_TO_PREFIX[searchType() as CategoryType]}.`}
+							</p>
+						) : null}
+						<Input
+							type="search"
+							ref={(element: HTMLInputElement) => {
+								inputElement = element;
+							}}
+							class={
+								searchType() === "all"
+									? `${styles.input} ${styles.inputWithoutPrefix}`
+									: styles.input
+							}
+							placeholder={t("common:search.placeholder")}
+							readOnly={isFrozen()}
+							value={query()}
+							onChange={handleQueryChange}
+							onKeyDown={handleInputKeyDown}
+							icon={<Search class={styles.inputIcon} />}
+						/>
+					</div>
+					<div class={styles.searchTypeContainer}>
+						<SendouRadioGroup
+							value={searchType() === "all" ? null : searchType()}
+							onChange={(value) => handleSearchTypeChange(value as SearchType)}
+							aria-label="Search type"
+							class={styles.searchTypeRadioGroup}
+							onMouseDown={preventFocusLeavingInput}
 						>
-							{({ isSelected, isHovered, isFocusVisible }) => (
-								<span
-									className={clsx(styles.searchTypeRadio, {
-										[styles.searchTypeRadioSelected]: isSelected,
-										[styles.searchTypeRadioHovered]: isHovered && !isSelected,
-										[styles.searchTypeRadioFocusVisible]: isFocusVisible,
-									})}
+							{CATEGORY_TYPES.map((type) => (
+								<SendouRadio
+									value={type}
+									class={styles.searchTypeRadioWrapper}
+									onClick={() => handleSearchTypeClick(type)}
 								>
-									<Image path={searchTypeIconPath(type)} size={18} alt="" />
-									{t(`common:search.type.${type}`)}
-								</span>
-							)}
-						</SendouRadio>
-					))}
-				</SendouRadioGroup>
-			</div>
-			{searchType === "weapons" ? (
-				<WeaponResultsList
-					weaponResults={weaponResults}
-					recentWeapons={recentWeapons}
-					onSelect={handleSelect}
-					hasQuery={hasQuery}
-					listBoxRef={listBoxRef}
-					onArrowUpFromFirst={focusInputAtEnd}
-				/>
-			) : (
-				<SearchResultsListBox
-					ref={listBoxRef}
-					aria-label={t("common:search")}
-					onAction={handleSelect}
-					onArrowUpFromFirst={focusInputAtEnd}
-					pendingKey={pendingKey}
-					renderEmptyState={() => {
-						if (!hasQuery) {
-							return (
-								<SearchResultsEmptyState>
-									{t("common:search.hint")}
-								</SearchResultsEmptyState>
-							);
-						}
-						if (!isCurrentFetch) {
-							return (
-								<SearchResultsEmptyState>
-									{t("common:search.searching")}
-								</SearchResultsEmptyState>
-							);
-						}
-						return (
-							<SearchResultsEmptyState>
-								{t("common:search.noResults")}
-							</SearchResultsEmptyState>
-						);
-					}}
-				>
-					{searchType === "all"
-						? CATEGORY_TYPES.flatMap((type) => {
-								const sectionResults = results.filter(
-									(result) => resultSearchType(result) === type,
-								);
-								const sectionWeapons =
-									type === "weapons" ? allWeaponResults : [];
-								if (
-									sectionResults.length === 0 &&
-									sectionWeapons.length === 0
-								) {
-									return [];
-								}
-
-								return (
-									<SearchResultsSection
-										key={type}
-										type={type}
-										onShowType={() => handleSearchTypeChange(type)}
-									>
-										{sectionWeapons.map((weapon) => (
-											<WeaponResultItem key={weapon.id} weapon={weapon} />
-										))}
-										{sectionResults.map((result) => (
-											<SearchResultsItem
-												key={getResultKey(result)}
-												id={getResultKey(result)}
-												href={getResultHref(result)}
-											>
-												<ResultItem result={result} />
-											</SearchResultsItem>
-										))}
-									</SearchResultsSection>
-								);
-							})
-						: results.map((result) => (
-								<SearchResultsItem
-									key={getResultKey(result)}
-									id={getResultKey(result)}
-									href={getResultHref(result)}
-								>
-									<ResultItem result={result} />
-								</SearchResultsItem>
+									{(renderProps) => (
+										<span
+											class={[
+												styles.searchTypeRadio,
+												{
+													[styles.searchTypeRadioSelected]:
+														renderProps.isSelected,
+													[styles.searchTypeRadioHovered]:
+														renderProps.isHovered && !renderProps.isSelected,
+													[styles.searchTypeRadioFocusVisible]:
+														renderProps.isFocusVisible,
+												},
+											]}
+										>
+											<Image path={searchTypeIconPath(type)} size={18} alt="" />
+											{t(`common:search.type.${type}`)}
+										</span>
+									)}
+								</SendouRadio>
 							))}
-				</SearchResultsListBox>
+						</SendouRadioGroup>
+					</div>
+					<Show
+						when={searchType() === "weapons"}
+						fallback={
+							<SearchResultsListBox
+								ref={setListBoxElement}
+								aria-label={t("common:search")}
+								onAction={handleSelect}
+								onArrowUpFromFirst={focusInputAtEnd}
+								pendingKey={pendingKey()}
+								renderEmptyState={() => {
+									if (!hasQuery()) {
+										return (
+											<SearchResultsEmptyState>
+												{t("common:search.hint")}
+											</SearchResultsEmptyState>
+										);
+									}
+									if (!isCurrentFetch()) {
+										return (
+											<SearchResultsEmptyState>
+												{t("common:search.searching")}
+											</SearchResultsEmptyState>
+										);
+									}
+									return (
+										<SearchResultsEmptyState>
+											{t("common:search.noResults")}
+										</SearchResultsEmptyState>
+									);
+								}}
+							>
+								{searchType() === "all" ? (
+									<For each={allSections()} keyed={(section) => section.type}>
+										{(section) => (
+											<SearchResultsSection
+												type={section().type}
+												onShowType={() =>
+													handleSearchTypeChange(section().type)
+												}
+											>
+												<For
+													each={section().weapons}
+													keyed={(weapon) => weapon.id}
+												>
+													{(weapon) => <WeaponResultItem weapon={weapon()} />}
+												</For>
+												<For each={section().results} keyed={getResultKey}>
+													{(result) => <SearchResultItem result={result()} />}
+												</For>
+											</SearchResultsSection>
+										)}
+									</For>
+								) : (
+									<For each={results()} keyed={getResultKey}>
+										{(result) => <SearchResultItem result={result()} />}
+									</For>
+								)}
+							</SearchResultsListBox>
+						}
+					>
+						<WeaponResultsList
+							weaponResults={weaponResults()}
+							recentWeapons={recentWeapons()}
+							onSelect={handleSelect}
+							hasQuery={hasQuery()}
+							listBoxRef={setListBoxElement}
+							onArrowUpFromFirst={focusInputAtEnd}
+						/>
+					</Show>
+				</div>
+			}
+		>
+			{(weapon) => (
+				<div class={styles.content} ref={captureClick}>
+					<WeaponDestinationMenu
+						selectedWeapon={weapon()}
+						onBack={handleBackToWeaponSearch}
+						onSelect={handleDestinationSelect}
+						listBoxRef={setListBoxElement}
+						pendingKey={pendingKey()}
+					/>
+				</div>
 			)}
-		</div>
+		</Show>
 	);
 }
 
-function preventFocusLeavingInput(e: React.MouseEvent) {
+function preventFocusLeavingInput(e: MouseEvent) {
 	e.preventDefault();
 }
 
 type SearchResult = NonNullable<SearchLoaderData>["results"][number];
 
-function SearchResultsSection({
-	type,
-	onShowType,
-	children,
-}: {
+function SearchResultItem(props: { result: SearchResult }) {
+	return (
+		<SearchResultsItem
+			id={getResultKey(props.result)}
+			href={getResultHref(props.result)}
+		>
+			<ResultItem result={props.result} />
+		</SearchResultsItem>
+	);
+}
+
+function SearchResultsSection(props: {
 	type: CategoryType;
 	onShowType: () => void;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	const { t } = useTranslation(["common"]);
-	const label = t(`common:search.type.${type}`);
+	const label = () => t(`common:search.type.${props.type}`);
 
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset would carry form semantics this listbox section does not have
-		<div role="group" aria-label={label}>
-			<div className={styles.sectionHeader}>
-				<Image path={searchTypeIconPath(type)} size={16} alt="" />
-				{label}
+		<div role="group" aria-label={label()}>
+			<div class={styles.sectionHeader}>
+				<Image path={searchTypeIconPath(props.type)} size={16} alt="" />
+				{label()}
 				<button
 					type="button"
-					tabIndex={-1}
-					aria-label={label}
-					className={styles.sectionTypeButton}
+					tabindex={-1}
+					aria-label={label()}
+					class={styles.sectionTypeButton}
 					onMouseDown={preventFocusLeavingInput}
-					onClick={onShowType}
+					onClick={() => props.onShowType()}
 				>
-					{`${SEARCH_TYPE_TO_PREFIX[type]}.`}
+					{`${SEARCH_TYPE_TO_PREFIX[props.type]}.`}
 				</button>
 			</div>
-			{children}
+			{props.children}
 		</div>
 	);
 }
@@ -643,7 +734,11 @@ function getResultHref(result: SearchResult): string {
 	}
 }
 
-function ResultItem({ result }: { result: SearchResult }) {
+function ResultItem(props: { result: SearchResult }) {
+	return <>{resultItemContent(props.result)}</>;
+}
+
+function resultItemContent(result: SearchResult) {
 	switch (result.type) {
 		case "user":
 			return (
@@ -655,10 +750,10 @@ function ResultItem({ result }: { result: SearchResult }) {
 						}}
 						size="xxs"
 					/>
-					<div className={styles.resultTexts}>
+					<div class={styles.resultTexts}>
 						<SearchResultsItemName>{result.name}</SearchResultsItemName>
 						{result.inGameName ? (
-							<span className={clsx(styles.resultSecondary, "truncate")}>
+							<span class={[styles.resultSecondary, "truncate"]}>
 								{result.inGameName}
 							</span>
 						) : null}
@@ -696,15 +791,15 @@ function ResultItem({ result }: { result: SearchResult }) {
 							alt=""
 							width={24}
 							height={24}
-							className={styles.resultLogo}
+							class={styles.resultLogo}
 						/>
 					) : null}
-					<div className={styles.resultTexts}>
+					<div class={styles.resultTexts}>
 						<SearchResultsItemName>{result.name}</SearchResultsItemName>
 						<LocaleTime
 							date={result.startsAt}
 							options={{ day: "numeric", month: "long", year: "numeric" }}
-							className={clsx(styles.resultSecondary, "truncate")}
+							class={`${styles.resultSecondary} truncate`}
 						/>
 					</div>
 				</SearchResultsItemRow>

@@ -1,28 +1,24 @@
-import * as React from "react";
-import { useLoaderData, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "@solidjs/router";
+import { createSignal } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
 import type { ClientChatMessage } from "~/features/chat/chat-types";
 import { Chat } from "~/features/chat/components/Chat";
+import { useLoaderData } from "~/glue/matches";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { databaseTimestampNow } from "~/utils/dates";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { action } from "../actions/feed.$id.server";
 import { FeedItemCard } from "../components/FeedItemCard";
 import { feedItemActionSchema } from "../feed-schemas";
 import { feedSearchParams } from "../feed-search-params";
 import type { FeedItemPageState } from "../feed-urls";
-import { loader } from "../loaders/feed.$id.server";
+import type { loader } from "../loaders/feed.$id.server";
 import styles from "./feed.$id.module.css";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["art", "builds", "gear", "trophies"],
 };
-
-export const shouldRevalidate = feedSearchParams.shouldRevalidate;
 
 export default function FeedItemPage() {
 	const data = useLoaderData<typeof loader>();
@@ -30,26 +26,30 @@ export default function FeedItemPage() {
 	const location = useLocation();
 	const navigate = useNavigate();
 	const { submit } = useActionSubmit(feedItemActionSchema);
-	const isFromFeed = Boolean(
-		(location.state as FeedItemPageState | null)?.fromFeed,
-	);
-	const [sent, setSent] = React.useState<ClientChatMessage[]>([]);
+	const isFromFeed = () =>
+		Boolean((location.state as FeedItemPageState | null)?.fromFeed);
+	const [sent, setSent] = createSignal<ClientChatMessage[]>([]);
 
-	const savedPublicIds = new Set(
-		data.comments.map((comment) => comment.publicId),
-	);
-	const comments: ClientChatMessage[] = [
-		...data.comments,
-		...sent.filter((comment) => !savedPublicIds.has(comment.publicId)),
-	];
+	const comments = (): ClientChatMessage[] => {
+		const savedPublicIds = new Set(
+			data.comments.map((comment) => comment.publicId),
+		);
 
-	const backTo = feedSearchParams.href("/", {
-		viewAs: data.viewAs,
-		test: data.mode === "TEST",
-	});
+		return [
+			...data.comments,
+			...sent().filter((comment) => !savedPublicIds.has(comment.publicId)),
+		];
+	};
+
+	const backTo = () =>
+		feedSearchParams.href("/", {
+			viewAs: data.viewAs,
+			test: data.mode === "TEST",
+		});
 
 	const sendComment = (comment: { publicId: string; contents: string }) => {
-		if (!user) return;
+		const currentUser = user();
+		if (!currentUser) return;
 
 		setSent((previous) => [
 			...previous,
@@ -57,14 +57,14 @@ export default function FeedItemPage() {
 				...comment,
 				id: 0,
 				roomId: 0,
-				authorUserId: user.id,
+				authorUserId: currentUser.id,
 				type: null,
 				createdAt: databaseTimestampNow(),
 				author: {
-					id: user.id,
-					username: user.username,
-					customUrl: user.customUrl ?? null,
-					avatar: user.avatar ?? null,
+					id: currentUser.id,
+					username: currentUser.username,
+					customUrl: currentUser.customUrl ?? null,
+					avatar: currentUser.avatar ?? null,
 					pronouns: null,
 					chatNameHue: null,
 				},
@@ -75,24 +75,24 @@ export default function FeedItemPage() {
 	};
 
 	return (
-		<Main className={styles.page}>
-			<div className={styles.thread}>
+		<Main class={styles.page}>
+			<div class={styles.thread}>
 				<FeedItemCard
 					item={data.item}
 					now={data.now}
 					interactions={{
-						commentCount: comments.length,
+						commentCount: comments().length,
 						reactionCount: data.reactionCount,
 						isReacted: data.isReacted,
 						shareToken: data.shareToken,
 					}}
-					sharerId={data.sharedBy ?? data.viewAs ?? user?.id ?? 0}
+					sharerId={data.sharedBy ?? data.viewAs ?? user()?.id ?? 0}
 					headerAction={
 						<BackLink
-							to={backTo}
-							className={styles.back}
+							to={backTo()}
+							class={styles.back}
 							onClick={(event) => {
-								if (!isFromFeed) return;
+								if (!isFromFeed()) return;
 
 								// a history back restores the feed's scroll position
 								event.preventDefault();
@@ -102,15 +102,15 @@ export default function FeedItemPage() {
 					}
 				/>
 				<section aria-label="Comments">
-					{comments.length === 0 ? (
-						<p className={styles.empty}>No comments yet. Say something nice!</p>
+					{comments().length === 0 ? (
+						<p class={styles.empty}>No comments yet. Say something nice!</p>
 					) : null}
 					<Chat
-						messages={comments}
+						messages={comments()}
 						onSend={sendComment}
-						readOnly={!user}
+						readOnly={!user()}
 						messagesContainerClassName={
-							comments.length === 0 ? styles.logEmpty : styles.log
+							comments().length === 0 ? styles.logEmpty : styles.log
 						}
 					/>
 				</section>

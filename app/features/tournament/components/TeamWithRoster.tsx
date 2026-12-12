@@ -1,6 +1,4 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { ModeImage, StageImage } from "~/components/Image";
 import { NoteAvatar } from "~/components/NoteAvatar";
@@ -12,18 +10,12 @@ import {
 	UserCard,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { useTournamentFriendCodes } from "../routes/to.$id";
 import styles from "./TeamWithRoster.module.css";
 
-export function TeamWithRoster({
-	team,
-	mapPool,
-	seed,
-	bracketLabel,
-	teamPageUrl,
-	activePlayers,
-}: {
+export function TeamWithRoster(props: {
 	team: TournamentTeamFull;
 	mapPool?: Array<Pick<Tables["MapPoolMap"], "stageId" | "mode">> | null;
 	seed?: number;
@@ -38,114 +30,126 @@ export function TeamWithRoster({
 
 	return (
 		<div>
-			<div className={styles.teamWithRoster}>
-				<div className={styles.teamWithRosterName}>
-					<div className="stack horizontal sm justify-end items-end">
-						<Avatar size="xxs" url={team.logoUrl} identiconInput={team.name} />
-						{seed ? (
-							<div className={styles.teamWithRosterSeed}>
-								{bracketLabel ? `${bracketLabel} ` : null}#{seed}
+			<div class={styles.teamWithRoster}>
+				<div class={styles.teamWithRosterName}>
+					<div class="stack horizontal sm justify-end items-end">
+						<Avatar
+							size="xxs"
+							url={props.team.logoUrl}
+							identiconInput={props.team.name}
+						/>
+						{props.seed ? (
+							<div class={styles.teamWithRosterSeed}>
+								{props.bracketLabel ? `${props.bracketLabel} ` : null}#
+								{props.seed}
 							</div>
 						) : null}
 					</div>{" "}
-					{teamPageUrl ? (
-						<Link
-							to={teamPageUrl}
-							className={styles.teamWithRosterTeamName}
+					{props.teamPageUrl ? (
+						<a
+							href={props.teamPageUrl}
+							class={styles.teamWithRosterTeamName}
 							data-testid="team-name"
-							title={team.name}
+							title={props.team.name}
 						>
-							{team.name}
-						</Link>
+							{props.team.name}
+						</a>
 					) : (
-						<span className={styles.teamWithRosterTeamName} title={team.name}>
-							{team.name}
+						<span class={styles.teamWithRosterTeamName} title={props.team.name}>
+							{props.team.name}
 						</span>
 					)}
 				</div>
-				<ul className={styles.teamWithRosterMembers}>
-					{team.members.map((member) => {
-						const friendCode = friendCodes?.[member.userId];
+				<ul class={styles.teamWithRosterMembers}>
+					<For each={props.team.members} keyed={(member) => member.userId}>
+						{(member) => {
+							const friendCode = () => friendCodes()?.[member().userId];
 
-						const name = () => {
-							if (!tournament.ctx.settings.requireInGameNames) {
-								return member.username;
-							}
+							const name = () => {
+								if (!tournament().ctx.settings.requireInGameNames) {
+									return member().username;
+								}
 
-							return member.inGameName ?? member.username;
-						};
+								return member().inGameName ?? member().username;
+							};
 
-						return (
-							<li key={member.userId} className={styles.teamMemberRow}>
-								{member.role === "OWNER" ? (
-									<span className={`${styles.teamMemberNameRole}`}>
-										{t("tournament:roster.role.captain.short")}
-									</span>
-								) : null}
-								{member.isSub && member.role !== "OWNER" ? (
-									<span
-										className={`${styles.teamMemberNameRole} ${styles.teamMemberNameRoleSub}`}
-									>
-										{t("tournament:roster.role.sub.short")}
-									</span>
-								) : null}
-								<TeamMember
-									member={member}
-									name={name()}
-									isInactive={Boolean(
-										activePlayers && !activePlayers.includes(member.userId),
-									)}
-								/>
-								{friendCode ? (
-									<div className="text-xs text-lighter">
-										{tournament.isOrganizer(user) && member.isFreshAccount ? (
-											<FreshAccountEmoji />
-										) : null}
-										SW-{friendCode}
-									</div>
-								) : null}
-							</li>
-						);
-					})}
+							return (
+								<li class={styles.teamMemberRow}>
+									{member().role === "OWNER" ? (
+										<span class={`${styles.teamMemberNameRole}`}>
+											{t("tournament:roster.role.captain.short")}
+										</span>
+									) : null}
+									{member().isSub && member().role !== "OWNER" ? (
+										<span
+											class={`${styles.teamMemberNameRole} ${styles.teamMemberNameRoleSub}`}
+										>
+											{t("tournament:roster.role.sub.short")}
+										</span>
+									) : null}
+									<TeamMember
+										member={member()}
+										name={name()}
+										isInactive={Boolean(
+											props.activePlayers &&
+												!props.activePlayers.includes(member().userId),
+										)}
+									/>
+									{friendCode() ? (
+										<div class="text-xs text-lighter">
+											{tournament().isOrganizer(user()) &&
+											member().isFreshAccount ? (
+												<FreshAccountEmoji />
+											) : null}
+											SW-{friendCode()}
+										</div>
+									) : null}
+								</li>
+							);
+						}}
+					</For>
 				</ul>
 			</div>
-			{mapPool && mapPool.length > 0 ? <TeamMapPool mapPool={mapPool} /> : null}
+			{props.mapPool && props.mapPool.length > 0 ? (
+				<TeamMapPool mapPool={props.mapPool} />
+			) : null}
 		</div>
 	);
 }
 
-function TeamMember({
-	member,
-	name,
-	isInactive,
-}: {
+function TeamMember(props: {
 	member: TournamentTeamFull["members"][number];
 	name: string;
 	isInactive: boolean;
 }) {
-	const cardData = useUserCardData(member.userId);
+	const cardData = useUserCardData(() => props.member.userId);
 
 	return (
-		<UserCard userId={member.userId}>
+		<UserCard userId={props.member.userId}>
 			<span
-				className={clsx(styles.teamWithRosterMember, {
-					[styles.teamWithRosterMemberInactive]: isInactive,
-				})}
+				class={[
+					styles.teamWithRosterMember,
+					{
+						[styles.teamWithRosterMemberInactive]: props.isInactive,
+					},
+				]}
 			>
-				<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="xs">
+				<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="xs">
 					<Avatar
-						user={{ ...member, id: member.userId }}
+						user={{ ...props.member, id: props.member.userId }}
 						size="xxs"
-						className={clsx({
-							[styles.teamWithRosterMemberAvatarInactive]: isInactive,
-						})}
+						class={
+							props.isInactive
+								? styles.teamWithRosterMemberAvatarInactive
+								: undefined
+						}
 					/>
 				</NoteAvatar>
 				<span
-					className={clsx(styles.teamMemberName, "truncate")}
+					class={[styles.teamMemberName, "truncate"]}
 					data-testid="team-member-name"
 				>
-					{name}
+					{props.name}
 				</span>
 			</span>
 		</UserCard>
@@ -156,43 +160,46 @@ function FreshAccountEmoji() {
 	const { t } = useTranslation(["tournament"]);
 
 	return (
-		<span className="text-md mr-2" title={t("tournament:roster.freshAccount")}>
+		<span class="text-md mr-2" title={t("tournament:roster.freshAccount")}>
 			👶
 		</span>
 	);
 }
 
-function TeamMapPool({
-	mapPool,
-}: {
+function TeamMapPool(props: {
 	mapPool: Array<Pick<Tables["MapPoolMap"], "stageId" | "mode">>;
 }) {
-	const sortedMapPool = mapPool.toSorted(
-		(a, b) =>
-			modesShort.indexOf(a.mode) - modesShort.indexOf(b.mode) ||
-			a.stageId - b.stageId,
-	);
+	const sortedMapPool = () =>
+		props.mapPool.toSorted(
+			(a, b) =>
+				modesShort.indexOf(a.mode) - modesShort.indexOf(b.mode) ||
+				a.stageId - b.stageId,
+		);
 
 	return (
 		<div
-			className={clsx(styles.teamWithRosterMapPool, {
-				[styles.teamWithRosterMapPool3Columns]: mapPool.length % 3 === 0,
-			})}
+			class={[
+				styles.teamWithRosterMapPool,
+				{
+					[styles.teamWithRosterMapPool3Columns]:
+						props.mapPool.length % 3 === 0,
+				},
+			]}
 		>
-			{sortedMapPool.map(({ mode, stageId }, i) => {
-				return (
-					<div key={i}>
+			<For each={sortedMapPool()} keyed={false}>
+				{(map) => (
+					<div>
 						<StageImage
-							stageId={stageId}
+							stageId={map().stageId}
 							width={85}
-							testId={`team-map-pool-${mode}-${stageId}`}
+							testId={`team-map-pool-${map().mode}-${map().stageId}`}
 						/>
-						<div className={styles.teamWithRosterMapPoolModeInfo}>
-							<ModeImage mode={mode} size={16} />
+						<div class={styles.teamWithRosterMapPoolModeInfo}>
+							<ModeImage mode={map().mode} size={16} />
 						</div>
 					</div>
-				);
-			})}
+				)}
+			</For>
 		</div>
 	);
 }

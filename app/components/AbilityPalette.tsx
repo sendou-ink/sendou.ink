@@ -1,13 +1,13 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 import {
 	HatGlasses,
 	Layers,
 	type LucideIcon,
 	Shirt,
 	SportShoe,
-} from "lucide-react";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+} from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { abilities } from "~/modules/in-game-lists/abilities";
 import type {
 	Ability as AbilityName,
@@ -35,26 +35,20 @@ interface PaletteGroup {
 }
 
 /** Every ability grouped into rows by type (stackable, then the main-only abilities per gear piece). */
-export function AbilityPalette({
-	renderAbility,
-}: {
+export function AbilityPalette(props: {
 	/** Renders one ability's button, typically an `<AbilityPaletteButton />`. */
-	renderAbility: (ability: AbilityName) => React.ReactNode;
+	renderAbility: (ability: AbilityName) => JSX.Element;
 }) {
 	return (
-		<div className={styles.palette}>
+		<div class={styles.palette}>
 			{PALETTE_GROUPS.map((group) => (
-				<fieldset
-					key={group.type}
-					aria-label={group.label}
-					className={styles.paletteGroup}
-				>
-					<span aria-hidden className={styles.rowMarker}>
+				<fieldset aria-label={group.label} class={styles.paletteGroup}>
+					<span aria-hidden="true" class={styles.rowMarker}>
 						<group.Icon size={22} strokeWidth={2.5} />
 					</span>
 					{abilities
 						.filter((ability) => ability.type === group.type)
-						.map((ability) => renderAbility(ability.name))}
+						.map((ability) => props.renderAbility(ability.name))}
 				</fieldset>
 			))}
 		</div>
@@ -65,32 +59,40 @@ export function AbilityPalette({
  * Ability icon button for an `<AbilityPalette />`. `aria-disabled` greys it out (it stays focusable),
  * `aria-pressed` marks it selected.
  */
-export function AbilityPaletteButton({
-	ability,
-	className,
-	onClick,
-	ref,
-	...rest
-}: Omit<React.ComponentPropsWithRef<"button">, "children"> & {
-	ability: AbilityName;
-}) {
+export function AbilityPaletteButton(
+	props: Omit<
+		JSX.ButtonHTMLAttributes<HTMLButtonElement>,
+		"children" | "class" | "onClick"
+	> & {
+		ability: AbilityName;
+		class?: string;
+		onClick?: (event: MouseEvent) => void;
+	},
+) {
 	const { t } = useTranslation(["game-misc"]);
-	const name = t(`game-misc:ABILITY_${ability}`);
-	const isDisabled =
-		rest["aria-disabled"] === true || rest["aria-disabled"] === "true";
+	const rest = omit(props, "ability", "class", "onClick");
+	const name = () => t(`game-misc:ABILITY_${props.ability}`);
+	const isDisabled = () => String(props["aria-disabled"]) === "true";
 
 	return (
 		<button
-			ref={ref}
 			type="button"
-			className={clsx(styles.abilityButton, className)}
-			aria-label={name}
-			title={name}
-			onClick={isDisabled ? undefined : onClick}
-			data-testid={`${ability}-ability-button`}
+			class={[styles.abilityButton, props.class]}
+			aria-label={name()}
+			title={name()}
+			onClick={(event) => {
+				if (isDisabled()) return;
+				props.onClick?.(event);
+			}}
+			data-testid={`${props.ability}-ability-button`}
 			{...rest}
 		>
-			<Image alt="" path={abilityImageUrl(ability)} width={32} height={32} />
+			<Image
+				alt=""
+				path={abilityImageUrl(props.ability)}
+				width={32}
+				height={32}
+			/>
 		</button>
 	);
 }

@@ -1,18 +1,17 @@
-import clsx from "clsx";
-import { Trans, useTranslation } from "react-i18next";
-import { Link, type MetaFunction, useLoaderData } from "react-router";
+import { For, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
 import { WeaponImage } from "~/components/Image";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
+import { useLoaderData } from "~/glue/matches";
+import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import { userPage } from "~/utils/urls";
 import { TrophyShowcase } from "../components/TrophyShowcase";
 import { TrophyTournamentHistory } from "../components/TrophyTournamentHistory";
 import * as XpTrophy from "../core/XpTrophy";
-import { loader } from "../loaders/trophies.$id.server";
+import type { loader } from "../loaders/trophies.$id.server";
 import styles from "./trophies.$id.module.css";
-
-export { loader };
 
 export const meta: MetaFunction = (args) => {
 	const data = args.loaderData as SerializeFrom<typeof loader> | null;
@@ -36,134 +35,145 @@ export const meta: MetaFunction = (args) => {
 export default function TrophyDetailsPage() {
 	const { t } = useTranslation(["trophies", "common"]);
 	const data = useLoaderData<typeof loader>();
-	const { trophy, tournaments, xpWeapons } = data;
+	const translate = t as unknown as (
+		key: string,
+		options?: Record<string, unknown>,
+	) => string;
 
-	const xpVariant = XpTrophy.parseCode(trophy.code);
+	const xpVariant = () => XpTrophy.parseCode(data.trophy.code);
 
 	return (
 		<TrophyShowcase
-			model={trophy.model}
-			code={trophy.code}
-			className={styles.trophyDetailsContainer}
+			model={data.trophy.model}
+			code={data.trophy.code}
+			class={styles.trophyDetailsContainer}
 			detailsClassName={styles.trophyDetails}
 		>
-			<div className="stack xxs">
-				<p className={styles.trophyName}>{trophy.name}</p>
-				{trophy.organization ? (
-					<p className={styles.trophyMeta}>
-						<Trans
-							t={t}
-							i18nKey="trophies:details.organization"
-							values={{ name: trophy.organization.name }}
-						>
-							Organization:
-							<Link
-								to={tournamentOrganizationPage({
-									organizationSlug: trophy.organization.slug,
-								})}
-							>
-								{trophy.organization.name}
-							</Link>
-						</Trans>
-					</p>
-				) : null}
-				{trophy.creator ? (
-					<p className={styles.trophyMeta}>
-						<Trans
-							t={t}
-							i18nKey="trophies:details.createdBy"
-							values={{ name: trophy.creator.username }}
-						>
-							Created by
-							<Link to={userPage(trophy.creator)}>
-								{trophy.creator.username}
-							</Link>
-						</Trans>
-					</p>
-				) : null}
-				{trophy.manager ? (
-					<p className={styles.trophyMeta}>
-						<Trans
-							t={t}
-							i18nKey="trophies:details.managedBy"
-							values={{ name: trophy.manager.username }}
-						>
-							Managed by
-							<Link to={userPage(trophy.manager)}>
-								{trophy.manager.username}
-							</Link>
-						</Trans>
-					</p>
-				) : null}
-				{xpVariant ? (
-					<p className={styles.trophyMeta}>
-						{t("trophies:special.xp.categoryDescription", {
-							value: xpVariant.milestone,
-							category: t(
-								`common:weapon.category.${XpTrophy.categoryKey(xpVariant.category)}`,
-							),
-						})}
-					</p>
-				) : null}
+			<div class="stack xxs">
+				<p class={styles.trophyName}>{data.trophy.name}</p>
+				<Show when={data.trophy.organization}>
+					{(organization) => (
+						<p class={styles.trophyMeta}>
+							<Trans
+								t={translate}
+								i18nKey="trophies:details.organization"
+								values={{ name: organization().name }}
+								components={{
+									1: (text) => (
+										<a
+											href={tournamentOrganizationPage({
+												organizationSlug: organization().slug,
+											})}
+										>
+											{text}
+										</a>
+									),
+								}}
+							/>
+						</p>
+					)}
+				</Show>
+				<Show when={data.trophy.creator}>
+					{(creator) => (
+						<p class={styles.trophyMeta}>
+							<Trans
+								t={translate}
+								i18nKey="trophies:details.createdBy"
+								values={{ name: creator().username }}
+								components={{
+									1: (text) => <a href={userPage(creator())}>{text}</a>,
+								}}
+							/>
+						</p>
+					)}
+				</Show>
+				<Show when={data.trophy.manager}>
+					{(manager) => (
+						<p class={styles.trophyMeta}>
+							<Trans
+								t={translate}
+								i18nKey="trophies:details.managedBy"
+								values={{ name: manager().username }}
+								components={{
+									1: (text) => <a href={userPage(manager())}>{text}</a>,
+								}}
+							/>
+						</p>
+					)}
+				</Show>
+				<Show when={xpVariant()}>
+					{(variant) => (
+						<p class={styles.trophyMeta}>
+							{t("trophies:special.xp.categoryDescription", {
+								value: variant().milestone,
+								category: t(
+									`common:weapon.category.${XpTrophy.categoryKey(variant().category)}`,
+								),
+							})}
+						</p>
+					)}
+				</Show>
 			</div>
-			{xpWeapons ? (
-				xpWeapons.length > 0 ? (
-					<div className="stack xs">
-						<Divider className={styles.divider} smallText>
+			{data.xpWeapons ? (
+				data.xpWeapons.length > 0 ? (
+					<div class="stack xs">
+						<Divider class={styles.divider} smallText>
 							{t("trophies:details.weapons")}
 						</Divider>
-						<ul className={styles.weapons} data-testid="trophy-weapons">
-							{xpWeapons.map((weapon) => (
-								<li key={weapon.weaponSplId}>
-									<WeaponImage
-										weaponSplId={weapon.weaponSplId}
-										variant="badge"
-										width={32}
-										height={32}
-									/>
-									<span className={styles.weaponCount}>
-										×{weapon.ownerCount}
-									</span>
-								</li>
-							))}
+						<ul class={styles.weapons} data-testid="trophy-weapons">
+							<For each={data.xpWeapons} keyed={(weapon) => weapon.weaponSplId}>
+								{(weapon) => (
+									<li>
+										<WeaponImage
+											weaponSplId={weapon().weaponSplId}
+											variant="badge"
+											width={32}
+											height={32}
+										/>
+										<span class={styles.weaponCount}>
+											×{weapon().ownerCount}
+										</span>
+									</li>
+								)}
+							</For>
 						</ul>
 					</div>
 				) : null
 			) : (
-				<div className="stack xs">
-					<Divider className={styles.divider} smallText>
+				<div class="stack xs">
+					<Divider class={styles.divider} smallText>
 						{t("trophies:details.tournamentHistory")}
 					</Divider>
-					{tournaments.length > 0 ? (
-						<TrophyTournamentHistory tournaments={tournaments} />
+					{data.tournaments.length > 0 ? (
+						<TrophyTournamentHistory tournaments={data.tournaments} />
 					) : (
-						<p className="text-center text-lighter text-xxs">
+						<p class="text-center text-lighter text-xxs">
 							{t("trophies:details.noTournamentHistory")}
 						</p>
 					)}
 				</div>
 			)}
-			<div className="stack xs">
-				<Divider className={styles.divider} smallText>
+			<div class="stack xs">
+				<Divider class={styles.divider} smallText>
 					{t("trophies:details.owners")}
 				</Divider>
-				{trophy.owners.length > 0 ? (
-					<ul className={styles.owners} data-testid="trophy-owners">
-						{trophy.owners.map((owner) => (
-							<li key={owner.id}>
-								<Link to={userPage(owner)}>{owner.username}</Link>
-								<span
-									className={clsx(styles.ownerCount, {
-										hidden: owner.count <= 1,
-									})}
-								>
-									×{owner.count}
-								</span>
-							</li>
-						))}
+				{data.trophy.owners.length > 0 ? (
+					<ul class={styles.owners} data-testid="trophy-owners">
+						<For each={data.trophy.owners} keyed={(owner) => owner.id}>
+							{(owner) => (
+								<li>
+									<a href={userPage(owner())}>{owner().username}</a>
+									<span
+										class={[styles.ownerCount, { hidden: owner().count <= 1 }]}
+									>
+										×{owner().count}
+									</span>
+								</li>
+							)}
+						</For>
 					</ul>
 				) : (
-					<p className="text-center text-lighter text-xxs">
+					<p class="text-center text-lighter text-xxs">
 						{t("trophies:details.noOwners")}
 					</p>
 				)}

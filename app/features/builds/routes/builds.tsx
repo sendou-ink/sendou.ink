@@ -1,19 +1,14 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
 import { Main } from "~/components/Main";
 import { WeaponLanding } from "~/components/WeaponLanding";
 import { weaponLandingSearchParams } from "~/components/weapon-landing-search-params";
-import * as SearchParams from "~/modules/search-params/search-params";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { weaponSlug } from "~/utils/english-weapon-names";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { BUILDS_PAGE, navIconUrl, weaponBuildPage } from "~/utils/urls";
-import { loader } from "../loaders/builds.server";
-
-export { loader };
-
-export const shouldRevalidate = SearchParams.skipSearchOnlyRevalidation;
+import type { loader } from "../loaders/builds.server";
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({

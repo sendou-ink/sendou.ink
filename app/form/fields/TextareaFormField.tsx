@@ -1,4 +1,4 @@
-import * as React from "react";
+import { createUniqueId } from "solid-js";
 import type { FormFieldProps } from "../types";
 import { ariaAttributes } from "../utils";
 import { FormFieldWrapper } from "./FormFieldWrapper";
@@ -10,55 +10,55 @@ type TextareaFormFieldProps = FormFieldProps<"text-area"> & {
 	onChange: (value: string) => void;
 };
 
-export function TextareaFormField({
-	name,
-	label,
-	bottomText,
-	maxLength,
-	error,
-	onBlur,
-	required,
-	disabled,
-	autoFocus,
-	value,
-	onChange,
-}: TextareaFormFieldProps) {
-	const id = React.useId();
+export function TextareaFormField(props: TextareaFormFieldProps) {
+	const id = createUniqueId();
+
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			bottomText: props.bottomText,
+			error: props.error,
+			required: props.required,
+		});
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
-			label={label}
-			required={required}
-			error={error}
-			bottomText={bottomText}
+			name={props.name}
+			label={props.label}
+			required={props.required}
+			error={props.error}
+			bottomText={props.bottomText}
 			valueLimits={
-				maxLength ? { current: value?.length ?? 0, max: maxLength } : undefined
+				props.maxLength
+					? { current: props.value?.length ?? 0, max: props.maxLength }
+					: undefined
 			}
 		>
 			<textarea
 				id={id}
-				ref={autoFocus ? moveCaretToEnd : undefined}
-				value={value}
-				onChange={(e) => onChange(e.target.value)}
-				onBlur={() => onBlur?.()}
-				disabled={disabled}
-				autoComplete="off"
+				ref={(element) => {
+					if (props.autoFocus) moveCaretToEnd(element);
+				}}
+				value={props.value ?? ""}
+				onInput={(e) => props.onChange(e.currentTarget.value)}
+				onBlur={() => props.onBlur?.()}
+				disabled={props.disabled}
+				autocomplete="off"
 				// biome-ignore lint/a11y/noAutofocus: opt-in per call site, used for inline edit forms
-				autoFocus={autoFocus}
-				{...ariaAttributes({
-					name,
-					bottomText,
-					error,
-					required,
-				})}
+				autofocus={props.autoFocus}
+				aria-invalid={aria()["aria-invalid"]}
+				aria-describedby={aria()["aria-describedby"]}
+				aria-errormessage={aria()["aria-errormessage"]}
+				aria-required={aria()["aria-required"]}
 			/>
 		</FormFieldWrapper>
 	);
 }
 
-/** Autofocus leaves the caret before existing text. Module level so the ref identity is stable and runs only on mount. */
-function moveCaretToEnd(element: HTMLTextAreaElement | null) {
-	element?.setSelectionRange(element.value.length, element.value.length);
+/** Autofocus leaves the caret before existing text. */
+function moveCaretToEnd(element: HTMLTextAreaElement) {
+	queueMicrotask(() =>
+		element.setSelectionRange(element.value.length, element.value.length),
+	);
 }

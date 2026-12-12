@@ -2,7 +2,8 @@
  * The clip list every view reads (landing strip, session strips, clip
  * history), refreshed after each save/delete/roll and readable through a hook.
  */
-import { useSyncExternalStore } from "react";
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { formatDuration } from "~/utils/duration";
 import { clipTitle } from "../core/labels";
 import { listClips, type ScannerClip } from "../store/clips";
@@ -31,8 +32,8 @@ export function refreshClips(): Promise<void> {
 }
 
 /** Every clip, best first; loads on first use. */
-export function useClips(): ScannerClip[] {
-	return useSyncExternalStore(subscribe, getClips, () => EMPTY);
+export function useClips(): Accessor<ScannerClip[]> {
+	return useExternalStore(subscribe, getClips, () => EMPTY);
 }
 
 /** The list as last loaded, for the controllers; loads on first use. */

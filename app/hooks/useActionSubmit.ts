@@ -1,5 +1,5 @@
-import { type FetcherWithComponents, useFetcher } from "react-router";
 import { holdRevalidationsDuring } from "~/features/chat/revalidation-scope";
+import { type Fetcher, useFetcher } from "~/glue/fetcher";
 import {
 	type ActionsOf,
 	type FieldsOf,
@@ -13,12 +13,12 @@ interface UseActionSubmitOptions {
 	/** Defaults to "application/x-www-form-urlencoded". */
 	encType?: "application/x-www-form-urlencoded" | "application/json";
 	/** Fetcher to submit with, e.g. to share submitting state. Defaults to own fetcher. */
-	fetcher?: FetcherWithComponents<unknown>;
+	fetcher?: Fetcher<unknown>;
 }
 
 /**
  * Programmatic `<ActionButton>`: submits an `_action` mutation type checked against the route's schema,
- * e.g. `submit("DELETE_FRIEND", { friendshipId })`.
+ * e.g. `submit("DELETE_FRIEND", { friendshipId })`. `state` is an accessor of the fetcher's state.
  */
 export function useActionSubmit<TSchema extends AnySchema>(
 	_schema: TSchema,
@@ -38,10 +38,9 @@ export function useActionSubmit<TSchema extends AnySchema>(
 
 		if (opts?.encType === "application/json") {
 			void holdRevalidationsDuring(() =>
+				// biome-ignore lint/plugin: this is the hook the rule points to
 				fetcher.submit(
-					{ _action: action, ...fields } as Parameters<
-						typeof fetcher.submit
-					>[0],
+					{ _action: action, ...fields },
 					{ method: "post", action: opts?.action, encType: "application/json" },
 				),
 			);

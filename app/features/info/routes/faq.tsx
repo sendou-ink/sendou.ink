@@ -1,6 +1,6 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
 import { Main } from "~/components/Main";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 
@@ -24,17 +24,15 @@ export default function FAQPage() {
 	const { t } = useTranslation(["faq", "common"]);
 
 	return (
-		<Main className="stack md">
+		<Main class="stack md">
 			{new Array(AMOUNT_OF_QUESTIONS).fill(null).map((_, i) => {
 				const questionNumber = i + 1;
 				return (
-					<details key={i}>
-						<summary className={styles.summary}>
+					<details>
+						<summary class={styles.summary}>
 							{t(`faq:q${questionNumber}` as any)}
 						</summary>
-						<p className={styles.details}>
-							{t(`faq:a${questionNumber}` as any)}
-						</p>
+						<p class={styles.details}>{t(`faq:a${questionNumber}` as any)}</p>
 					</details>
 				);
 			})}

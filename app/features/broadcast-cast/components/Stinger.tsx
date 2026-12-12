@@ -1,6 +1,5 @@
-import type * as React from "react";
-import { useEffect, useEffectEvent } from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { onSettled, Show } from "solid-js";
 import type {
 	BroadcastMatch,
 	BroadcastStingerVariant,
@@ -15,6 +14,7 @@ import {
 } from "~/features/broadcast/broadcast-utils";
 import { Logo } from "~/features/broadcast/components/Logo";
 import { SetLength } from "~/features/broadcast/components/SetLength";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { CAST_PRODUCER_RULES } from "../broadcast-cast-constants";
 import type { CastBroadcastState, CastScene } from "../broadcast-cast-types";
 import { scenePart } from "../broadcast-cast-utils";
@@ -50,16 +50,7 @@ const TITLE_BACKDROP_REPEATS = 4;
  * once nothing of the scene underneath shows, the moment to change it, and `onDone` once the new scene is revealed.
  * Its timing is all CSS, scaled by `--bc-stinger-duration` and placed by `--bc-stinger-covered-at`/`--bc-stinger-reveal-at`/`--bc-stinger-entrance-at`.
  */
-export function Stinger({
-	state,
-	view,
-	fromScene,
-	variant = isIntoOrOutOfGame(fromScene, state[view].scene)
-		? "teams"
-		: "tournament",
-	onCovered,
-	onDone,
-}: {
+export function Stinger(props: {
 	/** The state going on air. */
 	state: CastBroadcastState;
 	view: BroadcastView;
@@ -69,40 +60,44 @@ export function Stinger({
 	onCovered: () => void;
 	onDone: () => void;
 }) {
-	const fallback = useEffectEvent(() => {
-		onCovered();
-		onDone();
-	});
-	useEffect(() => {
-		const timeout = setTimeout(fallback, STINGER_FALLBACK_MS);
+	onSettled(() => {
+		const timeout = setTimeout(() => {
+			props.onCovered();
+			props.onDone();
+		}, STINGER_FALLBACK_MS);
 		return () => clearTimeout(timeout);
-	}, []);
+	});
 
-	const shown = viewState(state, view);
-	const teamsMatch = variant === "teams" ? shown.match : null;
+	const variant = () =>
+		props.variant ??
+		(isIntoOrOutOfGame(props.fromScene, props.state[props.view].scene)
+			? "teams"
+			: "tournament");
+	const shown = () => viewState(props.state, props.view);
+	const teamsMatch = () => (variant() === "teams" ? shown().match : null);
 
 	return (
 		<div
-			className={styles.stinger}
-			data-variant={teamsMatch ? "teams" : "tournament"}
+			class={styles.stinger}
+			data-variant={teamsMatch() ? "teams" : "tournament"}
 			{...part("stinger")}
 			onAnimationEnd={(event) => {
-				if (event.target === event.currentTarget) onDone();
+				if (event.target === event.currentTarget) props.onDone();
 			}}
 		>
 			<span
-				className={styles.coverClock}
+				class={styles.coverClock}
 				onAnimationEnd={(event) => {
 					event.stopPropagation();
-					onCovered();
+					props.onCovered();
 				}}
 			/>
 			<Panels />
-			{teamsMatch ? (
-				<TeamsCard state={shown} view={view} match={teamsMatch} />
-			) : (
-				<TitleCard state={state} />
-			)}
+			<Show when={teamsMatch()} fallback={<TitleCard state={props.state} />}>
+				{(match) => (
+					<TeamsCard state={shown()} view={props.view} match={match()} />
+				)}
+			</Show>
 		</div>
 	);
 }
@@ -111,43 +106,43 @@ export function Stinger({
 function Panels() {
 	return PANELS.map((team, i) => (
 		<div
-			key={i}
-			className={styles.panel}
+			class={styles.panel}
 			data-team={team ?? undefined}
 			data-index={i}
-			style={{ "--i": i, "--j": PANELS.length - 1 - i } as React.CSSProperties}
+			style={
+				{
+					"--i": String(i),
+					"--j": String(PANELS.length - 1 - i),
+				} as JSX.CSSProperties
+			}
 			{...part("stinger-panel")}
 		/>
 	));
 }
 
 /** The teams facing each other over a header with the tournament, which going into the game also has the round. */
-function TeamsCard({
-	state,
-	view,
-	match,
-}: {
+function TeamsCard(props: {
 	state: CastBroadcastState;
 	view: BroadcastView;
 	match: BroadcastMatch;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const sides = matchSides(match, view, state);
-	const showScores = match.progress[view].resultCount > 0;
+	const sides = () => matchSides(props.match, props.view, props.state);
+	const showScores = () => props.match.progress[props.view].resultCount > 0;
 
 	return (
-		<div className={styles.card} {...part("stinger-card")}>
-			<div className={styles.teams} {...part("stinger-teams")}>
-				<StingerTeam side={sides[0]} showScore={showScores} />
-				<span className={styles.versus} {...part("stinger-vs")}>
+		<div class={styles.card} {...part("stinger-card")}>
+			<div class={styles.teams} {...part("stinger-teams")}>
+				<StingerTeam side={sides()[0]} showScore={showScores()} />
+				<span class={styles.versus} {...part("stinger-vs")}>
 					{t("broadcast:overlay.vs")}
 				</span>
-				<StingerTeam side={sides[1]} showScore={showScores} />
+				<StingerTeam side={sides()[1]} showScore={showScores()} />
 			</div>
 			<StingerHeader
-				state={state}
-				match={match}
-				showRound={state[view].scene === "game"}
+				state={props.state}
+				match={props.match}
+				showRound={props.state[props.view].scene === "game"}
 			/>
 		</div>
 	);
@@ -157,84 +152,70 @@ function TeamsCard({
  * The tournament's logo and name on the theme's own colors instead of the teams', drifting behind in rows its name
  * alternating with its organization's.
  */
-function TitleCard({ state }: { state: CastBroadcastState }) {
-	const { name, organizationName } = state.tournament;
-	const backdropRows = Array.from(
-		{ length: TITLE_BACKDROP_ROW_COUNT },
-		(_, row) => {
-			const text = organizationName && row % 2 === 1 ? organizationName : name;
+function TitleCard(props: { state: CastBroadcastState }) {
+	const backdropRow = (row: number) => {
+		const { name, organizationName } = props.state.tournament;
+		const text = organizationName && row % 2 === 1 ? organizationName : name;
 
-			return Array.from({ length: TITLE_BACKDROP_REPEATS }, () => text).join(
-				" · ",
-			);
-		},
-	);
+		return Array.from({ length: TITLE_BACKDROP_REPEATS }, () => text).join(
+			" · ",
+		);
+	};
 
 	return (
-		<div className={styles.card} {...part("stinger-card")}>
+		<div class={styles.card} {...part("stinger-card")}>
 			<div
-				className={styles.titleBackdrop}
-				aria-hidden
+				class={styles.titleBackdrop}
+				aria-hidden="true"
 				{...part("stinger-title-backdrop")}
 			>
-				{backdropRows.map((text, row) => (
+				{Array.from({ length: TITLE_BACKDROP_ROW_COUNT }, (_, row) => (
 					<div
-						key={row}
-						className={styles.titleBackdropRow}
+						class={styles.titleBackdropRow}
 						data-index={row}
 						{...part("stinger-title-backdrop-row")}
 					>
-						{text}
+						{backdropRow(row)}
 					</div>
 				))}
 			</div>
-			<div className={styles.titleCard} {...part("stinger-title-card")}>
+			<div class={styles.titleCard} {...part("stinger-title-card")}>
 				<img
-					className={styles.titleCardLogo}
-					src={state.tournament.logoUrl}
+					class={styles.titleCardLogo}
+					src={props.state.tournament.logoUrl}
 					alt=""
 					{...part("stinger-tournament-logo")}
 				/>
-				<div
-					className={styles.titleCardName}
-					{...part("stinger-tournament-name")}
-				>
-					{state.tournament.name}
+				<div class={styles.titleCardName} {...part("stinger-tournament-name")}>
+					{props.state.tournament.name}
 				</div>
 			</div>
 		</div>
 	);
 }
 
-function StingerHeader({
-	state,
-	match,
-	showRound,
-}: {
+function StingerHeader(props: {
 	state: CastBroadcastState;
 	match: BroadcastMatch;
 	showRound: boolean;
 }) {
 	return (
-		<div className={styles.header} {...part("stinger-header")}>
+		<div class={styles.header} {...part("stinger-header")}>
 			<img
-				className={styles.headerLogo}
-				src={state.tournament.logoUrl}
+				class={styles.headerLogo}
+				src={props.state.tournament.logoUrl}
 				alt=""
 				{...part("stinger-tournament-logo")}
 			/>
-			<div className={styles.headerText}>
-				<div
-					className={styles.tournamentName}
-					{...part("stinger-tournament-name")}
-				>
-					{state.tournament.name}
+			<div class={styles.headerText}>
+				<div class={styles.tournamentName} {...part("stinger-tournament-name")}>
+					{props.state.tournament.name}
 				</div>
-				{showRound ? (
-					<div className={styles.round} {...part("stinger-round")}>
-						{roundLabel(match)}
-						<span className={styles.setLength} {...part("stinger-set-length")}>
-							<SetLength match={match} />
+				{props.showRound ? (
+					<div class={styles.round} {...part("stinger-round")}>
+						{roundLabel(props.match)}
+						<span class={styles.setLength} {...part("stinger-set-length")}>
+							<SetLength match={props.match} />
 						</span>
 					</div>
 				) : null}
@@ -243,32 +224,26 @@ function StingerHeader({
 	);
 }
 
-function StingerTeam({
-	side,
-	showScore,
-}: {
-	side: MatchSide;
-	showScore: boolean;
-}) {
+function StingerTeam(props: { side: MatchSide; showScore: boolean }) {
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
 		<div
-			className={styles.team}
-			data-team={side.side}
+			class={styles.team}
+			data-team={props.side.side}
 			{...part("stinger-team")}
 		>
 			<Logo
-				of={side.team}
-				className={styles.teamLogo}
+				of={props.side.team}
+				class={styles.teamLogo}
 				{...part("stinger-team-logo")}
 			/>
-			<span className={styles.teamName} {...part("stinger-team-name")}>
-				{side.team?.name ?? t("broadcast:overlay.tbd")}
+			<span class={styles.teamName} {...part("stinger-team-name")}>
+				{props.side.team?.name ?? t("broadcast:overlay.tbd")}
 			</span>
-			{showScore ? (
-				<span className={styles.teamScore} {...part("stinger-team-score")}>
-					{side.score}
+			{props.showScore ? (
+				<span class={styles.teamScore} {...part("stinger-team-score")}>
+					{props.side.score}
 				</span>
 			) : null}
 		</div>

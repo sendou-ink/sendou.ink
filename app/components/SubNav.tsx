@@ -1,70 +1,94 @@
-import clsx from "clsx";
-import type * as React from "react";
-import type { LinkProps } from "react-router";
-import { NavLink } from "react-router";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { merge, omit } from "solid-js";
+import { isNavLinkActive } from "~/glue/nav-link";
 import styles from "./SubNav.module.css";
 
-export function SubNav({
-	children,
-	secondary,
-	className,
-}: {
-	children: React.ReactNode;
+export function SubNav(props: {
+	children: JSX.Element;
 	secondary?: boolean;
-	className?: string;
+	class?: string;
 }) {
 	return (
 		<div>
 			<nav
-				className={clsx(styles.container, className, {
-					[styles.secondary]: secondary,
-				})}
+				class={[
+					styles.container,
+					props.class,
+					{ [styles.secondary]: props.secondary },
+				]}
 			>
-				{children}
+				{props.children}
 			</nav>
 		</div>
 	);
 }
 
-export function SubNavLink({
-	children,
-	className,
-	end = true,
-	secondary = false,
-	controlled = false,
-	active = false,
-	prefetch = "intent",
-	...props
-}: LinkProps & {
+type SubNavLinkProps = Omit<
+	JSX.AnchorHTMLAttributes<HTMLAnchorElement>,
+	"class" | "children" | "href"
+> & {
+	to: string;
 	end?: boolean;
-	children: React.ReactNode;
+	children: JSX.Element;
+	class?: string;
 	secondary?: boolean;
 	controlled?: boolean;
 	active?: boolean;
-}) {
+	/** `"none"` opts the link out of preloading, other values are the default behavior. */
+	prefetch?: "none" | "intent" | "render" | "viewport";
+	preventScrollReset?: boolean;
+};
+
+export function SubNavLink(props: SubNavLinkProps) {
+	const merged = merge({ end: true }, props);
+	const rest = omit(
+		props,
+		"to",
+		"end",
+		"children",
+		"class",
+		"secondary",
+		"controlled",
+		"active",
+		"prefetch",
+		"preventScrollReset",
+	);
+	const location = useLocation();
+
+	// React Router resolved a search or hash only `to` against the current path
+	const href = () =>
+		/^[?#]/.test(props.to) ? `${location.pathname}${props.to}` : props.to;
+
+	const isRouteActive = () =>
+		isNavLinkActive(location.pathname, props.to, merged.end);
+	const isActive = () =>
+		props.controlled ? Boolean(props.active) : isRouteActive();
+
 	return (
-		<NavLink
-			className={(state) =>
-				clsx(styles.linkContainer, {
-					[styles.active]: controlled ? active : state.isActive,
-				})
-			}
-			end={end}
-			prefetch={prefetch}
-			{...props}
+		<a
+			class={[styles.linkContainer, { [styles.active]: isActive() }]}
+			href={href()}
+			aria-current={isRouteActive() ? "page" : undefined}
+			preload={props.prefetch === "none" ? "false" : undefined}
+			noscroll={props.preventScrollReset ? "" : undefined}
+			{...rest}
 		>
 			<div
-				className={clsx(styles.link, className, {
-					[styles.linkSecondary]: secondary,
-				})}
+				class={[
+					styles.link,
+					props.class,
+					{ [styles.linkSecondary]: props.secondary },
+				]}
 			>
-				{children}
+				{props.children}
 			</div>
 			<div
-				className={clsx(styles.borderGuy, {
-					[styles.borderGuySecondary]: secondary,
-				})}
+				class={[
+					styles.borderGuy,
+					{ [styles.borderGuySecondary]: props.secondary },
+				]}
 			/>
-		</NavLink>
+		</a>
 	);
 }

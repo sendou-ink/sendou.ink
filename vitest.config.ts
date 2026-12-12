@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
-// kept out of vite.config.ts: no project uses the app's plugins, and loading and closing the
-// React Router plugin there added ~3s to every Vitest start
+// kept out of vite.config.ts: the projects don't run the app's plugins (the browser project has its own
+// Solid plugin setup)
 export default defineConfig({
 	test: {
 		globalSetup: ["./scripts/ensure-test-db.ts"],
@@ -9,7 +9,6 @@ export default defineConfig({
 			"./vitest.unit.config.ts",
 			"./vitest.unit-isolated.config.ts",
 			"./vitest.browser.config.ts",
-			"./vitest.browser-solid.config.ts",
 			"./vitest.heavy.config.ts",
 		],
 	},

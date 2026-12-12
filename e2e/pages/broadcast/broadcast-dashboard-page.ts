@@ -176,10 +176,7 @@ export class BroadcastDashboardPage {
 
 	/** Presses Take while the server can't be reached: the request fails on the network. */
 	async takeUnreachable() {
-		// React Router posts to the page's `.data`, the Solid build to a server function
-		const isAction = (url: URL) =>
-			url.pathname === `${broadcastDashboardPage(this.pageArgs)}.data` ||
-			url.pathname.startsWith("/_server/");
+		const isAction = (url: URL) => url.pathname.startsWith("/_server/");
 		await this.page.route(isAction, (route) =>
 			route.request().method() === "POST"
 				? route.abort("connectionrefused")

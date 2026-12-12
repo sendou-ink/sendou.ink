@@ -1,10 +1,9 @@
-import clsx from "clsx";
-import { Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { SpecialWeaponImage, WeaponImage } from "~/components/Image";
+import { Eye, EyeOff } from "~/components/icons/lucide";
 import type { RangeVariantKey } from "~/features/build-analyzer/analyzer-types";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import {
 	useHiddenRanges,
@@ -35,33 +34,37 @@ interface RangeVisualizationProps {
 	weaponIds: MainWeaponId[];
 }
 
-export function RangeVisualization({ weaponIds }: RangeVisualizationProps) {
+export function RangeVisualization(props: RangeVisualizationProps) {
 	const { t } = useTranslation(["analyzer", "weapons"]);
-	const [isCollapsed, setIsCollapsed] = useState(false);
+	const [isCollapsed, setIsCollapsed] = createSignal(false);
 	const { enabledVariantKeys, setEnabledVariantKeys } = useRangeVariants();
 	const [showSpecialRanges, setShowSpecialRanges] = useSpecialRanges();
 	const { hiddenWeaponIds, toggleHidden } = useHiddenRanges();
 
-	const weaponsWithRange = WeaponRange.ofWeapons(weaponIds, enabledVariantKeys);
-	const shownWeapons = weaponsWithRange.filter(
-		(weapon) => !hiddenWeaponIds.includes(weapon.weaponId),
+	const weaponsWithRange = createMemo(() =>
+		WeaponRange.ofWeapons(props.weaponIds, enabledVariantKeys),
+	);
+	const shownWeapons = createMemo(() =>
+		weaponsWithRange().filter(
+			(weapon) => !hiddenWeaponIds().includes(weapon.weaponId),
+		),
 	);
 	const benchmarkTrajectories = WeaponRange.benchmarkTrajectories();
 
-	if (weaponsWithRange.length === 0) {
-		return null;
-	}
-
-	const allYValues: number[] = [];
-	for (const weapon of shownWeapons) {
-		for (const variant of weapon.variants) {
-			for (const point of variant.trajectory ?? []) {
-				if (point.y >= 0) {
-					allYValues.push(point.y);
+	const maxY = () => {
+		const allYValues: number[] = [];
+		for (const weapon of shownWeapons()) {
+			for (const variant of weapon.variants) {
+				for (const point of variant.trajectory ?? []) {
+					if (point.y >= 0) {
+						allYValues.push(point.y);
+					}
 				}
 			}
 		}
-	}
+
+		return Math.max(...allYValues, 2);
+	};
 
 	const handleToggleVariant = (
 		weapon: WeaponRange.WeaponWithRange,
@@ -74,67 +77,64 @@ export function RangeVisualization({ weaponIds }: RangeVisualizationProps) {
 	};
 
 	return (
-		<div className={styles.container} data-testid="range-visualization">
-			<button
-				type="button"
-				className={styles.header}
-				onClick={() => setIsCollapsed(!isCollapsed)}
-				data-testid="range-toggle"
-			>
-				<span className={styles.headerTitle}>
-					{t("analyzer:comp.weaponRanges")}
-				</span>
-				<span className={styles.collapseIcon}>{isCollapsed ? "+" : "-"}</span>
-			</button>
-			{!isCollapsed ? (
-				<div className={styles.content}>
-					<div className={styles.benchmarkLegend}>
-						{WeaponRange.BENCHMARK_WEAPON_IDS.map((weaponId) => (
-							<div key={weaponId} className={styles.legendItem}>
-								<span className={styles.legendLine} />
-								<span className={styles.legendLabel}>
-									{t(`weapons:MAIN_${weaponId}`)}
-								</span>
-							</div>
-						))}
-					</div>
-					<div className={styles.chartContainer}>
-						<WeaponLegend
-							weapons={weaponsWithRange}
-							hiddenWeaponIds={hiddenWeaponIds}
-							onToggleVariant={handleToggleVariant}
-							onToggleHidden={toggleHidden}
-						/>
-						<TrajectoryChart
-							weapons={shownWeapons}
-							benchmarkTrajectories={benchmarkTrajectories}
-							maxY={Math.max(...allYValues, 2)}
-						/>
-						<div className={styles.specialRangesToggleRow}>
-							<SendouSwitch
-								isSelected={showSpecialRanges}
-								onChange={setShowSpecialRanges}
-								data-testid="special-ranges-switch"
-							>
-								{t("analyzer:comp.specialRanges")}
-							</SendouSwitch>
+		<Show when={weaponsWithRange().length > 0}>
+			<div class={styles.container} data-testid="range-visualization">
+				<button
+					type="button"
+					class={styles.header}
+					onClick={() => setIsCollapsed(!isCollapsed())}
+					data-testid="range-toggle"
+				>
+					<span class={styles.headerTitle}>
+						{t("analyzer:comp.weaponRanges")}
+					</span>
+					<span class={styles.collapseIcon}>{isCollapsed() ? "+" : "-"}</span>
+				</button>
+				{!isCollapsed() ? (
+					<div class={styles.content}>
+						<div class={styles.benchmarkLegend}>
+							{WeaponRange.BENCHMARK_WEAPON_IDS.map((weaponId) => (
+								<div class={styles.legendItem}>
+									<span class={styles.legendLine} />
+									<span class={styles.legendLabel}>
+										{t(`weapons:MAIN_${weaponId}`)}
+									</span>
+								</div>
+							))}
 						</div>
-						{showSpecialRanges ? (
-							<SpecialRangeRows weaponIds={weaponIds} />
-						) : null}
+						<div class={styles.chartContainer}>
+							<WeaponLegend
+								weapons={weaponsWithRange()}
+								hiddenWeaponIds={hiddenWeaponIds()}
+								onToggleVariant={handleToggleVariant}
+								onToggleHidden={toggleHidden}
+							/>
+							<TrajectoryChart
+								weapons={shownWeapons()}
+								benchmarkTrajectories={benchmarkTrajectories}
+								maxY={maxY()}
+							/>
+							<div class={styles.specialRangesToggleRow}>
+								<SendouSwitch
+									isSelected={showSpecialRanges()}
+									onChange={setShowSpecialRanges}
+									data-testid="special-ranges-switch"
+								>
+									{t("analyzer:comp.specialRanges")}
+								</SendouSwitch>
+							</div>
+							{showSpecialRanges() ? (
+								<SpecialRangeRows weaponIds={props.weaponIds} />
+							) : null}
+						</div>
 					</div>
-				</div>
-			) : null}
-		</div>
+				) : null}
+			</div>
+		</Show>
 	);
 }
 
-function WeaponLegend({
-	weapons,
-	hiddenWeaponIds,
-	onToggleVariant,
-	onToggleHidden,
-}: {
+function WeaponLegend(props: {
 	weapons: WeaponRange.WeaponWithRange[];
 	hiddenWeaponIds: MainWeaponId[];
 	onToggleVariant: (
@@ -146,157 +146,144 @@ function WeaponLegend({
 	const { t } = useTranslation(["analyzer"]);
 
 	return (
-		<div className={styles.weaponLegend}>
-			{weapons.map((weapon) => {
-				const color = SLOT_COLORS[weapon.slot % SLOT_COLORS.length];
-				const isHidden = hiddenWeaponIds.includes(weapon.weaponId);
-				const visibilityToggle = (
-					<VisibilityToggle
-						weaponId={weapon.weaponId}
-						isHidden={isHidden}
-						onToggle={() => onToggleHidden(weapon.weaponId)}
-					/>
-				);
+		<div class={styles.weaponLegend}>
+			<For
+				each={props.weapons}
+				keyed={(weapon) => `${weapon.weaponId}-${weapon.slot}`}
+			>
+				{(weapon) => {
+					const color = () => SLOT_COLORS[weapon().slot % SLOT_COLORS.length];
+					const isHidden = () =>
+						props.hiddenWeaponIds.includes(weapon().weaponId);
 
-				if (weapon.allVariantKeys.length === 0) {
-					const [variant] = weapon.variants;
 					return (
 						<div
-							key={`${weapon.weaponId}-${weapon.slot}`}
-							className={clsx(styles.weaponLegendItem, {
-								[styles.weaponLegendItemHidden]: isHidden,
-							})}
+							class={[
+								styles.weaponLegendItem,
+								{ [styles.weaponLegendItemHidden]: isHidden() },
+							]}
 						>
-							{visibilityToggle}
-							<span
-								className={styles.weaponLegendColor}
-								style={{ backgroundColor: color }}
+							<VisibilityToggle
+								weaponId={weapon().weaponId}
+								isHidden={isHidden()}
+								onToggle={() => props.onToggleHidden(weapon().weaponId)}
 							/>
-							<span className={styles.weaponLegendRange}>
-								{variant.range.toFixed(1)}
-							</span>
-							<LethalRangeLabel lethal={variant.lethal} />
+							{weapon().allVariantKeys.length === 0 ? (
+								<>
+									<span
+										class={styles.weaponLegendColor}
+										style={{ "background-color": color() }}
+									/>
+									<span class={styles.weaponLegendRange}>
+										{weapon().variants[0].range.toFixed(1)}
+									</span>
+									<LethalRangeLabel lethal={weapon().variants[0].lethal} />
+								</>
+							) : (
+								<For
+									each={WeaponRange.variantsOf(weapon().weaponId).filter(
+										(variant) => variant.key !== null,
+									)}
+									keyed={(variant) => variant.key}
+								>
+									{(variant) => {
+										const key = () => variant().key as RangeVariantKey;
+										const isShown = () =>
+											weapon().variants.some((shown) => shown.key === key());
+
+										return (
+											<button
+												type="button"
+												class={[
+													styles.variantChip,
+													{ [styles.variantChipHidden]: !isShown() },
+												]}
+												aria-pressed={isShown() ? "true" : "false"}
+												disabled={isHidden()}
+												onClick={() => props.onToggleVariant(weapon(), key())}
+												data-testid={`range-variant-${key()}`}
+											>
+												<VariantLineSample
+													color={color()}
+													isDefault={variant().isDefault}
+												/>
+												<span>{t(`analyzer:comp.rangeVariant.${key()}`)}</span>
+												<span class={styles.weaponLegendRange}>
+													{variant().range.toFixed(1)}
+												</span>
+												<LethalRangeLabel lethal={variant().lethal} />
+											</button>
+										);
+									}}
+								</For>
+							)}
 						</div>
 					);
-				}
-
-				const allVariants = WeaponRange.variantsOf(weapon.weaponId);
-
-				return (
-					<div
-						key={`${weapon.weaponId}-${weapon.slot}`}
-						className={clsx(styles.weaponLegendItem, {
-							[styles.weaponLegendItemHidden]: isHidden,
-						})}
-					>
-						{visibilityToggle}
-						{allVariants.map((variant) => {
-							if (variant.key === null) return null;
-							const key = variant.key;
-							const isShown = weapon.variants.some(
-								(shown) => shown.key === key,
-							);
-
-							return (
-								<button
-									key={key}
-									type="button"
-									className={clsx(styles.variantChip, {
-										[styles.variantChipHidden]: !isShown,
-									})}
-									aria-pressed={isShown}
-									disabled={isHidden}
-									onClick={() => onToggleVariant(weapon, key)}
-									data-testid={`range-variant-${key}`}
-								>
-									<VariantLineSample
-										color={color}
-										isDefault={variant.isDefault}
-									/>
-									<span>{t(`analyzer:comp.rangeVariant.${key}`)}</span>
-									<span className={styles.weaponLegendRange}>
-										{variant.range.toFixed(1)}
-									</span>
-									<LethalRangeLabel lethal={variant.lethal} />
-								</button>
-							);
-						})}
-					</div>
-				);
-			})}
+				}}
+			</For>
 		</div>
 	);
 }
 
-function VisibilityToggle({
-	weaponId,
-	isHidden,
-	onToggle,
-}: {
+function VisibilityToggle(props: {
 	weaponId: MainWeaponId;
 	isHidden: boolean;
 	onToggle: () => void;
 }) {
 	const { t } = useTranslation(["analyzer", "weapons"]);
-	const weaponName = t(`weapons:MAIN_${weaponId}`);
+	const weaponName = () => t(`weapons:MAIN_${props.weaponId}`);
 
 	return (
 		<button
 			type="button"
-			className={styles.visibilityToggle}
-			aria-pressed={!isHidden}
+			class={styles.visibilityToggle}
+			aria-pressed={!props.isHidden ? "true" : "false"}
 			aria-label={
-				isHidden
-					? t("analyzer:comp.showInRangeChart", { weapon: weaponName })
-					: t("analyzer:comp.hideFromRangeChart", { weapon: weaponName })
+				props.isHidden
+					? t("analyzer:comp.showInRangeChart", { weapon: weaponName() })
+					: t("analyzer:comp.hideFromRangeChart", { weapon: weaponName() })
 			}
-			onClick={onToggle}
-			data-testid={`range-visibility-${weaponId}`}
+			onClick={() => props.onToggle()}
+			data-testid={`range-visibility-${props.weaponId}`}
 		>
-			<WeaponImage weaponSplId={weaponId} variant="build" size={24} />
-			{isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
+			<WeaponImage weaponSplId={props.weaponId} variant="build" size={24} />
+			{props.isHidden ? <EyeOff size={14} /> : <Eye size={14} />}
 		</button>
 	);
 }
 
-function VariantLineSample({
-	color,
-	isDefault,
-}: {
-	color: string;
-	isDefault: boolean;
-}) {
+function VariantLineSample(props: { color: string; isDefault: boolean }) {
 	return (
-		<svg width={16} height={4} aria-hidden className={styles.variantLine}>
+		<svg width={16} height={4} aria-hidden="true" class={styles.variantLine}>
 			<line
 				x1={0}
 				y1={2}
 				x2={16}
 				y2={2}
-				stroke={color}
-				strokeWidth={3}
-				strokeDasharray={isDefault ? undefined : "4,3"}
+				stroke={props.color}
+				stroke-width={3}
+				stroke-dasharray={props.isDefault ? undefined : "4,3"}
 			/>
 		</svg>
 	);
 }
 
-function LethalRangeLabel({
-	lethal,
-}: {
+function LethalRangeLabel(props: {
 	lethal: WeaponRange.LethalRange | undefined;
 }) {
 	const { t } = useTranslation(["analyzer"]);
 
-	if (!lethal) return null;
-
 	return (
-		<span className={styles.lethalRange}>
-			{t("analyzer:comp.lethalRange", {
-				shots: lethal.shots,
-				distance: lethal.distance.toFixed(1),
-			})}
-		</span>
+		<Show when={props.lethal}>
+			{(lethal) => (
+				<span class={styles.lethalRange}>
+					{t("analyzer:comp.lethalRange", {
+						shots: lethal().shots,
+						distance: lethal().distance.toFixed(1),
+					})}
+				</span>
+			)}
+		</Show>
 	);
 }
 
@@ -306,17 +293,13 @@ interface TrajectoryChartProps {
 	maxY: number;
 }
 
-function TrajectoryChart({
-	weapons,
-	benchmarkTrajectories,
-	maxY,
-}: TrajectoryChartProps) {
+function TrajectoryChart(props: TrajectoryChartProps) {
 	const minY = 0;
 	const innerHeight = CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom;
 
 	const xScale = (z: number) => (z / MAX_RANGE) * CHART_INNER_WIDTH;
 	const yScale = (y: number) =>
-		innerHeight - ((y - minY) / (maxY - minY)) * innerHeight;
+		innerHeight - ((y - minY) / (props.maxY - minY)) * innerHeight;
 
 	const trajectoryToPath = (
 		trajectory: WeaponRange.TrajectoryPoint[],
@@ -329,7 +312,7 @@ function TrajectoryChart({
 		return `M ${points.join(" L ")}`;
 	};
 
-	const groundY = yScale(0);
+	const groundY = () => yScale(0);
 
 	const xTicks: number[] = [];
 	const xStep = Math.ceil(MAX_RANGE / 5);
@@ -337,160 +320,183 @@ function TrajectoryChart({
 		xTicks.push(x);
 	}
 
-	const yTicks: number[] = [];
-	const yStep = Math.ceil((maxY - minY) / 4);
-	for (let y = Math.ceil(minY); y <= maxY; y += yStep) {
-		yTicks.push(y);
-	}
+	const yTicks = createMemo(() => {
+		const ticks: number[] = [];
+		const yStep = Math.ceil((props.maxY - minY) / 4);
+		for (let y = Math.ceil(minY); y <= props.maxY; y += yStep) {
+			ticks.push(y);
+		}
+		return ticks;
+	});
 
-	const shownVariants = weapons.flatMap((weapon) =>
-		weapon.variants.map((variant) => ({
-			id: `${weapon.weaponId}-${weapon.slot}-${variant.key}`,
-			color: SLOT_COLORS[weapon.slot % SLOT_COLORS.length],
-			variant,
-		})),
+	const shownVariants = createMemo(() =>
+		props.weapons.flatMap((weapon) =>
+			weapon.variants.map((variant) => ({
+				id: `${weapon.weaponId}-${weapon.slot}-${variant.key}`,
+				color: SLOT_COLORS[weapon.slot % SLOT_COLORS.length],
+				variant,
+			})),
+		),
 	);
 
 	return (
 		<svg
 			viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-			className={styles.chart}
+			class={styles.chart}
 			preserveAspectRatio="xMidYMid meet"
 		>
 			<g transform={`translate(${CHART_PADDING.left}, ${CHART_PADDING.top})`}>
 				{xTicks.map((tick) => (
 					<line
-						key={`x-grid-${tick}`}
 						x1={xScale(tick)}
 						y1={0}
 						x2={xScale(tick)}
 						y2={innerHeight}
 						stroke="var(--color-border)"
-						strokeWidth={0.5}
+						stroke-width={0.5}
 					/>
 				))}
-				{yTicks.map((tick) => (
-					<line
-						key={`y-grid-${tick}`}
-						x1={0}
-						y1={yScale(tick)}
-						x2={CHART_INNER_WIDTH}
-						y2={yScale(tick)}
-						stroke="var(--color-border)"
-						strokeWidth={0.5}
-					/>
-				))}
+				<For each={yTicks()}>
+					{(tick) => (
+						<line
+							x1={0}
+							y1={yScale(tick)}
+							x2={CHART_INNER_WIDTH}
+							y2={yScale(tick)}
+							stroke="var(--color-border)"
+							stroke-width={0.5}
+						/>
+					)}
+				</For>
 
 				<line
 					x1={0}
-					y1={groundY}
+					y1={groundY()}
 					x2={CHART_INNER_WIDTH}
-					y2={groundY}
+					y2={groundY()}
 					stroke="var(--color-text-high)"
-					strokeWidth={1}
+					stroke-width={1}
 				/>
 
-				{benchmarkTrajectories.map((benchmark, index) => {
-					const x = xScale(benchmark.range);
-					return (
+				<For each={props.benchmarkTrajectories}>
+					{(benchmark, index) => (
 						<line
-							key={benchmark.id}
-							x1={x}
+							x1={xScale(benchmark.range)}
 							y1={0}
-							x2={x}
+							x2={xScale(benchmark.range)}
 							y2={innerHeight}
-							stroke={BENCHMARK_COLORS[index % BENCHMARK_COLORS.length]}
-							strokeWidth={2}
-							strokeDasharray="4,4"
+							stroke={BENCHMARK_COLORS[index() % BENCHMARK_COLORS.length]}
+							stroke-width={2}
+							stroke-dasharray="4,4"
 						/>
-					);
-				})}
+					)}
+				</For>
 
-				{shownVariants.map(({ id, color, variant }) => {
-					if (!variant.trajectory) return null;
-					return (
-						<path
-							key={id}
-							d={trajectoryToPath(variant.trajectory)}
-							fill="none"
-							stroke={color}
-							strokeWidth={2.5}
-							strokeDasharray={
-								variant.isDefault ? undefined : ALTERNATE_VARIANT_DASH
-							}
-						/>
-					);
-				})}
+				<For each={shownVariants()} keyed={(shown) => shown.id}>
+					{(shown) => (
+						<Show when={shown().variant.trajectory}>
+							{(trajectory) => (
+								<path
+									d={trajectoryToPath(trajectory())}
+									fill="none"
+									stroke={shown().color}
+									stroke-width={2.5}
+									stroke-dasharray={
+										shown().variant.isDefault
+											? undefined
+											: ALTERNATE_VARIANT_DASH
+									}
+								/>
+							)}
+						</Show>
+					)}
+				</For>
 
-				{shownVariants.map(({ id, color, variant }) => {
-					if (!variant.blastRadius || !variant.trajectory) return null;
-					const blastPoint = clampToGround(variant.trajectory).at(-1);
-					if (!blastPoint) return null;
-					return (
-						<circle
-							key={`blast-${id}`}
-							cx={xScale(blastPoint.z)}
-							cy={yScale(blastPoint.y)}
-							r={xScale(variant.blastRadius)}
-							fill={`${color}33`}
-							stroke={color}
-							strokeWidth={1}
-							strokeDasharray={
-								variant.isDefault ? undefined : ALTERNATE_VARIANT_DASH
-							}
-						/>
-					);
-				})}
+				<For each={shownVariants()} keyed={(shown) => shown.id}>
+					{(shown) => {
+						const blastPoint = () => {
+							const { variant } = shown();
+							if (!variant.blastRadius || !variant.trajectory) return null;
+							return clampToGround(variant.trajectory).at(-1) ?? null;
+						};
 
-				{shownVariants.map(({ id, color, variant }) => {
-					if (!variant.lethal || !variant.trajectory) return null;
-					const markerY = heightAt(variant.trajectory, variant.lethal.distance);
-					if (markerY === null) return null;
-					return (
-						<circle
-							key={`lethal-${id}`}
-							cx={xScale(variant.lethal.distance)}
-							cy={yScale(markerY)}
-							r={4}
-							fill={color}
-							stroke="var(--color-bg)"
-							strokeWidth={1.5}
-							data-testid="lethal-range-marker"
-						/>
-					);
-				})}
+						return (
+							<Show when={blastPoint()}>
+								{(point) => (
+									<circle
+										cx={xScale(point().z)}
+										cy={yScale(point().y)}
+										r={xScale(shown().variant.blastRadius!)}
+										fill={`${shown().color}33`}
+										stroke={shown().color}
+										stroke-width={1}
+										stroke-dasharray={
+											shown().variant.isDefault
+												? undefined
+												: ALTERNATE_VARIANT_DASH
+										}
+									/>
+								)}
+							</Show>
+						);
+					}}
+				</For>
+
+				<For each={shownVariants()} keyed={(shown) => shown.id}>
+					{(shown) => {
+						const markerY = () => {
+							const { variant } = shown();
+							if (!variant.lethal || !variant.trajectory) return null;
+							return heightAt(variant.trajectory, variant.lethal.distance);
+						};
+
+						return (
+							<Show when={markerY() !== null}>
+								<circle
+									cx={xScale(shown().variant.lethal!.distance)}
+									cy={yScale(markerY()!)}
+									r={4}
+									fill={shown().color}
+									stroke="var(--color-bg)"
+									stroke-width={1.5}
+									data-testid="lethal-range-marker"
+								/>
+							</Show>
+						);
+					}}
+				</For>
 
 				{xTicks.map((tick) => (
 					<text
-						key={`x-label-${tick}`}
 						x={xScale(tick)}
 						y={innerHeight + 15}
-						textAnchor="middle"
-						fontSize={10}
+						text-anchor="middle"
+						font-size="10"
 						fill="var(--color-text-high)"
 					>
 						{tick}
 					</text>
 				))}
 
-				{yTicks.map((tick) => (
-					<text
-						key={`y-label-${tick}`}
-						x={-8}
-						y={yScale(tick) + 3}
-						textAnchor="end"
-						fontSize={10}
-						fill="var(--color-text-high)"
-					>
-						{tick}
-					</text>
-				))}
+				<For each={yTicks()}>
+					{(tick) => (
+						<text
+							x={-8}
+							y={yScale(tick) + 3}
+							text-anchor="end"
+							font-size="10"
+							fill="var(--color-text-high)"
+						>
+							{tick}
+						</text>
+					)}
+				</For>
 
 				<text
 					x={CHART_INNER_WIDTH / 2}
 					y={innerHeight + 25}
-					textAnchor="middle"
-					fontSize={11}
+					text-anchor="middle"
+					font-size="11"
 					fill="var(--color-text-high)"
 				>
 					z
@@ -498,8 +504,8 @@ function TrajectoryChart({
 				<text
 					x={-25}
 					y={innerHeight / 2}
-					textAnchor="middle"
-					fontSize={11}
+					text-anchor="middle"
+					font-size="11"
 					fill="var(--color-text-high)"
 					transform={`rotate(-90, -25, ${innerHeight / 2})`}
 				>
@@ -511,55 +517,59 @@ function TrajectoryChart({
 }
 
 /** Special ranges of the comp as bars on the same x scale as the trajectory chart above them */
-function SpecialRangeRows({ weaponIds }: { weaponIds: MainWeaponId[] }) {
-	const rows = SpecialWeaponRange.ofWeapons(weaponIds);
-
-	if (rows.length === 0) return null;
+function SpecialRangeRows(props: { weaponIds: MainWeaponId[] }) {
+	const rows = createMemo(() => SpecialWeaponRange.ofWeapons(props.weaponIds));
 
 	const trackStyle = {
-		marginInlineStart: `${(CHART_PADDING.left / CHART_WIDTH) * 100}%`,
+		"margin-inline-start": `${(CHART_PADDING.left / CHART_WIDTH) * 100}%`,
 		width: `${(CHART_INNER_WIDTH / CHART_WIDTH) * 100}%`,
 	};
 	const percentageOfTrack = (distance: number) =>
 		`${(Math.min(distance, MAX_RANGE) / MAX_RANGE) * 100}%`;
 
 	return (
-		<div className={styles.specialRanges} data-testid="special-ranges">
-			{rows.map((row) => {
-				const color = SLOT_COLORS[row.slot % SLOT_COLORS.length];
-				return (
-					<div key={row.slot} className={styles.specialRangeRow}>
-						<SpecialWeaponImage
-							specialWeaponId={row.specialWeaponId}
-							size={24}
-							className={styles.specialRangeIcon}
-						/>
-						<div className={styles.specialRangeTrack} style={trackStyle}>
-							<span
-								className={styles.specialRangeBar}
-								style={{
-									width: percentageOfTrack(row.range),
-									backgroundColor: color,
-								}}
-							>
-								{row.range.toFixed(1)}
-								{row.blastRadius ? ` + ${row.blastRadius.toFixed(1)}` : ""}
-							</span>
-							{row.blastRadius ? (
-								<span
-									className={styles.specialRangeBlast}
-									style={{
-										insetInlineStart: percentageOfTrack(row.range),
-										width: percentageOfTrack(row.blastRadius),
-										backgroundColor: color,
-									}}
+		<Show when={rows().length > 0}>
+			<div class={styles.specialRanges} data-testid="special-ranges">
+				<For each={rows()} keyed={(row) => row.slot}>
+					{(row) => {
+						const color = () => SLOT_COLORS[row().slot % SLOT_COLORS.length];
+						return (
+							<div class={styles.specialRangeRow}>
+								<SpecialWeaponImage
+									specialWeaponId={row().specialWeaponId}
+									size={24}
+									class={styles.specialRangeIcon}
 								/>
-							) : null}
-						</div>
-					</div>
-				);
-			})}
-		</div>
+								<div class={styles.specialRangeTrack} style={trackStyle}>
+									<span
+										class={styles.specialRangeBar}
+										style={{
+											width: percentageOfTrack(row().range),
+											"background-color": color(),
+										}}
+									>
+										{row().range.toFixed(1)}
+										{row().blastRadius
+											? ` + ${row().blastRadius!.toFixed(1)}`
+											: ""}
+									</span>
+									{row().blastRadius ? (
+										<span
+											class={styles.specialRangeBlast}
+											style={{
+												"inset-inline-start": percentageOfTrack(row().range),
+												width: percentageOfTrack(row().blastRadius!),
+												"background-color": color(),
+											}}
+										/>
+									) : null}
+								</div>
+							</div>
+						);
+					}}
+				</For>
+			</div>
+		</Show>
 	);
 }
 

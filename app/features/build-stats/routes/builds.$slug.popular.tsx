@@ -1,11 +1,12 @@
-import { Layers, Shapes } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouSection } from "~/components/elements/Section";
+import { Layers, Shapes } from "~/components/icons/lucide";
 import { WeaponBuildsLayout } from "~/features/builds/components/WeaponBuildsLayout";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BUILDS_PAGE,
@@ -19,15 +20,10 @@ import {
 	type SerializeFrom,
 } from "../../../utils/remix";
 import { ANY_TIME } from "../build-stats-constants";
-import { buildStatsSearchParams } from "../build-stats-search-params";
 import { BuildStatsDateFilter } from "../components/BuildStatsDateFilter";
 import { PopularBuildCard } from "../components/PopularBuildCard";
-import { loader } from "../loaders/builds.$slug.popular.server";
+import type { loader } from "../loaders/builds.$slug.popular.server";
 import styles from "./builds.$slug.popular.module.css";
-
-export { loader };
-
-export const shouldRevalidate = buildStatsSearchParams.shouldRevalidate;
 
 export const meta: MetaFunction<typeof loader> = (args) => {
 	if (!args.loaderData) return [];
@@ -77,119 +73,128 @@ export default function PopularBuildsPage() {
 			buildsCount={data.buildsCount}
 			selectedTab="popular"
 		>
-			<div className="stack md-plus">
+			<div class="stack md-plus">
 				<BuildStatsDateFilter loaderDate={data.date} />
-				{data.popular.builds.length === 0 ? (
-					<EmptyState navItem="builds">
-						{data.date === ANY_TIME
-							? t("builds:noBuildsForWeapon")
-							: t("builds:noBuildsMatchingFilters")}
-					</EmptyState>
-				) : (
-					<div className={styles.columns}>
+				<Show
+					when={data.popular.builds.length !== 0}
+					fallback={
+						<EmptyState navItem="builds">
+							{data.date === ANY_TIME
+								? t("builds:noBuildsForWeapon")
+								: t("builds:noBuildsMatchingFilters")}
+						</EmptyState>
+					}
+				>
+					<div class={styles.columns}>
 						<PopularBuilds popular={data.popular} />
-						<aside className="stack md-plus">
+						<aside class="stack md-plus">
 							<Staples popular={data.popular} />
 							<BuildVariety popular={data.popular} />
 						</aside>
 					</div>
-				)}
+				</Show>
 			</div>
 		</WeaponBuildsLayout>
 	);
 }
 
-function PopularBuilds({ popular }: { popular: PopularData }) {
+function PopularBuilds(props: { popular: PopularData }) {
 	const { t } = useTranslation(["builds"]);
 	const data = useLoaderData<typeof loader>();
 
 	return (
-		<div className="stack md">
-			<ol className={styles.builds}>
-				{popular.builds.map((build) => (
-					<PopularBuildCard
-						key={build.id}
-						build={build}
-						mostPopularPlayersCount={popular.builds[0].playersCount}
-						weaponId={data.weaponId}
-						slug={data.slug}
-					/>
-				))}
+		<div class="stack md">
+			<ol class={styles.builds}>
+				{/* ranked, kept by position */}
+				<For each={props.popular.builds} keyed={false}>
+					{(build) => (
+						<PopularBuildCard
+							build={build()}
+							mostPopularPlayersCount={props.popular.builds[0].playersCount}
+							weaponId={data.weaponId}
+							slug={data.slug}
+						/>
+					)}
+				</For>
 			</ol>
-			<p className="text-xs text-lighter text-center">
+			<p class="text-xs text-lighter text-center">
 				{t("builds:popular.explanation", { weapon: data.weaponName })}
 			</p>
 		</div>
 	);
 }
 
-function Staples({ popular }: { popular: PopularData }) {
+function Staples(props: { popular: PopularData }) {
 	const { t } = useTranslation(["builds", "game-misc"]);
 
 	return (
 		<SendouSection title={t("builds:popular.staples.title")} icon={Layers}>
-			<p className="text-xs text-lighter">
+			<p class="text-xs text-lighter">
 				{t("builds:popular.staples.explanation", {
-					count: popular.builds.length,
+					count: props.popular.builds.length,
 				})}
 			</p>
-			<ul className={styles.staples}>
-				{popular.staples.map((staple) => (
-					<li key={staple.ability} className={styles.staple}>
-						<Ability ability={staple.ability} size="SUBTINY" />
-						<div className="stack xxs">
-							<div className="stack horizontal sm justify-between text-xs">
-								<span className="truncate">
-									{t(`game-misc:ABILITY_${staple.ability}`)}
-								</span>
-								<span className="font-semi-bold">
-									{staple.buildsCount}/{popular.builds.length}
-								</span>
+			<ul class={styles.staples}>
+				<For each={props.popular.staples} keyed={(staple) => staple.ability}>
+					{(staple) => (
+						<li class={styles.staple}>
+							<Ability ability={staple().ability} size="SUBTINY" />
+							<div class="stack xxs">
+								<div class="stack horizontal sm justify-between text-xs">
+									<span class="truncate">
+										{t(`game-misc:ABILITY_${staple().ability}`)}
+									</span>
+									<span class="font-semi-bold">
+										{staple().buildsCount}/{props.popular.builds.length}
+									</span>
+								</div>
+								<progress
+									class={styles.bar}
+									value={staple().buildsCount}
+									max={props.popular.builds.length}
+									aria-label={t(`game-misc:ABILITY_${staple().ability}`)}
+								/>
 							</div>
-							<progress
-								className={styles.bar}
-								value={staple.buildsCount}
-								max={popular.builds.length}
-								aria-label={t(`game-misc:ABILITY_${staple.ability}`)}
-							/>
-						</div>
-					</li>
-				))}
+						</li>
+					)}
+				</For>
 			</ul>
 		</SendouSection>
 	);
 }
 
-function BuildVariety({ popular }: { popular: PopularData }) {
+function BuildVariety(props: { popular: PopularData }) {
 	const { t } = useTranslation(["builds"]);
 
 	return (
 		<SendouSection title={t("builds:popular.variety.title")} icon={Shapes}>
-			<dl className={styles.varietyNumbers}>
+			<dl class={styles.varietyNumbers}>
 				<div>
-					<dt className="text-xs text-lighter">
+					<dt class="text-xs text-lighter">
 						{t("builds:popular.variety.players")}
 					</dt>
-					<dd className={styles.varietyNumber}>{popular.playersCount}</dd>
+					<dd class={styles.varietyNumber}>{props.popular.playersCount}</dd>
 				</div>
 				<div>
-					<dt className="text-xs text-lighter">
+					<dt class="text-xs text-lighter">
 						{t("builds:popular.variety.uniqueBuilds")}
 					</dt>
-					<dd className={styles.varietyNumber}>{popular.uniqueBuildsCount}</dd>
+					<dd class={styles.varietyNumber}>
+						{props.popular.uniqueBuildsCount}
+					</dd>
 				</div>
 			</dl>
-			<div className="stack xs">
+			<div class="stack xs">
 				<progress
-					className={styles.bar}
-					value={popular.topBuildsPercentage}
+					class={styles.bar}
+					value={props.popular.topBuildsPercentage}
 					max={100}
-					aria-label={`${popular.topBuildsPercentage}%`}
+					aria-label={`${props.popular.topBuildsPercentage}%`}
 				/>
-				<p className="text-xs">
+				<p class="text-xs">
 					{t("builds:popular.variety.topBuildsShare", {
-						percentage: popular.topBuildsPercentage,
-						count: popular.topBuildsCount,
+						percentage: props.popular.topBuildsPercentage,
+						count: props.popular.topBuildsCount,
 					})}
 				</p>
 			</div>

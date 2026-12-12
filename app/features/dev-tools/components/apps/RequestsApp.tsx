@@ -1,7 +1,5 @@
-import clsx from "clsx";
-import { ArrowLeft, Database, Pause, Play, Trash2 } from "lucide-react";
-import * as React from "react";
-import { useFetcher } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { SendouButton } from "~/components/elements/Button";
 import {
@@ -9,7 +7,15 @@ import {
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { SendouSwitch } from "~/components/elements/Switch";
+import {
+	ArrowLeft,
+	Database,
+	Pause,
+	Play,
+	Trash2,
+} from "~/components/icons/lucide";
 import { Table } from "~/components/Table";
+import { useFetcher } from "~/glue/fetcher";
 import { postDev } from "../../core/dev-api";
 import type { RequestKind } from "../../core/RequestLog.server";
 import type { DevApp } from "../../dev-tools-types";
@@ -23,7 +29,7 @@ export const requestsDevApp: DevApp = {
 	id: "requests",
 	title: "Requests",
 	description: "The latest requests the server handled and their SQL",
-	icon: <Database />,
+	icon: () => <Database />,
 	size: "lg",
 	Component: RequestsApp,
 };
@@ -48,201 +54,250 @@ const KIND_TONE = {
 } as const;
 
 function RequestsApp() {
-	const [selectedId, setSelectedId] = React.useState<number | null>(null);
+	const [selectedId, setSelectedId] = createSignal<number | null>(null);
 
-	if (selectedId !== null) {
-		return (
-			<RequestDetails id={selectedId} onBack={() => setSelectedId(null)} />
-		);
-	}
-
-	return <RequestList onSelect={setSelectedId} />;
+	return (
+		<Show
+			when={selectedId()}
+			keyed
+			fallback={<RequestList onSelect={setSelectedId} />}
+		>
+			{(id) => <RequestDetails id={id} onBack={() => setSelectedId(null)} />}
+		</Show>
+	);
 }
 
-function RequestList({ onSelect }: { onSelect: (id: number) => void }) {
-	const { load, data } = useFetcher<DevRequestsLoaderData>();
-	const [isPaused, setIsPaused] = React.useState(false);
+function RequestList(props: { onSelect: (id: number) => void }) {
+	const fetcher = useFetcher<DevRequestsLoaderData>();
+	const [isPaused, setIsPaused] = createSignal(false);
 	const [kind, setKind] =
-		React.useState<(typeof KIND_FILTERS)[number]["key"]>("all");
-	const [onlyRepeated, setOnlyRepeated] = React.useState(false);
+		createSignal<(typeof KIND_FILTERS)[number]["key"]>("all");
+	const [onlyRepeated, setOnlyRepeated] = createSignal(false);
 
-	React.useEffect(() => {
-		load(DEV_REQUESTS_URL);
-		if (isPaused) return;
+	createEffect(isPaused, (paused) => {
+		void fetcher.load(DEV_REQUESTS_URL);
+		if (paused) return;
 
 		const interval = window.setInterval(
-			() => load(DEV_REQUESTS_URL),
+			() => void fetcher.load(DEV_REQUESTS_URL),
 			POLL_INTERVAL_MS,
 		);
 		return () => window.clearInterval(interval);
-	}, [load, isPaused]);
+	});
 
-	if (!data) return null;
-
-	const requests = data.requests.filter(
-		(request) =>
-			(kind === "all" || request.kind === kind) &&
-			(!onlyRepeated || request.mostRepeatedCount !== null),
-	);
+	const requests = () =>
+		(fetcher.data()?.requests ?? []).filter(
+			(request) =>
+				(kind() === "all" || request.kind === kind()) &&
+				(!onlyRepeated() || request.mostRepeatedCount !== null),
+		);
 
 	return (
-		<div className="stack md">
-			<div className={styles.toolbar}>
-				<SendouChipRadioGroup>
-					{KIND_FILTERS.map((filter) => (
-						<SendouChipRadio
-							key={filter.key}
-							name="request-kind"
-							value={filter.key}
-							checked={kind === filter.key}
-							onChange={() => setKind(filter.key)}
-						>
-							{filter.label}
-						</SendouChipRadio>
-					))}
-				</SendouChipRadioGroup>
-				<div className="stack horizontal sm items-center">
-					<SendouSwitch
-						isSelected={onlyRepeated}
-						onChange={setOnlyRepeated}
-						size="small"
-					>
-						N+1 suspects
-					</SendouSwitch>
-					<SendouButton
-						variant="outlined"
-						size="small"
-						icon={isPaused ? <Play /> : <Pause />}
-						onClick={() => setIsPaused(!isPaused)}
-					>
-						{isPaused ? "Resume" : "Pause"}
-					</SendouButton>
-					<SendouButton
-						variant="outlined"
-						size="small"
-						icon={<Trash2 />}
-						onClick={async () => {
-							await postDev(DEV_REQUESTS_URL);
-							load(DEV_REQUESTS_URL);
-						}}
-					>
-						Clear
-					</SendouButton>
-				</div>
-			</div>
-
-			{requests.length === 0 ? (
-				<p className="no-results">
-					{data.requests.length === 0
-						? "No requests yet, navigate around the site"
-						: "No request matches the filters"}
-				</p>
-			) : (
-				<Table>
-					<thead>
-						<tr>
-							<th>Request</th>
-							<th className={styles.number}>Status</th>
-							<th className={styles.number}>Time</th>
-							<th className={styles.number}>Queries</th>
-							<th className={styles.number}>SQL time</th>
-						</tr>
-					</thead>
-					<tbody>
-						{requests.map((request) => (
-							<tr
-								key={request.id}
-								className={styles.row}
-								onClick={() => onSelect(request.id)}
+		<Show when={fetcher.data()}>
+			{(data) => (
+				<div class="stack md">
+					<div class={styles.toolbar}>
+						<SendouChipRadioGroup>
+							<For each={KIND_FILTERS}>
+								{(filter) => (
+									<SendouChipRadio
+										name="request-kind"
+										value={filter.key}
+										checked={kind() === filter.key}
+										onChange={() => setKind(filter.key)}
+									>
+										{filter.label}
+									</SendouChipRadio>
+								)}
+							</For>
+						</SendouChipRadioGroup>
+						<div class="stack horizontal sm items-center">
+							<SendouSwitch
+								isSelected={onlyRepeated()}
+								onChange={setOnlyRepeated}
+								size="small"
 							>
-								<td className={styles.path} title={request.path}>
-									<DevChip tone={KIND_TONE[request.kind]}>
-										{request.kind === "action" ? request.method : request.kind}
-									</DevChip>{" "}
-									<code>{request.path}</code>
-								</td>
-								<td
-									className={clsx(styles.number, {
-										"text-error": (request.status ?? 0) >= 400,
-									})}
-								>
-									{request.status ?? "…"}
-								</td>
-								<td
-									className={clsx(styles.number, {
-										"text-warning":
-											(request.durationMs ?? 0) >= SLOW_REQUEST_MS,
-									})}
-								>
-									{formatMs(request.durationMs)}
-								</td>
-								<td className={styles.number}>
-									{request.mostRepeatedCount ? (
-										<DevChip
-											tone="warning"
-											title={`One statement ran ${request.mostRepeatedCount} times`}
+								N+1 suspects
+							</SendouSwitch>
+							<SendouButton
+								variant="outlined"
+								size="small"
+								icon={isPaused() ? <Play /> : <Pause />}
+								onClick={() => setIsPaused(!isPaused())}
+							>
+								{isPaused() ? "Resume" : "Pause"}
+							</SendouButton>
+							<SendouButton
+								variant="outlined"
+								size="small"
+								icon={<Trash2 />}
+								onClick={async () => {
+									await postDev(DEV_REQUESTS_URL);
+									void fetcher.load(DEV_REQUESTS_URL);
+								}}
+							>
+								Clear
+							</SendouButton>
+						</div>
+					</div>
+
+					{requests().length === 0 ? (
+						<p class="no-results">
+							{data().requests.length === 0
+								? "No requests yet, navigate around the site"
+								: "No request matches the filters"}
+						</p>
+					) : (
+						<Table>
+							<thead>
+								<tr>
+									<th>Request</th>
+									<th class={styles.number}>Status</th>
+									<th class={styles.number}>Time</th>
+									<th class={styles.number}>Queries</th>
+									<th class={styles.number}>SQL time</th>
+								</tr>
+							</thead>
+							<tbody>
+								<For each={requests()} keyed={(request) => request.id}>
+									{(request) => (
+										<tr
+											class={styles.row}
+											onClick={() => props.onSelect(request().id)}
 										>
-											×{request.mostRepeatedCount}
-										</DevChip>
-									) : null}{" "}
-									{request.errorCount > 0 ? (
-										<DevChip tone="error">{request.errorCount} failed</DevChip>
-									) : null}{" "}
-									{request.queryCount}
-								</td>
-								<td className={clsx(styles.number, "text-lighter")}>
-									{formatMs(request.queryDurationMs)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</Table>
+											<td
+												class={styles.path}
+												title={
+													request().routeId
+														? `${request().path} (${request().routeId})`
+														: request().path
+												}
+											>
+												<DevChip tone={KIND_TONE[request().kind]}>
+													{request().kind === "action"
+														? request().method
+														: request().kind}
+												</DevChip>{" "}
+												<code>{request().path}</code>
+												{request().routeId ? (
+													<span class="text-xxs text-lighter">
+														{" "}
+														{request().routeId}
+													</span>
+												) : null}
+											</td>
+											<td
+												class={[
+													styles.number,
+													{
+														"text-error": (request().status ?? 0) >= 400,
+													},
+												]}
+											>
+												{request().status ?? "…"}
+											</td>
+											<td
+												class={[
+													styles.number,
+													{
+														"text-warning":
+															(request().durationMs ?? 0) >= SLOW_REQUEST_MS,
+													},
+												]}
+											>
+												{formatMs(request().durationMs)}
+											</td>
+											<td class={styles.number}>
+												{request().mostRepeatedCount ? (
+													<DevChip
+														tone="warning"
+														title={`One statement ran ${request().mostRepeatedCount} times`}
+													>
+														×{request().mostRepeatedCount}
+													</DevChip>
+												) : null}{" "}
+												{request().errorCount > 0 ? (
+													<DevChip tone="error">
+														{request().errorCount} failed
+													</DevChip>
+												) : null}{" "}
+												{request().queryCount}
+											</td>
+											<td class={[styles.number, "text-lighter"]}>
+												{formatMs(request().queryDurationMs)}
+											</td>
+										</tr>
+									)}
+								</For>
+							</tbody>
+						</Table>
+					)}
+				</div>
 			)}
-		</div>
+		</Show>
 	);
 }
 
-function RequestDetails({ id, onBack }: { id: number; onBack: () => void }) {
-	const { load, data, state } = useFetcher<DevRequestLoaderData>();
+function RequestDetails(props: { id: number; onBack: () => void }) {
+	const fetcher = useFetcher<DevRequestLoaderData>();
 
-	React.useEffect(() => {
-		load(devRequestUrl(id));
-	}, [load, id]);
+	createEffect(
+		() => props.id,
+		(id) => {
+			void fetcher.load(devRequestUrl(id));
+		},
+	);
 
-	const back = (
+	const back = () => (
 		<SendouButton
 			variant="minimal"
 			size="small"
 			icon={<ArrowLeft />}
-			onClick={onBack}
+			onClick={props.onBack}
 		>
 			All requests
 		</SendouButton>
 	);
 
-	if (!data) {
-		return state === "idle" ? (
-			<div className="stack md items-start">
-				{back}
-				<p className="no-results">
-					No longer in the log, it keeps the latest 100 requests
-				</p>
-			</div>
-		) : null;
-	}
-
-	const { request, repeatedQueries } = data;
-	const queryTotalMs = request.queries.reduce(
-		(total, query) => total + query.durationMs,
-		0,
+	return (
+		<Show
+			when={fetcher.data()}
+			fallback={
+				fetcher.state() === "idle" ? (
+					<div class="stack md items-start">
+						{back()}
+						<p class="no-results">
+							No longer in the log, it keeps the latest 100 requests
+						</p>
+					</div>
+				) : null
+			}
+		>
+			{(data) => (
+				<RequestDetailsContent
+					request={data().request}
+					repeatedQueries={data().repeatedQueries}
+					back={back()}
+				/>
+			)}
+		</Show>
 	);
+}
+
+function RequestDetailsContent(props: {
+	request: DevRequestLoaderData["request"];
+	repeatedQueries: DevRequestLoaderData["repeatedQueries"];
+	back: JSX.Element;
+}) {
+	const queryTotalMs = () =>
+		props.request.queries.reduce((total, query) => total + query.durationMs, 0);
 
 	return (
-		<div className="stack md">
-			<div className={styles.toolbar}>
-				{back}
+		<div class="stack md">
+			<div class={styles.toolbar}>
+				{props.back}
 				<CopyButton
-					text={request.queries
+					text={props.request.queries
 						.map(
 							(query) => `${query.sql}; -- ${JSON.stringify(query.parameters)}`,
 						)
@@ -252,77 +307,87 @@ function RequestDetails({ id, onBack }: { id: number; onBack: () => void }) {
 			</div>
 
 			<code>
-				{request.method} {request.path}
+				{props.request.method} {props.request.path}
 			</code>
-			<div className={styles.stats}>
-				<Stat label="Status" value={String(request.status ?? "…")} />
-				<Stat label="Total" value={formatMs(request.durationMs)} />
+			{props.request.routeId ? (
+				<span class="text-xs text-lighter">
+					Server function of <code>{props.request.routeId}</code>
+				</span>
+			) : null}
+			<div class={styles.stats}>
+				<Stat label="Status" value={String(props.request.status ?? "…")} />
+				<Stat label="Total" value={formatMs(props.request.durationMs)} />
 				<Stat
 					label="Queries"
-					value={String(request.queries.length + request.droppedQueryCount)}
+					value={String(
+						props.request.queries.length + props.request.droppedQueryCount,
+					)}
 				/>
-				<Stat label="SQL time" value={formatMs(queryTotalMs)} />
+				<Stat label="SQL time" value={formatMs(queryTotalMs())} />
 			</div>
 
-			{repeatedQueries.length > 0 ? (
+			{props.repeatedQueries.length > 0 ? (
 				<Alert variation="WARNING" tiny>
-					<div className="stack xs">
+					<div class="stack xs">
 						<b>Repeated statements, an N+1?</b>
-						{repeatedQueries.map((query) => (
-							<div key={query.sql} className="stack horizontal sm">
-								<b>×{query.count}</b>
-								<code>{query.sql}</code>
-							</div>
-						))}
+						<For each={props.repeatedQueries}>
+							{(query) => (
+								<div class="stack horizontal sm">
+									<b>×{query.count}</b>
+									<code>{query.sql}</code>
+								</div>
+							)}
+						</For>
 					</div>
 				</Alert>
 			) : null}
 
-			{request.queries.length === 0 ? (
-				<p className="no-results">No queries</p>
+			{props.request.queries.length === 0 ? (
+				<p class="no-results">No queries</p>
 			) : null}
-			<ol className={styles.queries}>
-				{request.queries.map((query, index) => (
-					<li key={index} className={styles.query}>
-						<div className="stack horizontal sm items-center text-xs">
-							<span className="text-lighter">#{index + 1}</span>
-							<span
-								className={clsx("font-semi-bold", {
-									"text-warning": query.durationMs >= SLOW_QUERY_MS,
-								})}
-							>
-								{formatMs(query.durationMs)}
-							</span>
-							<CopyButton text={query.sql} label="Copy SQL" />
-						</div>
-						<code className={styles.sql}>{query.sql}</code>
-						{query.parameters.length > 0 ? (
-							<code className={clsx(styles.sql, "text-lighter")}>
-								{JSON.stringify(query.parameters)}
-							</code>
-						) : null}
-						{query.error ? (
-							<code className={clsx(styles.sql, "text-error")}>
-								{query.error}
-							</code>
-						) : null}
-					</li>
-				))}
+			<ol class={styles.queries}>
+				<For each={props.request.queries}>
+					{(query, index) => (
+						<li class={styles.query}>
+							<div class="stack horizontal sm items-center text-xs">
+								<span class="text-lighter">#{index() + 1}</span>
+								<span
+									class={[
+										"font-semi-bold",
+										{ "text-warning": query.durationMs >= SLOW_QUERY_MS },
+									]}
+								>
+									{formatMs(query.durationMs)}
+								</span>
+								<CopyButton text={query.sql} label="Copy SQL" />
+							</div>
+							<code class={styles.sql}>{query.sql}</code>
+							{query.parameters.length > 0 ? (
+								<code class={[styles.sql, "text-lighter"]}>
+									{JSON.stringify(query.parameters)}
+								</code>
+							) : null}
+							{query.error ? (
+								<code class={[styles.sql, "text-error"]}>{query.error}</code>
+							) : null}
+						</li>
+					)}
+				</For>
 			</ol>
-			{request.droppedQueryCount > 0 ? (
-				<span className="text-warning text-xs">
-					…and {request.droppedQueryCount} more not kept
+			{props.request.droppedQueryCount > 0 ? (
+				<span class="text-warning text-xs">
+					…and {props.request.droppedQueryCount} more not kept
 				</span>
 			) : null}
 		</div>
 	);
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat(props: { label: string; value: string }) {
 	return (
-		<div className={styles.stat}>
-			<span className="text-lg font-semi-bold">{value}</span>
-			<span className="text-xs text-lighter">{label}</span>
+		<div class={styles.stat}>
+			<span class="text-lg font-semi-bold">{props.value}</span>
+			<span class="text-xs text-lighter">{props.label}</span>
 		</div>
 	);
 }

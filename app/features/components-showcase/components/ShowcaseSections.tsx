@@ -1,5 +1,5 @@
-import { Check, Plus, RotateCcw, Search, SquarePen, Trash } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import { dynamic, type JSX } from "@solidjs/web";
+import { createContext, createSignal, createStore, useContext } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
@@ -39,6 +39,14 @@ import {
 } from "~/components/Image";
 import { InfoPopover } from "~/components/InfoPopover";
 import { Input } from "~/components/Input";
+import {
+	Check,
+	Plus,
+	RotateCcw,
+	Search,
+	SquarePen,
+	Trash,
+} from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import {
 	LFGPostGraphic,
@@ -115,7 +123,7 @@ import { ColorsShowcase } from "./ColorsShowcase";
 import { DesignTokensShowcase } from "./DesignTokensShowcase";
 import styles from "./ShowcaseSections.module.css";
 
-const SECTION_COMPONENTS: Record<ShowcaseSectionId, () => React.ReactNode> = {
+const SECTION_COMPONENTS: Record<ShowcaseSectionId, () => JSX.Element> = {
 	colors: ColorsShowcase,
 	"design-tokens": DesignTokensShowcase,
 	buttons: ButtonsSection,
@@ -165,41 +173,32 @@ const SECTION_COMPONENTS: Record<ShowcaseSectionId, () => React.ReactNode> = {
 const ExamplesContext = createContext<Record<string, string>>({});
 
 /** One section of the components showcase: example usages of a shared component, each with its highlighted source (`examples`, by label). */
-export function ShowcaseSection({
-	id,
-	examples,
-}: {
+export function ShowcaseSection(props: {
 	id: ShowcaseSectionId;
 	examples: Record<string, string>;
 }) {
-	const Component = SECTION_COMPONENTS[id];
+	const Section = dynamic(() => SECTION_COMPONENTS[props.id]);
 
 	return (
-		<ExamplesContext.Provider value={examples}>
-			<Component />
-		</ExamplesContext.Provider>
+		<ExamplesContext value={props.examples}>
+			<Section />
+		</ExamplesContext>
 	);
 }
 
-function ComponentRow({
-	label,
-	children,
-}: {
-	label: string;
-	children: React.ReactNode;
-}) {
-	const codeHtml = useContext(ExamplesContext)[label];
+function ComponentRow(props: { label: string; children: JSX.Element }) {
+	const examples = useContext(ExamplesContext);
+	const codeHtml = () => examples[props.label];
 
 	return (
-		<div className={styles.componentRow}>
-			<div className={styles.componentLabel}>{label}</div>
-			<div className={styles.componentContent}>
-				{children}
-				{codeHtml ? (
-					<details className={styles.code}>
+		<div class={styles.componentRow}>
+			<div class={styles.componentLabel}>{props.label}</div>
+			<div class={styles.componentContent}>
+				{props.children}
+				{codeHtml() ? (
+					<details class={styles.code}>
 						<summary>Code</summary>
-						{/* biome-ignore lint/security/noDangerouslySetInnerHtml: highlighted at docs build time from our own source */}
-						<div dangerouslySetInnerHTML={{ __html: codeHtml }} />
+						<div innerHTML={codeHtml()} />
 					</details>
 				) : null}
 			</div>
@@ -210,7 +209,7 @@ function ComponentRow({
 function ButtonsSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Primary (default)">
 					<SendouButton>Primary Button</SendouButton>
 				</ComponentRow>
@@ -266,7 +265,7 @@ function ButtonsSection() {
 				<Divider smallText>Sizes</Divider>
 
 				<ComponentRow label="Miniscule">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<SendouButton size="miniscule">Miniscule</SendouButton>
 						<SendouButton size="miniscule" icon={<SquarePen />}>
 							With icon
@@ -275,7 +274,7 @@ function ButtonsSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Small">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<SendouButton size="small">Small</SendouButton>
 						<SendouButton size="small" icon={<SquarePen />}>
 							With icon
@@ -284,7 +283,7 @@ function ButtonsSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Medium (default)">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<SendouButton size="medium">Medium</SendouButton>
 						<SendouButton size="medium" icon={<SquarePen />}>
 							With icon
@@ -293,7 +292,7 @@ function ButtonsSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Big">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<SendouButton size="big">Big</SendouButton>
 						<SendouButton size="big" icon={<SquarePen />}>
 							With icon
@@ -304,7 +303,7 @@ function ButtonsSection() {
 				<Divider smallText>Shapes</Divider>
 
 				<ComponentRow label="Circle">
-					<div className="stack horizontal sm items-center">
+					<div class="stack horizontal sm items-center">
 						<SendouButton shape="circle" size="big" icon={<SquarePen />} />
 						<SendouButton shape="circle" icon={<SquarePen />} />
 						<SendouButton shape="circle" size="small" icon={<SquarePen />} />
@@ -317,7 +316,7 @@ function ButtonsSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Square">
-					<div className="stack horizontal sm items-center">
+					<div class="stack horizontal sm items-center">
 						<SendouButton shape="square" size="big" icon={<SquarePen />} />
 						<SendouButton shape="square" icon={<SquarePen />} />
 						<SendouButton shape="square" size="small" icon={<SquarePen />} />
@@ -352,7 +351,7 @@ function ButtonsSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Pending">
-					<div className="stack horizontal sm items-center flex-wrap">
+					<div class="stack horizontal sm items-center flex-wrap">
 						<SendouButton isPending>Primary</SendouButton>
 						<SendouButton isPending variant="outlined">
 							Outlined
@@ -397,11 +396,11 @@ function ButtonsSection() {
 }
 
 function PendingButtonDemo() {
-	const [isPending, setIsPending] = useState(false);
+	const [isPending, setIsPending] = createSignal(false);
 
 	return (
 		<SendouButton
-			isPending={isPending}
+			isPending={isPending()}
 			onClick={() => {
 				setIsPending(true);
 				setTimeout(() => setIsPending(false), 2000);
@@ -415,7 +414,7 @@ function PendingButtonDemo() {
 function AlertsSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Info (default)">
 					<Alert>This is an informational alert message.</Alert>
 				</ComponentRow>
@@ -458,7 +457,7 @@ function AlertsSection() {
 function InputsSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Input">
 					<Input placeholder="Enter text..." aria-label="Basic input" />
 				</ComponentRow>
@@ -500,14 +499,14 @@ function InputsSection() {
 
 				<ComponentRow label="With Label">
 					<div>
-						<Label htmlFor="labeled-input">Input Label</Label>
+						<Label for="labeled-input">Input Label</Label>
 						<Input id="labeled-input" placeholder="Labeled input" />
 					</div>
 				</ComponentRow>
 
 				<ComponentRow label="Required Label">
 					<div>
-						<Label htmlFor="required-input" required>
+						<Label for="required-input" required>
 							Required Field
 						</Label>
 						<Input id="required-input" required placeholder="Required input" />
@@ -516,10 +515,7 @@ function InputsSection() {
 
 				<ComponentRow label="With Value Limits">
 					<div>
-						<Label
-							htmlFor="limited-input"
-							valueLimits={{ current: 15, max: 50 }}
-						>
+						<Label for="limited-input" valueLimits={{ current: 15, max: 50 }}>
 							Limited Field
 						</Label>
 						<Input
@@ -545,7 +541,7 @@ const SELECT_ITEMS = [
 function SelectSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Select">
 					<SendouSelect
 						items={SELECT_ITEMS}
@@ -553,9 +549,7 @@ function SelectSection() {
 						placeholder="Select..."
 					>
 						{(item) => (
-							<SendouSelectItem key={item.id} id={item.id}>
-								{item.name}
-							</SendouSelectItem>
+							<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
 						)}
 					</SendouSelect>
 				</ComponentRow>
@@ -568,9 +562,7 @@ function SelectSection() {
 						search={{ placeholder: "Search options..." }}
 					>
 						{(item) => (
-							<SendouSelectItem key={item.id} id={item.id}>
-								{item.name}
-							</SendouSelectItem>
+							<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
 						)}
 					</SendouSelect>
 				</ComponentRow>
@@ -583,9 +575,7 @@ function SelectSection() {
 						clearable
 					>
 						{(item) => (
-							<SendouSelectItem key={item.id} id={item.id}>
-								{item.name}
-							</SendouSelectItem>
+							<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
 						)}
 					</SendouSelect>
 				</ComponentRow>
@@ -597,9 +587,7 @@ function SelectSection() {
 						placeholder="Select..."
 					>
 						{(item) => (
-							<SendouSelectItem key={item.id} id={item.id}>
-								{item.name}
-							</SendouSelectItem>
+							<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
 						)}
 					</SendouSelect>
 				</ComponentRow>
@@ -612,9 +600,7 @@ function SelectSection() {
 						isDisabled
 					>
 						{(item) => (
-							<SendouSelectItem key={item.id} id={item.id}>
-								{item.name}
-							</SendouSelectItem>
+							<SendouSelectItem id={item.id}>{item.name}</SendouSelectItem>
 						)}
 					</SendouSelect>
 				</ComponentRow>
@@ -622,9 +608,7 @@ function SelectSection() {
 				<ComponentRow label="HTML Select">
 					<select>
 						{SELECT_ITEMS.map((item) => (
-							<option key={item.id} value={item.id}>
-								{item.name}
-							</option>
+							<option value={item.id}>{item.name}</option>
 						))}
 					</select>
 				</ComponentRow>
@@ -634,25 +618,36 @@ function SelectSection() {
 }
 
 function SwitchSection() {
-	const [isOn, setIsOn] = useState(false);
+	const [isOn, setIsOn] = createSignal(false);
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Large">
-					<SendouSwitch size="large" isSelected={isOn} onChange={setIsOn}>
+					<SendouSwitch
+						size="large"
+						isSelected={isOn()}
+						onChange={(isSelected) => setIsOn(isSelected)}
+					>
 						Toggle me
 					</SendouSwitch>
 				</ComponentRow>
 
 				<ComponentRow label="Medium (default)">
-					<SendouSwitch isSelected={isOn} onChange={setIsOn}>
+					<SendouSwitch
+						isSelected={isOn()}
+						onChange={(isSelected) => setIsOn(isSelected)}
+					>
 						Toggle me
 					</SendouSwitch>
 				</ComponentRow>
 
 				<ComponentRow label="Small">
-					<SendouSwitch size="small" isSelected={isOn} onChange={setIsOn}>
+					<SendouSwitch
+						size="small"
+						isSelected={isOn()}
+						onChange={(isSelected) => setIsOn(isSelected)}
+					>
 						Toggle me
 					</SendouSwitch>
 				</ComponentRow>
@@ -670,8 +665,8 @@ function SwitchSection() {
 }
 
 function CheckboxSection() {
-	const [singleChecked, setSingleChecked] = useState(false);
-	const [checkedItems, setCheckedItems] = useState({
+	const [singleChecked, setSingleChecked] = createSignal(false);
+	const [checkedItems, setCheckedItems] = createStore({
 		option1: true,
 		option2: false,
 		option3: true,
@@ -679,56 +674,56 @@ function CheckboxSection() {
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Single Checkbox">
-					<label className="stack horizontal sm items-center">
+					<label class="stack horizontal sm items-center">
 						<input
 							type="checkbox"
-							checked={singleChecked}
-							onChange={(e) => setSingleChecked(e.target.checked)}
+							checked={singleChecked()}
+							onChange={(e) => setSingleChecked(e.currentTarget.checked)}
 						/>
 						<span>Accept terms and conditions</span>
 					</label>
 				</ComponentRow>
 
 				<ComponentRow label="Checkbox Group">
-					<div className="stack sm">
-						<label className="stack horizontal sm items-center">
+					<div class="stack sm">
+						<label class="stack horizontal sm items-center">
 							<input
 								type="checkbox"
 								checked={checkedItems.option1}
-								onChange={(e) =>
-									setCheckedItems((prev) => ({
-										...prev,
-										option1: e.target.checked,
-									}))
-								}
+								onChange={(e) => {
+									const checked = e.currentTarget.checked;
+									setCheckedItems((draft) => {
+										draft.option1 = checked;
+									});
+								}}
 							/>
 							<span>Option 1</span>
 						</label>
-						<label className="stack horizontal sm items-center">
+						<label class="stack horizontal sm items-center">
 							<input
 								type="checkbox"
 								checked={checkedItems.option2}
-								onChange={(e) =>
-									setCheckedItems((prev) => ({
-										...prev,
-										option2: e.target.checked,
-									}))
-								}
+								onChange={(e) => {
+									const checked = e.currentTarget.checked;
+									setCheckedItems((draft) => {
+										draft.option2 = checked;
+									});
+								}}
 							/>
 							<span>Option 2</span>
 						</label>
-						<label className="stack horizontal sm items-center">
+						<label class="stack horizontal sm items-center">
 							<input
 								type="checkbox"
 								checked={checkedItems.option3}
-								onChange={(e) =>
-									setCheckedItems((prev) => ({
-										...prev,
-										option3: e.target.checked,
-									}))
-								}
+								onChange={(e) => {
+									const checked = e.currentTarget.checked;
+									setCheckedItems((draft) => {
+										draft.option3 = checked;
+									});
+								}}
 							/>
 							<span>Option 3</span>
 						</label>
@@ -736,25 +731,25 @@ function CheckboxSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Disabled Checkbox">
-					<label className="stack horizontal sm items-center">
+					<label class="stack horizontal sm items-center">
 						<input type="checkbox" disabled />
 						<span>Disabled option</span>
 					</label>
 				</ComponentRow>
 
 				<ComponentRow label="Disabled Checked">
-					<label className="stack horizontal sm items-center">
+					<label class="stack horizontal sm items-center">
 						<input type="checkbox" disabled checked />
 						<span>Disabled but checked</span>
 					</label>
 				</ComponentRow>
 
 				<ComponentRow label="Indeterminate">
-					<label className="stack horizontal sm items-center">
+					<label class="stack horizontal sm items-center">
 						<input
 							type="checkbox"
 							ref={(el) => {
-								if (el) el.indeterminate = true;
+								el.indeterminate = true;
 							}}
 						/>
 						<span>Indeterminate state</span>
@@ -766,43 +761,43 @@ function CheckboxSection() {
 }
 
 function RadioButtonSection() {
-	const [selectedOption, setSelectedOption] = useState("option2");
-	const [selectedSize, setSelectedSize] = useState("medium");
-	const [chipValue, setChipValue] = useState("ALL");
-	const [chipVertical, setChipVertical] = useState("A");
+	const [selectedOption, setSelectedOption] = createSignal("option2");
+	const [selectedSize, setSelectedSize] = createSignal("medium");
+	const [chipValue, setChipValue] = createSignal("ALL");
+	const [chipVertical, setChipVertical] = createSignal("A");
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Radio Group">
-					<div className="stack sm">
-						<label className="stack horizontal sm items-center">
+					<div class="stack sm">
+						<label class="stack horizontal sm items-center">
 							<input
 								type="radio"
 								name="options"
 								value="option1"
-								checked={selectedOption === "option1"}
-								onChange={(e) => setSelectedOption(e.target.value)}
+								checked={selectedOption() === "option1"}
+								onChange={(e) => setSelectedOption(e.currentTarget.value)}
 							/>
 							<span>Option 1</span>
 						</label>
-						<label className="stack horizontal sm items-center">
+						<label class="stack horizontal sm items-center">
 							<input
 								type="radio"
 								name="options"
 								value="option2"
-								checked={selectedOption === "option2"}
-								onChange={(e) => setSelectedOption(e.target.value)}
+								checked={selectedOption() === "option2"}
+								onChange={(e) => setSelectedOption(e.currentTarget.value)}
 							/>
 							<span>Option 2</span>
 						</label>
-						<label className="stack horizontal sm items-center">
+						<label class="stack horizontal sm items-center">
 							<input
 								type="radio"
 								name="options"
 								value="option3"
-								checked={selectedOption === "option3"}
-								onChange={(e) => setSelectedOption(e.target.value)}
+								checked={selectedOption() === "option3"}
+								onChange={(e) => setSelectedOption(e.currentTarget.value)}
 							/>
 							<span>Option 3</span>
 						</label>
@@ -810,48 +805,48 @@ function RadioButtonSection() {
 				</ComponentRow>
 
 				<ComponentRow label="With Descriptions">
-					<div className="stack sm">
-						<label className="stack horizontal sm items-start">
+					<div class="stack sm">
+						<label class="stack horizontal sm items-start">
 							<input
 								type="radio"
 								name="size"
 								value="small"
-								checked={selectedSize === "small"}
-								onChange={(e) => setSelectedSize(e.target.value)}
+								checked={selectedSize() === "small"}
+								onChange={(e) => setSelectedSize(e.currentTarget.value)}
 							/>
-							<div className="stack xs">
+							<div class="stack xs">
 								<span>Small</span>
-								<span style={{ fontSize: "0.875rem", opacity: 0.7 }}>
+								<span style={{ "font-size": "0.875rem", opacity: 0.7 }}>
 									Compact size, suitable for limited space
 								</span>
 							</div>
 						</label>
-						<label className="stack horizontal sm items-start">
+						<label class="stack horizontal sm items-start">
 							<input
 								type="radio"
 								name="size"
 								value="medium"
-								checked={selectedSize === "medium"}
-								onChange={(e) => setSelectedSize(e.target.value)}
+								checked={selectedSize() === "medium"}
+								onChange={(e) => setSelectedSize(e.currentTarget.value)}
 							/>
-							<div className="stack xs">
+							<div class="stack xs">
 								<span>Medium</span>
-								<span style={{ fontSize: "0.875rem", opacity: 0.7 }}>
+								<span style={{ "font-size": "0.875rem", opacity: 0.7 }}>
 									Default size, balanced for most use cases
 								</span>
 							</div>
 						</label>
-						<label className="stack horizontal sm items-start">
+						<label class="stack horizontal sm items-start">
 							<input
 								type="radio"
 								name="size"
 								value="large"
-								checked={selectedSize === "large"}
-								onChange={(e) => setSelectedSize(e.target.value)}
+								checked={selectedSize() === "large"}
+								onChange={(e) => setSelectedSize(e.currentTarget.value)}
 							/>
-							<div className="stack xs">
+							<div class="stack xs">
 								<span>Large</span>
-								<span style={{ fontSize: "0.875rem", opacity: 0.7 }}>
+								<span style={{ "font-size": "0.875rem", opacity: 0.7 }}>
 									Spacious size, best for emphasis
 								</span>
 							</div>
@@ -860,12 +855,12 @@ function RadioButtonSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Disabled Options">
-					<div className="stack sm">
-						<label className="stack horizontal sm items-center">
+					<div class="stack sm">
+						<label class="stack horizontal sm items-center">
 							<input type="radio" name="disabled-group" value="enabled" />
 							<span>Enabled option</span>
 						</label>
-						<label className="stack horizontal sm items-center">
+						<label class="stack horizontal sm items-center">
 							<input
 								type="radio"
 								name="disabled-group"
@@ -874,7 +869,7 @@ function RadioButtonSection() {
 							/>
 							<span>Disabled option</span>
 						</label>
-						<label className="stack horizontal sm items-center">
+						<label class="stack horizontal sm items-center">
 							<input
 								type="radio"
 								name="disabled-group"
@@ -891,11 +886,10 @@ function RadioButtonSection() {
 					<SendouChipRadioGroup>
 						{["ALL", "SZ", "TC", "RM", "CB"].map((val) => (
 							<SendouChipRadio
-								key={val}
 								name="chip-demo"
 								value={val}
-								checked={chipValue === val}
-								onChange={setChipValue}
+								checked={chipValue() === val}
+								onChange={(value) => setChipValue(value)}
 							>
 								{val}
 							</SendouChipRadio>
@@ -907,11 +901,10 @@ function RadioButtonSection() {
 					<SendouChipRadioGroup orientation="vertical">
 						{["A", "B", "C"].map((val) => (
 							<SendouChipRadio
-								key={val}
 								name="chip-vertical-demo"
 								value={val}
-								checked={chipVertical === val}
-								onChange={setChipVertical}
+								checked={chipVertical() === val}
+								onChange={(value) => setChipVertical(value)}
 							>
 								{`Option ${val}`}
 							</SendouChipRadio>
@@ -924,8 +917,8 @@ function RadioButtonSection() {
 }
 
 function FieldsetSection() {
-	const [favoriteColor, setFavoriteColor] = useState("");
-	const [notifications, setNotifications] = useState({
+	const [favoriteColor, setFavoriteColor] = createSignal("");
+	const [notifications, setNotifications] = createStore({
 		email: true,
 		push: false,
 		sms: false,
@@ -933,17 +926,17 @@ function FieldsetSection() {
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Fieldset">
 					<fieldset style={{ padding: "1rem" }}>
 						<legend>Personal Information</legend>
-						<div className="stack sm">
+						<div class="stack sm">
 							<div>
-								<Label htmlFor="fieldset-name">Name</Label>
+								<Label for="fieldset-name">Name</Label>
 								<Input id="fieldset-name" placeholder="Enter your name" />
 							</div>
 							<div>
-								<Label htmlFor="fieldset-email">Email</Label>
+								<Label for="fieldset-email">Email</Label>
 								<input
 									id="fieldset-email"
 									type="email"
@@ -957,34 +950,34 @@ function FieldsetSection() {
 				<ComponentRow label="Radio Group in Fieldset">
 					<fieldset style={{ padding: "1rem" }}>
 						<legend>Favorite Color</legend>
-						<div className="stack sm">
-							<label className="stack horizontal sm items-center">
+						<div class="stack sm">
+							<label class="stack horizontal sm items-center">
 								<input
 									type="radio"
 									name="color"
 									value="red"
-									checked={favoriteColor === "red"}
-									onChange={(e) => setFavoriteColor(e.target.value)}
+									checked={favoriteColor() === "red"}
+									onChange={(e) => setFavoriteColor(e.currentTarget.value)}
 								/>
 								<span>Red</span>
 							</label>
-							<label className="stack horizontal sm items-center">
+							<label class="stack horizontal sm items-center">
 								<input
 									type="radio"
 									name="color"
 									value="blue"
-									checked={favoriteColor === "blue"}
-									onChange={(e) => setFavoriteColor(e.target.value)}
+									checked={favoriteColor() === "blue"}
+									onChange={(e) => setFavoriteColor(e.currentTarget.value)}
 								/>
 								<span>Blue</span>
 							</label>
-							<label className="stack horizontal sm items-center">
+							<label class="stack horizontal sm items-center">
 								<input
 									type="radio"
 									name="color"
 									value="green"
-									checked={favoriteColor === "green"}
-									onChange={(e) => setFavoriteColor(e.target.value)}
+									checked={favoriteColor() === "green"}
+									onChange={(e) => setFavoriteColor(e.currentTarget.value)}
 								/>
 								<span>Green</span>
 							</label>
@@ -995,43 +988,43 @@ function FieldsetSection() {
 				<ComponentRow label="Checkbox Group in Fieldset">
 					<fieldset style={{ padding: "1rem" }}>
 						<legend>Notification Preferences</legend>
-						<div className="stack sm">
-							<label className="stack horizontal sm items-center">
+						<div class="stack sm">
+							<label class="stack horizontal sm items-center">
 								<input
 									type="checkbox"
 									checked={notifications.email}
-									onChange={(e) =>
-										setNotifications((prev) => ({
-											...prev,
-											email: e.target.checked,
-										}))
-									}
+									onChange={(e) => {
+										const checked = e.currentTarget.checked;
+										setNotifications((draft) => {
+											draft.email = checked;
+										});
+									}}
 								/>
 								<span>Email notifications</span>
 							</label>
-							<label className="stack horizontal sm items-center">
+							<label class="stack horizontal sm items-center">
 								<input
 									type="checkbox"
 									checked={notifications.push}
-									onChange={(e) =>
-										setNotifications((prev) => ({
-											...prev,
-											push: e.target.checked,
-										}))
-									}
+									onChange={(e) => {
+										const checked = e.currentTarget.checked;
+										setNotifications((draft) => {
+											draft.push = checked;
+										});
+									}}
 								/>
 								<span>Push notifications</span>
 							</label>
-							<label className="stack horizontal sm items-center">
+							<label class="stack horizontal sm items-center">
 								<input
 									type="checkbox"
 									checked={notifications.sms}
-									onChange={(e) =>
-										setNotifications((prev) => ({
-											...prev,
-											sms: e.target.checked,
-										}))
-									}
+									onChange={(e) => {
+										const checked = e.currentTarget.checked;
+										setNotifications((draft) => {
+											draft.sms = checked;
+										});
+									}}
 								/>
 								<span>SMS notifications</span>
 							</label>
@@ -1042,12 +1035,12 @@ function FieldsetSection() {
 				<ComponentRow label="Disabled Fieldset">
 					<fieldset disabled style={{ padding: "1rem" }}>
 						<legend>Disabled Form</legend>
-						<div className="stack sm">
+						<div class="stack sm">
 							<div>
-								<Label htmlFor="disabled-input">Input</Label>
+								<Label for="disabled-input">Input</Label>
 								<Input id="disabled-input" placeholder="This is disabled" />
 							</div>
-							<label className="stack horizontal sm items-center">
+							<label class="stack horizontal sm items-center">
 								<input type="checkbox" />
 								<span>Checkbox in disabled fieldset</span>
 							</label>
@@ -1063,7 +1056,7 @@ function FieldsetSection() {
 function DetailsSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Details">
 					<details>
 						<summary>Click to expand</summary>
@@ -1087,26 +1080,26 @@ function DetailsSection() {
 				<ComponentRow label="With Complex Content">
 					<details>
 						<summary>Advanced Settings</summary>
-						<div className="stack sm" style={{ padding: "1rem 0" }}>
+						<div class="stack sm" style={{ padding: "1rem 0" }}>
 							<div>
-								<Label htmlFor="setting1">Setting 1</Label>
+								<Label for="setting1">Setting 1</Label>
 								<Input id="setting1" placeholder="Enter value" />
 							</div>
 							<div>
-								<Label htmlFor="setting2">Setting 2</Label>
+								<Label for="setting2">Setting 2</Label>
 								<SendouSelect
 									items={SELECT_ITEMS}
 									label="Choose option"
 									placeholder="Select..."
 								>
 									{(item) => (
-										<SendouSelectItem key={item.id} id={item.id}>
+										<SendouSelectItem id={item.id}>
 											{item.name}
 										</SendouSelectItem>
 									)}
 								</SendouSelect>
 							</div>
-							<label className="stack horizontal sm items-center">
+							<label class="stack horizontal sm items-center">
 								<input type="checkbox" />
 								<span>Enable advanced mode</span>
 							</label>
@@ -1119,13 +1112,13 @@ function DetailsSection() {
 						<summary>Section 1</summary>
 						<div style={{ padding: "1rem 0" }}>
 							<p>Content for section 1.</p>
-							<details style={{ marginTop: "0.5rem" }}>
+							<details style={{ "margin-top": "0.5rem" }}>
 								<summary>Subsection 1.1</summary>
 								<p style={{ padding: "0.5rem 0" }}>
 									Nested content in subsection 1.1
 								</p>
 							</details>
-							<details style={{ marginTop: "0.5rem" }}>
+							<details style={{ "margin-top": "0.5rem" }}>
 								<summary>Subsection 1.2</summary>
 								<p style={{ padding: "0.5rem 0" }}>
 									Nested content in subsection 1.2
@@ -1136,7 +1129,7 @@ function DetailsSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Stacked Details">
-					<div className="stack sm">
+					<div class="stack sm">
 						<details>
 							<summary>What is this component showcase?</summary>
 							<p style={{ padding: "0.5rem 0" }}>
@@ -1168,7 +1161,7 @@ function DetailsSection() {
 function TabsSection() {
 	return (
 		<SendouSection>
-			<div className="stack lg">
+			<div class="stack lg">
 				<ComponentRow label="Basic Tabs">
 					<SendouTabs>
 						<SendouTabList>
@@ -1244,11 +1237,11 @@ function TabsSection() {
 }
 
 function DialogSection() {
-	const [isOpen, setIsOpen] = useState(false);
+	const [isOpen, setIsOpen] = createSignal(false);
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="With Trigger">
 					<SendouDialog
 						trigger={<SendouButton>Open Dialog</SendouButton>}
@@ -1263,12 +1256,12 @@ function DialogSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Controlled">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<SendouButton onClick={() => setIsOpen(true)}>
 							Open Controlled Dialog
 						</SendouButton>
 						<SendouDialog
-							isOpen={isOpen}
+							isOpen={isOpen()}
 							onClose={() => setIsOpen(false)}
 							heading="Controlled Dialog"
 							showCloseButton
@@ -1288,7 +1281,7 @@ function DialogSection() {
 function PopoverSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Popover">
 					<SendouPopover
 						trigger={<SendouButton>Click for Popover</SendouButton>}
@@ -1298,7 +1291,7 @@ function PopoverSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Info Popover">
-					<div className="stack horizontal sm items-center">
+					<div class="stack horizontal sm items-center">
 						<span>Some text with help</span>
 						<InfoPopover>
 							This is additional information shown in a popover.
@@ -1307,7 +1300,7 @@ function PopoverSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Tiny Info Popover">
-					<div className="stack horizontal sm items-center">
+					<div class="stack horizontal sm items-center">
 						<span>Compact help icon</span>
 						<InfoPopover tiny>Tiny popover with less padding.</InfoPopover>
 					</div>
@@ -1320,7 +1313,7 @@ function PopoverSection() {
 function MenuSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Menu">
 					<SendouMenu trigger={<SendouButton>Open Menu</SendouButton>}>
 						<SendouMenuItem onAction={() => {}}>Menu Item 1</SendouMenuItem>
@@ -1359,9 +1352,7 @@ function MenuSection() {
 						trigger={<SendouButton>Scrolling Menu</SendouButton>}
 					>
 						{Array.from({ length: 10 }, (_, i) => (
-							<SendouMenuItem key={i} onAction={() => {}}>
-								Item {i + 1}
-							</SendouMenuItem>
+							<SendouMenuItem onAction={() => {}}>Item {i + 1}</SendouMenuItem>
 						))}
 					</SendouMenu>
 				</ComponentRow>
@@ -1374,8 +1365,8 @@ const SHOWCASE_MODES = ["SZ", "TC", "RM", "CB"];
 const SHOWCASE_STAGES = ["Scorch Gorge", "Eeltail Alley", "Hagglefish Market"];
 
 function FilterBarSection() {
-	const [mode, setMode] = useState<string | null>("SZ");
-	const [stage, setStage] = useState<string | null>(null);
+	const [mode, setMode] = createSignal<string | null>("SZ");
+	const [stage, setStage] = createSignal<string | null>(null);
 
 	return (
 		<SendouSection>
@@ -1384,48 +1375,54 @@ function FilterBarSection() {
 					{
 						key: "mode",
 						name: "Mode",
-						formattedValue: mode,
+						get formattedValue() {
+							return mode();
+						},
 						onRemove: () => setMode(null),
-						popover: (
-							<SendouChipRadioGroup wrap>
-								{SHOWCASE_MODES.map((value) => (
-									<SendouChipRadio
-										key={value}
-										name="filter-bar-showcase-mode"
-										value={value}
-										checked={mode === value}
-										onChange={setMode}
-									>
-										{value}
-									</SendouChipRadio>
-								))}
-							</SendouChipRadioGroup>
-						),
+						get popover() {
+							return (
+								<SendouChipRadioGroup wrap>
+									{SHOWCASE_MODES.map((value) => (
+										<SendouChipRadio
+											name="filter-bar-showcase-mode"
+											value={value}
+											checked={mode() === value}
+											onChange={(newMode) => setMode(newMode)}
+										>
+											{value}
+										</SendouChipRadio>
+									))}
+								</SendouChipRadioGroup>
+							);
+						},
 					},
 					{
 						key: "stage",
 						name: "Stage",
-						formattedValue: stage,
+						get formattedValue() {
+							return stage();
+						},
 						onRemove: () => setStage(null),
-						popover: (
-							<SendouChipRadioGroup orientation="vertical">
-								{SHOWCASE_STAGES.map((value) => (
-									<SendouChipRadio
-										key={value}
-										name="filter-bar-showcase-stage"
-										value={value}
-										checked={stage === value}
-										onChange={setStage}
-									>
-										{value}
-									</SendouChipRadio>
-								))}
-							</SendouChipRadioGroup>
-						),
+						get popover() {
+							return (
+								<SendouChipRadioGroup orientation="vertical">
+									{SHOWCASE_STAGES.map((value) => (
+										<SendouChipRadio
+											name="filter-bar-showcase-stage"
+											value={value}
+											checked={stage() === value}
+											onChange={(newStage) => setStage(newStage)}
+										>
+											{value}
+										</SendouChipRadio>
+									))}
+								</SendouChipRadioGroup>
+							);
+						},
 					},
 				]}
 				actions={
-					mode !== null || stage !== null ? (
+					mode() !== null || stage() !== null ? (
 						<SendouButton
 							icon={<RotateCcw />}
 							onClick={() => {
@@ -1445,7 +1442,7 @@ function FilterBarSection() {
 function ToastSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Success Toast">
 					<SendouButton
 						variant="success"
@@ -1494,9 +1491,9 @@ function ToastSection() {
 function DividerSection() {
 	return (
 		<SendouSection>
-			<div className="stack lg">
+			<div class="stack lg">
 				<ComponentRow label="Basic Divider">
-					<div className="stack sm" style={{ width: "100%" }}>
+					<div class="stack sm" style={{ width: "100%" }}>
 						<p>Content above</p>
 						<Divider />
 						<p>Content below</p>
@@ -1504,7 +1501,7 @@ function DividerSection() {
 				</ComponentRow>
 
 				<ComponentRow label="With Text">
-					<div className="stack sm" style={{ width: "100%" }}>
+					<div class="stack sm" style={{ width: "100%" }}>
 						<p>Section 1</p>
 						<Divider>OR</Divider>
 						<p>Section 2</p>
@@ -1512,7 +1509,7 @@ function DividerSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Small Text">
-					<div className="stack sm" style={{ width: "100%" }}>
+					<div class="stack sm" style={{ width: "100%" }}>
 						<p>Above</p>
 						<Divider smallText>small text divider</Divider>
 						<p>Below</p>
@@ -1526,7 +1523,7 @@ function DividerSection() {
 function TableSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Table">
 					<Table>
 						<thead>
@@ -1570,7 +1567,7 @@ function TableSection() {
 								<td>Product A</td>
 								<td>$19.99</td>
 								<td>
-									<div className="stack horizontal xs">
+									<div class="stack horizontal xs">
 										<SendouButton size="miniscule" icon={<SquarePen />} />
 										<SendouButton
 											size="miniscule"
@@ -1584,7 +1581,7 @@ function TableSection() {
 								<td>Product B</td>
 								<td>$29.99</td>
 								<td>
-									<div className="stack horizontal xs">
+									<div class="stack horizontal xs">
 										<SendouButton size="miniscule" icon={<SquarePen />} />
 										<SendouButton
 											size="miniscule"
@@ -1603,19 +1600,19 @@ function TableSection() {
 }
 
 function PaginationSection() {
-	const [currentPage, setCurrentPage] = useState(5);
+	const [currentPage, setCurrentPage] = createSignal(5);
 	const pagesCount = 50;
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Pagination">
 					<Pagination
-						currentPage={currentPage}
+						currentPage={currentPage()}
 						pagesCount={pagesCount}
 						nextPage={() => setCurrentPage((p) => Math.min(p + 1, pagesCount))}
 						previousPage={() => setCurrentPage((p) => Math.max(p - 1, 1))}
-						setPage={setCurrentPage}
+						setPage={(page) => setCurrentPage(page)}
 					/>
 				</ComponentRow>
 
@@ -1646,7 +1643,7 @@ function PaginationSection() {
 function AvatarSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Size xxxs">
 					<Avatar
 						user={{ id: 1, avatar: null }}
@@ -1732,7 +1729,7 @@ const USER_CARD_DATA = {
 function UserCardSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Click the trigger">
 					<UserCard data={USER_CARD_DATA}>Sendou</UserCard>
 				</ComponentRow>
@@ -1842,7 +1839,7 @@ const RESULTS_GRAPHIC_TEAMS: TournamentResultsGraphicTeam[] = [
 function TournamentResultsGraphicSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Top 8 export image">
 					<TournamentResultsGraphic
 						tournamentId={3435}
@@ -1950,7 +1947,7 @@ const RUN_GRAPHIC_MATCHES: TournamentRunGraphicMatch[] = [
 function TournamentRunGraphicSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Team run export image">
 					<TournamentRunGraphic
 						tournamentId={3938}
@@ -2139,7 +2136,7 @@ const SEASON_SUMMARY_STATS: SeasonSummaryGraphicStats = {
 function SeasonSummaryGraphicSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Season summary export image">
 					<SeasonSummaryGraphic
 						user={{
@@ -2223,7 +2220,7 @@ const LFG_GRAPHIC_TEAM_POST: LFGPostGraphicPost = {
 function LFGPostGraphicSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Player post">
 					<LFGPostGraphic post={LFG_GRAPHIC_USER_POST} />
 				</ComponentRow>
@@ -2241,7 +2238,7 @@ const COMP_GRAPHIC_WEAPON_IDS: MainWeaponId[] = [40, 220, 2070, 5010];
 function CompGraphicSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="With title">
 					<CompGraphic
 						weaponIds={COMP_GRAPHIC_WEAPON_IDS}
@@ -2350,7 +2347,7 @@ const CHANGELOG_GRAPHIC_ENTRIES_LARGE: ChangelogGraphicEntry[] = [
 function ChangelogGraphicSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Small update (4 entries)">
 					<ChangelogGraphic
 						date={new Date(2026, 7, 29)}
@@ -2372,7 +2369,7 @@ function ChangelogGraphicSection() {
 function FormMessageSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Error Message">
 					<FormMessage type="error">
 						This field is required. Please enter a value.
@@ -2387,7 +2384,7 @@ function FormMessageSection() {
 
 				<ComponentRow label="With Input">
 					<div>
-						<Label htmlFor="message-demo">Email</Label>
+						<Label for="message-demo">Email</Label>
 						<input id="message-demo" type="email" placeholder="Enter email" />
 						<FormMessage type="error">
 							Please enter a valid email address.
@@ -2402,7 +2399,7 @@ function FormMessageSection() {
 function SubNavSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Primary SubNav">
 					<SubNav>
 						<SubNavLink to="#overview" controlled active>
@@ -2436,12 +2433,14 @@ function SubNavSection() {
 }
 
 function DatePickerSection() {
-	const [calendarValue, setCalendarValue] = useState(new Date(2024, 11, 27));
-	const [datePickerValue, setDatePickerValue] = useState(
+	const [calendarValue, setCalendarValue] = createSignal(
+		new Date(2024, 11, 27),
+	);
+	const [datePickerValue, setDatePickerValue] = createSignal(
 		new Date(2024, 11, 27),
 	);
 
-	const handleCalendarChange = (value: typeof calendarValue | null) => {
+	const handleCalendarChange = (value: Date | null) => {
 		if (value) setCalendarValue(value);
 	};
 
@@ -2451,10 +2450,10 @@ function DatePickerSection() {
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Calendar">
 					<SendouCalendar
-						value={calendarValue}
+						value={calendarValue()}
 						onChange={handleCalendarChange}
 					/>
 				</ComponentRow>
@@ -2463,7 +2462,7 @@ function DatePickerSection() {
 					<SendouDatePicker
 						granularity="day"
 						aria-label="Select Date"
-						value={datePickerValue}
+						value={datePickerValue()}
 						onChange={handleDatePickerChange}
 					/>
 				</ComponentRow>
@@ -2474,7 +2473,7 @@ function DatePickerSection() {
 						granularity="day"
 						label="Event Date"
 						required={false}
-						value={datePickerValue}
+						value={datePickerValue()}
 						onChange={handleDatePickerChange}
 						bottomText="Choose the date for your event"
 					/>
@@ -2486,7 +2485,7 @@ function DatePickerSection() {
 						granularity="day"
 						label="Required Date"
 						required
-						value={datePickerValue}
+						value={datePickerValue()}
 						onChange={handleDatePickerChange}
 					/>
 				</ComponentRow>
@@ -2497,7 +2496,7 @@ function DatePickerSection() {
 						granularity="day"
 						label="Date with error"
 						required={false}
-						value={datePickerValue}
+						value={datePickerValue()}
 						onChange={handleDatePickerChange}
 						error="This field is required"
 					/>
@@ -2510,9 +2509,9 @@ function DatePickerSection() {
 function SplatoonImagesSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="WeaponImage (build)">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<WeaponImage weaponSplId={0} variant="build" size={48} />
 						<WeaponImage weaponSplId={10} variant="build" size={48} />
 						<WeaponImage weaponSplId={40} variant="build" size={48} />
@@ -2522,7 +2521,7 @@ function SplatoonImagesSection() {
 				</ComponentRow>
 
 				<ComponentRow label="WeaponImage (badge)">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<WeaponImage weaponSplId={0} variant="badge" size={48} />
 						<WeaponImage weaponSplId={10} variant="badge" size={48} />
 						<WeaponImage weaponSplId={40} variant="badge" size={48} />
@@ -2532,7 +2531,7 @@ function SplatoonImagesSection() {
 				</ComponentRow>
 
 				<ComponentRow label="WeaponImage (badge 5-star)">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<WeaponImage weaponSplId={0} variant="badge-5-star" size={48} />
 						<WeaponImage weaponSplId={10} variant="badge-5-star" size={48} />
 						<WeaponImage weaponSplId={40} variant="badge-5-star" size={48} />
@@ -2540,7 +2539,7 @@ function SplatoonImagesSection() {
 				</ComponentRow>
 
 				<ComponentRow label="SubWeaponImage">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<SubWeaponImage subWeaponId={0} size={32} />
 						<SubWeaponImage subWeaponId={1} size={32} />
 						<SubWeaponImage subWeaponId={2} size={32} />
@@ -2550,7 +2549,7 @@ function SplatoonImagesSection() {
 				</ComponentRow>
 
 				<ComponentRow label="SpecialWeaponImage">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<SpecialWeaponImage specialWeaponId={1} size={32} />
 						<SpecialWeaponImage specialWeaponId={2} size={32} />
 						<SpecialWeaponImage specialWeaponId={3} size={32} />
@@ -2560,7 +2559,7 @@ function SplatoonImagesSection() {
 				</ComponentRow>
 
 				<ComponentRow label="ModeImage">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<ModeImage mode="TW" size={32} />
 						<ModeImage mode="SZ" size={32} />
 						<ModeImage mode="TC" size={32} />
@@ -2570,7 +2569,7 @@ function SplatoonImagesSection() {
 				</ComponentRow>
 
 				<ComponentRow label="StageImage">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<StageImage stageId={0} width={120} />
 						<StageImage stageId={1} width={120} />
 						<StageImage stageId={2} width={120} />
@@ -2578,7 +2577,7 @@ function SplatoonImagesSection() {
 				</ComponentRow>
 
 				<ComponentRow label="TierImage">
-					<div className="stack horizontal sm items-end">
+					<div class="stack horizontal sm items-end">
 						<TierImage tier={{ name: "LEVIATHAN", isPlus: false }} width={80} />
 						<TierImage tier={{ name: "DIAMOND", isPlus: true }} width={80} />
 						<TierImage tier={{ name: "GOLD", isPlus: false }} width={80} />
@@ -2594,9 +2593,9 @@ function SplatoonImagesSection() {
 function AbilitySection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Main Size">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<Ability ability="ISM" size="MAIN" />
 						<Ability ability="ISS" size="MAIN" />
 						<Ability ability="IRU" size="MAIN" />
@@ -2606,7 +2605,7 @@ function AbilitySection() {
 				</ComponentRow>
 
 				<ComponentRow label="Sub Size">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<Ability ability="ISM" size="SUB" />
 						<Ability ability="ISS" size="SUB" />
 						<Ability ability="IRU" size="SUB" />
@@ -2616,7 +2615,7 @@ function AbilitySection() {
 				</ComponentRow>
 
 				<ComponentRow label="Sub Tiny Size">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<Ability ability="ISM" size="SUBTINY" />
 						<Ability ability="ISS" size="SUBTINY" />
 						<Ability ability="IRU" size="SUBTINY" />
@@ -2626,7 +2625,7 @@ function AbilitySection() {
 				</ComponentRow>
 
 				<ComponentRow label="Tiny Size">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<Ability ability="ISM" size="TINY" />
 						<Ability ability="ISS" size="TINY" />
 						<Ability ability="IRU" size="TINY" />
@@ -2636,7 +2635,7 @@ function AbilitySection() {
 				</ComponentRow>
 
 				<ComponentRow label="Unknown Ability">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<Ability ability="UNKNOWN" size="TINY" />
 						<Ability ability="UNKNOWN" size="SUB" />
 						<Ability ability="UNKNOWN" size="MAIN" />
@@ -2650,9 +2649,9 @@ function AbilitySection() {
 function FlagSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Regular Size">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<Flag countryCode="US" />
 						<Flag countryCode="JP" />
 						<Flag countryCode="GB" />
@@ -2665,7 +2664,7 @@ function FlagSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Tiny Size">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<Flag countryCode="US" tiny />
 						<Flag countryCode="JP" tiny />
 						<Flag countryCode="GB" tiny />
@@ -2684,9 +2683,9 @@ function FlagSection() {
 function PlacementSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Top 3 (with icons)">
-					<div className="stack horizontal md items-center">
+					<div class="stack horizontal md items-center">
 						<Placement placement={1} />
 						<Placement placement={2} />
 						<Placement placement={3} />
@@ -2694,7 +2693,7 @@ function PlacementSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Other Placements">
-					<div className="stack horizontal md items-center">
+					<div class="stack horizontal md items-center">
 						<Placement placement={5} />
 						<Placement placement={10} />
 						<Placement placement={100} />
@@ -2702,7 +2701,7 @@ function PlacementSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Text Only">
-					<div className="stack horizontal md items-center">
+					<div class="stack horizontal md items-center">
 						<Placement placement={1} textOnly />
 						<Placement placement={2} textOnly />
 						<Placement placement={3} textOnly />
@@ -2710,7 +2709,7 @@ function PlacementSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Different Sizes">
-					<div className="stack horizontal md items-center">
+					<div class="stack horizontal md items-center">
 						<Placement placement={1} size={16} />
 						<Placement placement={1} size={24} />
 						<Placement placement={1} size={32} />
@@ -2725,9 +2724,9 @@ function PlacementSection() {
 function BadgeSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Basic Badge">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<Badge
 							badge={{
 								displayName: "Example Badge",
@@ -2741,7 +2740,7 @@ function BadgeSection() {
 				</ComponentRow>
 
 				<ComponentRow label="With Hue Rotation">
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<Badge
 							badge={{ displayName: "Badge 0°", code: "sundae", hue: 0 }}
 							isAnimated={false}
@@ -2766,7 +2765,7 @@ function BadgeSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Different Sizes">
-					<div className="stack horizontal sm items-end">
+					<div class="stack horizontal sm items-end">
 						<Badge
 							badge={{ displayName: "Small", code: "sundae", hue: null }}
 							isAnimated={false}
@@ -2798,7 +2797,7 @@ function TrophySection() {
 	return (
 		<SendouSection>
 			<TrophyContextProvider>
-				<div className="stack md">
+				<div class="stack md">
 					<ComponentRow label="Interactive (drag to rotate)">
 						<Trophy model={EXAMPLE_TROPHY_MODEL} />
 					</ComponentRow>
@@ -2808,14 +2807,9 @@ function TrophySection() {
 					</ComponentRow>
 
 					<ComponentRow label="With Tier">
-						<div className="stack horizontal sm flex-wrap">
+						<div class="stack horizontal sm flex-wrap">
 							{([1, 4, 9] as const).map((tier) => (
-								<Trophy
-									key={tier}
-									model={EXAMPLE_TROPHY_MODEL}
-									tier={tier}
-									preview
-								/>
+								<Trophy model={EXAMPLE_TROPHY_MODEL} tier={tier} preview />
 							))}
 						</div>
 					</ComponentRow>
@@ -2832,19 +2826,19 @@ function TrophySection() {
 function TierPillSection() {
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="All Tiers">
-					<div className="stack horizontal sm flex-wrap">
+					<div class="stack horizontal sm flex-wrap">
 						{[1, 2, 3, 4, 5, 6, 7, 8, 9].map((tier) => (
-							<TierPill key={tier} tier={tier} />
+							<TierPill tier={tier} />
 						))}
 					</div>
 				</ComponentRow>
 
 				<ComponentRow label="Tentative">
-					<div className="stack horizontal sm flex-wrap">
+					<div class="stack horizontal sm flex-wrap">
 						{[1, 4, 9].map((tier) => (
-							<TierPill key={tier} tier={tier} isTentative />
+							<TierPill tier={tier} isTentative />
 						))}
 					</div>
 				</ComponentRow>
@@ -2854,19 +2848,19 @@ function TierPillSection() {
 }
 
 function GameSelectSection() {
-	const [selectedWeapon, setSelectedWeapon] = useState<MainWeaponId | null>(
+	const [selectedWeapon, setSelectedWeapon] = createSignal<MainWeaponId | null>(
 		null,
 	);
-	const [selectedStage, setSelectedStage] = useState<StageId | null>(null);
+	const [selectedStage, setSelectedStage] = createSignal<StageId | null>(null);
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="WeaponSelect">
 					<WeaponSelect
 						label="Select Weapon"
-						value={selectedWeapon}
-						onChange={setSelectedWeapon}
+						value={selectedWeapon()}
+						onChange={(weaponId) => setSelectedWeapon(weaponId)}
 						clearable
 					/>
 				</ComponentRow>
@@ -2874,8 +2868,8 @@ function GameSelectSection() {
 				<ComponentRow label="StageSelect">
 					<StageSelect
 						label="Select Stage"
-						value={selectedStage}
-						onChange={setSelectedStage}
+						value={selectedStage()}
+						onChange={(stageId) => setSelectedStage(stageId)}
 						clearable
 					/>
 				</ComponentRow>
@@ -2897,7 +2891,7 @@ const DYNAMIC_SELECT_OPTIONS = [
 function FormFieldsSection() {
 	return (
 		<SendouSection>
-			<p className="mb-4" style={{ fontSize: "var(--font-sm)", opacity: 0.8 }}>
+			<p class="mb-4" style={{ "font-size": "var(--font-sm)", opacity: 0.8 }}>
 				Schema-based form fields using SendouForm. Each field type is defined
 				with valibot schemas that generate both UI and validation.
 			</p>
@@ -2905,10 +2899,10 @@ function FormFieldsSection() {
 			<SendouForm
 				schema={formFieldsShowcaseSchema}
 				mode="autoSubmit"
-				className="w-full"
+				class="w-full"
 			>
 				{({ FormField }) => (
-					<div className="stack lg">
+					<div class="stack lg">
 						<Divider smallText>Text Fields</Divider>
 
 						<ComponentRow label="textField">
@@ -2936,7 +2930,7 @@ function FormFieldsSection() {
 						<Divider smallText>Toggle (Switch)</Divider>
 
 						<ComponentRow label="toggle">
-							<div className="stack sm">
+							<div class="stack sm">
 								<FormField name="isPublic" />
 								<FormField name="enableNotifications" />
 							</div>
@@ -3024,13 +3018,12 @@ function FormFieldsSection() {
 						<ComponentRow label="customField">
 							<FormField name="customValue">
 								{(props: CustomFieldRenderProps) => (
-									<div className="stack sm">
-										<Label htmlFor="custom-input">Custom Field</Label>
+									<div class="stack sm">
+										<Label for="custom-input">Custom Field</Label>
 										<Input
 											id="custom-input"
 											value={(props.value as string) ?? ""}
-											onChange={(e) => props.onChange(e.target.value)}
-											aria-invalid={Boolean(props.error)}
+											onChange={(e) => props.onChange(e.currentTarget.value)}
 										/>
 										{props.error ? (
 											<FormMessage type="error">{props.error}</FormMessage>
@@ -3074,20 +3067,23 @@ const SCHEDULE_EXAMPLE_COMMITMENTS: Array<EditorCommitment> = [
 ];
 
 function ScheduleSection() {
-	const [week, setWeek] = useState(SCHEDULE_EXAMPLE_WEEK);
-	const rangeCount = week.reduce((acc, day) => acc + day.ranges.length, 0);
+	const [week, setWeek] = createSignal<AvailabilityEditorWeek>(
+		SCHEDULE_EXAMPLE_WEEK,
+	);
+	const rangeCount = () =>
+		week().reduce((acc, day) => acc + day.ranges.length, 0);
 
 	return (
 		<SendouSection>
-			<div className="stack md">
-				<div className="stack sm">
-					<div className={styles.componentLabel}>Week availability editor</div>
+			<div class="stack md">
+				<div class="stack sm">
+					<div class={styles.componentLabel}>Week availability editor</div>
 					<WeekAvailabilityEditor
-						value={week}
-						onChange={setWeek}
+						value={week()}
+						onChange={(newWeek) => setWeek(newWeek)}
 						commitments={SCHEDULE_EXAMPLE_COMMITMENTS}
 					/>
-					<div className="stack horizontal sm">
+					<div class="stack horizontal sm">
 						<SendouButton
 							variant="outlined"
 							size="small"
@@ -3099,7 +3095,7 @@ function ScheduleSection() {
 							size="small"
 							onClick={() =>
 								toastQueue.add({
-									message: `Saved week with ${rangeCount} time ranges`,
+									message: `Saved week with ${rangeCount()} time ranges`,
 									variant: "success",
 								})
 							}
@@ -3110,10 +3106,10 @@ function ScheduleSection() {
 				</div>
 
 				<ComponentRow label="Narrow container (mobile layout, shares state with the editor above)">
-					<div className={styles.scheduleNarrow}>
+					<div class={styles.scheduleNarrow}>
 						<WeekAvailabilityEditor
-							value={week}
-							onChange={setWeek}
+							value={week()}
+							onChange={(newWeek) => setWeek(newWeek)}
 							commitments={SCHEDULE_EXAMPLE_COMMITMENTS}
 						/>
 					</div>
@@ -3274,23 +3270,23 @@ const SCANNER_EXAMPLES = [
 type ScannerExampleId = (typeof SCANNER_EXAMPLES)[number]["id"];
 
 function HeaderActivitiesSection() {
-	const [status, setStatus] = useState<GlobalStatus | null>(null);
+	const [status, setStatus] = createSignal<GlobalStatus | null>(null);
 	const voiceOverride = useVoiceActivityOverride();
-	const [scannerExample, setScannerExample] = useState<
+	const [scannerExample, setScannerExample] = createSignal<
 		ScannerExampleId | "none"
 	>("none");
 
-	const selectedStatusId =
-		GLOBAL_STATUS_EXAMPLES.find((example) => example.status === status)?.id ??
+	const selectedStatusId = () =>
+		GLOBAL_STATUS_EXAMPLES.find((example) => example.status === status())?.id ??
 		"none";
-	const selectedVoiceId = voiceOverride?.status ?? "none";
+	const selectedVoiceId = () => voiceOverride()?.status ?? "none";
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Activities (shown next to the search & add new buttons in the header)">
-					<div className="stack horizontal sm">
-						<GlobalStatusPreviewProvider status={status}>
+					<div class="stack horizontal sm">
+						<GlobalStatusPreviewProvider status={status()}>
 							<StatusActivity />
 						</GlobalStatusPreviewProvider>
 						<VoiceActivity />
@@ -3302,10 +3298,9 @@ function HeaderActivitiesSection() {
 						{[{ id: "none", name: "None" }, ...GLOBAL_STATUS_EXAMPLES].map(
 							(example) => (
 								<SendouChipRadio
-									key={example.id}
 									name="header-status"
 									value={example.id}
-									checked={selectedStatusId === example.id}
+									checked={selectedStatusId() === example.id}
 									onChange={() =>
 										setStatus(
 											GLOBAL_STATUS_EXAMPLES.find(
@@ -3321,22 +3316,21 @@ function HeaderActivitiesSection() {
 					</SendouChipRadioGroup>
 				</ComponentRow>
 				<ComponentRow label="Voice">
-					<div className="stack sm">
+					<div class="stack sm">
 						<SendouChipRadioGroup wrap>
 							{[{ id: "none", name: "None" }, ...VOICE_EXAMPLES].map(
 								(example) => (
 									<SendouChipRadio
-										key={example.id}
 										name="header-voice"
 										value={example.id}
-										checked={selectedVoiceId === example.id}
+										checked={selectedVoiceId() === example.id}
 										onChange={() =>
 											setVoiceActivityOverride(
 												example.id === "none"
 													? null
 													: mockVoiceActivity(
 															example.id as VoiceActivityState["status"],
-															voiceOverride?.inputMode ?? "OPEN_MIC",
+															voiceOverride()?.inputMode ?? "OPEN_MIC",
 														),
 											)
 										}
@@ -3348,13 +3342,14 @@ function HeaderActivitiesSection() {
 						</SendouChipRadioGroup>
 						<SendouSwitch
 							size="small"
-							isDisabled={!voiceOverride}
-							isSelected={voiceOverride?.inputMode === "PUSH_TO_TALK"}
+							isDisabled={!voiceOverride()}
+							isSelected={voiceOverride()?.inputMode === "PUSH_TO_TALK"}
 							onChange={(pushToTalk) => {
-								if (!voiceOverride) return;
+								const current = voiceOverride();
+								if (!current) return;
 								setVoiceActivityOverride(
 									mockVoiceActivity(
-										voiceOverride.status,
+										current.status,
 										pushToTalk ? "PUSH_TO_TALK" : "OPEN_MIC",
 									),
 								);
@@ -3369,10 +3364,9 @@ function HeaderActivitiesSection() {
 						{[{ id: "none", name: "None" } as const, ...SCANNER_EXAMPLES].map(
 							(example) => (
 								<SendouChipRadio
-									key={example.id}
 									name="header-scanner"
 									value={example.id}
-									checked={scannerExample === example.id}
+									checked={scannerExample() === example.id}
 									onChange={() => {
 										setScannerExample(example.id);
 										setScannerActivityOverride(
@@ -3484,12 +3478,12 @@ function mockCaptureStream() {
 }
 
 function MiscSection() {
-	const [rangeValue, setRangeValue] = useState(50);
-	const [colorValue, setColorValue] = useState("#3b82f6");
+	const [rangeValue, setRangeValue] = createSignal(50);
+	const [colorValue, setColorValue] = createSignal("#3b82f6");
 
 	return (
 		<SendouSection>
-			<div className="stack md">
+			<div class="stack md">
 				<ComponentRow label="Section Component">
 					<SendouSection
 						title="Section Title"
@@ -3506,36 +3500,36 @@ function MiscSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Progress Bar">
-					<div className="stack sm" style={{ width: "100%" }}>
+					<div class="stack sm" style={{ width: "100%" }}>
 						<progress value={70} max={100} style={{ width: "100%" }} />
 						<progress value={30} max={100} style={{ width: "100%" }} />
 					</div>
 				</ComponentRow>
 
 				<ComponentRow label="Range Slider">
-					<div className="stack sm" style={{ width: "100%" }}>
-						<label className="stack horizontal sm items-center">
-							<span>Volume: {rangeValue}</span>
+					<div class="stack sm" style={{ width: "100%" }}>
+						<label class="stack horizontal sm items-center">
+							<span>Volume: {rangeValue()}</span>
 						</label>
 						<input
 							type="range"
 							min={0}
 							max={100}
-							value={rangeValue}
-							onChange={(e) => setRangeValue(Number(e.target.value))}
+							value={rangeValue()}
+							onInput={(e) => setRangeValue(Number(e.currentTarget.value))}
 							style={{ width: "100%" }}
 						/>
 					</div>
 				</ComponentRow>
 
 				<ComponentRow label="Color Picker">
-					<div className="stack horizontal sm items-center">
+					<div class="stack horizontal sm items-center">
 						<input
 							type="color"
-							value={colorValue}
-							onChange={(e) => setColorValue(e.target.value)}
+							value={colorValue()}
+							onInput={(e) => setColorValue(e.currentTarget.value)}
 						/>
-						<span>{colorValue}</span>
+						<span>{colorValue()}</span>
 					</div>
 				</ComponentRow>
 
@@ -3590,15 +3584,13 @@ function MiscSection() {
 				<ComponentRow label="HTML Select">
 					<select>
 						{SELECT_ITEMS.map((item) => (
-							<option key={item.id} value={item.id}>
-								{item.name}
-							</option>
+							<option value={item.id}>{item.name}</option>
 						))}
 					</select>
 				</ComponentRow>
 
 				<ComponentRow label="HTML Tags">
-					<div className="stack sm">
+					<div class="stack sm">
 						<div>
 							<strong>Bold text</strong>
 						</div>
@@ -3642,7 +3634,7 @@ function MiscSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Lists">
-					<div className="stack md">
+					<div class="stack md">
 						<div>
 							<strong>Unordered List:</strong>
 							<ul>
@@ -3678,7 +3670,7 @@ function MiscSection() {
 				</ComponentRow>
 
 				<ComponentRow label="Blockquote">
-					<blockquote style={{ paddingLeft: "1rem" }}>
+					<blockquote style={{ "padding-left": "1rem" }}>
 						<p>
 							This is a blockquote. It's used to represent content quoted from
 							another source.

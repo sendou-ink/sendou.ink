@@ -1,4 +1,6 @@
 import type { Namespace, TFunction } from "i18next";
+import { For } from "solid-js";
+import { Image } from "~/components/Image";
 import {
 	Calculator,
 	ChartColumnBig,
@@ -9,10 +11,8 @@ import {
 	SlidersHorizontal,
 	Users,
 	Videotape,
-} from "lucide-react";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Image } from "~/components/Image";
+} from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { filterWeapon } from "~/modules/in-game-lists/utils";
 import {
@@ -116,55 +116,55 @@ function getWeaponDestinationUrl(
 	return destinations[key];
 }
 
-export function WeaponDestinationMenu({
-	selectedWeapon,
-	onBack,
-	onSelect,
-	listBoxRef,
-	pendingKey,
-}: {
+export function WeaponDestinationMenu(props: {
 	selectedWeapon: SelectedWeapon;
 	onBack: () => void;
-	onSelect: (key: React.Key) => void;
-	listBoxRef: React.RefObject<HTMLDivElement | null>;
+	onSelect: (key: string) => void;
+	listBoxRef?: (element: HTMLDivElement) => void;
 	/** The destination whose page is loading. */
 	pendingKey: string | null;
 }) {
 	const { t } = useTranslation(["common"]);
 
-	const handleKeyDown = (e: React.KeyboardEvent) => {
+	const handleKeyDown = (e: KeyboardEvent) => {
 		// while a destination loads, Escape closes the whole search instead
-		if (e.key === "Escape" && !pendingKey) {
+		if (e.key === "Escape" && !props.pendingKey) {
 			e.stopPropagation();
-			onBack();
+			props.onBack();
 		}
 	};
 
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: keyboard navigation for Escape to go back
 		<div onKeyDown={handleKeyDown}>
-			<div className={styles.weaponDestinationHeader}>
+			<div class={styles.weaponDestinationHeader}>
 				<button
 					type="button"
-					className={styles.backButton}
-					onClick={onBack}
+					class={styles.backButton}
+					onClick={() => props.onBack()}
 					aria-label={t("common:actions.back")}
 				>
 					<ChevronLeft size={16} />
 				</button>
-				<Image path={mainWeaponImageUrl(selectedWeapon.id)} size={24} alt="" />
-				<span className={styles.selectedWeaponName}>{selectedWeapon.name}</span>
+				<Image
+					path={mainWeaponImageUrl(props.selectedWeapon.id)}
+					size={24}
+					alt=""
+				/>
+				<span class={styles.selectedWeaponName}>
+					{props.selectedWeapon.name}
+				</span>
 			</div>
 			<SearchResultsListBox
-				ref={listBoxRef}
-				aria-label={selectedWeapon.name}
-				onAction={onSelect}
+				ref={props.listBoxRef}
+				aria-label={props.selectedWeapon.name}
+				onAction={props.onSelect}
 				autoFocus="first"
-				pendingKey={pendingKey}
+				pendingKey={props.pendingKey}
 			>
 				<SearchResultsItem
 					id="builds"
-					href={getWeaponDestinationUrl("builds", selectedWeapon)}
+					href={getWeaponDestinationUrl("builds", props.selectedWeapon)}
 				>
 					<SearchResultsItemRow>
 						<FlaskConical size={20} />
@@ -175,7 +175,7 @@ export function WeaponDestinationMenu({
 				</SearchResultsItem>
 				<SearchResultsItem
 					id="popular"
-					href={getWeaponDestinationUrl("popular", selectedWeapon)}
+					href={getWeaponDestinationUrl("popular", props.selectedWeapon)}
 				>
 					<SearchResultsItemRow>
 						<Flame size={20} />
@@ -186,7 +186,7 @@ export function WeaponDestinationMenu({
 				</SearchResultsItem>
 				<SearchResultsItem
 					id="stats"
-					href={getWeaponDestinationUrl("stats", selectedWeapon)}
+					href={getWeaponDestinationUrl("stats", props.selectedWeapon)}
 				>
 					<SearchResultsItemRow>
 						<ChartColumnBig size={20} />
@@ -197,7 +197,7 @@ export function WeaponDestinationMenu({
 				</SearchResultsItem>
 				<SearchResultsItem
 					id="analyzer"
-					href={getWeaponDestinationUrl("analyzer", selectedWeapon)}
+					href={getWeaponDestinationUrl("analyzer", props.selectedWeapon)}
 				>
 					<SearchResultsItemRow>
 						<Calculator size={20} />
@@ -208,7 +208,7 @@ export function WeaponDestinationMenu({
 				</SearchResultsItem>
 				<SearchResultsItem
 					id="params"
-					href={getWeaponDestinationUrl("params", selectedWeapon)}
+					href={getWeaponDestinationUrl("params", props.selectedWeapon)}
 				>
 					<SearchResultsItemRow>
 						<SlidersHorizontal size={20} />
@@ -219,7 +219,7 @@ export function WeaponDestinationMenu({
 				</SearchResultsItem>
 				<SearchResultsItem
 					id="vods"
-					href={getWeaponDestinationUrl("vods", selectedWeapon)}
+					href={getWeaponDestinationUrl("vods", props.selectedWeapon)}
 				>
 					<SearchResultsItemRow>
 						<Videotape size={20} />
@@ -230,7 +230,7 @@ export function WeaponDestinationMenu({
 				</SearchResultsItem>
 				<SearchResultsItem
 					id="art"
-					href={getWeaponDestinationUrl("art", selectedWeapon)}
+					href={getWeaponDestinationUrl("art", props.selectedWeapon)}
 				>
 					<SearchResultsItemRow>
 						<ImageIcon size={20} />
@@ -241,7 +241,7 @@ export function WeaponDestinationMenu({
 				</SearchResultsItem>
 				<SearchResultsItem
 					id="lfg"
-					href={getWeaponDestinationUrl("lfg", selectedWeapon)}
+					href={getWeaponDestinationUrl("lfg", props.selectedWeapon)}
 				>
 					<SearchResultsItemRow>
 						<Users size={20} />
@@ -255,60 +255,55 @@ export function WeaponDestinationMenu({
 	);
 }
 
-export function WeaponResultsList({
-	weaponResults,
-	recentWeapons,
-	onSelect,
-	hasQuery,
-	listBoxRef,
-	onArrowUpFromFirst,
-}: {
+export function WeaponResultsList(props: {
 	weaponResults: SelectedWeapon[];
 	recentWeapons: SelectedWeapon[];
-	onSelect: (key: React.Key) => void;
+	onSelect: (key: string) => void;
 	hasQuery: boolean;
-	listBoxRef: React.RefObject<HTMLDivElement | null>;
+	listBoxRef?: (element: HTMLDivElement) => void;
 	onArrowUpFromFirst: () => void;
 }) {
 	const { t } = useTranslation(["common"]);
 
-	const displayedWeapons = hasQuery ? weaponResults : recentWeapons;
-	const showNoResults = hasQuery && weaponResults.length === 0;
-	const showHint = !hasQuery && recentWeapons.length === 0;
+	const displayedWeapons = () =>
+		props.hasQuery ? props.weaponResults : props.recentWeapons;
+	const showNoResults = () =>
+		props.hasQuery && props.weaponResults.length === 0;
+	const showHint = () => !props.hasQuery && props.recentWeapons.length === 0;
 
 	return (
 		<SearchResultsListBox
-			ref={listBoxRef}
+			ref={props.listBoxRef}
 			aria-label={t("common:search")}
 			selectionMode="single"
-			onAction={onSelect}
-			onArrowUpFromFirst={onArrowUpFromFirst}
+			onAction={props.onSelect}
+			onArrowUpFromFirst={props.onArrowUpFromFirst}
 			renderEmptyState={() =>
-				showNoResults ? (
+				showNoResults() ? (
 					<SearchResultsEmptyState>
 						{t("common:search.noResults")}
 					</SearchResultsEmptyState>
-				) : showHint ? (
+				) : showHint() ? (
 					<SearchResultsEmptyState>
 						{t("common:search.hint")}
 					</SearchResultsEmptyState>
 				) : null
 			}
 		>
-			{displayedWeapons.map((weapon) => (
-				<WeaponResultItem key={weapon.id} weapon={weapon} />
-			))}
+			<For each={displayedWeapons()} keyed={(weapon) => weapon.id}>
+				{(weapon) => <WeaponResultItem weapon={weapon()} />}
+			</For>
 		</SearchResultsListBox>
 	);
 }
 
 /** One weapon of the results, selecting it opens {@link WeaponDestinationMenu}. */
-export function WeaponResultItem({ weapon }: { weapon: SelectedWeapon }) {
+export function WeaponResultItem(props: { weapon: SelectedWeapon }) {
 	return (
-		<SearchResultsItem id={`weapon-${weapon.id}`}>
+		<SearchResultsItem id={`weapon-${props.weapon.id}`}>
 			<SearchResultsItemRow>
-				<Image path={mainWeaponImageUrl(weapon.id)} size={24} alt="" />
-				<SearchResultsItemName>{weapon.name}</SearchResultsItemName>
+				<Image path={mainWeaponImageUrl(props.weapon.id)} size={24} alt="" />
+				<SearchResultsItemName>{props.weapon.name}</SearchResultsItemName>
 			</SearchResultsItemRow>
 		</SearchResultsItem>
 	);

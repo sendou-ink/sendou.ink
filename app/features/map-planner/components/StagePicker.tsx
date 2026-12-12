@@ -1,7 +1,7 @@
-import { Map as MapIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import { SendouPopover } from "~/components/elements/Popover";
 import { Image, ModeImage, StageImage } from "~/components/Image";
+import { Map as MapIcon } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import { modeImageUrl } from "~/utils/urls";
@@ -24,14 +24,7 @@ const WATER_LEVELS = [
  * Picks the map: a row of modes, the water level where a stage has one and a grid of stages.
  * Picking a stage closes it, picking only a mode leaves it open.
  */
-export function StagePicker({
-	editor,
-	map,
-	isMapShown,
-	onMapPicked,
-	isOpen,
-	onOpenChange,
-}: {
+export function StagePicker(props: {
 	editor: PlanEditor;
 	/** The map of the tab shown. */
 	map: PlanChrome.MapShown;
@@ -42,44 +35,46 @@ export function StagePicker({
 	onOpenChange: (isOpen: boolean) => void;
 }) {
 	const { t } = useTranslation(["plans", "common", "game-misc"]);
-	const { mode } = map;
+	const mode = () => props.map.mode;
 
 	return (
 		<SendouPopover
-			isOpen={isOpen}
-			onOpenChange={onOpenChange}
+			isOpen={props.isOpen}
+			onOpenChange={props.onOpenChange}
 			placement="bottom end"
 			popoverClassName={styles.popover}
 			trigger={
 				<button
 					type="button"
-					className={styles.trigger}
+					class={styles.trigger}
 					aria-label={t("plans:changeMap")}
 					data-testid="plan-stage-picker-button"
 				>
-					{isMapShown ? (
-						<StageImage stageId={map.stageId} width={64} />
+					{props.isMapShown ? (
+						<StageImage stageId={props.map.stageId} width={64} />
 					) : (
-						<span className={styles.triggerPlaceholder}>
+						<span class={styles.triggerPlaceholder}>
 							<MapIcon />
 						</span>
 					)}
-					<ModeImage mode={mode} size={20} className={styles.triggerMode} />
+					<ModeImage mode={mode()} size={20} class={styles.triggerMode} />
 				</button>
 			}
 		>
-			<div className={styles.picker}>
-				<div className={styles.segments}>
+			<div class={styles.picker}>
+				<div class={styles.segments}>
 					{modesShort.map((optionMode) => (
 						<button
-							key={optionMode}
 							type="button"
-							className={styles.segment}
+							class={styles.segment}
 							title={t(`game-misc:MODE_LONG_${optionMode}`)}
-							aria-pressed={optionMode === mode}
+							aria-pressed={optionMode === mode() ? "true" : "false"}
 							onClick={() =>
-								editor.apply(
-									PlanCommands.switchMode(editor.getDocument(), optionMode),
+								props.editor.apply(
+									PlanCommands.switchMode(
+										props.editor.getDocument(),
+										optionMode,
+									),
 								)
 							}
 							data-testid={`plan-mode-${optionMode}`}
@@ -88,59 +83,65 @@ export function StagePicker({
 								path={modeImageUrl(optionMode)}
 								alt=""
 								size={20}
-								className={styles.segmentIcon}
+								class={styles.segmentIcon}
 							/>
-							<span className={styles.modeName}>
+							<span class={styles.modeName}>
 								{t(`game-misc:MODE_LONG_${optionMode}`)}
 							</span>
 						</button>
 					))}
 				</div>
-				{PlanMap.variantsOf(map.stageId, mode).includes("lowTide") ? (
-					<div className={styles.segments}>
-						{WATER_LEVELS.map(({ variant, labelKey }) => (
+				{PlanMap.variantsOf(props.map.stageId, mode()).includes("lowTide") ? (
+					<div class={styles.segments}>
+						{WATER_LEVELS.map((level) => (
 							<button
-								key={labelKey}
 								type="button"
-								className={styles.segment}
-								aria-pressed={map.variant === variant}
+								class={styles.segment}
+								aria-pressed={
+									props.map.variant === level.variant ? "true" : "false"
+								}
 								onClick={() =>
-									editor.apply(
-										PlanCommands.switchMap(editor.getDocument(), {
-											stageId: map.stageId,
-											variant,
+									props.editor.apply(
+										PlanCommands.switchMap(props.editor.getDocument(), {
+											stageId: props.map.stageId,
+											variant: level.variant,
 										}),
 									)
 								}
 							>
-								{t(labelKey)}
+								{t(level.labelKey)}
 							</button>
 						))}
 					</div>
 				) : null}
-				<div className={styles.stages}>
+				<div class={styles.stages}>
 					{stageIds.map((stageId) => (
 						<button
-							key={stageId}
 							type="button"
-							className={styles.stage}
-							aria-pressed={isMapShown && stageId === map.stageId}
+							class={styles.stage}
+							aria-pressed={
+								props.isMapShown && stageId === props.map.stageId
+									? "true"
+									: "false"
+							}
 							onClick={() => {
-								editor.apply(
-									PlanCommands.switchMap(editor.getDocument(), { stageId }),
+								props.editor.apply(
+									PlanCommands.switchMap(props.editor.getDocument(), {
+										stageId,
+									}),
 								);
-								onMapPicked();
-								onOpenChange(false);
+								props.onMapPicked();
+								props.onOpenChange(false);
 							}}
 							data-testid={`plan-stage-${stageId}`}
 						>
 							<StageImage
 								stageId={stageId}
 								width={144}
-								className={styles.stageImage}
+								class={styles.stageImage}
 								containerClassName={styles.stageImageContainer}
 							/>
-							<span className={styles.stageName}>
+							<span class={styles.stageName}>
 								{t(`game-misc:STAGE_${stageId}`)}
 							</span>
 						</button>

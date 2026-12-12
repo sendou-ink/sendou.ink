@@ -1,10 +1,12 @@
-import type * as React from "react";
-import { hydrateRoot } from "react-dom/client";
-import { renderToString } from "react-dom/server";
-import { createMemoryRouter, RouterProvider, useBlocker } from "react-router";
+import {
+	type BeforeLeaveEventArgs,
+	useBeforeLeave,
+	useLocation,
+} from "@solidjs/router";
+import { createSignal, Show } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { SendouDialog } from "./Dialog";
 
 let cleanupFns: Array<() => void> = [];
@@ -15,13 +17,6 @@ afterEach(() => {
 	}
 	cleanupFns = [];
 });
-
-function withRouter(element: React.ReactElement) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return <RouterProvider router={router} />;
-}
 
 function openDialog() {
 	const dialog = document.querySelector("dialog");
@@ -52,22 +47,20 @@ describe("SendouDialog", () => {
 	test("keeps a backdrop click from reaching the page underneath", async () => {
 		const onClose = vi.fn();
 		const onBehindClick = vi.fn();
-		await render(
-			withRouter(
-				<>
-					<button
-						type="button"
-						onClick={onBehindClick}
-						style={{ position: "fixed", top: 0, left: 0 }}
-					>
-						Behind
-					</button>
-					<SendouDialog heading="Hello" isDismissable onClose={onClose}>
-						Content
-					</SendouDialog>
-				</>,
-			),
-		);
+		await render(() => (
+			<>
+				<button
+					type="button"
+					onClick={onBehindClick}
+					style={{ position: "fixed", top: "0px", left: "0px" }}
+				>
+					Behind
+				</button>
+				<SendouDialog heading="Hello" isDismissable onClose={onClose}>
+					Content
+				</SendouDialog>
+			</>
+		));
 		await expect.element(page.getByText("Content")).toBeVisible();
 
 		// forced past the actionability check, as the backdrop covers the button;
@@ -80,13 +73,11 @@ describe("SendouDialog", () => {
 
 	test("keeps a dismissable dialog open when a press starts inside its box and ends outside", async () => {
 		const onClose = vi.fn();
-		await render(
-			withRouter(
-				<SendouDialog heading="Hello" isDismissable onClose={onClose}>
-					Content
-				</SendouDialog>,
-			),
-		);
+		await render(() => (
+			<SendouDialog heading="Hello" isDismissable onClose={onClose}>
+				Content
+			</SendouDialog>
+		));
 		await expect.element(page.getByText("Content")).toBeVisible();
 
 		const dialog = openDialog();
@@ -102,13 +93,11 @@ describe("SendouDialog", () => {
 
 	test("closes a dismissable dialog on a backdrop click", async () => {
 		const onClose = vi.fn();
-		await render(
-			withRouter(
-				<SendouDialog heading="Hello" isDismissable onClose={onClose}>
-					Content
-				</SendouDialog>,
-			),
-		);
+		await render(() => (
+			<SendouDialog heading="Hello" isDismissable onClose={onClose}>
+				Content
+			</SendouDialog>
+		));
 		await expect.element(page.getByText("Content")).toBeVisible();
 
 		const dialog = openDialog();
@@ -121,13 +110,11 @@ describe("SendouDialog", () => {
 
 	test("keeps a dismissable dialog open on a click inside its box", async () => {
 		const onClose = vi.fn();
-		await render(
-			withRouter(
-				<SendouDialog heading="Hello" isDismissable onClose={onClose}>
-					Content
-				</SendouDialog>,
-			),
-		);
+		await render(() => (
+			<SendouDialog heading="Hello" isDismissable onClose={onClose}>
+				Content
+			</SendouDialog>
+		));
 		await expect.element(page.getByText("Content")).toBeVisible();
 
 		const dialog = openDialog();
@@ -140,48 +127,21 @@ describe("SendouDialog", () => {
 	});
 
 	test("trigger opens the dialog and the close button closes it", async () => {
-		const screen = await render(
-			withRouter(
-				<SendouDialog
-					heading="Hello"
-					trigger={<button type="button">Open</button>}
-					showCloseButton
-				>
-					Content
-				</SendouDialog>,
-			),
-		);
+		const screen = await render(() => (
+			<SendouDialog
+				heading="Hello"
+				trigger={<button type="button">Open</button>}
+				showCloseButton
+			>
+				Content
+			</SendouDialog>
+		));
 
 		await screen.getByRole("button", { name: "Open" }).click();
 		await expect.element(screen.getByText("Content")).toBeVisible();
 
 		await screen.getByRole("button", { name: "Close" }).click();
 		await expect.element(screen.getByText("Content")).not.toBeVisible();
-	});
-
-	test("adopts a lazy dialog opened before hydration and mounts its content", async () => {
-		const app = withRouter(
-			<SendouDialog
-				heading="Hello"
-				trigger={<button type="button">Open</button>}
-				lazy
-			>
-				Lazy content
-			</SendouDialog>,
-		);
-
-		const container = document.createElement("div");
-		container.innerHTML = renderToString(app);
-		document.body.appendChild(container);
-		cleanupFns.push(() => container.remove());
-		expect(container.textContent).not.toContain("Lazy content");
-
-		openDialog().showModal();
-		const root = hydrateRoot(container, app);
-		cleanupFns.push(() => root.unmount());
-
-		await expect.element(page.getByText("Lazy content")).toBeVisible();
-		expect(openDialog().open).toBe(true);
 	});
 
 	test("locks page scrolling while open without moving the page content", async () => {
@@ -191,17 +151,15 @@ describe("SendouDialog", () => {
 		document.body.appendChild(content);
 		cleanupFns.push(() => content.remove());
 
-		const screen = await render(
-			withRouter(
-				<SendouDialog
-					heading="Hello"
-					trigger={<button type="button">Open</button>}
-					showCloseButton
-				>
-					Content
-				</SendouDialog>,
-			),
-		);
+		const screen = await render(() => (
+			<SendouDialog
+				heading="Hello"
+				trigger={<button type="button">Open</button>}
+				showCloseButton
+			>
+				Content
+			</SendouDialog>
+		));
 		// after the render, whose container shares the body's flex row with the probe
 		const widthBefore = content.getBoundingClientRect().width;
 
@@ -217,13 +175,11 @@ describe("SendouDialog", () => {
 	});
 
 	test("releases the scroll lock when an open dialog unmounts", async () => {
-		const screen = await render(
-			withRouter(
-				<SendouDialog heading="Hello" onClose={() => {}}>
-					Content
-				</SendouDialog>,
-			),
-		);
+		const screen = await render(() => (
+			<SendouDialog heading="Hello" onClose={() => {}}>
+				Content
+			</SendouDialog>
+		));
 		await expect.element(screen.getByText("Content")).toBeVisible();
 		await vi.waitFor(() => expect(document.body.style.overflow).toBe("hidden"));
 
@@ -236,13 +192,11 @@ describe("SendouDialog", () => {
 		await page.viewport(375, 667);
 
 		try {
-			await render(
-				withRouter(
-					<SendouDialog heading="Hello" onClose={() => {}}>
-						<div style={{ height: 2000 }} />
-					</SendouDialog>,
-				),
-			);
+			await render(() => (
+				<SendouDialog heading="Hello" onClose={() => {}}>
+					<div style={{ height: "2000px" }} />
+				</SendouDialog>
+			));
 			await expect.element(page.getByRole("dialog")).toBeVisible();
 
 			const dialog = openDialog();
@@ -262,24 +216,9 @@ describe("SendouDialog", () => {
 	});
 
 	test("stays open under the dialog of a navigation its close button got blocked by", async () => {
-		const router = createMemoryRouter(
-			[
-				{ path: "/", element: "Page behind" },
-				{
-					path: "/new",
-					element: (
-						<>
-							<SendouDialog heading="Form" onCloseTo="/">
-								Form content
-							</SendouDialog>
-							<BlockingGuard />
-						</>
-					),
-				},
-			],
-			{ initialEntries: ["/new"] },
-		);
-		const screen = await render(<RouterProvider router={router} />);
+		const screen = await render(() => <BlockedNavigationRoutes />, {
+			path: "/new",
+		});
 		await expect.element(screen.getByText("Form content")).toBeVisible();
 
 		await screen.getByRole("button", { name: "Close" }).click();
@@ -291,30 +230,26 @@ describe("SendouDialog", () => {
 	});
 
 	test("focuses the dialog itself instead of the close button on open", async () => {
-		await render(
-			withRouter(
-				<SendouDialog heading="Hello" onClose={() => {}}>
-					<button type="button">Action</button>
-				</SendouDialog>,
-			),
-		);
+		await render(() => (
+			<SendouDialog heading="Hello" onClose={() => {}}>
+				<button type="button">Action</button>
+			</SendouDialog>
+		));
 		await expect.element(page.getByText("Action")).toBeVisible();
 
 		expect(document.activeElement).toBe(openDialog());
 	});
 
 	test("focuses the dialog itself when opened by its trigger", async () => {
-		const screen = await render(
-			withRouter(
-				<SendouDialog
-					heading="Hello"
-					trigger={<button type="button">Open</button>}
-					showCloseButton
-				>
-					Content
-				</SendouDialog>,
-			),
-		);
+		const screen = await render(() => (
+			<SendouDialog
+				heading="Hello"
+				trigger={<button type="button">Open</button>}
+				showCloseButton
+			>
+				Content
+			</SendouDialog>
+		));
 
 		await screen.getByRole("button", { name: "Open" }).click();
 		await expect.element(screen.getByText("Content")).toBeVisible();
@@ -323,15 +258,35 @@ describe("SendouDialog", () => {
 	});
 });
 
-function BlockingGuard() {
-	const blocker = useBlocker(true);
-	if (blocker.state !== "blocked") return null;
+function BlockedNavigationRoutes() {
+	const location = useLocation();
 
 	return (
-		<SendouDialog heading="Unsaved" onClose={() => blocker.reset()}>
-			<button type="button" onClick={() => blocker.proceed()}>
-				Leave anyway
-			</button>
-		</SendouDialog>
+		<Show when={location.pathname === "/new"} fallback="Page behind">
+			<SendouDialog heading="Form" onCloseTo="/">
+				Form content
+			</SendouDialog>
+			<BlockingGuard />
+		</Show>
+	);
+}
+
+function BlockingGuard() {
+	const [blocked, setBlocked] = createSignal<BeforeLeaveEventArgs | null>(null);
+	useBeforeLeave((event) => {
+		event.preventDefault();
+		setBlocked(() => event);
+	});
+
+	return (
+		<Show when={blocked()}>
+			{(navigation) => (
+				<SendouDialog heading="Unsaved" onClose={() => setBlocked(null)}>
+					<button type="button" onClick={() => navigation().retry(true)}>
+						Leave anyway
+					</button>
+				</SendouDialog>
+			)}
+		</Show>
 	);
 }

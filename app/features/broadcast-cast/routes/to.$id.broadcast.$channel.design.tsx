@@ -1,10 +1,11 @@
-import clsx from "clsx";
-import { ArrowLeft, Play, SquareArrowOutUpRight } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useLoaderData } from "react-router";
+import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSwitch } from "~/components/elements/Switch";
+import {
+	ArrowLeft,
+	Play,
+	SquareArrowOutUpRight,
+} from "~/components/icons/lucide";
 import {
 	BROADCAST_CSS_MAX_LENGTH,
 	BROADCAST_DESIGN_MESSAGE,
@@ -28,8 +29,10 @@ import {
 } from "~/features/broadcast/components/ThemeEditor";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
+import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { BROADCAST_OVERLAYS_DOC_LINK } from "~/utils/urls";
@@ -62,11 +65,8 @@ import {
 import type { CastBroadcastState, CastScene } from "../broadcast-cast-types";
 import { ScenePicker, useSceneHotkeys } from "../components/ScenePicker";
 import * as DesignScenario from "../core/DesignScenario";
-import { loader } from "../loaders/to.$id.broadcast.$channel.design.server";
+import type { loader } from "../loaders/to.$id.broadcast.$channel.design.server";
 import styles from "./to.$id.broadcast.$channel.design.module.css";
-
-export { action } from "../actions/to.$id.broadcast.$channel.server";
-export { loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast", "contributions"],
@@ -110,62 +110,82 @@ export default function BroadcastDesignPage() {
 	const { t } = useTranslation(["broadcast", "common", "contributions"]);
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
-	const pageArgs = { tournamentId: tournament.ctx.id, slug: data.channel.slug };
-	const [{ footage, ...scenario }, setScenario] = useSearchParamsTyped(
+	const pageArgs = () => ({
+		tournamentId: tournament().ctx.id,
+		slug: data.channel.slug,
+	});
+	const [params, setScenario] = useSearchParamsTyped(
 		broadcastDesignSearchParams,
 	);
-	const [savedTheme] = React.useState(() => withPresetSettings(data.settings));
-	const { draft, setDraft, isChanged, hasErrors } = useThemeDraft(savedTheme);
-	const [weaponImages, setWeaponImages] = React.useState(
-		data.settings.weaponImages,
+	const scenario = createMemo(() => {
+		const { footage: _footage, ...rest } = params();
+
+		return rest;
+	});
+	const footage = () => params().footage;
+	const footageUrl = () => {
+		const image = BROADCAST_DESIGN_FOOTAGE[footage()];
+
+		return image ? broadcastDesignImageUrl(image) : null;
+	};
+	// the theme as the page loaded, what the draft is compared to
+	const [savedTheme] = createSeededSignal(() =>
+		withPresetSettings(data.settings),
 	);
-	const [takenAt] = React.useState(() => Date.now());
-	const [rehearsals, setRehearsals] = React.useState(0);
+	const { draft, setDraft, isChanged, hasErrors } = useThemeDraft(savedTheme);
+	const [weaponImages, setWeaponImages] = createSeededSignal(
+		() => data.settings.weaponImages,
+	);
+	const takenAt = Date.now();
+	const [rehearsals, setRehearsals] = createSignal(0);
 	const { submit, state: submitState } = useActionSubmit(
 		broadcastActionSchema,
 		{ encType: "application/json" },
 	);
 
-	const isDirty = isChanged || weaponImages !== data.settings.weaponImages;
-	const isTooLong = draft.text.length > BROADCAST_CSS_MAX_LENGTH;
+	const isDirty = () =>
+		isChanged() || weaponImages() !== data.settings.weaponImages;
+	const isTooLong = () => draft().text.length > BROADCAST_CSS_MAX_LENGTH;
 	useUnsavedChangesChecker(
 		(navigation) =>
-			isDirty &&
+			isDirty() &&
 			// saving goes back to the dashboard
-			submitState === "idle" &&
+			submitState() === "idle" &&
 			(!navigation ||
 				navigation.currentLocation.pathname !==
 					navigation.nextLocation.pathname),
 	);
 
-	const isLogoBroken = useIsBrokenImage(data.tournament.logoUrl);
-	const state = DesignScenario.build({
-		scenario,
-		tournament: isLogoBroken
-			? { ...data.tournament, logoUrl: "" }
-			: data.tournament,
-		settings: {
-			...data.settings,
-			css: draft.css,
-			variables: draft.variables,
-			weaponImages,
-		},
-		takenAt,
-	});
+	const isLogoBroken = useIsBrokenImage(() => data.tournament.logoUrl);
+	const state = createMemo(() =>
+		DesignScenario.build({
+			scenario: scenario(),
+			tournament: isLogoBroken()
+				? { ...data.tournament, logoUrl: "" }
+				: data.tournament,
+			settings: {
+				...data.settings,
+				css: draft().css,
+				variables: draft().variables,
+				weaponImages: weaponImages(),
+			},
+			takenAt,
+		}),
+	);
 
 	useSceneHotkeys({
-		selected: scenario.scene,
+		selected: () => scenario().scene,
 		onSelect: (scene) => setScenario({ scene }),
 	});
 
 	const save = () =>
 		submit("UPDATE_THEME", {
-			weaponImages,
-			variables: draft.variables,
-			css: draft.css || undefined,
+			weaponImages: weaponImages(),
+			variables: draft().variables,
+			css: draft().css || undefined,
 		});
 
-	const sceneStylesheets = SCENE_STYLESHEETS[scenario.scene];
+	const sceneStylesheets = () => SCENE_STYLESHEETS[scenario().scene];
 	const settingsOf = (stylesheets: Stylesheet[]) =>
 		stylesheets.flatMap((stylesheet) =>
 			BROADCAST_THEME_SETTINGS[stylesheet].length > 0
@@ -174,40 +194,43 @@ export default function BroadcastDesignPage() {
 		);
 
 	return (
-		<div className={clsx("stack lg", styles.designer)}>
-			<header className="stack horizontal sm items-center justify-between flex-wrap">
-				<div className="stack horizontal sm items-center">
-					<Link
-						to={broadcastDashboardPage(pageArgs)}
-						className={styles.back}
+		<div class={["stack lg", styles.designer]}>
+			<header class="stack horizontal sm items-center justify-between flex-wrap">
+				<div class="stack horizontal sm items-center">
+					<a
+						href={broadcastDashboardPage(pageArgs())}
+						class={styles.back}
 						aria-label={t("broadcast:design.backToDashboard")}
 						title={t("broadcast:design.backToDashboard")}
 					>
 						<ArrowLeft />
-					</Link>
-					<h1 className="text-lg">
+					</a>
+					<h1 class="text-lg">
 						{t("broadcast:design.title")} · {data.channel.name}
 					</h1>
 				</div>
-				<div className="stack horizontal sm items-center">
+				<div class="stack horizontal sm items-center">
 					<a
 						href={BROADCAST_OVERLAYS_DOC_LINK}
-						className={styles.guideLink}
+						class={styles.guideLink}
 						target="_blank"
 						rel="noopener noreferrer"
 					>
 						{t("broadcast:design.guide")}
 						<SquareArrowOutUpRight />
 					</a>
-					{isDirty ? (
-						<span className="text-xs text-lighter">
+					{isDirty() ? (
+						<span class="text-xs text-lighter">
 							{t("broadcast:design.unsaved")}
 						</span>
 					) : null}
 					<SendouButton
 						onClick={save}
 						isDisabled={
-							!isDirty || hasErrors || isTooLong || submitState !== "idle"
+							!isDirty() ||
+							hasErrors() ||
+							isTooLong() ||
+							submitState() !== "idle"
 						}
 						testId="broadcast-design-save"
 					>
@@ -216,24 +239,20 @@ export default function BroadcastDesignPage() {
 				</div>
 			</header>
 
-			<div className={styles.workspace}>
-				<section className="stack md">
+			<div class={styles.workspace}>
+				<section class="stack md">
 					<DesignPreview
-						src={broadcastDesignCanvasPage(pageArgs)}
-						footageUrl={
-							BROADCAST_DESIGN_FOOTAGE[footage]
-								? broadcastDesignImageUrl(BROADCAST_DESIGN_FOOTAGE[footage])
-								: null
-						}
-						state={state}
-						rehearsals={rehearsals}
-						stinger={DesignScenario.stingerOf(scenario)}
+						src={broadcastDesignCanvasPage(pageArgs())}
+						footageUrl={footageUrl()}
+						state={state()}
+						rehearsals={rehearsals()}
+						stinger={DesignScenario.stingerOf(scenario())}
 					/>
 					<ScenePicker
-						selected={scenario.scene}
+						selected={scenario().scene}
 						renderTile={(scene, tile) => (
 							<SendouButton
-								className={tile.className}
+								class={tile.class}
 								onClick={() => setScenario({ scene })}
 								testId={`broadcast-design-scene-${scene}`}
 							>
@@ -241,17 +260,17 @@ export default function BroadcastDesignPage() {
 							</SendouButton>
 						)}
 					/>
-					<div className={styles.controls}>
+					<div class={styles.controls}>
 						<Choice
 							label={t("broadcast:dashboard.transition")}
-							value={scenario.transition}
+							value={scenario().transition}
 							options={BROADCAST_DESIGN_TRANSITIONS.map((transition) => ({
 								value: transition,
 								label: t(`broadcast:design.transition.${transition}`),
 							}))}
 							onChange={(transition) => setScenario({ transition })}
 						/>
-						<div className={styles.play}>
+						<div class={styles.play}>
 							<SendouButton
 								variant="outlined"
 								icon={<Play />}
@@ -262,7 +281,7 @@ export default function BroadcastDesignPage() {
 						</div>
 						<Choice
 							label={t("broadcast:design.footage")}
-							value={footage}
+							value={footage()}
 							options={(
 								Object.keys(BROADCAST_DESIGN_FOOTAGE) as Array<
 									keyof typeof BROADCAST_DESIGN_FOOTAGE
@@ -274,7 +293,7 @@ export default function BroadcastDesignPage() {
 							onChange={(key) => setScenario({ footage: key })}
 						/>
 					</div>
-					<ScenarioControls scenario={scenario} setScenario={setScenario} />
+					<ScenarioControls scenario={scenario()} setScenario={setScenario} />
 				</section>
 
 				<ThemeEditor
@@ -284,20 +303,20 @@ export default function BroadcastDesignPage() {
 						variables: preset.variables,
 						label: t(`broadcast:design.preset.${preset.key}`),
 					}))}
-					draft={draft}
+					draft={draft()}
 					setDraft={setDraft}
-					weaponImages={weaponImages}
+					weaponImages={weaponImages()}
 					setWeaponImages={setWeaponImages}
 					everywhereSettings={settingsOf(EVERYWHERE_STYLESHEETS)}
-					sceneLabel={t(`broadcast:scene.${scenario.scene}`)}
-					sceneSettings={settingsOf(sceneStylesheets)}
-					sceneDefaultCss={defaultCssOf(sceneStylesheets)}
+					sceneLabel={t(`broadcast:scene.${scenario().scene}`)}
+					sceneSettings={settingsOf(sceneStylesheets())}
+					sceneDefaultCss={defaultCssOf(sceneStylesheets())}
 					fonts={BROADCAST_THEME_FONTS}
-					isTooLong={isTooLong}
+					isTooLong={isTooLong()}
 				/>
 			</div>
 
-			<footer className="stack xs text-xs text-lighter">
+			<footer class="stack xs text-xs text-lighter">
 				<span>aza & marcus - {t("contributions:stageVideos")}</span>
 				<span>ely - {t("contributions:ely")}</span>
 			</footer>
@@ -306,30 +325,24 @@ export default function BroadcastDesignPage() {
 }
 
 /** Whether the image fails to load, e.g. a logo whose file is gone, so the mock can stand in for it. */
-function useIsBrokenImage(url: string) {
-	const [brokenUrl, setBrokenUrl] = React.useState<string | null>(null);
+function useIsBrokenImage(url: () => string | null) {
+	const [brokenUrl, setBrokenUrl] = createSignal<string | null>(null);
 
-	React.useEffect(() => {
+	createEffect(url, (currentUrl) => {
 		const image = new Image();
-		image.onerror = () => setBrokenUrl(url);
-		image.src = url;
+		image.onerror = () => setBrokenUrl(currentUrl);
+		image.src = String(currentUrl);
 
 		return () => {
 			image.onerror = null;
 		};
-	}, [url]);
+	});
 
-	return brokenUrl === url;
+	return () => brokenUrl() === url();
 }
 
 /** The overlay over the footage screenshot, rendering the state posted to it. */
-function DesignPreview({
-	src,
-	footageUrl,
-	state,
-	rehearsals,
-	stinger,
-}: {
+function DesignPreview(props: {
 	src: string;
 	footageUrl: string | null;
 	state: CastBroadcastState;
@@ -337,12 +350,25 @@ function DesignPreview({
 	stinger: BroadcastStingerVariant;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const iframeRef = React.useRef<HTMLIFrameElement>(null);
-	const latest = useLatestRef({ state, rehearsals, stinger });
+	let iframe: HTMLIFrameElement | undefined;
+	let latest!: Pick<BroadcastDesignMessage, "state" | "rehearsals" | "stinger">;
 
-	React.useEffect(() => {
+	createEffect(
+		() => ({
+			state: props.state,
+			rehearsals: props.rehearsals,
+			stinger: props.stinger,
+		}),
+		(design) => {
+			latest = design;
+			const iframeWindow = iframe?.contentWindow;
+			if (iframeWindow) postDesign(iframeWindow, design);
+		},
+	);
+
+	onSettled(() => {
 		const onMessage = (event: MessageEvent) => {
-			const iframeWindow = iframeRef.current?.contentWindow;
+			const iframeWindow = iframe?.contentWindow;
 			if (
 				!iframeWindow ||
 				event.source !== iframeWindow ||
@@ -352,24 +378,21 @@ function DesignPreview({
 				return;
 			}
 
-			postDesign(iframeWindow, latest.current);
+			postDesign(iframeWindow, latest);
 		};
 
 		window.addEventListener("message", onMessage);
 		return () => window.removeEventListener("message", onMessage);
-	}, [latest]);
-
-	React.useEffect(() => {
-		const iframeWindow = iframeRef.current?.contentWindow;
-		if (iframeWindow) postDesign(iframeWindow, { state, rehearsals, stinger });
-	}, [state, rehearsals, stinger]);
+	});
 
 	return (
 		<BroadcastPreview
-			iframeRef={iframeRef}
-			src={src}
+			iframeRef={(element) => {
+				iframe = element;
+			}}
+			src={props.src}
 			title={t("broadcast:design.title")}
-			footageUrl={footageUrl}
+			footageUrl={props.footageUrl}
 		/>
 	);
 }
@@ -402,51 +425,48 @@ function defaultCssOf(stylesheets: Stylesheet[]) {
 		.join("\n\n");
 }
 
-function ScenarioControls({
-	scenario,
-	setScenario,
-}: {
+function ScenarioControls(props: {
 	scenario: DesignScenario.Scenario;
 	setScenario: (values: Partial<DesignScenario.Scenario>) => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
-		<fieldset className={styles.scenario}>
-			<legend className="text-sm font-semi-bold">
+		<fieldset class={styles.scenario}>
+			<legend class="text-sm font-semi-bold">
 				{t("broadcast:design.scenario")}
 			</legend>
-			<div className={styles.controls}>
+			<div class={styles.controls}>
 				<Choice
 					label={t("broadcast:design.names")}
-					value={scenario.names}
+					value={props.scenario.names}
 					options={BROADCAST_DESIGN_NAME_LENGTHS.map((names) => ({
 						value: names,
 						label: t(`broadcast:design.names.${names}`),
 					}))}
-					onChange={(names) => setScenario({ names })}
+					onChange={(names) => props.setScenario({ names })}
 				/>
 				<Choice
 					label={t("broadcast:design.set")}
-					value={scenario.set}
+					value={props.scenario.set}
 					options={BROADCAST_DESIGN_SET_STAGES.map((set) => ({
 						value: set,
 						label: t(`broadcast:design.set.${set}`),
 					}))}
-					onChange={(set) => setScenario({ set })}
+					onChange={(set) => props.setScenario({ set })}
 				/>
 				<Choice
 					label={t("broadcast:design.bestOf")}
-					value={scenario.bestOf}
+					value={props.scenario.bestOf}
 					options={BROADCAST_DESIGN_BEST_OF.map((bestOf) => ({
 						value: bestOf,
 						label: t("broadcast:overlay.bestOf", { count: bestOf }),
 					}))}
-					onChange={(bestOf) => setScenario({ bestOf })}
+					onChange={(bestOf) => props.setScenario({ bestOf })}
 				/>
 				<Choice
 					label={t("broadcast:design.ink")}
-					value={scenario.ink ?? "theme"}
+					value={props.scenario.ink ?? "theme"}
 					options={[
 						{ value: "theme", label: t("broadcast:design.ink.theme") },
 						...BROADCAST_INK_COLORS.map((color) => ({
@@ -454,92 +474,96 @@ function ScenarioControls({
 							label: t(`broadcast:ink.${color.key}`),
 						})),
 					]}
-					onChange={(ink) => setScenario({ ink: ink === "theme" ? null : ink })}
+					onChange={(ink) =>
+						props.setScenario({ ink: ink === "theme" ? null : ink })
+					}
 				/>
 				<Choice
 					label={t("broadcast:design.players")}
-					value={scenario.players}
+					value={props.scenario.players}
 					options={countOptions({ min: 1, max: BROADCAST_DESIGN_MAX_PLAYERS })}
-					onChange={(players) => setScenario({ players })}
+					onChange={(players) => props.setScenario({ players })}
 				/>
 				<Choice
 					label={t("broadcast:design.casters")}
-					value={scenario.casters}
+					value={props.scenario.casters}
 					options={countOptions({ max: BROADCAST_MAX_CASTERS })}
-					onChange={(casters) => setScenario({ casters })}
+					onChange={(casters) => props.setScenario({ casters })}
 				/>
 				<Choice
 					label={t("broadcast:design.otherMatches")}
-					value={scenario.otherMatches}
+					value={props.scenario.otherMatches}
 					options={countOptions({ max: BROADCAST_DESIGN_MAX_OTHER_MATCHES })}
-					onChange={(otherMatches) => setScenario({ otherMatches })}
+					onChange={(otherMatches) => props.setScenario({ otherMatches })}
 				/>
 				<Choice
 					label={t("broadcast:design.nowPlaying")}
-					value={scenario.nowPlaying}
+					value={props.scenario.nowPlaying}
 					options={BROADCAST_DESIGN_NOW_PLAYING.map((nowPlaying) => ({
 						value: nowPlaying,
 						label: t(`broadcast:design.nowPlaying.${nowPlaying}`),
 					}))}
-					onChange={(nowPlaying) => setScenario({ nowPlaying })}
+					onChange={(nowPlaying) => props.setScenario({ nowPlaying })}
 				/>
 				<Choice
 					label={t("broadcast:design.teamShowcase")}
-					value={scenario.teamShowcase}
+					value={props.scenario.teamShowcase}
 					options={BROADCAST_TEAM_SHOWCASES.map((teamShowcase) => ({
 						value: teamShowcase,
 						label: t(`broadcast:teamShowcase.${teamShowcase}`),
 					}))}
-					onChange={(teamShowcase) => setScenario({ teamShowcase })}
+					onChange={(teamShowcase) => props.setScenario({ teamShowcase })}
 				/>
 				<Choice
 					label={t("broadcast:design.bracket")}
-					value={scenario.bracket}
+					value={props.scenario.bracket}
 					options={BROADCAST_DESIGN_BRACKETS.map((bracket) => ({
 						value: bracket,
 						label: t(`broadcast:design.bracket.${bracket}`),
 					}))}
-					onChange={(bracket) => setScenario({ bracket })}
+					onChange={(bracket) => props.setScenario({ bracket })}
 				/>
 				<Choice
 					label={t("broadcast:dashboard.bracket.focus")}
-					value={scenario.bracketFocus}
+					value={props.scenario.bracketFocus}
 					options={BROADCAST_DESIGN_BRACKET_FOCUSES.map((bracketFocus) => ({
 						value: bracketFocus,
 						label: t(`broadcast:bracketFocus.${bracketFocus}`),
 					}))}
-					onChange={(bracketFocus) => setScenario({ bracketFocus })}
+					onChange={(bracketFocus) => props.setScenario({ bracketFocus })}
 				/>
 			</div>
-			<div className={styles.switches}>
+			<div class={styles.switches}>
 				<SendouSwitch
-					isSelected={scenario.swapSides}
-					onChange={(swapSides) => setScenario({ swapSides })}
+					isSelected={props.scenario.swapSides}
+					onChange={(swapSides) => props.setScenario({ swapSides })}
 				>
 					{t("broadcast:design.swapSides")}
 				</SendouSwitch>
 				<SendouSwitch
-					isSelected={scenario.seeds}
-					onChange={(seeds) => setScenario({ seeds })}
+					isSelected={props.scenario.seeds}
+					onChange={(seeds) => props.setScenario({ seeds })}
 				>
 					{t("broadcast:design.seeds")}
 				</SendouSwitch>
 				<SendouSwitch
-					isSelected={scenario.logos}
-					onChange={(logos) => setScenario({ logos })}
+					isSelected={props.scenario.logos}
+					onChange={(logos) => props.setScenario({ logos })}
 				>
 					{t("broadcast:design.logos")}
 				</SendouSwitch>
 				<SendouSwitch
-					isSelected={scenario.placeholderLogos}
-					onChange={(placeholderLogos) => setScenario({ placeholderLogos })}
-					isDisabled={!scenario.logos}
+					isSelected={props.scenario.placeholderLogos}
+					onChange={(placeholderLogos) =>
+						props.setScenario({ placeholderLogos })
+					}
+					isDisabled={!props.scenario.logos}
 				>
 					{t("broadcast:design.placeholderLogos")}
 				</SendouSwitch>
 				<SendouSwitch
-					isSelected={scenario.headline}
-					onChange={(headline) => setScenario({ headline })}
+					isSelected={props.scenario.headline}
+					onChange={(headline) => props.setScenario({ headline })}
 				>
 					{t("broadcast:design.headline")}
 				</SendouSwitch>

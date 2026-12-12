@@ -1,43 +1,42 @@
-import clsx from "clsx";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { createEffect, createMemo, createSignal } from "solid-js";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./ExpandableText.module.css";
 
 /** Server-side guess of whether the two line clamp cuts the text, corrected by measuring once mounted */
 const OVERFLOW_GUESS = { length: 80, lines: 2 };
 
-export function ExpandableText({
-	text,
-	className,
-}: {
-	text: string;
-	className?: string;
-}) {
+export function ExpandableText(props: { text: string; class?: string }) {
 	const { t } = useTranslation(["common"]);
-	const [isExpanded, setIsExpanded] = useState(false);
-	const [isOverflowing, setIsOverflowing] = useState(
+	const [isExpanded, setIsExpanded] = createSignal(false);
+	const text = createMemo(() => props.text);
+	const [isOverflowing, setIsOverflowing] = createSeededSignal(
 		() =>
-			text.length > OVERFLOW_GUESS.length ||
-			text.split("\n").length > OVERFLOW_GUESS.lines,
+			text().length > OVERFLOW_GUESS.length ||
+			text().split("\n").length > OVERFLOW_GUESS.lines,
+	);
+	let textElement!: HTMLDivElement;
+
+	createEffect(
+		() => ({ expanded: isExpanded(), text: text() }),
+		({ expanded }) => {
+			if (expanded) return;
+			setIsOverflowing(textElement.scrollHeight - textElement.clientHeight > 1);
+		},
 	);
 
-	const measureRef = (node: HTMLDivElement | null) => {
-		if (!node || isExpanded) return;
-		setIsOverflowing(node.scrollHeight - node.clientHeight > 1);
-	};
-
 	return (
-		<div className={clsx(styles.container, className)}>
-			<div ref={measureRef} className={clsx(!isExpanded && styles.clampedText)}>
-				{text}
+		<div class={[styles.container, props.class]}>
+			<div ref={textElement} class={{ [styles.clampedText]: !isExpanded() }}>
+				{text()}
 			</div>
-			{isOverflowing ? (
+			{isOverflowing() ? (
 				<button
 					type="button"
-					onClick={() => setIsExpanded(!isExpanded)}
-					className={styles.expandButton}
+					onClick={() => setIsExpanded(!isExpanded())}
+					class={styles.expandButton}
 				>
-					{isExpanded
+					{isExpanded()
 						? t("common:actions.showLess")
 						: t("common:actions.showMore")}
 				</button>

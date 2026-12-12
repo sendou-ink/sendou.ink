@@ -1,7 +1,7 @@
-import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouForm } from "~/form/SendouForm";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { banUserActionSchema } from "../tournament-organization-schemas";
 
 export function BanUserModal() {

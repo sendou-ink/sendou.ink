@@ -1,7 +1,6 @@
-import type { ComponentProps } from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import type { ComponentProps } from "solid-js";
 import { describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { WeaponGrid } from "./WeaponGrid";
 
 const defaultProps: ComponentProps<typeof WeaponGrid> = {
@@ -17,17 +16,7 @@ const defaultProps: ComponentProps<typeof WeaponGrid> = {
 function renderWeaponGrid(
 	props: Partial<ComponentProps<typeof WeaponGrid>> = {},
 ) {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "/",
-				element: <WeaponGrid {...defaultProps} {...props} />,
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+	return render(() => <WeaponGrid {...defaultProps} {...props} />);
 }
 
 describe("WeaponGrid", () => {

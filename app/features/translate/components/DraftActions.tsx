@@ -1,8 +1,8 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { Download, Eye, Upload } from "lucide-react";
-import * as React from "react";
+import { createSignal } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { toastQueue } from "~/components/elements/Toast";
+import { Download, Eye, Upload } from "~/components/icons/lucide";
 import { languageSearchParams } from "~/modules/i18n/i18n-search-params";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { downloadBlob } from "~/utils/download";
@@ -16,31 +16,32 @@ import {
 import { previewLanguagePersisted } from "../translate-persisted";
 
 /** Previewing, downloading and importing the drafts kept in this browser */
-export function DraftActions({
-	language,
-	catalog,
-}: {
+export function DraftActions(props: {
 	language: TranslatableLanguage;
 	catalog: TranslationDrafts.Catalog;
 }) {
-	const drafts = useTranslationDrafts(language);
-	const fileInputRef = React.useRef<HTMLInputElement>(null);
-	const [isImporting, setIsImporting] = React.useState(false);
+	const drafts = useTranslationDrafts(() => props.language);
+	let fileInput: HTMLInputElement | undefined;
+	const [isImporting, setIsImporting] = createSignal(false);
 
-	const { pending, obsolete } = TranslationDrafts.sort({ catalog, drafts });
-	const hasDrafts = Object.keys(pending).length > 0;
+	const sorted = () =>
+		TranslationDrafts.sort({ catalog: props.catalog, drafts: drafts() });
+	const hasDrafts = () => Object.keys(sorted().pending).length > 0;
 
 	const startPreview = () => {
-		deleteDrafts(language, obsolete);
-		PersistedState.write(previewLanguagePersisted, language);
+		deleteDrafts(props.language, sorted().obsolete);
+		PersistedState.write(previewLanguagePersisted, props.language);
 		// full page load so the site loads in the previewed language
-		window.location.assign(languageSearchParams.href("/", { lng: language }));
+		window.location.assign(
+			languageSearchParams.href("/", { lng: props.language }),
+		);
 	};
 
 	const download = () => {
-		deleteDrafts(language, obsolete);
+		const { pending, obsolete } = sorted();
+		deleteDrafts(props.language, obsolete);
 		const files = Object.entries(
-			TranslationDrafts.mergedFiles({ catalog, pending }),
+			TranslationDrafts.mergedFiles({ catalog: props.catalog, pending }),
 		);
 
 		if (files.length === 1) {
@@ -61,7 +62,7 @@ export function DraftActions({
 			),
 		);
 		downloadBlob(
-			`sendou-ink-translations-${language}.zip`,
+			`sendou-ink-translations-${props.language}.zip`,
 			new Blob([new Uint8Array(zip)], { type: "application/zip" }),
 		);
 	};
@@ -76,12 +77,15 @@ export function DraftActions({
 			return;
 		}
 
-		const imported = TranslationDrafts.fromFiles({ catalog, files });
+		const imported = TranslationDrafts.fromFiles({
+			catalog: props.catalog,
+			files,
+		});
 		const count = Object.values(imported).reduce(
 			(sum, namespaceDrafts) => sum + Object.keys(namespaceDrafts).length,
 			0,
 		);
-		const isSaved = addDrafts(language, imported);
+		const isSaved = addDrafts(props.language, imported);
 
 		toastQueue.add(
 			!isSaved
@@ -102,8 +106,8 @@ export function DraftActions({
 	};
 
 	return (
-		<div className="stack horizontal sm flex-wrap">
-			{hasDrafts ? (
+		<div class="stack horizontal sm flex-wrap">
+			{hasDrafts() ? (
 				<>
 					<SendouButton
 						variant="outlined"
@@ -128,22 +132,22 @@ export function DraftActions({
 				variant="minimal"
 				size="small"
 				icon={<Upload />}
-				onClick={() => fileInputRef.current?.click()}
-				isPending={isImporting}
+				onClick={() => fileInput?.click()}
+				isPending={isImporting()}
 				testId="translation-import-button"
 			>
 				Import files
 			</SendouButton>
 			<input
-				ref={fileInputRef}
+				ref={fileInput}
 				type="file"
 				accept=".json,.zip,application/json,application/zip"
 				multiple
 				hidden
 				onChange={(e) => {
-					const fileList = e.target.files;
+					const fileList = e.currentTarget.files;
 					if (fileList && fileList.length > 0) void importFiles(fileList);
-					e.target.value = "";
+					e.currentTarget.value = "";
 				}}
 				data-testid="translation-import-input"
 			/>

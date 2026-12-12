@@ -1,11 +1,9 @@
-import clsx from "clsx";
-import { Eye, Gamepad2 } from "lucide-react";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { children, createMemo, For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
+import { Eye, Gamepad2 } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
@@ -15,6 +13,7 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import { matchEndedEarly } from "~/features/tournament-bracket/core/engine";
 import { useMatchStation } from "~/features/tournament-stations/match-stations-context";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import type { Unpacked } from "~/utils/types";
 import {
@@ -56,74 +55,73 @@ interface MatchProps {
 export function Match(props: MatchProps) {
 	const user = useUser();
 	const tournament = useTournament();
-	const isBye = !props.match.opponent1 || !props.match.opponent2;
+	const isBye = () => !props.match.opponent1 || !props.match.opponent2;
 
-	if (isBye) {
-		return (
+	const ownTeamId = () => tournament().teamMemberOfByUser(user())?.id;
+
+	return (
+		<Show
+			when={!isBye()}
+			fallback={
+				<div
+					class={[styles.matchBye, styles.matchWrapper]}
+					data-testid="match-bye"
+					data-flip-id={props.match.id}
+				>
+					<MatchLine
+						lineType={props.lineType}
+						verticalExtend={props.lineVerticalExtend}
+					/>
+				</div>
+			}
+		>
 			<div
-				className={clsx(styles.matchBye, styles.matchWrapper)}
-				data-testid="match-bye"
+				class={styles.matchWrapper}
+				data-testid="match-wrapper"
 				data-flip-id={props.match.id}
+				data-minimap-match={minimapState({
+					match: props.match,
+					ownTeamId: ownTeamId(),
+					isPreview: props.isPreview,
+				})}
 			>
+				<MatchHeader {...props} />
+				<MatchContent match={props.match} isPreview={props.isPreview}>
+					<MatchRow {...props} side={1} />
+					<div class={styles.matchSeparator} />
+					<MatchRow {...props} side={2} />
+				</MatchContent>
+				{!props.hideMatchTimer ? (
+					<MatchTimer match={props.match} bracket={props.bracket} />
+				) : null}
+				{props.exitDestinations ? (
+					<MatchExitLabels
+						match={props.match}
+						destinations={props.exitDestinations}
+						groups={props.exitGroups}
+						hasLine={Boolean(props.lineType) && props.lineType !== "none"}
+					/>
+				) : null}
 				<MatchLine
 					lineType={props.lineType}
 					verticalExtend={props.lineVerticalExtend}
 				/>
 			</div>
-		);
-	}
-
-	const ownTeamId = tournament.teamMemberOfByUser(user)?.id;
-
-	return (
-		<div
-			className={styles.matchWrapper}
-			data-testid="match-wrapper"
-			data-flip-id={props.match.id}
-			data-minimap-match={minimapState({
-				match: props.match,
-				ownTeamId,
-				isPreview: props.isPreview,
-			})}
-		>
-			<MatchHeader {...props} />
-			<MatchContent {...props}>
-				<MatchRow {...props} side={1} />
-				<div className={styles.matchSeparator} />
-				<MatchRow {...props} side={2} />
-			</MatchContent>
-			{!props.hideMatchTimer ? (
-				<MatchTimer match={props.match} bracket={props.bracket} />
-			) : null}
-			{props.exitDestinations ? (
-				<MatchExitLabels
-					match={props.match}
-					destinations={props.exitDestinations}
-					groups={props.exitGroups}
-					hasLine={Boolean(props.lineType) && props.lineType !== "none"}
-				/>
-			) : null}
-			<MatchLine
-				lineType={props.lineType}
-				verticalExtend={props.lineVerticalExtend}
-			/>
-		</div>
+		</Show>
 	);
 }
 
 /** How the match shows on the bracket's minimap, see `BracketCanvasControls`: the viewer's team's matches whatever their state, then the ones with both teams known (played or being played) so the bracket's progress shows at a glance. */
-function minimapState({
-	match,
-	ownTeamId,
-	isPreview,
-}: {
+function minimapState(args: {
 	match: MatchProps["match"];
 	ownTeamId?: number;
 	isPreview?: boolean;
 }) {
-	const teamIds = [match.opponent1?.id, match.opponent2?.id];
-	if (ownTeamId !== undefined && teamIds.includes(ownTeamId)) return "own";
-	if (isPreview) return "pending";
+	const teamIds = [args.match.opponent1?.id, args.match.opponent2?.id];
+	if (args.ownTeamId !== undefined && teamIds.includes(args.ownTeamId)) {
+		return "own";
+	}
+	if (args.isPreview) return "pending";
 	if (teamIds.every((teamId) => typeof teamId === "number")) return "set";
 
 	return "pending";
@@ -132,12 +130,7 @@ function minimapState({
 /**
  * Where the winner [W] and the loser [L] go when they leave the bracket from this match.
  */
-function MatchExitLabels({
-	match,
-	destinations,
-	groups,
-	hasLine,
-}: {
+function MatchExitLabels(props: {
 	match: MatchProps["match"];
 	destinations: MatchExitDestinations;
 	groups?: MatchExitGroups;
@@ -146,66 +139,78 @@ function MatchExitLabels({
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 
-	const exitRow = (type: "winner" | "loser", bracketIdx: number | null) => ({
-		type,
-		bracketIdx,
-		groupId: groups?.[type] ?? undefined,
-		bracket:
-			bracketIdx === null ? null : tournament.bracketsMeta[bracketIdx]?.name,
-		isLinkable: tournament.visibleBracketsMeta.some(
-			(bracket) => bracket.idx === bracketIdx,
-		),
-	});
+	const rows = createMemo(() => {
+		const exitRow = (type: "winner" | "loser", bracketIdx: number | null) => ({
+			type,
+			bracketIdx,
+			groupId: props.groups?.[type] ?? undefined,
+			bracket:
+				bracketIdx === null
+					? null
+					: tournament().bracketsMeta[bracketIdx]?.name,
+			isLinkable: tournament().visibleBracketsMeta.some(
+				(bracket) => bracket.idx === bracketIdx,
+			),
+		});
 
-	const winner = exitRow("winner", destinations.winner);
-	const loser = exitRow("loser", destinations.loser);
-	const rows = (
-		match.winnerSide === "opponent2" ? [loser, winner] : [winner, loser]
-	).filter((row) => hasLine || row.bracket);
+		const winner = exitRow("winner", props.destinations.winner);
+		const loser = exitRow("loser", props.destinations.loser);
+
+		return (
+			props.match.winnerSide === "opponent2" ? [loser, winner] : [winner, loser]
+		).filter((row) => props.hasLine || row.bracket);
+	});
 
 	return (
 		<div
-			className={clsx(styles.matchExits, {
-				[styles.matchExitsSingle]: rows.length === 1,
-			})}
+			class={[
+				styles.matchExits,
+				{ [styles.matchExitsSingle]: rows().length === 1 },
+			]}
 			data-testid="match-exits"
 		>
-			{rows.map(({ type, bracket, bracketIdx, groupId, isLinkable }) => {
-				if (!bracket) {
-					return <div key={type} className={styles.matchExitRow} />;
-				}
+			<For each={rows()} keyed={(row) => row.type}>
+				{(row) => (
+					<Show
+						when={row().bracket}
+						fallback={<div class={styles.matchExitRow} />}
+					>
+						{(bracket) => {
+							const title = () =>
+								t(
+									row().type === "winner"
+										? "tournament:bracket.exit.winner"
+										: "tournament:bracket.exit.loser",
+									{ bracket: bracket() },
+								);
+							const label = () => matchExitLabel(bracket(), row().type);
 
-				const title = t(
-					type === "winner"
-						? "tournament:bracket.exit.winner"
-						: "tournament:bracket.exit.loser",
-					{ bracket },
-				);
-				const label = matchExitLabel(bracket, type);
-
-				return (
-					<div key={type} className={styles.matchExitRow}>
-						<span className={styles.matchExitDots} aria-hidden="true" />
-						{isLinkable && bracketIdx !== null ? (
-							<Link
-								to={tournamentBracketsPage({
-									tournamentId: tournament.ctx.id,
-									bracketIdx,
-									groupId,
-								})}
-								className={styles.matchExit}
-								title={title}
-							>
-								{label}
-							</Link>
-						) : (
-							<span className={styles.matchExit} title={title}>
-								{label}
-							</span>
-						)}
-					</div>
-				);
-			})}
+							return (
+								<div class={styles.matchExitRow}>
+									<span class={styles.matchExitDots} aria-hidden="true" />
+									{row().isLinkable && row().bracketIdx !== null ? (
+										<a
+											href={tournamentBracketsPage({
+												tournamentId: tournament().ctx.id,
+												bracketIdx: row().bracketIdx,
+												groupId: row().groupId,
+											})}
+											class={styles.matchExit}
+											title={title()}
+										>
+											{label()}
+										</a>
+									) : (
+										<span class={styles.matchExit} title={title()}>
+											{label()}
+										</span>
+									)}
+								</div>
+							);
+						}}
+					</Show>
+				)}
+			</For>
 		</div>
 	);
 }
@@ -215,179 +220,174 @@ export function matchExitLabel(bracketName: string, type: "winner" | "loser") {
 	return `${bracketName} ${type === "winner" ? "[W]" : "[L]"}`;
 }
 
-function MatchHeader({ match, type, roundNumber, group }: MatchProps) {
+function MatchHeader(props: MatchProps) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const vods = useTournamentVods();
-	const streamingParticipants = tournament.streamingParticipantIds;
 
 	const prefix = () => {
-		if (type === "winners") return "WB ";
-		if (type === "losers") return "LB ";
-		if (type === "grands") return "GF ";
-		if (type === "groups") return `${group}`;
+		if (props.type === "winners") return "WB ";
+		if (props.type === "losers") return "LB ";
+		if (props.type === "grands") return "GF ";
+		if (props.type === "groups") return `${props.group}`;
 		return "";
 	};
 
-	const isOver = Boolean(match.winnerSide);
-	const matchVods = isOver ? vods.filter((v) => v.matchId === match.id) : [];
+	const isOver = () => Boolean(props.match.winnerSide);
+	const matchVods = () =>
+		isOver() ? vods().filter((v) => v.matchId === props.match.id) : [];
 	const hasStreams = () => {
-		if (isOver || !match.opponent1?.id || !match.opponent2?.id) return false;
-		if (tournament.castChannelOfMatch(match.id)) return true;
+		const match = props.match;
+		if (isOver() || !match.opponent1?.id || !match.opponent2?.id) return false;
+		if (tournament().castChannelOfMatch(match.id)) return true;
 
 		const matchParticipants = [match.opponent1.id, match.opponent2.id].flatMap(
-			(teamId) => tournament.teamById(teamId)?.memberUserIds ?? [],
+			(teamId) => tournament().teamById(teamId)?.memberUserIds ?? [],
 		);
 
-		return streamingParticipants.some((p) => matchParticipants.includes(p));
+		return tournament().streamingParticipantIds.some((p) =>
+			matchParticipants.includes(p),
+		);
 	};
-	const queueEntry = tournament.publicStreamQueueEntryByMatchId(match.id);
+	const queueEntry = () =>
+		tournament().publicStreamQueueEntryByMatchId(props.match.id);
 	// a match put on stream before it can start (a team not known yet) is not live yet
-	const toBeCastOn =
-		!isOver && queueEntry && (!queueEntry.isOnStream || !match.startedAt)
-			? (tournament.ctx.castAccounts ?? []).find((castAccount) =>
-					LiveStream.isSameAccount(castAccount, queueEntry),
+	const toBeCastOn = () => {
+		const entry = queueEntry();
+
+		return !isOver() && entry && (!entry.isOnStream || !props.match.startedAt)
+			? (tournament().ctx.castAccounts ?? []).find((castAccount) =>
+					LiveStream.isSameAccount(castAccount, entry),
 				)
 			: undefined;
-	const station = useMatchStation(match.id);
+	};
+	const station = useMatchStation(() => props.match.id);
 
 	return (
-		<div className={styles.matchHeader}>
-			<div className={styles.matchHeaderBox} data-testid="match-header-box">
+		<div class={styles.matchHeader}>
+			<div class={styles.matchHeaderBox} data-testid="match-header-box">
 				{prefix()}
-				{roundNumber}.{match.number}
+				{props.roundNumber}.{props.match.number}
 			</div>
-			{station ? (
+			{station() ? (
 				<SendouPopover
 					placement="top"
 					trigger={
 						<SendouButton
-							className={clsx(
-								styles.matchHeaderBox,
-								styles.matchHeaderBoxButton,
-								styles.matchHeaderStation,
-							)}
+							class={`${styles.matchHeaderBox} ${styles.matchHeaderBoxButton} ${styles.matchHeaderStation}`}
 							testId="bracket-match-station"
 						>
 							<Gamepad2 aria-hidden="true" />
-							{station.shortName}
+							{station()?.shortName}
 						</SendouButton>
 					}
 				>
-					<div className="stack xs">
-						<div className="font-bold">{station.name}</div>
-						{station.locationNote ? (
-							<div className="text-sm text-lighter">{station.locationNote}</div>
+					<div class="stack xs">
+						<div class="font-bold">{station()?.name}</div>
+						{station()?.locationNote ? (
+							<div class="text-sm text-lighter">{station()?.locationNote}</div>
 						) : null}
 					</div>
 				</SendouPopover>
-			) : toBeCastOn ? (
+			) : toBeCastOn() ? (
 				<SendouPopover
 					trigger={
 						<SendouButton
-							className={clsx(
-								styles.matchHeaderBox,
-								styles.matchHeaderBoxButton,
-								styles.matchHeaderCast,
-							)}
+							class={`${styles.matchHeaderBox} ${styles.matchHeaderBoxButton} ${styles.matchHeaderCast}`}
 							testId="bracket-match-cast"
 						>
-							{queueEntry?.isHeld ? "🔒" : "📺"} {t("tournament:matches.cast")}
+							{queueEntry()?.isHeld ? "🔒" : "📺"}{" "}
+							{t("tournament:matches.cast")}
 						</SendouButton>
 					}
 				>
-					{queueEntry?.isHeld
+					{queueEntry()?.isHeld
 						? t("tournament:bracket.toBeCastHeld", {
-								channel: toBeCastOn.name,
+								channel: toBeCastOn()?.name,
 							})
-						: t("tournament:bracket.toBeCast", { channel: toBeCastOn.name })}
+						: t("tournament:bracket.toBeCast", {
+								channel: toBeCastOn()?.name,
+							})}
 				</SendouPopover>
-			) : hasStreams() && match.startedAt ? (
+			) : hasStreams() && props.match.startedAt ? (
 				<SendouPopover
 					placement="top"
 					popoverClassName="w-max"
 					trigger={
 						<SendouButton
-							className={clsx(
-								styles.matchHeaderBox,
-								styles.matchHeaderBoxButton,
-							)}
+							class={`${styles.matchHeaderBox} ${styles.matchHeaderBoxButton}`}
 						>
 							🔴 LIVE
 						</SendouButton>
 					}
 				>
-					<MatchStreams match={match} />
+					<MatchStreams match={props.match} />
 				</SendouPopover>
-			) : matchVods.length > 0 ? (
+			) : matchVods().length > 0 ? (
 				<SendouPopover
 					placement="top"
 					popoverClassName="w-max"
 					trigger={
 						<SendouButton
-							className={clsx(
-								styles.matchHeaderBox,
-								styles.matchHeaderBoxButton,
-							)}
+							class={`${styles.matchHeaderBox} ${styles.matchHeaderBoxButton}`}
 						>
 							📺 VOD
 						</SendouButton>
 					}
 				>
-					<MatchVods vods={matchVods} />
+					<MatchVods vods={matchVods()} />
 				</SendouPopover>
 			) : null}
 		</div>
 	);
 }
 
-function MatchContent({
-	match,
-	isPreview,
-	children,
-}: MatchProps & { children: React.ReactNode }) {
+function MatchContent(props: {
+	match: MatchProps["match"];
+	isPreview?: boolean;
+	children: JSX.Element;
+}) {
 	const tournament = useTournament();
+	const resolvedChildren = children(() => props.children);
 
-	if (!isPreview) {
-		return (
-			<Link
-				className={styles.match}
-				to={tournamentMatchPage({
-					tournamentId: tournament.ctx.id,
-					matchId: match.id,
-				})}
-				data-match-id={match.id}
-			>
-				{children}
-			</Link>
-		);
-	}
-
-	return <div className={styles.match}>{children}</div>;
+	return (
+		<>
+			{!props.isPreview ? (
+				<a
+					class={styles.match}
+					href={tournamentMatchPage({
+						tournamentId: tournament().ctx.id,
+						matchId: props.match.id,
+					})}
+					data-match-id={props.match.id}
+				>
+					{resolvedChildren()}
+				</a>
+			) : (
+				<div class={styles.match}>{resolvedChildren()}</div>
+			)}
+		</>
+	);
 }
 
-function MatchRow({
-	match,
-	side,
-	isPreview,
-	showSimulation,
-	bracket,
-	spoilerCensor,
-}: MatchProps & { side: 1 | 2 }) {
+function MatchRow(props: MatchProps & { side: 1 | 2 }) {
 	const user = useUser();
 	const tournament = useTournament();
 
-	const opponentKey = `opponent${side}` as const;
-	const opponent = match[`opponent${side}`];
+	const opponentKey = () => `opponent${props.side}` as const;
+	const opponent = () => props.match[opponentKey()];
 
 	const score = () => {
-		if (spoilerCensor) return null;
-		if (!match.opponent1?.id || !match.opponent2?.id || isPreview) return null;
+		const match = props.match;
+		if (props.spoilerCensor) return null;
+		if (!match.opponent1?.id || !match.opponent2?.id || props.isPreview) {
+			return null;
+		}
 
-		const opponentScore = opponent!.score;
+		const opponentScore = opponent()!.score;
 
 		// Display W/L as the score might not reflect the winner set in the early ending
-		const round = bracket.data.round.find((r) => r.id === match.roundId);
+		const round = props.bracket.data.round.find((r) => r.id === match.roundId);
 		if (
 			round?.maps &&
 			matchEndedEarly({
@@ -398,130 +398,155 @@ function MatchRow({
 				countType: round.maps.type,
 			})
 		) {
-			return match.winnerSide === opponentKey ? "W" : "L";
+			return match.winnerSide === opponentKey() ? "W" : "L";
 		}
 
 		return opponentScore ?? 0;
 	};
 
-	const isLoser =
-		spoilerCensor || !match.winnerSide
+	const isLoser = () =>
+		props.spoilerCensor || !props.match.winnerSide
 			? false
-			: match.winnerSide !== opponentKey;
+			: props.match.winnerSide !== opponentKey();
 
-	const { team, simulated } = (() => {
-		if (opponent?.id) {
-			return { team: tournament.teamById(opponent.id), simulated: false };
+	const teamOfRow = createMemo(() => {
+		const opponentId = opponent()?.id;
+		if (opponentId) {
+			return { team: tournament().teamById(opponentId), simulated: false };
 		}
 
-		const simulatedMatch = showSimulation
-			? bracket.simulatedMatch(match.id)
+		const simulatedMatch = props.showSimulation
+			? props.bracket.simulatedMatch(props.match.id)
 			: undefined;
-		const simulatedOpponent = simulatedMatch?.[opponentKey];
+		const simulatedOpponent = simulatedMatch?.[opponentKey()];
 
 		return simulatedOpponent?.id
-			? { team: tournament.teamById(simulatedOpponent.id), simulated: true }
+			? { team: tournament().teamById(simulatedOpponent.id), simulated: true }
 			: { team: null, simulated: true };
-	})();
+	});
+	const team = () => teamOfRow().team;
+	const simulated = () => teamOfRow().simulated;
 
-	const ownTeam = tournament.teamMemberOfByUser(user);
+	const ownTeam = () => tournament().teamMemberOfByUser(user());
 
-	const logoSrc = team ? team.logoUrl : null;
-	const showAvatar = spoilerCensor === "full" ? false : !simulated && team;
+	const showAvatar = () =>
+		props.spoilerCensor === "full" ? false : !simulated() && team();
 
-	const isBigSeedNumber =
-		spoilerCensor === "full" ? false : team?.seed && team.seed > 99;
+	const isBigSeedNumber = () =>
+		props.spoilerCensor === "full" ? false : team()?.seed && team()!.seed! > 99;
 
-	const displayedSeed = spoilerCensor === "full" ? null : team?.seed;
-	const displayedName =
-		spoilerCensor === "full" ? "???" : (team?.name ?? "???");
+	const displayedSeed = () =>
+		props.spoilerCensor === "full" ? null : team()?.seed;
+	const displayedName = () =>
+		props.spoilerCensor === "full" ? "???" : (team()?.name ?? "???");
 
 	return (
 		<div
-			className={clsx("stack horizontal", { "text-lighter": isLoser })}
-			data-participant-id={team?.id}
+			class={["stack horizontal", { "text-lighter": isLoser() }]}
+			data-participant-id={team()?.id}
 		>
 			<div
-				className={clsx(styles.matchSeed, {
-					"text-lighter italic opaque": simulated,
-					[styles.matchSeedWide]: isBigSeedNumber,
-				})}
+				class={[
+					styles.matchSeed,
+					{
+						"text-lighter italic opaque": simulated(),
+						[styles.matchSeedWide]: Boolean(isBigSeedNumber()),
+					},
+				]}
 			>
-				{displayedSeed}
+				{displayedSeed()}
 			</div>
-			{showAvatar ? (
+			{showAvatar() ? (
 				<Avatar
 					size="xxxs"
-					url={logoSrc}
-					identiconInput={team!.name}
-					className="mr-1"
+					url={team()?.logoUrl ?? null}
+					identiconInput={team()!.name}
+					class="mr-1"
 				/>
 			) : null}
 			<div
-				className={clsx(styles.matchTeamName, "truncate", {
-					"text-theme-secondary":
-						!simulated && ownTeam && ownTeam?.id === team?.id,
-					"text-lighter italic opaque": simulated,
-					[styles.matchTeamNameNarrow]:
-						// either but not both
-						(showAvatar || isBigSeedNumber) && !(showAvatar && isBigSeedNumber),
-					// both
-					[styles.matchTeamNameNarrowest]: showAvatar && isBigSeedNumber,
-					invisible: !team,
-				})}
+				class={[
+					styles.matchTeamName,
+					"truncate",
+					{
+						"text-theme-secondary": Boolean(
+							!simulated() && ownTeam() && ownTeam()?.id === team()?.id,
+						),
+						"text-lighter italic opaque": simulated(),
+						[styles.matchTeamNameNarrow]: Boolean(
+							// either but not both
+							(showAvatar() || isBigSeedNumber()) &&
+								!(showAvatar() && isBigSeedNumber()),
+						),
+						// both
+						[styles.matchTeamNameNarrowest]: Boolean(
+							showAvatar() && isBigSeedNumber(),
+						),
+						invisible: !team(),
+					},
+				]}
 				data-testid="match-team-name"
 			>
-				{displayedName}
+				{displayedName()}
 			</div>{" "}
-			<div className={styles.matchScore} data-testid="match-score">
+			<div class={styles.matchScore} data-testid="match-score">
 				{score()}
 			</div>
 		</div>
 	);
 }
 
-function MatchStreams({ match }: Pick<MatchProps, "match">) {
+function MatchStreams(props: Pick<MatchProps, "match">) {
 	const tournament = useTournament();
 
-	if (!match.opponent1?.id || !match.opponent2?.id) {
-		return null;
-	}
+	const streamsOfThisMatch = () => {
+		const match = props.match;
+		if (!match.opponent1?.id || !match.opponent2?.id) return null;
 
-	const castingAccount = tournament.castChannelOfMatch(match.id);
+		const castingAccount = tournament().castChannelOfMatch(match.id);
 
-	const matchParticipants = [match.opponent1.id, match.opponent2.id].flatMap(
-		(teamId) => tournament.teamById(teamId)?.memberUserIds ?? [],
-	);
-
-	const streamsOfThisMatch = tournament.streams.filter(
-		(stream) =>
-			(stream.userId && matchParticipants.includes(stream.userId)) ||
-			(castingAccount && LiveStream.isSameAccount(stream, castingAccount)),
-	);
-
-	if (streamsOfThisMatch.length === 0) {
-		return (
-			<div className={styles.streamPopover}>
-				After all there seems to be no streams of this match. Check the{" "}
-				<Link to={tournamentStreamsPage(tournament.ctx.id)}>streams page</Link>{" "}
-				for all the available streams.
-			</div>
+		const matchParticipants = [match.opponent1.id, match.opponent2.id].flatMap(
+			(teamId) => tournament().teamById(teamId)?.memberUserIds ?? [],
 		);
-	}
+
+		return tournament().streams.filter(
+			(stream) =>
+				(stream.userId && matchParticipants.includes(stream.userId)) ||
+				(castingAccount && LiveStream.isSameAccount(stream, castingAccount)),
+		);
+	};
 
 	return (
-		<div
-			className={clsx("stack md justify-center", styles.streamPopover)}
-			data-testid="stream-popover"
-		>
-			{LiveStream.groupByStreamer(streamsOfThisMatch).map((streamer) => (
-				<TournamentStream
-					key={LiveStream.key(streamer.streams[0])}
-					streamer={streamer}
-					withThumbnail={false}
-				/>
-			))}
-		</div>
+		<Show when={streamsOfThisMatch()}>
+			{(streams) => (
+				<Show
+					when={streams().length > 0}
+					fallback={
+						<div class={styles.streamPopover}>
+							After all there seems to be no streams of this match. Check the{" "}
+							<a href={tournamentStreamsPage(tournament().ctx.id)}>
+								streams page
+							</a>{" "}
+							for all the available streams.
+						</div>
+					}
+				>
+					<div
+						class={["stack md justify-center", styles.streamPopover]}
+						data-testid="stream-popover"
+					>
+						<For
+							each={LiveStream.groupByStreamer(streams())}
+							keyed={(streamer) => LiveStream.key(streamer.streams[0])}
+						>
+							{(streamer) => (
+								<TournamentStream streamer={streamer()} withThumbnail={false} />
+							)}
+						</For>
+					</div>
+				</Show>
+			)}
+		</Show>
 	);
 }
 
@@ -529,72 +554,76 @@ interface MatchVodsProps {
 	vods: VodsByTournamentId;
 }
 
-function MatchVods({ vods }: MatchVodsProps) {
+function MatchVods(props: MatchVodsProps) {
 	return (
-		<div className={styles.vodGrid}>
-			{vods.map((vod) => {
-				const user = vod.user;
-
-				return (
-					<a
-						key={`${vod.platformVideoId}-${vod.account}`}
-						href={vodUrl(vod)}
-						target="_blank"
-						rel="noopener noreferrer"
-					>
-						<span className={styles.vodUser}>
-							{user ? (
+		<div class={styles.vodGrid}>
+			<For
+				each={props.vods}
+				keyed={(vod) => `${vod.platformVideoId}-${vod.account}`}
+			>
+				{(vod) => (
+					<a href={vodUrl(vod())} target="_blank" rel="noopener noreferrer">
+						<span class={styles.vodUser}>
+							{vod().user ? (
 								<>
-									<Avatar size="xxs" user={user} />
-									<span className="font-semi-bold">{user.username}</span>
+									<Avatar size="xxs" user={vod().user!} />
+									<span class="font-semi-bold">{vod().user?.username}</span>
 								</>
 							) : (
-								<span className="font-semi-bold">{vod.account}</span>
+								<span class="font-semi-bold">{vod().account}</span>
 							)}
 						</span>
-						<span className={clsx("text-theme-secondary", styles.vodTeamName)}>
-							{user ? vod.teamName : null}
+						<span class={["text-theme-secondary", styles.vodTeamName]}>
+							{vod().user ? vod().teamName : null}
 						</span>
-						<span className="text-lighter stack horizontal xs items-center">
+						<span class="text-lighter stack horizontal xs items-center">
 							<StreamPlatformIcon
-								platform={vod.platform}
-								className={styles.vodPlatformIcon}
+								platform={vod().platform}
+								class={styles.vodPlatformIcon}
 							/>
 							<Eye size={12} />
-							{vod.viewCount.toLocaleString()}
+							{vod().viewCount.toLocaleString()}
 						</span>
 					</a>
-				);
-			})}
+				)}
+			</For>
 		</div>
 	);
 }
 
-function MatchTimer({ match, bracket }: Pick<MatchProps, "match" | "bracket">) {
+function MatchTimer(props: Pick<MatchProps, "match" | "bracket">) {
 	const tournament = useTournament();
 
-	// LAN matches have no deadline, the stations set the pace
-	if (tournament.isLan) return null;
-	if (bracket.hasScheduling) return null;
-	if (!match.startedAt) return null;
+	const bestOf = () => {
+		// LAN matches have no deadline, the stations set the pace
+		if (tournament().isLan) return null;
+		if (props.bracket.hasScheduling) return null;
+		if (!props.match.startedAt) return null;
 
-	const isOver = Boolean(match.winnerSide);
-	if (isOver) return null;
+		const isOver = Boolean(props.match.winnerSide);
+		if (isOver) return null;
 
-	if (tournament.isMatchHeldForCast(match.id)) return null;
+		if (tournament().isMatchHeldForCast(props.match.id)) return null;
 
-	const round = bracket.data.round.find((r) => r.id === match.roundId);
-	const bestOf = round?.maps?.count;
-	if (!bestOf) return null;
+		const round = props.bracket.data.round.find(
+			(r) => r.id === props.match.roundId,
+		);
+		return round?.maps?.count ?? null;
+	};
 
 	return (
-		<MatchTimerInner
-			startedAt={match.startedAt}
-			gamesCompleted={
-				(match.opponent1?.score ?? 0) + (match.opponent2?.score ?? 0)
-			}
-			bestOf={bestOf}
-		/>
+		<Show when={bestOf()}>
+			{(shownBestOf) => (
+				<MatchTimerInner
+					startedAt={props.match.startedAt!}
+					gamesCompleted={
+						(props.match.opponent1?.score ?? 0) +
+						(props.match.opponent2?.score ?? 0)
+					}
+					bestOf={shownBestOf()}
+				/>
+			)}
+		</Show>
 	);
 }
 
@@ -604,36 +633,35 @@ interface MatchTimerInnerProps {
 	bestOf: number;
 }
 
-function MatchTimerInner({
-	startedAt,
-	gamesCompleted,
-	bestOf,
-}: MatchTimerInnerProps) {
-	const startedAtDate = databaseTimestampToDate(startedAt);
-	const now = useAutoRerender("minute", { alignTo: startedAtDate });
+function MatchTimerInner(props: MatchTimerInnerProps) {
+	const startedAtDate = () => databaseTimestampToDate(props.startedAt);
+	const now = useAutoRerender("minute", () => ({ alignTo: startedAtDate() }));
 
-	const elapsedMinutes = Math.floor(
-		(now.getTime() - startedAtDate.getTime()) / 60_000,
-	);
-	const status = Deadline.matchStatus({
-		elapsedMinutes,
-		gamesCompleted,
-		maxGamesCount: bestOf,
-	});
+	const elapsedMinutes = () =>
+		Math.floor((now().getTime() - startedAtDate().getTime()) / 60_000);
+	const status = () =>
+		Deadline.matchStatus({
+			elapsedMinutes: elapsedMinutes(),
+			gamesCompleted: props.gamesCompleted,
+			maxGamesCount: props.bestOf,
+		});
 
-	const displayText = elapsedMinutes >= 60 ? "1h+" : `${elapsedMinutes}m`;
+	const displayText = () =>
+		elapsedMinutes() >= 60 ? "1h+" : `${elapsedMinutes()}m`;
 
 	return (
-		<div className={styles.matchTimer} data-testid="bracket-match-timer">
+		<div class={styles.matchTimer} data-testid="bracket-match-timer">
 			<div
-				className={clsx(styles.matchHeaderBox, styles.matchHeaderBoxButton, {
-					[styles.matchTimerWarning]: status === "warning",
-					[styles.matchTimerError]: status === "error",
-				})}
-				// the clock has moved on since the server rendered
-				suppressHydrationWarning
+				class={[
+					styles.matchHeaderBox,
+					styles.matchHeaderBoxButton,
+					{
+						[styles.matchTimerWarning]: status() === "warning",
+						[styles.matchTimerError]: status() === "error",
+					},
+				]}
 			>
-				{displayText}
+				{displayText()}
 			</div>
 		</div>
 	);
@@ -644,34 +672,33 @@ interface MatchLineProps {
 	verticalExtend?: number;
 }
 
-function MatchLine({ lineType, verticalExtend }: MatchLineProps) {
-	if (!lineType || lineType === "none") return null;
-
-	const lineClass =
-		lineType === "straight"
+function MatchLine(props: MatchLineProps) {
+	const lineClass = () =>
+		props.lineType === "straight"
 			? styles.matchLineStraight
-			: lineType === "curve-up"
+			: props.lineType === "curve-up"
 				? styles.matchLineCurveUp
 				: styles.matchLineCurveDown;
 
-	const style = verticalExtend
-		? ({
-				"--bracket-vertical-extend": `${verticalExtend}px`,
-			} as React.CSSProperties)
-		: undefined;
+	const style = () =>
+		props.verticalExtend
+			? { "--bracket-vertical-extend": `${props.verticalExtend}px` }
+			: undefined;
 
 	return (
-		<div
-			className={clsx(styles.matchLineContainer, lineClass)}
-			style={style}
-			data-line-type={lineType}
-		>
-			{lineType === "curve-down" ? (
-				<div className={styles.matchLineConnectorDown} style={style} />
-			) : null}
-			{lineType === "curve-up" ? (
-				<div className={styles.matchLineConnectorUp} style={style} />
-			) : null}
-		</div>
+		<Show when={props.lineType && props.lineType !== "none"}>
+			<div
+				class={[styles.matchLineContainer, lineClass()]}
+				style={style()}
+				data-line-type={props.lineType}
+			>
+				{props.lineType === "curve-down" ? (
+					<div class={styles.matchLineConnectorDown} style={style()} />
+				) : null}
+				{props.lineType === "curve-up" ? (
+					<div class={styles.matchLineConnectorUp} style={style()} />
+				) : null}
+			</div>
+		</Show>
 	);
 }

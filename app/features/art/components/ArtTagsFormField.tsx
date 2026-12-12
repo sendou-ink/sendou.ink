@@ -1,13 +1,13 @@
-import { X } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal, createUniqueId, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { X } from "~/components/icons/lucide";
 import type { CustomFieldRenderProps } from "~/form";
 import {
 	FormFieldGroup,
 	FormFieldWrapper,
 } from "~/form/fields/FormFieldWrapper";
 import { ariaAttributes, labelId } from "~/form/utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { ART } from "../art-constants";
 import styles from "./ArtTagsFormField.module.css";
 import { TagSelect } from "./TagSelect";
@@ -19,23 +19,19 @@ type ArtTagsFormFieldProps = Omit<CustomFieldRenderProps<ArtTag[]>, "name"> & {
 };
 
 // NOTE: a tag added by another user while this form is open will crash on submit
-export function ArtTagsFormField({
-	value,
-	onChange,
-	error,
-	existingTags,
-}: ArtTagsFormFieldProps) {
-	const id = React.useId();
+export function ArtTagsFormField(props: ArtTagsFormFieldProps) {
+	const id = createUniqueId();
 	const { t } = useTranslation(["art", "common"]);
-	const [creationMode, setCreationMode] = React.useState(false);
-	const [newTagValue, setNewTagValue] = React.useState("");
-	const { "aria-invalid": ariaInvalid } = ariaAttributes({
-		name: "tags",
-		error,
-	});
+	const [creationMode, setCreationMode] = createSignal(false);
+	const [newTagValue, setNewTagValue] = createSignal("");
+	const ariaInvalid = () =>
+		ariaAttributes({
+			name: "tags",
+			error: props.error,
+		})["aria-invalid"];
 
 	const handleAddNewTag = () => {
-		const normalizedNewTagValue = newTagValue
+		const normalizedNewTagValue = newTagValue()
 			.trim()
 			.replace(/\s\s+/g, " ")
 			.toLowerCase();
@@ -47,14 +43,14 @@ export function ArtTagsFormField({
 			return;
 		}
 
-		const alreadyCreatedTag = existingTags.find(
+		const alreadyCreatedTag = props.existingTags.find(
 			(tag) => tag.name === normalizedNewTagValue,
 		);
 
 		if (alreadyCreatedTag) {
-			onChange([...value, alreadyCreatedTag]);
-		} else if (value.every((tag) => tag.name !== normalizedNewTagValue)) {
-			onChange([...value, { name: normalizedNewTagValue }]);
+			props.onChange([...props.value, alreadyCreatedTag]);
+		} else if (props.value.every((tag) => tag.name !== normalizedNewTagValue)) {
+			props.onChange([...props.value, { name: normalizedNewTagValue }]);
 		}
 
 		setNewTagValue("");
@@ -66,28 +62,28 @@ export function ArtTagsFormField({
 			id={id}
 			name="tags"
 			label={t("art:forms.tags.title")}
-			error={error}
+			error={props.error}
 			isGroup
 		>
 			<FormFieldGroup
 				labelledBy={labelId(id)}
 				name="tags"
-				error={error}
-				className="stack xs"
+				error={props.error}
+				class="stack xs"
 			>
-				{value.length >= ART.TAGS_MAX_LENGTH ? (
-					<div className="text-sm text-warning">
+				{props.value.length >= ART.TAGS_MAX_LENGTH ? (
+					<div class="text-sm text-warning">
 						{t("art:forms.tags.maxReached")}
 					</div>
-				) : creationMode ? (
+				) : creationMode() ? (
 					<>
-						<div className="stack horizontal sm items-center">
+						<div class="stack horizontal sm items-center">
 							<input
 								placeholder={t("art:forms.tags.addNew.placeholder")}
-								value={newTagValue}
+								value={newTagValue()}
 								aria-labelledby={labelId(id)}
-								aria-invalid={ariaInvalid}
-								onChange={(e) => setNewTagValue(e.target.value)}
+								aria-invalid={ariaInvalid()}
+								onInput={(e) => setNewTagValue(e.currentTarget.value)}
 								onKeyDown={(event) => {
 									if (event.code === "Enter") {
 										handleAddNewTag();
@@ -97,16 +93,16 @@ export function ArtTagsFormField({
 							<SendouButton
 								size="small"
 								variant="outlined"
-								className={styles.addButton}
+								class={styles.addButton}
 								onClick={handleAddNewTag}
 							>
 								{t("common:actions.add")}
 							</SendouButton>
 						</div>
-						<div className="text-xs text-lighter">
+						<div class="text-xs text-lighter">
 							<SendouButton
 								variant="minimal"
-								className={styles.switcherButton}
+								class={styles.switcherButton}
 								onClick={() => setCreationMode(false)}
 							>
 								{t("art:forms.tags.selectFromExisting")}
@@ -115,26 +111,29 @@ export function ArtTagsFormField({
 					</>
 				) : (
 					<>
-						<TagSelect
-							// empty combobox on select
-							key={value.length}
-							tags={existingTags}
-							aria-invalid={ariaInvalid}
-							disabledKeys={value
-								.map((tag) => tag.id)
-								.filter((tagId) => tagId !== undefined)}
-							onSelectionChange={(tagName) =>
-								onChange([
-									...value,
-									existingTags.find((tag) => tag.name === tagName)!,
-								])
-							}
-						/>
-						<div className="stack horizontal xs items-center text-xs text-lighter">
+						{/* recreated on select to empty the combobox */}
+						<For each={[props.value.length]}>
+							{() => (
+								<TagSelect
+									tags={props.existingTags}
+									aria-invalid={ariaInvalid()}
+									disabledKeys={props.value
+										.map((tag) => tag.id)
+										.filter((tagId) => tagId !== undefined)}
+									onSelectionChange={(tagName) =>
+										props.onChange([
+											...props.value,
+											props.existingTags.find((tag) => tag.name === tagName)!,
+										])
+									}
+								/>
+							)}
+						</For>
+						<div class="stack horizontal xs items-center text-xs text-lighter">
 							{t("art:forms.tags.cantFindExisting")}
 							<SendouButton
 								variant="minimal"
-								className={styles.switcherButton}
+								class={styles.switcherButton}
 								onClick={() => setCreationMode(true)}
 							>
 								{t("art:forms.tags.addNew")}
@@ -142,21 +141,25 @@ export function ArtTagsFormField({
 						</div>
 					</>
 				)}
-				{value.length > 0 ? (
-					<div className="text-sm stack sm flex-wrap horizontal">
-						{value.map((tag) => (
-							<div key={tag.name} className="stack horizontal xs items-center">
-								{tag.name}
-								<SendouButton
-									icon={<X />}
-									size="miniscule"
-									variant="minimal-destructive"
-									onClick={() =>
-										onChange(value.filter((it) => it.name !== tag.name))
-									}
-								/>
-							</div>
-						))}
+				{props.value.length > 0 ? (
+					<div class="text-sm stack sm flex-wrap horizontal">
+						<For each={props.value} keyed={(tag) => tag.name}>
+							{(tag) => (
+								<div class="stack horizontal xs items-center">
+									{tag().name}
+									<SendouButton
+										icon={<X />}
+										size="miniscule"
+										variant="minimal-destructive"
+										onClick={() =>
+											props.onChange(
+												props.value.filter((it) => it.name !== tag().name),
+											)
+										}
+									/>
+								</div>
+							)}
+						</For>
 					</div>
 				) : null}
 			</FormFieldGroup>

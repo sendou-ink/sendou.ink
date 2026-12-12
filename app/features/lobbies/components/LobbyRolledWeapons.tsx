@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import { WeaponPool } from "~/components/match-page/WeaponPool";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import styles from "./LobbyRolledWeapons.module.css";
@@ -8,27 +7,26 @@ import styles from "./LobbyRolledWeapons.module.css";
  * opponent's faded, `isOwnTeam` being `null` for a viewer not playing. `narrowLabel` names the side in a narrow
  * container, where it no longer sits next to the side's name.
  */
-export function LobbyRolledWeapons({
-	weapons,
-	isOwnTeam,
-	narrowLabel,
-}: {
+export function LobbyRolledWeapons(props: {
 	weapons: MainWeaponId[];
 	isOwnTeam: boolean | null;
 	narrowLabel?: string;
 }) {
 	return (
-		<div className={styles.root} data-testid="lobby-rolled-weapons">
-			{narrowLabel ? (
-				<span className={styles.narrowLabel}>{narrowLabel}</span>
+		<div class={styles.root} data-testid="lobby-rolled-weapons">
+			{props.narrowLabel ? (
+				<span class={styles.narrowLabel}>{props.narrowLabel}</span>
 			) : null}
 			<div
-				className={clsx(styles.weapons, {
-					[styles.own]: isOwnTeam === true,
-					[styles.opponent]: isOwnTeam === false,
-				})}
+				class={[
+					styles.weapons,
+					{
+						[styles.own]: props.isOwnTeam === true,
+						[styles.opponent]: props.isOwnTeam === false,
+					},
+				]}
 			>
-				<WeaponPool weapons={weapons} size={28} />
+				<WeaponPool weapons={props.weapons} size={28} />
 			</div>
 		</div>
 	);

@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { Show } from "solid-js";
 import {
 	resolveTimelineScoreboard,
 	resolveTimelineWeapons,
@@ -15,9 +15,11 @@ import type { WeaponPoolWeapon } from "~/components/match-page/WeaponPool";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import * as PickBan from "~/features/tournament-bracket/core/PickBan";
+import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { matchSchema } from "~/features/tournament-bracket/tournament-bracket-schemas";
 import { tournamentTeamToActiveRosterUserIds } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { tournamentTeamPage } from "~/utils/urls";
 import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
@@ -27,97 +29,138 @@ import { TournamentMatchActionTab } from "./TournamentMatchActionTab";
 import { TournamentMatchAdminTab } from "./TournamentMatchAdminTab";
 import { TournamentMatchScheduleTab } from "./TournamentMatchScheduleTab";
 
-export function TournamentMatchTabs({
-	data,
-}: {
+export function TournamentMatchTabs(props: {
 	data: TournamentMatchLoaderData;
+}) {
+	const match = useMatch();
+
+	const bothTeams = (): [MatchPageTeam, MatchPageTeam] | null => {
+		const [teamOne, teamTwo] = match.teams();
+
+		return teamOne && teamTwo ? [teamOne, teamTwo] : null;
+	};
+
+	return (
+		<Show
+			when={bothTeams()}
+			fallback={
+				// waiting on team(s): only a subset of tabs can be rendered
+				match.tabs().length > 0 ? (
+					<MatchTabs tabs={match.tabs()}>
+						{match.tabs().includes(TAB_KEYS.ROSTERS) ? (
+							<TournamentMatchRosterTab data={props.data} />
+						) : null}
+						{match.tabs().includes(TAB_KEYS.ADMIN) ? (
+							<TournamentMatchAdminTab data={props.data} />
+						) : null}
+					</MatchTabs>
+				) : null
+			}
+		>
+			{(teams) => <BothTeamsTabs data={props.data} teams={teams()} />}
+		</Show>
+	);
+}
+
+function BothTeamsTabs(props: {
+	data: TournamentMatchLoaderData;
+	teams: [MatchPageTeam, MatchPageTeam];
 }) {
 	const tournament = useTournament();
 	const user = useUser();
-	const {
-		teams: [teamOne, teamTwo],
-		scores,
-		tabs,
-		currentMap,
-		turnOfResult,
-		isPickBanStep,
-	} = useMatch();
+	const match = useMatch();
 
-	// waiting on team(s): only a subset of tabs can be rendered
-	if (!teamOne || !teamTwo) {
-		return tabs.length > 0 ? (
-			<MatchTabs tabs={tabs}>
-				{tabs.includes(TAB_KEYS.ROSTERS) ? (
-					<TournamentMatchRosterTab data={data} />
-				) : null}
-				{tabs.includes(TAB_KEYS.ADMIN) ? (
-					<TournamentMatchAdminTab data={data} />
-				) : null}
-			</MatchTabs>
-		) : null;
-	}
+	const opponentOneId = () => props.teams[0].id;
+	const opponentTwoId = () => props.teams[1].id;
 
-	const opponentOneId = teamOne.id;
-	const opponentTwoId = teamTwo.id;
-	const pickBanTeams: [MatchPageTeam, MatchPageTeam] = [teamOne, teamTwo];
+	const userTeamId = () => {
+		const userTournamentTeamId = tournament().teamMemberOfByUser(user())?.id;
 
-	const userTournamentTeamId = tournament.teamMemberOfByUser(user)?.id;
-	const userTeamId =
-		userTournamentTeamId === opponentOneId ||
-		userTournamentTeamId === opponentTwoId
-			? userTournamentTeamId
+		return userTournamentTeamId === opponentOneId() ||
+			userTournamentTeamId === opponentTwoId()
+			? (userTournamentTeamId ?? null)
 			: null;
+	};
 
-	const pickBanData = resolveTimelinePickBanData(
-		data,
-		opponentOneId,
-		pickBanTeams,
-	);
-	const timelineMaps = resolveTimelineMaps(
-		data,
-		opponentOneId,
-		opponentTwoId,
-	).map((m, i) => ({ ...m, pickedBy: pickBanData?.pickedBySlot.get(i) }));
+	const pickBanData = () =>
+		resolveTimelinePickBanData(props.data, opponentOneId(), props.teams);
+	const timelineMaps = () => {
+		const pickedBySlot = pickBanData()?.pickedBySlot;
+
+		return resolveTimelineMaps(
+			props.data,
+			opponentOneId(),
+			opponentTwoId(),
+		).map((m, i) => ({ ...m, pickedBy: pickedBySlot?.get(i) }));
+	};
+
+	const pickBanStep = () => {
+		const turnOfResult = match.turnOfResult();
+
+		return match.isPickBanStep() && turnOfResult ? turnOfResult : null;
+	};
 
 	return (
 		<MatchTabs
-			tabs={tabs}
+			tabs={match.tabs()}
 			defaultTab={
-				data.schedule.phase === "UNSCHEDULED" ? TAB_KEYS.SCHEDULE : undefined
+				props.data.schedule.phase === "UNSCHEDULED"
+					? TAB_KEYS.SCHEDULE
+					: undefined
 			}
 		>
-			<TournamentMatchRosterTab data={data} />
-			{tabs.includes(TAB_KEYS.SCHEDULE) ? (
-				<TournamentMatchScheduleTab data={data} />
+			<TournamentMatchRosterTab data={props.data} />
+			{match.tabs().includes(TAB_KEYS.SCHEDULE) ? (
+				<TournamentMatchScheduleTab data={props.data} />
 			) : null}
-			{tabs.includes(TAB_KEYS.ACTION) ? (
-				isPickBanStep && turnOfResult ? (
-					<TournamentMatchActionPickBanTab
-						key={`${turnOfResult.teamId}-${data.pickBanEventCount}`}
-						data={data}
-						teams={pickBanTeams}
-						turnOfResult={turnOfResult}
-					/>
-				) : (
-					<TournamentMatchActionTab data={data} ownTeamId={userTeamId} />
-				)
+			{match.tabs().includes(TAB_KEYS.ACTION) ? (
+				<Show
+					when={pickBanStep()}
+					fallback={
+						<TournamentMatchActionTab
+							data={props.data}
+							ownTeamId={userTeamId()}
+						/>
+					}
+				>
+					{(turnOfResult) => (
+						<Show
+							when={`${turnOfResult().teamId}-${props.data.pickBanEventCount}`}
+							keyed
+						>
+							{(_turnKey) => (
+								<TournamentMatchActionPickBanTab
+									data={props.data}
+									teams={props.teams}
+									turnOfResult={turnOfResult()}
+								/>
+							)}
+						</Show>
+					)}
+				</Show>
 			) : null}
-			{tabs.includes(TAB_KEYS.NOTES) && currentMap ? (
-				<MatchNotesTab stageId={currentMap.stageId} />
+			{match.tabs().includes(TAB_KEYS.NOTES) ? (
+				<Show when={match.currentMap()}>
+					{(currentMap) => <MatchNotesTab stageId={currentMap().stageId} />}
+				</Show>
 			) : null}
-			{tabs.includes(TAB_KEYS.ADMIN) ? (
-				<TournamentMatchAdminTab data={data} />
+			{match.tabs().includes(TAB_KEYS.ADMIN) ? (
+				<TournamentMatchAdminTab data={props.data} />
 			) : null}
-			{tabs.includes(TAB_KEYS.RESULT) ? (
+			{match.tabs().includes(TAB_KEYS.RESULT) ? (
 				<MatchResultTab
-					teams={resolveTimelineTeams(opponentOneId, opponentTwoId, tournament)}
+					teams={resolveTimelineTeams(
+						opponentOneId(),
+						opponentTwoId(),
+						tournament(),
+					)}
 					score={{
-						alpha: scores[0],
-						bravo: scores[1],
+						alpha: match.scores()[0],
+						bravo: match.scores()[1],
 					}}
-					maps={timelineMaps}
-					pickBanRowsBySlot={pickBanData?.rowsBySlot}
-					isOngoing={!data.matchIsOver && data.results.length > 0}
+					maps={timelineMaps()}
+					pickBanRowsBySlot={pickBanData()?.rowsBySlot}
+					isOngoing={!props.data.matchIsOver && props.data.results.length > 0}
 				/>
 			) : null}
 		</MatchTabs>
@@ -127,7 +170,7 @@ export function TournamentMatchTabs({
 function resolveTimelineTeams(
 	opponentOneId: number,
 	opponentTwoId: number,
-	tournament: ReturnType<typeof useTournament>,
+	tournament: Tournament,
 ) {
 	const teamOne = tournament.teamById(opponentOneId);
 	const teamTwo = tournament.teamById(opponentTwoId);
@@ -221,10 +264,7 @@ function resolveTimelinePickBanData(
 	data: TournamentMatchLoaderData,
 	opponentOneId: number,
 	pickBanTeams:
-		| [
-				ReturnType<ReturnType<typeof useTournament>["teamById"]>,
-				ReturnType<ReturnType<typeof useTournament>["teamById"]>,
-		  ]
+		| [ReturnType<Tournament["teamById"]>, ReturnType<Tournament["teamById"]>]
 		| undefined,
 ):
 	| {
@@ -328,24 +368,18 @@ function slotOfEvent({
 	}
 }
 
-function TournamentMatchRosterTab({
-	data,
-}: {
-	data: TournamentMatchLoaderData;
-}) {
+function TournamentMatchRosterTab(props: { data: TournamentMatchLoaderData }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 	const user = useUser();
 	const setActiveRoster = useActionSubmit(matchSchema);
-	const {
-		teams: [teamOne, teamTwo],
-	} = useMatch();
+	const match = useMatch();
 
 	function rosterTeamData(team: MatchPageTeam) {
 		const subbedOut =
-			!data.matchIsOver &&
+			!props.data.matchIsOver &&
 			team.activeRosterUserIds &&
-			team.memberUserIds.length > tournament.minMembersPerTeam
+			team.memberUserIds.length > tournament().minMembersPerTeam
 				? team.memberUserIds.filter(
 						(userId) => !team.activeRosterUserIds!.includes(userId),
 					)
@@ -356,7 +390,7 @@ function TournamentMatchRosterTab({
 				id: team.id,
 				name: team.name,
 				url: tournamentTeamPage({
-					tournamentId: tournament.ctx.id,
+					tournamentId: tournament().ctx.id,
 					tournamentTeamId: team.id,
 				}),
 				avatar: team.logoUrl ?? undefined,
@@ -374,25 +408,28 @@ function TournamentMatchRosterTab({
 	}
 
 	function canEditSubbedOutForTeam(team: MatchPageTeam) {
-		if (data.matchIsOver) return false;
-		if (team.memberUserIds.length <= tournament.minMembersPerTeam) return false;
+		if (props.data.matchIsOver) return false;
+		if (team.memberUserIds.length <= tournament().minMembersPerTeam) {
+			return false;
+		}
 
-		const isMemberOfTeam = user ? team.memberUserIds.includes(user.id) : false;
-		return isMemberOfTeam || tournament.canReportAnyScore(user);
+		const currentUser = user();
+		const isMemberOfTeam = currentUser
+			? team.memberUserIds.includes(currentUser.id)
+			: false;
+		return isMemberOfTeam || tournament().canReportAnyScore(currentUser);
 	}
 
 	function needsActiveRosterSelection(team: MatchPageTeam) {
 		if (!canEditSubbedOutForTeam(team)) return false;
 		return !tournamentTeamToActiveRosterUserIds(
 			team,
-			tournament.minMembersPerTeam,
+			tournament().minMembersPerTeam,
 		);
 	}
 
 	function handleSubbedOutChange(teamId: number, subbedOut: number[]) {
-		const team = [teamOne, teamTwo].find(
-			(candidate) => candidate?.id === teamId,
-		);
+		const team = match.teams().find((candidate) => candidate?.id === teamId);
 		if (!team) return;
 
 		const activeRoster = team.memberUserIds.filter(
@@ -405,24 +442,31 @@ function TournamentMatchRosterTab({
 		});
 	}
 
-	const tbdTeam = { defaultName: t("tournament:match.tbd"), members: [] };
+	const tbdTeam = () => ({
+		defaultName: t("tournament:match.tbd"),
+		members: [],
+	});
 
 	return (
 		<MatchRosterTab
-			minMembersPerTeam={tournament.minMembersPerTeam}
+			minMembersPerTeam={tournament().minMembersPerTeam}
 			canEditSubbedOut={[
-				teamOne ? canEditSubbedOutForTeam(teamOne) : false,
-				teamTwo ? canEditSubbedOutForTeam(teamTwo) : false,
+				match.teams()[0] ? canEditSubbedOutForTeam(match.teams()[0]!) : false,
+				match.teams()[1] ? canEditSubbedOutForTeam(match.teams()[1]!) : false,
 			]}
 			defaultIsEditing={[
-				teamOne ? needsActiveRosterSelection(teamOne) : false,
-				teamTwo ? needsActiveRosterSelection(teamTwo) : false,
+				match.teams()[0]
+					? needsActiveRosterSelection(match.teams()[0]!)
+					: false,
+				match.teams()[1]
+					? needsActiveRosterSelection(match.teams()[1]!)
+					: false,
 			]}
 			onSubbedOutChange={handleSubbedOutChange}
-			isSubmitting={setActiveRoster.state !== "idle"}
+			isSubmitting={setActiveRoster.state() !== "idle"}
 			teams={[
-				teamOne ? rosterTeamData(teamOne) : tbdTeam,
-				teamTwo ? rosterTeamData(teamTwo) : tbdTeam,
+				match.teams()[0] ? rosterTeamData(match.teams()[0]!) : tbdTeam(),
+				match.teams()[1] ? rosterTeamData(match.teams()[1]!) : tbdTeam(),
 			]}
 		/>
 	);

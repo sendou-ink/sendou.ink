@@ -1,11 +1,6 @@
-import type {
-	ClientRect,
-	DragEndEvent,
-	DragOverEvent,
-	DragStartEvent,
-} from "@dnd-kit/core";
-import * as React from "react";
+import { createMemo, createSignal } from "solid-js";
 import * as v from "valibot";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { useSearchParam } from "~/modules/search-params/hooks";
@@ -24,6 +19,11 @@ const placementModePersisted = PersistedState.define({
 	default: "track" as TierListPlacementMode,
 });
 
+/**
+ * The tier list maker's state. Values that change are accessors, functions stay functions. The drag
+ * handlers take the ids of what is dragged and what it is over (the drag and drop of
+ * `tier-list-maker-dnd` calls them as dnd-kit called the React ones).
+ */
 export function useTierList() {
 	const [itemType, setItemType] = useSearchParam(
 		tierListMakerSearchParams,
@@ -32,21 +32,22 @@ export function useTierList() {
 
 	const { tiers, setTiers, persistTiersStateToParams } =
 		useSearchParamTiersState();
-	const [activeItem, setActiveItem] = React.useState<TierListItem | null>(null);
-	const [isReorderingTiers, setIsReorderingTiers] = React.useState(false);
-	const [isPlacingFromPool, setIsPlacingFromPool] = React.useState(false);
-	const [isOverPool, setIsOverPool] = React.useState(false);
+	const [activeItem, setActiveItem] = createSignal<TierListItem | null>(null);
+	const [isReorderingTiers, setIsReorderingTiers] = createSignal(false);
+	const [isPlacingFromPool, setIsPlacingFromPool] = createSignal(false);
+	const [isOverPool, setIsOverPool] = createSignal(false);
 
 	const [placementMode, setPlacementMode] = usePersistedState(
 		placementModePersisted,
 	);
-	const [selectedTierId, setSelectedTierId] = React.useState<string | null>(
-		() => (placementMode === "click" ? (tiers.tiers[0]?.id ?? null) : null),
+	// starts on the top tier in click mode, as React's initial state did
+	const [selectedTierId, setSelectedTierId] = createSeededSignal<string | null>(
+		() => (placementMode() === "click" ? (tiers().tiers[0]?.id ?? null) : null),
 	);
 
 	const handleChangePlacementMode = (mode: TierListPlacementMode) => {
 		setPlacementMode(mode);
-		setSelectedTierId(mode === "click" ? (tiers.tiers[0]?.id ?? null) : null);
+		setSelectedTierId(mode === "click" ? (tiers().tiers[0]?.id ?? null) : null);
 	};
 
 	const [hideAltKits, setHideAltKits] = useSearchParam(
@@ -77,97 +78,103 @@ export function useTierList() {
 	);
 
 	const updateTiers = (newState: TierListState) => {
-		if (newState === tiers) return;
+		if (newState === tiers()) return;
 
 		setTiers(newState);
 		persistTiersStateToParams(newState);
 	};
 
-	const handleDragStart = (event: DragStartEvent) => {
-		const isTierDrag =
-			DragIds.tierIdFromSortableId(String(event.active.id)) !== null;
+	const handleDragStart = (activeId: string) => {
+		const isTierDrag = DragIds.tierIdFromSortableId(activeId) !== null;
 		setIsReorderingTiers(isTierDrag);
 		if (isTierDrag) return;
 
-		const item = DragIds.parseItemId(String(event.active.id));
+		const item = DragIds.parseItemId(activeId);
 		if (item) {
 			setActiveItem(item);
-			setIsPlacingFromPool(TierList.tierOf(tiers, item) === null);
+			setIsPlacingFromPool(TierList.tierOf(tiers(), item) === null);
 		}
 	};
 
-	const handleDragOver = (event: DragOverEvent) => {
-		const { active, over } = event;
-		setIsOverPool(over?.id === DragIds.POOL_ID);
+	const handleDragOver = ({
+		activeId,
+		overId,
+		insertAfterOverItem,
+	}: {
+		activeId: string;
+		overId: string | null;
+		/** The dragged item is past the over item's right edge. */
+		insertAfterOverItem: boolean;
+	}) => {
+		setIsOverPool(overId === DragIds.POOL_ID);
 
-		if (!over || DragIds.tierIdFromSortableId(String(active.id))) {
+		if (!overId || DragIds.tierIdFromSortableId(activeId)) {
 			return;
 		}
 
-		const draggedItem = DragIds.parseItemId(String(active.id));
+		const draggedItem = DragIds.parseItemId(activeId);
 		if (!draggedItem) return;
 
-		const overId = String(over.id);
 		const overItem = DragIds.parseItemId(overId);
 		const overTierId = overId.startsWith("tier-")
 			? overId
 			: overItem
-				? TierList.tierOf(tiers, overItem)
+				? TierList.tierOf(tiers(), overItem)
 				: null;
 
 		// same-tier reordering is in handleDragEnd; here it would ping-pong render → dragOver
-		if (!overTierId || TierList.tierOf(tiers, draggedItem) === overTierId) {
+		if (!overTierId || TierList.tierOf(tiers(), draggedItem) === overTierId) {
 			return;
 		}
 
 		setTiers(
-			TierList.moveItem(tiers, {
+			TierList.moveItem(tiers(), {
 				item: draggedItem,
 				toTierId: overTierId,
 				overItem,
-				insertAfterOverItem: isPastRightEdgeOf(
-					active.rect.current.translated,
-					over.rect,
-				),
+				insertAfterOverItem,
 			}),
 		);
 	};
 
-	const handleDragEnd = (event: DragEndEvent) => {
-		const { active, over } = event;
+	const handleDragEnd = ({
+		activeId,
+		overId,
+	}: {
+		activeId: string;
+		overId: string | null;
+	}) => {
 		setActiveItem(null);
 		setIsReorderingTiers(false);
 		setIsPlacingFromPool(false);
 		setIsOverPool(false);
 
-		const draggedTierId = DragIds.tierIdFromSortableId(String(active.id));
+		const draggedTierId = DragIds.tierIdFromSortableId(activeId);
 		if (draggedTierId) {
-			const overTierId = over
-				? DragIds.tierIdFromSortableId(String(over.id))
-				: null;
+			const overTierId = overId ? DragIds.tierIdFromSortableId(overId) : null;
 			if (overTierId) {
-				updateTiers(TierList.moveTier(tiers, draggedTierId, overTierId));
+				updateTiers(TierList.moveTier(tiers(), draggedTierId, overTierId));
 			}
 			return;
 		}
 
-		// drag over only moved the item in React state, the URL is written when the drag ends
-		const item = DragIds.parseItemId(String(active.id));
-		if (!over || !item) {
-			persistTiersStateToParams(tiers);
+		// drag over only moved the item in state, the URL is written when the drag ends
+		const item = DragIds.parseItemId(activeId);
+		if (!overId || !item) {
+			persistTiersStateToParams(tiers());
 			return;
 		}
 
-		const overItem = DragIds.parseItemId(String(over.id));
+		const overItem = DragIds.parseItemId(overId);
 		const isDroppedInPool =
-			over.id === DragIds.POOL_ID ||
-			(overItem && !TierList.tierOf(tiers, overItem));
+			overId === DragIds.POOL_ID ||
+			(overItem && !TierList.tierOf(tiers(), overItem));
 
 		const newState = isDroppedInPool
-			? TierList.removeItem(tiers, item)
+			? TierList.removeItem(tiers(), item)
 			: overItem
-				? TierList.reorderItem(tiers, item, overItem)
-				: tiers;
+				? TierList.reorderItem(tiers(), item, overItem)
+				: tiers();
 
 		setTiers(newState);
 		persistTiersStateToParams(newState);
@@ -181,36 +188,47 @@ export function useTierList() {
 	};
 
 	const handleAddItemToTier = (item: TierListItem, tierId: string) => {
-		updateTiers(TierList.addItem(tiers, tierId, item));
+		updateTiers(TierList.addItem(tiers(), tierId, item));
 	};
 
 	const handleAddTier = () => {
-		updateTiers(TierList.addTier(tiers, `tier-${Date.now()}`));
+		updateTiers(TierList.addTier(tiers(), `tier-${Date.now()}`));
 	};
 
 	const handleRemoveTier = (tierId: string) => {
-		if (selectedTierId === tierId) {
+		if (selectedTierId() === tierId) {
 			setSelectedTierId(null);
 		}
 
-		updateTiers(TierList.removeTier(tiers, tierId));
+		updateTiers(TierList.removeTier(tiers(), tierId));
 	};
 
 	const handleRenameTier = (tierId: string, name: string) => {
-		updateTiers(TierList.updateTier(tiers, tierId, { name }));
+		updateTiers(TierList.updateTier(tiers(), tierId, { name }));
 	};
 
 	const handleChangeTierColor = (tierId: string, color: string) => {
-		updateTiers(TierList.updateTier(tiers, tierId, { color }));
+		updateTiers(TierList.updateTier(tiers(), tierId, { color }));
 	};
 
 	const getItemsInTier = (tierId: string): TierListItem[] => {
-		return tiers.tierItems.get(tierId) || [];
+		return tiers().tierItems.get(tierId) || [];
 	};
 
 	const handleReset = () => {
 		updateTiers(TierList.empty());
 	};
+
+	const availableItems = createMemo(() =>
+		ItemPool.items({
+			state: tiers(),
+			type: itemType(),
+			canAddDuplicates: canAddDuplicates(),
+			hideAltKits: hideAltKits(),
+			hideAltSkins: hideAltSkins(),
+			modes: selectedModes(),
+		}),
+	);
 
 	return {
 		itemType,
@@ -231,14 +249,7 @@ export function useTierList() {
 		handleChangeTierColor,
 		handleReset,
 		getItemsInTier,
-		availableItems: ItemPool.items({
-			state: tiers,
-			type: itemType,
-			canAddDuplicates,
-			hideAltKits,
-			hideAltSkins,
-			modes: selectedModes,
-		}),
+		availableItems,
 		hideAltKits,
 		setHideAltKits,
 		hideAltSkins,
@@ -258,24 +269,20 @@ export function useTierList() {
 	};
 }
 
-/** `setTiers` only touches React state (drag-over fires per pointer move); `persistTiersStateToParams` writes the URL. */
+/** `setTiers` only touches local state (drag over fires per pointer move); `persistTiersStateToParams` writes the URL. */
 function useSearchParamTiersState() {
 	const [stateParam, setStateParam] = useSearchParam(
 		tierListMakerSearchParams,
 		"state",
 	);
-	const [tiers, setTiers] = React.useState<TierListState>(() => stateParam);
+	// starts from the URL, later URL writes come from this state
+	const [tiers, setTiers] = createSeededSignal<TierListState>(() =>
+		stateParam(),
+	);
 
 	return {
 		tiers,
 		setTiers,
 		persistTiersStateToParams: setStateParam,
 	};
-}
-
-/** Past the over item's right edge the dragged item belongs after it: inserting before would make the sortable strategy slide it past straight away. */
-function isPastRightEdgeOf(dragged: ClientRect | null, over: ClientRect) {
-	if (!dragged) return false;
-
-	return dragged.left + dragged.width / 2 > over.right;
 }

@@ -1,10 +1,9 @@
-import type { MetaFunction } from "react-router";
-import { Link } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { Image } from "~/components/Image";
 import { Main } from "~/components/Main";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import { USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN } from "~/features/mmr/mmr-constants";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import {
 	CALENDAR_PAGE,
@@ -28,7 +27,7 @@ export const meta: MetaFunction = (args) => {
 
 export default function SendouQInfoPage() {
 	return (
-		<Main className={styles.container}>
+		<Main class={styles.container}>
 			<TableOfContents />
 			<GeneralInfo />
 			<BeforeJoining />
@@ -55,7 +54,7 @@ function TableOfContents() {
 	};
 
 	return (
-		<nav className={styles.tableOfContents}>
+		<nav class={styles.tableOfContents}>
 			<h2>Table of contents</h2>
 			<ul>
 				<li>
@@ -182,7 +181,7 @@ function BeforeJoining() {
 			<p>
 				Optional - if you don&apos;t have a preference then skip this step and
 				other players in the lobby get to choose. On the{" "}
-				<Link to={MATCH_PROFILE_PAGE}>settings page</Link> first select your
+				<a href={MATCH_PROFILE_PAGE}>settings page</a> first select your
 				preference of each of the five modes. Avoid means you&apos;d rather not
 				play the mode. Neutral means you don&apos;t have strong feelings either
 				way. Prefer means you like this mode over neutral modes. These choices
@@ -222,8 +221,8 @@ function BeforeJoining() {
 				banned in all sets you play, for you, your teammates and your opponents,
 				and groups challenging your group see it before the set. Enabling it is
 				one-way: to have it turned off, you need to ask the staff. See the{" "}
-				<Link to={SENDOUQ_RULES_PAGE}>rules</Link> for what applies in a set
-				where it is banned.
+				<a href={SENDOUQ_RULES_PAGE}>rules</a> for what applies in a set where
+				it is banned.
 			</p>
 			<h3>Bio</h3>
 			<p>
@@ -241,7 +240,7 @@ function BeforeJoining() {
 			</p>
 			<h3>Reading rules</h3>
 			<p>
-				Read the <Link to={SENDOUQ_RULES_PAGE}>rules</Link>. You agree to follow
+				Read the <a href={SENDOUQ_RULES_PAGE}>rules</a>. You agree to follow
 				them when you play SendouQ.
 			</p>
 		</section>
@@ -293,7 +292,7 @@ function FindingAGroup() {
 				<Image alt="" path={navIconUrl("plus")} size={24} />
 				<p>
 					Icon above means that the player is a member of the Plus Server. See{" "}
-					<Link to={FAQ_PAGE}>FAQ</Link> for more info.
+					<a href={FAQ_PAGE}>FAQ</a> for more info.
 				</p>
 			</div>
 			<h3>Adding a note</h3>
@@ -428,9 +427,7 @@ function OtherTopics() {
 			</p>
 			<h3>Ranking tiers</h3>
 			<p>
-				<Link to={TIERS_PAGE}>
-					View full list of tiers and current SP criteria
-				</Link>
+				<a href={TIERS_PAGE}>View full list of tiers and current SP criteria</a>
 			</p>
 			<p>
 				You will see your ranking tier for the season after completing{" "}
@@ -474,10 +471,10 @@ function OtherTopics() {
 			<h3>Ranked tournaments</h3>
 			<p>
 				In addition to SendouQ, tournaments can also affect your ranking. Check
-				the <Link to={CALENDAR_PAGE}>calendar</Link> to find tournaments hosted
-				on sendou.ink. If on the registration page it has the “Ranked” badge
-				then you know it is a ranked tournament. In ranked tournaments each set
-				is counted as a SendouQ set. Ranking changes are applied when the
+				the <a href={CALENDAR_PAGE}>calendar</a> to find tournaments hosted on
+				sendou.ink. If on the registration page it has the “Ranked” badge then
+				you know it is a ranked tournament. In ranked tournaments each set is
+				counted as a SendouQ set. Ranking changes are applied when the
 				tournament ends and is finalized by the TO.
 			</p>
 			<p>

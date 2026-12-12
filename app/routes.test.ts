@@ -1,45 +1,42 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { pagePatternsOf } from "./glue/route-match";
+
+// the route table imports every route's remote module and so all of the server code
+const IMPORTS_ALL_ROUTES_TIMEOUT_MS = 30_000;
 
 afterEach(() => {
 	vi.unstubAllEnvs();
 	vi.resetModules();
 });
 
-const routePaths = async () => {
-	const { default: routes } = await import("./routes");
+const routePatterns = async () => {
+	const { routes, resourcePatterns } = await import("./routes");
 
-	const paths: string[] = [];
-	const collect = (
-		entries: Array<{ path?: string; children?: unknown[] }>,
-		parent: string,
-	) => {
-		for (const entry of entries) {
-			const path = entry.path
-				? `${parent}/${entry.path}`.replace(/\/+/g, "/")
-				: parent;
-			paths.push(path);
-			collect((entry.children ?? []) as typeof entries, path);
-		}
-	};
-	collect(routes, "");
-
-	return paths;
+	return [...pagePatternsOf(routes), ...resourcePatterns];
 };
 
 describe("routes", () => {
-	test("registers no dev tools route outside development", async () => {
-		vi.stubEnv("NODE_ENV", "production");
+	test(
+		"registers no dev tools route outside development",
+		async () => {
+			vi.stubEnv("DEV", false);
 
-		const devPaths = (await routePaths()).filter((path) =>
-			path.startsWith("/dev"),
-		);
+			const devPatterns = (await routePatterns()).filter((pattern) =>
+				pattern.startsWith("/dev"),
+			);
 
-		expect(devPaths).toEqual([]);
-	});
+			expect(devPatterns).toEqual([]);
+		},
+		IMPORTS_ALL_ROUTES_TIMEOUT_MS,
+	);
 
-	test("registers the dev tools routes in development", async () => {
-		vi.stubEnv("NODE_ENV", "development");
+	test(
+		"registers the dev tools routes in development",
+		async () => {
+			vi.stubEnv("DEV", true);
 
-		expect(await routePaths()).toContain("/dev/scenarios");
-	});
+			expect(await routePatterns()).toContain("/dev/scenarios");
+		},
+		IMPORTS_ALL_ROUTES_TIMEOUT_MS,
+	);
 });

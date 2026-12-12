@@ -1,7 +1,6 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { page } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { GlobalSearch } from "./GlobalSearch";
 
 let hrefBefore = window.location.href;
@@ -24,10 +23,7 @@ describe("GlobalSearch", () => {
 	test("opens from the search param and closes when navigating back pops it", async () => {
 		pushSearchParamOpen();
 
-		const router = createBrowserRouter([
-			{ path: "*", element: <GlobalSearch /> },
-		]);
-		await render(<RouterProvider router={router} />);
+		await render(() => <GlobalSearch />, { history: "browser" });
 		await expect.element(page.getByRole("dialog")).toBeVisible();
 
 		window.history.back();

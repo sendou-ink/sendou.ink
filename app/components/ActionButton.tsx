@@ -1,5 +1,7 @@
-import type * as React from "react";
-import { type FetcherWithComponents, useFetcher } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { For, omit, Show } from "solid-js";
+import { type Fetcher, useFetcher } from "~/glue/fetcher";
+import { useFormAction } from "~/glue/form-action";
 import {
 	type ActionsOf,
 	type FieldsOf,
@@ -21,11 +23,11 @@ interface ActionButtonBaseProps<
 	formAction?: string;
 	formClassName?: string;
 	/** e.g. to share submitting state between buttons */
-	fetcher?: FetcherWithComponents<unknown>;
+	fetcher?: Fetcher<unknown>;
 	/** submits only after the user confirms via a dialog */
 	confirm?: {
 		dialogHeading: string;
-		description?: React.ReactNode;
+		description?: JSX.Element;
 		submitButtonText?: string;
 		submitButtonVariant?: SendouButtonProps["variant"];
 	};
@@ -56,57 +58,79 @@ type ActionButtonProps<
 export function ActionButton<
 	TSchema extends AnySchema,
 	const TAction extends ActionsOf<TSchema>,
->({
-	schema,
-	action,
-	fields,
-	formAction,
-	formClassName,
-	fetcher: fetcherFromProps,
-	confirm,
-	children,
-	...buttonProps
-}: ActionButtonProps<TSchema, TAction>) {
-	const ownFetcher = useFetcher();
-	const fetcher = fetcherFromProps ?? ownFetcher;
-
-	const fieldEntries = Object.entries(
-		(fields ?? {}) as Record<string, unknown>,
-	).flatMap(([name, value]) =>
-		value === undefined || value === null
-			? []
-			: ([[name, serializeFieldValue(value)]] as const),
+>(props: ActionButtonProps<TSchema, TAction>) {
+	const buttonProps = omit(
+		props as ActionButtonBaseProps<TSchema, TAction> & { fields?: unknown },
+		"schema",
+		"action",
+		"fields",
+		"formAction",
+		"formClassName",
+		"fetcher",
+		"confirm",
+		"children",
 	);
+	const ownFetcher = useFetcher();
+	const fetcher = () => props.fetcher ?? ownFetcher;
+	const formAction = useFormAction(() => props.formAction);
 
-	if (confirm) {
-		return (
-			<FormWithConfirm
-				dialogHeading={confirm.dialogHeading}
-				description={confirm.description}
-				submitButtonText={confirm.submitButtonText}
-				submitButtonVariant={confirm.submitButtonVariant}
-				action={formAction}
-				fetcher={fetcherFromProps}
-				fields={[["_action", action], ...fieldEntries]}
-			>
-				<SendouButton {...buttonProps}>{children}</SendouButton>
-			</FormWithConfirm>
+	const fieldEntries = () =>
+		Object.entries((props.fields ?? {}) as Record<string, unknown>).flatMap(
+			([name, value]) =>
+				value === undefined || value === null
+					? []
+					: ([[name, serializeFieldValue(value)]] as const),
 		);
-	}
+
+	const onSubmit = (
+		event: SubmitEvent & { currentTarget: HTMLFormElement },
+	) => {
+		event.preventDefault();
+		void fetcher().submit(new FormData(event.currentTarget, event.submitter), {
+			method: "post",
+			action: props.formAction,
+		});
+	};
 
 	return (
-		<fetcher.Form method="post" action={formAction} className={formClassName}>
-			{fieldEntries.map(([name, value]) => (
-				<input type="hidden" key={name} name={name} value={value} />
-			))}
-			<SubmitButton
-				schema={schema}
-				_action={action}
-				state={fetcher.state}
-				{...buttonProps}
-			>
-				{children}
-			</SubmitButton>
-		</fetcher.Form>
+		<Show
+			when={props.confirm}
+			fallback={
+				<form
+					method="post"
+					action={formAction()}
+					class={props.formClassName}
+					onSubmit={onSubmit}
+				>
+					<For each={fieldEntries()} keyed={false}>
+						{(field) => (
+							<input type="hidden" name={field()[0]} value={field()[1]} />
+						)}
+					</For>
+					<SubmitButton
+						schema={props.schema}
+						_action={props.action}
+						state={fetcher().state()}
+						{...buttonProps}
+					>
+						{props.children}
+					</SubmitButton>
+				</form>
+			}
+		>
+			{(confirm) => (
+				<FormWithConfirm
+					dialogHeading={confirm().dialogHeading}
+					description={confirm().description}
+					submitButtonText={confirm().submitButtonText}
+					submitButtonVariant={confirm().submitButtonVariant}
+					action={props.formAction}
+					fetcher={props.fetcher}
+					fields={[["_action", props.action], ...fieldEntries()]}
+				>
+					<SendouButton {...buttonProps}>{props.children}</SendouButton>
+				</FormWithConfirm>
+			)}
+		</Show>
 	);
 }

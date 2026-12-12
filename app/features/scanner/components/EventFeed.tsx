@@ -1,5 +1,6 @@
 /** The latest reads of a running capture as one-line rows, newest first. */
 import * as R from "remeda";
+import { For, Show } from "solid-js";
 import { formatDuration } from "~/utils/duration";
 import { DEATH_EVENT_TYPE } from "../core/detectors/death/index";
 import { JUDD_FLAG_EVENT_TYPE } from "../core/detectors/judd/index";
@@ -31,54 +32,56 @@ interface FeedItem {
 	label: string;
 }
 
-export function EventFeed({
-	events,
-	matches,
-	originT,
-}: {
+export function EventFeed(props: {
 	events: ScanEvent[];
 	matches: ScannerMatch[];
 	originT: number;
 }) {
-	const items = R.pipe(
-		[
-			...events.flatMap((event) => {
-				const label = eventLabel(event);
-				return label === null ? [] : [{ t: event.t, type: event.type, label }];
-			}),
-			// the builder's splats, not the raw feed reads: each stack change re-reads the same rows
-			...matches.flatMap((match) =>
-				(match.kills ?? []).map(
-					(kill): FeedItem => ({
-						t: kill.t,
-						type: KILL_EVENT_TYPE,
-						label: kill.name ? `Splatted ${kill.name}` : "Splat",
-					}),
+	const items = () =>
+		R.pipe(
+			[
+				...props.events.flatMap((event) => {
+					const label = eventLabel(event);
+					return label === null
+						? []
+						: [{ t: event.t, type: event.type, label }];
+				}),
+				// the builder's splats, not the raw feed reads: each stack change re-reads the same rows
+				...props.matches.flatMap((match) =>
+					(match.kills ?? []).map(
+						(kill): FeedItem => ({
+							t: kill.t,
+							type: KILL_EVENT_TYPE,
+							label: kill.name ? `Splatted ${kill.name}` : "Splat",
+						}),
+					),
 				),
-			),
-		],
-		R.sortBy([R.prop("t"), "desc"]),
-		R.take(FEED_LENGTH),
-		withUniqueKeys,
-	);
+			],
+			R.sortBy([R.prop("t"), "desc"]),
+			R.take(FEED_LENGTH),
+			withUniqueKeys,
+		);
 
 	return (
-		<ol className={styles.feed}>
-			{items.length === 0 ? (
-				<li className={styles.empty}>Waiting for the first read…</li>
-			) : (
-				items.map((item) => (
-					<li key={item.key} className={styles.item}>
-						<span className={styles.icon}>
-							<EventTypeIcon type={item.type} size={14} />
-						</span>
-						<span className={styles.time}>
-							{formatDuration(item.t - originT)}
-						</span>
-						<span className="truncate">{item.label}</span>
-					</li>
-				))
-			)}
+		<ol class={styles.feed}>
+			<Show
+				when={items().length > 0}
+				fallback={<li class={styles.empty}>Waiting for the first read…</li>}
+			>
+				<For each={items()} keyed={(item) => item.key}>
+					{(item) => (
+						<li class={styles.item}>
+							<span class={styles.icon}>
+								<EventTypeIcon type={item().type} size={14} />
+							</span>
+							<span class={styles.time}>
+								{formatDuration(item().t - props.originT)}
+							</span>
+							<span class="truncate">{item().label}</span>
+						</li>
+					)}
+				</For>
+			</Show>
 		</ol>
 	);
 }

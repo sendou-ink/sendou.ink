@@ -1,11 +1,10 @@
-import clsx from "clsx";
 import Compressor from "compressorjs";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal, createUniqueId, Show } from "solid-js";
 import { imageExtensionFromMagicBytes } from "~/features/img-upload/image-signature";
 import type { CustomFieldRenderProps } from "~/form";
 import { FormFieldWrapper } from "~/form/fields/FormFieldWrapper";
 import { ariaAttributes } from "~/form/utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { logger } from "~/utils/logger";
 import { smallImageFileName } from "~/utils/urls";
 import { ART } from "../art-constants";
@@ -25,27 +24,19 @@ type ArtImageFormFieldProps = Omit<
  * Produces the full image (aspect ratio and format preserved) and a thumbnail as data URLs for
  * `SendouForm`'s JSON submit. Uploaded art can't be swapped, so `EXISTING` renders a plain preview.
  */
-export function ArtImageFormField({
-	value,
-	onChange,
-	error,
-}: ArtImageFormFieldProps) {
-	const id = React.useId();
-	const [pickError, setPickError] = React.useState<string>();
+export function ArtImageFormField(props: ArtImageFormFieldProps) {
+	const id = createUniqueId();
+	const [pickError, setPickError] = createSignal<string>();
 	const { t } = useTranslation(["common"]);
 
-	if (value?.type === "EXISTING") {
-		return <img src={smallImageFileName(value.url)} alt="" />;
-	}
-
 	const handleFileChange = async (
-		event: React.ChangeEvent<HTMLInputElement>,
+		event: Event & { currentTarget: HTMLInputElement },
 	) => {
 		setPickError(undefined);
 
-		const uploadedFile = event.target.files?.[0];
+		const uploadedFile = event.currentTarget.files?.[0];
 		if (!uploadedFile) {
-			onChange(null);
+			props.onChange(null);
 			return;
 		}
 
@@ -61,47 +52,59 @@ export function ArtImageFormField({
 
 			if (isArtImageTooLarge({ dataUrl, thumbnailDataUrl })) {
 				setPickError(ART_IMAGE_TOO_LARGE_ERROR);
-				onChange(null);
+				props.onChange(null);
 				return;
 			}
 
-			onChange({ type: "NEW", dataUrl, thumbnailDataUrl });
+			props.onChange({ type: "NEW", dataUrl, thumbnailDataUrl });
 		} catch (err) {
 			logger.error(err);
 			setPickError("forms:errors.imageProcessingFailed");
-			onChange(null);
+			props.onChange(null);
 		}
 	};
 
+	const existingUrl = () =>
+		props.value?.type === "EXISTING" ? props.value.url : null;
+	const newImageDataUrl = () =>
+		props.value?.type === "NEW" ? props.value.dataUrl : null;
+
 	return (
-		<FormFieldWrapper
-			id={id}
-			name="img"
-			label={t("common:upload.imageToUpload")}
-			error={pickError ?? error}
-			required
-		>
-			<div className="stack sm items-start">
-				<input
+		<Show
+			when={existingUrl()}
+			fallback={
+				<FormFieldWrapper
 					id={id}
-					type="file"
-					accept="image/png, image/jpeg, image/jpg, image/webp"
-					onChange={handleFileChange}
-					{...ariaAttributes({
-						name: "img",
-						error: pickError ?? error,
-						required: true,
-					})}
-				/>
-				{value ? (
-					<img
-						src={value.dataUrl}
-						alt=""
-						className={clsx(styles.preview, "rounded")}
-					/>
-				) : null}
-			</div>
-		</FormFieldWrapper>
+					name="img"
+					label={t("common:upload.imageToUpload")}
+					error={pickError() ?? props.error}
+					required
+				>
+					<div class="stack sm items-start">
+						<input
+							id={id}
+							type="file"
+							accept="image/png, image/jpeg, image/jpg, image/webp"
+							onChange={handleFileChange}
+							{...ariaAttributes({
+								name: "img",
+								error: pickError() ?? props.error,
+								required: true,
+							})}
+						/>
+						{newImageDataUrl() ? (
+							<img
+								src={newImageDataUrl()!}
+								alt=""
+								class={[styles.preview, "rounded"]}
+							/>
+						) : null}
+					</div>
+				</FormFieldWrapper>
+			}
+		>
+			{(url) => <img src={smallImageFileName(url())} alt="" />}
+		</Show>
 	);
 }
 

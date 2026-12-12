@@ -22,12 +22,6 @@ const WRITING_STEPS: Check[] = [
 	},
 ];
 
-/** Writes only its own gitignored folder, so it runs next to the writing steps in every mode. */
-const ROUTE_TYPES: Check = {
-	name: "route types",
-	command: "react-router typegen",
-};
-
 const UNIT_TESTS: Check = {
 	name: "unit tests",
 	command: "pnpm run test:unit",
@@ -39,7 +33,6 @@ const TYPECHECK: Check = { name: "typecheck", command: "tsc --noEmit" };
 const CHECKS: Check[] = [
 	{ name: "knip", command: "pnpm run knip" },
 	{ name: "biome plugins", command: "node scripts/check-biome-plugins.ts" },
-	{ name: "solid twins", command: "node scripts/migration/twins.ts" },
 	{
 		name: "translations & css vars",
 		command: [
@@ -54,11 +47,6 @@ const CHECKS: Check[] = [
 const BROWSER_TESTS: Check = {
 	name: "browser tests",
 	command: "pnpm run test:browser",
-};
-
-const BROWSER_TESTS_SOLID: Check = {
-	name: "browser tests (Solid)",
-	command: "pnpm run test:browser:solid",
 };
 
 const DOCS_SITE: Check = {
@@ -79,7 +67,7 @@ const MODES: Record<
 	push: {
 		steps: [],
 		hasTypecheck: false,
-		checks: [BROWSER_TESTS, BROWSER_TESTS_SOLID, DOCS_SITE],
+		checks: [BROWSER_TESTS, DOCS_SITE],
 	},
 	all: {
 		steps: WRITING_STEPS,
@@ -113,10 +101,7 @@ const running = new Set<ChildProcess>();
 const startedAt = performance.now();
 const { steps, hasTypecheck, checks } = MODES[modeFromArgs()];
 
-const routeTypes = run(ROUTE_TYPES);
-const earlyTypecheck = hasTypecheck
-	? routeTypes.then((result) => (result.ok ? execute(TYPECHECK) : null))
-	: null;
+const earlyTypecheck = hasTypecheck ? execute(TYPECHECK) : null;
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
 	process.on(signal, () => {
@@ -126,7 +111,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
 }
 
 const written = await runInOrder(steps);
-const prepared = [await routeTypes, ...written];
+const prepared = written;
 const failedStep = prepared.find((result) => !result.ok);
 if (failedStep) {
 	printFailure(failedStep);

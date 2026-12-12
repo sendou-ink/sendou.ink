@@ -3,8 +3,9 @@
  * the frames of its slice of the file, whether it is reading gameplay or
  * skimming past dead air, and how many games it has found.
  */
-import clsx from "clsx";
-import { Check, X } from "lucide-react";
+import type { JSX } from "@solidjs/web";
+import { For, onSettled } from "solid-js";
+import { Check, X } from "~/components/icons/lucide";
 import { formatDuration } from "~/utils/duration";
 import { buildScannerMatches } from "../core/match-builder";
 import styles from "./ScanWorkers.module.css";
@@ -16,121 +17,126 @@ import {
 	type VodScanLane,
 } from "./vod-scan";
 
-export function ScanWorkers({
-	events,
-	children,
-}: {
+export function ScanWorkers(props: {
 	events: ScanEvent[];
-	children?: React.ReactNode;
+	children?: JSX.Element;
 }) {
-	const gameStarts = buildScannerMatches(events).flatMap(({ match }) =>
-		match.startsAt === null ? [] : [match.startsAt],
-	);
+	const gameStarts = () =>
+		buildScannerMatches(props.events).flatMap(({ match }) =>
+			match.startsAt === null ? [] : [match.startsAt],
+		);
 
 	return (
-		<div className={styles.scanWorkers}>
-			<div className={styles.headerRow}>
+		<div class={styles.scanWorkers}>
+			<div class={styles.headerRow}>
 				<StatusPill>Scanning</StatusPill>
 				<ProgressText />
 			</div>
-			<Lanes gameStarts={gameStarts} />
-			{children}
+			<Lanes gameStarts={gameStarts()} />
+			{props.children}
 		</div>
 	);
 }
 
 function ProgressText() {
-	const { progress } = useVodScanProgress();
+	const scanProgress = useVodScanProgress();
 	return (
-		<span className={styles.progressText}>
-			{progress
-				? `${Math.round((progress.t / Math.max(1, progress.duration)) * 100)}% · ${formatDuration(progress.t)} / ${formatDuration(progress.duration)}${progress.rate > 0 ? ` · ${progress.rate.toFixed(1)}× realtime` : ""}`
-				: "opening the file…"}
+		<span class={styles.progressText}>
+			{(() => {
+				const progress = scanProgress().progress;
+				return progress
+					? `${Math.round((progress.t / Math.max(1, progress.duration)) * 100)}% · ${formatDuration(progress.t)} / ${formatDuration(progress.duration)}${progress.rate > 0 ? ` · ${progress.rate.toFixed(1)}× realtime` : ""}`
+					: "opening the file…";
+			})()}
 		</span>
 	);
 }
 
-function Lanes({ gameStarts }: { gameStarts: number[] }) {
-	const { progress } = useVodScanProgress();
+function Lanes(props: { gameStarts: number[] }) {
+	const scanProgress = useVodScanProgress();
+	const progress = () => scanProgress().progress;
 
 	return (
 		<>
 			<progress
-				className={styles.progress}
-				value={progress?.t ?? 0}
-				max={progress?.duration ?? 1}
+				class={styles.progress}
+				value={progress()?.t ?? 0}
+				max={progress()?.duration ?? 1}
 			/>
-			<div className={styles.laneGrid}>
-				{progress?.lanes.map((lane, i) => (
-					<LaneTile
-						key={i}
-						index={i}
-						lane={lane}
-						games={
-							gameStarts.filter((t) => t >= lane.tStart && t < lane.tEnd).length
-						}
-					/>
-				))}
+			<div class={styles.laneGrid}>
+				<For each={progress()?.lanes ?? []} keyed={false}>
+					{(lane, i) => (
+						<LaneTile
+							index={i}
+							lane={lane()}
+							games={
+								props.gameStarts.filter(
+									(t) => t >= lane().tStart && t < lane().tEnd,
+								).length
+							}
+						/>
+					)}
+				</For>
 			</div>
 		</>
 	);
 }
 
-function LaneTile({
-	index,
-	lane,
-	games,
-}: {
-	index: number;
-	lane: VodScanLane;
-	games: number;
-}) {
-	const laneProgress =
-		(lane.t - lane.tStart) / Math.max(1, lane.tEnd - lane.tStart);
+function LaneTile(props: { index: number; lane: VodScanLane; games: number }) {
+	let canvas!: HTMLCanvasElement;
+	onSettled(() => {
+		setVodLaneCanvas(props.index, canvas);
+		return () => setVodLaneCanvas(props.index, null);
+	});
+	const laneProgress = () =>
+		(props.lane.t - props.lane.tStart) /
+		Math.max(1, props.lane.tEnd - props.lane.tStart);
 
 	return (
-		<div className={clsx(styles.lane, { [styles.laneDone]: lane.done })}>
-			<div className={styles.laneScreen}>
-				<canvas
-					ref={(canvas) => setVodLaneCanvas(index, canvas)}
-					className={styles.canvas}
-				/>
-				<span className={styles.laneChip}>Worker {index + 1}</span>
+		<div class={[styles.lane, { [styles.laneDone]: props.lane.done }]}>
+			<div class={styles.laneScreen}>
+				<canvas ref={canvas} class={styles.canvas} />
+				<span class={styles.laneChip}>Worker {props.index + 1}</span>
 				<span
-					className={clsx(styles.modeChip, {
-						[styles.modeActive]: !lane.done && lane.mode === "active",
-					})}
+					class={[
+						styles.modeChip,
+						{
+							[styles.modeActive]:
+								!props.lane.done && props.lane.mode === "active",
+						},
+					]}
 				>
-					{lane.failed ? (
+					{props.lane.failed ? (
 						<>
 							<X size={12} /> Gave up
 						</>
-					) : lane.done ? (
+					) : props.lane.done ? (
 						<>
 							<Check size={12} /> Done
 						</>
-					) : lane.mode === "active" ? (
+					) : props.lane.mode === "active" ? (
 						"Reading"
 					) : (
 						"Skimming"
 					)}
 				</span>
-				<div className={styles.laneFooter}>
-					<span className={styles.laneClock}>{formatDuration(lane.t)}</span>
-					<div className={styles.laneBar}>
+				<div class={styles.laneFooter}>
+					<span class={styles.laneClock}>{formatDuration(props.lane.t)}</span>
+					<div class={styles.laneBar}>
 						<div
-							className={styles.laneBarFill}
-							style={{ width: `${laneProgress * 100}%` }}
+							class={styles.laneBarFill}
+							style={{ width: `${laneProgress() * 100}%` }}
 						/>
 					</div>
 				</div>
 			</div>
-			<div className={styles.laneMeta}>
+			<div class={styles.laneMeta}>
 				<span>
-					{formatDuration(lane.tStart)} – {formatDuration(lane.tEnd)}
+					{formatDuration(props.lane.tStart)} –{" "}
+					{formatDuration(props.lane.tEnd)}
 				</span>
-				<span className={styles.laneGames}>
-					{games} {games === 1 ? "game" : "games"}
+				<span class={styles.laneGames}>
+					{props.games} {props.games === 1 ? "game" : "games"}
 				</span>
 			</div>
 		</div>

@@ -1,30 +1,34 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import { SendouPopover } from "./elements/Popover";
+import { WithTriggerProps } from "./elements/Trigger";
 import styles from "./InfoPopover.module.css";
 
-export function InfoPopover({
-	children,
-	tiny = false,
-	className,
-}: {
-	children: React.ReactNode;
+export function InfoPopover(props: {
+	children: JSX.Element;
 	tiny?: boolean;
-	className?: string;
+	class?: string;
 }) {
 	return (
 		<SendouPopover
 			trigger={
-				<button
-					type="button"
-					className={clsx(styles.trigger, className, {
-						[styles.triggerTiny]: tiny,
-					})}
-				>
-					?
-				</button>
+				<WithTriggerProps>
+					{(trigger) => (
+						<button
+							type="button"
+							class={[
+								styles.trigger,
+								props.class,
+								{ [styles.triggerTiny]: props.tiny },
+							]}
+							{...trigger}
+						>
+							?
+						</button>
+					)}
+				</WithTriggerProps>
 			}
 		>
-			{children}
+			{props.children}
 		</SendouPopover>
 	);
 }

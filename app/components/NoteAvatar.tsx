@@ -1,6 +1,5 @@
-import clsx from "clsx";
-import { Check, Minus, X } from "lucide-react";
-import type * as React from "react";
+import { dynamic, type JSX } from "@solidjs/web";
+import { Check, type LucideIcon, Minus, X } from "~/components/icons/lucide";
 import type { Tables } from "~/db/tables";
 import styles from "./NoteAvatar.module.css";
 
@@ -12,10 +11,10 @@ const BADGE_CLASS: Record<Sentiment, string> = {
 	NEGATIVE: styles.negative,
 };
 
-const BADGE_ICON: Record<Sentiment, React.ReactNode> = {
-	POSITIVE: <Check />,
-	NEUTRAL: <Minus />,
-	NEGATIVE: <X />,
+const BADGE_ICON: Record<Sentiment, LucideIcon> = {
+	POSITIVE: Check,
+	NEUTRAL: Minus,
+	NEGATIVE: X,
 };
 
 const SIZE_CLASS = {
@@ -30,41 +29,40 @@ const SIZE_CLASS = {
  * `size` matches the avatar. `onClick` is kept out of the tab order, so only use it as a shortcut
  * to an action also available elsewhere.
  */
-export function NoteAvatar({
-	sentiment,
-	size = "md",
-	className,
-	onClick,
-	children,
-}: {
+export function NoteAvatar(props: {
 	sentiment?: Sentiment | null;
 	size?: keyof typeof SIZE_CLASS;
-	className?: string;
+	class?: string;
 	onClick?: () => void;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	const Wrapper = onClick ? "button" : "div";
+	const Wrapper = dynamic(() => (props.onClick ? "button" : "div"));
+	const BadgeIcon = dynamic(() =>
+		props.sentiment ? BADGE_ICON[props.sentiment] : null,
+	);
 
 	return (
 		<Wrapper
-			type={onClick ? "button" : undefined}
-			className={clsx(styles.wrapper, className, {
-				[styles.clickable]: onClick,
-			})}
-			onClick={onClick}
-			tabIndex={onClick ? -1 : undefined}
+			type={props.onClick ? "button" : undefined}
+			class={[
+				styles.wrapper,
+				props.class,
+				{ [styles.clickable]: Boolean(props.onClick) },
+			]}
+			onClick={() => props.onClick?.()}
+			tabindex={props.onClick ? -1 : undefined}
 		>
-			{children}
-			{sentiment ? (
+			{props.children}
+			{props.sentiment ? (
 				<span
-					className={clsx(
+					class={[
 						styles.badge,
-						SIZE_CLASS[size],
-						BADGE_CLASS[sentiment],
-					)}
-					aria-hidden
+						SIZE_CLASS[props.size ?? "md"],
+						BADGE_CLASS[props.sentiment],
+					]}
+					aria-hidden="true"
 				>
-					{BADGE_ICON[sentiment]}
+					<BadgeIcon />
 				</span>
 			) : null}
 		</Wrapper>

@@ -1,17 +1,29 @@
+import { createSignal, For, flush } from "solid-js";
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { Flipper } from "./Flipper";
 
-function List({ ids }: { ids: string[] }) {
-	return (
-		<Flipper flipKey={ids.join()}>
-			{ids.map((id) => (
-				<div key={id} data-flip-id={id} style={{ height: 40 }}>
-					{id}
-				</div>
-			))}
+async function renderList(initialIds: string[]) {
+	const [ids, setIds] = createSignal(initialIds);
+	const screen = await render(() => (
+		<Flipper flipKey={ids().join()}>
+			<For each={ids()}>
+				{(id) => (
+					<div data-flip-id={id} style={{ height: "40px" }}>
+						{id}
+					</div>
+				)}
+			</For>
 		</Flipper>
-	);
+	));
+
+	return {
+		screen,
+		rerender: (next: string[]) => {
+			setIds(next);
+			flush();
+		},
+	};
 }
 
 function itemById(id: string) {
@@ -25,42 +37,42 @@ function startingKeyframe(element: HTMLElement) {
 
 describe("Flipper", () => {
 	test("slides a moved item from its old position", async () => {
-		const screen = await render(<List ids={["a", "b"]} />);
+		const { rerender } = await renderList(["a", "b"]);
 
-		await screen.rerender(<List ids={["b", "a"]} />);
+		rerender(["b", "a"]);
 
 		expect(startingKeyframe(itemById("a"))?.translate).toBe("0px -40px");
 		expect(startingKeyframe(itemById("b"))?.translate).toBe("0px 40px");
 	});
 
 	test("restarts an interrupted slide from where the item visually is", async () => {
-		const screen = await render(<List ids={["a", "b", "c"]} />);
+		const { rerender } = await renderList(["a", "b", "c"]);
 
-		await screen.rerender(<List ids={["c", "a", "b"]} />);
+		rerender(["c", "a", "b"]);
 		for (const animation of document.getAnimations()) {
 			animation.pause();
 			animation.currentTime = 0;
 		}
 
-		await screen.rerender(<List ids={["b", "c", "a"]} />);
+		rerender(["b", "c", "a"]);
 
 		expect(itemById("a").getAnimations()).toHaveLength(1);
 		expect(startingKeyframe(itemById("a"))?.translate).toBe("0px -80px");
 	});
 
 	test("fades in an added item", async () => {
-		const screen = await render(<List ids={["a"]} />);
+		const { rerender } = await renderList(["a"]);
 
-		await screen.rerender(<List ids={["a", "b"]} />);
+		rerender(["a", "b"]);
 
 		expect(startingKeyframe(itemById("b"))?.opacity).toBe("0");
 		expect(itemById("a").getAnimations()).toHaveLength(0);
 	});
 
 	test("keeps a removed item in place as an inert ghost until it has faded out", async () => {
-		const screen = await render(<List ids={["a", "b"]} />);
+		const { screen, rerender } = await renderList(["a", "b"]);
 
-		await screen.rerender(<List ids={["a"]} />);
+		rerender(["a"]);
 
 		const ghost = screen.getByText("b").element() as HTMLElement;
 		expect(ghost.inert).toBe(true);
@@ -74,18 +86,15 @@ describe("Flipper", () => {
 	});
 
 	test("does not animate when the flip key is unchanged", async () => {
-		const screen = await render(
+		const [ids, setIds] = createSignal(["a"]);
+		await render(() => (
 			<Flipper flipKey="same">
-				<div data-flip-id="a">a</div>
-			</Flipper>,
-		);
+				<For each={ids()}>{(id) => <div data-flip-id={id}>{id}</div>}</For>
+			</Flipper>
+		));
 
-		await screen.rerender(
-			<Flipper flipKey="same">
-				<div data-flip-id="b">b</div>
-				<div data-flip-id="a">a</div>
-			</Flipper>,
-		);
+		setIds(["b", "a"]);
+		flush();
 
 		expect(itemById("a").getAnimations()).toHaveLength(0);
 		expect(itemById("b").getAnimations()).toHaveLength(0);

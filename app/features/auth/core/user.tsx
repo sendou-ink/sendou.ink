@@ -1,31 +1,25 @@
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
 import { isDeepEqual } from "remeda";
-import type { RootLoaderData } from "~/root";
+import { type Accessor, createContext, createMemo, useContext } from "solid-js";
+import type { LoggedInUser, RootLoaderData } from "~/root-loader.server";
 
 type User = RootLoaderData["user"];
 
-const UserContext = React.createContext<User>(undefined);
+const UserContext = createContext<Accessor<User> | null>(null);
 
 /**
  * Provides the logged in user to {@link useUser}. The value keeps its identity
- * while a root revalidation returns an equal user, so its consumers don't re-render.
+ * while a root revalidation returns an equal user, so its readers don't re-run.
  */
-export function UserProvider({
-	user,
-	children,
-}: {
-	user: User;
-	children: React.ReactNode;
-}) {
-	const [stableUser, setStableUser] = React.useState(user);
+export function UserProvider(props: { user: User; children: JSX.Element }) {
+	const user = createMemo(() => props.user, { equals: isDeepEqual });
 
-	if (user !== stableUser && !isDeepEqual(user, stableUser)) {
-		setStableUser(user);
-	}
-
-	return <UserContext value={stableUser}>{children}</UserContext>;
+	return <UserContext value={user}>{props.children}</UserContext>;
 }
 
-export function useUser() {
-	return React.useContext(UserContext);
+/** The logged in user, `undefined` when logged out. */
+export function useUser(): Accessor<LoggedInUser | undefined> {
+	const user = useContext(UserContext);
+
+	return () => user?.() ?? undefined;
 }

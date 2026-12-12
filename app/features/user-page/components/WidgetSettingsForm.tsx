@@ -1,10 +1,11 @@
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
+import { For, Match, Show, Switch } from "solid-js";
 import type { Tables } from "~/db/tables";
 import { BADGE } from "~/features/badges/badges-constants";
 import { SMALL_TROPHIES_PER_DISPLAY_PAGE } from "~/features/trophies/trophies-constants";
 import { type CustomFieldRenderProps, FormField } from "~/form/FormField";
 import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import {
 	getWidgetFormSchema,
@@ -14,140 +15,130 @@ import type { loader } from "../loaders/u.$identifier.edit-widgets.server";
 import { SENS_OPTIONS, USER } from "../user-page-constants";
 import { GameBadgeSelectField } from "./GameBadgeSelectField";
 
-export function WidgetSettingsForm({
-	widget,
-	onSettingsChange,
-	saveAttempted,
-}: {
+export function WidgetSettingsForm(props: {
 	widget: Tables["UserWidget"]["widget"];
 	onSettingsChange: (widgetId: string, settings: unknown) => void;
 	saveAttempted: boolean;
 }) {
-	const schema = getWidgetFormSchema(widget.id);
-
-	if (!schema) {
-		return null;
-	}
-
-	return (
-		<WidgetSettingsFormInner
-			widget={widget}
-			schema={schema}
-			onSettingsChange={onSettingsChange}
-			saveAttempted={saveAttempted}
-		/>
-	);
-}
-
-function WidgetSettingsFormInner({
-	widget,
-	schema,
-	onSettingsChange,
-	saveAttempted,
-}: {
-	widget: Tables["UserWidget"]["widget"];
-	schema: ReturnType<typeof getWidgetFormSchema>;
-	onSettingsChange: (widgetId: string, settings: unknown) => void;
-	saveAttempted: boolean;
-}) {
-	if (!schema) return null;
+	const schema = () => getWidgetFormSchema(props.widget.id);
 
 	const handleApply = (values: unknown) => {
-		onSettingsChange(widget.id, values);
+		props.onSettingsChange(props.widget.id, values);
 	};
 
-	const defaultValues = widget.settings ?? {};
-
 	return (
-		<SendouForm
-			key={String(saveAttempted)}
-			schema={schema}
-			defaultValues={defaultValues}
-			mode="client"
-			onApply={handleApply}
-			saveAttempted={saveAttempted}
-			className="stack md"
-		>
-			<WidgetFormFields widgetId={widget.id} />
-		</SendouForm>
+		<Show when={schema()} keyed>
+			{(widgetSchema) => (
+				// remounted when a save is attempted, so the form shows its errors
+				<Show when={String(props.saveAttempted)} keyed>
+					{(saveAttempted) => (
+						<SendouForm
+							schema={widgetSchema}
+							defaultValues={props.widget.settings ?? {}}
+							mode="client"
+							onApply={handleApply}
+							saveAttempted={saveAttempted === "true"}
+							class="stack md"
+						>
+							<WidgetFormFields widgetId={props.widget.id} />
+						</SendouForm>
+					)}
+				</Show>
+			)}
+		</Show>
 	);
 }
 
-function WidgetFormFields({ widgetId }: { widgetId: string }) {
-	switch (widgetId) {
-		case "bio":
-		case "bio-md":
-			return <FormField name="bio" />;
-		case "x-rank-peaks":
-			return <FormField name="division" />;
-		case "timezone":
-			return <FormField name="timezone" options={TIMEZONE_OPTIONS} />;
-		case "favorite-stage":
-			return <FormField name="stageId" />;
-		case "peak-xp-unverified":
-			return (
-				<div className="stack md">
+function WidgetFormFields(props: { widgetId: string }) {
+	return (
+		<Switch>
+			<Match when={props.widgetId === "bio" || props.widgetId === "bio-md"}>
+				<FormField name="bio" />
+			</Match>
+			<Match when={props.widgetId === "x-rank-peaks"}>
+				<FormField name="division" />
+			</Match>
+			<Match when={props.widgetId === "timezone"}>
+				<FormField name="timezone" options={TIMEZONE_OPTIONS} />
+			</Match>
+			<Match when={props.widgetId === "favorite-stage"}>
+				<FormField name="stageId" />
+			</Match>
+			<Match when={props.widgetId === "peak-xp-unverified"}>
+				<div class="stack md">
 					<FormField name="peakXp" />
 					<FormField name="division" />
 				</div>
-			);
-		case "peak-xp-weapon":
-			return <FormField name="weaponSplId" />;
-		case "weapon-pool":
-			return <FormField name="weaponPool" />;
-		case "custom-kits":
-			return <FormField name="kits" />;
-		case "sens":
-			return <SensFields />;
-		case "art":
-			return <FormField name="source" />;
-		case "links":
-			return <FormField name="links" />;
-		case "tier-list":
-			return <FormField name="searchParams" />;
-		case "countdown":
-			return (
-				<div className="stack md">
+			</Match>
+			<Match when={props.widgetId === "peak-xp-weapon"}>
+				<FormField name="weaponSplId" />
+			</Match>
+			<Match when={props.widgetId === "weapon-pool"}>
+				<FormField name="weaponPool" />
+			</Match>
+			<Match when={props.widgetId === "custom-kits"}>
+				<FormField name="kits" />
+			</Match>
+			<Match when={props.widgetId === "sens"}>
+				<SensFields />
+			</Match>
+			<Match when={props.widgetId === "art"}>
+				<FormField name="source" />
+			</Match>
+			<Match when={props.widgetId === "links"}>
+				<FormField name="links" />
+			</Match>
+			<Match when={props.widgetId === "tier-list"}>
+				<FormField name="searchParams" />
+			</Match>
+			<Match when={props.widgetId === "countdown"}>
+				<div class="stack md">
 					<FormField name="title" />
 					<FormField name="date" />
 				</div>
-			);
-		case "markdown":
-			return <FormField name="content" />;
-		case "placement-results":
-		case "lobby-results":
-			return <FormField name="showTotal" />;
-		case "trophies-owned":
-			return <TrophySettingsFields />;
-		case "trophies-authored":
-			return <FavoriteAuthoredTrophiesField />;
-		case "badges-owned":
-			return <FavoriteBadgesField />;
-		case "game-badges":
-			return (
+			</Match>
+			<Match when={props.widgetId === "markdown"}>
+				<FormField name="content" />
+			</Match>
+			<Match
+				when={
+					props.widgetId === "placement-results" ||
+					props.widgetId === "lobby-results"
+				}
+			>
+				<FormField name="showTotal" />
+			</Match>
+			<Match when={props.widgetId === "trophies-owned"}>
+				<TrophySettingsFields />
+			</Match>
+			<Match when={props.widgetId === "trophies-authored"}>
+				<FavoriteAuthoredTrophiesField />
+			</Match>
+			<Match when={props.widgetId === "badges-owned"}>
+				<FavoriteBadgesField />
+			</Match>
+			<Match when={props.widgetId === "game-badges"}>
 				<FormField name="badgeIds">
-					{(props: CustomFieldRenderProps) => (
+					{(fieldProps: CustomFieldRenderProps) => (
 						<GameBadgeSelectField
-							{...(props as CustomFieldRenderProps<string[]>)}
+							{...(fieldProps as CustomFieldRenderProps<string[]>)}
 							maxCount={USER.GAME_BADGES_MAX}
 						/>
 					)}
 				</FormField>
-			);
-		case "game-badges-small":
-			return (
+			</Match>
+			<Match when={props.widgetId === "game-badges-small"}>
 				<FormField name="badgeIds">
-					{(props: CustomFieldRenderProps) => (
+					{(fieldProps: CustomFieldRenderProps) => (
 						<GameBadgeSelectField
-							{...(props as CustomFieldRenderProps<string[]>)}
+							{...(fieldProps as CustomFieldRenderProps<string[]>)}
 							maxCount={USER.GAME_BADGES_SMALL_MAX}
 						/>
 					)}
 				</FormField>
-			);
-		default:
-			return null;
-	}
+			</Match>
+		</Switch>
+	);
 }
 
 function FavoriteBadgesField() {
@@ -158,7 +149,7 @@ function FavoriteBadgesField() {
 		<FormField
 			name="favoriteBadgeIds"
 			options={data.ownedBadges}
-			maxCount={isSupporter ? BADGE.SMALL_BADGES_PER_DISPLAY_PAGE + 1 : 1}
+			maxCount={isSupporter() ? BADGE.SMALL_BADGES_PER_DISPLAY_PAGE + 1 : 1}
 		/>
 	);
 }
@@ -168,8 +159,8 @@ function TrophySettingsFields() {
 	const isSupporter = useHasRole("SUPPORTER");
 
 	return (
-		<div className="stack md">
-			{isSupporter && data.ownedTrophies.length >= 2 ? (
+		<div class="stack md">
+			{isSupporter() && data.ownedTrophies.length >= 2 ? (
 				<FormField
 					name="favoriteTrophyIds"
 					options={data.ownedTrophies}
@@ -186,20 +177,21 @@ function FavoriteAuthoredTrophiesField() {
 	const data = useLoaderData<typeof loader>();
 	const isSupporter = useHasRole("SUPPORTER");
 
-	if (!isSupporter) {
-		return (
-			<p className="text-sm text-lighter">
-				{t("user:widgets.favoriteTrophiesSupporterOnly")}
-			</p>
-		);
-	}
-
 	return (
-		<FormField
-			name="favoriteTrophyIds"
-			options={data.authoredTrophies}
-			maxCount={SMALL_TROPHIES_PER_DISPLAY_PAGE}
-		/>
+		<Show
+			when={isSupporter()}
+			fallback={
+				<p class="text-sm text-lighter">
+					{t("user:widgets.favoriteTrophiesSupporterOnly")}
+				</p>
+			}
+		>
+			<FormField
+				name="favoriteTrophyIds"
+				options={data.authoredTrophies}
+				maxCount={SMALL_TROPHIES_PER_DISPLAY_PAGE}
+			/>
+		</Show>
 	);
 }
 
@@ -207,8 +199,8 @@ function SensFields() {
 	const { t } = useTranslation(["user"]);
 	const { values, setValue, onFieldChange } = useFormFieldContext();
 
-	const motionSens = (values.motionSens as number | null) ?? null;
-	const stickSens = (values.stickSens as number | null) ?? null;
+	const motionSens = () => (values().motionSens as number | null) ?? null;
+	const stickSens = () => (values().stickSens as number | null) ?? null;
 
 	const rawSensToString = (sens: number) =>
 		`${sens > 0 ? "+" : ""}${sens / 10}`;
@@ -224,47 +216,59 @@ function SensFields() {
 	};
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<FormField name="controller" />
 
-			<div className="stack horizontal md">
+			<div class="stack horizontal md">
 				<div>
-					<label htmlFor="motionSens">{t("user:motionSens")}</label>
+					<label for="motionSens">{t("user:motionSens")}</label>
 					<select
 						id="motionSens"
-						value={motionSens ?? ""}
+						value={String(motionSens() ?? "")}
 						onChange={(e) =>
 							handleMotionSensChange(
-								e.target.value === "" ? null : Number(e.target.value),
+								e.currentTarget.value === ""
+									? null
+									: Number(e.currentTarget.value),
 							)
 						}
 					>
-						<option value="">{"-"}</option>
-						{SENS_OPTIONS.map((sens) => (
-							<option key={sens} value={sens}>
-								{rawSensToString(sens)}
-							</option>
-						))}
+						<option value="" selected={motionSens() === null}>
+							{"-"}
+						</option>
+						<For each={SENS_OPTIONS}>
+							{(sens) => (
+								<option value={sens} selected={motionSens() === sens}>
+									{rawSensToString(sens)}
+								</option>
+							)}
+						</For>
 					</select>
 				</div>
 
 				<div>
-					<label htmlFor="stickSens">{t("user:stickSens")}</label>
+					<label for="stickSens">{t("user:stickSens")}</label>
 					<select
 						id="stickSens"
-						value={stickSens ?? ""}
+						value={String(stickSens() ?? "")}
 						onChange={(e) =>
 							handleStickSensChange(
-								e.target.value === "" ? null : Number(e.target.value),
+								e.currentTarget.value === ""
+									? null
+									: Number(e.currentTarget.value),
 							)
 						}
 					>
-						<option value="">{"-"}</option>
-						{SENS_OPTIONS.map((sens) => (
-							<option key={sens} value={sens}>
-								{rawSensToString(sens)}
-							</option>
-						))}
+						<option value="" selected={stickSens() === null}>
+							{"-"}
+						</option>
+						<For each={SENS_OPTIONS}>
+							{(sens) => (
+								<option value={sens} selected={stickSens() === sens}>
+									{rawSensToString(sens)}
+								</option>
+							)}
+						</For>
 					</select>
 				</div>
 			</div>

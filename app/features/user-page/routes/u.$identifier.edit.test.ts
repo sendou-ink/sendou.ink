@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { wrappedAction } from "~/utils/Test";
+import { action as editUserProfileAction } from "../actions/u.$identifier.edit.server";
 import type { userEditProfileBaseSchema } from "../user-page-schemas";
-import { action as editUserProfileAction } from "./u.$identifier.edit";
 
 const action = wrappedAction<typeof userEditProfileBaseSchema>({
 	action: editUserProfileAction,

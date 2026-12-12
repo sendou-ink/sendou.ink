@@ -7,7 +7,6 @@ import {
 	type Namespace,
 	type TFunction,
 } from "i18next";
-import { type FallbackNs, initReactI18next } from "react-i18next";
 import { createCookie } from "~/utils/cookies.server";
 import {
 	createRouterContext,
@@ -26,6 +25,12 @@ import {
 import { languageSearchParams } from "./i18n-search-params";
 import * as LanguageDetection from "./LanguageDetection";
 import { resources, resourcesWithGameLanguage } from "./resources.server";
+
+type FallbackNs<N> = N extends undefined
+	? DefaultNamespace
+	: N extends Namespace
+		? N
+		: DefaultNamespace;
 
 const TEN_YEARS_IN_SECONDS = 31_536_000 * 10;
 
@@ -145,7 +150,7 @@ export function getServerTFunction<
 }
 
 /**
- * Request-scoped i18next instance for SSR, read from the router context so `entry.server` can call it.
+ * Request-scoped i18next instance for SSR, read from the router context so the server render setup can call it.
  * Falls back to a shared default-language instance when an error boundary renders for a request whose
  * middleware threw before {@link i18nMiddleware} ran, so a second error doesn't mask the original.
  */
@@ -182,7 +187,6 @@ function requestInstance(
 	let instance = requestInstances.get(key);
 	if (!instance) {
 		instance = createInstance();
-		instance.use(initReactI18next);
 		instance.init({
 			...config,
 			resources: resourcesWithGameLanguage(gameLanguage),
@@ -218,7 +222,6 @@ let sharedFallbackInstance: i18n | undefined;
 function fallbackI18nInstance(): i18n {
 	if (!sharedFallbackInstance) {
 		const instance = createInstance();
-		instance.use(initReactI18next);
 		// initAsync: false is safe with in-memory resources and lets the sync getI18nInstance call this
 		instance.init({
 			...config,

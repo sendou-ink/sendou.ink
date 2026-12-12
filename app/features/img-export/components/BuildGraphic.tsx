@@ -1,6 +1,4 @@
-import clsx from "clsx";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createMemo, For, merge, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { Image, WeaponImage } from "~/components/Image";
@@ -11,6 +9,7 @@ import { getAbilityChunksMapAsArray } from "~/features/build-analyzer/core/abili
 import { apFromMap } from "~/features/build-analyzer/core/utils";
 import type { BuildWeaponWithTop500Info } from "~/features/builds/builds-types";
 import * as Patches from "~/features/builds/core/Patches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	Ability as AbilityType,
 	AbilityWithUnknown,
@@ -39,13 +38,7 @@ export interface BuildGraphicOwner {
 	avatar?: string | null;
 }
 
-export function BuildGraphic({
-	build,
-	owner,
-	showTitle = true,
-	showAbilityPoints = true,
-	showAbilityChunks = false,
-}: {
+export function BuildGraphic(props: {
 	build: Pick<
 		Tables["Build"],
 		| "title"
@@ -64,121 +57,125 @@ export function BuildGraphic({
 	showAbilityPoints?: boolean;
 	showAbilityChunks?: boolean;
 }) {
+	const merged = merge(
+		{ showTitle: true, showAbilityPoints: true, showAbilityChunks: false },
+		props,
+	);
 	const { t } = useTranslation(["weapons", "game-misc", "common"]);
 
-	const abilityPoints = showAbilityPoints
-		? buildToAbilityPoints(build.abilities)
-		: null;
-	const patch = Patches.ofTimestamp(build.updatedAt);
-	const [mainWeapon, ...otherWeapons] = build.weapons;
+	const abilityPoints = createMemo(() =>
+		merged.showAbilityPoints
+			? buildToAbilityPoints(props.build.abilities)
+			: null,
+	);
+	const patch = () => Patches.ofTimestamp(props.build.updatedAt);
+	const mainWeapon = () => props.build.weapons[0];
+	const otherWeapons = () => props.build.weapons.slice(1);
 
 	return (
-		<GraphicContainer width={BUILD_GRAPHIC_WIDTH} className={styles.container}>
-			<div className={styles.bar}>
-				{build.modes?.map((mode) => (
-					<Image
-						key={mode}
-						alt=""
-						path={modeImageUrl(mode)}
-						containerClassName={styles.mode}
-						className={styles.modeImage}
-					/>
-				))}
-				{patch ? <div className={styles.patch}>{patch}</div> : null}
+		<GraphicContainer width={BUILD_GRAPHIC_WIDTH} class={styles.container}>
+			<div class={styles.bar}>
+				<For each={props.build.modes ?? []}>
+					{(mode) => (
+						<Image
+							alt=""
+							path={modeImageUrl(mode)}
+							containerClassName={styles.mode}
+							class={styles.modeImage}
+						/>
+					)}
+				</For>
+				<Show when={patch()}>
+					{(patchName) => <div class={styles.patch}>{patchName()}</div>}
+				</Show>
 			</div>
-			<div className={styles.header}>
-				<WeaponCircle weapon={mainWeapon} />
-				<div className={styles.titleBlock}>
-					<div className={styles.title}>
-						{showTitle
-							? build.title
-							: t(`weapons:MAIN_${mainWeapon.weaponSplId}`)}
+			<div class={styles.header}>
+				<WeaponCircle weapon={mainWeapon()} />
+				<div class={styles.titleBlock}>
+					<div class={styles.title}>
+						{merged.showTitle
+							? props.build.title
+							: t(`weapons:MAIN_${mainWeapon().weaponSplId}`)}
 					</div>
-					<div className={styles.owner}>
+					<div class={styles.owner}>
 						<Avatar
-							user={{ id: owner.id, avatar: owner.avatar ?? null }}
+							user={{ id: props.owner.id, avatar: props.owner.avatar ?? null }}
 							size="xxxsm"
 							alt=""
 						/>
-						<span className={styles.username}>{owner.username}</span>
-						{owner.plusTier ? (
-							<span className={styles.plusTier}>
+						<span class={styles.username}>{props.owner.username}</span>
+						<Show when={props.owner.plusTier}>
+							<span class={styles.plusTier}>
 								<Image
 									path={navIconUrl("plus")}
 									alt={t("common:pages.plus")}
 									size={16}
 								/>
-								{owner.plusTier}
+								{props.owner.plusTier}
 							</span>
-						) : null}
+						</Show>
 					</div>
-					{otherWeapons.length > 0 ? (
-						<div className={styles.otherWeapons}>
-							{otherWeapons.map((weapon) => (
-								<WeaponCircle
-									key={weapon.weaponSplId}
-									weapon={weapon}
-									isSmall
-								/>
-							))}
+					<Show when={otherWeapons().length > 0}>
+						<div class={styles.otherWeapons}>
+							<For each={otherWeapons()}>
+								{(weapon) => <WeaponCircle weapon={weapon} isSmall />}
+							</For>
 						</div>
-					) : null}
+					</Show>
 				</div>
 			</div>
 			<div
-				className={clsx(styles.gearAbilities, {
-					[styles.withAbilityPoints]: abilityPoints,
-				})}
+				class={[
+					styles.gearAbilities,
+					{ [styles.withAbilityPoints]: Boolean(abilityPoints()) },
+				]}
 			>
 				<GearRow
 					gearType="HEAD"
-					abilities={build.abilities[0]}
-					gearId={build.headGearSplId}
-					abilityPoints={abilityPoints}
+					abilities={props.build.abilities[0]}
+					gearId={props.build.headGearSplId}
+					abilityPoints={abilityPoints()}
 				/>
 				<GearRow
 					gearType="CLOTHES"
-					abilities={build.abilities[1]}
-					gearId={build.clothesGearSplId}
-					abilityPoints={abilityPoints}
+					abilities={props.build.abilities[1]}
+					gearId={props.build.clothesGearSplId}
+					abilityPoints={abilityPoints()}
 				/>
 				<GearRow
 					gearType="SHOES"
-					abilities={build.abilities[2]}
-					gearId={build.shoesGearSplId}
-					abilityPoints={abilityPoints}
+					abilities={props.build.abilities[2]}
+					gearId={props.build.shoesGearSplId}
+					abilityPoints={abilityPoints()}
 				/>
 			</div>
-			{showAbilityChunks ? (
-				<AbilityChunksRow abilities={build.abilities} />
-			) : null}
-			{build.description ? (
-				<div className={styles.description}>{build.description}</div>
-			) : null}
+			<Show when={merged.showAbilityChunks}>
+				<AbilityChunksRow abilities={props.build.abilities} />
+			</Show>
+			<Show when={props.build.description}>
+				{(description) => <div class={styles.description}>{description()}</div>}
+			</Show>
 		</GraphicContainer>
 	);
 }
 
-function WeaponCircle({
-	weapon,
-	isSmall = false,
-}: {
+function WeaponCircle(props: {
 	weapon: BuildWeaponWithTop500Info;
 	isSmall?: boolean;
 }) {
 	return (
-		<div className={clsx(styles.weapon, { [styles.weaponSmall]: isSmall })}>
-			{weapon.isTop500 ? (
+		<div class={[styles.weapon, { [styles.weaponSmall]: props.isSmall }]}>
+			<Show when={props.weapon.isTop500}>
 				<Image
-					className={styles.top500}
+					class={styles.top500}
 					path={navIconUrl("xsearch")}
 					alt=""
-					size={isSmall ? 12 : 18}
+					size={props.isSmall ? 12 : 18}
 				/>
-			) : null}
-			<CircleBackdrop bordered className={styles.weaponBackdrop}>
+			</Show>
+			<CircleBackdrop bordered class={styles.weaponBackdrop}>
 				<WeaponImage
-					weaponSplId={weapon.weaponSplId}
+					weaponSplId={props.weapon.weaponSplId}
 					variant="build"
 					size={64}
 				/>
@@ -187,12 +184,7 @@ function WeaponCircle({
 	);
 }
 
-function GearRow({
-	gearType,
-	abilities,
-	gearId,
-	abilityPoints,
-}: {
+function GearRow(props: {
 	gearType: GearType;
 	abilities: AbilityType[];
 	gearId: number | null;
@@ -201,80 +193,96 @@ function GearRow({
 }) {
 	const { t } = useTranslation(["analyzer"]);
 
-	const [mainAbility, ...subAbilities] = abilities;
-
 	return (
-		<div className={styles.gearRow}>
-			{typeof gearId === "number" ? (
-				<CircleBackdrop bordered className={styles.gearBackdrop}>
-					<Image size={64} alt="" path={gearImageUrl(gearType, gearId)} />
+		<div class={styles.gearRow}>
+			<Show when={typeof props.gearId === "number"}>
+				<CircleBackdrop bordered class={styles.gearBackdrop}>
+					<Image
+						size={64}
+						alt=""
+						path={gearImageUrl(props.gearType, props.gearId!)}
+					/>
 				</CircleBackdrop>
-			) : null}
-			<AbilityIcon ability={mainAbility} isMain />
-			{subAbilitySegments(subAbilities).map((segment, segmentIndex) => (
-				<div key={segmentIndex} className={styles.subAbilitySegment}>
-					{Array.from({ length: segment.count }, (_, index) => (
-						<AbilityIcon key={index} ability={segment.ability} />
-					))}
-					{abilityPoints ? (
-						<div className={styles.abilityPointsLabel}>
-							{apFromMap({ abilityPoints, ability: segment.ability })}
-							{t("analyzer:abilityPoints.short")}
-						</div>
-					) : null}
-				</div>
-			))}
+			</Show>
+			<AbilityIcon ability={props.abilities[0]} isMain />
+			<For each={subAbilitySegments(props.abilities.slice(1))} keyed={false}>
+				{(segment) => (
+					<div class={styles.subAbilitySegment}>
+						<For each={Array.from({ length: segment().count })} keyed={false}>
+							{() => <AbilityIcon ability={segment().ability} />}
+						</For>
+						<Show when={props.abilityPoints}>
+							{(abilityPoints) => (
+								<div class={styles.abilityPointsLabel}>
+									{apFromMap({
+										abilityPoints: abilityPoints(),
+										ability: segment().ability,
+									})}
+									{t("analyzer:abilityPoints.short")}
+								</div>
+							)}
+						</Show>
+					</div>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function AbilityIcon({
-	ability,
-	isMain = false,
-	isSmall = false,
-}: {
+function AbilityIcon(props: {
 	ability: AbilityWithUnknown;
 	isMain?: boolean;
 	isSmall?: boolean;
 }) {
 	return (
 		<div
-			className={clsx(styles.ability, {
-				[styles.abilityMain]: isMain,
-				[styles.abilitySmall]: isSmall,
-			})}
+			class={[
+				styles.ability,
+				{
+					[styles.abilityMain]: props.isMain,
+					[styles.abilitySmall]: props.isSmall,
+				},
+			]}
 		>
 			<Image
 				alt=""
-				path={abilityImageUrl(ability)}
-				className={styles.abilityImage}
+				path={abilityImageUrl(props.ability)}
+				class={styles.abilityImage}
 			/>
 		</div>
 	);
 }
 
-function AbilityChunksRow({ abilities }: { abilities: BuildAbilitiesTuple }) {
-	const abilityChunks = getAbilityChunksMapAsArray(abilities);
+function AbilityChunksRow(props: { abilities: BuildAbilitiesTuple }) {
+	const abilityChunks = createMemo(() =>
+		getAbilityChunksMapAsArray(props.abilities),
+	);
+	const chunksPerRow = () => {
+		const rowCount = Math.ceil(
+			abilityChunks().length / ABILITY_CHUNKS_MAX_PER_ROW,
+		);
 
-	if (abilityChunks.length === 0) return null;
-
-	const rowCount = Math.ceil(abilityChunks.length / ABILITY_CHUNKS_MAX_PER_ROW);
-	const chunksPerRow = Math.ceil(abilityChunks.length / rowCount);
+		return Math.ceil(abilityChunks().length / rowCount);
+	};
 
 	return (
-		<div className={styles.abilityChunks}>
-			<div
-				className={styles.abilityChunksList}
-				style={{ "--chunks-per-row": chunksPerRow } as React.CSSProperties}
-			>
-				{abilityChunks.map(([ability, count]) => (
-					<div key={ability} className={styles.abilityChunk}>
-						<AbilityIcon ability={ability} isSmall />
-						<div className={styles.abilityChunkCount}>{count}</div>
-					</div>
-				))}
+		<Show when={abilityChunks().length > 0}>
+			<div class={styles.abilityChunks}>
+				<div
+					class={styles.abilityChunksList}
+					style={{ "--chunks-per-row": String(chunksPerRow()) }}
+				>
+					<For each={abilityChunks()} keyed={([ability]) => ability}>
+						{(chunk) => (
+							<div class={styles.abilityChunk}>
+								<AbilityIcon ability={chunk()[0]} isSmall />
+								<div class={styles.abilityChunkCount}>{chunk()[1]}</div>
+							</div>
+						)}
+					</For>
+				</div>
 			</div>
-		</div>
+		</Show>
 	);
 }
 

@@ -1,8 +1,9 @@
-import * as React from "react";
-import { createBrowserRouter, RouterProvider } from "react-router";
+import { type Navigator, useNavigate } from "@solidjs/router";
+import type { ParentComponent } from "solid-js";
 import * as v from "valibot";
 import { afterEach, describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { type LazyRouteModule, page, searchKeys } from "~/glue/route-table";
+import { renderRoutes } from "~/utils/test-render";
 import { useSearchParam, useSearchParamsTyped } from "./hooks";
 import * as SearchParams from "./search-params";
 import { SP } from "./search-params";
@@ -26,15 +27,18 @@ const definition = SearchParams.define({
 
 let loaderCalls = 0;
 let viewRenders = 0;
+let routeCount = 0;
+let navigate: Navigator;
 
 function TestComponent() {
 	const [params, setParams] = useSearchParamsTyped(definition);
+	navigate = useNavigate();
 
 	return (
 		<div>
-			<div data-testid="page">{params.page}</div>
-			<div data-testid="view">{params.view}</div>
-			<div data-testid="q">{params.filters.q}</div>
+			<div data-testid="page">{params().page}</div>
+			<div data-testid="view">{params().view}</div>
+			<div data-testid="q">{params().filters.q}</div>
 			<button type="button" onClick={() => setParams({ view: "grid" })}>
 				set view
 			</button>
@@ -64,31 +68,60 @@ function TestComponent() {
 	);
 }
 
-// biome-ignore lint/nursery/useReactFunctionComponentDefinition: memo() takes a function expression
-// biome-ignore lint/suspicious/noShadow: the function expression is named for devtools, it is the same component
-const ViewOnly = React.memo(function ViewOnly() {
+function ViewOnly() {
 	const [view] = useSearchParam(definition, "view");
-	viewRenders++;
+	const renderView = () => {
+		viewRenders++;
+		return view();
+	};
 
-	return <div data-testid="view-only">{view}</div>;
-});
+	return <div data-testid="view-only">{renderView()}</div>;
+}
 
 async function renderTestRouter() {
 	loaderCalls = 0;
 	viewRenders = 0;
 
-	const router = createBrowserRouter([
-		{
-			path: "*",
-			loader: () => {
-				loaderCalls++;
-				return null;
-			},
-			element: <TestComponent />,
-		},
-	]);
+	// a route id of its own per test, the loader query caches by it
+	const id = `search-params-test-${++routeCount}`;
+	const screen = await renderRoutes(
+		[
+			page({
+				id,
+				path: "/*rest",
+				pattern: "/*rest",
+				module: routeModule(TestComponent),
+				component: TestComponent,
+				remote: {
+					load: async () => {
+						loaderCalls++;
+						return null;
+					},
+				},
+				search: searchKeys(definition),
+			}),
+		],
+		{ history: "browser" },
+	);
+	// the page shows once its loader has answered
+	await expect.element(screen.getByTestId("page")).toBeInTheDocument();
 
-	return { screen: await render(<RouterProvider router={router} />), router };
+	return {
+		screen,
+		router: {
+			navigate: (to: string, options?: { replace?: boolean }) =>
+				navigate(to, options),
+		},
+	};
+}
+
+function routeModule(component: ParentComponent): LazyRouteModule {
+	const module = { default: component };
+
+	return Object.assign(async () => module, {
+		preload: async () => module,
+		peek: () => module,
+	});
 }
 
 function currentSearchParams() {
@@ -149,7 +182,7 @@ describe("useSearchParamsTyped", () => {
 
 	test("values equal to their default are removed from the URL", async () => {
 		const { screen, router } = await renderTestRouter();
-		await router.navigate("?page=5", { replace: true });
+		router.navigate(`${window.location.pathname}?page=5`, { replace: true });
 		await expect.element(screen.getByTestId("page")).toHaveTextContent("5");
 
 		await screen.getByRole("button", { name: "reset page" }).click();
@@ -160,7 +193,7 @@ describe("useSearchParamsTyped", () => {
 
 	test("declared resets reset other params on write", async () => {
 		const { screen, router } = await renderTestRouter();
-		await router.navigate("?page=5", { replace: true });
+		router.navigate(`${window.location.pathname}?page=5`, { replace: true });
 		await expect.element(screen.getByTestId("page")).toHaveTextContent("5");
 
 		await screen.getByRole("button", { name: "set filters" }).click();
@@ -174,7 +207,7 @@ describe("useSearchParamsTyped", () => {
 		const { screen, router } = await renderTestRouter();
 		await expect.element(screen.getByTestId("page")).toHaveTextContent("1");
 
-		await router.navigate(`${window.location.pathname}?page=7`);
+		router.navigate(`${window.location.pathname}?page=7`);
 
 		await expect.element(screen.getByTestId("page")).toHaveTextContent("7");
 	});
@@ -208,27 +241,33 @@ describe("navigating to another route", () => {
 
 		function ViewRecorder() {
 			const [view] = useSearchParam(definition, "view");
-			renderedViews.push(view);
+			navigate = useNavigate();
+			const recordedView = () => {
+				renderedViews.push(view());
+				return view();
+			};
 
-			return <div data-testid="recorded-view">{view}</div>;
+			return <div data-testid="recorded-view">{recordedView()}</div>;
 		}
 
 		window.history.replaceState(null, "", "/search-params-test-a?view=grid");
-		const router = createBrowserRouter([
-			{ path: "/search-params-test-a", element: <ViewRecorder /> },
-			{
-				path: "/search-params-test-b",
-				element: <div data-testid="other-route">other</div>,
-			},
-		]);
 
 		try {
-			const screen = await render(<RouterProvider router={router} />);
+			const screen = await renderRoutes(
+				[
+					{ path: "/search-params-test-a", component: ViewRecorder },
+					{
+						path: "/search-params-test-b",
+						component: () => <div data-testid="other-route">other</div>,
+					},
+				],
+				{ history: "browser" },
+			);
 			await expect
 				.element(screen.getByTestId("recorded-view"))
 				.toHaveTextContent("grid");
 
-			await router.navigate("/search-params-test-b");
+			navigate("/search-params-test-b");
 			await expect.element(screen.getByTestId("other-route")).toBeVisible();
 
 			expect(renderedViews).not.toContain("list");

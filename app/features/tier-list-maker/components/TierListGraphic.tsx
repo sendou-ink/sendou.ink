@@ -1,7 +1,7 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import { For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { GraphicContainer } from "~/features/img-export/components/Graphic";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as DragIds from "../core/DragIds";
 import * as TierLabel from "../core/TierLabel";
 import type {
@@ -17,12 +17,7 @@ export interface TierListGraphicAuthor {
 	avatar: string | null;
 }
 
-export function TierListGraphic({
-	title,
-	author,
-	tiers,
-	showTierHeaders,
-}: {
+export function TierListGraphic(props: {
 	title: string;
 	author?: TierListGraphicAuthor;
 	tiers: Array<TierListMakerTier & { items: TierListItem[] }>;
@@ -32,41 +27,46 @@ export function TierListGraphic({
 
 	return (
 		<GraphicContainer>
-			{title ? <div className={styles.title}>{title}</div> : null}
-			{author ? (
-				<div className={styles.author}>
-					<span className={styles.authorBy}>{t("tier-list-maker:by")}</span>
-					<Avatar user={author} size="xxxs" alt="" />
-					<span className={styles.authorName}>{author.username}</span>
+			{props.title ? <div class={styles.title}>{props.title}</div> : null}
+			{props.author ? (
+				<div class={styles.author}>
+					<span class={styles.authorBy}>{t("tier-list-maker:by")}</span>
+					<Avatar user={props.author} size="xxxs" alt="" />
+					<span class={styles.authorName}>{props.author.username}</span>
 				</div>
 			) : null}
 			<div
-				className={clsx(styles.tiers, {
-					[styles.tiersWithoutLabels]: !showTierHeaders,
-				})}
+				class={[
+					styles.tiers,
+					{ [styles.tiersWithoutLabels]: !props.showTierHeaders },
+				]}
 			>
-				{tiers.map((tier) => (
-					<div key={tier.id} className={styles.tierRow}>
-						{showTierHeaders ? (
-							<div
-								className={styles.tierLabel}
-								style={{
-									backgroundColor: tier.color,
-									color: TierLabel.textColor(tier.color),
-								}}
-							>
-								<span style={{ fontSize: TierLabel.fontSize(tier.name) }}>
-									{tier.name}
-								</span>
+				<For each={props.tiers} keyed={(tier) => tier.id}>
+					{(tier) => (
+						<div class={styles.tierRow}>
+							{props.showTierHeaders ? (
+								<div
+									class={styles.tierLabel}
+									style={{
+										"background-color": tier().color,
+										color: TierLabel.textColor(tier().color),
+									}}
+								>
+									<span
+										style={{ "font-size": TierLabel.fontSize(tier().name) }}
+									>
+										{tier().name}
+									</span>
+								</div>
+							) : null}
+							<div class={styles.tierItems}>
+								<For each={tier().items} keyed={(item) => DragIds.itemId(item)}>
+									{(item) => <TierListItemImage item={item()} />}
+								</For>
 							</div>
-						) : null}
-						<div className={styles.tierItems}>
-							{tier.items.map((item) => (
-								<TierListItemImage key={DragIds.itemId(item)} item={item} />
-							))}
 						</div>
-					</div>
-				))}
+					)}
+				</For>
 			</div>
 		</GraphicContainer>
 	);

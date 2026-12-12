@@ -1,6 +1,7 @@
-import { useTranslation } from "react-i18next";
+import { createMemo, createSignal } from "solid-js";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import { SpecialWeaponImage, SubWeaponImage } from "~/components/Image";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	SpecialWeaponId,
 	SubWeaponId,
@@ -23,53 +24,63 @@ type SubSpecialSelectFormFieldProps = FormFieldProps<
 	disabled?: boolean;
 };
 
-export function SubSpecialSelectFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	required,
-	weaponType,
-	value,
-	onChange,
-	onBlur,
-	disabled,
-}: SubSpecialSelectFormFieldProps) {
+export function SubSpecialSelectFormField(
+	props: SubSpecialSelectFormFieldProps,
+) {
 	const { t } = useTranslation(["weapons"]);
-	const { translatedLabel } = useTranslatedTexts({ label });
+	const { translatedLabel } = useTranslatedTexts({ label: () => props.label });
+	const [hasOpened, setHasOpened] = createSignal(false);
+	const aria = () =>
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: props.bottomText,
+		});
 
-	const options: Array<{ id: number; name: string }> =
-		weaponType === "SUB"
-			? subWeaponIds.map((id) => ({ id, name: t(`weapons:SUB_${id}`) }))
-			: specialWeaponIds.map((id) => ({
-					id,
-					name: t(`weapons:SPECIAL_${id}`),
-				}));
+	const optionOf = (id: number) => ({
+		id,
+		name:
+			props.weaponType === "SUB"
+				? t(`weapons:SUB_${id as SubWeaponId}`)
+				: t(`weapons:SPECIAL_${id as SpecialWeaponId}`),
+	});
+
+	// a closed select shows only the selected option, so the rest are created when it first opens
+	const options = createMemo((): Array<{ id: number; name: string }> => {
+		if (hasOpened()) {
+			const ids: readonly number[] =
+				props.weaponType === "SUB" ? subWeaponIds : specialWeaponIds;
+			return ids.map(optionOf);
+		}
+
+		return props.value === null ? [] : [optionOf(props.value)];
+	});
 
 	return (
-		<div className={styles.root}>
+		<div class={styles.root}>
 			<SendouSelect
-				label={translatedLabel}
-				items={options}
-				selectedKey={value}
+				label={translatedLabel()}
+				items={options()}
+				selectedKey={props.value}
 				onSelectionChange={(key) => {
 					const newValue = key === null ? null : (Number(key) as SubWeaponId);
-					onChange(newValue);
-					onBlur?.(newValue);
+					props.onChange(newValue);
+					props.onBlur?.(newValue);
 				}}
-				isRequired={required}
-				clearable={!required}
-				isDisabled={disabled}
-				{...ariaAttributes({ name, error, bottomText })}
+				onOpenChange={(isOpen) => {
+					if (isOpen) setHasOpened(true);
+				}}
+				isRequired={props.required}
+				clearable={!props.required}
+				isDisabled={props.disabled}
+				aria-invalid={aria()["aria-invalid"]}
+				aria-describedby={aria()["aria-describedby"]}
+				aria-errormessage={aria()["aria-errormessage"]}
 			>
 				{(option) => (
-					<SendouSelectItem
-						key={option.id}
-						id={option.id}
-						textValue={option.name}
-					>
-						<span className={styles.option}>
-							{weaponType === "SUB" ? (
+					<SendouSelectItem id={option.id} textValue={option.name}>
+						<span class={styles.option}>
+							{props.weaponType === "SUB" ? (
 								<SubWeaponImage
 									subWeaponId={option.id as SubWeaponId}
 									size={24}
@@ -87,7 +98,11 @@ export function SubSpecialSelectFormField({
 					</SendouSelectItem>
 				)}
 			</SendouSelect>
-			<FormFieldMessages name={name} error={error} bottomText={bottomText} />
+			<FormFieldMessages
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+			/>
 		</div>
 	);
 }

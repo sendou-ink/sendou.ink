@@ -1,24 +1,25 @@
-import { useTranslation } from "react-i18next";
-import { useActionData } from "react-router";
+import { For, Show } from "solid-js";
 import type { Namespace } from "~/modules/i18n/resources.server";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./FormErrors.module.css";
 
-export function FormErrors({ namespace }: { namespace: Namespace }) {
-	const { t } = useTranslation(["common", namespace]);
-	const actionData = useActionData<{ errors?: string[] }>();
-
-	if (!actionData?.errors || actionData.errors.length === 0) {
-		return null;
-	}
+/** `errors` are what the action returned (React read them through `useActionData`), translation keys of `namespace`. */
+export function FormErrors(props: {
+	namespace: Namespace;
+	errors?: string[] | null;
+}) {
+	const { t } = useTranslation(["common"]);
 
 	return (
-		<div className={styles.container}>
-			<h4>{t("common:forms.errors.title")}:</h4>
-			<ol>
-				{actionData.errors.map((error) => (
-					<li key={error}>{t(`${namespace}:${error}` as any)}</li>
-				))}
-			</ol>
-		</div>
+		<Show when={props.errors && props.errors.length > 0}>
+			<div class={styles.container}>
+				<h4>{t("common:forms.errors.title")}:</h4>
+				<ol>
+					<For each={props.errors ?? []}>
+						{(error) => <li>{t(`${props.namespace}:${error}` as any)}</li>}
+					</For>
+				</ol>
+			</div>
+		</Show>
 	);
 }

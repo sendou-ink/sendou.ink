@@ -262,7 +262,7 @@ test.describe("Badges", () => {
 				isFrontPageDataReload,
 			);
 			const badgeRouteLookup = await holdRequests(page, (_request, url) =>
-				isRouteLookup(url, { path: "/badges", routeFile: "badges._id" }),
+				isRouteLookup(url, { routeFile: "badges._id" }),
 			);
 
 			const notifications = new NotificationPopover(page);

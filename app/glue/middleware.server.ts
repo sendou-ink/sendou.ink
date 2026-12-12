@@ -79,7 +79,7 @@ async function pageUrlOfLoaderRead(request: Request, url: URL) {
 
 async function loadersOfPage(pathname: string) {
 	const [{ routes }, rootRemote] = await Promise.all([
-		import("~/routes.solid"),
+		import("~/routes"),
 		import("~/root.remote"),
 	]);
 

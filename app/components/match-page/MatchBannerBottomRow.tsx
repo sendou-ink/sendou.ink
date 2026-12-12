@@ -1,6 +1,6 @@
-import clsx from "clsx";
-import { MousePointerClick } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { For, Show } from "solid-js";
+import { MousePointerClick } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import type { CommonUser } from "~/utils/kysely.server";
 import { Avatar } from "../Avatar";
@@ -17,97 +17,114 @@ interface MatchBannerBottomRowProps {
 	} | null;
 }
 
-export function MatchBannerBottomRow({
-	games,
-	previewedGameIndex = null,
-	activeRosters,
-}: MatchBannerBottomRowProps) {
+export function MatchBannerBottomRow(props: MatchBannerBottomRowProps) {
 	return (
-		<div className={styles.root}>
-			<ModeProgress games={games} previewedGameIndex={previewedGameIndex} />
-			<ActiveRosters activeRosters={activeRosters} />
+		<div class={styles.root}>
+			<ModeProgress
+				games={props.games}
+				previewedGameIndex={props.previewedGameIndex ?? null}
+			/>
+			<ActiveRosters activeRosters={props.activeRosters} />
 		</div>
 	);
 }
 
-function ModeProgress({
-	games,
-	previewedGameIndex,
-}: Pick<MatchBannerBottomRowProps, "games" | "previewedGameIndex">) {
-	const knownModes = games.flatMap((game) => (game.mode ? [game.mode] : []));
+function ModeProgress(
+	props: Pick<MatchBannerBottomRowProps, "games" | "previewedGameIndex">,
+) {
+	const knownModes = () =>
+		props.games.flatMap((game) => (game.mode ? [game.mode] : []));
 	// collapsed there's no single game to mark
-	const allSameMode =
-		previewedGameIndex === null &&
-		knownModes.length === games.length &&
-		games.length > 1 &&
-		knownModes.every((mode) => mode === knownModes[0]);
+	const allSameMode = () =>
+		props.previewedGameIndex === null &&
+		knownModes().length === props.games.length &&
+		props.games.length > 1 &&
+		knownModes().every((mode) => mode === knownModes()[0]);
 
-	if (allSameMode) {
-		return (
-			<div className={styles.modeProgress}>
-				<div
-					className={styles.mode}
-					data-testid={`mode-progress-${knownModes[0]}`}
-				>
-					<ModeImage mode={knownModes[0]} size={16} />
+	return (
+		<Show
+			when={allSameMode()}
+			fallback={
+				<div class={styles.modeProgress}>
+					<For each={props.games} keyed={false}>
+						{(game, i) => (
+							<Show
+								when={game().mode}
+								fallback={
+									<div
+										class={[styles.mode, styles.modePlaceholder]}
+										data-testid="mode-progress-banned"
+									>
+										<MousePointerClick size={16} />
+									</div>
+								}
+							>
+								{(mode) => (
+									<div
+										class={[
+											styles.mode,
+											{
+												[styles.modePreviewed]: i === props.previewedGameIndex,
+											},
+										]}
+										data-testid={`mode-progress-${mode()}`}
+										data-previewed={
+											i === props.previewedGameIndex ? "true" : undefined
+										}
+									>
+										<ModeImage mode={mode()} size={16} />
+									</div>
+								)}
+							</Show>
+						)}
+					</For>
 				</div>
-				<div className={styles.modeCount}>×{games.length}</div>
+			}
+		>
+			<div class={styles.modeProgress}>
+				<div
+					class={styles.mode}
+					data-testid={`mode-progress-${knownModes()[0]}`}
+				>
+					<ModeImage mode={knownModes()[0]} size={16} />
+				</div>
+				<div class={styles.modeCount}>×{props.games.length}</div>
 			</div>
-		);
-	}
+		</Show>
+	);
+}
 
+function Roster(props: { users: CommonUser[] }) {
 	return (
-		<div className={styles.modeProgress}>
-			{games.map((game, i) =>
-				game.mode ? (
-					<div
-						key={i}
-						className={clsx(styles.mode, {
-							[styles.modePreviewed]: i === previewedGameIndex,
-						})}
-						data-testid={`mode-progress-${game.mode}`}
-						data-previewed={i === previewedGameIndex || undefined}
-					>
-						<ModeImage mode={game.mode} size={16} />
-					</div>
-				) : (
-					<div
-						key={i}
-						className={clsx(styles.mode, styles.modePlaceholder)}
-						data-testid="mode-progress-banned"
-					>
-						<MousePointerClick size={16} />
-					</div>
-				),
-			)}
+		<div class={styles.team}>
+			<For each={props.users} keyed={(user) => user.id}>
+				{(user) => <Avatar user={user()} size="xxs" />}
+			</For>
 		</div>
 	);
 }
 
-function Roster({ users }: { users: CommonUser[] }) {
-	return (
-		<div className={styles.team}>
-			{users.map((user) => (
-				<Avatar key={user.id} user={user} size="xxs" />
-			))}
-		</div>
-	);
-}
-
-function ActiveRosters({
-	activeRosters,
-}: Pick<MatchBannerBottomRowProps, "activeRosters">) {
+function ActiveRosters(
+	props: Pick<MatchBannerBottomRowProps, "activeRosters">,
+) {
 	const { t } = useTranslation(["q"]);
 
-	if (!activeRosters?.alpha || !activeRosters.bravo) {
-		return null;
-	}
+	const rosters = () => {
+		const alpha = props.activeRosters?.alpha;
+		const bravo = props.activeRosters?.bravo;
+
+		return alpha && bravo ? { alpha, bravo } : null;
+	};
 
 	return (
-		<div className={styles.activeRosters}>
-			<Roster users={activeRosters.alpha} />
-			<div className={styles.vs}>{t("q:match.banner.vs")}</div>
-			<Roster users={activeRosters.bravo} />
-		</div>
+		<Show when={rosters()}>
+			{(shownRosters) => (
+				<div class={styles.activeRosters}>
+					<Roster users={shownRosters().alpha} />
+					<div class={styles.vs}>{t("q:match.banner.vs")}</div>
+					<Roster users={shownRosters().bravo} />
+				</div>
+			)}
+		</Show>
 	);
 }

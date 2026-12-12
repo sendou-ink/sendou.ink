@@ -1,7 +1,16 @@
-import { Video } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	Show,
+	Switch,
+	useContext,
+} from "solid-js";
+import { Video } from "~/components/icons/lucide";
 import { BroadcastClipsContext } from "~/features/broadcast/broadcast-clips-context";
 import { BROADCAST_CANVAS } from "~/features/broadcast/broadcast-constants";
 import type {
@@ -10,6 +19,7 @@ import type {
 } from "~/features/broadcast/broadcast-types";
 import { combineStyles } from "~/features/broadcast/broadcast-utils";
 import type { BroadcastSceneLayer } from "~/features/broadcast/components/BroadcastOverlay";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	BroadcastCaster,
 	CastBroadcastState,
@@ -70,75 +80,87 @@ interface Frame {
  * low in the left corner. What a named caster's frame shows comes from {@link CasterCameras} under the scene, the
  * frames of no one named are left to OBS sources under the overlay.
  */
-export function CastersScene({
-	state,
-	view,
-}: {
+export function CastersScene(props: {
 	state: CastBroadcastState;
 	view: BroadcastView;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const casters = state.casters;
-	const frames = framesOf(casters);
+	const frames = () => framesOf(props.state.casters);
 
 	return (
-		<div className={styles.casters}>
-			<div className={styles.backdrop} style={cutOut(frames)}>
+		<div class={styles.casters}>
+			<div class={styles.backdrop} style={cutOut(frames())}>
 				<SceneBackdrop />
 			</div>
-			<header className={styles.header} {...part("header")}>
-				<div className={styles.eyebrow} {...part("tournament-name")}>
-					{state.tournament.name}
+			<header class={styles.header} {...part("header")}>
+				<div class={styles.eyebrow} {...part("tournament-name")}>
+					{props.state.tournament.name}
 				</div>
-				<h1 className={styles.title} {...part("title")}>
+				<h1 class={styles.title} {...part("title")}>
 					{t("broadcast:overlay.title.casters")}
 				</h1>
 			</header>
-			{frames.map((frame, i) => (
-				<div
-					key={i}
-					className={styles.frame}
-					style={{ ...frameStyle(frame), "--i": i } as React.CSSProperties}
-					{...part("camera")}
-				>
-					{casters[i] ? (
-						<div className={styles.name} {...part("caster-name")}>
-							<span className={styles.nameText}>{casters[i].name}</span>
-							<CasterDetails caster={casters[i]} />
-						</div>
-					) : null}
-				</div>
-			))}
-			{state.match && frames.length > 1 ? (
-				<div className={styles.matchup}>
-					<Matchup match={state.match} view={view} state={state} />
-				</div>
-			) : null}
-			<NowPlaying state={state} className={styles.nowPlaying} />
+			<For each={frames()} keyed={false}>
+				{(frame, i) => (
+					<div
+						class={styles.frame}
+						style={
+							{
+								...frameStyle(frame()),
+								"--i": String(i),
+							} as JSX.CSSProperties
+						}
+						{...part("camera")}
+					>
+						<Show when={props.state.casters[i]}>
+							{(caster) => (
+								<div class={styles.name} {...part("caster-name")}>
+									<span class={styles.nameText}>{caster().name}</span>
+									<CasterDetails caster={caster()} />
+								</div>
+							)}
+						</Show>
+					</div>
+				)}
+			</For>
+			<Show when={frames().length > 1 ? props.state.match : null}>
+				{(match) => (
+					<div class={styles.matchup}>
+						<Matchup match={match()} view={props.view} state={props.state} />
+					</div>
+				)}
+			</Show>
+			<NowPlaying state={props.state} class={styles.nowPlaying} />
 		</div>
 	);
 }
 
 /** The caster's pronouns and user page URL next to their name, taking turns in the same spot when they have both. */
-function CasterDetails({ caster }: { caster: BroadcastCaster }) {
-	if (!caster.pronouns && !caster.customUrl) return null;
-
+function CasterDetails(props: { caster: BroadcastCaster }) {
 	return (
-		<span
-			className={styles.details}
-			data-alternating={(caster.pronouns && caster.customUrl) || undefined}
-		>
-			{caster.pronouns ? (
-				<span className={styles.pronouns} {...part("caster-pronouns")}>
-					{pronounsLabel(caster.pronouns)}
-				</span>
-			) : null}
-			{caster.customUrl ? (
-				<span className={styles.url} {...part("caster-url")}>
-					{`/u/${caster.customUrl}`}
-				</span>
-			) : null}
-		</span>
+		<Show when={props.caster.pronouns || props.caster.customUrl}>
+			<span
+				class={styles.details}
+				data-alternating={
+					(props.caster.pronouns && props.caster.customUrl) || undefined
+				}
+			>
+				<Show when={props.caster.pronouns}>
+					{(pronouns) => (
+						<span class={styles.pronouns} {...part("caster-pronouns")}>
+							{pronounsLabel(pronouns())}
+						</span>
+					)}
+				</Show>
+				<Show when={props.caster.customUrl}>
+					{(customUrl) => (
+						<span class={styles.url} {...part("caster-url")}>
+							{`/u/${customUrl()}`}
+						</span>
+					)}
+				</Show>
+			</span>
+		</Show>
 	);
 }
 
@@ -149,48 +171,47 @@ function CasterDetails({ caster }: { caster: BroadcastCaster }) {
  * previews, the designer) nothing connects nor plays sound: a placeholder stands in for each camera. In OBS how
  * loud each caster is and whether they're connected goes to the dashboards' mixer.
  */
-export function CasterCameras({
-	state,
-	view,
-	layers,
-}: {
+export function CasterCameras(props: {
 	state: CastBroadcastState;
 	view: BroadcastView;
 	layers: BroadcastSceneLayer<CastBroadcastState>[];
 }) {
-	const frames = framesOf(state.casters);
-	const feeds = useFeedReports(state.casters);
-	const castersLayer = layers.find(
-		(layer) => layer.state[view].scene === "casters",
-	);
+	const frames = () => framesOf(props.state.casters);
+	const feeds = useFeedReports(() => props.state.casters);
+	const castersLayer = () =>
+		props.layers.find((layer) => layer.state[props.view].scene === "casters");
 
 	return (
 		<div
-			className={styles.cameras}
-			data-transition={castersLayer?.transition}
-			data-hidden={!castersLayer || undefined}
-			aria-hidden={!castersLayer || undefined}
+			class={styles.cameras}
+			data-transition={castersLayer()?.transition}
+			data-hidden={castersLayer() ? undefined : "true"}
+			aria-hidden={castersLayer() ? undefined : "true"}
 		>
-			{state.casters.map((caster, i) =>
-				frames[i] ? (
-					<div
-						key={caster.userId}
-						className={styles.camera}
-						style={frameStyle(frames[i])}
-						{...camerasPart("caster-camera")}
-					>
-						<CasterFeed
-							caster={caster}
-							onLoudness={(loudness) =>
-								feeds.hearLoudness(caster.userId, loudness)
-							}
-							onConnection={(isConnected) =>
-								feeds.hearConnection(caster.userId, isConnected)
-							}
-						/>
-					</div>
-				) : null,
-			)}
+			{/* by id, so the handlers the embeds call from their effects read nothing reactive */}
+			<For each={props.state.casters.map((caster) => caster.userId)}>
+				{(userId, i) => (
+					<Show when={frames()[i()]}>
+						{(frame) => (
+							<div
+								class={styles.camera}
+								style={frameStyle(frame())}
+								{...camerasPart("caster-camera")}
+							>
+								<CasterFeed
+									caster={props.state.casters[i()]}
+									onLoudness={(loudness) =>
+										feeds.hearLoudness(userId, loudness)
+									}
+									onConnection={(isConnected) =>
+										feeds.hearConnection(userId, isConnected)
+									}
+								/>
+							</div>
+						)}
+					</Show>
+				)}
+			</For>
 		</div>
 	);
 }
@@ -200,43 +221,40 @@ export function CasterCameras({
  * loudest read since the last report and whether their stream is connected. The previews and the designer, which
  * connect to no one, report nothing.
  */
-function useFeedReports(casters: BroadcastCaster[]) {
-	const { isMuted, reportFeeds } = React.useContext(BroadcastClipsContext);
-	const heard = React.useRef(
-		new Map<number, { isConnected: boolean; loudness: number }>(),
+function useFeedReports(casters: () => BroadcastCaster[]) {
+	const clips = useContext(BroadcastClipsContext);
+	const heard = new Map<number, { isConnected: boolean; loudness: number }>();
+
+	createEffect(
+		() => clips.isMuted,
+		(isMuted) => {
+			if (isMuted) return;
+
+			const interval = setInterval(() => {
+				const feeds: BroadcastAudioFeed[] = [];
+				for (const caster of casters()) {
+					if (!caster.vdoNinjaUrl) continue;
+
+					const heardCaster = heard.get(caster.userId);
+					feeds.push({
+						id: caster.userId,
+						isConnected: heardCaster?.isConnected ?? false,
+						loudness: heardCaster?.loudness ?? 0,
+					});
+					if (heardCaster) heardCaster.loudness = 0;
+				}
+				clips.reportFeeds(feeds);
+			}, FEED_REPORT_INTERVAL_MS);
+
+			return () => clearInterval(interval);
+		},
 	);
-	const latest = React.useRef({ casters, reportFeeds });
-	React.useLayoutEffect(() => {
-		latest.current = { casters, reportFeeds };
-	});
-
-	React.useEffect(() => {
-		if (isMuted) return;
-
-		const interval = setInterval(() => {
-			const feeds: BroadcastAudioFeed[] = [];
-			for (const caster of latest.current.casters) {
-				if (!caster.vdoNinjaUrl) continue;
-
-				const heardCaster = heard.current.get(caster.userId);
-				feeds.push({
-					id: caster.userId,
-					isConnected: heardCaster?.isConnected ?? false,
-					loudness: heardCaster?.loudness ?? 0,
-				});
-				if (heardCaster) heardCaster.loudness = 0;
-			}
-			latest.current.reportFeeds(feeds);
-		}, FEED_REPORT_INTERVAL_MS);
-
-		return () => clearInterval(interval);
-	}, [isMuted]);
 
 	const heardOf = (userId: number) => {
-		let caster = heard.current.get(userId);
+		let caster = heard.get(userId);
 		if (!caster) {
 			caster = { isConnected: false, loudness: 0 };
-			heard.current.set(userId, caster);
+			heard.set(userId, caster);
 		}
 
 		return caster;
@@ -253,71 +271,74 @@ function useFeedReports(casters: BroadcastCaster[]) {
 	};
 }
 
-function CasterFeed({
-	caster,
-	onLoudness,
-	onConnection,
-}: {
+function CasterFeed(props: {
 	caster: BroadcastCaster;
 	onLoudness: (loudness: number) => void;
 	onConnection: (isConnected: boolean) => void;
 }) {
-	const { isMuted } = React.useContext(BroadcastClipsContext);
-	const [isSpeaking, setIsSpeaking] = React.useState(false);
-	const ringRef = React.useRef<HTMLDivElement>(null);
-	const quietTimeout = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+	const clips = useContext(BroadcastClipsContext);
+	const [isSpeaking, setIsSpeaking] = createSignal(false);
+	let ring: HTMLDivElement | undefined;
+	let quietTimeout: ReturnType<typeof setTimeout> | null = null;
 
 	const ringLoudness = (loudness: number) => {
-		ringRef.current?.style.setProperty(
-			"--caster-level",
-			String(speakingLevel(loudness)),
-		);
+		ring?.style.setProperty("--caster-level", String(speakingLevel(loudness)));
 		if (loudness < SPEAKING_LOUDNESS) return;
 
 		setIsSpeaking(true);
-		if (quietTimeout.current) clearTimeout(quietTimeout.current);
-		quietTimeout.current = setTimeout(
-			() => setIsSpeaking(false),
-			SPEAKING_HOLD_MS,
-		);
+		if (quietTimeout) clearTimeout(quietTimeout);
+		quietTimeout = setTimeout(() => setIsSpeaking(false), SPEAKING_HOLD_MS);
 	};
 
-	if (!caster.vdoNinjaUrl) {
-		return <CasterAvatar caster={caster} isSpeaking={false} />;
-	}
-
-	if (!caster.isAudioOnly) {
-		return isMuted ? (
-			<CameraPlaceholder caster={caster} />
-		) : (
-			<VdoNinjaEmbed
-				key={caster.vdoNinjaUrl}
-				caster={caster}
-				vdoNinjaUrl={caster.vdoNinjaUrl}
-				isAudioOnly={false}
-				onLoudness={onLoudness}
-				onConnection={onConnection}
-			/>
-		);
-	}
-
 	return (
-		<>
-			{isMuted ? null : (
-				<VdoNinjaEmbed
-					key={`${caster.vdoNinjaUrl}-audio`}
-					caster={caster}
-					vdoNinjaUrl={caster.vdoNinjaUrl}
-					isAudioOnly
-					onLoudness={(loudness) => {
-						ringLoudness(loudness);
-						onLoudness(loudness);
-					}}
-					onConnection={onConnection}
-				/>
-			)}
-			<CasterAvatar caster={caster} isSpeaking={isSpeaking} ringRef={ringRef} />
-		</>
+		<Switch
+			fallback={
+				<>
+					<Show when={clips.isMuted ? null : props.caster.vdoNinjaUrl} keyed>
+						{(vdoNinjaUrl) => (
+							<VdoNinjaEmbed
+								caster={props.caster}
+								vdoNinjaUrl={vdoNinjaUrl}
+								isAudioOnly
+								onLoudness={(loudness) => {
+									ringLoudness(loudness);
+									props.onLoudness(loudness);
+								}}
+								onConnection={(isConnected) => props.onConnection(isConnected)}
+							/>
+						)}
+					</Show>
+					<CasterAvatar
+						caster={props.caster}
+						isSpeaking={isSpeaking()}
+						ringRef={(element) => {
+							ring = element;
+						}}
+					/>
+				</>
+			}
+		>
+			<Match when={!props.caster.vdoNinjaUrl}>
+				<CasterAvatar caster={props.caster} isSpeaking={false} />
+			</Match>
+			<Match when={!props.caster.isAudioOnly}>
+				<Show
+					when={clips.isMuted ? null : props.caster.vdoNinjaUrl}
+					keyed
+					fallback={<CameraPlaceholder caster={props.caster} />}
+				>
+					{(vdoNinjaUrl) => (
+						<VdoNinjaEmbed
+							caster={props.caster}
+							vdoNinjaUrl={vdoNinjaUrl}
+							isAudioOnly={false}
+							onLoudness={(loudness) => props.onLoudness(loudness)}
+							onConnection={(isConnected) => props.onConnection(isConnected)}
+						/>
+					)}
+				</Show>
+			</Match>
+		</Switch>
 	);
 }
 
@@ -325,133 +346,131 @@ function CasterFeed({
  * The caster's VDO.ninja view link playing in the frame (only their sound when audio only), telling how loud they are
  * and whether their stream is connected.
  */
-function VdoNinjaEmbed({
-	caster,
-	vdoNinjaUrl,
-	isAudioOnly,
-	onLoudness,
-	onConnection,
-}: {
+function VdoNinjaEmbed(props: {
 	caster: BroadcastCaster;
 	vdoNinjaUrl: string;
 	isAudioOnly: boolean;
 	onLoudness: (loudness: number) => void;
 	onConnection: (isConnected: boolean) => void;
 }) {
-	const iframeRef = React.useRef<HTMLIFrameElement>(null);
+	let iframe: HTMLIFrameElement | undefined;
 	// a new src would connect again, so later volume changes are posted to it instead
-	const [src] = React.useState(() =>
-		vdoNinjaEmbedUrl({ url: vdoNinjaUrl, volume: caster.volume, isAudioOnly }),
+	const src = createMemo(
+		(previous: string | undefined) =>
+			previous ??
+			vdoNinjaEmbedUrl({
+				url: props.vdoNinjaUrl,
+				volume: props.caster.volume,
+				isAudioOnly: props.isAudioOnly,
+			}),
 	);
-	const origin = new URL(src).origin;
-	const listeners = React.useRef({ onLoudness, onConnection });
-	React.useLayoutEffect(() => {
-		listeners.current = { onLoudness, onConnection };
-	});
+	const embedOrigin = () => new URL(src()).origin;
 
-	React.useEffect(() => {
-		iframeRef.current?.contentWindow?.postMessage(
-			{ volume: caster.volume / 100 },
-			origin,
-		);
-	}, [caster.volume, origin]);
+	createEffect(
+		() => ({ volume: props.caster.volume, origin: embedOrigin() }),
+		({ volume, origin }) => {
+			iframe?.contentWindow?.postMessage({ volume: volume / 100 }, origin);
+		},
+	);
 
-	React.useEffect(() => {
-		listeners.current.onConnection(false);
+	createEffect(
+		() => ({
+			origin: embedOrigin(),
+			onLoudness: props.onLoudness,
+			onConnection: props.onConnection,
+		}),
+		({ origin, onLoudness, onConnection }) => {
+			onConnection(false);
 
-		const onMessage = (event: MessageEvent) => {
-			if (event.source !== iframeRef.current?.contentWindow) return;
+			const onMessage = (event: MessageEvent) => {
+				if (event.source !== iframe?.contentWindow) return;
 
-			const message = VdoNinjaMessage.parse(event.data);
-			if (message?.type === "loudness") {
-				listeners.current.onLoudness(message.loudness);
-			} else if (message?.type === "connection") {
-				listeners.current.onConnection(message.isConnected);
-			}
-		};
-		// it tells as the stream (dis)connects, asked too so a missed message doesn't stick
-		const poll = setInterval(
-			() =>
-				iframeRef.current?.contentWindow?.postMessage(
-					{ getStreamIDs: true },
-					origin,
-				),
-			CONNECTION_POLL_INTERVAL_MS,
-		);
+				const message = VdoNinjaMessage.parse(event.data);
+				if (message?.type === "loudness") {
+					onLoudness(message.loudness);
+				} else if (message?.type === "connection") {
+					onConnection(message.isConnected);
+				}
+			};
+			// it tells as the stream (dis)connects, asked too so a missed message doesn't stick
+			const poll = setInterval(
+				() =>
+					iframe?.contentWindow?.postMessage({ getStreamIDs: true }, origin),
+				CONNECTION_POLL_INTERVAL_MS,
+			);
 
-		window.addEventListener("message", onMessage);
-		return () => {
-			window.removeEventListener("message", onMessage);
-			clearInterval(poll);
-		};
-	}, [origin]);
+			window.addEventListener("message", onMessage);
+			return () => {
+				window.removeEventListener("message", onMessage);
+				clearInterval(poll);
+			};
+		},
+	);
 
 	return (
 		<iframe
-			ref={iframeRef}
-			src={src}
-			title={caster.name}
-			className={styles.cameraVideo}
+			ref={iframe}
+			src={src()}
+			title={props.caster.name}
+			class={styles.cameraVideo}
 			allow="autoplay"
 			// VDO.ninja's page runs its own scripts on its own origin to connect, nothing more
 			sandbox="allow-scripts allow-same-origin"
 			onLoad={() =>
-				iframeRef.current?.contentWindow?.postMessage(
-					{ getLoudness: true },
-					origin,
-				)
+				iframe?.contentWindow?.postMessage({ getLoudness: true }, embedOrigin())
 			}
 		/>
 	);
 }
 
-function CasterAvatar({
-	caster,
-	isSpeaking,
-	ringRef,
-}: {
+function CasterAvatar(props: {
 	caster: BroadcastCaster;
 	isSpeaking: boolean;
-	ringRef?: React.Ref<HTMLDivElement>;
+	ringRef?: (element: HTMLDivElement) => void;
 }) {
 	return (
 		<div
-			className={styles.audio}
-			data-speaking={isSpeaking || undefined}
+			class={styles.audio}
+			data-speaking={props.isSpeaking ? "true" : undefined}
 			{...camerasPart("caster-audio")}
 		>
 			<div
-				ref={ringRef}
-				className={styles.speakingRing}
+				ref={(element) => props.ringRef?.(element)}
+				class={styles.speakingRing}
 				{...camerasPart("caster-speaking-ring")}
 			/>
-			{caster.avatarUrl ? (
-				<img
-					className={styles.avatar}
-					src={caster.avatarUrl}
-					alt=""
-					{...camerasPart("caster-avatar")}
-				/>
-			) : (
-				<div className={styles.avatar} {...camerasPart("caster-avatar")}>
-					{caster.name.slice(0, 1).toUpperCase()}
-				</div>
-			)}
+			<Show
+				when={props.caster.avatarUrl}
+				fallback={
+					<div class={styles.avatar} {...camerasPart("caster-avatar")}>
+						{props.caster.name.slice(0, 1).toUpperCase()}
+					</div>
+				}
+			>
+				{(avatarUrl) => (
+					<img
+						class={styles.avatar}
+						src={avatarUrl()}
+						alt=""
+						{...camerasPart("caster-avatar")}
+					/>
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function CameraPlaceholder({ caster }: { caster: BroadcastCaster }) {
+function CameraPlaceholder(props: { caster: BroadcastCaster }) {
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
 		<div
-			className={styles.cameraPlaceholder}
+			class={styles.cameraPlaceholder}
 			{...camerasPart("caster-camera-placeholder")}
 		>
-			<Video className={styles.cameraPlaceholderIcon} />
-			<span className={styles.cameraPlaceholderLabel}>
-				{t("broadcast:overlay.cameraPlaceholder", { name: caster.name })}
+			<Video class={styles.cameraPlaceholderIcon} />
+			<span class={styles.cameraPlaceholderLabel}>
+				{t("broadcast:overlay.cameraPlaceholder", { name: props.caster.name })}
 			</span>
 		</div>
 	);
@@ -473,17 +492,17 @@ function frameHeight(frame: Frame) {
 	return Math.round((frame.w * 9) / 16);
 }
 
-function frameStyle(frame: Frame): React.CSSProperties {
+function frameStyle(frame: Frame): JSX.CSSProperties {
 	return {
-		left: frame.x,
-		top: frame.y,
-		width: frame.w,
-		height: frameHeight(frame),
+		left: `${frame.x}px`,
+		top: `${frame.y}px`,
+		width: `${frame.w}px`,
+		height: `${frameHeight(frame)}px`,
 	};
 }
 
 /** Cuts the frames out of the backdrop, so the cameras under the overlay show through them. */
-function cutOut(frames: Frame[]): React.CSSProperties {
+function cutOut(frames: Frame[]): JSX.CSSProperties {
 	const holes = frames
 		.map(
 			(frame) =>
@@ -492,6 +511,6 @@ function cutOut(frames: Frame[]): React.CSSProperties {
 		.join("");
 
 	return {
-		clipPath: `path(evenodd, "M0 0H${BROADCAST_CANVAS.width}V${BROADCAST_CANVAS.height}H0Z${holes}")`,
+		"clip-path": `path(evenodd, "M0 0H${BROADCAST_CANVAS.width}V${BROADCAST_CANVAS.height}H0Z${holes}")`,
 	};
 }

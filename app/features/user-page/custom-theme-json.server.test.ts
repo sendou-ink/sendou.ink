@@ -28,7 +28,7 @@ describe("supporter custom theme on the profile layout", () => {
 
 		const layoutData = await UserRepository.findLayoutDataById(user.id);
 
-		// `root.tsx` spreads the object into CSS variables, so a raw string renders as garbage
+		// the root layout spreads the object into CSS variables, so a raw string renders as garbage
 		expect(layoutData?.customTheme?.["--_acc-h"]).toBe(
 			CUSTOM_THEME["--_acc-h"],
 		);

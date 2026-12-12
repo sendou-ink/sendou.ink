@@ -209,10 +209,6 @@ function registerForDevTools(
 	});
 }
 
-/** `shouldRevalidate` for a route whose loader reads no search params: search-only navigations never rerun it. */
-export const skipSearchOnlyRevalidation: ShouldRevalidateFunction =
-	createShouldRevalidate({});
-
 /**
  * Decodes raw URL values, resolving to the default when missing or malformed. Cached per raw values
  * so the same string returns the same reference; `timeDependent` params skip the cache.

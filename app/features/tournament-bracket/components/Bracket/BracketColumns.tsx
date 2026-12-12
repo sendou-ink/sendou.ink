@@ -1,70 +1,60 @@
-import clsx from "clsx";
-import { ChevronsRight } from "lucide-react";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { ChevronsRight } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./BracketColumns.module.css";
 
 /** Rounds side by side, below 600px a strip swiped through a round at a time, see `useRoundPager`. */
-export function BracketColumns({
-	roundCount,
-	children,
-	ref,
-}: {
+export function BracketColumns(props: {
 	roundCount: number;
-	children: React.ReactNode;
-	ref?: React.Ref<HTMLDivElement>;
+	children: JSX.Element;
+	ref?: (el: HTMLDivElement) => void;
 }) {
 	return (
 		<div
-			ref={ref}
-			className={styles.elimContainer}
-			style={{ "--round-count": roundCount } as React.CSSProperties}
+			ref={(el) => props.ref?.(el)}
+			class={styles.elimContainer}
+			style={{ "--round-count": String(props.roundCount) }}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }
 
-export function BracketColumn({
-	roundId,
-	isBeforeFocus = false,
-	longestExitLabelLength = 0,
-	children,
-}: {
+export function BracketColumn(props: {
 	roundId?: number;
 	/** Below 600px a round left of the one in focus, a plain list not taking up height, see `useRoundPager`. */
 	isBeforeFocus?: boolean;
 	/** Characters in the longest label of where teams leaving the bracket go, shown right of the round's matches. 0 = no labels. */
 	longestExitLabelLength?: number;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
+	const longestExitLabelLength = () => props.longestExitLabelLength ?? 0;
+
 	return (
 		<div
-			className={clsx(styles.elimRoundColumn, {
-				[styles.elimRoundColumnWithExits]: longestExitLabelLength > 0,
-				[styles.elimRoundColumnBeforeFocus]: isBeforeFocus,
-			})}
+			class={[
+				styles.elimRoundColumn,
+				{
+					[styles.elimRoundColumnWithExits]: longestExitLabelLength() > 0,
+					[styles.elimRoundColumnBeforeFocus]: Boolean(props.isBeforeFocus),
+				},
+			]}
 			style={
-				longestExitLabelLength > 0
-					? ({
-							"--exit-label-length": longestExitLabelLength,
-						} as React.CSSProperties)
+				longestExitLabelLength() > 0
+					? { "--exit-label-length": String(longestExitLabelLength()) }
 					: undefined
 			}
-			data-round-id={roundId}
+			data-round-id={props.roundId}
 			data-testid="round-column"
-			data-before-focus={isBeforeFocus || undefined}
+			data-before-focus={props.isBeforeFocus ? "true" : undefined}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }
 
 /** Stands in for rounds hidden as finished (see `EliminationLayout`), pressing it shows them again. */
-export function BracketCollapsedRounds({
-	count,
-	onExpand,
-}: {
+export function BracketCollapsedRounds(props: {
 	count: number;
 	onExpand?: () => void;
 }) {
@@ -73,35 +63,33 @@ export function BracketCollapsedRounds({
 	return (
 		<button
 			type="button"
-			className={styles.collapsedRounds}
-			onClick={onExpand}
-			disabled={!onExpand}
+			class={styles.collapsedRounds}
+			onClick={() => props.onExpand?.()}
+			disabled={!props.onExpand}
 			title={t("tournament:bracket.rounds.expand")}
 			data-testid="collapsed-rounds"
 		>
-			<ChevronsRight className={styles.collapsedRoundsIcon} />
-			<span className={styles.collapsedRoundsLabel}>
-				{t("tournament:bracket.rounds.collapsed", { count })}
+			<ChevronsRight class={styles.collapsedRoundsIcon} />
+			<span class={styles.collapsedRoundsLabel}>
+				{t("tournament:bracket.rounds.collapsed", { count: props.count })}
 			</span>
 		</button>
 	);
 }
 
-export function BracketColumnMatches({
-	topBye,
-	children,
-}: {
+export function BracketColumnMatches(props: {
 	/** pulls the column up so a first round starting with a bye stays aligned */
 	topBye?: boolean;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
 		<div
-			className={clsx(styles.elimRoundMatchesContainer, {
-				[styles.elimRoundMatchesContainerTopBye]: topBye,
-			})}
+			class={[
+				styles.elimRoundMatchesContainer,
+				{ [styles.elimRoundMatchesContainerTopBye]: Boolean(props.topBye) },
+			]}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }

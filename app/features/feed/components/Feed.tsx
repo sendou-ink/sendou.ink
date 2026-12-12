@@ -1,9 +1,9 @@
-import clsx from "clsx";
-import { CircleCheck } from "lucide-react";
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { Image } from "~/components/Image";
+import { CircleCheck } from "~/components/icons/lucide";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { navIconUrl } from "~/utils/urls";
 import type { FeedItem } from "../core/FeedItems.server";
@@ -22,65 +22,49 @@ const TABS = [
 ] as const;
 
 /** The viewer's feed with its filter tabs and the rotations sidebar. */
-export function Feed({
-	data,
-	canViewAs = false,
-	headerEnd,
-	footer,
-}: {
+export function Feed(props: {
 	data: FeedPageData;
 	/** Dev only: lets the feed of any user be picked */
 	canViewAs?: boolean;
-	headerEnd?: React.ReactNode;
-	footer?: React.ReactNode;
+	headerEnd?: JSX.Element;
+	footer?: JSX.Element;
 }) {
 	const [tabParam, setTabParam] = useSearchParam(feedSearchParams, "tab");
 	const [viewAs] = useSearchParam(feedSearchParams, "viewAs");
-	const filter = tabParam ?? "ALL";
-	const setFilter = (id: typeof filter) =>
+	const filter = () => tabParam() ?? "ALL";
+	const setFilter = (id: ReturnType<typeof filter>) =>
 		setTabParam(id === "ALL" ? null : id, {
 			replace: true,
 			preventScrollReset: true,
 		});
 
-	const activity = data.activity.filter((item) => {
-		const definition = FEED_ITEM_TYPES[item.type];
-		if (filter === "ALL") return true;
-		if (filter === "FRIENDS") return item.relation === "FRIEND";
+	const activity = () =>
+		props.data.activity.filter((item) => {
+			const definition = FEED_ITEM_TYPES[item.type];
+			if (filter() === "ALL") return true;
+			if (filter() === "FRIENDS") return item.relation === "FRIEND";
 
-		return definition.category === filter;
-	});
-
-	const card = (item: FeedItem, score?: ScoreBreakdown | null) => (
-		<FeedItemCard
-			key={item.id}
-			item={item}
-			now={data.now}
-			interactions={data.interactions[item.id]}
-			sharerId={data.viewer.id}
-			href={feedItemPage(item.id, { viewAs })}
-			score={score}
-		/>
-	);
+			return definition.category === filter();
+		});
 
 	return (
-		<div className={styles.layout}>
-			<div className={styles.feed}>
-				<div className={styles.header}>
-					<h1 className={styles.title}>Home</h1>
-					{headerEnd}
+		<div class={styles.layout}>
+			<div class={styles.feed}>
+				<div class={styles.header}>
+					<h1 class={styles.title}>Home</h1>
+					{props.headerEnd}
 				</div>
-				{canViewAs ? <ViewAsPicker viewer={data.viewer} /> : null}
-				<section className={styles.timeline}>
-					<nav className={styles.tabs} aria-label="Filter feed">
+				{props.canViewAs ? <ViewAsPicker viewer={props.data.viewer} /> : null}
+				<section class={styles.timeline}>
+					<nav class={styles.tabs} aria-label="Filter feed">
 						{TABS.map((tab) => (
 							<button
-								key={tab.id}
 								type="button"
-								className={clsx(styles.tab, {
-									[styles.tabSelected]: filter === tab.id,
-								})}
-								aria-pressed={filter === tab.id}
+								class={[
+									styles.tab,
+									{ [styles.tabSelected]: filter() === tab.id },
+								]}
+								aria-pressed={filter() === tab.id ? "true" : "false"}
 								data-label={tab.label}
 								onClick={() => setFilter(tab.id)}
 							>
@@ -89,12 +73,13 @@ export function Feed({
 						))}
 						{FEED_CATEGORIES.map((category) => (
 							<button
-								key={category.id}
 								type="button"
-								className={clsx(styles.tab, styles.tabIcon, {
-									[styles.tabSelected]: filter === category.id,
-								})}
-								aria-pressed={filter === category.id}
+								class={[
+									styles.tab,
+									styles.tabIcon,
+									{ [styles.tabSelected]: filter() === category.id },
+								]}
+								aria-pressed={filter() === category.id ? "true" : "false"}
 								aria-label={category.label}
 								title={category.label}
 								onClick={() => setFilter(category.id)}
@@ -103,34 +88,73 @@ export function Feed({
 							</button>
 						))}
 					</nav>
-					{filter === "ALL" ? data.pinned.map((item) => card(item)) : null}
-					{activity.map((item) => card(item, item.score))}
-					<div className={styles.caughtUp}>
-						<CircleCheck size={32} className={styles.caughtUpIcon} />
+					<Show when={filter() === "ALL"}>
+						<For each={props.data.pinned} keyed={(item) => item.id}>
+							{(item) => (
+								<FeedCard item={item()} data={props.data} viewAs={viewAs()} />
+							)}
+						</For>
+					</Show>
+					<For each={activity()} keyed={(item) => item.id}>
+						{(item) => (
+							<FeedCard
+								item={item()}
+								score={item().score}
+								data={props.data}
+								viewAs={viewAs()}
+							/>
+						)}
+					</For>
+					<div class={styles.caughtUp}>
+						<CircleCheck size={32} class={styles.caughtUpIcon} />
 						All caught up!
 					</div>
 				</section>
-				{footer}
+				{props.footer}
 			</div>
-			<FeedSidebar rotations={data.rotations} now={data.rotationsNow} />
+			<FeedSidebar
+				rotations={props.data.rotations}
+				now={props.data.rotationsNow}
+			/>
 		</div>
 	);
 }
 
-function ViewAsPicker({ viewer }: { viewer: FeedPageData["viewer"] }) {
+function FeedCard(props: {
+	item: FeedItem;
+	score?: ScoreBreakdown | null;
+	data: FeedPageData;
+	viewAs: number | null;
+}) {
+	return (
+		<FeedItemCard
+			item={props.item}
+			now={props.data.now}
+			interactions={props.data.interactions[props.item.id]}
+			sharerId={props.data.viewer.id}
+			href={feedItemPage(props.item.id, { viewAs: props.viewAs })}
+			score={props.score}
+		/>
+	);
+}
+
+function ViewAsPicker(props: { viewer: FeedPageData["viewer"] }) {
 	const [viewAs, setViewAs] = useSearchParam(feedSearchParams, "viewAs");
 
 	return (
-		<div className={styles.viewAs}>
-			<UserSearch
-				key={viewAs ?? "self"}
-				label="View the feed of"
-				initialUserId={viewer.id}
-				onChange={(user) => {
-					if (user) setViewAs(user.id);
-				}}
-			/>
-			{viewAs ? (
+		<div class={styles.viewAs}>
+			<Show when={String(viewAs() ?? "self")} keyed>
+				{(_pickerKey) => (
+					<UserSearch
+						label="View the feed of"
+						initialUserId={props.viewer.id}
+						onChange={(user) => {
+							if (user) setViewAs(user.id);
+						}}
+					/>
+				)}
+			</Show>
+			{viewAs() ? (
 				<SendouButton
 					size="small"
 					variant="outlined"

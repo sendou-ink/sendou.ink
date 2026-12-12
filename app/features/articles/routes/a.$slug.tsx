@@ -1,9 +1,9 @@
-import * as React from "react";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { For, Show } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { Markdown } from "~/components/Markdown";
+import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -13,10 +13,7 @@ import {
 } from "~/utils/urls";
 import { metaTags, type SerializeFrom } from "../../../utils/remix";
 import * as Article from "../core/Article";
-
-import { loader } from "../loaders/a.$slug.server";
-
-export { loader };
+import type { loader } from "../loaders/a.$slug.server";
 
 export const handle: SendouRouteHandle = {
 	breadcrumb: ({ match }) => {
@@ -54,9 +51,9 @@ export default function ArticlePage() {
 	const data = useLoaderData<typeof loader>();
 	return (
 		<Main>
-			<article className="article">
+			<article class="article">
 				<h1>{data.title}</h1>
-				<div className="text-sm text-lighter" data-testid="article-byline">
+				<div class="text-sm text-lighter" data-testid="article-byline">
 					by <Author /> •{" "}
 					<LocaleTime
 						inline
@@ -82,20 +79,16 @@ export default function ArticlePage() {
 function Author() {
 	const data = useLoaderData<typeof loader>();
 
-	return data.authors.map((author, i) => {
-		const link = Article.authorHref(author);
-
-		return (
-			<React.Fragment key={author.name}>
-				{!link ? (
-					author.name
-				) : link.isInternal ? (
-					<Link to={link.href}>{author.name}</Link>
-				) : (
-					<a href={link.href}>{author.name}</a>
-				)}
-				{i < data.authors.length - 1 ? " & " : ""}
-			</React.Fragment>
-		);
-	});
+	return (
+		<For each={data.authors} keyed={(author) => author.name}>
+			{(author, i) => (
+				<>
+					<Show when={Article.authorHref(author())} fallback={author().name}>
+						{(link) => <a href={link().href}>{author().name}</a>}
+					</Show>
+					{i() < data.authors.length - 1 ? " & " : ""}
+				</>
+			)}
+		</For>
+	);
 }

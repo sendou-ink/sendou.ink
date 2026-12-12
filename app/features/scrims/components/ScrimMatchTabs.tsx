@@ -1,9 +1,9 @@
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
 import { MatchResultTab } from "~/components/match-page/MatchResultTab";
 import { MatchRosterTab } from "~/components/match-page/MatchRosterTab";
 import { MatchTabs, TAB_KEYS } from "~/components/match-page/MatchTabs";
 import type { TimelineMap } from "~/components/match-page/MatchTimeline";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { teamPage } from "~/utils/urls";
 import * as Scrim from "../core/Scrim";
@@ -12,16 +12,16 @@ import type { ScrimPost } from "../scrims-types";
 import { ScrimMatchActionTab } from "./ScrimMatchActionTab";
 import { ScrimMatchStatsTab } from "./ScrimMatchStatsTab";
 
+type ScrimLoaderData = ReturnType<typeof useLoaderData<typeof loader>>;
+
 export function ScrimMatchTabs() {
 	const { t } = useTranslation(["q"]);
 	const data = useLoaderData<typeof loader>();
 
-	const acceptedRequest = data.post.requests[0];
-
-	const tabs = resolveTabs(data);
+	const acceptedRequest = () => data.post.requests[0];
 
 	return (
-		<MatchTabs tabs={tabs}>
+		<MatchTabs tabs={resolveTabs(data)}>
 			<MatchRosterTab
 				minMembersPerTeam={4}
 				teams={[
@@ -31,9 +31,9 @@ export function ScrimMatchTabs() {
 						members: data.post.users,
 					},
 					{
-						team: mapTeam(acceptedRequest.team),
+						team: mapTeam(acceptedRequest().team),
 						defaultName: t("q:match.groupBravo"),
-						members: acceptedRequest.users,
+						members: acceptedRequest().users,
 					},
 				]}
 			/>
@@ -47,13 +47,13 @@ export function ScrimMatchTabs() {
 						avatar: data.post.team?.avatarUrl ?? undefined,
 					},
 					bravo: {
-						name: acceptedRequest.team
-							? Scrim.sideDisplayName(acceptedRequest)
+						name: acceptedRequest().team
+							? Scrim.sideDisplayName(acceptedRequest())
 							: t("q:match.groupBravo"),
-						avatar: acceptedRequest.team?.avatarUrl ?? undefined,
+						avatar: acceptedRequest().team?.avatarUrl ?? undefined,
 					},
 				}}
-				maps={resolveTimelineMaps(data, acceptedRequest)}
+				maps={resolveTimelineMaps(data, acceptedRequest())}
 				isOngoing={!data.mapByMap?.locked && data.mapByMap?.currentMap !== null}
 			/>
 			<ScrimMatchStatsTab />
@@ -61,7 +61,7 @@ export function ScrimMatchTabs() {
 	);
 }
 
-function resolveTabs(data: ReturnType<typeof useLoaderData<typeof loader>>) {
+function resolveTabs(data: ScrimLoaderData) {
 	const tabs: Array<(typeof TAB_KEYS)[keyof typeof TAB_KEYS]> = [
 		TAB_KEYS.ROSTERS,
 	];
@@ -95,7 +95,7 @@ function mapTeam(team: ScrimPost["team"]) {
 }
 
 function resolveTimelineMaps(
-	data: ReturnType<typeof useLoaderData<typeof loader>>,
+	data: ScrimLoaderData,
 	acceptedRequest: ScrimPost["requests"][number],
 ): TimelineMap[] {
 	const rosters = {

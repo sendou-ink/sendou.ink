@@ -1,46 +1,46 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import styles from "./Label.module.css";
 
-type LabelProps = Pick<
-	React.DetailedHTMLProps<
-		React.LabelHTMLAttributes<HTMLLabelElement>,
-		HTMLLabelElement
-	>,
-	"children" | "htmlFor" | "id"
-> & {
+type LabelProps = {
+	children?: JSX.Element;
+	for?: string;
+	id?: string;
 	valueLimits?: {
 		current: number;
 		max: number;
 	};
 	required?: boolean;
-	className?: string;
+	class?: string;
 	spaced?: boolean;
 };
 
-export function Label({
-	valueLimits,
-	required,
-	children,
-	htmlFor,
-	id,
-	className,
-	spaced = true,
-}: LabelProps) {
+export function Label(props: LabelProps) {
+	const state = () =>
+		props.valueLimits ? lengthState(props.valueLimits) : undefined;
+
 	return (
-		<div className={clsx(styles.container, className, { "mb-0": !spaced })}>
-			<label htmlFor={htmlFor} id={id}>
-				{children} {required ? <span className="text-error">*</span> : null}
+		<div
+			class={[
+				styles.container,
+				props.class,
+				{ "mb-0": props.spaced === false },
+			]}
+		>
+			<label for={props.for} id={props.id}>
+				{props.children}{" "}
+				{props.required ? <span class="text-error">*</span> : null}
 			</label>
-			{valueLimits ? (
+			{props.valueLimits ? (
 				<div
-					className={clsx(styles.value, {
-						[styles.valueError]: lengthState(valueLimits) === "error",
-						[styles.valueWarning]: lengthState(valueLimits) === "warning",
-					})}
+					class={{
+						[styles.value]: true,
+						[styles.valueError]: state() === "error",
+						[styles.valueWarning]: state() === "warning",
+					}}
 					data-testid="label-value-counter"
-					data-length-state={lengthState(valueLimits)}
+					data-length-state={state()}
 				>
-					{valueLimits.current}/{valueLimits.max}
+					{props.valueLimits.current}/{props.valueLimits.max}
 				</div>
 			) : null}
 		</div>

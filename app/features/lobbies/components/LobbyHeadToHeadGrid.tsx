@@ -1,6 +1,7 @@
-import { useTranslation } from "react-i18next";
+import { For, Match, Switch } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Table } from "~/components/Table";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
 import * as Leaderboard from "../core/Leaderboard";
 import { useLobbyView } from "../lobbies-hooks";
@@ -8,70 +9,67 @@ import styles from "./LobbyHeadToHeadGrid.module.css";
 import { LobbyPlayer } from "./LobbyPlayer";
 
 /** Every player's set and map record against every other, the row player's point of view. */
-export function LobbyHeadToHeadGrid({
-	players,
-}: {
+export function LobbyHeadToHeadGrid(props: {
 	players: Array<Pick<CommonUser, "id" | "avatar" | "username">>;
 }) {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
 
-	const records = Leaderboard.headToHead(data.sets);
+	const records = () => Leaderboard.headToHead(data.sets);
 
 	return (
-		<section className={styles.root}>
-			<p className="text-xs text-lighter">
+		<section class={styles.root}>
+			<p class="text-xs text-lighter">
 				{t("lobbies:leaderboard.headToHead.explanation")}
 			</p>
 			<Table noRowHover>
 				<thead>
 					<tr>
 						<th>{t("lobbies:leaderboard.player")}</th>
-						{players.map((opponent) => (
-							<th key={opponent.id} className={styles.opponent}>
-								<Avatar user={opponent} size="xxs" alt={opponent.username} />
-							</th>
-						))}
+						<For each={props.players} keyed={(opponent) => opponent.id}>
+							{(opponent) => (
+								<th class={styles.opponent}>
+									<Avatar
+										user={opponent()}
+										size="xxs"
+										alt={opponent().username}
+									/>
+								</th>
+							)}
+						</For>
 					</tr>
 				</thead>
 				<tbody>
-					{players.map((player) => (
-						<tr key={player.id} data-testid="lobby-head-to-head-row">
-							<td>
-								<LobbyPlayer user={player} />
-							</td>
-							{players.map((opponent) => (
-								<HeadToHeadCell
-									key={opponent.id}
-									record={
-										player.id === opponent.id
-											? "SELF"
-											: records[player.id]?.[opponent.id]
-									}
-								/>
-							))}
-						</tr>
-					))}
+					<For each={props.players} keyed={(player) => player.id}>
+						{(player) => (
+							<tr data-testid="lobby-head-to-head-row">
+								<td>
+									<LobbyPlayer user={player()} />
+								</td>
+								<For each={props.players} keyed={(opponent) => opponent.id}>
+									{(opponent) => (
+										<HeadToHeadCell
+											record={
+												player().id === opponent().id
+													? "SELF"
+													: records()[player().id]?.[opponent().id]
+											}
+										/>
+									)}
+								</For>
+							</tr>
+						)}
+					</For>
 				</tbody>
 			</Table>
 		</section>
 	);
 }
 
-function HeadToHeadCell({
-	record,
-}: {
+function HeadToHeadCell(props: {
 	record: Leaderboard.HeadToHeadRecord | "SELF" | undefined;
 }) {
-	if (record === "SELF") {
-		return <td className={styles.cell} data-outcome="self" />;
-	}
-
-	if (!record) {
-		return <td className={styles.cell}>-</td>;
-	}
-
-	const outcome =
+	const outcome = (record: Leaderboard.HeadToHeadRecord) =>
 		record.setWins > record.setLosses
 			? "W"
 			: record.setWins < record.setLosses
@@ -79,13 +77,25 @@ function HeadToHeadCell({
 				: "even";
 
 	return (
-		<td className={styles.cell} data-outcome={outcome}>
-			<span className={styles.sets}>
-				{record.setWins}-{record.setLosses}
-			</span>
-			<span className={styles.maps}>
-				{record.mapWins}-{record.mapLosses}
-			</span>
-		</td>
+		<Switch>
+			<Match when={props.record === "SELF"}>
+				<td class={styles.cell} data-outcome="self" />
+			</Match>
+			<Match when={!props.record}>
+				<td class={styles.cell}>-</td>
+			</Match>
+			<Match when={typeof props.record === "object" ? props.record : undefined}>
+				{(record) => (
+					<td class={styles.cell} data-outcome={outcome(record())}>
+						<span class={styles.sets}>
+							{record().setWins}-{record().setLosses}
+						</span>
+						<span class={styles.maps}>
+							{record().mapWins}-{record().mapLosses}
+						</span>
+					</td>
+				)}
+			</Match>
+		</Switch>
 	);
 }

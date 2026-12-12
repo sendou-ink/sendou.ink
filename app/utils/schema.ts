@@ -559,7 +559,7 @@ export function checkboxValueToBoolean(value: unknown) {
 export const _action = <T extends string>(value: T) =>
 	preprocess(deduplicate, v.literal(value));
 
-/** Marker field asking the root loader to revalidate too (see `shouldRevalidate` in root.tsx), `true` in a JSON body and `"true"` in form data. */
+/** Marker field asking the root loader to revalidate too (see `revalidateAfterSubmission` in `glue/fetcher.ts`), `true` in a JSON body and `"true"` in form data. */
 export const revalidateRoot = v.optional(
 	v.nullable(v.union([v.literal(true), v.literal("true")])),
 );

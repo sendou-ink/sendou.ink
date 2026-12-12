@@ -1,8 +1,8 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
 import { Divider } from "~/components/Divider";
 import { Image } from "~/components/Image";
 import { Main } from "~/components/Main";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { navIconUrl, OG_IMAGE_PAGES, type OgImagePage } from "~/utils/urls";
 import styles from "./og-images.module.css";
 
@@ -42,27 +42,27 @@ export default function OgImages() {
 	const { t } = useTranslation(["common"]);
 
 	return (
-		<Main className="stack lg" bigger>
-			<div className="stack sm">
+		<Main class="stack lg" bigger>
+			<div class="stack sm">
 				<h1>OG Images</h1>
-				<div className="text-sm text-lighter">
+				<div class="text-sm text-lighter">
 					Rendered at the real 1200x630 size.
 				</div>
 			</div>
-			<Divider smallText className="text-uppercase text-xs font-bold">
+			<Divider smallText class="text-uppercase text-xs font-bold">
 				Default (front page & pages without their own)
 			</Divider>
-			<div className={styles.grid}>
+			<div class={styles.grid}>
 				<PreviewCard label="default.png">
 					<MarqueeRowsOg />
 				</PreviewCard>
 			</div>
-			<Divider smallText className="text-uppercase text-xs font-bold">
+			<Divider smallText class="text-uppercase text-xs font-bold">
 				Pages
 			</Divider>
-			<div className={styles.grid}>
+			<div class={styles.grid}>
 				{OG_IMAGE_PAGES.map((page) => (
-					<PreviewCard key={page} label={`${page}.png`}>
+					<PreviewCard label={`${page}.png`}>
 						<PageOg page={page} title={t(`common:pages.${page}`)} />
 					</PreviewCard>
 				))}
@@ -71,17 +71,11 @@ export default function OgImages() {
 	);
 }
 
-function PreviewCard({
-	label,
-	children,
-}: {
-	label: string;
-	children: React.ReactNode;
-}) {
+function PreviewCard(props: { label: string; children: JSX.Element }) {
 	return (
-		<div className="stack sm">
-			<div className={styles.frame}>{children}</div>
-			<div className="text-xs text-lighter">{label}</div>
+		<div class="stack sm">
+			<div class={styles.frame}>{props.children}</div>
+			<div class="text-xs text-lighter">{props.label}</div>
 		</div>
 	);
 }
@@ -92,12 +86,11 @@ function MarqueeRowsOg() {
 
 	return (
 		<Canvas name="default">
-			<div className={styles.rowsBlock}>
+			<div class={styles.rowsBlock}>
 				{[0, 1, 2, 3].map((row) => (
-					<div key={row} className={styles.rowsRow}>
+					<div class={styles.rowsRow}>
 						{OG_IMAGE_PAGES.slice(row * 5, row * 5 + 5).map((page) => (
 							<Image
-								key={page}
 								path={navIconUrl(page)}
 								alt=""
 								width={150}
@@ -108,76 +101,70 @@ function MarqueeRowsOg() {
 					</div>
 				))}
 			</div>
-			<div className={styles.rowsScrim} />
-			<div className={styles.brand}>
-				<div className={styles.brandName}>
-					sendou<span className={styles.brandInk}>.ink</span>
+			<div class={styles.rowsScrim} />
+			<div class={styles.brand}>
+				<div class={styles.brandName}>
+					sendou<span class={styles.brandInk}>.ink</span>
 				</div>
-				<div className={styles.brandTagline}>{t("common:websiteSubtitle")}</div>
+				<div class={styles.brandTagline}>{t("common:websiteSubtitle")}</div>
 			</div>
 		</Canvas>
 	);
 }
 
-function PageOg({ page, title }: { page: OgImagePage; title: string }) {
-	const { accent, second } = PAGE_COLORS[page];
+function PageOg(props: { page: OgImagePage; title: string }) {
+	const colors = () => PAGE_COLORS[props.page];
 
 	return (
 		<Canvas
-			name={page}
-			className={styles.pageCanvas}
-			accent={accent}
-			second={second}
+			name={props.page}
+			class={styles.pageCanvas}
+			accent={colors().accent}
+			second={colors().second}
 		>
-			<div className={styles.iconArea}>
-				<div className={styles.ring} />
+			<div class={styles.iconArea}>
+				<div class={styles.ring} />
 				<Image
-					path={navIconUrl(page)}
+					path={navIconUrl(props.page)}
 					alt=""
 					width={324}
 					height={324}
 					containerClassName={styles.icon}
-					className={styles.fillImage}
+					class={styles.fillImage}
 					loading="eager"
 				/>
 			</div>
-			<div className={styles.text}>
-				<div className={styles.wordmark}>sendou.ink</div>
-				<div className={styles.title} data-size={titleSize(title)}>
-					{title}
+			<div class={styles.text}>
+				<div class={styles.wordmark}>sendou.ink</div>
+				<div class={styles.title} data-size={titleSize(props.title)}>
+					{props.title}
 				</div>
 			</div>
-			<div className={clsx(styles.blob, styles.blobTop)} />
-			<div className={clsx(styles.blob, styles.blobMiddle)} />
-			<div className={clsx(styles.blob, styles.blobBottom)} />
+			<div class={[styles.blob, styles.blobTop]} />
+			<div class={[styles.blob, styles.blobMiddle]} />
+			<div class={[styles.blob, styles.blobBottom]} />
 		</Canvas>
 	);
 }
 
-function Canvas({
-	name,
-	className,
-	accent,
-	second,
-	children,
-}: {
+function Canvas(props: {
 	/** File name the generator script writes this canvas to. */
 	name: string;
-	className?: string;
+	class?: string;
 	accent?: IconColor;
 	second?: IconColor;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
 		<div
-			className={clsx(styles.canvas, className)}
+			class={[styles.canvas, props.class]}
 			data-theme="dark"
-			data-default-theme
-			data-og-name={name}
-			data-accent={accent}
-			data-second={second}
+			data-default-theme="true"
+			data-og-name={props.name}
+			data-accent={props.accent}
+			data-second={props.second}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }

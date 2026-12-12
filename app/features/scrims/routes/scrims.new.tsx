@@ -1,25 +1,28 @@
-import { useTranslation } from "react-i18next";
-import { type MetaFunction, useLoaderData } from "react-router";
 import * as R from "remeda";
+import { Show } from "solid-js";
 import type * as v from "valibot";
 import {
 	BaseVisibilityFormField,
 	NotFoundVisibilityFormField,
 } from "~/features/associations/components/VisibilityFormFields";
-import type { CustomFieldRenderProps } from "~/form";
+import type { CustomFieldRenderProps } from "~/form/FormField";
 import { FormField as UntypedFormField } from "~/form/FormField";
-import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
+import {
+	SendouForm,
+	useFormFieldContext,
+	useFormValue,
+} from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { Main } from "../../../components/Main";
-import { action } from "../actions/scrims.new.server";
 import { ScrimSchedulePicker } from "../components/ScrimSchedulePicker";
 import { WithFormField } from "../components/WithFormField";
-import { loader } from "../loaders/scrims.new.server";
+import type { loader } from "../loaders/scrims.new.server";
 import { SCRIM } from "../scrims-constants";
 import { scrimsNewFormSchema } from "../scrims-schemas";
-
-export { action, loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -39,7 +42,7 @@ export default function NewScrimPage() {
 	const { t } = useTranslation(["scrims"]);
 	const data = useLoaderData<typeof loader>();
 
-	const defaultTeam =
+	const defaultTeam = () =>
 		data.teams.find((team) => team.isMainTeam) ?? data.teams[0];
 
 	return (
@@ -53,8 +56,8 @@ export default function NewScrimPage() {
 					rangeEnd: null,
 					baseVisibility: "PUBLIC",
 					notFoundVisibility: { at: null, forAssociation: "PUBLIC" },
-					from: defaultTeam
-						? { mode: "TEAM", teamId: defaultTeam.id }
+					from: defaultTeam()
+						? { mode: "TEAM", teamId: defaultTeam()!.id }
 						: {
 								mode: "PICKUP",
 								users: R.times(
@@ -70,11 +73,11 @@ export default function NewScrimPage() {
 				{({ FormField }) => (
 					<>
 						<FormField name="from">
-							{(props: CustomFieldRenderProps) => (
+							{(fieldProps: CustomFieldRenderProps) => (
 								<WithFormField
 									usersTeams={data.teams}
 									recentPickupRosters={data.recentPickupRosters}
-									{...props}
+									{...fieldProps}
 								/>
 							)}
 						</FormField>
@@ -85,10 +88,10 @@ export default function NewScrimPage() {
 						<FormField name="rangeEnd" />
 
 						<FormField name="baseVisibility">
-							{(props: CustomFieldRenderProps) => (
+							{(fieldProps: CustomFieldRenderProps) => (
 								<BaseVisibilityFormField
 									associations={data.associations}
-									{...props}
+									{...fieldProps}
 								/>
 							)}
 						</FormField>
@@ -113,30 +116,35 @@ export default function NewScrimPage() {
 
 function SchedulePicker() {
 	const data = useLoaderData<typeof loader>();
-	const { values, setValue } = useFormFieldContext();
-
-	const from = values.from as FormFields["from"] | null;
-	if (!from) return null;
+	const { setValue } = useFormFieldContext();
+	const from = useFormValue("from") as () => FormFields["from"] | null;
+	const at = useFormValue("at") as () => Date | undefined;
 
 	return (
-		<ScrimSchedulePicker
-			schedule={data.schedule}
-			scheduleUsers={data.scheduleUsers}
-			teams={data.teams}
-			from={from}
-			at={values.at as Date | undefined}
-			onPick={({ at, rangeEnd }) => {
-				setValue("at", at);
-				setValue("rangeEnd", rangeEnd);
-			}}
-		/>
+		<Show when={from()}>
+			{(shownFrom) => (
+				<ScrimSchedulePicker
+					schedule={data.schedule}
+					scheduleUsers={data.scheduleUsers}
+					teams={data.teams}
+					from={shownFrom()}
+					at={at()}
+					onPick={(pick) => {
+						setValue("at", pick.at);
+						setValue("rangeEnd", pick.rangeEnd);
+					}}
+				/>
+			)}
+		</Show>
 	);
 }
 
 function MapsTournamentFormField() {
-	const { values } = useFormFieldContext();
+	const maps = useFormValue("maps");
 
-	if (values.maps !== "TOURNAMENT") return null;
-
-	return <UntypedFormField name="mapsTournamentId" />;
+	return (
+		<Show when={maps() === "TOURNAMENT"}>
+			<UntypedFormField name="mapsTournamentId" />
+		</Show>
+	);
 }

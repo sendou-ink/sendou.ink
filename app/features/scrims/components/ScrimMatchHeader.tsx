@@ -1,9 +1,9 @@
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { MatchPageHeader } from "~/components/match-page/MatchPageHeader";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
 import * as Scrim from "../core/Scrim";
@@ -14,27 +14,28 @@ export function ScrimMatchHeader() {
 	const { t } = useTranslation(["common", "scrims"]);
 	const data = useLoaderData<typeof loader>();
 
-	const allowedToCancel = useHasPermission(data.post, "CANCEL");
-	const isCanceled = Boolean(data.post.canceled);
-	const canCancel =
-		allowedToCancel &&
-		!isCanceled &&
+	const allowedToCancel = useHasPermission(() => data.post, "CANCEL");
+	const canCancel = () =>
+		allowedToCancel() &&
+		!data.post.canceled &&
 		databaseTimestampToDate(data.post.startsAt) > new Date();
 
-	const acceptedRequest = data.post.requests.find((r) => r.isAccepted);
-	const viewerSide = data.mapByMap.viewerSide;
-	const opponentSide =
-		viewerSide === "ALPHA"
+	const opponentSide = () => {
+		const acceptedRequest = data.post.requests.find((r) => r.isAccepted);
+		const viewerSide = data.mapByMap.viewerSide;
+
+		return viewerSide === "ALPHA"
 			? acceptedRequest
 			: viewerSide === "BRAVO"
 				? data.post
 				: acceptedRequest;
+	};
 
 	return (
 		<MatchPageHeader
 			subtitle={t("scrims:page.scheduledScrim")}
 			topRight={
-				canCancel ? (
+				canCancel() ? (
 					<SendouDialog
 						trigger={
 							<SendouButton size="small" variant="minimal-destructive">
@@ -49,9 +50,9 @@ export function ScrimMatchHeader() {
 				) : undefined
 			}
 		>
-			{opponentSide
+			{opponentSide()
 				? t("scrims:page.vs", {
-						opponent: Scrim.sideDisplayName(opponentSide),
+						opponent: Scrim.sideDisplayName(opponentSide()!),
 					})
 				: null}
 		</MatchPageHeader>

@@ -4,28 +4,18 @@
  * `fixedLanguageMiddleware("en")` of the broadcast overlays sets the document's language.
  */
 import type { StartMiddleware } from "@solidjs/vite-plugin";
+import { pageMiddleware } from "~/resource-routes.server";
+import { routes } from "~/routes";
 import { routerContextOf } from "./middleware.server";
-import {
-	pageMiddleware,
-	pagePatterns,
-} from "./resource-routes.generated.server";
 import { matchResourceRoute } from "./resource-routes.server";
-import { leafPatternMatch } from "./route-match";
-
-export interface PageMiddleware {
-	pattern: string;
-	/** The `middleware` of the page route and its parents, outermost first. */
-	middleware: () => Promise<unknown[]>;
-}
+import { leafPatternMatch, pagePatternsOf } from "./route-match";
 
 type RouteMiddleware = (
 	args: unknown,
 	next: () => Promise<Response>,
 ) => unknown;
 
-const middlewareByPattern = new Map(
-	pageMiddleware.map((entry) => [entry.pattern, entry]),
-);
+const pagePatterns = pagePatternsOf(routes);
 
 /**
  * A middleware that throws or answers on its own is left to the loaders, which run it again and show
@@ -36,10 +26,10 @@ export const pageRouteMiddleware: StartMiddleware = async (event, next) => {
 	if (!isDocumentRequest(event.request, url)) return next();
 
 	const page = leafPatternMatch(pagePatterns, url.pathname);
-	const entry = page ? middlewareByPattern.get(page.pattern) : undefined;
-	if (!page || !entry) return next();
+	const middlewareOfPage = page ? pageMiddleware[page.pattern] : undefined;
+	if (!page || !middlewareOfPage) return next();
 
-	const middleware = (await entry.middleware()) as RouteMiddleware[];
+	const middleware = (await middlewareOfPage()) as RouteMiddleware[];
 	const args = {
 		request: event.request,
 		params: page.params,

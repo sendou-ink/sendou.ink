@@ -1,3 +1,4 @@
+import { For, Show } from "solid-js";
 import { Image } from "~/components/Image";
 import { SiteLogoMark } from "~/components/SiteLogoMark";
 import {
@@ -22,115 +23,120 @@ export interface ChangelogGraphicEntry {
 	bullets?: string[];
 }
 
-export function ChangelogGraphic({
-	date,
-	entries,
-}: {
+export function ChangelogGraphic(props: {
 	date: Date;
 	entries: ChangelogGraphicEntry[];
 }) {
-	const longFeatures = entries.filter(
-		(entry) => entry.type === "feature" && (entry.bullets?.length ?? 0) > 0,
-	);
-	const shortFeatures = entries.filter(
-		(entry) => entry.type === "feature" && !entry.bullets?.length,
-	);
-	const fixes = entries.filter((entry) => entry.type === "bug");
+	const longFeatures = () =>
+		props.entries.filter(
+			(entry) => entry.type === "feature" && (entry.bullets?.length ?? 0) > 0,
+		);
+	const shortFeatures = () =>
+		props.entries.filter(
+			(entry) => entry.type === "feature" && !entry.bullets?.length,
+		);
+	const fixes = () => props.entries.filter((entry) => entry.type === "bug");
 
 	return (
 		<div
-			className={styles.wrapper}
+			class={styles.wrapper}
 			data-theme="dark"
-			data-default-theme
-			data-changelog-canvas
+			data-default-theme="true"
+			data-changelog-canvas="true"
 		>
 			<GraphicContainer width={GRAPHIC_WIDTH}>
 				<GraphicHeader
-					leading={<SiteLogoMark className={styles.logoHeader} />}
+					leading={<SiteLogoMark class={styles.logoHeader} />}
 					titleRow={
 						<GraphicTitle>
-							sendou<span className={styles.titleAccent}>.ink</span> update
+							sendou<span class={styles.titleAccent}>.ink</span> update
 						</GraphicTitle>
 					}
-					subtitle={<GraphicDateSubtitle date={date} />}
+					subtitle={<GraphicDateSubtitle date={props.date} />}
 				/>
-				<div className={styles.entries}>
-					{longFeatures.map((entry) => (
-						<LongFeature key={entry.headline} entry={entry} />
-					))}
-					{shortFeatures.map((entry) => (
-						<div key={entry.headline} className={styles.shortFeature}>
-							<EntryIcons entry={entry} size={28} />
-							{entry.headline}
-						</div>
-					))}
-					{fixes.length > 0 ? (
-						<>
-							<GraphicSectionDivider>Fixes</GraphicSectionDivider>
-							{fixes.map((entry) => (
-								<div key={entry.headline} className={styles.fix}>
+				<div class={styles.entries}>
+					<For each={longFeatures()}>
+						{(entry) => <LongFeature entry={entry} />}
+					</For>
+					<For each={shortFeatures()}>
+						{(entry) => (
+							<div class={styles.shortFeature}>
+								<EntryIcons entry={entry} size={28} />
+								{entry.headline}
+							</div>
+						)}
+					</For>
+					<Show when={fixes().length > 0}>
+						<GraphicSectionDivider>Fixes</GraphicSectionDivider>
+						<For each={fixes()}>
+							{(entry) => (
+								<div class={styles.fix}>
 									<EntryIcons entry={entry} size={22} />
 									{entry.headline}
 								</div>
-							))}
-						</>
-					) : null}
+							)}
+						</For>
+					</Show>
 				</div>
 			</GraphicContainer>
 		</div>
 	);
 }
 
-function LongFeature({ entry }: { entry: ChangelogGraphicEntry }) {
+function LongFeature(props: { entry: ChangelogGraphicEntry }) {
 	return (
-		<section className={styles.longFeature}>
-			<div className={styles.longFeatureHeader}>
-				<EntryIcons entry={entry} size={36} />
-				<h2 className={styles.longFeatureHeadline}>{entry.headline}</h2>
+		<section class={styles.longFeature}>
+			<div class={styles.longFeatureHeader}>
+				<EntryIcons entry={props.entry} size={36} />
+				<h2 class={styles.longFeatureHeadline}>{props.entry.headline}</h2>
 			</div>
-			<ul className={styles.bullets}>
-				{entry.bullets?.map((bullet) => (
-					<li key={bullet}>
-						<BulletText text={bullet} />
-					</li>
-				))}
+			<ul class={styles.bullets}>
+				<For each={props.entry.bullets}>
+					{(bullet) => (
+						<li>
+							<BulletText text={bullet} />
+						</li>
+					)}
+				</For>
 			</ul>
 		</section>
 	);
 }
 
 /** Renders the `**bold**` markdown of a bullet. */
-function BulletText({ text }: { text: string }) {
-	const parts = text.split(BOLD_PATTERN);
-
-	return parts.map((part, i) =>
-		i % 2 === 1 ? <strong key={`${i}-${part}`}>{part}</strong> : part,
+function BulletText(props: { text: string }) {
+	return (
+		<>
+			{props.text
+				.split(BOLD_PATTERN)
+				.map((part, i) => (i % 2 === 1 ? <strong>{part}</strong> : part))}
+		</>
 	);
 }
 
-function EntryIcons({
-	entry,
-	size,
-}: {
-	entry: ChangelogGraphicEntry;
-	size: number;
-}) {
-	if (!entry.navItems) {
-		return <SiteLogoMark style={{ fontSize: size / 2.25 }} />;
-	}
-
+function EntryIcons(props: { entry: ChangelogGraphicEntry; size: number }) {
 	return (
-		<div className={styles.entryIcons}>
-			{entry.navItems.map((navItem) => (
-				<Image
-					key={navItem}
-					path={navIconUrl(navItem)}
-					alt=""
-					size={size}
-					containerClassName={styles.entryIcon}
-					loading="eager"
-				/>
-			))}
-		</div>
+		<Show
+			when={props.entry.navItems}
+			fallback={
+				<SiteLogoMark style={{ "font-size": `${props.size / 2.25}px` }} />
+			}
+		>
+			{(navItems) => (
+				<div class={styles.entryIcons}>
+					<For each={navItems()}>
+						{(navItem) => (
+							<Image
+								path={navIconUrl(navItem)}
+								alt=""
+								size={props.size}
+								containerClassName={styles.entryIcon}
+								loading="eager"
+							/>
+						)}
+					</For>
+				</div>
+			)}
+		</Show>
 	);
 }

@@ -1,17 +1,15 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Main } from "~/components/Main";
 import { SendouForm } from "~/form";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { NEW_TEAM_PAGE, navIconUrl } from "~/utils/urls";
-import { action } from "../actions/t.new.server";
-import { loader } from "../loaders/t.new.server";
+import type { loader } from "../loaders/t.new.server";
 import { createTeamSchema } from "../team-schemas";
-
-export { action, loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -34,17 +32,20 @@ export default function NewTeamPage() {
 	const data = useLoaderData<typeof loader>();
 
 	return (
-		<Main className="stack lg half-width">
-			{!data.canAddNewTeam ? (
-				<Alert variation="WARNING">
-					You can't add another team (max 2 for non-supporters and 5 for
-					supporters).
-				</Alert>
-			) : (
+		<Main class="stack lg half-width">
+			<Show
+				when={data.canAddNewTeam}
+				fallback={
+					<Alert variation="WARNING">
+						You can't add another team (max 2 for non-supporters and 5 for
+						supporters).
+					</Alert>
+				}
+			>
 				<SendouForm schema={createTeamSchema} title={t("team:newTeam.header")}>
 					{({ FormField }) => <FormField name="name" />}
 				</SendouForm>
-			)}
+			</Show>
 		</Main>
 	);
 }

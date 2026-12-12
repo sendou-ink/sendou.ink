@@ -1,9 +1,8 @@
-import clsx from "clsx";
-import { ArrowDown } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
 import * as R from "remeda";
+import { For } from "solid-js";
+import { ArrowDown } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { tournamentTeamPage } from "~/utils/urls";
 import {
 	GraphicBoxLabel,
@@ -46,21 +45,7 @@ export interface TournamentRunGraphicMatch {
 	bracketName: string;
 }
 
-export function TournamentRunGraphic({
-	tournamentId,
-	tournamentTeamId,
-	tournamentName,
-	startTime,
-	logoUrl,
-	tier,
-	organization,
-	team,
-	seed,
-	matches,
-	teamsCount,
-	playersCount,
-	seriesWins,
-}: {
+export function TournamentRunGraphic(props: {
 	tournamentId: number;
 	tournamentTeamId: number;
 	tournamentName: string;
@@ -81,65 +66,64 @@ export function TournamentRunGraphic({
 }) {
 	const { t } = useTranslation(["tournament"]);
 
-	const setsWon = matches.filter(
-		(match) => match.ownScore > match.opponentScore,
-	).length;
-	const setsLost = matches.length - setsWon;
-	const mapsWon = R.sumBy(matches, (match) => match.ownScore);
-	const mapsLost = R.sumBy(matches, (match) => match.opponentScore);
+	const setsWon = () =>
+		props.matches.filter((match) => match.ownScore > match.opponentScore)
+			.length;
+	const setsLost = () => props.matches.length - setsWon();
+	const mapsWon = () => R.sumBy(props.matches, (match) => match.ownScore);
+	const mapsLost = () => R.sumBy(props.matches, (match) => match.opponentScore);
 
 	return (
 		<GraphicContainer>
 			<TournamentGraphicHeader
-				tournamentName={tournamentName}
-				startTime={startTime}
-				logoUrl={logoUrl}
-				tier={tier}
-				organization={organization}
+				tournamentName={props.tournamentName}
+				startTime={props.startTime}
+				logoUrl={props.logoUrl}
+				tier={props.tier}
+				organization={props.organization}
 			/>
-			<GraphicTeamRow as="div" team={team} className={styles.ownTeamRow} />
+			<GraphicTeamRow as="div" team={props.team} class={styles.ownTeamRow} />
 			<GraphicStatsRow>
 				<GraphicStat label={t("tournament:team.placement")}>
-					<GraphicPlacementCell placement={team.placement} />
+					<GraphicPlacementCell placement={props.team.placement} />
 				</GraphicStat>
-				{typeof seed === "number" ? (
-					<GraphicStat label={t("tournament:team.seed")}>{seed}</GraphicStat>
+				{typeof props.seed === "number" ? (
+					<GraphicStat label={t("tournament:team.seed")}>
+						{props.seed}
+					</GraphicStat>
 				) : null}
 				<GraphicStat label={t("tournament:run.sets")}>
-					<GraphicWonLost won={setsWon} lost={setsLost} />
+					<GraphicWonLost won={setsWon()} lost={setsLost()} />
 				</GraphicStat>
 				<GraphicStat label={t("tournament:run.maps")}>
-					<GraphicWonLost won={mapsWon} lost={mapsLost} />
+					<GraphicWonLost won={mapsWon()} lost={mapsLost()} />
 				</GraphicStat>
 			</GraphicStatsRow>
-			{team.placement === 1 && seriesWins ? (
+			{props.team.placement === 1 && props.seriesWins ? (
 				<GraphicStatsRow>
 					<SeriesWinStat
 						label={t("tournament:run.firstTitle")}
-						win={seriesWins.first}
+						win={props.seriesWins.first}
 					/>
-					{seriesWins.latest ? (
+					{props.seriesWins.latest ? (
 						<SeriesWinStat
 							label={t("tournament:run.latestTitle")}
-							win={seriesWins.latest}
+							win={props.seriesWins.latest}
 						/>
 					) : null}
 					<GraphicStat label={t("tournament:run.seriesTitles")}>
-						<span className={styles.seriesTitlesCount}>
-							{seriesWins.totalCount}
+						<span class={styles.seriesTitlesCount}>
+							{props.seriesWins.totalCount}
 						</span>
 					</GraphicStat>
 				</GraphicStatsRow>
 			) : null}
 			<GraphicTeamsList>
-				{matches.map((match, index) => {
-					const previousMatch = matches[index - 1];
-					const qualifiedForBracket =
-						previousMatch && previousMatch.bracketName !== match.bracketName;
-
-					return (
-						<React.Fragment key={`${index}-${match.opponent.name}`}>
-							{qualifiedForBracket ? (
+				<For each={props.matches}>
+					{(match, index) => (
+						<>
+							{index() > 0 &&
+							props.matches[index() - 1].bracketName !== match.bracketName ? (
 								<GraphicSectionDivider as="li">
 									<ArrowDown size={14} />
 									{t("tournament:run.qualifiedFor", {
@@ -148,13 +132,13 @@ export function TournamentRunGraphic({
 								</GraphicSectionDivider>
 							) : null}
 							<GraphicTeamRow
-								className={styles.matchRow}
+								class={styles.matchRow}
 								team={match.opponent}
 								leading={
-									<div className={styles.matchLeading}>
-										<GraphicBoxLabel className={styles.roundName}>
+									<div class={styles.matchLeading}>
+										<GraphicBoxLabel class={styles.roundName}>
 											{roundNameLines(match.roundName).map((line) => (
-												<div key={line}>{line}</div>
+												<div>{line}</div>
 											))}
 										</GraphicBoxLabel>
 										<GraphicScore
@@ -164,14 +148,17 @@ export function TournamentRunGraphic({
 									</div>
 								}
 							/>
-						</React.Fragment>
-					);
-				})}
+						</>
+					)}
+				</For>
 			</GraphicTeamsList>
 			<TournamentGraphicFooter
-				teamsCount={teamsCount}
-				playersCount={playersCount}
-				path={tournamentTeamPage({ tournamentId, tournamentTeamId })}
+				teamsCount={props.teamsCount}
+				playersCount={props.playersCount}
+				path={tournamentTeamPage({
+					tournamentId: props.tournamentId,
+					tournamentTeamId: props.tournamentTeamId,
+				})}
 			/>
 		</GraphicContainer>
 	);
@@ -205,21 +192,18 @@ function longestLineLength(words: string[], splitIndex: number) {
 	);
 }
 
-function SeriesWinStat({
-	label,
-	win,
-}: {
+function SeriesWinStat(props: {
 	label: string;
 	win: TournamentRunGraphicSeriesWin;
 }) {
 	return (
-		<GraphicStat label={label}>
-			<div className={styles.seriesWin}>
-				<div className={clsx(styles.seriesWinName, "truncate")}>{win.name}</div>
+		<GraphicStat label={props.label}>
+			<div class={styles.seriesWin}>
+				<div class={[styles.seriesWinName, "truncate"]}>{props.win.name}</div>
 				<LocaleTime
-					date={win.startTime}
+					date={props.win.startTime}
 					options={SERIES_WIN_DATE_FORMAT_OPTIONS}
-					className={styles.seriesWinDate}
+					class={styles.seriesWinDate}
 				/>
 			</div>
 		</GraphicStat>

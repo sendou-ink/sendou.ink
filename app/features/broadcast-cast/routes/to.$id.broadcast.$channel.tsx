@@ -1,22 +1,46 @@
-import type { DragEndEvent } from "@dnd-kit/core";
+import { revalidate, useNavigate } from "@solidjs/router";
+import { dynamic, type JSX } from "@solidjs/web";
+import * as R from "remeda";
 import {
-	closestCenter,
-	DndContext,
-	KeyboardSensor,
-	PointerSensor,
-	useSensor,
-	useSensors,
-} from "@dnd-kit/core";
-import { restrictToHorizontalAxis } from "@dnd-kit/modifiers";
+	type Accessor,
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	onSettled,
+	Show,
+	Switch,
+} from "solid-js";
+import { ActionButton } from "~/components/ActionButton";
+import { Alert } from "~/components/Alert";
 import {
-	horizontalListSortingStrategy,
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import clsx from "clsx";
-import i18next from "i18next";
+	announcements,
+	createDndAccessibility,
+	IDLE_SORTABLE_TRANSITION,
+	type Point,
+	SORT_TRANSITION,
+	sortableAttributes,
+	trackPointerDrag,
+	transformToString,
+} from "~/components/DragAndDrop";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
+import {
+	SendouChipRadio,
+	SendouChipRadioGroup,
+} from "~/components/elements/ChipRadio";
+import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
+import { SendouPopover } from "~/components/elements/Popover";
+import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
+import {
+	SendouTab,
+	SendouTabList,
+	SendouTabPanel,
+	SendouTabs,
+} from "~/components/elements/Tabs";
+import { toastQueue } from "~/components/elements/Toast";
+import { InfoPopover } from "~/components/InfoPopover";
+import { InviteLinkInput } from "~/components/InviteLinkInput";
 import {
 	ArrowLeftRight,
 	Brush,
@@ -43,37 +67,7 @@ import {
 	TriangleAlert,
 	Tv,
 	X,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import {
-	isRouteErrorResponse,
-	Link,
-	useLoaderData,
-	useNavigate,
-	useRevalidator,
-	data as withStatus,
-} from "react-router";
-import * as R from "remeda";
-import { ActionButton } from "~/components/ActionButton";
-import { Alert } from "~/components/Alert";
-import { LinkButton, SendouButton } from "~/components/elements/Button";
-import {
-	SendouChipRadio,
-	SendouChipRadioGroup,
-} from "~/components/elements/ChipRadio";
-import { SendouMenu, SendouMenuItem } from "~/components/elements/Menu";
-import { SendouPopover } from "~/components/elements/Popover";
-import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
-import {
-	SendouTab,
-	SendouTabList,
-	SendouTabPanel,
-	SendouTabs,
-} from "~/components/elements/Tabs";
-import { toastQueue } from "~/components/elements/Toast";
-import { InfoPopover } from "~/components/InfoPopover";
-import { InviteLinkInput } from "~/components/InviteLinkInput";
+} from "~/components/icons/lucide";
 import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -118,12 +112,20 @@ import * as Producer from "~/features/broadcast/core/Producer";
 import { useCapturedBefore } from "~/features/scanner/scanner-activity";
 import type { ScannerClip } from "~/features/scanner/store/clips";
 import { useTournament } from "~/features/tournament/tournament-context";
+import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { StreamQueueDialog } from "~/features/tournament-stream-queue/components/StreamQueueDialog";
 import { streamQueueActionSchema } from "~/features/tournament-stream-queue/tournament-stream-queue-schemas";
 import { tournamentStreamQueueRoute } from "~/features/tournament-stream-queue/tournament-stream-queue-urls";
 import { SendouForm } from "~/form/SendouForm";
+import {
+	type ClientActionArgs,
+	data as withStatus,
+} from "~/glue/client-action";
+import { useLoaderData } from "~/glue/matches";
+import { isRouteErrorResponse } from "~/glue/types";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { StreamDeckKeys } from "~/modules/stream-deck/components/StreamDeckKeys";
 import { StreamDeckSetup } from "~/modules/stream-deck/components/StreamDeckSetup";
@@ -176,13 +178,10 @@ import * as CastChannel from "../core/CastChannel";
 import * as CastStreamDeck from "../core/CastStreamDeck";
 import * as CastTake from "../core/CastTake";
 import * as TeamShowcase from "../core/TeamShowcase";
-import { loader } from "../loaders/to.$id.broadcast.$channel.server";
-import type { Route } from "./+types/to.$id.broadcast.$channel";
+import type { loader } from "../loaders/to.$id.broadcast.$channel.server";
 import styles from "./to.$id.broadcast.$channel.module.css";
 
-export { action } from "../actions/to.$id.broadcast.$channel.server";
-export { loader };
-
+const QUEUE_DRAG_DISTANCE_PX = 5;
 const NOT_DONE_TOAST_MS = 8_000;
 
 /**
@@ -190,7 +189,7 @@ const NOT_DONE_TOAST_MS = 8_000;
  * instead of replacing the dashboard with an error page. Its error status also skips the revalidation, which would
  * fail the same way.
  */
-export async function clientAction({ serverAction }: Route.ClientActionArgs) {
+export async function clientAction({ serverAction }: ClientActionArgs) {
 	try {
 		return await serverAction();
 	} catch (error) {
@@ -202,8 +201,9 @@ export async function clientAction({ serverAction }: Route.ClientActionArgs) {
 			throw error;
 		}
 
+		const { t } = useTranslation(["broadcast"]);
 		toastQueue.add(
-			{ message: i18next.t("broadcast:dashboard.notDone"), variant: "error" },
+			{ message: t("broadcast:dashboard.notDone"), variant: "error" },
 			{ timeout: NOT_DONE_TOAST_MS },
 		);
 		return withStatus(null, { status: 503 });
@@ -227,7 +227,11 @@ export default function BroadcastDashboardPage() {
 	const data = useLoaderData<typeof loader>();
 
 	// remounts per channel so a switch doesn't carry the previous channel's stream, selection and clips over
-	return <BroadcastDashboard key={data.channel.slug} />;
+	return (
+		<Show when={data.channel.slug} keyed>
+			{(_slug) => <BroadcastDashboard />}
+		</Show>
+	);
 }
 
 /**
@@ -239,52 +243,58 @@ function BroadcastDashboard() {
 	const { t } = useTranslation(["broadcast"]);
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
-	const pageArgs = { tournamentId: tournament.ctx.id, slug: data.channel.slug };
-	const channels = CastChannel.list(tournament.ctx.castAccounts);
-	const [feedStore] = React.useState(AudioFeeds.createStore);
+	const pageArgs = () => ({
+		tournamentId: tournament().ctx.id,
+		slug: data.channel.slug,
+	});
+	const channels = () => CastChannel.list(tournament().ctx.castAccounts);
+	const feedStore = AudioFeeds.createStore();
 	const musicLibrary = useMusicLibrary();
 	const { state, connection, isConnected, isOutdated, clockOffsetMs } =
 		useBroadcastStream({
-			url: broadcastStreamUrl({ ...pageArgs, role: "dashboard" }),
-			initialState: data.state,
+			url: () => broadcastStreamUrl({ ...pageArgs(), role: "dashboard" }),
+			initialState: () => data.state as CastBroadcastState,
 			onMessage: (message) => clipSender.onMessage(message),
 		});
-	const scannerClips = useScannerClips(useCapturedBefore() ? pageArgs : null);
+	const capturedBefore = useCapturedBefore();
+	const scannerClips = useScannerClips(() =>
+		capturedBefore() ? pageArgs() : null,
+	);
 	// only the browser running the scanner has its clips, the dashboards elsewhere send none
-	const isClipSender = scannerClips.length > 0;
+	const isClipSender = () => scannerClips().length > 0;
+	const clipSources = useClipSources(state, scannerClips);
 	const clipSender = useClipSender({
-		signalUrl: broadcastSignalUrl(pageArgs),
-		clips: [...useClipSources(state, scannerClips), ...musicLibrary.files],
+		signalUrl: () => broadcastSignalUrl(pageArgs()),
+		clips: () => [...clipSources(), ...musicLibrary.files()],
 		onFeeds: feedStore.report,
 	});
-	const nextPreviewRef = React.useRef<HTMLIFrameElement>(null);
-	const mixerRef = React.useRef<HTMLElement>(null);
-	const settingsRef = React.useRef<HTMLDivElement>(null);
-	useRevalidateOnFeaturedMatchChange(state.match?.id ?? null);
+	let nextPreview: HTMLIFrameElement | undefined;
+	let mixer: HTMLElement | undefined;
+	let settings: HTMLDivElement | undefined;
+	useRevalidateOnFeaturedMatchChange(() => state().match?.id ?? null);
 	const now = useServerNow(clockOffsetMs);
 	const [tab, setTab] = useSearchParam(broadcastDashboardSearchParams, "tab");
-	const [selectedItemId, setSelectedItemId] = React.useState<number | null>(
-		null,
-	);
-	const staged = Producer.stagedItems(state);
+	const [selectedItemId, setSelectedItemId] = createSignal<number | null>(null);
+	const staged = () => Producer.stagedItems(state());
 	// an item gone on air leaves the staged one selected
-	const selected =
-		staged.find((item) => item.id === selectedItemId) ?? state.next;
-	const take = CastTake.status({ state, now });
+	const selected = () =>
+		staged().find((item) => item.id === selectedItemId()) ?? state().next;
+	const take = () => CastTake.status({ state: state(), now: now() });
 	// what the dashboard shows may not be what is on air, so nothing is put on air from it
-	const canControl = isConnected && !isOutdated;
+	const canControl = () => isConnected() && !isOutdated();
 	// elsewhere the OBS sources get the clips from the scanner's browser, out of this dashboard's sight
 	const isClipOnSources = (clipId: string) =>
-		!isClipSender || isOnEverySource(clipSender.statuses, clipId);
+		!isClipSender() || isOnEverySource(clipSender.statuses(), clipId);
 	const { submit: submitScene } = useActionSubmit(broadcastActionSchema);
 	useSceneHotkeys({
-		selected: selected.scene,
-		isDisabled: (scene) => isSceneMissingMatch(state, scene),
+		selected: () => selected().scene,
+		isDisabled: (scene) => isSceneMissingMatch(state(), scene),
 		onSelect: (scene) =>
-			submitScene("SET_SCENE", { itemId: selected.id, scene }),
+			submitScene("SET_SCENE", { itemId: selected().id, scene }),
 	});
 	const pressTake = useTakePress({ state, clockOffsetMs });
-	const streamDeckKeys = CastStreamDeck.keys({ state, selected, now });
+	const streamDeckKeys = () =>
+		CastStreamDeck.keys({ state: state(), selected: selected(), now: now() });
 	const streamDeckFaces = useStreamDeckFaces(streamDeckKeys);
 
 	const pressStreamDeckKey = (key: CastStreamDeck.Key) => {
@@ -292,18 +302,23 @@ function BroadcastDashboard() {
 
 		switch (key.type) {
 			case "scene":
-				if (key.scene !== selected.scene) {
-					submitScene("SET_SCENE", { itemId: selected.id, scene: key.scene });
+				if (key.scene !== selected().scene) {
+					submitScene("SET_SCENE", {
+						itemId: selected().id,
+						scene: key.scene,
+					});
 				}
 				return;
 			case "take":
-				if (canControl && pressTake()) submitScene("TAKE", takeFields(state));
+				if (canControl() && pressTake()) {
+					submitScene("TAKE", takeFields(state()));
+				}
 				return;
 			case "queueItem":
 				if (key.nextItemId === null) {
 					submitScene("ADD_TO_QUEUE");
 					// the item queued gets the id after the last one given
-					setSelectedItemId(state.lastItemId + 1);
+					setSelectedItemId(state().lastItemId + 1);
 				} else {
 					setSelectedItemId(key.nextItemId);
 				}
@@ -318,51 +333,51 @@ function BroadcastDashboard() {
 	};
 
 	const rehearse = () =>
-		nextPreviewRef.current?.contentWindow?.postMessage(
+		nextPreview?.contentWindow?.postMessage(
 			BROADCAST_REHEARSE_MESSAGE,
 			window.location.origin,
 		);
 
 	const showTab = (shown: DashboardTab) => {
 		setTab(shown);
-		settingsRef.current?.scrollIntoView({ behavior: "smooth" });
+		settings?.scrollIntoView({ behavior: "smooth" });
 	};
 	const showSetup = () => showTab("setup");
 
 	return (
-		<div className={clsx("stack lg", styles.dashboard)}>
+		<div class={["stack lg", styles.dashboard]}>
 			<StreamDeckKeys
-				faces={streamDeckFaces}
-				onPress={(keyIndex) => pressStreamDeckKey(streamDeckKeys[keyIndex])}
+				faces={streamDeckFaces()}
+				onPress={(keyIndex) => pressStreamDeckKey(streamDeckKeys()[keyIndex])}
 			/>
-			<ConnectionBanner connection={connection} isOutdated={isOutdated} />
-			<header className={clsx("stack sm", styles.header)}>
-				<div className={styles.headerRow}>
-					<div className={styles.headerTitle}>
-						<div className="stack horizontal md items-center flex-wrap">
-							<h1 className="text-lg">
-								{channels.length > 1
+			<ConnectionBanner connection={connection()} isOutdated={isOutdated()} />
+			<header class={["stack sm", styles.header]}>
+				<div class={styles.headerRow}>
+					<div class={styles.headerTitle}>
+						<div class="stack horizontal md items-center flex-wrap">
+							<h1 class="text-lg">
+								{channels().length > 1
 									? t("broadcast:title")
 									: `${t("broadcast:title")} · ${data.channel.name}`}
 							</h1>
-							<ChannelSwitcher channels={channels} />
+							<ChannelSwitcher channels={channels()} />
 						</div>
-						<div className={styles.statusIcons}>
+						<div class={styles.statusIcons}>
 							<Health
-								state={state}
-								isStale={connection.status === "lost"}
+								state={state()}
+								isStale={connection().status === "lost"}
 								onClick={showSetup}
 							/>
 							<ScannerHealth
-								state={state}
-								isStale={connection.status === "lost"}
+								state={state()}
+								isStale={connection().status === "lost"}
 								onClick={showSetup}
 							/>
 							<CasterFeedsHealth
-								casters={state.casters}
+								casters={state().casters}
 								feedStore={feedStore}
 								onClick={() =>
-									mixerRef.current?.scrollIntoView({
+									mixer?.scrollIntoView({
 										behavior: "smooth",
 										block: "center",
 									})
@@ -370,64 +385,73 @@ function BroadcastDashboard() {
 							/>
 						</div>
 					</div>
-					<FeaturedMatch state={state} />
+					<FeaturedMatch state={state()} />
 				</div>
-				<FeaturedMatchAlerts state={state} />
+				<FeaturedMatchAlerts state={state()} />
 			</header>
 
-			<div className={styles.switcher}>
-				<section className={clsx(styles.switcherView, styles.liveView)}>
+			<div class={styles.switcher}>
+				<section class={[styles.switcherView, styles.liveView]}>
 					<ViewHeader
 						view="live"
-						state={state}
+						state={state()}
 						lastHeardAt={
-							connection.status === "lost" ? connection.lastHeardAt : null
+							connection().status === "lost"
+								? (
+										connection() as Extract<
+											BroadcastConnection,
+											{ status: "lost" }
+										>
+									).lastHeardAt
+								: null
 						}
 					/>
 					<BroadcastPreview
 						src={broadcastOverlayPage({
-							...pageArgs,
+							...pageArgs(),
 							view: "live",
 							preview: true,
 						})}
 						title={t("broadcast:dashboard.live")}
 					/>
-					<div className="stack md">
+					<div class="stack md">
 						<LiveTimer
-							state={state}
-							now={now}
-							isTimed={take.remainingMs !== null}
+							state={state()}
+							now={now()}
+							isTimed={take().remainingMs !== null}
 						/>
-						<OnAirControls state={state} isDisabled={!canControl} />
+						<OnAirControls state={state()} isDisabled={!canControl()} />
 						<CasterMixer
-							ref={mixerRef}
-							casters={state.casters}
+							ref={(element) => {
+								mixer = element;
+							}}
+							casters={state().casters}
 							feedStore={feedStore}
 						/>
 						<MusicControls
-							music={state.music}
+							music={state().music}
 							library={musicLibrary}
-							now={now}
+							now={now()}
 							onShowLibrary={() => showTab("music")}
 						/>
 						<ShowInfo
-							state={state}
+							state={state()}
 							showsNowPlaying={
-								!state.music && musicLibrary.tracks?.length === 0
+								!state().music && musicLibrary.tracks()?.length === 0
 							}
 						/>
 					</div>
 				</section>
 
-				<div className={styles.takeColumn}>
+				<div class={styles.takeColumn}>
 					<TakeButton
-						state={state}
-						canTake={take.canTake && canControl}
+						state={state()}
+						canTake={take().canTake && canControl()}
 						onPress={pressTake}
-						className={styles.take}
+						class={styles.take}
 						formClassName={styles.takeForm}
 					/>
-					<AutoTake state={state} take={take} isDisabled={!canControl} />
+					<AutoTake state={state()} take={take()} isDisabled={!canControl()} />
 					<SendouButton
 						size="small"
 						variant="minimal"
@@ -440,36 +464,47 @@ function BroadcastDashboard() {
 					</SendouButton>
 				</div>
 
-				<section className={clsx(styles.switcherView, styles.nextView)}>
-					<ViewHeader view="next" state={state} isImminent={take.isImminent} />
+				<section class={[styles.switcherView, styles.nextView]}>
+					<ViewHeader
+						view="next"
+						state={state()}
+						isImminent={take().isImminent}
+					/>
 					<BroadcastPreview
-						iframeRef={nextPreviewRef}
+						iframeRef={(element) => {
+							nextPreview = element;
+						}}
 						src={broadcastOverlayPage({
-							...pageArgs,
+							...pageArgs(),
 							view: "next",
 							preview: true,
 						})}
 						title={t("broadcast:dashboard.next")}
 					/>
-					<div className={styles.staging}>
+					<div class={styles.staging}>
 						<Queue
-							state={state}
-							selected={selected}
+							state={state()}
+							selected={selected()}
 							onSelect={setSelectedItemId}
 							isClipOnSources={isClipOnSources}
 						/>
 						<SceneEditor
-							state={state}
-							selected={selected}
-							scannerClips={isClipSender ? scannerClips : null}
+							state={state()}
+							selected={selected()}
+							scannerClips={isClipSender() ? scannerClips() : null}
 						/>
 					</div>
 				</section>
 			</div>
 
-			<div ref={settingsRef} className={styles.settings}>
+			<div
+				ref={(element) => {
+					settings = element;
+				}}
+				class={styles.settings}
+			>
 				<SendouTabs
-					selectedKey={tab}
+					selectedKey={tab()}
 					onSelectionChange={(key) => setTab(key as DashboardTab)}
 				>
 					<SendouTabList>
@@ -478,10 +513,11 @@ function BroadcastDashboard() {
 
 							return (
 								<SendouTab
-									key={dashboardTab}
 									id={dashboardTab}
 									icon={<Icon />}
-									alert={dashboardTab === "setup" && state.health.sources === 0}
+									alert={
+										dashboardTab === "setup" && state().health.sources === 0
+									}
 								>
 									{t(`broadcast:dashboard.tab.${dashboardTab}`)}
 								</SendouTab>
@@ -490,17 +526,20 @@ function BroadcastDashboard() {
 					</SendouTabList>
 					<SendouTabPanel id="setup">
 						<Setup
-							state={state}
+							state={state()}
 							program={data.program}
-							statuses={clipSender.statuses}
-							streamDeckFaces={streamDeckFaces}
+							statuses={clipSender.statuses()}
+							streamDeckFaces={streamDeckFaces()}
 						/>
 					</SendouTabPanel>
 					<SendouTabPanel id="music">
-						<MusicLibraryPanel music={state.music} library={musicLibrary} />
+						<MusicLibraryPanel music={state().music} library={musicLibrary} />
 					</SendouTabPanel>
 					<SendouTabPanel id="theme">
-						<Theme state={state} designUrl={broadcastDesignPage(pageArgs)} />
+						<Theme
+							state={state()}
+							designUrl={broadcastDesignPage(pageArgs())}
+						/>
 					</SendouTabPanel>
 				</SendouTabs>
 			</div>
@@ -509,42 +548,43 @@ function BroadcastDashboard() {
 }
 
 /** Switches to the dashboard of another of the tournament's cast channels, organizers can also add channels. */
-function ChannelSwitcher({ channels }: { channels: BroadcastChannel[] }) {
+function ChannelSwitcher(props: { channels: BroadcastChannel[] }) {
 	const { t } = useTranslation(["broadcast"]);
 	const tournament = useTournament();
 	const user = useUser();
 	const data = useLoaderData<typeof loader>();
 	const navigate = useNavigate();
-	const canAddChannel =
-		tournament.isOrganizer(user) && !tournament.ctx.isFinalized;
+	const canAddChannel = () =>
+		tournament().isOrganizer(user()) && !tournament().ctx.isFinalized;
 
 	return (
-		<div className="stack horizontal sm items-center flex-wrap">
-			{channels.length > 1 ? (
+		<div class="stack horizontal sm items-center flex-wrap">
+			{props.channels.length > 1 ? (
 				<SendouChipRadioGroup aria-label={t("broadcast:dashboard.channel")}>
-					{channels.map((channel) => (
-						<SendouChipRadio
-							key={channel.slug}
-							name="broadcast-channel"
-							value={channel.slug}
-							checked={channel.slug === data.channel.slug}
-							onChange={() =>
-								navigate(
-									broadcastDashboardPage({
-										tournamentId: tournament.ctx.id,
-										slug: channel.slug,
-									}),
-								)
-							}
-						>
-							{channel.name}
-						</SendouChipRadio>
-					))}
+					<For each={props.channels} keyed={(channel) => channel.slug}>
+						{(channel) => (
+							<SendouChipRadio
+								name="broadcast-channel"
+								value={channel().slug}
+								checked={channel().slug === data.channel.slug}
+								onChange={() =>
+									navigate(
+										broadcastDashboardPage({
+											tournamentId: tournament().ctx.id,
+											slug: channel().slug,
+										}),
+									)
+								}
+							>
+								{channel().name}
+							</SendouChipRadio>
+						)}
+					</For>
 				</SendouChipRadioGroup>
 			) : null}
-			{canAddChannel ? (
+			{canAddChannel() ? (
 				<LinkButton
-					to={`${tournamentAdminPage(tournament.ctx.id)}/stream`}
+					to={`${tournamentAdminPage(tournament().ctx.id)}/stream`}
 					size="small"
 					variant="minimal"
 					icon={<Plus />}
@@ -557,14 +597,15 @@ function ChannelSwitcher({ channels }: { channels: BroadcastChannel[] }) {
 }
 
 /** The chat of the featured match comes from the loader, so it reloads as another match gets featured. */
-function useRevalidateOnFeaturedMatchChange(featuredMatchId: number | null) {
+function useRevalidateOnFeaturedMatchChange(
+	featuredMatchId: Accessor<number | null>,
+) {
 	const data = useLoaderData<typeof loader>();
-	const { revalidate } = useRevalidator();
-	const isStale = featuredMatchId !== data.featuredMatchId;
+	const isStale = createMemo(() => featuredMatchId() !== data.featuredMatchId);
 
-	React.useEffect(() => {
-		if (isStale) revalidate();
-	}, [isStale, revalidate]);
+	createEffect(isStale, (stale) => {
+		if (stale) void revalidate();
+	});
 }
 
 /**
@@ -572,52 +613,52 @@ function useRevalidateOnFeaturedMatchChange(featuredMatchId: number | null) {
  * scene), or while this page's code is older than the server's. Fixed, so it shows up without moving what is under
  * the pointer.
  */
-function ConnectionBanner({
-	connection,
-	isOutdated,
-}: {
+function ConnectionBanner(props: {
 	connection: BroadcastConnection;
 	isOutdated: boolean;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-
-	if (isOutdated) {
-		return (
-			<div className={styles.connectionBanner} role="status">
-				<Alert
-					variation="WARNING"
-					alertClassName={styles.alert}
-					action={
-						<SendouButton
-							size="small"
-							icon={<RefreshCw />}
-							onClick={() => window.location.reload()}
-						>
-							{t("broadcast:dashboard.connection.refresh")}
-						</SendouButton>
-					}
-				>
-					{t("broadcast:dashboard.connection.outdated")}
-				</Alert>
-			</div>
-		);
-	}
-
-	if (connection.status !== "lost") return null;
+	const lost = () =>
+		props.connection.status === "lost" ? props.connection : null;
 
 	return (
-		<div
-			className={styles.connectionBanner}
-			role="status"
-			data-testid="broadcast-connection-banner"
-		>
-			<Alert variation="WARNING" alertClassName={styles.alert}>
-				{connection.isRestarting
-					? t("broadcast:dashboard.connection.restarting")
-					: t("broadcast:dashboard.health.disconnected")}{" "}
-				{t("broadcast:dashboard.connection.showKeepsScene")}
-			</Alert>
-		</div>
+		<Switch>
+			<Match when={props.isOutdated}>
+				<div class={styles.connectionBanner} role="status">
+					<Alert
+						variation="WARNING"
+						alertClassName={styles.alert}
+						action={
+							<SendouButton
+								size="small"
+								icon={<RefreshCw />}
+								onClick={() => window.location.reload()}
+							>
+								{t("broadcast:dashboard.connection.refresh")}
+							</SendouButton>
+						}
+					>
+						{t("broadcast:dashboard.connection.outdated")}
+					</Alert>
+				</div>
+			</Match>
+			<Match when={lost()}>
+				{(connection) => (
+					<div
+						class={styles.connectionBanner}
+						role="status"
+						data-testid="broadcast-connection-banner"
+					>
+						<Alert variation="WARNING" alertClassName={styles.alert}>
+							{connection().isRestarting
+								? t("broadcast:dashboard.connection.restarting")
+								: t("broadcast:dashboard.health.disconnected")}{" "}
+							{t("broadcast:dashboard.connection.showKeepsScene")}
+						</Alert>
+					</div>
+				)}
+			</Match>
+		</Switch>
 	);
 }
 
@@ -625,65 +666,66 @@ function ConnectionBanner({
  * Whether an OBS browser source shows the overlay. Dimmed while the stream is down as the count is of before, the
  * pills staying the same so the controls under them never move.
  */
-function Health({
-	state,
-	isStale,
-	onClick,
-}: {
+function Health(props: {
 	state: CastBroadcastState;
 	isStale: boolean;
 	onClick: () => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const isConnected = state.health.sources > 0;
+	const isConnected = () => props.state.health.sources > 0;
 
 	return (
 		<StatusIcon
-			status={isStale ? "stale" : isConnected ? "ok" : "off"}
-			icon={isConnected ? <Monitor /> : <MonitorOff />}
+			status={props.isStale ? "stale" : isConnected() ? "ok" : "off"}
+			icon={isConnected() ? <Monitor /> : <MonitorOff />}
 			label={
-				isConnected
+				isConnected()
 					? t("broadcast:dashboard.health.obsConnected")
 					: t("broadcast:dashboard.health.obsNotConnected")
 			}
-			onClick={onClick}
+			onClick={props.onClick}
 		/>
 	);
 }
 
 /** Whether a scanner is connected, a warning while a staged item waits for a game none is there to see. */
-function ScannerHealth({
-	state,
-	isStale,
-	onClick,
-}: {
+function ScannerHealth(props: {
 	state: CastBroadcastState;
 	isStale: boolean;
 	onClick: () => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const isConnected = state.health.scanners > 0;
-	const isWaitedFor =
-		Producer.effectiveAdvance(CAST_PRODUCER_RULES, state.live, state.next) ===
-		"game";
+	const isConnected = () => props.state.health.scanners > 0;
+	const isWaitedFor = () =>
+		Producer.effectiveAdvance(
+			CAST_PRODUCER_RULES,
+			props.state.live,
+			props.state.next,
+		) === "game";
 
 	return (
 		<StatusIcon
 			status={
-				isStale ? "stale" : isConnected ? "ok" : isWaitedFor ? "warning" : "off"
+				props.isStale
+					? "stale"
+					: isConnected()
+						? "ok"
+						: isWaitedFor()
+							? "warning"
+							: "off"
 			}
-			icon={isConnected ? <ScanEye /> : <EyeOff />}
+			icon={isConnected() ? <ScanEye /> : <EyeOff />}
 			label={
-				isConnected
+				isConnected()
 					? t("broadcast:dashboard.health.scannerConnected")
 					: t("broadcast:dashboard.health.noScanner")
 			}
 			hint={
-				!isConnected && isWaitedFor
+				!isConnected() && isWaitedFor()
 					? t("broadcast:dashboard.noScannerHint")
 					: undefined
 			}
-			onClick={onClick}
+			onClick={props.onClick}
 		/>
 	);
 }
@@ -692,15 +734,9 @@ function ScannerHealth({
  * A health status as an icon: green while all is well, muted while not connected (or out of date as the stream is
  * down), yellow when something waits for it. Its label is the tooltip.
  */
-function StatusIcon({
-	status,
-	icon,
-	label,
-	hint,
-	onClick,
-}: {
+function StatusIcon(props: {
 	status: "ok" | "off" | "warning" | "stale";
-	icon: React.JSX.Element;
+	icon: JSX.Element;
 	label: string;
 	/** Said after the label in the tooltip. */
 	hint?: string;
@@ -711,12 +747,12 @@ function StatusIcon({
 			size="small"
 			variant="minimal"
 			shape="square"
-			icon={icon}
-			className={styles.statusIcon}
-			data-status={status}
-			aria-label={label}
-			title={hint ? `${label}. ${hint}` : label}
-			onClick={onClick}
+			icon={props.icon}
+			class={styles.statusIcon}
+			data-status={props.status}
+			aria-label={props.label}
+			title={props.hint ? `${props.label}. ${props.hint}` : props.label}
+			onClick={() => props.onClick()}
 		/>
 	);
 }
@@ -725,94 +761,107 @@ function StatusIcon({
  * The match the channel features with its join info and, under it, the channel's stream queue: the match up next and
  * the Next match button.
  */
-function FeaturedMatch({ state }: { state: CastBroadcastState }) {
+function FeaturedMatch(props: { state: CastBroadcastState }) {
 	const { t } = useTranslation(["broadcast", "q"]);
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
 
-	if (!state.match) {
-		return (
-			<div className={styles.featured}>
-				<div
-					className={clsx(styles.featuredLine, "text-lighter italic")}
-					data-testid="broadcast-no-featured-match"
-				>
-					<Tv className={styles.featuredIcon} aria-hidden />
-					{t("broadcast:dashboard.noFeaturedMatch")}
-				</div>
-				<div className={styles.featuredLine}>
-					<StreamQueueControls state={state} />
-				</div>
-			</div>
-		);
-	}
-
-	const [teamOne, teamTwo] = state.match.teams;
-	const progress = state.match.progress.next;
-	const joinInfo =
-		data.featuredMatchId === state.match.id ? data.joinInfo : null;
-	const teams = `${teamOne?.name ?? t("broadcast:overlay.tbd")} ${progress.scores[0]}–${progress.scores[1]} ${teamTwo?.name ?? t("broadcast:overlay.tbd")}`;
-
 	return (
-		<div className={styles.featured}>
-			<div className={styles.featuredLine}>
-				<Tv
-					className={styles.featuredIcon}
-					aria-label={t("broadcast:dashboard.featuredMatch")}
-				/>
-				<Link
-					to={tournamentMatchPage({
-						tournamentId: tournament.ctx.id,
-						matchId: state.match.id,
-					})}
-					className={clsx("font-semi-bold", styles.featuredTeams)}
-					title={teams}
-				>
-					{teams}
-				</Link>
-				{progress.isOver ? (
-					<span className={clsx("text-warning", styles.featuredExtra)}>
-						· {t("broadcast:dashboard.setFinished")}
-					</span>
-				) : joinInfo ? (
-					<span className={styles.featuredExtra}>
-						<span className="text-lighter">· {t("q:match.pool")}</span>{" "}
-						<span className="font-semi-bold">{joinInfo.pool}</span>{" "}
-						<span className="text-lighter">{t("q:match.password.short")}</span>{" "}
-						<span className="font-semi-bold">{joinInfo.pass}</span>
-					</span>
-				) : null}
-			</div>
-			<div className={styles.featuredLine}>
-				<StreamQueueControls state={state} />
-			</div>
-		</div>
+		<Show
+			when={props.state.match}
+			fallback={
+				<div class={styles.featured}>
+					<div
+						class={[styles.featuredLine, "text-lighter italic"]}
+						data-testid="broadcast-no-featured-match"
+					>
+						<Tv class={styles.featuredIcon} aria-hidden="true" />
+						{t("broadcast:dashboard.noFeaturedMatch")}
+					</div>
+					<div class={styles.featuredLine}>
+						<StreamQueueControls state={props.state} />
+					</div>
+				</div>
+			}
+		>
+			{(match) => {
+				const progress = () => match().progress.next;
+				const joinInfo = () =>
+					data.featuredMatchId === match().id ? data.joinInfo : null;
+				const teams = () =>
+					`${match().teams[0]?.name ?? t("broadcast:overlay.tbd")} ${progress().scores[0]}–${progress().scores[1]} ${match().teams[1]?.name ?? t("broadcast:overlay.tbd")}`;
+
+				return (
+					<div class={styles.featured}>
+						<div class={styles.featuredLine}>
+							<Tv
+								class={styles.featuredIcon}
+								aria-label={t("broadcast:dashboard.featuredMatch")}
+							/>
+							<a
+								href={tournamentMatchPage({
+									tournamentId: tournament().ctx.id,
+									matchId: match().id,
+								})}
+								class={["font-semi-bold", styles.featuredTeams]}
+								title={teams()}
+							>
+								{teams()}
+							</a>
+							<Switch>
+								<Match when={progress().isOver}>
+									<span class={["text-warning", styles.featuredExtra]}>
+										· {t("broadcast:dashboard.setFinished")}
+									</span>
+								</Match>
+								<Match when={joinInfo()}>
+									{(shownJoinInfo) => (
+										<span class={styles.featuredExtra}>
+											<span class="text-lighter">· {t("q:match.pool")}</span>{" "}
+											<span class="font-semi-bold">{shownJoinInfo().pool}</span>{" "}
+											<span class="text-lighter">
+												{t("q:match.password.short")}
+											</span>{" "}
+											<span class="font-semi-bold">{shownJoinInfo().pass}</span>
+										</span>
+									)}
+								</Match>
+							</Switch>
+						</div>
+						<div class={styles.featuredLine}>
+							<StreamQueueControls state={props.state} />
+						</div>
+					</div>
+				);
+			}}
+		</Show>
 	);
 }
 
 /** Warnings about the featured match under the header: teams that haven't picked a roster. */
-function FeaturedMatchAlerts({ state }: { state: CastBroadcastState }) {
+function FeaturedMatchAlerts(props: { state: CastBroadcastState }) {
 	const { t } = useTranslation(["broadcast"]);
 
-	const progress = state.match?.progress.next;
-	const teamsWithoutRoster =
-		!state.match || progress?.isOver
-			? []
-			: state.match.teams.flatMap((team) =>
-					team && !team.hasPickedRoster ? [team] : [],
-				);
+	const teamsWithoutRoster = () => {
+		const match = props.state.match;
+		if (!match || match.progress.next.isOver) return [];
+
+		return match.teams.flatMap((team) =>
+			team && !team.hasPickedRoster ? [team] : [],
+		);
+	};
 
 	return (
-		<>
-			{teamsWithoutRoster.map((team) => (
-				<Alert key={team.id} variation="WARNING" alertClassName={styles.alert}>
+		<For each={teamsWithoutRoster()} keyed={(team) => team.id}>
+			{(team) => (
+				<Alert variation="WARNING" alertClassName={styles.alert}>
 					{t("broadcast:dashboard.rosterNotPicked", {
-						team: team.name,
-						memberCount: team.players.length,
+						team: team().name,
+						memberCount: team().players.length,
 					})}
 				</Alert>
-			))}
-		</>
+			)}
+		</For>
 	);
 }
 
@@ -821,148 +870,178 @@ function FeaturedMatchAlerts({ state }: { state: CastBroadcastState }) {
  * dialog, and the Next match button (the stream station instead, when one plays the queue and puts its matches on
  * stream). Left out once the tournament is finalized, its queues can't be changed anymore.
  */
-function StreamQueueControls({ state }: { state: CastBroadcastState }) {
+function StreamQueueControls(props: { state: CastBroadcastState }) {
 	const { t } = useTranslation(["broadcast", "tournament"]);
 	const tournament = useTournament();
 	const data = useLoaderData<typeof loader>();
-	const { upNext, queuedCount, nextBlockedReason, stationName } =
-		state.streamQueue;
-	const [teamOne, teamTwo] = upNext?.teams ?? [];
-	const queuedAfterUpNext = queuedCount - 1;
+	const queue = () => props.state.streamQueue;
+	const queuedAfterUpNext = () => queue().queuedCount - 1;
+	const blockedReason = () => {
+		const reason = queue().nextBlockedReason;
 
-	if (tournament.ctx.isFinalized) return null;
+		return reason && reason !== "EMPTY" ? reason : null;
+	};
 
 	return (
-		<div className={styles.queueControls} data-testid="broadcast-up-next">
-			<StreamQueueDialog channel={data.channel}>
-				{upNext ? (
-					<>
-						<span className="text-lighter">
-							{t("broadcast:dashboard.upNext")}:
-						</span>{" "}
-						<UpNextTeam team={teamOne ?? null} />{" "}
-						<span className="text-lighter">{t("tournament:team.vs")}</span>{" "}
-						<UpNextTeam team={teamTwo ?? null} />
-					</>
-				) : (
-					t("tournament:streamQueue.title")
-				)}
-				{upNext && queuedAfterUpNext > 0 ? (
-					<span className={styles.queuedMore}>+{queuedAfterUpNext}</span>
-				) : !upNext && queuedCount > 0 ? (
-					<span className={styles.queuedMore}>{queuedCount}</span>
-				) : null}
-			</StreamQueueDialog>
-			<span className={styles.queueControlsDivider} aria-hidden />
-			{stationName ? (
-				<SendouPopover
-					trigger={
-						<SendouButton
-							size="small"
-							variant="minimal"
-							icon={<Gamepad2 />}
-							testId="broadcast-stream-station-button"
+		<Show when={!tournament().ctx.isFinalized}>
+			<div class={styles.queueControls} data-testid="broadcast-up-next">
+				<StreamQueueDialog channel={data.channel}>
+					<Show
+						when={queue().upNext}
+						fallback={t("tournament:streamQueue.title")}
+					>
+						{(upNext) => (
+							<>
+								<span class="text-lighter">
+									{t("broadcast:dashboard.upNext")}:
+								</span>{" "}
+								<UpNextTeam team={upNext().teams[0] ?? null} />{" "}
+								<span class="text-lighter">{t("tournament:team.vs")}</span>{" "}
+								<UpNextTeam team={upNext().teams[1] ?? null} />
+							</>
+						)}
+					</Show>
+					{queue().upNext && queuedAfterUpNext() > 0 ? (
+						<span class={styles.queuedMore}>+{queuedAfterUpNext()}</span>
+					) : !queue().upNext && queue().queuedCount > 0 ? (
+						<span class={styles.queuedMore}>{queue().queuedCount}</span>
+					) : null}
+				</StreamQueueDialog>
+				<span class={styles.queueControlsDivider} aria-hidden="true" />
+				<Switch
+					fallback={
+						<SendouPopover
+							trigger={
+								<SendouButton
+									size="small"
+									variant="minimal"
+									icon={<SkipForward />}
+									testId="broadcast-next-match-button"
+								>
+									{t("tournament:streamQueue.next")}
+								</SendouButton>
+							}
 						>
-							{stationName}
-						</SendouButton>
+							<p
+								class={styles.nextBlockedInfo}
+								data-testid="broadcast-next-match-blocked-info"
+							>
+								<Show
+									when={blockedReason()}
+									fallback={t("broadcast:dashboard.nothingQueued")}
+								>
+									{(reason) =>
+										t(
+											`tournament:streamQueue.nextBlocked.${reason() as NonNullable<ReturnType<typeof blockedReason>>}`,
+										)
+									}
+								</Show>
+							</p>
+						</SendouPopover>
 					}
 				>
-					<p
-						className={styles.nextBlockedInfo}
-						data-testid="broadcast-stream-station-info"
-					>
-						{t("tournament:streamQueue.playedOn", { station: stationName })}
-					</p>
-				</SendouPopover>
-			) : upNext && !nextBlockedReason ? (
-				<ActionButton
-					schema={streamQueueActionSchema}
-					action="NEXT_MATCH"
-					fields={{
-						channel: {
-							platform: data.channel.platform,
-							account: data.channel.account,
-						},
-						matchId: upNext.id,
-					}}
-					formAction={tournamentStreamQueueRoute(tournament.ctx.id)}
-					size="small"
-					variant="minimal"
-					icon={<SkipForward />}
-					testId="broadcast-next-match-button"
-				>
-					{t("tournament:streamQueue.next")}
-				</ActionButton>
-			) : (
-				<SendouPopover
-					trigger={
-						<SendouButton
-							size="small"
-							variant="minimal"
-							icon={<SkipForward />}
-							testId="broadcast-next-match-button"
-						>
-							{t("tournament:streamQueue.next")}
-						</SendouButton>
-					}
-				>
-					<p
-						className={styles.nextBlockedInfo}
-						data-testid="broadcast-next-match-blocked-info"
-					>
-						{nextBlockedReason && nextBlockedReason !== "EMPTY"
-							? t(`tournament:streamQueue.nextBlocked.${nextBlockedReason}`)
-							: t("broadcast:dashboard.nothingQueued")}
-					</p>
-				</SendouPopover>
-			)}
-		</div>
+					<Match when={queue().stationName}>
+						{(stationName) => (
+							<SendouPopover
+								trigger={
+									<SendouButton
+										size="small"
+										variant="minimal"
+										icon={<Gamepad2 />}
+										testId="broadcast-stream-station-button"
+									>
+										{stationName()}
+									</SendouButton>
+								}
+							>
+								<p
+									class={styles.nextBlockedInfo}
+									data-testid="broadcast-stream-station-info"
+								>
+									{t("tournament:streamQueue.playedOn", {
+										station: stationName(),
+									})}
+								</p>
+							</SendouPopover>
+						)}
+					</Match>
+					<Match when={!queue().nextBlockedReason && queue().upNext}>
+						{(upNext) => (
+							<ActionButton
+								schema={streamQueueActionSchema}
+								action="NEXT_MATCH"
+								fields={{
+									channel: {
+										platform: data.channel.platform,
+										account: data.channel.account,
+									},
+									matchId: upNext().id,
+								}}
+								formAction={tournamentStreamQueueRoute(tournament().ctx.id)}
+								size="small"
+								variant="minimal"
+								icon={<SkipForward />}
+								testId="broadcast-next-match-button"
+							>
+								{t("tournament:streamQueue.next")}
+							</ActionButton>
+						)}
+					</Match>
+				</Switch>
+			</div>
+		</Show>
 	);
 }
 
-function UpNextTeam({
-	team,
-}: {
+function UpNextTeam(props: {
 	team: NonNullable<
 		CastBroadcastState["streamQueue"]["upNext"]
 	>["teams"][number];
 }) {
 	const { t } = useTranslation(["broadcast", "tournament"]);
 
-	if (!team) return <>{t("broadcast:overlay.tbd")}</>;
-
 	return (
-		<span
-			className={clsx({ [styles.estimatedTeam]: team.isEstimate })}
-			title={
-				team.isEstimate ? t("tournament:streamQueue.estimatedTeam") : undefined
-			}
-		>
-			{team.name}
-		</span>
+		<Show when={props.team} fallback={t("broadcast:overlay.tbd")}>
+			{(team) => (
+				<span
+					class={{ [styles.estimatedTeam]: team().isEstimate }}
+					title={
+						team().isEstimate
+							? t("tournament:streamQueue.estimatedTeam")
+							: undefined
+					}
+				>
+					{team().name}
+				</span>
+			)}
+		</Show>
 	);
 }
 
 /** Changes to what is on air that apply right away, without a Take. */
-function OnAirControls({
-	state,
-	isDisabled,
-}: {
+function OnAirControls(props: {
 	state: CastBroadcastState;
 	isDisabled: boolean;
 }) {
-	const onAir = viewState(state, "live");
-	if (!onAir.match) return null;
+	const onAir = () => viewState(props.state, "live");
 
 	return (
-		<div className={styles.onAir}>
-			<InkColors state={onAir} match={onAir.match} isDisabled={isDisabled} />
-			<ResultsNotOnAir
-				match={onAir.match}
-				isFeatured={state.onAirMatch === null}
-				isDisabled={isDisabled}
-			/>
-		</div>
+		<Show when={onAir().match}>
+			{(match) => (
+				<div class={styles.onAir}>
+					<InkColors
+						state={onAir()}
+						match={match()}
+						isDisabled={props.isDisabled}
+					/>
+					<ResultsNotOnAir
+						match={match()}
+						isFeatured={props.state.onAirMatch === null}
+						isDisabled={props.isDisabled}
+					/>
+				</div>
+			)}
+		</Show>
 	);
 }
 
@@ -970,86 +1049,73 @@ function OnAirControls({
  * What every scene shares, on air as soon as it's saved. The now playing text is for music played some other way,
  * e.g. on the producer's computer, so it's left out while this browser has music to play from the dashboard.
  */
-function ShowInfo({
-	state,
-	showsNowPlaying,
-}: {
+function ShowInfo(props: {
 	state: CastBroadcastState;
 	showsNowPlaying: boolean;
 }) {
 	return (
-		<div className={styles.onAir}>
-			<HeadlineForm headline={state.settings.headline} />
-			{showsNowPlaying ? (
-				<NowPlayingForm nowPlaying={state.settings.nowPlaying} />
+		<div class={styles.onAir}>
+			<HeadlineForm headline={props.state.settings.headline} />
+			{props.showsNowPlaying ? (
+				<NowPlayingForm nowPlaying={props.state.settings.nowPlaying} />
 			) : null}
 		</div>
 	);
 }
 
-function InkColors({
-	state,
-	match,
-	isDisabled,
-}: {
+function InkColors(props: {
 	state: CastBroadcastState;
 	match: BroadcastMatch;
 	isDisabled: boolean;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const ink = gameInk(state, "live");
-	const colors = inkColorVars(ink);
-	const [left, right] = matchSides(match, "live", state);
-	const gameOnAir = {
-		matchId: match.id,
-		resultCount: match.progress.live.resultCount,
-	};
-	const inkTeam = (side: MatchSide) => (
-		<span className={styles.inkTeam} data-side={side.side}>
-			<span
-				className={styles.inkDot}
-				style={{ background: colors[`--bc-team-${side.side}`] }}
-			/>
-			<span className="truncate">
-				{side.team?.name ?? t("broadcast:overlay.tbd")}
-			</span>
-		</span>
-	);
+	const ink = () => gameInk(props.state, "live");
+	const colors = () => inkColorVars(ink());
+	const sides = () => matchSides(props.match, "live", props.state);
+	const gameOnAir = () => ({
+		matchId: props.match.id,
+		resultCount: props.match.progress.live.resultCount,
+	});
 
 	return (
-		<div className="stack sm">
-			<div className={styles.inkTeams}>
-				{inkTeam(left)}
+		<div class="stack sm">
+			<div class={styles.inkTeams}>
+				<InkTeam side={sides()[0]} colors={colors()} />
 				<ActionButton
 					schema={broadcastActionSchema}
 					action="SET_SWAP_SIDES"
-					fields={{ swapSides: !state.swapSides, matchId: match.id }}
+					fields={{
+						swapSides: !props.state.swapSides,
+						matchId: props.match.id,
+					}}
 					variant="outlined"
 					size="miniscule"
 					icon={<ArrowLeftRight />}
-					isDisabled={isDisabled}
+					isDisabled={props.isDisabled}
 					testId="broadcast-swap-sides"
 				>
 					{t("broadcast:dashboard.sides.swap")}
 				</ActionButton>
-				{inkTeam(right)}
+				<InkTeam side={sides()[1]} colors={colors()} />
 			</div>
-			<div className={styles.inkSwatches}>
+			<div class={styles.inkSwatches}>
 				{/* each swatch split the way the game's HUD has it, Alpha's color on the left */}
 				{BROADCAST_INK_COLORS.map((color) => (
 					<ActionButton
-						key={color.key}
 						schema={broadcastActionSchema}
 						action="SET_INK"
-						fields={{ key: color.key, ...gameOnAir }}
+						fields={{ key: color.key, ...gameOnAir() }}
 						variant="minimal"
-						className={clsx(styles.inkSwatch, {
-							[styles.inkSwatchSelected]: ink?.key === color.key,
-						})}
+						class={[
+							styles.inkSwatch,
+							ink()?.key === color.key ? styles.inkSwatchSelected : null,
+						]
+							.filter(Boolean)
+							.join(" ")}
 						formClassName={styles.inkSwatchForm}
 						title={t(`broadcast:ink.${color.key}`)}
 						aria-label={t(`broadcast:ink.${color.key}`)}
-						isDisabled={isDisabled}
+						isDisabled={props.isDisabled}
 						testId={`broadcast-ink-${color.key}`}
 					>
 						<span style={{ background: color.a }} />
@@ -1059,16 +1125,20 @@ function InkColors({
 				<ActionButton
 					schema={broadcastActionSchema}
 					action="SET_INK"
-					fields={gameOnAir}
+					fields={gameOnAir()}
 					variant="minimal"
 					icon={<X />}
-					className={clsx(styles.inkSwatch, styles.inkClear, {
-						[styles.invisible]: !ink,
-					})}
+					class={[
+						styles.inkSwatch,
+						styles.inkClear,
+						ink() ? null : styles.invisible,
+					]
+						.filter(Boolean)
+						.join(" ")}
 					formClassName={styles.inkSwatchForm}
 					title={t("broadcast:dashboard.ink.clear")}
 					aria-label={t("broadcast:dashboard.ink.clear")}
-					isDisabled={isDisabled}
+					isDisabled={props.isDisabled}
 					testId="broadcast-ink-clear"
 				/>
 			</div>
@@ -1076,56 +1146,69 @@ function InkColors({
 	);
 }
 
+function InkTeam(props: {
+	side: MatchSide;
+	colors: ReturnType<typeof inkColorVars>;
+}) {
+	const { t } = useTranslation(["broadcast"]);
+
+	return (
+		<span class={styles.inkTeam} data-side={props.side.side}>
+			<span
+				class={styles.inkDot}
+				style={{ background: props.colors[`--bc-team-${props.side.side}`] }}
+			/>
+			<span class="truncate">
+				{props.side.team?.name ?? t("broadcast:overlay.tbd")}
+			</span>
+		</span>
+	);
+}
+
 /** Results of the match on air reported since the last Take or "show now", which the next Take puts on air while the match is still the featured one. */
-function ResultsNotOnAir({
-	match,
-	isFeatured,
-	isDisabled,
-}: {
+function ResultsNotOnAir(props: {
 	match: BroadcastMatch;
 	isFeatured: boolean;
 	isDisabled: boolean;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-
-	const { live, next } = match.progress;
-	const notOnAirCount = next.resultCount - live.resultCount;
-	if (notOnAirCount <= 0) return null;
-
-	const scores = {
-		count: notOnAirCount,
-		live: live.scores.join("–"),
-		next: next.scores.join("–"),
-	};
+	const notOnAirCount = () =>
+		props.match.progress.next.resultCount -
+		props.match.progress.live.resultCount;
+	const scores = () => ({
+		count: notOnAirCount(),
+		live: props.match.progress.live.scores.join("–"),
+		next: props.match.progress.next.scores.join("–"),
+	});
 
 	return (
-		<div className="stack horizontal sm items-center justify-between flex-wrap">
-			<span className="text-xs text-warning">
-				{isFeatured
-					? t("broadcast:dashboard.resultsNotOnAir", scores)
-					: t("broadcast:dashboard.resultsNotOnAirOfOnAirMatch", scores)}
-			</span>
-			<ActionButton
-				schema={broadcastActionSchema}
-				action="SHOW_RESULTS"
-				fields={{ matchId: match.id, resultCount: next.resultCount }}
-				size="small"
-				variant="outlined"
-				isDisabled={isDisabled}
-				testId="broadcast-show-results-button"
-			>
-				{t("broadcast:dashboard.showResults")}
-			</ActionButton>
-		</div>
+		<Show when={notOnAirCount() > 0}>
+			<div class="stack horizontal sm items-center justify-between flex-wrap">
+				<span class="text-xs text-warning">
+					{props.isFeatured
+						? t("broadcast:dashboard.resultsNotOnAir", scores())
+						: t("broadcast:dashboard.resultsNotOnAirOfOnAirMatch", scores())}
+				</span>
+				<ActionButton
+					schema={broadcastActionSchema}
+					action="SHOW_RESULTS"
+					fields={{
+						matchId: props.match.id,
+						resultCount: props.match.progress.next.resultCount,
+					}}
+					size="small"
+					variant="outlined"
+					isDisabled={props.isDisabled}
+					testId="broadcast-show-results-button"
+				>
+					{t("broadcast:dashboard.showResults")}
+				</ActionButton>
+			</div>
+		</Show>
 	);
 }
 
-function ViewHeader({
-	view,
-	state,
-	isImminent = false,
-	lastHeardAt = null,
-}: {
+function ViewHeader(props: {
 	view: BroadcastView;
 	state: CastBroadcastState;
 	/** Going on air by itself in a moment. */
@@ -1136,137 +1219,154 @@ function ViewHeader({
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
-		<div className={styles.viewHeaderRow}>
+		<div class={styles.viewHeaderRow}>
 			<h2
-				className={styles.viewHeader}
-				data-view={view}
-				data-imminent={isImminent || undefined}
+				class={styles.viewHeader}
+				data-view={props.view}
+				data-imminent={props.isImminent ? "true" : undefined}
 			>
-				{t(`broadcast:dashboard.${view}`)} ·{" "}
-				{t(`broadcast:scene.${state[view].scene}`)}
+				{t(`broadcast:dashboard.${props.view}`)} ·{" "}
+				{t(`broadcast:scene.${props.state[props.view].scene}`)}
 			</h2>
-			{lastHeardAt !== null ? <LastUpdate at={lastHeardAt} /> : null}
+			<Show when={props.lastHeardAt ?? null}>
+				{(at) => <LastUpdate at={at()} />}
+			</Show>
 		</div>
 	);
 }
 
-function LastUpdate({ at }: { at: number }) {
+function LastUpdate(props: { at: number }) {
 	const { t } = useTranslation(["broadcast"]);
 	const now = useAutoRerender("second");
 
 	return (
-		<span className="text-xs text-warning" data-testid="broadcast-last-update">
+		<span class="text-xs text-warning" data-testid="broadcast-last-update">
 			{t("broadcast:dashboard.connection.lastUpdate", {
-				seconds: Math.max(0, Math.round((now.getTime() - at) / 1000)),
+				seconds: Math.max(0, Math.round((now().getTime() - props.at) / 1000)),
 			})}
 		</span>
 	);
 }
 
 /** Time left of the scene on air, only while next goes on air by itself once it runs out (not held or waiting for a game event). */
-function LiveTimer({
-	state,
-	now,
-	isTimed,
-}: {
+function LiveTimer(props: {
 	state: CastBroadcastState;
 	now: number | null;
 	/** Next goes on air by itself once the time runs out. */
 	isTimed: boolean;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const startedAt = Producer.liveStartedAt(state);
-	const endsAt = Producer.liveEndsAt(CAST_PRODUCER_RULES, state);
+	const timer = () => {
+		const startedAt = Producer.liveStartedAt(props.state);
+		const endsAt = Producer.liveEndsAt(CAST_PRODUCER_RULES, props.state);
+		const now = props.now;
+		if (
+			startedAt === null ||
+			endsAt === null ||
+			now === null ||
+			!props.isTimed
+		) {
+			return null;
+		}
 
-	if (startedAt === null || endsAt === null || now === null || !isTimed) {
-		return null;
-	}
-
-	const progress = R.clamp((now - startedAt) / (endsAt - startedAt), {
-		min: 0,
-		max: 1,
-	});
+		return {
+			progress: R.clamp((now - startedAt) / (endsAt - startedAt), {
+				min: 0,
+				max: 1,
+			}),
+			remainingMs: endsAt - now,
+		};
+	};
 
 	return (
-		<div className={styles.liveTimer}>
-			<div className={styles.liveTimerTrack}>
-				<div
-					className={styles.liveTimerBar}
-					style={{ width: `${progress * 100}%` }}
-				/>
-			</div>
-			<span className="text-xs text-lighter">
-				{t("broadcast:dashboard.timeLeft", {
-					time: formatClock(endsAt - now),
-				})}
-			</span>
-		</div>
+		<Show when={timer()}>
+			{(shownTimer) => (
+				<div class={styles.liveTimer}>
+					<div class={styles.liveTimerTrack}>
+						<div
+							class={styles.liveTimerBar}
+							style={{ width: `${shownTimer().progress * 100}%` }}
+						/>
+					</div>
+					<span class="text-xs text-lighter">
+						{t("broadcast:dashboard.timeLeft", {
+							time: formatClock(shownTimer().remainingMs),
+						})}
+					</span>
+				</div>
+			)}
+		</Show>
 	);
 }
 
-function AutoTake({
-	state,
-	take: { canTake, remainingMs, gameCue },
-	isDisabled,
-}: {
+function AutoTake(props: {
 	state: CastBroadcastState;
 	take: CastTake.TakeStatus;
 	isDisabled: boolean;
 }) {
 	const { t } = useTranslation(["broadcast"]);
 
-	if (!canTake) {
-		return (
-			<div className={styles.autoTake}>
-				<span className={styles.autoTakeBlocked}>
-					{t("broadcast:dashboard.needsMatch")}
-				</span>
-			</div>
-		);
-	}
-
-	if (remainingMs === null && gameCue === null) {
-		return <div className={styles.autoTake} />;
-	}
-
 	return (
-		<div className={styles.autoTake}>
-			{remainingMs !== null ? (
-				<span className={styles.autoTakeCountdown}>
-					{t("broadcast:dashboard.autoIn", { time: formatClock(remainingMs) })}
-				</span>
-			) : (
-				<span className={styles.autoTakeCue}>
-					<ScanEye size={14} />
-					{gameCue === "start"
-						? t("broadcast:dashboard.onGameStart")
-						: t("broadcast:dashboard.onGameEnd")}
-				</span>
-			)}
-			<ActionButton
-				schema={broadcastActionSchema}
-				action="SET_ADVANCE"
-				fields={{ itemId: state.next.id, advance: "take" }}
-				size="small"
-				variant="outlined-destructive"
-				icon={<Pause />}
-				title={t("broadcast:dashboard.holdHint")}
-				isDisabled={isDisabled}
-				testId="broadcast-hold-button"
+		<Switch
+			fallback={
+				<div class={styles.autoTake}>
+					{props.take.remainingMs !== null ? (
+						<span class={styles.autoTakeCountdown}>
+							{t("broadcast:dashboard.autoIn", {
+								time: formatClock(props.take.remainingMs),
+							})}
+						</span>
+					) : (
+						<span class={styles.autoTakeCue}>
+							<ScanEye size={14} />
+							{props.take.gameCue === "start"
+								? t("broadcast:dashboard.onGameStart")
+								: t("broadcast:dashboard.onGameEnd")}
+						</span>
+					)}
+					<ActionButton
+						schema={broadcastActionSchema}
+						action="SET_ADVANCE"
+						fields={{ itemId: props.state.next.id, advance: "take" }}
+						size="small"
+						variant="outlined-destructive"
+						icon={<Pause />}
+						title={t("broadcast:dashboard.holdHint")}
+						isDisabled={props.isDisabled}
+						testId="broadcast-hold-button"
+					>
+						{t("broadcast:dashboard.hold")}
+					</ActionButton>
+				</div>
+			}
+		>
+			<Match when={!props.take.canTake}>
+				<div class={styles.autoTake}>
+					<span class={styles.autoTakeBlocked}>
+						{t("broadcast:dashboard.needsMatch")}
+					</span>
+				</div>
+			</Match>
+			<Match
+				when={props.take.remainingMs === null && props.take.gameCue === null}
 			>
-				{t("broadcast:dashboard.hold")}
-			</ActionButton>
-		</div>
+				<div class={styles.autoTake} />
+			</Match>
+		</Switch>
 	);
 }
 
+interface QueueDrag {
+	itemId: number;
+	fromIndex: number;
+	overIndex: number;
+	/** Rects of the tabs when the drag started, the slots they sort into. */
+	rects: DOMRect[];
+	deltaX: number;
+}
+
 /** The staged items in the order they go on air, as tabs of the scene editor under them editing the one picked. Tabs are dragged to move them in the queue. */
-function Queue({
-	state,
-	selected,
-	onSelect,
-	isClipOnSources,
-}: {
+function Queue(props: {
 	state: CastBroadcastState;
 	selected: CastProducerState;
 	onSelect: (itemId: number) => void;
@@ -1276,76 +1376,192 @@ function Queue({
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
 	// shown until the state with the move applied arrives over the stream
-	const [move, setMove] = React.useState<{
+	const [move, setMove] = createSignal<{
 		state: CastBroadcastState;
 		itemId: number;
 		toIndex: number;
 	} | null>(null);
-	const sensors = useSensors(
-		useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-		}),
-	);
+	const [drag, setDrag] = createSignal<QueueDrag | null>(null);
+	const accessibility = createDndAccessibility({ id: "broadcast-queue" });
+	const tabElements = new Map<number, HTMLLIElement>();
+	let stopPointerTracking: (() => void) | undefined;
 
-	const staged = Producer.stagedItems(
-		(move?.state === state
-			? Producer.moveItem(state, move.itemId, move.toIndex)
-			: null) ?? state,
-	);
+	onSettled(() => () => stopPointerTracking?.());
 
-	const handleDragEnd = ({ active, over }: DragEndEvent) => {
-		if (!over || active.id === over.id) return;
+	const staged = () => {
+		const current = move();
 
-		const itemId = Number(active.id);
-		const toIndex = staged.findIndex((item) => item.id === over.id);
+		return Producer.stagedItems(
+			(current?.state === props.state
+				? Producer.moveItem(props.state, current.itemId, current.toIndex)
+				: null) ?? props.state,
+		);
+	};
 
-		setMove({ state, itemId, toIndex });
-		submit("MOVE_IN_QUEUE", { itemId, toIndex });
+	const startDrag = (itemId: number) => {
+		const items = staged();
+		const fromIndex = items.findIndex((item) => item.id === itemId);
+		if (fromIndex === -1) return;
+
+		setDrag({
+			itemId,
+			fromIndex,
+			overIndex: fromIndex,
+			rects: items.map(
+				(item) =>
+					tabElements.get(item.id)?.getBoundingClientRect() ?? new DOMRect(),
+			),
+			deltaX: 0,
+		});
+		accessibility.announce(announcements.dragStart(String(itemId)));
+	};
+
+	const moveTo = (deltaX: number) => {
+		const current = drag();
+		if (!current) return;
+
+		const overIndex = closestTabIndex(current, deltaX);
+		if (overIndex !== current.overIndex) {
+			accessibility.announce(
+				announcements.dragOver(
+					String(current.itemId),
+					String(staged()[overIndex]?.id ?? null),
+				),
+			);
+		}
+		setDrag({ ...current, deltaX, overIndex });
+	};
+
+	const endDrag = () => {
+		const current = drag();
+		setDrag(null);
+		if (!current) return;
+
+		const over = staged()[current.overIndex];
+		accessibility.announce(
+			announcements.dragEnd(
+				String(current.itemId),
+				over ? String(over.id) : null,
+			),
+		);
+		if (!over || over.id === current.itemId) return;
+
+		const toIndex = current.overIndex;
+		setMove({ state: props.state, itemId: current.itemId, toIndex });
+		submit("MOVE_IN_QUEUE", { itemId: current.itemId, toIndex });
+	};
+
+	const cancelDrag = () => {
+		const current = drag();
+		setDrag(null);
+		if (current) {
+			accessibility.announce(announcements.dragCancel(String(current.itemId)));
+		}
+	};
+
+	const handlePointerDown = (event: PointerEvent, itemId: number) => {
+		stopPointerTracking = trackPointerDrag(
+			event,
+			{
+				onStart: () => startDrag(itemId),
+				onMove: (delta: Point) => moveTo(delta.x),
+				onEnd: endDrag,
+				onCancel: cancelDrag,
+			},
+			{ distance: QUEUE_DRAG_DISTANCE_PX },
+		);
+	};
+
+	const handleKeyDown = (event: KeyboardEvent, itemId: number) => {
+		const current = drag();
+
+		if (!current) {
+			if (event.code === "Space" || event.code === "Enter") {
+				event.preventDefault();
+				startDrag(itemId);
+			}
+			return;
+		}
+
+		if (event.code === "Space" || event.code === "Enter") {
+			event.preventDefault();
+			endDrag();
+		} else if (event.code === "Escape") {
+			event.preventDefault();
+			cancelDrag();
+		} else if (event.code === "ArrowRight" || event.code === "ArrowLeft") {
+			event.preventDefault();
+			const overIndex = R.clamp(
+				current.overIndex + (event.code === "ArrowRight" ? 1 : -1),
+				{ min: 0, max: current.rects.length - 1 },
+			);
+			moveTo(
+				current.rects[overIndex].left - current.rects[current.fromIndex].left,
+			);
+		}
+	};
+
+	const tabTransform = (itemId: number, index: number): Point | null => {
+		const current = drag();
+		if (!current) return null;
+		if (itemId === current.itemId) return { x: current.deltaX, y: 0 };
+
+		const { fromIndex, overIndex, rects } = current;
+		const shift = rects[fromIndex].width + tabGap(rects);
+		if (fromIndex < overIndex && index > fromIndex && index <= overIndex) {
+			return { x: -shift, y: 0 };
+		}
+		if (overIndex < fromIndex && index >= overIndex && index < fromIndex) {
+			return { x: shift, y: 0 };
+		}
+
+		return { x: 0, y: 0 };
 	};
 
 	return (
-		<div className={styles.queueBar}>
-			<DndContext
-				id="broadcast-queue"
-				sensors={sensors}
-				collisionDetection={closestCenter}
-				modifiers={[restrictToHorizontalAxis]}
-				onDragEnd={handleDragEnd}
+		<div class={styles.queueBar}>
+			<ol
+				class={styles.queue}
+				aria-label={t("broadcast:dashboard.queue.header")}
 			>
-				<SortableContext
-					items={staged.map((item) => item.id)}
-					strategy={horizontalListSortingStrategy}
-				>
-					<ol
-						className={styles.queue}
-						aria-label={t("broadcast:dashboard.queue.header")}
-					>
-						{staged.map((item, idx) => (
-							<QueueTab
-								key={item.id}
-								state={state}
-								item={item}
-								before={idx === 0 ? state.live : staged[idx - 1]}
-								idx={idx}
-								isSelected={item.id === selected.id}
-								onSelect={onSelect}
-								isClipOnSources={isClipOnSources}
-							/>
-						))}
-					</ol>
-				</SortableContext>
-			</DndContext>
+				<For each={staged()} keyed={(item) => item.id}>
+					{(item, idx) => (
+						<QueueTab
+							ref={(element) => tabElements.set(item().id, element)}
+							state={props.state}
+							item={item()}
+							before={idx() === 0 ? props.state.live : staged()[idx() - 1]}
+							idx={idx()}
+							isSelected={item().id === props.selected.id}
+							onSelect={props.onSelect}
+							isClipOnSources={props.isClipOnSources}
+							describedById={accessibility.describedById}
+							isDragging={drag()?.itemId === item().id}
+							transform={tabTransform(item().id, idx())}
+							transition={
+								!drag()
+									? IDLE_SORTABLE_TRANSITION
+									: drag()?.itemId !== item().id
+										? SORT_TRANSITION
+										: undefined
+							}
+							onPointerDown={(event) => handlePointerDown(event, item().id)}
+							onKeyDown={(event) => handleKeyDown(event, item().id)}
+						/>
+					)}
+				</For>
+			</ol>
+			<accessibility.Markup />
 			<SendouButton
 				variant="minimal"
 				size="small"
 				shape="square"
 				icon={<Plus />}
-				className={styles.queueAdd}
+				class={styles.queueAdd}
 				onClick={() => {
 					submit("ADD_TO_QUEUE");
 					// the item queued gets the id after the last one given
-					onSelect(state.lastItemId + 1);
+					props.onSelect(props.state.lastItemId + 1);
 				}}
 				title={t("broadcast:dashboard.queue.add")}
 				aria-label={t("broadcast:dashboard.queue.add")}
@@ -1355,15 +1571,31 @@ function Queue({
 	);
 }
 
-function QueueTab({
-	state,
-	item,
-	before,
-	idx,
-	isSelected,
-	onSelect,
-	isClipOnSources,
-}: {
+function closestTabIndex(drag: QueueDrag, deltaX: number) {
+	const from = drag.rects[drag.fromIndex];
+	const draggedCenter = from.left + deltaX + from.width / 2;
+
+	let closest = drag.fromIndex;
+	let closestDistance = Number.POSITIVE_INFINITY;
+	for (const [index, rect] of drag.rects.entries()) {
+		const distance = Math.abs(rect.left + rect.width / 2 - draggedCenter);
+		if (distance < closestDistance) {
+			closest = index;
+			closestDistance = distance;
+		}
+	}
+
+	return closest;
+}
+
+function tabGap(rects: DOMRect[]) {
+	if (rects.length < 2) return 0;
+
+	return rects[1].left - rects[0].right;
+}
+
+function QueueTab(props: {
+	ref: (element: HTMLLIElement) => void;
 	state: CastBroadcastState;
 	item: CastProducerState;
 	before: CastProducerState;
@@ -1372,95 +1604,131 @@ function QueueTab({
 	onSelect: (itemId: number) => void;
 	/** Whether every OBS source has the clip, one going on air without it shows the OBS footage instead. */
 	isClipOnSources: (clipId: string) => boolean;
+	describedById: string;
+	isDragging: boolean;
+	transform: Point | null;
+	transition: string | undefined;
+	onPointerDown: (event: PointerEvent) => void;
+	onKeyDown: (event: KeyboardEvent) => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	const tournament = useTournament();
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		setActivatorNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({ id: item.id });
+	const SceneIcon = dynamic(() => SCENE_ICONS[props.item.scene]);
+	let tab: HTMLDivElement | undefined;
 
-	const Icon = SCENE_ICONS[item.scene];
-	const warning = isItemMissingMatch(state, item)
-		? t("broadcast:dashboard.needsMatch")
-		: item.scene === "replays" && item.clip && !isClipOnSources(item.clip.id)
-			? t("broadcast:dashboard.queue.clipMissing")
-			: null;
-	const detail = itemDetail(item, {
-		clipTitle:
-			item.scene === "replays" && item.clip
-				? broadcastClipTitle(t, item.clip)
-				: undefined,
-		teamName:
-			item.scene === "team"
-				? pickedTeamName({ state, tournament, item })
-				: undefined,
-	});
+	createEffect(
+		() => props.isSelected,
+		(isSelected) => {
+			if (isSelected && tab) scrollIntoQueueView(tab);
+		},
+	);
+
+	const warning = () => {
+		const item = props.item;
+		if (isItemMissingMatch(props.state, item)) {
+			return t("broadcast:dashboard.needsMatch");
+		}
+		if (
+			item.scene === "replays" &&
+			item.clip &&
+			!props.isClipOnSources(item.clip.id)
+		) {
+			return t("broadcast:dashboard.queue.clipMissing");
+		}
+
+		return null;
+	};
+	const detail = () => {
+		const item = props.item;
+
+		return itemDetail(item, {
+			clipTitle:
+				item.scene === "replays" && item.clip
+					? broadcastClipTitle(t, item.clip)
+					: undefined,
+			teamName:
+				item.scene === "team"
+					? pickedTeamName({
+							state: props.state,
+							tournament: tournament(),
+							item,
+						})
+					: undefined,
+		});
+	};
+	const style = () => {
+		const transform = transformToString(props.transform, { scale: false });
+		if (!transform && !props.transition) return undefined;
+
+		return { transform, transition: props.transition };
+	};
 
 	return (
 		<li
-			ref={setNodeRef}
-			style={{ transform: CSS.Translate.toString(transform), transition }}
-			className={styles.queueEntry}
-			data-dragging={isDragging || undefined}
+			ref={props.ref}
+			style={style()}
+			class={styles.queueEntry}
+			data-dragging={props.isDragging ? "true" : undefined}
 		>
-			<QueueGap before={before} item={item} />
+			<QueueGap before={props.before} item={props.item} />
 			<div
-				ref={isSelected ? scrollIntoQueueView : undefined}
-				className={styles.queueItem}
-				data-selected={isSelected || undefined}
+				ref={(element) => {
+					tab = element;
+				}}
+				class={styles.queueItem}
+				data-selected={props.isSelected ? "true" : undefined}
 			>
 				<button
-					{...(isSelected
-						? { ...attributes, ...listeners }
-						: // Space and Enter select a tab, picking it up by keyboard is left to the selected one
-							R.omit(listeners ?? {}, ["onKeyDown"]))}
-					ref={setActivatorNodeRef}
+					{...(props.isSelected
+						? sortableAttributes(props.describedById, () => props.isDragging)
+						: {})}
 					type="button"
-					className={styles.queueSelect}
-					aria-pressed={isSelected}
-					onClick={() => onSelect(item.id)}
-					data-testid={`broadcast-queue-item-${idx}`}
+					class={styles.queueSelect}
+					aria-pressed={props.isSelected ? "true" : "false"}
+					onClick={() => props.onSelect(props.item.id)}
+					onPointerDown={(event) => props.onPointerDown(event)}
+					onKeyDown={(event) => {
+						// Space and Enter select a tab, picking it up by keyboard is left to the selected one
+						if (props.isSelected) props.onKeyDown(event);
+					}}
+					data-testid={`broadcast-queue-item-${props.idx}`}
 				>
-					<span className={styles.queuePosition}>
-						{idx === 0 ? t("broadcast:dashboard.next") : idx + 1}
+					<span class={styles.queuePosition}>
+						{props.idx === 0 ? t("broadcast:dashboard.next") : props.idx + 1}
 					</span>
-					<Icon size={16} className={styles.queueIcon} />
-					<span className={styles.queueLabel}>
-						{t(`broadcast:scene.${item.scene}`)}
+					<SceneIcon size={16} class={styles.queueIcon} />
+					<span class={styles.queueLabel}>
+						{t(`broadcast:scene.${props.item.scene}`)}
 					</span>
-					{detail ? (
-						<span className={clsx(styles.queueLabel, "text-xs text-lighter")}>
-							{detail}
+					{detail() ? (
+						<span class={[styles.queueLabel, "text-xs text-lighter"]}>
+							{detail()}
 						</span>
 					) : null}
-					{warning ? (
-						<span
-							role="img"
-							className={styles.queueWarning}
-							title={warning}
-							aria-label={warning}
-						>
-							<TriangleAlert size={14} />
-						</span>
-					) : null}
+					<Show when={warning()}>
+						{(shownWarning) => (
+							<span
+								role="img"
+								class={styles.queueWarning}
+								title={shownWarning()}
+								aria-label={shownWarning()}
+							>
+								<TriangleAlert size={14} />
+							</span>
+						)}
+					</Show>
 				</button>
-				{isSelected ? (
+				{props.isSelected ? (
 					<ActionButton
 						schema={broadcastActionSchema}
 						action="REMOVE_FROM_QUEUE"
-						fields={{ itemId: item.id }}
+						fields={{ itemId: props.item.id }}
 						variant="minimal-destructive"
 						size="miniscule"
 						shape="square"
 						icon={<X />}
 						aria-label={t("broadcast:dashboard.queue.remove")}
-						testId={`broadcast-queue-remove-${idx}`}
+						testId={`broadcast-queue-remove-${props.idx}`}
 					/>
 				) : null}
 			</div>
@@ -1469,9 +1737,9 @@ function QueueTab({
 }
 
 /** Scrolls the queue sideways to show the tab, without moving the page as `scrollIntoView` would. */
-function scrollIntoQueueView(tab: HTMLDivElement | null) {
-	const queue = tab?.closest("ol");
-	if (!tab || !queue) return;
+function scrollIntoQueueView(tab: HTMLDivElement) {
+	const queue = tab.closest("ol");
+	if (!queue) return;
 
 	const tabRect = tab.getBoundingClientRect();
 	const queueRect = queue.getBoundingClientRect();
@@ -1484,24 +1752,25 @@ function scrollIntoQueueView(tab: HTMLDivElement | null) {
 }
 
 /** What puts the item on air besides a Take, picked from what can happen after the item before it. */
-function QueueGap({
-	before,
-	item,
-}: {
+function QueueGap(props: {
 	before: CastProducerState;
 	item: CastProducerState;
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
-	const gameCue = Producer.gameCue(CAST_PRODUCER_RULES, before, item);
-	const options = Producer.advanceOptions(CAST_PRODUCER_RULES, before, item);
-	const current = Producer.effectiveAdvance(CAST_PRODUCER_RULES, before, item);
+	const gameCue = () =>
+		Producer.gameCue(CAST_PRODUCER_RULES, props.before, props.item);
+	const options = () =>
+		Producer.advanceOptions(CAST_PRODUCER_RULES, props.before, props.item);
+	const current = () =>
+		Producer.effectiveAdvance(CAST_PRODUCER_RULES, props.before, props.item);
+	const CurrentIcon = dynamic(() => ADVANCE_ICONS[current()]);
 
 	const label = (advance: BroadcastAdvance) => {
 		if (advance === "take") return t("broadcast:dashboard.queue.onTake");
 		if (advance === "timer") return t("broadcast:dashboard.queue.auto");
 
-		return gameCue === "start"
+		return gameCue() === "start"
 			? t("broadcast:dashboard.queue.onGameStart")
 			: t("broadcast:dashboard.queue.onGameEnd");
 	};
@@ -1509,69 +1778,69 @@ function QueueGap({
 		if (advance === "take") return t("broadcast:dashboard.queue.onTakeHint");
 		if (advance === "timer") return t("broadcast:dashboard.queue.autoHint");
 
-		return gameCue === "start"
+		return gameCue() === "start"
 			? t("broadcast:dashboard.queue.onGameStartHint")
 			: t("broadcast:dashboard.queue.onGameEndHint");
 	};
-	const CurrentIcon = ADVANCE_ICONS[current];
-
-	if (options.length === 1) {
-		return (
-			<span
-				role="img"
-				className={styles.queueGap}
-				title={hint("take")}
-				aria-label={label("take")}
-			>
-				<Hand size={14} />
-			</span>
-		);
-	}
 
 	return (
-		<span className={styles.queueGap}>
-			<SendouMenu
-				trigger={
-					<SendouButton
-						variant="minimal"
-						size="miniscule"
-						shape="square"
-						icon={<CurrentIcon />}
-						className={clsx(styles.queueGapToggle, {
-							[styles.queueGapAuto]: current !== "take",
-						})}
-						title={hint(current)}
-						aria-label={label(current)}
-					/>
-				}
-			>
-				{options.map((advance) => {
-					const Icon = ADVANCE_ICONS[advance];
+		<Show
+			when={options().length !== 1}
+			fallback={
+				<span
+					role="img"
+					class={styles.queueGap}
+					title={hint("take")}
+					aria-label={label("take")}
+				>
+					<Hand size={14} />
+				</span>
+			}
+		>
+			<span class={styles.queueGap}>
+				<SendouMenu
+					trigger={
+						<SendouButton
+							variant="minimal"
+							size="miniscule"
+							shape="square"
+							icon={<CurrentIcon />}
+							class={[
+								styles.queueGapToggle,
+								current() !== "take" ? styles.queueGapAuto : null,
+							]
+								.filter(Boolean)
+								.join(" ")}
+							title={hint(current())}
+							aria-label={label(current())}
+						/>
+					}
+				>
+					<For each={options()}>
+						{(advance) => {
+							const Icon = ADVANCE_ICONS[advance];
 
-					return (
-						<SendouMenuItem
-							key={advance}
-							icon={<Icon size={16} />}
-							isActive={advance === current}
-							onAction={() =>
-								submit("SET_ADVANCE", { itemId: item.id, advance })
-							}
-						>
-							{hint(advance)}
-						</SendouMenuItem>
-					);
-				})}
-			</SendouMenu>
-		</span>
+							return (
+								<SendouMenuItem
+									icon={<Icon size={16} />}
+									isActive={advance === current()}
+									onAction={() =>
+										submit("SET_ADVANCE", { itemId: props.item.id, advance })
+									}
+								>
+									{hint(advance)}
+								</SendouMenuItem>
+							);
+						}}
+					</For>
+				</SendouMenu>
+			</span>
+		</Show>
 	);
 }
 
 /** The selected staged item: its scene and only the settings that scene uses. */
-function SceneEditor({
-	state,
-	selected,
-	scannerClips,
-}: {
+function SceneEditor(props: {
 	state: CastBroadcastState;
 	selected: CastProducerState;
 	/** `null` when this browser has no clips the scanner cut for the broadcast. */
@@ -1580,18 +1849,18 @@ function SceneEditor({
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
-		<div className={styles.editor}>
-			<div className="stack sm">
+		<div class={styles.editor}>
+			<div class="stack sm">
 				<ScenePicker
-					selected={selected.scene}
-					liveScene={state.live.scene}
-					isDisabled={(scene) => isSceneMissingMatch(state, scene)}
+					selected={props.selected.scene}
+					liveScene={props.state.live.scene}
+					isDisabled={(scene) => isSceneMissingMatch(props.state, scene)}
 					renderTile={(scene, tile) => (
 						<ActionButton
 							schema={broadcastActionSchema}
 							action="SET_SCENE"
-							fields={{ itemId: selected.id, scene }}
-							className={tile.className}
+							fields={{ itemId: props.selected.id, scene }}
+							class={tile.class}
 							isDisabled={tile.isDisabled}
 							title={
 								tile.isDisabled
@@ -1604,48 +1873,45 @@ function SceneEditor({
 						</ActionButton>
 					)}
 				/>
-				{state.match ? null : (
-					<span className="text-xs text-lighter">
+				{props.state.match ? null : (
+					<span class="text-xs text-lighter">
 						{t("broadcast:dashboard.matchScenesOff")}
 					</span>
 				)}
 			</div>
-			<div className={styles.properties}>
-				<TransitionProperty selected={selected} />
-				{selected.scene === "bracket" ? (
-					<BracketProperties state={state} selected={selected} />
+			<div class={styles.properties}>
+				<TransitionProperty selected={props.selected} />
+				{props.selected.scene === "bracket" ? (
+					<BracketProperties state={props.state} selected={props.selected} />
 				) : null}
-				{selected.scene === "replays" ? (
-					<ClipProperty selected={selected} scannerClips={scannerClips} />
+				{props.selected.scene === "replays" ? (
+					<ClipProperty
+						selected={props.selected}
+						scannerClips={props.scannerClips}
+					/>
 				) : null}
-				{selected.scene === "team" ? (
+				{props.selected.scene === "team" ? (
 					<>
-						<TeamProperty state={state} selected={selected} />
-						<TeamShowcaseProperty selected={selected} />
+						<TeamProperty state={props.state} selected={props.selected} />
+						<TeamShowcaseProperty selected={props.selected} />
 					</>
 				) : null}
-				<DurationProperty selected={selected} />
+				<DurationProperty selected={props.selected} />
 			</div>
 		</div>
 	);
 }
 
-function Property({
-	label,
-	children,
-}: {
-	label: string;
-	children: React.ReactNode;
-}) {
+function Property(props: { label: string; children: JSX.Element }) {
 	return (
-		<div className={styles.property}>
-			<span className={styles.propertyLabel}>{label}</span>
-			<div className="stack sm">{children}</div>
+		<div class={styles.property}>
+			<span class={styles.propertyLabel}>{props.label}</span>
+			<div class="stack sm">{props.children}</div>
 		</div>
 	);
 }
 
-function TransitionProperty({ selected }: { selected: CastProducerState }) {
+function TransitionProperty(props: { selected: CastProducerState }) {
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
 
@@ -1654,12 +1920,14 @@ function TransitionProperty({ selected }: { selected: CastProducerState }) {
 			<SendouChipRadioGroup aria-label={t("broadcast:dashboard.transition")}>
 				{BROADCAST_TRANSITIONS.map((transition) => (
 					<SendouChipRadio
-						key={transition}
 						name="broadcast-transition"
 						value={transition}
-						checked={selected.transition === transition}
+						checked={props.selected.transition === transition}
 						onChange={() =>
-							submit("SET_TRANSITION", { itemId: selected.id, transition })
+							submit("SET_TRANSITION", {
+								itemId: props.selected.id,
+								transition,
+							})
 						}
 					>
 						{t(`broadcast:transition.${transition}`)}
@@ -1670,10 +1938,7 @@ function TransitionProperty({ selected }: { selected: CastProducerState }) {
 	);
 }
 
-function BracketProperties({
-	state,
-	selected,
-}: {
+function BracketProperties(props: {
 	state: CastBroadcastState;
 	selected: CastProducerState;
 }) {
@@ -1681,35 +1946,31 @@ function BracketProperties({
 	const data = useLoaderData<typeof loader>();
 	const tournament = useTournament();
 	const { submit } = useActionSubmit(broadcastActionSchema);
-	const showableIdxs = BracketFocus.showableBracketIdxs(tournament);
+	const showableIdxs = () => BracketFocus.showableBracketIdxs(tournament());
+	const shownIdx = () =>
+		BracketFocus.resolveBracketIdx({
+			pickedIdx: props.selected.bracketIdx,
+			featuredMatchBracketIdx:
+				props.state.match?.id === data.featuredMatchId
+					? data.featuredMatchBracketIdx
+					: null,
+			showableIdxs: showableIdxs(),
+		});
+	const roundNames = () => {
+		const idx = shownIdx();
 
-	if (showableIdxs.length === 0) {
-		return (
-			<Property label={t("broadcast:dashboard.bracket.focus")}>
-				<span className="text-sm text-lighter">
-					{t("broadcast:dashboard.bracket.none")}
-				</span>
-			</Property>
-		);
-	}
+		return idx === null ? undefined : data.eliminationRoundNames[idx];
+	};
+	const eliminationType = () => {
+		const idx = shownIdx();
 
-	const shownIdx = BracketFocus.resolveBracketIdx({
-		pickedIdx: selected.bracketIdx,
-		featuredMatchBracketIdx:
-			state.match?.id === data.featuredMatchId
-				? data.featuredMatchBracketIdx
-				: null,
-		showableIdxs,
-	});
-	const roundNames =
-		shownIdx === null ? undefined : data.eliminationRoundNames[shownIdx];
-	const eliminationType =
-		shownIdx === null ? null : tournament.bracketsMeta[shownIdx].type;
-	const sides: Array<{
+		return idx === null ? null : tournament().bracketsMeta[idx].type;
+	};
+	const sides = (): Array<{
 		side: BroadcastBracketSide["type"];
 		label: string;
-	}> =
-		eliminationType === "double_elimination"
+	}> =>
+		eliminationType() === "double_elimination"
 			? [
 					{ side: "winners", label: t("broadcast:dashboard.bracket.winners") },
 					{ side: "losers", label: t("broadcast:dashboard.bracket.losers") },
@@ -1717,8 +1978,17 @@ function BracketProperties({
 			: [{ side: "winners", label: t("broadcast:dashboard.bracket.rounds") }];
 
 	return (
-		<>
-			{showableIdxs.length > 1 ? (
+		<Show
+			when={showableIdxs().length > 0}
+			fallback={
+				<Property label={t("broadcast:dashboard.bracket.focus")}>
+					<span class="text-sm text-lighter">
+						{t("broadcast:dashboard.bracket.none")}
+					</span>
+				</Property>
+			}
+		>
+			{showableIdxs().length > 1 ? (
 				<Property label={t("broadcast:dashboard.bracket.bracket")}>
 					<SendouChipRadioGroup
 						aria-label={t("broadcast:dashboard.bracket.bracket")}
@@ -1727,55 +1997,58 @@ function BracketProperties({
 						<SendouChipRadio
 							name="broadcast-bracket"
 							value="featured"
-							checked={selected.bracketIdx === null}
-							onChange={() => submit("SET_BRACKET", { itemId: selected.id })}
+							checked={props.selected.bracketIdx === null}
+							onChange={() =>
+								submit("SET_BRACKET", { itemId: props.selected.id })
+							}
 						>
 							{t("broadcast:dashboard.bracket.followFeatured")}
 						</SendouChipRadio>
-						{showableIdxs.map((bracketIdx) => (
-							<SendouChipRadio
-								key={bracketIdx}
-								name="broadcast-bracket"
-								value={String(bracketIdx)}
-								checked={selected.bracketIdx === bracketIdx}
-								onChange={() =>
-									submit("SET_BRACKET", { itemId: selected.id, bracketIdx })
-								}
-							>
-								{tournament.bracketsMeta[bracketIdx].name}
-							</SendouChipRadio>
-						))}
+						<For each={showableIdxs()}>
+							{(bracketIdx) => (
+								<SendouChipRadio
+									name="broadcast-bracket"
+									value={String(bracketIdx)}
+									checked={props.selected.bracketIdx === bracketIdx}
+									onChange={() =>
+										submit("SET_BRACKET", {
+											itemId: props.selected.id,
+											bracketIdx,
+										})
+									}
+								>
+									{tournament().bracketsMeta[bracketIdx].name}
+								</SendouChipRadio>
+							)}
+						</For>
 					</SendouChipRadioGroup>
 				</Property>
 			) : null}
-			{roundNames
-				? sides.map(({ side, label }) => (
-						<BracketSideProperty
-							key={side}
-							label={label}
-							side={side}
-							roundNames={roundNames[side]}
-							canHide={
-								eliminationType === "double_elimination" &&
-								selected.bracketSides[
-									side === "winners" ? "losers" : "winners"
-								] !== "hidden"
-							}
-							selected={selected}
-						/>
-					))
-				: null}
-		</>
+			<Show when={roundNames()}>
+				{(shownRoundNames) => (
+					<For each={sides()} keyed={(side) => side.side}>
+						{(side) => (
+							<BracketSideProperty
+								label={side().label}
+								side={side().side}
+								roundNames={shownRoundNames()[side().side]}
+								canHide={
+									eliminationType() === "double_elimination" &&
+									props.selected.bracketSides[
+										side().side === "winners" ? "losers" : "winners"
+									] !== "hidden"
+								}
+								selected={props.selected}
+							/>
+						)}
+					</For>
+				)}
+			</Show>
+		</Show>
 	);
 }
 
-function BracketSideProperty({
-	label,
-	side,
-	roundNames,
-	canHide,
-	selected,
-}: {
+function BracketSideProperty(props: {
 	label: string;
 	side: BroadcastBracketSide["type"];
 	/** See `BracketFocus.sideRoundNames`. */
@@ -1785,9 +2058,8 @@ function BracketSideProperty({
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
-	const focus = selected.bracketSides[side];
-	const items: Array<{ id: BroadcastBracketSideFocus; name: string }> = [
-		...(canHide
+	const items = (): Array<{ id: BroadcastBracketSideFocus; name: string }> => [
+		...(props.canHide
 			? [
 					{
 						id: "hidden" as const,
@@ -1797,24 +2069,27 @@ function BracketSideProperty({
 			: []),
 		{ id: "remaining", name: t("broadcast:dashboard.bracket.remaining") },
 		{ id: 0, name: t("broadcast:dashboard.bracket.allRounds") },
-		...roundNames.slice(1).map((round, roundIdx) => ({
+		...props.roundNames.slice(1).map((round, roundIdx) => ({
 			id: roundIdx + 1,
 			name: t("broadcast:dashboard.bracket.fromRound", { round }),
 		})),
 	];
-	const selectedKey =
-		typeof focus === "number"
-			? Math.min(focus, Math.max(roundNames.length - 1, 0))
-			: focus === "hidden" && !canHide
+	const selectedKey = () => {
+		const focus = props.selected.bracketSides[props.side];
+
+		return typeof focus === "number"
+			? Math.min(focus, Math.max(props.roundNames.length - 1, 0))
+			: focus === "hidden" && !props.canHide
 				? "remaining"
 				: focus;
+	};
 
 	return (
-		<Property label={label}>
+		<Property label={props.label}>
 			<SendouSelect
-				aria-label={label}
-				items={items}
-				selectedKey={selectedKey}
+				aria-label={props.label}
+				items={items()}
+				selectedKey={selectedKey()}
 				onSelectionChange={(key) => {
 					if (
 						typeof key === "number" ||
@@ -1822,22 +2097,22 @@ function BracketSideProperty({
 						key === "remaining"
 					) {
 						submit("SET_BRACKET_SIDE", {
-							itemId: selected.id,
-							side,
+							itemId: props.selected.id,
+							side: props.side,
 							focus: key,
 						});
 					}
 				}}
-				data-testid={`broadcast-bracket-${side}-select`}
+				data-testid={`broadcast-bracket-${props.side}-select`}
 			>
 				{(item) => (
-					<SendouSelectItem key={item.id} id={item.id}>
+					<SendouSelectItem id={item.id} textValue={item.name}>
 						{item.name}
 					</SendouSelectItem>
 				)}
 			</SendouSelect>
-			{side === "winners" ? (
-				<span className="text-xs text-lighter">
+			{props.side === "winners" ? (
+				<span class="text-xs text-lighter">
 					{t("broadcast:dashboard.bracket.explanation")}
 				</span>
 			) : null}
@@ -1845,186 +2120,203 @@ function BracketSideProperty({
 	);
 }
 
-function ClipProperty({
-	selected,
-	scannerClips,
-}: {
+function ClipProperty(props: {
 	selected: CastProducerState;
 	scannerClips: ScannerClip[] | null;
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
-	const picked = selected.clip ?? null;
+	const picked = () => props.selected.clip ?? null;
 
 	return (
 		<Property label={t("broadcast:dashboard.clips.label")}>
-			{scannerClips ? (
-				<ClipPicker
-					picked={picked}
-					clips={scannerClips}
-					onPick={(clip) =>
-						submit("SET_CLIP", {
-							itemId: selected.id,
-							clip: clip ?? undefined,
-						})
-					}
-				/>
-			) : (
-				<>
-					<span className="text-sm">
-						{picked
-							? `${broadcastClipTitle(t, picked)} · ${formatClock(picked.durationMs)}`
-							: t("broadcast:dashboard.clips.none")}
-					</span>
-					<span className="text-xs text-lighter">
-						{t("broadcast:dashboard.clips.notScannerBrowser")}
-					</span>
-				</>
-			)}
-			<span className="text-xs text-lighter">
+			<Show
+				when={props.scannerClips}
+				fallback={
+					<>
+						<span class="text-sm">
+							{picked()
+								? `${broadcastClipTitle(t, picked()!)} · ${formatClock(picked()!.durationMs)}`
+								: t("broadcast:dashboard.clips.none")}
+						</span>
+						<span class="text-xs text-lighter">
+							{t("broadcast:dashboard.clips.notScannerBrowser")}
+						</span>
+					</>
+				}
+			>
+				{(scannerClips) => (
+					<ClipPicker
+						picked={picked()}
+						clips={scannerClips()}
+						onPick={(clip) =>
+							submit("SET_CLIP", {
+								itemId: props.selected.id,
+								clip: clip ?? undefined,
+							})
+						}
+					/>
+				)}
+			</Show>
+			<span class="text-xs text-lighter">
 				{t("broadcast:dashboard.clips.explanation")}
 			</span>
 		</Property>
 	);
 }
 
-function TeamProperty({
-	state,
-	selected,
-}: {
+function TeamProperty(props: {
 	state: CastBroadcastState;
 	selected: CastProducerState;
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	const tournament = useTournament();
 	const { submit } = useActionSubmit(broadcastActionSchema);
-	const featuredSides = state.match
-		? matchSides(state.match, "next", state)
-		: null;
-	const featuredItem = (teamPick: "left" | "right", idx: 0 | 1) => ({
-		id: teamPick,
-		name: `${t(`broadcast:dashboard.team.${teamPick}`)} · ${
-			featuredSides?.[idx].team?.name ?? t("broadcast:overlay.tbd")
-		}`,
-	});
-	const items = [
-		...(featuredSides
-			? [featuredItem("left", 0), featuredItem("right", 1)]
-			: []),
-		...tournament.ctx.teams.map((team) => ({ id: team.id, name: team.name })),
-	];
+	const items = () => {
+		const featuredSides = props.state.match
+			? matchSides(props.state.match, "next", props.state)
+			: null;
+		const featuredItem = (teamPick: "left" | "right", idx: 0 | 1) => ({
+			id: teamPick,
+			name: `${t(`broadcast:dashboard.team.${teamPick}`)} · ${
+				featuredSides?.[idx].team?.name ?? t("broadcast:overlay.tbd")
+			}`,
+		});
+
+		return [
+			...(featuredSides
+				? [featuredItem("left", 0), featuredItem("right", 1)]
+				: []),
+			...tournament().ctx.teams.map((team) => ({
+				id: team.id,
+				name: team.name,
+			})),
+		];
+	};
 
 	return (
 		<Property label={t("broadcast:dashboard.team.label")}>
 			<SendouSelect
 				aria-label={t("broadcast:dashboard.team.label")}
-				items={items}
-				selectedKey={selected.teamPick}
+				items={items()}
+				selectedKey={props.selected.teamPick}
 				onSelectionChange={(key) => {
 					if (typeof key === "number" || key === "left" || key === "right") {
-						submit("SET_TEAM", { itemId: selected.id, teamPick: key });
+						submit("SET_TEAM", { itemId: props.selected.id, teamPick: key });
 					}
 				}}
 				search={{ placeholder: t("broadcast:dashboard.team.search") }}
 				data-testid="broadcast-team-select"
 			>
 				{(item) => (
-					<SendouSelectItem key={item.id} id={item.id}>
+					<SendouSelectItem id={item.id} textValue={item.name}>
 						{item.name}
 					</SendouSelectItem>
 				)}
 			</SendouSelect>
-			<span className="text-xs text-lighter">
+			<span class="text-xs text-lighter">
 				{t("broadcast:dashboard.team.explanation")}
 			</span>
 		</Property>
 	);
 }
 
-function TeamShowcaseProperty({ selected }: { selected: CastProducerState }) {
+function TeamShowcaseProperty(props: { selected: CastProducerState }) {
 	const { t } = useTranslation(["broadcast"]);
 	const data = useLoaderData<typeof loader>();
 	const { submit } = useActionSubmit(broadcastActionSchema);
-	const shown = TeamShowcase.resolve({
-		picked: selected.teamShowcase,
-		availableTypes: data.teamShowcases,
-	});
-
-	if (data.teamShowcases.length < 2) return null;
+	const shown = () =>
+		TeamShowcase.resolve({
+			picked: props.selected.teamShowcase,
+			availableTypes: data.teamShowcases,
+		});
 
 	return (
-		<Property label={t("broadcast:dashboard.teamShowcase")}>
-			<SendouChipRadioGroup aria-label={t("broadcast:dashboard.teamShowcase")}>
-				{data.teamShowcases.map((teamShowcase) => (
-					<SendouChipRadio
-						key={teamShowcase}
-						name="broadcast-team-showcase"
-						value={teamShowcase}
-						checked={shown === teamShowcase}
-						onChange={() =>
-							submit("SET_TEAM_SHOWCASE", {
-								itemId: selected.id,
-								teamShowcase,
-							})
-						}
-					>
-						{t(`broadcast:teamShowcase.${teamShowcase}`)}
-					</SendouChipRadio>
-				))}
-			</SendouChipRadioGroup>
-		</Property>
+		<Show when={data.teamShowcases.length >= 2}>
+			<Property label={t("broadcast:dashboard.teamShowcase")}>
+				<SendouChipRadioGroup
+					aria-label={t("broadcast:dashboard.teamShowcase")}
+				>
+					<For each={data.teamShowcases}>
+						{(teamShowcase) => (
+							<SendouChipRadio
+								name="broadcast-team-showcase"
+								value={teamShowcase}
+								checked={shown() === teamShowcase}
+								onChange={() =>
+									submit("SET_TEAM_SHOWCASE", {
+										itemId: props.selected.id,
+										teamShowcase,
+									})
+								}
+							>
+								{t(`broadcast:teamShowcase.${teamShowcase}`)}
+							</SendouChipRadio>
+						)}
+					</For>
+				</SendouChipRadioGroup>
+			</Property>
+		</Show>
 	);
 }
 
-function DurationProperty({ selected }: { selected: CastProducerState }) {
+function DurationProperty(props: { selected: CastProducerState }) {
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
-	const durations = BROADCAST_SCENE_DURATIONS_MS[selected.scene];
-
-	if (!durations) return null;
+	const durations = () => BROADCAST_SCENE_DURATIONS_MS[props.selected.scene];
 
 	return (
-		<Property label={t("broadcast:dashboard.duration.label")}>
-			<SendouChipRadioGroup
-				aria-label={t("broadcast:dashboard.duration.label")}
-				wrap
-			>
-				<SendouChipRadio
-					name="broadcast-duration"
-					value="untilTake"
-					checked={selected.durationMs === null}
-					onChange={() => submit("SET_DURATION", { itemId: selected.id })}
-				>
-					{t("broadcast:dashboard.duration.untilTake")}
-				</SendouChipRadio>
-				{durations.optionsMs.map((durationMs) => (
-					<SendouChipRadio
-						key={durationMs}
-						name="broadcast-duration"
-						value={String(durationMs)}
-						checked={selected.durationMs === durationMs}
-						onChange={() =>
-							submit("SET_DURATION", { itemId: selected.id, durationMs })
-						}
+		<Show when={durations()}>
+			{(shownDurations) => (
+				<Property label={t("broadcast:dashboard.duration.label")}>
+					<SendouChipRadioGroup
+						aria-label={t("broadcast:dashboard.duration.label")}
+						wrap
 					>
-						{formatClock(durationMs)}
-					</SendouChipRadio>
-				))}
-			</SendouChipRadioGroup>
-			{selected.scene === "starting" ? (
-				<span className="text-xs text-lighter">
-					{t("broadcast:dashboard.duration.countdown")}
-				</span>
-			) : null}
-		</Property>
+						<SendouChipRadio
+							name="broadcast-duration"
+							value="untilTake"
+							checked={props.selected.durationMs === null}
+							onChange={() =>
+								submit("SET_DURATION", { itemId: props.selected.id })
+							}
+						>
+							{t("broadcast:dashboard.duration.untilTake")}
+						</SendouChipRadio>
+						<For each={shownDurations().optionsMs}>
+							{(durationMs) => (
+								<SendouChipRadio
+									name="broadcast-duration"
+									value={String(durationMs)}
+									checked={props.selected.durationMs === durationMs}
+									onChange={() =>
+										submit("SET_DURATION", {
+											itemId: props.selected.id,
+											durationMs,
+										})
+									}
+								>
+									{formatClock(durationMs)}
+								</SendouChipRadio>
+							)}
+						</For>
+					</SendouChipRadioGroup>
+					{props.selected.scene === "starting" ? (
+						<span class="text-xs text-lighter">
+							{t("broadcast:dashboard.duration.countdown")}
+						</span>
+					) : null}
+				</Property>
+			)}
+		</Show>
 	);
 }
 
-function HeadlineForm({ headline }: { headline: string }) {
+function HeadlineForm(props: { headline: string }) {
 	return (
 		<SendouForm
 			schema={broadcastHeadlineFormSchema}
-			defaultValues={{ headline: headline || null }}
+			defaultValues={{ headline: props.headline || null }}
 			submitButtonSize="small"
 			fullWidth
 		>
@@ -2033,11 +2325,11 @@ function HeadlineForm({ headline }: { headline: string }) {
 	);
 }
 
-function NowPlayingForm({ nowPlaying }: { nowPlaying: string }) {
+function NowPlayingForm(props: { nowPlaying: string }) {
 	return (
 		<SendouForm
 			schema={broadcastNowPlayingFormSchema}
-			defaultValues={{ nowPlaying: nowPlaying || null }}
+			defaultValues={{ nowPlaying: props.nowPlaying || null }}
 			submitButtonSize="small"
 			fullWidth
 		>
@@ -2047,12 +2339,12 @@ function NowPlayingForm({ nowPlaying }: { nowPlaying: string }) {
 }
 
 /** The casters and their VDO.ninja links, saved with the form. Their volume is set in the mixer, see `CasterMixer`. */
-function CastersForm({ state }: { state: CastBroadcastState }) {
+function CastersForm(props: { state: CastBroadcastState }) {
 	return (
 		<SendouForm
 			schema={broadcastCastersFormSchema}
 			defaultValues={{
-				casters: state.settings.casters.map((caster) => ({
+				casters: props.state.settings.casters.map((caster) => ({
 					userId: caster.userId,
 					vdoNinjaUrl: caster.vdoNinjaUrl,
 					isAudioOnly: caster.isAudioOnly,
@@ -2066,14 +2358,14 @@ function CastersForm({ state }: { state: CastBroadcastState }) {
 	);
 }
 
-function ObsAudioForm({ obsAudio }: { obsAudio: BroadcastObsAudio | null }) {
+function ObsAudioForm(props: { obsAudio: BroadcastObsAudio | null }) {
 	return (
 		<SendouForm
 			schema={broadcastObsAudioFormSchema}
 			defaultValues={{
-				inputName: obsAudio?.inputName ?? null,
-				port: obsAudio?.port ?? BROADCAST_OBS_WEBSOCKET_DEFAULT_PORT,
-				password: obsAudio?.password ?? null,
+				inputName: props.obsAudio?.inputName ?? null,
+				port: props.obsAudio?.port ?? BROADCAST_OBS_WEBSOCKET_DEFAULT_PORT,
+				password: props.obsAudio?.password ?? null,
 			}}
 			submitButtonSize="small"
 			fullWidth
@@ -2089,12 +2381,7 @@ function ObsAudioForm({ obsAudio }: { obsAudio: BroadcastObsAudio | null }) {
 	);
 }
 
-function Setup({
-	state,
-	program,
-	statuses,
-	streamDeckFaces,
-}: {
+function Setup(props: {
 	state: CastBroadcastState;
 	/** The user's OBS URL for the channel, `null` until generated. */
 	program: SerializeFrom<typeof loader>["program"];
@@ -2102,13 +2389,13 @@ function Setup({
 	streamDeckFaces: StreamDeck.KeyFace[];
 }) {
 	const { t } = useTranslation(["broadcast", "common"]);
-	const sourceCount = state.health.sources;
+	const sourceCount = () => props.state.health.sources;
 
 	return (
-		<div className="stack xl">
-			<section className="stack md">
-				<div className="stack horizontal sm items-center justify-between flex-wrap">
-					<h2 className={styles.panelHeader}>
+		<div class="stack xl">
+			<section class="stack md">
+				<div class="stack horizontal sm items-center justify-between flex-wrap">
+					<h2 class={styles.panelHeader}>
 						{t("broadcast:dashboard.setup.header")}
 					</h2>
 					<LinkButton
@@ -2121,126 +2408,135 @@ function Setup({
 						{t("broadcast:dashboard.setup.guide")}
 					</LinkButton>
 				</div>
-				{program ? (
-					<div className="stack sm">
-						<InviteLinkInput
-							label={t("broadcast:dashboard.setup.programLabel")}
-							link={`${Config.siteDomain}${broadcastProgramPage(program.programKey)}`}
-						/>
-						<div className="stack horizontal sm flex-wrap">
-							{program.isShowingThis ? null : (
-								<ActionButton
-									schema={broadcastActionSchema}
-									action="POINT_PROGRAM"
-									size="small"
-									icon={<MonitorUp />}
-									confirm={
-										program.showing
-											? {
-													dialogHeading: t(
-														"broadcast:dashboard.setup.pointProgramHeading",
-														program.showing,
-													),
-													description: t(
-														"broadcast:dashboard.setup.pointProgramDescription",
-														program.showing,
-													),
-													submitButtonText: t(
-														"broadcast:dashboard.setup.pointProgram",
-													),
-												}
-											: undefined
-									}
-									testId="broadcast-point-program-button"
-								>
-									{t("broadcast:dashboard.setup.pointProgram")}
-								</ActionButton>
-							)}
+				<Show
+					when={props.program}
+					fallback={
+						<div class="stack sm items-start">
 							<ActionButton
 								schema={broadcastActionSchema}
-								action="REGENERATE_PROGRAM_KEY"
+								action="POINT_PROGRAM"
 								size="small"
-								variant="minimal-destructive"
-								icon={<RefreshCw />}
-								confirm={{
-									dialogHeading: t(
-										"broadcast:dashboard.setup.regenerateKeyHeading",
-									),
-									description: t(
-										"broadcast:dashboard.setup.regenerateKeyDescription",
-									),
-									submitButtonText: t(
-										"broadcast:dashboard.setup.regenerateKey",
-									),
-									submitButtonVariant: "destructive",
-								}}
-								testId="broadcast-regenerate-key-button"
+								icon={<KeyRound />}
+								testId="broadcast-generate-key-button"
 							>
-								{t("broadcast:dashboard.setup.regenerateKey")}
+								{t("broadcast:dashboard.setup.generateKey")}
 							</ActionButton>
 						</div>
-					</div>
-				) : (
-					<div className="stack sm items-start">
-						<ActionButton
-							schema={broadcastActionSchema}
-							action="POINT_PROGRAM"
-							size="small"
-							icon={<KeyRound />}
-							testId="broadcast-generate-key-button"
-						>
-							{t("broadcast:dashboard.setup.generateKey")}
-						</ActionButton>
-					</div>
-				)}
-				<ul className={styles.checklist}>
-					{program ? (
-						<SetupCheck isDone={program.isShowingThis}>
-							{program.isShowingThis
-								? t("broadcast:dashboard.setup.programShowsThis")
-								: program.showing
-									? t(
-											"broadcast:dashboard.setup.programShowsOther",
-											program.showing,
-										)
-									: t("broadcast:dashboard.setup.programShowsNothing")}
-						</SetupCheck>
-					) : null}
-					<SetupCheck isDone={sourceCount > 0}>
-						{sourceCount > 0
+					}
+				>
+					{(program) => (
+						<div class="stack sm">
+							<InviteLinkInput
+								label={t("broadcast:dashboard.setup.programLabel")}
+								link={`${Config.siteDomain}${broadcastProgramPage(program().programKey)}`}
+							/>
+							<div class="stack horizontal sm flex-wrap">
+								{program().isShowingThis ? null : (
+									<ActionButton
+										schema={broadcastActionSchema}
+										action="POINT_PROGRAM"
+										size="small"
+										icon={<MonitorUp />}
+										confirm={
+											program().showing
+												? {
+														dialogHeading: t(
+															"broadcast:dashboard.setup.pointProgramHeading",
+															program().showing!,
+														),
+														description: t(
+															"broadcast:dashboard.setup.pointProgramDescription",
+															program().showing!,
+														),
+														submitButtonText: t(
+															"broadcast:dashboard.setup.pointProgram",
+														),
+													}
+												: undefined
+										}
+										testId="broadcast-point-program-button"
+									>
+										{t("broadcast:dashboard.setup.pointProgram")}
+									</ActionButton>
+								)}
+								<ActionButton
+									schema={broadcastActionSchema}
+									action="REGENERATE_PROGRAM_KEY"
+									size="small"
+									variant="minimal-destructive"
+									icon={<RefreshCw />}
+									confirm={{
+										dialogHeading: t(
+											"broadcast:dashboard.setup.regenerateKeyHeading",
+										),
+										description: t(
+											"broadcast:dashboard.setup.regenerateKeyDescription",
+										),
+										submitButtonText: t(
+											"broadcast:dashboard.setup.regenerateKey",
+										),
+										submitButtonVariant: "destructive",
+									}}
+									testId="broadcast-regenerate-key-button"
+								>
+									{t("broadcast:dashboard.setup.regenerateKey")}
+								</ActionButton>
+							</div>
+						</div>
+					)}
+				</Show>
+				<ul class={styles.checklist}>
+					<Show when={props.program}>
+						{(program) => (
+							<SetupCheck isDone={program().isShowingThis}>
+								{program().isShowingThis
+									? t("broadcast:dashboard.setup.programShowsThis")
+									: program().showing
+										? t(
+												"broadcast:dashboard.setup.programShowsOther",
+												program().showing!,
+											)
+										: t("broadcast:dashboard.setup.programShowsNothing")}
+							</SetupCheck>
+						)}
+					</Show>
+					<SetupCheck isDone={sourceCount() > 0}>
+						{sourceCount() > 0
 							? t("broadcast:dashboard.health.obsConnected")
 							: t("broadcast:dashboard.health.obsNotConnected")}
 					</SetupCheck>
 				</ul>
-				<ClipOverlays statuses={statuses} />
-				{program ? (
-					<div className="stack sm">
-						<div className="stack horizontal xs items-center">
-							<h3 className="text-sm font-semi-bold">
-								{t("broadcast:dashboard.setup.obsAudioHeader")}
-							</h3>
-							<InfoPopover tiny>
-								{t("broadcast:dashboard.setup.obsAudio")}
-							</InfoPopover>
+				<ClipOverlays statuses={props.statuses} />
+				<Show when={props.program}>
+					{(program) => (
+						<div class="stack sm">
+							<div class="stack horizontal xs items-center">
+								<h3 class="text-sm font-semi-bold">
+									{t("broadcast:dashboard.setup.obsAudioHeader")}
+								</h3>
+								<InfoPopover tiny>
+									{t("broadcast:dashboard.setup.obsAudio")}
+								</InfoPopover>
+							</div>
+							<ObsAudioForm obsAudio={program().obsAudio} />
 						</div>
-						<ObsAudioForm obsAudio={program.obsAudio} />
-					</div>
-				) : null}
+					)}
+				</Show>
 			</section>
-			<section className="stack md">
-				<div className="stack horizontal xs items-center">
-					<h2 className={styles.panelHeader}>
+			<section class="stack md">
+				<div class="stack horizontal xs items-center">
+					<h2 class={styles.panelHeader}>
 						{t("broadcast:dashboard.setup.castersHeader")}
 					</h2>
 					<InfoPopover tiny>
 						{t("broadcast:dashboard.setup.casters")}
 					</InfoPopover>
 				</div>
-				<CastersForm state={state} />
+				<CastersForm state={props.state} />
 			</section>
-			<section className="stack md">
-				<div className="stack horizontal sm items-center justify-between flex-wrap">
-					<h2 className={styles.panelHeader}>
+			<section class="stack md">
+				<div class="stack horizontal sm items-center justify-between flex-wrap">
+					<h2 class={styles.panelHeader}>
 						{t("broadcast:dashboard.setup.scannerHeader")}
 					</h2>
 					<LinkButton
@@ -2252,17 +2548,17 @@ function Setup({
 						{t("broadcast:dashboard.setup.openScanner")}
 					</LinkButton>
 				</div>
-				<ul className={styles.checklist}>
-					<SetupCheck isDone={state.health.scanners > 0}>
-						{state.health.scanners > 0
+				<ul class={styles.checklist}>
+					<SetupCheck isDone={props.state.health.scanners > 0}>
+						{props.state.health.scanners > 0
 							? t("broadcast:dashboard.health.scannerConnected")
 							: t("broadcast:dashboard.health.noScanner")}
 					</SetupCheck>
 				</ul>
 			</section>
-			<section className="stack md">
-				<h2 className={styles.panelHeader}>{t("common:streamDeck.header")}</h2>
-				<StreamDeckSetup faces={streamDeckFaces}>
+			<section class="stack md">
+				<h2 class={styles.panelHeader}>{t("common:streamDeck.header")}</h2>
+				<StreamDeckSetup faces={props.streamDeckFaces}>
 					{t("broadcast:dashboard.streamDeck.explanation")}
 				</StreamDeckSetup>
 			</section>
@@ -2270,103 +2566,94 @@ function Setup({
 	);
 }
 
-function SetupCheck({
-	isDone,
-	children,
-}: {
-	isDone: boolean;
-	children: React.ReactNode;
-}) {
+function SetupCheck(props: { isDone: boolean; children: JSX.Element }) {
 	return (
-		<li className={styles.check} data-done={isDone || undefined}>
-			{isDone ? <CircleCheck size={18} /> : <CircleDashed size={18} />}
-			{children}
+		<li class={styles.check} data-done={props.isDone ? "true" : undefined}>
+			{props.isDone ? <CircleCheck size={18} /> : <CircleDashed size={18} />}
+			{props.children}
 		</li>
 	);
 }
 
-function ClipOverlays({
-	statuses,
-}: {
-	statuses: ClipTransfer.ClipPeerStatus[];
-}) {
+function ClipOverlays(props: { statuses: ClipTransfer.ClipPeerStatus[] }) {
 	const { t } = useTranslation(["broadcast"]);
-	const shownStatuses = withOnePreview(statuses);
+	const shownStatuses = () => withOnePreview(props.statuses);
 
 	return (
-		<div className="stack xs text-sm">
-			<span className="font-semi-bold">
+		<div class="stack xs text-sm">
+			<span class="font-semi-bold">
 				{t("broadcast:dashboard.clips.overlays")}
 			</span>
-			{shownStatuses.length === 0 ? (
-				<span className="text-lighter">
-					{t("broadcast:dashboard.clips.noOverlays")}
-				</span>
-			) : (
-				shownStatuses.map((status) => (
-					<span key={status.peer.id}>
-						{t(`broadcast:dashboard.clips.role.${status.peer.role}`)} ·{" "}
-						<span className="text-lighter">{status.connectionState}</span>
-						{status.receivedClipIds !== null && status.clipCount > 0 ? (
-							<>
-								{" "}
-								·{" "}
-								{!hasEveryClip(status)
-									? t("broadcast:dashboard.clips.progress", {
-											received: status.receivedClipIds.length,
-											total: status.clipCount,
-										})
-									: status.transferMs !== null
-										? t("broadcast:dashboard.clips.lastTransfer", {
-												seconds: (status.transferMs / 1000).toFixed(1),
-											})
-										: t("broadcast:dashboard.clips.upToDate")}
-							</>
-						) : null}
+			<For
+				each={shownStatuses()}
+				keyed={(status) => status.peer.id}
+				fallback={
+					<span class="text-lighter">
+						{t("broadcast:dashboard.clips.noOverlays")}
 					</span>
-				))
-			)}
+				}
+			>
+				{(status) => (
+					<span>
+						{t(`broadcast:dashboard.clips.role.${status().peer.role}`)} ·{" "}
+						<span class="text-lighter">{status().connectionState}</span>
+						<Show
+							when={status().receivedClipIds !== null && status().clipCount > 0}
+						>
+							{" "}
+							·{" "}
+							{!hasEveryClip(status())
+								? t("broadcast:dashboard.clips.progress", {
+										received: status().receivedClipIds?.length ?? 0,
+										total: status().clipCount,
+									})
+								: status().transferMs !== null
+									? t("broadcast:dashboard.clips.lastTransfer", {
+											seconds: ((status().transferMs ?? 0) / 1000).toFixed(1),
+										})
+									: t("broadcast:dashboard.clips.upToDate")}
+						</Show>
+					</span>
+				)}
+			</For>
 		</div>
 	);
 }
 
 /** What theme the overlays wear, its CSS and weapon images being set in the designer. */
-function Theme({
-	state,
-	designUrl,
-}: {
-	state: CastBroadcastState;
-	designUrl: string;
-}) {
+function Theme(props: { state: CastBroadcastState; designUrl: string }) {
 	const { t } = useTranslation(["broadcast", "forms"]);
 	const data = useLoaderData<typeof loader>();
-	const { css, variables, weaponImages } = state.settings;
-	const presetKey = data.themePresetKey;
-	const isDefault = !css && Object.keys(variables).length === 0;
+	const presetKey = () => data.themePresetKey;
+	const isDefault = () =>
+		!props.state.settings.css &&
+		Object.keys(props.state.settings.variables).length === 0;
 
 	return (
-		<div className="stack md items-start">
-			<div className="stack xs">
-				<span className="text-sm font-semi-bold">
-					{isDefault
+		<div class="stack md items-start">
+			<div class="stack xs">
+				<span class="text-sm font-semi-bold">
+					{isDefault()
 						? t("broadcast:dashboard.theme.none")
-						: presetKey
-							? t(`broadcast:design.preset.${presetKey}`)
+						: presetKey()
+							? t(`broadcast:design.preset.${presetKey()!}`)
 							: t("broadcast:dashboard.theme.own")}
 				</span>
-				<span className="text-xs text-lighter">
-					{isDefault
+				<span class="text-xs text-lighter">
+					{isDefault()
 						? t("broadcast:dashboard.theme.noneHint")
-						: presetKey
+						: presetKey()
 							? t("broadcast:dashboard.theme.presetHint")
 							: t("broadcast:dashboard.theme.ownHint")}
 				</span>
-				<span className="text-xs text-lighter">
+				<span class="text-xs text-lighter">
 					{t("forms:labels.broadcastWeaponImages")}:{" "}
-					{t(`forms:options.broadcastWeaponImages.${weaponImages}`)}
+					{t(
+						`forms:options.broadcastWeaponImages.${props.state.settings.weaponImages}`,
+					)}
 				</span>
 			</div>
-			<LinkButton to={designUrl} size="small" icon={<Brush />}>
+			<LinkButton to={props.designUrl} size="small" icon={<Brush />}>
 				{t("broadcast:dashboard.theme.design")}
 			</LinkButton>
 		</div>
@@ -2405,7 +2692,7 @@ function pickedTeamName({
 	item,
 }: {
 	state: CastBroadcastState;
-	tournament: ReturnType<typeof useTournament>;
+	tournament: Tournament;
 	item: CastProducerState;
 }) {
 	if (typeof item.teamPick === "number") {

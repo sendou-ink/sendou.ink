@@ -1,14 +1,21 @@
-import clsx from "clsx";
-import { Check, Vote, X } from "lucide-react";
-import * as React from "react";
-import { preload } from "react-dom";
-import { useTranslation } from "react-i18next";
+import { isServer, type JSX } from "@solidjs/web";
+import {
+	type Accessor,
+	children,
+	createEffect,
+	createMemo,
+	For,
+	omit,
+	Show,
+} from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import {
 	SendouButton,
 	type SendouButtonProps,
 } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
+import { Check, Vote, X } from "~/components/icons/lucide";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { SPLATTERCOLOR_SCREEN_ID } from "~/modules/in-game-lists/weapon-ids";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -29,12 +36,8 @@ interface BannerStation {
 	locationNote: string | null;
 }
 
-export function MatchBannerContainer({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	return <div className={styles.root}>{children}</div>;
+export function MatchBannerContainer(props: { children: JSX.Element }) {
+	return <div class={styles.root}>{props.children}</div>;
 }
 
 interface MatchBannerProps {
@@ -49,127 +52,154 @@ interface MatchBannerProps {
 	startsIn?: string | null;
 	/** Shows a map that isn't the current one, labeled e.g. "Game 3 · upcoming". */
 	preview?: string;
-	children?: React.ReactNode;
+	children?: JSX.Element;
 }
 
-export function MatchBanner({
-	stageId,
-	mode,
-	screenLegal,
-	joinPool,
-	joinPass,
-	host,
-	station,
-	startsIn,
-	preview,
-	children,
-}: MatchBannerProps) {
+interface ShownStage {
+	stageKey: string;
+	stageId: StageId;
+	previousStageId: StageId | null;
+}
+
+export function MatchBanner(props: MatchBannerProps) {
 	const { t } = useTranslation(["game-misc", "common"]);
-	const stageKey = `${mode}-${stageId}`;
-	const [shown, setShown] = React.useState({
-		stageKey,
-		stageId,
-		previousStageId: null as StageId | null,
+	const shown = createMemo<ShownStage>((previous) => {
+		const stageKey = `${props.mode}-${props.stageId}`;
+		if (previous?.stageKey === stageKey) return previous;
+
+		return {
+			stageKey,
+			stageId: props.stageId,
+			previousStageId: previous ? previous.stageId : null,
+		};
 	});
-	if (shown.stageKey !== stageKey) {
-		setShown({ stageKey, stageId, previousStageId: shown.stageId });
-	}
-	const isSwapped = shown.previousStageId !== null;
 
 	return (
 		// keyed so a map change remounts it and plays the swap animations once
-		<div
-			key={stageKey}
-			className={clsx(styles.banner, { [styles.previewed]: preview })}
-			data-testid="stage-banner"
-		>
-			<div className={styles.backdrop}>
-				{shown.previousStageId !== null ? (
-					<div
-						className={styles.backdropImage}
-						style={{
-							"--stage-img": `url(${stageBannerImageUrl(shown.previousStageId)})`,
-						}}
-					/>
-				) : null}
+		<Show when={shown()} keyed>
+			{(current) => (
 				<div
-					className={clsx(styles.backdropImage, {
-						[styles.backdropImageSwapped]: isSwapped,
-					})}
-					style={{
-						"--stage-img": `url(${stageBannerImageUrl(stageId)})`,
-					}}
-				/>
-			</div>
-			<div
-				className={clsx(styles.map, styles.thickText, {
-					[styles.textSwapped]: isSwapped,
-				})}
-				data-testid={`banner-map-${mode}-${stageId}`}
-			>
-				<ModeImage mode={mode} size={24} />
-				{t(`common:modes.short.${mode}`)} {t(`game-misc:STAGE_${stageId}`)}
-			</div>
-			<div
-				className={clsx(styles.info, styles.thickText, {
-					[styles.textSwapped]: isSwapped,
-				})}
-			>
-				{children}
-			</div>
+					class={[
+						styles.banner,
+						{ [styles.previewed]: Boolean(props.preview) },
+					]}
+					data-testid="stage-banner"
+				>
+					<div class={styles.backdrop}>
+						{current.previousStageId !== null ? (
+							<div
+								class={styles.backdropImage}
+								style={{
+									"--stage-img": `url(${stageBannerImageUrl(current.previousStageId)})`,
+								}}
+							/>
+						) : null}
+						<div
+							class={[
+								styles.backdropImage,
+								{
+									[styles.backdropImageSwapped]:
+										current.previousStageId !== null,
+								},
+							]}
+							style={{
+								"--stage-img": `url(${stageBannerImageUrl(current.stageId)})`,
+							}}
+						/>
+					</div>
+					<div
+						class={[
+							styles.map,
+							styles.thickText,
+							{ [styles.textSwapped]: current.previousStageId !== null },
+						]}
+						data-testid={`banner-map-${props.mode}-${current.stageId}`}
+					>
+						<ModeImage mode={props.mode} size={24} />
+						{t(`common:modes.short.${props.mode}`)}{" "}
+						{t(`game-misc:STAGE_${current.stageId}`)}
+					</div>
+					<div
+						class={[
+							styles.info,
+							styles.thickText,
+							{ [styles.textSwapped]: current.previousStageId !== null },
+						]}
+					>
+						{props.children}
+					</div>
 
-			{preview ? (
-				<div className={styles.previewLabel} data-testid="banner-map-preview">
-					{preview}
+					{props.preview ? (
+						<div class={styles.previewLabel} data-testid="banner-map-preview">
+							{props.preview}
+						</div>
+					) : null}
+					{props.joinPool || props.station || props.startsIn ? (
+						<JoinInfo
+							pool={props.joinPool}
+							pass={props.joinPass}
+							host={props.host}
+							station={props.station}
+							startsIn={props.startsIn}
+						/>
+					) : null}
+					{props.screenLegal !== undefined ? (
+						<ScreenNotice screenLegal={props.screenLegal} />
+					) : null}
 				</div>
-			) : null}
-			{joinPool || station || startsIn ? (
-				<JoinInfo
-					pool={joinPool}
-					pass={joinPass}
-					host={host}
-					station={station}
-					startsIn={startsIn}
-				/>
-			) : null}
-			{screenLegal !== undefined ? (
-				<ScreenNotice screenLegal={screenLegal} />
-			) : null}
-		</div>
+			)}
+		</Show>
 	);
 }
 
-/** Warms the cache with the remaining maps' banners so the transition to the next one has its image. */
-export function preloadStageBanners(stageIds: StageId[]) {
-	for (const stageId of new Set(stageIds)) {
-		preload(stageBannerImageUrl(stageId), {
-			as: "image",
-			fetchPriority: "low",
-		});
-	}
+/**
+ * Warms the cache with the remaining maps' banners so the transition to the next one has its image.
+ * Call in a component body; the links are added to the document's head once mounted.
+ */
+export function preloadStageBanners(stageIds: Accessor<StageId[]>) {
+	createEffect(stageIds, (ids) => {
+		if (isServer) return;
+
+		for (const stageId of new Set(ids)) {
+			preloadImage(stageBannerImageUrl(stageId));
+		}
+	});
 }
 
-export function MultiMatchBanner({ stageIds }: { stageIds: StageId[] }) {
+function preloadImage(href: string) {
+	const alreadyPreloaded = Array.from(
+		document.head.querySelectorAll<HTMLLinkElement>('link[rel="preload"]'),
+	).some((existing) => existing.getAttribute("href") === href);
+	if (alreadyPreloaded) return;
+
+	const link = document.createElement("link");
+	link.rel = "preload";
+	link.as = "image";
+	link.href = href;
+	link.setAttribute("fetchpriority", "low");
+	document.head.appendChild(link);
+}
+
+export function MultiMatchBanner(props: { stageIds: StageId[] }) {
 	return (
-		<div className={clsx(styles.banner, styles.multiBanner)}>
-			{stageIds.map((stageId, i) => (
-				<div
-					key={`${stageId}-${i}`}
-					className={styles.segment}
-					style={
-						{
-							"--stage-img": `url(${stageBannerImageUrl(stageId)})`,
-						} as React.CSSProperties
-					}
-				/>
-			))}
+		<div class={[styles.banner, styles.multiBanner]}>
+			<For each={props.stageIds} keyed={false}>
+				{(stageId) => (
+					<div
+						class={styles.segment}
+						style={{
+							"--stage-img": `url(${stageBannerImageUrl(stageId())})`,
+						}}
+					/>
+				)}
+			</For>
 		</div>
 	);
 }
 
 interface IconBannerProps {
-	icon: React.ReactNode;
-	header: React.ReactNode;
+	icon: JSX.Element;
+	header: JSX.Element;
 	subtitle?: string;
 	screenLegal?: boolean;
 	joinPool?: string | null;
@@ -178,56 +208,40 @@ interface IconBannerProps {
 	station?: BannerStation | null;
 	/** Estimated time until the match starts e.g. "~15–25 min". */
 	startsIn?: string | null;
-	topRight?: React.ReactNode;
+	topRight?: JSX.Element;
 	testId?: string;
 }
 
-export function IconBanner({
-	icon,
-	header,
-	subtitle,
-	screenLegal,
-	joinPool,
-	joinPass,
-	host,
-	station,
-	startsIn,
-	topRight,
-	testId,
-}: IconBannerProps) {
+export function IconBanner(props: IconBannerProps) {
+	const topRight = children(() => props.topRight);
+
 	return (
-		<div className={styles.iconBanner} data-testid={testId}>
-			{icon}
-			<div className={styles.iconBannerHeader}>{header}</div>
-			{subtitle ? (
-				<div className={styles.iconBannerSubtitle}>{subtitle}</div>
+		<div class={styles.iconBanner} data-testid={props.testId}>
+			{props.icon}
+			<div class={styles.iconBannerHeader}>{props.header}</div>
+			{props.subtitle ? (
+				<div class={styles.iconBannerSubtitle}>{props.subtitle}</div>
 			) : null}
-			{joinPool || station || startsIn ? (
+			{props.joinPool || props.station || props.startsIn ? (
 				<JoinInfo
-					pool={joinPool}
-					pass={joinPass}
-					host={host}
-					station={station}
-					startsIn={startsIn}
+					pool={props.joinPool}
+					pass={props.joinPass}
+					host={props.host}
+					station={props.station}
+					startsIn={props.startsIn}
 				/>
 			) : null}
-			{screenLegal !== undefined ? (
-				<ScreenNotice screenLegal={screenLegal} />
+			{props.screenLegal !== undefined ? (
+				<ScreenNotice screenLegal={props.screenLegal} />
 			) : null}
-			{topRight ? (
-				<div className={styles.iconBannerBottomRight}>{topRight}</div>
+			{topRight() ? (
+				<div class={styles.iconBannerBottomRight}>{topRight()}</div>
 			) : null}
 		</div>
 	);
 }
 
-function JoinInfo({
-	pool,
-	pass,
-	host,
-	station,
-	startsIn,
-}: {
+function JoinInfo(props: {
 	pool?: string | null;
 	pass?: string | null;
 	host?: BannerHost | null;
@@ -237,101 +251,102 @@ function JoinInfo({
 	const { t } = useTranslation(["q", "common"]);
 
 	return (
-		<div className={styles.joinInfo}>
-			{station ? (
-				<div className={styles.joinInfoItem}>
-					<div className={styles.joinInfoLabel}>{t("q:match.station")}</div>
-					<SendouPopover
-						trigger={
-							<SendouButton
-								variant="minimal"
-								className={clsx(styles.joinInfoValue, styles.joinInfoButton)}
-								testId="match-station"
-							>
-								{station.shortName}
-							</SendouButton>
-						}
-					>
-						<div className="stack xs">
-							<div className="font-bold">{station.name}</div>
-							{station.locationNote ? (
-								<div className="text-sm text-lighter">
-									{station.locationNote}
-								</div>
-							) : null}
+		<div class={styles.joinInfo}>
+			<Show when={props.station}>
+				{(station) => (
+					<div class={styles.joinInfoItem}>
+						<div class={styles.joinInfoLabel}>{t("q:match.station")}</div>
+						<SendouPopover
+							trigger={
+								<SendouButton
+									variant="minimal"
+									class={`${styles.joinInfoValue} ${styles.joinInfoButton}`}
+									testId="match-station"
+								>
+									{station().shortName}
+								</SendouButton>
+							}
+						>
+							<div class="stack xs">
+								<div class="font-bold">{station().name}</div>
+								{station().locationNote ? (
+									<div class="text-sm text-lighter">
+										{station().locationNote}
+									</div>
+								) : null}
+							</div>
+						</SendouPopover>
+					</div>
+				)}
+			</Show>
+			{props.startsIn ? (
+				<div class={styles.joinInfoItem}>
+					<div class={styles.joinInfoLabel}>{t("q:match.startsIn")}</div>
+					<div class={styles.joinInfoValue} data-testid="match-eta">
+						{props.startsIn}
+					</div>
+				</div>
+			) : null}
+			{props.pool ? (
+				<div class={styles.joinInfoItem}>
+					<div class={styles.joinInfoLabel}>{t("q:match.pool")}</div>
+					<div class={styles.joinInfoValue}>{props.pool}</div>
+				</div>
+			) : null}
+			{props.pass ? (
+				<div class={styles.joinInfoItem}>
+					<div class={styles.joinInfoLabel}>{t("q:match.password.short")}</div>
+					<div class={styles.joinInfoValue} data-testid="room-pass">
+						{props.pass}
+					</div>
+				</div>
+			) : null}
+			<Show when={props.host}>
+				{(host) => (
+					<div class={styles.joinInfoItem}>
+						<div class={styles.joinInfoLabel}>{t("common:host")}</div>
+						<div class={styles.joinInfoValue}>
+							<Avatar
+								url={host().avatarUrl}
+								identiconInput={host().name}
+								size="xxs"
+								title={host().name}
+							/>
 						</div>
-					</SendouPopover>
-				</div>
-			) : null}
-			{startsIn ? (
-				<div className={styles.joinInfoItem}>
-					<div className={styles.joinInfoLabel}>{t("q:match.startsIn")}</div>
-					<div className={styles.joinInfoValue} data-testid="match-eta">
-						{startsIn}
 					</div>
-				</div>
-			) : null}
-			{pool ? (
-				<div className={styles.joinInfoItem}>
-					<div className={styles.joinInfoLabel}>{t("q:match.pool")}</div>
-					<div className={styles.joinInfoValue}>{pool}</div>
-				</div>
-			) : null}
-			{pass ? (
-				<div className={styles.joinInfoItem}>
-					<div className={styles.joinInfoLabel}>
-						{t("q:match.password.short")}
-					</div>
-					<div className={styles.joinInfoValue} data-testid="room-pass">
-						{pass}
-					</div>
-				</div>
-			) : null}
-			{host ? (
-				<div className={styles.joinInfoItem}>
-					<div className={styles.joinInfoLabel}>{t("common:host")}</div>
-					<div className={styles.joinInfoValue}>
-						<Avatar
-							url={host.avatarUrl}
-							identiconInput={host.name}
-							size="xxs"
-							title={host.name}
-						/>
-					</div>
-				</div>
-			) : null}
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function ScreenNotice({ screenLegal }: { screenLegal: boolean }) {
+function ScreenNotice(props: { screenLegal: boolean }) {
 	const { t } = useTranslation(["weapons", "q"]);
 
 	const imgSize = 24;
-
-	const Icon = screenLegal ? Check : X;
 
 	return (
 		<SendouPopover
 			trigger={
 				<SendouButton
 					variant="minimal"
-					className={styles.notice}
-					testId={screenLegal ? "screen-allowed" : "screen-banned"}
-					aria-label={screenLegal ? "Screen allowed" : "Screen banned"}
+					class={styles.notice}
+					testId={props.screenLegal ? "screen-allowed" : "screen-banned"}
+					aria-label={props.screenLegal ? "Screen allowed" : "Screen banned"}
 				>
 					<SpecialWeaponImage
 						specialWeaponId={SPLATTERCOLOR_SCREEN_ID}
 						size={imgSize}
 					/>
-					<Icon
-						size={imgSize}
-						className={screenLegal ? styles.legalIcon : styles.illegalIcon}
-					/>
+					{props.screenLegal ? (
+						<Check size={imgSize} class={styles.legalIcon} />
+					) : (
+						<X size={imgSize} class={styles.illegalIcon} />
+					)}
 				</SendouButton>
 			}
 		>
-			{screenLegal
+			{props.screenLegal
 				? t("q:match.screen.allowed", {
 						special: t("weapons:SPECIAL_19"),
 					})
@@ -343,48 +358,49 @@ function ScreenNotice({ screenLegal }: { screenLegal: boolean }) {
 }
 
 /** Trigger for the small popovers on a banner's info row, e.g. who voted for the map. */
-export function MatchBannerInfoBadge({
-	children,
-	...rest
-}: {
-	children: React.ReactNode;
-} & SendouButtonProps) {
+export function MatchBannerInfoBadge(
+	props: {
+		children: JSX.Element;
+	} & SendouButtonProps,
+) {
+	const rest = omit(props, "children");
+
 	return (
-		<SendouButton variant="minimal" className={styles.infoBadge} {...rest}>
-			{children}
+		<SendouButton variant="minimal" class={styles.infoBadge} {...rest}>
+			{props.children}
 		</SendouButton>
 	);
 }
 
 /** How many players voted for the map being played, listing them in a popover. Nothing when no one did. */
-export function MatchBannerVotersBadge({
-	voters,
-}: {
+export function MatchBannerVotersBadge(props: {
 	voters: Array<Pick<CommonUser, "id" | "username" | "avatar">>;
 }) {
 	const { t } = useTranslation(["q"]);
 
-	if (voters.length === 0) return null;
-
 	return (
-		<SendouPopover
-			trigger={
-				<MatchBannerInfoBadge testId="map-voters-badge">
-					{voters.length} <Vote />
-				</MatchBannerInfoBadge>
-			}
-		>
-			<div className="stack sm">
-				<div className="text-sm text-lighter font-semi-bold">
-					{t("q:match.mapVoters.header")}
-				</div>
-				{voters.map((voter) => (
-					<div key={voter.id} className="stack sm horizontal items-center xs">
-						<Avatar user={voter} size="xxs" />
-						{voter.username}
+		<Show when={props.voters.length > 0}>
+			<SendouPopover
+				trigger={
+					<MatchBannerInfoBadge testId="map-voters-badge">
+						{props.voters.length} <Vote />
+					</MatchBannerInfoBadge>
+				}
+			>
+				<div class="stack sm">
+					<div class="text-sm text-lighter font-semi-bold">
+						{t("q:match.mapVoters.header")}
 					</div>
-				))}
-			</div>
-		</SendouPopover>
+					<For each={props.voters}>
+						{(voter) => (
+							<div class="stack sm horizontal items-center xs">
+								<Avatar user={voter} size="xxs" />
+								{voter.username}
+							</div>
+						)}
+					</For>
+				</div>
+			</SendouPopover>
+		</Show>
 	);
 }

@@ -4,8 +4,8 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { wrappedAction } from "~/utils/Test";
+import { action as editWidgetsAction } from "../actions/u.$identifier.edit-widgets.server";
 import type { widgetsEditSchema } from "../user-page-schemas";
-import { action as editWidgetsAction } from "./u.$identifier.edit-widgets";
 
 const action = wrappedAction<ReturnType<typeof widgetsEditSchema>>({
 	action: editWidgetsAction,

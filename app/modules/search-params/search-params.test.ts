@@ -450,33 +450,6 @@ describe("SearchParams.shouldRevalidate", () => {
 	});
 });
 
-describe("SearchParams.skipSearchOnlyRevalidation", () => {
-	function run(
-		currentUrl: string,
-		nextUrl: string,
-		overrides?: Partial<Parameters<ShouldRevalidateFunction>[0]>,
-	) {
-		return SearchParams.skipSearchOnlyRevalidation({
-			currentUrl: new URL(`http://localhost${currentUrl}`),
-			nextUrl: new URL(`http://localhost${nextUrl}`),
-			currentParams: {},
-			nextParams: {},
-			defaultShouldRevalidate: true,
-			...overrides,
-		} as Parameters<ShouldRevalidateFunction>[0]);
-	}
-
-	test("does not revalidate when only the search changes", () => {
-		expect(run("/x?page=1", "/x?page=2")).toBe(false);
-	});
-
-	test("defers to the default for other pathnames, submissions and revalidations", () => {
-		expect(run("/x", "/y")).toBe(true);
-		expect(run("/x", "/x?page=2", { formMethod: "POST" })).toBe(true);
-		expect(run("/x?page=2", "/x?page=2")).toBe(true);
-	});
-});
-
 describe("SearchParams.omitFromSearch", () => {
 	test.each([
 		{ why: "removes the key", search: "?a=1&step=x", expected: "a=1" },

@@ -1,4 +1,4 @@
-# Full URL list of the migration's final gates: every page route of app/routes.solid.ts with ids from the
+# Full URL list of the migration's final gates: every page route of app/routes.ts with ids from the
 # seeded dev database (db.sqlite3, `pnpm run seed` plus the scenarios it already holds).
 # Line: <url> [extra viewer …]. The sweeps cross every line with --viewers (anon,admin,user:2) and
 # --viewports (desktop,mobile); the extra viewers are page participants. Format: url-list.ts.

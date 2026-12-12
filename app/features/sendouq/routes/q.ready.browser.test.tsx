@@ -1,13 +1,11 @@
 import { subSeconds } from "date-fns";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { type LazyRouteModule, page } from "~/glue/route-table";
+import type { LoggedInUser } from "~/root-loader.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { renderRoutes } from "~/utils/test-render";
 import QReadyPage from "./q.ready";
 
-vi.mock("../loaders/q.ready.server", () => ({ loader: () => null }));
-vi.mock("../actions/q.ready.server", () => ({ action: () => null }));
-vi.mock("~/features/auth/core/user", () => ({ useUser: () => ({ id: 1 }) }));
 vi.mock("~/features/chat/chat-hooks", () => ({
 	useTopicRevalidation: () => {},
 }));
@@ -40,15 +38,23 @@ describe("QReadyPage", () => {
 			};
 		});
 
-		const router = createMemoryRouter([
-			{ path: "/", element: <QReadyPage />, loader },
-		]);
-		const initialNavigation = router.navigate("/");
+		const rendering = renderRoutes(
+			[
+				page({
+					id: "q-ready-test",
+					path: "/",
+					pattern: "/",
+					module: routeModule(),
+					component: QReadyPage,
+					remote: { load: loader },
+				}),
+			],
+			{ user: { id: 1 } as LoggedInUser },
+		);
 		await vi.advanceTimersByTimeAsync(ROUND_TRIP_MS);
-		await initialNavigation;
-		const initialCalls = loader.mock.calls.length;
-
-		await render(<RouterProvider router={router} />);
+		await rendering;
+		// the page renders as soon as the initial load lands, so the first retry may already be under way
+		const initialCalls = 1;
 
 		await vi.advanceTimersByTimeAsync(11_000);
 
@@ -56,3 +62,12 @@ describe("QReadyPage", () => {
 		expect(revalidations).toBe(3);
 	});
 });
+
+function routeModule(): LazyRouteModule {
+	const module = { default: QReadyPage };
+
+	return Object.assign(async () => module, {
+		preload: async () => module,
+		peek: () => module,
+	});
+}

@@ -1,10 +1,11 @@
-import { Map as MapIcon, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
+import { createMemo, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Map as MapIcon, Trash2 } from "~/components/icons/lucide";
 import { SecondaryAction } from "~/components/match-page/SecondaryAction";
+import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { loader } from "../loaders/scrims.$id.server";
 import type { ScrimSide } from "../scrims-types";
 import { ScrimMapListForm } from "./ScrimMapListForm";
@@ -15,69 +16,70 @@ interface Props {
 	standalone?: boolean;
 }
 
-export function ScrimMapListManager({ viewerSide, standalone }: Props) {
+const SIDES: ScrimSide[] = ["ALPHA", "BRAVO"];
+
+export function ScrimMapListManager(props: Props) {
 	const { t } = useTranslation(["scrims"]);
 	const data = useLoaderData<typeof loader>();
-	const ownList = data.mapByMap.mapLists.find((l) => l.side === viewerSide);
-	const [isOpen, setIsOpen] = useState(() => !ownList);
+	const hasOwnList = createMemo(() =>
+		data.mapByMap.mapLists.some((l) => l.side === props.viewerSide),
+	);
+	// seeded once like React's useState initializer: submitting the own list keeps it open
+	const [isOpen, setIsOpen] = createSeededSignal(() => !hasOwnList());
 
 	return (
 		<SecondaryAction
-			isOpen={isOpen}
+			isOpen={isOpen()}
 			onOpenChange={setIsOpen}
 			collapsedLabel={t("scrims:mapByMap.manageMapLists")}
 			collapsedIcon={<MapIcon size={16} />}
-			standalone={standalone}
+			standalone={props.standalone}
 		>
-			<div className={styles.root}>
-				{ownList ? null : <ScrimMapListForm />}
-				<MapListsSummary viewerSide={viewerSide} />
+			<div class={styles.root}>
+				{hasOwnList() ? null : <ScrimMapListForm />}
+				<MapListsSummary viewerSide={props.viewerSide} />
 			</div>
 		</SecondaryAction>
 	);
 }
 
-function MapListsSummary({ viewerSide }: { viewerSide: ScrimSide }) {
+function MapListsSummary(props: { viewerSide: ScrimSide }) {
 	const { t } = useTranslation(["scrims", "q"]);
 	const data = useLoaderData<typeof loader>();
-	const lists = data.mapByMap.mapLists;
-
-	const sides: ScrimSide[] = ["ALPHA", "BRAVO"];
 
 	return (
-		<div className={styles.mapListsSummary}>
-			{sides.map((side) => {
-				const list = lists.find((l) => l.side === side);
-				const isOwn = side === viewerSide;
-				return (
-					<div
-						key={side}
-						className={styles.mapListRow}
-						data-testid={`map-list-row-${side}`}
-					>
-						<div className={styles.mapListRowHeader}>
+		<div class={styles.mapListsSummary}>
+			<For each={SIDES}>
+				{(side) => (
+					<div class={styles.mapListRow} data-testid={`map-list-row-${side}`}>
+						<div class={styles.mapListRowHeader}>
 							{side === "ALPHA"
 								? t("q:match.sides.alpha")
 								: t("q:match.sides.bravo")}
 						</div>
-						<div className={styles.mapListBody}>
-							{list ? (
-								<>
-									<MapListDisplay
-										tournament={list.tournament}
-										mapCount={list.mapList.length}
-									/>
-									{isOwn ? <RemoveOwnListButton /> : null}
-								</>
-							) : (
-								<span className={styles.mapListRowMissing}>
-									{t("scrims:mapByMap.noListYet")}
-								</span>
-							)}
+						<div class={styles.mapListBody}>
+							<Show
+								when={data.mapByMap.mapLists.find((l) => l.side === side)}
+								fallback={
+									<span class={styles.mapListRowMissing}>
+										{t("scrims:mapByMap.noListYet")}
+									</span>
+								}
+							>
+								{(list) => (
+									<>
+										<MapListDisplay
+											tournament={list().tournament}
+											mapCount={list().mapList.length}
+										/>
+										{side === props.viewerSide ? <RemoveOwnListButton /> : null}
+									</>
+								)}
+							</Show>
 						</div>
 					</div>
-				);
-			})}
+				)}
+			</For>
 		</div>
 	);
 }
@@ -101,16 +103,20 @@ function RemoveOwnListButton() {
 	);
 }
 
-function MapListDisplay({
-	tournament,
-	mapCount,
-}: {
+function MapListDisplay(props: {
 	tournament: { id: number; name: string } | undefined;
 	mapCount: number;
 }) {
 	const { t } = useTranslation(["scrims"]);
-	if (tournament) {
-		return <span>{tournament.name}</span>;
-	}
-	return <span>{t("scrims:mapByMap.poolList", { count: mapCount })}</span>;
+
+	return (
+		<Show
+			when={props.tournament}
+			fallback={
+				<span>{t("scrims:mapByMap.poolList", { count: props.mapCount })}</span>
+			}
+		>
+			{(tournament) => <span>{tournament().name}</span>}
+		</Show>
+	);
 }

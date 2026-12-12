@@ -1,7 +1,9 @@
 /**
- * Builds both apps for measurement: snapshots the working tree (uncommitted changes included) into one
- * directory per app under the work dir, links `node_modules`, writes a production `.env` and runs the
- * app's production build there. The repo's own `build/` and `dist/` (the e2e builds) are never touched.
+ * Builds both apps for measurement, each in its own directory under the work dir: `solid` from a snapshot of
+ * the working tree (uncommitted changes included) with the repo's `node_modules` linked, `react` from the
+ * last commit of the React app (`REACT_REF`) exported from git with its dependencies installed there (they
+ * are no longer the repo's). Then writes a production `.env` and runs the app's production build. The
+ * repo's own `dist/` (the e2e build) is never touched.
  *
  * node scripts/perf/build.ts [--only=react|solid]
  *
@@ -11,7 +13,14 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { APPS, type AppName, appDir, REPO_ROOT, workDir } from "./workspace.ts";
+import {
+	APPS,
+	type AppName,
+	appDir,
+	REACT_REF,
+	REPO_ROOT,
+	workDir,
+} from "./workspace.ts";
 
 const SNAPSHOT_ITEMS = [
 	"app",
@@ -25,11 +34,16 @@ const SNAPSHOT_ITEMS = [
 	"scripts",
 	"package.json",
 	"tsconfig.json",
-	"tsconfig.solid.json",
 	"vite.config.ts",
-	"vite.solid.config.ts",
 	"vite-css-plugins.ts",
 	"vite-i18n-plugin.ts",
+];
+/** What the React app's build needs of its commit, besides `SNAPSHOT_ITEMS`. */
+const REACT_EXTRA_ITEMS = [
+	"pnpm-lock.yaml",
+	"pnpm-workspace.yaml",
+	"tsconfig.solid.json",
+	"vite.solid.config.ts",
 ];
 const SNAPSHOT_EXCLUDES = [
 	"app/features/scanner/tests/fixtures",
@@ -39,14 +53,15 @@ const SNAPSHOT_EXCLUDES = [
 	"**/__screenshots__",
 	"*.tmp.*",
 ];
-/** The package.json `build` / `build:solid` scripts, run without pnpm (the snapshot has no lockfile). */
+/** The package.json `build` script of each app, run without pnpm (the working tree snapshot has no lockfile). */
 const BUILD_COMMANDS: Record<AppName, string[][]> = {
 	react: [
 		["node", "scripts/generate-translation-usage.ts"],
 		["node_modules/.bin/react-router", "build"],
 	],
 	solid: [
-		["node_modules/.bin/vite", "build", "--config", "vite.solid.config.ts"],
+		["node", "scripts/generate-translation-usage.ts"],
+		["node_modules/.bin/vite", "build"],
 	],
 };
 
@@ -57,7 +72,9 @@ const apps = values.only ? [values.only as AppName] : [...APPS];
 
 for (const app of apps) {
 	const startedAt = Date.now();
-	snapshot(app);
+	if (app === "react") exportReactCommit();
+	else snapshot(app);
+	fs.writeFileSync(path.join(appDir(app), ".env"), productionClientEnv());
 	build(app);
 	// biome-ignore lint/suspicious/noConsole: CLI output
 	console.log(
@@ -83,7 +100,35 @@ function snapshot(app: AppName) {
 	if (!fs.existsSync(modulesLink)) {
 		fs.symlinkSync(path.join(REPO_ROOT, "node_modules"), modulesLink);
 	}
-	fs.writeFileSync(path.join(target, ".env"), productionClientEnv());
+}
+
+/** The React app's commit, exported fresh (its `node_modules` kept between runs), with its own dependencies. */
+function exportReactCommit() {
+	const target = appDir("react");
+	fs.mkdirSync(target, { recursive: true });
+	for (const entry of fs.readdirSync(target)) {
+		if (entry !== "node_modules") {
+			fs.rmSync(path.join(target, entry), { recursive: true, force: true });
+		}
+	}
+
+	const items = [...SNAPSHOT_ITEMS, ...REACT_EXTRA_ITEMS];
+	const archive = execFileSync(
+		"git",
+		["archive", "--format=tar", REACT_REF, ...items],
+		{ cwd: REPO_ROOT, maxBuffer: 1024 * 1024 * 1024 },
+	);
+	execFileSync("tar", ["-x", "-C", target], { input: archive });
+	for (const pattern of SNAPSHOT_EXCLUDES.filter(
+		(item) => !item.includes("*"),
+	)) {
+		fs.rmSync(path.join(target, pattern), { recursive: true, force: true });
+	}
+
+	execFileSync("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], {
+		cwd: target,
+		stdio: ["ignore", "ignore", "inherit"],
+	});
 }
 
 /** The repo `.env`'s client (`VITE_*`) values in production mode, baked into the client bundle at build. */
@@ -104,7 +149,6 @@ function productionClientEnv() {
 function build(app: AppName) {
 	const env = { ...process.env };
 	delete env.VITE_E2E_TEST_RUN;
-	delete env.E2E_TARGET;
 	env.VITE_CACHE_DIR = path.join(workDir(), `vite-cache-${app}`);
 	env.NODE_ENV = "production";
 

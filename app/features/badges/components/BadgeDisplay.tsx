@@ -1,9 +1,8 @@
-import clsx from "clsx";
-import { Trash } from "lucide-react";
-import * as React from "react";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { DotPagination } from "~/components/DotPagination";
 import { SendouButton } from "~/components/elements/Button";
+import { Trash } from "~/components/icons/lucide";
 import type { Tables } from "~/db/tables";
 import { BADGE } from "~/features/badges/badges-constants";
 import { usePagination } from "~/hooks/usePagination";
@@ -19,110 +18,106 @@ export interface BadgeDisplayProps {
 	compact?: boolean;
 }
 
-export function BadgeDisplay({
-	badges: _badges,
-	onChange,
-	showText = true,
-	compact = false,
-}: BadgeDisplayProps) {
-	const [badges, setBadges] = React.useState(_badges);
-	const [shownBadgeIds, setShownBadgeIds] = React.useState(() =>
-		badgeIdsKey(_badges),
-	);
-
+export function BadgeDisplay(props: BadgeDisplayProps) {
 	// props can change without a remount e.g. navigating between organization pages
-	if (shownBadgeIds !== badgeIdsKey(_badges)) {
-		setShownBadgeIds(badgeIdsKey(_badges));
-		setBadges(_badges);
-	}
+	const shownBadges = createMemo(() => props.badges, {
+		equals: (a, b) => badgeIdsKey(a) === badgeIdsKey(b),
+	});
+	const [badges, setBadges] = createSignal(() => shownBadges());
 
-	const [bigBadge, ...smallBadges] = badges;
+	const bigBadge = () => badges()[0];
+	const smallBadges = createMemo(() => badges().slice(1));
 
-	const isPaginated = !onChange;
+	const isPaginated = () => !props.onChange;
 
-	const {
-		itemsToDisplay,
-		everythingVisible,
-		currentPage,
-		pagesCount,
-		setPage,
-	} = usePagination({
+	const pagination = usePagination({
 		items: smallBadges,
-		pageSize: isPaginated ? BADGE.SMALL_BADGES_PER_DISPLAY_PAGE : 1000,
+		pageSize: () =>
+			isPaginated() ? BADGE.SMALL_BADGES_PER_DISPLAY_PAGE : 1000,
 		scrollToTop: false,
 	});
 
-	if (!bigBadge) return null;
-
 	const setBadgeFirst = (badge: Unpacked<BadgeDisplayProps["badges"]>) => {
-		const newBadges = badges.map((b, i) => {
+		const current = badges();
+		const newBadges = current.map((b, i) => {
 			if (i === 0) return badge;
-			if (b.id === badge.id) return badges[0];
+			if (b.id === badge.id) return current[0];
 
 			return b;
 		});
 
 		setBadges(newBadges);
-		onChange?.(newBadges.map((b) => b.id));
+		props.onChange?.(newBadges.map((b) => b.id));
 	};
 
 	return (
-		<div data-testid="badge-display">
-			{isPaginated && showText ? (
-				<div className={styles.badgeExplanation}>
-					<BadgeExplanation badge={bigBadge} />
-				</div>
-			) : null}
-			<div
-				className={clsx(styles.badges, {
-					[styles.badgesCompact]: compact,
-					"justify-center": smallBadges.length === 0,
-				})}
-			>
-				<Badge badge={bigBadge} size={125} isAnimated />
-				{smallBadges.length > 0 ? (
-					<div className={styles.smallBadges}>
-						{itemsToDisplay.map((badge) => (
-							<div key={badge.id} className={styles.smallBadgeContainer}>
-								<Badge
-									badge={badge}
-									onClick={() => setBadgeFirst(badge)}
-									size={48}
-									isAnimated
-								/>
-								{badge.count && badge.count > 1 ? (
-									<div className={styles.smallBadgeCount}>×{badge.count}</div>
-								) : null}
+		<Show when={bigBadge()}>
+			{(shownBigBadge) => (
+				<div data-testid="badge-display">
+					{isPaginated() && (props.showText ?? true) ? (
+						<div class={styles.badgeExplanation}>
+							<BadgeExplanation badge={shownBigBadge()} />
+						</div>
+					) : null}
+					<div
+						class={[
+							styles.badges,
+							{
+								[styles.badgesCompact]: props.compact,
+								"justify-center": smallBadges().length === 0,
+							},
+						]}
+					>
+						<Badge badge={shownBigBadge()} size={125} isAnimated />
+						{smallBadges().length > 0 ? (
+							<div class={styles.smallBadges}>
+								<For each={pagination.itemsToDisplay()}>
+									{(badge) => (
+										<div class={styles.smallBadgeContainer}>
+											<Badge
+												badge={badge}
+												onClick={() => setBadgeFirst(badge)}
+												size={48}
+												isAnimated
+											/>
+											{badge.count && badge.count > 1 ? (
+												<div class={styles.smallBadgeCount}>×{badge.count}</div>
+											) : null}
+										</div>
+									)}
+								</For>
 							</div>
-						))}
+						) : null}
 					</div>
-				) : null}
-			</div>
-			{!isPaginated ? (
-				<div className={styles.badgeExplanation}>
-					<BadgeExplanation badge={bigBadge} />
-					<SendouButton
-						icon={<Trash />}
-						variant="minimal-destructive"
-						onClick={() =>
-							onChange(
-								badges.filter((b) => b.id !== bigBadge.id).map((b) => b.id),
-							)
-						}
-					/>
+					{!isPaginated() ? (
+						<div class={styles.badgeExplanation}>
+							<BadgeExplanation badge={shownBigBadge()} />
+							<SendouButton
+								icon={<Trash />}
+								variant="minimal-destructive"
+								onClick={() =>
+									props.onChange?.(
+										badges()
+											.filter((b) => b.id !== shownBigBadge().id)
+											.map((b) => b.id),
+									)
+								}
+							/>
+						</div>
+					) : null}
+					{!pagination.everythingVisible() ? (
+						<DotPagination
+							pagesCount={pagination.pagesCount()}
+							currentPage={pagination.currentPage()}
+							setPage={pagination.setPage}
+							ariaLabelPrefix="Badges"
+							data-testid="badge-pagination-button"
+							class={styles.pagination}
+						/>
+					) : null}
 				</div>
-			) : null}
-			{!everythingVisible ? (
-				<DotPagination
-					pagesCount={pagesCount}
-					currentPage={currentPage}
-					setPage={setPage}
-					ariaLabelPrefix="Badges"
-					data-testid="badge-pagination-button"
-					className={styles.pagination}
-				/>
-			) : null}
-		</div>
+			)}
+		</Show>
 	);
 }
 

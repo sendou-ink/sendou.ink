@@ -1,24 +1,22 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { FormMessage } from "~/components/FormMessage";
 import { Main } from "~/components/Main";
 import { artPage } from "~/features/art/art-urls";
 import type { CustomFieldRenderProps } from "~/form";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
 import { metaTitle } from "../../../utils/remix";
-import { action } from "../actions/art.new.server";
 import type { ArtImageValue } from "../art-image";
 import { artFormSchema } from "../art-schemas";
 import { ArtImageFormField } from "../components/ArtImageFormField";
 import { type ArtTag, ArtTagsFormField } from "../components/ArtTagsFormField";
-import { loader } from "../loaders/art.new.server";
-
-export { action, loader };
+import type { loader } from "../loaders/art.new.server";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["art"],
@@ -40,59 +38,62 @@ export default function NewArtPage() {
 	const { t } = useTranslation(["art"]);
 	const isArtist = useHasRole("ARTIST");
 
-	if (!isArtist) {
-		return (
-			<Main className="stack items-center">
-				<Alert variation="WARNING">{t("art:gainPerms")}</Alert>
-			</Main>
-		);
-	}
-
-	const isCurrentlyShowcase = Boolean(data.art?.isShowcase);
+	const isCurrentlyShowcase = () => Boolean(data.art?.isShowcase);
 
 	return (
-		<Main halfWidth>
-			<SendouForm
-				schema={artFormSchema}
-				defaultValues={{
-					artId: data.art?.id,
-					img: data.art ? { type: "EXISTING", url: data.art.url } : null,
-					description: data.art?.description ?? "",
-					tags: data.art?.tags ?? [],
-					linkedUsers: data.art?.linkedUsers?.map((user) => user.id) ?? [],
-					isShowcase: isCurrentlyShowcase,
-				}}
-			>
-				{({ FormField }) => (
-					<>
-						<FormMessage type="info">{t("art:forms.caveats")}</FormMessage>
-						<FormField name="img">
-							{({ value, onChange, error }: CustomFieldRenderProps) => (
-								<ArtImageFormField
-									value={value as ArtImageValue}
-									onChange={onChange as (value: ArtImageValue) => void}
-									error={error}
-								/>
-							)}
-						</FormField>
-						<FormField name="description" />
-						<FormField name="tags">
-							{({ value, onChange, error }: CustomFieldRenderProps) => (
-								<ArtTagsFormField
-									value={value as ArtTag[]}
-									onChange={onChange as (value: ArtTag[]) => void}
-									error={error}
-									existingTags={data.tags}
-								/>
-							)}
-						</FormField>
-						<FormField name="linkedUsers" />
-						{data.art ? (
-							<FormField name="isShowcase" disabled={isCurrentlyShowcase} />
-						) : null}
-					</>
-				)}
-			</SendouForm>
-		</Main>
+		<Show
+			when={isArtist()}
+			fallback={
+				<Main class="stack items-center">
+					<Alert variation="WARNING">{t("art:gainPerms")}</Alert>
+				</Main>
+			}
+		>
+			<Main halfWidth>
+				<SendouForm
+					schema={artFormSchema}
+					defaultValues={{
+						artId: data.art?.id,
+						img: data.art ? { type: "EXISTING", url: data.art.url } : null,
+						description: data.art?.description ?? "",
+						tags: data.art?.tags ?? [],
+						linkedUsers: data.art?.linkedUsers?.map((user) => user.id) ?? [],
+						isShowcase: isCurrentlyShowcase(),
+					}}
+				>
+					{({ FormField }) => (
+						<>
+							<FormMessage type="info">{t("art:forms.caveats")}</FormMessage>
+							<FormField name="img">
+								{(fieldProps: CustomFieldRenderProps) => (
+									<ArtImageFormField
+										value={fieldProps.value as ArtImageValue}
+										onChange={
+											fieldProps.onChange as (value: ArtImageValue) => void
+										}
+										error={fieldProps.error}
+									/>
+								)}
+							</FormField>
+							<FormField name="description" />
+							<FormField name="tags">
+								{(fieldProps: CustomFieldRenderProps) => (
+									<ArtTagsFormField
+										value={fieldProps.value as ArtTag[]}
+										onChange={fieldProps.onChange as (value: ArtTag[]) => void}
+										error={fieldProps.error}
+										existingTags={data.tags}
+									/>
+								)}
+							</FormField>
+							<FormField name="linkedUsers" />
+							{data.art ? (
+								<FormField name="isShowcase" disabled={isCurrentlyShowcase()} />
+							) : null}
+						</>
+					)}
+				</SendouForm>
+			</Main>
+		</Show>
 	);
 }

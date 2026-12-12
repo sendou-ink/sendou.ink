@@ -1,11 +1,11 @@
-import * as React from "react";
+import { type Accessor, createEffect, createSignal } from "solid-js";
 
 const COPY_SUCCESS_DURATION_MS = 2000;
 
-/** `copySuccess` stays `true` for a short while after a copy so a confirmation can be flashed; `reset` clears it. */
+/** `copySuccess()` stays `true` for a short while after a copy so a confirmation can be flashed; `reset` clears it. */
 export function useCopyToClipboard(): {
 	copyToClipboard: (value: string) => void;
-	copySuccess: boolean;
+	copySuccess: Accessor<boolean>;
 	reset: () => void;
 } {
 	const { copySuccess, flashCopySuccess, reset } = useCopySuccessFlash();
@@ -22,7 +22,7 @@ export function useCopyToClipboard(): {
 /** Like {@link useCopyToClipboard} for a png. Takes a promise since Safari only allows the write during the click that started it. */
 export function useCopyPngToClipboard(): {
 	copyPngToClipboard: (png: Promise<Blob>) => Promise<void>;
-	copySuccess: boolean;
+	copySuccess: Accessor<boolean>;
 } {
 	const { copySuccess, flashCopySuccess } = useCopySuccessFlash();
 
@@ -39,17 +39,17 @@ export function useCopyPngToClipboard(): {
 }
 
 function useCopySuccessFlash() {
-	const [copySuccess, setCopySuccess] = React.useState(false);
+	const [copySuccess, setCopySuccess] = createSignal(false);
 
-	React.useEffect(() => {
-		if (!copySuccess) return;
+	createEffect(copySuccess, (success) => {
+		if (!success) return;
 
 		const timeout = setTimeout(
 			() => setCopySuccess(false),
 			COPY_SUCCESS_DURATION_MS,
 		);
 		return () => clearTimeout(timeout);
-	}, [copySuccess]);
+	});
 
 	return {
 		copySuccess,

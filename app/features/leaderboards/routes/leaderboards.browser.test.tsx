@@ -1,15 +1,12 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { afterEach, describe, expect, test } from "vitest";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render } from "~/utils/test-render";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
 import LeaderboardsPage from "./leaderboards";
 
-vi.mock("../loaders/leaderboards.server", () => ({ loader: vi.fn() }));
-vi.mock("../actions/leaderboards.server", () => ({ action: vi.fn() }));
-const mocks = vi.hoisted(() => ({
+const mocks = {
 	user: undefined as { id: number; roles: Array<string> } | undefined,
-}));
-vi.mock("~/features/auth/core/user", () => ({ useUser: () => mocks.user }));
+};
 
 const userLeaderboardData = {
 	userLeaderboard: [],
@@ -72,21 +69,17 @@ const teamLeaderboardData = {
 	season: 9,
 };
 
-function renderPage(loaderData: unknown) {
+async function renderPage(loaderData: Record<string, unknown>) {
+	const screen = await render(() => <LeaderboardsPage />, {
+		history: "browser",
+		loaderData,
+		user: mocks.user as LoggedInUser | undefined,
+	});
 	// the app's flex body would otherwise size the render container to its
 	// content, laying the page out too narrow for its elements to be clickable
-	const container = document.body.appendChild(document.createElement("div"));
-	container.style.width = "100%";
+	screen.container.style.width = "100%";
 
-	const router = createBrowserRouter([
-		{
-			path: "*",
-			element: <LeaderboardsPage />,
-			loader: () => loaderData,
-		},
-	]);
-
-	return render(<RouterProvider router={router} />, { container });
+	return screen;
 }
 
 afterEach(() => {

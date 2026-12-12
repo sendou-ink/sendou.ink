@@ -1,3 +1,5 @@
+import { isDeepEqual } from "remeda";
+import { type Accessor, createMemo } from "solid-js";
 import { EMPTY_BUILD } from "~/features/builds/builds-constants";
 import { abilities } from "~/modules/in-game-lists/abilities";
 import type {
@@ -15,26 +17,36 @@ import { applySpecialEffects, SPECIAL_EFFECTS } from "./core/specialEffects";
 import { buildStats } from "./core/stats";
 import { buildIsEmpty } from "./core/utils";
 
-export function useAnalyzeBuild(mainWeaponId: MainWeaponId) {
+/** Builds and their analysis from the search params; values are accessors, `handleChange` writes the params. */
+export function useAnalyzeBuild(mainWeaponId: Accessor<MainWeaponId>) {
 	const [params, setParams] = useSearchParamsTyped(analyzerSearchParams);
 
-	const build = params.build;
-	const build2 = buildIsEmpty(build) ? EMPTY_BUILD : params.build2;
-	const ldeIntensity = params.lde;
-	const effects = validatedEffects({ effects: params.effect, build });
-	const effects2 = validatedEffects({
-		effects: params.effect,
-		build: build2,
-	});
-	const allEffects = Array.from(new Set([...effects, ...effects2]));
-	const focused = params.focused;
+	// every param is decoded anew on any change, deep equality keeps an unchanged build from recomputing its stats
+	const build = createMemo(() => params().build, { equals: isDeepEqual });
+	const build2 = createMemo(
+		() => (buildIsEmpty(build()) ? EMPTY_BUILD : params().build2),
+		{ equals: isDeepEqual },
+	);
+	const ldeIntensity = createMemo(() => params().lde);
+	const focused = createMemo(() => params().focused);
+	const effects = createMemo(
+		() => validatedEffects({ effects: params().effect, build: build() }),
+		{ equals: isDeepEqual },
+	);
+	const effects2 = createMemo(
+		() => validatedEffects({ effects: params().effect, build: build2() }),
+		{ equals: isDeepEqual },
+	);
+	const allEffects = createMemo(() =>
+		Array.from(new Set([...effects(), ...effects2()])),
+	);
 
 	const handleChange = ({
-		newBuild = build,
-		newBuild2 = build2,
-		newLdeIntensity = ldeIntensity,
-		newEffects = allEffects,
-		newFocused = focused,
+		newBuild = build(),
+		newBuild2 = build2(),
+		newLdeIntensity = ldeIntensity(),
+		newEffects = allEffects(),
+		newFocused = focused(),
 	}: {
 		newBuild?: BuildAbilitiesTupleWithUnknown;
 		newBuild2?: BuildAbilitiesTupleWithUnknown;
@@ -51,41 +63,51 @@ export function useAnalyzeBuild(mainWeaponId: MainWeaponId) {
 		});
 	};
 
-	const buildAbilityPoints = buildToAbilityPoints(build);
-	const abilityPoints = applySpecialEffects({
-		abilityPoints: buildAbilityPoints,
-		effects,
-		ldeIntensity,
-	});
-	const hasTacticooler = effects.includes("TACTICOOLER");
-	const analyzed = buildStats({
-		abilityPoints,
-		weaponSplId: mainWeaponId,
-		mainOnlyAbilities: build
-			.map((row) => row[0])
-			.filter(filterMainOnlyAbilities),
-		hasTacticooler,
-	});
+	const abilityPoints = createMemo(() =>
+		applySpecialEffects({
+			abilityPoints: buildToAbilityPoints(build()),
+			effects: effects(),
+			ldeIntensity: ldeIntensity(),
+		}),
+	);
+	const hasTacticooler = createMemo(() => effects().includes("TACTICOOLER"));
+	const analyzed = createMemo(() =>
+		buildStats({
+			abilityPoints: abilityPoints(),
+			weaponSplId: mainWeaponId(),
+			mainOnlyAbilities: build()
+				.map((row) => row[0])
+				.filter(filterMainOnlyAbilities),
+			hasTacticooler: hasTacticooler(),
+		}),
+	);
 
-	const buildAbilityPoints2 = buildToAbilityPoints(build2);
-	const abilityPoints2 = applySpecialEffects({
-		abilityPoints: buildAbilityPoints2,
-		effects: effects2,
-		ldeIntensity,
-	});
-	const analyzed2 = buildStats({
-		abilityPoints: abilityPoints2,
-		weaponSplId: mainWeaponId,
-		mainOnlyAbilities: build2
-			.map((row) => row[0])
-			.filter(filterMainOnlyAbilities),
-		hasTacticooler,
-	});
+	const abilityPoints2 = createMemo(() =>
+		applySpecialEffects({
+			abilityPoints: buildToAbilityPoints(build2()),
+			effects: effects2(),
+			ldeIntensity: ldeIntensity(),
+		}),
+	);
+	const analyzed2 = createMemo(() =>
+		buildStats({
+			abilityPoints: abilityPoints2(),
+			weaponSplId: mainWeaponId(),
+			mainOnlyAbilities: build2()
+				.map((row) => row[0])
+				.filter(filterMainOnlyAbilities),
+			hasTacticooler: hasTacticooler(),
+		}),
+	);
+
+	const focusedBuild = createMemo(() =>
+		focused() === 1 ? build() : focused() === 2 ? build2() : null,
+	);
 
 	return {
 		build,
 		build2,
-		focusedBuild: focused === 1 ? build : focused === 2 ? build2 : null,
+		focusedBuild,
 		focused,
 		mainWeaponId,
 		handleChange,

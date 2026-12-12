@@ -1,10 +1,11 @@
+import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
-import type { JSX } from "react";
-import * as React from "react";
-import { Link, type LinkProps } from "react-router";
+import { children, omit, Show } from "solid-js";
+import { IconClassContext } from "~/components/icons/Icon";
 import { assertUnreachable } from "~/utils/types";
 import styles from "./Button.module.css";
 import { Spinner } from "./Spinner";
+import { TriggerContext, useTrigger } from "./Trigger";
 
 type ButtonVariant =
 	| "primary"
@@ -19,146 +20,193 @@ type ButtonVariant =
 	| "minimal-destructive"
 	| "ghost";
 
+type ButtonRef = ((element: HTMLButtonElement) => void) | undefined;
+
 export interface SendouButtonProps
-	extends Omit<React.ComponentPropsWithRef<"button">, "disabled" | "children"> {
+	extends Omit<
+		JSX.ButtonHTMLAttributes<HTMLButtonElement>,
+		"disabled" | "children" | "class" | "onClick" | "ref"
+	> {
+	class?: string;
 	variant?: ButtonVariant;
 	size?: "miniscule" | "small" | "medium" | "big";
 	shape?: "circle" | "square";
 	icon?: JSX.Element;
-	children?: React.ReactNode;
+	children?: JSX.Element;
 	testId?: string;
 	isDisabled?: boolean;
 	isPending?: boolean;
+	onClick?: (event: MouseEvent & { currentTarget: HTMLButtonElement }) => void;
+	ref?: ButtonRef | ButtonRef[];
 }
 
-export function SendouButton({
-	children,
-	variant,
-	size,
-	shape,
-	className,
-	icon,
-	testId,
-	onClick,
-	isDisabled,
-	isPending,
-	type = "button",
-	...rest
-}: SendouButtonProps) {
+export function SendouButton(props: SendouButtonProps) {
+	const rest = omit(
+		props,
+		"type",
+		"children",
+		"variant",
+		"size",
+		"shape",
+		"class",
+		"icon",
+		"testId",
+		"onClick",
+		"isDisabled",
+		"isPending",
+		"ref",
+	);
+	const trigger = useTrigger();
+	// a trigger's children must not see its trigger context
+	const resolvedChildren = children(() =>
+		trigger ? (
+			<TriggerContext value={null}>{props.children}</TriggerContext>
+		) : (
+			props.children
+		),
+	);
+	const hasChildren = () => hasContent(resolvedChildren.toArray());
+
 	return (
 		<button
-			data-testid={testId}
-			type={type}
+			data-testid={props.testId}
+			type={props.type ?? "button"}
 			{...rest}
-			disabled={isDisabled}
-			aria-disabled={isPending || undefined}
-			aria-busy={isPending || undefined}
-			data-pending={isPending || undefined}
+			{...(trigger?.attributes ?? {})}
+			ref={(element) => {
+				trigger?.ref(element);
+				callRef(props.ref, element);
+			}}
+			disabled={props.isDisabled}
+			aria-disabled={props.isPending ? "true" : undefined}
+			aria-busy={props.isPending ? "true" : undefined}
+			data-pending={props.isPending ? "true" : undefined}
 			onClick={(event) => {
-				if (isPending) {
+				if (props.isPending) {
 					event.preventDefault();
 					return;
 				}
-				onClick?.(event);
+				props.onClick?.(event);
+				trigger?.onClick?.(event);
 			}}
-			className={buttonClassName({ className, variant, size, shape })}
+			class={buttonClass({
+				class: props.class,
+				variant: props.variant,
+				size: props.size,
+				shape: props.shape,
+			})}
 		>
-			{icon
-				? React.cloneElement(icon, {
-						className: iconClassName(icon.props.className, children, size),
-					})
-				: null}
-			{isPending ? (
-				<span className={styles.pendingContent}>{children}</span>
+			<ButtonIcon
+				icon={props.icon}
+				class={iconClassName(hasChildren(), props.size)}
+			/>
+			{props.isPending ? (
+				<span class={styles.pendingContent}>{resolvedChildren()}</span>
 			) : (
-				children
+				resolvedChildren()
 			)}
-			{isPending ? <Spinner className={styles.spinner} /> : null}
+			{props.isPending ? <Spinner class={styles.spinner} /> : null}
 		</button>
 	);
 }
 
 export interface LinkButtonProps {
-	to: LinkProps["to"];
-	prefetch?: LinkProps["prefetch"];
-	preventScrollReset?: LinkProps["preventScrollReset"];
-	state?: LinkProps["state"];
+	to: string;
+	/** `"none"` opts the link out of preloading, other values are the default behavior. */
+	prefetch?: "none" | "intent" | "render" | "viewport";
+	preventScrollReset?: boolean;
 	isExternal?: boolean;
-	className?: string;
+	class?: string;
 	variant?: SendouButtonProps["variant"];
 	size?: SendouButtonProps["size"];
 	shape?: SendouButtonProps["shape"];
 	icon?: JSX.Element;
-	children?: React.ReactNode;
-	onClick?: React.MouseEventHandler<HTMLAnchorElement>;
+	children?: JSX.Element;
+	onClick?: (event: MouseEvent & { currentTarget: HTMLAnchorElement }) => void;
 	testId?: string;
 	"aria-label"?: string;
 }
 
-export function LinkButton({
-	to,
-	prefetch,
-	preventScrollReset,
-	state,
-	isExternal,
-	className,
-	variant,
-	size,
-	shape,
-	icon,
-	children,
-	onClick,
-	testId,
-	"aria-label": ariaLabel,
-}: LinkButtonProps) {
-	if (isExternal) {
-		return (
+export function LinkButton(props: LinkButtonProps) {
+	const trigger = useTrigger();
+	const resolvedChildren = children(() =>
+		trigger ? (
+			<TriggerContext value={null}>{props.children}</TriggerContext>
+		) : (
+			props.children
+		),
+	);
+	const className = () =>
+		buttonClass({
+			class: props.class,
+			variant: props.variant,
+			size: props.size,
+			shape: props.shape,
+		});
+	const onClick = (
+		event: MouseEvent & { currentTarget: HTMLAnchorElement },
+	) => {
+		props.onClick?.(event);
+		trigger?.onClick?.(event);
+	};
+	const icon = () => (
+		<ButtonIcon
+			icon={props.icon}
+			class={iconClassName(hasContent(resolvedChildren.toArray()), props.size)}
+		/>
+	);
+
+	return (
+		<Show
+			when={props.isExternal}
+			fallback={
+				<a
+					class={className()}
+					href={props.to}
+					data-testid={props.testId}
+					preload={props.prefetch === "none" ? "false" : undefined}
+					noscroll={props.preventScrollReset ? "" : undefined}
+					aria-label={props["aria-label"]}
+					{...(trigger?.attributes ?? {})}
+					ref={(element) => trigger?.ref(element)}
+					onClick={onClick}
+				>
+					{icon()}
+					{resolvedChildren()}
+				</a>
+			}
+		>
 			<a
-				className={buttonClassName({ className, variant, size, shape })}
-				href={to as string}
+				class={className()}
+				href={props.to}
 				target="_blank"
 				rel="noreferrer"
 				onClick={onClick}
-				data-testid={testId}
-				aria-label={ariaLabel}
+				data-testid={props.testId}
+				aria-label={props["aria-label"]}
+				{...(trigger?.attributes ?? {})}
+				ref={(element) => trigger?.ref(element)}
 			>
-				{icon
-					? React.cloneElement(icon, {
-							className: iconClassName(icon.props.className, children, size),
-						})
-					: null}
-				{children}
+				{icon()}
+				{resolvedChildren()}
 			</a>
-		);
-	}
-
-	return (
-		<Link
-			className={buttonClassName({ className, variant, size, shape })}
-			to={to}
-			data-testid={testId}
-			prefetch={prefetch}
-			preventScrollReset={preventScrollReset}
-			state={state}
-			onClick={onClick}
-			aria-label={ariaLabel}
-		>
-			{icon
-				? React.cloneElement(icon, {
-						className: iconClassName(icon.props.className, children, size),
-					})
-				: null}
-			{children}
-		</Link>
+		</Show>
 	);
 }
 
-function buttonClassName({
-	className,
-	variant,
-	size,
-	shape,
-}: Pick<SendouButtonProps, "className" | "variant" | "size" | "shape">) {
+/** The `icon` of a button, given the button's icon classes through `IconClassContext`. */
+function ButtonIcon(props: { icon: JSX.Element | undefined; class: string }) {
+	return (
+		<IconClassContext value={() => props.class}>{props.icon}</IconClassContext>
+	);
+}
+
+function buttonClass(args: {
+	class?: string;
+	variant?: ButtonVariant;
+	size?: SendouButtonProps["size"];
+	shape?: SendouButtonProps["shape"];
+}) {
 	const variantToClassname = (buttonVariant: ButtonVariant) => {
 		switch (buttonVariant) {
 			case "primary":
@@ -189,42 +237,53 @@ function buttonClassName({
 		}
 	};
 
-	return clsx(
-		className,
-		variant ? variantToClassname(variant) : null,
+	return [
+		args.class,
+		args.variant ? variantToClassname(args.variant) : null,
 		styles.button,
 		{
-			[styles.small]: size === "small",
-			[styles.big]: size === "big",
-			[styles.miniscule]: size === "miniscule",
+			[styles.small]: args.size === "small",
+			[styles.big]: args.size === "big",
+			[styles.miniscule]: args.size === "miniscule",
 		},
 		{
-			[styles.circle]: shape === "circle",
-			[styles.square]: shape === "square",
+			[styles.circle]: args.shape === "circle",
+			[styles.square]: args.shape === "square",
 		},
-	);
+	];
 }
 
-function iconClassName(
-	baseClassName: string | undefined,
-	children: React.ReactNode,
-	size: SendouButtonProps["size"],
-) {
-	return clsx(baseClassName, styles.buttonIcon, {
-		[styles.lonely]: !children,
+function iconClassName(hasChildren: boolean, size: SendouButtonProps["size"]) {
+	return clsx(styles.buttonIcon, {
+		[styles.lonely]: !hasChildren,
 		[styles.buttonIconSmall]: size === "small",
 		[styles.buttonIconMiniscule]: size === "miniscule",
 		[styles.buttonIconBig]: size === "big",
 	});
 }
 
+function hasContent(nodes: unknown[]) {
+	return nodes.some(
+		(node) =>
+			node !== null && node !== undefined && node !== "" && node !== false,
+	);
+}
+
+function callRef<T>(
+	ref:
+		| ((element: T) => void)
+		| undefined
+		| Array<((element: T) => void) | undefined>,
+	element: T,
+) {
+	if (Array.isArray(ref)) {
+		for (const callback of ref) callback?.(element);
+	} else {
+		ref?.(element);
+	}
+}
+
 /** Button look on a plain element, for when the interactive element is elsewhere (e.g. the box inside a tab). */
-export function ButtonLook({
-	className,
-	children,
-}: {
-	className?: string;
-	children: React.ReactNode;
-}) {
-	return <div className={clsx(styles.button, className)}>{children}</div>;
+export function ButtonLook(props: { class?: string; children: JSX.Element }) {
+	return <div class={[styles.button, props.class]}>{props.children}</div>;
 }

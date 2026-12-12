@@ -1,5 +1,6 @@
 /** The saved VoD list every view reads (landing sessions list, a VoD's header), refreshed after saves and deletes. */
-import { useSyncExternalStore } from "react";
+import type { Accessor } from "solid-js";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { listVods, type VodSummary } from "../store/vods";
 
 const EMPTY: VodSummary[] = [];
@@ -24,8 +25,8 @@ export function refreshVods(): Promise<void> {
 }
 
 /** Every saved VoD, newest first; loads on first use. */
-export function useVods(): VodSummary[] {
-	return useSyncExternalStore(subscribe, getVods, () => EMPTY);
+export function useVods(): Accessor<VodSummary[]> {
+	return useExternalStore(subscribe, getVods, () => EMPTY);
 }
 
 function getVods(): VodSummary[] {

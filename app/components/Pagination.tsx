@@ -1,16 +1,8 @@
-import clsx from "clsx";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import * as React from "react";
+import { createSignal, For, onSettled, Show } from "solid-js";
+import { ChevronLeft, ChevronRight } from "~/components/icons/lucide";
 import styles from "./Pagination.module.css";
 
-export function Pagination({
-	currentPage,
-	pagesCount,
-	nextPage,
-	previousPage,
-	setPage,
-	compact,
-}: {
+export function Pagination(props: {
 	currentPage: number;
 	pagesCount: number;
 	nextPage: () => void;
@@ -19,56 +11,62 @@ export function Pagination({
 	/** Renders only the current page number with prev/next arrows */
 	compact?: boolean;
 }) {
-	const pages = getPageNumbers(currentPage, pagesCount);
-	const [jumpToIndex, setJumpToIndex] = React.useState<number | null>(null);
+	const pages = () => getPageNumbers(props.currentPage, props.pagesCount);
+	const [jumpToIndex, setJumpToIndex] = createSignal<number | null>(null);
 
 	return (
-		<div className={styles.container}>
+		<div class={styles.container}>
 			<button
 				type="button"
-				className={styles.arrow}
-				disabled={currentPage === 1}
-				onClick={previousPage}
+				class={styles.arrow}
+				disabled={props.currentPage === 1}
+				onClick={() => props.previousPage()}
 				aria-label="Previous page"
 			>
 				<ChevronLeft size={18} />
 			</button>
-			{compact ? (
-				<span className={clsx(styles.page, styles.pageActive)}>
-					{currentPage}
-				</span>
-			) : (
-				pages.map((page, index) =>
-					page.value === "..." ? (
-						<JumpToEllipsis
-							key={`ellipsis-${index}`}
-							isOpen={jumpToIndex === index}
-							pagesCount={pagesCount}
-							desktopOnly={page.desktopOnly}
-							mobileOnly={page.mobileOnly}
-							onOpen={() => setJumpToIndex(index)}
-							onClose={() => setJumpToIndex(null)}
-							onJump={(jumpPage) => {
-								setPage(jumpPage);
-								setJumpToIndex(null);
-							}}
-						/>
-					) : (
-						<PageButton
-							key={page.value}
-							page={page.value}
-							currentPage={currentPage}
-							desktopOnly={page.desktopOnly}
-							setPage={setPage}
-						/>
-					),
-				)
-			)}
+			<Show
+				when={!props.compact}
+				fallback={
+					<span class={[styles.page, styles.pageActive]}>
+						{props.currentPage}
+					</span>
+				}
+			>
+				<For each={pages()} keyed={false}>
+					{(page, index) => (
+						<Show
+							when={page().value === "..."}
+							fallback={
+								<PageButton
+									page={page().value as number}
+									currentPage={props.currentPage}
+									desktopOnly={page().desktopOnly}
+									setPage={props.setPage}
+								/>
+							}
+						>
+							<JumpToEllipsis
+								isOpen={jumpToIndex() === index}
+								pagesCount={props.pagesCount}
+								desktopOnly={page().desktopOnly}
+								mobileOnly={page().mobileOnly}
+								onOpen={() => setJumpToIndex(index)}
+								onClose={() => setJumpToIndex(null)}
+								onJump={(jumpPage) => {
+									props.setPage(jumpPage);
+									setJumpToIndex(null);
+								}}
+							/>
+						</Show>
+					)}
+				</For>
+			</Show>
 			<button
 				type="button"
-				className={styles.arrow}
-				disabled={currentPage === pagesCount}
-				onClick={nextPage}
+				class={styles.arrow}
+				disabled={props.currentPage === props.pagesCount}
+				onClick={() => props.nextPage()}
 				aria-label="Next page"
 			>
 				<ChevronRight size={18} />
@@ -77,15 +75,7 @@ export function Pagination({
 	);
 }
 
-function JumpToEllipsis({
-	isOpen,
-	pagesCount,
-	desktopOnly,
-	mobileOnly,
-	onOpen,
-	onClose,
-	onJump,
-}: {
+function JumpToEllipsis(props: {
 	isOpen: boolean;
 	pagesCount: number;
 	desktopOnly?: boolean;
@@ -94,73 +84,94 @@ function JumpToEllipsis({
 	onClose: () => void;
 	onJump: (page: number) => void;
 }) {
-	const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+	const handleSubmit = (
+		e: SubmitEvent & { currentTarget: HTMLFormElement },
+	) => {
 		e.preventDefault();
 		const formData = new FormData(e.currentTarget);
 		const value = formData.get("page") as string;
 		if (!value) {
-			onClose();
+			props.onClose();
 			return;
 		}
 
 		const pageNumber = Number(value);
-		if (Number.isNaN(pageNumber) || pageNumber < 1 || pageNumber > pagesCount) {
-			onClose();
+		if (
+			Number.isNaN(pageNumber) ||
+			pageNumber < 1 ||
+			pageNumber > props.pagesCount
+		) {
+			props.onClose();
 			return;
 		}
 
-		onJump(pageNumber);
+		props.onJump(pageNumber);
 	};
 
 	const handleBlur = () => {
-		onClose();
+		props.onClose();
 	};
 
-	if (isOpen) {
-		return (
+	return (
+		<Show
+			when={props.isOpen}
+			fallback={
+				<button
+					type="button"
+					class={[
+						styles.ellipsis,
+						styles.ellipsisButton,
+						{
+							[styles.desktopOnly]: props.desktopOnly,
+							[styles.mobileOnly]: props.mobileOnly,
+						},
+					]}
+					onClick={() => props.onOpen()}
+					aria-label="Jump to page"
+				>
+					...
+				</button>
+			}
+		>
 			<form
 				onSubmit={handleSubmit}
-				className={clsx(styles.jumpToForm, {
-					[styles.desktopOnly]: desktopOnly,
-					[styles.mobileOnly]: mobileOnly,
-				})}
+				class={[
+					styles.jumpToForm,
+					{
+						[styles.desktopOnly]: props.desktopOnly,
+						[styles.mobileOnly]: props.mobileOnly,
+					},
+				]}
 			>
-				<input
-					// biome-ignore lint/a11y/noAutofocus: valid use case
-					autoFocus
-					name="page"
-					type="text"
-					inputMode="numeric"
-					pattern="[0-9]*"
-					className={styles.jumpToInput}
-					onBlur={handleBlur}
-					aria-label={`Jump to page (1-${pagesCount})`}
-				/>
+				<JumpToInput pagesCount={props.pagesCount} onBlur={handleBlur} />
 			</form>
-		);
-	}
-
-	return (
-		<button
-			type="button"
-			className={clsx(styles.ellipsis, styles.ellipsisButton, {
-				[styles.desktopOnly]: desktopOnly,
-				[styles.mobileOnly]: mobileOnly,
-			})}
-			onClick={onOpen}
-			aria-label="Jump to page"
-		>
-			...
-		</button>
+		</Show>
 	);
 }
 
-function PageButton({
-	page,
-	currentPage,
-	desktopOnly,
-	setPage,
-}: {
+function JumpToInput(props: { pagesCount: number; onBlur: () => void }) {
+	let input!: HTMLInputElement;
+
+	// React's autoFocus, the attribute isn't rendered for an element mounted on the client
+	onSettled(() => {
+		input.focus();
+	});
+
+	return (
+		<input
+			ref={input}
+			name="page"
+			type="text"
+			inputmode="numeric"
+			pattern="[0-9]*"
+			class={styles.jumpToInput}
+			onBlur={() => props.onBlur()}
+			aria-label={`Jump to page (1-${props.pagesCount})`}
+		/>
+	);
+}
+
+function PageButton(props: {
 	page: number;
 	currentPage: number;
 	desktopOnly?: boolean;
@@ -169,14 +180,17 @@ function PageButton({
 	return (
 		<button
 			type="button"
-			className={clsx(styles.page, {
-				[styles.pageActive]: page === currentPage,
-				[styles.desktopOnly]: desktopOnly,
-			})}
-			onClick={() => setPage(page)}
-			aria-current={page === currentPage ? "page" : undefined}
+			class={[
+				styles.page,
+				{
+					[styles.pageActive]: props.page === props.currentPage,
+					[styles.desktopOnly]: props.desktopOnly,
+				},
+			]}
+			onClick={() => props.setPage(props.page)}
+			aria-current={props.page === props.currentPage ? "page" : undefined}
 		>
-			{page}
+			{props.page}
 		</button>
 	);
 }

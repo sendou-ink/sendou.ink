@@ -1,23 +1,24 @@
-import { Pencil as EditIcon, Puzzle as PuzzleIcon } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { href, useLoaderData, useOutletContext } from "react-router";
+import { For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton } from "~/components/elements/Button";
 import { Flag } from "~/components/Flag";
+import {
+	Pencil as EditIcon,
+	Puzzle as PuzzleIcon,
+} from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { UserCard } from "~/features/user-card/components/UserCard";
+import { useLoaderData } from "~/glue/matches";
 import { useRomanizedName } from "~/hooks/useRomanizedName";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { countryCodeToTranslatedName } from "~/utils/i18n";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { MutualFriends } from "../components/MutualFriends";
-import type { UserPageNavItem } from "../components/UserPageIconNav";
 import { UserPageIconNav } from "../components/UserPageIconNav";
 import { Widget } from "../components/Widget";
-import { loader } from "../loaders/u.$identifier.index.server";
-import { useUserPageLayoutData } from "../user-page-hooks";
+import type { loader } from "../loaders/u.$identifier.index.server";
+import { useUserPageLayoutData, useUserPageNavItems } from "../user-page-hooks";
 import styles from "./u.$identifier.index.module.css";
-
-export { loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: [
@@ -40,53 +41,52 @@ export default function UserInfoPage() {
 	const data = useLoaderData<typeof loader>();
 	const user = useUser();
 	const layoutData = useUserPageLayoutData();
-	const { navItems } = useOutletContext<{ navItems: UserPageNavItem[] }>();
+	const navItems = useUserPageNavItems();
 
-	const mainWidgets = data.widgets.filter((w) => w.slot === "main");
-	const sideWidgets = data.widgets.filter((w) => w.slot === "side");
+	const mainWidgets = () => data.widgets.filter((w) => w.slot === "main");
+	const sideWidgets = () => data.widgets.filter((w) => w.slot === "side");
 
-	const isOwnPage = layoutData.user.id === user?.id;
-	const romanizedUsername = useRomanizedName(layoutData.user.username);
+	const isOwnPage = () => layoutData().user.id === user()?.id;
+	const romanizedUsername = useRomanizedName(() => layoutData().user.username);
+	const identifier = () =>
+		layoutData().user.customUrl ?? String(layoutData().user.id);
 
 	return (
-		<div className={styles.container}>
-			<div className="stack sm">
-				<div className={styles.header}>
-					<UserCard userId={layoutData.user.id}>
-						<Avatar user={layoutData.user} size="xmd" loading="eager" />
+		<div class={styles.container}>
+			<div class="stack sm">
+				<div class={styles.header}>
+					<UserCard userId={layoutData().user.id}>
+						<Avatar user={layoutData().user} size="xmd" loading="eager" />
 					</UserCard>
-					<div className={styles.userInfo}>
-						<div className={styles.nameGroup}>
-							{romanizedUsername ? (
-								<div className={styles.reading}>{romanizedUsername}</div>
+					<div class={styles.userInfo}>
+						<div class={styles.nameGroup}>
+							{romanizedUsername() ? (
+								<div class={styles.reading}>{romanizedUsername()}</div>
 							) : null}
-							<h1 className={styles.username}>
-								<UserCard userId={layoutData.user.id}>
-									{layoutData.user.username}
+							<h1 class={styles.username}>
+								<UserCard userId={layoutData().user.id}>
+									{layoutData().user.username}
 								</UserCard>
 							</h1>
 							<ProfileSubtitle
-								inGameName={layoutData.user.inGameName}
-								pronouns={layoutData.user.pronouns}
-								plusTier={layoutData.user.plusTier}
-								country={layoutData.user.country}
+								inGameName={layoutData().user.inGameName}
+								pronouns={layoutData().user.pronouns}
+								plusTier={layoutData().user.plusTier}
+								country={layoutData().user.country}
 								language={i18n.language}
 							/>
 						</div>
 					</div>
-					<div className={styles.desktopIconNav}>
-						<UserPageIconNav items={navItems} />
+					<div class={styles.desktopIconNav}>
+						<UserPageIconNav items={navItems()} />
 					</div>
 				</div>
-				<MutualFriends mutualFriends={layoutData.mutualFriends} />
+				<MutualFriends mutualFriends={layoutData().mutualFriends} />
 			</div>
-			{isOwnPage ? (
-				<div className={styles.editButtons}>
+			{isOwnPage() ? (
+				<div class={styles.editButtons}>
 					<LinkButton
-						to={href("/u/:identifier/edit-widgets", {
-							identifier:
-								layoutData.user.customUrl ?? String(layoutData.user.id),
-						})}
+						to={`/u/${identifier()}/edit-widgets`}
 						variant="outlined"
 						size="small"
 						icon={<PuzzleIcon />}
@@ -94,10 +94,7 @@ export default function UserInfoPage() {
 						{t("user:widgets.edit")}
 					</LinkButton>
 					<LinkButton
-						to={href("/u/:identifier/edit", {
-							identifier:
-								layoutData.user.customUrl ?? String(layoutData.user.id),
-						})}
+						to={`/u/${identifier()}/edit`}
 						variant="outlined"
 						size="small"
 						icon={<EditIcon />}
@@ -107,72 +104,84 @@ export default function UserInfoPage() {
 				</div>
 			) : null}
 
-			<div className={styles.mobileIconNav}>
-				<UserPageIconNav items={navItems} />
+			<div class={styles.mobileIconNav}>
+				<UserPageIconNav items={navItems()} />
 			</div>
 
-			<div className={styles.widgets}>
-				<div className={styles.side}>
-					{sideWidgets.map((widget) => (
-						<Widget key={widget.id} widget={widget} user={layoutData.user} />
-					))}
+			<div class={styles.widgets}>
+				<div class={styles.side}>
+					<For each={sideWidgets()} keyed={(widget) => widget.id}>
+						{(widget) => <Widget widget={widget()} user={layoutData().user} />}
+					</For>
 				</div>
-				<div className={styles.main}>
-					{mainWidgets.map((widget) => (
-						<Widget key={widget.id} widget={widget} user={layoutData.user} />
-					))}
+				<div class={styles.main}>
+					<For each={mainWidgets()} keyed={(widget) => widget.id}>
+						{(widget) => <Widget widget={widget()} user={layoutData().user} />}
+					</For>
 				</div>
 			</div>
 		</div>
 	);
 }
 
-function ProfileSubtitle({
-	inGameName,
-	pronouns,
-	plusTier,
-	country,
-	language,
-}: {
+type SubtitlePart = { type: "text"; text: string } | { type: "country" };
+
+function ProfileSubtitle(props: {
 	inGameName: string | null;
 	pronouns: { subject: string; object: string } | null;
 	plusTier: number | null;
 	country: string | null;
 	language: string;
 }) {
-	const parts: React.ReactNode[] = [];
+	const parts = (): SubtitlePart[] => {
+		const result: SubtitlePart[] = [];
 
-	if (inGameName) {
-		parts.push(inGameName);
-	}
+		if (props.inGameName) {
+			result.push({ type: "text", text: props.inGameName });
+		}
 
-	if (plusTier) {
-		parts.push(`+${plusTier}`);
-	}
+		if (props.plusTier) {
+			result.push({ type: "text", text: `+${props.plusTier}` });
+		}
 
-	if (pronouns) {
-		parts.push(`${pronouns.subject}/${pronouns.object}`);
-	}
+		if (props.pronouns) {
+			result.push({
+				type: "text",
+				text: `${props.pronouns.subject}/${props.pronouns.object}`,
+			});
+		}
 
-	if (country) {
-		parts.push(
-			<span key="country" className="stack horizontal xs items-center">
-				<Flag countryCode={country} tiny />
-				{countryCodeToTranslatedName({ countryCode: country, language })}
-			</span>,
-		);
-	}
+		if (props.country) {
+			result.push({ type: "country" });
+		}
 
-	if (parts.length === 0) return null;
+		return result;
+	};
 
 	return (
-		<div className={styles.subtitle}>
-			{parts.map((part, i) => (
-				<span key={i} className="stack horizontal xs items-center">
-					{i > 0 ? <span>·</span> : null}
-					{part}
-				</span>
-			))}
-		</div>
+		<>
+			{parts().length === 0 ? null : (
+				<div class={styles.subtitle}>
+					<For each={parts()} keyed={false}>
+						{(part, i) => (
+							<span class="stack horizontal xs items-center">
+								{i > 0 ? <span>·</span> : null}
+								{part().type === "country" ? (
+									<span class="stack horizontal xs items-center">
+										<Flag countryCode={props.country!} tiny />
+										{countryCodeToTranslatedName({
+											countryCode: props.country!,
+											language: props.language,
+										})}
+									</span>
+								) : (
+									(part() as Extract<SubtitlePart, { type: "text" }>).text
+								)}
+							</span>
+						)}
+					</For>
+				</div>
+			)}
+		</>
 	);
 }

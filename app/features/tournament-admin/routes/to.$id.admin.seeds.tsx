@@ -1,27 +1,10 @@
-import {
-	closestCenter,
-	DndContext,
-	DragOverlay,
-	KeyboardSensor,
-	PointerSensor,
-	TouchSensor,
-	useSensor,
-	useSensors,
-} from "@dnd-kit/core";
-import {
-	arrayMove,
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-	verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import clsx from "clsx";
-import * as React from "react";
-import { useLoaderData, useNavigation } from "react-router";
+import { useIsRouting } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
+import { sortableAttributes } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -37,16 +20,14 @@ import * as AbDivisions from "~/features/tournament-bracket/core/AbDivisions";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import { UserCard } from "~/features/user-card/components/UserCard";
-import { invariant } from "~/utils/invariant";
+import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { ordinalToRoundedSp } from "../../mmr/mmr-utils";
-import { loader } from "../loaders/to.$id.admin.seeds.server";
+import type { loader } from "../loaders/to.$id.admin.seeds.server";
 import { adminSeedsActionSchema } from "../tournament-admin-schemas";
+import { createVerticalSort } from "../vertical-sort";
 import styles from "./to.$id.admin.seeds.module.css";
-
-export { action } from "../actions/to.$id.admin.seeds.server";
-
-export { loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user", "q"],
@@ -60,36 +41,51 @@ const AB_DIVISION_RADIO_OPTIONS = [
 
 export default function TournamentAdminSeedsPage() {
 	const tournament = useTournament();
-	const { seedingSnapshot, teams } = useLoaderData<typeof loader>();
-	const navigation = useNavigation();
-	const [teamOrder, setTeamOrder] = React.useState(teams.map((t) => t.id));
-	const [activeTeam, setActiveTeam] = React.useState<TournamentTeamFull | null>(
-		null,
+	const data = useLoaderData<typeof loader>();
+	const isRouting = useIsRouting();
+	// initialised once, as React's useState: later loader data does not reset the order being edited
+	const [teamOrder, setTeamOrder] = createSeededSignal<number[]>(() =>
+		data.teams.map((t) => t.id),
 	);
-	const sensors = useSensors(
-		useSensor(PointerSensor, {
-			activationConstraint: {
-				distance: 8,
-			},
-		}),
-		useSensor(TouchSensor, {
-			activationConstraint: {
-				delay: 200,
-				tolerance: 5,
-			},
-		}),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-		}),
+	const [activeTeamId, setActiveTeamId] = createSignal<number | null>(null);
+
+	const sort = createVerticalSort<number>({
+		ids: teamOrder,
+		contextId: "team-seed-sorter",
+		withOverlay: true,
+		disabled: () => isRouting(),
+		activation: (event) =>
+			event.pointerType === "touch"
+				? { delay: 200, tolerance: 5 }
+				: { distance: 8 },
+		onDragStart: (id) => setActiveTeamId(id),
+		onDragEnd: () => setActiveTeamId(null),
+		onDrop: (activeId, overId) =>
+			setTeamOrder((teamIds) =>
+				arrayMove(teamIds, teamIds.indexOf(activeId), teamIds.indexOf(overId)),
+			),
+	});
+
+	const newTeamIds = createMemo(() =>
+		computeNewTeamIds(data.teams, data.seedingSnapshot),
+	);
+	const newPlayersByTeam = createMemo(() =>
+		computeNewPlayers(data.teams, data.seedingSnapshot),
+	);
+	const removedPlayersByTeam = createMemo(() =>
+		computeRemovedPlayers(data.teams, data.seedingSnapshot),
 	);
 
-	const newTeamIds = computeNewTeamIds(teams, seedingSnapshot);
-	const newPlayersByTeam = computeNewPlayers(teams, seedingSnapshot);
-	const removedPlayersByTeam = computeRemovedPlayers(teams, seedingSnapshot);
+	const teamsSorted = createMemo(() => {
+		const order = teamOrder();
 
-	const teamsSorted = [...teams].sort(
-		(a, b) => teamOrder.indexOf(a.id) - teamOrder.indexOf(b.id),
-	);
+		return [...data.teams].sort(
+			(a, b) => order.indexOf(a.id) - order.indexOf(b.id),
+		);
+	});
+
+	const activeTeam = () =>
+		data.teams.find((team) => team.id === activeTeamId()) ?? null;
 
 	const isOutOfOrder = (
 		team: TournamentTeamFull,
@@ -107,25 +103,26 @@ export default function TournamentAdminSeedsPage() {
 		return Boolean(previousTeam.avgSeedingSkillOrdinal);
 	};
 
-	const noOrganizerSetSeeding = teams.every((team) => !team.seed);
+	const noOrganizerSetSeeding = () => data.teams.every((team) => !team.seed);
 
 	const handleSeedChange = (teamId: number, newSeed: number) => {
 		if (newSeed < 1) return;
 
-		const clampedSeed = Math.min(newSeed, teamOrder.length);
-		const currentIndex = teamOrder.indexOf(teamId);
+		const order = teamOrder();
+		const clampedSeed = Math.min(newSeed, order.length);
+		const currentIndex = order.indexOf(teamId);
 		const targetIndex = clampedSeed - 1;
 
 		if (currentIndex === targetIndex) return;
 
-		const newOrder = [...teamOrder];
+		const newOrder = [...order];
 		newOrder.splice(currentIndex, 1);
 		newOrder.splice(targetIndex, 0, teamId);
 		setTeamOrder(newOrder);
 	};
 
 	const sortAllBySp = () => {
-		const sortedTeams = [...teams].sort((a, b) => {
+		const sortedTeams = [...data.teams].sort((a, b) => {
 			if (
 				a.avgSeedingSkillOrdinal !== null &&
 				b.avgSeedingSkillOrdinal !== null
@@ -140,19 +137,27 @@ export default function TournamentAdminSeedsPage() {
 		setTeamOrder(sortedTeams.map((t) => t.id));
 	};
 
+	// remounts the dialogs (dropping their unsaved edits) when the saved values change, as React's `key`
+	const startingBracketsKey = () =>
+		`starting:${data.teams
+			.map((team) => `${team.id}-${team.startingBracketIdx ?? 0}`)
+			.join()}`;
+	const abDivisionsKey = () =>
+		`ab:${data.teams.map((team) => `${team.id}-${team.abDivision ?? -1}`).join()}`;
+
 	return (
-		<div className="stack lg">
-			<SeedAlert teamOrder={teamOrder} teams={teams} />
+		<div class="stack lg">
+			<SeedAlert teamOrder={teamOrder()} teams={data.teams} />
 			<div>
-				{noOrganizerSetSeeding ? (
-					<div className="text-lighter text-xs">
+				{noOrganizerSetSeeding() ? (
+					<div class="text-lighter text-xs">
 						As long as you don't manually set the seeding, the teams are
 						automatically sorted by their seeding points value as participating
 						players change
 					</div>
 				) : (
 					<SendouButton
-						className={styles.orderButton}
+						class={styles.orderButton}
 						variant="minimal"
 						size="small"
 						type="button"
@@ -162,32 +167,26 @@ export default function TournamentAdminSeedsPage() {
 					</SendouButton>
 				)}
 			</div>
-			{tournament.isMultiStartingBracket ? (
-				<StartingBracketDialog
-					key={teams
-						.map((team) => `${team.id}-${team.startingBracketIdx ?? 0}`)
-						.join()}
-					teams={teams}
-				/>
+			{tournament().isMultiStartingBracket ? (
+				<Show when={startingBracketsKey()} keyed>
+					{(_key) => <StartingBracketDialog teams={data.teams} />}
+				</Show>
 			) : null}
-			{hasAbDivisionsStartingBracket(tournament) ? (
+			{hasAbDivisionsStartingBracket(tournament()) ? (
 				<>
-					<AbDivisionsDialog
-						key={teams
-							.map((team) => `${team.id}-${team.abDivision ?? -1}`)
-							.join()}
-						teams={teams}
-					/>
+					<Show when={abDivisionsKey()} keyed>
+						{(_key) => <AbDivisionsDialog teams={data.teams} />}
+					</Show>
 					<AbDivisionImbalanceWarning />
 				</>
 			) : null}
-			<ul className={styles.teamsList}>
-				<li className={styles.headerRow}>
+			<ul class={styles.teamsList}>
+				<li class={styles.headerRow}>
 					<div />
 					<div>Seed</div>
 					<div />
 					<div>Name</div>
-					<div className="stack horizontal xxs">
+					<div class="stack horizontal xxs">
 						SP
 						<InfoPopover tiny>
 							Seeding point is a value that tracks players' head-to-head
@@ -197,158 +196,138 @@ export default function TournamentAdminSeedsPage() {
 					</div>
 					<div>Players</div>
 				</li>
-				<DndContext
-					id="team-seed-sorter"
-					sensors={sensors}
-					collisionDetection={closestCenter}
-					onDragStart={(event) => {
-						const newActiveTeam = teamsSorted.find(
-							(t) => t.id === event.active.id,
-						);
-						invariant(newActiveTeam, "newActiveTeam is undefined");
-						setActiveTeam(newActiveTeam);
-					}}
-					onDragEnd={(event) => {
-						const { active, over } = event;
-
-						if (!over) return;
-						setActiveTeam(null);
-						if (active.id !== over.id) {
-							setTeamOrder((teamIds) => {
-								const oldIndex = teamIds.indexOf(active.id as number);
-								const newIndex = teamIds.indexOf(over.id as number);
-
-								return arrayMove(teamIds, oldIndex, newIndex);
-							});
-						}
-					}}
-				>
-					<SortableContext
-						items={teamOrder}
-						strategy={verticalListSortingStrategy}
-					>
-						{teamsSorted.map((team, i) => (
-							<SeedingDraggable
-								key={team.id}
-								id={team.id}
-								testId={`seed-team-${team.id}`}
-								disabled={navigation.state !== "idle"}
-								isActive={activeTeam?.id === team.id}
-							>
-								<RowContents
-									team={team}
-									seed={i + 1}
-									teamSeedingSkill={{
-										sp: team.avgSeedingSkillOrdinal
-											? ordinalToRoundedSp(team.avgSeedingSkillOrdinal)
-											: null,
-										outOfOrder: isOutOfOrder(team, teamsSorted[i - 1]),
-									}}
-									isNewTeam={newTeamIds.has(team.id)}
-									newPlayerIds={newPlayersByTeam.get(team.id)}
-									removedPlayers={removedPlayersByTeam.get(team.id)}
-									onSeedChange={(newSeed) => handleSeedChange(team.id, newSeed)}
-								/>
-							</SeedingDraggable>
-						))}
-					</SortableContext>
-
-					<DragOverlay>
-						{activeTeam ? (
-							<li className={clsx(styles.teamCard, styles.overlay)}>
-								<div className={styles.handleArea}>
-									<button className={styles.dragHandle} type="button">
+				<For each={teamsSorted()}>
+					{(team, i) => (
+						<SeedingDraggable
+							ref={(element) => sort.itemRef(element, team.id)}
+							testId={`seed-team-${team.id}`}
+							disabled={isRouting()}
+							isActive={activeTeamId() === team.id}
+							isDragging={sort.isDragging(team.id)}
+							describedById={sort.describedById}
+							style={sort.itemStyle(team.id)}
+							onHandlePointerDown={(event) =>
+								sort.onHandlePointerDown(event, team.id)
+							}
+							onHandleKeyDown={(event) => sort.onHandleKeyDown(event, team.id)}
+						>
+							<RowContents
+								team={team}
+								seed={i() + 1}
+								teamSeedingSkill={{
+									sp: team.avgSeedingSkillOrdinal
+										? ordinalToRoundedSp(team.avgSeedingSkillOrdinal)
+										: null,
+									outOfOrder: isOutOfOrder(team, teamsSorted()[i() - 1]),
+								}}
+								isNewTeam={newTeamIds().has(team.id)}
+								newPlayerIds={newPlayersByTeam().get(team.id)}
+								removedPlayers={removedPlayersByTeam().get(team.id)}
+								onSeedChange={(newSeed) => handleSeedChange(team.id, newSeed)}
+							/>
+						</SeedingDraggable>
+					)}
+				</For>
+				<Show when={activeTeam()}>
+					{(overlayTeam) => (
+						<div style={sort.overlayStyle()}>
+							<li class={[styles.teamCard, styles.overlay]}>
+								<div class={styles.handleArea}>
+									<button class={styles.dragHandle} type="button">
 										☰
 									</button>
 								</div>
 								<RowContents
-									team={activeTeam}
-									seed={teamOrder.indexOf(activeTeam.id) + 1}
+									team={overlayTeam()}
+									seed={teamOrder().indexOf(overlayTeam().id) + 1}
 									teamSeedingSkill={{
-										sp: activeTeam.avgSeedingSkillOrdinal
-											? ordinalToRoundedSp(activeTeam.avgSeedingSkillOrdinal)
+										sp: overlayTeam().avgSeedingSkillOrdinal
+											? ordinalToRoundedSp(
+													overlayTeam().avgSeedingSkillOrdinal!,
+												)
 											: null,
 										outOfOrder: false,
 									}}
 									onSeedChange={() => {}}
 								/>
 							</li>
-						) : null}
-					</DragOverlay>
-				</DndContext>
+						</div>
+					)}
+				</Show>
+				<sort.Accessibility />
 			</ul>
 		</div>
 	);
 }
 
-function SeedingDraggable({
-	id,
-	disabled,
-	children,
-	testId,
-	isActive,
-}: {
-	id: number;
+function SeedingDraggable(props: {
+	ref: (element: HTMLLIElement) => void;
 	disabled: boolean;
-	children: React.ReactNode;
+	children: JSX.Element;
 	testId?: string;
 	isActive: boolean;
+	isDragging: boolean;
+	describedById: string;
+	style: JSX.CSSProperties | undefined;
+	onHandlePointerDown: (event: PointerEvent) => void;
+	onHandleKeyDown: (event: KeyboardEvent) => void;
 }) {
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({ id, disabled });
-
-	const style = {
-		transform: CSS.Transform.toString(transform),
-		transition,
-	};
-
 	return (
 		<li
-			className={clsx(styles.teamCard, {
-				[styles.teamCardDragging]: isDragging,
-				invisible: isActive,
-			})}
-			style={style}
-			ref={setNodeRef}
-			data-testid={testId}
-			{...attributes}
+			class={[
+				styles.teamCard,
+				{
+					[styles.teamCardDragging]: props.isDragging,
+					invisible: props.isActive,
+				},
+			]}
+			style={props.style}
+			ref={props.ref}
+			data-testid={props.testId}
+			{...sortableAttributes(props.describedById, () => props.isDragging)}
+			aria-disabled={props.disabled ? "true" : "false"}
 		>
-			<div className={styles.handleArea}>
+			<div class={styles.handleArea}>
 				<button
-					className={styles.dragHandle}
-					{...listeners}
-					disabled={disabled}
+					class={styles.dragHandle}
+					onPointerDown={(event) => props.onHandlePointerDown(event)}
+					onKeyDown={(event) => props.onHandleKeyDown(event)}
+					disabled={props.disabled}
 					type="button"
-					data-testid={`${testId}-handle`}
+					data-testid={`${props.testId}-handle`}
 				>
 					☰
 				</button>
 			</div>
-			{children}
+			{props.children}
 		</li>
 	);
 }
 
-function StartingBracketDialog({ teams }: { teams: TournamentTeamFull[] }) {
+function StartingBracketDialog(props: { teams: TournamentTeamFull[] }) {
 	const tournament = useTournament();
 
-	const [isOpen, setIsOpen] = React.useState(false);
-	const [teamStartingBrackets, setTeamStartingBrackets] = React.useState(
-		teams.map((team) => ({
+	const [isOpen, setIsOpen] = createSignal(false);
+	// initialised once, the parent remounts this dialog when the saved starting brackets change
+	const [teamStartingBrackets, setTeamStartingBrackets] = createSeededSignal<
+		{ tournamentTeamId: number; startingBracketIdx: number }[]
+	>(() =>
+		props.teams.map((team) => ({
 			tournamentTeamId: team.id,
 			startingBracketIdx: team.startingBracketIdx ?? 0,
 		})),
 	);
 
-	const startingBrackets = tournament.ctx.settings.bracketProgression
-		.flatMap((bracket, bracketIdx) => (!bracket.sources ? [bracketIdx] : []))
-		.map((bracketIdx) => tournament.bracketsMeta[bracketIdx]);
+	const teamCountOf = (bracketIdx: number) =>
+		teamStartingBrackets().filter((t) => t.startingBracketIdx === bracketIdx)
+			.length;
+
+	const startingBrackets = () =>
+		tournament()
+			.ctx.settings.bracketProgression.flatMap((bracket, bracketIdx) =>
+				!bracket.sources ? [bracketIdx] : [],
+			)
+			.map((bracketIdx) => tournament().bracketsMeta[bracketIdx]);
 
 	return (
 		<div>
@@ -361,24 +340,20 @@ function StartingBracketDialog({ teams }: { teams: TournamentTeamFull[] }) {
 			</SendouButton>
 			<SendouDialog
 				heading="Setting starting brackets"
-				isOpen={isOpen}
+				isOpen={isOpen()}
 				onClose={() => setIsOpen(false)}
 				isFullScreen
 			>
-				<div className="stack lg items-center">
+				<div class="stack lg items-center">
 					<div>
-						{startingBrackets.map((bracket) => {
-							const teamCount = teamStartingBrackets.filter(
-								(t) => t.startingBracketIdx === bracket.idx,
-							).length;
-
-							return (
-								<div key={bracket.id} className="stack horizontal sm text-xs">
+						<For each={startingBrackets()}>
+							{(bracket) => (
+								<div class="stack horizontal sm text-xs">
 									<span>{bracket.name}</span>
-									<span>({teamCount} teams)</span>
+									<span>({teamCountOf(bracket.idx)} teams)</span>
 								</div>
-							);
-						})}
+							)}
+						</For>
 					</div>
 
 					<Table>
@@ -390,46 +365,54 @@ function StartingBracketDialog({ teams }: { teams: TournamentTeamFull[] }) {
 						</thead>
 
 						<tbody>
-							{teams.map((team) => {
-								const { startingBracketIdx } = teamStartingBrackets.find(
-									({ tournamentTeamId }) => tournamentTeamId === team.id,
-								)!;
+							<For each={props.teams}>
+								{(team) => {
+									const startingBracketIdx = () =>
+										teamStartingBrackets().find(
+											({ tournamentTeamId }) => tournamentTeamId === team.id,
+										)!.startingBracketIdx;
 
-								return (
-									<tr key={team.id}>
-										<td>{team.name}</td>
-										<td>
-											<select
-												className="w-max"
-												data-testid="starting-bracket-select"
-												value={startingBracketIdx}
-												onChange={(e) => {
-													const newBracketIdx = Number(e.target.value);
-													setTeamStartingBrackets((current) =>
-														current.map((t) =>
-															t.tournamentTeamId === team.id
-																? { ...t, startingBracketIdx: newBracketIdx }
-																: t,
-														),
-													);
-												}}
-											>
-												{startingBrackets.map((bracket) => (
-													<option key={bracket.id} value={bracket.idx}>
-														{bracket.name}
-													</option>
-												))}
-											</select>
-										</td>
-									</tr>
-								);
-							})}
+									return (
+										<tr>
+											<td>{team.name}</td>
+											<td>
+												<select
+													class="w-max"
+													data-testid="starting-bracket-select"
+													value={startingBracketIdx()}
+													onChange={(e) => {
+														const newBracketIdx = Number(e.currentTarget.value);
+														setTeamStartingBrackets((current) =>
+															current.map((t) =>
+																t.tournamentTeamId === team.id
+																	? { ...t, startingBracketIdx: newBracketIdx }
+																	: t,
+															),
+														);
+													}}
+												>
+													<For each={startingBrackets()}>
+														{(bracket) => (
+															<option
+																value={bracket.idx}
+																selected={bracket.idx === startingBracketIdx()}
+															>
+																{bracket.name}
+															</option>
+														)}
+													</For>
+												</select>
+											</td>
+										</tr>
+									);
+								}}
+							</For>
 						</tbody>
 					</Table>
 					<ActionButton
 						schema={adminSeedsActionSchema}
 						action="UPDATE_STARTING_BRACKETS"
-						fields={{ startingBrackets: teamStartingBrackets }}
+						fields={{ startingBrackets: teamStartingBrackets() }}
 						size="big"
 						testId="set-starting-brackets-submit-button"
 					>
@@ -450,71 +433,71 @@ function hasAbDivisionsStartingBracket(tournament: Tournament) {
 function AbDivisionImbalanceWarning() {
 	const tournament = useTournament();
 
-	const warnings = tournament.ctx.settings.bracketProgression
-		.map((bracket, bracketIdx) => {
-			if (bracket.sources || !bracket.settings?.hasAbDivisions) return null;
+	const warnings = () =>
+		tournament()
+			.ctx.settings.bracketProgression.map((bracket, bracketIdx) => {
+				if (bracket.sources || !bracket.settings?.hasAbDivisions) return null;
 
-			const checkedInTeams = tournament
-				.teamsOfStartingBracket(bracketIdx)
-				.filter((team) => team.checkIns.length > 0);
+				const checkedInTeams = tournament()
+					.teamsOfStartingBracket(bracketIdx)
+					.filter((team) => team.checkIns.length > 0);
 
-			const { a, b } = AbDivisions.countByDivision(checkedInTeams);
-			const diff = Math.abs(a - b);
+				const { a, b } = AbDivisions.countByDivision(checkedInTeams);
+				const diff = Math.abs(a - b);
 
-			const teamsPerGroup =
-				bracket.settings.teamsPerGroup ??
-				TOURNAMENT.RR_DEFAULT_TEAM_COUNT_PER_GROUP;
-			const groupCount = Math.max(
-				1,
-				Math.ceil(checkedInTeams.length / teamsPerGroup),
-			);
+				const teamsPerGroup =
+					bracket.settings.teamsPerGroup ??
+					TOURNAMENT.RR_DEFAULT_TEAM_COUNT_PER_GROUP;
+				const groupCount = Math.max(
+					1,
+					Math.ceil(checkedInTeams.length / teamsPerGroup),
+				);
 
-			const tooImbalanced = diff > 1;
-			const unevenWithMultipleGroups = diff === 1 && groupCount > 1;
-			if (!tooImbalanced && !unevenWithMultipleGroups) return null;
+				const tooImbalanced = diff > 1;
+				const unevenWithMultipleGroups = diff === 1 && groupCount > 1;
+				if (!tooImbalanced && !unevenWithMultipleGroups) return null;
 
-			const prefix = tournament.isMultiStartingBracket
-				? `${bracket.name}: `
-				: "";
-			const reason = tooImbalanced
-				? "counts can differ by at most 1 to start bracket"
-				: "uneven A/B is only allowed with a single group";
+				const prefix = tournament().isMultiStartingBracket
+					? `${bracket.name}: `
+					: "";
+				const reason = tooImbalanced
+					? "counts can differ by at most 1 to start bracket"
+					: "uneven A/B is only allowed with a single group";
 
-			return `${prefix}${a} checked-in A teams, ${b} checked-in B teams — ${reason}.`;
-		})
-		.filter((warning): warning is string => warning !== null);
-
-	if (warnings.length === 0) return null;
+				return `${prefix}${a} checked-in A teams, ${b} checked-in B teams — ${reason}.`;
+			})
+			.filter((warning): warning is string => warning !== null);
 
 	return (
-		<Alert variation="WARNING">
-			<div
-				data-testid="ab-divisions-imbalance-warning"
-				className="stack xs text-xs"
-			>
-				{warnings.map((warning) => (
-					<div key={warning}>{warning}</div>
-				))}
-			</div>
-		</Alert>
+		<Show when={warnings().length > 0}>
+			<Alert variation="WARNING">
+				<div
+					data-testid="ab-divisions-imbalance-warning"
+					class="stack xs text-xs"
+				>
+					<For each={warnings()}>{(warning) => <div>{warning}</div>}</For>
+				</div>
+			</Alert>
+		</Show>
 	);
 }
 
 type AbDivisionValue = 0 | 1 | null;
 
-function AbDivisionsDialog({ teams }: { teams: TournamentTeamFull[] }) {
-	const [isOpen, setIsOpen] = React.useState(false);
-	const [teamAbDivisions, setTeamAbDivisions] = React.useState<
+function AbDivisionsDialog(props: { teams: TournamentTeamFull[] }) {
+	const [isOpen, setIsOpen] = createSignal(false);
+	// initialised once, the parent remounts this dialog when the saved divisions change
+	const [teamAbDivisions, setTeamAbDivisions] = createSeededSignal<
 		{ tournamentTeamId: number; abDivision: AbDivisionValue }[]
-	>(
-		teams.map((team) => ({
+	>(() =>
+		props.teams.map((team) => ({
 			tournamentTeamId: team.id,
 			abDivision:
 				team.abDivision === 0 || team.abDivision === 1 ? team.abDivision : null,
 		})),
 	);
 
-	const counts = AbDivisions.countByDivision(teamAbDivisions);
+	const counts = () => AbDivisions.countByDivision(teamAbDivisions());
 
 	return (
 		<div>
@@ -527,15 +510,15 @@ function AbDivisionsDialog({ teams }: { teams: TournamentTeamFull[] }) {
 			</SendouButton>
 			<SendouDialog
 				heading="Setting A/B divisions"
-				isOpen={isOpen}
+				isOpen={isOpen()}
 				onClose={() => setIsOpen(false)}
 				isFullScreen
 			>
-				<div className="stack lg items-center">
-					<div className="stack horizontal sm text-xs">
-						<span>A: {counts.a}</span>
-						<span>B: {counts.b}</span>
-						<span>Unassigned: {counts.unassigned}</span>
+				<div class="stack lg items-center">
+					<div class="stack horizontal sm text-xs">
+						<span>A: {counts().a}</span>
+						<span>B: {counts().b}</span>
+						<span>Unassigned: {counts().unassigned}</span>
 					</div>
 
 					<Table>
@@ -546,54 +529,56 @@ function AbDivisionsDialog({ teams }: { teams: TournamentTeamFull[] }) {
 							</tr>
 						</thead>
 						<tbody>
-							{teams.map((team) => {
-								const { abDivision } = teamAbDivisions.find(
-									({ tournamentTeamId }) => tournamentTeamId === team.id,
-								)!;
+							<For each={props.teams}>
+								{(team) => {
+									const abDivision = () =>
+										teamAbDivisions().find(
+											({ tournamentTeamId }) => tournamentTeamId === team.id,
+										)!.abDivision;
 
-								return (
-									<tr key={team.id}>
-										<td>{team.name}</td>
-										<td data-testid="ab-division-radio-group">
-											<SendouChipRadioGroup>
-												{AB_DIVISION_RADIO_OPTIONS.map(({ value, label }) => (
-													<SendouChipRadio
-														key={value}
-														name={`ab-division-${team.id}`}
-														value={value}
-														checked={
-															(abDivision === null
-																? "unassigned"
-																: String(abDivision)) === value
-														}
-														onChange={(rawValue) => {
-															const newDivision: AbDivisionValue =
-																rawValue === "unassigned"
-																	? null
-																	: (Number(rawValue) as 0 | 1);
-															setTeamAbDivisions((current) =>
-																current.map((t) =>
-																	t.tournamentTeamId === team.id
-																		? { ...t, abDivision: newDivision }
-																		: t,
-																),
-															);
-														}}
-													>
-														{label}
-													</SendouChipRadio>
-												))}
-											</SendouChipRadioGroup>
-										</td>
-									</tr>
-								);
-							})}
+									return (
+										<tr>
+											<td>{team.name}</td>
+											<td data-testid="ab-division-radio-group">
+												<SendouChipRadioGroup>
+													{AB_DIVISION_RADIO_OPTIONS.map((option) => (
+														<SendouChipRadio
+															name={`ab-division-${team.id}`}
+															value={option.value}
+															checked={
+																(abDivision() === null
+																	? "unassigned"
+																	: String(abDivision())) === option.value
+															}
+															onChange={(rawValue) => {
+																const newDivision: AbDivisionValue =
+																	rawValue === "unassigned"
+																		? null
+																		: (Number(rawValue) as 0 | 1);
+																setTeamAbDivisions((current) =>
+																	current.map((t) =>
+																		t.tournamentTeamId === team.id
+																			? { ...t, abDivision: newDivision }
+																			: t,
+																	),
+																);
+															}}
+														>
+															{option.label}
+														</SendouChipRadio>
+													))}
+												</SendouChipRadioGroup>
+											</td>
+										</tr>
+									);
+								}}
+							</For>
 						</tbody>
 					</Table>
 					<ActionButton
 						schema={adminSeedsActionSchema}
 						action="UPDATE_AB_DIVISIONS"
-						fields={{ abDivisions: teamAbDivisions }}
+						fields={{ abDivisions: teamAbDivisions() }}
 						size="big"
 						testId="set-ab-divisions-submit-button"
 					>
@@ -605,33 +590,33 @@ function AbDivisionsDialog({ teams }: { teams: TournamentTeamFull[] }) {
 	);
 }
 
-function SeedAlert({
-	teamOrder,
-	teams,
-}: {
+function SeedAlert(props: {
 	teamOrder: number[];
 	teams: TournamentTeamFull[];
 }) {
-	const teamOrderInDb = teams.map((t) => t.id);
-	const teamOrderChanged = teamOrder.some((id, i) => id !== teamOrderInDb[i]);
+	const teamOrderChanged = () => {
+		const teamOrderInDb = props.teams.map((t) => t.id);
+
+		return props.teamOrder.some((id, i) => id !== teamOrderInDb[i]);
+	};
 
 	return (
-		<div className={styles.form}>
+		<div class={styles.form}>
 			<Alert
-				variation={teamOrderChanged ? "WARNING" : "INFO"}
+				variation={teamOrderChanged() ? "WARNING" : "INFO"}
 				action={
 					<ActionButton
 						schema={adminSeedsActionSchema}
 						action="UPDATE_SEEDS"
-						fields={{ seeds: teamOrder }}
-						isDisabled={!teamOrderChanged}
+						fields={{ seeds: props.teamOrder }}
+						isDisabled={!teamOrderChanged()}
 						size="small"
 					>
 						Save seeds
 					</ActionButton>
 				}
 			>
-				{teamOrderChanged
+				{teamOrderChanged()
 					? "You have unsaved changes to seeding"
 					: "Drag teams to adjust their seeding"}
 			</Alert>
@@ -639,15 +624,7 @@ function SeedAlert({
 	);
 }
 
-function RowContents({
-	team,
-	seed,
-	teamSeedingSkill,
-	isNewTeam,
-	newPlayerIds,
-	removedPlayers,
-	onSeedChange,
-}: {
+function RowContents(props: {
 	team: TournamentTeamFull;
 	seed?: number;
 	teamSeedingSkill: {
@@ -659,28 +636,26 @@ function RowContents({
 	removedPlayers?: Array<{ userId: number; username: string }>;
 	onSeedChange?: (newSeed: number) => void;
 }) {
-	const [draft, setDraft] = React.useState<string | null>(null);
-	const inputValue = draft ?? String(seed ?? "");
+	const [draft, setDraft] = createSignal<string | null>(null);
+	const inputValue = () => draft() ?? String(props.seed ?? "");
 
 	const handleInputBlur = () => {
-		const newSeed = Number.parseInt(inputValue, 10);
-		if (!Number.isNaN(newSeed) && onSeedChange) {
-			onSeedChange(newSeed);
+		const newSeed = Number.parseInt(inputValue(), 10);
+		if (!Number.isNaN(newSeed) && props.onSeedChange) {
+			props.onSeedChange(newSeed);
 		}
 		setDraft(null);
 	};
 
-	const logoUrl = team.logoUrl;
-
 	return (
 		<>
-			<div className={styles.seedArea}>
-				{seed !== undefined && onSeedChange ? (
+			<div class={styles.seedArea}>
+				{props.seed !== undefined && props.onSeedChange ? (
 					<input
 						type="text"
-						className={styles.seedInput}
-						value={inputValue}
-						onChange={(e) => setDraft(e.target.value)}
+						class={styles.seedInput}
+						value={inputValue()}
+						onInput={(e) => setDraft(e.currentTarget.value)}
 						onBlur={handleInputBlur}
 						onKeyDown={(e) => {
 							if (e.key === "Enter") {
@@ -689,59 +664,69 @@ function RowContents({
 						}}
 					/>
 				) : (
-					<div>{seed}</div>
+					<div>{props.seed}</div>
 				)}
 			</div>
-			<div className={styles.logoArea}>
-				{logoUrl ? <Avatar url={logoUrl} size="xxs" /> : null}
+			<div class={styles.logoArea}>
+				{props.team.logoUrl ? (
+					<Avatar url={props.team.logoUrl} size="xxs" />
+				) : null}
 			</div>
-			<div className={styles.nameArea}>
-				<div className={styles.teamNameContainer}>
-					<span className="truncate">{team.name}</span>
-					{isNewTeam ? <span className={styles.newBadge}>NEW</span> : null}
+			<div class={styles.nameArea}>
+				<div class={styles.teamNameContainer}>
+					<span class="truncate">{props.team.name}</span>
+					{props.isNewTeam ? <span class={styles.newBadge}>NEW</span> : null}
 				</div>
 			</div>
-			<div className={styles.spArea}>
+			<div class={styles.spArea}>
 				<div
-					className={clsx(styles.spValue, {
-						[styles.outOfOrder]: teamSeedingSkill.outOfOrder,
-					})}
+					class={[
+						styles.spValue,
+						{ [styles.outOfOrder]: props.teamSeedingSkill.outOfOrder },
+					]}
 				>
-					{teamSeedingSkill.sp}
+					{props.teamSeedingSkill.sp}
 				</div>
 			</div>
-			<div className={styles.playersArea}>
-				<div className={styles.playersList}>
-					{removedPlayers?.map((player) => (
-						<div
-							key={`removed-${player.userId}`}
-							className={clsx(styles.playerBadge, styles.playerRemoved)}
-						>
-							<span className="truncate">{player.username}</span>
-						</div>
-					))}
-					{team.members.map((member) => {
-						const isNew = newPlayerIds?.has(member.userId);
-						return (
-							<div
-								key={member.userId}
-								className={clsx(styles.playerBadge, {
-									[styles.playerNew]: isNew,
-								})}
-							>
-								<UserCard userId={member.userId}>
-									<span className="truncate">{member.username}</span>
-								</UserCard>
-								{isNew ? (
-									<span className={styles.playerNewBadge}>NEW</span>
-								) : null}
+			<div class={styles.playersArea}>
+				<div class={styles.playersList}>
+					<For each={props.removedPlayers ?? []}>
+						{(player) => (
+							<div class={[styles.playerBadge, styles.playerRemoved]}>
+								<span class="truncate">{player.username}</span>
 							</div>
-						);
-					})}
+						)}
+					</For>
+					<For each={props.team.members}>
+						{(member) => {
+							const isNew = () => props.newPlayerIds?.has(member.userId);
+
+							return (
+								<div
+									class={[styles.playerBadge, { [styles.playerNew]: isNew() }]}
+								>
+									<UserCard userId={member.userId}>
+										<span class="truncate">{member.username}</span>
+									</UserCard>
+									{isNew() ? (
+										<span class={styles.playerNewBadge}>NEW</span>
+									) : null}
+								</div>
+							);
+						}}
+					</For>
 				</div>
 			</div>
 		</>
 	);
+}
+
+function arrayMove<T>(array: T[], from: number, to: number) {
+	const result = [...array];
+	const [moved] = result.splice(from, 1);
+	result.splice(to, 0, moved);
+
+	return result;
 }
 
 function computeNewTeamIds(

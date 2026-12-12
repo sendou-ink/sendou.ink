@@ -1,7 +1,14 @@
-import clsx from "clsx";
-import { TriangleAlert } from "lucide-react";
-import * as React from "react";
-import { Link } from "react-router";
+import type { JSX } from "@solidjs/web";
+import {
+	createContext,
+	createEffect,
+	createMemo,
+	onCleanup,
+	Show,
+	useContext,
+} from "solid-js";
+import { TriangleAlert } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useMainContentWidth } from "~/hooks/useMainContentWidth";
 import { useSwipeablePanes } from "~/hooks/useSwipeablePanes";
@@ -15,6 +22,7 @@ type TabsOrientation = "horizontal" | "vertical";
 /** Vertical tabs are laid out horizontally below this width, kept in sync with `Tabs.module.css` */
 const VERTICAL_TABS_MIN_WIDTH = 720;
 
+/** Reactive fields are getters. */
 interface TabsContextValue {
 	selectedKey: string | null;
 	orientation: TabsOrientation;
@@ -22,6 +30,8 @@ interface TabsContextValue {
 	swipeable: boolean;
 	swipeStripProps: ReturnType<typeof useSwipeablePanes>["stripProps"];
 	select: (key: string) => void;
+	/** Offers a tab as the default selection, the first enabled one rendered wins. */
+	claimDefault: (key: () => string | null) => () => void;
 	registerTab: (key: string, element: HTMLElement) => () => void;
 	moveFocus: (
 		fromKey: string,
@@ -29,13 +39,7 @@ interface TabsContextValue {
 	) => void;
 }
 
-const TabsContext = React.createContext<TabsContextValue | null>(null);
-
-function useTabsContext() {
-	const context = React.use(TabsContext);
-	if (!context) throw new Error("Tabs components must be inside SendouTabs");
-	return context;
-}
+const TabsContext = createContext<TabsContextValue>();
 
 interface SendouTabsProps {
 	selectedKey?: string | null;
@@ -46,12 +50,12 @@ interface SendouTabsProps {
 	padded?: boolean;
 	/** Hide tabs if only one tab shown, default true. */
 	disappearing?: boolean;
-	/** Hidden panels stay mounted via `<Activity>`: pre-rendered in the background once the page is idle and state kept across switches, making tab switches instant. Default false. */
+	/** Hidden panels stay mounted: shown hidden once hydrated and state kept across switches, making tab switches instant. Default false. */
 	keepPanelsMounted?: boolean;
 	/** On narrow screens the panels, wrapped in `SendouTabPanels`, are laid out side by side in a strip swiped between, with the tabs following the swipe. Wider, only the selected panel shows as without it. Implies `keepPanelsMounted`. Default false. */
 	swipeable?: boolean;
-	className?: string;
-	children: React.ReactNode;
+	class?: string;
+	children: JSX.Element;
 }
 
 /**
@@ -81,43 +85,48 @@ interface SendouTabsProps {
  *   </SendouTabPanels>
  * </SendouTabs>
  */
-export function SendouTabs({
-	selectedKey,
-	defaultSelectedKey,
-	onSelectionChange,
-	padded = true,
-	disappearing = true,
-	keepPanelsMounted = false,
-	swipeable = false,
-	className,
-	orientation = "horizontal",
-	children,
-}: SendouTabsProps) {
+export function SendouTabs(props: SendouTabsProps) {
+	// `??` rather than `merge` defaults, as an explicitly passed `undefined` must take the default too
+	const padded = () => props.padded ?? true;
+	const disappearing = () => props.disappearing ?? true;
+	const keepPanelsMounted = () => props.keepPanelsMounted ?? false;
+	const swipeable = () => props.swipeable ?? false;
+	const orientation = (): TabsOrientation => props.orientation ?? "horizontal";
 	const mainWidth = useMainContentWidth();
 
-	const [isControlled] = React.useState(selectedKey !== undefined);
-	// resolved during render so the first panel is server rendered
-	const [uncontrolledKey, setUncontrolledKey] = React.useState<string | null>(
-		() => defaultSelectedKey ?? firstTabId(children),
-	);
-	const currentKey = isControlled ? (selectedKey ?? null) : uncontrolledKey;
+	const isControlled = () => props.selectedKey !== undefined;
+	const [uncontrolledKey, setUncontrolledKey] = createSeededSignal<
+		string | null
+	>(() => props.defaultSelectedKey ?? null);
+	// the first enabled tab is the default, claimed while rendering so the first panel is server rendered
+	const defaultClaims: Array<() => string | null> = [];
+	const claimedDefault = () => {
+		for (const claim of defaultClaims) {
+			const key = claim();
+			if (key !== null) return key;
+		}
+		return null;
+	};
+	const currentKey = () =>
+		isControlled()
+			? (props.selectedKey ?? null)
+			: (uncontrolledKey() ?? claimedDefault());
 
-	const tabsRef = React.useRef(new Map<string, HTMLElement>());
+	const tabElements = new Map<string, HTMLElement>();
 
 	// the layout switches in CSS so the server render is right already, this only follows it for keyboard and a11y
-	const collapsedToHorizontal =
-		orientation === "vertical" &&
-		mainWidth > 0 &&
-		mainWidth < VERTICAL_TABS_MIN_WIDTH;
-	const effectiveOrientation = collapsedToHorizontal
-		? "horizontal"
-		: orientation;
+	const effectiveOrientation = (): TabsOrientation =>
+		orientation() === "vertical" &&
+		mainWidth() > 0 &&
+		mainWidth() < VERTICAL_TABS_MIN_WIDTH
+			? "horizontal"
+			: orientation();
 
 	const selectWithoutScrolling = (key: string) => {
-		if (!isControlled) {
+		if (!isControlled()) {
 			setUncontrolledKey(key);
 		}
-		onSelectionChange?.(key);
+		props.onSelectionChange?.(key);
 	};
 
 	const swipeablePanes = useSwipeablePanes({
@@ -125,12 +134,16 @@ export function SendouTabs({
 		onSelectionChange: selectWithoutScrolling,
 	});
 
-	const select = swipeable
-		? swipeablePanes.scrollToPane
-		: selectWithoutScrolling;
+	const select = (key: string) => {
+		if (swipeable()) {
+			swipeablePanes.scrollToPane(key);
+		} else {
+			selectWithoutScrolling(key);
+		}
+	};
 
 	const orderedKeys = () =>
-		[...tabsRef.current.entries()]
+		[...tabElements.entries()]
 			.sort(([, a], [, b]) =>
 				a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
 					? -1
@@ -139,19 +152,31 @@ export function SendouTabs({
 			.map(([key]) => key);
 
 	const context: TabsContextValue = {
-		selectedKey: currentKey,
-		orientation: effectiveOrientation,
-		keepPanelsMounted: keepPanelsMounted || swipeable,
-		swipeable,
+		get selectedKey() {
+			return currentKey();
+		},
+		get orientation() {
+			return effectiveOrientation();
+		},
+		get keepPanelsMounted() {
+			return keepPanelsMounted() || swipeable();
+		},
+		get swipeable() {
+			return swipeable();
+		},
 		swipeStripProps: swipeablePanes.stripProps,
 		select,
-		registerTab: (key, element) => {
-			tabsRef.current.set(key, element);
-			if (!isControlled) {
-				setUncontrolledKey((current) => current ?? key);
-			}
+		claimDefault: (claim) => {
+			defaultClaims.push(claim);
 			return () => {
-				tabsRef.current.delete(key);
+				const index = defaultClaims.indexOf(claim);
+				if (index !== -1) defaultClaims.splice(index, 1);
+			};
+		},
+		registerTab: (key, element) => {
+			tabElements.set(key, element);
+			return () => {
+				tabElements.delete(key);
 			};
 		},
 		moveFocus: (fromKey, direction) => {
@@ -164,61 +189,45 @@ export function SendouTabs({
 						wrap: true,
 					})
 				];
-			tabsRef.current.get(targetKey)?.focus();
+			tabElements.get(targetKey)?.focus();
 			select(targetKey);
 		},
 	};
 
-	const tabs = (
+	const tabs = () => (
 		<div
-			ref={swipeable ? swipeablePanes.layoutRef : undefined}
-			className={clsx(className, styles.root, {
-				[styles.swipeable]: swipeable,
-				[styles.padded]: padded,
-				[styles.disappearing]: disappearing,
-				[styles.vertical]: orientation === "vertical",
-			})}
+			ref={(element) => {
+				if (swipeable()) swipeablePanes.layoutRef(element);
+			}}
+			class={[
+				props.class,
+				styles.root,
+				{
+					[styles.swipeable]: swipeable(),
+					[styles.padded]: padded(),
+					[styles.disappearing]: disappearing(),
+					[styles.vertical]: orientation() === "vertical",
+				},
+			]}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 
 	return (
 		<TabsContext value={context}>
-			{orientation === "vertical" ? (
-				<div className={styles.verticalContainer}>{tabs}</div>
+			{orientation() === "vertical" ? (
+				<div class={styles.verticalContainer}>{tabs()}</div>
 			) : (
-				tabs
+				tabs()
 			)}
 		</TabsContext>
 	);
 }
 
-/** Id of the first enabled `SendouTab` in the tree, the default selection; tabs behind other components stay unseen and register on mount instead. */
-function firstTabId(node: React.ReactNode): string | null {
-	if (Array.isArray(node)) {
-		for (const child of node) {
-			const id = firstTabId(child);
-			if (id !== null) return id;
-		}
-		return null;
-	}
-	if (!React.isValidElement(node)) return null;
-
-	if (node.type === SendouTab) {
-		const props = node.props as SendouTabProps;
-		return props.isDisabled ? null : props.id;
-	}
-	if (node.type === SendouTabPanel || node.type === SendouTabPanels) {
-		return null;
-	}
-
-	return firstTabId((node.props as { children?: React.ReactNode }).children);
-}
-
 interface SendouTabProps {
 	id: string;
-	icon?: React.ReactNode;
+	icon?: JSX.Element;
 	number?: number;
 	/** warning-colored alert icon on the tab */
 	alert?: boolean;
@@ -226,89 +235,105 @@ interface SendouTabProps {
 	href?: string;
 	routerOptions?: { preventScrollReset?: boolean };
 	"data-testid"?: string;
-	children?: React.ReactNode;
+	children?: JSX.Element;
 }
 
-export function SendouTab({
-	id,
-	icon,
-	children,
-	number,
-	alert,
-	isDisabled,
-	href,
-	routerOptions,
-	"data-testid": testId,
-}: SendouTabProps) {
-	const tabs = useTabsContext();
+export function SendouTab(props: SendouTabProps) {
+	const tabs = useContext(TabsContext);
+	let element: HTMLElement | undefined;
 
-	const selected = tabs.selectedKey === id;
+	onCleanup(tabs.claimDefault(() => (props.isDisabled ? null : props.id)));
 
-	const onKeyDown = (event: React.KeyboardEvent) => {
+	createEffect(
+		() => (props.isDisabled ? null : props.id),
+		(id) => {
+			if (!element || id === null) return;
+			return tabs.registerTab(id, element);
+		},
+	);
+
+	const selected = () => tabs.selectedKey === props.id;
+
+	const onKeyDown = (event: KeyboardEvent) => {
 		const move = focusMoveForKey(event.key, tabs.orientation);
 		if (!move) return;
 
 		event.preventDefault();
-		tabs.moveFocus(id, move);
-	};
-
-	const register = (element: HTMLElement | null) => {
-		if (!element || isDisabled) return;
-		return tabs.registerTab(id, element);
+		tabs.moveFocus(props.id, move);
 	};
 
 	const sharedProps = {
-		role: "tab",
-		id: `tab-${id}`,
-		"aria-selected": selected,
-		"aria-controls": `tabpanel-${id}`,
-		"aria-disabled": isDisabled || undefined,
-		tabIndex: selected ? 0 : -1,
-		"data-selected": selected ? "true" : undefined,
-		"data-testid": testId,
-		className: clsx(styles.tabContainer, {
-			[styles.tabDisabled]: isDisabled,
-		}),
+		role: "tab" as const,
+		get id() {
+			return `tab-${props.id}`;
+		},
+		get "aria-selected"() {
+			return selected() ? ("true" as const) : ("false" as const);
+		},
+		get "aria-controls"() {
+			return `tabpanel-${props.id}`;
+		},
+		get "aria-disabled"() {
+			return props.isDisabled ? ("true" as const) : undefined;
+		},
+		get tabindex() {
+			return selected() ? 0 : -1;
+		},
+		get "data-selected"() {
+			return selected() ? "true" : undefined;
+		},
+		get "data-testid"() {
+			return props["data-testid"];
+		},
+		get class() {
+			return [styles.tabContainer, { [styles.tabDisabled]: props.isDisabled }];
+		},
 		onKeyDown,
 	};
 
-	const content = (
-		<ButtonLook className={styles.tabButton}>
-			{icon}
-			{children}
-			{typeof number === "number" && number !== 0 ? (
-				<span className={styles.tabNumber}>{number}</span>
+	const content = () => (
+		<ButtonLook class={styles.tabButton}>
+			{props.icon}
+			{props.children}
+			{typeof props.number === "number" && props.number !== 0 ? (
+				<span class={styles.tabNumber}>{props.number}</span>
 			) : null}
-			{alert ? <TriangleAlert className={styles.tabAlert} /> : null}
+			{props.alert ? <TriangleAlert class={styles.tabAlert} /> : null}
 		</ButtonLook>
 	);
 
-	if (href && !isDisabled) {
-		return (
-			<Link
-				to={href}
-				prefetch="intent"
-				preventScrollReset={routerOptions?.preventScrollReset}
-				ref={register}
-				{...sharedProps}
-				onClick={() => tabs.select(id)}
-			>
-				{content}
-			</Link>
-		);
-	}
-
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: role=tab with roving-focus keyboard handling
-		<div
-			ref={register}
-			{...sharedProps}
-			onClick={() => {
-				if (!isDisabled) tabs.select(id);
-			}}
+		<Show
+			when={props.href && !props.isDisabled ? props.href : undefined}
+			fallback={
+				// biome-ignore lint/a11y/noStaticElementInteractions: role=tab with roving-focus keyboard handling
+				<div
+					ref={(div) => {
+						element = div;
+					}}
+					{...sharedProps}
+					onClick={() => {
+						if (!props.isDisabled) tabs.select(props.id);
+					}}
+				>
+					{content()}
+				</div>
+			}
 		>
-			{content}
-		</div>
+			{(href) => (
+				<a
+					href={href()}
+					noscroll={props.routerOptions?.preventScrollReset ? "" : undefined}
+					ref={(anchor) => {
+						element = anchor;
+					}}
+					{...sharedProps}
+					onClick={() => tabs.select(props.id)}
+				>
+					{content()}
+				</a>
+			)}
+		</Show>
 	);
 }
 
@@ -317,54 +342,58 @@ interface SendouTabListProps {
 	/** tabs share 100% width equally */
 	fullWidth?: boolean;
 	/** Controls shown at the end of the tab row, outside the tablist itself (horizontal orientation only). */
-	actions?: React.ReactNode;
+	actions?: JSX.Element;
 	"aria-label"?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }
 
-export function SendouTabList({
-	sticky,
-	fullWidth,
-	actions,
-	"aria-label": ariaLabel,
-	children,
-}: SendouTabListProps) {
-	const tabs = useTabsContext();
-	const containerRef = React.useRef<HTMLDivElement>(null);
+export function SendouTabList(props: SendouTabListProps) {
+	const tabs = useContext(TabsContext);
+	let container: HTMLDivElement | undefined;
+	// read once: every read of a JSX prop creates its elements anew
+	const actions = createMemo(() => props.actions);
 
-	React.useEffect(() => {
-		const container = containerRef.current;
-		if (!container || tabs.orientation === "vertical") return;
+	createEffect(
+		() => ({ selectedKey: tabs.selectedKey, orientation: tabs.orientation }),
+		({ orientation }) => {
+			if (!container || orientation === "vertical") return;
 
-		const selectedTab = container.querySelector<HTMLElement>(
-			'[role="tab"][aria-selected="true"]',
-		);
-		if (selectedTab) scrollTabIntoView(container, selectedTab);
-	}, [tabs.selectedKey, tabs.orientation]);
+			const selectedTab = container.querySelector<HTMLElement>(
+				'[role="tab"][aria-selected="true"]',
+			);
+			if (selectedTab) scrollTabIntoView(container, selectedTab);
+		},
+	);
 
-	const tabList = (
-		<div ref={containerRef} className={styles.tabListContainer}>
+	const tabList = () => (
+		<div ref={container} class={styles.tabListContainer}>
 			<div
-				className={clsx(styles.tabList, {
-					[styles.sticky]: sticky,
-					[styles.fullWidth]: fullWidth,
-				})}
+				class={[
+					styles.tabList,
+					{
+						[styles.sticky]: props.sticky,
+						[styles.fullWidth]: props.fullWidth,
+					},
+				]}
 				role="tablist"
-				aria-label={ariaLabel}
+				aria-label={props["aria-label"]}
 				aria-orientation={tabs.orientation}
 			>
-				{children}
+				{props.children}
 			</div>
 		</div>
 	);
 
-	if (!actions || tabs.orientation === "vertical") return tabList;
-
 	return (
-		<div className={styles.tabListRow}>
-			{tabList}
-			<div className={styles.tabListActions}>{actions}</div>
-		</div>
+		<Show
+			when={actions() && tabs.orientation !== "vertical"}
+			fallback={tabList()}
+		>
+			<div class={styles.tabListRow}>
+				{tabList()}
+				<div class={styles.tabListActions}>{actions()}</div>
+			</div>
+		</Show>
 	);
 }
 
@@ -380,59 +409,63 @@ function scrollTabIntoView(container: HTMLElement, tab: HTMLElement) {
 }
 
 /** Holds the panels of `swipeable` tabs, the strip swiped between; renders its children as they are otherwise. */
-export function SendouTabPanels({ children }: { children: React.ReactNode }) {
-	const tabs = useTabsContext();
-
-	if (!tabs.swipeable) return children;
+export function SendouTabPanels(props: { children: JSX.Element }) {
+	const tabs = useContext(TabsContext);
 
 	return (
-		<div {...tabs.swipeStripProps} className={styles.swipeStrip}>
-			{children}
-		</div>
+		<Show when={tabs.swipeable} fallback={props.children}>
+			<div {...tabs.swipeStripProps} class={styles.swipeStrip}>
+				{props.children}
+			</div>
+		</Show>
 	);
 }
 
 interface SendouTabPanelProps {
 	id: string;
-	className?: string;
-	children?: React.ReactNode;
+	class?: string;
+	children?: JSX.Element;
 }
 
-export function SendouTabPanel({
-	id,
-	className,
-	children,
-}: SendouTabPanelProps) {
-	const tabs = useTabsContext();
-	const isHydrated = useHydrated();
+export function SendouTabPanel(props: SendouTabPanelProps) {
+	const tabs = useContext(TabsContext);
+	const hydrated = useHydrated();
 
-	const selected = tabs.selectedKey === id;
-	if (!selected && !tabs.keepPanelsMounted) return null;
-
-	const panel = (
-		<div
-			className={clsx(className, styles.tabPanel, {
-				[styles.swipePane]: tabs.swipeable,
-			})}
-			role="tabpanel"
-			id={`tabpanel-${id}`}
-			aria-labelledby={`tab-${id}`}
-			data-pane={tabs.swipeable ? id : undefined}
-			data-selected={selected ? "true" : undefined}
-			inert={tabs.swipeable && !selected}
-		>
-			{children}
-		</div>
+	const selected = () => tabs.selectedKey === props.id;
+	// a hidden panel is left out of the server render and shown hidden once hydrated,
+	// as the server can't know where the strip is scrolled to
+	const isVisible = () => selected() || (tabs.swipeable && hydrated());
+	const isMounted = () => selected() || (tabs.keepPanelsMounted && hydrated());
+	const isHidden = () => tabs.keepPanelsMounted && !isVisible();
+	// React's `<Activity>` leaves an empty style behind on a panel it hid and showed again
+	const wasHidden = createMemo(
+		(previous: boolean | undefined) => previous === true || isHidden(),
 	);
 
-	if (!tabs.keepPanelsMounted) return panel;
-
-	// the server can't know where the strip is scrolled to, so the neighbours are revealed only once hydrated
-	const isVisible = selected || (tabs.swipeable && isHydrated);
-
 	return (
-		<React.Activity mode={isVisible ? "visible" : "hidden"}>
-			{panel}
-		</React.Activity>
+		<Show when={isMounted()}>
+			<div
+				class={[
+					props.class,
+					styles.tabPanel,
+					{ [styles.swipePane]: tabs.swipeable },
+				]}
+				role="tabpanel"
+				id={`tabpanel-${props.id}`}
+				aria-labelledby={`tab-${props.id}`}
+				data-pane={tabs.swipeable ? props.id : undefined}
+				data-selected={selected() ? "true" : undefined}
+				inert={tabs.swipeable && !selected()}
+				style={
+					isHidden()
+						? "display: none !important;"
+						: wasHidden()
+							? ""
+							: undefined
+				}
+			>
+				{props.children}
+			</div>
+		</Show>
 	);
 }

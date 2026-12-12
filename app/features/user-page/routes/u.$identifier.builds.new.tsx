@@ -1,38 +1,37 @@
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
+import { Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Main } from "~/components/Main";
 import { BUILD } from "~/features/builds/builds-constants";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { action } from "../actions/u.$identifier.builds.new.server";
 import { NewBuildForm } from "../components/NewBuildForm";
-import { loader } from "../loaders/u.$identifier.builds.new.server";
+import type { loader } from "../loaders/u.$identifier.builds.new.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds", "gear"],
 };
 
 export default function NewBuildPage() {
-	const { defaultValues, gearIdToAbilities } = useLoaderData<typeof loader>();
+	const data = useLoaderData<typeof loader>();
 	const layoutData = useUserPageLayoutData();
 	const { t } = useTranslation(["builds"]);
 
-	if (layoutData.user.buildsCount >= BUILD.MAX_COUNT) {
-		return (
-			<Main className="stack items-center">
-				<Alert variation="WARNING">{t("builds:reachBuildMaxCount")}</Alert>
-			</Main>
-		);
-	}
-
 	return (
-		<NewBuildForm
-			defaultValues={defaultValues}
-			gearIdToAbilities={gearIdToAbilities}
-			isEditing={defaultValues?.buildToEditId !== undefined}
-		/>
+		<Show
+			when={layoutData().user.buildsCount < BUILD.MAX_COUNT}
+			fallback={
+				<Main class="stack items-center">
+					<Alert variation="WARNING">{t("builds:reachBuildMaxCount")}</Alert>
+				</Main>
+			}
+		>
+			<NewBuildForm
+				defaultValues={data.defaultValues}
+				gearIdToAbilities={data.gearIdToAbilities}
+				isEditing={data.defaultValues?.buildToEditId !== undefined}
+			/>
+		</Show>
 	);
 }

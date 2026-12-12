@@ -1,7 +1,7 @@
-import type { MetaFunction } from "react-router";
 import { DiscordIcon } from "~/components/icons/Discord";
 import { YouTubeIcon } from "~/components/icons/YouTube";
 import { Main } from "~/components/Main";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { LINKS_PAGE, navIconUrl } from "~/utils/urls";
@@ -30,7 +30,7 @@ export const meta: MetaFunction = (args) => {
 export default function LinksPage() {
 	return (
 		<Main>
-			<div className="stack md">
+			<div class="stack md">
 				{links
 					.toSorted((a, b) => a.title.localeCompare(b.title))
 					.map((link) => {
@@ -38,24 +38,24 @@ export default function LinksPage() {
 						const isYoutube = link.url.includes("youtube");
 
 						return (
-							<div key={link.url}>
-								<h2 className="text-sm">
+							<div>
+								<h2 class="text-sm">
 									<a
 										href={link.url}
 										target="_blank"
 										rel="noopener noreferrer"
-										className="stack sm horizontal items-center"
+										class="stack sm horizontal items-center"
 									>
 										{link.title}
 										{isDiscord ? (
-											<DiscordIcon className={styles.discordIcon} />
+											<DiscordIcon class={styles.discordIcon} />
 										) : null}
 										{isYoutube ? (
-											<YouTubeIcon className={styles.youtubeIcon} />
+											<YouTubeIcon class={styles.youtubeIcon} />
 										) : null}
 									</a>
 								</h2>
-								<div className="text-sm text-lighter">{link.description}</div>
+								<div class="text-sm text-lighter">{link.description}</div>
 							</div>
 						);
 					})}

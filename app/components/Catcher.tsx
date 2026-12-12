@@ -1,15 +1,19 @@
-import { RefreshCcw } from "lucide-react";
-import * as React from "react";
+import { revalidate, useLocation, useNavigate } from "@solidjs/router";
+import { isServer, type JSX } from "@solidjs/web";
 import {
-	type ErrorResponse,
-	isRouteErrorResponse,
-	useLocation,
-	useNavigate,
-	useRevalidator,
-	useRouteError,
-} from "react-router";
+	createEffect,
+	createMemo,
+	createSignal,
+	isHydrating,
+	Match,
+	onSettled,
+	Show,
+	Switch,
+} from "solid-js";
 import * as v from "valibot";
+import { RefreshCcw } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
+import { isRouteErrorValue } from "~/glue/types";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as Redirect from "~/modules/redirects/core/Redirect";
 import { getSessionId } from "~/utils/session-id";
@@ -31,173 +35,191 @@ const maintenanceReloadedAtPersisted = PersistedState.define({
 	default: 0,
 });
 
-export function Catcher() {
-	const error = useRouteError();
+/** An error response (a thrown `Response` of a loader/action) as React Router's `isRouteErrorResponse` describes it. */
+interface RouteErrorResponse {
+	status: number;
+	data?: unknown;
+}
+
+/** The error page, the fallback of an `<Errored>` boundary: `error` is what the boundary caught. */
+export function Catcher(props: { error: unknown }) {
 	const user = useUser();
-	const { revalidate } = useRevalidator();
 	const location = useLocation();
 
-	React.useEffect(() => {
+	onSettled(() => {
 		window.scrollTo(0, 0);
-	}, []);
+	});
+
+	const routeError = createMemo(() => routeErrorResponse(props.error));
 
 	// refresh user data so e.g. a removed cookie shows the prompt to log back in
-	const hasRevalidated = React.useRef(false);
-	React.useEffect(() => {
-		if (!isRouteErrorResponse(error) || error.status !== 401) return;
-		if (hasRevalidated.current) return;
+	let hasRevalidated = false;
+	createEffect(
+		() => routeError()?.status,
+		(status) => {
+			if (status !== 401) return;
+			if (hasRevalidated) return;
 
-		hasRevalidated.current = true;
-		revalidate();
-	}, [revalidate, error]);
+			hasRevalidated = true;
+			revalidate();
+		},
+	);
 
-	const isNetworkError =
-		error instanceof Error &&
-		(error.message.includes("Failed to fetch") ||
-			error.message.includes("NetworkError") ||
-			error.message.includes("Load failed"));
+	const isNetworkError = () =>
+		props.error instanceof Error &&
+		(props.error.message.includes("Failed to fetch") ||
+			props.error.message.includes("NetworkError") ||
+			props.error.message.includes("Load failed"));
 
-	if (isNetworkError) {
-		return (
-			<ErrorMain>
-				<ErrorGirlImage />
-				<h2 className="text-center">Connection error</h2>
-				<p className="text-center">
-					The server was temporarily unavailable. This is usually a brief
-					network issue.
-				</p>
-				<div className="mt-4 stack sm items-center">
-					<RefreshPageButton />
-				</div>
-			</ErrorMain>
-		);
-	}
+	const errorText = () => {
+		const error = props.error;
+		if (!(error instanceof Error)) return;
 
-	if (!isRouteErrorResponse(error)) {
-		const sessionId = getSessionId();
-		const errorText = (() => {
-			if (!(error instanceof Error)) return;
+		return `Session ID: ${getSessionId()}\nTime: ${new Date().toISOString()}\nURL: ${location.pathname}\nUser ID: ${user()?.id ?? "Not logged in"}\n${error.stack ?? error.message}`;
+	};
 
-			return `Session ID: ${sessionId}\nTime: ${new Date().toISOString()}\nURL: ${location.pathname}\nUser ID: ${user?.id ?? "Not logged in"}\n${error.stack ?? error.message}`;
-		})();
-
-		return (
-			<ErrorMain>
-				<ErrorGirlImage />
-				<h2 className="text-center">Error happened</h2>
-				<p className="text-center">
-					There was an unexpected error. If this keeps happening, please report
-					it on <a href={SENDOU_INK_DISCORD_URL}>our Discord</a> so it can be
-					fixed. Include the error message below.
-				</p>
-				{errorText ? (
-					<div className="mt-4 stack sm items-center">
-						<textarea readOnly defaultValue={errorText} />
-						<div className="mt-2">
-							<RefreshPageButton />
-						</div>
+	return (
+		<Switch>
+			<Match when={isNetworkError()}>
+				<ErrorMain>
+					<ErrorGirlImage />
+					<h2 class="text-center">Connection error</h2>
+					<p class="text-center">
+						The server was temporarily unavailable. This is usually a brief
+						network issue.
+					</p>
+					<div class="mt-4 stack sm items-center">
+						<RefreshPageButton />
 					</div>
-				) : null}
-			</ErrorMain>
-		);
-	}
-
-	switch (error.status) {
-		case 503:
-			return <ServiceUnavailable error={error} />;
-		case 401:
-			if (!user) {
-				return (
-					<ErrorMain>
-						<h2>Authentication required</h2>
-						<p>This page requires you to be logged in.</p>
-						<form action={LOG_IN_URL} method="post" className="mt-2">
-							<SendouButton type="submit" variant="minimal">
-								Log in via Discord
-							</SendouButton>
-						</form>
-					</ErrorMain>
-				);
-			}
-			return (
+				</ErrorMain>
+			</Match>
+			<Match when={!routeError()}>
+				<ErrorMain>
+					<ErrorGirlImage />
+					<h2 class="text-center">Error happened</h2>
+					<p class="text-center">
+						There was an unexpected error. If this keeps happening, please
+						report it on <a href={SENDOU_INK_DISCORD_URL}>our Discord</a> so it
+						can be fixed. Include the error message below.
+					</p>
+					<Show when={errorText()}>
+						{(text) => (
+							<div class="mt-4 stack sm items-center">
+								<textarea readonly defaultValue={text()} />
+								<div class="mt-2">
+									<RefreshPageButton />
+								</div>
+							</div>
+						)}
+					</Show>
+				</ErrorMain>
+			</Match>
+			<Match when={routeError()?.status === 503 ? routeError() : undefined}>
+				{(error) => <ServiceUnavailable error={error()} />}
+			</Match>
+			<Match when={routeError()?.status === 401 && !user()}>
+				<ErrorMain>
+					<h2>Authentication required</h2>
+					<p>This page requires you to be logged in.</p>
+					<form action={LOG_IN_URL} method="post" class="mt-2">
+						<SendouButton type="submit" variant="minimal">
+							Log in via Discord
+						</SendouButton>
+					</form>
+				</ErrorMain>
+			</Match>
+			<Match when={routeError()?.status === 401}>
 				<ErrorMain>
 					<h2>Error 401 Unauthorized</h2>
 					<GetHelp />
 				</ErrorMain>
-			);
-		case 403:
-			return (
+			</Match>
+			<Match when={routeError()?.status === 403}>
 				<ErrorMain>
 					<h2>Error 403 Forbidden</h2>
-					<p className="text-sm text-lighter font-semi-bold">
+					<p class="text-sm text-lighter font-semi-bold">
 						Your account doesn't have the required permissions to perform this
 						action.
 					</p>
 					<GetHelp />
 				</ErrorMain>
-			);
-		case 404:
-			return <PageNotFound />;
-		default:
-			return <ErrorStatus error={error} />;
-	}
+			</Match>
+			<Match when={routeError()?.status === 404}>
+				<PageNotFound />
+			</Match>
+			<Match when={routeError()}>
+				{(error) => <ErrorStatus error={error()} />}
+			</Match>
+		</Switch>
+	);
 }
 
 /** Client side navigation to an unmatched URL never reaches the server, so `redirectsMiddleware`'s redirects are checked here too. */
 function PageNotFound() {
 	const location = useLocation();
 	const navigate = useNavigate();
-	const redirectTo = Redirect.resolve(location);
+	const redirectTo = () =>
+		Redirect.resolve({ pathname: location.pathname, search: location.search });
 
-	React.useEffect(() => {
-		if (redirectTo) {
-			navigate(redirectTo, { replace: true });
+	createEffect(redirectTo, (to) => {
+		if (to) {
+			navigate(to, { replace: true });
 		}
-	}, [redirectTo, navigate]);
-
-	if (redirectTo) return null;
+	});
 
 	return (
-		<ErrorMain>
-			<h2>Error 404 - Page not found</h2>
-			<GetHelp />
-		</ErrorMain>
+		<Show when={!redirectTo()}>
+			<ErrorMain>
+				<h2>Error 404 - Page not found</h2>
+				<GetHelp />
+			</ErrorMain>
+		</Show>
 	);
 }
 
 /** Render answers with 503 during maintenance, a full reload lets it serve its static "updating" page instead. */
-function ServiceUnavailable({ error }: { error: ErrorResponse }) {
-	const [shouldReload] = React.useState(
-		() =>
-			Date.now() - PersistedState.read(maintenanceReloadedAtPersisted) >
-			MAINTENANCE_RELOAD_COOLDOWN_MS,
+function ServiceUnavailable(props: { error: RouteErrorResponse }) {
+	// the server has no session storage, so it (and the hydration render) always takes the reload branch
+	const [shouldReload, setShouldReload] = createSignal(
+		isServer || isHydrating() ? true : isReloadDue(),
 	);
 
-	React.useEffect(() => {
-		if (!shouldReload) return;
+	onSettled(() => {
+		const reload = isReloadDue();
+		setShouldReload(reload);
+		if (!reload) return;
 
 		PersistedState.write(maintenanceReloadedAtPersisted, Date.now());
 		window.location.reload();
-	}, [shouldReload]);
+	});
 
-	if (shouldReload) return null;
-
-	return <ErrorStatus error={error} />;
+	return (
+		<Show when={!shouldReload()}>
+			<ErrorStatus error={props.error} />
+		</Show>
+	);
 }
 
-function ErrorStatus({ error }: { error: ErrorResponse }) {
+function isReloadDue() {
+	return (
+		Date.now() - PersistedState.read(maintenanceReloadedAtPersisted) >
+		MAINTENANCE_RELOAD_COOLDOWN_MS
+	);
+}
+
+function ErrorStatus(props: { error: RouteErrorResponse }) {
 	return (
 		<ErrorMain>
-			<h2>Error {error.status}</h2>
+			<h2>Error {props.error.status}</h2>
 			<GetHelp />
-			<div className="text-sm text-lighter font-semi-bold">
+			<div class="text-sm text-lighter font-semi-bold">
 				Please include the session ID and message below if any and an
 				explanation on what you were doing:
 			</div>
 			<pre>
 				Session ID: {getSessionId()}
-				{error.data
-					? `\n${typeof error.data === "string" ? error.data : JSON.stringify(error.data, null, 2)}`
+				{props.error.data
+					? `\n${typeof props.error.data === "string" ? props.error.data : JSON.stringify(props.error.data, null, 2)}`
 					: null}
 			</pre>
 		</ErrorMain>
@@ -205,13 +227,13 @@ function ErrorStatus({ error }: { error: ErrorResponse }) {
 }
 
 /** Every branch of the error page, marked so tests can assert one is not shown. */
-function ErrorMain({ children }: { children: React.ReactNode }) {
-	return <Main testId="error-page">{children}</Main>;
+function ErrorMain(props: { children: JSX.Element }) {
+	return <Main testId="error-page">{props.children}</Main>;
 }
 
 function GetHelp() {
 	return (
-		<p className="mt-2">
+		<p class="mt-2">
 			If you need assistance you can ask for help on{" "}
 			<a href={SENDOU_INK_DISCORD_URL}>our Discord</a>
 		</p>
@@ -221,7 +243,7 @@ function GetHelp() {
 function ErrorGirlImage() {
 	return (
 		<Image
-			className="m-0-auto"
+			class="m-0-auto"
 			path={ERROR_GIRL_IMAGE_PATH}
 			width={292}
 			height={243.5}
@@ -239,4 +261,25 @@ function RefreshPageButton() {
 			Refresh page
 		</SendouButton>
 	);
+}
+
+/** The status (and data) of an error response: a thrown `Response`, a React Router style error response or a loader's route error value. */
+function routeErrorResponse(error: unknown): RouteErrorResponse | null {
+	if (isRouteErrorValue(error)) {
+		return { status: error.__routeError.status };
+	}
+	if (error instanceof Response) {
+		return { status: error.status };
+	}
+	if (
+		typeof error === "object" &&
+		error !== null &&
+		"status" in error &&
+		typeof error.status === "number" &&
+		"data" in error
+	) {
+		return { status: error.status, data: error.data };
+	}
+
+	return null;
 }

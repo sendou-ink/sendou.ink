@@ -1,11 +1,11 @@
-import { type MetaFunction, useLoaderData } from "react-router";
+import { Show } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
+import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import * as BanStatus from "../core/BanStatus";
-import { loader } from "../loaders/suspended.server";
-
-export { loader };
+import type { loader } from "../loaders/suspended.server";
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -17,32 +17,37 @@ export const meta: MetaFunction = (args) => {
 export default function SuspendedPage() {
 	const data = useLoaderData<typeof loader>();
 
-	const ends = BanStatus.endsAt(data.banned);
+	const ends = () => BanStatus.endsAt(data.banned);
 
 	return (
 		<Main>
 			<h2>Account suspended</h2>
 			{data.reason ? <div>Reason: {data.reason}</div> : null}
-			{ends ? (
-				<div>
-					Ends:{" "}
-					<LocaleTime
-						date={ends}
-						options={{
-							month: "numeric",
-							day: "numeric",
-							year: "numeric",
-							hour: "numeric",
-							minute: "numeric",
-						}}
-						inline
-					/>
-				</div>
-			) : (
-				<div>
-					Ends: <i>no end time set</i>
-				</div>
-			)}
+			<Show
+				when={ends()}
+				fallback={
+					<div>
+						Ends: <i>no end time set</i>
+					</div>
+				}
+			>
+				{(endsAt) => (
+					<div>
+						Ends:{" "}
+						<LocaleTime
+							date={endsAt()}
+							options={{
+								month: "numeric",
+								day: "numeric",
+								year: "numeric",
+								hour: "numeric",
+								minute: "numeric",
+							}}
+							inline
+						/>
+					</div>
+				)}
+			</Show>
 		</Main>
 	);
 }

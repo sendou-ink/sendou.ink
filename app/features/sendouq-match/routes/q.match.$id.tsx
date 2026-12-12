@@ -1,18 +1,15 @@
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
 import { useLiveRevalidation } from "~/features/chat/chat-hooks";
+import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SENDOUQ_PAGE } from "~/utils/urls";
-import { action } from "../actions/q.match.$id.server";
 import { SendouQMatchBanner } from "../components/SendouQMatchBanner";
 import { SendouQMatchHeader } from "../components/SendouQMatchHeader";
 import { SendouQMatchTabs } from "../components/SendouQMatchTabs";
-import { loader } from "../loaders/q.match.$id.server";
-
-export { action, loader };
+import type { loader } from "../loaders/q.match.$id.server";
 
 export const meta: MetaFunction = (args) => {
 	const data = args.loaderData as SerializeFrom<typeof loader> | null;

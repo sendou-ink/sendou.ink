@@ -1,6 +1,7 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { FormFieldItems, FormFieldProps } from "../types";
 import { ariaAttributes } from "../utils";
 import {
@@ -27,24 +28,25 @@ type SelectFormFieldProps<V extends string> = Omit<
 	aria?: ReturnType<typeof ariaAttributes>;
 };
 
-export function SelectFormField<V extends string>({
-	name,
-	label,
-	bottomText,
-	items,
-	error,
-	onBlur,
-	value,
-	onChange,
-	onSelect,
-	clearable,
-	searchable,
-	disabled,
-	aria,
-}: SelectFormFieldProps<V>) {
+interface ResolvedItem<V extends string> {
+	value: V;
+	resolvedLabel: string;
+	description?: JSX.Element;
+	group?: string;
+}
+
+export function SelectFormField<V extends string>(
+	props: SelectFormFieldProps<V>,
+) {
 	const { t, i18n } = useTranslation(["common"]);
-	const id = React.useId();
-	const fieldAria = aria ?? ariaAttributes({ name, error, bottomText });
+	const id = createUniqueId();
+	const fieldAria = () =>
+		props.aria ??
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: props.bottomText,
+		});
 
 	const resolveLabel = (itemLabel: FormFieldItems<V>[number]["label"]) =>
 		typeof itemLabel === "function"
@@ -55,108 +57,131 @@ export function SelectFormField<V extends string>({
 				? t(itemLabel as never)
 				: String(itemLabel);
 
-	const itemsWithResolvedLabels = items.map((item) => ({
-		value: item.value,
-		resolvedLabel: resolveLabel(item.label),
-		description: item.description,
-		group: item.group ? resolveLabel(item.group) : undefined,
-	}));
-
-	const hasDescriptions = itemsWithResolvedLabels.some(
-		(item) => item.description,
+	const itemsWithResolvedLabels = createMemo(() =>
+		props.items.map(
+			(item): ResolvedItem<V> => ({
+				value: item.value,
+				resolvedLabel: resolveLabel(item.label),
+				description: item.description as JSX.Element,
+				group: item.group ? resolveLabel(item.group) : undefined,
+			}),
+		),
 	);
 
-	if (searchable || hasDescriptions) {
-		return (
-			<CustomSelect
-				name={name}
-				label={label}
-				bottomText={bottomText}
-				error={error}
-				items={itemsWithResolvedLabels}
-				value={value}
-				onChange={onChange}
-				onBlur={onBlur}
-				clearable={clearable}
-				disabled={disabled}
-				searchPlaceholder={searchable ? t("common:actions.search") : undefined}
-				aria={fieldAria}
-			/>
-		);
-	}
+	const isCustomSelect = () =>
+		props.searchable ||
+		itemsWithResolvedLabels().some((item) => item.description);
 
-	const handleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-		const newValue = e.target.value === "" ? null : (e.target.value as V);
-		onChange(newValue);
-		if (newValue && onSelect) {
-			onSelect(newValue);
+	const selectedValue = () => props.value ?? "";
+
+	const handleChange = (e: Event & { currentTarget: HTMLSelectElement }) => {
+		const newValue =
+			e.currentTarget.value === "" ? null : (e.currentTarget.value as V);
+		props.onChange(newValue);
+		if (newValue && props.onSelect) {
+			props.onSelect(newValue);
 		}
 	};
 
 	return (
-		<FormFieldWrapper
-			id={id}
-			name={name}
-			label={label}
-			error={error}
-			bottomText={bottomText}
-		>
-			<select
-				id={id}
-				name={name}
-				value={value ?? ""}
-				onChange={handleChange}
-				onBlur={() => onBlur?.()}
-				disabled={disabled}
-				{...fieldAria}
-			>
-				{clearable ? <option value="">—</option> : null}
-				{groupConsecutive(itemsWithResolvedLabels).map((groupOfItems) => {
-					const options = groupOfItems.items.map((item) => (
-						<option key={item.value} value={item.value}>
-							{item.resolvedLabel}
-						</option>
-					));
-
-					return groupOfItems.group ? (
-						<optgroup key={groupOfItems.group} label={groupOfItems.group}>
-							<legend className={styles.groupLabel}>
-								{groupOfItems.group}
-							</legend>
-							{options}
-						</optgroup>
-					) : (
-						options
-					);
-				})}
-			</select>
-		</FormFieldWrapper>
+		<>
+			{isCustomSelect() ? (
+				<CustomSelect
+					name={props.name}
+					label={props.label}
+					bottomText={props.bottomText}
+					error={props.error}
+					items={itemsWithResolvedLabels()}
+					value={props.value}
+					onChange={props.onChange}
+					onBlur={props.onBlur}
+					clearable={props.clearable}
+					disabled={props.disabled}
+					searchPlaceholder={
+						props.searchable ? t("common:actions.search") : undefined
+					}
+					aria={fieldAria()}
+				/>
+			) : (
+				<FormFieldWrapper
+					id={id}
+					name={props.name}
+					label={props.label}
+					error={props.error}
+					bottomText={props.bottomText}
+				>
+					<select
+						id={id}
+						name={props.name}
+						onChange={handleChange}
+						onBlur={() => props.onBlur?.()}
+						disabled={props.disabled}
+						aria-invalid={fieldAria()["aria-invalid"]}
+						aria-describedby={fieldAria()["aria-describedby"]}
+						aria-errormessage={fieldAria()["aria-errormessage"]}
+						aria-required={fieldAria()["aria-required"]}
+					>
+						{props.clearable ? (
+							<option value="" selected={selectedValue() === ""}>
+								—
+							</option>
+						) : null}
+						<For
+							each={groupConsecutive(itemsWithResolvedLabels())}
+							keyed={false}
+						>
+							{(groupOfItems) => (
+								<>
+									{groupOfItems().group ? (
+										<optgroup label={groupOfItems().group}>
+											<legend class={styles.groupLabel}>
+												{groupOfItems().group}
+											</legend>
+											<SelectOptions
+												items={groupOfItems().items}
+												selectedValue={selectedValue()}
+											/>
+										</optgroup>
+									) : (
+										<SelectOptions
+											items={groupOfItems().items}
+											selectedValue={selectedValue()}
+										/>
+									)}
+								</>
+							)}
+						</For>
+					</select>
+				</FormFieldWrapper>
+			)}
+		</>
 	);
 }
 
-function CustomSelect<V extends string>({
-	name,
-	label,
-	bottomText,
-	error,
-	items,
-	value,
-	onChange,
-	onBlur,
-	clearable,
-	disabled,
-	searchPlaceholder,
-	aria,
-}: {
+function SelectOptions<V extends string>(props: {
+	items: Array<ResolvedItem<V>>;
+	selectedValue: string;
+}) {
+	return (
+		<For each={props.items} keyed={(item) => item.value}>
+			{(item) => (
+				<option
+					value={item().value}
+					selected={item().value === props.selectedValue}
+				>
+					{item().resolvedLabel}
+				</option>
+			)}
+		</For>
+	);
+}
+
+function CustomSelect<V extends string>(props: {
 	name?: string;
 	label?: string;
 	bottomText?: string;
 	error?: string;
-	items: Array<{
-		value: V;
-		resolvedLabel: string;
-		description?: React.ReactNode;
-	}>;
+	items: Array<ResolvedItem<V>>;
 	value: V | null;
 	onChange: (value: V | null) => void;
 	onBlur?: () => void;
@@ -165,54 +190,66 @@ function CustomSelect<V extends string>({
 	searchPlaceholder?: string;
 	aria: ReturnType<typeof ariaAttributes>;
 }) {
-	const { translatedLabel } = useTranslatedTexts({ label });
+	const { translatedLabel } = useTranslatedTexts({ label: () => props.label });
+	const [hasOpened, setHasOpened] = createSignal(false);
 
 	// the Autocomplete wrapper of searchable selects drops falsy keys, so only
 	// plain selects render the clear choice as a list item like the native
 	// select's "—" option; searchable ones keep the clear button
-	const hasEmptyItem = Boolean(clearable && !searchPlaceholder);
+	const hasEmptyItem = () =>
+		Boolean(props.clearable && !props.searchPlaceholder);
 
-	const selectItems = [
-		...(hasEmptyItem
+	const selectedKey = () => props.value ?? (hasEmptyItem() ? "" : null);
+
+	const allSelectItems = createMemo(() => [
+		...(hasEmptyItem()
 			? [{ id: "", textValue: "—", description: undefined }]
 			: []),
-		...items.map((item) => ({
+		...props.items.map((item) => ({
 			id: item.value as string,
 			textValue: item.resolvedLabel,
 			description: item.description,
 		})),
-	];
+	]);
+
+	// a closed select shows only the selected option, so the rest are created when it first opens
+	const selectItems = createMemo(() =>
+		hasOpened()
+			? allSelectItems()
+			: allSelectItems().filter((item) => item.id === selectedKey()),
+	);
 
 	return (
-		<div className={styles.searchable}>
+		<div class={styles.searchable}>
 			<SendouSelect
-				label={translatedLabel}
-				selectedKey={value ?? (hasEmptyItem ? "" : null)}
+				label={translatedLabel()}
+				selectedKey={selectedKey()}
 				onSelectionChange={(key) => {
 					const newValue = key === "" ? null : (key as V);
-					onChange(newValue);
-					onBlur?.();
+					props.onChange(newValue);
+					props.onBlur?.();
 				}}
-				items={selectItems}
+				onOpenChange={(isOpen) => {
+					if (isOpen) setHasOpened(true);
+				}}
+				items={selectItems()}
 				search={
-					searchPlaceholder ? { placeholder: searchPlaceholder } : undefined
+					props.searchPlaceholder
+						? { placeholder: props.searchPlaceholder }
+						: undefined
 				}
-				clearable={clearable && !hasEmptyItem}
-				isDisabled={disabled}
-				aria-describedby={aria["aria-describedby"]}
-				aria-invalid={aria["aria-invalid"]}
-				aria-errormessage={aria["aria-errormessage"]}
+				clearable={props.clearable && !hasEmptyItem()}
+				isDisabled={props.disabled}
+				aria-describedby={props.aria["aria-describedby"]}
+				aria-invalid={props.aria["aria-invalid"]}
+				aria-errormessage={props.aria["aria-errormessage"]}
 			>
 				{(item) => (
-					<SendouSelectItem
-						key={item.id}
-						id={item.id}
-						textValue={item.textValue}
-					>
+					<SendouSelectItem id={item.id} textValue={item.textValue}>
 						{item.description ? (
-							<span className={styles.twoLineItem}>
+							<span class={styles.twoLineItem}>
 								<span slot="label">{item.textValue}</span>
-								<span slot="description" className={styles.itemDescription}>
+								<span slot="description" class={styles.itemDescription}>
 									{item.description}
 								</span>
 							</span>
@@ -222,7 +259,11 @@ function CustomSelect<V extends string>({
 					</SendouSelectItem>
 				)}
 			</SendouSelect>
-			<FormFieldMessages name={name} error={error} bottomText={bottomText} />
+			<FormFieldMessages
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
+			/>
 		</div>
 	);
 }

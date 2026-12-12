@@ -1,18 +1,20 @@
+import { Match, Switch } from "solid-js";
 import { TwitchIcon } from "~/components/icons/Twitch";
 import { YouTubeIcon } from "~/components/icons/YouTube";
 import type { StreamPlatform } from "../live-streams-constants";
 
-export function StreamPlatformIcon({
-	platform,
-	className,
-}: {
+export function StreamPlatformIcon(props: {
 	platform: StreamPlatform;
-	className?: string;
+	class?: string;
 }) {
-	switch (platform) {
-		case "TWITCH":
-			return <TwitchIcon className={className} />;
-		case "YOUTUBE":
-			return <YouTubeIcon className={className} />;
-	}
+	return (
+		<Switch>
+			<Match when={props.platform === "TWITCH"}>
+				<TwitchIcon class={props.class} />
+			</Match>
+			<Match when={props.platform === "YOUTUBE"}>
+				<YouTubeIcon class={props.class} />
+			</Match>
+		</Switch>
+	);
 }

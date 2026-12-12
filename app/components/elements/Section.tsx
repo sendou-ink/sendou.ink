@@ -1,41 +1,37 @@
-import clsx from "clsx";
-import type { LucideIcon } from "lucide-react";
+import type { JSX } from "@solidjs/web";
+import { children } from "solid-js";
+import type { LucideIcon } from "~/components/icons/lucide";
 import styles from "./Section.module.css";
 
 /** Card-like container used to group related content, with an optional header row of title, action and icon. */
-export function SendouSection({
-	title,
-	icon: Icon,
-	action,
-	gap = "md",
-	className,
-	children,
-}: {
+export function SendouSection(props: {
 	title?: string;
 	icon?: LucideIcon;
 	/** Rendered at the end of the header row, e.g. a "Show all" button. Only shown together with `title`. */
-	action?: React.ReactNode;
+	action?: JSX.Element;
 	/** Space between the header and the content. */
 	gap?: "md" | "lg";
-	className?: string;
-	children: React.ReactNode;
+	class?: string;
+	children: JSX.Element;
 }) {
+	const action = children(() => props.action);
+
 	return (
 		<section
-			className={clsx(
+			class={[
 				styles.section,
-				{ [styles.gapLg]: gap === "lg" },
-				className,
-			)}
+				{ [styles.gapLg]: props.gap === "lg" },
+				props.class,
+			]}
 		>
-			{title ? (
-				<header className={styles.header}>
-					<h2 className={styles.title}>{title}</h2>
-					{action ? <div className={styles.action}>{action}</div> : null}
-					{Icon ? <Icon className={styles.icon} size={16} /> : null}
+			{props.title ? (
+				<header class={styles.header}>
+					<h2 class={styles.title}>{props.title}</h2>
+					{action() ? <div class={styles.action}>{action()}</div> : null}
+					{props.icon ? <props.icon class={styles.icon} size={16} /> : null}
 				</header>
 			) : null}
-			{children}
+			{props.children}
 		</section>
 	);
 }

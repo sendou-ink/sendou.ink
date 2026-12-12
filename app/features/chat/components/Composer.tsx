@@ -1,13 +1,12 @@
-import clsx from "clsx";
-import { Link2, Reply, SendHorizontal, X } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
 import * as R from "remeda";
+import { createMemo, createSignal, createUniqueId, useContext } from "solid-js";
 import * as v from "valibot";
+import { Link2, Reply, SendHorizontal, X } from "~/components/icons/lucide";
 import { Config } from "~/config";
 import { useEventsReadyState } from "~/features/events/events-hooks";
 import { useCooldown } from "~/hooks/useCooldown";
 import { useDebounce } from "~/hooks/useDebounce";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { shortNanoid } from "~/utils/id";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -51,124 +50,139 @@ const SUGGESTIONS_LABEL = {
 	sticker: "common:chat.sticker.suggestions",
 } as const;
 
-export function Composer({
-	onSend,
-	mentionCandidates,
-	replyTo,
-	onCancelReply,
-	inputRef,
-}: {
+export function Composer(props: {
 	onSend: ChatProps["onSend"];
 	mentionCandidates: CommonUser[];
 	replyTo: ClientChatMessage | null;
 	onCancelReply: () => void;
-	inputRef: React.RefObject<ComposerInputHandle | null>;
+	/** Receives the message box's handle, e.g. for focusing it from a reply action. */
+	inputRef: (handle: ComposerInputHandle) => void;
 }) {
 	const { t } = useTranslation(["common", "forms", "weapons", "game-misc"]);
-	const { onJumpToMessage } = React.use(MessagesContext);
+	const messagesContext = useContext(MessagesContext);
 	const readyState = useEventsReadyState();
-	const [contents, setContents] = React.useState("");
-	const [caret, setCaret] = React.useState(0);
-	const [isFocused, setIsFocused] = React.useState(false);
-	const [activeSuggestionIndex, setActiveSuggestionIndex] = React.useState(0);
-	const [dismissedQueryStart, setDismissedQueryStart] = React.useState<
+	const [contents, setContents] = createSignal("");
+	const [caret, setCaret] = createSignal(0);
+	const [isFocused, setIsFocused] = createSignal(false);
+	const [activeSuggestionIndex, setActiveSuggestionIndex] = createSignal(0);
+	const [dismissedQueryStart, setDismissedQueryStart] = createSignal<
 		number | null
 	>(null);
-	const [sticker, setSticker] = React.useState<PickedSticker | null>(null);
+	const [sticker, setSticker] = createSignal<PickedSticker | null>(null);
 	const isSupporter = useHasRole("SUPPORTER");
 	const ownImages = useOwnCustomImages();
-	const [emojiEntries, setEmojiEntries] = React.useState(loadedEmojiEntries);
-	const composerRowRef = React.useRef<HTMLDivElement>(null);
-	const formRef = React.useRef<HTMLFormElement>(null);
-	const suggestionsId = React.useId();
-	const [connectionStatusShown, setConnectionStatusShown] =
-		React.useState(false);
+	const [emojiEntries, setEmojiEntries] = createSignal<
+		ReturnType<typeof loadedEmojiEntries>
+	>(loadedEmojiEntries());
+	let input: ComposerInputHandle | undefined;
+	let composerRow: HTMLDivElement | undefined;
+	let form: HTMLFormElement | undefined;
+	const suggestionsId = createUniqueId();
+	const [connectionStatusShown, setConnectionStatusShown] = createSignal(false);
 	useDebounce(
-		() => setConnectionStatusShown(readyState !== "CONNECTED"),
+		() => setConnectionStatusShown(readyState() !== "CONNECTED"),
 		CONNECTION_STATUS_GRACE_MS,
-		[readyState],
+		() => readyState(),
 	);
 
-	const sendingDisabled = readyState !== "CONNECTED";
-	const showConnectionStatus = sendingDisabled && connectionStatusShown;
-	const isEmpty = contents.trim().length === 0 && !sticker;
+	const sendingDisabled = () => readyState() !== "CONNECTED";
+	const showConnectionStatus = () =>
+		sendingDisabled() && connectionStatusShown();
+	const isEmpty = () => contents().trim().length === 0 && !sticker();
 
 	// own custom emotes first, then site emotes, so they keep a name a later entry shares
 	const shortcodeEntries = () => [
-		...(ownImages.emotes ?? []).map(Shortcodes.customEmoteEntry),
+		...(ownImages.emotes() ?? []).map(Shortcodes.customEmoteEntry),
 		...siteEmoteEntries(t),
-		...(emojiEntries ?? []),
+		...(emojiEntries() ?? []),
 	];
 
-	const activeQuery = isFocused ? composerQuery(contents, caret) : null;
-	const suggestions =
-		activeQuery && activeQuery.start !== dismissedQueryStart
+	const activeQuery = createMemo(() =>
+		isFocused() ? composerQuery(contents(), caret()) : null,
+	);
+	const suggestions = createMemo((): Suggestion[] => {
+		const query = activeQuery();
+		return query && query.start !== dismissedQueryStart()
 			? suggestionsFor(
-					activeQuery,
-					mentionCandidates,
-					() => shortcodeEntries(),
-					ownImages.stickers ?? [],
+					query,
+					props.mentionCandidates,
+					shortcodeEntries,
+					ownImages.stickers() ?? [],
 				)
 			: [];
-	const suggestionsOpen = suggestions.length > 0;
-	const activeSuggestion =
-		suggestions[Math.min(activeSuggestionIndex, suggestions.length - 1)];
+	});
+	const suggestionsOpen = () => suggestions().length > 0;
+	const activeSuggestion = () =>
+		suggestions()[Math.min(activeSuggestionIndex(), suggestions().length - 1)];
 
-	const encodedText = Mentions.encode(contents, mentionCandidates);
-	const length = visibleLength(contents);
-	const mentionOnCooldown = R.firstBy(
-		Mentions.mentionedUserIds(encodedText).flatMap((userId) => {
-			const until = Cooldowns.until(Cooldowns.mentionKey(userId));
-			return until === null ? [] : [{ userId, until }];
-		}),
-		[(cooldown) => cooldown.until, "desc"],
+	const encodedText = createMemo(() =>
+		Mentions.encode(contents(), props.mentionCandidates),
+	);
+	const length = createMemo(() => visibleLength(contents()));
+	const mentionOnCooldown = createMemo(() =>
+		R.firstBy(
+			Mentions.mentionedUserIds(encodedText()).flatMap((userId) => {
+				const until = Cooldowns.until(Cooldowns.mentionKey(userId));
+				return until === null ? [] : [{ userId, until }];
+			}),
+			[(cooldown) => cooldown.until, "desc"],
+		),
 	);
 	const mentionCooldownSecondsLeft = useCooldown(
-		mentionOnCooldown?.until ?? null,
+		() => mentionOnCooldown()?.until ?? null,
 	);
-	const stickerCooldownSecondsLeft = useCooldown(
-		sticker ? Cooldowns.until(Cooldowns.STICKER_COOLDOWN_KEY) : null,
+	const stickerCooldownSecondsLeft = useCooldown(() =>
+		sticker() ? Cooldowns.until(Cooldowns.STICKER_COOLDOWN_KEY) : null,
 	);
-	const mentionOnCooldownShown =
-		mentionOnCooldown !== undefined && mentionCooldownSecondsLeft > 0;
-	const stickerOnCooldownShown =
-		sticker !== null && stickerCooldownSecondsLeft > 0;
-	const onCooldown = mentionOnCooldownShown || stickerOnCooldownShown;
+	const mentionOnCooldownShown = () =>
+		mentionOnCooldown() !== undefined && mentionCooldownSecondsLeft() > 0;
+	const stickerOnCooldownShown = () =>
+		sticker() !== null && stickerCooldownSecondsLeft() > 0;
+	const onCooldown = () => mentionOnCooldownShown() || stickerOnCooldownShown();
 
-	const status = showConnectionStatus
-		? t(
-				readyState === "CONNECTING"
+	const status = () => {
+		if (showConnectionStatus()) {
+			return t(
+				readyState() === "CONNECTING"
 					? "common:chat.connecting"
 					: "common:chat.disconnected",
-			)
-		: mentionOnCooldownShown
-			? t("common:chat.status.mentionCooldown", {
-					username: mentionCandidates.find(
-						(user) => user.id === mentionOnCooldown.userId,
-					)?.username,
-					seconds: mentionCooldownSecondsLeft,
-				})
-			: stickerOnCooldownShown
-				? t("common:chat.status.stickerCooldown", {
-						seconds: stickerCooldownSecondsLeft,
-					})
-				: length >= CHARACTER_COUNT_SHOWN_FROM
-					? t("common:chat.status.characterCount", {
-							used: length,
-							max: MESSAGE_MAX_LENGTH,
-						})
-					: null;
+			);
+		}
+		if (mentionOnCooldownShown()) {
+			return t("common:chat.status.mentionCooldown", {
+				username: props.mentionCandidates.find(
+					(user) => user.id === mentionOnCooldown()?.userId,
+				)?.username,
+				seconds: mentionCooldownSecondsLeft(),
+			});
+		}
+		if (stickerOnCooldownShown()) {
+			return t("common:chat.status.stickerCooldown", {
+				seconds: stickerCooldownSecondsLeft(),
+			});
+		}
+		if (length() >= CHARACTER_COUNT_SHOWN_FROM) {
+			return t("common:chat.status.characterCount", {
+				used: length(),
+				max: MESSAGE_MAX_LENGTH,
+			});
+		}
+
+		return null;
+	};
 
 	const replaceQuery = (query: { start: number }, replacement: string) =>
-		inputRef.current?.replace(query.start, caret, replacement);
+		input?.replace(query.start, caret(), replacement);
 
 	// a picked suggestion is a word of its own, so what is typed next doesn't stick to it
 	const replaceQueryWithWord = (query: { start: number }, word: string) =>
-		replaceQuery(query, /^\s/.test(contents.slice(caret)) ? word : `${word} `);
+		replaceQuery(
+			query,
+			/^\s/.test(contents().slice(caret())) ? word : `${word} `,
+		);
 
 	// a closing `:` or a character ending a name turns what was typed into the emoji, emote or mention
 	const convertTyped = (draft: string, draftCaret: number, typed: string) => {
-		const input = inputRef.current;
 		if (!input) return false;
 
 		if (typed === ":") {
@@ -186,7 +200,11 @@ export function Composer({
 				: false;
 		}
 
-		const mention = Mentions.completedAt(draft, draftCaret, mentionCandidates);
+		const mention = Mentions.completedAt(
+			draft,
+			draftCaret,
+			props.mentionCandidates,
+		);
 		return mention
 			? input.replace(
 					mention.start,
@@ -201,8 +219,11 @@ export function Composer({
 		draftCaret: number,
 		typed: string | null,
 	) => {
-		if (!emojiEntries && draft.includes(":")) {
-			loadEmojiEntries().then(setEmojiEntries, () => {});
+		if (!emojiEntries() && draft.includes(":")) {
+			loadEmojiEntries().then(
+				(entries) => setEmojiEntries(entries),
+				() => {},
+			);
 		}
 
 		if (typed !== null && convertTyped(draft, draftCaret, typed)) return;
@@ -210,30 +231,31 @@ export function Composer({
 		setContents(draft);
 		setCaret(draftCaret);
 		setActiveSuggestionIndex(0);
-		if (composerQuery(draft, draftCaret)?.start !== dismissedQueryStart) {
+		if (composerQuery(draft, draftCaret)?.start !== dismissedQueryStart()) {
 			setDismissedQueryStart(null);
 		}
 	};
 
 	const selectSuggestion = (suggestion: Suggestion) => {
-		if (!activeQuery) return;
+		const query = activeQuery();
+		if (!query) return;
 
 		if (suggestion.kind === "shortcode") {
-			replaceQueryWithWord(activeQuery, Shortcodes.draftText(suggestion.entry));
+			replaceQueryWithWord(query, Shortcodes.draftText(suggestion.entry));
 			return;
 		}
 
 		if (suggestion.kind === "sticker") {
 			setSticker(suggestion.sticker);
-			replaceQuery(activeQuery, "");
+			replaceQuery(query, "");
 			return;
 		}
 
-		replaceQueryWithWord(activeQuery, Mentions.token(suggestion.user.id));
+		replaceQueryWithWord(query, Mentions.token(suggestion.user.id));
 	};
 
-	const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-		if (!suggestionsOpen) {
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (!suggestionsOpen()) {
 			if (
 				event.key === "Enter" &&
 				!event.shiftKey &&
@@ -241,19 +263,19 @@ export function Composer({
 				!matchMedia(PHONE_KEYBOARD_QUERY).matches
 			) {
 				event.preventDefault();
-				formRef.current?.requestSubmit();
+				form?.requestSubmit();
 				return;
 			}
 
 			const removesAttachment =
 				event.key === "Escape" ||
-				(event.key === "Backspace" && contents.length === 0);
-			if (removesAttachment && (sticker || replyTo)) {
+				(event.key === "Backspace" && contents().length === 0);
+			if (removesAttachment && (sticker() || props.replyTo)) {
 				event.preventDefault();
-				if (sticker) {
+				if (sticker()) {
 					setSticker(null);
 				} else {
-					onCancelReply();
+					props.onCancelReply();
 				}
 			}
 			return;
@@ -264,13 +286,14 @@ export function Composer({
 			case "ArrowUp": {
 				event.preventDefault();
 				const step = event.key === "ArrowDown" ? 1 : -1;
+				const current = suggestions();
 				const nextIndex =
-					(suggestions.indexOf(activeSuggestion) + step + suggestions.length) %
-					suggestions.length;
+					(current.indexOf(activeSuggestion()) + step + current.length) %
+					current.length;
 				setActiveSuggestionIndex(nextIndex);
 				document
 					.getElementById(
-						composerSuggestionId(suggestionsId, suggestions[nextIndex].key),
+						composerSuggestionId(suggestionsId, current[nextIndex].key),
 					)
 					?.scrollIntoView({ block: "nearest" });
 				break;
@@ -278,77 +301,83 @@ export function Composer({
 			case "Enter":
 			case "Tab": {
 				event.preventDefault();
-				selectSuggestion(activeSuggestion);
+				selectSuggestion(activeSuggestion());
 				break;
 			}
 			case "Escape": {
 				event.preventDefault();
-				setDismissedQueryStart(activeQuery!.start);
+				setDismissedQueryStart(activeQuery()!.start);
 				break;
 			}
 		}
 	};
 
-	const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-		// a form of a mention's user card in the box (its private note) reaches here through React
+	const handleSubmit = (event: SubmitEvent) => {
+		// a form of a mention's user card in the box (its private note) reaches here too
 		if (event.target !== event.currentTarget) return;
 
 		event.preventDefault();
-		if (sendingDisabled || isEmpty || onCooldown) return;
+		if (sendingDisabled() || isEmpty() || onCooldown()) return;
 
+		const replyTo = props.replyTo;
+		const currentSticker = sticker();
 		const parsed = v.safeParse(sendChatMessageSchema, {
 			publicId: shortNanoid(),
 			contents: [
 				replyTo ? Replies.token(replyTo.id) : null,
 				Emojis.encode(
 					Shortcodes.encode(
-						withoutBlankLineRuns(encodedText.trim()),
+						withoutBlankLineRuns(encodedText().trim()),
 						Shortcodes.index(shortcodeEntries()),
 					),
 				),
-				sticker ? Stickers.token(sticker.id) : null,
+				currentSticker ? Stickers.token(currentSticker.id) : null,
 			]
 				.filter(Boolean)
 				.join(" "),
 		});
 		if (!parsed.success) return;
 
-		onSend(parsed.output);
+		props.onSend(parsed.output);
 		Cooldowns.start(
 			Mentions.mentionedUserIds(parsed.output.contents).map(
 				Cooldowns.mentionKey,
 			),
 			Cooldowns.MENTION_COOLDOWN_MS,
 		);
-		if (sticker) {
+		if (currentSticker) {
 			Cooldowns.start(
 				[Cooldowns.STICKER_COOLDOWN_KEY],
 				Cooldowns.STICKER_COOLDOWN_MS,
 			);
 		}
-		inputRef.current?.clear();
+		input?.clear();
 		setSticker(null);
-		onCancelReply();
+		props.onCancelReply();
 		setDismissedQueryStart(null);
-		inputRef.current?.focus();
+		input?.focus();
 	};
 
 	return (
 		<>
-			{replyTo ? (
-				<div className={styles.composerAttachment}>
-					<Reply size={18} className={styles.composerAttachmentIcon} />
+			{props.replyTo ? (
+				<div class={styles.composerAttachment}>
+					<Reply size={18} class={styles.composerAttachmentIcon} />
 					<button
 						type="button"
-						className={clsx(
+						class={[
 							styles.composerAttachmentLabel,
 							"truncate",
 							styles.composerAttachmentLink,
-						)}
-						onClick={() => onJumpToMessage(replyTo.id)}
+						]}
+						onClick={() => {
+							if (props.replyTo) {
+								messagesContext.onJumpToMessage(props.replyTo.id);
+							}
+						}}
 					>
 						{t("common:chat.reply.replyingTo", {
-							username: replyTo.author?.username ?? "???",
+							username: props.replyTo?.author?.username ?? "???",
 						})}
 					</button>
 					<SendouButton
@@ -358,18 +387,21 @@ export function Composer({
 						icon={<X />}
 						aria-label={t("common:chat.reply.cancel")}
 						onClick={() => {
-							onCancelReply();
-							inputRef.current?.focus();
+							props.onCancelReply();
+							input?.focus();
 						}}
-						className={styles.composerAttachmentRemove}
+						class={styles.composerAttachmentRemove}
 					/>
 				</div>
 			) : null}
-			{sticker ? (
-				<div className={styles.composerAttachment}>
-					<StickerImage src={sticker.src} size={STICKER_PREVIEW_SIZE} />
-					<span className={clsx(styles.composerAttachmentLabel, "truncate")}>
-						{sticker.name}
+			{sticker() ? (
+				<div class={styles.composerAttachment}>
+					<StickerImage
+						src={sticker()?.src ?? ""}
+						size={STICKER_PREVIEW_SIZE}
+					/>
+					<span class={[styles.composerAttachmentLabel, "truncate"]}>
+						{sticker()?.name}
 					</span>
 					<SendouButton
 						variant="minimal-destructive"
@@ -379,20 +411,20 @@ export function Composer({
 						aria-label={t("common:chat.sticker.remove")}
 						onClick={() => {
 							setSticker(null);
-							inputRef.current?.focus();
+							input?.focus();
 						}}
-						className={styles.composerAttachmentRemove}
+						class={styles.composerAttachmentRemove}
 					/>
 				</div>
 			) : null}
-			{LinkEmbeds.countForText(contents, Config.siteDomain) >
+			{LinkEmbeds.countForText(contents(), Config.siteDomain) >
 			LinkEmbeds.MAX_EMBEDS_PER_MESSAGE ? (
 				<div
-					className={styles.composerAttachment}
+					class={styles.composerAttachment}
 					data-testid="chat-embed-limit-notice"
 				>
-					<Link2 size={18} className={styles.composerAttachmentIcon} />
-					<span className={clsx(styles.composerAttachmentLabel, "truncate")}>
+					<Link2 size={18} class={styles.composerAttachmentIcon} />
+					<span class={[styles.composerAttachmentLabel, "truncate"]}>
 						{t("common:chat.embed.limitNotice", {
 							max: LinkEmbeds.MAX_EMBEDS_PER_MESSAGE,
 						})}
@@ -401,57 +433,63 @@ export function Composer({
 			) : null}
 			<div
 				role="status"
-				className={clsx(styles.composerStatus, {
-					[styles.composerStatusWarning]:
-						showConnectionStatus && readyState !== "CONNECTING",
-				})}
+				class={[
+					styles.composerStatus,
+					{
+						[styles.composerStatusWarning]:
+							showConnectionStatus() && readyState() !== "CONNECTING",
+					},
+				]}
 			>
-				{status}
+				{status()}
 			</div>
-			<form ref={formRef} className={styles.composer} onSubmit={handleSubmit}>
-				<div ref={composerRowRef} className={styles.composerRow}>
+			<form ref={form} class={styles.composer} onSubmit={handleSubmit}>
+				<div ref={composerRow} class={styles.composerRow}>
 					<ComposerInput
-						ref={inputRef}
-						customEmotes={ownImages.emotes ?? []}
+						ref={(handle) => {
+							input = handle;
+							props.inputRef(handle);
+						}}
+						customEmotes={ownImages.emotes() ?? []}
 						onChange={handleChange}
-						onCaretChange={setCaret}
+						onCaretChange={(next) => setCaret(next)}
 						isAllowed={(draft) => visibleLength(draft) <= MESSAGE_MAX_LENGTH}
 						transformPasted={(text) =>
 							Shortcodes.encode(
-								Mentions.encode(text, mentionCandidates),
+								Mentions.encode(text, props.mentionCandidates),
 								Shortcodes.index(shortcodeEntries()),
 							)
 						}
 						onKeyDown={handleKeyDown}
 						onFocus={() => {
 							setIsFocused(true);
-							if (isSupporter) ownImages.load();
+							if (isSupporter()) ownImages.load();
 						}}
 						onBlur={() => setIsFocused(false)}
-						disabled={sendingDisabled}
+						disabled={sendingDisabled()}
 						label={t("common:chat.message")}
 						placeholder={t("forms:placeholders.chatMessage")}
-						aria-expanded={suggestionsOpen}
+						aria-expanded={suggestionsOpen()}
 						aria-controls={suggestionsId}
 						aria-activedescendant={
-							suggestionsOpen
-								? composerSuggestionId(suggestionsId, activeSuggestion.key)
+							suggestionsOpen()
+								? composerSuggestionId(suggestionsId, activeSuggestion().key)
 								: undefined
 						}
 					/>
 					<ComposerSuggestions
 						id={suggestionsId}
-						anchorRef={composerRowRef}
-						suggestions={suggestions}
-						activeKey={suggestionsOpen ? activeSuggestion.key : null}
+						anchorRef={() => composerRow}
+						suggestions={suggestions()}
+						activeKey={suggestionsOpen() ? activeSuggestion().key : null}
 						onSelect={selectSuggestion}
-						aria-label={t(SUGGESTIONS_LABEL[activeQuery?.kind ?? "mention"])}
+						aria-label={t(SUGGESTIONS_LABEL[activeQuery()?.kind ?? "mention"])}
 					/>
 					<SendouButton
 						type="submit"
-						className={styles.sendButton}
+						class={styles.sendButton}
 						shape="square"
-						isDisabled={sendingDisabled || isEmpty || onCooldown}
+						isDisabled={sendingDisabled() || isEmpty() || onCooldown()}
 						aria-label={t("common:chat.send")}
 						icon={<SendHorizontal size={18} />}
 						data-testid="chat-submit-button"
@@ -504,7 +542,7 @@ function suggestionsFor(
 				label: `:${Shortcodes.shortcodeFor(entry, query.query)}:`,
 				image:
 					entry.kind === "emoji" ? (
-						<span className={styles.emojiSuggestionGlyph} aria-hidden>
+						<span class={styles.emojiSuggestionGlyph} aria-hidden="true">
 							{entry.emoji}
 						</span>
 					) : (
@@ -517,7 +555,7 @@ function suggestionsFor(
 							alt=""
 							width={EMOTE_SUGGESTION_SIZE}
 							height={EMOTE_SUGGESTION_SIZE}
-							className={styles.emoteSuggestionImage}
+							class={styles.emoteSuggestionImage}
 						/>
 					),
 				entry,
@@ -568,9 +606,9 @@ function shortcodeSuggestionKey(entry: Shortcodes.Entry) {
 	}
 }
 
-function isComposing(event: React.KeyboardEvent) {
+function isComposing(event: KeyboardEvent) {
 	// Safari reports the Enter that confirms an IME composition as keyCode 229 after compositionend
-	return event.nativeEvent.isComposing || event.keyCode === 229;
+	return event.isComposing || event.keyCode === 229;
 }
 
 /** The length the server holds a message to: a mention, emote or emoji counts as one character. */

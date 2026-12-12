@@ -1,4 +1,4 @@
-import type * as React from "react";
+import type { JSX } from "@solidjs/web";
 import type * as v from "valibot";
 import type { AddressSearchResult } from "~/components/elements/AddressSearch";
 import type { TeamSearchResult } from "~/components/elements/TeamSearch";
@@ -63,7 +63,7 @@ interface FormFieldItem<V extends string> {
 	label: string | number | ((lang: string) => string);
 	value: V;
 	/** Second line rendered under the label in the dropdown. Any item having one switches the field to the custom select. */
-	description?: React.ReactNode;
+	description?: JSX.Element;
 	/** Label of the `<optgroup>` the item is rendered in. Consecutive items with the same group share one. Native select only. */
 	group?: string;
 }
@@ -281,7 +281,7 @@ export type SelectOption = {
 	value: string;
 	label: string;
 	/** Second line rendered under the label in the dropdown. Any option having one switches the field to the custom select. */
-	description?: React.ReactNode;
+	description?: JSX.Element;
 };
 
 /** Brand type to encode required options directly in schema types */
@@ -300,63 +300,6 @@ export type CustomFieldRenderProps<TValue = unknown> = {
 	onChange: (value: TValue) => void;
 	/** True when the field's `disabled` prop is set or the whole form is `readOnly`. */
 	disabled?: boolean;
-};
-
-/** Non-generic version for internal use to avoid excessive type instantiation */
-type FormFieldChildrenProps = {
-	name: string;
-	error: string | undefined;
-	value: unknown;
-	onChange: (value: unknown) => void;
-	disabled?: boolean;
-};
-
-type TypedFormFieldProps<
-	TSchema extends v.ObjectEntries,
-	TName extends keyof TSchema & string,
-> = {
-	name: TName;
-	label?: string;
-	/** Extra element rendered next to the label, e.g. an `<InfoPopover />`. Only `text-field` and `switch` support it. */
-	labelPopover?: React.ReactNode;
-	disabled?: boolean;
-	/** Focuses the field on mount. Only `text-field` and `text-area` support it. */
-	autoFocus?: boolean;
-	maxCount?: number;
-	canRemoveItem?: (itemValue: unknown, index: number) => boolean;
-	onValueChange?: (newValue: unknown) => void;
-	children?:
-		| ((props: FormFieldChildrenProps) => React.ReactNode)
-		| ((props: ArrayItemRenderContext) => React.ReactNode);
-} & (TSchema[TName] extends FieldWithOptions<infer TOptions>
-	? { options: TOptions }
-	: TSchema[TName] extends FieldWithOptionalOptions<infer TOptions>
-		? { options?: TOptions }
-		: { options?: never });
-
-type NestedPath = `${string}.${string}` | `${string}[${string}`;
-
-/** FormField props with a free-form name, for nested paths like `${itemName}.field` */
-type FlexibleFormFieldProps = {
-	name: NestedPath;
-	label?: string;
-	disabled?: boolean;
-	/** Focuses the field on mount. Only `text-field` and `text-area` support it. */
-	autoFocus?: boolean;
-	maxCount?: number;
-	canRemoveItem?: (itemValue: unknown, index: number) => boolean;
-	onValueChange?: (newValue: unknown) => void;
-	children?:
-		| ((props: FormFieldChildrenProps) => React.ReactNode)
-		| ((props: ArrayItemRenderContext) => React.ReactNode);
-	options?: unknown;
-};
-
-export type TypedFormFieldComponent<TSchema extends v.ObjectEntries> = {
-	<TName extends keyof TSchema & string>(
-		props: TypedFormFieldProps<TSchema, TName>,
-	): React.ReactNode;
-	(props: FlexibleFormFieldProps): React.ReactNode;
 };
 
 /**

@@ -23,7 +23,7 @@ import {
 import type { RouteDataTrace } from "./document.ts";
 import { allSourceFiles, usagesOf } from "./source-index.ts";
 
-const ENTRY_SERVER_FILE = "app/entry.server.tsx";
+const SERVER_SETUP_FILE = "app/server-setup.server.ts";
 const ROUTINES_LIST_FILE = "app/routines/list.server.ts";
 const DISCORD_WEBHOOK_FILE = "app/modules/discord-webhook.server.ts";
 const NOTIFICATION_TYPES_FILE =
@@ -197,7 +197,7 @@ export function documentBackgroundWork(): BackgroundWork {
 }
 
 function cronSchedules() {
-	const file = parseFile(ENTRY_SERVER_FILE);
+	const file = parseFile(SERVER_SETUP_FILE);
 	const lists = routineLists();
 	const schedules: Array<
 		Omit<CronSchedule, "routines"> & { routines: DeclarationRef[] }
@@ -348,7 +348,9 @@ function internalEndpoints() {
 				["POST", "action", route.hasAction],
 			] as const
 		).flatMap(([method, exportName, exists]) => {
-			const ref = exists ? resolveDeclaration(route.file, exportName) : null;
+			const ref = exists
+				? resolveDeclaration(route.dataFile, exportName)
+				: null;
 			return ref ? [{ method, ref }] : [];
 		});
 
@@ -575,7 +577,7 @@ function routesOfHandlerFiles() {
 	const byFile = new Map<string, Array<{ path: string; file: string }>>();
 	for (const route of appRoutes()) {
 		for (const name of ["loader", "action"]) {
-			const declaration = resolveDeclaration(route.file, name);
+			const declaration = resolveDeclaration(route.dataFile, name);
 			if (!declaration) continue;
 			const routes = byFile.get(declaration.file) ?? [];
 			if (!routes.some((existing) => existing.path === route.path)) {

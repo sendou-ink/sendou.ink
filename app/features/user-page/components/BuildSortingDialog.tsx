@@ -1,30 +1,15 @@
-import type { DragEndEvent } from "@dnd-kit/core";
-import {
-	closestCenter,
-	DndContext,
-	KeyboardSensor,
-	PointerSensor,
-	useSensor,
-	useSensors,
-} from "@dnd-kit/core";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import {
-	arrayMove,
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-	verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import clsx from "clsx";
-import { GripVertical, Plus, RotateCcw, X } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { useFetcher } from "react-router";
+import { useLocation } from "@solidjs/router";
+import { For } from "solid-js";
+import { createDndAccessibility } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { InfoPopover } from "~/components/InfoPopover";
+import { GripVertical, Plus, RotateCcw, X } from "~/components/icons/lucide";
 import { SubmitButton } from "~/components/SubmitButton";
+import { createSortable } from "~/components/sortable";
+import type { Fetcher } from "~/glue/fetcher";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	BUILD_SORT_IDENTIFIERS,
 	type BuildSort,
@@ -55,74 +40,75 @@ const MUTUALLY_EXCLUSIVE_SORT: Partial<Record<BuildSort, BuildSort>> = {
 	PRIVATE_BUILD: "PUBLIC_BUILD",
 };
 
-export function BuildSortingDialog({
-	initialSorting,
-	close,
-	fetcher,
-}: {
+// the sortable list orders numeric ids
+const sortId = (sort: BuildSort) => BUILD_SORT_IDENTIFIERS.indexOf(sort);
+const sortOfId = (id: number) => BUILD_SORT_IDENTIFIERS[id];
+
+export function BuildSortingDialog(props: {
 	initialSorting: ReadonlyArray<BuildSort> | null;
 	close: () => void;
-	fetcher: ReturnType<typeof useFetcher>;
+	fetcher: Fetcher<unknown>;
 }) {
 	const { t } = useTranslation(["common", "user"]);
-	const [buildSorting, setBuildSorting] = React.useState<BuildSort[]>(() => [
-		...(initialSorting ?? DEFAULT_BUILD_SORT),
-	]);
-
-	const sensors = useSensors(
-		useSensor(PointerSensor),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-		}),
+	const location = useLocation();
+	const dndAccessibility = createDndAccessibility();
+	const [buildSorting, setBuildSorting] = createSeededSignal<BuildSort[]>(
+		() => [...(props.initialSorting ?? DEFAULT_BUILD_SORT)],
 	);
 
-	const unavailableSorts = new Set(buildSorting);
-	for (const sort of buildSorting) {
-		const excluded = MUTUALLY_EXCLUSIVE_SORT[sort];
-		if (excluded) unavailableSorts.add(excluded);
-	}
+	const addableSortGroups = () => {
+		const unavailableSorts = new Set(buildSorting());
+		for (const sort of buildSorting()) {
+			const excluded = MUTUALLY_EXCLUSIVE_SORT[sort];
+			if (excluded) unavailableSorts.add(excluded);
+		}
 
-	const addableSortGroups = BUILD_SORT_GROUPS.map((group) => ({
-		group,
-		sorts: BUILD_SORT_IDENTIFIERS.filter(
-			(sort) => BUILD_SORT_GROUP[sort] === group && !unavailableSorts.has(sort),
-		),
-	})).filter(({ sorts }) => sorts.length > 0);
-
-	const moveSort = (fromIndex: number, toIndex: number) =>
-		setBuildSorting((prev) => arrayMove(prev, fromIndex, toIndex));
+		return BUILD_SORT_GROUPS.map((group) => ({
+			group,
+			sorts: BUILD_SORT_IDENTIFIERS.filter(
+				(sort) =>
+					BUILD_SORT_GROUP[sort] === group && !unavailableSorts.has(sort),
+			),
+		})).filter(({ sorts }) => sorts.length > 0);
+	};
 
 	const removeSort = (sortToRemove: BuildSort) =>
 		setBuildSorting((prev) => prev.filter((sort) => sort !== sortToRemove));
 
-	const handleDragEnd = ({ active, over }: DragEndEvent) => {
-		if (!over || active.id === over.id) return;
+	const sortable = createSortable({
+		ids: () => buildSorting().map(sortId),
+		onChange: (newOrder) => setBuildSorting(newOrder.map(sortOfId)),
+	});
 
-		moveSort(
-			buildSorting.indexOf(active.id as BuildSort),
-			buildSorting.indexOf(over.id as BuildSort),
-		);
-	};
+	const formAction = () => `${location.pathname}${location.search}`;
 
 	return (
 		<SendouDialog
 			heading={t("user:builds.sorting.header")}
-			onClose={close}
-			className={styles.dialog}
+			onClose={props.close}
+			class={styles.dialog}
 		>
-			<fetcher.Form
+			<form
 				method="post"
-				onSubmit={() => close()}
-				className={styles.form}
+				action={formAction()}
+				onSubmit={(event) => {
+					event.preventDefault();
+					void props.fetcher.submit(
+						new FormData(event.currentTarget, event.submitter),
+						{ method: "post" },
+					);
+					props.close();
+				}}
+				class={styles.form}
 			>
 				<input
 					type="hidden"
 					name="buildSorting"
-					value={JSON.stringify(buildSorting)}
+					value={JSON.stringify(buildSorting())}
 				/>
-				<section className={styles.section}>
-					<div className={styles.sectionHeader}>
-						<h3 className={styles.sectionHeading}>
+				<section class={styles.section}>
+					<div class={styles.sectionHeader}>
+						<h3 class={styles.sectionHeading}>
 							{t("user:builds.sorting.order")}
 						</h3>
 						<SendouButton
@@ -135,127 +121,133 @@ export function BuildSortingDialog({
 						</SendouButton>
 					</div>
 
-					{buildSorting.length === 0 ? (
-						<div className={styles.empty}>{t("user:builds.sorting.empty")}</div>
+					{buildSorting().length === 0 ? (
+						<div class={styles.empty}>{t("user:builds.sorting.empty")}</div>
 					) : (
-						<DndContext
-							sensors={sensors}
-							collisionDetection={closestCenter}
-							modifiers={[restrictToVerticalAxis]}
-							onDragEnd={handleDragEnd}
-						>
-							<SortableContext
-								items={buildSorting}
-								strategy={verticalListSortingStrategy}
-							>
-								<ol className={styles.rules}>
-									{buildSorting.map((sort, i) => (
+						<>
+							<ol ref={sortable.listRef} class={styles.rules}>
+								<For each={buildSorting()}>
+									{(sort, i) => (
 										<SortableRule
-											key={sort}
 											sort={sort}
-											position={i + 1}
+											position={i() + 1}
+											instructionsId={dndAccessibility.describedById}
+											sortable={sortable}
+											index={i()}
 											onRemove={() => removeSort(sort)}
 										/>
-									))}
-								</ol>
-							</SortableContext>
-						</DndContext>
+									)}
+								</For>
+							</ol>
+							<dndAccessibility.Markup />
+						</>
 					)}
 				</section>
 
-				<section className={clsx(styles.section, styles.addSection)}>
-					{addableSortGroups.length === 0 ? (
-						<span className={styles.allInUse}>
+				<section class={[styles.section, styles.addSection]}>
+					{addableSortGroups().length === 0 ? (
+						<span class={styles.allInUse}>
 							{t("user:builds.sorting.allInUse")}
 						</span>
 					) : (
-						addableSortGroups.map(({ group, sorts }) => (
-							<div key={group} className={styles.chipGroup}>
-								<span className={styles.chipGroupLabel}>
-									{t(`user:builds.sorting.group.${group}`)}
-								</span>
-								<div className={styles.chips}>
-									{sorts.map((sort) => (
-										<button
-											key={sort}
-											type="button"
-											className={styles.chip}
-											onClick={() => setBuildSorting((prev) => [...prev, sort])}
-											data-testid={`add-sorting-${sort}`}
-										>
-											<Plus className={styles.chipIcon} aria-hidden />
-											{t(`user:builds.sorting.${sort}`)}
-										</button>
-									))}
+						<For each={addableSortGroups()} keyed={({ group }) => group}>
+							{(sortGroup) => (
+								<div class={styles.chipGroup}>
+									<span class={styles.chipGroupLabel}>
+										{t(`user:builds.sorting.group.${sortGroup().group}`)}
+									</span>
+									<div class={styles.chips}>
+										<For each={sortGroup().sorts}>
+											{(sort) => (
+												<button
+													type="button"
+													class={styles.chip}
+													onClick={() =>
+														setBuildSorting((prev) => [...prev, sort])
+													}
+													data-testid={`add-sorting-${sort}`}
+												>
+													<Plus class={styles.chipIcon} aria-hidden="true" />
+													{t(`user:builds.sorting.${sort}`)}
+												</button>
+											)}
+										</For>
+									</div>
 								</div>
-							</div>
-						))
+							)}
+						</For>
 					)}
 				</section>
 
-				<div className={styles.actions}>
-					<SendouButton variant="outlined" onClick={close}>
+				<div class={styles.actions}>
+					<SendouButton variant="outlined" onClick={() => props.close()}>
 						{t("common:actions.cancel")}
 					</SendouButton>
 					<SubmitButton schema={buildsActionSchema} _action="UPDATE_SORTING">
 						{t("common:actions.save")}
 					</SubmitButton>
 				</div>
-			</fetcher.Form>
+			</form>
 		</SendouDialog>
 	);
 }
 
-function SortableRule({
-	sort,
-	position,
-	onRemove,
-}: {
+function SortableRule(props: {
 	sort: BuildSort;
 	position: number;
+	index: number;
+	instructionsId: string;
+	sortable: ReturnType<typeof createSortable>;
 	onRemove: () => void;
 }) {
 	const { t } = useTranslation(["common", "user"]);
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({ id: sort });
 
-	const label = t(`user:builds.sorting.${sort}`);
+	const label = () => t(`user:builds.sorting.${props.sort}`);
+	const isDragging = () => props.sortable.isDragging(sortId(props.sort));
 
 	return (
 		<li
-			ref={setNodeRef}
-			style={{ transform: CSS.Transform.toString(transform), transition }}
-			className={clsx(styles.rule, { [styles.isDragging]: isDragging })}
+			ref={(element) => props.sortable.itemRef(element, sortId(props.sort))}
+			style={props.sortable.itemStyle(props.index)}
+			class={[styles.rule, { [styles.isDragging]: isDragging() }]}
 			data-testid="sorting-rule"
 		>
 			<button
 				type="button"
-				className={styles.dragHandle}
-				aria-label={`${label} (drag to reorder)`}
-				{...attributes}
-				{...listeners}
+				class={styles.dragHandle}
+				aria-label={`${label()} (drag to reorder)`}
+				// biome-ignore lint/a11y/noRedundantRoles: dnd-kit's handle attributes, kept as the React build renders them
+				role="button"
+				tabindex={0}
+				aria-disabled="false"
+				aria-pressed={isDragging() ? "true" : undefined}
+				aria-roledescription="sortable"
+				aria-describedby={props.instructionsId}
+				onPointerDown={(event) =>
+					props.sortable.startPointerDrag(event, sortId(props.sort))
+				}
+				onKeyDown={(event) =>
+					props.sortable.handleKeyDown(event, sortId(props.sort))
+				}
+				onBlur={() => props.sortable.handleBlur()}
 			>
-				<GripVertical aria-hidden />
+				<GripVertical aria-hidden="true" />
 			</button>
-			<span className={styles.position}>{position}</span>
-			<div className={styles.ruleText}>
-				<span className={styles.ruleLabel}>{label}</span>
-				<InfoPopover tiny>{t(`user:builds.sorting.desc.${sort}`)}</InfoPopover>
+			<span class={styles.position}>{props.position}</span>
+			<div class={styles.ruleText}>
+				<span class={styles.ruleLabel}>{label()}</span>
+				<InfoPopover tiny>
+					{t(`user:builds.sorting.desc.${props.sort}`)}
+				</InfoPopover>
 			</div>
-			<div className={styles.ruleActions}>
+			<div class={styles.ruleActions}>
 				<SendouButton
 					variant="minimal-destructive"
 					size="small"
 					shape="square"
 					icon={<X />}
-					aria-label={`${t("common:actions.remove")} ${label}`}
-					onClick={onRemove}
+					aria-label={`${t("common:actions.remove")} ${label()}`}
+					onClick={() => props.onRemove()}
 					data-testid="remove-sorting-button"
 				/>
 			</div>

@@ -89,7 +89,7 @@ Live events run on an in-process event bus per worker server (SSE, see `app/feat
 Other known sources, each handled once in the helpers or page objects:
 - YouTube is stubbed (a fake `window.YT` init script, its hosts cut off at DNS): the real player loads from the internet at its own pace and, arriving mid-test, closed an open select on the VoD form
 - Never block or stub with a context-wide `context.route`: any route turns off the browser's HTTP cache, so every navigation refetches every script chunk and hydration crawls under load. Keep routes to the page and test that needs them
-- dnd-kit stops every click in the document for 50ms after a drop; drag helpers end with `waitForDropToSettle` so the next click lands
+- the drag and drop (`app/components/DragAndDrop.tsx`) stops every click in the document for 50ms after a drop; drag helpers end with `waitForDropToSettle` so the next click lands
 - A tab or link clicked before hydration (after a raw `page.reload()`, say) loads the target as a new document and the click after it is lost; reload through the page object's `reload()` which waits for hydration
 - Popovers close on navigation in a passive effect, so for a frame the old panel and the new page both show the same names; scope locators to `main` where a name can appear in both
 - A revalidation landing mid-submission could drop the submission's redirect, and broadcast revalidations are jittered up to 1.5s after a live event, so one could land mid-submission and the action silently did nothing. `holdRevalidationsDuring` (used by `useActionSubmit` and `SendouForm`) defers them until the submission settles, and `useHoldRevalidationsDuringSubmissions` (mounted in `ChatProvider`) does the same for any other submission, e.g. a plain `<fetcher.Form>`
@@ -127,7 +127,7 @@ Key rules:
 - An assertion that something is absent needs one before it proving the page or section had rendered, and a URL assertion needs one on what the target page shows: the URL changes a commit before the page does
 - Switches are set with `setSwitch(locator, checked)`, which fails if the switch does not take the state — never `click({ force: true })`
 - Use `impersonate(page, userId?)` to authenticate. Default is admin (ADMIN_ID); prefer N-ZAP (`NZAP_TEST_ID`) when the flow doesn't need admin rights
-- Avoid `page.waitForTimeout` — use assertions or `waitFor` patterns instead (the one exception is `waitForDropToSettle`, dnd-kit's post-drop window has nothing observable to wait on)
+- Avoid `page.waitForTimeout` — use assertions or `waitFor` patterns instead (the one exception is `waitForDropToSettle`, the post-drop click suppression has nothing observable to wait on)
 - Import `test` from `./helpers/playwright` (not from `@playwright/test`) — it includes worker port fixtures and the database reset
 - Factory writes must be followed by a helper that talks to the server (`navigate`, `impersonate`, `submit`) or the test fails with "writes the server never saw"
 

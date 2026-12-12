@@ -1,14 +1,13 @@
-import clsx from "clsx";
-import { Flag, Plus, SquarePen, Trash } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
 import * as R from "remeda";
+import { createSignal, createUniqueId, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouAnchoredPopover } from "~/components/elements/Popover";
 import { Input } from "~/components/Input";
+import { Flag, Plus, SquarePen, Trash } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { TimeRangeFormField } from "~/form/fields/TimeRangeFormField";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { AVAILABILITY } from "../availability-constants";
 import type {
 	AvailabilityEditorDay,
@@ -68,19 +67,17 @@ interface DayDraft {
 	note: string;
 }
 
+type TargetedPointerEvent<T extends HTMLElement> = PointerEvent & {
+	currentTarget: T;
+};
+
 /**
  * One week of the user's own availability: on wide containers a track per day where ranges are
  * painted, moved, resized and drag-filled; on narrow ones a stacked per-day list. Both share the
  * popover with exact time inputs and the day note, also the keyboard path. Commitments are locked
  * blocks: gestures may cross them, but a new range cannot start on one.
  */
-export function WeekAvailabilityEditor({
-	value,
-	onChange,
-	commitments = [],
-	notSharedWith = [],
-	onPendingDraftChange,
-}: {
+export function WeekAvailabilityEditor(props: {
 	value: AvailabilityEditorWeek;
 	onChange: (value: AvailabilityEditorWeek) => void;
 	commitments?: Array<EditorCommitment>;
@@ -105,28 +102,38 @@ export function WeekAvailabilityEditor({
 		{ wallClock: true },
 	);
 
+	const commitments = () => props.commitments ?? [];
+	const notSharedWith = () => props.notSharedWith ?? [];
+
 	const clockWindow = useClockWindow({
-		expandTo: [
-			...value.flatMap((day) => day.ranges),
-			...commitments.map((commitment) => commitment.range),
+		expandTo: () => [
+			...props.value.flatMap((day) => day.ranges),
+			...commitments().map((commitment) => commitment.range),
 		],
 	});
 	const { trackStart, trackEnd, pct, barStyle } = clockWindow;
-	const gestureWindow = {
-		trackStart: Math.min(trackStart, AVAILABILITY.TRACK_EARLIER_START_MINUTES),
-		trackEnd: Math.max(trackEnd, AVAILABILITY.TRACK_LATER_END_MINUTES),
-	};
-	const [gesture, setGesture] = React.useState<Gesture | null>(null);
-	const gestureRef = React.useRef<Gesture | null>(null);
-	const [openDayDate, setOpenDayDate] = React.useState<string | null>(null);
-	const [openDayAddRow, setOpenDayAddRow] = React.useState(false);
-	const popoverAnchorRef = React.useRef<HTMLElement | null>(null);
-	const dayDraftRef = React.useRef<DayDraft | null>(null);
-	const trackRefs = React.useRef<Array<HTMLDivElement | null>>([]);
-	const pressPointRef = React.useRef<{ x: number; y: number } | null>(null);
+	const gestureWindow = () => ({
+		trackStart: Math.min(
+			trackStart(),
+			AVAILABILITY.TRACK_EARLIER_START_MINUTES,
+		),
+		trackEnd: Math.max(trackEnd(), AVAILABILITY.TRACK_LATER_END_MINUTES),
+	});
+	const [gesture, setGesture] = createSignal<Gesture | null>(null);
+	// signal reads lag writes until the next flush, handlers read the latest gesture from here
+	let currentGesture: Gesture | null = null;
+	const [openDayDate, setOpenDayDate] = createSignal<string | null>(null);
+	// the day as the popover opened, so its draft is not reset by the edits it commits
+	const [openDaySeed, setOpenDaySeed] =
+		createSignal<AvailabilityEditorDay | null>(null);
+	const [openDayAddRow, setOpenDayAddRow] = createSignal(false);
+	let popoverAnchor: HTMLElement | null = null;
+	let dayDraft: DayDraft | null = null;
+	const trackElements: Array<HTMLDivElement | undefined> = [];
+	let pressPoint: { x: number; y: number } | null = null;
 
 	const wallsOf = (date: string) =>
-		commitments
+		commitments()
 			.filter((commitment) => commitment.date === date)
 			.map((commitment) => commitment.range);
 
@@ -137,36 +144,38 @@ export function WeekAvailabilityEditor({
 	};
 
 	const dayLabelText = (day: AvailabilityEditorDay) =>
-		dayFormatter.format(dateAt(day.date, 12 * 60));
+		dayFormatter().format(dateAt(day.date, 12 * 60));
 
 	const rangeText = (date: string, range: DayTimeRange) =>
-		`${timeFormatter.format(dateAt(date, range.start))} – ${timeFormatter.format(dateAt(date, range.end))}`;
+		`${timeFormatter().format(dateAt(date, range.start))} – ${timeFormatter().format(dateAt(date, range.end))}`;
 
 	const minutesAt = (dayIndex: number, clientX: number) => {
-		const track = trackRefs.current[dayIndex];
-		if (!track) return trackStart;
+		const track = trackElements[dayIndex];
+		if (!track) return trackStart();
 
 		const rect = track.getBoundingClientRect();
 		const fraction = (clientX - rect.left) / rect.width;
 
-		return R.clamp(trackStart + fraction * (trackEnd - trackStart), {
-			min: gestureWindow.trackStart,
-			max: gestureWindow.trackEnd,
+		return R.clamp(trackStart() + fraction * (trackEnd() - trackStart()), {
+			min: gestureWindow().trackStart,
+			max: gestureWindow().trackEnd,
 		});
 	};
 
 	const pxToMinutes = (dayIndex: number, px: number) => {
-		const track = trackRefs.current[dayIndex];
+		const track = trackElements[dayIndex];
 		if (!track) return 0;
 
-		return (px / track.getBoundingClientRect().width) * (trackEnd - trackStart);
+		return (
+			(px / track.getBoundingClientRect().width) * (trackEnd() - trackStart())
+		);
 	};
 
 	const dayIndexAt = (clientY: number) => {
 		let closest = 0;
 		let closestDistance = Number.POSITIVE_INFINITY;
 
-		for (const [index, track] of trackRefs.current.entries()) {
+		for (const [index, track] of trackElements.entries()) {
 			if (!track) continue;
 
 			const rect = track.getBoundingClientRect();
@@ -183,23 +192,23 @@ export function WeekAvailabilityEditor({
 	};
 
 	const applyGesture = (next: Gesture | null) => {
-		gestureRef.current = next;
+		currentGesture = next;
 		setGesture(next);
 	};
 
 	const replaceDayRanges = (dayIndex: number, ranges: Array<DayTimeRange>) => {
-		onChange(
-			value.map((day, index) =>
+		props.onChange(
+			props.value.map((day, index) =>
 				index === dayIndex ? { ...day, ranges } : day,
 			),
 		);
 	};
 
 	const handleTrackPointerDown =
-		(dayIndex: number) => (event: React.PointerEvent<HTMLDivElement>) => {
+		(dayIndex: number) => (event: TargetedPointerEvent<HTMLDivElement>) => {
 			if (event.button !== 0) return;
 			if (event.target !== event.currentTarget) return;
-			if (gestureRef.current) return;
+			if (currentGesture) return;
 
 			event.currentTarget.setPointerCapture(event.pointerId);
 			applyGesture({
@@ -212,13 +221,13 @@ export function WeekAvailabilityEditor({
 
 	const handleBarPointerDown =
 		(dayIndex: number, range: DayTimeRange) =>
-		(event: React.PointerEvent<HTMLButtonElement>) => {
+		(event: TargetedPointerEvent<HTMLButtonElement>) => {
 			if (event.button !== 0) return;
-			if (gestureRef.current) return;
+			if (currentGesture) return;
 
 			event.stopPropagation();
 			event.currentTarget.setPointerCapture(event.pointerId);
-			pressPointRef.current = { x: event.clientX, y: event.clientY };
+			pressPoint = { x: event.clientX, y: event.clientY };
 			applyGesture({
 				type: "move",
 				dayIndex,
@@ -231,30 +240,30 @@ export function WeekAvailabilityEditor({
 
 	const handleResizePointerDown =
 		(dayIndex: number, range: DayTimeRange, edge: "start" | "end") =>
-		(event: React.PointerEvent<HTMLSpanElement>) => {
+		(event: TargetedPointerEvent<HTMLSpanElement>) => {
 			if (event.button !== 0) return;
-			if (gestureRef.current) return;
+			if (currentGesture) return;
 
 			event.stopPropagation();
 			event.currentTarget.setPointerCapture(event.pointerId);
-			pressPointRef.current = { x: event.clientX, y: event.clientY };
+			pressPoint = { x: event.clientX, y: event.clientY };
 			applyGesture({ type: "resize", dayIndex, original: range, edge, range });
 		};
 
 	const handleFillPointerDown =
 		(dayIndex: number, range: DayTimeRange) =>
-		(event: React.PointerEvent<HTMLSpanElement>) => {
+		(event: TargetedPointerEvent<HTMLSpanElement>) => {
 			if (event.button !== 0) return;
-			if (gestureRef.current) return;
+			if (currentGesture) return;
 
 			event.stopPropagation();
 			event.currentTarget.setPointerCapture(event.pointerId);
-			pressPointRef.current = { x: event.clientX, y: event.clientY };
+			pressPoint = { x: event.clientX, y: event.clientY };
 			applyGesture({ type: "fill", dayIndex, range, targetDayIndex: dayIndex });
 		};
 
-	const handleGestureMove = (event: React.PointerEvent) => {
-		const current = gestureRef.current;
+	const handleGestureMove = (event: PointerEvent) => {
+		const current = currentGesture;
 		if (!current) return;
 
 		switch (current.type) {
@@ -264,8 +273,8 @@ export function WeekAvailabilityEditor({
 					range: DayTrack.paintedRange({
 						anchor: current.anchor,
 						cursor: minutesAt(current.dayIndex, event.clientX),
-						walls: wallsOf(value[current.dayIndex].date),
-						...gestureWindow,
+						walls: wallsOf(props.value[current.dayIndex].date),
+						...gestureWindow(),
 					}),
 				});
 				break;
@@ -285,7 +294,7 @@ export function WeekAvailabilityEditor({
 							current.dayIndex,
 							event.clientX - current.startClientX,
 						),
-						...gestureWindow,
+						...gestureWindow(),
 					}),
 				});
 				break;
@@ -297,7 +306,7 @@ export function WeekAvailabilityEditor({
 						range: current.original,
 						edge: current.edge,
 						cursor: minutesAt(current.dayIndex, event.clientX),
-						...gestureWindow,
+						...gestureWindow(),
 					}),
 				});
 				break;
@@ -310,14 +319,17 @@ export function WeekAvailabilityEditor({
 	};
 
 	const handleGestureEnd = () => {
-		const current = gestureRef.current;
+		const current = currentGesture;
 		if (!current) return;
 
 		if (current.type === "paint" && current.range) {
 			const painted = current.range;
 			replaceDayRanges(
 				current.dayIndex,
-				DayTrack.mergedDayRanges([...value[current.dayIndex].ranges, painted]),
+				DayTrack.mergedDayRanges([
+					...props.value[current.dayIndex].ranges,
+					painted,
+				]),
 			);
 		} else if (
 			(current.type === "move" && current.moved) ||
@@ -326,15 +338,15 @@ export function WeekAvailabilityEditor({
 			replaceDayRanges(
 				current.dayIndex,
 				DayTrack.mergedDayRanges([
-					...value[current.dayIndex].ranges.filter(
+					...props.value[current.dayIndex].ranges.filter(
 						(range) => !sameRange(range, current.original),
 					),
 					current.range,
 				]),
 			);
 		} else if (current.type === "fill") {
-			onChange(
-				value.map((day, index) => {
+			props.onChange(
+				props.value.map((day, index) => {
 					if (
 						index === current.dayIndex ||
 						!isBetween(index, current.dayIndex, current.targetDayIndex)
@@ -356,9 +368,10 @@ export function WeekAvailabilityEditor({
 	const handleGestureCancel = () => applyGesture(null);
 
 	const openDayEditor = (date: string, anchor: HTMLElement, addRow = false) => {
-		popoverAnchorRef.current = anchor;
-		dayDraftRef.current = null;
-		onPendingDraftChange?.(false);
+		popoverAnchor = anchor;
+		dayDraft = null;
+		props.onPendingDraftChange?.(false);
+		setOpenDaySeed(props.value.find((day) => day.date === date) ?? null);
 		setOpenDayDate(date);
 		setOpenDayAddRow(addRow);
 	};
@@ -374,44 +387,48 @@ export function WeekAvailabilityEditor({
 	});
 
 	const applyDayDraft = (date: string, draft: DayDraft) => {
-		onChange(
-			value.map((day) => (day.date === date ? dayFromDraft(day, draft) : day)),
+		props.onChange(
+			props.value.map((day) =>
+				day.date === date ? dayFromDraft(day, draft) : day,
+			),
 		);
-		onPendingDraftChange?.(false);
+		props.onPendingDraftChange?.(false);
 	};
 
 	const closeDayEditor = () => {
-		const draft = dayDraftRef.current;
+		const draft = dayDraft;
+		const date = openDayDate();
 
-		if (draft && openDayDate) {
-			applyDayDraft(openDayDate, draft);
+		if (draft && date) {
+			applyDayDraft(date, draft);
 		}
 
-		dayDraftRef.current = null;
-		onPendingDraftChange?.(false);
+		dayDraft = null;
+		props.onPendingDraftChange?.(false);
 		setOpenDayDate(null);
 	};
 
 	// deleting commits right away so the bar disappears as pressed; with no ranges left the popover closes too
 	const handleRangeDelete = (draft: DayDraft) => {
-		if (!openDayDate) return;
+		const date = openDayDate();
+		if (!date) return;
 
-		applyDayDraft(openDayDate, draft);
+		applyDayDraft(date, draft);
 
 		if (draft.ranges.every((range) => !range.start || !range.end)) {
-			dayDraftRef.current = null;
+			dayDraft = null;
 			setOpenDayDate(null);
 		} else {
-			dayDraftRef.current = draft;
+			dayDraft = draft;
 		}
 	};
 
 	const handleBarClick = (
 		date: string,
-		event: React.MouseEvent<HTMLElement>,
+		event: MouseEvent & { currentTarget: HTMLElement },
 	) => {
-		const pressedAt = pressPointRef.current;
-		pressPointRef.current = null;
+		const pressedAt = pressPoint;
+		pressPoint = null;
 
 		if (
 			pressedAt &&
@@ -425,261 +442,313 @@ export function WeekAvailabilityEditor({
 		openDayEditor(date, event.currentTarget);
 	};
 
-	const openDay = value.find((day) => day.date === openDayDate);
+	const openDay = () => props.value.find((day) => day.date === openDayDate());
 
-	const dayRow = (day: AvailabilityEditorDay, dayIndex: number) => {
-		const dayCommitments = commitments.filter(
-			(commitment) => commitment.date === day.date,
-		);
-		const dayGesture =
-			gesture && gesture.type !== "fill" && gesture.dayIndex === dayIndex
-				? gesture
-				: null;
-		// a plain click on a bar starts a move gesture too; the live time label belongs only to an actual drag
-		const liveRange =
-			dayGesture?.type === "move" && !dayGesture.moved
-				? null
-				: (dayGesture?.range ?? null);
-		const fillPreview =
-			gesture?.type === "fill" &&
-			gesture.dayIndex !== dayIndex &&
-			isBetween(dayIndex, gesture.dayIndex, gesture.targetDayIndex)
-				? [gesture.range]
-				: [];
-
-		return (
-			<React.Fragment key={day.date}>
-				<div className={trackStyles.dayLabel}>
-					{dayLabelText(day)}
-					{day.note ? (
-						<Flag className={trackStyles.noteFlag} size={12} aria-hidden />
-					) : null}
-				</div>
-				<div
-					ref={(element) => {
-						trackRefs.current[dayIndex] = element;
-					}}
-					className={clsx(trackStyles.track, styles.paintable)}
-					data-testid={`availability-track-${dayIndex}`}
-					onPointerDown={handleTrackPointerDown(dayIndex)}
-					onPointerMove={handleGestureMove}
-					onPointerUp={handleGestureEnd}
-					onPointerCancel={handleGestureCancel}
-				>
-					<TrackTicks clockWindow={clockWindow} />
-					{dayCommitments.map((commitment, index) => (
-						<TrackCommitment
-							key={index}
-							clockWindow={clockWindow}
-							range={commitment.range}
-							name={commitment.name}
-						/>
-					))}
-					{day.ranges.map((range) => {
-						const isDragged =
-							(dayGesture?.type === "move" || dayGesture?.type === "resize") &&
-							sameRange(range, dayGesture.original);
-						const shown = isDragged && dayGesture ? dayGesture.range : range;
-
-						return (
-							<button
-								type="button"
-								key={`${range.start}-${range.end}`}
-								className={styles.bar}
-								style={barStyle(shown)}
-								data-testid="availability-bar"
-								aria-label={`${t("schedule:editor.editDay", {
-									day: dayLabelText(day),
-								})} (${rangeText(day.date, range)})`}
-								title={rangeText(day.date, shown)}
-								onPointerDown={handleBarPointerDown(dayIndex, range)}
-								onClick={(event) => handleBarClick(day.date, event)}
-							>
-								<span className={styles.barTimes}>
-									{rangeText(day.date, shown)}
-								</span>
-								<span className={styles.barTimesShort}>
-									{timeFormatter.format(dateAt(day.date, shown.start))}
-								</span>
-								<span
-									className={clsx(styles.handle, styles.handleStart)}
-									onPointerDown={handleResizePointerDown(
-										dayIndex,
-										range,
-										"start",
-									)}
-								/>
-								<span
-									className={clsx(styles.handle, styles.handleEnd)}
-									onPointerDown={handleResizePointerDown(
-										dayIndex,
-										range,
-										"end",
-									)}
-								/>
-								<span
-									className={styles.fillHandle}
-									onPointerDown={handleFillPointerDown(dayIndex, range)}
-								/>
-							</button>
-						);
-					})}
-					{gesture?.type === "paint" &&
-					gesture.dayIndex === dayIndex &&
-					gesture.range ? (
-						<div
-							className={clsx(styles.bar, styles.barPreview)}
-							style={barStyle(gesture.range)}
-						/>
-					) : null}
-					{fillPreview.map((piece) => (
-						<div
-							key={`${piece.start}-${piece.end}`}
-							className={clsx(styles.bar, styles.barPreview)}
-							style={barStyle(piece)}
-						/>
-					))}
-					{liveRange ? (
-						<span
-							className={styles.liveLabel}
-							style={{ left: `${pct(liveRange.start)}%` }}
-						>
-							{rangeText(day.date, liveRange)}
-						</span>
-					) : null}
-				</div>
-				<button
-					type="button"
-					className={styles.editButton}
-					data-testid={`availability-day-edit-${dayIndex}`}
-					aria-label={t("schedule:editor.editDay", { day: dayLabelText(day) })}
-					onClick={(event) => openDayEditor(day.date, event.currentTarget)}
-				>
-					<SquarePen size={14} aria-hidden />
-				</button>
-			</React.Fragment>
-		);
-	};
+	const dayCommitmentsOf = (date: string) =>
+		commitments().filter((commitment) => commitment.date === date);
 
 	return (
-		<div className={trackStyles.container}>
-			<div className={styles.editor}>
-				<div className={trackStyles.tracks}>
+		<div class={trackStyles.container}>
+			<div class={styles.editor}>
+				<div class={trackStyles.tracks}>
 					<ClockAxis
 						clockWindow={clockWindow}
-						dayStartsAt={dateAt(value[0].date, 0)}
+						dayStartsAt={dateAt(props.value[0].date, 0)}
 						wallClock
 					/>
-					{value.map((day, dayIndex) => dayRow(day, dayIndex))}
-				</div>
-				<div className={trackStyles.list}>
-					{value.map((day) => {
-						const dayCommitments = commitments.filter(
-							(commitment) => commitment.date === day.date,
-						);
+					<For each={props.value} keyed={false}>
+						{(day, dayIndex) => {
+							const dayGesture = () => {
+								const current = gesture();
+								return current &&
+									current.type !== "fill" &&
+									current.dayIndex === dayIndex
+									? current
+									: null;
+							};
+							// a plain click on a bar starts a move gesture too; the live time label belongs only to an actual drag
+							const liveRange = () => {
+								const current = dayGesture();
+								return current?.type === "move" && !current.moved
+									? null
+									: (current?.range ?? null);
+							};
+							const fillPreview = () => {
+								const current = gesture();
+								return current?.type === "fill" &&
+									current.dayIndex !== dayIndex &&
+									isBetween(dayIndex, current.dayIndex, current.targetDayIndex)
+									? [current.range]
+									: [];
+							};
+							const paintPreview = () => {
+								const current = gesture();
+								return current?.type === "paint" &&
+									current.dayIndex === dayIndex
+									? current.range
+									: null;
+							};
 
-						return (
-							<div key={day.date} className={trackStyles.listDay}>
-								<div className={trackStyles.listDayHeader}>
-									{dayLabelText(day)}
-								</div>
-								<div className={trackStyles.listDayBody}>
-									{day.ranges.map((range) => (
-										<button
-											type="button"
-											key={`${range.start}-${range.end}`}
-											className={trackStyles.timeChip}
-											onClick={(event) =>
-												openDayEditor(day.date, event.currentTarget)
-											}
+							return (
+								<>
+									<div class={trackStyles.dayLabel}>
+										{dayLabelText(day())}
+										{day().note ? (
+											<Flag
+												class={trackStyles.noteFlag}
+												size={12}
+												aria-hidden="true"
+											/>
+										) : null}
+									</div>
+									<div
+										ref={(element) => {
+											trackElements[dayIndex] = element;
+										}}
+										class={[trackStyles.track, styles.paintable]}
+										data-testid={`availability-track-${dayIndex}`}
+										onPointerDown={handleTrackPointerDown(dayIndex)}
+										onPointerMove={handleGestureMove}
+										onPointerUp={handleGestureEnd}
+										onPointerCancel={handleGestureCancel}
+									>
+										<TrackTicks clockWindow={clockWindow} />
+										<For each={dayCommitmentsOf(day().date)} keyed={false}>
+											{(commitment) => (
+												<TrackCommitment
+													clockWindow={clockWindow}
+													range={commitment().range}
+													name={commitment().name}
+												/>
+											)}
+										</For>
+										<For
+											each={day().ranges}
+											keyed={(range) => `${range.start}-${range.end}`}
 										>
-											{rangeText(day.date, range)}
-										</button>
-									))}
-									{dayCommitments.map((commitment, index) => (
-										<span key={index} className={trackStyles.commitmentChip}>
-											{commitment.name} ·{" "}
-											{rangeText(day.date, commitment.range)}
-										</span>
-									))}
+											{(range) => {
+												const shown = () => {
+													const current = dayGesture();
+													const isDragged =
+														(current?.type === "move" ||
+															current?.type === "resize") &&
+														sameRange(range(), current.original);
+													return isDragged && current ? current.range : range();
+												};
+
+												return (
+													<button
+														type="button"
+														class={styles.bar}
+														style={barStyle(shown())}
+														data-testid="availability-bar"
+														aria-label={`${t("schedule:editor.editDay", {
+															day: dayLabelText(day()),
+														})} (${rangeText(day().date, range())})`}
+														title={rangeText(day().date, shown())}
+														onPointerDown={(event) =>
+															handleBarPointerDown(dayIndex, range())(event)
+														}
+														onClick={(event) =>
+															handleBarClick(day().date, event)
+														}
+													>
+														<span class={styles.barTimes}>
+															{rangeText(day().date, shown())}
+														</span>
+														<span class={styles.barTimesShort}>
+															{timeFormatter().format(
+																dateAt(day().date, shown().start),
+															)}
+														</span>
+														<span
+															class={[styles.handle, styles.handleStart]}
+															onPointerDown={(event) =>
+																handleResizePointerDown(
+																	dayIndex,
+																	range(),
+																	"start",
+																)(event)
+															}
+														/>
+														<span
+															class={[styles.handle, styles.handleEnd]}
+															onPointerDown={(event) =>
+																handleResizePointerDown(
+																	dayIndex,
+																	range(),
+																	"end",
+																)(event)
+															}
+														/>
+														<span
+															class={styles.fillHandle}
+															onPointerDown={(event) =>
+																handleFillPointerDown(dayIndex, range())(event)
+															}
+														/>
+													</button>
+												);
+											}}
+										</For>
+										<Show when={paintPreview()}>
+											{(range) => (
+												<div
+													class={[styles.bar, styles.barPreview]}
+													style={barStyle(range())}
+												/>
+											)}
+										</Show>
+										<For
+											each={fillPreview()}
+											keyed={(piece) => `${piece.start}-${piece.end}`}
+										>
+											{(piece) => (
+												<div
+													class={[styles.bar, styles.barPreview]}
+													style={barStyle(piece())}
+												/>
+											)}
+										</For>
+										<Show when={liveRange()}>
+											{(range) => (
+												<span
+													class={styles.liveLabel}
+													style={{ left: `${pct(range().start)}%` }}
+												>
+													{rangeText(day().date, range())}
+												</span>
+											)}
+										</Show>
+									</div>
 									<button
 										type="button"
-										className={styles.addChip}
+										class={styles.editButton}
+										data-testid={`availability-day-edit-${dayIndex}`}
+										aria-label={t("schedule:editor.editDay", {
+											day: dayLabelText(day()),
+										})}
 										onClick={(event) =>
-											openDayEditor(day.date, event.currentTarget, true)
+											openDayEditor(day().date, event.currentTarget)
 										}
 									>
-										<Plus size={14} aria-hidden />
+										<SquarePen size={14} aria-hidden="true" />
+									</button>
+								</>
+							);
+						}}
+					</For>
+				</div>
+				<div class={trackStyles.list}>
+					<For each={props.value} keyed={false}>
+						{(day) => (
+							<div class={trackStyles.listDay}>
+								<div class={trackStyles.listDayHeader}>
+									{dayLabelText(day())}
+								</div>
+								<div class={trackStyles.listDayBody}>
+									<For
+										each={day().ranges}
+										keyed={(range) => `${range.start}-${range.end}`}
+									>
+										{(range) => (
+											<button
+												type="button"
+												class={trackStyles.timeChip}
+												onClick={(event) =>
+													openDayEditor(day().date, event.currentTarget)
+												}
+											>
+												{rangeText(day().date, range())}
+											</button>
+										)}
+									</For>
+									<For each={dayCommitmentsOf(day().date)} keyed={false}>
+										{(commitment) => (
+											<span class={trackStyles.commitmentChip}>
+												{commitment().name} ·{" "}
+												{rangeText(day().date, commitment().range)}
+											</span>
+										)}
+									</For>
+									<button
+										type="button"
+										class={styles.addChip}
+										onClick={(event) =>
+											openDayEditor(day().date, event.currentTarget, true)
+										}
+									>
+										<Plus size={14} aria-hidden="true" />
 										{t("schedule:editor.addTime")}
 									</button>
 								</div>
-								{day.note ? (
-									<div className={styles.listNote}>
+								{day().note ? (
+									<div class={styles.listNote}>
 										<Flag
 											size={12}
-											aria-hidden
-											className={trackStyles.noteFlag}
+											aria-hidden="true"
+											class={trackStyles.noteFlag}
 										/>
-										{day.note}
+										{day().note}
 									</div>
 								) : null}
 							</div>
-						);
-					})}
+						)}
+					</For>
 				</div>
-				<p className={styles.footer}>
+				<p class={styles.footer}>
 					{t("schedule:editor.timesInYourTimezone")}
-					{notSharedWith.length > 0 ? (
+					{notSharedWith().length > 0 ? (
 						<span
-							className={styles.notSharedWith}
+							class={styles.notSharedWith}
 							data-testid="schedule-not-shared-with"
 						>
 							{" · "}
 							{t("schedule:editor.notSharedWith", {
 								audiences: new Intl.ListFormat(i18n.language).format(
-									notSharedWith,
+									notSharedWith(),
 								),
 							})}
 						</span>
 					) : null}
 				</p>
 			</div>
-			{openDay ? (
-				<SendouAnchoredPopover
-					isOpen
-					onOpenChange={(isOpen) => {
-						if (!isOpen) closeDayEditor();
-					}}
-					triggerRef={popoverAnchorRef}
-					aria-label={t("schedule:editor.editDay", {
-						day: dayLabelText(openDay),
-					})}
-				>
-					<DayEditor
-						day={openDay}
-						dayLabel={dayLabelText(openDay)}
-						startWithNewRow={openDayAddRow}
-						onDraftChange={(draft) => {
-							dayDraftRef.current = draft;
-							onPendingDraftChange?.(
-								!R.isDeepEqual(dayFromDraft(openDay, draft), openDay),
-							);
+			<Show when={openDay()}>
+				{(day) => (
+					<SendouAnchoredPopover
+						isOpen
+						onOpenChange={(isOpen) => {
+							if (!isOpen) closeDayEditor();
 						}}
-						onRangeDelete={handleRangeDelete}
-					/>
-				</SendouAnchoredPopover>
-			) : null}
+						triggerRef={() => popoverAnchor}
+						aria-label={t("schedule:editor.editDay", {
+							day: dayLabelText(day()),
+						})}
+					>
+						<DayEditor
+							day={openDaySeed() ?? day()}
+							dayLabel={dayLabelText(day())}
+							startWithNewRow={openDayAddRow()}
+							onDraftChange={(draft) => {
+								dayDraft = draft;
+								const current = openDay();
+								props.onPendingDraftChange?.(
+									current
+										? !R.isDeepEqual(dayFromDraft(current, draft), current)
+										: false,
+								);
+							}}
+							onRangeDelete={handleRangeDelete}
+						/>
+					</SendouAnchoredPopover>
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function DayEditor({
-	day,
-	dayLabel,
-	startWithNewRow,
-	onDraftChange,
-	onRangeDelete,
-}: {
+function DayEditor(props: {
+	/** The day as the editor opened, its draft starts from it. */
 	day: AvailabilityEditorDay;
 	dayLabel: string;
 	/** Opens with an empty row already appended, for an "add time" entry point. */
@@ -689,83 +758,87 @@ function DayEditor({
 	onRangeDelete: (draft: DayDraft) => void;
 }) {
 	const { t } = useTranslation(["schedule", "common", "forms"]);
-	const noteId = React.useId();
-	const nextIdRef = React.useRef(day.ranges.length + 1);
-	const [ranges, setRanges] = React.useState<Array<DraftRange>>(() => {
-		const existing = day.ranges.map((range, index) => ({
+	const noteId = createUniqueId();
+	let nextId: number | undefined;
+	const [ranges, setRanges] = createSignal<Array<DraftRange>>(() => {
+		const existing = props.day.ranges.map((range, index) => ({
 			id: index,
 			start: DayTrack.minutesToTime(range.start),
 			end: DayTrack.minutesToTime(range.end),
 		}));
 
-		return startWithNewRow || existing.length === 0
+		return props.startWithNewRow || existing.length === 0
 			? [...existing, { id: existing.length, start: "", end: "" }]
 			: existing;
 	});
-	const [note, setNote] = React.useState(day.note);
+	const [note, setNote] = createSignal(() => props.day.note);
 
 	const update = (nextRanges: Array<DraftRange>, nextNote: string) => {
 		setRanges(nextRanges);
 		setNote(nextNote);
-		onDraftChange({ ranges: nextRanges, note: nextNote });
+		props.onDraftChange({ ranges: nextRanges, note: nextNote });
 	};
 
 	return (
-		<div className={styles.dayEditor}>
-			<div className={styles.dayEditorTitle}>{dayLabel}</div>
-			{ranges.map((range) => (
-				<div key={range.id} className={styles.dayEditorRange}>
-					<TimeRangeFormField
-						name={`range-${range.id}`}
-						value={{ start: range.start, end: range.end }}
-						onChange={(next) =>
-							update(
-								ranges.map((other) =>
-									other.id === range.id
-										? {
-												...other,
-												start: next?.start ?? "",
-												end: next?.end ?? "",
-											}
-										: other,
-								),
-								note,
-							)
-						}
-						startLabel={t("forms:labels.start")}
-						endLabel={t("forms:labels.end")}
-					/>
-					<SendouButton
-						icon={<Trash />}
-						variant="minimal-destructive"
-						size="small"
-						aria-label={t("common:actions.delete")}
-						onClick={() => {
-							const remaining = ranges.filter((other) => other.id !== range.id);
-							update(remaining, note);
-							onRangeDelete({ ranges: remaining, note });
-						}}
-					/>
-				</div>
-			))}
+		<div class={styles.dayEditor}>
+			<div class={styles.dayEditorTitle}>{props.dayLabel}</div>
+			<For each={ranges()} keyed={(range) => range.id}>
+				{(range) => (
+					<div class={styles.dayEditorRange}>
+						<TimeRangeFormField
+							name={`range-${range().id}`}
+							value={{ start: range().start, end: range().end }}
+							onChange={(next) =>
+								update(
+									ranges().map((other) =>
+										other.id === range().id
+											? {
+													...other,
+													start: next?.start ?? "",
+													end: next?.end ?? "",
+												}
+											: other,
+									),
+									note(),
+								)
+							}
+							startLabel={t("forms:labels.start")}
+							endLabel={t("forms:labels.end")}
+						/>
+						<SendouButton
+							icon={<Trash />}
+							variant="minimal-destructive"
+							size="small"
+							aria-label={t("common:actions.delete")}
+							onClick={() => {
+								const remaining = ranges().filter(
+									(other) => other.id !== range().id,
+								);
+								update(remaining, note());
+								props.onRangeDelete({ ranges: remaining, note: note() });
+							}}
+						/>
+					</div>
+				)}
+			</For>
 			<SendouButton
 				icon={<Plus />}
 				variant="minimal"
 				size="small"
-				className={styles.dayEditorAdd}
+				class={styles.dayEditorAdd}
 				onClick={() => {
-					const id = nextIdRef.current;
-					nextIdRef.current += 1;
-					update([...ranges, { id, start: "", end: "" }], note);
+					const id = nextId ?? props.day.ranges.length + 1;
+					nextId = id + 1;
+					update([...ranges(), { id, start: "", end: "" }], note());
 				}}
 			>
 				{t("schedule:editor.addTime")}
 			</SendouButton>
 			<div>
 				<Label
-					htmlFor={noteId}
+					for={noteId}
 					valueLimits={{
-						current: note.length,
+						current: note().length,
 						max: AVAILABILITY.DAY_NOTE_MAX_LENGTH,
 					}}
 				>
@@ -773,9 +846,9 @@ function DayEditor({
 				</Label>
 				<Input
 					id={noteId}
-					value={note}
+					value={note()}
 					maxLength={AVAILABILITY.DAY_NOTE_MAX_LENGTH}
-					onChange={(event) => update(ranges, event.target.value)}
+					onChange={(event) => update(ranges(), event.currentTarget.value)}
 				/>
 			</div>
 		</div>

@@ -1,4 +1,4 @@
-import * as React from "react";
+import { type Accessor, createEffect } from "solid-js";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type {
 	ParamDef,
@@ -14,42 +14,40 @@ type PaginatedShape = { page: ParamDef<number> } & Record<
 /**
  * `<Pagination />` props for pages whose current page lives in the definition's `page` search param and
  * whose loader slices the results. For a list fully on the client see `usePagination`.
+ * `currentPage` and `pagesCount` are accessors (taken and returned).
  *
- * Changing the page scrolls to the top of the page, or to `scrollTargetRef` once the new page has rendered.
+ * Changing the page scrolls to the top of the page, or to `scrollTarget()` once the new page has rendered.
  */
-export function useSearchParamPagination<Shape extends PaginatedShape>({
-	definition,
-	currentPage,
-	pagesCount,
-	scrollTargetRef,
-}: {
+export function useSearchParamPagination<
+	Shape extends PaginatedShape,
+>(options: {
 	definition: SearchParamsDefinition<Shape>;
-	currentPage: number;
-	pagesCount: number;
-	scrollTargetRef?: React.RefObject<HTMLElement | null>;
+	currentPage: Accessor<number>;
+	pagesCount: Accessor<number>;
+	scrollTarget?: () => HTMLElement | undefined;
 }) {
-	const [, setParams] = useSearchParamsTyped(definition);
-	const scrollPendingRef = React.useRef(false);
+	const [, setParams] = useSearchParamsTyped(options.definition);
+	let scrollPending = false;
 
-	React.useEffect(() => {
-		if (!scrollPendingRef.current) return;
-		scrollPendingRef.current = false;
-		scrollTargetRef?.current?.scrollIntoView({ block: "start" });
-	}, [currentPage, scrollTargetRef]);
+	createEffect(options.currentPage, () => {
+		if (!scrollPending) return;
+		scrollPending = false;
+		options.scrollTarget?.()?.scrollIntoView({ block: "start" });
+	});
 
 	const setPage = (page: number) => {
-		scrollPendingRef.current = Boolean(scrollTargetRef);
+		scrollPending = Boolean(options.scrollTarget);
 		setParams({ page } as Partial<SearchParamsValues<Shape>>, {
 			replace: false,
-			preventScrollReset: Boolean(scrollTargetRef),
+			preventScrollReset: Boolean(options.scrollTarget),
 		});
 	};
 
 	return {
-		currentPage,
-		pagesCount,
+		currentPage: options.currentPage,
+		pagesCount: options.pagesCount,
 		setPage,
-		nextPage: () => setPage(currentPage + 1),
-		previousPage: () => setPage(currentPage - 1),
+		nextPage: () => setPage(options.currentPage() + 1),
+		previousPage: () => setPage(options.currentPage() - 1),
 	};
 }

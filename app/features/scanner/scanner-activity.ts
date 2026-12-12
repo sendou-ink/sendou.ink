@@ -6,8 +6,9 @@
  * nothing but its status transitions here, so a running capture never
  * re-renders the header per frame or per detection.
  */
-import * as React from "react";
+import type { Accessor } from "solid-js";
 import * as v from "valibot";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
@@ -77,15 +78,15 @@ export function publishCaptureStatus(status: ScannerCaptureStatus) {
 	for (const listener of statusListeners) listener();
 }
 
-export function useCaptureStatus() {
-	return React.useSyncExternalStore(
+export function useCaptureStatus(): Accessor<ScannerCaptureStatus> {
+	return useExternalStore(
 		(listener) => subscribe(statusListeners, listener),
 		() => captureStatus,
 		() => "idle" as const,
 	);
 }
 
-export function useCapturedBefore() {
+export function useCapturedBefore(): Accessor<boolean> {
 	return usePersistedState(capturedBeforePersisted)[0];
 }
 
@@ -100,8 +101,10 @@ export function setScannerActivityOverride(
 	for (const listener of overrideListeners) listener();
 }
 
-export function useScannerActivityOverride() {
-	return React.useSyncExternalStore(
+export function useScannerActivityOverride(): Accessor<
+	ScannerActivityState | null | undefined
+> {
+	return useExternalStore(
 		(listener) => subscribe(overrideListeners, listener),
 		() => override,
 		() => undefined,

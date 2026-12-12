@@ -1,22 +1,20 @@
-import clsx from "clsx";
+import type { JSX } from "@solidjs/web";
 import styles from "./Divider.module.css";
 
-export function Divider({
-	children,
-	className,
-	smallText,
-}: {
-	children?: React.ReactNode;
-	className?: string;
+export function Divider(props: {
+	children?: JSX.Element;
+	class?: string;
 	smallText?: boolean;
 }) {
 	return (
 		<div
-			className={clsx(styles.divider, className, {
-				[styles.smallText]: smallText,
-			})}
+			class={[
+				styles.divider,
+				props.class,
+				{ [styles.smallText]: props.smallText },
+			]}
 		>
-			{children}
+			{props.children}
 		</div>
 	);
 }

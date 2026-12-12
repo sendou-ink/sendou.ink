@@ -1,7 +1,7 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createMemo, createUniqueId } from "solid-js";
 import { MapPoolPicker } from "~/components/MapPoolPicker";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { FormFieldProps, MapPoolFieldOptions } from "../types";
 import { labelId } from "../utils";
 import { FormFieldGroup, FormFieldWrapper } from "./FormFieldWrapper";
@@ -13,50 +13,42 @@ type MapPoolFormFieldProps = FormFieldProps<"map-pool"> &
 		disabled?: boolean;
 	};
 
-export function MapPoolFormField({
-	name,
-	label,
-	bottomText,
-	error,
-	onBlur,
-	value,
-	onChange,
-	disabled,
-	quickFill,
-	modes,
-	sendouQFilter,
-}: MapPoolFormFieldProps) {
+export function MapPoolFormField(props: MapPoolFormFieldProps) {
 	const { t } = useTranslation(["forms"]);
-	const id = React.useId();
+	const id = createUniqueId();
+
+	const mapPool = createMemo(() =>
+		props.value ? new MapPool(props.value) : MapPool.EMPTY,
+	);
 
 	const handleChange = (newMapPool: MapPool) => {
-		onChange(newMapPool.serialized);
-		onBlur(newMapPool.serialized);
+		props.onChange(newMapPool.serialized);
+		props.onBlur(newMapPool.serialized);
 	};
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
-			label={label}
-			error={error}
-			bottomText={bottomText}
+			name={props.name}
+			label={props.label}
+			error={props.error}
+			bottomText={props.bottomText}
 			isGroup
 		>
 			<FormFieldGroup
-				labelledBy={label ? labelId(id) : undefined}
-				name={name}
-				error={error}
-				bottomText={bottomText}
+				labelledBy={props.label ? labelId(id) : undefined}
+				name={props.name}
+				error={props.error}
+				bottomText={props.bottomText}
 			>
 				<MapPoolPicker
-					mapPool={value ? new MapPool(value) : MapPool.EMPTY}
+					mapPool={mapPool()}
 					onChange={handleChange}
-					quickFill={quickFill}
-					modes={modes}
-					sendouQFilter={sendouQFilter}
-					disabled={disabled}
-					aria-label={label ? t(label as never) : undefined}
+					quickFill={props.quickFill}
+					modes={props.modes}
+					sendouQFilter={props.sendouQFilter}
+					disabled={props.disabled}
+					aria-label={props.label ? t(props.label as never) : undefined}
 				/>
 			</FormFieldGroup>
 		</FormFieldWrapper>

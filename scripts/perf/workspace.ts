@@ -1,7 +1,10 @@
 /**
  * Shared layout of the perf harness: where the source snapshot, builds and database copies live, which
  * ports the servers, their probes and the compressing proxies use, and the production environment both
- * servers run with. Every app gets the same treatment; only its build command and server entry differ.
+ * servers run with. Every app gets the same treatment; only its source, build command and server entry differ.
+ *
+ * `solid` is the working tree (uncommitted changes included). `react` is the last commit with the React
+ * app (`REACT_REF`, `PERF_REACT_REF` overrides), exported from git with its own `node_modules`.
  */
 import os from "node:os";
 import path from "node:path";
@@ -35,6 +38,9 @@ export const PORTS: Record<
 	},
 };
 
+/** The last commit of the React Router app, before the cutover to Solid. */
+export const REACT_REF = process.env.PERF_REACT_REF ?? "28c6ec1c8";
+
 /** Signs the minted session cookie; never a production secret. */
 export const PERF_SESSION_SECRET = "perf-harness-session-secret-7d1c";
 
@@ -63,10 +69,7 @@ export function resultsDir() {
 /** The command that starts an app's production server, relative to its `appDir`. */
 export function serverCommand(app: AppName): string[] {
 	return app === "react"
-		? [
-				path.join(REPO_ROOT, "node_modules/@react-router/serve/bin.cjs"),
-				"./build/server/index.js",
-			]
+		? ["./node_modules/@react-router/serve/bin.cjs", "./build/server/index.js"]
 		: ["./dist/server/node.js"];
 }
 

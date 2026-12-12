@@ -1,11 +1,12 @@
-import { type FetcherWithComponents, useNavigation } from "react-router";
+import { omit } from "solid-js";
+import type { FetcherState } from "~/glue/fetcher";
 import type { ActionsOf } from "~/utils/action-schemas";
 import type { AnySchema } from "~/utils/schema";
 import { SendouButton, type SendouButtonProps } from "./elements/Button";
 
 type SubmitButtonProps<TSchema extends AnySchema> = SendouButtonProps & {
-	/** fetcher.state, to tell apart submitting state between multiple forms */
-	state?: FetcherWithComponents<any>["state"];
+	/** fetcher.state(), to tell apart submitting state between multiple forms */
+	state?: FetcherState;
 	testId?: string;
 } & (
 		| {
@@ -16,30 +17,35 @@ type SubmitButtonProps<TSchema extends AnySchema> = SendouButtonProps & {
 		| { schema?: never; _action?: never }
 	);
 
-export function SubmitButton<TSchema extends AnySchema>({
-	children,
-	state,
-	schema: _schema,
-	_action,
-	testId,
-	...rest
-}: SubmitButtonProps<TSchema>) {
-	const navigation = useNavigation();
+export function SubmitButton<TSchema extends AnySchema>(
+	props: SubmitButtonProps<TSchema>,
+) {
+	const rest = omit(
+		props as SendouButtonProps & {
+			state?: FetcherState;
+			testId?: string;
+			schema?: TSchema;
+			_action?: ActionsOf<TSchema>;
+		},
+		"children",
+		"state",
+		"schema",
+		"_action",
+		"testId",
+	);
 
-	const isSubmitting = state
-		? state !== "idle"
-		: navigation.state !== "idle" && navigation.formMethod !== undefined;
+	const isSubmitting = () => (props.state ? props.state !== "idle" : false);
 
 	const name = () => {
-		if (rest.name) return rest.name;
-		if (_action) return "_action";
+		if (props.name) return props.name;
+		if (props._action) return "_action";
 
 		return undefined;
 	};
 
 	const value = () => {
-		if (rest.value) return rest.value;
-		if (_action) return _action;
+		if (props.value) return props.value;
+		if (props._action) return props._action;
 
 		return undefined;
 	};
@@ -47,13 +53,13 @@ export function SubmitButton<TSchema extends AnySchema>({
 	return (
 		<SendouButton
 			{...rest}
-			isPending={rest.isPending || isSubmitting}
+			isPending={props.isPending || isSubmitting()}
 			type="submit"
 			name={name()}
 			value={value()}
-			data-testid={testId ?? "submit-button"}
+			data-testid={props.testId ?? "submit-button"}
 		>
-			{children}
+			{props.children}
 		</SendouButton>
 	);
 }

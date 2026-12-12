@@ -31,7 +31,7 @@ export function useRangeVariants() {
 	);
 
 	const enabledVariantKeys = (weaponId: MainWeaponId) =>
-		entries.flatMap((entry) => {
+		entries().flatMap((entry) => {
 			const [entryWeaponId, key] = entry.split("-");
 			return Number(entryWeaponId) === weaponId ? [key as RangeVariantKey] : [];
 		});
@@ -41,7 +41,7 @@ export function useRangeVariants() {
 		keys: RangeVariantKey[],
 	) => {
 		setEntries([
-			...entries.filter((entry) => !entry.startsWith(`${weaponId}-`)),
+			...entries().filter((entry) => !entry.startsWith(`${weaponId}-`)),
 			...keys.map((key) => `${weaponId}-${key}`),
 		]);
 	};
@@ -49,7 +49,7 @@ export function useRangeVariants() {
 	return { enabledVariantKeys, setEnabledVariantKeys };
 }
 
-/** Weapons left out of the range chart */
+/** Weapons left out of the range chart. `hiddenWeaponIds` is an accessor. */
 export function useHiddenRanges() {
 	const [hiddenWeaponIds, setHiddenWeaponIds] = useSearchParam(
 		compAnalyzerSearchParams,
@@ -59,11 +59,11 @@ export function useHiddenRanges() {
 	const [selectedWeaponIds] = useSelectedWeapons();
 
 	const toggleHidden = (weaponId: MainWeaponId) => {
-		const stillSelected = hiddenWeaponIds.filter(
-			(id) => id !== weaponId && selectedWeaponIds.includes(id),
+		const stillSelected = hiddenWeaponIds().filter(
+			(id) => id !== weaponId && selectedWeaponIds().includes(id),
 		);
 		setHiddenWeaponIds(
-			hiddenWeaponIds.includes(weaponId)
+			hiddenWeaponIds().includes(weaponId)
 				? stillSelected
 				: [...stillSelected, weaponId],
 		);

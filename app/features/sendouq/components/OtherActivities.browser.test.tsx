@@ -1,9 +1,8 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createSignal } from "solid-js";
 import { beforeEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
+import { render } from "~/utils/test-render";
 import { dismissedOtherActivitiesPersisted } from "../q-persisted";
 import {
 	OtherActivities,
@@ -18,13 +17,13 @@ const lobby = (id: number) => ({
 	playerCount: 4,
 });
 
-function Harness({ initialLobbyIds }: { initialLobbyIds: number[] }) {
-	const [lobbyIds, setLobbyIds] = React.useState(initialLobbyIds);
-	const activities = {
-		lobbies: lobbyIds.map(lobby),
+function Harness(props: { initialLobbyIds: number[] }) {
+	const [lobbyIds, setLobbyIds] = createSignal(() => props.initialLobbyIds);
+	const activities = () => ({
+		lobbies: lobbyIds().map(lobby),
 		scrims: [],
 		tournaments: [],
-	};
+	});
 	const visibility = useOtherActivitiesVisibility(activities);
 
 	return (
@@ -35,9 +34,9 @@ function Harness({ initialLobbyIds }: { initialLobbyIds: number[] }) {
 			>
 				New lobby
 			</button>
-			{visibility.isShown ? (
+			{visibility.isShown() ? (
 				<OtherActivities
-					activities={activities}
+					activities={activities()}
 					now={0}
 					onDismiss={visibility.dismiss}
 				/>
@@ -47,11 +46,7 @@ function Harness({ initialLobbyIds }: { initialLobbyIds: number[] }) {
 }
 
 function renderHarness(initialLobbyIds: number[]) {
-	const router = createMemoryRouter(
-		[{ path: "*", element: <Harness initialLobbyIds={initialLobbyIds} /> }],
-		{ initialEntries: ["/"] },
-	);
-	return render(<RouterProvider router={router} />);
+	return render(() => <Harness initialLobbyIds={initialLobbyIds} />);
 }
 
 const box = () => page.getByTestId("other-activities");
@@ -68,7 +63,7 @@ describe("OtherActivities", () => {
 		await userEvent.click(page.getByTestId("other-activities-close"));
 		await expect.element(box()).not.toBeInTheDocument();
 
-		await screen.unmount();
+		screen.unmount();
 		await renderHarness([1]);
 		await expect.element(box()).not.toBeInTheDocument();
 	});

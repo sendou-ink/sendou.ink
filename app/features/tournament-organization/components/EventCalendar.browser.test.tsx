@@ -1,6 +1,5 @@
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { EventCalendar } from "./EventCalendar";
 import styles from "./EventCalendar.module.css";
 
@@ -73,23 +72,13 @@ function mockLocalTimeZone(utcOffsetHours: number) {
 }
 
 function renderNovember2026() {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "*",
-				element: (
-					<EventCalendar
-						organizationSlug="test-org"
-						month={10}
-						year={2026}
-						events={[]}
-						fallbackLogoUrl="/logo.png"
-					/>
-				),
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
-
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<EventCalendar
+			organizationSlug="test-org"
+			month={10}
+			year={2026}
+			events={[]}
+			fallbackLogoUrl="/logo.png"
+		/>
+	));
 }

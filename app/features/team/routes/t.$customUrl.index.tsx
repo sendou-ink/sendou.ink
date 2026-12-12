@@ -1,19 +1,4 @@
-import clsx from "clsx";
-import {
-	CalendarDays,
-	Crown,
-	LogOut,
-	Menu,
-	SquarePen,
-	Star,
-	Swords,
-	Trash2,
-	Users,
-	Wrench,
-} from "lucide-react";
-import React from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useMatches } from "react-router";
+import { type Accessor, createSignal, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -28,6 +13,18 @@ import {
 	SendouTabs,
 } from "~/components/elements/Tabs";
 import { WeaponImage } from "~/components/Image";
+import {
+	CalendarDays,
+	Crown,
+	LogOut,
+	Menu,
+	SquarePen,
+	Star,
+	Swords,
+	Trash2,
+	Users,
+	Wrench,
+} from "~/components/icons/lucide";
 import { NoteAvatar } from "~/components/NoteAvatar";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
@@ -36,7 +33,9 @@ import {
 	UserCard,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
+import { useMatches } from "~/glue/matches";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { invariant } from "~/utils/invariant";
 import {
@@ -45,7 +44,6 @@ import {
 	teamResultsPage,
 	teamSchedulePage,
 } from "~/utils/urls";
-import { action } from "../actions/t.$customUrl.index.server";
 import type * as TeamRepository from "../TeamRepository.server";
 import { teamProfilePageActionSchema } from "../team-schemas";
 import {
@@ -56,164 +54,171 @@ import {
 } from "../team-utils";
 import styles from "./t.$customUrl.index.module.css";
 
-export { action };
+type Member = TeamRepository.findByCustomUrl["members"][number];
 
 export default function TeamIndexPage() {
 	const { t } = useTranslation(["team"]);
-	const [, parentRoute] = useMatches();
-	invariant(parentRoute);
-	const layoutData = parentRoute.loaderData as TeamLoaderData;
+	const layoutData = useLayoutData();
 
-	const members = layoutData.team.members;
-	const playerMembers = members.filter(
-		(member) => getMemberRoleType(member) !== "OTHER",
-	);
-	const otherMembers = members.filter(
-		(member) => getMemberRoleType(member) === "OTHER",
-	);
-	const showSections = playerMembers.length > 0 && otherMembers.length > 0;
+	const members = () => layoutData().team.members;
+	const playerMembers = () =>
+		members().filter((member) => getMemberRoleType(member) !== "OTHER");
+	const otherMembers = () =>
+		members().filter((member) => getMemberRoleType(member) === "OTHER");
+	const showSections = () =>
+		playerMembers().length > 0 && otherMembers().length > 0;
 
-	const renderMember = (member: (typeof members)[number]) => (
-		<React.Fragment key={member.id}>
-			<MemberRow member={member} number={members.indexOf(member)} />
-			<MobileMemberCard member={member} />
-		</React.Fragment>
+	const memberList = (list: Accessor<Member[]>) => (
+		<For each={list()} keyed={(member) => member.id}>
+			{(member) => (
+				<>
+					<MemberRow
+						member={member()}
+						number={members().findIndex((m) => m.id === member().id)}
+					/>
+					<MobileMemberCard member={member()} />
+				</>
+			)}
+		</For>
 	);
 
 	return (
-		<div className="stack lg">
+		<div class="stack lg">
 			<ActionButtons />
-			{layoutData.results ? (
+			{layoutData().results ? (
 				<ResultsBanner
-					customUrl={layoutData.team.customUrl}
-					results={layoutData.results}
+					customUrl={layoutData().team.customUrl}
+					results={layoutData().results!}
 				/>
 			) : null}
-			{layoutData.team.bio ? (
-				<article data-testid="team-bio">{layoutData.team.bio}</article>
+			{layoutData().team.bio ? (
+				<article data-testid="team-bio">{layoutData().team.bio}</article>
 			) : null}
-			{showSections ? (
+			<Show
+				when={showSections()}
+				fallback={<div class="stack lg">{memberList(members)}</div>}
+			>
 				<SendouTabs keepPanelsMounted>
 					<SendouTabList>
 						<SendouTab
 							id="players"
 							icon={<Swords />}
-							number={playerMembers.length}
+							number={playerMembers().length}
 						>
 							{t("team:roster.sections.players")}
 						</SendouTab>
 						<SendouTab
 							id="other"
 							icon={<Wrench />}
-							number={otherMembers.length}
+							number={otherMembers().length}
 						>
 							{t("team:roster.sections.other")}
 						</SendouTab>
 					</SendouTabList>
 					<SendouTabPanel id="players">
-						<div className="stack lg">{playerMembers.map(renderMember)}</div>
+						<div class="stack lg">{memberList(playerMembers)}</div>
 					</SendouTabPanel>
 					<SendouTabPanel id="other">
-						<div className="stack lg">{otherMembers.map(renderMember)}</div>
+						<div class="stack lg">{memberList(otherMembers)}</div>
 					</SendouTabPanel>
 				</SendouTabs>
-			) : (
-				<div className="stack lg">{members.map(renderMember)}</div>
-			)}
+			</Show>
 		</div>
 	);
+}
+
+function useLayoutData() {
+	const matches = useMatches();
+
+	return () => {
+		const parentRoute = matches()[1];
+		invariant(parentRoute);
+		return parentRoute.loaderData as TeamLoaderData;
+	};
 }
 
 function ActionButtons() {
 	const { t } = useTranslation(["team"]);
 	const user = useUser();
-	const [, parentRoute] = useMatches();
-	invariant(parentRoute);
-	const layoutData = parentRoute.loaderData as TeamLoaderData;
-	const team = layoutData.team;
+	const layoutData = useLayoutData();
+	const team = () => layoutData().team;
 	const canManageRoster = useHasPermission(team, "MANAGE_ROSTER");
 	const canEditTeam = useHasPermission(team, "EDIT");
-	const isMember = isTeamMember({ user, team });
-	if (!isMember && !canManageRoster && !canEditTeam) {
-		return null;
-	}
+	const isMember = () => isTeamMember({ user: user(), team: team() });
 
 	return (
-		<div
-			className={clsx(styles.actionButtons, {
-				[styles.actionButtonsBesideAvatar]: team.avatarUrl,
-			})}
-		>
-			{isMember ? (
-				<LinkButton
-					size="small"
-					to={teamSchedulePage(team.customUrl)}
-					variant="outlined"
-					prefetch="intent"
-					preventScrollReset
-					icon={<CalendarDays />}
-					testId="team-schedule-button"
-				>
-					{t("team:actionButtons.schedule")}
-				</LinkButton>
-			) : null}
-			{canManageRoster ? (
-				<LinkButton
-					size="small"
-					to={manageTeamRosterPage(team.customUrl)}
-					variant="outlined"
-					prefetch="intent"
-					preventScrollReset
-					icon={<Users />}
-					testId="manage-roster-button"
-				>
-					{t("team:actionButtons.manageRoster")}
-				</LinkButton>
-			) : null}
-			{canEditTeam ? (
-				<LinkButton
-					size="small"
-					to={editTeamPage(team.customUrl)}
-					variant="outlined"
-					prefetch="intent"
-					preventScrollReset
-					icon={<SquarePen />}
-					testId="edit-team-button"
-				>
-					{t("team:actionButtons.editTeam")}
-				</LinkButton>
-			) : null}
-			<TeamActionsMenu team={team} />
-		</div>
+		<Show when={isMember() || canManageRoster() || canEditTeam()}>
+			<div
+				class={[
+					styles.actionButtons,
+					{ [styles.actionButtonsBesideAvatar]: Boolean(team().avatarUrl) },
+				]}
+			>
+				{isMember() ? (
+					<LinkButton
+						size="small"
+						to={teamSchedulePage(team().customUrl)}
+						variant="outlined"
+						prefetch="intent"
+						preventScrollReset
+						icon={<CalendarDays />}
+						testId="team-schedule-button"
+					>
+						{t("team:actionButtons.schedule")}
+					</LinkButton>
+				) : null}
+				{canManageRoster() ? (
+					<LinkButton
+						size="small"
+						to={manageTeamRosterPage(team().customUrl)}
+						variant="outlined"
+						prefetch="intent"
+						preventScrollReset
+						icon={<Users />}
+						testId="manage-roster-button"
+					>
+						{t("team:actionButtons.manageRoster")}
+					</LinkButton>
+				) : null}
+				{canEditTeam() ? (
+					<LinkButton
+						size="small"
+						to={editTeamPage(team().customUrl)}
+						variant="outlined"
+						prefetch="intent"
+						preventScrollReset
+						icon={<SquarePen />}
+						testId="edit-team-button"
+					>
+						{t("team:actionButtons.editTeam")}
+					</LinkButton>
+				) : null}
+				<TeamActionsMenu team={team()} />
+			</div>
+		</Show>
 	);
 }
 
-function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
+function TeamActionsMenu(props: { team: TeamLoaderData["team"] }) {
 	const { t } = useTranslation(["common", "team"]);
 	const user = useUser();
 	const { submit } = useActionSubmit(teamProfilePageActionSchema);
-	const [confirming, setConfirming] = React.useState<
+	const [confirming, setConfirming] = createSignal<
 		"LEAVE" | "DELETE" | "TRANSFER" | null
 	>(null);
 
-	const isMainTeam = team.members.some(
-		(member) => user?.id === member.id && member.isMainTeam,
-	);
-	const showMainTeamIndicator = isTeamMember({ user, team }) && isMainTeam;
-	const canMakeMainTeam = isTeamMember({ user, team }) && !isMainTeam;
-	const canLeaveTeam = isTeamMember({ user, team }) && team.members.length > 1;
-	const canTransferOwnership =
-		isTeamOwner({ user, team }) && team.members.length > 1;
-	const canDeleteTeam = useHasPermission(team, "DELETE");
-
-	if (
-		!showMainTeamIndicator &&
-		!canMakeMainTeam &&
-		!canLeaveTeam &&
-		!canDeleteTeam
-	) {
-		return null;
-	}
+	const isMember = () => isTeamMember({ user: user(), team: props.team });
+	const isMainTeam = () =>
+		props.team.members.some(
+			(member) => user()?.id === member.id && member.isMainTeam,
+		);
+	const showMainTeamIndicator = () => isMember() && isMainTeam();
+	const canMakeMainTeam = () => isMember() && !isMainTeam();
+	const canLeaveTeam = () => isMember() && props.team.members.length > 1;
+	const canTransferOwnership = () =>
+		isTeamOwner({ user: user(), team: props.team }) &&
+		props.team.members.length > 1;
+	const canDeleteTeam = useHasPermission(() => props.team, "DELETE");
 
 	const submitAction = (
 		actionToSubmit: "LEAVE_TEAM" | "MAKE_MAIN_TEAM" | "DELETE_TEAM",
@@ -223,7 +228,14 @@ function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
 	};
 
 	return (
-		<>
+		<Show
+			when={
+				showMainTeamIndicator() ||
+				canMakeMainTeam() ||
+				canLeaveTeam() ||
+				canDeleteTeam()
+			}
+		>
 			<SendouMenu
 				trigger={
 					<SendouButton
@@ -235,7 +247,7 @@ function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
 					/>
 				}
 			>
-				{showMainTeamIndicator ? (
+				{showMainTeamIndicator() ? (
 					<SendouMenuItem
 						icon={<Star />}
 						isActive
@@ -245,7 +257,7 @@ function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
 						{t("team:actionButtons.mainTeam")}
 					</SendouMenuItem>
 				) : null}
-				{canMakeMainTeam ? (
+				{canMakeMainTeam() ? (
 					<SendouMenuItem
 						icon={<Star />}
 						onAction={() => submitAction("MAKE_MAIN_TEAM")}
@@ -254,7 +266,7 @@ function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
 						{t("team:actionButtons.makeMainTeam")}
 					</SendouMenuItem>
 				) : null}
-				{canLeaveTeam ? (
+				{canLeaveTeam() ? (
 					<SendouMenuItem
 						icon={<LogOut />}
 						onAction={() => setConfirming("LEAVE")}
@@ -263,7 +275,7 @@ function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
 						{t("team:actionButtons.leaveTeam")}
 					</SendouMenuItem>
 				) : null}
-				{canTransferOwnership ? (
+				{canTransferOwnership() ? (
 					<SendouMenuItem
 						icon={<Crown />}
 						onAction={() => setConfirming("TRANSFER")}
@@ -272,7 +284,7 @@ function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
 						{t("team:actionButtons.transferOwnership")}
 					</SendouMenuItem>
 				) : null}
-				{canDeleteTeam ? (
+				{canDeleteTeam() ? (
 					<SendouMenuItem
 						icon={<Trash2 />}
 						isDestructive
@@ -284,19 +296,19 @@ function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
 				) : null}
 			</SendouMenu>
 			<SendouDialog
-				isOpen={confirming === "LEAVE"}
+				isOpen={confirming() === "LEAVE"}
 				onClose={() => setConfirming(null)}
 				onOpenChange={() => setConfirming(null)}
 				isDismissable
 			>
 				<ConfirmActionContent
 					heading={t(
-						isTeamOwner({ user, team })
+						isTeamOwner({ user: user(), team: props.team })
 							? "team:leaveTeam.header.newOwner"
 							: "team:leaveTeam.header",
 						{
-							teamName: team.name,
-							newOwner: resolveNewOwner(team.members)?.username,
+							teamName: props.team.name,
+							newOwner: resolveNewOwner(props.team.members)?.username,
 						},
 					)}
 					buttonText={t("team:actionButtons.leaveTeam.confirm")}
@@ -304,97 +316,91 @@ function TeamActionsMenu({ team }: { team: TeamLoaderData["team"] }) {
 				/>
 			</SendouDialog>
 			<SendouDialog
-				isOpen={confirming === "DELETE"}
+				isOpen={confirming() === "DELETE"}
 				onClose={() => setConfirming(null)}
 				onOpenChange={() => setConfirming(null)}
 				isDismissable
 			>
 				<ConfirmActionContent
-					heading={t("team:deleteTeam.header", { teamName: team.name })}
+					heading={t("team:deleteTeam.header", { teamName: props.team.name })}
 					buttonText={t("common:actions.delete")}
 					onConfirm={() => submitAction("DELETE_TEAM")}
 				/>
 			</SendouDialog>
-			{canTransferOwnership ? (
+			{canTransferOwnership() ? (
 				<SendouDialog
-					isOpen={confirming === "TRANSFER"}
+					isOpen={confirming() === "TRANSFER"}
 					onClose={() => setConfirming(null)}
 					onOpenChange={() => setConfirming(null)}
 					isDismissable
 				>
-					<TransferOwnershipContent team={team} />
+					<TransferOwnershipContent team={props.team} />
 				</SendouDialog>
 			) : null}
-		</>
+		</Show>
 	);
 }
 
-function ConfirmActionContent({
-	heading,
-	buttonText,
-	onConfirm,
-}: {
+function ConfirmActionContent(props: {
 	heading: string;
 	buttonText: string;
 	onConfirm: () => void;
 }) {
 	return (
-		<div className="stack md">
-			<h2 className="text-md text-center">{heading}</h2>
-			<div className="stack horizontal md justify-center mt-2">
+		<div class="stack md">
+			<h2 class="text-md text-center">{props.heading}</h2>
+			<div class="stack horizontal md justify-center mt-2">
 				<SendouButton
 					variant="destructive"
-					onClick={onConfirm}
+					onClick={() => props.onConfirm()}
 					data-testid="confirm-button"
 				>
-					{buttonText}
+					{props.buttonText}
 				</SendouButton>
 			</div>
 		</div>
 	);
 }
 
-function TransferOwnershipContent({ team }: { team: TeamLoaderData["team"] }) {
+function TransferOwnershipContent(props: { team: TeamLoaderData["team"] }) {
 	const { t } = useTranslation(["team"]);
-	const candidates = team.members.filter((member) => !member.isOwner);
-	const defaultNewOwner = resolveNewOwner(team.members);
-	invariant(defaultNewOwner, "Team has no member to transfer ownership to");
-	const [newOwnerUserId, setNewOwnerUserId] = React.useState(
-		defaultNewOwner.id,
-	);
+	const candidates = () =>
+		props.team.members.filter((member) => !member.isOwner);
+	const defaultNewOwnerId = () => {
+		const defaultNewOwner = resolveNewOwner(props.team.members);
+		invariant(defaultNewOwner, "Team has no member to transfer ownership to");
+		return defaultNewOwner.id;
+	};
+	const [newOwnerUserId, setNewOwnerUserId] = createSignal(defaultNewOwnerId);
 
 	return (
-		<div className="stack md">
-			<h2 className="text-md text-center">
-				{t("team:transferOwnership.header", { teamName: team.name })}
+		<div class="stack md">
+			<h2 class="text-md text-center">
+				{t("team:transferOwnership.header", { teamName: props.team.name })}
 			</h2>
-			<p className="text-sm text-lighter">
+			<p class="text-sm text-lighter">
 				{t("team:transferOwnership.explanation")}
 			</p>
 			<SendouSelect
 				label={t("team:transferOwnership.newOwner")}
-				selectedKey={newOwnerUserId}
+				selectedKey={newOwnerUserId()}
 				onSelectionChange={(key) => {
 					if (key !== null) setNewOwnerUserId(Number(key));
 				}}
-				items={candidates}
+				items={candidates()}
 				data-testid="new-owner-select"
 			>
-				{(member) => (
-					<SendouSelectItem
-						key={member.id}
-						id={member.id}
-						textValue={member.username}
-					>
+				{(member: Member) => (
+					<SendouSelectItem id={member.id} textValue={member.username}>
 						{member.username}
 					</SendouSelectItem>
 				)}
 			</SendouSelect>
-			<div className="stack horizontal md justify-center mt-2">
+			<div class="stack horizontal md justify-center mt-2">
 				<ActionButton
 					schema={teamProfilePageActionSchema}
 					action="TRANSFER_OWNERSHIP"
-					fields={{ newOwnerUserId }}
+					fields={{ newOwnerUserId: newOwnerUserId() }}
 					variant="destructive"
 					testId="confirm-transfer-ownership-button"
 				>
@@ -405,148 +411,135 @@ function TransferOwnershipContent({ team }: { team: TeamLoaderData["team"] }) {
 	);
 }
 
-function ResultsBanner({
-	customUrl,
-	results,
-}: {
+function ResultsBanner(props: {
 	customUrl: string;
 	results: NonNullable<TeamLoaderData["results"]>;
 }) {
 	return (
-		<Link
-			className={styles.results}
-			to={teamResultsPage(customUrl)}
-			preventScrollReset
-		>
-			<div>View {results.count} results</div>
-			<ul className={styles.resultsPlacements}>
-				{results.placements.map(({ placement, count }) => {
-					return (
-						<li key={placement}>
-							<Placement placement={placement} />×{count}
+		<a class={styles.results} href={teamResultsPage(props.customUrl)} noscroll>
+			<div>View {props.results.count} results</div>
+			<ul class={styles.resultsPlacements}>
+				<For
+					each={props.results.placements}
+					keyed={(result) => result.placement}
+				>
+					{(result) => (
+						<li>
+							<Placement placement={result().placement} />×{result().count}
 						</li>
-					);
-				})}
+					)}
+				</For>
 			</ul>
-		</Link>
+		</a>
 	);
 }
 
-function MemberRow({
-	member,
-	number,
-}: {
-	member: TeamRepository.findByCustomUrl["members"][number];
-	number: number;
-}) {
-	const cardData = useUserCardData(member.id);
+function MemberRow(props: { member: Member; number: number }) {
+	const cardData = useUserCardData(() => props.member.id);
 
 	return (
 		<div
-			className={styles.member}
-			data-testid={member.isOwner ? `member-owner-${member.id}` : undefined}
+			class={styles.member}
+			data-testid={
+				props.member.isOwner ? `member-owner-${props.member.id}` : undefined
+			}
 		>
 			<MemberRoleLine
-				member={member}
-				className={styles.memberRole}
-				roleTestId={`member-row-role-${number}`}
+				member={props.member}
+				class={styles.memberRole}
+				roleTestId={`member-row-role-${props.number}`}
 			/>
-			<div className={styles.memberSection}>
-				<UserCard userId={member.id}>
-					<span className={styles.memberAvatarNameContainer}>
-						<NoteAvatar sentiment={cardData?.privateNote?.sentiment}>
-							<div className={styles.memberAvatar}>
-								<Avatar user={member} size="md" />
+			<div class={styles.memberSection}>
+				<UserCard userId={props.member.id}>
+					<span class={styles.memberAvatarNameContainer}>
+						<NoteAvatar sentiment={cardData()?.privateNote?.sentiment}>
+							<div class={styles.memberAvatar}>
+								<Avatar user={props.member} size="md" />
 							</div>
 						</NoteAvatar>
-						<span className="truncate">{member.username}</span>
+						<span class="truncate">{props.member.username}</span>
 					</span>
 				</UserCard>
-				<div className="stack horizontal md">
-					{member.weapons.map((weapon) => (
-						<WeaponImage
-							key={weapon.weaponSplId}
-							weapon={weapon}
-							width={48}
-							height={48}
-						/>
-					))}
+				<div class="stack horizontal md">
+					<For
+						each={props.member.weapons}
+						keyed={(weapon) => weapon.weaponSplId}
+					>
+						{(weapon) => (
+							<WeaponImage weapon={weapon()} width={48} height={48} />
+						)}
+					</For>
 				</div>
 			</div>
 		</div>
 	);
 }
 
-function MobileMemberCard({
-	member,
-}: {
-	member: TeamRepository.findByCustomUrl["members"][number];
-}) {
-	const cardData = useUserCardData(member.id);
+function MobileMemberCard(props: { member: Member }) {
+	const cardData = useUserCardData(() => props.member.id);
 
 	return (
-		<div className={styles.memberCardContainer}>
-			<div className={styles.memberCard}>
-				<UserCard userId={member.id}>
-					<span className={styles.memberCardUser}>
-						<NoteAvatar sentiment={cardData?.privateNote?.sentiment}>
-							<Avatar user={member} size="md" />
+		<div class={styles.memberCardContainer}>
+			<div class={styles.memberCard}>
+				<UserCard userId={props.member.id}>
+					<span class={styles.memberCardUser}>
+						<NoteAvatar sentiment={cardData()?.privateNote?.sentiment}>
+							<Avatar user={props.member} size="md" />
 						</NoteAvatar>
-						<span className={styles.memberCardName}>{member.username}</span>
+						<span class={styles.memberCardName}>{props.member.username}</span>
 					</span>
 				</UserCard>
-				{member.weapons.length > 0 ? (
-					<div className="stack horizontal md">
-						{member.weapons.map((weapon) => (
-							<WeaponImage
-								key={weapon.weaponSplId}
-								weapon={weapon}
-								width={32}
-								height={32}
-							/>
-						))}
+				{props.member.weapons.length > 0 ? (
+					<div class="stack horizontal md">
+						<For
+							each={props.member.weapons}
+							keyed={(weapon) => weapon.weaponSplId}
+						>
+							{(weapon) => (
+								<WeaponImage weapon={weapon()} width={32} height={32} />
+							)}
+						</For>
 					</div>
 				) : null}
 			</div>
-			<MemberRoleLine member={member} className={styles.memberRoleMobile} />
+			<MemberRoleLine member={props.member} class={styles.memberRoleMobile} />
 		</div>
 	);
 }
 
-function MemberRoleLine({
-	member,
-	className,
-	roleTestId,
-}: {
-	member: TeamRepository.findByCustomUrl["members"][number];
-	className: string;
+function MemberRoleLine(props: {
+	member: Member;
+	class: string;
 	roleTestId?: string;
 }) {
 	const { t } = useTranslation(["team"]);
 
-	const roleText =
-		member.customRole || (member.role ? t(`team:roles.${member.role}`) : null);
-
-	if (!member.isOwner && !roleText) return null;
+	const roleText = () =>
+		props.member.customRole ||
+		(props.member.role ? t(`team:roles.${props.member.role}`) : null);
 
 	return (
-		<span className={className}>
-			{member.isOwner ? (
-				<SendouPopover
-					trigger={
-						<SendouButton
-							size="miniscule"
-							variant="minimal"
-							icon={<Crown className="text-theme" />}
-							aria-label={t("team:owner")}
-							testId="owner-crown-button"
-						/>
-					}
-				>
-					<span className="text-xs">{t("team:owner.explanation")}</span>
-				</SendouPopover>
-			) : null}
-			{roleText ? <span data-testid={roleTestId}>{roleText}</span> : null}
-		</span>
+		<Show when={props.member.isOwner || roleText()}>
+			<span class={props.class}>
+				{props.member.isOwner ? (
+					<SendouPopover
+						trigger={
+							<SendouButton
+								size="miniscule"
+								variant="minimal"
+								icon={<Crown class="text-theme" />}
+								aria-label={t("team:owner")}
+								testId="owner-crown-button"
+							/>
+						}
+					>
+						<span class="text-xs">{t("team:owner.explanation")}</span>
+					</SendouPopover>
+				) : null}
+				{roleText() ? (
+					<span data-testid={props.roleTestId}>{roleText()}</span>
+				) : null}
+			</span>
+		</Show>
 	);
 }

@@ -1,7 +1,8 @@
-import * as React from "react";
-import { useLocation, useNavigate } from "react-router";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { useLocation, useNavigate } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { isDeepEqual } from "remeda";
+import { type Accessor, createMemo, onSettled } from "solid-js";
+import { clientOnlySearchState } from "~/glue/matches";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
 import type {
 	ParamDef,
@@ -9,14 +10,13 @@ import type {
 	SearchParamsValues,
 } from "./search-params";
 import * as SearchParams from "./search-params";
-import * as Store from "./store";
 
 type AnyShape = Record<string, ParamDef<any>>;
 
 interface SetSearchParamsOptions {
 	replace?: boolean;
 	preventScrollReset?: boolean;
-	/** Overrides the write channel derived from the written params' `loader`. */
+	/** Overrides the write channel derived from the written params' `loader`: `false` refetches no loader. */
 	loader?: boolean;
 }
 
@@ -25,38 +25,26 @@ type SetSearchParams<Shape extends AnyShape> = (
 	opts?: SetSearchParamsOptions,
 ) => void;
 
-const InitialSearchContext = React.createContext<string | null>(null);
-
-/** Initial search string for SSR and hydration. Mounted once in root; never updates so consumers don't rerender through it. */
-export function SearchParamsProvider({
-	children,
-}: {
-	children: React.ReactNode;
-}) {
-	const location = useLocation();
-	const [initialSearch] = React.useState(location.search);
-
-	return React.createElement(
-		InitialSearchContext.Provider,
-		{ value: initialSearch },
-		children,
-	);
+/** Kept for parity with the React build, where it pins the hydration search. The router's location covers it here. */
+export function SearchParamsProvider(props: { children: JSX.Element }) {
+	return props.children;
 }
 
 /**
- * Writes are merges (unmentioned params preserved, `resets` applied, defaults removed). A batch with any
- * `loader: true` param goes through one navigation, otherwise `history.replaceState`; `{ loader: false }` forces the latter.
+ * Writes are merges (unmentioned params preserved, `resets` applied, defaults removed), done as one
+ * navigation that refetches only the loaders reading a changed param, none when every written param is
+ * `loader: false` (React Router's `history.replaceState`).
  */
 export function useSearchParamsTyped<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
-): [SearchParamsValues<Shape>, SetSearchParams<Shape>] {
+): [Accessor<SearchParamsValues<Shape>>, SetSearchParams<Shape>] {
 	const values = useDecodedValues(definition, definition.keys);
 	const setParams = useSetSearchParams(definition);
 
 	return [values, setParams];
 }
 
-/** Rerenders only when this one param's raw string value changes. */
+/** One param's value, updating only when its raw string value changes. */
 export function useSearchParam<
 	Shape extends AnyShape,
 	K extends keyof Shape & string,
@@ -64,57 +52,40 @@ export function useSearchParam<
 	definition: SearchParamsDefinition<Shape>,
 	key: K,
 ): [
-	SearchParamsValues<Shape>[K],
+	Accessor<SearchParamsValues<Shape>[K]>,
 	(value: SearchParamsValues<Shape>[K], opts?: SetSearchParamsOptions) => void,
 ] {
 	const values = useDecodedValues(definition, [key]);
 	const setParams = useSetSearchParams(definition);
 
-	const setValue = React.useCallback(
-		(value: SearchParamsValues<Shape>[K], opts?: SetSearchParamsOptions) => {
-			setParams({ [key]: value } as Partial<SearchParamsValues<Shape>>, opts);
-		},
-		[setParams, key],
-	);
+	const setValue = (
+		value: SearchParamsValues<Shape>[K],
+		opts?: SetSearchParamsOptions,
+	) => {
+		setParams({ [key]: value } as Partial<SearchParamsValues<Shape>>, opts);
+	};
 
-	return [values[key], setValue];
+	return [() => values()[key], setValue];
 }
 
 function useDecodedValues<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
 	keys: string[],
-): SearchParamsValues<Shape> {
-	const initialSearch = React.useContext(InitialSearchContext) ?? "";
-	const { pathname } = useLocation();
-	const lastSearchRef = React.useRef<string | null>(null);
-
-	const relevantSearch = React.useSyncExternalStore(
-		Store.subscribe,
-		() => {
-			// react-router pushes the next URL before rendering the next route, keep showing this route's params meanwhile
-			if (
-				lastSearchRef.current !== null &&
-				!isSamePathname(window.location.pathname, pathname)
-			) {
-				return lastSearchRef.current;
-			}
-
-			return SearchParams.pickRelevantSearch(keys, window.location.search);
-		},
-		() => SearchParams.pickRelevantSearch(keys, initialSearch),
+): Accessor<SearchParamsValues<Shape>> {
+	const location = useLocation();
+	const relevantSearch = createMemo(() =>
+		SearchParams.pickRelevantSearch(keys, location.search),
 	);
-	useIsomorphicLayoutEffect(() => {
-		lastSearchRef.current = relevantSearch;
-	});
-	React.useEffect(() => {
+
+	onSettled(() => {
 		if (!IS_DEV_BUILD) return;
 
 		return SearchParams.trackReaderForDevTools(definition);
-	}, [definition]);
+	});
 
-	return React.useMemo(
-		() => definition.parse(new URLSearchParams(relevantSearch)),
-		[definition, relevantSearch],
+	return createMemo(
+		() => definition.parse(new URLSearchParams(relevantSearch())),
+		{ equals: isDeepEqual },
 	);
 }
 
@@ -122,41 +93,27 @@ function useSetSearchParams<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
 ): SetSearchParams<Shape> {
 	const navigate = useNavigate();
-	const navigateRef = useLatestRef(navigate);
 
-	return React.useCallback(
-		(updates, opts) => {
-			const { loader, ...navigateOptions } = opts ?? {};
-			const current = new URLSearchParams(window.location.search);
-			const { next, navigationNeeded } = SearchParams.applyToSearchParams(
-				definition,
-				current,
-				updates,
-			);
+	return (updates, opts) => {
+		const current = new URLSearchParams(window.location.search);
+		const { next, navigationNeeded } = SearchParams.applyToSearchParams(
+			definition,
+			current,
+			updates,
+		);
 
-			const queryString = next.toString();
-			if (queryString === current.toString()) return;
+		const queryString = next.toString();
+		if (queryString === current.toString()) return;
 
-			const url = `${window.location.pathname}${queryString ? `?${queryString}` : ""}${window.location.hash}`;
-
-			if (loader ?? navigationNeeded) {
-				navigateRef.current(url, {
-					replace: true,
-					preventScrollReset: true,
-					...navigateOptions,
-				});
-			} else {
-				window.history.replaceState(window.history.state, "", url);
-				Store.notify();
-			}
-		},
-		[definition, navigateRef],
-	);
-}
-
-function isSamePathname(a: string, b: string) {
-	return (
-		new URL(a, "http://localhost").pathname ===
-		new URL(b, "http://localhost").pathname
-	);
+		const isLoaderWrite = opts?.loader ?? navigationNeeded;
+		navigate(
+			`${window.location.pathname}${queryString ? `?${queryString}` : ""}${window.location.hash}`,
+			{
+				// React's write of params no loader reads is a `history.replaceState`, whatever the options
+				replace: isLoaderWrite ? (opts?.replace ?? true) : true,
+				scroll: isLoaderWrite ? !(opts?.preventScrollReset ?? true) : false,
+				state: isLoaderWrite ? undefined : clientOnlySearchState,
+			},
+		);
+	};
 }

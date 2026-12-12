@@ -1,9 +1,7 @@
-import { ArrowLeft, Import, UserPlus } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useFetcher, useLoaderData } from "react-router";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
+import { ArrowLeft, Import, UserPlus } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -26,7 +24,10 @@ import type {
 	TournamentSearchFieldOptions,
 	UserSearchFieldOptions,
 } from "~/form/types";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
+import { useFetcher } from "~/glue/fetcher";
+import { useLoaderData } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { tournamentAdminPage } from "~/utils/urls";
 import type { TournamentAdminRegistrationLoaderData } from "../loaders/to.$id.admin.registration.$tid.server";
 import {
@@ -38,9 +39,6 @@ import {
 	newPlaceholderOwnerId,
 } from "../tournament-admin-registration-schemas";
 import type { ImportTeamsLoaderData } from "./to.$id.admin.import-teams";
-
-export { action } from "../actions/to.$id.admin.registration.server";
-export { loader } from "../loaders/to.$id.admin.registration.$tid.server";
 
 type RosterMemberValue = {
 	_key?: string;
@@ -59,102 +57,109 @@ type LinkedTeamPrefill = {
 	avatarUrl?: string | null;
 };
 
+type OwnerOption = SelectOption & { rowKey?: string; isPlaceholder: boolean };
+
 export default function TournamentAdminRegistrationPage() {
 	const { t } = useTranslation(["common"]);
 	const tournament = useTournament();
-	const { team } = useLoaderData<TournamentAdminRegistrationLoaderData>();
+	const data = useLoaderData<TournamentAdminRegistrationLoaderData>();
 
-	const adminPage = tournamentAdminPage(tournament.ctx.id);
+	const defaultValues = ():
+		| Partial<AdminRegistrationFormValues>
+		| undefined => {
+		const team = data.team;
+		if (!team) return undefined;
 
-	const owner = team?.members.find((member) => member.role === "OWNER");
+		const owner = team.members.find((member) => member.role === "OWNER");
+		const requireInGameNames = tournament().ctx.settings.requireInGameNames;
 
-	const defaultValues: Partial<AdminRegistrationFormValues> | undefined = team
-		? {
-				tournamentTeamId: team.id,
-				linkedTeam: Boolean(team.team),
-				pickUpName: team.team ? null : team.name,
-				logo:
-					!team.team &&
-					team.pickupAvatarUrl &&
-					typeof team.avatarImgId === "number"
-						? {
-								type: "EXISTING",
-								imgId: team.avatarImgId,
-								url: team.pickupAvatarUrl,
-							}
-						: null,
-				teamId: team.team?.id ?? null,
-				ownerId: owner ? String(owner.userId) : "",
-				members: team.members.map((member) =>
-					member.isPlaceholder
-						? {
-								isPlaceholder: true,
-								userId: member.userId,
-								placeholderName: member.username,
-								inGameName: tournament.ctx.settings.requireInGameNames
-									? (member.inGameName ?? null)
-									: null,
-								tournamentName: null,
-							}
-						: {
-								isPlaceholder: false,
-								userId: member.userId,
-								placeholderName: null,
-								inGameName: tournament.ctx.settings.requireInGameNames
-									? (member.inGameName ?? null)
-									: null,
-								tournamentName: member.tournamentName ?? null,
-							},
-				),
-				mapPool: team.mapPool ?? [],
-			}
-		: undefined;
+		return {
+			tournamentTeamId: team.id,
+			linkedTeam: Boolean(team.team),
+			pickUpName: team.team ? null : team.name,
+			logo:
+				!team.team &&
+				team.pickupAvatarUrl &&
+				typeof team.avatarImgId === "number"
+					? {
+							type: "EXISTING",
+							imgId: team.avatarImgId,
+							url: team.pickupAvatarUrl,
+						}
+					: null,
+			teamId: team.team?.id ?? null,
+			ownerId: owner ? String(owner.userId) : "",
+			members: team.members.map((member) =>
+				member.isPlaceholder
+					? {
+							isPlaceholder: true,
+							userId: member.userId,
+							placeholderName: member.username,
+							inGameName: requireInGameNames
+								? (member.inGameName ?? null)
+								: null,
+							tournamentName: null,
+						}
+					: {
+							isPlaceholder: false,
+							userId: member.userId,
+							placeholderName: null,
+							inGameName: requireInGameNames
+								? (member.inGameName ?? null)
+								: null,
+							tournamentName: member.tournamentName ?? null,
+						},
+			),
+			mapPool: team.mapPool ?? [],
+		};
+	};
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<LinkButton
-				to={adminPage}
+				to={tournamentAdminPage(tournament().ctx.id)}
 				variant="outlined"
 				size="small"
 				icon={<ArrowLeft />}
-				className="mr-auto"
+				class="mr-auto"
 			>
 				{t("common:actions.back")}
 			</LinkButton>
 			<SendouForm
 				schema={adminRegistrationFormSchema}
-				title={team ? "Edit registration" : "Add new team"}
-				defaultValues={defaultValues}
+				title={data.team ? "Edit registration" : "Add new team"}
+				defaultValues={defaultValues()}
 			>
-				<RegistrationFields team={team} />
+				<RegistrationFields team={data.team} />
 			</SendouForm>
 		</div>
 	);
 }
 
-function RegistrationFields({ team }: { team: TournamentTeamFull | null }) {
+function RegistrationFields(props: { team: TournamentTeamFull | null }) {
 	const { t } = useTranslation(["forms"]);
 	const tournament = useTournament();
 	const user = useUser();
-	const { values, setValue, revalidateAll, hasSubmitted } =
-		useFormFieldContext();
+	const form = useFormFieldContext();
 
-	const [usernames, setUsernames] = React.useState<Record<number, string>>(
+	const [usernames, setUsernames] = createSeededSignal<Record<number, string>>(
 		() => {
 			const initial: Record<number, string> = {};
-			for (const member of team?.members ?? []) {
+			for (const member of props.team?.members ?? []) {
 				initial[member.userId] = member.username;
 			}
 			return initial;
 		},
 	);
 	const [importedLinkedTeam, setImportedLinkedTeam] =
-		React.useState<LinkedTeamPrefill | null>(null);
+		createSignal<LinkedTeamPrefill | null>(null);
 
-	const linkedTeam = Boolean(values.linkedTeam);
-	const members = (values.members as RosterMemberValue[]) ?? [];
-	const requireInGameNames = tournament.ctx.settings.requireInGameNames;
-	const canEditTournamentNames = tournament.canEditTournamentNames(user);
+	const linkedTeam = () => Boolean(form.values().linkedTeam);
+	const members = () =>
+		(form.values().members as RosterMemberValue[] | undefined) ?? [];
+	const requireInGameNames = () => tournament().ctx.settings.requireInGameNames;
+	const canEditTournamentNames = () =>
+		tournament().canEditTournamentNames(user());
 
 	const handleImport = (importedTeam: ImportableTeam) => {
 		setUsernames((prev) => {
@@ -186,7 +191,7 @@ function RegistrationFields({ team }: { team: TournamentTeamFull | null }) {
 				};
 		// a player without an account belongs to their own tournament, so a new one is created in their place
 		const importedMembers = importedTeam.members.filter(
-			(member) => !member.isPlaceholder || tournament.isLan,
+			(member) => !member.isPlaceholder || tournament().isLan,
 		);
 		importedValues.members = importedMembers.map((member) => ({
 			...(member.isPlaceholder
@@ -213,41 +218,42 @@ function RegistrationFields({ team }: { team: TournamentTeamFull | null }) {
 				: null,
 		);
 
+		const valuesBeforeImport = form.values();
 		for (const [name, value] of Object.entries(importedValues)) {
-			setValue(name, value);
+			form.setValue(name, value);
 		}
 
 		// after a submit, recompute against the imported values so stale "required" errors don't linger
-		if (hasSubmitted) {
-			revalidateAll({ ...values, ...importedValues });
+		if (form.hasSubmitted()) {
+			form.revalidateAll({ ...valuesBeforeImport, ...importedValues });
 		}
 	};
 
-	const ownerOptions: Array<
-		SelectOption & { rowKey?: string; isPlaceholder: boolean }
-	> = members.flatMap((member, i) => {
-		if (typeof member.userId === "number") {
+	const ownerOptions = createMemo((): OwnerOption[] =>
+		members().flatMap((member, i): OwnerOption | OwnerOption[] => {
+			if (typeof member.userId === "number") {
+				return {
+					rowKey: member._key,
+					isPlaceholder: Boolean(member.isPlaceholder),
+					value: String(member.userId),
+					label:
+						(member.isPlaceholder && member.placeholderName) ||
+						usernames()[member.userId] ||
+						`${t("forms:labels.player")} ${i + 1}`,
+				};
+			}
+
+			const placeholderName = member.placeholderName?.trim();
+			if (!member.isPlaceholder || !placeholderName) return [];
+
 			return {
 				rowKey: member._key,
-				isPlaceholder: Boolean(member.isPlaceholder),
-				value: String(member.userId),
-				label:
-					(member.isPlaceholder && member.placeholderName) ||
-					usernames[member.userId] ||
-					`${t("forms:labels.player")} ${i + 1}`,
+				isPlaceholder: true,
+				value: newPlaceholderOwnerId(placeholderName),
+				label: placeholderName,
 			};
-		}
-
-		const placeholderName = member.placeholderName?.trim();
-		if (!member.isPlaceholder || !placeholderName) return [];
-
-		return {
-			rowKey: member._key,
-			isPlaceholder: true,
-			value: newPlaceholderOwnerId(placeholderName),
-			label: placeholderName,
-		};
-	});
+		}),
+	);
 
 	const addPlaceholder = () => {
 		const placeholderRow = {
@@ -255,187 +261,232 @@ function RegistrationFields({ team }: { team: TournamentTeamFull | null }) {
 			placeholderName: "",
 			_key: crypto.randomUUID(),
 		};
-		setValue("members", [...members, placeholderRow]);
+		form.setValue("members", [...members(), placeholderRow]);
 	};
 
 	// the non-clearable Captain <select> always shows a member as selected, so keep ownerId in sync:
 	// default to the first member with an account (a player without one can't use captain actions),
 	// follow a new placeholder captain's row when their name is edited, reset when the current captain
 	// left the roster. A captain picked by default gives way to a member with an account added later.
-	const ownerOptionsKey = ownerOptions.map((option) => option.value).join(",");
-	const previousOwnerRowKeys = React.useRef(new Map<string, string>());
-	const defaultedOwnerRowKey = React.useRef<string | null>(null);
-	React.useEffect(() => {
-		const previousRowKeys = previousOwnerRowKeys.current;
-		previousOwnerRowKeys.current = new Map(
-			ownerOptions.flatMap((option) =>
-				option.rowKey ? [[option.value, option.rowKey]] : [],
-			),
-		);
+	let previousOwnerRowKeys = new Map<string, string>();
+	let defaultedOwnerRowKey: string | null = null;
+	let syncedOwnerOptionsKey: string | undefined;
+	createEffect(
+		() => ({
+			options: ownerOptions(),
+			ownerId: form.values().ownerId,
+		}),
+		({ options, ownerId }) => {
+			const optionsKey = options.map((option) => option.value).join(",");
+			if (optionsKey === syncedOwnerOptionsKey) return;
+			syncedOwnerOptionsKey = optionsKey;
 
-		if (ownerOptions.length === 0) return;
+			const previousRowKeys = previousOwnerRowKeys;
+			previousOwnerRowKeys = new Map(
+				options.flatMap((option) =>
+					option.rowKey ? [[option.value, option.rowKey]] : [],
+				),
+			);
 
-		const defaultOption =
-			ownerOptions.find((option) => !option.isPlaceholder) ?? ownerOptions[0];
-		const setDefaultOwner = () => {
-			defaultedOwnerRowKey.current = defaultOption.rowKey ?? null;
-			setValue("ownerId", defaultOption.value);
-		};
+			if (options.length === 0) return;
 
-		const currentOption = ownerOptions.find(
-			(option) => option.value === values.ownerId,
-		);
-		if (currentOption) {
-			const isDefaultedPlaceholder =
-				currentOption.isPlaceholder &&
-				currentOption.rowKey === defaultedOwnerRowKey.current;
-			if (isDefaultedPlaceholder && !defaultOption.isPlaceholder) {
-				setDefaultOwner();
+			const defaultOption =
+				options.find((option) => !option.isPlaceholder) ?? options[0];
+			const setDefaultOwner = () => {
+				defaultedOwnerRowKey = defaultOption.rowKey ?? null;
+				form.setValue("ownerId", defaultOption.value);
+			};
+
+			const currentOption = options.find((option) => option.value === ownerId);
+			if (currentOption) {
+				const isDefaultedPlaceholder =
+					currentOption.isPlaceholder &&
+					currentOption.rowKey === defaultedOwnerRowKey;
+				if (isDefaultedPlaceholder && !defaultOption.isPlaceholder) {
+					setDefaultOwner();
+				}
+				return;
 			}
-			return;
-		}
 
-		const ownerRowKey =
-			typeof values.ownerId === "string"
-				? previousRowKeys.get(values.ownerId)
+			const ownerRowKey =
+				typeof ownerId === "string" ? previousRowKeys.get(ownerId) : undefined;
+			const sameRowOption = ownerRowKey
+				? options.find((option) => option.rowKey === ownerRowKey)
 				: undefined;
-		const sameRowOption = ownerRowKey
-			? ownerOptions.find((option) => option.rowKey === ownerRowKey)
-			: undefined;
-		if (sameRowOption) {
-			setValue("ownerId", sameRowOption.value);
+			if (sameRowOption) {
+				form.setValue("ownerId", sameRowOption.value);
+				return;
+			}
+
+			setDefaultOwner();
+		},
+	);
+
+	// in the same update as the name: renamed only by the effect, the captain's option would be gone from the
+	// select in between and the browser would pick another one
+	const followRenamedCaptain = (rowKey: unknown, newName: unknown) => {
+		const ownerId = form.values().ownerId;
+		const placeholderName = typeof newName === "string" ? newName.trim() : "";
+		if (
+			typeof ownerId !== "string" ||
+			!placeholderName ||
+			typeof rowKey !== "string" ||
+			previousOwnerRowKeys.get(ownerId) !== rowKey
+		) {
 			return;
 		}
+		form.setValue("ownerId", newPlaceholderOwnerId(placeholderName));
+	};
 
-		setDefaultOwner();
-	}, [ownerOptionsKey]);
+	// remount on import so the search picks up the new initialTeam instead of clearing
+	const teamFieldKey = () =>
+		String(props.team?.team?.id ?? importedLinkedTeam()?.id ?? "new");
 
 	return (
 		<>
-			{!team ? (
+			{!props.team ? (
 				<ImportTeamSection
-					currentTournamentId={tournament.ctx.id}
+					currentTournamentId={tournament().ctx.id}
 					onImport={handleImport}
 				/>
 			) : null}
 			<FormField name="linkedTeam" />
-			{linkedTeam ? (
-				<FormField
-					// remount on import so the search picks up the new initialTeam instead of clearing
-					key={team?.team?.id ?? importedLinkedTeam?.id ?? "new"}
-					name="teamId"
-					options={
-						{
-							initialTeam: team?.team
-								? {
-										id: team.team.id,
-										name: team.name,
-										avatarUrl: team.team.logoUrl,
-									}
-								: (importedLinkedTeam ?? undefined),
-							onTeamSelected: (selected) => {
-								if (!selected) return;
-								setUsernames((prev) => {
-									const next = { ...prev };
-									for (const member of selected.members) {
-										next[member.id] = member.username;
-									}
-									return next;
-								});
-								setValue(
-									"members",
-									selected.members.map((member) => ({
-										userId: member.id,
-										inGameName: null,
-										tournamentName: member.tournamentName,
-									})),
-								);
-								setValue("ownerId", String(selected.members[0]?.id ?? ""));
-							},
-						} satisfies TeamSearchFieldOptions
-					}
-				/>
-			) : (
-				<>
-					<FormField name="pickUpName" />
-					<FormField name="logo" />
-				</>
-			)}
+			<Show
+				when={linkedTeam()}
+				fallback={
+					<>
+						<FormField name="pickUpName" />
+						<FormField name="logo" />
+					</>
+				}
+			>
+				<Show when={teamFieldKey()} keyed>
+					{(_key) => (
+						<FormField
+							name="teamId"
+							options={
+								{
+									initialTeam: props.team?.team
+										? {
+												id: props.team.team.id,
+												name: props.team.name,
+												avatarUrl: props.team.team.logoUrl,
+											}
+										: (importedLinkedTeam() ?? undefined),
+									onTeamSelected: (selected) => {
+										if (!selected) return;
+										setUsernames((prev) => {
+											const next = { ...prev };
+											for (const member of selected.members) {
+												next[member.id] = member.username;
+											}
+											return next;
+										});
+										form.setValue(
+											"members",
+											selected.members.map((member) => ({
+												userId: member.id,
+												inGameName: null,
+												tournamentName: member.tournamentName,
+											})),
+										);
+										form.setValue(
+											"ownerId",
+											String(selected.members[0]?.id ?? ""),
+										);
+									},
+								} satisfies TeamSearchFieldOptions
+							}
+						/>
+					)}
+				</Show>
+			</Show>
 			<FormField name="members">
-				{({ itemName, values: member }: ArrayItemRenderContext) =>
-					member.isPlaceholder ? (
-						<div className="stack sm">
-							<FormField name={`${itemName}.placeholderName`} />
-							{requireInGameNames ? (
-								<FormField name={`${itemName}.inGameName`} />
-							) : null}
-						</div>
-					) : (
-						<div className="stack sm">
+				{(item: ArrayItemRenderContext) => (
+					<Show
+						when={item.values.isPlaceholder}
+						fallback={
+							<div class="stack sm">
+								<FormField
+									name={`${item.itemName}.userId`}
+									options={
+										{
+											// the Captain dropdown labels by name instead of "Player N"
+											onUserSelected: (selectedUser) => {
+												if (!selectedUser) return;
+												setUsernames((prev) => ({
+													...prev,
+													[selectedUser.id]: selectedUser.name,
+												}));
+												if (requireInGameNames() && selectedUser.inGameName) {
+													form.setValue(
+														`${item.itemName}.inGameName`,
+														selectedUser.inGameName,
+													);
+												}
+												// saved as is, so it must show the user's current name or saving would clear it
+												if (canEditTournamentNames()) {
+													form.setValue(
+														`${item.itemName}.tournamentName`,
+														selectedUser.tournamentName,
+													);
+												}
+											},
+										} satisfies UserSearchFieldOptions
+									}
+								/>
+								{requireInGameNames() ? (
+									<FormField name={`${item.itemName}.inGameName`} />
+								) : null}
+								{canEditTournamentNames() ? (
+									<FormField name={`${item.itemName}.tournamentName`} />
+								) : null}
+							</div>
+						}
+					>
+						<div class="stack sm">
 							<FormField
-								name={`${itemName}.userId`}
-								options={
-									{
-										// the Captain dropdown labels by name instead of "Player N"
-										onUserSelected: (selectedUser) => {
-											if (!selectedUser) return;
-											setUsernames((prev) => ({
-												...prev,
-												[selectedUser.id]: selectedUser.name,
-											}));
-											if (requireInGameNames && selectedUser.inGameName) {
-												setValue(
-													`${itemName}.inGameName`,
-													selectedUser.inGameName,
-												);
-											}
-											// saved as is, so it must show the user's current name or saving would clear it
-											if (canEditTournamentNames) {
-												setValue(
-													`${itemName}.tournamentName`,
-													selectedUser.tournamentName,
-												);
-											}
-										},
-									} satisfies UserSearchFieldOptions
+								name={`${item.itemName}.placeholderName`}
+								onValueChange={(newName) =>
+									followRenamedCaptain(item.values._key, newName)
 								}
 							/>
-							{requireInGameNames ? (
-								<FormField name={`${itemName}.inGameName`} />
-							) : null}
-							{canEditTournamentNames ? (
-								<FormField name={`${itemName}.tournamentName`} />
+							{requireInGameNames() ? (
+								<FormField name={`${item.itemName}.inGameName`} />
 							) : null}
 						</div>
-					)
-				}
+					</Show>
+				)}
 			</FormField>
-			{tournament.isLan ? (
+			{tournament().isLan ? (
 				<SendouButton
 					size="small"
 					variant="outlined"
 					icon={<UserPlus />}
 					onClick={addPlaceholder}
-					isDisabled={members.length >= ADMIN_REGISTRATION_MAX_MEMBERS}
-					className="m-0-auto"
+					isDisabled={members().length >= ADMIN_REGISTRATION_MAX_MEMBERS}
+					class="m-0-auto"
 				>
 					{t("forms:regAddPlaceholder")}
 				</SendouButton>
 			) : null}
 			<FormField
 				name="ownerId"
-				options={ownerOptions}
+				options={ownerOptions()}
 				// picked by hand, so no longer a default to replace
 				onValueChange={() => {
-					defaultedOwnerRowKey.current = null;
+					defaultedOwnerRowKey = null;
 				}}
 			/>
-			{tournament.teamsPrePickMaps && !tournament.hasStarted ? (
+			{tournament().teamsPrePickMaps && !tournament().hasStarted ? (
 				<FormField name="mapPool">
-					{(props: CustomFieldRenderProps) => (
+					{(field: CustomFieldRenderProps) => (
 						<MapPoolField
-							{...props}
-							value={props.value as CounterPickMapPool}
+							name={field.name}
+							value={field.value as CounterPickMapPool}
+							error={field.error}
+							onChange={field.onChange}
+							disabled={field.disabled}
 						/>
 					)}
 				</FormField>
@@ -444,56 +495,49 @@ function RegistrationFields({ team }: { team: TournamentTeamFull | null }) {
 	);
 }
 
-function MapPoolField({
-	name,
-	value,
-	error,
-	onChange,
-	disabled,
-}: CustomFieldRenderProps<CounterPickMapPool>) {
+function MapPoolField(props: CustomFieldRenderProps<CounterPickMapPool>) {
 	const { t } = useTranslation(["common"]);
-	const validationStatus = useCounterPickMapPoolValidationStatus(value);
+	const validationStatus = useCounterPickMapPoolValidationStatus(
+		() => props.value,
+	);
 
 	// the pickers are a group of buttons, so there is no input for the label to point at
 	return (
-		<div className="stack sm">
+		<div class="stack sm">
 			<Label spaced={false}>{t("common:maps.mapPool")}</Label>
-			<div className="stack lg">
+			<div class="stack lg">
 				<CounterPickMapPoolPicker
-					mapPool={value}
-					onChange={onChange}
-					disabled={disabled}
+					mapPool={props.value}
+					onChange={props.onChange}
+					disabled={props.disabled}
 				/>
-				<MapPoolValidationStatusMessage status={validationStatus} />
+				<MapPoolValidationStatusMessage status={validationStatus()} />
 			</div>
-			<FormFieldMessages name={name} error={error} />
+			<FormFieldMessages name={props.name} error={props.error} />
 		</div>
 	);
 }
 
-function ImportTeamSection({
-	currentTournamentId,
-	onImport,
-}: {
+function ImportTeamSection(props: {
 	currentTournamentId: number;
 	onImport: (team: ImportableTeam) => void;
 }) {
 	const { t } = useTranslation(["forms"]);
-	const [isOpen, setIsOpen] = React.useState(false);
-	const teamsRef = React.useRef<ImportableTeam[]>([]);
+	const [isOpen, setIsOpen] = createSignal(false);
+	const teamsRef: { current: ImportableTeam[] } = { current: [] };
 
 	const handleApply = (values: ImportTeamFormValues) => {
 		const importedTeam = teamsRef.current.find(
 			(team) => String(team.id) === values.sourceTournamentTeamId,
 		);
 		if (importedTeam) {
-			onImport(importedTeam);
+			props.onImport(importedTeam);
 		}
 		setIsOpen(false);
 	};
 
 	return (
-		<div className="mr-auto">
+		<div class="mr-auto">
 			<SendouButton
 				variant="outlined"
 				size="small"
@@ -502,7 +546,7 @@ function ImportTeamSection({
 			>
 				{t("forms:regImportTeam")}
 			</SendouButton>
-			{isOpen ? (
+			<Show when={isOpen()}>
 				<SendouDialog
 					heading={t("forms:regImportTeam")}
 					onClose={() => setIsOpen(false)}
@@ -513,50 +557,56 @@ function ImportTeamSection({
 						submitButtonText={t("forms:regImportTeam")}
 					>
 						<ImportTeamFields
-							currentTournamentId={currentTournamentId}
+							currentTournamentId={props.currentTournamentId}
 							teamsRef={teamsRef}
 						/>
 					</SendouForm>
 				</SendouDialog>
-			) : null}
+			</Show>
 		</div>
 	);
 }
 
-function ImportTeamFields({
-	currentTournamentId,
-	teamsRef,
-}: {
+function ImportTeamFields(props: {
 	currentTournamentId: number;
-	teamsRef: React.RefObject<ImportableTeam[]>;
+	teamsRef: { current: ImportableTeam[] };
 }) {
-	const { values, setValue } = useFormFieldContext();
+	const form = useFormFieldContext();
 	const fetcher = useFetcher<ImportTeamsLoaderData>();
 
-	const teams = fetcher.data?.teams ?? [];
-	useIsomorphicLayoutEffect(() => {
-		teamsRef.current = teams;
-	});
+	const teams = () => fetcher.data()?.teams ?? [];
 
 	// the non-clearable native select shows the first option, so keep the form value in sync:
 	// default to the first team, reset when the loaded teams change
-	const teamIdsKey = teams.map((team) => team.id).join(",");
-	React.useEffect(() => {
-		if (teams.length === 0) return;
-		const current = values.sourceTournamentTeamId;
-		if (
-			typeof current === "string" &&
-			teams.some((team) => String(team.id) === current)
-		) {
-			return;
-		}
-		setValue("sourceTournamentTeamId", String(teams[0].id));
-	}, [teamIdsKey]);
+	let syncedTeamIdsKey: string | undefined;
+	createEffect(
+		() => ({
+			teams: teams(),
+			current: form.values().sourceTournamentTeamId,
+		}),
+		({ teams: loadedTeams, current }) => {
+			props.teamsRef.current = loadedTeams;
 
-	const teamOptions: SelectOption[] = teams.map((team) => ({
-		value: String(team.id),
-		label: team.name,
-	}));
+			const teamIdsKey = loadedTeams.map((team) => team.id).join(",");
+			if (teamIdsKey === syncedTeamIdsKey) return;
+			syncedTeamIdsKey = teamIdsKey;
+
+			if (loadedTeams.length === 0) return;
+			if (
+				typeof current === "string" &&
+				loadedTeams.some((team) => String(team.id) === current)
+			) {
+				return;
+			}
+			form.setValue("sourceTournamentTeamId", String(loadedTeams[0].id));
+		},
+	);
+
+	const teamOptions = (): SelectOption[] =>
+		teams().map((team) => ({
+			value: String(team.id),
+			label: team.name,
+		}));
 
 	return (
 		<>
@@ -568,9 +618,9 @@ function ImportTeamFields({
 						onTournamentSelected: (tournament) => {
 							if (!tournament) return;
 
-							fetcher.load(
+							void fetcher.load(
 								tournamentAdminImportTeamsPage({
-									tournamentId: currentTournamentId,
+									tournamentId: props.currentTournamentId,
 									fromTournamentId: tournament.id,
 								}),
 							);
@@ -578,7 +628,7 @@ function ImportTeamFields({
 					} satisfies TournamentSearchFieldOptions
 				}
 			/>
-			<FormField name="sourceTournamentTeamId" options={teamOptions} />
+			<FormField name="sourceTournamentTeamId" options={teamOptions()} />
 		</>
 	);
 }

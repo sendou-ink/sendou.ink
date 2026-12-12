@@ -1,14 +1,15 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { BuildCard } from "~/components/BuildCard";
 import { EmptyState } from "~/components/EmptyState";
 import { Flipper } from "~/components/Flipper";
+import { useLoaderData } from "~/glue/matches";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { canonicalWeaponSplId } from "~/modules/in-game-lists/weapon-ids";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -25,12 +26,8 @@ import {
 } from "../components/BuildFilters";
 import { BuildStack } from "../components/BuildStack";
 import { WeaponBuildsLayout } from "../components/WeaponBuildsLayout";
-import { loader } from "../loaders/builds.$slug.server";
+import type { loader } from "../loaders/builds.$slug.server";
 import styles from "./builds.$slug.module.css";
-
-export { loader };
-
-export const shouldRevalidate = buildsSearchParams.shouldRevalidate;
 
 export const meta: MetaFunction<typeof loader> = (args) => {
 	if (!args.loaderData) return [];
@@ -66,8 +63,10 @@ export const handle: SendouRouteHandle = {
 	},
 };
 
-function BuildCards({ data }: { data: SerializeFrom<typeof loader> }) {
-	const [expandedOwnerIds, setExpandedOwnerIds] = React.useState<
+type LoaderBuild = SerializeFrom<typeof loader>["builds"][number];
+
+function BuildCards(props: { data: SerializeFrom<typeof loader> }) {
+	const [expandedOwnerIds, setExpandedOwnerIds] = createSignal<
 		ReadonlySet<number>
 	>(new Set());
 
@@ -83,50 +82,66 @@ function BuildCards({ data }: { data: SerializeFrom<typeof loader> }) {
 			return newOwnerIds;
 		});
 
-	const card =
-		(build: SerializeFrom<typeof loader>["builds"][number]) =>
-		(stackToggle: React.ReactNode) => (
+	const groups = createMemo(() => groupByOwner(props.data.builds));
+
+	const card = (build: () => LoaderBuild) => (stackToggle: JSX.Element) => {
+		// spread once per change: an inline literal is rebuilt on every prop read
+		const cardBuild = createMemo(() => ({
+			...build(),
+			weapons: viewedWeaponFirst(build().weapons, props.data.weaponId),
+		}));
+		const owner = createMemo(() => ({
+			...build().owner,
+			plusTier: build().plusTier,
+		}));
+
+		return (
 			<BuildCard
-				build={{
-					...build,
-					weapons: viewedWeaponFirst(build.weapons, data.weaponId),
-				}}
-				owner={{ ...build.owner, plusTier: build.plusTier }}
+				build={cardBuild()}
+				owner={owner()}
 				ownerAction={stackToggle}
 				canEdit={false}
 			/>
 		);
+	};
 
 	return (
-		<Flipper flipKey={expandedOwnerIds} className={styles.buildsContainer}>
-			{groupByOwner(data.builds).flatMap(([build, ...otherBuilds]) => {
-				const isExpanded = expandedOwnerIds.has(build.owner.id);
+		<Flipper flipKey={expandedOwnerIds()} class={styles.buildsContainer}>
+			<For each={groups()} keyed={(group) => group[0].id}>
+				{(group) => {
+					const build = () => group()[0];
+					const otherBuilds = () => group().slice(1);
+					const isExpanded = () => expandedOwnerIds().has(build().owner.id);
 
-				return [
-					<BuildStack
-						key={build.id}
-						buildId={build.id}
-						stack={
-							otherBuilds.length > 0
-								? {
-										buildIds: otherBuilds.map((b) => b.id),
-										isExpanded,
-										onToggle: () => toggleExpanded(build.owner.id),
-									}
-								: undefined
-						}
-					>
-						{card(build)}
-					</BuildStack>,
-					...(isExpanded
-						? otherBuilds.map((otherBuild) => (
-								<BuildStack key={otherBuild.id} buildId={otherBuild.id}>
-									{card(otherBuild)}
-								</BuildStack>
-							))
-						: []),
-				];
-			})}
+					return (
+						<>
+							<BuildStack
+								buildId={build().id}
+								stack={
+									otherBuilds().length > 0
+										? {
+												buildIds: otherBuilds().map((b) => b.id),
+												isExpanded: isExpanded(),
+												onToggle: () => toggleExpanded(build().owner.id),
+											}
+										: undefined
+								}
+							>
+								{card(build)}
+							</BuildStack>
+							<Show when={isExpanded()}>
+								<For each={otherBuilds()} keyed={(otherBuild) => otherBuild.id}>
+									{(otherBuild) => (
+										<BuildStack buildId={otherBuild().id}>
+											{card(otherBuild)}
+										</BuildStack>
+									)}
+								</For>
+							</Show>
+						</>
+					);
+				}}
+			</For>
 		</Flipper>
 	);
 }
@@ -134,17 +149,18 @@ function BuildCards({ data }: { data: SerializeFrom<typeof loader> }) {
 export default function WeaponsBuildsPage() {
 	const data = useLoaderData<typeof loader>();
 	const { t } = useTranslation(["common", "builds"]);
-	const [{ abilities: abilityConditions, mode, date }, setParams] =
-		useSearchParamsTyped(buildsSearchParams);
+	const [params, setParams] = useSearchParamsTyped(buildsSearchParams);
 
 	const pagination = useSearchParamPagination({
 		definition: buildsSearchParams,
-		currentPage: data.currentPage,
-		pagesCount: data.pagesCount,
+		currentPage: () => data.currentPage,
+		pagesCount: () => data.pagesCount,
 	});
 
-	const hasFilters =
-		abilityConditions.length > 0 || mode !== null || date !== null;
+	const hasFilters = () =>
+		params().abilities.length > 0 ||
+		params().mode !== null ||
+		params().date !== null;
 	const clearFilters = () =>
 		setParams({ abilities: [], mode: null, date: null });
 
@@ -157,26 +173,41 @@ export default function WeaponsBuildsPage() {
 			selectedTab="builds"
 		>
 			<BuildFiltersLayout
-				values={{ abilities: abilityConditions, mode, date }}
+				values={{
+					abilities: params().abilities,
+					mode: params().mode,
+					date: params().date,
+				}}
 				onChange={setParams}
 				onClearAll={clearFilters}
 				filteredBuildsCount={data.filteredBuildsCount}
-				pagination={pagination}
+				pagination={{
+					currentPage: pagination.currentPage(),
+					pagesCount: pagination.pagesCount(),
+					setPage: pagination.setPage,
+					nextPage: pagination.nextPage,
+					previousPage: pagination.previousPage,
+				}}
 			>
-				{data.builds.length > 0 ? (
+				<Show
+					when={data.builds.length > 0}
+					fallback={
+						<EmptyState
+							navItem="builds"
+							action={
+								hasFilters() ? (
+									<ClearFiltersButton onClick={clearFilters} />
+								) : null
+							}
+						>
+							{hasFilters()
+								? t("builds:noBuildsMatchingFilters")
+								: t("builds:noBuildsForWeapon")}
+						</EmptyState>
+					}
+				>
 					<BuildCards data={data} />
-				) : (
-					<EmptyState
-						navItem="builds"
-						action={
-							hasFilters ? <ClearFiltersButton onClick={clearFilters} /> : null
-						}
-					>
-						{hasFilters
-							? t("builds:noBuildsMatchingFilters")
-							: t("builds:noBuildsForWeapon")}
-					</EmptyState>
-				)}
+				</Show>
 			</BuildFiltersLayout>
 		</WeaponBuildsLayout>
 	);

@@ -1,119 +1,112 @@
+import type { JSX } from "@solidjs/web";
 import { formatDistance } from "date-fns";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { For } from "solid-js";
 import { Image } from "~/components/Image";
-import type { LoaderNotification } from "~/components/layout/NotificationPopover";
 import { useUser } from "~/features/auth/core/user";
 import {
 	notificationLink,
 	notificationMeta,
 	notificationNavIcon,
 } from "~/features/notifications/notifications-utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { navIconUrl } from "~/utils/urls";
+import type { NotificationsData } from "../NotificationsProvider";
 import styles from "./NotificationList.module.css";
 
-export function NotificationsList({
-	notifications,
-	unseenIds,
-}: {
+type LoaderNotification = NonNullable<NotificationsData>[number];
+
+export function NotificationsList(props: {
 	notifications: LoaderNotification[];
 	unseenIds: Set<number>;
 }) {
 	return (
 		<div>
-			{notifications.map((notification, i) => (
-				<React.Fragment key={notification.id}>
-					<NotificationItem
-						notification={{
-							...notification,
-							seen: Number(!unseenIds.has(notification.id)),
-						}}
-					/>
-					{i !== notifications.length - 1 ? <NotificationItemDivider /> : null}
-				</React.Fragment>
-			))}
+			<For each={props.notifications} keyed={(notification) => notification.id}>
+				{(notification, i) => (
+					<>
+						<NotificationItem
+							notification={{
+								...notification(),
+								seen: Number(!props.unseenIds.has(notification().id)),
+							}}
+						/>
+						{i() !== props.notifications.length - 1 ? (
+							<NotificationItemDivider />
+						) : null}
+					</>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function NotificationItem({
-	notification,
-}: {
-	notification: LoaderNotification;
-}) {
+function NotificationItem(props: { notification: LoaderNotification }) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
 
 	return (
-		<Link
-			to={notificationLink(notification, user)}
-			className={styles.item}
+		<a
+			href={notificationLink(props.notification, user())}
+			class={styles.item}
 			data-testid="notification-item"
 		>
-			<NotificationImage notification={notification}>
-				{!notification.seen ? (
-					<div
-						className={styles.unseenDot}
-						data-testid="notification-unseen-dot"
-					/>
+			<NotificationImage notification={props.notification}>
+				{!props.notification.seen ? (
+					<div class={styles.unseenDot} data-testid="notification-unseen-dot" />
 				) : null}
 			</NotificationImage>
-			<div className={styles.itemHeader}>
+			<div class={styles.itemHeader}>
 				{t(
-					`common:notifications.text.${notification.type}`,
-					notificationMeta(notification) ?? {},
+					`common:notifications.text.${props.notification.type}`,
+					notificationMeta(props.notification) ?? {},
 				)}
 			</div>
-			<div className={styles.timestamp}>
+			<div class={styles.timestamp}>
 				{formatDistance(
-					databaseTimestampToDate(notification.createdAt),
+					databaseTimestampToDate(props.notification.createdAt),
 					new Date(),
 					{
 						addSuffix: true,
 					},
 				)}
 			</div>
-		</Link>
+		</a>
 	);
 }
 
 function NotificationItemDivider() {
-	return <hr className={styles.itemDivider} />;
+	return <hr class={styles.itemDivider} />;
 }
 
-function NotificationImage({
-	notification,
-	children,
-}: {
+function NotificationImage(props: {
 	notification: LoaderNotification;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	if (notification.pictureUrl) {
-		return (
-			<div className={styles.imageContainer}>
-				{children}
-				<img
-					src={notification.pictureUrl}
-					alt="Notification"
-					className={styles.itemImage}
-					width={124}
-					height={124}
-				/>
-			</div>
-		);
-	}
-
 	return (
-		<div className={styles.imageContainer}>
-			{children}
-			<Image
-				path={navIconUrl(notificationNavIcon(notification.type))}
-				width={24}
-				height={24}
-				alt=""
-			/>
-		</div>
+		<>
+			{props.notification.pictureUrl ? (
+				<div class={styles.imageContainer}>
+					{props.children}
+					<img
+						src={props.notification.pictureUrl}
+						alt="Notification"
+						class={styles.itemImage}
+						width={124}
+						height={124}
+					/>
+				</div>
+			) : (
+				<div class={styles.imageContainer}>
+					{props.children}
+					<Image
+						path={navIconUrl(notificationNavIcon(props.notification.type))}
+						width={24}
+						height={24}
+						alt=""
+					/>
+				</div>
+			)}
+		</>
 	);
 }

@@ -9,11 +9,11 @@ import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import { databaseTimestampNow } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { wrappedAction } from "~/utils/Test";
+import { action as rawLookingAction } from "../actions/q.looking.server";
 import * as ReadyCheck from "../core/ready-check.server";
 import { refreshSendouQInstance } from "../core/SendouQ.server";
 import type { lookingSchema } from "../q-action-schemas";
 import { FULL_GROUP_SIZE } from "../q-constants";
-import { action as rawLookingAction } from "./q.looking";
 
 const SZ_ONLY_PREFERENCE: UserMapModePreferences["modes"] = [
 	{ mode: "SZ", preference: "PREFER" },

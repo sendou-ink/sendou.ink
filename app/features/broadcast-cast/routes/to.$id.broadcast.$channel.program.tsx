@@ -1,18 +1,10 @@
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
 import { BroadcastProgram } from "~/features/broadcast/components/BroadcastProgram";
-import { fixedLanguageMiddleware } from "~/modules/i18n/i18next.server";
+import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { CAST_SCENE_SET } from "../components/CastScene";
-import { loader } from "../loaders/to.$id.broadcast.$channel.program.server";
-import type { Route } from "./+types/to.$id.broadcast.$channel.program";
-
-export { loader };
-
-export const middleware: Route.MiddlewareFunction[] = [
-	fixedLanguageMiddleware("en"),
-];
+import type { loader } from "../loaders/to.$id.broadcast.$channel.program.server";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast"],
@@ -25,8 +17,6 @@ export const meta: MetaFunction = (args) => {
 		location: args.location,
 	});
 };
-
-export const shouldRevalidate = () => false;
 
 export default function BroadcastOverlayPage() {
 	const data = useLoaderData<typeof loader>();

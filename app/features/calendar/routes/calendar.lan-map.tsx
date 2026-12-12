@@ -1,19 +1,17 @@
-import { lazy, Suspense } from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { Loading, lazy } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { EmptyState } from "~/components/EmptyState";
 import { Main } from "~/components/Main";
 import { PageHeader } from "~/components/PageHeader";
+import { useLoaderData } from "~/glue/matches";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
-import { loader } from "../loaders/calendar.lan-map.server";
+import type { loader } from "../loaders/calendar.lan-map.server";
 import styles from "./calendar.lan-map.module.css";
-
-export { loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -42,11 +40,9 @@ export const handle: SendouRouteHandle = {
 	],
 };
 
-const LanMap = lazy(() =>
-	import("../components/LanMap").then((module) => ({
-		default: module.LanMap,
-	})),
-);
+const LanMap = lazy(() => import("../components/LanMap"), {
+	export: "LanMap",
+});
 
 export default function LanMapPage() {
 	const { t } = useTranslation(["calendar"]);
@@ -54,7 +50,7 @@ export default function LanMapPage() {
 	const isHydrated = useHydrated();
 
 	return (
-		<Main bigger className="stack md">
+		<Main bigger class="stack md">
 			<PageHeader
 				title={t("calendar:lanMap.title")}
 				back={<BackLink to={CALENDAR_PAGE} />}
@@ -63,12 +59,12 @@ export default function LanMapPage() {
 				<EmptyState navItem="calendar">
 					{t("calendar:lanMap.noLans")}
 				</EmptyState>
-			) : isHydrated ? (
-				<Suspense fallback={<div className={styles.placeholder} />}>
+			) : isHydrated() ? (
+				<Loading fallback={<div class={styles.placeholder} />}>
 					<LanMap lans={data.lans} />
-				</Suspense>
+				</Loading>
 			) : (
-				<div className={styles.placeholder} />
+				<div class={styles.placeholder} />
 			)}
 		</Main>
 	);

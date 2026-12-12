@@ -1,9 +1,6 @@
-import clsx from "clsx";
-import React, { type JSX } from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction, ShouldRevalidateFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import { For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { BackLink } from "~/components/BackLink";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
@@ -29,6 +26,8 @@ import {
 import { possibleApValues } from "~/features/build-analyzer/analyzer-constants";
 import type { AnyWeapon } from "~/features/build-analyzer/analyzer-types";
 import { CURRENT_PATCH } from "~/features/builds/builds-constants";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	SpecialWeaponId,
 	SubWeaponId,
@@ -51,6 +50,7 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -69,12 +69,8 @@ import {
 import { useObjectDamage } from "../calculator-hooks";
 import { calculatorSearchParams } from "../calculator-search-params";
 import type { DamageReceiver } from "../calculator-types";
-import { loader } from "../loaders/object-damage-calculator.server";
+import type { loader } from "../loaders/object-damage-calculator.server";
 import styles from "./object-damage-calculator.module.css";
-
-export { loader };
-
-export const shouldRevalidate: ShouldRevalidateFunction = () => false;
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "analyzer", "builds", "game-misc"],
@@ -99,11 +95,11 @@ export const meta: MetaFunction = (args) => {
 export default function ObjectDamageCalculatorShell() {
 	const [weapon] = useSearchParam(calculatorSearchParams, "weapon");
 
-	if (!weapon) {
-		return <ObjectDamageCalculatorWeaponLanding />;
-	}
-
-	return <ObjectDamagePage weapon={weapon} />;
+	return (
+		<Show when={weapon()} fallback={<ObjectDamageCalculatorWeaponLanding />}>
+			{(shownWeapon) => <ObjectDamagePage weapon={shownWeapon()} />}
+		</Show>
+	);
 }
 
 function ObjectDamageCalculatorWeaponLanding() {
@@ -113,7 +109,7 @@ function ObjectDamageCalculatorWeaponLanding() {
 
 	const weaponHref = (weapon: AnyWeapon) =>
 		calculatorSearchParams.href(OBJECT_DAMAGE_CALCULATOR_URL, {
-			...params,
+			...params(),
 			weapon,
 			category: null,
 		});
@@ -133,7 +129,7 @@ function ObjectDamageCalculatorWeaponLanding() {
 				}}
 				categoryHref={(category) =>
 					calculatorSearchParams.href(OBJECT_DAMAGE_CALCULATOR_URL, {
-						...params,
+						...params(),
 						category,
 					})
 				}
@@ -143,7 +139,7 @@ function ObjectDamageCalculatorWeaponLanding() {
 	);
 }
 
-function ObjectDamagePage({ weapon }: { weapon: AnyWeapon }) {
+function ObjectDamagePage(props: { weapon: AnyWeapon }) {
 	const { t } = useTranslation(["analyzer"]);
 	const {
 		handleChange,
@@ -154,39 +150,43 @@ function ObjectDamagePage({ weapon }: { weapon: AnyWeapon }) {
 		multiShotCount,
 		isMultiShot,
 		combinedDamage,
-	} = useObjectDamage(weapon);
+	} = useObjectDamage(() => props.weapon);
+
+	const showsDamageTypes = () =>
+		Boolean(damagesToReceivers()) && allDamageTypes().length > 1;
 
 	return (
-		<Main className="stack lg">
-			<WeaponHeader weapon={weapon} />
-			{(damagesToReceivers && allDamageTypes.length > 1) || multiShotCount ? (
-				<div className={styles.controls}>
-					{damagesToReceivers && allDamageTypes.length > 1 ? (
+		<Main class="stack lg">
+			<WeaponHeader weapon={props.weapon} />
+			{showsDamageTypes() || multiShotCount() ? (
+				<div class={styles.controls}>
+					{showsDamageTypes() ? (
 						<div>
 							<Label>{t("analyzer:labels.damageType")}</Label>
 							<SendouChipRadioGroup wrap>
-								{allDamageTypes.map((optionDamageType) => (
-									<SendouChipRadio
-										key={optionDamageType}
-										name="damage"
-										value={optionDamageType}
-										checked={damageType === optionDamageType}
-										onChange={() =>
-											handleChange({ newDamageType: optionDamageType })
-										}
-									>
-										{t(`analyzer:damage.${optionDamageType}`)}
-									</SendouChipRadio>
-								))}
+								<For each={allDamageTypes()}>
+									{(optionDamageType) => (
+										<SendouChipRadio
+											name="damage"
+											value={optionDamageType}
+											checked={damageType() === optionDamageType}
+											onChange={() =>
+												handleChange({ newDamageType: optionDamageType })
+											}
+										>
+											{t(`analyzer:damage.${optionDamageType}`)}
+										</SendouChipRadio>
+									)}
+								</For>
 							</SendouChipRadioGroup>
 						</div>
 					) : null}
-					{multiShotCount ? (
-						<div className="stack sm horizontal items-center label-no-spacing">
-							<label htmlFor="multi">×{multiShotCount}</label>
+					{multiShotCount() ? (
+						<div class="stack sm horizontal items-center label-no-spacing">
+							<label for="multi">×{multiShotCount()}</label>
 							<SendouSwitch
 								id="multi"
-								isSelected={isMultiShot}
+								isSelected={isMultiShot()}
 								onChange={(isSelected) =>
 									handleChange({ newIsMultiShot: isSelected })
 								}
@@ -196,44 +196,49 @@ function ObjectDamagePage({ weapon }: { weapon: AnyWeapon }) {
 					) : null}
 				</div>
 			) : null}
-			{damagesToReceivers ? (
-				<DamageReceiversGrid
-					damagesToReceivers={damagesToReceivers}
-					abilityPoints={abilityPoints}
-					weapon={weapon}
-				>
-					<div>
-						<select
-							id="ap"
-							value={abilityPoints}
-							onChange={(e) =>
-								handleChange({ newAbilityPoints: Number(e.target.value) })
-							}
-						>
-							{possibleApValues().map((ap) => (
-								<option key={ap} value={ap}>
-									{ap}
-									{t("analyzer:abilityPoints.short")}
-								</option>
-							))}
-						</select>
-					</div>
-				</DamageReceiversGrid>
-			) : (
-				<div>{t("analyzer:noDmgData")}</div>
-			)}
-			<div className={styles.bottomContainer}>
-				<div className="text-lighter text-xs">
-					<div>{t("analyzer:dmgHtdExplanation")}</div>
-					{combinedDamage ? (
+			<Show
+				when={damagesToReceivers()}
+				fallback={<div>{t("analyzer:noDmgData")}</div>}
+			>
+				{(damages) => (
+					<DamageReceiversGrid
+						damagesToReceivers={damages()}
+						abilityPoints={abilityPoints()}
+						weapon={props.weapon}
+					>
 						<div>
-							{combinedDamage.onlyFullyChargedExplodes
+							<select
+								id="ap"
+								value={abilityPoints()}
+								onChange={(e) =>
+									handleChange({
+										newAbilityPoints: Number(e.currentTarget.value),
+									})
+								}
+							>
+								{possibleApValues().map((ap) => (
+									<option value={ap} selected={String(ap) === abilityPoints()}>
+										{ap}
+										{t("analyzer:abilityPoints.short")}
+									</option>
+								))}
+							</select>
+						</div>
+					</DamageReceiversGrid>
+				)}
+			</Show>
+			<div class={styles.bottomContainer}>
+				<div class="text-lighter text-xs">
+					<div>{t("analyzer:dmgHtdExplanation")}</div>
+					{combinedDamage() ? (
+						<div>
+							{combinedDamage()?.onlyFullyChargedExplodes
 								? t("analyzer:combinedExplanation.fullyChargedArrow")
 								: t("analyzer:combinedExplanation.direct")}
 						</div>
 					) : null}
 				</div>
-				<div className={styles.patch}>
+				<div class={styles.patch}>
 					{t("analyzer:patch")} {CURRENT_PATCH}
 				</div>
 			</div>
@@ -241,7 +246,7 @@ function ObjectDamagePage({ weapon }: { weapon: AnyWeapon }) {
 	);
 }
 
-function WeaponHeader({ weapon }: { weapon: AnyWeapon }) {
+function WeaponHeader(props: { weapon: AnyWeapon }) {
 	const { t } = useTranslation(["weapons", "common"]);
 	const [params] = useSearchParamsTyped(calculatorSearchParams);
 
@@ -249,14 +254,16 @@ function WeaponHeader({ weapon }: { weapon: AnyWeapon }) {
 		<PageHeader
 			image={
 				<CircleBackdrop
-					className={clsx({
-						[styles.subSpecialImageBackdrop]: weapon.type !== "MAIN",
-					})}
+					class={
+						props.weapon.type !== "MAIN"
+							? styles.subSpecialImageBackdrop
+							: undefined
+					}
 				>
-					<AnyWeaponImage weapon={weapon} size={36} />
+					<AnyWeaponImage weapon={props.weapon} size={36} />
 				</CircleBackdrop>
 			}
-			title={t(`weapons:${weapon.type}_${weapon.id}` as any)}
+			title={t(`weapons:${props.weapon.type}_${props.weapon.id}` as any)}
 			subtitle={
 				<>
 					<Image
@@ -270,18 +277,24 @@ function WeaponHeader({ weapon }: { weapon: AnyWeapon }) {
 			back={
 				<BackLink
 					to={calculatorSearchParams.href(OBJECT_DAMAGE_CALCULATOR_URL, {
-						...params,
+						...params(),
 						weapon: null,
-						category: weaponLandingCategory(weapon),
+						category: weaponLandingCategory(props.weapon),
 					})}
-					state={{ focusSearch: true } satisfies WeaponLandingState}
+					state={JSON.stringify({
+						focusSearch: true,
+					} satisfies WeaponLandingState)}
 				/>
 			}
 		/>
 	);
 }
 
-function AnyWeaponImage({ weapon, size }: { weapon: AnyWeapon; size: number }) {
+function AnyWeaponImage(props: { weapon: AnyWeapon; size: number }) {
+	return <>{anyWeaponImage(props.weapon, props.size)}</>;
+}
+
+function anyWeaponImage(weapon: AnyWeapon, size: number) {
 	switch (weapon.type) {
 		case "MAIN":
 			return (
@@ -351,13 +364,11 @@ const damageReceiverImages: Record<DamageReceiver, DamageReceiverIcon> = {
 	BulletPogo: { kind: "special", id: TRIPLE_SPLASHDOWN_ID },
 };
 
-function DamageReceiverImage({
-	icon,
-	alt,
-}: {
-	icon: DamageReceiverIcon;
-	alt: string;
-}) {
+function DamageReceiverImage(props: { icon: DamageReceiverIcon; alt: string }) {
+	return <>{damageReceiverImage(props.icon, props.alt)}</>;
+}
+
+function damageReceiverImage(icon: DamageReceiverIcon, alt: string) {
 	switch (icon.kind) {
 		case "sub":
 			return (
@@ -390,29 +401,28 @@ function DamageReceiverImage({
 	}
 }
 
-const damageReceiverAp: Partial<Record<DamageReceiver, JSX.Element>> = {
-	GreatBarrier_Barrier: (
-		<Ability ability="SPU" size="TINY" className={styles.ability} />
-	),
-	GreatBarrier_WeakPoint: (
-		<Ability ability="SPU" size="TINY" className={styles.ability} />
-	),
-	Wsb_Shield: (
-		<Ability ability="BRU" size="TINY" className="object-damage__ability" />
-	),
-};
+function damageReceiverAp(receiver: DamageReceiver) {
+	switch (receiver) {
+		case "GreatBarrier_Barrier":
+		case "GreatBarrier_WeakPoint":
+			return <Ability ability="SPU" size="TINY" class={styles.ability} />;
+		case "Wsb_Shield":
+			return (
+				<Ability ability="BRU" size="TINY" class="object-damage__ability" />
+			);
+		default:
+			return null;
+	}
+}
 
-function DamageReceiversGrid({
-	weapon,
-	damagesToReceivers,
-	children,
-	abilityPoints,
-}: {
-	weapon: ReturnType<typeof useObjectDamage>["weapon"];
+type ObjectDamage = ReturnType<typeof useObjectDamage>;
+
+function DamageReceiversGrid(props: {
+	weapon: AnyWeapon;
 	damagesToReceivers: NonNullable<
-		ReturnType<typeof useObjectDamage>["damagesToReceivers"]
+		ReturnType<ObjectDamage["damagesToReceivers"]>
 	>;
-	children: React.ReactNode;
+	children: JSX.Element;
 	abilityPoints: string;
 }): JSX.Element {
 	const { t } = useTranslation(["weapons", "analyzer", "common", "game-misc"]);
@@ -422,150 +432,178 @@ function DamageReceiversGrid({
 	return (
 		<div>
 			<div
-				className={styles.grid}
+				class={styles.grid}
 				style={{
-					gridTemplateColumns: gridTemplateColumnsValue(
-						damagesToReceivers[0]?.damages.length ?? 0,
+					"grid-template-columns": gridTemplateColumnsValue(
+						props.damagesToReceivers[0]?.damages.length ?? 0,
 					),
 				}}
 			>
 				<div
-					className={styles.tableHeader}
-					style={{ zIndex: "1", justifyContent: "center" }}
+					class={styles.tableHeader}
+					style={{ "z-index": "1", "justify-content": "center" }}
 				>
 					<div>
-						<Label htmlFor="ap">
+						<Label for="ap">
 							{t("analyzer:labels.amountOf")}
-							<div className={styles.apLabel}>
+							<div class={styles.apLabel}>
 								<Ability ability="BRU" size="TINY" />
 								<Ability ability="SPU" size="TINY" />
 							</div>
 						</Label>
 					</div>
-					<div>{children}</div>
+					<div>{props.children}</div>
 				</div>
-				{damagesToReceivers[0]?.damages.map((damage) => (
-					<div key={damage.id} className={styles.tableHeader}>
-						{t(`weapons:${weapon.type}_${weapon.id}` as any)}
-						<div className="text-lighter stack horizontal sm justify-center items-center">
-							{weapon.type === "MAIN" ? (
-								<WeaponImage
-									weaponSplId={weapon.id}
-									width={24}
-									height={24}
-									variant="build"
-									className={styles.weaponImage}
-								/>
-							) : weapon.type === "SUB" ? (
-								<SubWeaponImage
-									subWeaponId={weapon.id}
-									size={24}
-									className={styles.weaponImage}
-								/>
-							) : (
-								<SpecialWeaponImage
-									specialWeaponId={weapon.id}
-									size={24}
-									className={styles.weaponImage}
-								/>
-							)}
+				<For
+					each={props.damagesToReceivers[0]?.damages ?? []}
+					keyed={(damage) => damage.id}
+				>
+					{(damage) => (
+						<div class={styles.tableHeader}>
+							{t(`weapons:${props.weapon.type}_${props.weapon.id}` as any)}
+							<div class="text-lighter stack horizontal sm justify-center items-center">
+								<HeaderWeaponImage weapon={props.weapon} />
+							</div>
+							<div class={[styles.distance, !damage().distance && "invisible"]}>
+								{t("analyzer:distanceInline", {
+									value: distanceValue(damage().distance),
+								})}
+							</div>
+							<div class="stack horizontal sm justify-center items-center">
+								{t(`analyzer:damage.${damage().type}`)}
+								{damage().objectShredder ? (
+									<Ability ability="OS" size="TINY" />
+								) : null}
+							</div>
 						</div>
-						<div
-							className={clsx(styles.distance, !damage.distance && "invisible")}
-						>
-							{t("analyzer:distanceInline", {
-								value: Array.isArray(damage.distance)
-									? damage.distance.join("-")
-									: damage.distance,
-							})}
-						</div>
-						<div className="stack horizontal sm justify-center items-center">
-							{t(`analyzer:damage.${damage.type}`)}
-							{damage.objectShredder ? (
-								<Ability ability="OS" size="TINY" />
-							) : null}
-						</div>
-					</div>
-				))}
-				{damagesToReceivers.map((damageToReceiver) => {
-					return (
-						<React.Fragment key={damageToReceiver.receiver}>
-							<div className={styles.tableHeader}>
+					)}
+				</For>
+				<For
+					each={props.damagesToReceivers}
+					keyed={(damageToReceiver) => damageToReceiver.receiver}
+				>
+					{(damageToReceiver) => (
+						<>
+							<div class={styles.tableHeader}>
 								<div>
-									<Label htmlFor="ap">
-										<div className={styles.apLabel}>
-											{abilityPoints !== "0"
-												? damageReceiverAp[damageToReceiver.receiver]
+									<Label for="ap">
+										<div class={styles.apLabel}>
+											{props.abilityPoints !== "0"
+												? damageReceiverAp(damageToReceiver().receiver)
 												: null}
 										</div>
 									</Label>
 									<SendouPopover
 										trigger={
-											<button type="button" className={styles.receiverButton}>
+											<button type="button" class={styles.receiverButton}>
 												<DamageReceiverImage
-													icon={damageReceiverImages[damageToReceiver.receiver]}
-													alt={translateReceiver(damageToReceiver.receiver)}
+													icon={
+														damageReceiverImages[damageToReceiver().receiver]
+													}
+													alt={translateReceiver(damageToReceiver().receiver)}
 												/>
 											</button>
 										}
 									>
-										{translateReceiver(damageToReceiver.receiver)}
+										{translateReceiver(damageToReceiver().receiver)}
 									</SendouPopover>
 								</div>
-								<div className={styles.hp}>
-									<span data-testid={`hp-${damageToReceiver.receiver}`}>
-										{R.round(damageToReceiver.hitPoints, 2)}
+								<div class={styles.hp}>
+									<span data-testid={`hp-${damageToReceiver().receiver}`}>
+										{R.round(damageToReceiver().hitPoints, 2)}
 									</span>
 									{t("analyzer:suffix.hp")}
 								</div>
 							</div>
-							{damageToReceiver.damages.map((damage) => {
-								return (
-									<div key={damage.id} className={styles.tableCard}>
-										<div className={styles.tableCardResults}>
+							<For
+								each={damageToReceiver().damages}
+								keyed={(damage) => damage.id}
+							>
+								{(damage) => (
+									<div class={styles.tableCard}>
+										<div class={styles.tableCardResults}>
 											<abbr
-												className={styles.abbr}
+												class={styles.abbr}
 												title={t("analyzer:stat.category.damage")}
 											>
 												{t("analyzer:damageShort")}
 											</abbr>
 											<div
 												data-testid={`dmg${
-													damage.objectShredder ? "-os" : ""
-												}-${damageToReceiver.receiver}`}
+													damage().objectShredder ? "-os" : ""
+												}-${damageToReceiver().receiver}`}
 											>
-												{damage.value}
+												{damage().value}
 											</div>
 											<abbr
-												className={styles.abbr}
+												class={styles.abbr}
 												title={t("analyzer:hitsToDestroyLong")}
 											>
 												{t("analyzer:hitsToDestroyShort")}
 											</abbr>
 											<div
 												data-testid={`htd${
-													damage.objectShredder ? "-os" : ""
-												}-${damageToReceiver.receiver}`}
+													damage().objectShredder ? "-os" : ""
+												}-${damageToReceiver().receiver}`}
 											>
-												{Number.isFinite(damage.hitsToDestroy)
-													? damage.hitsToDestroy
+												{Number.isFinite(damage().hitsToDestroy)
+													? damage().hitsToDestroy
 													: "∞"}
 											</div>
 										</div>
-										<div className={styles.multiplier}>
-											{damage.multipliers
-												.map((multiplier) => `×${multiplier}`)
+										<div class={styles.multiplier}>
+											{damage()
+												.multipliers.map((multiplier) => `×${multiplier}`)
 												.join(" + ")}
 										</div>
 									</div>
-								);
-							})}
-						</React.Fragment>
-					);
-				})}
+								)}
+							</For>
+						</>
+					)}
+				</For>
 			</div>
 		</div>
 	);
+}
+
+function HeaderWeaponImage(props: { weapon: AnyWeapon }) {
+	return <>{headerWeaponImage(props.weapon)}</>;
+}
+
+function headerWeaponImage(weapon: AnyWeapon) {
+	switch (weapon.type) {
+		case "MAIN":
+			return (
+				<WeaponImage
+					weaponSplId={weapon.id}
+					width={24}
+					height={24}
+					variant="build"
+					class={styles.weaponImage}
+				/>
+			);
+		case "SUB":
+			return (
+				<SubWeaponImage
+					subWeaponId={weapon.id}
+					size={24}
+					class={styles.weaponImage}
+				/>
+			);
+		case "SPECIAL":
+			return (
+				<SpecialWeaponImage
+					specialWeaponId={weapon.id}
+					size={24}
+					class={styles.weaponImage}
+				/>
+			);
+	}
+}
+
+function distanceValue(distance: number | number[] | undefined) {
+	return Array.isArray(distance) ? distance.join("-") : distance;
 }
 
 function gridTemplateColumnsValue(dataColumnsCount: number) {

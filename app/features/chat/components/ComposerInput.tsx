@@ -1,8 +1,6 @@
-import clsx from "clsx";
-import * as React from "react";
-import { createPortal } from "react-dom";
-import { useTranslation } from "react-i18next";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { Portal } from "@solidjs/web";
+import { createSignal, For, onSettled, useContext } from "solid-js";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { customChatImageUrl } from "~/utils/urls";
 import type { CustomChatImage } from "../chat-types";
 import {
@@ -28,31 +26,16 @@ export interface ComposerInputHandle {
  * The chat box: a contenteditable showing mentions and emotes the way a sent message does. Its draft is
  * the message text with mentions and emotes as their tokens, emojis as glyphs.
  */
-export function ComposerInput({
-	ref,
-	customEmotes,
-	onChange,
-	onCaretChange,
-	isAllowed,
-	transformPasted,
-	onKeyDown,
-	onFocus,
-	onBlur,
-	disabled,
-	label,
-	placeholder,
-	"aria-expanded": ariaExpanded,
-	"aria-controls": ariaControls,
-	"aria-activedescendant": ariaActiveDescendant,
-}: {
-	ref: React.Ref<ComposerInputHandle>;
+export function ComposerInput(props: {
+	/** Receives the handle for driving the box, once it is attached. */
+	ref: (handle: ComposerInputHandle) => void;
 	/** The sender's own custom emotes, the only ones the box can hold. */
 	customEmotes: CustomChatImage[];
 	onChange: ComposerEditorCallbacks["onChange"];
 	onCaretChange: (caret: number) => void;
 	isAllowed: (draft: string) => boolean;
 	transformPasted: (text: string) => string;
-	onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+	onKeyDown: (event: KeyboardEvent) => void;
 	onFocus: () => void;
 	onBlur: () => void;
 	disabled: boolean;
@@ -63,82 +46,87 @@ export function ComposerInput({
 	"aria-activedescendant": string | undefined;
 }) {
 	const { t } = useTranslation(["common", "weapons", "game-misc"]);
-	const { usersById } = React.use(MessagesContext);
-	const rootRef = React.useRef<HTMLDivElement>(null);
-	const editorRef = React.useRef<ComposerEditor>(null);
-	const [atoms, setAtoms] = React.useState<HTMLElement[]>([]);
-	const [isEmpty, setIsEmpty] = React.useState(true);
+	const messagesContext = useContext(MessagesContext);
+	let root!: HTMLDivElement;
+	let editor: ComposerEditor | null = null;
+	const [atoms, setAtoms] = createSignal<HTMLElement[]>([]);
+	const [isEmpty, setIsEmpty] = createSignal(true);
 
-	const callbacksRef = useLatestRef<ComposerEditorCallbacks>({
-		onChange: (draft, caret, typed) => {
-			setIsEmpty(draft === "");
-			onChange(draft, caret, typed);
+	// read at call time, so the editor always reaches the latest props
+	const callbacks: { current: ComposerEditorCallbacks } = {
+		current: {
+			onChange: (draft, caret, typed) => {
+				setIsEmpty(draft === "");
+				props.onChange(draft, caret, typed);
+			},
+			onCaretChange: (caret) => props.onCaretChange(caret),
+			onAtomsChange: (next) =>
+				setAtoms((current) =>
+					current.length === next.length &&
+					current.every((atom, i) => atom === next[i])
+						? current
+						: next,
+				),
+			isAllowed: (draft) => props.isAllowed(draft),
+			transformPasted: (text) => props.transformPasted(text),
+			createAtom: (token) =>
+				createAtom(token, {
+					usersById: messagesContext.usersById(),
+					customEmotes: props.customEmotes,
+					t,
+				}),
 		},
-		onCaretChange,
-		onAtomsChange: (next) =>
-			setAtoms((current) =>
-				current.length === next.length &&
-				current.every((atom, i) => atom === next[i])
-					? current
-					: next,
-			),
-		isAllowed,
-		transformPasted,
-		createAtom: (token) => createAtom(token, { usersById, customEmotes, t }),
-	});
+	};
 
-	React.useEffect(() => {
-		const editor = attachComposerEditor(rootRef.current!, callbacksRef);
-		editorRef.current = editor;
+	onSettled(() => {
+		const attached = attachComposerEditor(root, callbacks);
+		editor = attached;
+		props.ref({
+			focus: () => editor?.focus(),
+			replace: (start, end, text) => editor?.replace(start, end, text) ?? false,
+			clear: () => editor?.clear(),
+		});
 
 		return () => {
-			editor.detach();
-			editorRef.current = null;
+			attached.detach();
+			editor = null;
 		};
-	}, [callbacksRef]);
-
-	React.useImperativeHandle(
-		ref,
-		() => ({
-			focus: () => editorRef.current?.focus(),
-			replace: (start, end, text) =>
-				editorRef.current?.replace(start, end, text) ?? false,
-			clear: () => editorRef.current?.clear(),
-		}),
-		[],
-	);
+	});
 
 	return (
 		<>
+			{/* biome-ignore lint/a11y/useAriaActivedescendantWithTabindex: tabindex is set, the rule reads only React's tabIndex */}
+			{/* biome-ignore lint/a11y/useFocusableInteractive: tabindex is set, the rule reads only React's tabIndex */}
 			<div
-				ref={rootRef}
-				contentEditable={!disabled}
-				suppressContentEditableWarning
+				ref={root}
+				contenteditable={props.disabled ? "false" : "true"}
 				role="combobox"
-				aria-label={label}
+				aria-label={props.label}
 				aria-autocomplete="list"
-				aria-expanded={ariaExpanded}
-				aria-controls={ariaControls}
-				aria-activedescendant={ariaActiveDescendant}
-				aria-disabled={disabled || undefined}
-				data-placeholder={placeholder}
-				tabIndex={disabled ? -1 : 0}
-				data-empty={isEmpty || undefined}
-				className={clsx(styles.input, { [styles.inputDisabled]: disabled })}
-				onKeyDown={onKeyDown}
-				onFocus={onFocus}
-				onBlur={onBlur}
+				aria-expanded={props["aria-expanded"] ? "true" : "false"}
+				aria-controls={props["aria-controls"]}
+				aria-activedescendant={props["aria-activedescendant"]}
+				aria-disabled={props.disabled ? "true" : undefined}
+				data-placeholder={props.placeholder}
+				tabindex={props.disabled ? -1 : 0}
+				data-empty={isEmpty() ? "true" : undefined}
+				class={[styles.input, { [styles.inputDisabled]: props.disabled }]}
+				onKeyDown={(event) => props.onKeyDown(event)}
+				onFocus={() => props.onFocus()}
+				onBlur={() => props.onBlur()}
 			/>
-			{atoms.map((atom) => {
-				const userId = atom.dataset.mention;
-				if (userId === undefined) return null;
+			<For each={atoms()}>
+				{(atom) => {
+					const userId = atom.dataset.mention;
+					if (userId === undefined) return null;
 
-				return createPortal(
-					<Mention userId={Number(userId)} />,
-					atom,
-					atom.dataset.key,
-				);
-			})}
+					return (
+						<Portal mount={atom}>
+							<Mention userId={Number(userId)} />
+						</Portal>
+					);
+				}}
+			</For>
 		</>
 	);
 }

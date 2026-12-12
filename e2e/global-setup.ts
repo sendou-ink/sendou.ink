@@ -16,11 +16,7 @@ const SEAWEEDFS_MARKER_FILE = ".e2e-seaweedfs-started";
 const STORAGE_BUCKET = "sendou";
 /** Marker object the container writes once the bucket exists; reading it back proves object reads work. */
 const SEAWEEDFS_READY_URL = `http://127.0.0.1:9000/${STORAGE_BUCKET}/.ready`;
-/** `E2E_TARGET=solid` runs the suite against the Solid build (migration in progress). */
-const IS_SOLID_TARGET = process.env.E2E_TARGET === "solid";
-const BUILD_MARKER_FILE = IS_SOLID_TARGET
-	? ".e2e-build-marker-solid"
-	: ".e2e-build-marker";
+const BUILD_MARKER_FILE = ".e2e-build-marker";
 const BUILD_INPUTS = [
 	"app",
 	"public",
@@ -28,13 +24,12 @@ const BUILD_INPUTS = [
 	"package.json",
 	"pnpm-lock.yaml",
 	"tsconfig.json",
-	IS_SOLID_TARGET ? "vite.solid.config.ts" : "vite.config.ts",
+	"vite.config.ts",
 	"vite-css-plugins.ts",
+	"vite-i18n-plugin.ts",
 ];
 /** What the command line of a worker's server contains, telling a leftover of an earlier run from anything else on the ports. */
-const SERVER_ENTRY = IS_SOLID_TARGET
-	? "./dist/server/node.js"
-	: "./build/server/index.js";
+const SERVER_ENTRY = "./dist/server/node.js";
 const SERVER_LOG_TAIL_LINES = 30;
 
 declare global {
@@ -226,7 +221,7 @@ async function globalSetup(config: FullConfig) {
 		// biome-ignore lint/suspicious/noConsole: CLI script output
 		console.log("Building the application...");
 		fs.rmSync(BUILD_MARKER_FILE, { force: true });
-		execSync(IS_SOLID_TARGET ? "pnpm run build:solid" : "pnpm run build", {
+		execSync("pnpm run build", {
 			stdio: "inherit",
 			env: {
 				...process.env,
@@ -269,43 +264,37 @@ async function globalSetup(config: FullConfig) {
 
 		// biome-ignore lint/suspicious/noConsole: CLI script output
 		console.log(`Starting server for worker ${i} on port ${port}...`);
-		// react-router-serve directly instead of `pnpm start`: ensureMigratedDb
+		// the server entry directly instead of `pnpm start`: ensureMigratedDb
 		// above already migrated, making the script's `migrate up` step redundant
-		const serverProcess = spawn(
-			process.execPath,
-			IS_SOLID_TARGET
-				? [SERVER_ENTRY]
-				: ["./node_modules/@react-router/serve/bin.cjs", SERVER_ENTRY],
-			{
-				env: {
-					...process.env,
-					NODE_ENV: "production",
-					DB_PATH: dbPath,
-					PORT: String(port),
-					DISCORD_CLIENT_ID: "123",
-					DISCORD_CLIENT_SECRET: "secret",
-					SESSION_SECRET: "secret",
-					VITE_SITE_DOMAIN: `http://localhost:${port}`,
-					VITE_E2E_TEST_RUN: "true",
-					STORAGE_END_POINT: "http://127.0.0.1:9000",
-					STORAGE_ACCESS_KEY: "seaweedfs-user",
-					STORAGE_SECRET: "seaweedfs-password",
-					STORAGE_REGION: "us-east-1",
-					STORAGE_BUCKET,
-					// creds from .env must not reach test servers (SyncLiveStreams would
-					// hit the real Twitch API and overwrite factory-seeded streams)
-					TWITCH_CLIENT_ID: "",
-					TWITCH_CLIENT_SECRET: "",
-					// makes voice available, the calls to Daily go to its stand-in (FakeDaily.server.ts)
-					DAILY_API_KEY: "e2e",
-					DAILY_DOMAIN: "e2e",
-					DAILY_WEBHOOK_SECRET: "",
-					// tests assert webhook payloads by listening on the worker's webhook port
-					SQ_CANCEL_DISCORD_WEBHOOK_URL: `http://localhost:${e2eWebhookPort(i)}/sq-cancel`,
-				},
-				detached: false,
+		const serverProcess = spawn(process.execPath, [SERVER_ENTRY], {
+			env: {
+				...process.env,
+				NODE_ENV: "production",
+				DB_PATH: dbPath,
+				PORT: String(port),
+				DISCORD_CLIENT_ID: "123",
+				DISCORD_CLIENT_SECRET: "secret",
+				SESSION_SECRET: "secret",
+				VITE_SITE_DOMAIN: `http://localhost:${port}`,
+				VITE_E2E_TEST_RUN: "true",
+				STORAGE_END_POINT: "http://127.0.0.1:9000",
+				STORAGE_ACCESS_KEY: "seaweedfs-user",
+				STORAGE_SECRET: "seaweedfs-password",
+				STORAGE_REGION: "us-east-1",
+				STORAGE_BUCKET,
+				// creds from .env must not reach test servers (SyncLiveStreams would
+				// hit the real Twitch API and overwrite factory-seeded streams)
+				TWITCH_CLIENT_ID: "",
+				TWITCH_CLIENT_SECRET: "",
+				// makes voice available, the calls to Daily go to its stand-in (FakeDaily.server.ts)
+				DAILY_API_KEY: "e2e",
+				DAILY_DOMAIN: "e2e",
+				DAILY_WEBHOOK_SECRET: "",
+				// tests assert webhook payloads by listening on the worker's webhook port
+				SQ_CANCEL_DISCORD_WEBHOOK_URL: `http://localhost:${e2eWebhookPort(i)}/sq-cancel`,
 			},
-		);
+			detached: false,
+		});
 
 		SERVER_PROCESSES.push(serverProcess);
 

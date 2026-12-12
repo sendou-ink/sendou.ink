@@ -1,10 +1,10 @@
-import clsx from "clsx";
-import { Crown, LogOut, Pause } from "lucide-react";
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
+import { Crown, LogOut, Pause } from "~/components/icons/lucide";
 import { Table } from "~/components/Table";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import type { CommonUser } from "~/utils/kysely.server";
 import { useLobbyView } from "../lobbies-hooks";
@@ -15,20 +15,13 @@ import styles from "./LobbyPlayerTable.module.css";
 export interface LobbyPlayerTableColumn<T> {
 	header: string;
 	isNumeric?: boolean;
-	cell: (row: T) => React.ReactNode;
+	cell: (row: T) => JSX.Element;
 }
 
 /** The lobby's players a row each: their place, the host's actions for them, the player and the given columns. */
 export function LobbyPlayerTable<
 	T extends { user: Pick<CommonUser, "id" | "avatar" | "username"> },
->({
-	title,
-	rows,
-	columns,
-	isNumbered,
-	placementOf,
-	rowTestId,
-}: {
+>(props: {
 	title?: string;
 	rows: T[];
 	columns: LobbyPlayerTableColumn<T>[];
@@ -39,137 +32,147 @@ export function LobbyPlayerTable<
 }) {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
-	const isHost = useHasPermission(data.lobby, "MANAGE");
-
-	if (rows.length === 0) return null;
+	const isHost = useHasPermission(() => data.lobby, "MANAGE");
 
 	return (
-		<section className={styles.root}>
-			{title ? <h3 className={styles.title}>{title}</h3> : null}
-			<Table>
-				<thead>
-					<tr>
-						{isNumbered ? <th>#</th> : null}
-						{isHost ? <th /> : null}
-						<th>{t("lobbies:leaderboard.player")}</th>
-						{columns.map((column) => (
-							<th
-								key={column.header}
-								className={column.isNumeric ? styles.number : undefined}
-							>
-								{column.header}
-							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{rows.map((row, i) => (
-						<tr key={row.user.id} data-testid={rowTestId}>
-							{isNumbered ? (
-								<td className={styles.number}>{placementOf?.(row) ?? i + 1}</td>
-							) : null}
-							{isHost ? (
-								<td className={styles.menu}>
-									<LobbyPlayerMenu userId={row.user.id} />
-								</td>
-							) : null}
-							<td className={styles.playerCell}>
-								<span className={styles.player}>
-									<LobbyPlayer user={row.user} />
-									<HostIndicator userId={row.user.id} />
-									<SittingOutIndicator userId={row.user.id} />
-									<LeftIndicator userId={row.user.id} />
-								</span>
-							</td>
-							{columns.map((column) => (
-								<td
-									key={column.header}
-									className={clsx(styles.column, {
-										[styles.number]: column.isNumeric,
-									})}
-								>
-									{column.cell(row)}
-								</td>
-							))}
+		<Show when={props.rows.length > 0}>
+			<section class={styles.root}>
+				{props.title ? <h3 class={styles.title}>{props.title}</h3> : null}
+				<Table>
+					<thead>
+						<tr>
+							{props.isNumbered ? <th>#</th> : null}
+							{isHost() ? <th /> : null}
+							<th>{t("lobbies:leaderboard.player")}</th>
+							<For each={props.columns} keyed={(column) => column.header}>
+								{(column) => (
+									<th class={column().isNumeric ? styles.number : undefined}>
+										{column().header}
+									</th>
+								)}
+							</For>
 						</tr>
-					))}
-				</tbody>
-			</Table>
-		</section>
+					</thead>
+					<tbody>
+						<For each={props.rows} keyed={(row) => row.user.id}>
+							{(row, i) => (
+								<tr data-testid={props.rowTestId}>
+									{props.isNumbered ? (
+										<td class={styles.number}>
+											{props.placementOf?.(row()) ?? i() + 1}
+										</td>
+									) : null}
+									{isHost() ? (
+										<td class={styles.menu}>
+											<LobbyPlayerMenu userId={row().user.id} />
+										</td>
+									) : null}
+									<td class={styles.playerCell}>
+										<span class={styles.player}>
+											<LobbyPlayer user={row().user} />
+											<HostIndicator userId={row().user.id} />
+											<SittingOutIndicator userId={row().user.id} />
+											<LeftIndicator userId={row().user.id} />
+										</span>
+									</td>
+									<For each={props.columns} keyed={(column) => column.header}>
+										{(column) => (
+											<td
+												class={[
+													styles.column,
+													{ [styles.number]: column().isNumeric },
+												]}
+											>
+												{column().cell(row())}
+											</td>
+										)}
+									</For>
+								</tr>
+							)}
+						</For>
+					</tbody>
+				</Table>
+			</section>
+		</Show>
 	);
 }
 
-function HostIndicator({ userId }: { userId: number }) {
+function HostIndicator(props: { userId: number }) {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
 
-	if (userId !== data.lobby.hostUserId) return null;
-
 	return (
-		<SendouPopover
-			trigger={
-				<SendouButton
-					size="miniscule"
-					variant="minimal"
-					icon={<Crown className="text-theme" />}
-					aria-label="Host"
-				/>
-			}
-		>
-			<span className="text-xs">{t("lobbies:leaderboard.host")}</span>
-		</SendouPopover>
+		<Show when={props.userId === data.lobby.hostUserId}>
+			<SendouPopover
+				trigger={
+					<SendouButton
+						size="miniscule"
+						variant="minimal"
+						icon={<Crown class="text-theme" />}
+						aria-label="Host"
+					/>
+				}
+			>
+				<span class="text-xs">{t("lobbies:leaderboard.host")}</span>
+			</SendouPopover>
+		</Show>
 	);
 }
 
-function LeftIndicator({ userId }: { userId: number }) {
+function LeftIndicator(props: { userId: number }) {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
 
-	const hasLeft = data.lobby.participants.every(
-		(participant) => participant.id !== userId,
-	);
-	if (!hasLeft || data.lobby.endedAt !== null) return null;
+	const hasLeft = () =>
+		data.lobby.participants.every(
+			(participant) => participant.id !== props.userId,
+		);
 
 	return (
-		<SendouPopover
-			trigger={
-				<SendouButton
-					size="miniscule"
-					variant="minimal"
-					icon={<LogOut />}
-					aria-label="Left the lobby"
-				/>
-			}
-		>
-			<span className="text-xs" data-testid="lobby-left-popover">
-				{t("lobbies:leaderboard.left")}
-			</span>
-		</SendouPopover>
+		<Show when={hasLeft() && data.lobby.endedAt === null}>
+			<SendouPopover
+				trigger={
+					<SendouButton
+						size="miniscule"
+						variant="minimal"
+						icon={<LogOut />}
+						aria-label="Left the lobby"
+					/>
+				}
+			>
+				<span class="text-xs" data-testid="lobby-left-popover">
+					{t("lobbies:leaderboard.left")}
+				</span>
+			</SendouPopover>
+		</Show>
 	);
 }
 
-function SittingOutIndicator({ userId }: { userId: number }) {
+function SittingOutIndicator(props: { userId: number }) {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
 
-	const isSittingOut = data.lobby.participants.some(
-		(participant) => participant.id === userId && participant.isSittingOut,
-	);
-	if (!isSittingOut) return null;
+	const isSittingOut = () =>
+		data.lobby.participants.some(
+			(participant) =>
+				participant.id === props.userId && participant.isSittingOut,
+		);
 
 	return (
-		<SendouPopover
-			trigger={
-				<SendouButton
-					size="miniscule"
-					variant="minimal"
-					icon={<Pause />}
-					aria-label="Sitting out"
-					testId={`lobby-sitting-out-${userId}`}
-				/>
-			}
-		>
-			<span className="text-xs">{t("lobbies:sittingOut")}</span>
-		</SendouPopover>
+		<Show when={isSittingOut()}>
+			<SendouPopover
+				trigger={
+					<SendouButton
+						size="miniscule"
+						variant="minimal"
+						icon={<Pause />}
+						aria-label="Sitting out"
+						testId={`lobby-sitting-out-${props.userId}`}
+					/>
+				}
+			>
+				<span class="text-xs">{t("lobbies:sittingOut")}</span>
+			</SendouPopover>
+		</Show>
 	);
 }

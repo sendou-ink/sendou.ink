@@ -1,6 +1,7 @@
-import clsx from "clsx";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
 import type { TierName } from "~/features/mmr/mmr-constants";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
 	ModeShortWithSpecial,
@@ -31,13 +32,13 @@ interface ImageProps {
 	path: string;
 	alt: string;
 	title?: string;
-	className?: string;
+	class?: string;
 	containerClassName?: string;
 	width?: number;
 	height?: number;
 	size?: number;
-	style?: React.CSSProperties;
-	containerStyle?: React.CSSProperties;
+	style?: JSX.CSSProperties;
+	containerStyle?: JSX.CSSProperties;
 	testId?: string;
 	onClick?: () => void;
 	loading?: "lazy" | "eager";
@@ -45,41 +46,26 @@ interface ImageProps {
 	crossOrigin?: "anonymous";
 }
 
-export function Image({
-	path,
-	alt,
-	title,
-	className,
-	width,
-	height,
-	size,
-	style,
-	testId,
-	containerClassName,
-	containerStyle,
-	onClick,
-	loading = "lazy",
-	crossOrigin,
-}: ImageProps) {
+export function Image(props: ImageProps) {
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: Biome v2 migration
 		<div
-			title={title}
-			className={containerClassName}
-			style={containerStyle}
-			onClick={onClick}
+			title={props.title}
+			class={props.containerClassName}
+			style={props.containerStyle}
+			onClick={() => props.onClick?.()}
 		>
 			<img
-				alt={alt}
-				src={`${path}.avif`}
-				className={className}
-				width={size ?? width}
-				height={size ?? height}
-				style={style}
+				alt={props.alt}
+				src={`${props.path}.avif`}
+				class={props.class}
+				width={props.size ?? props.width}
+				height={props.size ?? props.height}
+				style={props.style}
 				draggable="false"
-				loading={loading}
-				crossOrigin={crossOrigin}
-				data-testid={testId}
+				loading={props.loading ?? "lazy"}
+				crossorigin={props.crossOrigin}
+				data-testid={props.testId}
 			/>
 		</div>
 	);
@@ -104,35 +90,44 @@ function resolveWeaponBadgeVariant(weapon: WeaponWithStars) {
 	return "badge" as const;
 }
 
-export function WeaponImage({
-	weaponSplId: weaponSplIdProp,
-	weapon,
-	variant: variantProp,
-	testId,
-	title,
-	...rest
-}: WeaponImageProps) {
+export function WeaponImage(props: WeaponImageProps) {
 	const { t } = useTranslation(["weapons"]);
 
-	const weaponSplId = weapon?.weaponSplId ?? weaponSplIdProp!;
-	const variant =
-		variantProp ?? (weapon ? resolveWeaponBadgeVariant(weapon) : "badge");
+	const weaponSplId = () => props.weapon?.weaponSplId ?? props.weaponSplId!;
+	const variant = () =>
+		props.variant ??
+		(props.weapon ? resolveWeaponBadgeVariant(props.weapon) : "badge");
+	const name = () => props.title ?? t(`weapons:MAIN_${weaponSplId()}`);
+	const path = () => {
+		switch (variant()) {
+			case "badge":
+				return outlinedMainWeaponImageUrl(weaponSplId());
+			case "badge-5-star":
+				return outlinedFiveStarMainWeaponImageUrl(weaponSplId());
+			case "badge-10-star":
+				return outlinedTenStarMainWeaponImageUrl(weaponSplId());
+			default:
+				return mainWeaponImageUrl(weaponSplId());
+		}
+	};
 
+	// forwarded one by one: a spread of the rest goes through a merged props proxy on every read, and option lists render many
 	return (
 		<Image
-			{...rest}
-			alt={title ?? t(`weapons:MAIN_${weaponSplId}`)}
-			title={title ?? t(`weapons:MAIN_${weaponSplId}`)}
-			testId={testId}
-			path={
-				variant === "badge"
-					? outlinedMainWeaponImageUrl(weaponSplId)
-					: variant === "badge-5-star"
-						? outlinedFiveStarMainWeaponImageUrl(weaponSplId)
-						: variant === "badge-10-star"
-							? outlinedTenStarMainWeaponImageUrl(weaponSplId)
-							: mainWeaponImageUrl(weaponSplId)
-			}
+			alt={name()}
+			title={name()}
+			path={path()}
+			class={props.class}
+			containerClassName={props.containerClassName}
+			width={props.width}
+			height={props.height}
+			size={props.size}
+			style={props.style}
+			containerStyle={props.containerStyle}
+			testId={props.testId}
+			onClick={props.onClick}
+			loading={props.loading}
+			crossOrigin={props.crossOrigin}
 		/>
 	);
 }
@@ -141,16 +136,17 @@ type ModeImageProps = {
 	mode: ModeShortWithSpecial;
 } & Omit<ImageProps, "path" | "alt">;
 
-export function ModeImage({ mode, testId, title, ...rest }: ModeImageProps) {
+export function ModeImage(props: ModeImageProps) {
 	const { t } = useTranslation(["game-misc"]);
+	const rest = omit(props, "mode", "testId", "title");
 
 	return (
 		<Image
 			{...rest}
-			alt={title ?? t(`game-misc:MODE_LONG_${mode}`)}
-			title={title ?? t(`game-misc:MODE_LONG_${mode}`)}
-			testId={testId}
-			path={modeImageUrl(mode)}
+			alt={props.title ?? t(`game-misc:MODE_LONG_${props.mode}`)}
+			title={props.title ?? t(`game-misc:MODE_LONG_${props.mode}`)}
+			testId={props.testId}
+			path={modeImageUrl(props.mode)}
 		/>
 	);
 }
@@ -161,19 +157,20 @@ type StageImageProps = {
 	alt?: string;
 } & Omit<ImageProps, "path" | "alt" | "title">;
 
-export function StageImage({ stageId, alt, testId, ...rest }: StageImageProps) {
+export function StageImage(props: StageImageProps) {
 	const { t } = useTranslation(["game-misc"]);
+	const rest = omit(props, "stageId", "alt", "testId");
 
-	const name = alt ?? t(`game-misc:STAGE_${stageId}`);
+	const name = () => props.alt ?? t(`game-misc:STAGE_${props.stageId}`);
 
 	return (
 		<Image
 			{...rest}
-			alt={name}
-			title={name || undefined}
-			testId={testId}
-			path={stageImageUrl(stageId)}
-			height={rest.height ?? (rest.width ? rest.width * 0.5625 : undefined)}
+			alt={name()}
+			title={name() || undefined}
+			testId={props.testId}
+			path={stageImageUrl(props.stageId)}
+			height={props.height ?? (props.width ? props.width * 0.5625 : undefined)}
 		/>
 	);
 }
@@ -183,25 +180,28 @@ type SubWeaponImageProps = {
 	alt?: string;
 } & Omit<ImageProps, "path" | "alt" | "title">;
 
-export function SubWeaponImage({
-	subWeaponId,
-	alt,
-	testId,
-	...rest
-}: SubWeaponImageProps) {
+export function SubWeaponImage(props: SubWeaponImageProps) {
 	const { t } = useTranslation(["weapons"]);
+	const rest = omit(
+		props,
+		"subWeaponId",
+		"alt",
+		"testId",
+		"onClick",
+		"loading",
+	);
 
-	const name = alt ?? t(`weapons:SUB_${subWeaponId}`);
+	const name = () => props.alt ?? t(`weapons:SUB_${props.subWeaponId}`);
 
 	return (
 		<InkTintedImage
 			{...rest}
-			alt={name}
-			title={name || undefined}
-			testId={testId}
-			path={subWeaponImageUrl(subWeaponId)}
-			detailPath={subWeaponDetailImageUrl(subWeaponId)}
-			highlightPath={subWeaponHighlightImageUrl(subWeaponId)}
+			alt={name()}
+			title={name() || undefined}
+			testId={props.testId}
+			path={subWeaponImageUrl(props.subWeaponId)}
+			detailPath={subWeaponDetailImageUrl(props.subWeaponId)}
+			highlightPath={subWeaponHighlightImageUrl(props.subWeaponId)}
 		/>
 	);
 }
@@ -212,26 +212,35 @@ type SpecialWeaponImageProps = {
 	alt?: string;
 } & Omit<ImageProps, "path" | "alt" | "title">;
 
-export function SpecialWeaponImage({
-	specialWeaponId,
-	variant,
-	alt,
-	testId,
-	...rest
-}: SpecialWeaponImageProps) {
+export function SpecialWeaponImage(props: SpecialWeaponImageProps) {
 	const { t } = useTranslation(["weapons"]);
+	const rest = omit(
+		props,
+		"specialWeaponId",
+		"variant",
+		"alt",
+		"testId",
+		"onClick",
+		"loading",
+	);
 
-	const name = alt ?? t(`weapons:SPECIAL_${specialWeaponId}`);
+	const name = () => props.alt ?? t(`weapons:SPECIAL_${props.specialWeaponId}`);
 
 	return (
 		<InkTintedImage
 			{...rest}
-			alt={name}
-			title={name || undefined}
-			testId={testId}
-			path={specialWeaponImageUrl(specialWeaponId, variant)}
-			detailPath={specialWeaponDetailImageUrl(specialWeaponId, variant)}
-			highlightPath={specialWeaponHighlightImageUrl(specialWeaponId, variant)}
+			alt={name()}
+			title={name() || undefined}
+			testId={props.testId}
+			path={specialWeaponImageUrl(props.specialWeaponId, props.variant)}
+			detailPath={specialWeaponDetailImageUrl(
+				props.specialWeaponId,
+				props.variant,
+			)}
+			highlightPath={specialWeaponHighlightImageUrl(
+				props.specialWeaponId,
+				props.variant,
+			)}
 		/>
 	);
 }
@@ -245,83 +254,59 @@ type InkTintedImageProps = {
 	highlightPath: string;
 } & Omit<ImageProps, "path" | "onClick" | "loading">;
 
-function InkTintedImage({
-	path,
-	detailPath,
-	highlightPath,
-	alt,
-	title,
-	className,
-	containerClassName,
-	containerStyle,
-	width,
-	height,
-	size,
-	style,
-	testId,
-}: InkTintedImageProps) {
+function InkTintedImage(props: InkTintedImageProps) {
 	return (
-		<div title={title} className={containerClassName} style={containerStyle}>
+		<InkTintedFrame {...props}>
 			<span
-				role="img"
-				aria-label={alt}
-				data-testid={testId}
-				className={clsx(styles.inkTinted, className)}
+				class={styles.inkArt}
 				style={{
-					...style,
-					width: size ?? width,
-					height: size ?? height,
-					maskImage: outlineMaskImage(path),
+					"mask-image": cssImageUrl(props.path),
+					"background-image": cssImageUrl(props.detailPath),
 				}}
-			>
-				<span
-					className={styles.inkArt}
-					style={{
-						maskImage: cssImageUrl(path),
-						backgroundImage: cssImageUrl(detailPath),
-					}}
-				/>
-				<span
-					className={styles.inkHighlight}
-					style={{ maskImage: cssImageUrl(highlightPath) }}
-				/>
-			</span>
-		</div>
+			/>
+			<span
+				class={styles.inkHighlight}
+				style={{ "mask-image": cssImageUrl(props.highlightPath) }}
+			/>
+		</InkTintedFrame>
 	);
 }
 
 /** Image with the same subtle outline sub and special weapon icons have, so light art stays visible on light backgrounds. */
-export function OutlinedImage({
-	path,
-	alt,
-	title,
-	className,
-	containerClassName,
-	containerStyle,
-	width,
-	height,
-	size,
-	style,
-	testId,
-}: Omit<ImageProps, "onClick" | "loading">) {
+export function OutlinedImage(props: Omit<ImageProps, "onClick" | "loading">) {
 	return (
-		<div title={title} className={containerClassName} style={containerStyle}>
+		<InkTintedFrame {...props}>
+			<span
+				class={styles.outlinedArt}
+				style={{ "background-image": cssImageUrl(props.path) }}
+			/>
+		</InkTintedFrame>
+	);
+}
+
+/** The outlined `role="img"` box shared by {@link InkTintedImage} and {@link OutlinedImage}, `path` giving the outline's silhouette. */
+function InkTintedFrame(
+	props: Omit<ImageProps, "onClick" | "loading"> & { children: JSX.Element },
+) {
+	return (
+		<div
+			title={props.title}
+			class={props.containerClassName}
+			style={props.containerStyle}
+		>
 			<span
 				role="img"
-				aria-label={alt}
-				data-testid={testId}
-				className={clsx(styles.inkTinted, className)}
+				aria-label={props.alt}
+				data-testid={props.testId}
+				class={[styles.inkTinted, props.class]}
 				style={{
-					...style,
-					width: size ?? width,
-					height: size ?? height,
-					maskImage: outlineMaskImage(path),
+					...props.style,
+					width: cssPx(props.size ?? props.width),
+					height: cssPx(props.size ?? props.height),
+					"mask-image": outlineMaskImage(props.path),
 				}}
 			>
-				<span
-					className={styles.outlinedArt}
-					style={{ backgroundImage: cssImageUrl(path) }}
-				/>
+				{props.children}
 			</span>
 		</div>
 	);
@@ -331,28 +316,31 @@ type TierImageProps = {
 	tier: { name: TierName; isPlus: boolean };
 } & Omit<ImageProps, "path" | "alt" | "title" | "size" | "height">;
 
-export function TierImage({ tier, className, width = 200 }: TierImageProps) {
-	const title = `${tier.name}${tier.isPlus ? "+" : ""}`;
-
-	const height = width * 0.8675;
+export function TierImage(props: TierImageProps) {
+	const title = () => `${props.tier.name}${props.tier.isPlus ? "+" : ""}`;
+	const width = () => props.width ?? 200;
+	const height = () => width() * 0.8675;
 
 	return (
-		<div className={clsx(styles.tierContainer, className)} style={{ width }}>
+		<div
+			class={[styles.tierContainer, props.class]}
+			style={{ width: cssPx(width()) }}
+		>
 			<Image
-				path={tierImageUrl(tier.name)}
-				width={width}
-				height={height}
-				alt={title}
-				title={title}
+				path={tierImageUrl(props.tier.name)}
+				width={width()}
+				height={height()}
+				alt={title()}
+				title={title()}
 				containerClassName={styles.tierImg}
 			/>
-			{tier.isPlus ? (
+			{props.tier.isPlus ? (
 				<Image
 					path={TIER_PLUS_URL}
-					width={width}
-					height={height}
-					alt={title}
-					title={title}
+					width={width()}
+					height={height()}
+					alt={title()}
+					title={title()}
 					containerClassName={styles.tierImg}
 				/>
 			) : null}
@@ -370,4 +358,11 @@ function cssImageUrl(path: string) {
 /** One silhouette copy per outline offset of `.inkTinted`'s `mask-position`. */
 function outlineMaskImage(path: string) {
 	return Array(8).fill(cssImageUrl(path)).join(", ");
+}
+
+/** A length as React writes a numeric style value. */
+function cssPx(value: number | undefined) {
+	if (value === undefined) return undefined;
+
+	return value === 0 ? "0" : `${value}px`;
 }

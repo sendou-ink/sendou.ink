@@ -1,8 +1,14 @@
-import clsx from "clsx";
-import * as React from "react";
-import { Link } from "react-router";
-import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import type { JSX } from "@solidjs/web";
+import {
+	children,
+	createContext,
+	createSignal,
+	createUniqueId,
+	For,
+	onSettled,
+	Show,
+	useContext,
+} from "solid-js";
 import {
 	type FocusMove,
 	focusMoveForKey,
@@ -16,122 +22,128 @@ import {
 	usePopoverTriggerPropsOnceHydrated,
 	useShowPopoverOnOpen,
 } from "./Popover";
+import { createTrigger, TriggerContext } from "./Trigger";
 import { useFloatingLayer } from "./useFloatingLayer";
 
 type MenuPlacement = "bottom start" | "bottom end" | "bottom right";
 
 interface SendouMenuProps {
-	trigger: React.ReactElement<Record<string, unknown>>;
+	trigger: JSX.Element;
 	scrolling?: boolean;
 	opensLeft?: boolean;
-	children: React.ReactNode;
+	children: JSX.Element;
 	popoverClassName?: string;
 	placement?: MenuPlacement;
 }
 
-const MenuContext = React.createContext<{ close: () => void }>({
+const MenuContext = createContext<{ close: () => void }>({
 	close: () => {},
 });
 
-export function SendouMenu({
-	children,
-	trigger,
-	opensLeft,
-	scrolling,
-	placement,
-	popoverClassName,
-}: SendouMenuProps) {
-	const popoverId = `${React.useId()}-menu`;
-	const popoverTriggerProps = usePopoverTriggerPropsOnceHydrated(popoverId);
+export function SendouMenu(props: SendouMenuProps) {
+	const popoverId = `${createUniqueId()}-menu`;
+	const hydratedTriggerAttributes =
+		usePopoverTriggerPropsOnceHydrated(popoverId);
 
-	const [open, setOpen] = React.useState(false);
-	const popoverRef = React.useRef<HTMLDivElement>(null);
-	const triggerContainerRef = React.useRef<HTMLSpanElement>(null);
+	const [open, setOpen] = createSignal(false);
+	let popover: HTMLDivElement | undefined;
+	let triggerContainer: HTMLSpanElement | undefined;
+	const anchor = () => triggerContainer?.firstElementChild ?? null;
+
+	const trigger = createTrigger({
+		attributes: {
+			get popovertarget() {
+				return hydratedTriggerAttributes.popovertarget;
+			},
+			get form() {
+				return hydratedTriggerAttributes.form;
+			},
+			get "aria-expanded"() {
+				return open() ? "true" : "false";
+			},
+			"aria-haspopup": "menu",
+		},
+		fallbackElement: anchor,
+	});
 
 	const onBeforeToggle = useShowPopoverOnOpen({
-		popoverRef,
+		popover: () => popover,
 		open,
 		onOpen: () => setOpen(true),
 	});
 
 	useFloatingLayer({
 		isOpen: open,
-		floatingRef: popoverRef,
-		getAnchor: () => triggerContainerRef.current?.firstElementChild ?? null,
-		placement:
-			opensLeft || (placement && placement !== "bottom start")
+		floating: () => popover,
+		getAnchor: anchor,
+		placement: () =>
+			props.opensLeft || (props.placement && props.placement !== "bottom start")
 				? "bottom end"
 				: "bottom start",
 	});
 
-	const onToggle = (event: React.ToggleEvent<HTMLDivElement>) => {
+	const onToggle = (event: ToggleEvent) => {
 		if (!isOwnToggle(event)) return;
 
 		const next = event.newState === "open";
 		if (next) {
-			popoverRef.current?.focus();
+			popover?.focus();
 		}
-		if (next !== open) {
+		if (next !== open()) {
 			setOpen(next);
 		}
 	};
 
-	const onKeyDown = (event: React.KeyboardEvent) => {
+	const onKeyDown = (event: KeyboardEvent) => {
 		if (event.key === "Escape") {
 			event.preventDefault();
-			popoverRef.current?.hidePopover();
+			popover?.hidePopover();
 			return;
 		}
 		const move = focusMoveForKey(event.key);
 		if (!move) return;
 		event.preventDefault();
-		focusItem(popoverRef.current, move);
+		focusItem(popover, move);
 	};
 
-	const onBlur = (event: React.FocusEvent) => {
-		if (
-			open &&
-			focusLeftTo(event, [triggerContainerRef.current, popoverRef.current])
-		) {
-			popoverRef.current?.hidePopover();
+	const onBlur = (event: FocusEvent) => {
+		if (open() && focusLeftTo(event, [triggerContainer, popover])) {
+			popover?.hidePopover();
 		}
 	};
 
 	return (
 		<>
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: only observes focus leaving the trigger */}
 			<span
-				ref={triggerContainerRef}
-				className={styles.triggerContainer}
-				onBlur={onBlur}
+				ref={triggerContainer}
+				class={styles.triggerContainer}
+				onFocusOut={onBlur}
 			>
-				{React.cloneElement(trigger, {
-					...popoverTriggerProps,
-					"aria-expanded": open,
-					"aria-haspopup": "menu",
-				})}
+				<TriggerContext value={trigger}>{props.trigger}</TriggerContext>
 			</span>
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: keydown steers the menu items inside */}
 			<div
-				ref={popoverRef}
+				ref={popover}
 				id={popoverId}
 				popover="auto"
-				tabIndex={-1}
-				className={clsx(styles.popover, popoverClassName, {
-					[styles.scrolling]: scrolling,
-				})}
+				tabindex={-1}
+				class={[
+					styles.popover,
+					props.popoverClassName,
+					{ [styles.scrolling]: props.scrolling },
+				]}
 				onBeforeToggle={onBeforeToggle}
 				onToggle={onToggle}
 				onKeyDown={onKeyDown}
-				onBlur={onBlur}
+				onFocusOut={onBlur}
 			>
-				<div className={styles.itemsContainer} role="menu">
-					{open ? (
-						<MenuContext
-							value={{ close: () => popoverRef.current?.hidePopover() }}
-						>
-							{children}
-						</MenuContext>
+				<div class={styles.itemsContainer} role="menu">
+					{open() ? (
+						<TriggerContext value={null}>
+							<MenuContext value={{ close: () => popover?.hidePopover() }}>
+								{props.children}
+							</MenuContext>
+						</TriggerContext>
 					) : null}
 				</div>
 			</div>
@@ -139,118 +151,114 @@ export function SendouMenu({
 	);
 }
 
+interface SendouContextMenuProps {
+	/** Where the menu opens, in viewport pixels. */
+	clientPoint: { x: number; y: number };
+	onClose: () => void;
+	children: JSX.Element;
+	"aria-label"?: string;
+	"data-testid"?: string;
+}
+
 /**
  * A menu opened at a point of the page instead of by a trigger, e.g. by a right click. Shown
  * while rendered: the parent renders it to open it and stops rendering it on `onClose`, called
  * when an item is picked, on Escape, on a press anywhere outside it and when focus leaves it.
  */
-export function SendouContextMenu({
-	clientPoint,
-	...rest
-}: {
-	/** Where the menu opens, in viewport pixels. */
-	clientPoint: { x: number; y: number };
-	onClose: () => void;
-	children: React.ReactNode;
-	"aria-label"?: string;
-	"data-testid"?: string;
-}) {
+export function SendouContextMenu(props: SendouContextMenuProps) {
 	return (
-		<ContextMenuAtPoint
-			key={`${clientPoint.x},${clientPoint.y}`}
-			clientPoint={clientPoint}
-			{...rest}
-		/>
+		<For each={[`${props.clientPoint.x},${props.clientPoint.y}`]}>
+			{() => <ContextMenuAtPoint {...props} />}
+		</For>
 	);
 }
 
-function ContextMenuAtPoint({
-	clientPoint,
-	onClose,
-	children,
-	...rest
-}: React.ComponentProps<typeof SendouContextMenu>) {
-	const popoverRef = React.useRef<HTMLDivElement>(null);
-	const anchorRef = React.useRef<HTMLSpanElement>(null);
-	const onCloseRef = useLatestRef(onClose);
+function ContextMenuAtPoint(props: SendouContextMenuProps) {
+	let popover: HTMLDivElement | undefined;
+	let anchor: HTMLSpanElement | undefined;
 
-	useIsomorphicLayoutEffect(() => {
-		const popover = popoverRef.current;
-		if (!popover) return;
+	onSettled(() => {
+		const element = popover;
+		if (!element) return;
 
-		popover.showPopover();
-		popover.focus();
+		element.showPopover();
+		element.focus();
 
 		const closeOnPressOutside = (event: PointerEvent) => {
-			if (event.target instanceof Node && popover.contains(event.target)) {
+			if (event.target instanceof Node && element.contains(event.target)) {
 				return;
 			}
-			onCloseRef.current();
+			props.onClose();
 		};
-		const close = () => onCloseRef.current();
+		const close = () => props.onClose();
 		document.addEventListener("pointerdown", closeOnPressOutside, true);
 		window.addEventListener("blur", close);
 
 		return () => {
 			document.removeEventListener("pointerdown", closeOnPressOutside, true);
 			window.removeEventListener("blur", close);
-			if (popover.matches(":popover-open")) popover.hidePopover();
+			if (element.matches(":popover-open")) element.hidePopover();
 		};
-	}, []);
-
-	useFloatingLayer({
-		isOpen: true,
-		floatingRef: popoverRef,
-		getAnchor: () => anchorRef.current,
-		placement: "bottom start",
 	});
 
-	const onKeyDown = (event: React.KeyboardEvent) => {
+	useFloatingLayer({
+		isOpen: () => true,
+		floating: () => popover,
+		getAnchor: () => anchor ?? null,
+		placement: () => "bottom start",
+	});
+
+	const onKeyDown = (event: KeyboardEvent) => {
 		if (event.key === "Escape") {
 			event.preventDefault();
-			onClose();
+			props.onClose();
 			return;
 		}
 		const move = focusMoveForKey(event.key);
 		if (!move) return;
 		event.preventDefault();
-		focusItem(popoverRef.current, move);
+		focusItem(popover, move);
 	};
 
-	const onBlur = (event: React.FocusEvent) => {
-		if (focusLeftTo(event, [popoverRef.current])) onClose();
+	const onBlur = (event: FocusEvent) => {
+		if (focusLeftTo(event, [popover])) props.onClose();
 	};
 
 	return (
 		<>
 			<span
-				ref={anchorRef}
-				className={styles.contextMenuAnchor}
-				style={{ left: clientPoint.x, top: clientPoint.y }}
+				ref={anchor}
+				class={styles.contextMenuAnchor}
+				style={{
+					left: `${props.clientPoint.x}px`,
+					top: `${props.clientPoint.y}px`,
+				}}
 			/>
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: keydown steers the menu items inside */}
 			<div
-				ref={popoverRef}
+				ref={popover}
 				popover="manual"
-				tabIndex={-1}
-				className={clsx(styles.popover, styles.contextMenu)}
+				tabindex={-1}
+				class={[styles.popover, styles.contextMenu]}
 				onKeyDown={onKeyDown}
-				onBlur={onBlur}
-				data-testid={rest["data-testid"]}
+				onFocusOut={onBlur}
+				data-testid={props["data-testid"]}
 			>
 				<div
-					className={styles.itemsContainer}
+					class={styles.itemsContainer}
 					role="menu"
-					aria-label={rest["aria-label"]}
+					aria-label={props["aria-label"]}
 				>
-					<MenuContext value={{ close: onClose }}>{children}</MenuContext>
+					<MenuContext value={{ close: () => props.onClose() }}>
+						{props.children}
+					</MenuContext>
 				</div>
 			</div>
 		</>
 	);
 }
 
-function focusItem(popover: HTMLElement | null, move: FocusMove) {
+function focusItem(popover: HTMLElement | undefined, move: FocusMove) {
 	const elements = [
 		...(popover?.querySelectorAll<HTMLElement>(
 			'[role="menuitem"]:not([aria-disabled="true"])',
@@ -266,12 +274,12 @@ function focusItem(popover: HTMLElement | null, move: FocusMove) {
 
 export interface SendouMenuItemProps {
 	id?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 	onAction?: () => void;
 	href?: string;
 	target?: string;
 	rel?: string;
-	icon?: React.ReactNode;
+	icon?: JSX.Element;
 	imagePath?: string;
 	isActive?: boolean;
 	isDestructive?: boolean;
@@ -279,56 +287,56 @@ export interface SendouMenuItemProps {
 	"data-testid"?: string;
 }
 
-export function SendouMenuSection({
-	children,
-	headerText,
-	headerClassName,
-}: {
-	children: React.ReactNode;
-	headerText?: React.ReactNode;
+export function SendouMenuSection(props: {
+	children: JSX.Element;
+	headerText?: JSX.Element;
 	headerClassName?: string;
 }) {
+	const headerText = children(() => props.headerText);
+
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset would carry form semantics this menu group does not have
 		<div role="group">
-			{headerText ? (
-				<div className={clsx(styles.menuHeader, headerClassName)}>
-					{headerText}
+			{headerText() ? (
+				<div class={[styles.menuHeader, props.headerClassName]}>
+					{headerText()}
 				</div>
 			) : null}
-			{children}
+			{props.children}
 		</div>
 	);
 }
 
 export function SendouMenuItem(props: SendouMenuItemProps) {
-	const menu = React.use(MenuContext);
+	const menu = useContext(MenuContext);
 
-	const className = clsx(styles.item, {
-		[styles.itemDisabled]: props.isDisabled,
-		[styles.itemActive]: props.isActive,
-		[styles.itemDestructive]: props.isDestructive,
-	});
+	const className = () => [
+		styles.item,
+		{
+			[styles.itemDisabled]: props.isDisabled,
+			[styles.itemActive]: props.isActive,
+			[styles.itemDestructive]: props.isDestructive,
+		},
+	];
 
-	const content = (
+	const icon = children(() => props.icon);
+	const content = () => (
 		<>
-			{props.icon ? (
-				<span className={styles.itemIcon}>{props.icon}</span>
-			) : null}
+			{icon() ? <span class={styles.itemIcon}>{icon()}</span> : null}
 			{props.imagePath ? (
 				<Image
 					path={props.imagePath}
 					alt=""
 					width={20}
 					height={20}
-					className={styles.itemImg}
+					class={styles.itemImg}
 				/>
 			) : null}
 			{props.children}
 		</>
 	);
 
-	const act = (event: React.MouseEvent) => {
+	const act = (event: MouseEvent) => {
 		if (props.isDisabled) {
 			event.preventDefault();
 			return;
@@ -337,42 +345,40 @@ export function SendouMenuItem(props: SendouMenuItemProps) {
 		props.onAction?.();
 	};
 
-	if (props.href) {
-		const linkProps = {
-			id: props.id,
-			role: "menuitem",
-			tabIndex: -1,
-			className,
-			target: props.target,
-			rel: props.rel,
-			"aria-disabled": props.isDisabled || undefined,
-			"data-testid": props["data-testid"],
-			onClick: act,
-		};
-
-		return props.href.startsWith("/") ? (
-			<Link to={props.href} prefetch="intent" {...linkProps}>
-				{content}
-			</Link>
-		) : (
-			<a href={props.href} {...linkProps}>
-				{content}
-			</a>
-		);
-	}
-
 	return (
-		<button
-			type="button"
-			id={props.id}
-			role="menuitem"
-			tabIndex={-1}
-			className={className}
-			aria-disabled={props.isDisabled || undefined}
-			data-testid={props["data-testid"]}
-			onClick={act}
+		<Show
+			when={props.href}
+			fallback={
+				<button
+					type="button"
+					id={props.id}
+					role="menuitem"
+					tabindex={-1}
+					class={className()}
+					aria-disabled={props.isDisabled ? "true" : undefined}
+					data-testid={props["data-testid"]}
+					onClick={act}
+				>
+					{content()}
+				</button>
+			}
 		>
-			{content}
-		</button>
+			{(href) => (
+				<a
+					href={href()}
+					id={props.id}
+					role="menuitem"
+					tabindex={-1}
+					class={className()}
+					target={props.target}
+					rel={props.rel}
+					aria-disabled={props.isDisabled ? "true" : undefined}
+					data-testid={props["data-testid"]}
+					onClick={act}
+				>
+					{content()}
+				</a>
+			)}
+		</Show>
 	);
 }

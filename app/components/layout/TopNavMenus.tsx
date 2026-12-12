@@ -1,14 +1,11 @@
-import clsx from "clsx";
-import { ChevronDown } from "lucide-react";
-import { type PointerEvent, useState } from "react";
-import { flushSync } from "react-dom";
-import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { createSignal, For, flush } from "solid-js";
 import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { navIconUrl } from "~/utils/urls";
 import { SendouPopover } from "../elements/Popover";
 import { Image } from "../Image";
+import { ChevronDown } from "../icons/lucide";
 import styles from "./TopNavMenus.module.css";
 
 const MENU_ICON_SIZE = 24;
@@ -62,23 +59,31 @@ const NAV_CATEGORIES = [
 ] as const;
 
 interface MenuOpenState {
-	isOpen: boolean;
+	readonly isOpen: boolean;
 	/** opened while another menu was open, so it shows already expanded */
-	isSwitchedTo: boolean;
-	anotherIsOpen: boolean;
+	readonly isSwitchedTo: boolean;
+	readonly anotherIsOpen: boolean;
 	onOpenChange: (open: boolean) => void;
 }
 
 export function TopNavMenus() {
-	const [openMenu, setOpenMenu] = useState<{
+	const [openMenu, setOpenMenu] = createSignal<{
 		name: string;
 		isSwitchedTo: boolean;
 	} | null>(null);
 
 	const openStateOf = (name: string): MenuOpenState => ({
-		isOpen: openMenu?.name === name,
-		isSwitchedTo: openMenu?.name === name && openMenu.isSwitchedTo,
-		anotherIsOpen: openMenu !== null && openMenu.name !== name,
+		get isOpen() {
+			return openMenu()?.name === name;
+		},
+		get isSwitchedTo() {
+			const current = openMenu();
+			return current?.name === name && current.isSwitchedTo;
+		},
+		get anotherIsOpen() {
+			const current = openMenu();
+			return current !== null && current.name !== name;
+		},
 		onOpenChange: (open) =>
 			setOpenMenu((current) => {
 				if (open) {
@@ -90,10 +95,9 @@ export function TopNavMenus() {
 	});
 
 	return (
-		<nav className={styles.container}>
+		<nav class={styles.container}>
 			{NAV_CATEGORIES.map((category) => (
 				<CategoryMenu
-					key={category.name}
 					category={category}
 					openState={openStateOf(category.name)}
 				/>
@@ -108,92 +112,100 @@ function takeOverOnHover(openState: MenuOpenState, event: PointerEvent) {
 	}
 }
 
-function CategoryMenu({
-	category,
-	openState,
-}: {
+function CategoryMenu(props: {
 	category: (typeof NAV_CATEGORIES)[number];
 	openState: MenuOpenState;
 }) {
 	const { t } = useTranslation(["common", "front"]);
-	const [isPreviewSuppressed, setIsPreviewSuppressed] = useState(false);
+	const [isPreviewSuppressed, setIsPreviewSuppressed] = createSignal(false);
 	const user = useUser();
-	const isStaff = user?.roles.includes("STAFF") ?? false;
-	const showStaffOnly = isStaff || process.env.NODE_ENV === "development";
+	const isStaff = () => user()?.roles.includes("STAFF") ?? false;
+	const showStaffOnly = () =>
+		isStaff() || process.env.NODE_ENV === "development";
 
-	const visibleItems = category.items.filter((item) => {
-		if ("staffOnly" in item && !showStaffOnly) return false;
-		return true;
-	});
+	const visibleItems = () =>
+		props.category.items.filter((item) => {
+			if ("staffOnly" in item && !showStaffOnly()) return false;
+			return true;
+		});
+
+	// closed by the browser (click outside, Escape) away from the pointer,
+	// the menu disappears at once instead of lingering as the hover preview.
+	// A close we started (switching menus) is mid-commit and needs none.
+	// `beforetoggle` does not bubble, so it is caught on the way down
+	const onBeforeToggle = (event: Event) => {
+		if (
+			(event as ToggleEvent).newState === "closed" &&
+			props.openState.isOpen &&
+			!(event.currentTarget as HTMLElement).matches(":hover")
+		) {
+			setIsPreviewSuppressed(true);
+			flush();
+		}
+	};
 
 	return (
 		<div
-			className={clsx(styles.menuWrapper, {
-				[styles.previewSuppressed]: isPreviewSuppressed,
-				[styles.switchedTo]: openState.isSwitchedTo,
-			})}
-			onBeforeToggle={(event) => {
-				// closed by the browser (click outside, Escape) away from the pointer,
-				// the menu disappears at once instead of lingering as the hover preview.
-				// A close React started (switching menus) is mid-commit and needs none
-				if (
-					event.newState === "closed" &&
-					openState.isOpen &&
-					!event.currentTarget.matches(":hover")
-				) {
-					flushSync(() => setIsPreviewSuppressed(true));
-				}
-			}}
+			ref={(el) =>
+				el.addEventListener("beforetoggle", onBeforeToggle, { capture: true })
+			}
+			class={[
+				styles.menuWrapper,
+				{
+					[styles.previewSuppressed]: isPreviewSuppressed(),
+					[styles.switchedTo]: props.openState.isSwitchedTo,
+				},
+			]}
 		>
 			<SendouPopover
 				trigger={
 					<button
 						type="button"
-						className={styles.menuButton}
+						class={styles.menuButton}
 						onPointerEnter={(event) => {
 							setIsPreviewSuppressed(false);
-							takeOverOnHover(openState, event);
+							takeOverOnHover(props.openState, event);
 						}}
 					>
-						{t(`front:nav.${category.name}`)}
-						<ChevronDown className={styles.menuButtonChevron} />
+						{t(`front:nav.${props.category.name}`)}
+						<ChevronDown class={styles.menuButtonChevron} />
 					</button>
 				}
 				popoverClassName={styles.menuPopover}
 				placement="bottom start"
-				isOpen={openState.isOpen}
-				onOpenChange={openState.onOpenChange}
+				isOpen={props.openState.isOpen}
+				onOpenChange={props.openState.onOpenChange}
 				keepContentMounted
 			>
-				<div className={styles.menuContent}>
-					{visibleItems.map((item) => {
-						const pageName = t(`common:pages.${item.name}`);
+				<div class={styles.menuContent}>
+					<For each={visibleItems()}>
+						{(item) => {
+							const pageName = () => t(`common:pages.${item.name}`);
 
-						return (
-							<Link
-								key={item.url}
-								to={`/${item.url}`}
-								prefetch="intent"
-								className={styles.menuItem}
-								title={openState.isOpen ? undefined : pageName}
-								tabIndex={openState.isOpen ? undefined : -1}
-								onClick={() => {
-									openState.onOpenChange(false);
-									setIsPreviewSuppressed(true);
-								}}
-							>
-								<Image
-									path={navIconUrl("icon" in item ? item.icon : item.name)}
-									alt=""
-									size={MENU_ICON_SIZE}
-									className={styles.menuItemIcon}
-								/>
-								<span className={styles.menuItemLabel}>
-									<span className={styles.menuItemLabelText}>{pageName}</span>
-								</span>
-							</Link>
-						);
-					})}
+							return (
+								<a
+									href={`/${item.url}`}
+									class={styles.menuItem}
+									title={props.openState.isOpen ? undefined : pageName()}
+									tabindex={props.openState.isOpen ? undefined : -1}
+									onClick={() => {
+										props.openState.onOpenChange(false);
+										setIsPreviewSuppressed(true);
+									}}
+								>
+									<Image
+										path={navIconUrl("icon" in item ? item.icon : item.name)}
+										alt=""
+										size={MENU_ICON_SIZE}
+										class={styles.menuItemIcon}
+									/>
+									<span class={styles.menuItemLabel}>
+										<span class={styles.menuItemLabelText}>{pageName()}</span>
+									</span>
+								</a>
+							);
+						}}
+					</For>
 				</div>
 			</SendouPopover>
 		</div>

@@ -15,11 +15,7 @@ import { UndoReportButton } from "./TournamentMatchActionTab";
 
 type FromIndicator = NonNullable<PickBanMapOption["picker"]>;
 
-export function TournamentMatchActionPickBanTab({
-	data,
-	teams,
-	turnOfResult,
-}: {
+export function TournamentMatchActionPickBanTab(props: {
 	data: TournamentMatchLoaderData;
 	teams: [MatchPageTeam, MatchPageTeam];
 	turnOfResult: PickBan.TurnOfResult;
@@ -27,79 +23,93 @@ export function TournamentMatchActionPickBanTab({
 	const user = useUser();
 	const tournament = useTournament();
 	const banPick = useActionSubmit(matchSchema);
-	const { scoreSum } = useMatch();
+	const match = useMatch();
 
-	const pickerTeamId = turnOfResult.teamId;
-	const pickingTeam = teams.find((team) => team.id === pickerTeamId)!;
+	const pickingTeam = () =>
+		props.teams.find((team) => team.id === props.turnOfResult.teamId)!;
 
-	const canPickBan =
-		tournament.isOrganizer(user) ||
-		(user ? pickingTeam.memberUserIds.includes(user.id) : false);
+	const canPickBan = () => {
+		const currentUser = user();
 
-	const pickBanMapPool = PickBan.mapsListWithLegality({
-		toSetMapPool: tournament.organizerPickedMapPool,
-		maps: data.match.roundMaps,
-		mapList: data.mapList,
-		teams,
-		pickerTeamId,
-		results: data.results,
-		pickBanEvents: data.pickBanEvents,
-	});
+		return (
+			tournament().isOrganizer(currentUser) ||
+			(currentUser
+				? pickingTeam().memberUserIds.includes(currentUser.id)
+				: false)
+		);
+	};
 
-	const isModeAction =
-		turnOfResult.action === "MODE_PICK" || turnOfResult.action === "MODE_BAN";
-	const isCustomStageBan =
-		data.match.roundMaps?.pickBan === "CUSTOM" && turnOfResult.action === "BAN";
-	const sharedActionType: "PICK" | "BAN" =
-		turnOfResult.action === "PICK" ||
-		turnOfResult.action === "PICK_NO_MODE_REPEAT" ||
-		turnOfResult.action === "MODE_PICK"
+	const sharedActionType = (): "PICK" | "BAN" =>
+		props.turnOfResult.action === "PICK" ||
+		props.turnOfResult.action === "PICK_NO_MODE_REPEAT" ||
+		props.turnOfResult.action === "MODE_PICK"
 			? "PICK"
 			: "BAN";
 
-	const teamMemberOfByUser = tournament.teamMemberOfByUser(user);
-	const isPartOfTheMatch = teams.some(
-		(team) => team.id === teamMemberOfByUser?.id,
-	);
+	const options = () => {
+		const teams = props.teams;
+		const turnOfResult = props.turnOfResult;
 
-	const resolveFrom = (
-		stageId: StageId,
-		mode?: ModeShort,
-	): FromIndicator | undefined => {
-		if (!isPartOfTheMatch) return undefined;
+		const pickBanMapPool = PickBan.mapsListWithLegality({
+			toSetMapPool: tournament().organizerPickedMapPool,
+			maps: props.data.match.roundMaps,
+			mapList: props.data.mapList,
+			teams,
+			pickerTeamId: turnOfResult.teamId,
+			results: props.data.results,
+			pickBanEvents: props.data.pickBanEvents,
+		});
 
-		const teamOneHas = teams[0].mapPool?.some(
-			(map) => map.stageId === stageId && (!mode || map.mode === mode),
+		const isModeAction =
+			turnOfResult.action === "MODE_PICK" || turnOfResult.action === "MODE_BAN";
+		const isCustomStageBan =
+			props.data.match.roundMaps?.pickBan === "CUSTOM" &&
+			turnOfResult.action === "BAN";
+
+		const teamMemberOfByUser = tournament().teamMemberOfByUser(user());
+		const isPartOfTheMatch = teams.some(
+			(team) => team.id === teamMemberOfByUser?.id,
 		);
-		const teamTwoHas = teams[1].mapPool?.some(
-			(map) => map.stageId === stageId && (!mode || map.mode === mode),
-		);
 
-		if (teamOneHas && teamTwoHas) return "BOTH";
-		if (teamOneHas) {
-			return teams[0].id === teamMemberOfByUser?.id ? "US" : "THEM";
-		}
-		if (teamTwoHas) {
-			return teams[1].id === teamMemberOfByUser?.id ? "US" : "THEM";
-		}
-		return undefined;
+		const resolveFrom = (
+			stageId: StageId,
+			mode?: ModeShort,
+		): FromIndicator | undefined => {
+			if (!isPartOfTheMatch) return undefined;
+
+			const teamOneHas = teams[0].mapPool?.some(
+				(map) => map.stageId === stageId && (!mode || map.mode === mode),
+			);
+			const teamTwoHas = teams[1].mapPool?.some(
+				(map) => map.stageId === stageId && (!mode || map.mode === mode),
+			);
+
+			if (teamOneHas && teamTwoHas) return "BOTH";
+			if (teamOneHas) {
+				return teams[0].id === teamMemberOfByUser?.id ? "US" : "THEM";
+			}
+			if (teamTwoHas) {
+				return teams[1].id === teamMemberOfByUser?.id ? "US" : "THEM";
+			}
+			return undefined;
+		};
+
+		return buildPickBanOptions({
+			pickBanMapPool,
+			isModeAction,
+			isCustomStageBan,
+			isBan2: props.data.match.roundMaps?.pickBan === "BAN_2",
+			resolveFrom,
+		});
 	};
-
-	const options = buildPickBanOptions({
-		pickBanMapPool,
-		isModeAction,
-		isCustomStageBan,
-		isBan2: data.match.roundMaps?.pickBan === "BAN_2",
-		resolveFrom,
-	});
 
 	return (
 		<MatchActionPickBanTab
-			options={options}
-			type={sharedActionType}
-			isSubmitting={banPick.state !== "idle"}
-			waitingFor={canPickBan ? undefined : pickingTeam.name}
-			actionButtons={<UndoReportButton scoreSum={scoreSum} />}
+			options={options()}
+			type={sharedActionType()}
+			isSubmitting={banPick.state() !== "idle"}
+			waitingFor={canPickBan() ? undefined : pickingTeam().name}
+			actionButtons={<UndoReportButton scoreSum={match.scoreSum()} />}
 			onSubmit={({ map }) => {
 				banPick.submit("BAN_PICK", {
 					mode: map.mode ?? undefined,

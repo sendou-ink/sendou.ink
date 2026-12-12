@@ -1,16 +1,14 @@
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
+import { For } from "solid-js";
 import { ArtGrid } from "~/features/art/components/ArtGrid";
 import * as ArtListing from "~/features/art/core/ArtListing";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { action } from "../actions/u.$identifier.art.server";
 import { SubPageHeader } from "../components/SubPageHeader";
-import { loader } from "../loaders/u.$identifier.art.server";
+import type { loader } from "../loaders/u.$identifier.art.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userArtSearchParams } from "../user-page-search-params";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["art"],
@@ -22,20 +20,21 @@ export default function UserArtPage() {
 	const data = useLoaderData<typeof loader>();
 	const [type, setType] = useSearchParam(userArtSearchParams, "source");
 	const [tagParam, setFilteredTag] = useSearchParam(userArtSearchParams, "tag");
-	const filteredTag =
-		data.tagCounts?.find((tagCount) => tagCount[0] === tagParam)?.[0] ?? null;
+	const filteredTag = () =>
+		data.tagCounts?.find((tagCount) => tagCount[0] === tagParam())?.[0] ?? null;
 	const layoutData = useUserPageLayoutData();
 
-	const hasBothArtMadeByAndMadeOf = ArtListing.hasBothSources(data.arts);
-	const arts = ArtListing.filterUserArts(data.arts, {
-		source: type,
-		tag: filteredTag,
-	});
+	const hasBothArtMadeByAndMadeOf = () => ArtListing.hasBothSources(data.arts);
+	const arts = () =>
+		ArtListing.filterUserArts(data.arts, {
+			source: type(),
+			tag: filteredTag(),
+		});
 
 	return (
-		<div className="stack md">
-			<SubPageHeader user={layoutData.user} title={t("common:pages.art")} />
-			<div className="stack horizontal justify-between items-start text-xs text-lighter">
+		<div class="stack md">
+			<SubPageHeader user={layoutData().user} title={t("common:pages.art")} />
+			<div class="stack horizontal justify-between items-start text-xs text-lighter">
 				<div>
 					{data.unvalidatedArtCount > 0
 						? t("art:pendingApproval", { count: data.unvalidatedArtCount })
@@ -43,60 +42,69 @@ export default function UserArtPage() {
 				</div>
 			</div>
 
-			{hasBothArtMadeByAndMadeOf || data.tagCounts ? (
-				<div className="stack md horizontal items-center flex-wrap">
+			{hasBothArtMadeByAndMadeOf() || data.tagCounts ? (
+				<div class="stack md horizontal items-center flex-wrap">
 					{data.tagCounts ? (
 						<select
-							value={filteredTag ?? ALL_TAGS_KEY}
 							onChange={(e) =>
 								setFilteredTag(
-									e.target.value === ALL_TAGS_KEY ? null : e.target.value,
+									e.currentTarget.value === ALL_TAGS_KEY
+										? null
+										: e.currentTarget.value,
 								)
 							}
-							className="w-max"
+							class="w-max"
 						>
-							<option value={ALL_TAGS_KEY}>
+							<option
+								value={ALL_TAGS_KEY}
+								selected={(filteredTag() ?? ALL_TAGS_KEY) === ALL_TAGS_KEY}
+							>
 								{t("art:radios.all")} ({data.arts.length})
 							</option>
-							{data.tagCounts.map(([tag, count]) => (
-								<option key={tag} value={tag}>
-									#{tag} ({count})
-								</option>
-							))}
+							<For each={data.tagCounts} keyed={([tag]) => tag}>
+								{(tagCount) => (
+									<option
+										value={tagCount()[0]}
+										selected={filteredTag() === tagCount()[0]}
+									>
+										#{tagCount()[0]} ({tagCount()[1]})
+									</option>
+								)}
+							</For>
 						</select>
 					) : null}
-					{hasBothArtMadeByAndMadeOf ? (
-						<div className="stack md horizontal">
-							<div className="stack xs horizontal items-center">
+					{hasBothArtMadeByAndMadeOf() ? (
+						<div class="stack md horizontal">
+							<div class="stack xs horizontal items-center">
 								<input
 									type="radio"
 									id="all"
-									checked={type === "ALL"}
+									checked={type() === "ALL"}
 									onChange={() => setType("ALL")}
 								/>
-								<label htmlFor="all" className="mb-0">
+								<label for="all" class="mb-0">
 									{t("art:radios.all")}
 								</label>
 							</div>
-							<div className="stack xs horizontal items-center">
+							<div class="stack xs horizontal items-center">
 								<input
 									type="radio"
 									id="made-by"
-									checked={type === "MADE-BY"}
+									checked={type() === "MADE-BY"}
 									onChange={() => setType("MADE-BY")}
 								/>
-								<label htmlFor="made-by" className="mb-0">
+								<label for="made-by" class="mb-0">
 									{t("art:radios.madeBy")}
 								</label>
 							</div>
-							<div className="stack xs horizontal items-center">
+							<div class="stack xs horizontal items-center">
 								<input
 									type="radio"
 									id="made-of"
-									checked={type === "MADE-OF"}
+									checked={type() === "MADE-OF"}
 									onChange={() => setType("MADE-OF")}
 								/>
-								<label htmlFor="made-of" className="mb-0">
+								<label for="made-of" class="mb-0">
 									{t("art:radios.madeFor")}
 								</label>
 							</div>
@@ -105,22 +113,22 @@ export default function UserArtPage() {
 				</div>
 			) : null}
 
-			{layoutData.user.commissionsOpen || layoutData.user.commissionText ? (
-				<div className="whitespace-pre-wrap">
-					{layoutData.user.commissionsOpen ? (
-						<span className="art__comms-header">
+			{layoutData().user.commissionsOpen || layoutData().user.commissionText ? (
+				<div class="whitespace-pre-wrap">
+					{layoutData().user.commissionsOpen ? (
+						<span class="art__comms-header">
 							{t("art:commissionsOpen")} {">>>"}
 						</span>
 					) : (
-						<span className="art__comms-header text-lighter">
+						<span class="art__comms-header text-lighter">
 							{t("art:commissionsClosed")} {">>>"}
 						</span>
 					)}{" "}
-					{layoutData.user.commissionText}
+					{layoutData().user.commissionText}
 				</div>
 			) : null}
 
-			<ArtGrid arts={arts} enablePreview />
+			<ArtGrid arts={arts()} enablePreview />
 		</div>
 	);
 }

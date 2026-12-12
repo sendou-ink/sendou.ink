@@ -16,9 +16,8 @@
 			"!app/features/scanner/tests/tapes",
 			"!test-results/**/*",
 			"!playwright-report/**/*",
-			"!.react-router/**/*",
 			"!**/*.svg",
-			"!app/components/qrcodegen.solid.ts",
+			"!app/components/qrcodegen.ts",
 			"!parity-output*/**/*",
 			"!scripts/migration/zz-*"
 		]
@@ -224,7 +223,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["**/*.solid.tsx", "**/*.solid.ts"],
+			"includes": ["app/**/*.tsx", "app/**/*.ts"],
 			"linter": {
 				"rules": {
 					"suspicious": {
@@ -301,13 +300,10 @@
 			"includes": [
 				"app/features/*/routes/**",
 				"app/modules/*/routes/**",
-				"app/root.tsx",
-				"app/routes.ts",
-				"app/entry.server.tsx",
-				"app/App.solid.tsx",
-				"app/Document.solid.tsx",
-				"app/middleware.server.solid.ts",
-				"app/server-render-setup.server.solid.tsx",
+				"app/App.tsx",
+				"app/Document.tsx",
+				"app/middleware.server.ts",
+				"app/server-render-setup.server.tsx",
 				"*.config.ts",
 				"docs/site/astro.config.ts",
 				"knip.ts",
@@ -343,7 +339,7 @@
 			"plugins": ["./biome-plugins/no-raw-action-forms.grit"]
 		},
 		{
-			"includes": ["**/*.test.ts", "**/*.test.tsx", "**/*.test.solid.tsx"],
+			"includes": ["**/*.test.ts", "**/*.test.tsx"],
 			"linter": {
 				"rules": {
 					"style": {
@@ -385,12 +381,7 @@
 			"plugins": ["./biome-plugins/no-dynamic-sql-raw.grit"]
 		},
 		{
-			"includes": [
-				"**",
-				"!**/*.test.ts",
-				"!**/*.test.tsx",
-				"!**/*.test.solid.tsx"
-			],
+			"includes": ["**", "!**/*.test.ts", "!**/*.test.tsx"],
 			"plugins": ["./biome-plugins/no-promise-all-queries.grit"]
 		},
 		{
@@ -406,8 +397,7 @@
 				"app/**",
 				"!app/modules/persisted-state/**",
 				"!**/*.test.ts",
-				"!**/*.test.tsx",
-				"!**/*.test.solid.tsx"
+				"!**/*.test.tsx"
 			],
 			"plugins": ["./biome-plugins/no-raw-web-storage.grit"]
 		},

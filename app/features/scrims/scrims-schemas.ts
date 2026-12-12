@@ -57,7 +57,7 @@ export const fromSchema = v.union([
 	v.object({ mode: v.literal("TEAM"), teamId: id }),
 ]);
 
-export const newRequestSchema = v.object({
+const newRequestSchema = v.object({
 	_action: _action("NEW_REQUEST"),
 	scrimPostId: id,
 	from: fromSchema,

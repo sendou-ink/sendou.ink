@@ -1,7 +1,13 @@
-import { Check, FileSearch, Trash2, X } from "lucide-react";
-import * as React from "react";
-import { useFetcher, useLocation, useMatches, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "@solidjs/router";
 import * as R from "remeda";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	onSettled,
+	Show,
+} from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
@@ -13,11 +19,14 @@ import {
 	SendouTabs,
 } from "~/components/elements/Tabs";
 import { Input } from "~/components/Input";
+import { Check, FileSearch, Trash2, X } from "~/components/icons/lucide";
 import { Table } from "~/components/Table";
 import { useUser } from "~/features/auth/core/user";
+import { useFetcher } from "~/glue/fetcher";
+import { type Match, useMatches } from "~/glue/matches";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as SearchParams from "~/modules/search-params/search-params";
-import * as SearchParamsStore from "~/modules/search-params/store";
 import * as BrowserState from "../../core/BrowserState";
 import * as PageInspection from "../../core/PageInspection";
 import type { DevApp } from "../../dev-tools-types";
@@ -32,7 +41,7 @@ export const pageDevApp: DevApp = {
 	title: "Page",
 	description:
 		"What this page is made of: loader data, permissions, URL & storage",
-	icon: <FileSearch />,
+	icon: () => <FileSearch />,
 	size: "lg",
 	Component: PageApp,
 };
@@ -55,14 +64,14 @@ function PageApp() {
 				<SendouTab id="permissions">Permissions</SendouTab>
 				<SendouTab id="state">URL & storage</SendouTab>
 			</SendouTabList>
-			<SendouTabPanel id="data" className={styles.panel}>
+			<SendouTabPanel id="data" class={styles.panel}>
 				<LoaderDataTab />
 			</SendouTabPanel>
-			<SendouTabPanel id="permissions" className={styles.panel}>
+			<SendouTabPanel id="permissions" class={styles.panel}>
 				<PermissionsTab />
 			</SendouTabPanel>
-			<SendouTabPanel id="state" className={styles.panel}>
-				<div className="stack md">
+			<SendouTabPanel id="state" class={styles.panel}>
+				<div class="stack md">
 					<UrlParamsSection />
 					<StorageSection />
 				</div>
@@ -73,61 +82,69 @@ function PageApp() {
 
 function LoaderDataTab() {
 	const matches = useMatches();
-	const routes = matches.map((match) => ({
-		id: match.id,
-		data: match.loaderData,
-		bytes: PageInspection.jsonByteSize(match.loaderData),
-	}));
-	const totalBytes = routes.reduce((sum, route) => sum + route.bytes, 0);
+	const routes = createMemo(() =>
+		matches().map((match) => ({
+			id: match.id,
+			file: routeModuleFile(match),
+			data: match.loaderData,
+			bytes: PageInspection.jsonByteSize(match.loaderData),
+		})),
+	);
+	const totalBytes = () =>
+		routes().reduce((sum, route) => sum + route.bytes, 0);
 
 	return (
-		<div className="stack sm">
-			<p className="text-xs text-lighter">
-				{routes.length} matched routes, {PageInspection.formatBytes(totalBytes)}{" "}
-				of loader data as JSON
+		<div class="stack sm">
+			<p class="text-xs text-lighter">
+				{routes().length} matched routes,{" "}
+				{PageInspection.formatBytes(totalBytes())} of loader data as JSON
 			</p>
-			{routes.map((route) => (
-				<div key={route.id} className={styles.card}>
-					<DevDisclosure
-						summary={
-							<span className={styles.routeSummary}>
-								<RouteName id={route.id} />
-								<DevChip
-									tone={
-										route.bytes > LARGE_ROUTE_DATA_BYTES ? "warning" : "neutral"
-									}
-								>
-									{PageInspection.formatBytes(route.bytes)}
-								</DevChip>
-							</span>
-						}
-					>
-						{route.data === undefined ? (
-							<span className="text-xs text-lighter">No loader</span>
-						) : (
-							<>
-								<div className="stack items-end">
-									<CopyButton
-										text={JSON.stringify(route.data, null, 2)}
-										label="Copy as JSON"
-									/>
-								</div>
-								<JsonTree value={route.data} />
-							</>
-						)}
-					</DevDisclosure>
-				</div>
-			))}
+			<For each={routes()} keyed={(route) => route.id}>
+				{(route) => (
+					<div class={styles.card}>
+						<DevDisclosure
+							summary={
+								<span class={styles.routeSummary}>
+									<RouteName id={route().id} file={route().file} />
+									<DevChip
+										tone={
+											route().bytes > LARGE_ROUTE_DATA_BYTES
+												? "warning"
+												: "neutral"
+										}
+									>
+										{PageInspection.formatBytes(route().bytes)}
+									</DevChip>
+								</span>
+							}
+						>
+							{route().data === undefined ? (
+								<span class="text-xs text-lighter">No loader</span>
+							) : (
+								<>
+									<div class="stack items-end">
+										<CopyButton
+											text={JSON.stringify(route().data, null, 2)}
+											label="Copy as JSON"
+										/>
+									</div>
+									<JsonTree value={route().data} />
+								</>
+							)}
+						</DevDisclosure>
+					</div>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function RouteName({ id }: { id: string }) {
-	const file = routeModuleFile(id);
-
+function RouteName(props: { id: string; file: string | null }) {
 	return (
-		<span className={styles.routeName}>
-			{file ? <OpenInEditor file={file}>{id}</OpenInEditor> : id}
+		<span class={styles.routeName}>
+			<Show when={props.file} fallback={props.id}>
+				{(file) => <OpenInEditor file={file()}>{props.id}</OpenInEditor>}
+			</Show>
 		</span>
 	);
 }
@@ -135,252 +152,266 @@ function RouteName({ id }: { id: string }) {
 function PermissionsTab() {
 	const user = useUser();
 	const matches = useMatches();
-	const found = matches.flatMap((match) =>
-		PageInspection.findPermissions(match.loaderData).map((entry) => ({
-			...entry,
-			routeId: match.id,
-		})),
+	const found = createMemo(() =>
+		matches().flatMap((match) =>
+			PageInspection.findPermissions(match.loaderData).map((entry) => ({
+				...entry,
+				routeId: match.id,
+			})),
+		),
 	);
 
-	const userIds = [
-		...new Set(
-			found.flatMap((entry) => Object.values(entry.permissions).flat()),
-		),
-	].sort((a, b) => a - b);
-	const { load, data } = useFetcher<DevUsersLoaderData>();
-	const userIdsKey = userIds.join(",");
+	const userIdsKey = createMemo(() =>
+		[
+			...new Set(
+				found().flatMap((entry) => Object.values(entry.permissions).flat()),
+			),
+		]
+			.sort((a, b) => a - b)
+			.join(","),
+	);
+	const fetcher = useFetcher<DevUsersLoaderData>();
 
-	React.useEffect(() => {
-		if (userIdsKey) load(devUsersUrl(userIdsKey.split(",").map(Number)));
-	}, [load, userIdsKey]);
+	createEffect(userIdsKey, (key) => {
+		if (key) void fetcher.load(devUsersUrl(key.split(",").map(Number)));
+	});
 
-	const userById = new Map(data?.users.map((row) => [row.id, row]));
+	const userById = createMemo(
+		() => new Map(fetcher.data()?.users.map((row) => [row.id, row])),
+	);
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<SendouSection title="Your global roles">
-				<p className="text-xs text-lighter">
+				<p class="text-xs text-lighter">
 					Checked with requireRole() / useHasRole(), independent of the objects
 					below
 				</p>
-				<div className={styles.chips}>
-					{user?.plusTier ? (
-						<DevChip tone="accent">+{user.plusTier}</DevChip>
+				<div class={styles.chips}>
+					{user()?.plusTier ? (
+						<DevChip tone="accent">+{user()?.plusTier}</DevChip>
 					) : null}
-					{user?.roles.map((role) => (
-						<DevChip key={role} tone="info">
-							{role}
-						</DevChip>
-					))}
-					{!user ? <DevChip>Logged out</DevChip> : null}
-					{user && user.roles.length === 0 && !user.plusTier ? (
+					<For each={user()?.roles ?? []}>
+						{(role) => <DevChip tone="info">{role}</DevChip>}
+					</For>
+					{!user() ? <DevChip>Logged out</DevChip> : null}
+					{user() && user()?.roles.length === 0 && !user()?.plusTier ? (
 						<DevChip>None</DevChip>
 					) : null}
 				</div>
 			</SendouSection>
 
 			<SendouSection title="Per-object permissions">
-				<p className="text-xs text-lighter">
+				<p class="text-xs text-lighter">
 					Every permissions object in this page's loader data. Admins bypass
 					them in production only. Not listed: grants open to a class of users
 					and checks on derived state, see docs/dev/permissions.md.
 				</p>
-				{found.length === 0 ? (
-					<p className="no-results">
+				{found().length === 0 ? (
+					<p class="no-results">
 						No permissions objects in this page's loader data
 					</p>
 				) : null}
-				{found.map((entry) => (
-					<div key={`${entry.routeId} ${entry.path}`} className="stack xs">
-						<div className="stack horizontal sm items-center flex-wrap">
-							<code>{entry.path}</code>
-							{entry.label ? <DevChip>{entry.label}</DevChip> : null}
-							<span className="text-xxs text-lighter ml-auto">
-								{entry.routeId}
-							</span>
-						</div>
-						<Table noRowHover>
-							<tbody>
-								{Object.entries(entry.permissions).map(([name, ids]) => {
-									const hasIt = Boolean(user && ids.includes(user.id));
-
-									return (
-										<tr key={name}>
-											<td>
-												<span className={styles.permissionName}>
-													{hasIt ? (
-														<Check
-															className="text-success small-icon"
-															aria-label="You have it"
-														/>
+				<For each={found()} keyed={(entry) => `${entry.routeId} ${entry.path}`}>
+					{(entry) => (
+						<div class="stack xs">
+							<div class="stack horizontal sm items-center flex-wrap">
+								<code>{entry().path}</code>
+								{entry().label ? <DevChip>{entry().label}</DevChip> : null}
+								<span class="text-xxs text-lighter ml-auto">
+									{entry().routeId}
+								</span>
+							</div>
+							<Table noRowHover>
+								<tbody>
+									<For each={Object.entries(entry().permissions)}>
+										{([name, ids]) => (
+											<tr>
+												<td>
+													<span class={styles.permissionName}>
+														{hasPermission(user()?.id, ids) ? (
+															<Check
+																class="text-success small-icon"
+																aria-label="You have it"
+															/>
+														) : (
+															<X
+																class="text-lighter small-icon"
+																aria-label="You lack it"
+															/>
+														)}
+														<code>{name}</code>
+													</span>
+												</td>
+												<td class="w-full">
+													{ids.length === 0 ? (
+														<span class="text-lighter">Nobody</span>
 													) : (
-														<X
-															className="text-lighter small-icon"
-															aria-label="You lack it"
-														/>
+														<div class={styles.chips}>
+															<For each={ids}>
+																{(id) => (
+																	<DevChip
+																		tone={
+																			id === user()?.id ? "success" : "neutral"
+																		}
+																	>
+																		<Show when={userById().get(id)}>
+																			{(holder) => (
+																				<Avatar user={holder()} size="xxxs" />
+																			)}
+																		</Show>
+																		{"\u00a0"}
+																		{userById().get(id)?.username ?? "User"}
+																		{` #${id}`}
+																	</DevChip>
+																)}
+															</For>
+														</div>
 													)}
-													<code>{name}</code>
-												</span>
-											</td>
-											<td className="w-full">
-												{ids.length === 0 ? (
-													<span className="text-lighter">Nobody</span>
-												) : (
-													<div className={styles.chips}>
-														{ids.map((id) => {
-															const holder = userById.get(id);
-
-															return (
-																<DevChip
-																	key={id}
-																	tone={id === user?.id ? "success" : "neutral"}
-																>
-																	{holder ? (
-																		<Avatar user={holder} size="xxxs" />
-																	) : null}
-																	&nbsp;{holder?.username ?? "User"} #{id}
-																</DevChip>
-															);
-														})}
-													</div>
-												)}
-											</td>
-										</tr>
-									);
-								})}
-							</tbody>
-						</Table>
-					</div>
-				))}
+												</td>
+											</tr>
+										)}
+									</For>
+								</tbody>
+							</Table>
+						</div>
+					)}
+				</For>
 			</SendouSection>
 		</div>
 	);
 }
 
+type DescribedDefinition = ReturnType<
+	typeof BrowserState.describeSearchParams
+>["page"][number];
+
 function UrlParamsSection() {
 	const location = useLocation();
 	const navigate = useNavigate();
 	const matches = useMatches();
-	// `loader: false` params are written with replaceState, invisible to the router
-	const search = React.useSyncExternalStore(
-		SearchParamsStore.subscribe,
-		() => window.location.search,
-		() => location.search,
-	);
-	const [newKey, setNewKey] = React.useState("");
-	const [newValue, setNewValue] = React.useState("");
+	// every search params write is a router navigation in the Solid build, none goes around it with `replaceState`
+	const search = () => location.search;
+	const [newKey, setNewKey] = createSignal("");
+	const [newValue, setNewValue] = createSignal("");
 
-	React.useSyncExternalStore(
+	const readersVersion = useExternalStore(
 		SearchParams.subscribeDevTools,
 		SearchParams.devToolsSnapshot,
 		SearchParams.devToolsSnapshot,
 	);
 
-	const featureFolders = matches.flatMap((match) => {
-		const folder = match.id.match(/^features\/([^/]+)\//)?.[1];
-		return folder ? [`app/features/${folder}/`] : [];
-	});
-	const routeModules = (
-		window as unknown as {
-			__reactRouterRouteModules?: Record<
-				string,
-				{ shouldRevalidate?: unknown } | undefined
-			>;
-		}
-	).__reactRouterRouteModules;
-	const routeRevalidators = new Set(
-		matches.map((match) => routeModules?.[match.id]?.shouldRevalidate),
-	);
-	const described = BrowserState.describeSearchParams({
-		search,
-		definitions: SearchParams.definitionsForDevTools(),
-		isPageSource: (source) =>
-			featureFolders.some((folder) => source.startsWith(folder)),
-		isRouteRevalidator: (definition) =>
-			routeRevalidators.has(definition.shouldRevalidate),
+	const described = createMemo(() => {
+		readersVersion();
+		const featureFolders = matches().flatMap((match) => {
+			const folder = match.id.match(/^features\/([^/]+)\//)?.[1];
+			return folder ? [`app/features/${folder}/`] : [];
+		});
+		const routeLoaderSearchKeys = matches().flatMap((match) => {
+			const routeSearch = match.info?.search;
+			return typeof routeSearch === "object" ? [routeSearch.keys] : [];
+		});
+
+		return BrowserState.describeSearchParams({
+			search: search(),
+			definitions: SearchParams.definitionsForDevTools(),
+			isPageSource: (source) =>
+				featureFolders.some((folder) => source.startsWith(folder)),
+			// a route's loader reading a definition's params is declared as `searchKeys(definition)` in `routes.ts`
+			isRouteRevalidator: (definition) => {
+				const loaderKeys = definition.keys.filter(
+					(key) => definition.shape[key].loader,
+				);
+
+				return (
+					loaderKeys.length > 0 &&
+					routeLoaderSearchKeys.some((keys) => R.isDeepEqual(keys, loaderKeys))
+				);
+			},
+		});
 	});
 
 	const setParam = (key: string, values: string[]) => {
-		const next = new URLSearchParams(search);
+		const next = new URLSearchParams(search());
 		next.delete(key);
 		for (const value of values) next.append(key, value);
 		const nextSearch = next.toString();
 		navigate(`${location.pathname}${nextSearch ? `?${nextSearch}` : ""}`, {
 			replace: true,
-			preventScrollReset: true,
+			scroll: false,
 		});
 	};
 
 	return (
 		<SendouSection title="Search params">
-			<p className="text-xs text-lighter">
+			<p class="text-xs text-lighter">
 				Definitions this page reads, grouped by where they are declared. Click a
 				value to edit it.
 			</p>
-			{described.unknownKeys.length > 0 ? (
+			{described().unknownKeys.length > 0 ? (
 				<Alert variation="WARNING" tiny>
 					Not declared by any loaded definition:{" "}
-					{described.unknownKeys.map((key) => (
-						<span key={key} className="stack horizontal xxs items-center">
-							<code>{key}</code>
-							<SendouButton
-								variant="minimal-destructive"
-								size="miniscule"
-								icon={<Trash2 />}
-								aria-label={`Remove ${key}`}
-								onClick={() => setParam(key, [])}
-							/>
-						</span>
-					))}
+					<For each={described().unknownKeys}>
+						{(key) => (
+							<span class="stack horizontal xxs items-center">
+								<code>{key}</code>
+								<SendouButton
+									variant="minimal-destructive"
+									size="miniscule"
+									icon={<Trash2 />}
+									aria-label={`Remove ${key}`}
+									onClick={() => setParam(key, [])}
+								/>
+							</span>
+						)}
+					</For>
 				</Alert>
 			) : null}
-			{described.page.length === 0 && described.shared.length === 0 ? (
-				<p className="no-results">
+			{described().page.length === 0 && described().shared.length === 0 ? (
+				<p class="no-results">
 					No search params definition is in use on this page
 				</p>
 			) : null}
-			{described.page.length > 0 ? (
+			{described().page.length > 0 ? (
 				<SearchParamsGroup
 					title="This page"
-					definitions={described.page}
+					definitions={described().page}
 					setParam={setParam}
 				/>
 			) : null}
-			{described.shared.length > 0 ? (
+			{described().shared.length > 0 ? (
 				<SearchParamsGroup
 					title="App-wide"
-					definitions={described.shared}
+					definitions={described().shared}
 					setParam={setParam}
 				/>
 			) : null}
-			{described.unused.length > 0 ? (
+			{described().unused.length > 0 ? (
 				<DevDisclosure
 					summary={
-						<span className="text-xs">
-							Not used by this page ({described.unused.length})
+						<span class="text-xs">
+							Not used by this page ({described().unused.length})
 						</span>
 					}
 				>
-					<p className="text-xs text-lighter">
+					<p class="text-xs text-lighter">
 						Loaded definitions of this page's features or declaring a param name
 						of the URL, but no mounted component reads them and no matched route
 						revalidates by them
 					</p>
-					{described.unused.map((definition) => (
-						<DefinitionParams
-							key={definitionKey(definition)}
-							definition={definition}
-							setParam={setParam}
-						/>
-					))}
+					<For each={described().unused} keyed={definitionKey}>
+						{(definition) => (
+							<DefinitionParams definition={definition()} setParam={setParam} />
+						)}
+					</For>
 				</DevDisclosure>
 			) : null}
 			<form
-				className="stack horizontal sm"
+				class="stack horizontal sm"
 				onSubmit={(event) => {
 					event.preventDefault();
-					if (!newKey.trim()) return;
-					setParam(newKey.trim(), [newValue]);
+					if (!newKey().trim()) return;
+					setParam(newKey().trim(), [newValue()]);
 					setNewKey("");
 					setNewValue("");
 				}}
@@ -388,14 +419,14 @@ function UrlParamsSection() {
 				<Input
 					placeholder="param"
 					aria-label="Param name"
-					value={newKey}
-					onChange={(event) => setNewKey(event.target.value)}
+					value={newKey()}
+					onChange={(event) => setNewKey(event.currentTarget.value)}
 				/>
 				<Input
 					placeholder="value"
 					aria-label="Param value"
-					value={newValue}
-					onChange={(event) => setNewValue(event.target.value)}
+					value={newValue()}
+					onChange={(event) => setNewValue(event.currentTarget.value)}
 				/>
 				<SendouButton type="submit" variant="outlined">
 					Set
@@ -405,65 +436,52 @@ function UrlParamsSection() {
 	);
 }
 
-type DescribedDefinition = ReturnType<
-	typeof BrowserState.describeSearchParams
->["page"][number];
-
-function SearchParamsGroup({
-	title,
-	definitions,
-	setParam,
-}: {
+function SearchParamsGroup(props: {
 	title: string;
 	definitions: DescribedDefinition[];
 	setParam: (key: string, values: string[]) => void;
 }) {
 	return (
-		<div className="stack sm">
-			<h4 className={styles.groupTitle}>{title}</h4>
-			{definitions.map((definition) => (
-				<DefinitionParams
-					key={definitionKey(definition)}
-					definition={definition}
-					setParam={setParam}
-				/>
-			))}
+		<div class="stack sm">
+			<h4 class={styles.groupTitle}>{props.title}</h4>
+			<For each={props.definitions} keyed={definitionKey}>
+				{(definition) => (
+					<DefinitionParams
+						definition={definition()}
+						setParam={props.setParam}
+					/>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function DefinitionParams({
-	definition,
-	setParam,
-}: {
+function DefinitionParams(props: {
 	definition: DescribedDefinition;
 	setParam: (key: string, values: string[]) => void;
 }) {
-	const fallbackName = definition.source
-		? fileBaseName(definition.source)
-		: "Unknown module";
+	const fallbackName = () =>
+		props.definition.source
+			? fileBaseName(props.definition.source)
+			: "Unknown module";
 
 	return (
-		<div className="stack xs">
-			<div className={styles.definitionHeader}>
-				<React.Suspense
-					fallback={<code className={styles.definitionName}>…</code>}
-				>
-					<DefinitionName
-						declaredAt={definition.declaredAt}
-						fallback={fallbackName}
-					/>
-				</React.Suspense>
-				{definition.readers > 0 ? (
+		<div class="stack xs">
+			<div class={styles.definitionHeader}>
+				<DefinitionName
+					declaredAt={props.definition.declaredAt}
+					fallback={fallbackName()}
+				/>
+				{props.definition.readers > 0 ? (
 					<DevChip
 						tone="success"
 						title="Mounted components reading it through useSearchParamsTyped / useSearchParam"
 					>
-						{definition.readers}{" "}
-						{definition.readers === 1 ? "reader" : "readers"}
+						{props.definition.readers}{" "}
+						{props.definition.readers === 1 ? "reader" : "readers"}
 					</DevChip>
 				) : null}
-				{definition.revalidatesRoute ? (
+				{props.definition.revalidatesRoute ? (
 					<DevChip
 						tone="info"
 						title="A matched route exports its shouldRevalidate, loader params rerun the loader"
@@ -471,124 +489,148 @@ function DefinitionParams({
 						route loader
 					</DevChip>
 				) : null}
-				{definition.source ? (
-					<span className="ml-auto">
-						<OpenInEditor file={definition.source}>
-							{definition.source}
-						</OpenInEditor>
-					</span>
-				) : null}
+				<Show when={props.definition.source}>
+					{(source) => (
+						<span class="ml-auto">
+							<OpenInEditor file={source()}>{source()}</OpenInEditor>
+						</span>
+					)}
+				</Show>
 			</div>
 			<Table noRowHover>
 				<tbody>
-					{definition.params.map((param) => (
-						<ParamRow
-							key={param.key}
-							param={param}
-							onSet={(values) => setParam(param.key, values)}
-						/>
-					))}
+					<For each={props.definition.params} keyed={(param) => param.key}>
+						{(param) => (
+							<ParamRow
+								param={param()}
+								onSet={(values) => props.setParam(param().key, values)}
+							/>
+						)}
+					</For>
 				</tbody>
 			</Table>
 		</div>
 	);
 }
 
-function DefinitionName({
-	declaredAt,
-	fallback,
-}: {
+/** The definition's variable name read from its served module, `…` while that loads (React's Suspense fallback). */
+function DefinitionName(props: {
 	declaredAt: DescribedDefinition["declaredAt"];
 	fallback: string;
 }) {
-	const moduleCode = declaredAt
-		? React.use(fetchModuleCode(declaredAt.url))
-		: "";
-	const name = declaredAt
-		? BrowserState.declaredName(moduleCode, declaredAt.line)
-		: null;
+	const [moduleCode, setModuleCode] = createSignal<string | null>(null);
 
-	return <code className={styles.definitionName}>{name ?? fallback}</code>;
+	onSettled(() => {
+		const declaredAt = props.declaredAt;
+		if (!declaredAt) {
+			setModuleCode("");
+			return;
+		}
+
+		let isCurrent = true;
+		void fetchModuleCode(declaredAt.url).then((code) => {
+			if (isCurrent) setModuleCode(code);
+		});
+
+		return () => {
+			isCurrent = false;
+		};
+	});
+
+	const name = () => {
+		const code = moduleCode();
+		if (code === null || !props.declaredAt) return null;
+
+		return BrowserState.declaredName(code, props.declaredAt.line);
+	};
+
+	return (
+		<code class={styles.definitionName}>
+			{moduleCode() === null ? "…" : (name() ?? props.fallback)}
+		</code>
+	);
 }
 
-function ParamRow({
-	param,
-	onSet,
-}: {
+function ParamRow(props: {
 	param: DescribedDefinition["params"][number];
 	onSet: (values: string[]) => void;
 }) {
-	const [draft, setDraft] = React.useState<string | null>(null);
-	const rawValue = param.raw[0] ?? "";
+	const [draft, setDraft] = createSignal<string | null>(null);
+	const rawValue = () => props.param.raw[0] ?? "";
 
 	const applyDraft = (value: string) => {
-		if (value !== rawValue) onSet(value === "" ? [] : [value]);
+		if (value !== rawValue()) props.onSet(value === "" ? [] : [value]);
 		setDraft(null);
 	};
 
 	return (
 		<tr>
-			<td className="whitespace-nowrap">
-				<code>{param.key}</code>
-				{param.isLoaderParam ? (
-					<span
-						className="text-xxs text-lighter"
-						title="Changing it runs loaders"
-					>
+			<td class="whitespace-nowrap">
+				<code>{props.param.key}</code>
+				{props.param.isLoaderParam ? (
+					<span class="text-xxs text-lighter" title="Changing it runs loaders">
 						{" "}
 						loader
 					</span>
 				) : null}
 			</td>
 			<td>
-				<DevChip tone={PARAM_STATUS_TONE[param.status]}>{param.status}</DevChip>
+				<DevChip tone={PARAM_STATUS_TONE[props.param.status]}>
+					{props.param.status}
+				</DevChip>
 			</td>
-			<td className="w-full">
-				{draft !== null ? (
+			<td class="w-full">
+				<Show
+					when={draft() !== null}
+					fallback={
+						<button
+							type="button"
+							class={styles.valueButton}
+							title="Click to edit the raw value, Enter or click away applies, Esc cancels"
+							onClick={() => setDraft(rawValue())}
+						>
+							<code>{JSON.stringify(props.param.decoded)}</code>
+							{props.param.raw.length > 0 && props.param.status !== "ok" ? (
+								<span class="text-xxs text-lighter">
+									{" "}
+									from {JSON.stringify(props.param.raw.join("&"))}
+								</span>
+							) : null}
+						</button>
+					}
+				>
 					<form
 						onSubmit={(event) => {
 							event.preventDefault();
-							applyDraft(draft);
+							applyDraft(draft() ?? "");
 						}}
 					>
 						<Input
-							aria-label={`Raw value of ${param.key}`}
-							value={draft}
-							onChange={(event) => setDraft(event.target.value)}
+							aria-label={`Raw value of ${props.param.key}`}
+							value={draft() ?? ""}
+							onChange={(event) => setDraft(event.currentTarget.value)}
 							onKeyDown={(event) => {
 								if (event.key !== "Escape") return;
 								event.preventDefault();
 								setDraft(null);
 							}}
-							onBlur={() => applyDraft(draft)}
+							onBlur={() => {
+								const value = draft();
+								if (value !== null) applyDraft(value);
+							}}
 							autoFocus
 						/>
 					</form>
-				) : (
-					<button
-						type="button"
-						className={styles.valueButton}
-						title="Click to edit the raw value, Enter or click away applies, Esc cancels"
-						onClick={() => setDraft(rawValue)}
-					>
-						<code>{JSON.stringify(param.decoded)}</code>
-						{param.raw.length > 0 && param.status !== "ok" ? (
-							<span className="text-xxs text-lighter">
-								{" "}
-								from {JSON.stringify(param.raw.join("&"))}
-							</span>
-						) : null}
-					</button>
-				)}
+				</Show>
 			</td>
 			<td>
-				{param.raw.length > 0 ? (
+				{props.param.raw.length > 0 ? (
 					<SendouButton
 						variant="minimal-destructive"
 						size="miniscule"
 						icon={<Trash2 />}
-						aria-label={`Remove ${param.key}`}
-						onClick={() => onSet([])}
+						aria-label={`Remove ${props.param.key}`}
+						onClick={() => props.onSet([])}
 					/>
 				) : null}
 			</td>
@@ -597,19 +639,23 @@ function ParamRow({
 }
 
 function StorageSection() {
-	const [, rerender] = React.useReducer((count: number) => count + 1, 0);
-	const described = BrowserState.describeStorage({
-		entries: PersistedState.rawEntriesForDevTools(),
-		definitions: PersistedState.definitionsForDevTools(),
+	const [version, setVersion] = createSignal(0);
+	const described = createMemo(() => {
+		version();
+
+		return BrowserState.describeStorage({
+			entries: PersistedState.rawEntriesForDevTools(),
+			definitions: PersistedState.definitionsForDevTools(),
+		});
 	});
 
 	const remove = (storage: "local" | "session", key: string) => {
 		PersistedState.removeRawEntryForDevTools(storage, key);
-		rerender();
+		setVersion((count) => count + 1);
 	};
 
 	const clearAll = () => {
-		for (const row of described.rows) {
+		for (const row of described().rows) {
 			// keeps the dev tools' own settings
 			if (row.key.startsWith("dev-")) continue;
 			PersistedState.removeRawEntryForDevTools(row.storage, row.key);
@@ -630,67 +676,76 @@ function StorageSection() {
 				</SendouButton>
 			}
 		>
-			<p className="text-xs text-lighter">
+			<p class="text-xs text-lighter">
 				localStorage & sessionStorage entries and the persisted state
 				definitions owning them
 			</p>
-			{described.rows.length === 0 ? (
-				<p className="no-results">Nothing stored</p>
+			{described().rows.length === 0 ? (
+				<p class="no-results">Nothing stored</p>
 			) : (
 				<Table noRowHover>
 					<tbody>
-						{described.rows.map((row) => (
-							<tr key={`${row.storage} ${row.key}`}>
-								<td className="whitespace-nowrap">
-									<code>{row.key}</code>
-									<span className="text-xxs text-lighter"> {row.storage}</span>
-								</td>
-								<td>
-									<DevChip
-										tone={
-											row.status === "ok"
-												? "success"
-												: row.status === "malformed"
-													? "error"
-													: "neutral"
-										}
-										title={
-											row.status === "unknown"
-												? "No loaded definition owns this key"
-												: row.status === "malformed"
-													? "Fails to decode, the default applies"
-													: undefined
-										}
-									>
-										{row.status}
-									</DevChip>
-								</td>
-								<td className={styles.storageValue}>
-									{row.status === "ok" ? (
-										<JsonTree value={row.decoded} openDepth={0} />
-									) : (
-										<code>{R.truncate(row.raw, 160, { omission: "…" })}</code>
-									)}
-								</td>
-								<td>
-									<SendouButton
-										variant="minimal-destructive"
-										size="miniscule"
-										icon={<Trash2 />}
-										aria-label={`Remove ${row.key}`}
-										onClick={() => remove(row.storage, row.key)}
-									/>
-								</td>
-							</tr>
-						))}
+						<For
+							each={described().rows}
+							keyed={(row) => `${row.storage} ${row.key}`}
+						>
+							{(row) => (
+								<tr>
+									<td class="whitespace-nowrap">
+										<code>{row().key}</code>
+										<span class="text-xxs text-lighter"> {row().storage}</span>
+									</td>
+									<td>
+										<DevChip
+											tone={
+												row().status === "ok"
+													? "success"
+													: row().status === "malformed"
+														? "error"
+														: "neutral"
+											}
+											title={
+												row().status === "unknown"
+													? "No loaded definition owns this key"
+													: row().status === "malformed"
+														? "Fails to decode, the default applies"
+														: undefined
+											}
+										>
+											{row().status}
+										</DevChip>
+									</td>
+									<td class={styles.storageValue}>
+										{row().status === "ok" ? (
+											<JsonTree value={row().decoded} openDepth={0} />
+										) : (
+											<code>
+												{R.truncate(row().raw, 160, { omission: "…" })}
+											</code>
+										)}
+									</td>
+									<td>
+										<SendouButton
+											variant="minimal-destructive"
+											size="miniscule"
+											icon={<Trash2 />}
+											aria-label={`Remove ${row().key}`}
+											onClick={() => remove(row().storage, row().key)}
+										/>
+									</td>
+								</tr>
+							)}
+						</For>
 					</tbody>
 				</Table>
 			)}
-			{described.unsetDefinitions.length > 0 ? (
-				<p className="text-xs text-lighter">
+			{described().unsetDefinitions.length > 0 ? (
+				<p class="text-xs text-lighter">
 					Using their default, nothing stored:{" "}
-					{described.unsetDefinitions
-						.map((definition) => BrowserState.definitionKey(definition))
+					{described()
+						.unsetDefinitions.map((definition) =>
+							BrowserState.definitionKey(definition),
+						)
 						.join(", ")}
 				</p>
 			) : null}
@@ -698,17 +753,16 @@ function StorageSection() {
 	);
 }
 
-function routeModuleFile(routeId: string) {
-	const manifest = (
-		window as unknown as {
-			__reactRouterManifest?: {
-				routes?: Record<string, { module?: string }>;
-			};
-		}
-	).__reactRouterManifest;
-	const module = manifest?.routes?.[routeId]?.module;
+function hasPermission(userId: number | undefined, ids: number[]) {
+	return userId !== undefined && ids.includes(userId);
+}
 
-	return module?.startsWith("/app/") ? module.slice(1).split("?")[0] : null;
+/** The module of the route as the Solid build renders it: the twin of a ported page, the original of a placeholder. */
+function routeModuleFile(match: Match) {
+	if (match.id === "root") return "app/App.tsx";
+	if (!match.info || match.info.notFound) return null;
+
+	return match.info.module ? `app/${match.id}.tsx` : `app/${match.id}.tsx`;
 }
 
 const moduleCodeByUrl = new Map<string, Promise<string>>();

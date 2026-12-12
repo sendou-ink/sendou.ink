@@ -1,22 +1,19 @@
-import type * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import type { ComponentProps } from "solid-js";
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import * as Availability from "../core/Availability";
 import * as ScheduleWeek from "../core/ScheduleWeek";
 import { ScheduleHeatmap } from "./ScheduleHeatmap";
 
-type HeatmapProps = React.ComponentProps<typeof ScheduleHeatmap>;
+type HeatmapProps = ComponentProps<typeof ScheduleHeatmap>;
 
 const TIMEZONE = "Europe/Helsinki";
 const PLAYER_ID = 1;
 
 function renderHeatmap(props: HeatmapProps) {
-	const router = createMemoryRouter(
-		[{ path: "*", element: <ScheduleHeatmap {...props} /> }],
-		{ initialEntries: ["/"] },
-	);
-	return render(<RouterProvider router={router} />);
+	return render(() => (
+		<ScheduleHeatmap week={props.week} members={props.members} />
+	));
 }
 
 /** A week as the team schedule loader builds it, the player free 18:00–22:00 (viewer-local) on the given days. */

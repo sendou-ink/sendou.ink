@@ -2,10 +2,7 @@ node_modules
 package-lock.json
 
 /.cache*
-/build
 /dist
-/public/build
-.react-router/
 .env
 translation-progress.md
 translation-usage.json
@@ -34,7 +31,6 @@ dump
 **/__screenshots__/**/*-[0-9].png
 .e2e-seaweedfs-started
 .e2e-build-marker
-.e2e-build-marker-solid
 
 notepad.txt
 

@@ -1,6 +1,4 @@
-import clsx from "clsx";
-import { useId, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { SendouSwitch } from "~/components/elements/Switch";
 import {
 	Image,
@@ -10,6 +8,8 @@ import {
 } from "~/components/Image";
 import { MAX_AP } from "~/features/build-analyzer/analyzer-constants";
 import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
+import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { abilityImageUrl } from "~/utils/urls";
 import { LETHAL_DAMAGE } from "../comp-analyzer-constants";
@@ -42,51 +42,51 @@ interface DamageComboBarProps {
 	onToggleFilter: (key: DamageCombos.ExcludedDamageKey) => void;
 }
 
-function DamageComboBar({
-	combo,
-	inkTimeFrames,
-	onToggleFilter,
-}: DamageComboBarProps) {
+function DamageComboBar(props: DamageComboBarProps) {
 	const { t } = useTranslation(["analyzer", "weapons"]);
 
-	const thresholdPosition = (LETHAL_DAMAGE / combo.totalDamage) * 100;
-	const inkDamage = inkTimeFrames ? LETHAL_DAMAGE - combo.totalDamage : 0;
-	const totalWithInk = inkTimeFrames
-		? LETHAL_DAMAGE
-		: Math.max(combo.totalDamage, LETHAL_DAMAGE);
+	const thresholdPosition = () =>
+		(LETHAL_DAMAGE / props.combo.totalDamage) * 100;
+	const inkDamage = () =>
+		props.inkTimeFrames ? LETHAL_DAMAGE - props.combo.totalDamage : 0;
+	const totalWithInk = () =>
+		props.inkTimeFrames
+			? LETHAL_DAMAGE
+			: Math.max(props.combo.totalDamage, LETHAL_DAMAGE);
 
 	return (
-		<div className={styles.comboRow}>
-			<div className={styles.barSection}>
-				{inkTimeFrames ? (
+		<div class={styles.comboRow}>
+			<div class={styles.barSection}>
+				{props.inkTimeFrames ? (
 					<InkTimeSegment
-						inkDamage={inkDamage}
-						totalDamage={totalWithInk}
-						inkTimeFrames={inkTimeFrames}
+						inkDamage={inkDamage()}
+						totalDamage={totalWithInk()}
+						inkTimeFrames={props.inkTimeFrames}
 					/>
 				) : null}
-				{combo.segments.map((segment, index) => (
-					<SegmentBar
-						key={index}
-						segment={segment}
-						totalDamage={totalWithInk}
-						damageTypeLabel={t(`analyzer:damage.${segment.damageType}`)}
-						onToggleFilter={onToggleFilter}
-					/>
-				))}
-				{thresholdPosition < 100 && !inkTimeFrames ? (
+				<For each={props.combo.segments} keyed={false}>
+					{(segment) => (
+						<SegmentBar
+							segment={segment()}
+							totalDamage={totalWithInk()}
+							damageTypeLabel={t(`analyzer:damage.${segment().damageType}`)}
+							onToggleFilter={props.onToggleFilter}
+						/>
+					)}
+				</For>
+				{thresholdPosition() < 100 && !props.inkTimeFrames ? (
 					<div
-						className={styles.thresholdLine}
-						style={{ left: `${thresholdPosition}%` }}
+						class={styles.thresholdLine}
+						style={{ left: `${thresholdPosition()}%` }}
 					/>
 				) : null}
 			</div>
-			<div className={styles.totalSection}>
-				<span className={styles.totalDamage}>
-					{combo.totalDamage.toFixed(1)}
+			<div class={styles.totalSection}>
+				<span class={styles.totalDamage}>
+					{props.combo.totalDamage.toFixed(1)}
 				</span>
-				<span className={styles.hitCount}>
-					{t("analyzer:comp.hits", { count: combo.hitCount })}
+				<span class={styles.hitCount}>
+					{t("analyzer:comp.hits", { count: props.combo.hitCount })}
 				</span>
 			</div>
 		</div>
@@ -100,49 +100,42 @@ interface SegmentBarProps {
 	onToggleFilter: (key: DamageCombos.ExcludedDamageKey) => void;
 }
 
-function SegmentBar({
-	segment,
-	totalDamage,
-	damageTypeLabel,
-	onToggleFilter,
-}: SegmentBarProps) {
-	const segmentDamage = segment.damageValue * segment.count;
-	const widthPercent = (segmentDamage / totalDamage) * 100;
-	const slotColor = SLOT_COLORS[segment.weaponSlot] ?? "yellow";
+function SegmentBar(props: SegmentBarProps) {
+	const widthPercent = () =>
+		((props.segment.damageValue * props.segment.count) / props.totalDamage) *
+		100;
+	const slotColor = () => SLOT_COLORS[props.segment.weaponSlot] ?? "yellow";
 
 	const handleFilterClick = () => {
-		onToggleFilter({
-			weaponId: segment.weaponId,
-			weaponType: weaponTypeFromSegment(segment),
-			damageType: segment.damageType,
+		props.onToggleFilter({
+			weaponId: props.segment.weaponId,
+			weaponType: weaponTypeFromSegment(props.segment),
+			damageType: props.segment.damageType,
 		});
 	};
 
 	return (
-		<div
-			className={styles.segmentWrapper}
-			style={{ width: `${widthPercent}%` }}
-		>
-			<div className={styles.segment} data-slot-color={slotColor}>
+		<div class={styles.segmentWrapper} style={{ width: `${widthPercent()}%` }}>
+			<div class={styles.segment} data-slot-color={slotColor()}>
 				<WeaponIcon
-					weaponId={segment.weaponId}
-					isSubWeapon={segment.isSubWeapon}
-					isSpecialWeapon={segment.isSpecialWeapon}
+					weaponId={props.segment.weaponId}
+					isSubWeapon={props.segment.isSubWeapon}
+					isSpecialWeapon={props.segment.isSpecialWeapon}
 				/>
-				<span className={styles.damageValue} data-testid="damage-combo-value">
-					{segment.damageValue}
-					{segment.count > 1 ? (
-						<span className={styles.hitMultiplier}>×{segment.count}</span>
+				<span class={styles.damageValue} data-testid="damage-combo-value">
+					{props.segment.damageValue}
+					{props.segment.count > 1 ? (
+						<span class={styles.hitMultiplier}>×{props.segment.count}</span>
 					) : null}
 				</span>
 			</div>
 			<button
 				type="button"
-				className={clsx(styles.damageTypeLabel, "truncate")}
+				class={[styles.damageTypeLabel, "truncate"]}
 				onClick={handleFilterClick}
 				data-testid="damage-combo-type"
 			>
-				{damageTypeLabel}
+				{props.damageTypeLabel}
 			</button>
 		</div>
 	);
@@ -154,24 +147,17 @@ interface InkTimeSegmentProps {
 	inkTimeFrames: number;
 }
 
-function InkTimeSegment({
-	inkDamage,
-	totalDamage,
-	inkTimeFrames,
-}: InkTimeSegmentProps) {
-	const widthPercent = (inkDamage / totalDamage) * 100;
+function InkTimeSegment(props: InkTimeSegmentProps) {
+	const widthPercent = () => (props.inkDamage / props.totalDamage) * 100;
 
 	return (
-		<div
-			className={styles.segmentWrapper}
-			style={{ width: `${widthPercent}%` }}
-		>
-			<div className={styles.inkTimeSegment}>
+		<div class={styles.segmentWrapper} style={{ width: `${widthPercent()}%` }}>
+			<div class={styles.inkTimeSegment}>
 				<Image path={abilityImageUrl("RES")} alt="" size={18} />
-				<span className={styles.inkTimeDamage}>{inkDamage.toFixed(1)}</span>
+				<span class={styles.inkTimeDamage}>{props.inkDamage.toFixed(1)}</span>
 			</div>
-			<div className={styles.inkTimeLabel} data-testid="damage-combo-ink-time">
-				{inkTimeFrames}f
+			<div class={styles.inkTimeLabel} data-testid="damage-combo-ink-time">
+				{props.inkTimeFrames}f
 			</div>
 		</div>
 	);
@@ -183,38 +169,30 @@ interface WeaponIconProps {
 	isSpecialWeapon: boolean;
 }
 
-function WeaponIcon({
-	weaponId,
-	isSubWeapon,
-	isSpecialWeapon,
-}: WeaponIconProps) {
-	if (isSubWeapon) {
-		return (
-			<SubWeaponImage
-				subWeaponId={mainWeaponParams(weaponId).subWeaponId}
-				size={18}
-				className={styles.subSpecialWeaponIcon}
-			/>
-		);
-	}
-
-	if (isSpecialWeapon) {
-		return (
-			<SpecialWeaponImage
-				specialWeaponId={mainWeaponParams(weaponId).specialWeaponId}
-				size={18}
-				className={styles.subSpecialWeaponIcon}
-			/>
-		);
-	}
-
+function WeaponIcon(props: WeaponIconProps) {
 	return (
-		<WeaponImage
-			weaponSplId={weaponId}
-			variant="build"
-			size={24}
-			className={styles.weaponIcon}
-		/>
+		<>
+			{props.isSubWeapon ? (
+				<SubWeaponImage
+					subWeaponId={mainWeaponParams(props.weaponId).subWeaponId}
+					size={18}
+					class={styles.subSpecialWeaponIcon}
+				/>
+			) : props.isSpecialWeapon ? (
+				<SpecialWeaponImage
+					specialWeaponId={mainWeaponParams(props.weaponId).specialWeaponId}
+					size={18}
+					class={styles.subSpecialWeaponIcon}
+				/>
+			) : (
+				<WeaponImage
+					weaponSplId={props.weaponId}
+					variant="build"
+					size={24}
+					class={styles.weaponIcon}
+				/>
+			)}
+		</>
 	);
 }
 
@@ -223,22 +201,22 @@ interface FilteredItemProps {
 	onRestore: (key: DamageCombos.ExcludedDamageKey) => void;
 }
 
-function FilteredItem({ filterKey, onRestore }: FilteredItemProps) {
+function FilteredItem(props: FilteredItemProps) {
 	const { t } = useTranslation(["analyzer", "weapons"]);
 
 	return (
 		<button
 			type="button"
-			className={styles.filteredItem}
-			onClick={() => onRestore(filterKey)}
+			class={styles.filteredItem}
+			onClick={() => props.onRestore(props.filterKey)}
 			data-testid="damage-combo-filtered-item"
 		>
 			<WeaponIcon
-				weaponId={filterKey.weaponId}
-				isSubWeapon={filterKey.weaponType === "sub"}
-				isSpecialWeapon={filterKey.weaponType === "special"}
+				weaponId={props.filterKey.weaponId}
+				isSubWeapon={props.filterKey.weaponType === "sub"}
+				isSpecialWeapon={props.filterKey.weaponType === "special"}
 			/>
-			<span>{t(`analyzer:damage.${filterKey.damageType}`)}</span>
+			<span>{t(`analyzer:damage.${props.filterKey.damageType}`)}</span>
 		</button>
 	);
 }
@@ -249,179 +227,192 @@ interface DamageComboListProps {
 	onExcludedKeysChange: (keys: DamageCombos.ExcludedDamageKey[]) => void;
 }
 
-export function DamageComboList({
-	weaponIds,
-	excludedKeys,
-	onExcludedKeysChange: setExcludedKeys,
-}: DamageComboListProps) {
+export function DamageComboList(props: DamageComboListProps) {
 	const { t } = useTranslation(["analyzer"]);
 	const [initialTargetResAp, commitTargetResAp] = useTargetResAp();
 	const [initialTargetSubDefenseAp, commitTargetSubDefenseAp] =
 		useTargetSubDefenseAp();
-	const [targetResAp, setTargetResAp] = useState(initialTargetResAp);
-	const [targetSubDefenseAp, setTargetSubDefenseAp] = useState(
-		initialTargetSubDefenseAp,
+	const [targetResAp, setTargetResAp] = createSeededSignal(() =>
+		initialTargetResAp(),
 	);
-	const [isCollapsed, setIsCollapsed] = useState(false);
-	const subDefenseSliderId = useId();
-	const resSliderId = useId();
+	const [targetSubDefenseAp, setTargetSubDefenseAp] = createSeededSignal(() =>
+		initialTargetSubDefenseAp(),
+	);
+	const [isCollapsed, setIsCollapsed] = createSignal(false);
+	const subDefenseSliderId = createUniqueId();
+	const resSliderId = createUniqueId();
 	const [singleWeaponCombos, setSingleWeaponCombos] = useSingleWeaponCombos();
 
-	const singleWeaponOnly = weaponIds.length === 1;
-	const includeSingleWeaponCombos = singleWeaponOnly || singleWeaponCombos;
+	const singleWeaponOnly = () => props.weaponIds.length === 1;
+	const includeSingleWeaponCombos = () =>
+		singleWeaponOnly() || singleWeaponCombos();
 
-	const allDamageKeys = DamageCombos.damageKeys(weaponIds, targetSubDefenseAp);
-	const allDamageKeyStrings = new Set(allDamageKeys.map(filterKeyToString));
-	const validExcludedKeys = excludedKeys.filter((key) =>
-		allDamageKeyStrings.has(filterKeyToString(key)),
+	const allDamageKeys = createMemo(() =>
+		DamageCombos.damageKeys(props.weaponIds, targetSubDefenseAp()),
 	);
+	const validExcludedKeys = createMemo(() => {
+		const allDamageKeyStrings = new Set(allDamageKeys().map(filterKeyToString));
+		return props.excludedKeys.filter((key) =>
+			allDamageKeyStrings.has(filterKeyToString(key)),
+		);
+	});
 
-	const combos = DamageCombos.calculate(
-		weaponIds,
-		validExcludedKeys,
-		targetSubDefenseAp,
-		undefined,
-		includeSingleWeaponCombos,
+	const combos = createMemo(() =>
+		DamageCombos.calculate(
+			props.weaponIds,
+			validExcludedKeys(),
+			targetSubDefenseAp(),
+			undefined,
+			includeSingleWeaponCombos(),
+		),
 	);
-
-	if (weaponIds.length < 1) {
-		return null;
-	}
 
 	const handleToggleFilter = (key: DamageCombos.ExcludedDamageKey) => {
 		const keyString = filterKeyToString(key);
-		const exists = excludedKeys.some((k) => filterKeyToString(k) === keyString);
+		const exists = props.excludedKeys.some(
+			(k) => filterKeyToString(k) === keyString,
+		);
 
 		if (exists) {
-			setExcludedKeys(
-				excludedKeys.filter((k) => filterKeyToString(k) !== keyString),
+			props.onExcludedKeysChange(
+				props.excludedKeys.filter((k) => filterKeyToString(k) !== keyString),
 			);
 		} else {
-			setExcludedKeys([...excludedKeys, key]);
+			props.onExcludedKeysChange([...props.excludedKeys, key]);
 		}
 	};
 
 	const handleRemoveAll = () => {
-		setExcludedKeys(allDamageKeys);
+		props.onExcludedKeysChange(allDamageKeys());
 	};
 
 	const handleClearAll = () => {
-		setExcludedKeys([]);
+		props.onExcludedKeysChange([]);
 	};
 
 	return (
-		<div className={styles.container} data-testid="damage-combo-list">
-			<button
-				type="button"
-				className={styles.header}
-				onClick={() => setIsCollapsed(!isCollapsed)}
-				data-testid="damage-combo-toggle"
-			>
-				<span className={styles.headerTitle}>
-					{t("analyzer:comp.damageCombos")}
-				</span>
-				<span className={styles.collapseIcon}>{isCollapsed ? "+" : "-"}</span>
-			</button>
-			{isCollapsed ? null : (
-				<div className={styles.content} data-testid="damage-combo-content">
-					<div className={styles.slidersContainer}>
-						<Image path={abilityImageUrl("SRU")} alt="" size={24} />
-						<label
-							className={styles.resSliderLabel}
-							htmlFor={subDefenseSliderId}
-						>
-							{t("analyzer:comp.enemySubDef")}
-						</label>
-						<input
-							id={subDefenseSliderId}
-							type="range"
-							min={0}
-							max={MAX_AP}
-							value={targetSubDefenseAp}
-							onChange={(e) => setTargetSubDefenseAp(Number(e.target.value))}
-							onPointerUp={() => commitTargetSubDefenseAp(targetSubDefenseAp)}
-							onKeyUp={() => commitTargetSubDefenseAp(targetSubDefenseAp)}
-							onBlur={() => commitTargetSubDefenseAp(targetSubDefenseAp)}
-							className={styles.resSlider}
-						/>
-						<span className={styles.resSliderValue}>
-							{targetSubDefenseAp} AP
-						</span>
-						<Image path={abilityImageUrl("RES")} alt="" size={24} />
-						<label className={styles.resSliderLabel} htmlFor={resSliderId}>
-							{t("analyzer:comp.enemyRes")}
-						</label>
-						<input
-							id={resSliderId}
-							type="range"
-							min={0}
-							max={MAX_AP}
-							value={targetResAp}
-							onChange={(e) => setTargetResAp(Number(e.target.value))}
-							onPointerUp={() => commitTargetResAp(targetResAp)}
-							onKeyUp={() => commitTargetResAp(targetResAp)}
-							onBlur={() => commitTargetResAp(targetResAp)}
-							className={styles.resSlider}
-						/>
-						<span className={styles.resSliderValue}>{targetResAp} AP</span>
-					</div>
-					<div className={styles.singleWeaponToggleRow}>
-						<SendouSwitch
-							isSelected={includeSingleWeaponCombos}
-							onChange={setSingleWeaponCombos}
-							isDisabled={singleWeaponOnly}
-						>
-							{t("analyzer:comp.singleWeaponCombos")}
-						</SendouSwitch>
-					</div>
-					<div className={styles.filterControlsRow}>
-						<button
-							type="button"
-							className={styles.filterControlButton}
-							onClick={handleRemoveAll}
-							disabled={validExcludedKeys.length === allDamageKeys.length}
-						>
-							{t("analyzer:comp.removeAll")}
-						</button>
-						<button
-							type="button"
-							className={styles.filterControlButton}
-							onClick={handleClearAll}
-							disabled={validExcludedKeys.length === 0}
-						>
-							{t("analyzer:comp.addAll")}
-						</button>
-					</div>
-					{validExcludedKeys.length > 0 ? (
-						<div className={styles.filteredItemsRow}>
-							{validExcludedKeys.map((key) => (
-								<FilteredItem
-									key={filterKeyToString(key)}
-									filterKey={key}
-									onRestore={handleToggleFilter}
-								/>
-							))}
-						</div>
-					) : null}
-					{combos.map((combo, index) => {
-						const inkTimeFrames = DamageCombos.inkTimeToKill(
-							combo.totalDamage,
-							targetResAp,
-						);
-						if (combo.totalDamage < 100 && inkTimeFrames === null) {
-							return null;
-						}
-						return (
-							<DamageComboBar
-								key={index}
-								combo={combo}
-								inkTimeFrames={inkTimeFrames}
-								onToggleFilter={handleToggleFilter}
+		<Show when={props.weaponIds.length >= 1}>
+			<div class={styles.container} data-testid="damage-combo-list">
+				<button
+					type="button"
+					class={styles.header}
+					onClick={() => setIsCollapsed(!isCollapsed())}
+					data-testid="damage-combo-toggle"
+				>
+					<span class={styles.headerTitle}>
+						{t("analyzer:comp.damageCombos")}
+					</span>
+					<span class={styles.collapseIcon}>{isCollapsed() ? "+" : "-"}</span>
+				</button>
+				{isCollapsed() ? null : (
+					<div class={styles.content} data-testid="damage-combo-content">
+						<div class={styles.slidersContainer}>
+							<Image path={abilityImageUrl("SRU")} alt="" size={24} />
+							<label class={styles.resSliderLabel} for={subDefenseSliderId}>
+								{t("analyzer:comp.enemySubDef")}
+							</label>
+							<input
+								id={subDefenseSliderId}
+								type="range"
+								min={0}
+								max={MAX_AP}
+								value={targetSubDefenseAp()}
+								onInput={(e) =>
+									setTargetSubDefenseAp(Number(e.currentTarget.value))
+								}
+								onPointerUp={() =>
+									commitTargetSubDefenseAp(targetSubDefenseAp())
+								}
+								onKeyUp={() => commitTargetSubDefenseAp(targetSubDefenseAp())}
+								onBlur={() => commitTargetSubDefenseAp(targetSubDefenseAp())}
+								class={styles.resSlider}
 							/>
-						);
-					})}
-				</div>
-			)}
-		</div>
+							<span class={styles.resSliderValue}>
+								{targetSubDefenseAp()} AP
+							</span>
+							<Image path={abilityImageUrl("RES")} alt="" size={24} />
+							<label class={styles.resSliderLabel} for={resSliderId}>
+								{t("analyzer:comp.enemyRes")}
+							</label>
+							<input
+								id={resSliderId}
+								type="range"
+								min={0}
+								max={MAX_AP}
+								value={targetResAp()}
+								onInput={(e) => setTargetResAp(Number(e.currentTarget.value))}
+								onPointerUp={() => commitTargetResAp(targetResAp())}
+								onKeyUp={() => commitTargetResAp(targetResAp())}
+								onBlur={() => commitTargetResAp(targetResAp())}
+								class={styles.resSlider}
+							/>
+							<span class={styles.resSliderValue}>{targetResAp()} AP</span>
+						</div>
+						<div class={styles.singleWeaponToggleRow}>
+							<SendouSwitch
+								isSelected={includeSingleWeaponCombos()}
+								onChange={setSingleWeaponCombos}
+								isDisabled={singleWeaponOnly()}
+							>
+								{t("analyzer:comp.singleWeaponCombos")}
+							</SendouSwitch>
+						</div>
+						<div class={styles.filterControlsRow}>
+							<button
+								type="button"
+								class={styles.filterControlButton}
+								onClick={handleRemoveAll}
+								disabled={validExcludedKeys().length === allDamageKeys().length}
+							>
+								{t("analyzer:comp.removeAll")}
+							</button>
+							<button
+								type="button"
+								class={styles.filterControlButton}
+								onClick={handleClearAll}
+								disabled={validExcludedKeys().length === 0}
+							>
+								{t("analyzer:comp.addAll")}
+							</button>
+						</div>
+						{validExcludedKeys().length > 0 ? (
+							<div class={styles.filteredItemsRow}>
+								<For each={validExcludedKeys()} keyed={filterKeyToString}>
+									{(key) => (
+										<FilteredItem
+											filterKey={key()}
+											onRestore={handleToggleFilter}
+										/>
+									)}
+								</For>
+							</div>
+						) : null}
+						<For each={combos()} keyed={false}>
+							{(combo) => {
+								const inkTimeFrames = () =>
+									DamageCombos.inkTimeToKill(
+										combo().totalDamage,
+										targetResAp(),
+									);
+
+								return (
+									<Show
+										when={
+											!(combo().totalDamage < 100 && inkTimeFrames() === null)
+										}
+									>
+										<DamageComboBar
+											combo={combo()}
+											inkTimeFrames={inkTimeFrames()}
+											onToggleFilter={handleToggleFilter}
+										/>
+									</Show>
+								);
+							}}
+						</For>
+					</div>
+				)}
+			</div>
+		</Show>
 	);
 }

@@ -1,7 +1,7 @@
 /**
- * Compiles translations into the Solid client so the browser runs no i18next: `t("ns:key")` with a fixed key
+ * Compiles translations into the client so the browser runs no i18next: `t("ns:key")` with a fixed key
  * becomes the text itself, a key with variables or plural forms a call of the small runtime in
- * `app/modules/i18n/compiled.solid.ts` with just the texts it can need. The client is built once and then
+ * `app/modules/i18n/compiled.ts` with just the texts it can need. The client is built once and then
  * written out per site language (`assets/<language>/…` next to the default language's `assets/…`, only the
  * chunks with texts or importing such chunks); the server points the page at its language's copies
  * (`compiled-translations-middleware.server.ts`). In-game names follow the game language, which is not the
@@ -29,8 +29,8 @@ import {
 
 const APP_DIR = `${path.resolve("app")}/`;
 const LOCALES_DIR = path.resolve("locales");
-const RUNTIME_PATH = path.resolve("app/modules/i18n/compiled.solid.ts");
-const USE_TRANSLATION_SOURCE = /(^|\/)useTranslation(\.solid)?(\.tsx)?$/;
+const RUNTIME_PATH = path.resolve("app/modules/i18n/compiled.ts");
+const USE_TRANSLATION_SOURCE = /(^|\/)useTranslation(\.tsx)?$/;
 const GAME_MODULE_PREFIX = "virtual:i18n-game/";
 const BUILD_INFO_ID = "virtual:i18n-build";
 /** Where the client build leaves what the server build needs to know of it, next to Vite's manifest. */

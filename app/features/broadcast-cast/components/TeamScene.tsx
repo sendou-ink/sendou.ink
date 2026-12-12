@@ -1,5 +1,5 @@
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { For, Match, Show, Switch } from "solid-js";
 import { Flag } from "~/components/Flag";
 import { ModeImage, StageImage, WeaponImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
@@ -16,6 +16,7 @@ import {
 	matchSides,
 } from "~/features/broadcast/broadcast-utils";
 import { Logo } from "~/features/broadcast/components/Logo";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	BroadcastPlayerResult,
 	BroadcastTeamSet,
@@ -42,191 +43,200 @@ const MAX_SETS_SHOWN = 4;
  * far, how they did per mode and the showcase the producer picked (the maps they picked or the members' best
  * results). A team of the featured match is in its side's color.
  */
-export function TeamScene({
-	state,
-	view,
-}: {
+export function TeamScene(props: {
 	state: CastBroadcastState;
 	view: BroadcastView;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const spotlight = state.team[view];
+	const viewSpotlight = () => props.state.team[props.view];
 	const nameRef = useFitText<HTMLHeadingElement>({
-		text: spotlight?.team.name ?? "",
+		text: () => viewSpotlight()?.team.name ?? "",
 	});
 
-	if (!spotlight) {
-		return <HoldScene scene="team" state={state} view={view} />;
-	}
-
-	const { team, record } = spotlight;
-	const side = state.match
-		? matchSides(state.match, view, state).find(
-				(candidate) => candidate.team?.id === team.id,
-			)?.side
-		: undefined;
-	const hasShowcase = showcaseItemCount(spotlight.showcase) > 0;
-	const hasSideInfo = spotlight.modes.length > 0 || hasShowcase;
-	const run = <Run sets={spotlight.sets} maxShown={MAX_SETS_SHOWN} />;
-
 	return (
-		<div className={styles.teamScene} data-team={side}>
-			<SceneBackdrop />
-			<header className={styles.header} {...part("header")}>
-				<Logo of={team} className={styles.logo} {...part("team-logo")} />
-				<div className={styles.identity}>
-					<div className={styles.eyebrow}>
-						<span {...part("tournament-name")}>{state.tournament.name}</span>
-						{team.seed ? (
-							<span className={styles.seed} {...part("team-seed")}>
-								{t("broadcast:overlay.seed", { seed: team.seed })}
-							</span>
-						) : null}
+		<Show
+			when={viewSpotlight()}
+			fallback={
+				<HoldScene scene="team" state={props.state} view={props.view} />
+			}
+		>
+			{(spotlight) => {
+				const team = () => spotlight().team;
+				const record = () => spotlight().record;
+				const side = () => {
+					const match = props.state.match;
+
+					return match
+						? matchSides(match, props.view, props.state).find(
+								(candidate) => candidate.team?.id === team().id,
+							)?.side
+						: undefined;
+				};
+				const hasShowcase = () => showcaseItemCount(spotlight().showcase) > 0;
+				const hasSideInfo = () => spotlight().modes.length > 0 || hasShowcase();
+
+				return (
+					<div class={styles.teamScene} data-team={side()}>
+						<SceneBackdrop />
+						<header class={styles.header} {...part("header")}>
+							<Logo of={team()} class={styles.logo} {...part("team-logo")} />
+							<div class={styles.identity}>
+								<div class={styles.eyebrow}>
+									<span {...part("tournament-name")}>
+										{props.state.tournament.name}
+									</span>
+									{team().seed ? (
+										<span class={styles.seed} {...part("team-seed")}>
+											{t("broadcast:overlay.seed", { seed: team().seed })}
+										</span>
+									) : null}
+								</div>
+								<h1 ref={nameRef} class={styles.name} {...part("team-name")}>
+									{team().name}
+								</h1>
+							</div>
+							<div class={styles.stats}>
+								<Stat
+									label={t("broadcast:overlay.sets")}
+									wins={record().setWins}
+									losses={record().setLosses}
+								/>
+								<Stat
+									label={t("broadcast:overlay.maps")}
+									wins={record().mapWins}
+									losses={record().mapLosses}
+								/>
+							</div>
+						</header>
+						<div class={styles.body}>
+							<div class={styles.column}>
+								<section class={styles.section}>
+									<SectionTitle>{t("broadcast:overlay.roster")}</SectionTitle>
+									<ul class={styles.players}>
+										<For
+											each={team().players}
+											keyed={(player) => player.userId}
+										>
+											{(player, i) => (
+												<Player
+													player={player()}
+													weaponImages={props.state.settings.weaponImages}
+													style={{ "--i": String(i()) } as JSX.CSSProperties}
+												/>
+											)}
+										</For>
+									</ul>
+								</section>
+								{hasSideInfo() ? (
+									<Run sets={spotlight().sets} maxShown={MAX_SETS_SHOWN} />
+								) : null}
+							</div>
+							<div class={styles.column}>
+								{hasSideInfo() ? (
+									<>
+										{spotlight().modes.length > 0 ? (
+											<Modes modes={spotlight().modes} />
+										) : null}
+										{hasShowcase() ? (
+											<Showcase
+												showcase={spotlight().showcase}
+												players={team().players}
+											/>
+										) : null}
+									</>
+								) : (
+									<Run sets={spotlight().sets} maxShown={MAX_SETS_SHOWN} />
+								)}
+							</div>
+						</div>
 					</div>
-					<h1 ref={nameRef} className={styles.name} {...part("team-name")}>
-						{team.name}
-					</h1>
-				</div>
-				<div className={styles.stats}>
-					<Stat
-						label={t("broadcast:overlay.sets")}
-						wins={record.setWins}
-						losses={record.setLosses}
-					/>
-					<Stat
-						label={t("broadcast:overlay.maps")}
-						wins={record.mapWins}
-						losses={record.mapLosses}
-					/>
-				</div>
-			</header>
-			<div className={styles.body}>
-				<div className={styles.column}>
-					<section className={styles.section}>
-						<SectionTitle>{t("broadcast:overlay.roster")}</SectionTitle>
-						<ul className={styles.players}>
-							{team.players.map((player, i) => (
-								<Player
-									key={player.userId}
-									player={player}
-									weaponImages={state.settings.weaponImages}
-									style={{ "--i": i } as React.CSSProperties}
-								/>
-							))}
-						</ul>
-					</section>
-					{hasSideInfo ? run : null}
-				</div>
-				<div className={styles.column}>
-					{hasSideInfo ? (
-						<>
-							{spotlight.modes.length > 0 ? (
-								<Modes modes={spotlight.modes} />
-							) : null}
-							{hasShowcase ? (
-								<Showcase
-									showcase={spotlight.showcase}
-									players={team.players}
-								/>
-							) : null}
-						</>
-					) : (
-						run
-					)}
-				</div>
-			</div>
-		</div>
+				);
+			}}
+		</Show>
 	);
 }
 
-function Stat({
-	label,
-	wins,
-	losses,
-}: {
-	label: string;
-	wins: number;
-	losses: number;
-}) {
-	const total = wins + losses;
+function Stat(props: { label: string; wins: number; losses: number }) {
+	const total = () => props.wins + props.losses;
 
 	return (
-		<div className={styles.stat} {...part("stat")}>
-			<span className={styles.statLabel} {...part("stat-label")}>
-				{label}
+		<div class={styles.stat} {...part("stat")}>
+			<span class={styles.statLabel} {...part("stat-label")}>
+				{props.label}
 			</span>
-			<span className={styles.statValue} {...part("stat-value")}>
-				{wins}–{losses}
+			<span class={styles.statValue} {...part("stat-value")}>
+				{props.wins}–{props.losses}
 			</span>
-			<span className={styles.statShare} {...part("stat-share")}>
-				{total > 0 ? `${Math.round((wins / total) * 100)}%` : "–"}
+			<span class={styles.statShare} {...part("stat-share")}>
+				{total() > 0 ? `${Math.round((props.wins / total()) * 100)}%` : "–"}
 			</span>
 		</div>
 	);
 }
 
-function SectionTitle({ children }: { children: React.ReactNode }) {
+function SectionTitle(props: { children: JSX.Element }) {
 	return (
-		<h2 className={styles.sectionTitle} {...part("section-title")}>
-			{children}
+		<h2 class={styles.sectionTitle} {...part("section-title")}>
+			{props.children}
 		</h2>
 	);
 }
 
 /** A card of the roster: the player's avatar with their name and weapons under it. */
-function Player({
-	player,
-	weaponImages,
-	style,
-}: {
+function Player(props: {
 	player: BroadcastPlayer;
 	weaponImages: BroadcastWeaponImages;
-	style: React.CSSProperties;
+	style: JSX.CSSProperties;
 }) {
-	const nameRef = useFitText<HTMLSpanElement>({ text: player.name });
+	const nameRef = useFitText<HTMLSpanElement>({
+		text: () => props.player.name,
+	});
 
 	return (
-		<li className={styles.player} style={style} {...part("player")}>
-			{player.avatarUrl ? (
-				<img
-					className={styles.avatar}
-					src={player.avatarUrl}
-					alt=""
-					{...part("player-avatar")}
-				/>
-			) : (
-				<div className={styles.avatar} {...part("player-avatar")} />
-			)}
-			<span className={styles.playerName} {...part("player-name")}>
+		<li class={styles.player} style={props.style} {...part("player")}>
+			<Show
+				when={props.player.avatarUrl}
+				fallback={<div class={styles.avatar} {...part("player-avatar")} />}
+			>
+				{(avatarUrl) => (
+					<img
+						class={styles.avatar}
+						src={avatarUrl()}
+						alt=""
+						{...part("player-avatar")}
+					/>
+				)}
+			</Show>
+			<span class={styles.playerName} {...part("player-name")}>
 				<PlayerReading
-					name={player.name}
-					className={styles.playerReading}
+					name={props.player.name}
+					class={styles.playerReading}
 					{...part("player-reading")}
 				/>
-				{player.country ? <Flag countryCode={player.country} tiny /> : null}
-				<span ref={nameRef} className={styles.playerNameText}>
-					{player.name}
+				<Show when={props.player.country}>
+					{(country) => <Flag countryCode={country()} tiny />}
+				</Show>
+				<span ref={nameRef} class={styles.playerNameText}>
+					{props.player.name}
 				</span>
 			</span>
-			<span className={styles.weapons} {...part("player-weapons")}>
-				{player.weapons.map((weaponSplId) => (
-					<WeaponImage
-						key={weaponSplId}
-						weaponSplId={weaponSplId}
-						variant={weaponImages === "outlined" ? "badge" : "build"}
-						size={44}
-						loading="eager"
-					/>
-				))}
+			<span class={styles.weapons} {...part("player-weapons")}>
+				<For each={props.player.weapons}>
+					{(weaponSplId) => (
+						<WeaponImage
+							weaponSplId={weaponSplId}
+							variant={props.weaponImages === "outlined" ? "badge" : "build"}
+							size={44}
+							loading="eager"
+						/>
+					)}
+				</For>
 			</span>
 		</li>
 	);
 }
 
-function Run({
-	sets,
-	maxShown,
-}: {
+function Run(props: {
 	sets: BroadcastTeamSet[];
 	/** The latest ones are shown. */
 	maxShown: number;
@@ -234,106 +244,100 @@ function Run({
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
-		<section className={styles.section}>
+		<section class={styles.section}>
 			<SectionTitle>{t("broadcast:overlay.tournamentPath")}</SectionTitle>
-			{sets.length === 0 ? (
-				<p className={styles.empty}>{t("broadcast:overlay.noSetsYet")}</p>
+			{props.sets.length === 0 ? (
+				<p class={styles.empty}>{t("broadcast:overlay.noSetsYet")}</p>
 			) : (
-				<ol className={styles.sets}>
-					{sets.slice(-maxShown).map((set, i) => (
-						<SetRow
-							key={set.matchId}
-							set={set}
-							style={{ "--i": i } as React.CSSProperties}
-						/>
-					))}
+				<ol class={styles.sets}>
+					<For
+						each={props.sets.slice(-props.maxShown)}
+						keyed={(set) => set.matchId}
+					>
+						{(set, i) => (
+							<SetRow
+								set={set()}
+								style={{ "--i": String(i()) } as JSX.CSSProperties}
+							/>
+						)}
+					</For>
 				</ol>
 			)}
 		</section>
 	);
 }
 
-function SetRow({
-	set,
-	style,
-}: {
-	set: BroadcastTeamSet;
-	style: React.CSSProperties;
-}) {
+function SetRow(props: { set: BroadcastTeamSet; style: JSX.CSSProperties }) {
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
 		<li
-			className={styles.set}
-			data-status={set.status}
-			style={style}
+			class={styles.set}
+			data-status={props.set.status}
+			style={props.style}
 			{...part("set")}
 		>
-			<span className={styles.setScore} {...part("set-score")}>
-				{set.status === "upcoming"
+			<span class={styles.setScore} {...part("set-score")}>
+				{props.set.status === "upcoming"
 					? t("broadcast:overlay.upNext")
-					: `${set.scores[0]}–${set.scores[1]}`}
+					: `${props.set.scores[0]}–${props.set.scores[1]}`}
 			</span>
-			<div className={styles.setInfo}>
-				<span className={styles.setRound} {...part("set-round")}>
+			<div class={styles.setInfo}>
+				<span class={styles.setRound} {...part("set-round")}>
 					{[
-						set.status === "live" ? t("broadcast:overlay.next") : null,
-						set.roundLabel,
+						props.set.status === "live" ? t("broadcast:overlay.next") : null,
+						props.set.roundLabel,
 					]
 						.filter(Boolean)
 						.join(" · ")}
 				</span>
-				<span className={styles.setOpponent} {...part("set-opponent")}>
-					<span className={styles.versus}>{t("broadcast:overlay.vs")}</span>
-					<Logo of={set.opponent} className={styles.opponentLogo} />
-					{typeof set.opponent?.seed === "number" ? (
-						<span
-							className={styles.opponentSeed}
-							{...part("set-opponent-seed")}
-						>
-							{set.opponent.seed}
+				<span class={styles.setOpponent} {...part("set-opponent")}>
+					<span class={styles.versus}>{t("broadcast:overlay.vs")}</span>
+					<Logo of={props.set.opponent} class={styles.opponentLogo} />
+					{typeof props.set.opponent?.seed === "number" ? (
+						<span class={styles.opponentSeed} {...part("set-opponent-seed")}>
+							{props.set.opponent.seed}
 						</span>
 					) : null}
-					<span className={styles.opponentName}>
-						{set.opponent?.name ?? t("broadcast:overlay.tbd")}
+					<span class={styles.opponentName}>
+						{props.set.opponent?.name ?? t("broadcast:overlay.tbd")}
 					</span>
 				</span>
 			</div>
-			<ol className={styles.setGames} {...part("set-games")}>
-				{set.games.map((game, i) => (
-					<li
-						key={i}
-						className={styles.setGame}
-						data-result={game.isWin ? "win" : "loss"}
-						{...part("set-game")}
-					>
-						<ModeImage mode={game.mode} size={24} loading="eager" />
-					</li>
-				))}
+			<ol class={styles.setGames} {...part("set-games")}>
+				<For each={props.set.games} keyed={false}>
+					{(game) => (
+						<li
+							class={styles.setGame}
+							data-result={game().isWin ? "win" : "loss"}
+							{...part("set-game")}
+						>
+							<ModeImage mode={game().mode} size={24} loading="eager" />
+						</li>
+					)}
+				</For>
 			</ol>
 		</li>
 	);
 }
 
-function Modes({ modes }: { modes: BroadcastTeamSpotlight["modes"] }) {
+function Modes(props: { modes: BroadcastTeamSpotlight["modes"] }) {
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
-		<section className={styles.section}>
+		<section class={styles.section}>
 			<SectionTitle>{t("broadcast:overlay.modes")}</SectionTitle>
-			<ul className={styles.modes}>
-				{modes.map((modeRecord) => (
-					<li
-						key={modeRecord.mode}
-						className={styles.mode}
-						{...part("mode-record")}
-					>
-						<ModeImage mode={modeRecord.mode} size={36} loading="eager" />
-						<span>
-							{modeRecord.wins}–{modeRecord.losses}
-						</span>
-					</li>
-				))}
+			<ul class={styles.modes}>
+				<For each={props.modes} keyed={(modeRecord) => modeRecord.mode}>
+					{(modeRecord) => (
+						<li class={styles.mode} {...part("mode-record")}>
+							<ModeImage mode={modeRecord().mode} size={36} loading="eager" />
+							<span>
+								{modeRecord().wins}–{modeRecord().losses}
+							</span>
+						</li>
+					)}
+				</For>
 			</ul>
 		</section>
 	);
@@ -345,45 +349,49 @@ function showcaseItemCount(showcase: BroadcastTeamShowcase) {
 		: showcase.results.length;
 }
 
-function Showcase({
-	showcase,
-	players,
-}: {
+function Showcase(props: {
 	showcase: BroadcastTeamShowcase;
 	players: BroadcastPlayer[];
 }) {
 	const { t } = useTranslation(["broadcast"]);
 
-	switch (showcase.type) {
-		case "mapPool":
-			return <MapPool mapPool={showcase.maps} />;
-		case "seriesResults":
-			return (
-				<Results
-					title={t("broadcast:overlay.seriesResults", {
-						series: showcase.seriesName,
-					})}
-					results={showcase.results}
-					players={players}
-				/>
-			);
-		case "highlightedResults":
-			return (
-				<Results
-					title={t("broadcast:overlay.highlightedResults")}
-					results={showcase.results}
-					players={players}
-				/>
-			);
-	}
+	return (
+		<Switch>
+			<Match when={props.showcase.type === "mapPool" ? props.showcase : null}>
+				{(showcase) => <MapPool mapPool={showcase().maps} />}
+			</Match>
+			<Match
+				when={props.showcase.type === "seriesResults" ? props.showcase : null}
+			>
+				{(showcase) => (
+					<Results
+						title={t("broadcast:overlay.seriesResults", {
+							series: showcase().seriesName,
+						})}
+						results={showcase().results}
+						players={props.players}
+					/>
+				)}
+			</Match>
+			<Match
+				when={
+					props.showcase.type === "highlightedResults" ? props.showcase : null
+				}
+			>
+				{(showcase) => (
+					<Results
+						title={t("broadcast:overlay.highlightedResults")}
+						results={showcase().results}
+						players={props.players}
+					/>
+				)}
+			</Match>
+		</Switch>
+	);
 }
 
 /** The members' best results, a row per event with who of the members got it. */
-function Results({
-	title,
-	results,
-	players,
-}: {
+function Results(props: {
 	title: string;
 	results: BroadcastPlayerResult[];
 	players: BroadcastPlayer[];
@@ -391,97 +399,105 @@ function Results({
 	const { t } = useTranslation(["broadcast"]);
 
 	return (
-		<section className={styles.section}>
-			<SectionTitle>{title}</SectionTitle>
-			<ol className={styles.results} {...part("results")}>
-				{results.map((result, i) => (
-					<li
-						key={`${result.eventName}-${result.userIds.join(",")}`}
-						className={styles.result}
-						data-podium={result.placement <= 3 ? result.placement : undefined}
-						style={{ "--i": i } as React.CSSProperties}
-						{...part("result")}
-					>
-						<Logo
-							of={{ name: result.eventName, logoUrl: result.logoUrl }}
-							className={styles.resultLogo}
-							{...part("result-logo")}
-						/>
-						<div className={styles.resultInfo}>
-							<span className={styles.resultEvent} {...part("result-event")}>
-								{result.eventName}
-							</span>
-							<span className={styles.resultMeta} {...part("result-meta")}>
-								<LocaleTime
-									date={new Date(result.startTime)}
-									options={{ month: "short", year: "numeric" }}
-									inline
-								/>
-								<span className={styles.resultPlayers}>
-									{result.userIds
-										.map(
-											(userId) =>
-												players.find((player) => player.userId === userId)
-													?.name,
-										)
-										.filter(Boolean)
-										.join(", ")}
-								</span>
-							</span>
-						</div>
-						<span
-							className={styles.resultPlacement}
-							{...part("result-placement")}
+		<section class={styles.section}>
+			<SectionTitle>{props.title}</SectionTitle>
+			<ol class={styles.results} {...part("results")}>
+				<For
+					each={props.results}
+					keyed={(result) => `${result.eventName}-${result.userIds.join(",")}`}
+				>
+					{(result, i) => (
+						<li
+							class={styles.result}
+							data-podium={
+								result().placement <= 3 ? result().placement : undefined
+							}
+							style={{ "--i": String(i()) } as JSX.CSSProperties}
+							{...part("result")}
 						>
-							<span className={styles.resultPlace}>
-								<Placement placement={result.placement} textOnly />
-							</span>
-							{result.participantCount ? (
-								<span className={styles.resultOf}>
-									{t("broadcast:overlay.ofTeams", {
-										count: result.participantCount,
-									})}
+							<Logo
+								of={{ name: result().eventName, logoUrl: result().logoUrl }}
+								class={styles.resultLogo}
+								{...part("result-logo")}
+							/>
+							<div class={styles.resultInfo}>
+								<span class={styles.resultEvent} {...part("result-event")}>
+									{result().eventName}
 								</span>
-							) : null}
-						</span>
-					</li>
-				))}
+								<span class={styles.resultMeta} {...part("result-meta")}>
+									<LocaleTime
+										date={new Date(result().startTime)}
+										options={{ month: "short", year: "numeric" }}
+										inline
+									/>
+									<span class={styles.resultPlayers}>
+										{result()
+											.userIds.map(
+												(userId) =>
+													props.players.find(
+														(player) => player.userId === userId,
+													)?.name,
+											)
+											.filter(Boolean)
+											.join(", ")}
+									</span>
+								</span>
+							</div>
+							<span
+								class={styles.resultPlacement}
+								{...part("result-placement")}
+							>
+								<span class={styles.resultPlace}>
+									<Placement placement={result().placement} textOnly />
+								</span>
+								{result().participantCount ? (
+									<span class={styles.resultOf}>
+										{t("broadcast:overlay.ofTeams", {
+											count: result().participantCount,
+										})}
+									</span>
+								) : null}
+							</span>
+						</li>
+					)}
+				</For>
 			</ol>
 		</section>
 	);
 }
 
-function MapPool({ mapPool }: { mapPool: BroadcastMap[] }) {
+function MapPool(props: { mapPool: BroadcastMap[] }) {
 	const { t } = useTranslation(["broadcast", "game-misc", "common"]);
 
 	return (
-		<section className={styles.section}>
+		<section class={styles.section}>
 			<SectionTitle>{t("broadcast:overlay.mapPool")}</SectionTitle>
-			<ul className={styles.mapPool} {...part("map-pool")}>
-				{mapPool.map((map, i) => (
-					<li
-						key={`${map.mode}-${map.stageId}`}
-						className={styles.map}
-						style={{ "--i": i } as React.CSSProperties}
-						{...part("map")}
-					>
-						<div className={styles.mapThumbnail}>
-							<StageImage
-								stageId={map.stageId}
-								width={200}
-								loading="eager"
-								className={styles.mapImage}
-								containerClassName={styles.mapImage}
-							/>
-							<span className={styles.mapMode} {...part("map-mode")}>
-								{t(`common:modes.short.${map.mode}`)}
+			<ul class={styles.mapPool} {...part("map-pool")}>
+				<For each={props.mapPool} keyed={(map) => `${map.mode}-${map.stageId}`}>
+					{(map, i) => (
+						<li
+							class={styles.map}
+							style={{ "--i": String(i()) } as JSX.CSSProperties}
+							{...part("map")}
+						>
+							<div class={styles.mapThumbnail}>
+								<StageImage
+									stageId={map().stageId}
+									width={200}
+									loading="eager"
+									class={styles.mapImage}
+									containerClassName={styles.mapImage}
+								/>
+								<span class={styles.mapMode} {...part("map-mode")}>
+									{t(`common:modes.short.${map().mode}`)}
+								</span>
+							</div>
+							<span class={styles.mapName} {...part("map-name")}>
+								{t(`game-misc:STAGE_${map().stageId}`)}
 							</span>
-						</div>
-						<span className={styles.mapName} {...part("map-name")}>
-							{t(`game-misc:STAGE_${map.stageId}`)}
-						</span>
-					</li>
-				))}
+						</li>
+					)}
+				</For>
 			</ul>
 		</section>
 	);

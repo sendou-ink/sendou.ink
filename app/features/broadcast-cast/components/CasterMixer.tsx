@@ -1,12 +1,12 @@
-import clsx from "clsx";
-import { TriangleAlert } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import { createEffect, createSignal, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { TriangleAlert } from "~/components/icons/lucide";
 import type { BroadcastAudioFeed } from "~/features/broadcast/broadcast-types";
 import type * as AudioFeeds from "~/features/broadcast/core/AudioFeeds";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useVolumeFader } from "../broadcast-cast-hooks";
 import { broadcastActionSchema } from "../broadcast-cast-schemas";
 import type { BroadcastCaster } from "../broadcast-cast-types";
@@ -23,100 +23,97 @@ type FeedStatus = "connected" | "disconnected" | "unknown";
  * are on air (what OBS hears of them at that volume), to match the casters' levels by. One whose stream is down
  * stands out, so a dropped caster is noticed before going back on air.
  */
-export function CasterMixer({
-	casters,
-	feedStore,
-	ref,
-}: {
+export function CasterMixer(props: {
 	casters: BroadcastCaster[];
 	feedStore: AudioFeeds.Store;
-	ref?: React.Ref<HTMLElement>;
+	ref?: (element: HTMLElement) => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const feeds = useFeeds(feedStore);
-	const castersOnFeed = casters.filter((caster) => caster.vdoNinjaUrl);
-
-	if (castersOnFeed.length === 0) return null;
+	const feeds = useFeeds(() => props.feedStore);
+	const castersOnFeed = () =>
+		props.casters.filter((caster) => caster.vdoNinjaUrl);
 
 	return (
-		<section
-			ref={ref}
-			className="stack sm"
-			aria-label={t("broadcast:dashboard.mixer.header")}
-		>
-			<span className="text-sm font-semi-bold">
-				{t("broadcast:dashboard.mixer.header")}
-			</span>
-			<div className={styles.mixer}>
-				{castersOnFeed.map((caster) => (
-					<CasterStrip
-						key={caster.userId}
-						caster={caster}
-						feed={feeds.get(caster.userId) ?? null}
-					/>
-				))}
-			</div>
-		</section>
+		<Show when={castersOnFeed().length > 0}>
+			<section
+				ref={(element) => props.ref?.(element)}
+				class="stack sm"
+				aria-label={t("broadcast:dashboard.mixer.header")}
+			>
+				<span class="text-sm font-semi-bold">
+					{t("broadcast:dashboard.mixer.header")}
+				</span>
+				<div class={styles.mixer}>
+					<For each={castersOnFeed()} keyed={(caster) => caster.userId}>
+						{(caster) => (
+							<CasterStrip
+								caster={caster()}
+								feed={feeds().get(caster().userId) ?? null}
+							/>
+						)}
+					</For>
+				</div>
+			</section>
+		</Show>
 	);
 }
 
 /** Warns of the casters whose VDO.ninja stream OBS hears as down, nothing while every one is connected. */
-export function CasterFeedsHealth({
-	casters,
-	feedStore,
-	onClick,
-}: {
+export function CasterFeedsHealth(props: {
 	casters: BroadcastCaster[];
 	feedStore: AudioFeeds.Store;
 	onClick: () => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const feeds = useFeeds(feedStore);
-	const disconnected = casters.filter(
-		(caster) =>
-			caster.vdoNinjaUrl &&
-			feedStatus(feeds.get(caster.userId)) === "disconnected",
-	);
-
-	if (disconnected.length === 0) return null;
+	const feeds = useFeeds(() => props.feedStore);
+	const disconnected = () =>
+		props.casters.filter(
+			(caster) =>
+				caster.vdoNinjaUrl &&
+				feedStatus(feeds().get(caster.userId)) === "disconnected",
+		);
 
 	return (
-		<SendouButton
-			size="small"
-			variant="outlined-destructive"
-			icon={<TriangleAlert />}
-			onClick={onClick}
-			testId="broadcast-casters-disconnected"
-		>
-			{t("broadcast:dashboard.health.castersDisconnected", {
-				names: disconnected.map((caster) => caster.name).join(", "),
-			})}
-		</SendouButton>
+		<Show when={disconnected().length > 0}>
+			<SendouButton
+				size="small"
+				variant="outlined-destructive"
+				icon={<TriangleAlert />}
+				onClick={() => props.onClick()}
+				testId="broadcast-casters-disconnected"
+			>
+				{t("broadcast:dashboard.health.castersDisconnected", {
+					names: disconnected()
+						.map((caster) => caster.name)
+						.join(", "),
+				})}
+			</SendouButton>
+		</Show>
 	);
 }
 
-function CasterStrip({
-	caster,
-	feed,
-}: {
+function CasterStrip(props: {
 	caster: BroadcastCaster;
 	feed: BroadcastAudioFeed | null;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const status = feedStatus(feed);
+	const status = () => feedStatus(props.feed);
 
 	return (
 		<div
-			className={styles.strip}
-			data-status={status}
-			data-testid={`broadcast-caster-strip-${caster.userId}`}
+			class={styles.strip}
+			data-status={status()}
+			data-testid={`broadcast-caster-strip-${props.caster.userId}`}
 		>
-			<Fader caster={caster} loudness={feed?.isConnected ? feed.loudness : 0} />
-			<span className={clsx(styles.name, "truncate")} title={caster.name}>
-				{caster.name}
+			<Fader
+				caster={props.caster}
+				loudness={props.feed?.isConnected ? props.feed.loudness : 0}
+			/>
+			<span class={[styles.name, "truncate"]} title={props.caster.name}>
+				{props.caster.name}
 			</span>
-			<span className={styles.status}>
-				{t(`broadcast:dashboard.mixer.${status}`)}
+			<span class={styles.status}>
+				{t(`broadcast:dashboard.mixer.${status()}`)}
 			</span>
 		</div>
 	);
@@ -127,63 +124,68 @@ function CasterStrip({
  * casters form. VDO.ninja measures the caster before the volume, so the meter applies the fader itself, following it
  * as it moves.
  */
-function Fader({
-	caster,
-	loudness,
-}: {
-	caster: BroadcastCaster;
-	loudness: number;
-}) {
+function Fader(props: { caster: BroadcastCaster; loudness: number }) {
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
 	const { volume, change, release } = useVolumeFader({
-		saved: caster.volume,
+		saved: () => props.caster.volume,
 		save: (newVolume) =>
-			submit("SET_CASTER_VOLUME", { userId: caster.userId, volume: newVolume }),
+			submit("SET_CASTER_VOLUME", {
+				userId: props.caster.userId,
+				volume: newVolume,
+			}),
 	});
-	const level = R.clamp((loudness * volume) / 100 / FULL_METER_LOUDNESS, {
-		min: 0,
-		max: 1,
-	});
+	const level = () =>
+		R.clamp((props.loudness * volume()) / 100 / FULL_METER_LOUDNESS, {
+			min: 0,
+			max: 1,
+		});
 
 	return (
 		<>
-			<div className={styles.channels}>
+			<div class={styles.channels}>
 				<div
-					className={styles.meter}
-					style={{ "--level": level } as React.CSSProperties}
-					data-testid={`broadcast-caster-meter-${caster.userId}`}
-					aria-hidden
+					class={styles.meter}
+					style={{ "--level": level() } as JSX.CSSProperties}
+					data-testid={`broadcast-caster-meter-${props.caster.userId}`}
+					aria-hidden="true"
 				>
-					<div className={styles.meterLevel} />
+					<div class={styles.meterLevel} />
 				</div>
 				<input
 					type="range"
-					className={styles.fader}
+					class={styles.fader}
 					min={0}
 					max={100}
-					value={volume}
-					onChange={(event) => change(Number(event.target.value))}
+					value={volume()}
+					onInput={(event) => change(Number(event.currentTarget.value))}
 					onPointerUp={release}
 					onKeyUp={release}
 					onBlur={release}
 					aria-label={t("broadcast:dashboard.mixer.volume", {
-						name: caster.name,
+						name: props.caster.name,
 					})}
-					data-testid={`broadcast-caster-volume-${caster.userId}`}
+					data-testid={`broadcast-caster-volume-${props.caster.userId}`}
 				/>
 			</div>
-			<span className={styles.volume}>{volume}%</span>
+			<span class={styles.volume}>{volume()}%</span>
 		</>
 	);
 }
 
-function useFeeds(feedStore: AudioFeeds.Store) {
-	return React.useSyncExternalStore(
-		feedStore.subscribe,
-		feedStore.getSnapshot,
-		() => NO_FEEDS,
-	);
+/** The store's feeds, none on the server and as the page hydrates. */
+function useFeeds(feedStore: () => AudioFeeds.Store) {
+	const [feeds, setFeeds] =
+		createSignal<ReadonlyMap<number, BroadcastAudioFeed>>(NO_FEEDS);
+
+	createEffect(feedStore, (store) => {
+		const sync = () => setFeeds(() => store.getSnapshot());
+		sync();
+
+		return store.subscribe(sync);
+	});
+
+	return feeds;
 }
 
 /** `unknown` while no OBS page reports the caster, e.g. none is open. */

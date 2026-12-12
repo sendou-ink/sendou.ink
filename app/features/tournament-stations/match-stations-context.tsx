@@ -1,14 +1,28 @@
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { type Accessor, createContext, useContext } from "solid-js";
 import type { MatchStation } from "./core/MatchStations";
 
-const MatchStationsContext = React.createContext<
-	Partial<Record<number, MatchStation>>
->({});
+const MatchStationsContext = createContext<
+	Accessor<Partial<Record<number, MatchStation>>>
+>(() => ({}));
 
 /** Stations the matches below are queued on, for the station chips of the bracket's match cards. */
-export const MatchStationsProvider = MatchStationsContext.Provider;
+export function MatchStationsProvider(props: {
+	value: Partial<Record<number, MatchStation>>;
+	children: JSX.Element;
+}) {
+	return (
+		<MatchStationsContext value={() => props.value}>
+			{props.children}
+		</MatchStationsContext>
+	);
+}
 
 /** Station the match is queued on, `undefined` when none (or outside a LAN tournament's bracket). */
-export function useMatchStation(matchId: number) {
-	return React.useContext(MatchStationsContext)[matchId];
+export function useMatchStation(
+	matchId: Accessor<number>,
+): Accessor<MatchStation | undefined> {
+	const stations = useContext(MatchStationsContext);
+
+	return () => stations()[matchId()];
 }

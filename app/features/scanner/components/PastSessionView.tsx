@@ -1,8 +1,9 @@
 /** A past live session: date, range and numbers over the shared SessionView, with Delete session. */
 import { millisecondsInDay } from "date-fns/constants";
-import { Trash2 } from "lucide-react";
+import { Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Trash2 } from "~/components/icons/lucide";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -15,7 +16,13 @@ import { deleteCompactedSessions } from "../store/compacted-matches";
 import { deleteEvents, loadEventFrame } from "../store/events";
 import { useClips } from "./clips-feed";
 import { ExportMenu } from "./ExportMenu";
-import { findSession, refreshFeed, sessionClips, useFeed } from "./events-feed";
+import {
+	findSession,
+	type LiveSession,
+	refreshFeed,
+	sessionClips,
+	useFeed,
+} from "./events-feed";
 import { NotFound } from "./NotFound";
 import styles from "./PastSessionView.module.css";
 import { SessionHeader } from "./SessionHeader";
@@ -32,94 +39,103 @@ export function PastSessionView() {
 	const clips = useClips();
 	const user = useUser();
 
-	const session = id === null ? null : findSession(feed, id);
-	if (!session) {
-		return feed.loaded ? (
-			<NotFound>
-				This session is gone — sessions are kept for{" "}
-				{SESSION_MAX_AGE_MS / millisecondsInDay} days.
-			</NotFound>
-		) : null;
-	}
+	const currentSession = () => {
+		const sessionId = id();
+		return sessionId === null ? null : (findSession(feed(), sessionId) ?? null);
+	};
 
-	const remove = async () => {
-		if (session.compacted) {
-			await deleteCompactedSessions([session.key]);
+	const remove = async (removed: LiveSession) => {
+		if (removed.compacted) {
+			await deleteCompactedSessions([removed.key]);
 		} else {
 			await deleteEvents(
-				session.events
+				removed.events
 					.map((event) => event.id)
 					.filter((eventId): eventId is number => eventId !== undefined),
 			);
 		}
-		refreshFeed(session.key);
+		refreshFeed(removed.key);
 		setParams({ view: "home" });
 	};
 
 	return (
-		<SessionView
-			kind="session"
-			built={session.built}
-			events={session.events}
-			originT={session.originT}
-			clips={sessionClips(feed, session, clips)}
-			clipsTitle="Clips"
-			running={false}
-			canUpload={Boolean(user)}
-			onUpload={(built) => {
-				const eventId = built.sources[0]?.id;
-				if (eventId === undefined) return;
-				void (session.compacted ? sendCompacted : sendLive)(
-					matchContaining(eventId),
-					session.key,
-				);
-			}}
-			getFrame={frameLoader}
-			emptyText="No games were read in this session."
-			header={(info) => (
-				<SessionHeader
-					actions={
-						<>
-							<ExportMenu
-								built={info.built}
-								events={session.compacted ? null : session.events}
-								source={{
-									label: sessionLabel(session.startedAt),
-									originT: session.originT,
-								}}
-								clipsByMatch={info.clipsByMatch}
-								fileBase={`scanner-${new Date(session.startedAt).toISOString().slice(0, 10)}`}
-							/>
-							<FormWithConfirm
-								dialogHeading="Delete this session?"
-								description="Its games and frames are removed from this browser. Clips stay in the clip history."
-								onConfirm={() => void remove()}
-							>
-								<SendouButton
-									size="small"
-									variant="destructive"
-									icon={<Trash2 />}
-								>
-									Delete session
-								</SendouButton>
-							</FormWithConfirm>
-						</>
-					}
-				>
-					<div className={styles.title}>
-						<LocaleTimeRange
-							from={new Date(session.startedAt)}
-							to={new Date(session.endedAt)}
-							options={{ dateStyle: "medium", timeStyle: "short" }}
-							inline
-						/>
-						{info.summaryLine ? (
-							<span className={styles.summary}> · {info.summaryLine}</span>
-						) : null}
-					</div>
-				</SessionHeader>
+		<Show
+			when={currentSession()}
+			fallback={
+				feed().loaded ? (
+					<NotFound>
+						This session is gone — sessions are kept for{" "}
+						{SESSION_MAX_AGE_MS / millisecondsInDay} days.
+					</NotFound>
+				) : null
+			}
+		>
+			{(session) => (
+				<SessionView
+					kind="session"
+					built={session().built}
+					events={session().events}
+					originT={session().originT}
+					clips={sessionClips(feed(), session(), clips())}
+					clipsTitle="Clips"
+					running={false}
+					canUpload={Boolean(user())}
+					onUpload={(built) => {
+						const eventId = built.sources[0]?.id;
+						if (eventId === undefined) return;
+						void (session().compacted ? sendCompacted : sendLive)(
+							matchContaining(eventId),
+							session().key,
+						);
+					}}
+					getFrame={frameLoader}
+					emptyText="No games were read in this session."
+					header={(info) => (
+						<SessionHeader
+							actions={
+								<>
+									<ExportMenu
+										built={info.built}
+										events={session().compacted ? null : session().events}
+										source={{
+											label: sessionLabel(session().startedAt),
+											originT: session().originT,
+										}}
+										clipsByMatch={info.clipsByMatch}
+										fileBase={`scanner-${new Date(session().startedAt).toISOString().slice(0, 10)}`}
+									/>
+									<FormWithConfirm
+										dialogHeading="Delete this session?"
+										description="Its games and frames are removed from this browser. Clips stay in the clip history."
+										onConfirm={() => void remove(session())}
+									>
+										<SendouButton
+											size="small"
+											variant="destructive"
+											icon={<Trash2 />}
+										>
+											Delete session
+										</SendouButton>
+									</FormWithConfirm>
+								</>
+							}
+						>
+							<div class={styles.title}>
+								<LocaleTimeRange
+									from={new Date(session().startedAt)}
+									to={new Date(session().endedAt)}
+									options={{ dateStyle: "medium", timeStyle: "short" }}
+									inline
+								/>
+								{info.summaryLine ? (
+									<span class={styles.summary}> · {info.summaryLine}</span>
+								) : null}
+							</div>
+						</SessionHeader>
+					)}
+				/>
 			)}
-		/>
+		</Show>
 	);
 }
 

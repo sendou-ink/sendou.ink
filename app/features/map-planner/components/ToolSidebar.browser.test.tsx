@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import * as PlanEditor from "../core/PlanEditor";
 import * as PlanSelection from "../core/PlanSelection";
 import * as PlanTools from "../core/PlanTools";
@@ -11,9 +11,9 @@ async function renderSidebar() {
 	const selection = PlanSelection.create();
 	const tools = PlanTools.create();
 
-	const screen = await render(
-		<ToolSidebar editor={editor} selection={selection} tools={tools} />,
-	);
+	const screen = await render(() => (
+		<ToolSidebar editor={editor} selection={selection} tools={tools} />
+	));
 	return { screen, editor, selection, tools };
 }
 

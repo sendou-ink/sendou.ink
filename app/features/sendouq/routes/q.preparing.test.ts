@@ -6,12 +6,12 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as LobbyActivity from "~/features/lobbies/core/LobbyActivity.server";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
+import { action as rawLookingAction } from "../actions/q.looking.server";
+import { action as rawPreparingAction } from "../actions/q.preparing.server";
 import { refreshSendouQInstance, SendouQ } from "../core/SendouQ.server";
 import type { lookingSchema, preparingSchema } from "../q-action-schemas";
 import { sqGroupChannel } from "../q-constants";
 import { pinClockInsideSeason } from "../tests/season-clock";
-import { action as rawLookingAction } from "./q.looking";
-import { action as rawPreparingAction } from "./q.preparing";
 
 vi.mock("~/features/chat/ChatSystemMessage.server", () => ({
 	send: vi.fn(),

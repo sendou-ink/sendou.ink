@@ -1,6 +1,5 @@
-import { SearchIcon } from "lucide-react";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import {
 	OutlinedImage,
@@ -9,8 +8,10 @@ import {
 	WeaponImage,
 } from "~/components/Image";
 import { Input } from "~/components/Input";
+import { SearchIcon } from "~/components/icons/lucide";
 import { Label } from "~/components/Label";
 import { mainWeaponParams } from "~/features/build-analyzer/core/utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	MainWeaponId,
 	SpecialWeaponId,
@@ -36,118 +37,112 @@ interface WeaponGridProps {
 	isCollapsed: boolean;
 	onToggleCollapse: () => void;
 	/** Shown in the top row, before the search */
-	actions: React.ReactNode;
+	actions: JSX.Element;
 }
 
-export function WeaponGrid({
-	selectedWeaponIds,
-	onWeaponClick,
-	categorization,
-	onCategorizationChange,
-	isCollapsed,
-	onToggleCollapse,
-	actions,
-}: WeaponGridProps) {
+export function WeaponGrid(props: WeaponGridProps) {
 	const { t } = useTranslation(["weapons", "analyzer", "common"]);
-	const [searchTerm, setSearchTerm] = useState("");
-	const isMaxSelected = selectedWeaponIds.length >= MAX_WEAPONS;
-
-	const trimmedSearchTerm = searchTerm.trim();
+	const [searchTerm, setSearchTerm] = createSignal("");
+	const isMaxSelected = () => props.selectedWeaponIds.length >= MAX_WEAPONS;
 
 	const handleSearchChange = (value: string) => {
 		setSearchTerm(value);
-		if (isCollapsed && value.trim()) {
-			onToggleCollapse();
+		if (props.isCollapsed && value.trim()) {
+			props.onToggleCollapse();
 		}
 	};
 
 	const handleWeaponClick = (weaponId: MainWeaponId) => {
-		onWeaponClick(weaponId);
+		props.onWeaponClick(weaponId);
 		setSearchTerm("");
 	};
-	const groupedWeapons = groupWeaponsByType(categorization)
-		.map((group) => ({
-			...group,
-			weaponIds: group.weaponIds.filter((weaponId) =>
-				filterWeapon({
-					weapon: { type: "MAIN", id: weaponId },
-					weaponName: t(`weapons:MAIN_${weaponId}`),
-					searchTerm: trimmedSearchTerm,
-				}),
-			),
-		}))
-		.filter((group) => group.weaponIds.length > 0);
+	const groupedWeapons = createMemo(() => {
+		const trimmedSearchTerm = searchTerm().trim();
+
+		return groupWeaponsByType(props.categorization)
+			.map((group) => ({
+				...group,
+				weaponIds: group.weaponIds.filter((weaponId) =>
+					filterWeapon({
+						weapon: { type: "MAIN", id: weaponId },
+						weaponName: t(`weapons:MAIN_${weaponId}`),
+						searchTerm: trimmedSearchTerm,
+					}),
+				),
+			}))
+			.filter((group) => group.weaponIds.length > 0);
+	});
 
 	return (
-		<div className={styles.container} data-testid="weapon-grid">
-			<div className={styles.toolbar}>
+		<div class={styles.container} data-testid="weapon-grid">
+			<div class={styles.toolbar}>
 				<button
 					type="button"
-					className={styles.collapseToggle}
-					onClick={onToggleCollapse}
+					class={styles.collapseToggle}
+					onClick={() => props.onToggleCollapse()}
 					data-testid="weapon-grid-toggle"
 				>
 					<span
-						className={`${styles.collapseArrow} ${isCollapsed ? styles.collapseArrowCollapsed : ""}`}
+						class={`${styles.collapseArrow} ${props.isCollapsed ? styles.collapseArrowCollapsed : ""}`}
 					>
 						▼
 					</span>
 					<span>
-						{isCollapsed
+						{props.isCollapsed
 							? t("analyzer:comp.showWeaponGrid")
 							: t("analyzer:comp.hideWeaponGrid")}
 					</span>
 				</button>
-				<div className={styles.actions}>{actions}</div>
+				<div class={styles.actions}>{props.actions}</div>
 				<Input
 					type="search"
-					className={styles.search}
+					class={styles.search}
 					icon={<SearchIcon />}
-					value={searchTerm}
-					onChange={(e) => handleSearchChange(e.target.value)}
+					value={searchTerm()}
+					onChange={(e) => handleSearchChange(e.currentTarget.value)}
 					placeholder={t("common:forms.weaponSearch.search.placeholder")}
 					aria-label={t("common:forms.weaponSearch.search.placeholder")}
 					testId="weapon-search"
 				/>
 			</div>
 
-			{!isCollapsed ? (
+			{!props.isCollapsed ? (
 				<>
 					<div>
 						<Label>{t("analyzer:comp.groupBy")}</Label>
 						<div
-							className={styles.categorizationToggle}
+							class={styles.categorizationToggle}
 							data-testid="categorization-toggle"
 						>
-							<label className="stack horizontal sm items-center">
+							<label class="stack horizontal sm items-center">
 								<input
 									type="radio"
 									name="categorization"
 									value="category"
-									checked={categorization === "category"}
-									onChange={() => onCategorizationChange("category")}
+									checked={props.categorization === "category"}
+									onChange={() => props.onCategorizationChange("category")}
 									data-testid="categorization-category"
 								/>
 								<span>{t("analyzer:comp.groupBy.category")}</span>
 							</label>
-							<label className="stack horizontal sm items-center">
+							<label class="stack horizontal sm items-center">
 								<input
 									type="radio"
 									name="categorization"
 									value="sub"
-									checked={categorization === "sub"}
-									onChange={() => onCategorizationChange("sub")}
+									checked={props.categorization === "sub"}
+									onChange={() => props.onCategorizationChange("sub")}
 									data-testid="categorization-sub"
 								/>
 								<span>{t("analyzer:comp.groupBy.sub")}</span>
 							</label>
-							<label className="stack horizontal sm items-center">
+							<label class="stack horizontal sm items-center">
 								<input
 									type="radio"
 									name="categorization"
 									value="special"
-									checked={categorization === "special"}
-									onChange={() => onCategorizationChange("special")}
+									checked={props.categorization === "special"}
+									onChange={() => props.onCategorizationChange("special")}
 									data-testid="categorization-special"
 								/>
 								<span>{t("analyzer:comp.groupBy.special")}</span>
@@ -155,49 +150,54 @@ export function WeaponGrid({
 						</div>
 					</div>
 
-					{groupedWeapons.length === 0 ? (
+					{groupedWeapons().length === 0 ? (
 						<EmptyState navItem="comp-analyzer">
 							{t("common:noResults")}
 						</EmptyState>
 					) : null}
-					<div className={styles.weaponGrid}>
-						{groupedWeapons.map((group) => (
-							<div key={group.key} className={styles.categorySection}>
-								<div className={styles.categoryHeader}>
-									<WeaponGroupIcon icon={group.icon} />
-									<span className={styles.categoryName}>
-										{group.name.startsWith("SUB_") ||
-										group.name.startsWith("SPECIAL_")
-											? t(`weapons:${group.name}` as "SUB_0")
-											: group.name}
-									</span>
-								</div>
-								<div className={styles.categoryWeapons}>
-									{group.weaponIds.map((weaponId) => {
-										const isSelected = selectedWeaponIds.includes(weaponId);
-										const isDisabled = !isSelected && isMaxSelected;
+					<div class={styles.weaponGrid}>
+						<For each={groupedWeapons()} keyed={(group) => group.key}>
+							{(group) => (
+								<div class={styles.categorySection}>
+									<div class={styles.categoryHeader}>
+										<WeaponGroupIcon icon={group().icon} />
+										<span class={styles.categoryName}>
+											{group().name.startsWith("SUB_") ||
+											group().name.startsWith("SPECIAL_")
+												? t(`weapons:${group().name}` as "SUB_0")
+												: group().name}
+										</span>
+									</div>
+									<div class={styles.categoryWeapons}>
+										<For each={group().weaponIds}>
+											{(weaponId) => {
+												const isSelected = () =>
+													props.selectedWeaponIds.includes(weaponId);
+												const isDisabled = () =>
+													!isSelected() && isMaxSelected();
 
-										return (
-											<button
-												key={weaponId}
-												type="button"
-												className={`${styles.weaponButton} ${isSelected ? styles.weaponButtonSelected : ""}`}
-												onClick={() => handleWeaponClick(weaponId)}
-												disabled={isDisabled}
-												title={t(`weapons:MAIN_${weaponId}`)}
-												data-testid={`weapon-button-${weaponId}`}
-											>
-												<WeaponImage
-													weaponSplId={weaponId}
-													variant="badge"
-													size={36}
-												/>
-											</button>
-										);
-									})}
+												return (
+													<button
+														type="button"
+														class={`${styles.weaponButton} ${isSelected() ? styles.weaponButtonSelected : ""}`}
+														onClick={() => handleWeaponClick(weaponId)}
+														disabled={isDisabled()}
+														title={t(`weapons:MAIN_${weaponId}`)}
+														data-testid={`weapon-button-${weaponId}`}
+													>
+														<WeaponImage
+															weaponSplId={weaponId}
+															variant="badge"
+															size={36}
+														/>
+													</button>
+												);
+											}}
+										</For>
+									</div>
 								</div>
-							</div>
-						))}
+							)}
+						</For>
 					</div>
 				</>
 			) : null}
@@ -217,7 +217,11 @@ interface WeaponGroup {
 	weaponIds: MainWeaponId[];
 }
 
-function WeaponGroupIcon({ icon }: { icon: WeaponGroupIconValue }) {
+function WeaponGroupIcon(props: { icon: WeaponGroupIconValue }) {
+	return <>{weaponGroupIcon(props.icon)}</>;
+}
+
+function weaponGroupIcon(icon: WeaponGroupIconValue) {
 	switch (icon.kind) {
 		case "category":
 			return (

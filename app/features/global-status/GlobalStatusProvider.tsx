@@ -1,4 +1,5 @@
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { type Accessor, createContext, createMemo, useContext } from "solid-js";
 import {
 	useEventStreamCatchUp,
 	useServerEventListener,
@@ -14,11 +15,11 @@ import type { GlobalStatus } from "./global-status-types";
 import type { loader } from "./routes/api.status";
 
 interface GlobalStatusContextValue {
-	status: GlobalStatus | null;
+	status: Accessor<GlobalStatus | null>;
 }
 
-const GlobalStatusContext = React.createContext<GlobalStatusContextValue>({
-	status: null,
+const GlobalStatusContext = createContext<GlobalStatusContextValue>({
+	status: () => null,
 });
 
 /**
@@ -31,70 +32,75 @@ const GlobalStatusContext = React.createContext<GlobalStatusContextValue>({
  * resolves mostly from in-memory activity so the burst is cheap, and those are
  * the moments the header is the call to action.
  */
-export function GlobalStatusProvider({
-	user,
-	children,
-}: {
+export function GlobalStatusProvider(props: {
 	user?: { id: number } | null;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	const { globalStatus: layoutStatus } = useLayoutData();
+	const layoutData = useLayoutData();
 	const { data, refresh } =
 		useBackgroundResource<SerializeFrom<typeof loader>>(STATUS_DATA_ROUTE);
 
-	const loggedIn = Boolean(user);
+	const loggedIn = createMemo(() => Boolean(props.user));
 
 	useEventStreamCatchUp({
 		enabled: loggedIn,
-		onCatchUp: refresh,
+		onCatchUp: () => void refresh(),
 	});
 
 	// the event carries no data on purpose: it only says that the user's
 	// status changed server-side
 	useServerEventListener((event) => {
 		if (event.kind === "statusChanged") {
-			refresh();
+			void refresh();
 		}
 	});
 
 	// the layout data covers the first paint; once the dedicated route has
 	// answered it is the fresher source and always wins
-	const serverStatus =
-		data !== undefined ? data.globalStatus : (layoutStatus ?? null);
-	const resolvedStatus = loggedIn ? serverStatus : null;
+	const resolvedStatus = createMemo((): GlobalStatus | null => {
+		if (!loggedIn()) return null;
+
+		const fetched = data();
+		return fetched !== undefined
+			? fetched.globalStatus
+			: (layoutData.globalStatus() ?? null);
+	});
 	const hasUnseenLikes = useHasUnseenSqLikes(resolvedStatus);
 	const hasExpired = useHasSqGroupExpired(resolvedStatus);
 	useGlobalStatusSounds(resolvedStatus);
 
-	const status = resolvedStatus
-		? withClientState(resolvedStatus, { hasUnseenLikes, hasExpired })
-		: null;
+	const status = createMemo(() => {
+		const current = resolvedStatus();
+		return current
+			? withClientState(current, {
+					hasUnseenLikes: hasUnseenLikes(),
+					hasExpired: hasExpired(),
+				})
+			: null;
+	});
 
 	return (
-		<GlobalStatusContext.Provider value={{ status }}>
-			{children}
-		</GlobalStatusContext.Provider>
+		<GlobalStatusContext value={{ status }}>
+			{props.children}
+		</GlobalStatusContext>
 	);
 }
 
 /** A status given by hand instead of resolved from the server, for showing the indicator outside the app (the components showcase). */
-export function GlobalStatusPreviewProvider({
-	status,
-	children,
-}: {
+export function GlobalStatusPreviewProvider(props: {
 	status: GlobalStatus | null;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
-		<GlobalStatusContext.Provider value={{ status }}>
-			{children}
-		</GlobalStatusContext.Provider>
+		<GlobalStatusContext value={{ status: () => props.status }}>
+			{props.children}
+		</GlobalStatusContext>
 	);
 }
 
-/** The user's current SendouQ/tournament status shown in the app header. */
+/** The user's current SendouQ/tournament status shown in the app header; `status` is an accessor. */
 export function useGlobalStatus() {
-	return React.useContext(GlobalStatusContext);
+	return useContext(GlobalStatusContext);
 }
 
 /** Folds in what only the browser knows: the likes seen on this device and the group's expiry passing. */

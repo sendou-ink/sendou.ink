@@ -1,6 +1,5 @@
-import { Ban, Swords } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
+import { Show } from "solid-js";
+import { Ban, Swords } from "~/components/icons/lucide";
 import {
 	IconBanner,
 	MatchBanner,
@@ -9,6 +8,8 @@ import {
 import { MatchBannerScheduledTime } from "~/components/match-page/MatchBannerScheduledTime";
 import { MatchBannerTopRow } from "~/components/match-page/MatchBannerTopRow";
 import { resolveRoomPass } from "~/components/match-page/utils";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import * as Scrim from "../core/Scrim";
 import type { loader } from "../loaders/scrims.$id.server";
@@ -17,58 +18,53 @@ export function ScrimMatchBanner() {
 	const { t } = useTranslation(["scrims"]);
 	const data = useLoaderData<typeof loader>();
 
-	const screenLegal = !data.anyUserPrefersNoScreen;
-
-	const topRow = <ScrimMatchBannerTopRow />;
-
-	if (data.post.canceled) {
-		return (
-			<MatchBannerContainer>
-				{topRow}
-				<IconBanner
-					icon={<Ban size={32} />}
-					header={t("scrims:banner.canceled.header", {
-						user: data.post.canceled.byUser.username,
-					})}
-					subtitle={t("scrims:banner.canceled.subtitle", {
-						reason: data.post.canceled.reason,
-					})}
-				/>
-			</MatchBannerContainer>
-		);
-	}
-
-	const joinPool = Scrim.resolvePoolCode(data.post.id);
-	const joinPass = resolveRoomPass(data.post.id);
-
-	const currentMap = data.mapByMap.currentMap;
-
-	if (currentMap) {
-		return (
-			<MatchBannerContainer>
-				{topRow}
-				<MatchBanner
-					stageId={currentMap.stageId}
-					mode={currentMap.mode}
-					screenLegal={screenLegal}
-					joinPool={joinPool}
-					joinPass={joinPass}
-				/>
-			</MatchBannerContainer>
-		);
-	}
+	const screenLegal = () => !data.anyUserPrefersNoScreen;
+	const joinPool = () => Scrim.resolvePoolCode(data.post.id);
+	const joinPass = () => resolveRoomPass(data.post.id);
 
 	return (
 		<MatchBannerContainer>
-			{topRow}
-			<IconBanner
-				icon={<Swords size={32} />}
-				header={t("scrims:banner.freeForm.header")}
-				subtitle={t("scrims:banner.freeForm.subtitle")}
-				screenLegal={screenLegal}
-				joinPool={joinPool}
-				joinPass={joinPass}
-			/>
+			<ScrimMatchBannerTopRow />
+			<Show
+				when={data.post.canceled}
+				fallback={
+					<Show
+						when={data.mapByMap.currentMap}
+						fallback={
+							<IconBanner
+								icon={<Swords size={32} />}
+								header={t("scrims:banner.freeForm.header")}
+								subtitle={t("scrims:banner.freeForm.subtitle")}
+								screenLegal={screenLegal()}
+								joinPool={joinPool()}
+								joinPass={joinPass()}
+							/>
+						}
+					>
+						{(currentMap) => (
+							<MatchBanner
+								stageId={currentMap().stageId}
+								mode={currentMap().mode}
+								screenLegal={screenLegal()}
+								joinPool={joinPool()}
+								joinPass={joinPass()}
+							/>
+						)}
+					</Show>
+				}
+			>
+				{(canceled) => (
+					<IconBanner
+						icon={<Ban size={32} />}
+						header={t("scrims:banner.canceled.header", {
+							user: canceled().byUser.username,
+						})}
+						subtitle={t("scrims:banner.canceled.subtitle", {
+							reason: canceled().reason,
+						})}
+					/>
+				)}
+			</Show>
 		</MatchBannerContainer>
 	);
 }
@@ -76,11 +72,11 @@ export function ScrimMatchBanner() {
 function ScrimMatchBannerTopRow() {
 	const data = useLoaderData<typeof loader>();
 
-	const scheduledAt = databaseTimestampToDate(data.post.startsAt);
-
 	return (
 		<MatchBannerTopRow>
-			<MatchBannerScheduledTime time={scheduledAt} />
+			<MatchBannerScheduledTime
+				time={databaseTimestampToDate(data.post.startsAt)}
+			/>
 		</MatchBannerTopRow>
 	);
 }

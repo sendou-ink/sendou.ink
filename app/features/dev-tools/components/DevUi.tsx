@@ -1,77 +1,62 @@
-import clsx from "clsx";
-import { Check, Copy } from "lucide-react";
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { createSignal, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
+import { Check, Copy } from "~/components/icons/lucide";
 import styles from "./DevUi.module.css";
 
 /** Small status label, the site has no general purpose one. */
-export function DevChip({
-	tone = "neutral",
-	title,
-	children,
-}: {
+export function DevChip(props: {
 	tone?: "neutral" | "accent" | "success" | "warning" | "error" | "info";
 	title?: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
-		<span className={clsx(styles.chip, styles[tone])} title={title}>
-			{children}
+		<span
+			class={[styles.chip, styles[props.tone ?? "neutral"]]}
+			title={props.title}
+		>
+			{props.children}
 		</span>
 	);
 }
 
 /** Count overlaid on an app's bar icon. */
-export function DevBadge({
-	count,
-	tone,
-}: {
-	count: number;
-	tone: "warning" | "error";
-}) {
-	if (count === 0) return null;
-
+export function DevBadge(props: { count: number; tone: "warning" | "error" }) {
 	return (
-		<span className={clsx(styles.badge, styles[`${tone}Badge`])}>
-			{count > 99 ? "99+" : count}
-		</span>
+		<Show when={props.count !== 0}>
+			<span class={[styles.badge, styles[`${props.tone}Badge`]]}>
+				{props.count > 99 ? "99+" : props.count}
+			</span>
+		</Show>
 	);
 }
 
 /** Status dot overlaid on an app's bar icon. */
-export function DevStatusDot({
-	tone,
-	title,
-}: {
+export function DevStatusDot(props: {
 	tone: "neutral" | "warning" | "success";
 	title: string;
 }) {
 	return (
 		<span
-			className={clsx(styles.statusDot, styles[`${tone}Dot`])}
-			title={title}
+			class={[styles.statusDot, styles[`${props.tone}Dot`]]}
+			title={props.title}
 		/>
 	);
 }
 
-export function CopyButton({
-	text,
-	label = "Copy",
-}: {
-	text: string;
-	label?: string;
-}) {
-	const [isCopied, setIsCopied] = React.useState(false);
+export function CopyButton(props: { text: string; label?: string }) {
+	const [isCopied, setIsCopied] = createSignal(false);
+	const label = () => props.label ?? "Copy";
 
 	return (
 		<SendouButton
 			variant="minimal"
 			size="miniscule"
-			icon={isCopied ? <Check /> : <Copy />}
-			aria-label={label}
-			title={label}
+			icon={isCopied() ? <Check /> : <Copy />}
+			aria-label={label()}
+			title={label()}
 			onClick={async () => {
-				await navigator.clipboard.writeText(text);
+				await navigator.clipboard.writeText(props.text);
 				setIsCopied(true);
 				window.setTimeout(() => setIsCopied(false), 1500);
 			}}
@@ -80,48 +65,42 @@ export function CopyButton({
 }
 
 /** Opens the file in the editor through the Vite dev server's open-in-editor endpoint. */
-export function OpenInEditor({
-	file,
-	children,
-}: {
-	/** Path from the project root, e.g. `app/root.tsx`. */
+export function OpenInEditor(props: {
+	/** Path from the project root, e.g. `app/App.tsx`. */
 	file: string;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	return (
 		<button
 			type="button"
-			className={styles.fileLink}
-			title={`Open ${file} in your editor`}
+			class={styles.fileLink}
+			title={`Open ${props.file} in your editor`}
 			onClick={() => {
-				void fetch(`/__open-in-editor?file=${encodeURIComponent(file)}`);
+				void fetch(`/__open-in-editor?file=${encodeURIComponent(props.file)}`);
 			}}
 		>
-			{children}
+			{props.children}
 		</button>
 	);
 }
 
 /** A `<details>` whose content only mounts while open. */
-export function DevDisclosure({
-	summary,
-	children,
-}: {
-	summary: React.ReactNode;
-	children: React.ReactNode;
+export function DevDisclosure(props: {
+	summary: JSX.Element;
+	children: JSX.Element;
 }) {
-	const [isOpen, setIsOpen] = React.useState(false);
+	const [isOpen, setIsOpen] = createSignal(false);
 
 	return (
 		<details
-			className={styles.disclosure}
-			open={isOpen}
+			class={styles.disclosure}
+			open={isOpen()}
 			onToggle={(event) => setIsOpen(event.currentTarget.open)}
 		>
-			<summary className={styles.disclosureSummary}>{summary}</summary>
-			{isOpen ? (
-				<div className={styles.disclosureContent}>{children}</div>
-			) : null}
+			<summary class={styles.disclosureSummary}>{props.summary}</summary>
+			<Show when={isOpen()}>
+				<div class={styles.disclosureContent}>{props.children}</div>
+			</Show>
 		</details>
 	);
 }

@@ -1,7 +1,7 @@
-import clsx from "clsx";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createMemo, createSignal, Show } from "solid-js";
 import { useUser } from "~/features/auth/core/user";
+import { useHydrated } from "~/hooks/useHydrated";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { CommonUser } from "~/utils/kysely.server";
 import type { ChatRoomListItem, ClientChatMessage } from "../chat-types";
 import styles from "./Chat.module.css";
@@ -23,7 +23,7 @@ export interface ChatProps {
 	noteSentimentByUserId?: ChatRoomListItem["noteSentimentByUserId"];
 	firstUnreadMessageId?: number | null;
 	mentionableUsers?: CommonUser[];
-	className?: string;
+	class?: string;
 	messagesContainerClassName?: string;
 	/** Renders the room read-only with an expiry note, e.g. once it has expired. */
 	disabled?: boolean;
@@ -31,92 +31,95 @@ export interface ChatProps {
 	readOnly?: boolean;
 }
 
-export function Chat({
-	messages,
-	onSend,
-	onRetry,
-	onMarkRead,
-	labelByUserId,
-	noteSentimentByUserId,
-	firstUnreadMessageId,
-	mentionableUsers = [],
-	className,
-	messagesContainerClassName,
-	disabled,
-	readOnly,
-}: ChatProps) {
+export function Chat(props: ChatProps) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
+	// the log is laid out in the browser only, it opens scrolled to its end
+	const hydrated = useHydrated();
 
-	const mentionableById = new Map<number, CommonUser>();
-	for (const mentionable of [
-		...mentionableUsers,
-		...messages.flatMap((message) => (message.author ? [message.author] : [])),
-	]) {
-		mentionableById.set(mentionable.id, mentionable);
-	}
-	const mentionCandidates = [...mentionableById.values()].filter(
-		(mentionable) => mentionable.id !== user?.id,
+	const mentionableById = createMemo(() => {
+		const byId = new Map<number, CommonUser>();
+		for (const mentionable of [
+			...(props.mentionableUsers ?? []),
+			...props.messages.flatMap((message) =>
+				message.author ? [message.author] : [],
+			),
+		]) {
+			byId.set(mentionable.id, mentionable);
+		}
+		return byId;
+	});
+	const mentionCandidates = createMemo(() =>
+		[...mentionableById().values()].filter(
+			(mentionable) => mentionable.id !== user()?.id,
+		),
 	);
-	const [replyTo, setReplyTo] = React.useState<ClientChatMessage | null>(null);
-	const composerInputRef = React.useRef<ComposerInputHandle>(null);
-	const jumpToMessageRef = React.useRef<(messageId: number) => void>(null);
-	const canPost = !readOnly && !disabled;
+	const messagesById = createMemo(
+		() =>
+			new Map(
+				props.messages.flatMap((message) =>
+					message.pending ? [] : [[message.id, message] as const],
+				),
+			),
+	);
+	const [replyTo, setReplyTo] = createSignal<ClientChatMessage | null>(null);
+	let composerInput: ComposerInputHandle | undefined;
+	let jumpToMessage: ((messageId: number) => void) | undefined;
+	const canPost = () => !props.readOnly && !props.disabled;
+
+	const reply = (message: ClientChatMessage) => {
+		setReplyTo(message);
+		composerInput?.focus();
+	};
 
 	return (
 		<MessagesContext
 			value={{
 				usersById: mentionableById,
-				noteSentimentByUserId: noteSentimentByUserId ?? {},
-				ownUserId: user?.id ?? null,
-				messagesById: new Map(
-					messages.flatMap((message) =>
-						message.pending ? [] : [[message.id, message]],
-					),
-				),
-				onReply: canPost
-					? (message) => {
-							setReplyTo(message);
-							composerInputRef.current?.focus();
-						}
-					: null,
-				replyingToMessageId: replyTo?.id ?? null,
-				onJumpToMessage: (messageId) => jumpToMessageRef.current?.(messageId),
+				noteSentimentByUserId: () => props.noteSentimentByUserId ?? {},
+				ownUserId: () => user()?.id ?? null,
+				messagesById,
+				onReply: () => (canPost() ? reply : null),
+				replyingToMessageId: () => replyTo()?.id ?? null,
+				onJumpToMessage: (messageId) => jumpToMessage?.(messageId),
 			}}
 		>
-			<section className={clsx(styles.container, className)}>
-				<div className={styles.inputContainer}>
-					<React.Suspense
+			<section class={[styles.container, props.class]}>
+				<div class={styles.inputContainer}>
+					<Show
+						when={hydrated()}
 						fallback={
-							<MessageLogFallback className={messagesContainerClassName} />
+							<MessageLogFallback class={props.messagesContainerClassName} />
 						}
 					>
 						<MessageLog
-							messages={messages}
-							jumpToMessageRef={jumpToMessageRef}
-							labelByUserId={labelByUserId}
-							firstUnreadMessageId={firstUnreadMessageId}
-							onRetry={onRetry}
-							onMarkRead={onMarkRead}
-							className={messagesContainerClassName}
+							messages={props.messages}
+							jumpToMessageRef={(jump) => {
+								jumpToMessage = jump;
+							}}
+							labelByUserId={props.labelByUserId}
+							firstUnreadMessageId={props.firstUnreadMessageId}
+							onRetry={props.onRetry}
+							onMarkRead={props.onMarkRead}
+							class={props.messagesContainerClassName}
 						/>
-					</React.Suspense>
-					{readOnly ? (
+					</Show>
+					{props.readOnly ? (
 						// only observers ever see this so we don't need translations
-						<div className="text-xs text-lighter text-center my-4">
-							Read-only
-						</div>
-					) : disabled ? (
-						<div className="text-xs text-lighter text-center my-4">
+						<div class="text-xs text-lighter text-center my-4">Read-only</div>
+					) : props.disabled ? (
+						<div class="text-xs text-lighter text-center my-4">
 							{t("common:chat.expired")}
 						</div>
 					) : (
 						<Composer
-							onSend={onSend}
-							mentionCandidates={mentionCandidates}
-							replyTo={replyTo}
+							onSend={props.onSend}
+							mentionCandidates={mentionCandidates()}
+							replyTo={replyTo()}
 							onCancelReply={() => setReplyTo(null)}
-							inputRef={composerInputRef}
+							inputRef={(handle) => {
+								composerInput = handle;
+							}}
 						/>
 					)}
 				</div>

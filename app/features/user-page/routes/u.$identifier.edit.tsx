@@ -1,19 +1,16 @@
-import { useTranslation } from "react-i18next";
-import { useLoaderData } from "react-router";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
 import { existingImage } from "~/form/image-field";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
 import { useCountryOptions } from "~/hooks/useCountryOptions";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { action } from "../actions/u.$identifier.edit.server";
 import { DiscordSyncCard } from "../components/DiscordSyncCard";
 import { SubPageHeader } from "../components/SubPageHeader";
-import { loader } from "../loaders/u.$identifier.edit.server";
+import type { loader } from "../loaders/u.$identifier.edit.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
 import { userEditProfileBaseSchema } from "../user-page-schemas";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["common", "user"],
@@ -28,32 +25,32 @@ export default function UserEditPage() {
 
 	const countryOptions = useCountryOptions();
 
-	const defaultValues = {
+	const defaultValues = () => ({
 		customAvatar: existingImage(
 			data.user.customAvatarImgId,
 			data.user.customAvatarUrl,
 		),
 		customName: data.user.customName ?? "",
-		customUrl: layoutData.user.customUrl ?? "",
+		customUrl: layoutData().user.customUrl ?? "",
 		inGameName: data.user.inGameName ?? "",
 		pronouns: pronounsDefaultValue(data.user.pronouns),
 		country: data.user.country ?? null,
-		commissionsOpen: Boolean(layoutData.user.commissionsOpen),
-		commissionText: layoutData.user.commissionText ?? "",
-	};
+		commissionsOpen: Boolean(layoutData().user.commissionsOpen),
+		commissionText: layoutData().user.commissionText ?? "",
+	});
 
 	return (
-		<div className="stack lg">
+		<div class="stack lg">
 			<SubPageHeader
-				user={layoutData.user}
+				user={layoutData().user}
 				title={t("user:widgets.editProfile")}
 			/>
-			<div className="half-width stack md-plus">
+			<div class="half-width stack md-plus">
 				<DiscordSyncCard />
 				<FriendCodePopover />
 				<SendouForm
 					schema={userEditProfileBaseSchema}
-					defaultValues={defaultValues}
+					defaultValues={defaultValues()}
 					submitButtonText={t("common:actions.save")}
 					revalidateRoot
 				>
@@ -61,11 +58,11 @@ export default function UserEditPage() {
 						<>
 							<FormField name="customName" />
 							<FormField name="customUrl" />
-							<FormField name="customAvatar" disabled={!isSupporter} />
+							<FormField name="customAvatar" disabled={!isSupporter()} />
 							<FormField name="inGameName" />
 							<FormField name="pronouns" />
-							<FormField name="country" options={countryOptions} />
-							{isArtist ? (
+							<FormField name="country" options={countryOptions()} />
+							{isArtist() ? (
 								<>
 									<FormField name="commissionsOpen" />
 									<FormField name="commissionText" />

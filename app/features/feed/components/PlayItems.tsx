@@ -1,5 +1,4 @@
-import clsx from "clsx";
-import { Link } from "react-router";
+import { Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton } from "~/components/elements/Button";
 import {
@@ -53,51 +52,51 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 					<>
 						<UserName user={data.actor} /> ranked up to{" "}
 						<b>{tierLabel(data.promotion.to)}</b> after a{" "}
-						<Link to={sendouQMatchPage(data.matchId)}>SendouQ set</Link> win
+						<a href={sendouQMatchPage(data.matchId)}>SendouQ set</a> win
 					</>
 				) : (
 					<>
 						<UserName user={data.actor} />
 						's team beat a{" "}
 						<b>{data.opponentTier ? tierLabel(data.opponentTier) : ""}</b> team
-						in a <Link to={sendouQMatchPage(data.matchId)}>SendouQ set</Link>
+						in a <a href={sendouQMatchPage(data.matchId)}>SendouQ set</a>
 					</>
 				),
 				body: (
 					<>
 						{data.promotion ? (
-							<div className={clsx(partsStyles.hero, partsStyles.heroAccent)}>
-								<div className={partsStyles.rowNoWrap}>
+							<div class={[partsStyles.hero, partsStyles.heroAccent]}>
+								<div class={partsStyles.rowNoWrap}>
 									<TierImage tier={data.promotion.from} width={56} />
-									<span className="text-lighter">→</span>
+									<span class="text-lighter">→</span>
 									<TierImage tier={data.promotion.to} width={56} />
-									<div className={clsx("ml-auto", styles.alignEnd)}>
-										<div className="font-bold">
-											<span className={styles.promotionFrom}>
+									<div class={["ml-auto", styles.alignEnd]}>
+										<div class="font-bold">
+											<span class={styles.promotionFrom}>
 												{tierLabel(data.promotion.from)} →{" "}
 											</span>
 											{tierLabel(data.promotion.to)}
 										</div>
 										{data.newSp !== null ? (
-											<div className="text-xs text-lighter">
+											<div class="text-xs text-lighter">
 												{`${data.newSp}\u00a0SP`}
 											</div>
 										) : null}
 									</div>
 								</div>
-								<div className={styles.heroResult}>
-									<span className={styles.verdict}>
+								<div class={styles.heroResult}>
+									<span class={styles.verdict}>
 										{data.isWin ? "Victory" : "Defeat"}
 									</span>
-									<span className={styles.heroScore}>
+									<span class={styles.heroScore}>
 										{data.score[0]}–{data.score[1]}
 									</span>
 									{data.spDiff !== null ? (
 										<span
-											className={clsx(
+											class={[
 												"ml-auto",
 												data.spDiff >= 0 ? styles.plusDelta : styles.minusDelta,
-											)}
+											]}
 										>
 											{data.spDiff > 0 ? "+" : ""}
 											{data.spDiff} SP
@@ -107,27 +106,27 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 							</div>
 						) : (
 							<>
-								<span className={clsx(partsStyles.pill, partsStyles.upsetPill)}>
+								<span class={[partsStyles.pill, partsStyles.upsetPill]}>
 									Upset
 								</span>
 								<div
-									className={clsx(
+									class={[
 										styles.resultBand,
 										data.isWin ? styles.resultBandWin : styles.resultBandLoss,
-									)}
+									]}
 								>
-									<span className={styles.verdict}>
+									<span class={styles.verdict}>
 										{data.isWin ? "Victory" : "Defeat"}
 									</span>
-									<span className={partsStyles.bigScore}>
+									<span class={partsStyles.bigScore}>
 										{data.score[0]}–{data.score[1]}
 									</span>
-									<span className="ml-auto" />
+									<span class="ml-auto" />
 									{data.tier ? <TierImage tier={data.tier} width={36} /> : null}
 									{data.spDiff !== null ? (
-										<span className={styles.alignEnd}>
+										<span class={styles.alignEnd}>
 											<span
-												className={
+												class={
 													data.spDiff >= 0
 														? styles.plusDelta
 														: styles.minusDelta
@@ -137,7 +136,7 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 												{data.spDiff}
 											</span>
 											<br />
-											<span className="text-xs text-lighter">
+											<span class="text-xs text-lighter">
 												{`${data.newSp}\u00a0SP`}
 											</span>
 										</span>
@@ -146,17 +145,17 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 							</>
 						)}
 						<MapTiles maps={data.maps} max={7} />
-						<div className={styles.columns}>
+						<div class={styles.columns}>
 							{[
 								{ label: "Team", players: data.team },
 								{ label: "Opponents", players: data.opponents },
 							].map((side) => (
-								<div key={side.label} className={styles.column}>
-									<span className={styles.label}>{side.label}</span>
+								<div class={styles.column}>
+									<span class={styles.label}>{side.label}</span>
 									{side.players.map((player) => (
-										<div key={player.user.id} className={partsStyles.player}>
+										<div class={partsStyles.player}>
 											<Avatar user={player.user} size="xxs" />
-											<span className={partsStyles.ellipsis}>
+											<span class={partsStyles.ellipsis}>
 												{player.user.username}
 											</span>
 											<WeaponSlot weaponSplId={player.weaponSplId} />
@@ -180,24 +179,24 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 					</>
 				),
 				body: (
-					<div className={partsStyles.rowNoWrap}>
-						<span className={clsx(partsStyles.bigScore, "text-success")}>
+					<div class={partsStyles.rowNoWrap}>
+						<span class={[partsStyles.bigScore, "text-success"]}>
 							{data.streak}
 						</span>
-						<div className="stack sm">
-							<div className={partsStyles.row}>
-								{Array.from({ length: data.streak }, (_, i) => (
-									<WinLoss key={i} isWin />
+						<div class="stack sm">
+							<div class={partsStyles.row}>
+								{Array.from({ length: data.streak }, () => (
+									<WinLoss isWin />
 								))}
 							</div>
 							{data.tier ? (
-								<span className="text-xs text-lighter">
+								<span class="text-xs text-lighter">
 									{tierLabel(data.tier)} · {`${data.sp}\u00a0SP`}
 								</span>
 							) : null}
 						</div>
 						{data.tier ? (
-							<span className="ml-auto">
+							<span class="ml-auto">
 								<TierImage tier={data.tier} width={56} />
 							</span>
 						) : null}
@@ -217,36 +216,34 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<>
-						<table className={partsStyles.table}>
+						<table class={partsStyles.table}>
 							<tbody>
 								{data.neighbors.map((neighbor) => (
 									<tr
-										key={neighbor.user.id}
-										className={clsx({
-											[partsStyles.highlightRow]:
-												neighbor.user.id === data.actor.id,
-										})}
+										class={
+											neighbor.user.id === data.actor.id
+												? partsStyles.highlightRow
+												: ""
+										}
 									>
-										<td className={partsStyles.rankCell}>
-											#{neighbor.placement}
-										</td>
-										<td className={partsStyles.fillCell}>
-											<div className={partsStyles.rowNoWrap}>
+										<td class={partsStyles.rankCell}>#{neighbor.placement}</td>
+										<td class={partsStyles.fillCell}>
+											<div class={partsStyles.rowNoWrap}>
 												<Avatar user={neighbor.user} size="xxxsm" />
-												<Link
-													to={userPage(neighbor.user)}
-													className={partsStyles.ellipsis}
+												<a
+													href={userPage(neighbor.user)}
+													class={partsStyles.ellipsis}
 												>
 													{neighbor.user.username}
-												</Link>
+												</a>
 											</div>
 										</td>
-										<td className={partsStyles.numeric}>{neighbor.sp} SP</td>
+										<td class={partsStyles.numeric}>{neighbor.sp} SP</td>
 									</tr>
 								))}
 							</tbody>
 						</table>
-						<div className="text-xs text-lighter">
+						<div class="text-xs text-lighter">
 							Top {Math.max(1, Math.round((data.placement / data.total) * 100))}
 							% of {data.total} ranked players
 							{data.tier ? ` · ${tierLabel(data.tier)}` : ""}
@@ -266,9 +263,9 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 					</>
 				),
 				body: (
-					<div className={partsStyles.rowNoWrap}>
-						<span className={partsStyles.bigScore}>{data.milestone}</span>
-						<span className="text-xs text-lighter">
+					<div class={partsStyles.rowNoWrap}>
+						<span class={partsStyles.bigScore}>{data.milestone}</span>
+						<span class="text-xs text-lighter">
 							sets since{" "}
 							<LocaleTime
 								inline
@@ -292,15 +289,15 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<>
-						<div className={styles.stats}>
-							<div className={styles.stat}>
-								<span className={styles.label}>Final rank</span>
-								<span className={styles.statValue}>#{data.placement}</span>
-								<span className="text-xs text-lighter">of {data.total}</span>
+						<div class={styles.stats}>
+							<div class={styles.stat}>
+								<span class={styles.label}>Final rank</span>
+								<span class={styles.statValue}>#{data.placement}</span>
+								<span class="text-xs text-lighter">of {data.total}</span>
 							</div>
-							<div className={styles.stat}>
-								<span className={styles.label}>Tier</span>
-								<span className={styles.statValue}>
+							<div class={styles.stat}>
+								<span class={styles.label}>Tier</span>
+								<span class={styles.statValue}>
 									{data.tier ? (
 										<>
 											<TierImage tier={data.tier} width={28} />
@@ -310,14 +307,14 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 										"–"
 									)}
 								</span>
-								<span className="text-xs text-lighter">{`${data.sp}\u00a0SP`}</span>
+								<span class="text-xs text-lighter">{`${data.sp}\u00a0SP`}</span>
 							</div>
-							<div className={styles.stat}>
-								<span className={styles.label}>Maps</span>
-								<span className={styles.statValue}>
+							<div class={styles.stat}>
+								<span class={styles.label}>Maps</span>
+								<span class={styles.statValue}>
 									{data.mapWins}–{data.mapLosses}
 								</span>
-								<span className="text-xs text-lighter">
+								<span class="text-xs text-lighter">
 									{Math.round(
 										(data.mapWins /
 											Math.max(1, data.mapWins + data.mapLosses)) *
@@ -326,9 +323,9 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 									% won
 								</span>
 							</div>
-							<div className={styles.stat}>
-								<span className={styles.label}>Top weapon</span>
-								<span className={styles.statValue}>
+							<div class={styles.stat}>
+								<span class={styles.label}>Top weapon</span>
+								<span class={styles.statValue}>
 									{data.weaponSplId !== null ? (
 										<WeaponImage
 											weaponSplId={data.weaponSplId}
@@ -339,9 +336,7 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 										<UnknownWeaponImage size={28} />
 									)}
 								</span>
-								<span
-									className={clsx(partsStyles.ellipsis, "text-xs text-lighter")}
-								>
+								<span class={[partsStyles.ellipsis, "text-xs text-lighter"]}>
 									{data.weaponSplId !== null ? (
 										<WeaponName weaponSplId={data.weaponSplId} />
 									) : (
@@ -367,27 +362,23 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 					</>
 				),
 				body: (
-					<div className={clsx(partsStyles.inset, partsStyles.vs)}>
-						<div className={partsStyles.vsSide}>
+					<div class={[partsStyles.inset, partsStyles.vs]}>
+						<div class={partsStyles.vsSide}>
 							<Avatar user={data.actor} size="sm" />
-							<span className={partsStyles.ellipsis}>
-								{data.actor.username}
-							</span>
+							<span class={partsStyles.ellipsis}>{data.actor.username}</span>
 						</div>
 						<div>
-							<div className={partsStyles.bigScore}>
+							<div class={partsStyles.bigScore}>
 								{data.sets[0]}–{data.sets[1]}
 							</div>
-							<div className="text-xs text-lighter">sets this season</div>
-							<div className="text-xs text-lighter">
+							<div class="text-xs text-lighter">sets this season</div>
+							<div class="text-xs text-lighter">
 								{data.maps[0]}–{data.maps[1]} maps
 							</div>
 						</div>
-						<div className={partsStyles.vsSide}>
+						<div class={partsStyles.vsSide}>
 							<Avatar user={data.other} size="sm" />
-							<span className={partsStyles.ellipsis}>
-								{data.other.username}
-							</span>
+							<span class={partsStyles.ellipsis}>{data.other.username}</span>
 						</div>
 					</div>
 				),
@@ -408,11 +399,11 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 					</>
 				),
 				body: (
-					<div className={clsx(partsStyles.hero, partsStyles.heroAccent)}>
-						<div className={partsStyles.rowNoWrap}>
-							<div className={partsStyles.grow}>
-								<div className={partsStyles.bigScore}>Season {data.nth}</div>
-								<div className="text-xs text-lighter">
+					<div class={[partsStyles.hero, partsStyles.heroAccent]}>
+						<div class={partsStyles.rowNoWrap}>
+							<div class={partsStyles.grow}>
+								<div class={partsStyles.bigScore}>Season {data.nth}</div>
+								<div class="text-xs text-lighter">
 									<LocaleTimeRange
 										from={data.startsAt}
 										to={data.endsAt}
@@ -457,22 +448,22 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 					</>
 				),
 				body: (
-					<div className={clsx(partsStyles.inset, partsStyles.rowNoWrap)}>
+					<div class={[partsStyles.inset, partsStyles.rowNoWrap]}>
 						{rank ? <TierImage tier={rank.tier} width={40} /> : null}
-						<div className={partsStyles.grow}>
-							<div className="font-semi-bold">
+						<div class={partsStyles.grow}>
+							<div class="font-semi-bold">
 								{rank
 									? `${tierLabel(rank.tier)} · ${rank.sp}\u00a0SP`
 									: `${data.setCount} ${data.setCount === 1 ? "set" : "sets"} played`}
 							</div>
 							{rank ? (
-								<div className="text-xs text-lighter">
+								<div class="text-xs text-lighter">
 									{rank.placement ? `#${rank.placement} · ` : null}
 									{countText(data.setCount, "set")} played
 								</div>
 							) : null}
 							{goal ? (
-								<div className="text-sm">
+								<div class="text-sm">
 									{goal.type === "GET_RANKED" ? (
 										<>
 											<b>
@@ -506,33 +497,29 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<>
-						<div className={clsx(styles.columns, styles.columnsStackNarrow)}>
-							<div className={styles.column}>
-								<span className={styles.label}>Players</span>
+						<div class={[styles.columns, styles.columnsStackNarrow]}>
+							<div class={styles.column}>
+								<span class={styles.label}>Players</span>
 								{data.players.map((player) => (
-									<div key={player.user.id} className={partsStyles.player}>
+									<div class={partsStyles.player}>
 										<Avatar user={player.user} size="xxs" />
-										<span className={partsStyles.ellipsis}>
-											<Link to={userPage(player.user)}>
-												{player.user.username}
-											</Link>
+										<span class={partsStyles.ellipsis}>
+											<a href={userPage(player.user)}>{player.user.username}</a>
 											<PlacementMovement
 												placement={player.placement}
 												previousPlacement={player.previousPlacement}
 											/>
 										</span>
-										<span
-											className={clsx(styles.alignEnd, "whitespace-nowrap")}
-										>
+										<span class={[styles.alignEnd, "whitespace-nowrap"]}>
 											{player.sp.toFixed(1)}
 											{player.weeklyChange ? (
 												<span
-													className={clsx(
+													class={[
 														"text-xs",
 														player.weeklyChange > 0
 															? styles.plusDelta
 															: styles.minusDelta,
-													)}
+													]}
 												>
 													{" "}
 													{player.weeklyChange > 0 ? "+" : ""}
@@ -543,38 +530,36 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 									</div>
 								))}
 							</div>
-							<div className={styles.column}>
-								<span className={styles.label}>Teams</span>
+							<div class={styles.column}>
+								<span class={styles.label}>Teams</span>
 								{data.teams.map((entry) => (
-									<div key={entry.placement} className={partsStyles.player}>
+									<div class={partsStyles.player}>
 										<UserStack users={entry.members} />
 										{entry.team ? (
-											<Link
-												to={teamPage(entry.team.customUrl)}
-												className={partsStyles.ellipsis}
+											<a
+												href={teamPage(entry.team.customUrl)}
+												class={partsStyles.ellipsis}
 											>
 												{entry.team.name}
-											</Link>
+											</a>
 										) : (
-											<span className={partsStyles.ellipsis}>
+											<span class={partsStyles.ellipsis}>
 												{entry.members
 													.map((member) => member.username)
 													.join(", ")}
 											</span>
 										)}
-										<span className={styles.alignEnd}>
-											{entry.sp.toFixed(1)}
-										</span>
+										<span class={styles.alignEnd}>{entry.sp.toFixed(1)}</span>
 									</div>
 								))}
 							</div>
 						</div>
-						<Link
-							to={leaderboardsPage({ season: data.season })}
-							className="text-xs font-semi-bold"
+						<a
+							href={leaderboardsPage({ season: data.season })}
+							class="text-xs font-semi-bold"
 						>
 							Full leaderboard
-						</Link>
+						</a>
 					</>
 				),
 			};
@@ -590,32 +575,29 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 				),
 				body: (
 					<>
-						<div className={styles.columns}>
+						<div class={styles.columns}>
 							{[
 								{ label: "Rising", rows: data.rising },
 								{ label: "Falling", rows: data.falling },
 							].map((column) => (
-								<div key={column.label} className={styles.column}>
-									<span className={styles.label}>{column.label}</span>
+								<div class={styles.column}>
+									<span class={styles.label}>{column.label}</span>
 									{column.rows.map((row) => (
-										<div
-											key={row.weaponSplId}
-											className={partsStyles.rowNoWrap}
-										>
+										<div class={partsStyles.rowNoWrap}>
 											<WeaponImage
 												weaponSplId={row.weaponSplId}
 												variant="build"
 												size={26}
 											/>
-											<span className="text-xs">{row.sharePercentage}%</span>
+											<span class="text-xs">{row.sharePercentage}%</span>
 											<span
-												className={clsx(
+												class={[
 													"ml-auto text-xs",
 													row.changePercentage === null ||
-														row.changePercentage > 0
+													row.changePercentage > 0
 														? styles.plusDelta
 														: styles.minusDelta,
-												)}
+												]}
 											>
 												{row.changePercentage === null
 													? "New"
@@ -626,7 +608,7 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 								</div>
 							))}
 						</div>
-						<div className="text-xs text-lighter">
+						<div class="text-xs text-lighter">
 							Change in share of play vs last week, weighted towards higher
 							ranked players · {data.playerCount} players
 						</div>
@@ -640,28 +622,28 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 				avatar: <LogoAvatar url={null} name={data.name} />,
 				line: (
 					<>
-						<Link to={lobbyPage(data.lobbyId)} className="font-bold">
+						<a href={lobbyPage(data.lobbyId)} class="font-bold">
 							{data.name}
-						</Link>{" "}
+						</a>{" "}
 						wrapped up · {countText(data.setCount, "set")},{" "}
 						{countText(data.playerCount, "player")}
 					</>
 				),
 				body: (
-					<table className={partsStyles.table}>
+					<table class={partsStyles.table}>
 						<tbody>
 							{data.top.map((player) => (
-								<tr key={player.id}>
-									<td className={partsStyles.rankCell}>#{player.placement}</td>
-									<td className={partsStyles.fillCell}>
-										<div className={partsStyles.rowNoWrap}>
+								<tr>
+									<td class={partsStyles.rankCell}>#{player.placement}</td>
+									<td class={partsStyles.fillCell}>
+										<div class={partsStyles.rowNoWrap}>
 											<Avatar user={player} size="xxxsm" />
-											<span className={partsStyles.ellipsis}>
+											<span class={partsStyles.ellipsis}>
 												<UserName user={player} />
 											</span>
 										</div>
 									</td>
-									<td className={partsStyles.numeric}>
+									<td class={partsStyles.numeric}>
 										{player.setWins}–{player.setLosses}
 									</td>
 								</tr>
@@ -676,10 +658,7 @@ export function playItemContent(item: FeedItem): FeedItemContent | null {
 	}
 }
 
-function MapStat({
-	label,
-	map,
-}: {
+function MapStat(props: {
 	label: string;
 	map: {
 		mode: ModeShort;
@@ -689,56 +668,56 @@ function MapStat({
 	} | null;
 }) {
 	return (
-		<div className={clsx(styles.stat, styles.statMap)}>
-			{map ? (
+		<div class={[styles.stat, styles.statMap]}>
+			{props.map ? (
 				<StageImage
-					stageId={map.stageId}
+					stageId={props.map.stageId}
 					width={240}
-					className={styles.statMapImage}
+					class={styles.statMapImage}
 					containerClassName={styles.statMapImageContainer}
 				/>
 			) : null}
-			<span className={styles.label}>{label}</span>
-			<span className={styles.statValue}>
-				{map ? `${map.wins}–${map.losses}` : "–"}
+			<span class={styles.label}>{props.label}</span>
+			<span class={styles.statValue}>
+				{props.map ? `${props.map.wins}–${props.map.losses}` : "–"}
 			</span>
-			<span className={clsx(partsStyles.rowNoWrap, "text-xs")}>
-				{map ? (
-					<>
-						<ModeImage mode={map.mode} size={16} />
-						<span className={partsStyles.ellipsis}>
-							<StageName stageId={map.stageId} />
-						</span>
-					</>
-				) : (
-					"Not enough games"
-				)}
+			<span class={[partsStyles.rowNoWrap, "text-xs"]}>
+				<Show when={props.map} fallback="Not enough games">
+					{(map) => (
+						<>
+							<ModeImage mode={map().mode} size={16} />
+							<span class={partsStyles.ellipsis}>
+								<StageName stageId={map().stageId} />
+							</span>
+						</>
+					)}
+				</Show>
 			</span>
 		</div>
 	);
 }
 
-function PlacementMovement({
-	placement,
-	previousPlacement,
-}: {
+function PlacementMovement(props: {
 	placement: number;
 	previousPlacement: number | null;
 }) {
-	if (previousPlacement === null) {
-		return <span className={clsx(styles.plusDelta, "text-xs")}> new</span>;
-	}
-	if (previousPlacement === placement) return null;
-
-	const isUp = previousPlacement > placement;
+	const isUp = () =>
+		props.previousPlacement !== null &&
+		props.previousPlacement > props.placement;
 
 	return (
-		<span
-			className={clsx(isUp ? styles.plusDelta : styles.minusDelta, "text-xs")}
-		>
-			{" "}
-			{isUp ? "▲" : "▼"}
-			{Math.abs(previousPlacement - placement)}
-		</span>
+		<>
+			{props.previousPlacement === null ? (
+				<span class={[styles.plusDelta, "text-xs"]}> new</span>
+			) : props.previousPlacement === props.placement ? null : (
+				<span
+					class={[isUp() ? styles.plusDelta : styles.minusDelta, "text-xs"]}
+				>
+					{" "}
+					{isUp() ? "▲" : "▼"}
+					{Math.abs(props.previousPlacement - props.placement)}
+				</span>
+			)}
+		</>
 	);
 }

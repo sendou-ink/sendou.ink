@@ -1,21 +1,9 @@
 const config = {
 	tags: ["-lintignore"],
 	ignoreBinaries: ["ffmpeg", "ffprobe", "yt-dlp", "diff", "openssl"],
-	// Solid migration: knip can't resolve `~/x` to its `x.solid.tsx` twin, so the Solid build's files and
-	// the packages only they import are left out until cutover
-	ignore: [
-		"app/**/*.solid.{ts,tsx}",
-		"app/**/*.remote.ts",
-		"app/glue/**",
-		"vite-i18n-plugin.ts",
-		"app/modules/i18n/catalog.ts",
-	],
 	ignoreDependencies: [
-		"@solidjs/router",
-		"@solidjs/meta",
+		// the dev server's diagnostics endpoint, picked up by the Solid Vite plugin
 		"@solidjs/diagnostics",
-		// no longer imported by app code, uninstalled with React at the cutover
-		"@react-router/node",
 	],
 	astro: {
 		config: ["docs/site/astro.config.ts"],
@@ -32,6 +20,9 @@ const config = {
 	// a `!` suffix marks the pattern as production, see https://knip.dev/features/production-mode
 	entry: [
 		"app/features/*/routes/**/*.{ts,tsx}!",
+		// the app's entries, named in vite.config.ts
+		"app/{App,Document,client-setup,middleware.server,server-setup.server,server-render-setup.server}.{ts,tsx}!",
+		"app/glue/server-functions-setup.server.ts!",
 		"migrations/**/*.ts!",
 		"scripts/**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}!",
 		// runs the e2e suite (also excluded from the production project below)
@@ -59,6 +50,8 @@ const config = {
 		"!scripts/benchmark-db.ts!",
 		"!scripts/benchmark-db/**!",
 		"!vite-css-plugins.ts!",
+		"!vite-i18n-plugin.ts!",
+		"!app/utils/test-render.tsx!",
 		"!docs/site/src/plugins/**!",
 		// linked from html fixtures, which knip doesn't read
 		"!.claude/skills/*/selftest/**",

@@ -9,12 +9,12 @@
  * the game's data as a zip to report a misread with.
  */
 import clsx from "clsx";
-import { ChevronDown, Download, GraduationCap, Play } from "lucide-react";
-import { useState } from "react";
+import { createMemo, createSignal, For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { CircleBackdrop } from "~/components/CircleBackdrop";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
+import { WithTriggerProps } from "~/components/elements/Trigger";
 import { GameTimeline } from "~/components/GameTimeline";
 import {
 	Image,
@@ -22,6 +22,12 @@ import {
 	OutlinedImage,
 	WeaponImage,
 } from "~/components/Image";
+import {
+	ChevronDown,
+	Download,
+	GraduationCap,
+	Play,
+} from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { matchScoresFromObjective } from "~/components/objective-timeline-utils";
 import { StageBannerBox } from "~/components/StageBannerBox";
@@ -99,20 +105,7 @@ const MAIN_ONLY_ROW = new Map<string, number>(
 
 const PLAYERS_PER_TEAM = 4;
 
-export function MatchCard({
-	built,
-	number,
-	originT,
-	kind,
-	justFormed,
-	expandable,
-	upload,
-	clips,
-	coachHref,
-	onPlayClip,
-	getFrame,
-	getScanLog,
-}: {
+export function MatchCard(props: {
 	built: BuiltMatch<ScanEvent>;
 	/** 1-based position in the session, oldest first */
 	number: number;
@@ -134,132 +127,148 @@ export function MatchCard({
 	/** the log of the scan the game came from, for its Game data; absent where scans keep none (live) */
 	getScanLog?: GetScanLog;
 }) {
-	const { match } = built;
-	const [expanded, setExpanded] = useState(false);
+	const match = () => props.built.match;
+	const [expanded, setExpanded] = createSignal(false);
 	// fixed at mount: re-rendering must not cut the animation short
-	const [enter] = useState(justFormed);
-	const uploadKind = upload?.kind ?? null;
-	const [prevUploadKind, setPrevUploadKind] = useState(uploadKind);
-	const [flash, setFlash] = useState<"uploaded" | "failed" | null>(null);
-	if (prevUploadKind !== uploadKind) {
-		setPrevUploadKind(uploadKind);
-		setFlash(
-			uploadKind === "uploaded" || uploadKind === "failed" ? uploadKind : null,
-		);
-	}
-
-	const result = matchResult(built);
-	const pov = povPlayer(match);
-	const scannedAt = built.sources.find(
-		(event) => event.detectedAt !== undefined,
-	)?.detectedAt;
-	const setCount = xBattleCards(built.sources).count;
-	const meta = [
-		match.lobby !== null && match.lobby !== "PRIVATE"
-			? lobbyLabel(match.lobby)
-			: null,
-		setCount ? `Set ${setCount.wins ?? "?"}–${setCount.losses ?? "?"}` : null,
-		match.replayCode,
-		match.cast ? "cast" : null,
-	]
-		.filter(Boolean)
-		.join(" · ");
-
-	const className = clsx(styles.matchCard, {
-		[styles.enter]: enter,
-		[styles.flashUploaded]: flash === "uploaded",
-		[styles.flashFailed]: flash === "failed",
+	const enter = createMemo<boolean>((fixed) => fixed ?? props.justFormed);
+	const flash = createMemo<{
+		uploadKind: UploadState["kind"] | null;
+		flash: "uploaded" | "failed" | null;
+	}>((previous) => {
+		const uploadKind = props.upload?.kind ?? null;
+		if (!previous) return { uploadKind, flash: null };
+		if (previous.uploadKind === uploadKind) return previous;
+		return {
+			uploadKind,
+			flash:
+				uploadKind === "uploaded" || uploadKind === "failed"
+					? uploadKind
+					: null,
+		};
 	});
 
-	const head = (
-		<div className={styles.head}>
-			<div className={styles.main}>
-				<div className={clsx(styles.numberColumn, "line-height-tight")}>
-					<span className={styles.number}>Game {number}</span>
-					{kind === "vod" ? (
-						match.startsAt !== null ? (
-							<span className={styles.scannedAt}>
-								{formatDuration(match.startsAt - originT)}
+	const result = () => matchResult(props.built);
+	const pov = () => povPlayer(match());
+	const scannedAt = () =>
+		props.built.sources.find((event) => event.detectedAt !== undefined)
+			?.detectedAt;
+	const meta = () => {
+		const setCount = xBattleCards(props.built.sources).count;
+		return [
+			match().lobby !== null && match().lobby !== "PRIVATE"
+				? lobbyLabel(match().lobby)
+				: null,
+			setCount ? `Set ${setCount.wins ?? "?"}–${setCount.losses ?? "?"}` : null,
+			match().replayCode,
+			match().cast ? "cast" : null,
+		]
+			.filter(Boolean)
+			.join(" · ");
+	};
+
+	const className = () =>
+		clsx(styles.matchCard, {
+			[styles.enter]: enter(),
+			[styles.flashUploaded]: flash().flash === "uploaded",
+			[styles.flashFailed]: flash().flash === "failed",
+		});
+
+	const head = () => (
+		<div class={styles.head}>
+			<div class={styles.main}>
+				<div class={clsx(styles.numberColumn, "line-height-tight")}>
+					<span class={styles.number}>Game {props.number}</span>
+					{props.kind === "vod" ? (
+						match().startsAt !== null ? (
+							<span class={styles.scannedAt}>
+								{formatDuration(match().startsAt! - props.originT)}
 							</span>
 						) : null
-					) : scannedAt !== undefined ? (
+					) : scannedAt() !== undefined ? (
 						<LocaleTime
-							date={new Date(scannedAt)}
+							date={new Date(scannedAt()!)}
 							options={{ timeStyle: "short" }}
-							className={styles.scannedAt}
+							class={styles.scannedAt}
 						/>
 					) : null}
 				</div>
-				{match.mode !== null ? (
-					<ModeImage mode={match.mode} size={26} className={styles.mode} />
+				{match().mode !== null ? (
+					<ModeImage mode={match().mode!} size={26} class={styles.mode} />
 				) : null}
-				<div className={styles.headline}>
-					<div className={styles.title}>
-						{modeLabel(match.mode) ? (
-							<span className={styles.modeName}>{modeLabel(match.mode)}</span>
+				<div class={styles.headline}>
+					<div class={styles.title}>
+						{modeLabel(match().mode) ? (
+							<span class={styles.modeName}>{modeLabel(match().mode)}</span>
 						) : null}
-						<span className={styles.stage}>
-							{stageLabel(match.stage) ?? "Unknown stage"}
+						<span class={styles.stage}>
+							{stageLabel(match().stage) ?? "Unknown stage"}
 						</span>
 					</div>
-					{meta ? <div className={styles.meta}>{meta}</div> : null}
+					{meta() ? <div class={styles.meta}>{meta()}</div> : null}
 				</div>
-				<div className={styles.side}>
-					{clips.length > 0 ? (
-						<span className={styles.clips}>
-							{clips.map((clip) => (
-								<button
-									key={clip.id}
-									type="button"
-									className={styles.clipChip}
-									onClick={() => onPlayClip(clip)}
-								>
-									<Play size={11} aria-hidden />
-									{clipChipLabel(clip)}
-									{clip.time !== null
-										? ` · ${formatMinutesSeconds(elapsed(match.mode, clip.time))}`
-										: null}
-								</button>
-							))}
+				<div class={styles.side}>
+					{props.clips.length > 0 ? (
+						<span class={styles.clips}>
+							<For each={props.clips} keyed={(clip) => clip.id}>
+								{(clip) => (
+									<button
+										type="button"
+										class={styles.clipChip}
+										onClick={() => props.onPlayClip(clip())}
+									>
+										<Play size={11} aria-hidden="true" />
+										{clipChipLabel(clip())}
+										{clip().time !== null
+											? ` · ${formatMinutesSeconds(elapsed(match().mode, clip().time!))}`
+											: null}
+									</button>
+								)}
+							</For>
 						</span>
 					) : null}
-					<Score match={match} result={result} />
-					{pov ? (
-						<span className={styles.kds}>
-							{pov.ka ?? "?"}/{pov.d ?? "?"}/{pov.s ?? "?"}
-						</span>
-					) : null}
+					<Score match={match()} result={result()} />
+					<Show when={pov()}>
+						{(player) => (
+							<span class={styles.kds}>
+								{player().ka ?? "?"}/{player().d ?? "?"}/{player().s ?? "?"}
+							</span>
+						)}
+					</Show>
 				</div>
 			</div>
-			<div className={styles.foot}>
-				<TeamWeapons match={match} />
-				{expandable ? (
-					<span className={styles.footEnd}>
-						{upload ? (
-							<UploadStatusButton state={upload} className={styles.circle} />
-						) : null}
-						{coachHref ? (
-							<LinkButton
-								to={coachHref}
-								variant="minimal"
-								size="small"
-								shape="circle"
-								icon={<GraduationCap />}
-								className={styles.circle}
-								aria-label="Open in coach mode"
-							/>
-						) : null}
+			<div class={styles.foot}>
+				<TeamWeapons match={match()} />
+				{props.expandable ? (
+					<span class={styles.footEnd}>
+						<Show when={props.upload}>
+							{(upload) => (
+								<UploadStatusButton state={upload()} class={styles.circle} />
+							)}
+						</Show>
+						<Show when={props.coachHref}>
+							{(coachHref) => (
+								<LinkButton
+									to={coachHref()}
+									variant="minimal"
+									size="small"
+									shape="circle"
+									icon={<GraduationCap />}
+									class={styles.circle}
+									aria-label="Open in coach mode"
+								/>
+							)}
+						</Show>
 						<SendouButton
 							variant="minimal"
 							size="small"
 							shape="circle"
 							icon={<ChevronDown />}
-							className={clsx(styles.circle, styles.expand, {
-								[styles.expanded]: expanded,
+							class={clsx(styles.circle, styles.expand, {
+								[styles.expanded]: expanded(),
 							})}
-							aria-expanded={expanded}
-							aria-label={expanded ? "Hide details" : "Show details"}
-							onClick={() => setExpanded(!expanded)}
+							aria-expanded={expanded() ? "true" : "false"}
+							aria-label={expanded() ? "Hide details" : "Show details"}
+							onClick={() => setExpanded(!expanded())}
 						/>
 					</span>
 				) : null}
@@ -267,39 +276,42 @@ export function MatchCard({
 		</div>
 	);
 
-	const summary = (
-		<div className={styles.summary}>
-			<Scoreboard match={match} result={result} />
-			{match.objective || match.playerStatus ? (
-				<GameTimeline
-					{...gameTimelineProps(match, timelineOrigin(match), TEAM_LABELS)}
-				/>
-			) : null}
-			<DeathsAndKills built={built} clips={clips} onPlayClip={onPlayClip} />
-			<ReportData
-				built={built}
-				clips={clips}
-				getFrame={getFrame}
-				getScanLog={getScanLog}
-				fileName={`scanner-${scannedAt !== undefined ? new Date(scannedAt).toISOString().slice(0, 10) : kind}-game-${number}.zip`}
-			/>
-		</div>
-	);
-
-	const card =
-		match.stage !== null ? (
-			<StageBannerBox stageId={match.stage} className={className}>
-				{head}
-			</StageBannerBox>
-		) : (
-			<div className={className}>{head}</div>
-		);
-
 	return (
-		<div className={styles.group}>
-			{card}
-			{expanded && expandable ? (
-				<div className={styles.details}>{summary}</div>
+		<div class={styles.group}>
+			{match().stage !== null ? (
+				<StageBannerBox stageId={match().stage!} class={className()}>
+					{head()}
+				</StageBannerBox>
+			) : (
+				<div class={className()}>{head()}</div>
+			)}
+			{expanded() && props.expandable ? (
+				<div class={styles.details}>
+					<div class={styles.summary}>
+						<Scoreboard match={match()} result={result()} />
+						{match().objective || match().playerStatus ? (
+							<GameTimeline
+								{...gameTimelineProps(
+									match(),
+									timelineOrigin(match()),
+									TEAM_LABELS,
+								)}
+							/>
+						) : null}
+						<DeathsAndKills
+							built={props.built}
+							clips={props.clips}
+							onPlayClip={props.onPlayClip}
+						/>
+						<ReportData
+							built={props.built}
+							clips={props.clips}
+							getFrame={props.getFrame}
+							getScanLog={props.getScanLog}
+							fileName={`scanner-${scannedAt() !== undefined ? new Date(scannedAt()!).toISOString().slice(0, 10) : props.kind}-game-${props.number}.zip`}
+						/>
+					</div>
+				</div>
 			) : null}
 		</div>
 	);
@@ -319,34 +331,31 @@ function elapsed(mode: ModeShort | null, timeLeft: number): number {
 	return Math.max(0, clockStart - timeLeft);
 }
 
-function Score({
-	match,
-	result,
-}: {
-	match: ScannerMatch;
-	result: "win" | "loss" | null;
-}) {
-	if (match.matchScores === null && match.winner === null) return null;
-	const objectiveScores = matchScoresFromObjective(
-		match.objective?.samples ?? [],
-	);
-	const [left, right] = displayOrder(match);
-	const scores = match.matchScores ?? [null, null];
+function Score(props: { match: ScannerMatch; result: "win" | "loss" | null }) {
+	const objectiveScores = () =>
+		matchScoresFromObjective(props.match.objective?.samples ?? []);
+	const order = () => displayOrder(props.match);
+	const scores = () => props.match.matchScores ?? [null, null];
 	return (
-		<span className={styles.score}>
-			{result ? (
-				<span className={result === "win" ? styles.win : styles.loss}>
-					{result === "win" ? "WIN" : "LOSS"}
-				</span>
-			) : null}
-			{match.matchScores !== null || objectiveScores.some((s) => s !== null) ? (
-				<span className={styles.scoreNumbers}>
-					{scoreLabel(scores[left], objectiveScores[left])}
-					<span className={styles.scoreDash}>–</span>
-					{scoreLabel(scores[right], objectiveScores[right])}
-				</span>
-			) : null}
-		</span>
+		<Show
+			when={props.match.matchScores !== null || props.match.winner !== null}
+		>
+			<span class={styles.score}>
+				{props.result ? (
+					<span class={props.result === "win" ? styles.win : styles.loss}>
+						{props.result === "win" ? "WIN" : "LOSS"}
+					</span>
+				) : null}
+				{props.match.matchScores !== null ||
+				objectiveScores().some((s) => s !== null) ? (
+					<span class={styles.scoreNumbers}>
+						{scoreLabel(scores()[order()[0]], objectiveScores()[order()[0]])}
+						<span class={styles.scoreDash}>–</span>
+						{scoreLabel(scores()[order()[1]], objectiveScores()[order()[1]])}
+					</span>
+				) : null}
+			</span>
+		</Show>
 	);
 }
 
@@ -369,20 +378,20 @@ function scoreLabel(
 }
 
 /** Both teams' weapons, always four a side: a slot the scan never read shows a ?. */
-function TeamWeapons({ match }: { match: ScannerMatch }) {
-	const [left, right] = displayOrder(match);
+function TeamWeapons(props: { match: ScannerMatch }) {
 	return (
-		<span className={styles.teamWeapons}>
-			{[left, right].map((team, side) => (
-				<span key={team} className={styles.weaponRow}>
-					{side === 1 ? <span className={styles.vs}>vs</span> : null}
+		<span class={styles.teamWeapons}>
+			{displayOrder(props.match).map((team, side) => (
+				<span class={styles.weaponRow}>
+					{side === 1 ? <span class={styles.vs}>vs</span> : null}
 					{Array.from({ length: PLAYERS_PER_TEAM }, (_, index) => {
-						const weaponId = match.teams[team].players[index]?.weaponId ?? null;
-						const isPov = match.pov?.team === team && match.pov.index === index;
+						const weaponId =
+							props.match.teams[team].players[index]?.weaponId ?? null;
+						const isPov =
+							props.match.pov?.team === team && props.match.pov.index === index;
 						return weaponId !== null ? (
 							<CircleBackdrop
-								key={index}
-								className={clsx(styles.weaponBackdrop, {
+								class={clsx(styles.weaponBackdrop, {
 									[styles.pov]: isPov,
 								})}
 							>
@@ -390,8 +399,7 @@ function TeamWeapons({ match }: { match: ScannerMatch }) {
 							</CircleBackdrop>
 						) : (
 							<CircleBackdrop
-								key={index}
-								className={clsx(styles.weaponBackdrop, {
+								class={clsx(styles.weaponBackdrop, {
 									[styles.pov]: isPov,
 								})}
 							>
@@ -405,79 +413,79 @@ function TeamWeapons({ match }: { match: ScannerMatch }) {
 	);
 }
 
-function UnreadWeaponImage({ size = 32 }: { size?: number }) {
+function UnreadWeaponImage(props: { size?: number }) {
 	return (
 		<OutlinedImage
 			path={abilityImageUrl("UNKNOWN")}
 			alt="weapon not read"
 			title="weapon not read"
-			size={size}
+			size={props.size ?? 32}
 		/>
 	);
 }
 
-function Scoreboard({
-	match,
-	result,
-}: {
+function Scoreboard(props: {
 	match: ScannerMatch;
 	result: "win" | "loss" | null;
 }) {
-	if (match.teams.every((team) => team.players.length === 0)) return null;
-	const [left, right] = displayOrder(match);
 	return (
-		<div className={styles.scoreboard}>
-			{[left, right].map((team, side) => (
-				<div key={team} className={styles.team}>
-					<div className={styles.teamHeading}>
-						{TEAM_LABELS[side]}
-						{match.winner === team ? " · WIN" : null}
-						{result === null && match.pov?.team === team ? " · you" : null}
+		<Show when={!props.match.teams.every((team) => team.players.length === 0)}>
+			<div class={styles.scoreboard}>
+				{displayOrder(props.match).map((team, side) => (
+					<div class={styles.team}>
+						<div class={styles.teamHeading}>
+							{TEAM_LABELS[side]}
+							{props.match.winner === team ? " · WIN" : null}
+							{props.result === null && props.match.pov?.team === team
+								? " · you"
+								: null}
+						</div>
+						<table class={styles.players}>
+							<tbody>
+								{props.match.teams[team].players.map((player, index) => {
+									const isPov =
+										props.match.pov?.team === team &&
+										props.match.pov.index === index;
+									return (
+										<tr>
+											<td class={styles.weaponCell}>
+												<CircleBackdrop
+													class={clsx(styles.weaponBackdrop, {
+														[styles.pov]: isPov,
+													})}
+												>
+													{player.weaponId !== null ? (
+														<WeaponImage
+															weaponSplId={player.weaponId}
+															variant="build"
+															size={36}
+														/>
+													) : (
+														<UnreadWeaponImage size={36} />
+													)}
+												</CircleBackdrop>
+											</td>
+											<td class={clsx(styles.name, "truncate")}>
+												{player.name ?? "?"}
+											</td>
+											<td>
+												<PlayerAbilities abilities={player.abilities} />
+											</td>
+											<td class={styles.num}>
+												{player.ka ?? "?"}/{player.d ?? "?"}/{player.s ?? "?"}
+											</td>
+											<td class={styles.num}>
+												{player.paint !== null ? `${player.paint}p` : ""}
+											</td>
+										</tr>
+									);
+								})}
+							</tbody>
+						</table>
 					</div>
-					<table className={styles.players}>
-						<tbody>
-							{match.teams[team].players.map((player, index) => {
-								const isPov =
-									match.pov?.team === team && match.pov.index === index;
-								return (
-									<tr key={index}>
-										<td className={styles.weaponCell}>
-											<CircleBackdrop
-												className={clsx(styles.weaponBackdrop, {
-													[styles.pov]: isPov,
-												})}
-											>
-												{player.weaponId !== null ? (
-													<WeaponImage
-														weaponSplId={player.weaponId}
-														variant="build"
-														size={36}
-													/>
-												) : (
-													<UnreadWeaponImage size={36} />
-												)}
-											</CircleBackdrop>
-										</td>
-										<td className={clsx(styles.name, "truncate")}>
-											{player.name ?? "?"}
-										</td>
-										<td>
-											<PlayerAbilities abilities={player.abilities} />
-										</td>
-										<td className={styles.num}>
-											{player.ka ?? "?"}/{player.d ?? "?"}/{player.s ?? "?"}
-										</td>
-										<td className={styles.num}>
-											{player.paint !== null ? `${player.paint}p` : ""}
-										</td>
-									</tr>
-								);
-							})}
-						</tbody>
-					</table>
-				</div>
-			))}
-		</div>
+				))}
+			</div>
+		</Show>
 	);
 }
 
@@ -488,71 +496,73 @@ interface DeathRow {
 }
 
 /** The POV player's deaths (off the death overlays) and kills (off the kill feed), each with its clip. */
-function DeathsAndKills({
-	built,
-	clips,
-	onPlayClip,
-}: {
+function DeathsAndKills(props: {
 	built: BuiltMatch<ScanEvent>;
 	clips: readonly ScannerClip[];
 	onPlayClip: (clip: ScannerClip) => void;
 }) {
-	const { match } = built;
-	const deaths: DeathRow[] = built.sources
-		.filter((event) => event.type === DEATH_EVENT_TYPE)
-		.map((event) => {
-			const { data } = event;
-			return {
-				t: event.t,
-				timeLeft: matchClockAt(match, event.t),
-				label: weaponLabel(data.weaponType, data.weaponId) ?? data.name ?? "?",
-			};
-		});
-	const kills = match.kills ?? [];
-	if (deaths.length === 0 && kills.length === 0) return null;
-	const clipAt = (t: number) => clips.find((clip) => clipCovers(clip, t));
+	const match = () => props.built.match;
+	const deaths = (): DeathRow[] =>
+		props.built.sources
+			.filter((event) => event.type === DEATH_EVENT_TYPE)
+			.map((event) => {
+				const { data } = event;
+				return {
+					t: event.t,
+					timeLeft: matchClockAt(match(), event.t),
+					label:
+						weaponLabel(data.weaponType, data.weaponId) ?? data.name ?? "?",
+				};
+			});
+	const kills = () => match().kills ?? [];
+	const clipAt = (t: number) => props.clips.find((clip) => clipCovers(clip, t));
 
 	return (
-		<div className={styles.deathsKills}>
-			<div className={styles.column}>
-				<div className={styles.columnHeading}>Deaths · {deaths.length}</div>
-				{deaths.map((death, i) => (
-					<div key={i} className={styles.row}>
-						<span className={styles.clock}>
-							{death.timeLeft !== null
-								? formatMinutesSeconds(elapsed(match.mode, death.timeLeft))
-								: "–:––"}
-						</span>
-						<span className={clsx(styles.rowLabel, "truncate")}>
-							{death.label}
-						</span>
-						<PlayButton clip={clipAt(death.t)} onPlayClip={onPlayClip} />
-					</div>
-				))}
+		<Show when={deaths().length > 0 || kills().length > 0}>
+			<div class={styles.deathsKills}>
+				<div class={styles.column}>
+					<div class={styles.columnHeading}>Deaths · {deaths().length}</div>
+					{deaths().map((death) => (
+						<div class={styles.row}>
+							<span class={styles.clock}>
+								{death.timeLeft !== null
+									? formatMinutesSeconds(elapsed(match().mode, death.timeLeft))
+									: "–:––"}
+							</span>
+							<span class={clsx(styles.rowLabel, "truncate")}>
+								{death.label}
+							</span>
+							<PlayButton
+								clip={clipAt(death.t)}
+								onPlayClip={props.onPlayClip}
+							/>
+						</div>
+					))}
+				</div>
+				<div class={styles.column}>
+					<div class={styles.columnHeading}>Kills · {kills().length}</div>
+					{groupKills(kills()).map((group) => (
+						<div class={styles.row}>
+							<span class={styles.clock}>
+								{group[0]!.time !== null
+									? formatMinutesSeconds(elapsed(match().mode, group[0]!.time))
+									: "–:––"}
+							</span>
+							<span class={clsx(styles.rowLabel, "truncate")}>
+								{group.map((kill) => kill.name ?? "?").join(" · ")}
+								{group.length > 1 ? (
+									<span class={styles.streak}> {group.length}k</span>
+								) : null}
+							</span>
+							<PlayButton
+								clip={clipAt(group.at(-1)!.t)}
+								onPlayClip={props.onPlayClip}
+							/>
+						</div>
+					))}
+				</div>
 			</div>
-			<div className={styles.column}>
-				<div className={styles.columnHeading}>Kills · {kills.length}</div>
-				{groupKills(kills).map((group, i) => (
-					<div key={i} className={styles.row}>
-						<span className={styles.clock}>
-							{group[0]!.time !== null
-								? formatMinutesSeconds(elapsed(match.mode, group[0]!.time))
-								: "–:––"}
-						</span>
-						<span className={clsx(styles.rowLabel, "truncate")}>
-							{group.map((kill) => kill.name ?? "?").join(" · ")}
-							{group.length > 1 ? (
-								<span className={styles.streak}> {group.length}k</span>
-							) : null}
-						</span>
-						<PlayButton
-							clip={clipAt(group.at(-1)!.t)}
-							onPlayClip={onPlayClip}
-						/>
-					</div>
-				))}
-			</div>
-		</div>
+		</Show>
 	);
 }
 
@@ -569,23 +579,23 @@ function groupKills(kills: readonly ScannerMatchKill[]): ScannerMatchKill[][] {
 	return groups;
 }
 
-function PlayButton({
-	clip,
-	onPlayClip,
-}: {
+function PlayButton(props: {
 	clip: ScannerClip | undefined;
 	onPlayClip: (clip: ScannerClip) => void;
 }) {
-	if (!clip) return <span className={styles.playSlot} />;
 	return (
-		<button
-			type="button"
-			className={clsx(styles.playSlot, styles.playButton)}
-			aria-label="Play clip"
-			onClick={() => onPlayClip(clip)}
-		>
-			<Play size={12} aria-hidden />
-		</button>
+		<Show when={props.clip} fallback={<span class={styles.playSlot} />}>
+			{(clip) => (
+				<button
+					type="button"
+					class={clsx(styles.playSlot, styles.playButton)}
+					aria-label="Play clip"
+					onClick={() => props.onPlayClip(clip())}
+				>
+					<Play size={12} aria-hidden="true" />
+				</button>
+			)}
+		</Show>
 	);
 }
 
@@ -613,52 +623,58 @@ function matchClockAt(match: ScannerMatch, t: number): number | null {
  * personal-results screen, an enemy's from the death overlay when they
  * splatted you, everyone else's mains from the minimap cards.
  */
-function PlayerAbilities({
-	abilities,
-}: {
+function PlayerAbilities(props: {
 	abilities: AbilityWithUnknown[][] | undefined;
 }) {
-	if (!abilities || abilities.length === 0) return null;
-	const rows = gearRows(abilities);
-	const fullBuild = rows.every((row) => row?.length === SLOTS_PER_ROW)
-		? (rows as AbilityWithUnknown[][])
-		: null;
+	const rows = () => gearRows(props.abilities ?? []);
+	const fullBuild = () =>
+		rows().every((row) => row?.length === SLOTS_PER_ROW)
+			? (rows() as AbilityWithUnknown[][])
+			: null;
 	return (
-		<div className={styles.abilities}>
-			{rows.map((row, i) =>
-				row?.[0] ? (
-					<Ability key={i} ability={row[0]} size="SUBTINY" />
-				) : (
-					<span key={i} className={styles.abilitySlot} />
-				),
-			)}
-			{fullBuild ? (
-				<SendouPopover
-					popoverClassName={styles.buildPopover}
-					trigger={
-						<button
-							type="button"
-							className={styles.buildButton}
-							aria-label="Show build"
+		<Show when={props.abilities && props.abilities.length > 0}>
+			<div class={styles.abilities}>
+				{rows().map((row) =>
+					row?.[0] ? (
+						<Ability ability={row[0]} size="SUBTINY" />
+					) : (
+						<span class={styles.abilitySlot} />
+					),
+				)}
+				<Show when={fullBuild()}>
+					{(build) => (
+						<SendouPopover
+							popoverClassName={styles.buildPopover}
+							trigger={
+								<WithTriggerProps>
+									{(trigger) => (
+										<button
+											type="button"
+											class={styles.buildButton}
+											aria-label="Show build"
+											{...trigger}
+										>
+											<Image path={navIconUrl("builds")} alt="" size={20} />
+										</button>
+									)}
+								</WithTriggerProps>
+							}
 						>
-							<Image path={navIconUrl("builds")} alt="" size={20} />
-						</button>
-					}
-				>
-					<div className={styles.buildGrid}>
-						{fullBuild.flatMap((row, rowIndex) =>
-							row.map((ability, slot) => (
-								<Ability
-									key={`${rowIndex}-${slot}`}
-									ability={ability}
-									size={slot === 0 ? "MAIN" : "SUB"}
-								/>
-							)),
-						)}
-					</div>
-				</SendouPopover>
-			) : null}
-		</div>
+							<div class={styles.buildGrid}>
+								{build().flatMap((row) =>
+									row.map((ability, slot) => (
+										<Ability
+											ability={ability}
+											size={slot === 0 ? "MAIN" : "SUB"}
+										/>
+									)),
+								)}
+							</div>
+						</SendouPopover>
+					)}
+				</Show>
+			</div>
+		</Show>
 	);
 }
 
@@ -691,25 +707,20 @@ function gearRows(
 }
 
 /** The game's frames and raw reads as a zip, what a misread is reported with. */
-function ReportData({
-	built,
-	clips,
-	getFrame,
-	getScanLog,
-	fileName,
-}: {
+function ReportData(props: {
 	built: BuiltMatch<ScanEvent>;
 	clips: readonly ScannerClip[];
 	getFrame: (event: ScanEvent) => GetFrame | undefined;
 	getScanLog?: GetScanLog;
 	fileName: string;
 }) {
-	const [zipping, setZipping] = useState(false);
+	const [zipping, setZipping] = createSignal(false);
 
 	const download = async () => {
 		setZipping(true);
+		const { built, clips, getFrame, fileName } = props;
 		// the frames and reads are worth sending without the log
-		await (getScanLog?.() ?? Promise.resolve(undefined))
+		await (props.getScanLog?.() ?? Promise.resolve(undefined))
 			.catch(() => undefined)
 			.then((scanLog) => matchZip(built, getFrame, clips, scanLog))
 			.then((zip) =>
@@ -724,12 +735,12 @@ function ReportData({
 	};
 
 	return (
-		<div className={clsx(styles.report, "text-xs text-lighter")}>
+		<div class={clsx(styles.report, "text-xs text-lighter")}>
 			<SendouButton
 				variant="minimal"
 				size="small"
 				icon={<Download />}
-				isDisabled={zipping}
+				isDisabled={zipping()}
 				onClick={() => void download()}
 			>
 				Game data

@@ -1,4 +1,4 @@
-import * as React from "react";
+import { createSignal, createUniqueId, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -79,23 +79,19 @@ const DEFAULT_FIELDS: ExportField[] = [
 	"memberUsername",
 ];
 
-export function ExportDialog({
-	close,
-	teams: allTeams,
-	memberDiscordIds,
-}: {
+export function ExportDialog(props: {
 	close: () => void;
 	teams: TournamentTeamFull[];
 	memberDiscordIds: Record<number, string>;
 }) {
 	const tournament = useTournament();
 
-	const [format, setFormat] = React.useState<ExportFormat>("list");
-	const [status, setStatus] = React.useState<ExportStatus>("all");
-	const [bracketIdx, setBracketIdx] = React.useState(0);
-	const [sort, setSort] = React.useState<ExportSort>("seed");
-	const [roster, setRoster] = React.useState<ExportRoster>("full");
-	const [fields, setFields] = React.useState<Set<ExportField>>(
+	const [format, setFormat] = createSignal<ExportFormat>("list");
+	const [status, setStatus] = createSignal<ExportStatus>("all");
+	const [bracketIdx, setBracketIdx] = createSignal(0);
+	const [sort, setSort] = createSignal<ExportSort>("seed");
+	const [roster, setRoster] = createSignal<ExportRoster>("full");
+	const [fields, setFields] = createSignal<Set<ExportField>>(
 		new Set(DEFAULT_FIELDS),
 	);
 
@@ -110,55 +106,59 @@ export function ExportDialog({
 			return next;
 		});
 
-	const selectedBracket = tournament.bracketsMeta[bracketIdx];
-	const checkInBracketIdxs =
-		selectedBracket.requiresCheckIn && !selectedBracket.isStartingBracket
+	const checkInBracketIdxs = () => {
+		const selectedBracket = tournament().bracketsMeta[bracketIdx()];
+
+		return selectedBracket.requiresCheckIn && !selectedBracket.isStartingBracket
 			? CheckIn.sharedBracketIdxs(
-					bracketIdx,
-					tournament.ctx.settings.bracketProgression,
+					bracketIdx(),
+					tournament().ctx.settings.bracketProgression,
 				)
 			: null;
-	const teams = scopedAndSortedTeams({
-		teams: allTeams,
-		status,
-		sort,
-		checkInBracketIdxs,
-		bracketParticipantIds: new Set(
-			tournament.eligibleTeamIdsOfBracket(bracketIdx),
-		),
-	});
-	const content = buildContent({
-		teams,
-		memberDiscordIds,
-		format,
-		fields,
-		captainsOnly: roster === "captains",
-		checkInBracketIdxs,
-		checkedInLabel: "Checked in",
-		notCheckedInLabel: "Not checked in",
-	});
-	const nothingToExportReason =
-		teams.length === 0
+	};
+	const teams = () =>
+		scopedAndSortedTeams({
+			teams: props.teams,
+			status: status(),
+			sort: sort(),
+			checkInBracketIdxs: checkInBracketIdxs(),
+			bracketParticipantIds: new Set(
+				tournament().eligibleTeamIdsOfBracket(bracketIdx()),
+			),
+		});
+	const content = () =>
+		buildContent({
+			teams: teams(),
+			memberDiscordIds: props.memberDiscordIds,
+			format: format(),
+			fields: fields(),
+			captainsOnly: roster() === "captains",
+			checkInBracketIdxs: checkInBracketIdxs(),
+			checkedInLabel: "Checked in",
+			notCheckedInLabel: "Not checked in",
+		});
+	const nothingToExportReason = () =>
+		teams().length === 0
 			? "No teams match the selected bracket and status"
-			: fields.size === 0 || !content
+			: fields().size === 0 || !content()
 				? "Nothing to export with the selected fields"
 				: null;
 
 	const onDownload = () => {
 		handleDownload({
-			filename: `participants.${format === "csv" ? "csv" : "txt"}`,
-			content,
-			format,
+			filename: `participants.${format() === "csv" ? "csv" : "txt"}`,
+			content: content(),
+			format: format(),
 		});
-		close();
+		props.close();
 	};
 
 	return (
-		<SendouDialog heading="Export participants" onClose={close}>
-			<div className="stack md">
+		<SendouDialog heading="Export participants" onClose={props.close}>
+			<div class="stack md">
 				<RadioRow
 					label="Format"
-					value={format}
+					value={format()}
 					onChange={setFormat}
 					options={EXPORT_FORMATS.map((value) => ({
 						value,
@@ -166,14 +166,14 @@ export function ExportDialog({
 					}))}
 				/>
 
-				<div className="stack sm">
-					<div className="text-sm font-bold">Fields</div>
-					<div className={styles.fieldGrid}>
+				<div class="stack sm">
+					<div class="text-sm font-bold">Fields</div>
+					<div class={styles.fieldGrid}>
 						{[...TEAM_FIELDS, ...MEMBER_FIELDS].map((field) => (
-							<label key={field} className={styles.fieldLabel}>
+							<label class={styles.fieldLabel}>
 								<input
 									type="checkbox"
-									checked={fields.has(field)}
+									checked={fields().has(field)}
 									onChange={() => toggleField(field)}
 								/>
 								{FIELD_LABELS[field]}
@@ -184,7 +184,7 @@ export function ExportDialog({
 
 				<RadioRow
 					label="Roster"
-					value={roster}
+					value={roster()}
 					onChange={setRoster}
 					options={EXPORT_ROSTERS.map((value) => ({
 						value,
@@ -192,12 +192,12 @@ export function ExportDialog({
 					}))}
 				/>
 
-				{tournament.bracketsMeta.length > 1 ? (
+				{tournament().bracketsMeta.length > 1 ? (
 					<RadioRow
 						label="Bracket"
-						value={String(bracketIdx)}
+						value={String(bracketIdx())}
 						onChange={(value) => setBracketIdx(Number(value))}
-						options={tournament.bracketsMeta.map((bracket, idx) => ({
+						options={tournament().bracketsMeta.map((bracket, idx) => ({
 							value: String(idx),
 							label: bracket.name || `#${idx}`,
 						}))}
@@ -206,7 +206,7 @@ export function ExportDialog({
 
 				<RadioRow
 					label="Status"
-					value={status}
+					value={status()}
 					onChange={setStatus}
 					options={EXPORT_STATUSES.map((value) => ({
 						value,
@@ -216,7 +216,7 @@ export function ExportDialog({
 
 				<RadioRow
 					label="Sort by"
-					value={sort}
+					value={sort()}
 					onChange={setSort}
 					options={EXPORT_SORTS.map((value) => ({
 						value,
@@ -224,15 +224,15 @@ export function ExportDialog({
 					}))}
 				/>
 
-				<div className="stack sm items-center">
+				<div class="stack sm items-center">
 					<SendouButton
 						onClick={onDownload}
-						isDisabled={nothingToExportReason !== null}
+						isDisabled={nothingToExportReason() !== null}
 					>
 						Download
 					</SendouButton>
-					{nothingToExportReason ? (
-						<div className="text-sm text-error">{nothingToExportReason}</div>
+					{nothingToExportReason() ? (
+						<div class="text-sm text-error">{nothingToExportReason()}</div>
 					) : null}
 				</div>
 			</div>
@@ -240,34 +240,30 @@ export function ExportDialog({
 	);
 }
 
-function RadioRow<T extends string>({
-	label,
-	value,
-	onChange,
-	options,
-}: {
+function RadioRow<T extends string>(props: {
 	label: string;
 	value: T;
 	onChange: (value: T) => void;
 	options: ReadonlyArray<{ value: T; label: string }>;
 }) {
-	const groupName = React.useId();
+	const groupName = createUniqueId();
 
 	return (
-		<div className="stack sm">
-			<div className="text-sm font-bold">{label}</div>
+		<div class="stack sm">
+			<div class="text-sm font-bold">{props.label}</div>
 			<SendouChipRadioGroup wrap>
-				{options.map((option) => (
-					<SendouChipRadio
-						key={option.value}
-						name={groupName}
-						value={option.value}
-						checked={value === option.value}
-						onChange={(newValue) => onChange(newValue as T)}
-					>
-						{option.label}
-					</SendouChipRadio>
-				))}
+				<For each={props.options} keyed={(option) => option.value}>
+					{(option) => (
+						<SendouChipRadio
+							name={groupName}
+							value={option().value}
+							checked={props.value === option().value}
+							onChange={(newValue) => props.onChange(newValue as T)}
+						>
+							{option().label}
+						</SendouChipRadio>
+					)}
+				</For>
 			</SendouChipRadioGroup>
 		</div>
 	);

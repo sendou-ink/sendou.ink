@@ -1,14 +1,12 @@
-import { Trash } from "lucide-react";
-import * as React from "react";
-import { Link, type MetaFunction, useLoaderData } from "react-router";
+import { createEffect, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
+import { Trash } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
+import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
-import { action } from "../actions/upload.admin.server";
-import { loader } from "../loaders/upload.admin.server";
+import type { loader } from "../loaders/upload.admin.server";
 import { validateImageSchema } from "../upload-schemas";
-
-export { action, loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -28,23 +26,22 @@ export default function ImageUploadAdminPage() {
 function ImageValidator() {
 	const data = useLoaderData<typeof loader>();
 
-	React.useEffect(() => {
-		window.scrollTo(0, 0);
-	}, [data]);
-
-	if (data.images.length === 0) {
-		return "All validated!";
-	}
+	createEffect(
+		() => data.images,
+		() => {
+			window.scrollTo(0, 0);
+		},
+	);
 
 	return (
-		<>
-			<div className="text-lighter">{data.unvalidatedImgCount} left</div>
-			<div className="stack md">
-				{data.images.map((image, i) => {
-					return (
-						<div key={image.id}>
-							<div className="text-lg font-bold stack horizontal md">
-								{i + 1}){" "}
+		<Show when={data.images.length > 0} fallback="All validated!">
+			<div class="text-lighter">{data.unvalidatedImgCount} left</div>
+			<div class="stack md">
+				<For each={data.images}>
+					{(image, i) => (
+						<div>
+							<div class="text-lg font-bold stack horizontal md">
+								{i() + 1}){" "}
 								<ActionButton
 									schema={validateImageSchema}
 									action="REJECT"
@@ -59,12 +56,12 @@ function ImageValidator() {
 								/>
 							</div>
 							<img src={image.url} alt="" />
-							<Link to={`/u/${image.submitterUserId}`} className="text-xs">
+							<a href={`/u/${image.submitterUserId}`} class="text-xs">
 								From: {image.username}
-							</Link>
+							</a>
 						</div>
-					);
-				})}
+					)}
+				</For>
 			</div>
 
 			<ActionButton
@@ -73,10 +70,10 @@ function ImageValidator() {
 				fields={{ imageIds: data.images.map((img) => img.id) }}
 				formClassName="mt-12"
 				size="big"
-				className="mx-auto"
+				class="mx-auto"
 			>
 				All {data.images.length} above ok
 			</ActionButton>
-		</>
+		</Show>
 	);
 }

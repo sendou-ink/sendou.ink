@@ -1,4 +1,16 @@
 import { differenceInMinutes } from "date-fns";
+import type { TFunction } from "i18next";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	Match,
+	Show,
+	Switch,
+} from "solid-js";
+import { Avatar } from "~/components/Avatar";
+import { SendouPopover } from "~/components/elements/Popover";
 import {
 	CalendarClock,
 	Flag,
@@ -8,11 +20,7 @@ import {
 	MousePointerClick,
 	Users,
 	X,
-} from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { Avatar } from "~/components/Avatar";
-import { SendouPopover } from "~/components/elements/Popover";
+} from "~/components/icons/lucide";
 import {
 	IconBanner,
 	MatchBanner,
@@ -30,9 +38,11 @@ import { MatchBannerTopRow } from "~/components/match-page/MatchBannerTopRow";
 import type { TournamentRoundMaps } from "~/db/tables-json";
 import { useTournament } from "~/features/tournament/tournament-context";
 import * as PickBan from "~/features/tournament-bracket/core/PickBan";
+import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { useStartsInText } from "~/features/tournament-stations/tournament-stations-hooks";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
 import { databaseTimestampToDate } from "~/utils/dates";
@@ -42,9 +52,15 @@ import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.s
 import { useMatch } from "../match-page-context";
 import { resolveHostingTeam } from "../tournament-match-utils";
 
-export function TournamentMatchBanner({
-	data,
-}: {
+interface BannerJoinInfo {
+	station?: TournamentMatchLoaderData["station"];
+	startsIn?: string | null;
+	joinPool?: string | null;
+	joinPass?: string | null;
+	host?: { name: string; avatarUrl?: string } | null;
+}
+
+export function TournamentMatchBanner(props: {
 	data: TournamentMatchLoaderData;
 }) {
 	const { t } = useTranslation(["tournament"]);
@@ -64,78 +80,83 @@ export function TournamentMatchBanner({
 		minute: "2-digit",
 	});
 	const tournament = useTournament();
-	const startsIn = useStartsInText(data.eta);
-	const {
-		currentMap,
-		teamsMissingActiveRoster,
-		matchIsLocked,
-		waitingForPreviousMatch,
-		joinPool,
-		joinPass,
-		teams,
-		scoreSum,
-	} = useMatch();
+	const startsIn = useStartsInText(() => props.data.eta);
+	const match = useMatch();
 
-	if (!data.matchIsOver) {
-		preloadStageBanners(
-			(data.mapList ?? [])
-				.filter((map) => !map.bannedByTournamentTeamId)
-				.slice(scoreSum)
-				.map((map) => map.stageId),
-		);
-	}
+	preloadStageBanners(() =>
+		props.data.matchIsOver
+			? []
+			: (props.data.mapList ?? [])
+					.filter((map) => !map.bannedByTournamentTeamId)
+					.slice(match.scoreSum())
+					.map((map) => map.stageId),
+	);
 
-	const [teamOne, teamTwo] = teams;
-	const hostingTeam =
-		teamOne && teamTwo ? resolveHostingTeam([teamOne, teamTwo]) : null;
-	const host = hostingTeam
-		? {
-				name: hostingTeam.name,
-				avatarUrl: hostingTeam.logoUrl ?? undefined,
-			}
-		: null;
+	const host = () => {
+		const [teamOne, teamTwo] = match.teams();
+		const hostingTeam =
+			teamOne && teamTwo ? resolveHostingTeam([teamOne, teamTwo]) : null;
 
-	const opponentOne = data.match.opponentOne;
-	const opponentTwo = data.match.opponentTwo;
-	const isMissingTeam = !opponentOne?.id || !opponentTwo?.id;
+		return hostingTeam
+			? {
+					name: hostingTeam.name,
+					avatarUrl: hostingTeam.logoUrl ?? undefined,
+				}
+			: null;
+	};
 
-	const droppedOutTeamName = resolveDroppedOutTeamName({
-		data,
-		tournament,
-	});
+	const isMissingTeam = () =>
+		!props.data.match.opponentOne?.id || !props.data.match.opponentTwo?.id;
 
-	const { schedule } = data;
-	const leagueRoundStartDate =
-		schedule.isPlayableAt !== null
-			? LeagueScheduling.playableDate(schedule.isPlayableAt)
+	const droppedOutTeamName = () =>
+		resolveDroppedOutTeamName({
+			data: props.data,
+			tournament: tournament(),
+		});
+
+	const leagueRoundStartDate = () =>
+		props.data.schedule.isPlayableAt !== null
+			? LeagueScheduling.playableDate(props.data.schedule.isPlayableAt)
 			: null;
 
-	const pickBanBanner = resolvePickBanBanner(data, tournament, t);
+	const pickBanBanner = createMemo(() =>
+		resolvePickBanBanner(props.data, tournament(), t),
+	);
 
-	const screenLegal =
-		typeof data.noScreen === "boolean" ? !data.noScreen : undefined;
+	const screenLegal = () =>
+		typeof props.data.noScreen === "boolean" ? !props.data.noScreen : undefined;
 
 	// players of a LAN meet at the station, no room to join
-	const joinInfo = tournament.isLan
-		? { station: data.station, startsIn }
-		: { joinPool, joinPass, host };
+	const joinInfo = (): BannerJoinInfo =>
+		tournament().isLan
+			? { station: props.data.station, startsIn: startsIn() }
+			: {
+					joinPool: match.joinPool(),
+					joinPass: match.joinPass(),
+					host: host(),
+				};
 
-	const showsCurrentMap =
-		Boolean(currentMap) &&
-		!data.matchIsOver &&
-		!data.schedule.hasScheduling &&
-		!matchIsLocked &&
-		!isMissingTeam &&
-		!waitingForPreviousMatch &&
-		teamsMissingActiveRoster.length === 0 &&
-		!pickBanBanner;
+	const showsCurrentMap = () =>
+		Boolean(match.currentMap()) &&
+		!props.data.matchIsOver &&
+		!props.data.schedule.hasScheduling &&
+		!match.matchIsLocked() &&
+		!isMissingTeam() &&
+		!match.waitingForPreviousMatch() &&
+		match.teamsMissingActiveRoster().length === 0 &&
+		!pickBanBanner();
 	const mapPreview = useMapPreview({
-		data,
-		current: { gameIndex: scoreSum, isMapShown: showsCurrentMap },
+		data: () => props.data,
+		current: () => ({
+			gameIndex: match.scoreSum(),
+			isMapShown: showsCurrentMap(),
+		}),
 	});
 
 	const activeRosterByTeamId = (tournamentTeamId: number) => {
-		const team = teams.find((candidate) => candidate?.id === tournamentTeamId);
+		const team = match
+			.teams()
+			.find((candidate) => candidate?.id === tournamentTeamId);
 		if (!team) return null;
 
 		const activeRosterUserIds = team.activeRosterUserIds;
@@ -146,229 +167,323 @@ export function TournamentMatchBanner({
 			.map((member) => ({ ...member, id: member.userId }));
 	};
 
+	const activeRosters = () => {
+		const opponentOneId = props.data.match.opponentOne?.id;
+		const opponentTwoId = props.data.match.opponentTwo?.id;
+
+		return opponentOneId && opponentTwoId
+			? {
+					alpha: activeRosterByTeamId(opponentOneId),
+					bravo: activeRosterByTeamId(opponentTwoId),
+				}
+			: null;
+	};
+
+	const currentMapOpponentIds = (): [number, number] | null => {
+		const opponentOneId = props.data.match.opponentOne?.id;
+		const opponentTwoId = props.data.match.opponentTwo?.id;
+
+		return opponentOneId && opponentTwoId
+			? [opponentOneId, opponentTwoId]
+			: null;
+	};
+
 	return (
 		<MatchBannerContainer>
-			<TournamentMatchBannerTopRow data={data} />
+			<TournamentMatchBannerTopRow data={props.data} />
 			<MatchBannerArrows
-				onPrevious={mapPreview?.onPrevious}
-				onNext={mapPreview?.onNext}
+				onPrevious={mapPreview()?.onPrevious}
+				onNext={mapPreview()?.onNext}
 			>
-				{mapPreview?.viewed ? (
-					<MatchBanner
-						{...joinInfo}
-						stageId={mapPreview.viewed.map.stageId}
-						mode={mapPreview.viewed.map.mode}
-						preview={t("tournament:match.mapPreview.upcoming", {
-							number: mapPreview.viewed.gameIndex + 1,
-						})}
-					/>
-				) : data.matchIsOver ? (
-					droppedOutTeamName ? (
-						<IconBanner
-							icon={<Flag size={32} />}
-							header={t("tournament:match.droppedOut.header")}
-							subtitle={t("tournament:match.droppedOut.subtitle", {
-								team: droppedOutTeamName,
-							})}
-						/>
-					) : data.endedEarly ? (
-						<IconBanner
-							icon={<Gavel size={32} />}
-							header={t("tournament:match.endedEarly.header")}
-							subtitle={t("tournament:match.endedEarly.subtitle")}
-						/>
-					) : (
-						<MultiMatchBanner
-							stageIds={data.results.map((result) => result.stageId)}
-						/>
-					)
-				) : schedule.phase === "NOT_OPEN" ? (
-					<IconBanner
-						{...joinInfo}
-						icon={<CalendarClock size={32} />}
-						header={t("tournament:match.schedule.notOpen.header")}
-						subtitle={t("tournament:match.schedule.notOpen.subtitle", {
-							date: scheduleFormatter.format(
-								databaseTimestampToDate(schedule.opensAt),
-							),
-						})}
-						testId="league-not-open-banner"
-					/>
-				) : schedule.phase === "UNSCHEDULED" ? (
-					<IconBanner
-						{...joinInfo}
-						icon={<CalendarClock size={32} />}
-						header={t("tournament:match.schedule.unscheduled.header")}
-						subtitle={t("tournament:match.schedule.unscheduled.subtitle")}
-						testId="league-unscheduled-banner"
-					/>
-				) : schedule.phase === "SCHEDULED_LOCKED" && schedule.scheduledAt ? (
-					<IconBanner
-						{...joinInfo}
-						icon={<Lock size={32} />}
-						header={scheduleFormatter.format(
-							databaseTimestampToDate(schedule.scheduledAt),
+				<Switch>
+					<Match when={mapPreview()?.viewed}>
+						{(viewed) => (
+							<MatchBanner
+								station={joinInfo().station}
+								startsIn={joinInfo().startsIn}
+								joinPool={joinInfo().joinPool}
+								joinPass={joinInfo().joinPass}
+								host={joinInfo().host}
+								stageId={viewed().map.stageId}
+								mode={viewed().map.mode}
+								preview={t("tournament:match.mapPreview.upcoming", {
+									number: viewed().gameIndex + 1,
+								})}
+							/>
 						)}
-						subtitle={
-							leagueRoundStartDate
-								? t("tournament:match.leagueLocked.subtitle", {
-										date:
-											leagueRoundDateFormatter.format(leagueRoundStartDate) ??
-											"",
-									})
-								: undefined
-						}
-						testId="league-scheduled-locked-banner"
-					/>
-				) : matchIsLocked ? (
-					<IconBanner
-						{...joinInfo}
-						icon={<Lock size={32} />}
-						header={t("tournament:match.held.header")}
-						subtitle={t("tournament:match.held.subtitle")}
-						screenLegal={screenLegal}
-					/>
-				) : isMissingTeam ? (
-					<IconBanner
-						{...joinInfo}
-						icon={<Hourglass size={32} />}
-						header={t("tournament:match.waitingForTeams.header")}
-						subtitle={t("tournament:match.waitingForTeams.subtitle")}
-					/>
-				) : waitingForPreviousMatch ? (
-					<IconBanner
-						{...joinInfo}
-						icon={<Hourglass size={32} />}
-						header={t("tournament:match.waitingForPrevious.header")}
-						subtitle={t("tournament:match.waitingForPrevious.subtitle")}
-						screenLegal={screenLegal}
-					/>
-				) : teamsMissingActiveRoster.length > 0 ? (
-					<IconBanner
-						{...joinInfo}
-						icon={<Users size={32} />}
-						header={t("tournament:match.activeRosterMissing.header")}
-						subtitle={t("tournament:match.activeRosterMissing.subtitle", {
-							teams: teamsMissingActiveRoster.join(" & "),
-						})}
-						screenLegal={screenLegal}
-						testId="active-roster-needed-text"
-					/>
-				) : pickBanBanner ? (
-					<IconBanner
-						{...joinInfo}
-						icon={pickBanBanner.icon}
-						header={pickBanBanner.header}
-						subtitle={pickBanBanner.subtitle}
-						screenLegal={screenLegal}
-					/>
-				) : currentMap ? (
-					<MatchBanner
-						{...joinInfo}
-						stageId={currentMap.stageId}
-						mode={currentMap.mode}
-						screenLegal={screenLegal}
-					>
-						<CurrentMapPickInfo
-							source={currentMap.source}
-							results={data.results}
-							opponentIds={
-								opponentOne?.id && opponentTwo?.id
-									? [opponentOne.id, opponentTwo.id]
-									: null
+					</Match>
+					<Match when={props.data.matchIsOver}>
+						<Switch
+							fallback={
+								<MultiMatchBanner
+									stageIds={props.data.results.map((result) => result.stageId)}
+								/>
 							}
-							pickBan={data.match.roundMaps?.pickBan ?? null}
+						>
+							<Match when={droppedOutTeamName()}>
+								{(teamName) => (
+									<IconBanner
+										icon={<Flag size={32} />}
+										header={t("tournament:match.droppedOut.header")}
+										subtitle={t("tournament:match.droppedOut.subtitle", {
+											team: teamName(),
+										})}
+									/>
+								)}
+							</Match>
+							<Match when={props.data.endedEarly}>
+								<IconBanner
+									icon={<Gavel size={32} />}
+									header={t("tournament:match.endedEarly.header")}
+									subtitle={t("tournament:match.endedEarly.subtitle")}
+								/>
+							</Match>
+						</Switch>
+					</Match>
+					<Match when={props.data.schedule.phase === "NOT_OPEN"}>
+						<IconBanner
+							station={joinInfo().station}
+							startsIn={joinInfo().startsIn}
+							joinPool={joinInfo().joinPool}
+							joinPass={joinInfo().joinPass}
+							host={joinInfo().host}
+							icon={<CalendarClock size={32} />}
+							header={t("tournament:match.schedule.notOpen.header")}
+							subtitle={t("tournament:match.schedule.notOpen.subtitle", {
+								date: scheduleFormatter().format(
+									databaseTimestampToDate(props.data.schedule.opensAt),
+								),
+							})}
+							testId="league-not-open-banner"
 						/>
-					</MatchBanner>
-				) : null}
+					</Match>
+					<Match when={props.data.schedule.phase === "UNSCHEDULED"}>
+						<IconBanner
+							station={joinInfo().station}
+							startsIn={joinInfo().startsIn}
+							joinPool={joinInfo().joinPool}
+							joinPass={joinInfo().joinPass}
+							host={joinInfo().host}
+							icon={<CalendarClock size={32} />}
+							header={t("tournament:match.schedule.unscheduled.header")}
+							subtitle={t("tournament:match.schedule.unscheduled.subtitle")}
+							testId="league-unscheduled-banner"
+						/>
+					</Match>
+					<Match
+						when={
+							props.data.schedule.phase === "SCHEDULED_LOCKED"
+								? props.data.schedule.scheduledAt
+								: null
+						}
+					>
+						{(scheduledAt) => (
+							<IconBanner
+								station={joinInfo().station}
+								startsIn={joinInfo().startsIn}
+								joinPool={joinInfo().joinPool}
+								joinPass={joinInfo().joinPass}
+								host={joinInfo().host}
+								icon={<Lock size={32} />}
+								header={scheduleFormatter().format(
+									databaseTimestampToDate(scheduledAt()),
+								)}
+								subtitle={
+									leagueRoundStartDate()
+										? t("tournament:match.leagueLocked.subtitle", {
+												date:
+													leagueRoundDateFormatter().format(
+														leagueRoundStartDate()!,
+													) ?? "",
+											})
+										: undefined
+								}
+								testId="league-scheduled-locked-banner"
+							/>
+						)}
+					</Match>
+					<Match when={match.matchIsLocked()}>
+						<IconBanner
+							station={joinInfo().station}
+							startsIn={joinInfo().startsIn}
+							joinPool={joinInfo().joinPool}
+							joinPass={joinInfo().joinPass}
+							host={joinInfo().host}
+							icon={<Lock size={32} />}
+							header={t("tournament:match.held.header")}
+							subtitle={t("tournament:match.held.subtitle")}
+							screenLegal={screenLegal()}
+						/>
+					</Match>
+					<Match when={isMissingTeam()}>
+						<IconBanner
+							station={joinInfo().station}
+							startsIn={joinInfo().startsIn}
+							joinPool={joinInfo().joinPool}
+							joinPass={joinInfo().joinPass}
+							host={joinInfo().host}
+							icon={<Hourglass size={32} />}
+							header={t("tournament:match.waitingForTeams.header")}
+							subtitle={t("tournament:match.waitingForTeams.subtitle")}
+						/>
+					</Match>
+					<Match when={match.waitingForPreviousMatch()}>
+						<IconBanner
+							station={joinInfo().station}
+							startsIn={joinInfo().startsIn}
+							joinPool={joinInfo().joinPool}
+							joinPass={joinInfo().joinPass}
+							host={joinInfo().host}
+							icon={<Hourglass size={32} />}
+							header={t("tournament:match.waitingForPrevious.header")}
+							subtitle={t("tournament:match.waitingForPrevious.subtitle")}
+							screenLegal={screenLegal()}
+						/>
+					</Match>
+					<Match when={match.teamsMissingActiveRoster().length > 0}>
+						<IconBanner
+							station={joinInfo().station}
+							startsIn={joinInfo().startsIn}
+							joinPool={joinInfo().joinPool}
+							joinPass={joinInfo().joinPass}
+							host={joinInfo().host}
+							icon={<Users size={32} />}
+							header={t("tournament:match.activeRosterMissing.header")}
+							subtitle={t("tournament:match.activeRosterMissing.subtitle", {
+								teams: match.teamsMissingActiveRoster().join(" & "),
+							})}
+							screenLegal={screenLegal()}
+							testId="active-roster-needed-text"
+						/>
+					</Match>
+					<Match when={pickBanBanner()}>
+						{(banner) => (
+							<IconBanner
+								station={joinInfo().station}
+								startsIn={joinInfo().startsIn}
+								joinPool={joinInfo().joinPool}
+								joinPass={joinInfo().joinPass}
+								host={joinInfo().host}
+								icon={
+									<Show
+										when={banner().isBan}
+										fallback={<MousePointerClick size={32} />}
+									>
+										<X size={32} />
+									</Show>
+								}
+								header={banner().header}
+								subtitle={banner().subtitle}
+								screenLegal={screenLegal()}
+							/>
+						)}
+					</Match>
+					<Match when={match.currentMap()}>
+						{(currentMap) => (
+							<MatchBanner
+								station={joinInfo().station}
+								startsIn={joinInfo().startsIn}
+								joinPool={joinInfo().joinPool}
+								joinPass={joinInfo().joinPass}
+								host={joinInfo().host}
+								stageId={currentMap().stageId}
+								mode={currentMap().mode}
+								screenLegal={screenLegal()}
+							>
+								<CurrentMapPickInfo
+									source={currentMap().source}
+									results={props.data.results}
+									opponentIds={currentMapOpponentIds()}
+									pickBan={props.data.match.roundMaps?.pickBan ?? null}
+								/>
+							</MatchBanner>
+						)}
+					</Match>
+				</Switch>
 			</MatchBannerArrows>
-			{data.matchIsOver ? null : (
+			{props.data.matchIsOver ? null : (
 				<MatchBannerBottomRow
 					games={resolveBannerGames({
-						data,
-						upcomingMaps: mapPreview?.upcoming,
+						data: props.data,
+						upcomingMaps: mapPreview()?.upcoming,
 					})}
-					previewedGameIndex={mapPreview?.viewed?.gameIndex}
-					activeRosters={
-						opponentOne?.id && opponentTwo?.id
-							? {
-									alpha: activeRosterByTeamId(opponentOne.id),
-									bravo: activeRosterByTeamId(opponentTwo.id),
-								}
-							: null
-					}
+					previewedGameIndex={mapPreview()?.viewed?.gameIndex}
+					activeRosters={activeRosters()}
 				/>
 			)}
 		</MatchBannerContainer>
 	);
 }
 
-function TournamentMatchBannerTopRow({
-	data,
-}: {
+function TournamentMatchBannerTopRow(props: {
 	data: TournamentMatchLoaderData;
 }) {
 	const tournament = useTournament();
 	const currentTime = useAutoRerender("ten seconds");
-	const { scores, matchIsLocked } = useMatch();
+	const match = useMatch();
 
-	if (!data.match.opponentOne || !data.match.opponentTwo) return null;
-
-	const score = {
-		alpha: scores[0],
-		bravo: scores[1],
-		isFinal: Boolean(data.match.winnerSide),
-		count: data.match.roundMaps.count,
-		bestOf: data.match.roundMaps.type === "BEST_OF",
-	};
-
-	// league sets start at bracket start, only the agreed time says anything
-	if (data.schedule.hasScheduling) {
-		return (
-			<MatchBannerTopRow score={score}>
-				{data.schedule.scheduledAt ? (
-					<MatchBannerScheduledTime
-						time={databaseTimestampToDate(data.schedule.scheduledAt)}
-					/>
-				) : null}
-			</MatchBannerTopRow>
-		);
-	}
-
-	if (!data.match.startedAt) return null;
-
-	const startedAt = databaseTimestampToDate(data.match.startedAt);
-	const totalMinutes = differenceInMinutes(currentTime, startedAt);
-
-	const lastResultCreatedAt = data.results.at(-1)?.createdAt;
-	const endedAt =
-		typeof lastResultCreatedAt === "number"
-			? databaseTimestampToDate(lastResultCreatedAt)
-			: null;
-
-	const currentMinutes = resolveCurrentMinutes({
-		data,
-		tournament,
-		currentTime,
+	const score = () => ({
+		alpha: match.scores()[0],
+		bravo: match.scores()[1],
+		isFinal: Boolean(props.data.match.winnerSide),
+		count: props.data.match.roundMaps.count,
+		bestOf: props.data.match.roundMaps.type === "BEST_OF",
 	});
 
+	const startedAt = () =>
+		props.data.match.startedAt
+			? databaseTimestampToDate(props.data.match.startedAt)
+			: null;
+
+	const endedAt = () => {
+		const lastResultCreatedAt = props.data.results.at(-1)?.createdAt;
+
+		return typeof lastResultCreatedAt === "number"
+			? databaseTimestampToDate(lastResultCreatedAt)
+			: null;
+	};
+
 	return (
-		<MatchBannerTopRow score={score}>
-			{data.matchIsOver ? (
-				<MatchBannerStartedAt time={startedAt} endTime={endedAt} />
-			) : tournament.isLan || matchIsLocked ? null : (
-				<MatchBannerTimer time={{ currentMinutes, totalMinutes }} />
-			)}
-		</MatchBannerTopRow>
+		<Show when={props.data.match.opponentOne && props.data.match.opponentTwo}>
+			<Switch>
+				{/* league sets start at bracket start, only the agreed time says anything */}
+				<Match when={props.data.schedule.hasScheduling}>
+					<MatchBannerTopRow score={score()}>
+						<Show when={props.data.schedule.scheduledAt}>
+							{(scheduledAt) => (
+								<MatchBannerScheduledTime
+									time={databaseTimestampToDate(scheduledAt())}
+								/>
+							)}
+						</Show>
+					</MatchBannerTopRow>
+				</Match>
+				<Match when={startedAt()}>
+					{(started) => (
+						<MatchBannerTopRow score={score()}>
+							{props.data.matchIsOver ? (
+								<MatchBannerStartedAt time={started()} endTime={endedAt()} />
+							) : tournament().isLan || match.matchIsLocked() ? null : (
+								<MatchBannerTimer
+									time={{
+										currentMinutes: resolveCurrentMinutes({
+											data: props.data,
+											tournament: tournament(),
+											currentTime: currentTime(),
+										}),
+										totalMinutes: differenceInMinutes(currentTime(), started()),
+									}}
+								/>
+							)}
+						</MatchBannerTopRow>
+					)}
+				</Match>
+			</Switch>
+		</Show>
 	);
 }
 
-function CurrentMapPickInfo({
-	source,
-	results,
-	opponentIds,
-	pickBan,
-}: {
+function CurrentMapPickInfo(props: {
 	source: TournamentMaplistSource;
 	results: Array<{ winnerTeamId: number }>;
 	opponentIds: [number, number] | null;
@@ -377,50 +492,61 @@ function CurrentMapPickInfo({
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
 
-	const picker = resolveCurrentMapPicker({
-		source,
-		results,
-		opponentIds,
-		pickBan,
-	});
-	if (!picker) return null;
+	const pickInfo = () => {
+		const picker = resolveCurrentMapPicker({
+			source: props.source,
+			results: props.results,
+			opponentIds: props.opponentIds,
+			pickBan: props.pickBan,
+		});
+		if (!picker) return null;
 
-	const teamIds = picker.kind === "BOTH" ? picker.teamIds : [picker.teamId];
-	const teams = teamIds
-		.map((teamId) => tournament.teamById(teamId))
-		.filter((team) => team !== undefined);
-	if (teams.length !== teamIds.length) return null;
+		const teamIds = picker.kind === "BOTH" ? picker.teamIds : [picker.teamId];
+		const teams = teamIds
+			.map((teamId) => tournament().teamById(teamId))
+			.filter((team) => team !== undefined);
+		if (teams.length !== teamIds.length) return null;
 
-	const text = (() => {
-		switch (picker.kind) {
+		return { kind: picker.kind, teams };
+	};
+
+	const text = (info: NonNullable<ReturnType<typeof pickInfo>>) => {
+		switch (info.kind) {
 			case "BOTH":
 				return t("tournament:pickInfo.both");
 			case "COUNTERPICK":
 				return t("tournament:pickInfo.counterpickedBy", {
-					teamName: teams[0].name,
+					teamName: info.teams[0].name,
 				});
 			default:
-				return t("tournament:pickInfo.pickedBy", { teamName: teams[0].name });
+				return t("tournament:pickInfo.pickedBy", {
+					teamName: info.teams[0].name,
+				});
 		}
-	})();
+	};
 
 	return (
-		<SendouPopover
-			trigger={
-				<MatchBannerInfoBadge>
-					{teams.map((team) => (
-						<Avatar
-							key={team.id}
-							url={team.logoUrl}
-							identiconInput={team.name}
-							size="xxs"
-						/>
-					))}
-				</MatchBannerInfoBadge>
-			}
-		>
-			{text}
-		</SendouPopover>
+		<Show when={pickInfo()}>
+			{(info) => (
+				<SendouPopover
+					trigger={
+						<MatchBannerInfoBadge>
+							<For each={info().teams}>
+								{(team) => (
+									<Avatar
+										url={team.logoUrl}
+										identiconInput={team.name}
+										size="xxs"
+									/>
+								)}
+							</For>
+						</MatchBannerInfoBadge>
+					}
+				>
+					{text(info())}
+				</SendouPopover>
+			)}
+		</Show>
 	);
 }
 
@@ -471,7 +597,7 @@ function resolveCurrentMinutes({
 	currentTime,
 }: {
 	data: TournamentMatchLoaderData;
-	tournament: ReturnType<typeof useTournament>;
+	tournament: Tournament;
 	currentTime: Date;
 }): number {
 	if (data.matchIsOver) return 0;
@@ -491,7 +617,7 @@ function resolveCurrentSessionStartedAt({
 	tournament,
 }: {
 	data: TournamentMatchLoaderData;
-	tournament: ReturnType<typeof useTournament>;
+	tournament: Tournament;
 }): number | null {
 	const lastGameStartedAt =
 		data.results.at(-1)?.createdAt ?? data.match.startedAt;
@@ -535,9 +661,9 @@ function resolveCurrentSessionStartedAt({
 
 function resolvePickBanBanner(
 	data: TournamentMatchLoaderData,
-	tournament: ReturnType<typeof useTournament>,
-	t: ReturnType<typeof useTranslation<["tournament"]>>["t"],
-): { icon: React.ReactNode; header: string; subtitle: string } | null {
+	tournament: Tournament,
+	t: TFunction<["tournament"]>,
+): { isBan: boolean; header: string; subtitle: string } | null {
 	if (data.matchIsOver) return null;
 	if (!data.match.roundMaps?.pickBan) return null;
 
@@ -593,11 +719,8 @@ function resolvePickBanBanner(
 
 	if (!header) return null;
 
-	const isBan =
-		turnOfResult.action === "BAN" || turnOfResult.action === "MODE_BAN";
-
 	return {
-		icon: isBan ? <X size={32} /> : <MousePointerClick size={32} />,
+		isBan: turnOfResult.action === "BAN" || turnOfResult.action === "MODE_BAN",
 		header,
 		subtitle: t("tournament:pickBan.waitingFor", {
 			teamName: pickingTeam.name,
@@ -610,7 +733,7 @@ function resolveDroppedOutTeamName({
 	tournament,
 }: {
 	data: TournamentMatchLoaderData;
-	tournament: ReturnType<typeof useTournament>;
+	tournament: Tournament;
 }): string | null {
 	if (!data.matchIsOver || data.results.length > 0) return null;
 
@@ -658,43 +781,58 @@ function resolveBannerGames({
 }
 
 /** LAN matches: the banner's arrows step through the maps of the match's upcoming games. */
-function useMapPreview({
-	data,
-	current,
-}: {
-	data: TournamentMatchLoaderData;
-	current: { gameIndex: number; isMapShown: boolean };
+function useMapPreview(args: {
+	data: () => TournamentMatchLoaderData;
+	current: () => { gameIndex: number; isMapShown: boolean };
 }) {
 	const tournament = useTournament();
-	const [viewedGameIndex, setViewedGameIndex] = React.useState<number | null>(
+	const [viewedGameIndex, setViewedGameIndex] = createSignal<number | null>(
 		null,
 	);
 
-	if (!tournament.isLan || data.matchIsOver) return null;
+	const upcoming = createMemo(() => {
+		const data = args.data();
+		if (!tournament().isLan || data.matchIsOver) return null;
 
-	const upcoming = MatchMapPreview.upcomingMaps({
-		mapList: data.mapList,
-		roundMaps: data.match.roundMaps,
-		current,
+		return MatchMapPreview.upcomingMaps({
+			mapList: data.mapList,
+			roundMaps: data.match.roundMaps,
+			current: args.current(),
+		});
 	});
 
 	// -1 = the live banner
-	const position = upcoming.findIndex(
-		(game) => game.gameIndex === viewedGameIndex,
-	);
-	// the match moved on past the viewed game, so an undo doesn't bring the preview back
-	if (position === -1 && viewedGameIndex !== null) {
-		setViewedGameIndex(null);
-	}
-	const next = upcoming[position + 1];
+	const position = createMemo(() => {
+		const games = upcoming();
+		if (!games) return -1;
 
-	return {
-		upcoming,
-		viewed: upcoming[position] ?? null,
-		onPrevious:
-			position >= 0
-				? () => setViewedGameIndex(upcoming[position - 1]?.gameIndex ?? null)
-				: undefined,
-		onNext: next ? () => setViewedGameIndex(next.gameIndex) : undefined,
-	};
+		return games.findIndex((game) => game.gameIndex === viewedGameIndex());
+	});
+
+	// the match moved on past the viewed game, so an undo doesn't bring the preview back
+	const isStale = createMemo(
+		() =>
+			upcoming() !== null && position() === -1 && viewedGameIndex() !== null,
+	);
+	createEffect(isStale, (stale) => {
+		if (stale) setViewedGameIndex(null);
+	});
+
+	return createMemo(() => {
+		const games = upcoming();
+		if (!games) return null;
+
+		const current = position();
+		const next = games[current + 1];
+
+		return {
+			upcoming: games,
+			viewed: games[current] ?? null,
+			onPrevious:
+				current >= 0
+					? () => setViewedGameIndex(games[current - 1]?.gameIndex ?? null)
+					: undefined,
+			onNext: next ? () => setViewedGameIndex(next.gameIndex) : undefined,
+		};
+	});
 }

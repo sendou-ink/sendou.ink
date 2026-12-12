@@ -4,11 +4,11 @@ import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import { wrappedAction } from "~/utils/Test";
 import { SENDOUQ_PREPARING_PAGE } from "~/utils/urls";
+import { action as rawFrontPageAction } from "../actions/q.server";
 import { refreshSendouQInstance, SendouQ } from "../core/SendouQ.server";
 import type { frontPageSchema } from "../q-action-schemas";
 import { sendouQInviteLink } from "../q-urls";
 import { pinClockInsideSeason } from "../tests/season-clock";
-import { action as rawFrontPageAction } from "./q";
 
 const frontPageAction = wrappedAction<typeof frontPageSchema>({
 	action: rawFrontPageAction,

@@ -1,16 +1,22 @@
-import clsx from "clsx";
-import { ExternalLink, Globe, Pause, Play, Trash2, Users } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useFetcher } from "react-router";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { LinkButton } from "~/components/elements/Button";
 import { SendouModal } from "~/components/elements/Dialog";
 import { Spinner } from "~/components/elements/Spinner";
 import { ModeImage, WeaponImage } from "~/components/Image";
+import {
+	ExternalLink,
+	Globe,
+	Pause,
+	Play,
+	Trash2,
+	Users,
+} from "~/components/icons/lucide";
 import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
 import * as PlanPlayback from "~/features/map-planner/core/PlanPlayback";
+import { useFetcher } from "~/glue/fetcher";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { StageId } from "~/modules/in-game-lists/types";
 import { mapNotesActionSchema } from "../map-notes-schemas";
 import { MAP_NOTES_URL, mapNotesPath } from "../map-notes-urls";
@@ -30,83 +36,92 @@ type PlaybackSpot = Pick<
  * The notes of a stage in any mode the logged in user sees (their own and their teams'), loaded when shown. A note plays its tabs on the map one
  * after another beside a preview of each one's text, until a tab is picked to be read in full.
  */
-export function MapNoteList({ stageId }: { stageId: StageId }) {
+export function MapNoteList(props: { stageId: StageId }) {
 	const fetcher = useFetcher<MapNotesLoaderData>();
-	const path = mapNotesPath(stageId);
 
-	React.useEffect(() => {
-		fetcher.load(path);
-	}, [fetcher.load, path]);
+	createEffect(
+		() => mapNotesPath(props.stageId),
+		(path) => {
+			void fetcher.load(path);
+		},
+	);
 
 	return (
-		<div className={styles.notes} aria-busy={!fetcher.data}>
-			{fetcher.data ? (
-				fetcher.data.notes.map((note) => <Note key={note.id} note={note} />)
-			) : (
-				<div
-					className={styles.loading}
-					role="status"
-					aria-label="Loading notes"
-					data-testid="map-notes-loading"
-				>
-					<Spinner className={styles.spinner} />
-				</div>
-			)}
+		<div class={styles.notes} aria-busy={fetcher.data() ? "false" : "true"}>
+			<Show
+				when={fetcher.data()}
+				fallback={
+					<div
+						class={styles.loading}
+						role="status"
+						aria-label="Loading notes"
+						data-testid="map-notes-loading"
+					>
+						<Spinner class={styles.spinner} />
+					</div>
+				}
+			>
+				{(data) => (
+					<For each={data().notes} keyed={(note) => note.id}>
+						{(note) => <Note note={note()} />}
+					</For>
+				)}
+			</Show>
 		</div>
 	);
 }
 
-function Note({ note }: { note: MapNote }) {
+function Note(props: { note: MapNote }) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
-	const isOwn = note.author.id === user?.id;
-	const [playback] = React.useState(() =>
-		PlanPlayback.create({ tabCount: note.tabs.length }),
+	const isOwn = () => props.note.author.id === user()?.id;
+	const tabCount = createMemo(() => props.note.tabs.length);
+	const playback = createMemo(() =>
+		PlanPlayback.create({ tabCount: tabCount() }),
 	);
-	const [plans] = React.useState(() => note.tabs.map((tab) => tab.plan));
-	const { tabIndex, isPlaying } = React.useSyncExternalStore(
-		playback.subscribe,
-		playback.getState,
-		playback.getState,
-	);
-	const [enlargedFrom, setEnlargedFrom] = React.useState<PlaybackSpot | null>(
+	const plans = createMemo(() => props.note.tabs.map((tab) => tab.plan), {
+		equals: isSameList,
+	});
+	const [enlargedFrom, setEnlargedFrom] = createSignal<PlaybackSpot | null>(
 		null,
 	);
-	const [onlyTab] = note.tabs;
-	const hasManyTabs = note.tabs.length > 1;
+	const onlyTab = () => props.note.tabs[0];
+	const hasManyTabs = () => props.note.tabs.length > 1;
 
 	return (
-		<article className={styles.note} data-testid="map-note">
-			<div className={styles.figure}>
+		<article class={styles.note} data-testid="map-note">
+			<div class={styles.figure}>
 				<NoteBoard
-					plans={plans}
-					playback={playback}
-					onEnlarge={() => setEnlargedFrom(playback.getState())}
+					plans={plans()}
+					playback={playback()}
+					onEnlarge={() => setEnlargedFrom(playback().getState())}
 				/>
-				{enlargedFrom ? (
-					<NoteLightbox
-						plans={plans}
-						from={enlargedFrom}
-						onClose={(spot) => {
-							setEnlargedFrom(null);
-							goOnFrom(playback, spot);
-						}}
-					/>
-				) : null}
-				<div className={styles.controls}>
-					{hasManyTabs ? (
-						<PlayButton playback={playback} tabCount={note.tabs.length} />
+				<Show when={enlargedFrom()} keyed>
+					{(from) => (
+						<NoteLightbox
+							plans={plans()}
+							from={from}
+							onClose={(spot) => {
+								setEnlargedFrom(null);
+								goOnFrom(playback(), spot);
+							}}
+						/>
+					)}
+				</Show>
+				<div class={styles.controls}>
+					{hasManyTabs() ? (
+						<PlayButton playback={playback()} tabCount={tabCount()} />
 					) : null}
-					{isOwn ? (
+					{isOwn() ? (
 						<ActionButton
 							schema={mapNotesActionSchema}
 							action="DELETE_NOTE"
-							fields={{ noteId: note.id }}
+							fields={{ noteId: props.note.id }}
 							formAction={MAP_NOTES_URL}
 							variant="minimal-destructive"
 							size="small"
 							icon={<Trash2 />}
-							className={styles.delete}
+							class={styles.delete}
 							testId="map-note-delete-button"
 							confirm={{
 								dialogHeading: t("common:mapNotes.deleteConfirm"),
@@ -119,77 +134,90 @@ function Note({ note }: { note: MapNote }) {
 					) : null}
 				</div>
 			</div>
-			<div className={styles.body}>
-				<NoteSharing note={note} isOwn={isOwn} />
-				{hasManyTabs ? (
-					<ol className={styles.steps}>
-						{note.tabs.map((tab, index) => {
-							const isOpen = index === tabIndex && !isPlaying;
-
-							return (
-								<NoteStep
-									key={tab.id}
-									tab={tab}
-									number={index + 1}
-									isOpen={isOpen}
-									onPress={() =>
-										isOpen ? playback.play() : playback.hold(index)
-									}
-								/>
-							);
-						})}
-					</ol>
-				) : onlyTab ? (
-					<>
-						<div className={styles.header}>
-							<ModeImage
-								mode={onlyTab.mode}
-								size={20}
-								containerClassName={styles.modeIcon}
-							/>
-							{onlyTab.title ? (
-								<h3 className={styles.title}>{onlyTab.title}</h3>
-							) : null}
-						</div>
-						<TabContent tab={onlyTab} />
-					</>
-				) : null}
+			<div class={styles.body}>
+				<NoteSharing note={props.note} isOwn={isOwn()} />
+				{hasManyTabs() ? (
+					<PlaybackSteps note={props.note} playback={playback()} />
+				) : (
+					<Show when={onlyTab()}>
+						{(tab) => (
+							<>
+								<div class={styles.header}>
+									<ModeImage
+										mode={tab().mode}
+										size={20}
+										containerClassName={styles.modeIcon}
+									/>
+									{tab().title ? (
+										<h3 class={styles.title}>{tab().title}</h3>
+									) : null}
+								</div>
+								<TabContent tab={tab()} />
+							</>
+						)}
+					</Show>
+				)}
 			</div>
 		</article>
 	);
 }
 
-/** Who wrote the note when it isn't the viewer and who it is shared with, nothing for the viewer's private note. */
-function NoteSharing({ note, isOwn }: { note: MapNote; isOwn: boolean }) {
-	const { t } = useTranslation(["common"]);
-
-	if (isOwn && note.visibility === "PRIVATE") return null;
+/** The note's tabs, the one held on the map open. */
+function PlaybackSteps(props: {
+	note: MapNote;
+	playback: PlanPlayback.PlanPlayback;
+}) {
+	const state = usePlaybackState(() => props.playback);
 
 	return (
-		<div className={styles.sharing} data-testid="map-note-sharing">
-			{isOwn ? null : <UserLink user={note.author} size="xxs" />}
-			{note.visibility === "TEAM" && note.teamName ? (
-				<span className={styles.audience}>
-					<Users />
-					{note.teamName}
-				</span>
-			) : note.visibility === "PUBLIC" ? (
-				<span className={styles.audience}>
-					<Globe />
-					{t("common:mapNotes.visibility.public")}
-				</span>
-			) : null}
-		</div>
+		<ol class={styles.steps}>
+			<For each={props.note.tabs} keyed={(tab) => tab.id}>
+				{(tab, index) => {
+					const isOpen = () =>
+						index() === state().tabIndex && !state().isPlaying;
+
+					return (
+						<NoteStep
+							tab={tab()}
+							number={index() + 1}
+							isOpen={isOpen()}
+							onPress={() =>
+								isOpen() ? props.playback.play() : props.playback.hold(index())
+							}
+						/>
+					);
+				}}
+			</For>
+		</ol>
+	);
+}
+
+/** Who wrote the note when it isn't the viewer and who it is shared with, nothing for the viewer's private note. */
+function NoteSharing(props: { note: MapNote; isOwn: boolean }) {
+	const { t } = useTranslation(["common"]);
+
+	return (
+		<Show when={!(props.isOwn && props.note.visibility === "PRIVATE")}>
+			<div class={styles.sharing} data-testid="map-note-sharing">
+				{props.isOwn ? null : <UserLink user={props.note.author} size="xxs" />}
+				{props.note.visibility === "TEAM" && props.note.teamName ? (
+					<span class={styles.audience}>
+						<Users />
+						{props.note.teamName}
+					</span>
+				) : props.note.visibility === "PUBLIC" ? (
+					<span class={styles.audience}>
+						<Globe />
+						{t("common:mapNotes.visibility.public")}
+					</span>
+				) : null}
+			</div>
+		</Show>
 	);
 }
 
 /** One tab of a note: its name and a preview of its text, or all of it while the tab is the one held on the map. */
-function NoteStep({
-	tab,
-	number,
-	isOpen,
-	onPress,
-}: {
+function NoteStep(props: {
 	tab: MapNoteTab;
 	/** Its place among the note's tabs shown, from 1. */
 	number: number;
@@ -197,92 +225,94 @@ function NoteStep({
 	onPress: () => void;
 }) {
 	const { t } = useTranslation(["common"]);
-	const preview = isOpen ? null : tab.text?.slice(0, PREVIEW_MAX_LENGTH);
-	const name =
-		tab.title ?? (preview ? null : t("common:tabNumbered", { number }));
+	const preview = () =>
+		props.isOpen ? null : props.tab.text?.slice(0, PREVIEW_MAX_LENGTH);
+	const name = () =>
+		props.tab.title ??
+		(preview() ? null : t("common:tabNumbered", { number: props.number }));
 
 	return (
 		<li
-			className={styles.step}
-			data-open={isOpen}
-			data-testid={`map-note-tab-${number}`}
+			class={styles.step}
+			data-open={String(props.isOpen)}
+			data-testid={`map-note-tab-${props.number}`}
 		>
 			<button
 				type="button"
-				className={styles.stepButton}
-				aria-expanded={isOpen}
-				onClick={onPress}
+				class={styles.stepButton}
+				aria-expanded={props.isOpen ? "true" : "false"}
+				onClick={() => props.onPress()}
 			>
-				<span className={styles.stepNumber}>{number}</span>
+				<span class={styles.stepNumber}>{props.number}</span>
 				<ModeImage
-					mode={tab.mode}
+					mode={props.tab.mode}
 					size={20}
 					containerClassName={styles.modeIcon}
 				/>
-				<span className={styles.stepSummary}>
-					{name ? <span className={styles.stepName}>{name}</span> : null}
-					{preview ? (
-						<span className={styles.stepPreview}>{preview}</span>
+				<span class={styles.stepSummary}>
+					{name() ? <span class={styles.stepName}>{name()}</span> : null}
+					{preview() ? (
+						<span class={styles.stepPreview}>{preview()}</span>
 					) : null}
 				</span>
 			</button>
-			{isOpen && hasContent(tab) ? (
-				<div className={styles.stepContent}>
-					<TabContent tab={tab} />
+			{props.isOpen && hasContent(props.tab) ? (
+				<div class={styles.stepContent}>
+					<TabContent tab={props.tab} />
 				</div>
 			) : null}
 		</li>
 	);
 }
 
-function TabContent({ tab }: { tab: MapNoteTab }) {
+function TabContent(props: { tab: MapNoteTab }) {
 	return (
 		<>
-			{hasWeapons(tab) ? (
-				<div className={styles.weapons}>
-					{tab.weapons.map((team, teamIndex) => (
-						<div key={teamIndex} className={styles.team}>
-							{team.map((weaponSplId, slot) => (
-								<WeaponImage
-									key={slot}
-									weaponSplId={weaponSplId}
-									variant="badge"
-									size={28}
-								/>
-							))}
-						</div>
-					))}
+			{hasWeapons(props.tab) ? (
+				<div class={styles.weapons}>
+					<For each={props.tab.weapons}>
+						{(team) => (
+							<div class={styles.team}>
+								<For each={team}>
+									{(weaponSplId) => (
+										<WeaponImage
+											weaponSplId={weaponSplId}
+											variant="badge"
+											size={28}
+										/>
+									)}
+								</For>
+							</div>
+						)}
+					</For>
 				</div>
 			) : null}
-			{tab.text ? <p className={styles.text}>{tab.text}</p> : null}
+			{props.tab.text ? <p class={styles.text}>{props.tab.text}</p> : null}
 		</>
 	);
 }
 
-function PlayButton({
-	playback,
-	tabCount,
-}: {
+function PlayButton(props: {
 	playback: PlanPlayback.PlanPlayback;
 	tabCount: number;
 }) {
-	const { tabIndex, isPlaying } = React.useSyncExternalStore(
-		playback.subscribe,
-		playback.getState,
-		playback.getState,
-	);
+	const state = usePlaybackState(() => props.playback);
 
 	return (
 		<button
 			type="button"
-			className={styles.player}
-			aria-label={isPlaying ? "Pause" : "Play"}
-			onClick={() => (isPlaying ? playback.hold(tabIndex) : playback.play())}
+			class={styles.player}
+			aria-label={state().isPlaying ? "Pause" : "Play"}
+			onClick={() =>
+				state().isPlaying
+					? props.playback.hold(state().tabIndex)
+					: props.playback.play()
+			}
 			data-testid="map-note-play-button"
 		>
-			{isPlaying ? <Pause /> : <Play />}
+			{state().isPlaying ? <Pause /> : <Play />}
 			<span>
-				{tabIndex + 1} / {tabCount}
+				{state().tabIndex + 1} / {props.tabCount}
 			</span>
 		</button>
 	);
@@ -292,56 +322,55 @@ function PlayButton({
  * The note's map as big as the screen allows, playing on from where the small one was and
  * handing back where it got to when closed, with a link opening the note in the planner.
  */
-function NoteLightbox({
-	plans,
-	from,
-	onClose,
-}: {
+function NoteLightbox(props: {
 	plans: string[];
 	from: PlaybackSpot;
 	onClose: (spot: PlaybackSpot) => void;
 }) {
 	const { t } = useTranslation(["common"]);
-	const dialogRef = React.useRef<HTMLDialogElement>(null);
-	const [playback] = React.useState(() => {
-		const created = PlanPlayback.create({ tabCount: plans.length });
-		goOnFrom(created, from);
+	let dialog: HTMLDialogElement | undefined;
+	const tabCount = createMemo(() => props.plans.length);
+	const playback = createMemo(() => {
+		const created = PlanPlayback.create({ tabCount: tabCount() });
+		goOnFrom(created, props.from);
 		return created;
 	});
-	const plannerPath = usePlannerPath(plans);
+	const plannerPath = usePlannerPath(() => props.plans);
 
-	const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+	const handleClick = (event: MouseEvent) => {
 		if ((event.target as HTMLElement).closest("a, button")) return;
 
-		dialogRef.current?.close();
+		dialog?.close();
 	};
 
 	return (
 		<SendouModal
-			ref={dialogRef}
-			className={styles.lightbox}
+			ref={(element) => {
+				dialog = element;
+			}}
+			class={styles.lightbox}
 			blurredBackdrop
-			onClose={() => onClose(playback.getState())}
+			onClose={() => props.onClose(playback().getState())}
 			aria-label="Map note"
 		>
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: click-anywhere to close, Escape is handled by the dialog */}
 			<div
-				className={styles.lightboxBody}
+				class={styles.lightboxBody}
 				onClick={handleClick}
 				data-testid="map-note-lightbox"
 			>
 				<NoteBoard
-					plans={plans}
-					playback={playback}
-					className={styles.boardLarge}
+					plans={props.plans}
+					playback={playback()}
+					class={styles.boardLarge}
 				/>
-				<div className={styles.lightboxControls}>
-					{plans.length > 1 ? (
-						<PlayButton playback={playback} tabCount={plans.length} />
+				<div class={styles.lightboxControls}>
+					{props.plans.length > 1 ? (
+						<PlayButton playback={playback()} tabCount={props.plans.length} />
 					) : null}
-					{plannerPath ? (
+					{plannerPath() ? (
 						<LinkButton
-							to={plannerPath}
+							to={plannerPath()!}
 							isExternal
 							size="small"
 							icon={<ExternalLink />}
@@ -357,55 +386,50 @@ function NoteLightbox({
 }
 
 /** The note's plan on the planner's canvas, which is loaded only once a note is shown. */
-function NoteBoard({
-	plans,
-	playback,
-	onEnlarge,
-	className,
-}: {
+function NoteBoard(props: {
 	plans: string[];
 	playback: PlanPlayback.PlanPlayback;
 	onEnlarge?: () => void;
-	className?: string;
+	class?: string;
 }) {
-	const containerRef = React.useRef<HTMLDivElement>(null);
-	const [hasFailed, setHasFailed] = React.useState(false);
+	let container!: HTMLDivElement;
+	const [hasFailed, setHasFailed] = createSignal(false);
 
-	React.useEffect(() => {
-		const container = containerRef.current;
-		if (!container) return;
+	createEffect(
+		() => ({ plans: props.plans, playback: props.playback }),
+		({ plans, playback }) => {
+			let isCancelled = false;
+			let viewer: { destroy: () => void } | null = null;
+			import("~/features/map-planner/canvas/PlanViewer")
+				.then((PlanViewer) => {
+					if (isCancelled) return;
 
-		let isCancelled = false;
-		let viewer: { destroy: () => void } | null = null;
-		import("~/features/map-planner/canvas/PlanViewer")
-			.then((PlanViewer) => {
-				if (isCancelled) return;
+					viewer = PlanViewer.create({ container, plans, playback });
+				})
+				.catch(() => {
+					if (!isCancelled) setHasFailed(true);
+				});
 
-				viewer = PlanViewer.create({ container, plans, playback });
-			})
-			.catch(() => {
-				if (!isCancelled) setHasFailed(true);
-			});
-
-		return () => {
-			isCancelled = true;
-			viewer?.destroy();
-		};
-	}, [plans, playback]);
+			return () => {
+				isCancelled = true;
+				viewer?.destroy();
+			};
+		},
+	);
 
 	return (
-		<div className={clsx(styles.board, className)}>
-			<div ref={containerRef} className={styles.canvas} />
-			{hasFailed ? (
-				<p className={styles.boardError}>
+		<div class={[styles.board, props.class]}>
+			<div ref={container} class={styles.canvas} />
+			{hasFailed() ? (
+				<p class={styles.boardError}>
 					The plan couldn't be drawn, reload the page and try again
 				</p>
-			) : onEnlarge ? (
+			) : props.onEnlarge ? (
 				<button
 					type="button"
-					className={styles.enlarge}
+					class={styles.enlarge}
 					aria-label="Enlarge map"
-					onClick={onEnlarge}
+					onClick={() => props.onEnlarge?.()}
 					data-testid="map-note-enlarge-button"
 				/>
 			) : null}
@@ -413,13 +437,24 @@ function NoteBoard({
 	);
 }
 
-/** The link opening the plans in the planner, its code loaded only once needed. `null` until then and for plans too big for a link. */
-function usePlannerPath(plans: string[]) {
-	const [path, setPath] = React.useState<string | null>(null);
+/** The state of the playback, following it as it plays. */
+function usePlaybackState(playback: () => PlanPlayback.PlanPlayback) {
+	const [state, setState] = createSignal(() => playback().getState());
 
-	React.useEffect(() => {
+	createEffect(playback, (current) =>
+		current.subscribe(() => setState(current.getState())),
+	);
+
+	return state;
+}
+
+/** The link opening the plans in the planner, its code loaded only once needed. `null` until then and for plans too big for a link. */
+function usePlannerPath(plans: () => string[]) {
+	const [path, setPath] = createSignal<string | null>(null);
+
+	createEffect(plans, (current) => {
 		let isCancelled = false;
-		plannerPathOf(plans)
+		plannerPathOf(current)
 			.then((loadedPath) => {
 				if (!isCancelled) setPath(loadedPath);
 			})
@@ -428,7 +463,7 @@ function usePlannerPath(plans: string[]) {
 		return () => {
 			isCancelled = true;
 		};
-	}, [plans]);
+	});
 
 	return path;
 }
@@ -452,4 +487,8 @@ function hasWeapons(tab: MapNoteTab) {
 
 function hasContent(tab: MapNoteTab) {
 	return hasWeapons(tab) || Boolean(tab.text);
+}
+
+function isSameList(a: string[], b: string[]) {
+	return a.length === b.length && a.every((value, index) => value === b[index]);
 }

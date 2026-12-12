@@ -1,21 +1,21 @@
+import type { JSX } from "@solidjs/web";
+import { children } from "solid-js";
 import styles from "./MatchPageHeader.module.css";
 
-export function MatchPageHeader({
-	children,
-	subtitle,
-	topRight,
-}: {
-	children: React.ReactNode;
+export function MatchPageHeader(props: {
+	children: JSX.Element;
 	subtitle: string;
-	topRight?: React.ReactNode;
+	topRight?: JSX.Element;
 }) {
+	const topRight = children(() => props.topRight);
+
 	return (
-		<div className={styles.root}>
-			<div className={styles.heading}>
-				<h2 className={styles.title}>{children}</h2>
-				<div className={styles.subtitle}>{subtitle}</div>
+		<div class={styles.root}>
+			<div class={styles.heading}>
+				<h2 class={styles.title}>{props.children}</h2>
+				<div class={styles.subtitle}>{props.subtitle}</div>
 			</div>
-			{topRight ? <div>{topRight}</div> : null}
+			{topRight() ? <div>{topRight()}</div> : null}
 		</div>
 	);
 }

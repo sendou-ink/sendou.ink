@@ -1,4 +1,3 @@
-import clsx from "clsx";
 import {
 	addDays,
 	addMonths,
@@ -13,10 +12,11 @@ import {
 	startOfMonth,
 	startOfWeek,
 } from "date-fns";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import * as React from "react";
 import * as R from "remeda";
+import { createMemo, createUniqueId, For, flush, Show } from "solid-js";
+import { ChevronLeft, ChevronRight } from "~/components/icons/lucide";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import styles from "./Calendar.module.css";
 
 const DAYS_IN_WEEK = 7;
@@ -24,7 +24,7 @@ const DAYS_IN_WEEK = 7;
 export interface SendouCalendarProps {
 	value: Date | null;
 	onChange: (date: Date) => void;
-	className?: string;
+	class?: string;
 	/** Selecting a day selects (and highlights) its whole week. */
 	weekSelection?: boolean;
 	firstDayOfWeek?: "sun" | "mon";
@@ -35,13 +35,7 @@ export interface SendouCalendarProps {
  * Home/End jump to the ends of the week and PageUp/PageDown flip months
  * (years with Shift), following focus across month boundaries.
  */
-export function SendouCalendar({
-	value,
-	onChange,
-	className,
-	weekSelection,
-	firstDayOfWeek = "sun",
-}: SendouCalendarProps) {
+export function SendouCalendar(props: SendouCalendarProps) {
 	const { formatter: headingFormatter } = useDateTimeFormat(
 		{
 			month: "long",
@@ -64,131 +58,158 @@ export function SendouCalendar({
 		},
 		{ wallClock: true },
 	);
-	const headingId = React.useId();
+	const headingId = createUniqueId();
+	let grid!: HTMLTableElement;
 
-	const weekStartsOn = firstDayOfWeek === "mon" ? 1 : 0;
-	const [viewMonth, setViewMonth] = React.useState(() =>
-		startOfMonth(value ?? new Date()),
+	const value = createMemo(() => props.value);
+	const weekStartsOn = () => (props.firstDayOfWeek === "mon" ? 1 : 0);
+	const [viewMonth, setViewMonth] = createSeededSignal(() =>
+		startOfMonth(value() ?? new Date()),
 	);
-	const [focusedDate, setFocusedDate] = React.useState(
-		() => value ?? startOfDay(new Date()),
+	const [focusedDate, setFocusedDate] = createSeededSignal(
+		() => value() ?? startOfDay(new Date()),
 	);
-	const pendingFocusRef = React.useRef(false);
 
 	const moveMonth = (offset: number) =>
-		setViewMonth(addMonths(viewMonth, offset));
+		setViewMonth(addMonths(viewMonth(), offset));
 
 	const moveFocusTo = (date: Date) => {
 		setFocusedDate(date);
-		if (!isSameMonth(date, viewMonth)) {
+		if (!isSameMonth(date, viewMonth())) {
 			setViewMonth(startOfMonth(date));
 		}
-		pendingFocusRef.current = true;
+		flush();
+		grid.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
 	};
 
-	const onDayKeyDown = (event: React.KeyboardEvent, date: Date) => {
-		const target = keyboardTarget(event, date, weekStartsOn);
+	const onDayKeyDown = (event: KeyboardEvent, date: Date) => {
+		const target = keyboardTarget(event, date, weekStartsOn());
 		if (!target) return;
 		event.preventDefault();
 		moveFocusTo(target);
 	};
 
 	// the one day reachable with Tab: the focused day in this month, else the selection, else the first
-	const tabStop = isSameMonth(focusedDate, viewMonth)
-		? focusedDate
-		: value && isSameMonth(value, viewMonth)
-			? value
-			: viewMonth;
+	const tabStop = createMemo(() => {
+		const focused = focusedDate();
+		const month = viewMonth();
+		const selected = value();
 
-	const focusWhenPending = (element: HTMLButtonElement | null) => {
-		if (element && pendingFocusRef.current) {
-			pendingFocusRef.current = false;
-			element.focus();
-		}
-	};
+		return isSameMonth(focused, month)
+			? focused
+			: selected && isSameMonth(selected, month)
+				? selected
+				: month;
+	});
 
-	const weekdayNames = Array.from({ length: DAYS_IN_WEEK }, (_, i) =>
-		weekdayFormatter.format(
-			addDays(startOfWeek(viewMonth, { weekStartsOn }), i),
+	const weekdayNames = createMemo(() =>
+		Array.from({ length: DAYS_IN_WEEK }, (_, i) =>
+			weekdayFormatter().format(
+				addDays(startOfWeek(viewMonth(), { weekStartsOn: weekStartsOn() }), i),
+			),
 		),
 	);
-	const weeks = calendarWeeks(viewMonth, weekStartsOn);
+	const weeks = createMemo(() => calendarWeeks(viewMonth(), weekStartsOn()));
 
 	return (
 		<div
-			className={clsx(className, styles.root, {
-				[styles.weekSelection]: weekSelection,
-			})}
+			class={[
+				props.class,
+				styles.root,
+				{ [styles.weekSelection]: props.weekSelection },
+			]}
 		>
-			<header className={styles.header}>
+			<header class={styles.header}>
 				<button
 					type="button"
-					className={styles.navButton}
+					class={styles.navButton}
 					aria-label="Previous month"
 					onClick={() => moveMonth(-1)}
 				>
-					<ChevronLeft className={styles.navIcon} />
+					<ChevronLeft class={styles.navIcon} />
 				</button>
-				<h2 id={headingId} className={styles.heading}>
-					{headingFormatter.format(viewMonth)}
+				<h2 id={headingId} class={styles.heading}>
+					{headingFormatter().format(viewMonth())}
 				</h2>
 				<button
 					type="button"
-					className={styles.navButton}
+					class={styles.navButton}
 					aria-label="Next month"
 					onClick={() => moveMonth(1)}
 				>
-					<ChevronRight className={styles.navIcon} />
+					<ChevronRight class={styles.navIcon} />
 				</button>
 			</header>
-			{/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a date grid per the ARIA date picker pattern */}
-			<table className={styles.grid} role="grid" aria-labelledby={headingId}>
+			<table
+				ref={grid}
+				class={styles.grid}
+				// biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a date grid per the ARIA date picker pattern
+				role="grid"
+				aria-labelledby={headingId}
+			>
 				<thead>
 					<tr>
-						{weekdayNames.map((weekday, index) => (
-							<th key={index} className={styles.headerCell}>
-								{weekday}
-							</th>
-						))}
+						<For each={weekdayNames()} keyed={false}>
+							{(weekday) => <th class={styles.headerCell}>{weekday()}</th>}
+						</For>
 					</tr>
 				</thead>
 				{/* biome-ignore-start lint/a11y/noNoninteractiveElementToInteractiveRole: gridcells of the date grid */}
 				<tbody>
-					{weeks.map((week, weekIndex) => (
-						<tr key={weekIndex}>
-							{week.map((day, dayIndex) => {
-								const selected =
-									value !== null && day !== null && isSameDay(day, value);
-								const isTabStop = day !== null && isSameDay(day, tabStop);
+					<For each={weeks()} keyed={false}>
+						{(week) => (
+							<tr>
+								<For each={week()} keyed={false}>
+									{(day) => {
+										const selected = createMemo(() => {
+											const date = day();
+											const selectedDate = value();
 
-								return (
-									// biome-ignore lint/a11y/useFocusableInteractive: the cell carries the selection, its button the focus
-									<td
-										key={dayIndex}
-										role="gridcell"
-										aria-selected={day !== null ? selected : undefined}
-									>
-										{day !== null ? (
-											<button
-												type="button"
-												ref={isTabStop ? focusWhenPending : undefined}
-												tabIndex={isTabStop ? 0 : -1}
-												className={styles.cell}
-												aria-label={dayFormatter.format(day)}
-												aria-current={isToday(day) ? "date" : undefined}
-												data-testid="choose-date-button"
-												data-selected={selected || undefined}
-												onClick={() => onChange(day)}
-												onKeyDown={(event) => onDayKeyDown(event, day)}
+											return (
+												selectedDate !== null &&
+												date !== null &&
+												isSameDay(date, selectedDate)
+											);
+										});
+
+										return (
+											// biome-ignore lint/a11y/useFocusableInteractive: the cell carries the selection, its button the focus
+											<td
+												role="gridcell"
+												aria-selected={
+													day() !== null
+														? selected()
+															? "true"
+															: "false"
+														: undefined
+												}
 											>
-												{day.getDate()}
-											</button>
-										) : null}
-									</td>
-								);
-							})}
-						</tr>
-					))}
+												<Show when={day()}>
+													{(date) => (
+														<button
+															type="button"
+															tabindex={isSameDay(date(), tabStop()) ? 0 : -1}
+															class={styles.cell}
+															aria-label={dayFormatter().format(date())}
+															aria-current={
+																isToday(date()) ? "date" : undefined
+															}
+															data-testid="choose-date-button"
+															data-selected={selected() ? "true" : undefined}
+															onClick={() => props.onChange(date())}
+															onKeyDown={(event) => onDayKeyDown(event, date())}
+														>
+															{date().getDate()}
+														</button>
+													)}
+												</Show>
+											</td>
+										);
+									}}
+								</For>
+							</tr>
+						)}
+					</For>
 				</tbody>
 				{/* biome-ignore-end lint/a11y/noNoninteractiveElementToInteractiveRole: gridcells of the date grid */}
 			</table>
@@ -196,11 +217,7 @@ export function SendouCalendar({
 	);
 }
 
-function keyboardTarget(
-	event: React.KeyboardEvent,
-	date: Date,
-	weekStartsOn: 0 | 1,
-) {
+function keyboardTarget(event: KeyboardEvent, date: Date, weekStartsOn: 0 | 1) {
 	switch (event.key) {
 		case "ArrowLeft":
 			return addDays(date, -1);

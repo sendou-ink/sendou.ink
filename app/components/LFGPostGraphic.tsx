@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next";
+import { For } from "solid-js";
 import {
 	GraphicContainer,
 	GraphicDateSubtitle,
@@ -10,6 +10,7 @@ import {
 import type { LFGType } from "~/features/lfg/lfg-constants";
 import { lfgSearchParams } from "~/features/lfg/lfg-search-params";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { avatarUrl, LFG_PAGE } from "~/utils/urls";
@@ -53,109 +54,115 @@ export interface LFGPostGraphicPost {
 export const lfgPostGraphicPath = (postId: number) =>
 	lfgSearchParams.href(LFG_PAGE, { post: postId });
 
-export function LFGPostGraphic({ post }: { post: LFGPostGraphicPost }) {
+export function LFGPostGraphic(props: { post: LFGPostGraphicPost }) {
 	return (
 		<GraphicContainer width={GRAPHIC_WIDTH}>
-			<PostHeader post={post} />
-			<div className={styles.details}>
-				{post.team ? null : <WeaponsRow weapons={post.author.weaponPool} />}
-				<DetailPills post={post} />
+			<PostHeader post={props.post} />
+			<div class={styles.details}>
+				{props.post.team ? null : (
+					<WeaponsRow weapons={props.post.author.weaponPool} />
+				)}
+				<DetailPills post={props.post} />
 			</div>
-			{post.team ? <TeamMembersList members={post.team.members} /> : null}
-			<div className={styles.textBox}>{post.text}</div>
+			{props.post.team ? (
+				<TeamMembersList members={props.post.team.members} />
+			) : null}
+			<div class={styles.textBox}>{props.post.text}</div>
 			<GraphicFooter>
-				<GraphicSiteUrl path={lfgPostGraphicPath(post.id)} />
+				<GraphicSiteUrl path={lfgPostGraphicPath(props.post.id)} />
 			</GraphicFooter>
 		</GraphicContainer>
 	);
 }
 
-function PostHeader({ post }: { post: LFGPostGraphicPost }) {
+function PostHeader(props: { post: LFGPostGraphicPost }) {
 	const { t } = useTranslation(["lfg"]);
-
-	const avatarProps = post.team
-		? {
-				avatarUrl: post.team.avatarUrl ?? undefined,
-				identiconInput: post.team.name,
-			}
-		: {
-				avatarUrl: userAvatarUrl(post.author),
-				identiconInput: String(post.author.id),
-			};
 
 	return (
 		<GraphicHeader
-			{...avatarProps}
+			avatarUrl={
+				props.post.team
+					? (props.post.team.avatarUrl ?? undefined)
+					: userAvatarUrl(props.post.author)
+			}
+			identiconInput={props.post.team?.name ?? String(props.post.author.id)}
 			titleRow={
 				<>
-					{!post.team && post.author.country ? (
-						<Flag countryCode={post.author.country} tiny />
+					{!props.post.team && props.post.author.country ? (
+						<Flag countryCode={props.post.author.country} tiny />
 					) : null}
-					<GraphicTitle>{post.team?.name ?? post.author.username}</GraphicTitle>
+					<GraphicTitle>
+						{props.post.team?.name ?? props.post.author.username}
+					</GraphicTitle>
 				</>
 			}
 			subtitle={
-				<GraphicDateSubtitle date={databaseTimestampToDate(post.updatedAt)} />
+				<GraphicDateSubtitle
+					date={databaseTimestampToDate(props.post.updatedAt)}
+				/>
 			}
 			trailing={
-				<div className={styles.typeBadge}>{t(`lfg:types.${post.type}`)}</div>
+				<div class={styles.typeBadge}>{t(`lfg:types.${props.post.type}`)}</div>
 			}
 			alignTrailingWithTitle
 		/>
 	);
 }
 
-function WeaponsRow({
-	weapons,
-	size = WEAPON_SIZE,
-}: {
+function WeaponsRow(props: {
 	weapons: LFGPostGraphicUser["weaponPool"];
 	size?: number;
 }) {
-	if (weapons.length === 0) return null;
-
 	return (
-		<div className={styles.weapons}>
-			{weapons.map((weapon) => (
-				<WeaponImage key={weapon.weaponSplId} weapon={weapon} size={size} />
-			))}
-		</div>
+		<>
+			{props.weapons.length === 0 ? null : (
+				<div class={styles.weapons}>
+					<For each={props.weapons}>
+						{(weapon) => (
+							<WeaponImage weapon={weapon} size={props.size ?? WEAPON_SIZE} />
+						)}
+					</For>
+				</div>
+			)}
+		</>
 	);
 }
 
-function DetailPills({ post }: { post: LFGPostGraphicPost }) {
+function DetailPills(props: { post: LFGPostGraphicPost }) {
 	return (
-		<div className={styles.pills}>
-			<div className={styles.pill}>{timezoneOffsetLabel(post.timezone)}</div>
-			{post.languages && post.languages.length > 0 ? (
-				<div className={styles.pill}>{languagesLabel(post.languages)}</div>
+		<div class={styles.pills}>
+			<div class={styles.pill}>{timezoneOffsetLabel(props.post.timezone)}</div>
+			{props.post.languages && props.post.languages.length > 0 ? (
+				<div class={styles.pill}>{languagesLabel(props.post.languages)}</div>
 			) : null}
 		</div>
 	);
 }
 
-function TeamMembersList({
-	members,
-}: {
+function TeamMembersList(props: {
 	members: NonNullable<LFGPostGraphicPost["team"]>["members"];
 }) {
 	return (
-		<div className={styles.members}>
-			{members.map((member) => (
-				<div key={member.id} className={styles.member}>
-					<Avatar
-						url={userAvatarUrl(member)}
-						identiconInput={String(member.id)}
-						size="xxs"
-						alt=""
-					/>
-					<div className={styles.memberName}>
-						{member.country ? <Flag countryCode={member.country} tiny /> : null}
-						<span className={styles.memberUsername}>{member.username}</span>
+		<div class={styles.members}>
+			<For each={props.members}>
+				{(member) => (
+					<div class={styles.member}>
+						<Avatar
+							url={userAvatarUrl(member)}
+							identiconInput={String(member.id)}
+							size="xxs"
+							alt=""
+						/>
+						<div class={styles.memberName}>
+							{member.country ? (
+								<Flag countryCode={member.country} tiny />
+							) : null}
+							<span class={styles.memberUsername}>{member.username}</span>
+						</div>
+						<WeaponsRow weapons={member.weaponPool} size={MEMBER_WEAPON_SIZE} />
 					</div>
-					<WeaponsRow weapons={member.weaponPool} size={MEMBER_WEAPON_SIZE} />
-				</div>
-			))}
+				)}
+			</For>
 		</div>
 	);
 }

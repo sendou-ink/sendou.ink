@@ -1,34 +1,26 @@
-import * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { NoScreenSetting } from "./NoScreenSetting";
 
 const submittedActions: string[] = [];
 
-function renderSetting(state: "OFF" | "ENABLED") {
-	const router = createMemoryRouter(
-		[
-			{
-				path: "*",
-				element: <NoScreenSetting isEnabled={state === "ENABLED"} />,
-				action: async ({ request }) => {
-					// biome-ignore lint/plugin: stub action standing in for the settings route's, recording what was posted
-					const formData = await request.formData();
-					submittedActions.push(String(formData.get("_action")));
-					return null;
-				},
-			},
-		],
-		{ initialEntries: ["/"] },
-	);
+// stub standing in for the settings route's action, recording what was posted
+vi.mock("~/glue/fetcher", () => ({
+	useFetcher: () => ({
+		data: () => undefined,
+		state: () => "idle",
+		submit: async (payload: FormData) => {
+			submittedActions.push(String(payload.get("_action")));
+		},
+		load: vi.fn(),
+	}),
+	pendingFetchers: () => 0,
+	pendingSubmissions: () => 0,
+}));
 
-	return render(
-		<React.StrictMode>
-			<RouterProvider router={router} />
-		</React.StrictMode>,
-	);
+function renderSetting(state: "OFF" | "ENABLED") {
+	return render(() => <NoScreenSetting isEnabled={state === "ENABLED"} />);
 }
 
 const enableButton = () => page.getByRole("button", { name: "Enable" });

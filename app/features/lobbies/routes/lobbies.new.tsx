@@ -1,6 +1,4 @@
-import { Trans, useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { Match, Switch } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { FormMessage } from "~/components/FormMessage";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
@@ -12,18 +10,18 @@ import {
 import { useUser } from "~/features/auth/core/user";
 import type { CustomFieldRenderProps } from "~/form";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
+import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { lobbiesPage, lobbyPage, navIconUrl, SUPPORT_PAGE } from "~/utils/urls";
-import { action } from "../actions/lobbies.new.server";
 import { LobbyMapsFormFields } from "../components/LobbyMapsFormFields";
-import { loader } from "../loaders/lobbies.new.server";
+import type { loader } from "../loaders/lobbies.new.server";
 import { editLobbySchema, newLobbySchema } from "../lobbies-schemas";
-
-export { action, loader };
 
 export const meta: MetaFunction<typeof loader> = (args) => {
 	return metaTags({
@@ -48,125 +46,126 @@ export default function NewLobbyPage() {
 	const user = useUser();
 	const isLobbyAdder = useHasRole("LOBBY_ADDER");
 
-	if (data.lobbyToEdit) {
-		return (
-			<Main>
-				<EditLobbyForm
-					lobby={data.lobbyToEdit}
-					associations={data.associations}
-				/>
-			</Main>
-		);
-	}
-
-	if (!isLobbyAdder) {
-		return (
-			<Main halfWidth className="stack items-center">
-				<Alert variation="WARNING">
-					<Trans
-						t={t}
-						i18nKey="lobbies:new.noPermissions"
-						components={{ supportLink: <Link to={SUPPORT_PAGE} /> }}
-					/>
-				</Alert>
-			</Main>
-		);
-	}
-
-	if (!user?.friendCode) {
-		return (
-			<Main>
-				<div className="stack md items-start">
-					<FormMessage type="info">
-						{t("lobbies:new.friendCodeNeeded")}
-					</FormMessage>
-					<FriendCodePopover />
-				</div>
-			</Main>
-		);
-	}
-
 	return (
-		<Main>
-			<SendouForm
-				schema={newLobbySchema}
-				title={t("lobbies:new.title")}
-				defaultValues={{
-					name: null,
-					description: null,
-					label: "CASUAL",
-					startsAt: new Date(),
-					bestOf: "3",
-					maps: "RANKED",
-					mapsTournamentId: null,
-					mapPool: "",
-					weaponRandomizer: "OFF",
-					spectators: "0",
-					isApplicationRequired: false,
-					baseVisibility: "PUBLIC",
-					notFoundVisibility: { at: null, forAssociation: "PUBLIC" },
-				}}
-			>
-				{({ FormField }) => (
-					<>
-						<FormField name="name" />
-						<FormField name="description" />
-						<FormField name="label" />
-						<FormField name="startsAt" />
-						<FormField name="bestOf" />
-						<LobbyMapsFormFields />
-						<FormField name="weaponRandomizer" />
-						<FormField name="spectators" />
-						<FormField name="isApplicationRequired" />
-						<FormField name="baseVisibility">
-							{(props: CustomFieldRenderProps) => (
-								<BaseVisibilityFormField
-									associations={data.associations}
-									isLinkOnlyAvailable
-									bottomText="forms:bottomTexts.lobbyVisibility"
-									{...props}
-								/>
-							)}
-						</FormField>
-						<NotFoundVisibilityFormField associations={data.associations} />
-					</>
+		<Switch>
+			<Match when={data.lobbyToEdit}>
+				{(lobbyToEdit) => (
+					<Main>
+						<EditLobbyForm
+							lobby={lobbyToEdit()}
+							associations={data.associations}
+						/>
+					</Main>
 				)}
-			</SendouForm>
-		</Main>
+			</Match>
+			<Match when={!isLobbyAdder()}>
+				<Main halfWidth class="stack items-center">
+					<Alert variation="WARNING">
+						<Trans
+							t={t as (key: string) => string}
+							i18nKey="lobbies:new.noPermissions"
+							components={{
+								supportLink: (text) => <a href={SUPPORT_PAGE}>{text}</a>,
+							}}
+						/>
+					</Alert>
+				</Main>
+			</Match>
+			<Match when={!user()?.friendCode}>
+				<Main>
+					<div class="stack md items-start">
+						<FormMessage type="info">
+							{t("lobbies:new.friendCodeNeeded")}
+						</FormMessage>
+						<FriendCodePopover />
+					</div>
+				</Main>
+			</Match>
+			<Match when={true}>
+				<Main>
+					<SendouForm
+						schema={newLobbySchema}
+						title={t("lobbies:new.title")}
+						defaultValues={{
+							name: null,
+							description: null,
+							label: "CASUAL",
+							startsAt: new Date(),
+							bestOf: "3",
+							maps: "RANKED",
+							mapsTournamentId: null,
+							mapPool: "",
+							weaponRandomizer: "OFF",
+							spectators: "0",
+							isApplicationRequired: false,
+							baseVisibility: "PUBLIC",
+							notFoundVisibility: { at: null, forAssociation: "PUBLIC" },
+						}}
+					>
+						{({ FormField }) => (
+							<>
+								<FormField name="name" />
+								<FormField name="description" />
+								<FormField name="label" />
+								<FormField name="startsAt" />
+								<FormField name="bestOf" />
+								<LobbyMapsFormFields />
+								<FormField name="weaponRandomizer" />
+								<FormField name="spectators" />
+								<FormField name="isApplicationRequired" />
+								<FormField name="baseVisibility">
+									{(props: CustomFieldRenderProps) => (
+										<BaseVisibilityFormField
+											associations={data.associations}
+											isLinkOnlyAvailable
+											bottomText="forms:bottomTexts.lobbyVisibility"
+											{...props}
+										/>
+									)}
+								</FormField>
+								<NotFoundVisibilityFormField associations={data.associations} />
+							</>
+						)}
+					</SendouForm>
+				</Main>
+			</Match>
+		</Switch>
 	);
 }
 
 type NewLobbyLoaderData = SerializeFrom<typeof loader>;
 
-function EditLobbyForm({
-	lobby,
-	associations,
-}: {
+function EditLobbyForm(props: {
 	lobby: NonNullable<NewLobbyLoaderData["lobbyToEdit"]>;
 	associations: NewLobbyLoaderData["associations"];
 }) {
 	const { t } = useTranslation(["lobbies", "common"]);
-	const { at, forAssociation } = lobby.visibility.notFoundVisibility;
+
+	const notFoundVisibility = () => {
+		const { at, forAssociation } = props.lobby.visibility.notFoundVisibility;
+
+		return {
+			at: at === null ? null : databaseTimestampToDate(at),
+			forAssociation,
+		};
+	};
 
 	return (
 		<SendouForm
 			schema={editLobbySchema}
-			action={lobbyPage(lobby.id)}
+			action={lobbyPage(props.lobby.id)}
 			title={t("lobbies:edit.title")}
 			submitButtonText={t("common:actions.save")}
 			defaultValues={{
-				name: lobby.name,
-				description: lobby.description,
-				label: lobby.label,
-				bestOf: `${lobby.bestOf}`,
-				...lobby.maps,
-				weaponRandomizer: lobby.weaponRandomizer,
-				isApplicationRequired: lobby.isApplicationRequired,
-				baseVisibility: lobby.visibility.baseVisibility,
-				notFoundVisibility: {
-					at: at === null ? null : databaseTimestampToDate(at),
-					forAssociation,
-				},
+				name: props.lobby.name,
+				description: props.lobby.description,
+				label: props.lobby.label,
+				bestOf: `${props.lobby.bestOf}`,
+				...props.lobby.maps,
+				weaponRandomizer: props.lobby.weaponRandomizer,
+				isApplicationRequired: props.lobby.isApplicationRequired,
+				baseVisibility: props.lobby.visibility.baseVisibility,
+				notFoundVisibility: notFoundVisibility(),
 			}}
 		>
 			{({ FormField }) => (
@@ -174,8 +173,8 @@ function EditLobbyForm({
 					<FormField name="name" />
 					<FormField name="description" />
 					<FormField name="label" />
-					{lobby.hasStarted ? (
-						<p className="text-lighter text-sm">
+					{props.lobby.hasStarted ? (
+						<p class="text-lighter text-sm">
 							{t("lobbies:settings.appliesFromNextSet")}
 						</p>
 					) : null}
@@ -184,16 +183,16 @@ function EditLobbyForm({
 					<FormField name="weaponRandomizer" />
 					<FormField name="isApplicationRequired" />
 					<FormField name="baseVisibility">
-						{(props: CustomFieldRenderProps) => (
+						{(fieldProps: CustomFieldRenderProps) => (
 							<BaseVisibilityFormField
-								associations={associations}
+								associations={props.associations}
 								isLinkOnlyAvailable
 								bottomText="forms:bottomTexts.lobbyVisibility"
-								{...props}
+								{...fieldProps}
 							/>
 						)}
 					</FormField>
-					<NotFoundVisibilityFormField associations={associations} />
+					<NotFoundVisibilityFormField associations={props.associations} />
 				</>
 			)}
 		</SendouForm>

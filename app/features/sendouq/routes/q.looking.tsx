@@ -1,8 +1,12 @@
-import clsx from "clsx";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { isServer } from "@solidjs/web";
+import {
+	type Accessor,
+	createEffect,
+	createMemo,
+	For,
+	Match,
+	Switch,
+} from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
 import { LinkButton } from "~/components/elements/Button";
@@ -14,9 +18,12 @@ import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useMarkSqLikesSeen } from "~/features/global-status/global-status-likes-seen";
 import type { UserCardsById } from "~/features/user-card/user-card-types";
 import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils";
+import { useLoaderData } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -26,8 +33,11 @@ import {
 	SENDOUQ_PAGE,
 	SENDOUQ_STREAMS_PAGE,
 } from "~/utils/urls";
-import { action } from "../actions/q.looking.server";
-import { GroupCard, type GroupCardTrail } from "../components/GroupCard";
+import {
+	GroupCard,
+	type GroupCardAction,
+	type GroupCardTrail,
+} from "../components/GroupCard";
 import { GroupLeaver } from "../components/GroupLeaver";
 import { LookingColumns, SortedCard } from "../components/LookingColumns";
 import { MemberAdder } from "../components/MemberAdder";
@@ -36,7 +46,7 @@ import {
 	useOtherActivitiesVisibility,
 } from "../components/OtherActivities";
 import { canSuggest, groupExpiryStatus } from "../core/groups";
-import { loader } from "../loaders/q.looking.server";
+import type { loader } from "../loaders/q.looking.server";
 import { lookingSchema } from "../q-action-schemas";
 import {
 	FULL_GROUP_SIZE,
@@ -44,8 +54,6 @@ import {
 	sqGroupChannel,
 } from "../q-constants";
 import { qLookingSearchParams } from "../q-search-params";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["user", "q"],
@@ -72,41 +80,41 @@ export default function QLookingPage() {
 
 	const { status } = useGlobalStatus();
 
-	useMarkSqLikesSeen({
+	useMarkSqLikesSeen(() => ({
 		groupId: data.ownGroup?.id,
 		receivedLikesCount: data.likes.received.length,
-		status,
-	});
+		status: status(),
+	}));
 
 	// pool-shape changes (a group joining/leaving, a morph, a match starting)
-	useTopicRevalidation(SENDOUQ_LOOKING_CHANNEL);
+	useTopicRevalidation(() => SENDOUQ_LOOKING_CHANNEL);
 	// group-specific updates (e.g. a received like)
 	useTopicRevalidation(
-		data.ownGroup ? sqGroupChannel(data.ownGroup.id) : "",
-		Boolean(data.ownGroup),
+		() => (data.ownGroup ? sqGroupChannel(data.ownGroup.id) : ""),
+		() => Boolean(data.ownGroup),
 	);
 
-	const wasTryingToJoinAnotherTeam = joining;
+	const wasTryingToJoinAnotherTeam = () => joining();
 
 	const showGoToSettingPrompt = () => {
 		if (!data.ownGroup) return false;
 
 		const isAlone = data.ownGroup.members.length === 1;
 		const hasWeaponPool = Boolean(
-			data.ownGroup.members.find((m) => m.id === user?.id)?.weapons,
+			data.ownGroup.members.find((m) => m.id === user()?.id)?.weapons,
 		);
 		const hasVCStatus =
-			(data.ownGroup.members.find((m) => m.id === user?.id)?.languages ?? [])
+			(data.ownGroup.members.find((m) => m.id === user()?.id)?.languages ?? [])
 				.length > 0;
 
 		return isAlone && (!hasWeaponPool || !hasVCStatus);
 	};
 
 	return (
-		<Main className="stack md">
+		<Main class="stack md">
 			<InfoText />
-			{wasTryingToJoinAnotherTeam ? (
-				<div className="text-warning text-center">
+			{wasTryingToJoinAnotherTeam() ? (
+				<div class="text-warning text-center">
 					{t("q:looking.joiningGroupError")}
 				</div>
 			) : null}
@@ -127,68 +135,68 @@ function InfoText() {
 		minute: "numeric",
 	});
 
-	const expiryStatus = data.ownGroup
-		? groupExpiryStatus(data.ownGroup.latestActionAt)
-		: null;
-
-	if (expiryStatus === "EXPIRED") {
-		return (
-			<div className="text-xs text-lighter ml-auto text-error stack horizontal sm items-center">
-				{t("q:looking.inactiveGroup")}{" "}
-				<ActionButton
-					schema={lookingSchema}
-					action="REFRESH_GROUP"
-					size="small"
-					variant="minimal"
-				>
-					{t("q:looking.inactiveGroup.action")}
-				</ActionButton>
-			</div>
-		);
-	}
-
-	if (expiryStatus === "EXPIRING_SOON") {
-		return (
-			<div className="text-xs text-lighter ml-auto text-warning stack horizontal sm items-center">
-				{t("q:looking.inactiveGroup.soon")}{" "}
-				<ActionButton
-					schema={lookingSchema}
-					action="REFRESH_GROUP"
-					size="small"
-					variant="minimal"
-				>
-					{t("q:looking.inactiveGroup.action")}
-				</ActionButton>
-			</div>
-		);
-	}
+	const expiryStatus = () =>
+		data.ownGroup ? groupExpiryStatus(data.ownGroup.latestActionAt) : null;
 
 	return (
-		<div
-			className={clsx("text-xs text-lighter stack horizontal justify-between", {
-				invisible: !isHydrated,
-			})}
-		>
-			<div className="stack sm horizontal">
-				<LinkButton
-					to={MATCH_PROFILE_PAGE}
-					size="small"
-					variant="outlined"
-					className="stack horizontal xs"
+		<Switch
+			fallback={
+				<div
+					class={[
+						"text-xs text-lighter stack horizontal justify-between",
+						{ invisible: !isHydrated() },
+					]}
 				>
-					<Image path={navIconUrl("settings")} alt="" width={18} />
-					{t("q:front.nav.settings.title")}
-				</LinkButton>
-				<StreamsLinkButton />
-			</div>
-			<span className="text-xxs">
-				{isHydrated
-					? t("q:looking.lastUpdatedAt", {
-							time: timeFormatter.format(new Date(data.lastUpdated)) ?? "",
-						})
-					: "Placeholder"}
-			</span>
-		</div>
+					<div class="stack sm horizontal">
+						<LinkButton
+							to={MATCH_PROFILE_PAGE}
+							size="small"
+							variant="outlined"
+							class="stack horizontal xs"
+						>
+							<Image path={navIconUrl("settings")} alt="" width={18} />
+							{t("q:front.nav.settings.title")}
+						</LinkButton>
+						<StreamsLinkButton />
+					</div>
+					<span class="text-xxs">
+						{isHydrated()
+							? t("q:looking.lastUpdatedAt", {
+									time:
+										timeFormatter().format(new Date(data.lastUpdated)) ?? "",
+								})
+							: "Placeholder"}
+					</span>
+				</div>
+			}
+		>
+			<Match when={expiryStatus() === "EXPIRED"}>
+				<div class="text-xs text-lighter ml-auto text-error stack horizontal sm items-center">
+					{t("q:looking.inactiveGroup")}{" "}
+					<ActionButton
+						schema={lookingSchema}
+						action="REFRESH_GROUP"
+						size="small"
+						variant="minimal"
+					>
+						{t("q:looking.inactiveGroup.action")}
+					</ActionButton>
+				</div>
+			</Match>
+			<Match when={expiryStatus() === "EXPIRING_SOON"}>
+				<div class="text-xs text-lighter ml-auto text-warning stack horizontal sm items-center">
+					{t("q:looking.inactiveGroup.soon")}{" "}
+					<ActionButton
+						schema={lookingSchema}
+						action="REFRESH_GROUP"
+						size="small"
+						variant="minimal"
+					>
+						{t("q:looking.inactiveGroup.action")}
+					</ActionButton>
+				</div>
+			</Match>
+		</Switch>
 	);
 }
 
@@ -201,7 +209,7 @@ function StreamsLinkButton() {
 			to={SENDOUQ_STREAMS_PAGE}
 			size="small"
 			variant="outlined"
-			className="stack horizontal xs"
+			class="stack horizontal xs"
 		>
 			<Image path={navIconUrl("vods")} alt="" width={18} />
 			{t("q:front.nav.streams.title")} ({data.streamsCount})
@@ -212,138 +220,152 @@ function StreamsLinkButton() {
 function Groups() {
 	const data = useLoaderData<typeof loader>();
 
-	const isFullGroup = data.ownGroup?.members.length === FULL_GROUP_SIZE;
+	const isFullGroup = () => data.ownGroup?.members.length === FULL_GROUP_SIZE;
 
-	const suggestedByUsernames = new Map(
-		data.suggestions.map((suggestion) => [
-			suggestion.groupId,
-			suggestion.createdByUsername,
-		]),
+	const suggestedByUsernames = createMemo(
+		() =>
+			new Map(
+				data.suggestions.map((suggestion) => [
+					suggestion.groupId,
+					suggestion.createdByUsername,
+				]),
+			),
 	);
-	const invitedByUsernames = new Map(
-		data.likes.given.map((like) => [like.groupId, like.createdByUsername]),
+	const invitedByUsernames = createMemo(
+		() =>
+			new Map(
+				data.likes.given.map((like) => [like.groupId, like.createdByUsername]),
+			),
 	);
-	const receivedLikes = new Map(
-		data.likes.received.map((like) => [like.groupId, like]),
+	const receivedLikes = createMemo(
+		() => new Map(data.likes.received.map((like) => [like.groupId, like])),
 	);
 
-	const suggestedGroupIds = new Set(suggestedByUsernames.keys());
+	const suggestedGroupIds = createMemo(
+		() => new Set(suggestedByUsernames().keys()),
+	);
 
-	const groups = sortGroups(data.groups, {
-		userCards: data.userCards,
-		suggestedGroupIds,
-	});
-	const sortIndexes = new Map(groups.map((group, index) => [group.id, index]));
+	const groups = createMemo(() =>
+		sortGroups(data.groups, {
+			userCards: data.userCards,
+			suggestedGroupIds: suggestedGroupIds(),
+		}),
+	);
+	const sortIndexes = createMemo(
+		() => new Map(groups().map((group, index) => [group.id, index])),
+	);
 
-	const isSoloGroup = data.ownGroup?.members.length === 1;
+	const isSoloGroup = () => data.ownGroup?.members.length === 1;
 	const otherActivitiesVisibility = useOtherActivitiesVisibility(
-		data.otherActivities,
+		() => data.otherActivities,
+	);
+	const isOtherActivitiesShown = createMemo(() =>
+		otherActivitiesVisibility.isShown(),
 	);
 
 	const trailOf = (groupId: number): GroupCardTrail | undefined => {
-		if (isSoloGroup) return undefined;
+		if (isSoloGroup()) return undefined;
 
-		const invitedBy = invitedByUsernames.get(groupId);
+		const invitedBy = invitedByUsernames().get(groupId);
 		if (invitedBy) return { type: "INVITED", username: invitedBy };
 
-		const suggestedBy = suggestedByUsernames.get(groupId);
+		const suggestedBy = suggestedByUsernames().get(groupId);
 		if (suggestedBy) return { type: "SUGGESTED", username: suggestedBy };
 
 		return undefined;
 	};
 
-	const canSuggestGroups = Boolean(data.ownGroup && canSuggest(data.ownGroup));
+	const canSuggestGroups = () =>
+		Boolean(data.ownGroup && canSuggest(data.ownGroup));
 	// a group already invited or suggested has nothing left to point out
 	const isSuggestable = (groupId: number) =>
-		canSuggestGroups &&
-		!invitedByUsernames.has(groupId) &&
-		!suggestedByUsernames.has(groupId);
+		canSuggestGroups() &&
+		!invitedByUsernames().has(groupId) &&
+		!suggestedByUsernames().has(groupId);
 
-	const receivedLikeAction = (groupId: number) => {
-		if (!isFullGroup) return "GROUP_UP";
+	const receivedLikeAction = (groupId: number): GroupCardAction => {
+		if (!isFullGroup()) return "GROUP_UP";
 
-		if (receivedLikes.get(groupId)?.isRechallenge) {
+		if (receivedLikes().get(groupId)?.isRechallenge) {
 			return "MATCH_UP_RECHALLENGE";
 		}
 		return "MATCH_UP";
 	};
 
-	const groupsReceivedLikesFrom = groups.filter((group) =>
-		receivedLikes.has(group.id),
-	);
-	const invitedGroups = groups.filter(
-		(group) => invitedByUsernames.has(group.id) && !receivedLikes.has(group.id),
-	);
-	const neutralGroups = groups.filter(
-		(group) =>
-			!invitedByUsernames.has(group.id) && !receivedLikes.has(group.id),
-	);
+	const groupsReceivedLikesFrom = () =>
+		groups().filter((group) => receivedLikes().has(group.id));
+	const invitedGroups = () =>
+		groups().filter(
+			(group) =>
+				invitedByUsernames().has(group.id) && !receivedLikes().has(group.id),
+		);
+	const neutralGroups = () =>
+		groups().filter(
+			(group) =>
+				!invitedByUsernames().has(group.id) && !receivedLikes().has(group.id),
+		);
+
+	type Group = ReturnType<typeof groups>[number];
 
 	const groupCard = (
-		group: (typeof groups)[number],
-		cardAction: React.ComponentProps<typeof GroupCard>["action"],
+		group: Accessor<Group>,
+		cardAction: Accessor<GroupCardAction>,
 	) => (
 		<GroupCard
-			group={group}
-			action={cardAction}
-			suggestable={isSuggestable(group.id)}
-			trail={trailOf(group.id)}
-			isSuggested={suggestedGroupIds.has(group.id)}
+			group={group()}
+			action={cardAction()}
+			suggestable={isSuggestable(group().id)}
+			trail={trailOf(group().id)}
+			isSuggested={suggestedGroupIds().has(group().id)}
 			ownGroup={data.ownGroup}
 		/>
 	);
 
-	const sortedGroupCard = (
-		group: (typeof groups)[number],
-		cardAction: React.ComponentProps<typeof GroupCard>["action"],
+	const sortedGroupCards = (
+		list: Accessor<Group[]>,
+		cardAction: GroupCardAction,
 	) => (
-		<SortedCard key={group.id} sortIndex={sortIndexes.get(group.id)!}>
-			{groupCard(group, cardAction)}
-		</SortedCard>
+		<For each={list()} keyed={(group) => group.id}>
+			{(group) => (
+				<SortedCard sortIndex={sortIndexes().get(group().id)!}>
+					{groupCard(group, () => cardAction)}
+				</SortedCard>
+			)}
+		</For>
+	);
+
+	useKeepScrollWhenCardsFloatUp(() => [
+		invitedGroups(),
+		neutralGroups(),
+		groupsReceivedLikesFrom(),
+	]);
+
+	const hasOwnGroup = createMemo(() => Boolean(data.ownGroup));
+
+	const ownContent = createMemo(() =>
+		hasOwnGroup() ? <OwnGroupContent /> : null,
+	);
+	const invited = createMemo(() =>
+		hasOwnGroup() ? sortedGroupCards(invitedGroups, "UNLIKE") : null,
 	);
 
 	return (
 		<LookingColumns
-			flipKey={data}
-			isFullGroup={isFullGroup}
+			flipKey={data.lastUpdated}
+			isFullGroup={isFullGroup()}
 			own={
-				data.ownGroup
+				hasOwnGroup()
 					? {
-							memberCount: data.ownGroup.members.length,
-							content: (
-								<>
-									<GroupCard
-										group={data.ownGroup}
-										ownGroup={data.ownGroup}
-										kickableUserIds={data.kickableUserIds}
-									/>
-									{data.ownGroup.inviteCode ? (
-										<MemberAdder
-											inviteCode={data.ownGroup.inviteCode}
-											groupMemberIds={data.ownGroup.members.map((m) => m.id)}
-										/>
-									) : null}
-									<GroupLeaver
-										type={
-											data.ownGroup.members.length === 1
-												? "LEAVE_Q"
-												: "LEAVE_GROUP"
-										}
-									/>
-								</>
-							),
+							memberCount: data.ownGroup?.members.length ?? 0,
+							content: ownContent(),
 						}
 					: null
 			}
-			invited={
-				data.ownGroup
-					? invitedGroups.map((group) => sortedGroupCard(group, "UNLIKE"))
-					: null
-			}
-			available={neutralGroups.map((group) => sortedGroupCard(group, "LIKE"))}
-			availableCount={neutralGroups.length}
+			invited={invited()}
+			available={sortedGroupCards(neutralGroups, "LIKE")}
+			availableCount={neutralGroups().length}
 			pinned={
-				otherActivitiesVisibility.isShown ? (
+				isOtherActivitiesShown() ? (
 					<OtherActivities
 						activities={data.otherActivities}
 						now={Math.floor(data.lastUpdated / 1000)}
@@ -353,16 +375,37 @@ function Groups() {
 			}
 			received={
 				<>
-					{!data.ownGroup ? <JoinQueuePrompt /> : null}
-					{groupsReceivedLikesFrom.map((group) => (
-						<React.Fragment key={group.id}>
-							{groupCard(group, receivedLikeAction(group.id))}
-						</React.Fragment>
-					))}
+					{!hasOwnGroup() ? <JoinQueuePrompt /> : null}
+					<For each={groupsReceivedLikesFrom()} keyed={(group) => group.id}>
+						{(group) => groupCard(group, () => receivedLikeAction(group().id))}
+					</For>
 				</>
 			}
-			receivedCount={groupsReceivedLikesFrom.length}
+			receivedCount={groupsReceivedLikesFrom().length}
 		/>
+	);
+}
+
+function OwnGroupContent() {
+	const data = useLoaderData<typeof loader>();
+
+	return (
+		<>
+			<GroupCard
+				group={data.ownGroup!}
+				ownGroup={data.ownGroup!}
+				kickableUserIds={data.kickableUserIds}
+			/>
+			{data.ownGroup?.inviteCode ? (
+				<MemberAdder
+					inviteCode={data.ownGroup.inviteCode}
+					groupMemberIds={data.ownGroup.members.map((m) => m.id)}
+				/>
+			) : null}
+			<GroupLeaver
+				type={data.ownGroup?.members.length === 1 ? "LEAVE_Q" : "LEAVE_GROUP"}
+			/>
+		</>
 	);
 }
 
@@ -404,5 +447,51 @@ function JoinQueuePrompt() {
 		<LinkButton to={SENDOUQ_PAGE} variant="minimal" size="small">
 			{t("q:looking.joinQPrompt")}
 		</LinkButton>
+	);
+}
+
+/**
+ * Keeps the viewer's scroll position when a card floats up its list. React reinserts every card the floating card jumped
+ * over, which stops the browser's scroll anchoring from following them, while Solid moves only the floating card and the
+ * browser would scroll along with the cards pushed down: anchoring is off for that update.
+ */
+function useKeepScrollWhenCardsFloatUp(
+	lists: Accessor<Array<Array<{ id: number }>>>,
+) {
+	// the compute phase runs before the DOM is updated, the effect after the layout Flipper measures (or forces it)
+	createEffect(
+		(previous: number[][] | undefined) => {
+			const ids = lists().map((list) => list.map((group) => group.id));
+			const aCardFloatsUp =
+				previous !== undefined &&
+				ids.some((listIds, index) =>
+					floatsCardUp(previous[index] ?? [], listIds),
+				);
+			if (aCardFloatsUp && !isServer) {
+				document.documentElement.style.overflowAnchor = "none";
+			}
+
+			return ids;
+		},
+		() => {
+			if (isServer || !document.documentElement.style.overflowAnchor) return;
+
+			document.documentElement.getBoundingClientRect();
+			document.documentElement.style.overflowAnchor = "";
+		},
+	);
+}
+
+/** Whether the first card out of its old place came from further down than the next place, i.e. jumped over others to get there. */
+function floatsCardUp(previousIds: number[], ids: number[]) {
+	const keptIds = ids.filter((id) => previousIds.includes(id));
+	const previousKeptIds = previousIds.filter((id) => ids.includes(id));
+	const firstMovedIndex = keptIds.findIndex(
+		(id, index) => id !== previousKeptIds[index],
+	);
+	if (firstMovedIndex === -1) return false;
+
+	return (
+		previousKeptIds.indexOf(keptIds[firstMovedIndex]) - firstMovedIndex > 1
 	);
 }

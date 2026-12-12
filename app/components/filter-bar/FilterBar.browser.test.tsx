@@ -1,17 +1,12 @@
-import { useState } from "react";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { createSignal, For } from "solid-js";
+import { describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render } from "~/utils/test-render";
 import { SendouButton } from "../elements/Button";
 import { FilterBar } from "./FilterBar";
 
-const useUser = vi.hoisted(() => vi.fn());
-
-vi.mock("~/features/auth/core/user", () => ({ useUser }));
-
-beforeEach(() => {
-	useUser.mockReturnValue({ id: 1 });
-});
+const LOGGED_IN = { user: { id: 1 } as unknown as LoggedInUser };
 
 const MODES = ["SZ", "TC", "RM"];
 
@@ -20,12 +15,16 @@ function TestFilterBar(props: {
 	initialWeapon?: string | null;
 	initialRank?: string | null;
 }) {
-	const [mode, setMode] = useState<string | null>(props.initialMode ?? null);
-	const [weapon, setWeapon] = useState<string | null>(
-		props.initialWeapon ?? null,
+	const [mode, setMode] = createSignal<string | null>(
+		() => props.initialMode ?? null,
+	);
+	const [weapon, setWeapon] = createSignal<string | null>(
+		() => props.initialWeapon ?? null,
 	);
 	// unlike the other pills this one seeds a value when added from the menu
-	const [rank, setRank] = useState<string | null>(props.initialRank ?? null);
+	const [rank, setRank] = createSignal<string | null>(
+		() => props.initialRank ?? null,
+	);
 
 	return (
 		<FilterBar
@@ -33,48 +32,58 @@ function TestFilterBar(props: {
 				{
 					key: "mode",
 					name: "Mode",
-					formattedValue: mode,
+					get formattedValue() {
+						return mode();
+					},
 					onRemove: () => setMode(null),
-					popover: (
-						<div>
-							{MODES.map((value) => (
-								<button
-									key={value}
-									type="button"
-									onClick={() => setMode(value)}
-								>
-									Set {value}
-								</button>
-							))}
-						</div>
-					),
+					get popover() {
+						return (
+							<div>
+								<For each={MODES}>
+									{(value) => (
+										<button type="button" onClick={() => setMode(value)}>
+											Set {value}
+										</button>
+									)}
+								</For>
+							</div>
+						);
+					},
 				},
 				{
 					key: "weapon",
 					name: "Weapon",
-					formattedValue: weapon,
+					get formattedValue() {
+						return weapon();
+					},
 					onRemove: () => setWeapon(null),
-					popover: (
-						<button type="button" onClick={() => setWeapon("Splattershot")}>
-							Set Splattershot
-						</button>
-					),
+					get popover() {
+						return (
+							<button type="button" onClick={() => setWeapon("Splattershot")}>
+								Set Splattershot
+							</button>
+						);
+					},
 				},
 				{
 					key: "rank",
 					name: "Rank",
-					formattedValue: rank,
+					get formattedValue() {
+						return rank();
+					},
 					onAdd: () => setRank("S+"),
 					onRemove: () => setRank(null),
-					popover: (
-						<button type="button" onClick={() => setRank("X")}>
-							Set X
-						</button>
-					),
+					get popover() {
+						return (
+							<button type="button" onClick={() => setRank("X")}>
+								Set X
+							</button>
+						);
+					},
 				},
 			]}
 			onReset={
-				mode !== null || weapon !== null || rank !== null
+				mode() !== null || weapon() !== null || rank() !== null
 					? () => {
 							setMode(null);
 							setWeapon(null);
@@ -88,7 +97,7 @@ function TestFilterBar(props: {
 }
 
 function TestHighlightsFilterBar() {
-	const [highlights, setHighlights] = useState(true);
+	const [highlights, setHighlights] = createSignal(true);
 
 	return (
 		<FilterBar
@@ -96,14 +105,21 @@ function TestHighlightsFilterBar() {
 				{
 					key: "highlights",
 					name: "Highlights",
-					formattedValue: highlights ? "Only" : null,
+					get formattedValue() {
+						return highlights() ? "Only" : null;
+					},
 					usableLoggedOut: true,
 					onRemove: () => setHighlights(false),
-					popover: (
-						<button type="button" onClick={() => setHighlights(!highlights)}>
-							Toggle highlights
-						</button>
-					),
+					get popover() {
+						return (
+							<button
+								type="button"
+								onClick={() => setHighlights(!highlights())}
+							>
+								Toggle highlights
+							</button>
+						);
+					},
 				},
 			]}
 		/>
@@ -112,7 +128,10 @@ function TestHighlightsFilterBar() {
 
 describe("FilterBar", () => {
 	test("renders a set pill with its name and formatted value", async () => {
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await render(
+			() => <TestFilterBar initialMode="SZ" />,
+			LOGGED_IN,
+		);
 
 		await expect
 			.element(screen.getByRole("button", { name: /Mode.*SZ/ }))
@@ -120,7 +139,10 @@ describe("FilterBar", () => {
 	});
 
 	test("updates the pill value instantly when changed in the popover", async () => {
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await render(
+			() => <TestFilterBar initialMode="SZ" />,
+			LOGGED_IN,
+		);
 
 		await screen.getByRole("button", { name: "Mode SZ" }).click();
 		await screen.getByRole("button", { name: "Set TC" }).click();
@@ -131,7 +153,7 @@ describe("FilterBar", () => {
 	});
 
 	test("hides a pill at its default value behind the add filter menu", async () => {
-		const screen = await render(<TestFilterBar />);
+		const screen = await render(() => <TestFilterBar />, LOGGED_IN);
 
 		await expect
 			.element(screen.getByRole("button", { name: /Mode/ }))
@@ -148,7 +170,7 @@ describe("FilterBar", () => {
 	});
 
 	test("adding a pill opens its popover and keeps the pill visible while unset", async () => {
-		const screen = await render(<TestFilterBar />);
+		const screen = await render(() => <TestFilterBar />, LOGGED_IN);
 
 		await screen.getByRole("button", { name: "Filter" }).click();
 		await screen.getByRole("menuitem", { name: "Weapon" }).click();
@@ -165,7 +187,10 @@ describe("FilterBar", () => {
 	});
 
 	test("removing a pill hides it again", async () => {
-		const screen = await render(<TestFilterBar initialWeapon="Splattershot" />);
+		const screen = await render(
+			() => <TestFilterBar initialWeapon="Splattershot" />,
+			LOGGED_IN,
+		);
 
 		await screen.getByRole("button", { name: "Remove Weapon filter" }).click();
 
@@ -175,7 +200,7 @@ describe("FilterBar", () => {
 	});
 
 	test("adding a pill seeds its starting value via onAdd", async () => {
-		const screen = await render(<TestFilterBar />);
+		const screen = await render(() => <TestFilterBar />, LOGGED_IN);
 
 		await screen.getByRole("button", { name: "Filter" }).click();
 		await screen.getByRole("menuitem", { name: "Rank" }).click();
@@ -186,7 +211,10 @@ describe("FilterBar", () => {
 	});
 
 	test("renders the reset button and the actions slot", async () => {
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await render(
+			() => <TestFilterBar initialMode="SZ" />,
+			LOGGED_IN,
+		);
 
 		await expect
 			.element(screen.getByRole("button", { name: "Reset" }))
@@ -197,7 +225,10 @@ describe("FilterBar", () => {
 	});
 
 	test("resetting hides an added pill that was left unset", async () => {
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await render(
+			() => <TestFilterBar initialMode="SZ" />,
+			LOGGED_IN,
+		);
 
 		await screen.getByRole("button", { name: "Filter", exact: true }).click();
 		await screen.getByRole("menuitem", { name: "Weapon" }).click();
@@ -213,9 +244,7 @@ describe("FilterBar", () => {
 	});
 
 	test("prompts a logged out user to log in instead of opening a pill", async () => {
-		useUser.mockReturnValue(undefined);
-
-		const screen = await render(<TestFilterBar initialMode="SZ" />);
+		const screen = await render(() => <TestFilterBar initialMode="SZ" />);
 
 		await screen.getByRole("button", { name: "Mode SZ" }).click();
 
@@ -228,9 +257,7 @@ describe("FilterBar", () => {
 	});
 
 	test("prompts a logged out user to log in instead of opening the add filter menu", async () => {
-		useUser.mockReturnValue(undefined);
-
-		const screen = await render(<TestFilterBar />);
+		const screen = await render(() => <TestFilterBar />);
 
 		await screen.getByRole("button", { name: "Filter" }).click();
 
@@ -243,9 +270,7 @@ describe("FilterBar", () => {
 	});
 
 	test("keeps a pill marked usable logged out on the bar and out of the log in prompt", async () => {
-		useUser.mockReturnValue(undefined);
-
-		const screen = await render(<TestHighlightsFilterBar />);
+		const screen = await render(() => <TestHighlightsFilterBar />);
 
 		await screen.getByRole("button", { name: "Highlights Only" }).click();
 		await screen.getByRole("button", { name: "Toggle highlights" }).click();
@@ -261,11 +286,14 @@ describe("FilterBar", () => {
 
 	test("hides the add filter menu when every pill is visible", async () => {
 		const screen = await render(
-			<TestFilterBar
-				initialMode="SZ"
-				initialWeapon="Splattershot"
-				initialRank="X"
-			/>,
+			() => (
+				<TestFilterBar
+					initialMode="SZ"
+					initialWeapon="Splattershot"
+					initialRank="X"
+				/>
+			),
+			LOGGED_IN,
 		);
 
 		await expect

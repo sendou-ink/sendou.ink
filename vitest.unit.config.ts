@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import solid from "@solidjs/vite-plugin";
 import { configDefaults, defineConfig } from "vitest/config";
 
 export const UNIT_TEST_GLOB = "**/*.test.{ts,tsx}";
@@ -41,16 +42,21 @@ export function unitProjectConfig({
 	isolate: boolean;
 }) {
 	return defineConfig({
+		// server posture (`environment: "node"` below): SSR codegen and Solid's server build, for `renderToString`
+		plugins: [solid({ ssr: true })],
 		define: {
 			__GIT_COMMIT__: JSON.stringify(""),
 		},
 		test: {
 			name,
+			environment: "node",
 			include,
 			exclude: [...UNIT_TEST_EXCLUDE, ...exclude],
 			setupFiles: ["./app/test-setup.ts"],
 			// re-evaluating every file's module graph took ~85% of the run, so files share the cache
 			isolate,
+			// stylesheets read as text (the broadcast themes' `?raw` imports) instead of Vitest's empty stand-in
+			css: { include: [/[?&]raw(?:&|$)/] },
 			restoreMocks: true,
 			unstubEnvs: true,
 			unstubGlobals: true,

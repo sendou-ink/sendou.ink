@@ -1,10 +1,10 @@
-import * as React from "react";
+import { type Accessor, createEffect, createMemo, onSettled } from "solid-js";
 import {
 	type EventsReadyState,
 	eventsClient,
 } from "~/features/events/events-client";
 import type { ServerEvent } from "~/features/events/events-types";
-import { useLatestRef } from "~/hooks/useLatestRef";
+import { useExternalStore } from "~/hooks/useExternalStore";
 
 // how long the page must have been away for coming back to it to be worth a catch-up
 const CATCH_UP_AWAY_MS = 20 * 1000;
@@ -18,47 +18,47 @@ const CATCH_UP_MAX_JITTER_MS = 3_000;
 const LATE_FIRST_CONNECT_MS = 2_000;
 
 /** Keeps the shared SSE connection open while mounted and enabled. */
-export function useEventsConnection(enabled: boolean) {
-	React.useEffect(() => {
-		if (!enabled) return;
+export function useEventsConnection(enabled: Accessor<boolean>) {
+	createEffect(createMemo(enabled), (isEnabled) => {
+		if (!isEnabled) return;
 
 		eventsClient.connect();
 		return () => eventsClient.disconnect();
-	}, [enabled]);
+	});
 }
 
 /** Connection state of the shared SSE connection. */
-export function useEventsReadyState(): EventsReadyState {
-	return React.useSyncExternalStore(
+export function useEventsReadyState(): Accessor<EventsReadyState> {
+	return useExternalStore<EventsReadyState>(
 		eventsClient.subscribeToReadyState,
 		eventsClient.getReadyState,
-		getServerReadyState,
+		() => "CLOSED",
 	);
 }
 
-/** Whether the shared SSE connection is up; unlike the ready state, the CLOSED to CONNECTING flip doesn't re-render. */
-export function useEventsConnected(): boolean {
-	return React.useSyncExternalStore(
-		eventsClient.subscribeToReadyState,
-		getIsConnected,
-		getServerIsConnected,
-	);
+/** Whether the shared SSE connection is up; unlike the ready state, the CLOSED to CONNECTING flip doesn't notify. */
+export function useEventsConnected(): Accessor<boolean> {
+	const readyState = useEventsReadyState();
+
+	return createMemo(() => readyState() === "CONNECTED");
 }
 
 /** Calls `listener` for every server event received over the shared SSE connection. */
 export function useServerEventListener(listener: (event: ServerEvent) => void) {
-	const handleEvent = React.useEffectEvent(listener);
-
-	React.useEffect(() => eventsClient.addEventListener(handleEvent), []);
+	onSettled(() => eventsClient.addEventListener(listener));
 }
 
 /** Subscribes the shared SSE connection to the topic while mounted and enabled. */
-export function useEventsTopic(topic: string, enabled = true) {
-	React.useEffect(() => {
-		if (!enabled) return;
+export function useEventsTopic(
+	topic: Accessor<string>,
+	enabled: Accessor<boolean> = () => true,
+) {
+	const subscribed = createMemo(() => (enabled() ? topic() : null));
+	createEffect(subscribed, (subscribedTopic) => {
+		if (subscribedTopic === null) return;
 
-		return eventsClient.subscribeTopic(topic);
-	}, [topic, enabled]);
+		return eventsClient.subscribeTopic(subscribedTopic);
+	});
 }
 
 /**
@@ -67,53 +67,46 @@ export function useEventsTopic(topic: string, enabled = true) {
  * with reasons of their own. Catch-ups are jittered so clients reconnecting together after a
  * deploy don't refetch at once; one triggered while another is scheduled is absorbed into it.
  */
-export function useEventStreamCatchUp({
-	enabled,
-	onCatchUp,
-	heldSince,
-}: {
-	enabled: boolean;
+export function useEventStreamCatchUp(options: {
+	enabled: Accessor<boolean>;
 	onCatchUp: () => void;
 	/** When the data the caller holds was current (client clock), for data that predates listening: a first connect landing long after it catches up. Defaults to when listening started. */
 	heldSince?: number;
 }) {
 	const connected = useEventsConnected();
-	const onCatchUpRef = useLatestRef(onCatchUp);
-	const scheduledRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+	const enabled = createMemo(options.enabled);
+	let scheduled: ReturnType<typeof setTimeout> | null = null;
 
-	// stable so the effects below keep their listeners across renders
-	const catchUp = React.useCallback(() => {
-		if (scheduledRef.current !== null) return;
+	const catchUp = () => {
+		if (scheduled !== null) return;
 
-		scheduledRef.current = setTimeout(() => {
-			scheduledRef.current = null;
-			onCatchUpRef.current();
+		scheduled = setTimeout(() => {
+			scheduled = null;
+			options.onCatchUp();
 		}, Math.random() * CATCH_UP_MAX_JITTER_MS);
-	}, [onCatchUpRef]);
+	};
 
-	React.useEffect(
-		() => () => {
-			if (scheduledRef.current !== null) {
-				clearTimeout(scheduledRef.current);
-			}
-		},
-		[],
-	);
+	onSettled(() => () => {
+		if (scheduled !== null) {
+			clearTimeout(scheduled);
+		}
+	});
 
-	useCatchUpOnConnect(enabled, connected, catchUp, heldSince);
+	useCatchUpOnConnect(enabled, connected, catchUp, options.heldSince);
 
-	React.useEffect(() => {
-		if (!enabled) return;
+	createEffect(enabled, (isEnabled) => {
+		if (!isEnabled) return;
 
 		return subscribeToPageReturn(catchUp);
-	}, [enabled, catchUp]);
+	});
 
-	React.useEffect(() => {
-		if (!enabled || connected) return;
+	const isDown = createMemo(() => enabled() && !connected());
+	createEffect(isDown, (down) => {
+		if (!down) return;
 
 		const interval = setInterval(catchUp, EVENTS_DOWN_CATCH_UP_MS);
 		return () => clearInterval(interval);
-	}, [enabled, connected, catchUp]);
+	});
 
 	return catchUp;
 }
@@ -123,38 +116,40 @@ export function useEventStreamCatchUp({
  * waited for: only what happened while nothing was listening needs catching up on.
  */
 function useCatchUpOnConnect(
-	enabled: boolean,
-	connected: boolean,
+	enabled: Accessor<boolean>,
+	connected: Accessor<boolean>,
 	onConnect: () => void,
 	heldSince?: number,
 ) {
-	const hasConnectedRef = React.useRef(false);
-	const listeningSinceRef = React.useRef<number | null>(null);
+	let hasConnected = false;
+	let listeningSince: number | null = null;
 
-	React.useEffect(() => {
-		// while disabled nothing can be missed, so the wait for the next connect restarts when listening resumes
-		if (!enabled) {
-			listeningSinceRef.current = null;
-			return;
-		}
-		if (listeningSinceRef.current === null) {
-			listeningSinceRef.current = Date.now();
-		}
+	createEffect(
+		() => ({ isEnabled: enabled(), isConnected: connected() }),
+		({ isEnabled, isConnected }) => {
+			// while disabled nothing can be missed, so the wait for the next connect restarts when listening resumes
+			if (!isEnabled) {
+				listeningSince = null;
+				return;
+			}
+			if (listeningSince === null) {
+				listeningSince = Date.now();
+			}
 
-		if (!connected) return;
+			if (!isConnected) return;
 
-		const isFirstConnect = !hasConnectedRef.current;
-		hasConnectedRef.current = true;
-		if (
-			isFirstConnect &&
-			Date.now() - (heldSince ?? listeningSinceRef.current) <
-				LATE_FIRST_CONNECT_MS
-		) {
-			return;
-		}
+			const isFirstConnect = !hasConnected;
+			hasConnected = true;
+			if (
+				isFirstConnect &&
+				Date.now() - (heldSince ?? listeningSince) < LATE_FIRST_CONNECT_MS
+			) {
+				return;
+			}
 
-		onConnect();
-	}, [enabled, connected, onConnect, heldSince]);
+			onConnect();
+		},
+	);
 }
 
 const returnListeners = new Set<() => void>();
@@ -201,7 +196,3 @@ function noticeReturn() {
 		listener();
 	}
 }
-
-const getServerReadyState = (): EventsReadyState => "CLOSED";
-const getIsConnected = () => eventsClient.getReadyState() === "CONNECTED";
-const getServerIsConnected = () => false;

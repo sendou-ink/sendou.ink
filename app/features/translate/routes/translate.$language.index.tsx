@@ -1,64 +1,73 @@
-import * as React from "react";
-import { useLoaderData, useOutletContext } from "react-router";
+import { For, Show, useContext } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { Pagination } from "~/components/Pagination";
+import { useLoaderData } from "~/glue/matches";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { DraftEntries } from "../components/DraftEntries";
 import { TranslationEntry } from "../components/TranslationEntry";
-import { loader } from "../loaders/translate.$language.index.server";
+import type { loader } from "../loaders/translate.$language.index.server";
 import { translateLanguageSearchParams } from "../translate-search-params";
-import type { TranslateLanguageOutletContext } from "./translate.$language";
-
-export { loader };
-
-export const shouldRevalidate = translateLanguageSearchParams.shouldRevalidate;
+import { TranslateLanguageContext } from "./translate.$language";
 
 export default function TranslateLanguageEntriesPage() {
 	const data = useLoaderData<typeof loader>();
-	const { language, catalog } =
-		useOutletContext<TranslateLanguageOutletContext>();
-	const [{ status, namespace, search }] = useSearchParamsTyped(
-		translateLanguageSearchParams,
-	);
-	const listTopRef = React.useRef<HTMLDivElement>(null);
+	const outletContext = useContext(TranslateLanguageContext);
+	const [params] = useSearchParamsTyped(translateLanguageSearchParams);
+	let listTop: HTMLDivElement | undefined;
 
 	const pagination = useSearchParamPagination({
 		definition: translateLanguageSearchParams,
-		currentPage: data.currentPage,
-		pagesCount: data.pagesCount,
-		scrollTargetRef: listTopRef,
+		currentPage: () => data.currentPage,
+		pagesCount: () => data.pagesCount,
+		scrollTarget: () => listTop,
 	});
 
-	if (status === "drafts") {
-		return (
-			<div className="stack md">
-				<DraftEntries
-					language={language}
-					catalog={catalog}
-					namespace={namespace}
-					search={search}
-				/>
-			</div>
-		);
-	}
-
 	return (
-		<>
-			<div ref={listTopRef} className="stack md">
-				{data.entries.length > 0 ? (
-					data.entries.map((entry) => (
-						<TranslationEntry
-							key={`${entry.namespace}:${entry.id}`}
-							entry={entry}
-							language={language}
-						/>
-					))
-				) : (
-					<EmptyState navItem="settings">No texts match the filters</EmptyState>
-				)}
+		<Show
+			when={params().status !== "drafts"}
+			fallback={
+				<div class="stack md">
+					<DraftEntries
+						language={outletContext.language}
+						catalog={outletContext.catalog}
+						namespace={params().namespace}
+						search={params().search}
+					/>
+				</div>
+			}
+		>
+			<div ref={listTop} class="stack md">
+				<Show
+					when={data.entries.length > 0}
+					fallback={
+						<EmptyState navItem="settings">
+							No texts match the filters
+						</EmptyState>
+					}
+				>
+					<For
+						each={data.entries}
+						keyed={(entry) => `${entry.namespace}:${entry.id}`}
+					>
+						{(entry) => (
+							<TranslationEntry
+								entry={entry()}
+								language={outletContext.language}
+							/>
+						)}
+					</For>
+				</Show>
 			</div>
-			{data.pagesCount > 1 ? <Pagination {...pagination} /> : null}
-		</>
+			{data.pagesCount > 1 ? (
+				<Pagination
+					currentPage={pagination.currentPage()}
+					pagesCount={pagination.pagesCount()}
+					nextPage={pagination.nextPage}
+					previousPage={pagination.previousPage}
+					setPage={pagination.setPage}
+				/>
+			) : null}
+		</Show>
 	);
 }

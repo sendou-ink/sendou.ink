@@ -1,9 +1,9 @@
 /**
- * Diagnostics sweep of the Solid dev build (plan 6.5): loads each URL as each viewer at each viewport, waits
+ * Diagnostics sweep of the dev build: loads each URL as each viewer at each viewport, waits
  * for hydration and collects the console. Fails on any Solid diagnostic (`[CODE] …`), hydration message,
- * console error, uncaught page error, 5xx document or document with an empty (doctype-only) body. Only dev builds print diagnostics, so point it at `pnpm run dev:solid`.
+ * console error, uncaught page error, 5xx document or document with an empty (doctype-only) body. Only dev builds print diagnostics, so point it at `pnpm run dev`.
  *
- * node scripts/migration/diagnostics.ts --base=http://localhost:5174 \
+ * node scripts/migration/diagnostics.ts --base=http://localhost:5173 \
  *   [--viewers=anon,admin] [--viewports=desktop,mobile] [--concurrency=4] [--only=<regex>] \
  *   [--urls=scripts/migration/urls.txt] /builds /u/sendou ...
  *
@@ -185,7 +185,7 @@ function parseArgs(argv: string[]) {
 	}
 
 	return {
-		base: options.base ?? "http://localhost:5174",
+		base: options.base ?? "http://localhost:5173",
 		settleMs: Number(options.settle ?? 1000),
 		concurrency: Number(options.concurrency ?? 1),
 		cases: sweepCases({

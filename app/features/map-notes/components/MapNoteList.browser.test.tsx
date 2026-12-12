@@ -1,11 +1,10 @@
-import { createBrowserRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { render } from "vitest-browser-react";
-import { UserProvider } from "~/features/auth/core/user";
 import * as PlanDocument from "~/features/map-planner/core/PlanDocument";
 import type { PlanPlayback } from "~/features/map-planner/core/PlanPlayback";
 import { planLinkPath } from "~/features/map-planner/plans-urls";
 import { planOf, typicalPlan } from "~/features/map-planner/tests/fixtures";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render } from "~/utils/test-render";
 import * as MapNote from "../core/MapNote";
 import { MAP_NOTES_URL } from "../map-notes-urls";
 import type { MapNotesLoaderData } from "../routes/map-notes";
@@ -57,6 +56,7 @@ const noteOf = (id: number, ...tabs: MapNoteTab[]): ListedNote => ({
 });
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	window.history.replaceState(null, "", "/");
 });
 
@@ -70,41 +70,33 @@ async function renderList(
 ) {
 	let notes = savedNotes;
 	const loaded: string[] = [];
-	const router = createBrowserRouter([
-		{
-			path: "*",
-			element: (
-				<div style={{ width: "100vw" }}>
-					<MapNoteList stageId={3} />
-				</div>
-			),
-		},
-		{
-			path: MAP_NOTES_URL,
-			loader: async ({ request }) => {
-				loaded.push(new URL(request.url).search);
-				await answered;
-				return { notes };
-			},
-			action: async ({ request }) => {
-				// biome-ignore lint/plugin: stub action standing in for the route's, deleting from the stubbed notes
-				const formData = await request.formData();
-				notes = notes.filter(
-					(note) => note.id !== Number(formData.get("noteId")),
-				);
-				return null;
-			},
-		},
-	]);
+	vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
+		const url = new URL(String(input), window.location.href);
+		if (url.pathname !== MAP_NOTES_URL) {
+			throw new Error(`Unexpected fetch of ${url.href}`);
+		}
+
+		if (init?.method === "POST") {
+			// stub action standing in for the route's, deleting from the stubbed notes
+			const body = init.body;
+			const fields =
+				body instanceof FormData ? body : new URLSearchParams(String(body));
+			notes = notes.filter((note) => note.id !== Number(fields.get("noteId")));
+			return new Response(null);
+		}
+
+		loaded.push(url.search);
+		await answered;
+		return Response.json({ notes });
+	});
 
 	const screen = await render(
-		<UserProvider
-			user={
-				{ id: VIEWER.id } as React.ComponentProps<typeof UserProvider>["user"]
-			}
-		>
-			<RouterProvider router={router} />
-		</UserProvider>,
+		() => (
+			<div style={{ width: "100vw" }}>
+				<MapNoteList stageId={3} />
+			</div>
+		),
+		{ user: { id: VIEWER.id } as LoggedInUser },
 	);
 
 	return { screen, loaded };
@@ -230,6 +222,8 @@ describe("MapNoteList note of many tabs", () => {
 				tabOf(),
 			),
 		]);
+		// the notes are fetched after the first render
+		await expect.element(screen.getByTestId("map-note")).toBeInTheDocument();
 		const step = (number: number) =>
 			screen.getByTestId(`map-note-tab-${number}`);
 

@@ -1,15 +1,14 @@
-import clsx from "clsx";
-import { CircleHelp } from "lucide-react";
-import { useTranslation } from "react-i18next";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
+import { CircleHelp } from "~/components/icons/lucide";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import * as StreamRanking from "~/features/sidebar/core/StreamRanking";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./StreamHelpDialog.module.css";
 import { StreamPlatformIcon } from "./StreamPlatformIcon";
 
 /** Help button opening a dialog explaining how to get your own stream shown on sendou.ink. */
-export function StreamHelpDialog({ className }: { className?: string }) {
+export function StreamHelpDialog(props: { class?: string }) {
 	const { t } = useTranslation(["common"]);
 
 	return (
@@ -22,38 +21,36 @@ export function StreamHelpDialog({ className }: { className?: string }) {
 					variant="minimal"
 					size="small"
 					icon={<CircleHelp />}
-					className={clsx(styles.trigger, className)}
+					class={
+						props.class ? `${styles.trigger} ${props.class}` : styles.trigger
+					}
 				>
 					{t("common:streams.help.trigger")}
 				</SendouButton>
 			}
 		>
-			<div className={styles.content}>
-				<section className={styles.section}>
-					<h3 className={styles.title}>
-						{t("common:streams.help.connect.title")}
-					</h3>
+			<div class={styles.content}>
+				<section class={styles.section}>
+					<h3 class={styles.title}>{t("common:streams.help.connect.title")}</h3>
 					<p>{t("common:streams.help.connect")}</p>
 					<p>{t("common:streams.help.refresh")}</p>
 				</section>
-				<section className={styles.section}>
-					<h3 className={styles.title}>
-						<StreamPlatformIcon platform="TWITCH" className={styles.icon} />
+				<section class={styles.section}>
+					<h3 class={styles.title}>
+						<StreamPlatformIcon platform="TWITCH" class={styles.icon} />
 						Twitch
 					</h3>
 					<p>{t("common:streams.help.twitch")}</p>
 				</section>
-				<section className={styles.section}>
-					<h3 className={styles.title}>
-						<StreamPlatformIcon platform="YOUTUBE" className={styles.icon} />
+				<section class={styles.section}>
+					<h3 class={styles.title}>
+						<StreamPlatformIcon platform="YOUTUBE" class={styles.icon} />
 						YouTube
 					</h3>
 					<p>{t("common:streams.help.youtube")}</p>
 				</section>
-				<section className={styles.section}>
-					<h3 className={styles.title}>
-						{t("common:streams.help.sidebar.title")}
-					</h3>
+				<section class={styles.section}>
+					<h3 class={styles.title}>{t("common:streams.help.sidebar.title")}</h3>
 					<p>
 						{t("common:streams.help.sidebar", {
 							minXp: StreamRanking.minXpForStreamToBeShown(),

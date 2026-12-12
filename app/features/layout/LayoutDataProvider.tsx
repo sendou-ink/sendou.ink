@@ -1,8 +1,17 @@
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import {
+	type Accessor,
+	createContext,
+	createEffect,
+	createMemo,
+	deep,
+	onSettled,
+	useContext,
+} from "solid-js";
 import { useVoiceSnapshot } from "~/features/voice/voice-hooks";
 import { useBackgroundResource } from "~/hooks/useBackgroundResource";
 import { useReloadOnNewDeploy } from "~/hooks/useReloadOnNewDeploy";
-import type { RootLoaderData } from "~/root";
+import type { RootLoaderData } from "~/root-loader.server";
 import type { SerializeFrom } from "~/utils/remix";
 import { LAYOUT_DATA_ROUTE } from "~/utils/urls";
 import type { loader } from "./routes/api.layout";
@@ -18,12 +27,21 @@ interface LayoutData {
 	buildCommit?: string;
 }
 
-interface LayoutDataContextValue extends LayoutData {
+/** The fields of {@link LayoutData} as accessors. */
+interface LayoutDataContextValue {
+	loggedInUserId: Accessor<LayoutData["loggedInUserId"]>;
+	sidebar: Accessor<LayoutData["sidebar"]>;
+	globalStatus: Accessor<LayoutData["globalStatus"]>;
+	buildCommit: Accessor<LayoutData["buildCommit"]>;
 	/** Refetches the app shell data, without touching the page's own loaders. */
 	refresh: () => void;
 }
 
-const LayoutDataContext = React.createContext<LayoutDataContextValue>({
+const LayoutDataContext = createContext<LayoutDataContextValue>({
+	loggedInUserId: () => undefined,
+	sidebar: () => undefined,
+	globalStatus: () => undefined,
+	buildCommit: () => undefined,
 	refresh: () => {},
 });
 
@@ -31,12 +49,9 @@ const LayoutDataContext = React.createContext<LayoutDataContextValue>({
  * App shell data that goes stale while a page sits open: from the root loader first, then a polled
  * resource route, so pages with expensive loaders are not refetched just to refresh the sidebar.
  */
-export function LayoutDataProvider({
-	data,
-	children,
-}: {
+export function LayoutDataProvider(props: {
 	data?: RootLoaderData;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
 	const {
 		data: polledData,
@@ -44,15 +59,15 @@ export function LayoutDataProvider({
 		refresh,
 	} = useBackgroundResource<SerializeFrom<typeof loader>>(LAYOUT_DATA_ROUTE);
 
-	const lastRefreshedAtRef = React.useRef(0);
+	let lastRefreshedAt = 0;
 
-	React.useEffect(() => {
+	onSettled(() => {
 		const loadIfIdle = () => {
 			if (isLoading()) return;
 			// alt-tabbing back is not worth a full app shell rebuild if one just happened
-			if (Date.now() - lastRefreshedAtRef.current < ONE_MINUTE) return;
+			if (Date.now() - lastRefreshedAt < ONE_MINUTE) return;
 
-			lastRefreshedAtRef.current = Date.now();
+			lastRefreshedAt = Date.now();
 			void refresh();
 		};
 
@@ -69,68 +84,96 @@ export function LayoutDataProvider({
 			document.removeEventListener("visibilitychange", handleVisibilityChange);
 			clearInterval(interval);
 		};
-	}, [refresh, isLoading]);
+	});
 
-	const newest = useNewestOf(data, polledData);
-	const { call } = useVoiceSnapshot();
+	const newest = useNewestOf(() => props.data, polledData);
+	const voice = useVoiceSnapshot();
 
-	useReloadOnNewDeploy(newest.buildCommit ?? "", { canReload: !call });
+	useReloadOnNewDeploy(() => newest().buildCommit ?? "", {
+		canReload: () => !voice().call,
+	});
 	useReloadOnStaleAuth({
-		clientUserId: data?.user?.id,
-		serverUserId: newest.loggedInUserId,
+		clientUserId: () => props.data?.user?.id,
+		serverUserId: () => newest().loggedInUserId,
 	});
 
 	const value: LayoutDataContextValue = {
-		...newest,
-		refresh,
+		loggedInUserId: () => newest().loggedInUserId,
+		sidebar: () => newest().sidebar,
+		globalStatus: () => newest().globalStatus,
+		buildCommit: () => newest().buildCommit,
+		refresh: () => void refresh(),
 	};
 
-	return (
-		<LayoutDataContext.Provider value={value}>
-			{children}
-		</LayoutDataContext.Provider>
-	);
+	return <LayoutDataContext value={value}>{props.children}</LayoutDataContext>;
 }
 
-/** App shell data, fresher than the root loader whenever a poll has landed since. */
+/** App shell data, fresher than the root loader whenever a poll has landed since. Its fields are accessors. */
 export function useLayoutData() {
-	return React.useContext(LayoutDataContext);
+	return useContext(LayoutDataContext);
 }
 
-function useReloadOnStaleAuth({
-	clientUserId,
-	serverUserId,
-}: {
-	clientUserId: number | undefined;
-	serverUserId: number | null | undefined;
+function useReloadOnStaleAuth(args: {
+	clientUserId: Accessor<number | undefined>;
+	serverUserId: Accessor<number | null | undefined>;
 }) {
-	React.useEffect(() => {
-		if (typeof clientUserId !== "number") return;
-		// undefined = the server has not weighed in yet, only null means logged out
-		if (serverUserId === undefined || serverUserId === clientUserId) return;
+	createEffect(
+		() => ({
+			clientUserId: args.clientUserId(),
+			serverUserId: args.serverUserId(),
+		}),
+		({ clientUserId, serverUserId }) => {
+			if (typeof clientUserId !== "number") return;
+			// undefined = the server has not weighed in yet, only null means logged out
+			if (serverUserId === undefined || serverUserId === clientUserId) return;
 
-		window.location.reload();
-	}, [clientUserId, serverUserId]);
+			window.location.reload();
+		},
+	);
 }
 
 /** Whichever arrived last; neither the root loader nor the poll is reliably the newer one. */
 function useNewestOf(
-	rootData: RootLoaderData | undefined,
-	polledData: LayoutData | undefined,
-): LayoutData {
-	const [tracked, setTracked] = React.useState<{
-		rootData: RootLoaderData | undefined;
+	rootData: Accessor<RootLoaderData | undefined>,
+	polledData: Accessor<LayoutData | undefined>,
+): Accessor<LayoutData> {
+	// a new object whenever a root revalidation changed any of the layout fields
+	const rootLayoutData = createMemo((): LayoutData | undefined => {
+		const data = rootData();
+		if (!data) return undefined;
+
+		return {
+			loggedInUserId: data.loggedInUserId,
+			sidebar: deep(data.sidebar),
+			globalStatus: deep(data.globalStatus),
+			buildCommit: data.buildCommit,
+		};
+	});
+
+	const tracked = createMemo<{
+		rootData: LayoutData | undefined;
 		polledData: LayoutData | undefined;
 		newest: "root" | "polled";
-	}>({ rootData, polledData, newest: "root" });
+	}>((previous) => {
+		const root = rootLayoutData();
+		const polled = polledData();
+		if (!previous)
+			return { rootData: root, polledData: polled, newest: "root" };
+		if (root === previous.rootData && polled === previous.polledData) {
+			return previous;
+		}
 
-	let newest = tracked.newest;
-	if (rootData !== tracked.rootData || polledData !== tracked.polledData) {
-		newest = polledData !== tracked.polledData ? "polled" : "root";
-		setTracked({ rootData, polledData, newest });
-	}
+		return {
+			rootData: root,
+			polledData: polled,
+			newest: polled !== previous.polledData ? "polled" : "root",
+		};
+	});
 
-	if (newest === "polled" && polledData) return polledData;
+	return () => {
+		const { newest, polledData: polled } = tracked();
+		if (newest === "polled" && polled) return polled;
 
-	return rootData ?? {};
+		return rootData() ?? {};
+	};
 }

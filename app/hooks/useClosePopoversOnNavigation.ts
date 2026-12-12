@@ -1,31 +1,28 @@
-import * as React from "react";
-import { useLocation } from "react-router";
+import { createEffect, onSettled } from "solid-js";
+import { useLocationKey } from "~/glue/location-key";
 import { DESKTOP_LAYOUT_QUERY, MOBILE_LAYOUT_QUERY } from "./useLayoutSize";
 
 /**
- * Closes the open popovers in `ref` (the element itself or any inside it) on
+ * Closes the open popovers in `getElement()` (the element itself or any inside it) on
  * navigation and when the viewport crosses into another layout. For the
  * popovers of the layout shell, which outlive the page they were opened on.
  * Manual popovers are left alone, their owner decides when they show.
  */
 export function useClosePopoversOnNavigation(
-	ref: React.RefObject<HTMLElement | null>,
+	getElement: () => HTMLElement | undefined,
 ) {
-	const { key: locationKey } = useLocation();
-	const previousLocationKeyRef = React.useRef(locationKey);
+	const locationKey = useLocationKey();
 
 	// hydration must not close a popover opened before it, hence only changes count
-	React.useEffect(() => {
-		if (previousLocationKeyRef.current === locationKey) return;
-		previousLocationKeyRef.current = locationKey;
-		hidePopoversWithin(ref.current);
-	}, [locationKey, ref]);
+	createEffect(locationKey, () => hidePopoversWithin(getElement()), {
+		defer: true,
+	});
 
-	React.useEffect(() => {
+	onSettled(() => {
 		const breakpoints = [MOBILE_LAYOUT_QUERY, DESKTOP_LAYOUT_QUERY].map(
 			(query) => window.matchMedia(query),
 		);
-		const onChange = () => hidePopoversWithin(ref.current);
+		const onChange = () => hidePopoversWithin(getElement());
 
 		for (const breakpoint of breakpoints) {
 			breakpoint.addEventListener("change", onChange);
@@ -35,10 +32,10 @@ export function useClosePopoversOnNavigation(
 				breakpoint.removeEventListener("change", onChange);
 			}
 		};
-	}, [ref]);
+	});
 }
 
-function hidePopoversWithin(element: HTMLElement | null) {
+function hidePopoversWithin(element: HTMLElement | undefined) {
 	if (!element) return;
 
 	for (const popover of [

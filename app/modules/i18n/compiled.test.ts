@@ -119,7 +119,7 @@ async function compiledRuntime(language: LanguageCode) {
 	});
 	vi.resetModules();
 
-	const Compiled = await import("./compiled.solid");
+	const Compiled = await import("./compiled");
 	// reads the catalog off window once, so the stub needn't outlive this
 	Compiled.languages();
 	vi.unstubAllGlobals();

@@ -1,15 +1,14 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { Link, useLoaderData } from "react-router";
+import { For } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { ARTICLES_MAIN_PAGE, articlePage, navIconUrl } from "~/utils/urls";
 import { metaTags, ogPageImage } from "../../../utils/remix";
-import { loader } from "../loaders/a.server";
+import type { loader } from "../loaders/a.server";
 import styles from "./a.module.css";
-
-export { loader };
 
 export const handle: SendouRouteHandle = {
 	breadcrumb: () => ({
@@ -35,35 +34,37 @@ export default function ArticlesMainPage() {
 	const data = useLoaderData<typeof loader>();
 
 	return (
-		<Main className="stack lg">
-			<ul className={styles.list}>
-				{data.articles.map((article) => (
-					<li key={article.title}>
-						<Link to={articlePage(article.slug)} className={styles.title}>
-							{article.title}
-						</Link>
-						<div className="text-xs text-lighter">
-							{t("common:articles.by", {
-								author: new Intl.ListFormat(i18n.language, {
-									style: "short",
-								}).format(article.authors.map((a) => a.name)),
-							})}{" "}
-							•{" "}
-							<LocaleTime
-								inline
-								date={new Date(article.date)}
-								options={{
-									day: "numeric",
-									month: "numeric",
-									year: "numeric",
-									// article dates are calendar dates parsed as UTC midnight;
-									// formatting in the viewer's zone would shift the day west of UTC
-									timeZone: "UTC",
-								}}
-							/>
-						</div>
-					</li>
-				))}
+		<Main class="stack lg">
+			<ul class={styles.list}>
+				<For each={data.articles} keyed={(article) => article.title}>
+					{(article) => (
+						<li>
+							<a href={articlePage(article().slug)} class={styles.title}>
+								{article().title}
+							</a>
+							<div class="text-xs text-lighter">
+								{t("common:articles.by", {
+									author: new Intl.ListFormat(i18n.language, {
+										style: "short",
+									}).format(article().authors.map((a) => a.name)),
+								})}{" "}
+								•{" "}
+								<LocaleTime
+									inline
+									date={new Date(article().date)}
+									options={{
+										day: "numeric",
+										month: "numeric",
+										year: "numeric",
+										// article dates are calendar dates parsed as UTC midnight;
+										// formatting in the viewer's zone would shift the day west of UTC
+										timeZone: "UTC",
+									}}
+								/>
+							</div>
+						</li>
+					)}
+				</For>
 			</ul>
 		</Main>
 	);

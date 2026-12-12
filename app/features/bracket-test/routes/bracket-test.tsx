@@ -1,12 +1,21 @@
-import { useState } from "react";
-import { Outlet } from "react-router";
+import type { JSX } from "@solidjs/web";
+import {
+	type Accessor,
+	createContext,
+	createMemo,
+	createSignal,
+	For,
+} from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { Input } from "~/components/Input";
 import { Label } from "~/components/Label";
 import { Main } from "~/components/Main";
 import type { Tables } from "~/db/tables";
-import { TournamentProvider } from "~/features/tournament/tournament-context";
+import {
+	TournamentLayoutContext,
+	TournamentProvider,
+} from "~/features/tournament/tournament-context";
 import type { Bracket as BracketType } from "~/features/tournament-bracket/core/Bracket";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import type { BracketData } from "~/features/tournament-bracket/core/engine/types";
@@ -22,186 +31,209 @@ const FORMAT_OPTIONS: { value: FormatType; label: string }[] = [
 	{ value: "swiss", label: "Swiss" },
 ];
 
-export default function BracketTestLayout() {
-	const [format, setFormat] = useState<FormatType>("double_elimination");
-	const [teamCount, setTeamCount] = useState(8);
-	const [bracketExpanded, setBracketExpanded] = useState(true);
-	const [completedRounds, setCompletedRounds] = useState(0);
-	const [completedWbRounds, setCompletedWbRounds] = useState(0);
-	const [completedLbRounds, setCompletedLbRounds] = useState(0);
+/** The mock bracket the layout builds, what React Router's outlet context gave the index route. */
+export const BracketTestContext = createContext<Accessor<BracketType>>();
 
-	const clampedTeamCount = Math.max(2, teamCount);
-	const teams = generateTeams(clampedTeamCount);
-	const teamIds = teams.map((t) => t.id);
+export default function BracketTestLayout(props: { children?: JSX.Element }) {
+	const [format, setFormat] = createSignal<FormatType>("double_elimination");
+	const [teamCount, setTeamCount] = createSignal(8);
+	const [bracketExpanded, setBracketExpanded] = createSignal(true);
+	const [completedRounds, setCompletedRounds] = createSignal(0);
+	const [completedWbRounds, setCompletedWbRounds] = createSignal(0);
+	const [completedLbRounds, setCompletedLbRounds] = createSignal(0);
 
-	const data = generateBracketData(format, teamIds);
-	const isDoubleElim = format === "double_elimination";
-	const { totalRounds, wbRounds, lbRounds } = countRounds(data, isDoubleElim);
+	const isDoubleElim = () => format() === "double_elimination";
 
-	if (isDoubleElim) {
-		simulateCompletedRoundsBySection(
-			data,
-			completedWbRounds,
-			completedLbRounds,
-		);
-	} else {
-		simulateCompletedRounds(data, Math.min(completedRounds, totalRounds));
-	}
+	const mock = createMemo(() => {
+		const clampedTeamCount = Math.max(2, teamCount());
+		const teams = generateTeams(clampedTeamCount);
+		const teamIds = teams.map((t) => t.id);
 
-	const mockTournament = {
-		ctx: {
-			id: 1,
-			name: "Bracket Test",
-			isFinalized: 0,
-			streamQueue: [],
-			teams,
-			settings: {
-				bracketProgression: [
-					{
-						name: "Test Bracket",
-						type: format,
-						requiresCheckIn: false,
-						settings: {},
-					},
-				],
+		const data = generateBracketData(format(), teamIds);
+		const rounds = countRounds(data, isDoubleElim());
+
+		if (isDoubleElim()) {
+			simulateCompletedRoundsBySection(
+				data,
+				completedWbRounds(),
+				completedLbRounds(),
+			);
+		} else {
+			simulateCompletedRounds(
+				data,
+				Math.min(completedRounds(), rounds.totalRounds),
+			);
+		}
+
+		const mockTournament = {
+			ctx: {
+				id: 1,
+				name: "Bracket Test",
+				isFinalized: 0,
+				streamQueue: [],
+				teams,
+				settings: {
+					bracketProgression: [
+						{
+							name: "Test Bracket",
+							type: format(),
+							requiresCheckIn: false,
+							settings: {},
+						},
+					],
+				},
+				bracketProgressionOverrides: [],
 			},
-			bracketProgressionOverrides: [],
-		},
-		participatedUserIds: new Set(teamIds),
-		brackets: [] as unknown[],
-		bracketsMeta: [] as unknown[],
-		bracketMetaByIdx: () => null,
-		teamById: (id: number) => teams.find((t) => t.id === id) ?? null,
-		teamMemberOfByUser: () => null,
-		isOrganizer: () => false,
-		isMatchHeldForCast: () => false,
-		castChannelOfMatch: () => null,
-		publicStreamQueueEntryByMatchId: () => undefined,
-		streamingParticipantIds: [] as number[],
-		streams: [] as unknown[],
-		isLeague: false,
-	};
+			participatedUserIds: new Set(teamIds),
+			brackets: [] as unknown[],
+			bracketsMeta: [] as unknown[],
+			bracketMetaByIdx: () => null,
+			teamById: (id: number) => teams.find((t) => t.id === id) ?? null,
+			teamMemberOfByUser: () => null,
+			isOrganizer: () => false,
+			isMatchHeldForCast: () => false,
+			castChannelOfMatch: () => null,
+			publicStreamQueueEntryByMatchId: () => undefined,
+			streamingParticipantIds: [] as number[],
+			streams: [] as unknown[],
+			isLeague: false,
+		};
 
-	const mockBracket = {
-		id: 1,
-		idx: 0,
-		preview: false,
-		data,
-		type: format,
-		name: "Test Bracket",
-		canBeStarted: false,
-		tournament: mockTournament,
-		settings: format === "swiss" ? { roundCount: 5 } : null,
-		sources: undefined,
-		previewSeeding: undefined,
-		createdAt: null,
-		requiresCheckIn: false,
-		startTime: null,
-		simulatedMatch: () => undefined,
-		matchExitDestinations: () => new Map(),
-		liveStandings: [],
-		participantTournamentTeamIds: teamIds,
-		everyMatchOver: false,
-		isUnderground: false,
-	} as unknown as BracketType;
+		const mockBracket = {
+			id: 1,
+			idx: 0,
+			preview: false,
+			data,
+			type: format(),
+			name: "Test Bracket",
+			canBeStarted: false,
+			tournament: mockTournament,
+			settings: format() === "swiss" ? { roundCount: 5 } : null,
+			sources: undefined,
+			previewSeeding: undefined,
+			createdAt: null,
+			requiresCheckIn: false,
+			startTime: null,
+			simulatedMatch: () => undefined,
+			matchExitDestinations: () => new Map(),
+			liveStandings: [],
+			participantTournamentTeamIds: teamIds,
+			everyMatchOver: false,
+			isUnderground: false,
+		} as unknown as BracketType;
 
-	mockTournament.brackets = [mockBracket];
+		mockTournament.brackets = [mockBracket];
+
+		return {
+			...rounds,
+			tournament: mockTournament as unknown as TournamentClass,
+			bracket: mockBracket,
+		};
+	});
 
 	return (
 		<Main bigger>
-			<h1 className="text-lg">Bracket Test</h1>
-			<div className={styles.settings}>
-				<div className={styles.settingGroup}>
+			<h1 class="text-lg">Bracket Test</h1>
+			<div class={styles.settings}>
+				<div class={styles.settingGroup}>
 					<Label>Format</Label>
-					<div className="stack horizontal sm">
-						{FORMAT_OPTIONS.map((opt) => (
-							<SendouButton
-								key={opt.value}
-								variant={format === opt.value ? undefined : "outlined"}
-								size="small"
-								onClick={() => setFormat(opt.value)}
-							>
-								{opt.label}
-							</SendouButton>
-						))}
+					<div class="stack horizontal sm">
+						<For each={FORMAT_OPTIONS}>
+							{(opt) => (
+								<SendouButton
+									variant={format() === opt.value ? undefined : "outlined"}
+									size="small"
+									onClick={() => setFormat(opt.value)}
+								>
+									{opt.label}
+								</SendouButton>
+							)}
+						</For>
 					</div>
 				</div>
-				<div className={styles.settingGroup}>
-					<Label htmlFor="team-count">Teams</Label>
+				<div class={styles.settingGroup}>
+					<Label for="team-count">Teams</Label>
 					<Input
 						id="team-count"
 						type="number"
 						min={2}
 						max={128}
-						value={String(teamCount)}
-						onChange={(e) => setTeamCount(Number(e.target.value))}
-						className={styles.teamCountInput}
+						value={String(teamCount())}
+						onChange={(e) => setTeamCount(Number(e.currentTarget.value))}
+						class={styles.teamCountInput}
 					/>
 				</div>
-				{isDoubleElim ? (
+				{isDoubleElim() ? (
 					<>
-						<div className={styles.settingGroup}>
-							<Label htmlFor="completed-wb">Completed WB rounds</Label>
+						<div class={styles.settingGroup}>
+							<Label for="completed-wb">Completed WB rounds</Label>
 							<Input
 								id="completed-wb"
 								type="number"
 								min={0}
-								max={wbRounds}
-								value={String(Math.min(completedWbRounds, wbRounds))}
-								onChange={(e) => setCompletedWbRounds(Number(e.target.value))}
-								className={styles.teamCountInput}
+								max={mock().wbRounds}
+								value={String(Math.min(completedWbRounds(), mock().wbRounds))}
+								onChange={(e) =>
+									setCompletedWbRounds(Number(e.currentTarget.value))
+								}
+								class={styles.teamCountInput}
 							/>
 						</div>
-						<div className={styles.settingGroup}>
-							<Label htmlFor="completed-lb">Completed LB rounds</Label>
+						<div class={styles.settingGroup}>
+							<Label for="completed-lb">Completed LB rounds</Label>
 							<Input
 								id="completed-lb"
 								type="number"
 								min={0}
-								max={lbRounds}
-								value={String(Math.min(completedLbRounds, lbRounds))}
-								onChange={(e) => setCompletedLbRounds(Number(e.target.value))}
-								className={styles.teamCountInput}
+								max={mock().lbRounds}
+								value={String(Math.min(completedLbRounds(), mock().lbRounds))}
+								onChange={(e) =>
+									setCompletedLbRounds(Number(e.currentTarget.value))
+								}
+								class={styles.teamCountInput}
 							/>
 						</div>
 					</>
 				) : (
-					<div className={styles.settingGroup}>
-						<Label htmlFor="completed-rounds">Completed rounds</Label>
+					<div class={styles.settingGroup}>
+						<Label for="completed-rounds">Completed rounds</Label>
 						<Input
 							id="completed-rounds"
 							type="number"
 							min={0}
-							max={totalRounds}
-							value={String(Math.min(completedRounds, totalRounds))}
-							onChange={(e) => setCompletedRounds(Number(e.target.value))}
-							className={styles.teamCountInput}
+							max={mock().totalRounds}
+							value={String(Math.min(completedRounds(), mock().totalRounds))}
+							onChange={(e) =>
+								setCompletedRounds(Number(e.currentTarget.value))
+							}
+							class={styles.teamCountInput}
 						/>
 					</div>
 				)}
-				<div className={styles.settingGroup}>
+				<div class={styles.settingGroup}>
 					<SendouSwitch
 						id="expanded"
-						isSelected={bracketExpanded}
+						isSelected={bracketExpanded()}
 						onChange={setBracketExpanded}
 					>
 						Expanded
 					</SendouSwitch>
 				</div>
 			</div>
-			<TournamentProvider
-				tournament={mockTournament as unknown as TournamentClass}
-			>
-				<Outlet
-					context={{
-						tournament: mockTournament,
+			<TournamentProvider tournament={mock().tournament}>
+				<TournamentLayoutContext
+					value={{
 						bracketExpanded,
 						setBracketExpanded,
-						preparedMaps: null,
-						vods: [],
-						bracket: mockBracket,
+						friendCodes: () => ({}),
+						preparedMaps: () => undefined,
+						vods: () => [],
 					}}
-				/>
+				>
+					<BracketTestContext value={() => mock().bracket}>
+						{props.children}
+					</BracketTestContext>
+				</TournamentLayoutContext>
 			</TournamentProvider>
 		</Main>
 	);

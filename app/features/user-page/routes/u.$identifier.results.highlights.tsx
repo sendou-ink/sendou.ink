@@ -1,24 +1,39 @@
-import { useTranslation } from "react-i18next";
-import { Form, useLoaderData } from "react-router";
+import { useLocation } from "@solidjs/router";
 import { FormErrors } from "~/components/FormErrors";
 import { SubmitButton } from "~/components/SubmitButton";
 import { UserResultsTable } from "~/features/user-page/components/UserResultsTable";
-import { action } from "../actions/u.$identifier.results.highlights.server";
-import { loader } from "../loaders/u.$identifier.results.server";
+import { useFetcher } from "~/glue/fetcher";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { loader } from "../loaders/u.$identifier.results.server";
 import styles from "./u.$identifier.results.highlights.module.css";
-
-export { action, loader };
 
 export default function ResultHighlightsEditPage() {
 	const { t } = useTranslation(["common", "user"]);
 	const data = useLoaderData<typeof loader>();
+	const location = useLocation();
+	const fetcher = useFetcher<{ errors?: string[] }>();
+
+	const formAction = () => `${location.pathname}${location.search}`;
 
 	return (
-		<div className={styles.highlightsContainer}>
-			<Form id="highlights-form" method="post" className="stack md items-start">
-				<h2 className="text-start">{t("user:results.highlights.choose")}</h2>
-				<div className={styles.resultsTableWrapper}>
-					<fieldset className={styles.resultsTableHighlights}>
+		<div class={styles.highlightsContainer}>
+			<form
+				id="highlights-form"
+				method="post"
+				action={formAction()}
+				class="stack md items-start"
+				onSubmit={(event) => {
+					event.preventDefault();
+					void fetcher.submit(event.currentTarget, {
+						method: "post",
+						action: formAction(),
+					});
+				}}
+			>
+				<h2 class="text-start">{t("user:results.highlights.choose")}</h2>
+				<div class={styles.resultsTableWrapper}>
+					<fieldset class={styles.resultsTableHighlights}>
 						<legend>{t("user:results.highlights.explanation")}</legend>
 						<UserResultsTable
 							id="user-results-highlight-selection"
@@ -27,10 +42,10 @@ export default function ResultHighlightsEditPage() {
 						/>
 					</fieldset>
 				</div>
-			</Form>
-			<div className={styles.highlightsStickyButton}>
-				<FormErrors namespace="user" />
-				<SubmitButton form="highlights-form">
+			</form>
+			<div class={styles.highlightsStickyButton}>
+				<FormErrors namespace="user" errors={fetcher.data()?.errors} />
+				<SubmitButton form="highlights-form" state={fetcher.state()}>
 					{t("common:actions.save")}
 				</SubmitButton>
 			</div>

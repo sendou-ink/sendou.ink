@@ -6,8 +6,8 @@
  * colors are too pastel to tell apart as marks.
  */
 
-import clsx from "clsx";
 import * as R from "remeda";
+import { createMemo, For, Show } from "solid-js";
 import { useElementSize } from "~/hooks/useElementSize";
 import { formatDuration } from "~/utils/duration";
 import styles from "./ObjectiveTimeline.module.css";
@@ -55,11 +55,7 @@ export interface ObjectiveTimelineEvent {
 	data: ObjectiveTimelineSample;
 }
 
-export function ObjectiveTimeline({
-	events,
-	teamLabels,
-	domain,
-}: {
+export function ObjectiveTimeline(props: {
 	events: readonly ObjectiveTimelineEvent[];
 	teamLabels: readonly [string, string];
 	/** x-axis range, shared with the player-status timeline */
@@ -67,227 +63,245 @@ export function ObjectiveTimeline({
 }) {
 	const { ref: measureRef, size } = useElementSize<HTMLDivElement>();
 
-	const sorted = events.toSorted((a, b) => a.t - b.t);
-	if (sorted.length === 0) return null;
+	const sorted = createMemo(() => props.events.toSorted((a, b) => a.t - b.t));
 
-	const { width, height } = size ?? {
-		width: DEFAULT_WIDTH,
-		height: DEFAULT_HEIGHT,
-	};
-	const series = SIDES.map((side) => {
-		const penalties = smoothPenalties(
-			sorted.map((event) => ({
-				t: event.t,
-				penalty: event.data.penalty[side],
-			})),
-		);
-		const carriedScores = carryForward(
-			sorted.map((event) => event.data.score[side]),
-		);
-		return { penalties, carriedScores };
-	});
+	const width = () => size()?.width ?? DEFAULT_WIDTH;
+	const height = () => size()?.height ?? DEFAULT_HEIGHT;
+	const series = createMemo(() =>
+		SIDES.map((side) => {
+			const penalties = smoothPenalties(
+				sorted().map((event) => ({
+					t: event.t,
+					penalty: event.data.penalty[side],
+				})),
+			);
+			const carriedScores = carryForward(
+				sorted().map((event) => event.data.score[side]),
+			);
+			return { penalties, carriedScores };
+		}),
+	);
 
-	const maxCount = Math.max(
-		SUGGESTED_MAX_COUNT,
-		...sorted.flatMap((event) =>
-			event.data.score.filter((score) => typeof score === "number"),
-		),
-		...series.flatMap(({ penalties, carriedScores }) =>
-			carriedScores.flatMap((score, i) =>
-				typeof score === "number" ? [score + (penalties[i] ?? 0)] : [],
+	const maxCount = createMemo(() =>
+		Math.max(
+			SUGGESTED_MAX_COUNT,
+			...sorted().flatMap((event) =>
+				event.data.score.filter((score) => typeof score === "number"),
+			),
+			...series().flatMap(({ penalties, carriedScores }) =>
+				carriedScores.flatMap((score, i) =>
+					typeof score === "number" ? [score + (penalties[i] ?? 0)] : [],
+				),
 			),
 		),
 	);
-	const [xMin, xMax] = domain;
-	const xRange = Math.max(xMax - xMin, 1);
+	const xMin = () => props.domain[0];
+	const xRange = () => Math.max(props.domain[1] - props.domain[0], 1);
 
 	const plotLeft = TIMELINE_PLOT_GUTTER_PX;
-	const plotRight = width;
+	const plotRight = () => width();
 	const plotTop = PLOT_TOP_PX;
-	const plotBottom = height - TIME_LABELS_HEIGHT_PX;
+	const plotBottom = () => height() - TIME_LABELS_HEIGHT_PX;
 	const xAt = (time: number) =>
-		plotLeft + ((time - xMin) / xRange) * (plotRight - plotLeft);
+		plotLeft + ((time - xMin()) / xRange()) * (plotRight() - plotLeft);
 	const yAt = (count: number) =>
 		plotTop +
-		((maxCount - count) / (maxCount + CONTROL_LANE_DEPTH)) *
-			(plotBottom - plotTop);
-	const zeroY = yAt(0);
+		((maxCount() - count) / (maxCount() + CONTROL_LANE_DEPTH)) *
+			(plotBottom() - plotTop);
+	const zeroY = () => yAt(0);
 
-	const countTicks = R.range(0, Math.floor(maxCount / COUNT_TICK_STEP) + 1).map(
-		(multiple) => multiple * COUNT_TICK_STEP,
+	const countTicks = createMemo(() =>
+		R.range(0, Math.floor(maxCount() / COUNT_TICK_STEP) + 1).map(
+			(multiple) => multiple * COUNT_TICK_STEP,
+		),
 	);
-	const timeTicks = timelineTimeTicks({
-		min: xMin,
-		max: xMax,
-		plotWidth: plotRight - plotLeft,
-	});
+	const timeTicks = createMemo(() =>
+		timelineTimeTicks({
+			min: props.domain[0],
+			max: props.domain[1],
+			plotWidth: plotRight() - plotLeft,
+		}),
+	);
 
 	return (
-		<div className={styles.container}>
-			<div className={styles.legend}>
-				{SIDES.map((side) => (
-					<span key={side} className={styles.legendItem}>
-						<span className={clsx(styles.swatch, sideClassName(side))} />
-						{teamLabels[side]}
-					</span>
-				))}
-			</div>
-			<div ref={measureRef} className={styles.plot}>
-				<svg
-					className={styles.chart}
-					viewBox={`0 0 ${width} ${height}`}
-					role="img"
-					aria-label={`${teamLabels[0]} / ${teamLabels[1]}`}
-				>
-					{timeTicks.map((tick) => (
-						<line
-							key={tick}
-							className={clsx(styles.gridLine, styles.gridLineDashed)}
-							x1={xAt(tick)}
-							y1={plotTop}
-							x2={xAt(tick)}
-							y2={zeroY}
-						/>
-					))}
-					{countTicks.map((tick) => (
-						<g key={tick}>
-							<line
-								className={clsx(
-									styles.gridLine,
-									tick === 0 ? styles.gridLineZero : styles.gridLineDashed,
-								)}
-								x1={plotLeft}
-								y1={yAt(tick)}
-								x2={plotRight}
-								y2={yAt(tick)}
-							/>
-							<text
-								className={styles.label}
-								x={plotLeft - Y_LABEL_GAP_PX}
-								y={yAt(tick)}
-								textAnchor="end"
-								dominantBaseline="middle"
-							>
-								{tick}
-							</text>
-						</g>
-					))}
-					{SIDES.map((side) => (
-						<g key={side} className={sideClassName(side)}>
-							<PenaltyBand
-								events={sorted}
-								carriedScores={series[side]!.carriedScores}
-								penalties={series[side]!.penalties}
-								xAt={xAt}
-								yAt={yAt}
-							/>
-						</g>
-					))}
-					{SIDES.map((side) => (
-						<g key={side} className={sideClassName(side)}>
-							<path
-								className={styles.scoreLine}
-								d={curvePath(
-									sorted.flatMap((event) => {
-										const score = event.data.score[side];
-										return typeof score === "number"
-											? [{ x: xAt(event.t), y: yAt(score) }]
-											: [];
-									}),
-								)}
-							/>
-						</g>
-					))}
-					{SIDES.map((side) => (
-						<g key={side} className={sideClassName(side)}>
-							{controlRuns(sorted, side).map((run) => (
-								<line
-									key={run.start}
-									className={styles.controlLane}
-									x1={xAt(run.start)}
-									y1={yAt(CONTROL_LANE_Y)}
-									x2={xAt(run.end)}
-									y2={yAt(CONTROL_LANE_Y)}
-								/>
-							))}
-						</g>
-					))}
-					{timeTicks.map((tick) => (
-						<text
-							key={tick}
-							className={styles.label}
-							x={xAt(tick)}
-							y={height - 4}
-							textAnchor={timeLabelAnchor({
-								x: xAt(tick),
-								plotLeft,
-								plotRight,
-							})}
+		<>
+			{sorted().length === 0 ? null : (
+				<div class={styles.container}>
+					<div class={styles.legend}>
+						{SIDES.map((side) => (
+							<span class={styles.legendItem}>
+								<span class={[styles.swatch, sideClassName(side)]} />
+								{props.teamLabels[side]}
+							</span>
+						))}
+					</div>
+					<div ref={measureRef} class={styles.plot}>
+						<svg
+							class={styles.chart}
+							viewBox={`0 0 ${width()} ${height()}`}
+							role="img"
+							aria-label={`${props.teamLabels[0]} / ${props.teamLabels[1]}`}
 						>
-							{formatDuration(tick)}
-						</text>
-					))}
-				</svg>
-			</div>
-		</div>
+							<For each={timeTicks()}>
+								{(tick) => (
+									<line
+										class={[styles.gridLine, styles.gridLineDashed]}
+										x1={xAt(tick)}
+										y1={plotTop}
+										x2={xAt(tick)}
+										y2={zeroY()}
+									/>
+								)}
+							</For>
+							<For each={countTicks()}>
+								{(tick) => (
+									<g>
+										<line
+											class={[
+												styles.gridLine,
+												tick === 0
+													? styles.gridLineZero
+													: styles.gridLineDashed,
+											]}
+											x1={plotLeft}
+											y1={yAt(tick)}
+											x2={plotRight()}
+											y2={yAt(tick)}
+										/>
+										<text
+											class={styles.label}
+											x={plotLeft - Y_LABEL_GAP_PX}
+											y={yAt(tick)}
+											text-anchor="end"
+											dominant-baseline="middle"
+										>
+											{tick}
+										</text>
+									</g>
+								)}
+							</For>
+							{SIDES.map((side) => (
+								<g class={sideClassName(side)}>
+									<PenaltyBand
+										events={sorted()}
+										carriedScores={series()[side]!.carriedScores}
+										penalties={series()[side]!.penalties}
+										xAt={xAt}
+										yAt={yAt}
+									/>
+								</g>
+							))}
+							{SIDES.map((side) => (
+								<g class={sideClassName(side)}>
+									<path
+										class={styles.scoreLine}
+										d={curvePath(
+											sorted().flatMap((event) => {
+												const score = event.data.score[side];
+												return typeof score === "number"
+													? [{ x: xAt(event.t), y: yAt(score) }]
+													: [];
+											}),
+										)}
+									/>
+								</g>
+							))}
+							{SIDES.map((side) => (
+								<g class={sideClassName(side)}>
+									<For each={controlRuns(sorted(), side)}>
+										{(run) => (
+											<line
+												class={styles.controlLane}
+												x1={xAt(run.start)}
+												y1={yAt(CONTROL_LANE_Y)}
+												x2={xAt(run.end)}
+												y2={yAt(CONTROL_LANE_Y)}
+											/>
+										)}
+									</For>
+								</g>
+							))}
+							<For each={timeTicks()}>
+								{(tick) => (
+									<text
+										class={styles.label}
+										x={xAt(tick)}
+										y={height() - 4}
+										text-anchor={timeLabelAnchor({
+											x: xAt(tick),
+											plotLeft,
+											plotRight: plotRight(),
+										})}
+									>
+										{formatDuration(tick)}
+									</text>
+								)}
+							</For>
+						</svg>
+					</div>
+				</div>
+			)}
+		</>
 	);
 }
 
 /** Band between score and score + penalty; its edge is drawn only where a penalty exists so zero-height stretches stay invisible. */
-function PenaltyBand({
-	events,
-	carriedScores,
-	penalties,
-	xAt,
-	yAt,
-}: {
+function PenaltyBand(props: {
 	events: readonly ObjectiveTimelineEvent[];
 	carriedScores: (number | null)[];
 	penalties: (number | null)[];
 	xAt: (time: number) => number;
 	yAt: (count: number) => number;
 }) {
-	if (!penalties.some((penalty) => (penalty ?? 0) > 0)) return null;
+	const paths = createMemo(() => {
+		if (!props.penalties.some((penalty) => (penalty ?? 0) > 0)) return null;
 
-	const indexes = R.range(0, events.length).filter(
-		(i) => typeof carriedScores[i] === "number",
-	);
-	const topPoints = indexes.map((i) => ({
-		x: xAt(events[i]!.t),
-		y: yAt(carriedScores[i]! + (penalties[i] ?? 0)),
-	}));
-	const bottomPoints = indexes.map((i) => ({
-		x: xAt(events[i]!.t),
-		y: yAt(carriedScores[i]!),
-	}));
-	const topSegments = curveSegments(topPoints);
-	const bottomSegments = curveSegments(bottomPoints);
-	if (topSegments.length === 0) return null;
+		const indexes = R.range(0, props.events.length).filter(
+			(i) => typeof props.carriedScores[i] === "number",
+		);
+		const topPoints = indexes.map((i) => ({
+			x: props.xAt(props.events[i]!.t),
+			y: props.yAt(props.carriedScores[i]! + (props.penalties[i] ?? 0)),
+		}));
+		const bottomPoints = indexes.map((i) => ({
+			x: props.xAt(props.events[i]!.t),
+			y: props.yAt(props.carriedScores[i]!),
+		}));
+		const topSegments = curveSegments(topPoints);
+		const bottomSegments = curveSegments(bottomPoints);
+		if (topSegments.length === 0) return null;
 
-	const areaPath = [
-		`M${point(topPoints[0]!)}`,
-		...topSegments.map(forwardSegment),
-		`L${point(bottomPoints[bottomPoints.length - 1]!)}`,
-		...bottomSegments.toReversed().map(backwardSegment),
-		"Z",
-	].join(" ");
+		const area = [
+			`M${point(topPoints[0]!)}`,
+			...topSegments.map(forwardSegment),
+			`L${point(bottomPoints[bottomPoints.length - 1]!)}`,
+			...bottomSegments.toReversed().map(backwardSegment),
+			"Z",
+		].join(" ");
 
-	const hasPenalty = (i: number) => (penalties[indexes[i]!] ?? 0) > 0;
-	const edgePath = topSegments
-		.map((segment, i) =>
-			hasPenalty(i) || hasPenalty(i + 1)
-				? `M${point(segment.from)} ${forwardSegment(segment)}`
-				: "",
-		)
-		.join(" ");
+		const hasPenalty = (i: number) => (props.penalties[indexes[i]!] ?? 0) > 0;
+		const edge = topSegments
+			.map((segment, i) =>
+				hasPenalty(i) || hasPenalty(i + 1)
+					? `M${point(segment.from)} ${forwardSegment(segment)}`
+					: "",
+			)
+			.join(" ");
+
+		return { area, edge };
+	});
 
 	return (
-		<>
-			<path className={styles.penaltyBand} d={areaPath} />
-			{edgePath.trim() ? (
-				<path className={styles.penaltyEdge} d={edgePath} />
-			) : null}
-		</>
+		<Show when={paths()}>
+			{(shownPaths) => (
+				<>
+					<path class={styles.penaltyBand} d={shownPaths().area} />
+					{shownPaths().edge.trim() ? (
+						<path class={styles.penaltyEdge} d={shownPaths().edge} />
+					) : null}
+				</>
+			)}
+		</Show>
 	);
 }
 

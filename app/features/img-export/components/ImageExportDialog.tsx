@@ -1,7 +1,6 @@
-import { Check, Copy, HardDriveDownload, Share2 } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { useLocation, useMatches } from "react-router";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouChipRadio,
@@ -9,9 +8,18 @@ import {
 } from "~/components/elements/ChipRadio";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouSwitch } from "~/components/elements/Switch";
+import {
+	Check,
+	Copy,
+	HardDriveDownload,
+	Share2,
+} from "~/components/icons/lucide";
 import { useTheme } from "~/features/theme/core/provider";
+import { useMatches } from "~/glue/matches";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useCopyPngToClipboard } from "~/hooks/useCopyToClipboard";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { downloadBlob } from "~/utils/download";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";
 import { SNAPDOM_CAPTURE_OPTIONS } from "../img-export-constants";
@@ -53,172 +61,189 @@ const THEME_SELECTIONS = [
 
 interface ImageExportDialogProps {
 	/** Button that opens the dialog, e.g. a `SendouButton` (its own `onClick` also runs, useful for lazy loading the graphic's data) */
-	trigger: React.ReactElement<{ onClick?: () => void }>;
+	trigger: JSX.Element;
 	heading: string;
 	/** Name of the downloaded file without the extension */
 	filename: string;
 	/** Path the QR code links to, defaults to the current page */
 	qrCodePath?: string;
-	settings?: React.ReactNode;
-	children: React.ReactNode;
+	settings?: JSX.Element;
+	children: JSX.Element;
 }
 
 /**
  * Previews a graphic with generic settings (color scheme, custom theme, QR code) and downloads a
  * snapdom screenshot of it as .png. Graphics render their QR code via {@link GraphicQrCodeContext}.
  */
-export function ImageExportDialog({
-	trigger,
-	heading,
-	...contentProps
-}: ImageExportDialogProps) {
+export function ImageExportDialog(props: ImageExportDialogProps) {
 	return (
 		<SendouDialog
-			trigger={trigger}
-			heading={heading}
+			trigger={props.trigger}
+			heading={props.heading}
 			showCloseButton
-			className={styles.dialog}
+			class={styles.dialog}
 			lazy
 		>
-			<ImageExportDialogContent {...contentProps} />
+			<ImageExportDialogContent
+				filename={props.filename}
+				qrCodePath={props.qrCodePath}
+				settings={props.settings}
+			>
+				{props.children}
+			</ImageExportDialogContent>
 		</SendouDialog>
 	);
 }
 
-function ImageExportDialogContent({
-	filename,
-	qrCodePath,
-	settings,
-	children,
-}: Omit<ImageExportDialogProps, "trigger" | "heading">) {
+function ImageExportDialogContent(
+	props: Omit<ImageExportDialogProps, "trigger" | "heading">,
+) {
 	const { t } = useTranslation(["common"]);
 	const { htmlThemeClass } = useTheme();
 	const location = useLocation();
 	const pageHasCustomTheme = usePageHasCustomTheme();
 	const isMobile = useIsMobile();
-	const [themeSelection, setThemeSelection] = React.useState<ThemeSelection>(
-		() => {
-			const mode = htmlThemeClass === "light" ? "light" : "dark";
+	const [themeSelection, setThemeSelection] =
+		createSeededSignal<ThemeSelection>((): ThemeSelection => {
+			const mode = htmlThemeClass() === "light" ? "light" : "dark";
 
-			return pageHasCustomTheme ? `${mode}-custom` : mode;
-		},
-	);
-	const [withQrCode, setWithQrCode] = React.useState(true);
-	const [exportAction, setExportAction] = React.useState<
+			return pageHasCustomTheme() ? `${mode}-custom` : mode;
+		});
+	const [withQrCode, setWithQrCode] = createSignal(true);
+	const [exportAction, setExportAction] = createSignal<
 		"download" | "copy" | null
 	>(null);
 	const { copyPngToClipboard, copySuccess } = useCopyPngToClipboard();
-	const frameRef = React.useRef<HTMLDivElement>(null);
+	let frame: HTMLDivElement | undefined;
 
-	const theme = themeSelection.startsWith("light") ? "light" : "dark";
-	const useCustomTheme = themeSelection.endsWith("-custom");
+	const theme = () => (themeSelection().startsWith("light") ? "light" : "dark");
+	const useCustomTheme = () => themeSelection().endsWith("-custom");
 
-	const qrCodeUrl = `${SENDOU_INK_BASE_URL}${qrCodePath ?? `${location.pathname}${location.search}`}`;
+	const qrCodeUrl = () =>
+		`${SENDOU_INK_BASE_URL}${props.qrCodePath ?? `${location.pathname}${location.search}`}`;
 
 	// snapdom re-downloads every image at export and silently drops failures, so they are warmed
-	// while the preview idles. Runs after every render since settings can mount new images
+	// while the preview idles. Reruns whenever the preview changes since settings can mount new images
 	// (e.g. ability chunks); snapdom memoizes the capture so unchanged re-runs are cheap.
-	React.useEffect(() => {
-		if (exportAction) return;
+	onSettled(() => {
+		if (!frame) return;
 
 		let cancelled = false;
+		const warmImages = () => {
+			if (exportAction()) return;
 
-		loadSnapdom()
-			.then(({ snapdom }) => {
-				if (cancelled || !frameRef.current) return;
+			loadSnapdom()
+				.then(({ snapdom }) => {
+					if (cancelled || !frame) return;
 
-				return snapdom(frameRef.current, {
-					...EXPORT_CAPTURE_OPTIONS,
-					// yields to the page so the preview stays responsive
-					fast: false,
-				});
-			})
-			.catch(() => {});
+					return snapdom(frame, {
+						...EXPORT_CAPTURE_OPTIONS,
+						// yields to the page so the preview stays responsive
+						fast: false,
+					});
+				})
+				.catch(() => {});
+		};
+
+		warmImages();
+		const observer = new MutationObserver(warmImages);
+		observer.observe(frame, {
+			subtree: true,
+			childList: true,
+			attributes: true,
+		});
 
 		return () => {
 			cancelled = true;
+			observer.disconnect();
 		};
 	});
 
 	const handleDownload = async () => {
-		if (!frameRef.current) return;
+		if (!frame) return;
 
 		setExportAction("download");
-		await capturePng(frameRef.current)
+		await capturePng(frame)
 			.then((blob) =>
-				saveImage(blob, `${filename}.png`, { canShare: isMobile }),
+				saveImage(blob, `${props.filename}.png`, { canShare: isMobile() }),
 			)
 			.finally(() => setExportAction(null));
 	};
 
 	const handleCopy = async () => {
-		if (!frameRef.current) return;
+		if (!frame) return;
 
 		setExportAction("copy");
-		await copyPngToClipboard(capturePng(frameRef.current)).finally(() =>
+		await copyPngToClipboard(capturePng(frame)).finally(() =>
 			setExportAction(null),
 		);
 	};
 
 	return (
-		<div className="stack md">
-			<div className={styles.settings}>
+		<div class="stack md">
+			<div class={styles.settings}>
 				<SendouChipRadioGroup wrap>
-					{THEME_SELECTIONS.filter(
-						(selection) => pageHasCustomTheme || !selection.needsCustomTheme,
-					).map((selection) => (
-						<SendouChipRadio
-							key={selection.value}
-							name="image-export-theme"
-							value={selection.value}
-							checked={themeSelection === selection.value}
-							onChange={() => setThemeSelection(selection.value)}
-						>
-							{t(selection.translationKey)}
-						</SendouChipRadio>
-					))}
+					<For
+						each={THEME_SELECTIONS.filter(
+							(selection) =>
+								pageHasCustomTheme() || !selection.needsCustomTheme,
+						)}
+					>
+						{(selection) => (
+							<SendouChipRadio
+								name="image-export-theme"
+								value={selection.value}
+								checked={themeSelection() === selection.value}
+								onChange={() => setThemeSelection(selection.value)}
+							>
+								{t(selection.translationKey)}
+							</SendouChipRadio>
+						)}
+					</For>
 				</SendouChipRadioGroup>
-				<SendouSwitch isSelected={withQrCode} onChange={setWithQrCode}>
+				<SendouSwitch isSelected={withQrCode()} onChange={setWithQrCode}>
 					{t("common:imageExport.qrCode")}
 				</SendouSwitch>
-				{settings}
+				{props.settings}
 			</div>
-			<div className={styles.actions}>
+			<div class={styles.actions}>
 				<SendouButton
-					icon={isMobile ? <Share2 /> : <HardDriveDownload />}
+					icon={isMobile() ? <Share2 /> : <HardDriveDownload />}
 					onClick={handleDownload}
-					isDisabled={exportAction !== null}
+					isDisabled={exportAction() !== null}
 				>
-					{exportAction === "download"
+					{exportAction() === "download"
 						? t("common:actions.loading")
-						: isMobile
+						: isMobile()
 							? t("common:actions.share")
 							: t("common:imageExport.download")}
 				</SendouButton>
-				{!isMobile && canCopyPngToClipboard() ? (
+				<Show when={!isMobile() && canCopyPngToClipboard()}>
 					<SendouButton
-						variant={copySuccess ? "outlined-success" : "outlined"}
-						icon={copySuccess ? <Check /> : <Copy />}
+						variant={copySuccess() ? "outlined-success" : "outlined"}
+						icon={copySuccess() ? <Check /> : <Copy />}
 						onClick={handleCopy}
-						isDisabled={exportAction !== null}
+						isDisabled={exportAction() !== null}
 					>
 						{t("common:actions.copyToClipboard")}
 					</SendouButton>
-				) : null}
+				</Show>
 			</div>
-			<div className={styles.scroller}>
+			<div class={styles.scroller}>
 				<div
-					ref={frameRef}
-					className={styles.frame}
-					data-theme={theme}
+					ref={frame}
+					class={styles.frame}
+					data-theme={theme()}
 					data-default-theme={
-						pageHasCustomTheme && !useCustomTheme ? true : undefined
+						pageHasCustomTheme() && !useCustomTheme() ? "true" : undefined
 					}
 					data-testid="image-export-frame"
 				>
-					<GraphicQrCodeContext.Provider value={withQrCode ? qrCodeUrl : null}>
-						{children}
-					</GraphicQrCodeContext.Provider>
+					<GraphicQrCodeContext
+						value={() => (withQrCode() ? qrCodeUrl() : null)}
+					>
+						{props.children}
+					</GraphicQrCodeContext>
 				</div>
 			</div>
 		</div>
@@ -270,9 +295,11 @@ function useIsMobile() {
 function usePageHasCustomTheme() {
 	const matches = useMatches();
 
-	return matches.some((match) =>
-		Boolean(
-			(match.loaderData as { customTheme?: unknown } | undefined)?.customTheme,
-		),
-	);
+	return () =>
+		matches().some((match) =>
+			Boolean(
+				(match.loaderData as { customTheme?: unknown } | undefined)
+					?.customTheme,
+			),
+		);
 }

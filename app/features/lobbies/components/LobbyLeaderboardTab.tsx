@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createSignal, For, Show } from "solid-js";
 import {
 	SendouChipRadio,
 	SendouChipRadioGroup,
@@ -7,6 +6,7 @@ import {
 import { SendouTabPanel } from "~/components/elements/Tabs";
 import { WeaponImage } from "~/components/Image";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { useLobbyView } from "../lobbies-hooks";
 import { LobbyHeadToHeadGrid } from "./LobbyHeadToHeadGrid";
@@ -22,7 +22,7 @@ type View = (typeof VIEWS)[number];
 export function LobbyLeaderboardTab() {
 	const { t } = useTranslation(["lobbies"]);
 	const { data, waitlist } = useLobbyView();
-	const [view, setView] = React.useState<View>("TABLE");
+	const [view, setView] = createSignal<View>("TABLE");
 
 	const userOf = (userId: number) =>
 		data.lobby.participants.find((participant) => participant.id === userId) ??
@@ -30,25 +30,26 @@ export function LobbyLeaderboardTab() {
 			.flatMap((set) => set.participants)
 			.find((participant) => participant.id === userId);
 
-	const rows = data.leaderboard.flatMap((row) => {
-		const user = userOf(row.userId);
-		return user ? [{ ...row, user }] : [];
-	});
+	const rows = () =>
+		data.leaderboard.flatMap((row) => {
+			const user = userOf(row.userId);
+			return user ? [{ ...row, user }] : [];
+		});
 
-	const playedRows = rows.filter((row) => row.setWins + row.setLosses > 0);
+	const playedRows = () =>
+		rows().filter((row) => row.setWins + row.setLosses > 0);
 
 	return (
 		<SendouTabPanel id={TAB_KEYS.LEADERBOARD}>
-			<div className={styles.root}>
-				<div className={styles.rankings}>
-					{playedRows.length > 0 ? (
+			<div class={styles.root}>
+				<div class={styles.rankings}>
+					{playedRows().length > 0 ? (
 						<SendouChipRadioGroup aria-label="Rankings view">
 							{VIEWS.map((value) => (
 								<SendouChipRadio
-									key={value}
 									name="lobby-rankings-view"
 									value={value}
-									checked={view === value}
+									checked={view() === value}
 									onChange={() => setView(value)}
 								>
 									{value === "TABLE"
@@ -58,59 +59,63 @@ export function LobbyLeaderboardTab() {
 							))}
 						</SendouChipRadioGroup>
 					) : null}
-					{view === "HEAD_TO_HEAD" && playedRows.length > 0 ? (
-						<LobbyHeadToHeadGrid players={playedRows.map((row) => row.user)} />
-					) : (
-						<LobbyPlayerTable
-							rows={rows}
-							isNumbered
-							placementOf={(row) => row.placement}
-							rowTestId="lobby-leaderboard-row"
-							columns={[
-								{
-									header: t("lobbies:leaderboard.sets"),
-									isNumeric: true,
-									cell: (row) => `${row.setWins}-${row.setLosses}`,
-								},
-								{
-									header: t("lobbies:leaderboard.maps"),
-									isNumeric: true,
-									cell: (row) => (
-										<>
-											{row.mapWins}-{row.mapLosses}
-											{row.mapWinPercentage !== null ? (
-												<span className="text-lighter">
-													{" "}
-													({row.mapWinPercentage}%)
-												</span>
-											) : null}
-										</>
-									),
-								},
-								{
-									header: t("lobbies:leaderboard.weapons"),
-									cell: (row) => (
-										<span className={styles.weapons}>
-											{row.weaponSplIds
-												.slice(0, WEAPONS_SHOWN)
-												.map((weaponSplId) => (
-													<WeaponImage
-														key={weaponSplId}
-														weaponSplId={weaponSplId}
-														variant="badge"
-														size={24}
-													/>
-												))}
-										</span>
-									),
-								},
-							]}
+					<Show
+						when={view() === "HEAD_TO_HEAD" && playedRows().length > 0}
+						fallback={
+							<LobbyPlayerTable
+								rows={rows()}
+								isNumbered
+								placementOf={(row) => row.placement}
+								rowTestId="lobby-leaderboard-row"
+								columns={[
+									{
+										header: t("lobbies:leaderboard.sets"),
+										isNumeric: true,
+										cell: (row) => `${row.setWins}-${row.setLosses}`,
+									},
+									{
+										header: t("lobbies:leaderboard.maps"),
+										isNumeric: true,
+										cell: (row) => (
+											<>
+												{row.mapWins}-{row.mapLosses}
+												{row.mapWinPercentage !== null ? (
+													<span class="text-lighter">
+														{" "}
+														({row.mapWinPercentage}%)
+													</span>
+												) : null}
+											</>
+										),
+									},
+									{
+										header: t("lobbies:leaderboard.weapons"),
+										cell: (row) => (
+											<span class={styles.weapons}>
+												<For each={row.weaponSplIds.slice(0, WEAPONS_SHOWN)}>
+													{(weaponSplId) => (
+														<WeaponImage
+															weaponSplId={weaponSplId}
+															variant="badge"
+															size={24}
+														/>
+													)}
+												</For>
+											</span>
+										),
+									},
+								]}
+							/>
+						}
+					>
+						<LobbyHeadToHeadGrid
+							players={playedRows().map((row) => row.user)}
 						/>
-					)}
+					</Show>
 				</div>
 				<LobbyParticipantTable
 					title={t("lobbies:participants.waitlist")}
-					participants={waitlist}
+					participants={waitlist()}
 					isNumbered
 				/>
 				<LobbyLeftUserTable />
@@ -123,16 +128,16 @@ export function LobbyLeaderboardTab() {
 function LobbyLeftUserTable() {
 	const { t } = useTranslation(["lobbies"]);
 	const { data } = useLobbyView();
-	const isHost = useHasPermission(data.lobby, "MANAGE");
-
-	if (!isHost || data.lobby.endedAt !== null) return null;
+	const isHost = useHasPermission(() => data.lobby, "MANAGE");
 
 	return (
-		<LobbyPlayerTable
-			title={t("lobbies:leaderboard.left")}
-			rows={data.lobby.leftUsers.map((user) => ({ user }))}
-			rowTestId="lobby-left-user"
-			columns={[]}
-		/>
+		<Show when={isHost() && data.lobby.endedAt === null}>
+			<LobbyPlayerTable
+				title={t("lobbies:leaderboard.left")}
+				rows={data.lobby.leftUsers.map((user) => ({ user }))}
+				rowTestId="lobby-left-user"
+				columns={[]}
+			/>
+		</Show>
 	);
 }

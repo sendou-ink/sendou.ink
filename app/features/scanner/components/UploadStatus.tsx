@@ -4,7 +4,11 @@
  * · ☁⃠ not uploaded (or skipped). Clicking it opens what happened in words,
  * the match link once there is one, and Retry / Upload where they apply.
  */
+import type { JSX } from "@solidjs/web";
 import clsx from "clsx";
+import { createMemo } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
+import { SendouPopover } from "~/components/elements/Popover";
 import {
 	Check,
 	CloudOff,
@@ -12,10 +16,7 @@ import {
 	ExternalLink,
 	Hourglass,
 	TriangleAlert,
-} from "lucide-react";
-import type { JSX } from "react";
-import { SendouButton } from "~/components/elements/Button";
-import { SendouPopover } from "~/components/elements/Popover";
+} from "~/components/icons/lucide";
 import type { IngestedMatchLink } from "~/features/scanner-ingest/scanner-ingest-schemas";
 import { assertUnreachable } from "~/utils/types";
 import { lobbyPage, sendouQMatchPage, tournamentMatchPage } from "~/utils/urls";
@@ -34,7 +35,8 @@ export type UploadState =
 	| { kind: "skipped"; reason: IngestSkipReason; lobby: ScannerLobby | null };
 
 interface UploadView {
-	icon: JSX.Element;
+	/** a fresh element per call: the icon shows on the trigger and in the title */
+	icon: () => JSX.Element;
 	tone: "success" | "info" | "warning" | "error" | "muted";
 	title: string;
 	detail?: string;
@@ -74,15 +76,12 @@ export function uploadStateOf({
 	}
 }
 
-export function UploadStatusButton({
-	state,
-	className,
-}: {
+export function UploadStatusButton(props: {
 	state: UploadState;
 	/** the card's circle button look, shared with the expand arrow */
-	className?: string;
+	class?: string;
 }) {
-	const view = viewOf(state);
+	const view = createMemo(() => viewOf(props.state));
 	return (
 		<SendouPopover
 			trigger={
@@ -90,41 +89,41 @@ export function UploadStatusButton({
 					variant="minimal"
 					size="small"
 					shape="circle"
-					icon={view.icon}
-					className={clsx(className, styles.trigger)}
-					data-tone={view.tone}
-					aria-label={view.title}
+					icon={view().icon()}
+					class={clsx(props.class, styles.trigger)}
+					data-tone={view().tone}
+					aria-label={view().title}
 				/>
 			}
 			popoverClassName={styles.popover}
 			placement="bottom end"
 		>
-			<div className={styles.body}>
-				<div className={styles.title}>
-					{view.icon}
-					{view.title}
+			<div class={styles.body}>
+				<div class={styles.title}>
+					{view().icon()}
+					{view().title}
 				</div>
-				{view.detail ? <p className={styles.detail}>{view.detail}</p> : null}
-				{view.error ? <p className={styles.error}>{view.error}</p> : null}
-				{view.link ? (
+				{view().detail ? <p class={styles.detail}>{view().detail}</p> : null}
+				{view().error ? <p class={styles.error}>{view().error}</p> : null}
+				{view().link ? (
 					<a
-						href={linkUrl(view.link)}
+						href={linkUrl(view().link!)}
 						target="_blank"
 						rel="noreferrer"
-						className={styles.link}
+						class={styles.link}
 					>
 						Open match
-						<ExternalLink size={12} aria-hidden />
+						<ExternalLink size={12} aria-hidden="true" />
 					</a>
 				) : null}
-				{view.action ? (
+				{view().action ? (
 					<SendouButton
 						variant="outlined"
 						size="miniscule"
-						className={styles.action}
-						onClick={view.action.run}
+						class={styles.action}
+						onClick={() => view().action?.run()}
 					>
-						{view.action.label}
+						{view().action!.label}
 					</SendouButton>
 				) : null}
 			</div>
@@ -136,7 +135,7 @@ function viewOf(state: UploadState): UploadView {
 	switch (state.kind) {
 		case "uploaded":
 			return {
-				icon: <Check aria-hidden />,
+				icon: () => <Check aria-hidden="true" />,
 				tone: "success",
 				title: "Uploaded to sendou.ink",
 				detail: state.link
@@ -146,13 +145,13 @@ function viewOf(state: UploadState): UploadView {
 			};
 		case "uploading":
 			return {
-				icon: <CloudUpload aria-hidden className={styles.busy} />,
+				icon: () => <CloudUpload aria-hidden="true" class={styles.busy} />,
 				tone: "info",
 				title: "Uploading to sendou.ink…",
 			};
 		case "waiting":
 			return {
-				icon: <Hourglass aria-hidden />,
+				icon: () => <Hourglass aria-hidden="true" />,
 				tone: "warning",
 				title: "Waiting for the result",
 				detail:
@@ -161,7 +160,7 @@ function viewOf(state: UploadState): UploadView {
 			};
 		case "failed":
 			return {
-				icon: <TriangleAlert aria-hidden />,
+				icon: () => <TriangleAlert aria-hidden="true" />,
 				tone: "error",
 				title: "Upload failed",
 				error: state.error,
@@ -169,7 +168,7 @@ function viewOf(state: UploadState): UploadView {
 			};
 		case "not-uploaded":
 			return {
-				icon: <CloudOff aria-hidden />,
+				icon: () => <CloudOff aria-hidden="true" />,
 				tone: "muted",
 				title: "Not uploaded",
 				detail: state.onUpload
@@ -181,7 +180,7 @@ function viewOf(state: UploadState): UploadView {
 			};
 		case "skipped":
 			return {
-				icon: <CloudOff aria-hidden />,
+				icon: () => <CloudOff aria-hidden="true" />,
 				tone: "muted",
 				title: "Not uploaded",
 				detail: skipDetail(state.reason, state.lobby),

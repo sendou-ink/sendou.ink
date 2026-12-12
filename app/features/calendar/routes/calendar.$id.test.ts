@@ -9,7 +9,7 @@ import * as CalendarRepository from "~/features/calendar/CalendarRepository.serv
 import * as ScrimMapListRepository from "~/features/scrims/ScrimMapListRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { wrappedAction } from "~/utils/Test";
-import { action } from "./calendar.$id";
+import { action } from "../actions/calendar.$id.server";
 
 const deleteAction = wrappedAction<v.GenericSchema<Record<string, never>>>({
 	action,

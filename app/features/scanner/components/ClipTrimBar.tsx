@@ -3,17 +3,14 @@
  * a yellow frame whose handles set the start and end, a playhead, and
  * playback that stays inside the frame. Drives the dialog's video element.
  */
-import { Download, Pause, Play } from "lucide-react";
-import {
-	type ReactNode,
-	type RefObject,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+
+import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
+import { type Accessor, createEffect, createSignal } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { toastQueue } from "~/components/elements/Toast";
+import { Download, Pause, Play } from "~/components/icons/lucide";
+import { createSeededSignal } from "~/hooks/seeded-signal";
 import { logger } from "~/utils/logger";
 import { clipFilmstrip } from "../capture/clip-trim";
 import styles from "./ClipTrimBar.module.css";
@@ -28,17 +25,10 @@ const END_EPSILON_SECONDS = 0.05;
 
 type TrimRange = { start: number; end: number };
 type DragTarget = "start" | "end" | "playhead";
+type HandlePointerEvent = PointerEvent & { currentTarget: HTMLElement };
 
-export function ClipTrimBar({
-	videoRef,
-	blob,
-	duration,
-	onCancel,
-	onDownload,
-	isDownloadDisabled = false,
-	children,
-}: {
-	videoRef: RefObject<HTMLVideoElement | null>;
+export function ClipTrimBar(props: {
+	videoRef: () => HTMLVideoElement | undefined;
 	blob: Blob;
 	/** the video's duration in seconds */
 	duration: number;
@@ -46,38 +36,50 @@ export function ClipTrimBar({
 	onDownload: (range: TrimRange) => Promise<void>;
 	isDownloadDisabled?: boolean;
 	/** more controls on the actions row, before Cancel */
-	children?: ReactNode;
+	children?: JSX.Element;
 }) {
-	const [range, setRange] = useState<TrimRange>({ start: 0, end: duration });
-	const [currentTime, setCurrentTime] = useState(0);
-	const [playing, setPlaying] = useState(false);
-	const [dragging, setDragging] = useState<DragTarget | null>(null);
-	const [downloading, setDownloading] = useState(false);
-	const trackRef = useRef<HTMLDivElement>(null);
-	const frames = useFilmstrip(blob);
-	usePlaybackWithin(videoRef, range.end, setCurrentTime, setPlaying);
+	const [range, setRange] = createSeededSignal<TrimRange>(() => ({
+		start: 0,
+		end: props.duration,
+	}));
+	const [currentTime, setCurrentTime] = createSignal(0);
+	const [playing, setPlaying] = createSignal(false);
+	const [dragging, setDragging] = createSignal<DragTarget | null>(null);
+	const [downloading, setDownloading] = createSignal(false);
+	let track: HTMLDivElement | undefined;
+	const frames = useFilmstrip(() => props.blob);
+	usePlaybackWithin(
+		() => props.videoRef(),
+		() => range().end,
+		setCurrentTime,
+		setPlaying,
+	);
 
-	const percent = (t: number) => `${(t / duration) * 100}%`;
+	const percent = (t: number) => `${(t / props.duration) * 100}%`;
 
 	const seek = (t: number) => {
-		const video = videoRef.current;
+		const video = props.videoRef();
 		if (!video) return;
 		video.currentTime = t;
 		setCurrentTime(t);
 	};
 
 	const moveHandle = (handle: "start" | "end", t: number) => {
+		const current = range();
 		const next =
 			handle === "start"
 				? {
-						...range,
-						start: R.clamp(t, { min: 0, max: range.end - MIN_TRIM_SECONDS }),
+						...current,
+						start: R.clamp(t, {
+							min: 0,
+							max: current.end - MIN_TRIM_SECONDS,
+						}),
 					}
 				: {
-						...range,
+						...current,
 						end: R.clamp(t, {
-							min: range.start + MIN_TRIM_SECONDS,
-							max: duration,
+							min: current.start + MIN_TRIM_SECONDS,
+							max: props.duration,
 						}),
 					};
 		setRange(next);
@@ -85,63 +87,61 @@ export function ClipTrimBar({
 	};
 
 	const moveTo = (target: DragTarget, clientX: number) => {
-		const track = trackRef.current;
 		if (!track) return;
 		const rect = track.getBoundingClientRect();
-		const t = ((clientX - rect.left) / rect.width) * duration;
-		if (target === "playhead")
-			seek(R.clamp(t, { min: range.start, max: range.end }));
-		else moveHandle(target, t);
+		const t = ((clientX - rect.left) / rect.width) * props.duration;
+		if (target === "playhead") {
+			seek(R.clamp(t, { min: range().start, max: range().end }));
+		} else moveHandle(target, t);
 	};
 
-	const startDrag =
-		(target: DragTarget) => (event: React.PointerEvent<HTMLElement>) => {
-			if (event.button !== 0) return;
-			event.preventDefault();
-			event.stopPropagation();
-			event.currentTarget.setPointerCapture(event.pointerId);
-			videoRef.current?.pause();
-			setDragging(target);
-			if (target === "playhead") moveTo(target, event.clientX);
-		};
+	const startDrag = (target: DragTarget) => (event: HandlePointerEvent) => {
+		if (event.button !== 0) return;
+		event.preventDefault();
+		event.stopPropagation();
+		event.currentTarget.setPointerCapture(event.pointerId);
+		props.videoRef()?.pause();
+		setDragging(target);
+		if (target === "playhead") moveTo(target, event.clientX);
+	};
 
 	// a captured handle's pointer events bubble up to the track
-	const drag = (event: React.PointerEvent<HTMLElement>) => {
-		if (dragging) moveTo(dragging, event.clientX);
+	const drag = (event: PointerEvent) => {
+		const target = dragging();
+		if (target) moveTo(target, event.clientX);
 	};
 
 	const endDrag = () => setDragging(null);
 
-	const handleKeyDown =
-		(handle: "start" | "end") => (event: React.KeyboardEvent) => {
-			if (event.key === " ") {
-				event.preventDefault();
-				togglePlay();
-				return;
-			}
-			const direction =
-				event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
-			if (direction === 0) return;
+	const handleKeyDown = (handle: "start" | "end") => (event: KeyboardEvent) => {
+		if (event.key === " ") {
 			event.preventDefault();
-			videoRef.current?.pause();
-			const step = event.shiftKey
-				? KEYBOARD_BIG_STEP_SECONDS
-				: KEYBOARD_STEP_SECONDS;
-			moveHandle(handle, range[handle] + direction * step);
-		};
+			togglePlay();
+			return;
+		}
+		const direction =
+			event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+		if (direction === 0) return;
+		event.preventDefault();
+		props.videoRef()?.pause();
+		const step = event.shiftKey
+			? KEYBOARD_BIG_STEP_SECONDS
+			: KEYBOARD_STEP_SECONDS;
+		moveHandle(handle, range()[handle] + direction * step);
+	};
 
 	const togglePlay = () => {
-		const video = videoRef.current;
+		const video = props.videoRef();
 		if (!video) return;
 		if (!video.paused) {
 			video.pause();
 			return;
 		}
 		if (
-			video.currentTime < range.start ||
-			video.currentTime >= range.end - END_EPSILON_SECONDS
+			video.currentTime < range().start ||
+			video.currentTime >= range().end - END_EPSILON_SECONDS
 		) {
-			seek(range.start);
+			seek(range().start);
 		}
 		void video.play();
 	};
@@ -149,7 +149,7 @@ export function ClipTrimBar({
 	const download = async () => {
 		setDownloading(true);
 		try {
-			await onDownload(range);
+			await props.onDownload(range());
 		} catch (error) {
 			logger.error("Trimming the clip failed", error);
 			toastQueue.add({
@@ -162,94 +162,95 @@ export function ClipTrimBar({
 	};
 
 	return (
-		<div className={styles.bar}>
-			<div className={styles.row}>
+		<div class={styles.bar}>
+			<div class={styles.row}>
 				<SendouButton
 					variant="minimal"
 					shape="circle"
-					icon={playing ? <Pause /> : <Play />}
-					aria-label={playing ? "Pause" : "Play"}
+					icon={playing() ? <Pause /> : <Play />}
+					aria-label={playing() ? "Pause" : "Play"}
 					onClick={togglePlay}
 				/>
-				<div className={styles.frame}>
+				<div class={styles.frame}>
 					<div
-						ref={trackRef}
-						className={styles.track}
+						ref={track}
+						class={styles.track}
 						onPointerDown={startDrag("playhead")}
 						onPointerMove={drag}
 						onPointerUp={endDrag}
 						onPointerCancel={endDrag}
 					>
-						<div className={styles.filmstrip}>
+						<div class={styles.filmstrip}>
 							{Array.from({ length: FILMSTRIP_FRAMES }, (_, i) => (
 								<span
-									key={i}
-									className={styles.filmFrame}
+									class={styles.filmFrame}
 									style={
-										frames[i]
-											? { backgroundImage: `url(${frames[i]})` }
+										frames()[i]
+											? { "background-image": `url(${frames()[i]})` }
 											: undefined
 									}
 								/>
 							))}
 						</div>
 						<span
-							className={styles.dim}
+							class={styles.dim}
 							data-side="start"
-							style={{ width: percent(range.start) }}
+							style={{ width: percent(range().start) }}
 						/>
 						<span
-							className={styles.dim}
+							class={styles.dim}
 							data-side="end"
-							style={{ width: percent(duration - range.end) }}
+							style={{ width: percent(props.duration - range().end) }}
 						/>
 						<div
-							className={styles.selection}
+							class={styles.selection}
 							style={{
-								left: percent(range.start),
-								width: percent(range.end - range.start),
+								left: percent(range().start),
+								width: percent(range().end - range().start),
 							}}
 						>
 							<TrimHandle
 								side="start"
-								time={range.start}
-								duration={duration}
-								isDragging={dragging === "start"}
+								time={range().start}
+								duration={props.duration}
+								isDragging={dragging() === "start"}
 								onPointerDown={startDrag("start")}
 								onKeyDown={handleKeyDown("start")}
 							/>
 							<TrimHandle
 								side="end"
-								time={range.end}
-								duration={duration}
-								isDragging={dragging === "end"}
+								time={range().end}
+								duration={props.duration}
+								isDragging={dragging() === "end"}
 								onPointerDown={startDrag("end")}
 								onKeyDown={handleKeyDown("end")}
 							/>
 						</div>
 						<span
-							className={styles.playhead}
+							class={styles.playhead}
 							style={{
-								left: percent(R.clamp(currentTime, { min: 0, max: duration })),
+								left: percent(
+									R.clamp(currentTime(), { min: 0, max: props.duration }),
+								),
 							}}
-							aria-hidden
+							aria-hidden="true"
 						/>
 					</div>
 				</div>
 			</div>
-			<div className={styles.actions}>
-				<span className={styles.length}>
-					{formatPreciseTime(range.end - range.start)}
+			<div class={styles.actions}>
+				<span class={styles.length}>
+					{formatPreciseTime(range().end - range().start)}
 				</span>
-				{children}
-				<SendouButton variant="outlined" size="small" onClick={onCancel}>
+				{props.children}
+				<SendouButton variant="outlined" size="small" onClick={props.onCancel}>
 					Cancel
 				</SendouButton>
 				<SendouButton
 					size="small"
 					icon={<Download />}
-					isPending={downloading}
-					isDisabled={isDownloadDisabled}
+					isPending={downloading()}
+					isDisabled={props.isDownloadDisabled ?? false}
 					onClick={() => void download()}
 				>
 					Download
@@ -259,49 +260,43 @@ export function ClipTrimBar({
 	);
 }
 
-function TrimHandle({
-	side,
-	time,
-	duration,
-	isDragging,
-	onPointerDown,
-	onKeyDown,
-}: {
+function TrimHandle(props: {
 	side: "start" | "end";
 	time: number;
 	duration: number;
 	isDragging: boolean;
-	onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
-	onKeyDown: (event: React.KeyboardEvent) => void;
+	onPointerDown: (event: HandlePointerEvent) => void;
+	onKeyDown: (event: KeyboardEvent) => void;
 }) {
 	return (
+		// biome-ignore lint/a11y/useFocusableInteractive: tabindex is set, the rule reads only React's tabIndex
 		<span
 			role="slider"
-			tabIndex={0}
-			aria-label={side === "start" ? "Trim start" : "Trim end"}
+			tabindex={0}
+			aria-label={props.side === "start" ? "Trim start" : "Trim end"}
 			aria-valuemin={0}
-			aria-valuemax={duration}
-			aria-valuenow={time}
-			aria-valuetext={formatPreciseTime(time)}
+			aria-valuemax={props.duration}
+			aria-valuenow={props.time}
+			aria-valuetext={formatPreciseTime(props.time)}
 			aria-orientation="horizontal"
-			className={styles.handle}
-			data-side={side}
-			onPointerDown={onPointerDown}
-			onKeyDown={onKeyDown}
+			class={styles.handle}
+			data-side={props.side}
+			onPointerDown={(event) => props.onPointerDown(event)}
+			onKeyDown={(event) => props.onKeyDown(event)}
 		>
-			{isDragging ? (
-				<span className={styles.handleTime}>{formatPreciseTime(time)}</span>
+			{props.isDragging ? (
+				<span class={styles.handleTime}>{formatPreciseTime(props.time)}</span>
 			) : null}
 		</span>
 	);
 }
 
 /** Filmstrip frames of the clip, empty until decoded. */
-function useFilmstrip(blob: Blob): string[] {
-	const [frames, setFrames] = useState<string[]>([]);
-	useEffect(() => {
+function useFilmstrip(blob: Accessor<Blob>): Accessor<string[]> {
+	const [frames, setFrames] = createSignal<string[]>([]);
+	createEffect(blob, (currentBlob) => {
 		let stale = false;
-		void clipFilmstrip(blob, {
+		void clipFilmstrip(currentBlob, {
 			count: FILMSTRIP_FRAMES,
 			height: FILMSTRIP_FRAME_HEIGHT,
 		}).then((next) => {
@@ -310,7 +305,7 @@ function useFilmstrip(blob: Blob): string[] {
 		return () => {
 			stale = true;
 		};
-	}, [blob]);
+	});
 	return frames;
 }
 
@@ -319,59 +314,60 @@ function useFilmstrip(blob: Blob): string[] {
  * while it plays and stops it at `end`.
  */
 function usePlaybackWithin(
-	videoRef: RefObject<HTMLVideoElement | null>,
-	end: number,
+	videoRef: () => HTMLVideoElement | undefined,
+	end: Accessor<number>,
 	onTime: (t: number) => void,
 	onPlaying: (playing: boolean) => void,
 ) {
-	useEffect(() => {
-		const video = videoRef.current;
-		if (!video) return;
+	createEffect(
+		() => ({ video: videoRef(), end: end() }),
+		({ video, end: currentEnd }) => {
+			if (!video) return;
 
-		let frame: number | null = null;
-		const follow = () => {
-			frame = null;
-			if (video.paused) return;
-			if (video.currentTime >= end) {
-				video.pause();
-				video.currentTime = end;
-				onTime(end);
-				return;
-			}
-			onTime(video.currentTime);
-			frame = requestAnimationFrame(follow);
-		};
-		const onPlay = () => {
-			onPlaying(true);
-			if (frame === null) follow();
-		};
-		const onPause = () => {
-			onPlaying(false);
-			onTime(video.currentTime);
-		};
-		const onSeeked = () => onTime(video.currentTime);
+			let frame: number | null = null;
+			const follow = () => {
+				frame = null;
+				if (video.paused) return;
+				if (video.currentTime >= currentEnd) {
+					video.pause();
+					video.currentTime = currentEnd;
+					onTime(currentEnd);
+					return;
+				}
+				onTime(video.currentTime);
+				frame = requestAnimationFrame(follow);
+			};
+			const onPlay = () => {
+				onPlaying(true);
+				if (frame === null) follow();
+			};
+			const onPause = () => {
+				onPlaying(false);
+				onTime(video.currentTime);
+			};
+			const onSeeked = () => onTime(video.currentTime);
 
-		video.addEventListener("play", onPlay);
-		video.addEventListener("pause", onPause);
-		// a new source (the clip without music) starts over paused
-		video.addEventListener("emptied", onPause);
-		video.addEventListener("seeked", onSeeked);
-		if (!video.paused) follow();
-		return () => {
-			video.removeEventListener("play", onPlay);
-			video.removeEventListener("pause", onPause);
-			video.removeEventListener("emptied", onPause);
-			video.removeEventListener("seeked", onSeeked);
-			if (frame !== null) cancelAnimationFrame(frame);
-		};
-	}, [videoRef, end, onTime, onPlaying]);
+			video.addEventListener("play", onPlay);
+			video.addEventListener("pause", onPause);
+			// a new source (the clip without music) starts over paused
+			video.addEventListener("emptied", onPause);
+			video.addEventListener("seeked", onSeeked);
+			if (!video.paused) follow();
+			return () => {
+				video.removeEventListener("play", onPlay);
+				video.removeEventListener("pause", onPause);
+				video.removeEventListener("emptied", onPause);
+				video.removeEventListener("seeked", onSeeked);
+				if (frame !== null) cancelAnimationFrame(frame);
+			};
+		},
+	);
 
-	useEffect(() => {
-		const video = videoRef.current;
+	createEffect(videoRef, (video) => {
 		if (!video) return;
 		video.pause();
 		onTime(video.currentTime);
-	}, [videoRef, onTime]);
+	});
 }
 
 /** m:ss.s ("0:05.4", "1:02.0") */

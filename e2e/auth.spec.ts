@@ -151,9 +151,6 @@ test.describe("Auth", () => {
 		await new SideNav(page).goHome();
 		const loaderData = await loaderDataResponse;
 		expect(loaderData.ok()).toBe(true);
-		// the Solid build's server functions answer with the even stricter `no-store`
-		expect(loaderData.headers()["cache-control"]).toMatch(
-			/^(private, no-cache|no-store)$/,
-		);
+		expect(loaderData.headers()["cache-control"]).toBe("no-store");
 	});
 });

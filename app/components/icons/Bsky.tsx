@@ -1,7 +1,12 @@
-export function BskyIcon({ className }: { className?: string }) {
+import clsx from "clsx";
+import { useIconClass } from "./Icon";
+
+export function BskyIcon(props: { class?: string }) {
+	const iconClass = useIconClass();
+
 	return (
 		<svg
-			className={className}
+			class={clsx(props.class, iconClass()) || undefined}
 			xmlns="http://www.w3.org/2000/svg"
 			fill="none"
 			viewBox="0 0 568 501"

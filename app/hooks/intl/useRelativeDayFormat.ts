@@ -1,11 +1,12 @@
 import { tz } from "@date-fns/tz";
 import { isToday, isTomorrow } from "date-fns";
-import { useTranslation } from "react-i18next";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 
 /**
  * Formats dates relative to the viewer's current day ("Today", "Tomorrow") in the site language,
- * falling back to a short date for any other day.
+ * falling back to a short date for any other day. The format functions are reactive (call them in
+ * JSX or a memo), `isLoaded` is an accessor.
  */
 export function useRelativeDayFormat() {
 	const { i18n } = useTranslation();
@@ -26,7 +27,8 @@ export function useRelativeDayFormat() {
 
 	/** "Today" / "Tomorrow", null for any other day */
 	const relativeDayLabel = (date: Date) => {
-		const inViewerZone = { in: timeZone ? tz(timeZone) : undefined };
+		const zone = timeZone();
+		const inViewerZone = { in: zone ? tz(zone) : undefined };
 		const daysFromToday = isToday(date, inViewerZone)
 			? 0
 			: isTomorrow(date, inViewerZone)
@@ -45,10 +47,10 @@ export function useRelativeDayFormat() {
 		const dayLabel = relativeDayLabel(date);
 
 		if (dayLabel) {
-			return `${dayLabel}, ${timeFormatter.format(date)}`;
+			return `${dayLabel}, ${timeFormatter().format(date)}`;
 		}
 
-		return dateTimeFormatter.format(date);
+		return dateTimeFormatter().format(date);
 	};
 
 	return { relativeDayLabel, formatRelativeDate, isLoaded };

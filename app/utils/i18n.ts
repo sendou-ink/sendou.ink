@@ -41,10 +41,6 @@ const ALL_NAMESPACES = [
 assertType<Namespace, (typeof ALL_NAMESPACES)[number]>();
 assertType<(typeof ALL_NAMESPACES)[number], Namespace>();
 
-export function allI18nNamespaces() {
-	return [...ALL_NAMESPACES];
-}
-
 /** Localized display name of an ISO country code, falling back to the code itself. */
 export function countryCodeToTranslatedName({
 	countryCode,

@@ -24,7 +24,8 @@ import {
 	wrappedAction,
 	wrappedLoader,
 } from "~/utils/Test";
-import { action, loader } from "./to.$id.matches.$mid";
+import { action } from "../actions/to.$id.matches.$mid.server";
+import { loader } from "../loaders/to.$id.matches.$mid.server";
 
 const tournamentMatchAction = wrappedAction<typeof matchSchema>({
 	action,

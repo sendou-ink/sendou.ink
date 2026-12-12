@@ -14,58 +14,36 @@ interface TierListItemImageProps {
 	item: TierListItem;
 }
 
-export function TierListItemImage({ item }: TierListItemImageProps) {
+export function TierListItemImage(props: TierListItemImageProps) {
+	return <div class={styles.imageWrapper}>{itemImage(props.item)}</div>;
+}
+
+function itemImage(item: TierListItem) {
 	switch (item.type) {
 		case "main-weapon":
-			return (
-				<div className={styles.imageWrapper}>
-					<WeaponImage weaponSplId={item.id} variant="badge" size={48} />
-				</div>
-			);
+			return <WeaponImage weaponSplId={item.id} variant="badge" size={48} />;
 		case "sub-weapon":
-			return (
-				<div className={styles.imageWrapper}>
-					<SubWeaponImage subWeaponId={item.id} size={48} />
-				</div>
-			);
+			return <SubWeaponImage subWeaponId={item.id} size={48} />;
 		case "special-weapon":
-			return (
-				<div className={styles.imageWrapper}>
-					<SpecialWeaponImage specialWeaponId={item.id} size={48} />
-				</div>
-			);
+			return <SpecialWeaponImage specialWeaponId={item.id} size={48} />;
 		case "stage":
-			return (
-				<div className={styles.imageWrapper}>
-					<StageImage stageId={item.id} width={80} className="rounded-sm" />
-				</div>
-			);
+			return <StageImage stageId={item.id} width={80} class="rounded-sm" />;
 		case "mode":
-			return (
-				<div className={styles.imageWrapper}>
-					<ModeImage mode={item.id} width={48} height={48} />
-				</div>
-			);
+			return <ModeImage mode={item.id} width={48} height={48} />;
 		case "ability":
-			return (
-				<div className={styles.imageWrapper}>
-					<Ability ability={item.id} size="MAIN" />
-				</div>
-			);
+			return <Ability ability={item.id} size="MAIN" />;
 		case "stage-mode": {
 			const [stageIdStr, mode] = item.id.split("-");
 			const stageId = Number(stageIdStr) as StageId;
 			return (
-				<div className={styles.imageWrapper}>
-					<div className="relative">
-						<StageImage stageId={stageId} width={80} className="rounded-sm" />
-						<ModeImage
-							mode={mode as ModeShort}
-							width={24}
-							height={24}
-							className={styles.modeOverlay}
-						/>
-					</div>
+				<div class="relative">
+					<StageImage stageId={stageId} width={80} class="rounded-sm" />
+					<ModeImage
+						mode={mode as ModeShort}
+						width={24}
+						height={24}
+						class={styles.modeOverlay}
+					/>
 				</div>
 			);
 		}

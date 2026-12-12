@@ -1,22 +1,19 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
 import { ActionButton } from "~/components/ActionButton";
 import { Main } from "~/components/Main";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLoaderData } from "~/glue/matches";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SENDOUQ_PREPARING_PAGE } from "~/utils/urls";
-import { action } from "../actions/q.preparing.server";
 import { GroupCard } from "../components/GroupCard";
 import { GroupLeaver } from "../components/GroupLeaver";
 import { MemberAdder } from "../components/MemberAdder";
-import { loader } from "../loaders/q.preparing.server";
+import type { loader } from "../loaders/q.preparing.server";
 import { preparingSchema } from "../q-action-schemas";
 import { FULL_GROUP_SIZE, sqGroupChannel } from "../q-constants";
 import styles from "./q.preparing.module.css";
-
-export { action, loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["q", "user"],
@@ -39,11 +36,11 @@ export default function QPreparingPage() {
 	const { t } = useTranslation(["q"]);
 	const data = useLoaderData<typeof loader>();
 
-	useTopicRevalidation(sqGroupChannel(data.group.id));
+	useTopicRevalidation(() => sqGroupChannel(data.group.id));
 
 	return (
-		<Main className="stack lg items-center">
-			<div className={styles.cardContainer}>
+		<Main class="stack lg items-center">
+			<div class={styles.cardContainer}>
 				<GroupCard group={data.group} hideNote ownGroup={data.group} />
 			</div>
 			{data.group.members.length < FULL_GROUP_SIZE ? (

@@ -1,7 +1,8 @@
-import { type MetaFunction, Outlet } from "react-router";
+import type { JSX } from "@solidjs/web";
 import { Main } from "~/components/Main";
 import { SubNav, SubNavLink } from "~/components/SubNav";
 import { plusSuggestionPage } from "~/features/plus-suggestions/plus-suggestions-urls";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -28,15 +29,15 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export default function PlusPageLayout() {
+export default function PlusPageLayout(props: { children?: JSX.Element }) {
 	return (
-		<Main className="stack md">
+		<Main class="stack md">
 			<SubNav>
 				<SubNavLink to={PLUS_SUGGESTIONS_PAGE}>Suggestions</SubNavLink>
 				<SubNavLink to={PLUS_VOTING_RESULTS_PAGE}>Results</SubNavLink>
 				<SubNavLink to={PLUS_VOTING_PAGE}>Voting</SubNavLink>
 			</SubNav>
-			<Outlet />
+			{props.children}
 		</Main>
 	);
 }

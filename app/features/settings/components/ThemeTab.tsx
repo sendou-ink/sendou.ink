@@ -1,20 +1,20 @@
-import { useTranslation } from "react-i18next";
-import { useMatches } from "react-router";
 import { CustomThemeSelector } from "~/components/CustomThemeSelector";
 import { FormMessage } from "~/components/FormMessage";
 import { Theme, useTheme } from "~/features/theme/core/provider";
 import type { ThemeInput } from "~/features/theme/core/ThemePalette";
 import { SelectFormField } from "~/form/fields/SelectFormField";
+import { useRouteLoaderData } from "~/glue/matches";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { RootLoaderData } from "~/root";
+import type { RootLoaderData } from "~/root-loader.server";
 import { customThemeSchema } from "../settings-schemas";
 
 export function ThemeTab() {
 	const { t } = useTranslation(["common"]);
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<ThemeSelector />
 			<CustomColorSelector />
 			<FormMessage type="info">{t("common:settings.themeInfo")}</FormMessage>
@@ -26,12 +26,11 @@ function ThemeSelector() {
 	const { t } = useTranslation(["common"]);
 	const { userTheme, setUserTheme } = useTheme();
 
-	const themeItems = (["auto", Theme.DARK, Theme.LIGHT] as const).map(
-		(theme) => ({
+	const themeItems = () =>
+		(["auto", Theme.DARK, Theme.LIGHT] as const).map((theme) => ({
 			value: theme,
 			label: t(`common:theme.${theme}`),
-		}),
-	);
+		}));
 
 	const handleThemeChange = (newTheme: string | null) => {
 		if (!newTheme) return;
@@ -41,16 +40,17 @@ function ThemeSelector() {
 	return (
 		<SelectFormField
 			label={t("common:header.theme")}
-			items={themeItems}
-			value={userTheme ?? "auto"}
+			items={themeItems()}
+			value={userTheme() ?? "auto"}
 			onChange={handleThemeChange}
 		/>
 	);
 }
 
 function CustomColorSelector() {
-	const [root] = useMatches();
-	const rootData = root.loaderData as RootLoaderData | undefined;
+	const rootData = useRouteLoaderData<RootLoaderData>("root") as
+		| RootLoaderData
+		| undefined;
 	const isSupporter = useHasRole("SUPPORTER");
 	const { submit, state } = useActionSubmit(customThemeSchema, {
 		encType: "application/json",
@@ -71,10 +71,10 @@ function CustomColorSelector() {
 		<CustomThemeSelector
 			isPersonalTheme
 			initialTheme={rootData?.customTheme}
-			isSupporter={isSupporter}
+			isSupporter={isSupporter()}
 			onSave={handleSave}
 			onReset={handleReset}
-			fetcherState={state}
+			fetcherState={state()}
 		/>
 	);
 }

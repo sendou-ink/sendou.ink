@@ -1,6 +1,7 @@
-import clsx from "clsx";
-import { NavLink } from "react-router";
+import { useLocation } from "@solidjs/router";
+import { For } from "solid-js";
 import { Image } from "~/components/Image";
+import { isNavLinkActive } from "~/glue/nav-link";
 import { navIconUrl } from "~/utils/urls";
 import styles from "./UserPageIconNav.module.css";
 
@@ -14,38 +15,38 @@ export interface UserPageNavItem {
 	end?: boolean;
 }
 
-export function UserPageIconNav({ items }: { items: UserPageNavItem[] }) {
-	const visibleItems = items.filter((item) => item.isVisible);
+export function UserPageIconNav(props: { items: UserPageNavItem[] }) {
+	const location = useLocation();
+	const visibleItems = () => props.items.filter((item) => item.isVisible);
+
+	const isActive = (item: UserPageNavItem) =>
+		isNavLinkActive(location.pathname, item.to, item.end);
 
 	return (
-		<nav className={styles.iconNav}>
-			{visibleItems.map((item) => (
-				<NavLink
-					key={item.to}
-					to={item.to}
-					end={item.end ?? true}
-					prefetch="intent"
-					data-testid={item.testId}
-					className={(state) =>
-						clsx(styles.iconNavItem, {
-							[styles.active]: state.isActive,
-						})
-					}
-					aria-label={
-						item.count !== undefined
-							? `${item.label} (${item.count})`
-							: undefined
-					}
-				>
-					<Image
-						path={navIconUrl(item.iconName)}
-						width={24}
-						height={24}
-						alt=""
-					/>
-					<span className={clsx(styles.label, "truncate")}>{item.label}</span>
-				</NavLink>
-			))}
+		<nav class={styles.iconNav}>
+			<For each={visibleItems()} keyed={(item) => item.to}>
+				{(item) => (
+					<a
+						href={item().to}
+						data-testid={item().testId}
+						class={[styles.iconNavItem, { [styles.active]: isActive(item()) }]}
+						aria-current={isActive(item()) ? "page" : undefined}
+						aria-label={
+							item().count !== undefined
+								? `${item().label} (${item().count})`
+								: undefined
+						}
+					>
+						<Image
+							path={navIconUrl(item().iconName)}
+							width={24}
+							height={24}
+							alt=""
+						/>
+						<span class={[styles.label, "truncate"]}>{item().label}</span>
+					</a>
+				)}
+			</For>
 		</nav>
 	);
 }

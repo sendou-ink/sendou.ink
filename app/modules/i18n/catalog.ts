@@ -1,5 +1,5 @@
 /**
- * Translation catalogs of the compiled client (`vite-i18n-plugin.ts`, read by `compiled.solid.ts`): the
+ * Translation catalogs of the compiled client (`vite-i18n-plugin.ts`, read by `compiled.ts`): the
  * texts the browser looks up at runtime, made from the locale files the same way i18next resolves them on
  * the server (the language's fallback chain, an empty text counting as missing, in-game names in the game
  * language merged over the languages it falls back to). Languages are given as fallback chains
@@ -57,6 +57,7 @@ export function allEntries(
 /**
  * Text of the key for the site language as i18next resolves it: the namespaces in order, each through the
  * language's fallback chain. `undefined` when no language has it.
+ * @public
  */
 export function resolveMessage(
 	resources: LocaleResources,
@@ -74,7 +75,10 @@ export function resolveMessage(
 	return undefined;
 }
 
-/** Whether a key has plural forms (`key_one`, `key_other`…) in any language. */
+/**
+ * Whether a key has plural forms (`key_one`, `key_other`…) in any language.
+ * @public
+ */
 export function isPluralKey(
 	resources: LocaleResources,
 	namespace: string,
@@ -83,7 +87,10 @@ export function isPluralKey(
 	return pluralEntries(resources, namespace, key).length > 1;
 }
 
-/** The key and its plural forms that some language has, as catalog entries. */
+/**
+ * The key and its plural forms that some language has, as catalog entries.
+ * @public
+ */
 export function pluralEntries(
 	resources: LocaleResources,
 	namespace: string,

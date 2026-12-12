@@ -1,8 +1,6 @@
-import type * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render } from "~/utils/test-render";
 import { TopNavMenus } from "./TopNavMenus";
 
 const viewportBefore = { width: window.innerWidth, height: window.innerHeight };
@@ -16,20 +14,13 @@ afterEach(async () => {
 	await page.viewport(viewportBefore.width, viewportBefore.height);
 });
 
-function withRouter(element: React.ReactElement) {
-	const router = createMemoryRouter([{ path: "*", element }], {
-		initialEntries: ["/"],
-	});
-	return <RouterProvider router={router} />;
-}
-
 function openPopovers() {
 	return [...document.querySelectorAll<HTMLElement>("[popover]:popover-open")];
 }
 
 describe("TopNavMenus", () => {
 	test("hovering another item while a menu is open moves the open menu there", async () => {
-		const screen = await render(withRouter(<TopNavMenus />));
+		const screen = await render(() => <TopNavMenus />);
 
 		await screen.getByRole("button", { name: "Play" }).click();
 		await vi.waitFor(() => {
@@ -47,7 +38,7 @@ describe("TopNavMenus", () => {
 	});
 
 	test("hovering an item with no menu open leaves every menu closed", async () => {
-		const screen = await render(withRouter(<TopNavMenus />));
+		const screen = await render(() => <TopNavMenus />);
 
 		await userEvent.hover(screen.getByRole("button", { name: "Tools" }));
 		await new Promise((resolve) => setTimeout(resolve, 100));

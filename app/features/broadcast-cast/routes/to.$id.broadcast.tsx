@@ -1,14 +1,10 @@
-import { useTranslation } from "react-i18next";
 import { SendouSection } from "~/components/elements/Section";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { adminStreamFormSchema } from "~/features/tournament-admin/tournament-admin-staff-schemas";
 import { SendouForm } from "~/form/SendouForm";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import { loader } from "../loaders/to.$id.broadcast.server";
-
-export { action } from "../actions/to.$id.broadcast.server";
-export { loader };
 
 export const handle: SendouRouteHandle = {
 	i18n: ["broadcast"],
@@ -20,21 +16,21 @@ export default function TournamentBroadcastPage() {
 	const { t } = useTranslation(["broadcast"]);
 	const tournament = useTournament();
 	const user = useUser();
-	const canAddChannel =
-		tournament.isOrganizer(user) && !tournament.ctx.isFinalized;
+	const canAddChannel = () =>
+		tournament().isOrganizer(user()) && !tournament().ctx.isFinalized;
 
 	return (
 		<SendouSection title={t("broadcast:title")}>
-			<div className="stack md">
-				<p className="text-sm">
+			<div class="stack md">
+				<p class="text-sm">
 					{t("broadcast:empty.description")}{" "}
-					{tournament.ctx.isFinalized
+					{tournament().ctx.isFinalized
 						? null
-						: canAddChannel
+						: canAddChannel()
 							? t("broadcast:empty.getStarted")
 							: t("broadcast:empty.askOrganizer")}
 				</p>
-				{canAddChannel ? (
+				{canAddChannel() ? (
 					<SendouForm
 						schema={adminStreamFormSchema}
 						defaultValues={{ castAccounts: [""] }}

@@ -1,7 +1,7 @@
-import clsx from "clsx";
-import { X } from "lucide-react";
-import * as React from "react";
-import { useLocation } from "react-router";
+import type { JSX } from "@solidjs/web";
+import { createSignal, Show } from "solid-js";
+import { X } from "~/components/icons/lucide";
+import { useLocationKey } from "~/glue/location-key";
 import { SendouPopover } from "../elements/Popover";
 import { NotificationDot } from "../NotificationDot";
 import styles from "./ActivityButton.module.css";
@@ -11,79 +11,82 @@ import styles from "./ActivityButton.module.css";
  * opening its panel in a popover. Glanceable state goes in the icon's colour
  * (`tone`), the `corner` badge and the `dot`; navigating closes the popover.
  */
-export function ActivityButton({
-	label,
-	icon,
-	corner,
-	dot,
-	tone,
-	className,
-	children,
-}: {
+export function ActivityButton(props: {
 	label: string;
-	icon: React.ReactNode;
-	corner?: React.ReactNode;
+	icon: JSX.Element;
+	corner?: JSX.Element;
 	dot?: boolean;
 	tone?: "success" | "error";
-	className?: string;
-	children: React.ReactNode;
+	class?: string;
+	children: JSX.Element;
 }) {
-	const location = useLocation();
-	const [openedAtKey, setOpenedAtKey] = React.useState<string | null>(null);
+	const locationKey = useLocationKey();
+	const [openedAtKey, setOpenedAtKey] = createSignal<string | null>(null);
 
 	return (
-		<span className={clsx(styles.item, className)}>
+		<span class={[styles.item, props.class]}>
 			<SendouPopover
 				placement="bottom end"
-				isOpen={openedAtKey === location.key}
-				onOpenChange={(open) => setOpenedAtKey(open ? location.key : null)}
+				isOpen={openedAtKey() === locationKey()}
+				onOpenChange={(open) => setOpenedAtKey(open ? locationKey() : null)}
 				trigger={
 					<button
 						type="button"
-						className={clsx(styles.button, {
-							[styles.success]: tone === "success",
-							[styles.error]: tone === "error",
-						})}
-						aria-label={label}
-						title={label}
+						class={[
+							styles.button,
+							{
+								[styles.success]: props.tone === "success",
+								[styles.error]: props.tone === "error",
+							},
+						]}
+						aria-label={props.label}
+						title={props.label}
 					>
-						{icon}
+						{props.icon}
 					</button>
 				}
 			>
-				{children}
+				{props.children}
 			</SendouPopover>
-			{corner ? <span className={styles.corner}>{corner}</span> : null}
-			{dot ? <NotificationDot className={styles.dot} /> : null}
+			<Show when={props.corner}>
+				{(corner) => <span class={styles.corner}>{corner()}</span>}
+			</Show>
+			{props.dot ? <NotificationDot class={styles.dot} /> : null}
 		</span>
 	);
 }
 
 /** Small round badge for an activity's corner or panel header: a count, an alert "!" or an error cross. */
-export function ActivityBadge({
-	kind,
-	children,
-}: {
+export function ActivityBadge(props: {
 	kind: "count" | "countAction" | "alert" | "error";
-	children?: React.ReactNode;
+	children?: JSX.Element;
 }) {
 	return (
 		<span
-			className={clsx(styles.badge, {
-				[styles.countBadge]: kind === "count",
-				[styles.countActionBadge]: kind === "countAction",
-				[styles.alertBadge]: kind === "alert",
-				[styles.errorBadge]: kind === "error",
-			})}
+			class={[
+				styles.badge,
+				{
+					[styles.countBadge]: props.kind === "count",
+					[styles.countActionBadge]: props.kind === "countAction",
+					[styles.alertBadge]: props.kind === "alert",
+					[styles.errorBadge]: props.kind === "error",
+				},
+			]}
 		>
-			{kind === "alert" ? "!" : kind === "error" ? <X /> : children}
+			{props.kind === "alert" ? (
+				"!"
+			) : props.kind === "error" ? (
+				<X />
+			) : (
+				props.children
+			)}
 		</span>
 	);
 }
 
 /** Recording indicator: filled while running, a hollow ring when stopped. */
-export function RecDot({ stopped = false }: { stopped?: boolean }) {
+export function RecDot(props: { stopped?: boolean }) {
 	return (
-		<span className={clsx(styles.recDot, stopped && styles.recDotStopped)} />
+		<span class={[styles.recDot, { [styles.recDotStopped]: props.stopped }]} />
 	);
 }

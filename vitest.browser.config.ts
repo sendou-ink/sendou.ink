@@ -1,3 +1,5 @@
+import path from "node:path";
+import solid from "@solidjs/vite-plugin";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 import { cssModulesLayer } from "./vite-css-plugins.ts";
@@ -5,8 +7,18 @@ import { cssModulesLayer } from "./vite-css-plugins.ts";
 const headless = process.env.BROWSER_HEADLESS === "true";
 
 export default defineConfig({
-	// module styles in their cascade layers as in the app, so unlayered CSS (a broadcast theme) beats them here too
-	plugins: [cssModulesLayer()],
+	// apart from the dev server's, which re-optimizing one would invalidate
+	cacheDir: "node_modules/.vite-browser-test",
+	plugins: [
+		cssModulesLayer(),
+		// remote modules ("use server") compile to client references, keeping loaders out of the browser
+		solid({
+			serverFunctions: {
+				filter: { include: ["app/**/*.ts", "app/**/*.tsx"] },
+				devMiddleware: false,
+			},
+		}),
+	],
 	define: {
 		"process.env.NODE_ENV": JSON.stringify("test"),
 	},
@@ -25,10 +37,6 @@ export default defineConfig({
 		setupFiles: ["./app/browser-test-setup.ts"],
 	},
 	resolve: {
-		tsconfigPaths: true,
-	},
-	// pre-bundled with the rest so the hydration tests share one React copy
-	optimizeDeps: {
-		include: ["react-dom/server"],
+		alias: [{ find: /^~\//, replacement: `${path.resolve("app")}/` }],
 	},
 });

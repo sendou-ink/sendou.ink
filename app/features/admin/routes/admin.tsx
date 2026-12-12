@@ -1,7 +1,4 @@
-import { Trash } from "lucide-react";
-import * as React from "react";
-import type { MetaFunction } from "react-router";
-import { Form, useLoaderData } from "react-router";
+import { createSignal, For, Show } from "solid-js";
 import type * as v from "valibot";
 import { Catcher } from "~/components/Catcher";
 import { SendouButton } from "~/components/elements/Button";
@@ -13,16 +10,18 @@ import {
 } from "~/components/elements/Tabs";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { Trash } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
 import { CustomImageTile } from "~/features/chat/components/CustomImageTile";
 import { SendouForm } from "~/form/SendouForm";
+import { useLoaderData } from "~/glue/matches";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
-import { action } from "../actions/admin.server";
 import {
 	banUserSchema,
 	chatCustomImageSearchSchema,
@@ -43,10 +42,8 @@ import {
 } from "../admin-schemas";
 import { adminSearchParams } from "../admin-search-params";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "../core/dev-controls";
-import { loader } from "../loaders/admin.server";
+import type { loader } from "../loaders/admin.server";
 import styles from "./admin.module.css";
-
-export { action, loader };
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -59,33 +56,34 @@ export default function AdminPage() {
 	const isStaff = useHasRole("STAFF");
 
 	// is dev user or is someone impersonating another user (allow them to stop)
-	if (!isStaff && !DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
-		return (
-			<Main>
-				<Impersonate />
-			</Main>
-		);
-	}
-
 	return (
-		<Main halfWidth>
-			<SendouTabs>
-				<SendouTabList>
-					<SendouTab id="actions">Actions</SendouTab>
-					<SendouTab id="friend-code-look-up">Friend code look-up</SendouTab>
-					<SendouTab id="chat-custom-images">Stickers & emotes</SendouTab>
-				</SendouTabList>
-				<SendouTabPanel id="actions">
-					<AdminActions />
-				</SendouTabPanel>
-				<SendouTabPanel id="friend-code-look-up">
-					<FriendCodeLookUp />
-				</SendouTabPanel>
-				<SendouTabPanel id="chat-custom-images">
-					<ChatCustomImageLookUp />
-				</SendouTabPanel>
-			</SendouTabs>
-		</Main>
+		<Show
+			when={isStaff() || DANGEROUS_CAN_ACCESS_DEV_CONTROLS}
+			fallback={
+				<Main>
+					<Impersonate />
+				</Main>
+			}
+		>
+			<Main halfWidth>
+				<SendouTabs>
+					<SendouTabList>
+						<SendouTab id="actions">Actions</SendouTab>
+						<SendouTab id="friend-code-look-up">Friend code look-up</SendouTab>
+						<SendouTab id="chat-custom-images">Stickers & emotes</SendouTab>
+					</SendouTabList>
+					<SendouTabPanel id="actions">
+						<AdminActions />
+					</SendouTabPanel>
+					<SendouTabPanel id="friend-code-look-up">
+						<FriendCodeLookUp />
+					</SendouTabPanel>
+					<SendouTabPanel id="chat-custom-images">
+						<ChatCustomImageLookUp />
+					</SendouTabPanel>
+				</SendouTabs>
+			</Main>
+		</Show>
 	);
 }
 
@@ -97,10 +95,10 @@ function FriendCodeLookUp() {
 	);
 
 	return (
-		<div className="stack lg">
+		<div class="stack lg">
 			<SendouForm
 				schema={friendCodeSearchSchema}
-				defaultValues={{ friendCode: friendCode ?? "" }}
+				defaultValues={{ friendCode: friendCode() ?? "" }}
 				submitButtonText="Search"
 				onApply={({ friendCode: newFriendCode }) =>
 					setFriendCode(newFriendCode)
@@ -108,10 +106,10 @@ function FriendCodeLookUp() {
 			>
 				{({ FormField }) => <FormField name="friendCode" />}
 			</SendouForm>
-			<div className="stack lg">
-				{data.friendCodeSearchUsers?.map((user) => (
-					<UserLink key={user.id} user={user} size="sm" />
-				))}
+			<div class="stack lg">
+				<For each={data.friendCodeSearchUsers ?? []} keyed={(user) => user.id}>
+					{(user) => <UserLink user={user()} size="sm" />}
+				</For>
 			</div>
 		</div>
 	);
@@ -123,59 +121,62 @@ const CUSTOM_IMAGE_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 };
 
 function ChatCustomImageLookUp() {
-	const { chatCustomImage } = useLoaderData<typeof loader>();
+	const data = useLoaderData<typeof loader>();
 	const [customImageId, setCustomImageId] = useSearchParam(
 		adminSearchParams,
 		"chatCustomImage",
 	);
 
 	return (
-		<div className="stack lg">
+		<div class="stack lg">
 			<SendouForm
 				schema={chatCustomImageSearchSchema}
 				title="Custom chat sticker or emote"
-				defaultValues={customImageId ? { customImageId } : undefined}
+				defaultValues={
+					customImageId() ? { customImageId: customImageId()! } : undefined
+				}
 				submitButtonText="Look up"
 				onApply={({ customImageId: newId }) => setCustomImageId(newId)}
 			>
 				{({ FormField }) => <FormField name="customImageId" />}
 			</SendouForm>
-			<p className="text-sm text-lighter">
+			<p class="text-sm text-lighter">
 				Copy a sticker or emote ID by clicking it in chat.
 			</p>
-			{customImageId === null ? null : chatCustomImage ? (
-				<ChatCustomImageDetails image={chatCustomImage} />
-			) : (
-				<p>No sticker or emote with id {customImageId}</p>
+			{customImageId() === null ? null : (
+				<Show
+					when={data.chatCustomImage}
+					fallback={<p>No sticker or emote with id {customImageId()}</p>}
+				>
+					{(image) => <ChatCustomImageDetails image={image()} />}
+				</Show>
 			)}
 		</div>
 	);
 }
 
-function ChatCustomImageDetails({
-	image,
-}: {
+function ChatCustomImageDetails(props: {
 	image: NonNullable<Awaited<ReturnType<typeof loader>>["chatCustomImage"]>;
 }) {
-	const isRemoved = image.moderatorRemovedAt !== null;
-	const kindName = image.kind === "EMOTE" ? "emote" : "sticker";
+	const isRemoved = () => props.image.moderatorRemovedAt !== null;
+	const kindName = () => (props.image.kind === "EMOTE" ? "emote" : "sticker");
 
 	return (
-		<div className="stack md items-start" data-testid="admin-chat-custom-image">
-			{isRemoved ? null : (
-				<div className={styles.customImageTile}>
+		<div class="stack md items-start" data-testid="admin-chat-custom-image">
+			{isRemoved() ? null : (
+				<div class={styles.customImageTile}>
 					<CustomImageTile
-						kind={image.kind}
-						name={image.name}
-						fileName={image.fileName}
+						kind={props.image.kind}
+						name={props.image.name}
+						fileName={props.image.fileName}
 					>
 						<FormWithConfirm
-							dialogHeading={`Remove ${kindName} "${image.name}"?`}
+							dialogHeading={`Remove ${kindName()} "${props.image.name}"?`}
 							description="Its file is deleted and old messages show a placeholder instead. This can't be undone."
 							submitButtonText="Remove"
 							fields={[
 								["_action", "REMOVE_CHAT_CUSTOM_IMAGE"],
-								["customImageId", image.id],
+								["customImageId", props.image.id],
 							]}
 						>
 							<SendouButton
@@ -189,40 +190,40 @@ function ChatCustomImageDetails({
 					</CustomImageTile>
 				</div>
 			)}
-			<dl className={styles.customImageFacts}>
+			<dl class={styles.customImageFacts}>
 				<dt>Id</dt>
-				<dd>{image.id}</dd>
+				<dd>{props.image.id}</dd>
 				<dt>Kind</dt>
-				<dd>{image.kind === "EMOTE" ? "Emote" : "Sticker"}</dd>
+				<dd>{props.image.kind === "EMOTE" ? "Emote" : "Sticker"}</dd>
 				<dt>Name</dt>
-				<dd>{image.name}</dd>
+				<dd>{props.image.name}</dd>
 				<dt>Owner</dt>
 				<dd>
-					<UserLink user={image.owner} size="xxs" />
+					<UserLink user={props.image.owner} size="xxs" />
 				</dd>
 				<dt>Uploaded</dt>
 				<dd>
 					<LocaleTime
-						date={image.createdAt}
+						date={props.image.createdAt}
 						options={CUSTOM_IMAGE_DATE_OPTIONS}
 					/>
 				</dd>
-				{isRemoved ? (
+				{isRemoved() ? (
 					<>
 						<dt>Removed by a moderator</dt>
 						<dd>
 							<LocaleTime
-								date={image.moderatorRemovedAt!}
+								date={props.image.moderatorRemovedAt!}
 								options={CUSTOM_IMAGE_DATE_OPTIONS}
 							/>
 						</dd>
 					</>
-				) : image.deletedAt !== null ? (
+				) : props.image.deletedAt !== null ? (
 					<>
 						<dt>Deleted by owner</dt>
 						<dd>
 							<LocaleTime
-								date={image.deletedAt}
+								date={props.image.deletedAt!}
 								options={CUSTOM_IMAGE_DATE_OPTIONS}
 							/>
 						</dd>
@@ -239,54 +240,49 @@ function AdminActions() {
 	const isDev = useHasRole("DEV");
 
 	return (
-		<div className="stack lg">
-			{isAdmin || isDev ? <Impersonate /> : null}
+		<div class="stack lg">
+			{isAdmin() || isDev() ? <Impersonate /> : null}
 
-			{isStaff ? <LinkPlayer /> : null}
-			{isStaff ? <GiveArtist /> : null}
-			{isStaff ? <GiveVideoAdder /> : null}
-			{isStaff ? <GivePublicMapNoteAdder /> : null}
-			{isAdmin ? <GiveTournamentOrganizer /> : null}
-			{isAdmin ? <GiveApiAccess /> : null}
-			{isStaff ? <UpdateFriendCode /> : null}
-			{isStaff ? <TurnOffNoScreen /> : null}
-			{isStaff ? <MigrateUser /> : null}
-			{isStaff ? <ClaimPlaceholder /> : null}
-			{isAdmin ? <ForcePatron /> : null}
-			{isStaff ? <BanUser /> : null}
-			{isStaff ? <UnbanUser /> : null}
-			{isAdmin ? <RefreshPlusTiers /> : null}
+			{isStaff() ? <LinkPlayer /> : null}
+			{isStaff() ? <GiveArtist /> : null}
+			{isStaff() ? <GiveVideoAdder /> : null}
+			{isStaff() ? <GivePublicMapNoteAdder /> : null}
+			{isAdmin() ? <GiveTournamentOrganizer /> : null}
+			{isAdmin() ? <GiveApiAccess /> : null}
+			{isStaff() ? <UpdateFriendCode /> : null}
+			{isStaff() ? <TurnOffNoScreen /> : null}
+			{isStaff() ? <MigrateUser /> : null}
+			{isStaff() ? <ClaimPlaceholder /> : null}
+			{isAdmin() ? <ForcePatron /> : null}
+			{isStaff() ? <BanUser /> : null}
+			{isStaff() ? <UnbanUser /> : null}
+			{isAdmin() ? <RefreshPlusTiers /> : null}
 		</div>
 	);
 }
 
 function Impersonate() {
-	const [userId, setUserId] = React.useState<number>();
-	const { isImpersonating } = useLoaderData<typeof loader>();
+	const [userId, setUserId] = createSignal<number>();
+	const data = useLoaderData<typeof loader>();
 
 	return (
-		<Form
-			method="post"
-			action={impersonateUrl(userId ?? 0)}
-			className="stack md"
-			reloadDocument
-		>
+		<form method="post" action={impersonateUrl(userId() ?? 0)} class="stack md">
 			<h2>Impersonate user</h2>
 			<UserSearch
 				label="User to log in as"
 				onChange={(newUser) => setUserId(newUser?.id)}
 			/>
-			<div className="stack horizontal md">
-				<SendouButton type="submit" isDisabled={!userId}>
+			<div class="stack horizontal md">
+				<SendouButton type="submit" isDisabled={!userId()}>
 					Go
 				</SendouButton>
-				{isImpersonating ? (
-					<SendouButton type="submit" formAction={STOP_IMPERSONATING_URL}>
+				{data.isImpersonating ? (
+					<SendouButton type="submit" formaction={STOP_IMPERSONATING_URL}>
 						Stop impersonating
 					</SendouButton>
 				) : null}
 			</div>
-		</Form>
+		</form>
 	);
 }
 
@@ -308,7 +304,7 @@ function MigrateUser() {
 }
 
 function ClaimPlaceholder() {
-	const [claim, setClaim] = React.useState<v.InferOutput<
+	const [claim, setClaim] = createSignal<v.InferOutput<
 		typeof claimPlaceholderSchema
 	> | null>(null);
 
@@ -318,7 +314,7 @@ function ClaimPlaceholder() {
 				schema={claimPlaceholderSchema}
 				title="Claim placeholder"
 				submitButtonText="Claim"
-				onApply={setClaim}
+				onApply={(values) => setClaim(values)}
 			>
 				{({ FormField }) => (
 					<>
@@ -328,19 +324,19 @@ function ClaimPlaceholder() {
 				)}
 			</SendouForm>
 			<FormWithConfirm
-				isOpen={claim !== null}
+				isOpen={claim() !== null}
 				onOpenChange={(isOpen) => {
 					if (!isOpen) setClaim(null);
 				}}
-				dialogHeading={`Claim placeholder player ${claim?.placeholderUserId}?`}
+				dialogHeading={`Claim placeholder player ${claim()?.placeholderUserId}?`}
 				description="Its tournament results, skill and stats move to the chosen user and the placeholder is deleted. This can't be undone."
 				submitButtonText="Claim"
 				fields={
-					claim
+					claim()
 						? [
 								["_action", "CLAIM_PLACEHOLDER"],
-								["placeholderUserId", claim.placeholderUserId],
-								["user", claim.user],
+								["placeholderUserId", claim()!.placeholderUserId],
+								["user", claim()!.user],
 							]
 						: []
 				}
@@ -473,7 +469,7 @@ function BanUser() {
 	return (
 		<SendouForm
 			schema={banUserSchema}
-			title={<span className="text-warning">Ban user</span>}
+			title={<span class="text-warning">Ban user</span>}
 			submitButtonText="Save"
 		>
 			{({ FormField }) => (
@@ -491,7 +487,7 @@ function UnbanUser() {
 	return (
 		<SendouForm
 			schema={unbanUserSchema}
-			title={<span className="text-warning">Unban user</span>}
+			title={<span class="text-warning">Unban user</span>}
 			submitButtonText="Save"
 		>
 			{({ FormField }) => <FormField name="user" />}

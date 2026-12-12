@@ -1,10 +1,11 @@
-import type * as React from "react";
-import { useTranslation } from "react-i18next";
+import type { JSX } from "@solidjs/web";
+import { For, Show } from "solid-js";
 import { useCamera } from "~/features/broadcast/broadcast-hooks";
 import type { BroadcastView } from "~/features/broadcast/broadcast-types";
 import { combineStyles } from "~/features/broadcast/broadcast-utils";
 import { Logo } from "~/features/broadcast/components/Logo";
 import { groupNumberToLetters } from "~/features/tournament-bracket/tournament-bracket-utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import type {
 	BroadcastBracket,
 	BroadcastBracketMatch,
@@ -35,300 +36,349 @@ const SWISS_MAX_ROWS = 8;
  * with its header, then zoomed in on the featured match (and its teams' standings) after a moment, leaving the
  * header out of view.
  */
-export function BracketScene({
-	state,
-	view,
-}: {
+export function BracketScene(props: {
 	state: CastBroadcastState;
 	view: BroadcastView;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const bracket = state.bracket[view];
+	const viewBracket = () => props.state.bracket[props.view];
 	const cameraRef = useCamera<HTMLDivElement>({
-		content: bracket,
+		content: viewBracket,
 		zoomTarget: "[data-featured]",
 		zoomedOut: "header",
 	});
 
-	if (!bracket || isEmpty(bracket)) {
-		return <HoldScene scene="bracket" state={state} view={view} />;
-	}
-
 	return (
-		<div className={styles.bracket}>
-			<SceneBackdrop />
-			<div className={styles.stage}>
-				<div ref={cameraRef} className={styles.camera}>
-					<header className={styles.header} {...part("header")}>
-						<img
-							className={styles.tournamentLogo}
-							src={state.tournament.logoUrl}
-							alt=""
-							{...part("tournament-logo")}
-						/>
-						<div className={styles.headerText}>
-							<div
-								className={styles.tournamentName}
-								{...part("tournament-name")}
+		<Show
+			when={(() => {
+				const current = viewBracket();
+				return current && !isEmpty(current) ? current : null;
+			})()}
+			fallback={
+				<HoldScene scene="bracket" state={props.state} view={props.view} />
+			}
+		>
+			{(bracket) => (
+				<div class={styles.bracket}>
+					<SceneBackdrop />
+					<div class={styles.stage}>
+						<div ref={cameraRef} class={styles.camera}>
+							<header class={styles.header} {...part("header")}>
+								<img
+									class={styles.tournamentLogo}
+									src={props.state.tournament.logoUrl}
+									alt=""
+									{...part("tournament-logo")}
+								/>
+								<div class={styles.headerText}>
+									<div
+										class={styles.tournamentName}
+										{...part("tournament-name")}
+									>
+										{props.state.tournament.name}
+									</div>
+									<h1 class={styles.bracketName} {...part("bracket-name")}>
+										{bracket().name}
+										{(() => {
+											const current = bracket();
+											return current.type !== "elimination" &&
+												typeof current.groupNumber === "number" ? (
+												<span class={styles.groupName} {...part("group-name")}>
+													{t("broadcast:overlay.group", {
+														group: groupNumberToLetters(current.groupNumber),
+													})}
+												</span>
+											) : null;
+										})()}
+									</h1>
+								</div>
+							</header>
+							<Show
+								when={(() => {
+									const current = bracket();
+									return current.type === "round_robin" ||
+										current.type === "swiss"
+										? current
+										: null;
+								})()}
+								fallback={
+									<div class={styles.sides}>
+										<For
+											each={(() => {
+												const current = bracket();
+												return current.type === "elimination"
+													? current.sides
+													: [];
+											})()}
+											keyed={(side) => side.type}
+										>
+											{(side) => <Side side={side()} state={props.state} />}
+										</For>
+									</div>
+								}
 							>
-								{state.tournament.name}
-							</div>
-							<h1 className={styles.bracketName} {...part("bracket-name")}>
-								{bracket.name}
-								{bracket.type !== "elimination" &&
-								typeof bracket.groupNumber === "number" ? (
-									<span className={styles.groupName} {...part("group-name")}>
-										{t("broadcast:overlay.group", {
-											group: groupNumberToLetters(bracket.groupNumber),
-										})}
-									</span>
-								) : null}
-							</h1>
+								{(group) => <Group group={group()} state={props.state} />}
+							</Show>
 						</div>
-					</header>
-					{bracket.type === "round_robin" || bracket.type === "swiss" ? (
-						<Group group={bracket} state={state} />
-					) : (
-						<div className={styles.sides}>
-							{bracket.sides.map((side) => (
-								<Side key={side.type} side={side} state={state} />
-							))}
-						</div>
-					)}
+					</div>
 				</div>
-			</div>
-		</div>
+			)}
+		</Show>
 	);
 }
 
-function Side({
-	side,
-	state,
-}: {
+function Side(props: {
 	side: BroadcastBracketSide;
 	state: Pick<CastBroadcastState, "swapSides">;
 }) {
 	return (
 		<section
-			className={styles.side}
-			data-side={side.type}
-			style={{ "--slots": side.slotCount } as React.CSSProperties}
+			class={styles.side}
+			data-side={props.side.type}
+			style={{ "--slots": String(props.side.slotCount) } as JSX.CSSProperties}
 			{...part("side")}
 		>
-			{side.rounds.map((round) => (
-				<Round key={round.id} round={round} state={state} />
-			))}
+			<For each={props.side.rounds} keyed={(round) => round.id}>
+				{(round) => <Round round={round()} state={props.state} />}
+			</For>
 		</section>
 	);
 }
 
-function Round({
-	round,
-	state,
-}: {
+function Round(props: {
 	round: BroadcastBracketRound;
 	state: Pick<CastBroadcastState, "swapSides">;
 }) {
+	const slots = () =>
+		props.round.matches.map((match, matchIdx) => ({
+			match,
+			key: match?.id ?? `bye-${matchIdx}`,
+		}));
+
 	return (
 		<div
-			className={styles.round}
-			data-connector={round.connector ?? undefined}
+			class={styles.round}
+			data-connector={props.round.connector ?? undefined}
 			{...part("round")}
 		>
-			<div className={styles.roundName} {...part("round-name")}>
-				{round.name}
+			<div class={styles.roundName} {...part("round-name")}>
+				{props.round.name}
 			</div>
-			<ol className={styles.slots}>
-				{round.matches.map((match, matchIdx) => (
-					<li
-						key={match?.id ?? `bye-${matchIdx}`}
-						className={styles.slot}
-						data-bye={match ? undefined : true}
-						data-fed={match?.isFed || undefined}
-					>
-						{match ? <Match match={match} state={state} /> : null}
-					</li>
-				))}
+			<ol class={styles.slots}>
+				<For each={slots()} keyed={(slot) => slot.key}>
+					{(slot) => (
+						<li
+							class={styles.slot}
+							data-bye={slot().match ? undefined : "true"}
+							data-fed={slot().match?.isFed ? "true" : undefined}
+						>
+							<Show when={slot().match}>
+								{(match) => <Match match={match()} state={props.state} />}
+							</Show>
+						</li>
+					)}
+				</For>
 			</ol>
 		</div>
 	);
 }
 
-function Group({
-	group,
-	state,
-}: {
+function Group(props: {
 	group: BroadcastRoundRobinBracket | BroadcastSwissBracket;
 	state: Pick<CastBroadcastState, "swapSides">;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const matches =
-		group.type === "swiss"
-			? group.pools.flatMap((pool) => pool.matches)
-			: group.rounds.flatMap((round) => round.matches);
-	const featuredMatch = matches.find((match) => match.isFeatured);
+	const featuredMatch = () => {
+		const group = props.group;
+		const matches =
+			group.type === "swiss"
+				? group.pools.flatMap((pool) => pool.matches)
+				: group.rounds.flatMap((round) => round.matches);
+
+		return matches.find((match) => match.isFeatured);
+	};
+	const runs = () =>
+		props.group.standings.map((run, runIdx) => ({
+			run,
+			runIdx,
+			key: run.standings[0]?.team.id ?? runIdx,
+		}));
 
 	return (
-		<div className={styles.group}>
-			<section className={styles.standings} {...part("standings")}>
-				<div className={styles.standingsHeader}>
-					<span className={styles.standingSets}>
-						{t("broadcast:overlay.sets")}
-					</span>
-					<span className={styles.standingMaps}>
-						{t("broadcast:overlay.maps")}
-					</span>
+		<div class={styles.group}>
+			<section class={styles.standings} {...part("standings")}>
+				<div class={styles.standingsHeader}>
+					<span class={styles.standingSets}>{t("broadcast:overlay.sets")}</span>
+					<span class={styles.standingMaps}>{t("broadcast:overlay.maps")}</span>
 				</div>
-				{group.standings.map((run, runIdx) => (
-					<ol
-						key={run.standings[0]?.team.id ?? runIdx}
-						className={styles.standingsList}
-						data-cut-above={run.hiddenAbove > 0 || undefined}
-						data-cut-below={
-							runIdx < group.standings.length - 1 ||
-							group.standingsHiddenBelow > 0 ||
-							undefined
-						}
-					>
-						{run.standings.map((standing) => {
-							const featuredIndex =
-								featuredMatch?.teams.findIndex(
-									(team) => team?.id === standing.team.id,
-								) ?? -1;
+				<For each={runs()} keyed={(entry) => entry.key}>
+					{(entry) => (
+						<ol
+							class={styles.standingsList}
+							data-cut-above={entry().run.hiddenAbove > 0 ? "true" : undefined}
+							data-cut-below={
+								entry().runIdx < props.group.standings.length - 1 ||
+								props.group.standingsHiddenBelow > 0
+									? "true"
+									: undefined
+							}
+						>
+							<For
+								each={entry().run.standings}
+								keyed={(standing) => standing.team.id}
+							>
+								{(standing) => {
+									const featuredIndex = () =>
+										featuredMatch()?.teams.findIndex(
+											(team) => team?.id === standing().team.id,
+										) ?? -1;
 
-							return (
-								<li
-									key={standing.team.id}
-									className={styles.standing}
-									data-featured={featuredIndex !== -1 || undefined}
-									data-team={
-										featuredIndex === -1
-											? undefined
-											: featuredSide(featuredIndex as 0 | 1, state)
-									}
-									{...part("standing")}
-								>
-									<span
-										className={styles.placement}
-										{...part("standing-placement")}
-									>
-										{standing.placement}
-									</span>
-									<Logo
-										of={standing.team}
-										className={styles.standingLogo}
-										{...part("team-logo")}
-									/>
-									{typeof standing.team.seed === "number" ? (
-										<span className={styles.seed} {...part("team-seed")}>
-											{standing.team.seed}
-										</span>
-									) : null}
-									<span className={styles.standingName} {...part("team-name")}>
-										{standing.team.name}
-									</span>
-									<span
-										className={styles.standingSets}
-										{...part("standing-sets")}
-									>
-										{standing.setWins}–{standing.setLosses}
-									</span>
-									<span
-										className={styles.standingMaps}
-										{...part("standing-maps")}
-									>
-										{standing.mapWins}–{standing.mapLosses}
-									</span>
-								</li>
-							);
-						})}
-					</ol>
-				))}
+									return (
+										<li
+											class={styles.standing}
+											data-featured={
+												featuredIndex() !== -1 ? "true" : undefined
+											}
+											data-team={
+												featuredIndex() === -1
+													? undefined
+													: featuredSide(featuredIndex() as 0 | 1, props.state)
+											}
+											{...part("standing")}
+										>
+											<span
+												class={styles.placement}
+												{...part("standing-placement")}
+											>
+												{standing().placement}
+											</span>
+											<Logo
+												of={standing().team}
+												class={styles.standingLogo}
+												{...part("team-logo")}
+											/>
+											{typeof standing().team.seed === "number" ? (
+												<span class={styles.seed} {...part("team-seed")}>
+													{standing().team.seed}
+												</span>
+											) : null}
+											<span class={styles.standingName} {...part("team-name")}>
+												{standing().team.name}
+											</span>
+											<span
+												class={styles.standingSets}
+												{...part("standing-sets")}
+											>
+												{standing().setWins}–{standing().setLosses}
+											</span>
+											<span
+												class={styles.standingMaps}
+												{...part("standing-maps")}
+											>
+												{standing().mapWins}–{standing().mapLosses}
+											</span>
+										</li>
+									);
+								}}
+							</For>
+						</ol>
+					)}
+				</For>
 			</section>
-			{group.type === "swiss" ? (
-				<SwissRound group={group} state={state} />
-			) : (
-				<section className={styles.groupRounds}>
-					{group.rounds.map((round) => (
-						<GroupRow
-							key={round.id}
-							name={t("broadcast:overlay.round", { number: round.number })}
-							matches={round.matches}
-							state={state}
-						/>
-					))}
-				</section>
-			)}
+			<Show
+				when={props.group.type === "swiss" ? props.group : null}
+				fallback={
+					<section class={styles.groupRounds}>
+						<For
+							each={
+								props.group.type === "round_robin" ? props.group.rounds : []
+							}
+							keyed={(round) => round.id}
+						>
+							{(round) => (
+								<GroupRow
+									name={t("broadcast:overlay.round", {
+										number: round().number,
+									})}
+									matches={round().matches}
+									state={props.state}
+								/>
+							)}
+						</For>
+					</section>
+				}
+			>
+				{(group) => <SwissRound group={group()} state={props.state} />}
+			</Show>
 		</div>
 	);
 }
 
-function SwissRound({
-	group,
-	state,
-}: {
+function SwissRound(props: {
 	group: BroadcastSwissBracket;
 	state: Pick<CastBroadcastState, "swapSides">;
 }) {
 	const { t } = useTranslation(["broadcast"]);
-	const columns = swissColumnCount(group);
 
 	return (
 		<section
-			className={styles.groupRounds}
-			data-pools
-			style={{ "--columns": columns } as React.CSSProperties}
+			class={styles.groupRounds}
+			data-pools="true"
+			style={
+				{
+					"--columns": String(swissColumnCount(props.group)),
+				} as JSX.CSSProperties
+			}
 		>
-			{group.roundNumber !== null ? (
-				<div className={styles.swissRoundName} {...part("swiss-round")}>
+			{props.group.roundNumber !== null ? (
+				<div class={styles.swissRoundName} {...part("swiss-round")}>
 					{t("broadcast:overlay.roundOf", {
-						number: group.roundNumber,
-						count: group.roundCount,
+						number: props.group.roundNumber,
+						count: props.group.roundCount,
 					})}
 				</div>
 			) : null}
-			{group.pools.map((pool) => (
-				<GroupRow
-					key={`${pool.wins}-${pool.losses}`}
-					name={`${pool.wins}–${pool.losses}`}
-					matches={pool.matches}
-					state={state}
-				/>
-			))}
+			<For
+				each={props.group.pools}
+				keyed={(pool) => `${pool.wins}-${pool.losses}`}
+			>
+				{(pool) => (
+					<GroupRow
+						name={`${pool().wins}–${pool().losses}`}
+						matches={pool().matches}
+						state={props.state}
+					/>
+				)}
+			</For>
 		</section>
 	);
 }
 
 /** Matches of a round robin round or of a Swiss round's record pool, under its name. */
-function GroupRow({
-	name,
-	matches,
-	state,
-}: {
+function GroupRow(props: {
 	name: string;
 	matches: BroadcastBracketMatch[];
 	state: Pick<CastBroadcastState, "swapSides">;
 }) {
 	return (
-		<div className={styles.groupRound} {...part("round")}>
-			<div className={styles.roundName} {...part("round-name")}>
-				{name}
+		<div class={styles.groupRound} {...part("round")}>
+			<div class={styles.roundName} {...part("round-name")}>
+				{props.name}
 			</div>
-			<ol className={styles.groupMatches}>
-				{matches.map((match) => (
-					<li key={match.id}>
-						<Match match={match} state={state} />
-					</li>
-				))}
+			<ol class={styles.groupMatches}>
+				<For each={props.matches} keyed={(match) => match.id}>
+					{(match) => (
+						<li>
+							<Match match={match()} state={props.state} />
+						</li>
+					)}
+				</For>
 			</ol>
 		</div>
 	);
 }
 
-function Match({
-	match,
-	state,
-}: {
+function Match(props: {
 	match: BroadcastBracketMatch;
 	state: Pick<CastBroadcastState, "swapSides">;
 }) {
@@ -336,47 +386,52 @@ function Match({
 
 	return (
 		<div
-			className={styles.match}
-			data-status={matchStatus(match)}
-			data-featured={match.isFeatured || undefined}
+			class={styles.match}
+			data-status={matchStatus(props.match)}
+			data-featured={props.match.isFeatured ? "true" : undefined}
 			{...part("match")}
 		>
 			{([0, 1] as const).map((index) => {
-				const team = match.teams[index];
+				const team = () => props.match.teams[index];
 
 				return (
 					<div
-						key={index}
-						className={styles.team}
+						class={styles.team}
 						data-result={
-							match.winner === null
+							props.match.winner === null
 								? undefined
-								: match.winner === index
+								: props.match.winner === index
 									? "win"
 									: "loss"
 						}
 						// the featured match's teams in the colors of their sides on the other scenes
 						data-team={
-							match.isFeatured ? featuredSide(index, state) : undefined
+							props.match.isFeatured
+								? featuredSide(index, props.state)
+								: undefined
 						}
-						data-tbd={team ? undefined : true}
+						data-tbd={team() ? undefined : "true"}
 						{...part("team")}
 					>
-						{team ? (
-							<Logo of={team} className={styles.logo} {...part("team-logo")} />
-						) : (
-							<span className={styles.logo} />
-						)}
-						{typeof team?.seed === "number" ? (
-							<span className={styles.seed} {...part("team-seed")}>
-								{team.seed}
+						<Show when={team()} fallback={<span class={styles.logo} />}>
+							{(shownTeam) => (
+								<Logo
+									of={shownTeam()}
+									class={styles.logo}
+									{...part("team-logo")}
+								/>
+							)}
+						</Show>
+						{typeof team()?.seed === "number" ? (
+							<span class={styles.seed} {...part("team-seed")}>
+								{team()?.seed}
 							</span>
 						) : null}
-						<span className={styles.name} {...part("team-name")}>
-							{team?.name ?? t("broadcast:overlay.tbd")}
+						<span class={styles.name} {...part("team-name")}>
+							{team()?.name ?? t("broadcast:overlay.tbd")}
 						</span>
-						<span className={styles.score} {...part("team-score")}>
-							{match.scores?.[index]}
+						<span class={styles.score} {...part("team-score")}>
+							{props.match.scores?.[index]}
 						</span>
 					</div>
 				);

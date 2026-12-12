@@ -74,7 +74,8 @@ const STATE_PROBES = [
 	"wrapping",
 	"squashed",
 ];
-const HYDRATION_ERROR = /Minified React error #(418|421|422|423|425)\b/;
+// Solid's production error for server HTML hydration could not match
+const HYDRATION_ERROR = /Hydration Mismatch/;
 const IGNORED_FAILURES =
 	/ERR_ABORTED|ERR_BLOCKED_BY_CLIENT|ERR_NAME_NOT_RESOLVED/;
 const CHECKED_RESOURCES = new Set([

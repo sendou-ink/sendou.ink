@@ -1,13 +1,21 @@
-import clsx from "clsx";
-import { Clock } from "lucide-react";
-import * as React from "react";
-import { useTranslation } from "react-i18next";
-import { type MetaFunction, useLoaderData, useRevalidator } from "react-router";
+import { revalidate } from "@solidjs/router";
+import {
+	createEffect,
+	createMemo,
+	createSignal,
+	For,
+	onSettled,
+	Show,
+} from "solid-js";
+import { Clock } from "~/components/icons/lucide";
 import { scheduleBroadcastRevalidation } from "~/features/chat/revalidation-scope";
 import { HEARTBEAT_INTERVAL_MS } from "~/features/events/events-types";
+import { useLoaderData } from "~/glue/matches";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTitle } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { tournamentStationsDisplayPage } from "~/utils/urls";
@@ -20,8 +28,6 @@ import type { TournamentStationsDisplayLoaderData } from "../loaders/to.$id.stat
 import { useStartsInText } from "../tournament-stations-hooks";
 import type { StationsDisplayStreamMessage } from "../tournament-stations-types";
 import styles from "./to.$id.stations.display.module.css";
-
-export { loader } from "../loaders/to.$id.stations.display.server";
 
 /** A connection that went this long without a heartbeat is dead without having errored, so it's opened again. */
 const STREAM_SILENCE_LIMIT_MS = HEARTBEAT_INTERVAL_MS * 2.5;
@@ -43,19 +49,22 @@ export const meta: MetaFunction = (args) => {
 export default function TournamentStationsDisplayPage() {
 	const data = useLoaderData<TournamentStationsDisplayLoaderData>();
 
-	useStationsDisplayStream(data);
+	useStationsDisplayStream(() => ({
+		tournamentId: data.tournamentId,
+		topicsKey: data.topicsKey,
+	}));
 
 	return (
-		<div className={styles.screen} data-theme="dark">
-			<header className={styles.header}>
+		<div class={styles.screen} data-theme="dark">
+			<header class={styles.header}>
 				<img
 					src={data.logoUrl}
 					alt=""
-					className={styles.logo}
+					class={styles.logo}
 					width={125}
 					height={125}
 				/>
-				<h1 className={styles.tournamentName}>{data.tournamentName}</h1>
+				<h1 class={styles.tournamentName}>{data.tournamentName}</h1>
 				<LastUpdated loadedAt={data.loadedAt} />
 			</header>
 			<DisplayContent data={data} />
@@ -63,192 +72,217 @@ export default function TournamentStationsDisplayPage() {
 	);
 }
 
-function DisplayContent({
-	data,
-}: {
-	data: TournamentStationsDisplayLoaderData;
-}) {
+function DisplayContent(props: { data: TournamentStationsDisplayLoaderData }) {
 	const { t } = useTranslation(["tournament"]);
 
-	if (data.isFinalized) {
-		return (
-			<p className={styles.notice}>
-				{t("tournament:stations.display.finalized")}
-			</p>
-		);
-	}
-
-	if (data.stations.length === 0) {
-		return (
-			<p className={styles.notice}>
-				{t("tournament:stations.display.noStations")}
-			</p>
-		);
-	}
-
 	return (
-		<>
-			{!data.hasStarted ? (
-				<p className={styles.notice}>
-					{t("tournament:stations.board.notStarted")}
+		<Show
+			when={!props.data.isFinalized}
+			fallback={
+				<p class={styles.notice}>
+					{t("tournament:stations.display.finalized")}
 				</p>
-			) : null}
-			<main className={styles.grid}>
-				{data.stations.map((station) => (
-					<StationCard key={station.id} station={station} />
-				))}
-			</main>
-			{data.waiting.length > 0 ? <WaitingStrip matches={data.waiting} /> : null}
-		</>
+			}
+		>
+			<Show
+				when={props.data.stations.length > 0}
+				fallback={
+					<p class={styles.notice}>
+						{t("tournament:stations.display.noStations")}
+					</p>
+				}
+			>
+				{!props.data.hasStarted ? (
+					<p class={styles.notice}>
+						{t("tournament:stations.board.notStarted")}
+					</p>
+				) : null}
+				<main class={styles.grid}>
+					<For each={props.data.stations} keyed={(station) => station.id}>
+						{(station) => <StationCard station={station()} />}
+					</For>
+				</main>
+				{props.data.waiting.length > 0 ? (
+					<WaitingStrip matches={props.data.waiting} />
+				) : null}
+			</Show>
+		</Show>
 	);
 }
 
-function StationCard({ station }: { station: StationsDisplayStation }) {
+function StationCard(props: { station: StationsDisplayStation }) {
 	const { t } = useTranslation(["tournament"]);
 
 	return (
 		<section
-			className={styles.station}
-			aria-label={station.name}
-			data-testid={`display-station-${station.id}`}
+			class={styles.station}
+			aria-label={props.station.name}
+			data-testid={`display-station-${props.station.id}`}
 		>
-			<div className={styles.stationHeader}>
-				<h2 className={styles.stationName}>{station.name}</h2>
-				{station.locationNote ? (
-					<span className={styles.locationNote}>{station.locationNote}</span>
+			<div class={styles.stationHeader}>
+				<h2 class={styles.stationName}>{props.station.name}</h2>
+				{props.station.locationNote ? (
+					<span class={styles.locationNote}>{props.station.locationNote}</span>
 				) : null}
 			</div>
 			<div
-				className={styles.slot}
-				data-testid={`display-station-${station.id}-now`}
+				class={styles.slot}
+				data-testid={`display-station-${props.station.id}-now`}
 			>
-				{station.now ? (
-					<>
-						<span className={clsx(styles.slotLabel, styles.slotLabelNow)}>
-							{t("tournament:stations.board.now")}
+				<Show
+					when={props.station.now}
+					fallback={
+						<span class={styles.free}>
+							{t("tournament:stations.display.free")}
 						</span>
-						<DisplayMatch match={station.now} showScore />
-					</>
-				) : (
-					<span className={styles.free}>
-						{t("tournament:stations.display.free")}
-					</span>
-				)}
-			</div>
-			{station.next ? (
-				<div
-					className={clsx(styles.slot, styles.slotNext)}
-					data-testid={`display-station-${station.id}-next`}
+					}
 				>
-					<span className={styles.slotLabel}>
-						{t("tournament:stations.board.next")}
-					</span>
-					<DisplayMatch match={station.next} />
-				</div>
-			) : null}
+					{(now) => (
+						<>
+							<span class={[styles.slotLabel, styles.slotLabelNow]}>
+								{t("tournament:stations.board.now")}
+							</span>
+							<DisplayMatch match={now()} showScore />
+						</>
+					)}
+				</Show>
+			</div>
+			<Show when={props.station.next}>
+				{(next) => (
+					<div
+						class={[styles.slot, styles.slotNext]}
+						data-testid={`display-station-${props.station.id}-next`}
+					>
+						<span class={styles.slotLabel}>
+							{t("tournament:stations.board.next")}
+						</span>
+						<DisplayMatch match={next()} />
+					</div>
+				)}
+			</Show>
 		</section>
 	);
 }
 
-function DisplayMatch({
-	match,
-	showScore = false,
-}: {
+function DisplayMatch(props: {
 	match: StationsDisplayMatch;
 	showScore?: boolean;
 }) {
 	const { t } = useTranslation(["common"]);
-	const startsIn = useStartsInText(match.eta);
-	const hasScore = showScore && match.score.some((score) => score > 0);
+	const startsIn = useStartsInText(() => props.match.eta);
+	const hasScore = () =>
+		(props.showScore ?? false) && props.match.score.some((score) => score > 0);
 
 	return (
-		<div className={styles.match}>
-			<span className={styles.matchMeta}>
-				<span className={styles.matchName}>{match.name}</span>
-				{startsIn ? (
-					<span className={styles.eta}>
-						{t("common:globalStatus.startsIn", { time: startsIn })}
-					</span>
-				) : null}
+		<div class={styles.match}>
+			<span class={styles.matchMeta}>
+				<span class={styles.matchName}>{props.match.name}</span>
+				<Show when={startsIn()}>
+					{(text) => (
+						<span class={styles.eta}>
+							{t("common:globalStatus.startsIn", { time: text() })}
+						</span>
+					)}
+				</Show>
 			</span>
-			{match.sides.map((side, idx) => (
-				<div key={idx} className={styles.side}>
-					<SideName side={side} />
-					{hasScore ? (
-						<span className={styles.score}>{match.score[idx]}</span>
-					) : null}
-				</div>
-			))}
+			<For each={props.match.sides} keyed={false}>
+				{(side, idx) => (
+					<div class={styles.side}>
+						<SideName side={side()} />
+						{hasScore() ? (
+							<span class={styles.score}>{props.match.score[idx]}</span>
+						) : null}
+					</div>
+				)}
+			</For>
 		</div>
 	);
 }
 
-function LastUpdated({ loadedAt }: { loadedAt: number }) {
+function LastUpdated(props: { loadedAt: number }) {
 	const { t } = useTranslation(["tournament"]);
 	const formatDistanceToNow = useFormatDistanceToNow();
 	const isHydrated = useHydrated();
 	// consumed so the text moves on between refetches
 	const now = useAutoRerender("ten seconds");
 
-	if (!isHydrated) return null;
-
 	return (
-		<span className={styles.lastUpdated} data-testid="display-last-updated">
-			{t("tournament:stations.display.lastUpdated", {
-				time: formatDistanceToNow(new Date(Math.min(loadedAt, now.getTime())), {
-					addSuffix: true,
-				}),
-			})}
-		</span>
+		<Show when={isHydrated()}>
+			<span class={styles.lastUpdated} data-testid="display-last-updated">
+				{t("tournament:stations.display.lastUpdated", {
+					time: formatDistanceToNow(
+						new Date(Math.min(props.loadedAt, now().getTime())),
+						{
+							addSuffix: true,
+						},
+					),
+				})}
+			</span>
+		</Show>
 	);
 }
 
-function SideName({ side }: { side: StationsDisplaySide }) {
+function SideName(props: { side: StationsDisplaySide }) {
 	const { t } = useTranslation(["tournament"]);
 
-	if (side?.type === "TEAM") {
-		return <span className={styles.teamName}>{side.name}</span>;
-	}
-
 	return (
-		<span className={clsx(styles.teamName, styles.teamNameUnknown)}>
-			{side?.type === "WINNER_OF"
-				? t("tournament:stations.display.winnerOf", { match: side.matchName })
-				: side?.type === "LOSER_OF"
-					? t("tournament:stations.display.loserOf", { match: side.matchName })
-					: t("tournament:match.tbd")}
-		</span>
+		<Show
+			when={props.side?.type === "TEAM" ? props.side : null}
+			fallback={
+				<span class={[styles.teamName, styles.teamNameUnknown]}>
+					{props.side?.type === "WINNER_OF"
+						? t("tournament:stations.display.winnerOf", {
+								match: props.side.matchName,
+							})
+						: props.side?.type === "LOSER_OF"
+							? t("tournament:stations.display.loserOf", {
+									match: props.side.matchName,
+								})
+							: t("tournament:match.tbd")}
+				</span>
+			}
+		>
+			{(team) => <span class={styles.teamName}>{team().name}</span>}
+		</Show>
 	);
 }
 
 /** The waiting matches in play order, as many as fit the screen's remaining space, the rest counted in a last cell. */
-function WaitingStrip({ matches }: { matches: StationsDisplayMatch[] }) {
+function WaitingStrip(props: { matches: StationsDisplayMatch[] }) {
 	const { t } = useTranslation(["tournament"]);
-	const listRef = React.useRef<HTMLOListElement>(null);
-	const cells = useVisibleGridCells(listRef);
+	let listElement: HTMLOListElement | undefined;
+	const cells = useVisibleGridCells(() => listElement);
 
-	const shownCount =
-		cells === null || matches.length <= cells
-			? matches.length
-			: Math.max(cells - 1, 0);
-	const hiddenCount = matches.length - shownCount;
+	const shownCount = () =>
+		cells() === null || props.matches.length <= cells()!
+			? props.matches.length
+			: Math.max(cells()! - 1, 0);
+	const hiddenCount = () => props.matches.length - shownCount();
 
 	return (
-		<section className={styles.waiting} data-testid="display-waiting">
-			<h2 className={styles.waitingTitle}>
+		<section class={styles.waiting} data-testid="display-waiting">
+			<h2 class={styles.waitingTitle}>
 				{t("tournament:stations.display.waiting")}
 			</h2>
-			<ol ref={listRef} className={styles.waitingList}>
-				{matches.slice(0, shownCount).map((match) => (
-					<WaitingMatch key={match.id} match={match} />
-				))}
-				{hiddenCount > 0 ? (
+			<ol
+				ref={(element) => {
+					listElement = element;
+				}}
+				class={styles.waitingList}
+			>
+				<For
+					each={props.matches.slice(0, shownCount())}
+					keyed={(match) => match.id}
+				>
+					{(match) => <WaitingMatch match={match()} />}
+				</For>
+				{hiddenCount() > 0 ? (
 					<li
-						className={clsx(styles.waitingMatch, styles.waitingMore)}
+						class={[styles.waitingMatch, styles.waitingMore]}
 						data-testid="display-waiting-more"
 					>
 						{t("tournament:stations.display.moreWaiting", {
-							number: hiddenCount,
+							number: hiddenCount(),
 						})}
 					</li>
 				) : null}
@@ -257,60 +291,62 @@ function WaitingStrip({ matches }: { matches: StationsDisplayMatch[] }) {
 	);
 }
 
-function WaitingMatch({ match }: { match: StationsDisplayMatch }) {
+function WaitingMatch(props: { match: StationsDisplayMatch }) {
 	const { t } = useTranslation(["tournament", "common"]);
-	const startsIn = useStartsInText(match.eta);
+	const startsIn = useStartsInText(() => props.match.eta);
 
 	return (
-		<li className={styles.waitingMatch} data-testid="display-waiting-match">
-			<span className={styles.waitingMeta}>
-				<span className={styles.matchName}>{match.name}</span>
-				{startsIn ? (
-					<span
-						className={clsx(styles.eta, styles.waitingEta)}
-						title={t("common:startsIn.explanation")}
-					>
-						<Clock className={styles.etaIcon} aria-hidden />
-						{startsIn}
-					</span>
-				) : null}
+		<li class={styles.waitingMatch} data-testid="display-waiting-match">
+			<span class={styles.waitingMeta}>
+				<span class={styles.matchName}>{props.match.name}</span>
+				<Show when={startsIn()}>
+					{(text) => (
+						<span
+							class={[styles.eta, styles.waitingEta]}
+							title={t("common:startsIn.explanation")}
+						>
+							<Clock class={styles.etaIcon} aria-hidden="true" />
+							{text()}
+						</span>
+					)}
+				</Show>
 			</span>
-			<span className={styles.waitingTeams}>
-				<SideName side={match.sides[0]} />
-				<span className={styles.vs}>{t("tournament:team.vs")}</span>
-				<SideName side={match.sides[1]} />
+			<span class={styles.waitingTeams}>
+				<SideName side={props.match.sides[0]} />
+				<span class={styles.vs}>{t("tournament:team.vs")}</span>
+				<SideName side={props.match.sides[1]} />
 			</span>
 		</li>
 	);
 }
 
 /** How many cells of the grid fit its height (its whole rows times its columns), `null` until measured. */
-function useVisibleGridCells(ref: React.RefObject<HTMLElement | null>) {
-	const [cells, setCells] = React.useState<number | null>(null);
+function useVisibleGridCells(element: () => HTMLElement | undefined) {
+	const [cells, setCells] = createSignal<number | null>(null);
 
-	React.useEffect(() => {
-		const element = ref.current;
-		if (!element) return;
+	onSettled(() => {
+		const current = element();
+		if (!current) return;
 
 		const measure = () => {
-			const style = getComputedStyle(element);
+			const style = getComputedStyle(current);
 			const columns = style.gridTemplateColumns.split(" ").length;
 			const rowHeight = Number.parseFloat(style.gridAutoRows);
 			const rowGap = Number.parseFloat(style.rowGap) || 0;
 			if (!rowHeight) return;
 
 			const rows = Math.max(
-				Math.floor((element.clientHeight + rowGap) / (rowHeight + rowGap)),
+				Math.floor((current.clientHeight + rowGap) / (rowHeight + rowGap)),
 				1,
 			);
 			setCells(columns * rows);
 		};
 
 		const observer = new ResizeObserver(measure);
-		observer.observe(element);
+		observer.observe(current);
 
 		return () => observer.disconnect();
-	}, [ref]);
+	});
 
 	return cells;
 }
@@ -319,52 +355,65 @@ function useVisibleGridCells(ref: React.RefObject<HTMLElement | null>) {
  * Refetches the board whenever the display's stream says it may have changed and each time the stream opens. Reopens
  * the stream when it went silent or a started bracket brought new topics.
  */
-function useStationsDisplayStream({
-	tournamentId,
-	topicsKey,
-}: TournamentStationsDisplayLoaderData) {
-	const { revalidate } = useRevalidator();
-	const onChanged = React.useEffectEvent(() =>
-		scheduleBroadcastRevalidation(revalidate, undefined),
+function useStationsDisplayStream(
+	stream: () => Pick<
+		TournamentStationsDisplayLoaderData,
+		"tournamentId" | "topicsKey"
+	>,
+) {
+	const onChanged = () =>
+		scheduleBroadcastRevalidation(async () => {
+			await revalidate();
+		}, undefined);
+
+	const streamTournamentId = createMemo(() => stream().tournamentId);
+	const streamTopicsKey = createMemo(() => stream().topicsKey);
+
+	createEffect(
+		() => ({
+			tournamentId: streamTournamentId(),
+			topicsKey: streamTopicsKey(),
+		}),
+		({ tournamentId, topicsKey }) => {
+			if (!topicsKey) return;
+
+			const url = `${tournamentStationsDisplayPage(tournamentId)}/stream`;
+			let source: EventSource | null = null;
+			let lastMessageAt = Date.now();
+
+			const open = () => {
+				source?.close();
+				source = new EventSource(url);
+				// what changed before the stream listened (page load, a reconnect) is only caught up on by refetching
+				source.onopen = () => {
+					lastMessageAt = Date.now();
+					onChanged();
+				};
+				// the stream refusing to open (e.g. the tournament got finalized) is only learned of by refetching
+				source.onerror = () => {
+					if (source?.readyState === EventSource.CLOSED) onChanged();
+				};
+				source.onmessage = (event) => {
+					lastMessageAt = Date.now();
+					const message = JSON.parse(
+						event.data,
+					) as StationsDisplayStreamMessage;
+					if (message.kind === "changed") onChanged();
+				};
+			};
+
+			open();
+			const watchdog = setInterval(() => {
+				if (Date.now() - lastMessageAt > STREAM_SILENCE_LIMIT_MS) {
+					lastMessageAt = Date.now();
+					open();
+				}
+			}, HEARTBEAT_INTERVAL_MS);
+
+			return () => {
+				clearInterval(watchdog);
+				source?.close();
+			};
+		},
 	);
-
-	React.useEffect(() => {
-		if (!topicsKey) return;
-
-		const url = `${tournamentStationsDisplayPage(tournamentId)}/stream`;
-		let source: EventSource | null = null;
-		let lastMessageAt = Date.now();
-
-		const open = () => {
-			source?.close();
-			source = new EventSource(url);
-			// what changed before the stream listened (page load, a reconnect) is only caught up on by refetching
-			source.onopen = () => {
-				lastMessageAt = Date.now();
-				onChanged();
-			};
-			// the stream refusing to open (e.g. the tournament got finalized) is only learned of by refetching
-			source.onerror = () => {
-				if (source?.readyState === EventSource.CLOSED) onChanged();
-			};
-			source.onmessage = (event) => {
-				lastMessageAt = Date.now();
-				const message = JSON.parse(event.data) as StationsDisplayStreamMessage;
-				if (message.kind === "changed") onChanged();
-			};
-		};
-
-		open();
-		const watchdog = setInterval(() => {
-			if (Date.now() - lastMessageAt > STREAM_SILENCE_LIMIT_MS) {
-				lastMessageAt = Date.now();
-				open();
-			}
-		}, HEARTBEAT_INTERVAL_MS);
-
-		return () => {
-			clearInterval(watchdog);
-			source?.close();
-		};
-	}, [tournamentId, topicsKey]);
 }

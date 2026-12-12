@@ -1,10 +1,11 @@
-import { Pause, Play, Radio, Send, Trash2 } from "lucide-react";
-import * as React from "react";
+import { createSignal, For, onSettled, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSection } from "~/components/elements/Section";
+import { Pause, Play, Radio, Send, Trash2 } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { eventsClient } from "~/features/events/events-client";
 import type { ServerEvent } from "~/features/events/events-types";
+import { useExternalStore } from "~/hooks/useExternalStore";
 import { postDev } from "../../core/dev-api";
 import * as EventsRecorder from "../../core/EventsRecorder";
 import type { DevApp } from "../../dev-tools-types";
@@ -17,8 +18,8 @@ export const eventsDevApp: DevApp = {
 	id: "events",
 	title: "Live events",
 	description: "What the server pushes to this tab over its event stream",
-	icon: <Radio />,
-	badge: <EventsBadge />,
+	icon: () => <Radio />,
+	badge: () => <EventsBadge />,
 	size: "md",
 	Component: EventsApp,
 	install: EventsRecorder.install,
@@ -32,23 +33,21 @@ const READY_STATE_TONE = {
 	CLOSED: "neutral",
 } as const;
 
+type RecordedEntries = ReturnType<typeof EventsRecorder.getSnapshot>;
+
 function EventsApp() {
 	const user = useUser();
-	const readyState = React.useSyncExternalStore(
-		eventsClient.subscribeToReadyState,
-		eventsClient.getReadyState,
-		eventsClient.getReadyState,
-	);
-	const recorded = React.useSyncExternalStore(
+	const readyState = useReadyState();
+	const recorded = useExternalStore(
 		EventsRecorder.subscribe,
 		EventsRecorder.getSnapshot,
 		EventsRecorder.getSnapshot,
 	);
 	const topics = useTopics();
-	const [frozen, setFrozen] = React.useState<typeof recorded | null>(null);
-	const [isPingSent, setIsPingSent] = React.useState(false);
+	const [frozen, setFrozen] = createSignal<RecordedEntries | null>(null);
+	const [isPingSent, setIsPingSent] = createSignal(false);
 
-	const entries = frozen ?? recorded;
+	const entries = () => frozen() ?? recorded();
 
 	const ping = async () => {
 		await postDev(DEV_EVENTS_URL);
@@ -57,7 +56,7 @@ function EventsApp() {
 	};
 
 	return (
-		<div className="stack md">
+		<div class="stack md">
 			<SendouSection
 				title="Connection"
 				action={
@@ -65,51 +64,52 @@ function EventsApp() {
 						variant="outlined"
 						size="small"
 						icon={<Send />}
-						isDisabled={!user}
+						isDisabled={!user()}
 						title={
-							user
+							user()
 								? "The server sends a statusChanged event down your user channel"
 								: "Log in first, logged out pages have no event stream"
 						}
 						onClick={ping}
 					>
-						{isPingSent ? "Sent, watch below" : "Ping me"}
+						{isPingSent() ? "Sent, watch below" : "Ping me"}
 					</SendouButton>
 				}
 			>
-				<div className="stack horizontal sm items-center">
-					<DevChip tone={READY_STATE_TONE[readyState]}>
-						{readyState.toLowerCase()}
+				<div class="stack horizontal sm items-center">
+					<DevChip tone={READY_STATE_TONE[readyState()]}>
+						{readyState().toLowerCase()}
 					</DevChip>
-					{!user ? (
-						<span className="text-xs text-lighter">
+					{!user() ? (
+						<span class="text-xs text-lighter">
 							Logged out, so no event stream is opened
 						</span>
 					) : null}
 				</div>
-				<div className={styles.topics}>
-					<span className="text-xs text-lighter">
+				<div class={styles.topics}>
+					<span class="text-xs text-lighter">
 						Subscribed topics (your user channel is always on):
 					</span>
-					{topics.length === 0 ? (
-						<span className="text-xs text-lighter">none</span>
-					) : (
-						topics.map((topic) => <code key={topic}>{topic}</code>)
-					)}
+					<For
+						each={topics()}
+						fallback={<span class="text-xs text-lighter">none</span>}
+					>
+						{(topic) => <code>{topic}</code>}
+					</For>
 				</div>
 			</SendouSection>
 
 			<SendouSection
 				title="Received"
 				action={
-					<div className="stack horizontal xs">
+					<div class="stack horizontal xs">
 						<SendouButton
 							variant="outlined"
 							size="small"
-							icon={frozen ? <Play /> : <Pause />}
-							onClick={() => setFrozen(frozen ? null : recorded)}
+							icon={frozen() ? <Play /> : <Pause />}
+							onClick={() => setFrozen(() => (frozen() ? null : recorded()))}
 						>
-							{frozen ? "Resume" : "Pause"}
+							{frozen() ? "Resume" : "Pause"}
 						</SendouButton>
 						<SendouButton
 							variant="outlined"
@@ -125,55 +125,65 @@ function EventsApp() {
 					</div>
 				}
 			>
-				<p className="text-xs text-lighter">
+				<p class="text-xs text-lighter">
 					Recorded since the toolbar loaded, newest first
 				</p>
-				{entries.length === 0 ? (
-					<p className="no-results">
+				{entries().length === 0 ? (
+					<p class="no-results">
 						Nothing yet. Ping yourself or act in another tab.
 					</p>
 				) : null}
-				<ol className={styles.list}>
-					{entries.map((entry) => (
-						<li key={entry.id} className={styles.entry}>
-							<span className={styles.time}>{formatTime(entry.at)}</span>
-							{entry.type === "connection" ? (
-								<span className="text-xs text-lighter italic">
-									Connection {entry.state.toLowerCase()}
-								</span>
-							) : (
-								<DevDisclosure
-									summary={
-										<span className={styles.eventSummary}>
-											<DevChip tone="accent">{entry.event.kind}</DevChip>
-											<span className="truncate text-xs text-lighter">
-												{describeEvent(entry.event)}
+				<ol class={styles.list}>
+					<For each={entries()}>
+						{(entry) => (
+							<li class={styles.entry}>
+								<span class={styles.time}>{formatTime(entry.at)}</span>
+								{entry.type === "connection" ? (
+									<span class="text-xs text-lighter italic">
+										Connection {entry.state.toLowerCase()}
+									</span>
+								) : (
+									<DevDisclosure
+										summary={
+											<span class={styles.eventSummary}>
+												<DevChip tone="accent">{entry.event.kind}</DevChip>
+												<span class="truncate text-xs text-lighter">
+													{describeEvent(entry.event)}
+												</span>
 											</span>
-										</span>
-									}
-								>
-									<JsonTree value={entry.event} openDepth={2} />
-								</DevDisclosure>
-							)}
-						</li>
-					))}
+										}
+									>
+										<JsonTree value={entry.event} openDepth={2} />
+									</DevDisclosure>
+								)}
+							</li>
+						)}
+					</For>
 				</ol>
 			</SendouSection>
 		</div>
 	);
 }
 
+function useReadyState() {
+	return useExternalStore(
+		eventsClient.subscribeToReadyState,
+		eventsClient.getReadyState,
+		eventsClient.getReadyState,
+	);
+}
+
 function useTopics() {
-	const [topics, setTopics] = React.useState(eventsClient.getTopics);
+	const [topics, setTopics] = createSignal(eventsClient.getTopics());
 
 	// the client has no topic change listener, a cheap poll while the window is open
-	React.useEffect(() => {
+	onSettled(() => {
 		const interval = window.setInterval(() => {
 			const next = eventsClient.getTopics();
 			setTopics((current) => (current.join() === next.join() ? current : next));
 		}, TOPICS_REFRESH_MS);
 		return () => window.clearInterval(interval);
-	}, []);
+	});
 
 	return topics;
 }
@@ -199,18 +209,15 @@ function formatTime(at: number) {
 
 function EventsBadge() {
 	const user = useUser();
-	const readyState = React.useSyncExternalStore(
-		eventsClient.subscribeToReadyState,
-		eventsClient.getReadyState,
-		eventsClient.getReadyState,
-	);
-	// logged out pages have no event stream to be connected
-	if (!user) return null;
+	const readyState = useReadyState();
 
 	return (
-		<DevStatusDot
-			tone={READY_STATE_TONE[readyState]}
-			title={`Event stream: ${readyState.toLowerCase()}`}
-		/>
+		// logged out pages have no event stream to be connected
+		<Show when={user()}>
+			<DevStatusDot
+				tone={READY_STATE_TONE[readyState()]}
+				title={`Event stream: ${readyState().toLowerCase()}`}
+			/>
+		</Show>
 	);
 }

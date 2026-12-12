@@ -1,4 +1,5 @@
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { type Accessor, createContext, useContext } from "solid-js";
 
 /** What the server knows of how the viewer's browser formats dates, so the server render can format them the same way. */
 export interface ServerIntl {
@@ -8,21 +9,24 @@ export interface ServerIntl {
 	acceptedLanguages: string[];
 }
 
-const ServerIntlContext = React.createContext<ServerIntl | undefined>(
-	undefined,
-);
+const ServerIntlContext = createContext<Accessor<
+	ServerIntl | undefined
+> | null>(null);
 
-export function ServerIntlProvider({
-	value,
-	children,
-}: {
+export function ServerIntlProvider(props: {
 	value: ServerIntl | undefined;
-	children: React.ReactNode;
+	children: JSX.Element;
 }) {
-	return <ServerIntlContext value={value}>{children}</ServerIntlContext>;
+	return (
+		<ServerIntlContext value={() => props.value}>
+			{props.children}
+		</ServerIntlContext>
+	);
 }
 
 /** The viewer's date formatting as known on the server, `undefined` outside the app's root (e.g. a component test). */
-export function useServerIntl() {
-	return React.useContext(ServerIntlContext);
+export function useServerIntl(): Accessor<ServerIntl | undefined> {
+	const serverIntl = useContext(ServerIntlContext);
+
+	return () => serverIntl?.();
 }

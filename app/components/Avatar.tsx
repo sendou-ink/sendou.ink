@@ -1,5 +1,5 @@
-import clsx from "clsx";
-import * as React from "react";
+import type { JSX } from "@solidjs/web";
+import { createSignal, omit, onSettled } from "solid-js";
 import { generateIdenticon } from "~/utils/identicon";
 import type { CommonUser } from "~/utils/kysely.server";
 import { avatarUrl, smallImageUrl } from "~/utils/urls";
@@ -21,56 +21,75 @@ const dimensions = {
 /** The small copy is 80px, sharp up to about 2x pixel density at this size. */
 const SMALL_COPY_MAX_DISPLAY_PX = dimensions.sm;
 
-export function Avatar({
-	user,
-	url,
-	identiconInput,
-	size = "sm",
-	className,
-	alt = "",
-	loading = "lazy",
-	...rest
-}: {
-	user?: Pick<CommonUser, "id" | "avatar">;
-	url?: string | null;
-	identiconInput?: string;
-	className?: string;
-	alt?: string;
-	size: keyof typeof dimensions;
-	loading?: "lazy" | "eager";
-} & React.ButtonHTMLAttributes<HTMLImageElement>) {
-	const [isErrored, setIsErrored] = React.useState(false);
+export function Avatar(
+	props: {
+		user?: Pick<CommonUser, "id" | "avatar">;
+		url?: string | null;
+		identiconInput?: string;
+		class?: string;
+		alt?: string;
+		size: keyof typeof dimensions;
+		loading?: "lazy" | "eager";
+	} & Omit<
+		JSX.ImgHTMLAttributes<HTMLImageElement>,
+		"class" | "alt" | "loading" | "src" | "width" | "height"
+	>,
+) {
+	const rest = omit(
+		props,
+		"user",
+		"url",
+		"identiconInput",
+		"size",
+		"class",
+		"alt",
+		"loading",
+	);
+	const [isErrored, setIsErrored] = createSignal(false);
+	let img!: HTMLImageElement;
 
-	// an <img> can finish loading (and fail) before React hydrates and attaches onError, so that
+	// an <img> can finish loading (and fail) before hydration attaches onError, so that
 	// error is missed — re-check on mount and fall back manually so SSR'd avatars still heal
-	const checkAlreadyErrored = (img: HTMLImageElement | null) => {
-		if (img?.complete && img.naturalWidth === 0) setIsErrored(true);
+	onSettled(() => {
+		// a client-mounted <img> may still be detached here, where it reads as complete with no width
+		if (img.isConnected && img.complete && img.naturalWidth === 0) {
+			setIsErrored(true);
+		}
+	});
+
+	const alt = () => props.alt ?? "";
+	const identiconSource = () =>
+		props.identiconInput ?? (props.user ? String(props.user.id) : "unknown");
+
+	const isLarge = () => dimensions[props.size] > SMALL_COPY_MAX_DISPLAY_PX;
+
+	const userAvatarUrl = () =>
+		props.user?.avatar
+			? avatarUrl(props.user.avatar, isLarge() ? "lg" : "sm")
+			: undefined;
+
+	const imageUrl = () =>
+		props.url
+			? isLarge()
+				? props.url
+				: smallImageUrl(props.url)
+			: userAvatarUrl();
+
+	const src = () => {
+		const url = imageUrl();
+		return url && !isErrored() ? url : generateIdenticon(identiconSource());
 	};
 
-	const identiconSource =
-		identiconInput ?? (user ? String(user.id) : "unknown");
-
-	const isLarge = dimensions[size] > SMALL_COPY_MAX_DISPLAY_PX;
-
-	const userAvatarUrl = user?.avatar
-		? avatarUrl(user.avatar, isLarge ? "lg" : "sm")
-		: undefined;
-
-	const imageUrl = url ? (isLarge ? url : smallImageUrl(url)) : userAvatarUrl;
-
-	const src =
-		imageUrl && !isErrored ? imageUrl : generateIdenticon(identiconSource);
-
 	return (
-		<div className={clsx(styles.avatarWrapper, className)}>
+		<div class={[styles.avatarWrapper, props.class]}>
 			<img
-				ref={checkAlreadyErrored}
-				src={src}
-				alt={alt}
-				title={alt ? alt : undefined}
-				width={dimensions[size]}
-				height={dimensions[size]}
-				loading={loading}
+				ref={img}
+				src={src()}
+				alt={alt()}
+				title={alt() ? alt() : undefined}
+				width={dimensions[props.size]}
+				height={dimensions[props.size]}
+				loading={props.loading ?? "lazy"}
 				onError={() => setIsErrored(true)}
 				{...rest}
 			/>

@@ -1,17 +1,14 @@
 /**
- * Serves the React Router resource routes (route modules without a component: the public API,
- * `/sse`, auth callbacks, images…) unchanged: matches the request against their patterns, runs the
- * `middleware` of their parent routes and calls `loader` for GET/HEAD and `action` otherwise.
+ * Serves the resource routes of `resource-routes.server.ts` (route modules without a component: the public
+ * API, `/sse`, auth callbacks, images…): matches the request against their patterns, runs their
+ * `middleware` and calls `loader` for GET/HEAD and `action` otherwise.
  * A form posted to a page without JavaScript runs that page's action, as React Router's document POST.
  */
 import type { StartMiddleware } from "@solidjs/vite-plugin";
-import { routes } from "~/routes.solid";
+import { resourceRoutes } from "~/resource-routes.server";
+import { DEV_RESOURCE_PATTERNS, routes } from "~/routes";
 import { routerContextOf } from "./middleware.server";
-import {
-	pagePatterns,
-	resourceRoutes,
-} from "./resource-routes.generated.server";
-import { leafPageMatch } from "./route-match";
+import { leafPageMatch, pagePatternsOf } from "./route-match";
 import { isRouteErrorValue } from "./types";
 
 type RouteModule = {
@@ -24,23 +21,19 @@ type RouteMiddleware = (
 	next: () => Promise<Response>,
 ) => unknown;
 
-export interface ResourceRoute {
-	pattern: string;
-	devOnly: boolean;
-	load: () => Promise<unknown>;
-	/** The `middleware` of the route's parents, outermost first. */
-	middleware: () => Promise<unknown[]>;
-}
-
 const IS_DEV = process.env.NODE_ENV === "development";
 const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const VALID_METHODS = new Set(["GET", "HEAD", "OPTIONS", ...MUTATION_METHODS]);
 
-const compiled = resourceRoutes
-	.filter((route) => IS_DEV || !route.devOnly)
-	.map((route) => ({ route, ...compilePattern(route.pattern) }))
+const devPatterns = new Set<string>(DEV_RESOURCE_PATTERNS);
+const compiled = Object.entries(resourceRoutes)
+	.filter(([pattern]) => IS_DEV || !devPatterns.has(pattern))
+	.map(([pattern, route]) => ({
+		route: { pattern, ...route },
+		...compilePattern(pattern),
+	}))
 	.sort((a, b) => b.score - a.score);
-const compiledPagePatterns = pagePatterns.map(compilePattern);
+const compiledPagePatterns = pagePatternsOf(routes).map(compilePattern);
 
 export const resourceRouteMiddleware: StartMiddleware = async (event, next) => {
 	const url = new URL(event.request.url);
@@ -53,7 +46,8 @@ export const resourceRouteMiddleware: StartMiddleware = async (event, next) => {
 	}
 
 	const module = (await match.route.load()) as RouteModule;
-	const middleware = (await match.route.middleware()) as RouteMiddleware[];
+	const middleware = ((await match.route.middleware?.()) ??
+		[]) as RouteMiddleware[];
 
 	const method = event.request.method.toUpperCase();
 	if (!VALID_METHODS.has(method)) return new Response(null, { status: 405 });

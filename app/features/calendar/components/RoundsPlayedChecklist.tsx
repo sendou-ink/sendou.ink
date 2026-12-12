@@ -1,5 +1,4 @@
-import * as React from "react";
-import { useTranslation } from "react-i18next";
+import { createUniqueId, For } from "solid-js";
 import type { SkippableRound } from "~/db/tables-json";
 import * as SkippedRounds from "~/features/tournament-bracket/core/SkippedRounds";
 import {
@@ -7,20 +6,14 @@ import {
 	FormFieldWrapper,
 } from "~/form/fields/FormFieldWrapper";
 import { ariaAttributes, labelId } from "~/form/utils";
+import { useTranslation } from "~/modules/i18n/useTranslation";
 import styles from "./RoundsPlayedChecklist.module.css";
 
 /**
  * The named rounds of an elimination bracket, unchecking one leaves it (and every round fed by it) unplayed.
  * Checking a round that is unplayed because of another one plays that one too.
  */
-export function RoundsPlayedChecklist({
-	name,
-	type,
-	skipped,
-	onChange,
-	error,
-	disabled,
-}: {
+export function RoundsPlayedChecklist(props: {
 	name: string;
 	type: "single_elimination" | "double_elimination";
 	skipped: SkippableRound[];
@@ -29,69 +22,81 @@ export function RoundsPlayedChecklist({
 	disabled?: boolean;
 }) {
 	const { t } = useTranslation(["forms"]);
-	const id = React.useId();
-	const { "aria-invalid": ariaInvalid } = ariaAttributes({
-		name,
-		error,
-		bottomText: "forms:bottomTexts.roundsPlayed",
-	});
+	const id = createUniqueId();
+	const ariaInvalid = () =>
+		ariaAttributes({
+			name: props.name,
+			error: props.error,
+			bottomText: "forms:bottomTexts.roundsPlayed",
+		})["aria-invalid"];
 
 	return (
 		<FormFieldWrapper
 			id={id}
-			name={name}
+			name={props.name}
 			label="forms:labels.roundsPlayed"
-			error={error}
+			error={props.error}
 			bottomText="forms:bottomTexts.roundsPlayed"
 			isGroup
 		>
 			<FormFieldGroup
 				labelledBy={labelId(id)}
-				name={name}
-				error={error}
+				name={props.name}
+				error={props.error}
 				bottomText="forms:bottomTexts.roundsPlayed"
-				className="stack sm items-start"
+				class="stack sm items-start"
 			>
-				{SkippedRounds.SKIPPABLE_ROUNDS[type].map((round) => {
-					const isPlayed = !skipped.includes(round);
-					const skippedPrerequisite = SkippedRounds.prerequisitesOf(round).find(
-						(prerequisite) => skipped.includes(prerequisite),
-					);
+				<For each={SkippedRounds.SKIPPABLE_ROUNDS[props.type]}>
+					{(round) => {
+						const isPlayed = () => !props.skipped.includes(round);
+						const skippedPrerequisite = () =>
+							SkippedRounds.prerequisitesOf(round).find((prerequisite) =>
+								props.skipped.includes(prerequisite),
+							);
 
-					return (
-						<div key={round} className={styles.round}>
-							<div className="stack horizontal sm items-center">
-								<input
-									type="checkbox"
-									id={`${id}-${round}`}
-									checked={isPlayed}
-									disabled={disabled}
-									aria-invalid={ariaInvalid}
-									onChange={(event) =>
-										onChange(
-											event.target.checked
-												? SkippedRounds.withPlayed(type, skipped, round)
-												: SkippedRounds.withSkipped(type, skipped, round),
-										)
-									}
-									data-testid={`round-played-${round}`}
-								/>
-								<label htmlFor={`${id}-${round}`} className="mb-0">
-									{t(`forms:options.skippableRound.${round}`)}
-								</label>
-							</div>
-							{skippedPrerequisite ? (
-								<div className={styles.lockedHint}>
-									{t("forms:bottomTexts.roundNotPlayedWithout", {
-										round: t(
-											`forms:options.skippableRound.${skippedPrerequisite}`,
-										),
-									})}
+						return (
+							<div class={styles.round}>
+								<div class="stack horizontal sm items-center">
+									<input
+										type="checkbox"
+										id={`${id}-${round}`}
+										checked={isPlayed()}
+										disabled={props.disabled}
+										aria-invalid={ariaInvalid()}
+										onChange={(event) =>
+											props.onChange(
+												event.currentTarget.checked
+													? SkippedRounds.withPlayed(
+															props.type,
+															props.skipped,
+															round,
+														)
+													: SkippedRounds.withSkipped(
+															props.type,
+															props.skipped,
+															round,
+														),
+											)
+										}
+										data-testid={`round-played-${round}`}
+									/>
+									<label for={`${id}-${round}`} class="mb-0">
+										{t(`forms:options.skippableRound.${round}`)}
+									</label>
 								</div>
-							) : null}
-						</div>
-					);
-				})}
+								{skippedPrerequisite() ? (
+									<div class={styles.lockedHint}>
+										{t("forms:bottomTexts.roundNotPlayedWithout", {
+											round: t(
+												`forms:options.skippableRound.${skippedPrerequisite()!}`,
+											),
+										})}
+									</div>
+								) : null}
+							</div>
+						);
+					}}
+				</For>
 			</FormFieldGroup>
 		</FormFieldWrapper>
 	);
