@@ -1,9 +1,25 @@
 import type * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+	createMemoryRouter,
+	Outlet,
+	RouterProvider,
+	redirect,
+} from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import { UserProvider } from "~/features/auth/core/user";
+import type { RootLoaderData } from "~/root";
 import { TopNavMenus } from "./TopNavMenus";
+
+const TEST_USER = {
+	id: 1,
+	username: "Tester",
+	discordId: "79237403620945920",
+	customUrl: null,
+	discordAvatar: null,
+	roles: [],
+} as unknown as RootLoaderData["user"];
 
 const viewportBefore = { width: window.innerWidth, height: window.innerHeight };
 
@@ -23,35 +39,222 @@ function withRouter(element: React.ReactElement) {
 	return <RouterProvider router={router} />;
 }
 
-function openPopovers() {
-	return [...document.querySelectorAll<HTMLElement>("[popover]:popover-open")];
+/** The top nav with a Builds page whose loader waits until `finishLoadingBuilds` is called. */
+async function renderWithHeldBackBuilds() {
+	const { promise: buildsLoaded, resolve: finishLoadingBuilds } =
+		Promise.withResolvers<Response | null>();
+	const router = createMemoryRouter(
+		[
+			{
+				path: "/",
+				element: (
+					<>
+						<TopNavMenus />
+						<Outlet />
+					</>
+				),
+				children: [
+					{ index: true, element: null },
+					{
+						path: "builds",
+						loader: () => buildsLoaded,
+						element: <p>Builds page</p>,
+					},
+				],
+			},
+		],
+		{ initialEntries: ["/"] },
+	);
+	const screen = await render(<RouterProvider router={router} />);
+
+	return { screen, finishLoadingBuilds };
+}
+
+async function openMenuAndClickBuilds(
+	screen: Awaited<ReturnType<typeof render>>,
+) {
+	await screen.getByRole("button", { name: "Menu" }).click();
+	await screen
+		.getByRole("dialog")
+		.getByRole("link", { name: "Builds" })
+		.click();
+}
+
+function menuLink(href: string) {
+	return document.querySelector<HTMLAnchorElement>(
+		`[data-testid='top-nav'] [popover] a[href="${href}"]`,
+	);
+}
+
+function quickAccessLinks() {
+	return [
+		...document.querySelectorAll<HTMLAnchorElement>(
+			"[data-testid='top-nav-quick-access'] a",
+		),
+	];
 }
 
 describe("TopNavMenus", () => {
-	test("hovering another item while a menu is open moves the open menu there", async () => {
+	test("the Menu opens with every group's pages", async () => {
 		const screen = await render(withRouter(<TopNavMenus />));
 
-		await screen.getByRole("button", { name: "Play" }).click();
-		await vi.waitFor(() => {
-			expect(openPopovers()).toHaveLength(1);
-			expect(openPopovers()[0].querySelector('a[href="/q"]')).not.toBeNull();
-		});
-
-		await userEvent.hover(screen.getByRole("button", { name: "Tools" }));
+		await screen.getByRole("button", { name: "Menu" }).click();
 
 		await vi.waitFor(() => {
-			const open = openPopovers();
-			expect(open).toHaveLength(1);
-			expect(open[0].querySelector('a[href="/analyzer"]')).not.toBeNull();
+			const open = document.querySelector("[popover]:popover-open");
+			expect(open?.querySelector('a[href="/q"]')).not.toBeNull();
+			expect(open?.querySelector('a[href="/analyzer"]')).not.toBeNull();
+			expect(open?.querySelector('a[href="/builds"]')).not.toBeNull();
 		});
 	});
 
-	test("hovering an item with no menu open leaves every menu closed", async () => {
+	test("logged in, the Menu ends with a You group of the user's profile, teams and organizations", async () => {
+		const screen = await render(
+			withRouter(
+				<UserProvider user={TEST_USER}>
+					<TopNavMenus
+						memberships={[
+							{ name: "Team Olive", url: "/t/team-olive", logoUrl: null },
+							{ name: "Kraken Org", url: "/org/kraken-org", logoUrl: null },
+						]}
+					/>
+				</UserProvider>,
+			),
+		);
+
+		await screen.getByRole("button", { name: "Menu" }).click();
+
+		await vi.waitFor(() => {
+			const open = document.querySelector("[popover]:popover-open");
+			const groups = open?.querySelectorAll("section") ?? [];
+			expect(groups).toHaveLength(5);
+			expect(groups[4].querySelector("h2")?.textContent).toBe("You");
+			const links = [...groups[4].querySelectorAll("a")];
+			expect(links.map((link) => link.textContent)).toEqual([
+				"Tester",
+				"Team Olive",
+				"Kraken Org",
+			]);
+			expect(links[1].getAttribute("href")).toBe("/t/team-olive");
+			expect(links[2].getAttribute("href")).toBe("/org/kraken-org");
+		});
+	});
+
+	test("logged out, the Menu has no You group", async () => {
 		const screen = await render(withRouter(<TopNavMenus />));
 
-		await userEvent.hover(screen.getByRole("button", { name: "Tools" }));
-		await new Promise((resolve) => setTimeout(resolve, 100));
+		await screen.getByRole("button", { name: "Menu" }).click();
 
-		expect(openPopovers()).toHaveLength(0);
+		await vi.waitFor(() => {
+			const open = document.querySelector("[popover]:popover-open");
+			expect(open?.querySelectorAll("section")).toHaveLength(4);
+		});
+	});
+
+	test("a picked page's item shows a spinner and the menu closes once the page is shown", async () => {
+		const { screen, finishLoadingBuilds } = await renderWithHeldBackBuilds();
+		await openMenuAndClickBuilds(screen);
+
+		await vi.waitFor(() => {
+			expect(menuLink("/builds")?.getAttribute("aria-busy")).toBe("true");
+		});
+
+		finishLoadingBuilds(null);
+
+		await expect.element(screen.getByText("Builds page")).toBeVisible();
+		expect(document.querySelector("[popover]:popover-open")).toBeNull();
+		expect(document.querySelector("[aria-busy]")).toBeNull();
+	});
+
+	test("closing the menu while the picked page loads clears its spinner", async () => {
+		const { screen } = await renderWithHeldBackBuilds();
+		await openMenuAndClickBuilds(screen);
+		await vi.waitFor(() => {
+			expect(menuLink("/builds")?.getAttribute("aria-busy")).toBe("true");
+		});
+
+		await userEvent.keyboard("{Escape}");
+
+		await vi.waitFor(() => {
+			expect(document.querySelector("[popover]:popover-open")).toBeNull();
+			expect(document.querySelector("[aria-busy]")).toBeNull();
+		});
+	});
+
+	test("a picked page that redirects back clears the spinner", async () => {
+		const { screen, finishLoadingBuilds } = await renderWithHeldBackBuilds();
+		await openMenuAndClickBuilds(screen);
+		await vi.waitFor(() => {
+			expect(menuLink("/builds")?.getAttribute("aria-busy")).toBe("true");
+		});
+
+		finishLoadingBuilds(redirect("/"));
+
+		await vi.waitFor(() => {
+			expect(document.querySelector("[aria-busy]")).toBeNull();
+			expect(document.querySelector("[popover]:popover-open")).toBeNull();
+		});
+		expect(screen.getByText("Builds page").query()).toBeNull();
+	});
+
+	test("a modifier click, opening the page in a new tab, shows no spinner", async () => {
+		const { screen } = await renderWithHeldBackBuilds();
+		await screen.getByRole("button", { name: "Menu" }).click();
+		await vi.waitFor(() => {
+			expect(document.querySelector("[popover]:popover-open")).not.toBeNull();
+		});
+		const preventNewTab = (event: MouseEvent) => event.preventDefault();
+		window.addEventListener("click", preventNewTab);
+
+		menuLink("/builds")?.dispatchEvent(
+			new MouseEvent("click", {
+				bubbles: true,
+				cancelable: true,
+				ctrlKey: true,
+			}),
+		);
+
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		window.removeEventListener("click", preventNewTab);
+		expect(document.querySelector("[aria-busy]")).toBeNull();
+	});
+
+	test("after a page is picked from the hover preview, the preview stays hidden under the pointer", async () => {
+		const { screen, finishLoadingBuilds } = await renderWithHeldBackBuilds();
+		const popover = () =>
+			document.querySelector<HTMLElement>("[data-testid='top-nav'] [popover]");
+
+		await screen.getByRole("button", { name: "Menu" }).hover();
+		await vi.waitFor(() => {
+			expect(getComputedStyle(popover()!).display).not.toBe("none");
+		});
+
+		await screen.getByRole("link", { name: "Builds" }).first().click();
+		finishLoadingBuilds(null);
+		await expect.element(screen.getByText("Builds page")).toBeVisible();
+
+		expect(popover()?.matches(":popover-open")).toBe(false);
+		expect(getComputedStyle(popover()!).display).toBe("none");
+	});
+
+	test("quick access icons that don't fit are taken out of the tab order", async () => {
+		await render(
+			withRouter(
+				<div style={{ display: "flex", width: 300 }}>
+					<TopNavMenus />
+				</div>,
+			),
+		);
+
+		await vi.waitFor(() => {
+			const links = quickAccessLinks();
+			const cutOff = links.filter((link) => link.tabIndex === -1);
+			expect(cutOff.length).toBeGreaterThan(0);
+			expect(cutOff.length).toBeLessThan(links.length);
+			expect(links[0].tabIndex).toBe(0);
+			for (const link of cutOff) {
+				expect(link.getAttribute("aria-hidden")).toBe("true");
+			}
+		});
 	});
 });

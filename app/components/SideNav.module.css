@@ -21,6 +21,9 @@
 }
 
 .sideNavTop {
+	--top-action-room: calc(var(--field-size-sm) + var(--s-2));
+
+	position: relative;
 	height: var(--layout-nav-height);
 	background-color: var(--color-bg-nav);
 	border-bottom: 1.5px solid var(--color-border);
@@ -28,10 +31,27 @@
 	align-items: center;
 	padding-inline: var(--s-2);
 	flex-shrink: 0;
+
+	&:has(.sideNavTopAction) {
+		padding-inline-end: var(--top-action-room);
+	}
 }
 
 .sideNavTopCentered {
 	justify-content: center;
+
+	/* the same room on both sides, so the content stays centered */
+	&:has(.sideNavTopAction) {
+		padding-inline-start: var(--top-action-room);
+	}
+}
+
+.sideNavTopAction {
+	position: absolute;
+	inset-block: 0;
+	inset-inline-end: var(--s-1-5);
+	display: flex;
+	align-items: center;
 }
 
 .sideNavInner {

@@ -1,23 +1,24 @@
 import type { Page } from "@playwright/test";
 
-type Category = "Play" | "Tools" | "Community";
-
-/** The category menus (Play, Tools, Community) of the site layout's header. */
+/** The site layout header's Menu (every page, in groups) and the quick access icons next to it. */
 export class TopNavMenus {
 	private readonly page: Page;
 	readonly locators;
 
 	constructor(page: Page) {
 		this.page = page;
+		const nav = page.getByTestId("top-nav");
 		this.locators = {
-			// a closed menu stays rendered as the icon-only hover preview, so
-			// anything asserted about an open menu has to be scoped to it
+			menuButton: nav.getByRole("button", { name: "Menu", exact: true }),
+			// a closed menu stays rendered as the hover preview, so anything
+			// asserted about an open menu has to be scoped to it
 			openMenu: page.locator(":popover-open > [class*='menuContent']"),
+			quickAccess: nav.getByTestId("top-nav-quick-access"),
 		};
 	}
 
-	async open(category: Category) {
-		await this.page.getByRole("button", { name: category }).click();
+	async open() {
+		await this.locators.menuButton.click();
 	}
 
 	async close() {
@@ -25,6 +26,10 @@ export class TopNavMenus {
 	}
 
 	link(name: string) {
-		return this.locators.openMenu.getByRole("link", { name });
+		return this.locators.openMenu.getByRole("link", { name, exact: true });
+	}
+
+	quickAccessLink(name: string) {
+		return this.locators.quickAccess.getByRole("link", { name, exact: true });
 	}
 }

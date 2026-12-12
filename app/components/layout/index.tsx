@@ -356,6 +356,13 @@ export function Layout({
 				collapsed={sideNavCollapsed}
 				footer={sideNavFooterContent}
 				top={<SiteTitle />}
+				topAction={
+					<SideNavCollapseForm
+						collapsed={false}
+						onToggle={() => setSideNavCollapsed(true)}
+						unseenFriendRequests={unseenFriendRequests}
+					/>
+				}
 				topCentered={isFrontPage}
 			>
 				{sideNavChildren}
@@ -383,34 +390,19 @@ export function Layout({
 						badgeCount={!sideNavDrawerOpen ? unseenFriendRequests : 0}
 						testId="sidenav-modal-trigger"
 					/>
-					<form
-						method="post"
-						action={SIDENAV_ACTION}
-						className={styles.sideNavCollapseForm}
-						onSubmit={(event) => {
-							event.preventDefault();
-							setSideNavCollapsed(!sideNavCollapsed);
-						}}
-					>
-						<input
-							type="hidden"
-							name="collapsed"
-							value={String(!sideNavCollapsed)}
+					{sideNavCollapsed ? (
+						<SideNavCollapseForm
+							collapsed
+							onToggle={() => setSideNavCollapsed(false)}
+							unseenFriendRequests={unseenFriendRequests}
 						/>
-						<input
-							type="hidden"
-							name="returnTo"
-							value={`${location.pathname}${location.search}`}
-						/>
-						<SideNavCollapseButton
-							type="submit"
-							className={styles.sideNavCollapseButton}
-							showNotificationDotIfUnseen={sideNavCollapsed}
-							badgeCount={sideNavCollapsed ? unseenFriendRequests : 0}
-							testId="sidenav-collapse-button"
-						/>
-					</form>
-					<TopNavMenus />
+					) : null}
+					<TopNavMenus
+						memberships={[
+							...(sidebarData?.teams ?? []),
+							...(sidebarData?.organizations ?? []),
+						]}
+					/>
 					<TopRightButtons
 						showSupport={Boolean(
 							data && !data?.user?.roles.includes("MINOR_SUPPORT"),
@@ -526,6 +518,45 @@ function DesktopChatSidebar({ showLeaderboard }: { showLeaderboard: boolean }) {
 		>
 			<ChatSidebar onClose={() => chatContext.setChatOpen(false)} />
 		</div>
+	);
+}
+
+/** Collapses the side nav from its top strip, or expands it again from the header; a form so it works without JavaScript too */
+function SideNavCollapseForm({
+	collapsed,
+	onToggle,
+	unseenFriendRequests,
+}: {
+	collapsed: boolean;
+	onToggle: () => void;
+	unseenFriendRequests: number;
+}) {
+	const location = useLocation();
+
+	return (
+		<form
+			method="post"
+			action={SIDENAV_ACTION}
+			className={styles.sideNavCollapseForm}
+			onSubmit={(event) => {
+				event.preventDefault();
+				onToggle();
+			}}
+		>
+			<input type="hidden" name="collapsed" value={String(!collapsed)} />
+			<input
+				type="hidden"
+				name="returnTo"
+				value={`${location.pathname}${location.search}`}
+			/>
+			<SideNavCollapseButton
+				type="submit"
+				className={styles.sideNavCollapseButton}
+				showNotificationDotIfUnseen={collapsed}
+				badgeCount={collapsed ? unseenFriendRequests : 0}
+				testId="sidenav-collapse-button"
+			/>
+		</form>
 	);
 }
 

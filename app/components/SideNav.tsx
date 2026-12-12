@@ -9,6 +9,7 @@ export function SideNav({
 	className,
 	footer,
 	top,
+	topAction,
 	topCentered,
 	collapsed,
 	...rest
@@ -17,6 +18,8 @@ export function SideNav({
 	className?: string;
 	footer?: React.ReactNode;
 	top?: React.ReactNode;
+	/** at the right end of the top strip, e.g. the button collapsing the side nav */
+	topAction?: React.ReactNode;
 	topCentered?: boolean;
 	collapsed?: boolean;
 } & Omit<React.ComponentPropsWithRef<"nav">, "children" | "className">) {
@@ -33,6 +36,9 @@ export function SideNav({
 				})}
 			>
 				{top}
+				{topAction ? (
+					<div className={styles.sideNavTopAction}>{topAction}</div>
+				) : null}
 			</div>
 			<div className={styles.sideNavInner}>{children}</div>
 			{footer}

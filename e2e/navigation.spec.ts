@@ -39,7 +39,7 @@ function topNavMenuTests() {
 		await navigate({ page, url: "/" });
 
 		const topNav = new TopNavMenus(page);
-		await topNav.open("Play");
+		await topNav.open();
 		await expect(topNav.link("SendouQ")).toBeVisible();
 		await expect(topNav.link("Scrims")).toBeVisible();
 
@@ -48,13 +48,12 @@ function topNavMenuTests() {
 		await expect(page).toHaveTitle(SENDOUQ_TITLE);
 		await expect(topNav.link("SendouQ")).not.toBeVisible();
 
-		await topNav.open("Tools");
+		await topNav.open();
 		await topNav.link("Analyzer").click();
 		await expect(page).toHaveURL(/\/analyzer/);
 		await expect(new AnalyzerPage(page).locators.weaponLanding).toBeVisible();
 
-		await topNav.open("Community");
-		await topNav.link("Builds").click();
+		await topNav.quickAccessLink("Builds").click();
 		await expect(page).toHaveURL(/\/builds/);
 		// the analyzer lists the same weapons, linking elsewhere
 		await expect(
@@ -68,7 +67,7 @@ function topNavMenuTests() {
 		await navigate({ page, url: "/" });
 
 		const topNav = new TopNavMenus(page);
-		await topNav.open("Play");
+		await topNav.open();
 		await expect(topNav.link("SendouQ")).toBeVisible();
 		await topNav.close();
 

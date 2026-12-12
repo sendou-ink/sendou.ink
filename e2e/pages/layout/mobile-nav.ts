@@ -43,7 +43,10 @@ export class MobileNav {
 	}
 
 	tab(panel: Panel) {
-		return this.page.getByRole("button", { name: TAB_NAMES[panel] });
+		// scoped, the desktop top nav has a Menu button too
+		return this.page
+			.locator("[class*='tabBar']")
+			.getByRole("button", { name: TAB_NAMES[panel] });
 	}
 
 	/** The count a tab is badged with, e.g. the chat's unread messages. */

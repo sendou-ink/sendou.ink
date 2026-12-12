@@ -1,5 +1,5 @@
 import type * as React from "react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
@@ -137,6 +137,48 @@ describe("MobileNav", () => {
 				body: JSON.stringify({ choice: "FREE_TO_PLAY" }),
 			}),
 		);
+	});
+
+	test("a picked page's item shows a spinner and the menu closes once the page is shown", async () => {
+		const { promise: buildsLoaded, resolve: finishLoadingBuilds } =
+			Promise.withResolvers<null>();
+		const router = createMemoryRouter(
+			[
+				{
+					path: "/",
+					element: (
+						<>
+							<MobileNav sidebarData={undefined} />
+							<Outlet />
+						</>
+					),
+					children: [
+						{ index: true, element: null },
+						{
+							path: "builds",
+							loader: () => buildsLoaded,
+							element: <p>Builds page</p>,
+						},
+					],
+				},
+			],
+			{ initialEntries: ["/"] },
+		);
+		await render(<RouterProvider router={router} />);
+
+		await page.getByRole("button", { name: "Menu" }).click();
+		const panel = page.getByRole("dialog", { name: "Menu" });
+		const buildsLink = panel.getByRole("link", { name: "Builds" });
+		await buildsLink.click();
+
+		await expect.element(buildsLink).toHaveAttribute("aria-busy", "true");
+		await expect.element(panel).toBeVisible();
+
+		finishLoadingBuilds(null);
+
+		await expect.element(page.getByText("Builds page")).toBeVisible();
+		await expect.element(panel).not.toBeInTheDocument();
+		expect(document.querySelector("[aria-busy]")).toBeNull();
 	});
 });
 

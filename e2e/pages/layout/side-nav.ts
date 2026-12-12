@@ -22,7 +22,10 @@ export class SideNav {
 			}),
 			footerUsername: this.root.getByTestId("own-presence-button"),
 			footerTeamLink: this.root.getByRole("link", { name: "My team" }),
-			collapseButton: page.getByTestId("sidenav-collapse-button"),
+			// in the sidebar's top strip, or in the header while the sidebar is collapsed
+			collapseButton: page.locator(
+				"[data-testid='sidenav-collapse-button']:visible",
+			),
 			modalTrigger: page.getByTestId("sidenav-modal-trigger"),
 			siteLogoLink: this.root.locator("a[class*='siteLogo']"),
 			unseenRequestsBadge: page.getByRole("status", {

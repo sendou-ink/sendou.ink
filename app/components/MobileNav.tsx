@@ -46,6 +46,7 @@ import {
 } from "./elements/BottomSheet";
 import { LinkButton } from "./elements/Button";
 import { isOwnToggle } from "./elements/Popover";
+import { Spinner } from "./elements/Spinner";
 import { Image } from "./Image";
 import { ChatSidebar } from "./layout/ChatSidebar";
 import { LogInButtonContainer } from "./layout/LogInButtonContainer";
@@ -55,6 +56,7 @@ import {
 	useNotifications,
 } from "./layout/NotificationPopover";
 import { navItems } from "./layout/nav-items";
+import { usePendingNavigation } from "./layout/usePendingNavigation";
 import styles from "./MobileNav.module.css";
 import { NotificationDot } from "./NotificationDot";
 import { ShareUrlButton } from "./ShareUrlButton";
@@ -97,6 +99,7 @@ export function MobileNav({ sidebarData }: { sidebarData: SidebarData }) {
 
 	useScrollLock(activePanel !== null);
 	useClosePopoversOnNavigation(rootRef);
+	const pendingNavigation = usePendingNavigation();
 
 	const openChat = React.useEffectEvent(() => chatContext?.setChatOpen(true));
 
@@ -147,6 +150,9 @@ export function MobileNav({ sidebarData }: { sidebarData: SidebarData }) {
 			if (!isOwnToggle(event)) return;
 
 			const open = event.newState === "open";
+			if (panel === "menu" && !open) {
+				pendingNavigation.cancel();
+			}
 			setActivePanel((current) =>
 				open ? panel : current === panel ? null : current,
 			);
@@ -186,6 +192,8 @@ export function MobileNav({ sidebarData }: { sidebarData: SidebarData }) {
 				savedTournamentIds={sidebarData?.savedTournamentIds}
 				skipAnimation={skipAnimation}
 				onToggle={onPanelToggle("menu")}
+				pendingKey={pendingNavigation.pendingKey}
+				onItemClick={pendingNavigation.start}
 			/>
 
 			{user ? (
@@ -370,12 +378,17 @@ function MenuPanel({
 	savedTournamentIds,
 	skipAnimation,
 	onToggle,
+	pendingKey,
+	onItemClick,
 }: {
 	id: string;
 	streams: NonNullable<SidebarData>["streams"];
 	savedTournamentIds?: number[];
 	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
+	/** The item whose page is loading, it shows a spinner. */
+	pendingKey: string | null;
+	onItemClick: (event: React.MouseEvent, key: string) => void;
 }) {
 	const { t } = useTranslation(["front", "common"]);
 	const user = useUser();
@@ -427,6 +440,8 @@ function MenuPanel({
 									to={`/${item.url}`}
 									prefetch="intent"
 									className={styles.navItem}
+									aria-busy={pendingKey === item.url || undefined}
+									onClick={(event) => onItemClick(event, item.url)}
 								>
 									<div className={styles.navItemImage}>
 										<Image
@@ -435,6 +450,9 @@ function MenuPanel({
 											width={32}
 											alt=""
 										/>
+										{pendingKey === item.url ? (
+											<Spinner className={styles.navItemSpinner} />
+										) : null}
 									</div>
 									<span>{t(`common:pages.${item.name}` as any)}</span>
 								</Link>

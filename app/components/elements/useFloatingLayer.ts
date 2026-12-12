@@ -133,7 +133,7 @@ export function useFloatingLayer({
 				const value = insets[property];
 				floating.style.setProperty(
 					property,
-					value === null ? "auto" : px(roundToDevicePixels(value)),
+					value === null ? "auto" : px(roundToCssPixels(value)),
 				);
 			}
 		};
@@ -319,9 +319,11 @@ function lengthOf(computed: CSSStyleDeclaration, property: string) {
 	return Number.parseFloat(computed.getPropertyValue(property)) || 0;
 }
 
-function roundToDevicePixels(value: number) {
-	const ratio = window.devicePixelRatio || 1;
-	return Math.round(value * ratio) / ratio;
+// whole CSS pixels, the grid the rest of the layout is on: device pixels are
+// fractions of one at a scaled display or browser zoom, and a popover shown in
+// place while closed (the top nav preview) would shift as it opens
+function roundToCssPixels(value: number) {
+	return Math.round(value);
 }
 
 function px(value: number) {

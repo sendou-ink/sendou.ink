@@ -238,6 +238,19 @@
 		@media screen and (min-width: 1100px) {
 			display: flex;
 		}
+
+		/* a layout control, kept quieter than the navigation around it */
+		& svg {
+			color: var(--color-text-high);
+			min-width: 16px;
+			max-width: 16px;
+			transition: color 0.15s;
+		}
+
+		&:hover svg,
+		&:focus-visible svg {
+			color: var(--color-text);
+		}
 	}
 
 	&.sideNavModalTrigger {
