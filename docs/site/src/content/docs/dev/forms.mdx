@@ -284,13 +284,15 @@ const data = useLoaderData<typeof loader>();
 </SendouForm>
 ```
 
+`defaultValues` are read once when the form mounts, so a revalidation bringing new loader data doesn't reset what the user typed.
+
 ### Form Modes
 
 The `mode` prop controls how submitting works:
 
 - `"submit"` (default): the user submits via the submit button. Values go to the server, or to `onApply` when provided.
 - `"autoSubmit"`: no submit button; every change that passes validation is sent to the server.
-- `"client"`: no submit button and no `<form>` element; every change is passed to `onApply` (required in this mode). Errors show on blur, or for every field once `saveAttempted` is set (read on mount, so remount the form with a `key` when it flips).
+- `"client"`: no submit button and no `<form>` element; every change is passed to `onApply` (required in this mode). Errors show on blur, or for every field once `saveAttempted` is set (read on mount, so remount the form with `<Show when={…} keyed>` when it flips).
 
 ### Auto-Submit Forms
 
@@ -351,7 +353,7 @@ Then pass them to `SendouForm` and wrap each step's fields in a `<FormStep>` of 
 ```
 
 - A stepper on top and Back/Next buttons at the bottom are rendered automatically. The submit button shows once the user has reached the last step, or on every step with `submitOnEveryStep` (e.g. when editing something already valid). Pressing enter in a field moves to the next step.
-- The current step is the `step` search param (`app/form/form-search-params.ts`), each step change being a navigation, so browser back goes to the previous step and a refresh keeps the step. The route needs a `shouldRevalidate` that ignores it (any definition's `shouldRevalidate` does, or `skipSearchOnlyRevalidation` for a loader reading no search params) or every step change reruns its loader.
+- The current step is the `step` search param (`app/form/form-search-params.ts`), each step change being a navigation, so browser back goes to the previous step and a refresh keeps the step. The route's `search` in `app/routes.ts` needs to leave it out (`searchKeys(definition)` or `"none"`, see [search-params.md](/dev/search-params/#revalidation)) or every step change reruns its loader.
 - Moving forward (Next or a later step in the stepper) validates the fields of every step passed and stops at the first one with errors. Moving back never validates.
 - Errors are only shown for steps the user has tried to leave, so a step isn't full of errors when first opened. Errors of fields no step lists only show after submitting.
 - Steps stay mounted while hidden, so local state of their fields survives switching steps.
@@ -376,25 +378,27 @@ useFieldRevealer((fieldName) => {
 For `selectDynamic` / `selectDynamicOptional` (and the other `*Dynamic` builders), pass options via the `options` prop:
 
 ```tsx
-const options = tournaments.map((t) => ({
-  value: String(t.id),
-  label: t.name,
-}));
+const options = () =>
+  data.tournaments.map((t) => ({
+    value: String(t.id),
+    label: t.name,
+  }));
 
-<FormField name="tournamentId" options={options} />
+<FormField name="tournamentId" options={options()} />
 ```
 
 ### Badges Field
 
 ```tsx
-const badgeOptions = badges.map((b) => ({
-  id: b.id,
-  displayName: b.displayName,
-  code: b.code,
-  hue: b.hue,
-}));
+const badgeOptions = () =>
+  data.badges.map((b) => ({
+    id: b.id,
+    displayName: b.displayName,
+    code: b.code,
+    hue: b.hue,
+  }));
 
-<FormField name="displayBadges" options={badgeOptions} />
+<FormField name="displayBadges" options={badgeOptions()} />
 ```
 
 ## Image Field
@@ -518,15 +522,17 @@ export const formSchema = v.object({
 
 ```tsx
 <FormField name="pov">
-  {({ value, onChange, error }) => (
+  {(field: CustomFieldRenderProps) => (
     <MyCustomPovSelector
-      value={value}
-      onChange={onChange}
-      error={error}
+      value={field.value}
+      onChange={field.onChange}
+      error={field.error}
     />
   )}
 </FormField>
 ```
+
+The render function runs once and its argument is reactive like props: read `field.value` where it is used, never destructure it.
 
 ### Custom Field Props
 
@@ -546,24 +552,26 @@ A render function child works for arrays of objects (`field: fieldset(...)`):
 
 ```tsx
 <FormField name="matches">
-  {({ index, itemName, values, setItemField, canRemove, remove }) => (
+  {(item: ArrayItemRenderContext) => (
     <div>
-      <FormField name={`${itemName}.startsAt`} />
-      <FormField name={`${itemName}.mode`} />
+      <FormField name={`${item.itemName}.startsAt`} />
+      <FormField name={`${item.itemName}.mode`} />
 
       {/* Custom element within array item */}
       <MyCustomWeaponSelect
-        value={values.weapon}
-        onChange={(v) => setItemField("weapon", v)}
+        value={item.values.weapon}
+        onChange={(v) => item.setItemField("weapon", v)}
       />
 
-      {canRemove ? (
-        <button onClick={remove}>Remove</button>
+      {item.canRemove ? (
+        <button onClick={item.remove}>Remove</button>
       ) : null}
     </div>
   )}
 </FormField>
 ```
+
+The function runs once per item, its `index`, `itemName`, `values` and `canRemove` are getters that follow the item as the array changes: read them off `item` where they are used.
 
 ## Server-Side Validation
 
@@ -573,8 +581,8 @@ Actions are defined with `defineAction`, which parses the route params and the b
 handler runs:
 
 ```ts
-import { redirect } from "react-router";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import { idObject } from "~/utils/schema";
 import { myFormSchema } from "./my-schemas";
 
@@ -918,8 +926,8 @@ export default function NewItemPage() {
 ### Action (`actions/route.server.ts`)
 
 ```ts
-import { redirect } from "react-router";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import { createItemSchema } from "./feature-schemas";
 import * as ItemRepository from "./ItemRepository.server";
 

@@ -5,12 +5,14 @@ description: "One request followed through every layer of the app."
 
 import Mermaid from "../../../components/Mermaid.astro";
 
-One request followed end to end through the layers of the app: route → middleware → loader → repository → component → form → `defineAction` → revalidation. The example is the scrim match page (`/scrims/:id`) of [Scrims](/features/scrims/), where a side of a booked scrim submits the map list the scrim's maps are generated from. Scrims is the reference feature of the codebase, so every layer here follows the conventions the other docs describe.
+One request followed end to end through the layers of the app: route → middleware → server function → loader → repository → component → form → `defineAction` → revalidation. The example is the scrim match page (`/scrims/:id`) of [Scrims](/features/scrims/), where a side of a booked scrim submits the map list the scrim's maps are generated from. Scrims is the reference feature of the codebase, so every layer here follows the conventions the other docs describe.
 
-The page load below is the server-side rendered (SSR) flow: the first request of a visit, a full page load or a refresh. The server runs the loaders, renders the page to HTML and sends it together with the loader data, then the browser loads the JavaScript and React hydrates the page. From then on the app runs in the browser and navigating with a link differs:
+The UI is Solid, served by `@solidjs/vite-plugin`'s Node server. Loaders and actions are reached through server functions, wrapped by the glue of `app/glue/` (see [solid.md](/dev/solid/#the-glue)).
 
-- **No HTML**: the browser requests only the loader data (`/scrims/7.data`). The middleware and loaders run on the server the same way, React renders the new page in the browser.
-- **Only what changed reruns**: loaders of routes already on the page are skipped unless their params changed, the root's `shouldRevalidate` (in [root.tsx](https://github.com/sendou-ink/sendou.ink/blob/main/app/root.tsx)) keeping it from rerunning on most navigations.
+The page load below is the server-side rendered (SSR) flow: the first request of a visit, a full page load or a refresh. The server runs the loaders, renders the page to HTML and sends it together with the loader data, then the browser loads the JavaScript and Solid hydrates the page. From then on the app runs in the browser and navigating with a link differs:
+
+- **No HTML**: the router calls each loader as a server function, one `GET /_server/…` request per route whose data it needs. The middleware and loaders run on the server the same way, Solid renders the new page in the browser. Hovering a link already starts them (`intentPreload()`), and the old page stays until the data and the route's code have arrived.
+- **Only what changed reruns**: a loader's result is cached under its route id and its input, the route's params and the search params it reads. A layout whose input didn't change (the root on most navigations) is not called again.
 - **Code splitting**: the new route's JavaScript and CSS are fetched alongside its data.
 
 Submitting a form and revalidating (steps 6–8) always happen in the browser like this, whichever way the page was reached.
@@ -25,36 +27,51 @@ The code below is trimmed to what matters for the flow, follow the links for the
 
 	A->>S: GET /scrims/7
 	Note over S: middleware: user, i18n, timezone…
-	S->>DB: loader → repositories
+	S->>DB: route preload → load → loader → repositories
 	S-->>A: HTML with the loader data, hydrated
-	A->>S: POST /scrims/7 (SendouForm, JSON)
+	A->>S: POST /_server/… (act, SendouForm JSON)
 	Note over S: defineAction parses params + body
 	S->>DB: ScrimMapListRepository (transaction)
 	S--)B: SSE "revalidate" on the scrim's chat room
 	S-->>A: null
-	A->>S: loaders rerun (React Router revalidation)
-	B->>S: loaders rerun (after a jitter)`} />
+	A->>S: GET /_server/… (the page's loader again)
+	B->>S: GET /_server/… (after a jitter)`} />
 
 ## 1. Route
 
-Routes are not file-based, every route is listed in [routes.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/routes.ts):
+Routes are not file-based, every page route is a `page()` entry in [routes.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/routes.ts):
 
 ```ts
-...prefix("/scrims", [
-	index("features/scrims/routes/scrims.tsx"),
-	route("new", "features/scrims/routes/scrims.new.tsx"),
-	route(":id", "features/scrims/routes/scrims.$id.tsx"),
-]),
+page({
+	id: "features/scrims/routes/scrims.$id",
+	path: "/scrims/:id",
+	pattern: "/scrims/:id",
+	module: lazyModule(() => import("./features/scrims/routes/scrims.$id.tsx")),
+	component: lazy(() => import("./features/scrims/routes/scrims.$id.tsx")),
+	remote: remote_features_scrims_routes_scrims__id,
+	search: "all",
+}),
 ```
 
-The route file ([scrims.$id.tsx](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/routes/scrims.$id.tsx)) holds no logic of its own. It re-exports the loader and action from their own files, declares the translation namespaces the page needs in `handle` and default exports the page component:
+`page()` (`app/glue/route-table.tsx`) turns it into a Solid router route: the lazily loaded route module as its component, and a `preload` the router calls on a document request, a navigation and a hovered link. The preload starts the route's loader as a cached `query`, keyed by the route id and the loader's input. `search` names the search params the loader reads, only those are part of its input (see [search-params.md](/dev/search-params/#revalidation)).
+
+`remote` is the route's remote module ([scrims.$id.remote.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/routes/scrims.$id.remote.ts)). Its `"use server"` directive turns every export into a server function: run in-process during a server render, called over HTTP from the browser.
+
+```ts
+"use server";
+
+export async function load(input: RemoteLoaderInput) {
+	return runLoader(loader, input);
+}
+
+export async function act(input: RemoteActionInput) {
+	return runAction(action, input);
+}
+```
+
+The route module ([scrims.$id.tsx](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/routes/scrims.$id.tsx)) holds no logic of its own. It declares the translation namespaces the page needs in `handle`, the meta tags in `meta`, and default exports the page component:
 
 ```tsx
-import { action } from "../actions/scrims.$id.server";
-import { loader } from "../loaders/scrims.$id.server";
-
-export { action, loader };
-
 export const handle: SendouRouteHandle = {
 	i18n: ["scrims", "q", "user"],
 	// ...
@@ -77,26 +94,28 @@ The docs site's Routes reference lists every route with the repository functions
 
 ## 2. Middleware
 
-Every request, a page load, a loader data fetch or an action, goes first through the middleware of [root.tsx](https://github.com/sendou-ink/sendou.ink/blob/main/app/root.tsx), in order:
+Every request, a page load, a server function call or a resource route, goes first through the middleware of [middleware.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/middleware.server.ts), in order:
 
-```ts
-export const middleware: Route.MiddlewareFunction[] = [
-	redirectsMiddleware, // moved pages
-	requestContextMiddleware, // the request's URL, for toast redirects
-	sessionIdMiddleware,
-	userMiddleware, // the logged in user
-	i18nMiddleware,
-	timezoneMiddleware, // the viewer's timezone cookie
-];
-```
+- `forwardedProtoMiddleware`: the scheme behind the TLS proxy, so redirects stay on `https`
+- `cacheControlMiddleware`: responses are private unless a route says otherwise
+- `redirectsMiddleware`: moved pages
+- `requestContextMiddleware`: the page's URL, for toast redirects
+- `sessionIdMiddleware`
+- `userMiddleware`: the logged in user
+- `i18nMiddleware` and `compiledTranslationsMiddleware`: the language
+- `timezoneMiddleware`: the viewer's timezone cookie
+- `resourceRouteMiddleware`: answers resource routes (the public API, `/sse`, auth callbacks, images) with their unchanged `loader`/`action`, no page rendered
+- `pageRouteMiddleware`: runs the `middleware` of the matched page route around its render
 
-They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments, `getViewerTimezone()` works anywhere on the server and an `errorToast()` thrown deep in an action knows which page to redirect back to.
+They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments, `getViewerTimezone()` works anywhere on the server and an `errorToast()` thrown deep in an action knows which page to redirect back to. A server function call's own URL is its endpoint's, so the browser sends the page it is made for along (the `Sendou-Page-Path` header) and the middleware and loaders see the page's URL.
 
 App wide request logic belongs here and not in the root loader, which resource routes and unmatched paths skip.
 
+A document request then runs `server-render-setup.server.tsx` (the root data, the request's i18next instance, the matched route modules loaded so their `handle` is at hand) and renders the app. The render waits for every route's data before sending anything, so a loader's 404, 401 or redirect sets the response's real status.
+
 ## 3. Loader
 
-The loader ([loaders/scrims.$id.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/loaders/scrims.$id.server.ts)) runs on the server for the page load and again whenever the page revalidates:
+The loader ([loaders/scrims.$id.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/loaders/scrims.$id.server.ts)) runs on the server for the page load and again whenever the page revalidates. `runLoader` (`app/glue/remote.server.ts`) calls it with the request it expects, the page's URL in place of the server function endpoint's, and turns what it throws into what the router understands: a redirect stays a redirect, a 404 or 403 renders in the closest route `ErrorBoundary`:
 
 ```ts
 export const loader = async ({ params }: LoaderFunctionArgs) => {
@@ -166,31 +185,42 @@ The object carries its permissions everywhere it goes: the action checks them wi
 
 ## 5. Component
 
-On a page load the route component renders on the server with the loader's data, the HTML and the data are sent together and React hydrates the page in the browser. The component tree reaches the form through `ScrimMatchTabs` → [ScrimMatchActionTab](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/components/ScrimMatchActionTab.tsx) → [ScrimMapListManager](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/components/ScrimMapListManager.tsx) → [ScrimMapListForm](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/components/ScrimMapListForm.tsx), each of them reading what it needs straight from the loader instead of getting it through props:
+On a page load the route component renders on the server with the loader's data, the HTML and the data (as JSON) are sent together and Solid hydrates the page in the browser. The component tree reaches the form through `ScrimMatchTabs` → [ScrimMatchActionTab](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/components/ScrimMatchActionTab.tsx) → [ScrimMapListManager](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/components/ScrimMapListManager.tsx) → [ScrimMapListForm](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/scrims/components/ScrimMapListForm.tsx), each of them reading what it needs straight from the loader instead of getting it through props:
 
 ```tsx
 export function ScrimMatchActionTab() {
 	const data = useLoaderData<typeof loader>();
 	const user = useUser();
 
-	const viewerSide = user ? Scrim.sideOfUser(data.post, user.id) : null;
+	const viewerSide = () => {
+		const viewer = user();
+		return viewer ? Scrim.sideOfUser(data.post, viewer.id) : null;
+	};
 
-	if (data.mapByMap.locked) return null;
-	if (!viewerSide) return <NotParticipantSection />;
-
-	if (!data.mapByMap.currentMap) {
-		return (
-			<SendouTabPanel id={TAB_KEYS.ACTION}>
-				<ScrimMapListManager viewerSide={viewerSide} standalone />
-			</SendouTabPanel>
-		);
-	}
-
-	return <ReportMapSection viewerSide={viewerSide} />;
+	return (
+		<Show when={!data.mapByMap.locked}>
+			<Show when={viewerSide()} fallback={<NotParticipantSection />}>
+				{(side) => (
+					<Show
+						when={data.mapByMap.currentMap}
+						fallback={
+							<SendouTabPanel id={TAB_KEYS.ACTION}>
+								<ScrimMapListManager viewerSide={side()} standalone />
+							</SendouTabPanel>
+						}
+					>
+						{(currentMap) => (
+							<ReportMapSection viewerSide={side()} map={currentMap()} />
+						)}
+					</Show>
+				)}
+			</Show>
+		</Show>
+	);
 }
 ```
 
-`useLoaderData<typeof loader>()` types the data from the loader's return value, and the same `Scrim` module the loader used decides the viewer's side here. Nothing is fetched after the page renders: what the page shows is a function of the loader data, so rerunning the loader is how it updates.
+`useLoaderData<typeof loader>()` (`~/glue/matches`) types the data from the loader's return value, and the same `Scrim` module the loader used decides the viewer's side here. The component body runs once, so the branches are `<Show>`s and `viewerSide` is a function: when the loader reruns, only what read the changed data updates. Nothing is fetched after the page renders: what the page shows is a function of the loader data, so rerunning the loader is how it updates.
 
 ## 6. Form
 
@@ -219,18 +249,18 @@ export const submitMapListFormSchema = v.pipe(
 <SendouForm
 	title={t("scrims:mapByMap.submitListHeading")}
 	schema={submitMapListFormSchema}
-	defaultValues={{ source: defaultSource }}
+	defaultValues={{ source: defaultSource() }}
 >
 	{() => (
 		<>
-			<SourceField postTournamentName={...} />
+			<SourceField postTournamentName={postTournamentName()} />
 			<SourceDependentFields />
 		</>
 	)}
 </SendouForm>
 ```
 
-On submit `SendouForm` validates the values against the schema in the browser first, showing errors without a round trip. Valid values are POSTed as JSON to the current route through a fetcher, so the page doesn't navigate, flagged as coming from a form that renders field errors. See [forms.md](/dev/forms/).
+On submit `SendouForm` validates the values against the schema in the browser first, showing errors without a round trip. Valid values go as JSON to the current route's `act` server function through a fetcher (`~/glue/fetcher`), so the page doesn't navigate, flagged as coming from a form that renders field errors. `runAction` calls the action with a `POST` request to the page's URL built from them. See [forms.md](/dev/forms/).
 
 The page's other mutations (reporting a map, undo, replay) have no inputs to fill, they are buttons submitting a fixed `_action` through `<ActionButton>` / `useActionSubmit`, type checked against the same action schema.
 
@@ -289,7 +319,7 @@ export const action = defineAction(
 
 Two browsers have stale data after the write: the submitter's and the opponent's.
 
-**The submitter's** updates on its own. After a fetcher's action React Router reruns the loaders of the page, so `ScrimMatchActionTab` renders again with the side's list in `mapLists` and the generated map in `currentMap`, replacing the form with map reporting. The root loader opts out in its `shouldRevalidate` (in [root.tsx](https://github.com/sendou-ink/sendou.ink/blob/main/app/root.tsx)) unless the submission asks for it with `revalidateRoot`: the logged in user and the like don't change on most actions.
+**The submitter's** updates on its own. After a fetcher's action the glue revalidates the loaders of the matched routes, so `ScrimMatchActionTab` renders again with the side's list in `mapLists` and the generated map in `currentMap`, replacing the form with map reporting. The root loader is left out unless the submission asks for it with `revalidateRoot`: the logged in user and the like don't change on most actions. An action that redirects is followed by the router, which loads the target's data.
 
 **The opponent's** is told over Server-Sent Events. `broadcastRevalidate(post)` publishes a contentless `revalidate` event on the scrim's chat room channel:
 
@@ -302,7 +332,7 @@ function broadcastRevalidate(post: ScrimPost) {
 }
 ```
 
-Every page subscribes to the channels of the rooms its loader returned as `chatRooms` (`ChatProvider`), which is how both sides of this scrim, and only they, hear about it. On the event the page reruns its loaders after a random delay of up to 1.5s so a busy channel doesn't make every client refetch at once, skipping the event when it was the user's own (their submission revalidated already). The root loader sits these out too (`isBroadcastRevalidation`): the sidebar, header status and chat room list have their own events and polling. See "Real time" in [architecture.md](/dev/architecture/#real-time) and [ChatSystemMessage.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/chat/ChatSystemMessage.server.ts).
+Every page subscribes to the channels of the rooms its loader returned as `chatRooms` (`ChatProvider`), which is how both sides of this scrim, and only they, hear about it. On the event the page reruns its loaders after a random delay of up to 1.5s so a busy channel doesn't make every client refetch at once, skipping the event when it was the user's own (their submission revalidated already). The root loader sits these out too: the sidebar, header status and chat room list have their own events and polling. See "Real time" in [architecture.md](/dev/architecture/#real-time) and [ChatSystemMessage.server.ts](https://github.com/sendou-ink/sendou.ink/blob/main/app/features/chat/ChatSystemMessage.server.ts).
 
 No event carries data. The server only says "something changed", the loader stays the one place deciding what a page shows and who may see it.
 

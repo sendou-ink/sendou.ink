@@ -67,11 +67,17 @@ Notes:
 3) Update the typings in `app/db/tables.ts`
 4) Run `pnpm run migrate up` to apply your migration (the unit test database `db-test.sqlite3` is created and migrated automatically when unit tests run)
 
+## Add a new page route
+
+1) Write the route module `app/features/<feature>/routes/<name>.tsx`: the page component as its default export (rendering `props.children` where child routes go), plus `handle` (translation namespaces, breadcrumb) and `meta` as needed.
+2) If the page loads data or takes submissions, write its loader (`loaders/<name>.server.ts`) and action (`actions/<name>.server.ts`, `defineAction`), and the route's remote module `routes/<name>.remote.ts` calling them, the same shape as every other `.remote.ts` (see [solid.md](/dev/solid/#the-glue)).
+3) Add a `page()` entry to `app/routes.ts` next to its siblings, with the `search` params its loader reads (see [search-params.md](/dev/search-params/#revalidation)).
+
 ## Update the OG images
 
 OG images are the preview images shown when a page is shared on Discord, Bluesky etc. Every page listed in `OG_IMAGE_PAGES` (`app/utils/urls.ts`) has one of its own, the rest fall back to `default.png`.
 
-1) Preview and tweak them on the `/admin/og-images` page (dev only). They are regular React components rendered at the real 1200x630 size.
+1) Preview and tweak them on the `/admin/og-images` page (dev only). They are regular components rendered at the real 1200x630 size.
 2) With the dev server running, `pnpm run og:generate` screenshots each of them into the [assets repo](https://github.com/sendou-ink/assets) at `assets/img/og/`, expected to be a sibling folder of this one (pass a folder as an argument to write elsewhere).
 3) Commit and push the images in the assets repo. They are live once its deploy workflow has run.
 
@@ -102,6 +108,8 @@ The image posted on social media on update day is built from the entry files in 
 
 ```tsx
 // CoolComponent.tsx
+import { useTranslation } from "~/modules/i18n/useTranslation";
+
 export function CoolComponent() {
   const { t } = useTranslation(["common"]);
 
