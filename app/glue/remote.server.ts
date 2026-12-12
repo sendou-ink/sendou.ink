@@ -64,7 +64,9 @@ export async function runLoader<T extends AnyLoader>(
 			),
 		);
 
-		return (await unwrapResult(result)) as Awaited<ReturnType<T>>;
+		return asTransportValue(await unwrapResult(result)) as Awaited<
+			ReturnType<T>
+		>;
 	} catch (error) {
 		const value = await fromThrown(error, request);
 		// React Router runs no loader when a middleware throws, so the document has no root data either
@@ -105,7 +107,9 @@ export async function runAction<T extends AnyLoader>(
 			),
 		);
 
-		return (await unwrapResult(result)) as Awaited<ReturnType<T>>;
+		return asTransportValue(await unwrapResult(result)) as Awaited<
+			ReturnType<T>
+		>;
 	} catch (error) {
 		return fromThrown(error, request);
 	}
@@ -182,6 +186,28 @@ function loaderPathname(input: RemoteLoaderInput) {
 	return pagePathname && isPathWithin(pagePathname, input.pathname)
 		? pagePathname
 		: input.pathname;
+}
+
+/**
+ * A server function call's result as plain JSON, which is what React Router's patched `.data` responses
+ * carried: undefined fields dropped, dates as strings. The transport would otherwise fall back to its
+ * serialized format for any `undefined`, about twice the size and several times the cost to encode and
+ * decode. A loader read is answered with the JSON text itself, stringified once. A server render keeps
+ * the loader's own value.
+ */
+function asTransportValue(value: unknown) {
+	if (value === undefined || isDocumentRender()) return value;
+	if (incomingRequest().method === "GET") {
+		return new Response(JSON.stringify(value), {
+			headers: {
+				"Content-Type": "application/json",
+				"X-Content-Raw": "1",
+				"X-Server-Function-Format": "8",
+			},
+		});
+	}
+
+	return JSON.parse(JSON.stringify(value));
 }
 
 /** Whether this runs for the server render of a page, not for a server function call of the client. */

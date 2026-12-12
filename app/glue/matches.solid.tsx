@@ -160,13 +160,27 @@ export function RouteMatchesProvider(props: {
 			{ equals: isDeepEqual },
 		);
 		const loaderQuery = info.loaderQuery;
+		let lastLoaded: unknown;
 		const data = loaderQuery
 			? createMemo(() => {
 					const value = input();
+					const read = loadForPage(pagePath, () =>
+						loaderQuery(value),
+					) as Promise<Record<string, unknown>>;
+					if (isServer || !(read instanceof Promise)) return read;
+					// the first read is left as is, hydration resolving it from the server's data
+					if (lastLoaded === undefined) {
+						read.then((loaded) => {
+							lastLoaded ??= loaded;
+						}, noop);
+						return read;
+					}
 
-					return loadForPage(pagePath, () => loaderQuery(value)) as Promise<
-						Record<string, unknown>
-					>;
+					// a refetch keeps the objects that did not change, so `<For>` keeps their rows as React's keys did
+					return read.then((loaded) => {
+						lastLoaded = sharedWithPrevious(lastLoaded, loaded);
+						return lastLoaded as Record<string, unknown>;
+					});
 				})
 			: undefined;
 		const module = createMemo(
@@ -486,6 +500,41 @@ export function loaderDataView(
 			};
 		},
 	});
+}
+
+function noop() {}
+
+/** `next` with every part deeply equal to `previous`'s kept as `previous`'s object. */
+function sharedWithPrevious(previous: unknown, next: unknown): unknown {
+	if (previous === next) return previous;
+	const bothArrays = Array.isArray(previous) && Array.isArray(next);
+	if (!bothArrays && !(isPlainObject(previous) && isPlainObject(next))) {
+		return next;
+	}
+
+	const previousRecord = previous as Record<string, unknown>;
+	const nextRecord = next as Record<string, unknown>;
+	const keys = Object.keys(nextRecord);
+	const shared: Record<string, unknown> = bothArrays
+		? (new Array(keys.length) as unknown as Record<string, unknown>)
+		: {};
+	let isAllEqual = keys.length === Object.keys(previousRecord).length;
+	for (const key of keys) {
+		const value = sharedWithPrevious(previousRecord[key], nextRecord[key]);
+		shared[key] = value;
+		if (value !== previousRecord[key] || !(key in previousRecord)) {
+			isAllEqual = false;
+		}
+	}
+
+	return isAllEqual ? previous : shared;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	if (typeof value !== "object" || value === null) return false;
+	const prototype = Object.getPrototypeOf(value);
+
+	return prototype === Object.prototype || prototype === null;
 }
 
 function isRedirectResponse() {

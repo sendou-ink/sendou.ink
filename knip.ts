@@ -1,6 +1,6 @@
 const config = {
 	tags: ["-lintignore"],
-	ignoreBinaries: ["ffmpeg", "ffprobe", "yt-dlp", "diff"],
+	ignoreBinaries: ["ffmpeg", "ffprobe", "yt-dlp", "diff", "openssl"],
 	// Solid migration: knip can't resolve `~/x` to its `x.solid.tsx` twin, so the Solid build's files and
 	// the packages only they import are left out until cutover
 	ignore: [
