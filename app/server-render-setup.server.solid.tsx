@@ -3,6 +3,7 @@ import { ALWAYS_LOADED_NAMESPACES } from "~/modules/i18n/config";
 import { getI18nInstance } from "~/modules/i18n/i18next.server";
 import { loadAllDateFnsLocales } from "~/utils/dates";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { documentJsonPlugin } from "./glue/document-json.server";
 import { routerContextOf } from "./glue/middleware.server";
 import "./glue/request-locals";
 import { rootInput, rootQuery } from "./glue/root-data.solid";
@@ -19,6 +20,9 @@ const dateFnsLocalesLoaded = loadAllDateFnsLocales();
 const serverRenderSetup: StartServerRenderSetup = async (event) => {
 	await dateFnsLocalesLoaded;
 	const url = new URL(event.request.url);
+	(event as { hydrationPlugins?: unknown[] }).hydrationPlugins = [
+		documentJsonPlugin,
+	];
 
 	const modules = await Promise.all(
 		pageInfosMatching(routes, url.pathname).map((info) =>

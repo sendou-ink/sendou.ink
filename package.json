@@ -15,6 +15,7 @@
 		"build:solid": "vite build --config vite.solid.config.ts",
 		"start:solid": "NODE_ENV=production node dist/server/node.js",
 		"typecheck:solid": "node scripts/migration/typecheck-solid.ts",
+		"perf:compare": "node scripts/perf/compare.ts",
 		"migration:routes": "node scripts/migration/generate-solid-routes.ts && biome format --write app/routes.solid.ts app/glue/resource-routes.generated.server.ts",
 		"migration:twins": "node scripts/migration/twins.ts",
 		"migration:diagnostics": "node scripts/migration/diagnostics.ts",

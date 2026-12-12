@@ -1,5 +1,5 @@
 diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
-index a99b132dcc91141b87fe0aa7045aae9b9683d8d0..8c342538573e611daaa0cd8aa381e8dd9d6e8910 100644
+index a99b132dcc91141b87fe0aa7045aae9b9683d8d0..d291004231b5104b44180d3fda81192669b1edcd 100644
 --- a/dist/esm/index.mjs
 +++ b/dist/esm/index.mjs
 @@ -2232,7 +2232,7 @@ function startServe(options, internal = {}) {
@@ -7,7 +7,7 @@ index a99b132dcc91141b87fe0aa7045aae9b9683d8d0..8c342538573e611daaa0cd8aa381e8dd
  		].join("\n");
  		const { app } = requireEntries();
 -		const streamOptions = `{ manifest, nonce: getRequestEvent()?.nonce, signal: getRequestEvent()?.request.signal${serverComponents ? ", plugins: [ServerComponentPlugin]" : ""} }`;
-+		const streamOptions = `{ manifest, nonce: getRequestEvent()?.nonce, signal: getRequestEvent()?.request.signal, document: getRequestEvent()?.documentShell${serverComponents ? ", plugins: [ServerComponentPlugin]" : ""} }`;
++		const streamOptions = `{ manifest, nonce: getRequestEvent()?.nonce, signal: getRequestEvent()?.request.signal, document: getRequestEvent()?.documentShell${serverComponents ? ", plugins: [ServerComponentPlugin]" : ", plugins: getRequestEvent()?.hydrationPlugins"} }`;
  		return [
  			`import { renderToStream, getRequestEvent } from '@solidjs/web';`,
  			...serverComponents ? [`import { configureServerFunctionsServer } from '@solidjs/web/server-functions';`, `import { frameTransformDirectResult, ServerComponentPlugin } from '@solidjs/web/frames';`] : [],

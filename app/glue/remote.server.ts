@@ -11,6 +11,7 @@ import { languageSearchParams } from "~/modules/i18n/i18n-search-params";
 import { i18nMiddleware } from "~/modules/i18n/i18next.server";
 import { logger } from "~/utils/logger";
 import { runWithRequestContext } from "~/utils/request-context.server";
+import { embedAsJson } from "./document-json.server";
 import { claimedPagePath, isPathWithin } from "./page-path-header";
 import type {
 	RemoteActionInput,
@@ -193,10 +194,11 @@ function loaderPathname(input: RemoteLoaderInput) {
  * carried: undefined fields dropped, dates as strings. The transport would otherwise fall back to its
  * serialized format for any `undefined`, about twice the size and several times the cost to encode and
  * decode. A loader read is answered with the JSON text itself, stringified once. A server render keeps
- * the loader's own value.
+ * the loader's own value, which the document embeds as JSON.
  */
 function asTransportValue(value: unknown) {
-	if (value === undefined || isDocumentRender()) return value;
+	if (value === undefined) return value;
+	if (isDocumentRender()) return embedAsJson(value);
 	if (incomingRequest().method === "GET") {
 		return new Response(JSON.stringify(value), {
 			headers: {
