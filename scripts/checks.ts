@@ -56,6 +56,11 @@ const BROWSER_TESTS: Check = {
 	command: "pnpm run test:browser",
 };
 
+const BROWSER_TESTS_SOLID: Check = {
+	name: "browser tests (Solid)",
+	command: "pnpm run test:browser:solid",
+};
+
 const DOCS_SITE: Check = {
 	name: "docs site",
 	// the build generates the content types the docs type check reads
@@ -71,7 +76,11 @@ const MODES: Record<
 		hasTypecheck: true,
 		checks: [UNIT_TESTS, ...CHECKS],
 	},
-	push: { steps: [], hasTypecheck: false, checks: [BROWSER_TESTS, DOCS_SITE] },
+	push: {
+		steps: [],
+		hasTypecheck: false,
+		checks: [BROWSER_TESTS, BROWSER_TESTS_SOLID, DOCS_SITE],
+	},
 	all: {
 		steps: WRITING_STEPS,
 		hasTypecheck: true,
