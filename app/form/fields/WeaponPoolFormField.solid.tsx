@@ -92,6 +92,10 @@ export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 		},
 	});
 
+	const labelledBy = () => (props.label ? labelId(id) : undefined);
+	const placeholder = () =>
+		isFull() ? t("forms:placeholders.weaponPoolFull") : undefined;
+
 	return (
 		<FormFieldWrapper
 			id={id}
@@ -102,7 +106,7 @@ export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 		>
 			<WeaponSelect
 				id={id}
-				aria-labelledby={props.label ? labelId(id) : undefined}
+				aria-labelledby={labelledBy()}
 				{...ariaAttributes({
 					name: props.name,
 					error: props.error,
@@ -118,9 +122,7 @@ export function WeaponPoolFormField(props: WeaponPoolFormFieldProps) {
 				disabledWeaponIds={disabledWeaponIds()}
 				clearable
 				isDisabled={isFull() || props.disabled}
-				placeholder={
-					isFull() ? t("forms:placeholders.weaponPoolFull") : undefined
-				}
+				placeholder={placeholder()}
 			/>
 
 			{props.value.length > 0 ? (

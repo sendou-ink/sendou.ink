@@ -1,9 +1,10 @@
 // twin-of: GearSelect.tsx@78ba0824eb7b
 import { createMemo, For, omit } from "solid-js";
 import {
-	createProgressiveOptions,
-	firstScreenGroups,
-} from "~/components/elements/progressive-options";
+	allGroups,
+	createOpenedOnce,
+	onlySelectedGroup,
+} from "~/components/elements/lazy-options";
 import {
 	type SelectFieldAriaProps,
 	SendouSelect,
@@ -62,22 +63,21 @@ export function GearSelect<Clearable extends boolean | undefined = undefined>(
 		"clearable",
 		"type",
 	);
-	const options = createProgressiveOptions();
+	const openedOnce = createOpenedOnce();
 	const [uncontrolledKey, setUncontrolledKey] = createSeededSignal(
 		() => props.initialValue ?? null,
 	);
 	const selectedKey = () =>
 		props.value !== undefined ? props.value : uncontrolledKey();
 	const allItems = useGearItems(() => props.type);
-	const items = createMemo(() =>
-		options.stage() === "all"
-			? allItems()
-			: options.stage() === "first-screen"
-				? firstScreenGroups(allItems(), (brand) =>
-						brand.items.some((item) => item.id === selectedKey()),
-					)
-				: onlySelected(allItems, selectedKey()),
-	);
+	const shown = createMemo(() => {
+		if (openedOnce.hasOpened()) return allGroups(allItems());
+
+		const key = selectedKey();
+		// a closed select with nothing selected never needs the names
+		if (key === null) return allGroups<GearBrandItem>([]);
+		return onlySelectedGroup(allItems(), (item) => item.id === key);
+	});
 
 	return (
 		<SendouSelect
@@ -87,7 +87,7 @@ export function GearSelect<Clearable extends boolean | undefined = undefined>(
 					: undefined
 			}
 			{...triggerProps}
-			items={items()}
+			items={shown().groups}
 			label={props.label}
 			placeholder={t("common:forms.gearSearch.placeholder")}
 			search={{
@@ -99,7 +99,7 @@ export function GearSelect<Clearable extends boolean | undefined = undefined>(
 				setUncontrolledKey(selected as number | null);
 				props.onChange?.(selected as never);
 			}}
-			onOpenChange={options.onOpenChange}
+			onOpenChange={openedOnce.onOpenChange}
 			clearable={props.clearable}
 			data-testid={`${props.type}-gear-select`}
 		>
@@ -111,7 +111,7 @@ export function GearSelect<Clearable extends boolean | undefined = undefined>(
 						<Image path={brandImageUrl(brand.brandId)} size={28} alt="" />
 					}
 				>
-					<For each={brand.items} keyed={(gear) => gear.id}>
+					<For each={shown().itemsOf(brand)} keyed={(gear) => gear.id}>
 						{(gear) => (
 							<SendouSelectItem id={gear().id} textValue={gear().name}>
 								<div class={styles.item}>
@@ -122,7 +122,7 @@ export function GearSelect<Clearable extends boolean | undefined = undefined>(
 										class={styles.weaponImg}
 									/>
 									<span
-										class={[styles.weaponLabel, "truncate"]}
+										class={`${styles.weaponLabel} truncate`}
 										data-testid={`gear-select-option-${gear().name}`}
 									>
 										{gear().name}
@@ -135,21 +135,6 @@ export function GearSelect<Clearable extends boolean | undefined = undefined>(
 			)}
 		</SendouSelect>
 	);
-}
-
-/** The brand of the selected piece with only it in, what a closed select renders. */
-function onlySelected(
-	allItems: () => GearBrandItem[],
-	selectedKey: number | null,
-) {
-	if (selectedKey === null) return [];
-
-	for (const brand of allItems()) {
-		const item = brand.items.find((candidate) => candidate.id === selectedKey);
-		if (item) return [{ ...brand, items: [item] }];
-	}
-
-	return [];
 }
 
 function useGearItems(type: () => GearType) {

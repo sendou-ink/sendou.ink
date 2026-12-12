@@ -150,8 +150,10 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 		createSeededSignal<SelectKey | null>(
 			() => props.defaultSelectedKey ?? null,
 		);
-	const currentKey = () =>
-		isControlled() ? (props.selectedKey ?? null) : uncontrolledKey();
+	// a memo: every option reads it, and a caller's prop getter can be costly
+	const currentKey = createMemo(() =>
+		isControlled() ? (props.selectedKey ?? null) : uncontrolledKey(),
+	);
 
 	const isSearchControlled = () => !!props.onSearchInputChange;
 	const [uncontrolledSearch, setUncontrolledSearch] = createSignal("");
@@ -235,23 +237,27 @@ export function SendouSelect<T extends object>(props: SendouSelectProps<T>) {
 	};
 
 	/** Keys of the shown, enabled options in list order: the order of `items` when given, else the one they rendered in. */
-	const actionableKeys = createMemo(() => {
-		itemsVersion();
-		const keys: SelectKey[] = [];
-		for (const entry of items) {
-			if (entry.visible() && !entry.disabled()) keys.push(entry.id());
-		}
-		if (!props.items) return keys;
+	// lazy: only a search reads it, not every option registering as the list opens
+	const actionableKeys = createMemo(
+		() => {
+			itemsVersion();
+			const keys: SelectKey[] = [];
+			for (const entry of items) {
+				if (entry.visible() && !entry.disabled()) keys.push(entry.id());
+			}
+			if (!props.items) return keys;
 
-		const order = new Map(
-			[...props.items].map((item, index) => [itemKey(item), index]),
-		);
-		return keys.sort(
-			(a, b) =>
-				(order.get(a) ?? Number.POSITIVE_INFINITY) -
-				(order.get(b) ?? Number.POSITIVE_INFINITY),
-		);
-	});
+			const order = new Map(
+				[...props.items].map((item, index) => [itemKey(item), index]),
+			);
+			return keys.sort(
+				(a, b) =>
+					(order.get(a) ?? Number.POSITIVE_INFINITY) -
+					(order.get(b) ?? Number.POSITIVE_INFINITY),
+			);
+		},
+		{ lazy: true },
+	);
 
 	// while searching, an actionable item stays focused so Enter commits the top
 	// result the moment it appears, also when controlled results arrive without

@@ -309,8 +309,18 @@ function GlobalSearchContent(props: {
 	const [recentWeaponIds] = usePersistedState(recentWeaponsPersisted);
 
 	const hasSelectedWeapon = createMemo(() => selectedWeapon() !== null);
-	createEffect(hasSelectedWeapon, (hasWeapon) => {
-		if (!hasWeapon) {
+	createEffect(
+		hasSelectedWeapon,
+		(hasWeapon) => {
+			if (!hasWeapon) {
+				inputElement?.focus();
+			}
+		},
+		{ defer: true },
+	);
+	// settled, not an effect: an effect runs before the dialog has opened (and focused itself)
+	onSettled(() => {
+		if (!hasSelectedWeapon()) {
 			inputElement?.focus();
 		}
 	});

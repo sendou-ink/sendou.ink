@@ -93,39 +93,42 @@ function resolveWeaponBadgeVariant(weapon: WeaponWithStars) {
 
 export function WeaponImage(props: WeaponImageProps) {
 	const { t } = useTranslation(["weapons"]);
-	const rest = omit(
-		props as Omit<ImageProps, "path" | "alt"> & {
-			weaponSplId?: MainWeaponId;
-			weapon?: WeaponWithStars;
-			variant?: WeaponImageProps["variant"];
-		},
-		"weaponSplId",
-		"weapon",
-		"variant",
-		"testId",
-		"title",
-	);
 
 	const weaponSplId = () => props.weapon?.weaponSplId ?? props.weaponSplId!;
 	const variant = () =>
 		props.variant ??
 		(props.weapon ? resolveWeaponBadgeVariant(props.weapon) : "badge");
+	const name = () => props.title ?? t(`weapons:MAIN_${weaponSplId()}`);
+	const path = () => {
+		switch (variant()) {
+			case "badge":
+				return outlinedMainWeaponImageUrl(weaponSplId());
+			case "badge-5-star":
+				return outlinedFiveStarMainWeaponImageUrl(weaponSplId());
+			case "badge-10-star":
+				return outlinedTenStarMainWeaponImageUrl(weaponSplId());
+			default:
+				return mainWeaponImageUrl(weaponSplId());
+		}
+	};
 
+	// forwarded one by one: a spread of the rest goes through a merged props proxy on every read, and option lists render many
 	return (
 		<Image
-			{...rest}
-			alt={props.title ?? t(`weapons:MAIN_${weaponSplId()}`)}
-			title={props.title ?? t(`weapons:MAIN_${weaponSplId()}`)}
+			alt={name()}
+			title={name()}
+			path={path()}
+			class={props.class}
+			containerClassName={props.containerClassName}
+			width={props.width}
+			height={props.height}
+			size={props.size}
+			style={props.style}
+			containerStyle={props.containerStyle}
 			testId={props.testId}
-			path={
-				variant() === "badge"
-					? outlinedMainWeaponImageUrl(weaponSplId())
-					: variant() === "badge-5-star"
-						? outlinedFiveStarMainWeaponImageUrl(weaponSplId())
-						: variant() === "badge-10-star"
-							? outlinedTenStarMainWeaponImageUrl(weaponSplId())
-							: mainWeaponImageUrl(weaponSplId())
-			}
+			onClick={props.onClick}
+			loading={props.loading}
+			crossOrigin={props.crossOrigin}
 		/>
 	);
 }

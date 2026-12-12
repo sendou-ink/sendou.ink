@@ -15,13 +15,24 @@ export const REPO_ROOT = path.resolve(
 export const APPS = ["react", "solid"] as const;
 export type AppName = (typeof APPS)[number];
 
-/** Ports in 54000–54099: app servers, their probe side channels and the h2 proxies in front. */
+/** `PERF_PORT_BASE` moves every port, so two harness runs can share the machine. */
+const PORT_BASE = Number(process.env.PERF_PORT_BASE ?? 54000);
+
+/** Ports in base + 0–99 (54000–54099 by default): app servers, their probe side channels and the h2 proxies in front. */
 export const PORTS: Record<
 	AppName,
 	{ server: number; probe: number; proxy: number }
 > = {
-	react: { server: 54001, probe: 54021, proxy: 54011 },
-	solid: { server: 54002, probe: 54022, proxy: 54012 },
+	react: {
+		server: PORT_BASE + 1,
+		probe: PORT_BASE + 21,
+		proxy: PORT_BASE + 11,
+	},
+	solid: {
+		server: PORT_BASE + 2,
+		probe: PORT_BASE + 22,
+		proxy: PORT_BASE + 12,
+	},
 };
 
 /** Signs the minted session cookie; never a production secret. */

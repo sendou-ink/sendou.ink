@@ -2,10 +2,10 @@
 import type { TFunction } from "i18next";
 import { createMemo, createSignal, For, omit } from "solid-js";
 import {
-	createProgressiveOptions,
-	firstScreenGroups,
-	type OptionsStage,
-} from "~/components/elements/progressive-options";
+	allGroups,
+	createOpenedOnce,
+	onlySelectedGroup,
+} from "~/components/elements/lazy-options";
 import {
 	type SelectFieldAriaProps,
 	type SelectKey,
@@ -76,18 +76,27 @@ export function WeaponSelect<Clearable extends boolean | undefined = undefined>(
 	>(() => keyify(props.initialValue) ?? null);
 	const selectedKey = () =>
 		isControlled() ? (keyify(props.value) ?? null) : lastUncontrolledKey();
-	const options = createProgressiveOptions();
+	const openedOnce = createOpenedOnce();
 	const [filterValue, setFilterValue] = createSignal("");
-	const items = useWeaponItems({
+	const shown = useWeaponItems({
 		quickSelectWeaponsIds: () => props.quickSelectWeaponsIds,
 		selectedKey,
 		filterValue,
-		stage: options.stage,
+		hasOpened: openedOnce.hasOpened,
 	});
 	const filter = useWeaponFilter();
 	const disabledWeaponIds = createMemo(
 		() => new Set(props.disabledWeaponIds ?? []),
 	);
+
+	const ariaLabel = () =>
+		!props.label && !props["aria-labelledby"]
+			? t("common:forms.weaponSearch.placeholder")
+			: undefined;
+	const controlledKey = () =>
+		isControlled() ? keyify(props.value) : undefined;
+	const defaultKey = () =>
+		isControlled() ? undefined : (keyify(props.initialValue) as SelectKey);
 
 	const handleOnChange = (key: SelectKey | null) => {
 		if (!isControlled()) {
@@ -104,14 +113,10 @@ export function WeaponSelect<Clearable extends boolean | undefined = undefined>(
 
 	return (
 		<SendouSelect
-			aria-label={
-				!props.label && !props["aria-labelledby"]
-					? t("common:forms.weaponSearch.placeholder")
-					: undefined
-			}
+			aria-label={ariaLabel()}
 			{...triggerProps}
 			isDisabled={props.isDisabled}
-			items={items()}
+			items={shown().groups}
 			label={props.label}
 			labelRequired={props.isRequired}
 			placeholder={
@@ -122,12 +127,10 @@ export function WeaponSelect<Clearable extends boolean | undefined = undefined>(
 			}}
 			searchInputValue={filterValue()}
 			onSearchInputChange={setFilterValue}
-			selectedKey={isControlled() ? keyify(props.value) : undefined}
-			defaultSelectedKey={
-				isControlled() ? undefined : (keyify(props.initialValue) as SelectKey)
-			}
+			selectedKey={controlledKey()}
+			defaultSelectedKey={defaultKey()}
 			onSelectionChange={handleOnChange}
-			onOpenChange={options.onOpenChange}
+			onOpenChange={openedOnce.onOpenChange}
 			clearable={props.clearable}
 			data-testid={props.testId ?? "weapon-select"}
 			isRequired={props.isRequired}
@@ -149,7 +152,10 @@ export function WeaponSelect<Clearable extends boolean | undefined = undefined>(
 					}
 					class={category.idx === 0 ? "pt-0-5" : undefined}
 				>
-					<For each={category.items} keyed={(item) => item.weapon.anyWeaponId}>
+					<For
+						each={shown().itemsOf(category)}
+						keyed={(item) => item.weapon.anyWeaponId}
+					>
 						{(item) => (
 							<SendouSelectItem
 								id={item().weapon.anyWeaponId}
@@ -166,7 +172,7 @@ export function WeaponSelect<Clearable extends boolean | undefined = undefined>(
 										title=""
 									/>
 									<span
-										class={[styles.weaponLabel, "truncate"]}
+										class={`${styles.weaponLabel} truncate`}
 										data-testid={`weapon-select-option-${item().name}`}
 									>
 										{item().name}
@@ -226,7 +232,7 @@ function useWeaponItems(args: {
 	quickSelectWeaponsIds: () => Array<MainWeaponId> | undefined;
 	selectedKey: () => string | null | undefined;
 	filterValue: () => string;
-	stage: () => OptionsStage;
+	hasOpened: () => boolean;
 }) {
 	const { t } = useTranslation(["common"]);
 	const allCategories = useAllWeaponCategories();
@@ -247,7 +253,7 @@ function useWeaponItems(args: {
 				);
 			}
 
-			return [
+			return allGroups<WeaponCategoryItem>([
 				{
 					idx: 0,
 					key: "quick-select",
@@ -261,35 +267,17 @@ function useWeaponItems(args: {
 								quickSelectWeaponsIds.indexOf(b.weapon.id),
 						),
 				},
-			];
+			]);
 		}
+
+		if (args.hasOpened()) return allGroups(categories);
 
 		const selectedKey = args.selectedKey();
-		if (args.stage() === "all") return categories;
-		if (args.stage() === "first-screen") {
-			return firstScreenGroups(categories, (category) =>
-				category.items.some((item) => item.weapon.anyWeaponId === selectedKey),
-			);
-		}
-		return onlySelected(categories, selectedKey);
-	});
-}
-
-/** The category of the selected weapon with only it in, what a closed select renders. */
-function onlySelected(
-	categories: WeaponCategoryItem[],
-	selectedKey: string | null | undefined,
-) {
-	if (!selectedKey) return [];
-
-	for (const category of categories) {
-		const item = category.items.find(
-			(candidate) => candidate.weapon.anyWeaponId === selectedKey,
+		return onlySelectedGroup(
+			categories,
+			(item) => !!selectedKey && item.weapon.anyWeaponId === selectedKey,
 		);
-		if (item) return [{ ...category, items: [item] }];
-	}
-
-	return [];
+	});
 }
 
 const allWeaponCategoriesCache = new Map<
