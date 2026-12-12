@@ -28,7 +28,7 @@
 
 	&[aria-current] {
 		border-color: var(--color-fg-accent);
-		background-color: var(--color-bg-accent);
+		background-color: var(--color-bg-accent-subtle);
 	}
 }
 

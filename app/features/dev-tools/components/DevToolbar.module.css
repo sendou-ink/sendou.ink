@@ -59,7 +59,7 @@
 	}
 
 	&[aria-pressed="true"] {
-		background-color: var(--color-bg-accent);
+		background-color: var(--color-bg-accent-subtle);
 		color: var(--color-fg-accent);
 	}
 }
@@ -183,7 +183,7 @@
 	flex-shrink: 0;
 	place-items: center;
 	border-radius: var(--radius-field);
-	background-color: var(--color-bg-accent);
+	background-color: var(--color-bg-accent-subtle);
 	color: var(--color-fg-accent);
 
 	& svg {

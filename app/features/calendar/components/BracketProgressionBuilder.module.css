@@ -495,7 +495,7 @@
 
 .tierPicked {
 	border-color: var(--color-fg-accent);
-	background-color: var(--color-bg-accent);
+	background-color: var(--color-bg-accent-subtle);
 }
 
 .tierTaken {
