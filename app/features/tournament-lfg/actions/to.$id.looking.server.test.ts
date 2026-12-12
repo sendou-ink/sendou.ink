@@ -15,6 +15,10 @@ import type { lookingSchema } from "../tournament-lfg-schemas";
 import { action as lookingAction } from "./to.$id.looking.server";
 
 const looking = wrappedAction<typeof lookingSchema>({ action: lookingAction });
+const lookingJson = wrappedAction<typeof lookingSchema>({
+	action: lookingAction,
+	isJsonSubmission: true,
+});
 const adminTeams = wrappedAction<typeof adminTeamsActionSchema>({
 	action: adminTeamsRouteAction,
 	isJsonSubmission: true,
@@ -370,6 +374,92 @@ describe("Tournament LFG sub post of a player left in the queue when registratio
 			{ user: organizerId(), params },
 		);
 
+		expect(await subPostUserIds(tournament.id)).toEqual([]);
+	});
+});
+
+describe("Tournament LFG sub post of a registered team of one", () => {
+	beforeEach(async () => {
+		await users.create(5);
+	});
+
+	const captainId = () => users.id(5);
+
+	const subPostUserIds = async (tournamentId: number) =>
+		(await TournamentLFGRepository.findSubGroups(tournamentId)).flatMap(
+			(group) => group.members.map((member) => member.id),
+		);
+
+	/** Registration open, the captain's team of one in the queue with stay as sub on. */
+	const createTeamOfOneStayingAsSub = async (
+		args: Partial<Parameters<typeof TournamentFactory.create>[0]> = {},
+	) => {
+		const tournament = await TournamentFactory.create({
+			authorId: users.id(1),
+			...args,
+		});
+		await TournamentTeamFactory.create(
+			{ tournamentId: tournament.id, memberUserIds: [captainId()] },
+			{ isLooking: true },
+		);
+		await lookingJson(
+			{ _action: "SET_STAY_AS_SUB", stayAsSub: true },
+			{ user: captainId(), params: { id: String(tournament.id) } },
+		);
+
+		return tournament;
+	};
+
+	test("the captain staying as sub is listed as a sub", async () => {
+		const tournament = await createTeamOfOneStayingAsSub();
+
+		expect(await subPostUserIds(tournament.id)).toEqual([captainId()]);
+	});
+
+	test("deleting the sub post after a bracket started removes it", async () => {
+		const tournament = await createTeamOfOneStayingAsSub();
+		await TournamentTeamFactory.create(
+			{
+				tournamentId: tournament.id,
+				memberUserIds: [users.id(1), users.id(2)],
+			},
+			{ isCheckedIn: true },
+		);
+		await TournamentTeamFactory.create(
+			{
+				tournamentId: tournament.id,
+				memberUserIds: [users.id(3), users.id(4)],
+			},
+			{ isCheckedIn: true },
+		);
+		await TournamentFactory.startBracket(tournament.id);
+		expect(await subPostUserIds(tournament.id)).toEqual([captainId()]);
+
+		await looking(
+			{ _action: "DELETE_SUB", userId: captainId() },
+			{ user: captainId(), params: { id: String(tournament.id) } },
+		);
+
+		expect(await subPostUserIds(tournament.id)).toEqual([]);
+	});
+
+	test("the captain can't turn on stay as sub once registration closed ahead of the start", async () => {
+		const tournament = await TournamentFactory.create({
+			authorId: users.id(1),
+			startTimes: [inAWeek()],
+			regClosesAt: dateToDatabaseTimestamp(subDays(new Date(), 1)),
+		});
+		await TournamentTeamFactory.create(
+			{ tournamentId: tournament.id, memberUserIds: [captainId()] },
+			{ isLooking: true },
+		);
+
+		assertResponseErrored(
+			await lookingJson(
+				{ _action: "SET_STAY_AS_SUB", stayAsSub: true },
+				{ user: captainId(), params: { id: String(tournament.id) } },
+			),
+		);
 		expect(await subPostUserIds(tournament.id)).toEqual([]);
 	});
 });

@@ -1044,7 +1044,7 @@ interface TournamentTeam {
 	 * - When a placeholder team's user registers for the tournament, the placeholder team is deleted and a regular team created
 	 * - When two placeholder teams merge the surviving team stops being a placeholder
 	 * - When a placeholder team and a registered team merge the registered team survives
-	 * - On merge, each member's `isStayAsSub` preference is kept
+	 * - On merge, each member's `isStayAsSub` preference is kept, unless the merged team is full and leaves the queue
 	 */
 	isPlaceholder: Generated<DBBoolean>;
 	lfgNote: string | null;

@@ -309,6 +309,13 @@ export const action = defineAction(
 			case "SET_STAY_AS_SUB": {
 				const ownGroup = await findOwnGroup();
 				if (!ownGroup) return null;
+				// staying as sub lists a group of one as a sub post once registration closes
+				if (body.stayAsSub) {
+					errorToastIfFalsy(
+						tournament.canAddNewSubPost,
+						"Cannot add sub post at this time",
+					);
+				}
 
 				await TournamentLFGRepository.updateOwnStayAsSub({
 					teamId: ownGroup.id,
