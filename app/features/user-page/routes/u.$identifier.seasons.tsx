@@ -28,9 +28,7 @@ import { useUser } from "~/features/auth/core/user";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
 import { SeasonSummaryGraphic } from "~/features/img-export/components/SeasonSummaryGraphic";
 import * as SeasonSummary from "~/features/img-export/core/SeasonSummary";
-import { TopTenPlayer } from "~/features/leaderboards/components/TopTenPlayer";
 import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
-import { playerTopTenPlacement } from "~/features/leaderboards/leaderboards-utils";
 import { SeasonActivityCalendar } from "~/features/mmr/components/SeasonActivityCalendar";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import {
@@ -82,11 +80,6 @@ export default function UserSeasonsPage() {
 		);
 	}
 
-	const topTenPlacement = playerTopTenPlacement({
-		season: data.season,
-		userId: layoutData.user.id,
-	});
-
 	return (
 		<div className={clsx(styles.container, "stack lg")}>
 			<SubPageHeader
@@ -94,13 +87,6 @@ export default function UserSeasonsPage() {
 				title={`${t("user:seasons.season")} ${data.season}`}
 				subtitle={<SeasonDates season={data.season} />}
 			>
-				{topTenPlacement ? (
-					<TopTenPlayer
-						small
-						placement={topTenPlacement}
-						season={data.season}
-					/>
-				) : null}
 				<SeasonSummaryExport
 					profileUser={layoutData.user}
 					season={data.season}

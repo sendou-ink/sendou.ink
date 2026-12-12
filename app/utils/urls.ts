@@ -541,14 +541,6 @@ export const preferenceEmojiUrl = (preference?: Preference) => {
 };
 export const TIER_PLUS_URL = `${STATIC_ASSETS_URL}/img/tiers/plus`;
 
-export const winnersImageUrl = ({
-	season,
-	placement,
-}: {
-	season: number;
-	placement: number;
-}) => `${STATIC_ASSETS_URL}/img/winners/${season}/${placement}`;
-
 export const sqHeaderGuyImageUrl = (season: number) =>
 	`${STATIC_ASSETS_URL}/img/sq-header/${season}`;
 

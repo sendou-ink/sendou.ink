@@ -56,12 +56,10 @@ import {
 } from "~/utils/urls";
 import { InfoPopover } from "../../../components/InfoPopover";
 import { action } from "../actions/leaderboards.server";
-import { TopTenPlayer } from "../components/TopTenPlayer";
 import type { XPLeaderboardItem } from "../LeaderboardRepository.server";
 import { TEAM_LEADERBOARD_QUALIFYING_COUNT } from "../leaderboards-constants";
 import { leaderboardsActionSchema } from "../leaderboards-schemas";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
-import { seasonHasTopTen } from "../leaderboards-utils";
 import { loader } from "../loaders/leaderboards.server";
 import leaderboardsStyles from "./leaderboards.module.css";
 
@@ -103,12 +101,6 @@ export default function LeaderboardsPage() {
 		: params.type.startsWith("TEAM")
 			? "TEAMS"
 			: "PLAYERS";
-
-	const showTopTen = Boolean(
-		seasonHasTopTen(data.season) &&
-			isAllUserLeaderboard &&
-			data.userLeaderboard,
-	);
 
 	const renderNoEntries =
 		(data.userLeaderboard && data.userLeaderboard.length === 0) ||
@@ -164,27 +156,6 @@ export default function LeaderboardsPage() {
 					</div>
 				</SendouTabPanel>
 			</SendouTabs>
-			{showTopTen ? (
-				<div className="stack lg mx-auto">
-					{data
-						.userLeaderboard!.filter((_, i) => i <= 9)
-						.map((entry, i) => {
-							return (
-								<Link
-									key={`${entry.id}-${data.season}`}
-									to={userSeasonsPage({ user: entry, season: data.season })}
-								>
-									<TopTenPlayer
-										placement={i + 1}
-										power={entry.power}
-										season={data.season}
-									/>
-								</Link>
-							);
-						})}
-				</div>
-			) : null}
-
 			{data.ownEntryPeek ? (
 				<OwnEntryPeek
 					entry={data.ownEntryPeek.entry}
@@ -196,7 +167,6 @@ export default function LeaderboardsPage() {
 				<PlayersTable
 					entries={data.userLeaderboard}
 					showTiers={isAllUserLeaderboard}
-					showingTopTen={showTopTen}
 				/>
 			) : null}
 			{data.teamLeaderboard ? (
@@ -397,54 +367,49 @@ function OwnEntryPeek({
 function PlayersTable({
 	entries,
 	showTiers,
-	showingTopTen,
 }: {
 	entries: NonNullable<SerializeFrom<typeof loader>["userLeaderboard"]>;
 	showTiers?: boolean;
-	showingTopTen?: boolean;
 }) {
 	const data = useLoaderData<typeof loader>();
 
 	return (
 		<RankTable>
-			{entries
-				// hide normal rows that are showed in "fancy" top 10 format
-				.filter((_, i) => !showingTopTen || i > 9)
-				.map((entry) => {
-					return (
-						<React.Fragment key={entry.entryId}>
-							{entry.firstOfTier && showTiers ? (
-								<div className={leaderboardsStyles.tierHeader}>
-									<TierImage tier={entry.firstOfTier} width={32} />
-									{entry.firstOfTier.name}
-									{entry.firstOfTier.isPlus ? "+" : ""}
+			{entries.map((entry) => {
+				return (
+					<React.Fragment key={entry.entryId}>
+						{entry.firstOfTier && showTiers ? (
+							<div className={leaderboardsStyles.tierHeader}>
+								<TierImage tier={entry.firstOfTier} width={32} />
+								{entry.firstOfTier.name}
+								{entry.firstOfTier.isPlus ? "+" : ""}
+							</div>
+						) : null}
+						<RankTableRow
+							to={userSeasonsPage({ user: entry, season: data.season })}
+						>
+							<RankTableInnerRow>
+								<RankTableRank>{entry.placementRank}</RankTableRank>
+								<div>
+									<Avatar size="xxs" user={entry} />
 								</div>
-							) : null}
-							<RankTableRow
-								to={userSeasonsPage({ user: entry, season: data.season })}
-							>
-								<RankTableInnerRow>
-									<RankTableRank>{entry.placementRank}</RankTableRank>
-									<div>
-										<Avatar size="xxs" user={entry} />
+								{typeof entry.weaponSplId === "number" ? (
+									<RankTableWeaponImage weaponSplId={entry.weaponSplId} />
+								) : null}
+								<div className="truncate">{entry.username}</div>
+								{entry.pendingPlusTier ? (
+									<div className="text-xs text-theme whitespace-nowrap">
+										➜ +{entry.pendingPlusTier}
 									</div>
-									{typeof entry.weaponSplId === "number" ? (
-										<RankTableWeaponImage weaponSplId={entry.weaponSplId} />
-									) : null}
-									<div className="truncate">{entry.username}</div>
-									{entry.pendingPlusTier ? (
-										<div className="text-xs text-theme whitespace-nowrap">
-											➜ +{entry.pendingPlusTier}
-										</div>
-									) : null}
-									<div className={leaderboardsStyles.tablePower}>
-										{entry.power.toFixed(2)}
-									</div>
-								</RankTableInnerRow>
-							</RankTableRow>
-						</React.Fragment>
-					);
-				})}
+								) : null}
+								<div className={leaderboardsStyles.tablePower}>
+									{entry.power.toFixed(2)}
+								</div>
+							</RankTableInnerRow>
+						</RankTableRow>
+					</React.Fragment>
+				);
+			})}
 		</RankTable>
 	);
 }

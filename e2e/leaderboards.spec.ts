@@ -9,9 +9,6 @@ const CURRENT_SEASON = 1;
 /** Splattershot, making the admin count for the Shooters category leaderboard. */
 const ADMIN_WEAPON_SPL_ID = 40;
 
-/** Name the season's top ten showcase renders for the first placement, from top-ten.json. */
-const TOP_TEN_FIRST_PLACE_NAME = "Jared";
-
 test.describe("Leaderboards", () => {
 	test("shows qualified players, teams and X Battle placements across the leaderboard views and the season boundary", async ({
 		page,
@@ -22,10 +19,7 @@ test.describe("Leaderboards", () => {
 		const leaderboards = new LeaderboardsPage(page);
 		await leaderboards.goto();
 
-		// top ten renders in the showcase format, the 11th entry as a normal row
-		await expect(
-			leaderboards.entryName(TOP_TEN_FIRST_PLACE_NAME),
-		).toBeVisible();
+		await expect(leaderboards.entryName("Alpha Mate 1")).toBeVisible();
 		await expect(leaderboards.entryName("Tail Ender 3")).toBeVisible();
 		await expect(leaderboards.locators.updateInfoText).toBeVisible();
 
@@ -62,9 +56,7 @@ test.describe("Leaderboards", () => {
 
 		// the ended season stays browsable via the season select, now finalized
 		await leaderboards.selectSeason(CURRENT_SEASON);
-		await expect(
-			leaderboards.entryName(TOP_TEN_FIRST_PLACE_NAME),
-		).toBeVisible();
+		await expect(leaderboards.entryName("Alpha Mate 1")).toBeVisible();
 		await expect(leaderboards.entryName("Tail Ender 3")).toBeVisible();
 	});
 });
@@ -72,9 +64,8 @@ test.describe("Leaderboards", () => {
 /**
  * Fills the current season's leaderboards: two full rosters playing each other for
  * exactly the qualifying match count (admin's alpha roster winning every set), three
- * low-rated players qualifying via their skill rows so the board reaches past the top
- * ten showcase, enough reported weapons to give the admin a Shooters entry, and two X Battle
- * placements in different modes and weapons.
+ * low-rated players qualifying via their skill rows, enough reported weapons to give
+ * the admin a Shooters entry, and two X Battle placements in different modes and weapons.
  */
 async function seedLeaderboards(factories: Factories) {
 	const mates = await factories.UserFactory.createMany(3, (i) => ({
