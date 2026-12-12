@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import {
 	type BuiltMatch,
 	buildScannerMatches,
@@ -23,8 +23,12 @@ describe("buildScannerMatches", () => {
 	const originalTimezone = process.env.TZ;
 	beforeAll(() => {
 		process.env.TZ = "UTC";
+		// a VoD's replay timestamp is read relative to now (day/month recency check): the goldens were written then
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-11-13T12:00:00Z"));
 	});
 	afterAll(() => {
+		vi.useRealTimers();
 		if (originalTimezone === undefined) {
 			delete process.env.TZ;
 		} else {
