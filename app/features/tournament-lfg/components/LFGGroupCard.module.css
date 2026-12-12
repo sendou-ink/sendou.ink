@@ -21,6 +21,11 @@
 	padding-inline-end: var(--s-3);
 }
 
+.memberMatching {
+	background-color: var(--color-bg-second);
+	outline: var(--border-width) solid var(--color-success-low);
+}
+
 .name {
 	max-width: 7.5rem;
 	font-size: var(--font-xs);

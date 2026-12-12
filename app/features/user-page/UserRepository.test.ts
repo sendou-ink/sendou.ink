@@ -617,6 +617,33 @@ describe("UserRepository", () => {
 		});
 	});
 
+	describe("UserRepository.findProfileWeaponIdsByUserIds", () => {
+		test("returns the weapon pool widget's weapons, users without the widget absent", async () => {
+			const withPool = await UserFactory.create(null, {
+				widgets: [
+					{ id: "bio", settings: { bio: "hi" } },
+					{
+						id: "weapon-pool",
+						settings: {
+							weaponPool: [
+								{ id: 10, isFavorite: true },
+								{ id: 4001, isFavorite: false },
+							],
+						},
+					},
+				],
+			});
+			const withoutPool = await UserFactory.create();
+
+			const weaponIds = await UserRepository.findProfileWeaponIdsByUserIds([
+				withPool.id,
+				withoutPool.id,
+			]);
+
+			expect(weaponIds).toEqual(new Map([[withPool.id, [10, 4001]]]));
+		});
+	});
+
 	describe("UserRepository.findAllPatronsForFooter", () => {
 		const patrons = UserFactory.pool();
 

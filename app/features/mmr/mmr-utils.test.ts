@@ -6,6 +6,7 @@ import {
 	defaultOrdinal,
 	ordinalToSp,
 	rate,
+	sqTierLabel,
 	tierOfOrdinal,
 } from "./mmr-utils";
 import type { SkillTierInterval } from "./tiered.server";
@@ -15,6 +16,15 @@ const INTERVALS: SkillTierInterval[] = [
 	{ name: "DIAMOND", isPlus: false, neededOrdinal: 20 },
 	{ name: "PLATINUM", isPlus: true },
 ];
+
+describe("sqTierLabel", () => {
+	test.each([
+		["LEVIATHAN", "Leviathan"],
+		["IRON", "Iron"],
+	] as const)("%s → %s", (tier, expected) => {
+		expect(sqTierLabel(tier)).toBe(expected);
+	});
+});
 
 describe("tierOfOrdinal", () => {
 	test.each([

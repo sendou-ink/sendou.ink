@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import { Trash } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
@@ -25,12 +26,14 @@ import {
 	UserCard,
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
-import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils";
 import { SendouForm } from "~/form/SendouForm";
 import { useHasPermission } from "~/modules/permissions/hooks";
+import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { LFGGroupCard } from "../components/LFGGroupCard";
+import { TournamentLFGFilterBar } from "../components/TournamentLFGFilterBar";
 import * as TournamentLFG from "../core/TournamentLFG";
+import * as TournamentLFGFilters from "../core/TournamentLFGFilters";
 import {
 	type LookingLoaderData,
 	loader,
@@ -41,6 +44,7 @@ import {
 	joinQueueFormSchema,
 	lookingSchema,
 } from "../tournament-lfg-schemas";
+import { tournamentLfgSearchParams } from "../tournament-lfg-search-params";
 import {
 	tournamentLFGChannel,
 	tournamentLFGGroupChannel,
@@ -52,7 +56,7 @@ export { action } from "../actions/to.$id.looking.server";
 export { loader };
 
 export const handle: SendouRouteHandle = {
-	i18n: ["q", "tournament", "forms", "common", "user"],
+	i18n: ["q", "tournament", "forms", "common", "user", "lfg"],
 };
 
 export default function TournamentLFGPage() {
@@ -88,17 +92,17 @@ function GroupsView({
 		Boolean(data.ownGroup),
 	);
 
+	const isMatchingPlayer = useIsMatchingPlayer();
+
 	const ownMemberCount =
 		data.ownGroup?.members.length ?? data.ownTeam?.members.length ?? 0;
 	const availableSlots = tournament.maxMembersPerTeam - ownMemberCount;
 
-	const compatibleGroups = data.groups
-		.filter((group) => group.members.length <= availableSlots)
-		.toSorted(
-			(a, b) =>
-				privateNoteSentimentScore(b.members, data.userCards) -
-				privateNoteSentimentScore(a.members, data.userCards),
-		);
+	const compatibleGroups = TournamentLFGFilters.flattenByMatches(
+		useSortedGroupsByMatches(
+			data.groups.filter((group) => group.members.length <= availableSlots),
+		),
+	);
 	const sortIndexes = new Map(
 		compatibleGroups.map((group, index) => [group.id, index]),
 	);
@@ -120,6 +124,15 @@ function GroupsView({
 		receivedLikeGroupIds.has(group.id),
 	);
 
+	// a string, not the loader data, so a filter reordering the cards (no revalidation) animates too
+	const flipKey = [likedGroups, neutralGroups, groupsReceivedLikesFrom]
+		.map((column) =>
+			column
+				.map((group) => `${group.id}:${group.members.length}:${group.note}`)
+				.join(","),
+		)
+		.join("|");
+
 	const sortedGroupCard = (
 		group: (typeof compatibleGroups)[number],
 		action: "LIKE" | "UNLIKE",
@@ -129,43 +142,48 @@ function GroupsView({
 				group={group}
 				action={action}
 				ownGroup={data.ownGroup ?? undefined}
+				isMatchingPlayer={isMatchingPlayer}
 			/>
 		</SortedCard>
 	);
 
 	return (
-		<LookingColumns
-			flipKey={data}
-			own={{
-				memberCount: ownMemberCount,
-				content: data.ownGroup ? (
-					<div className="stack md">
-						<LFGGroupCard group={data.ownGroup} ownGroup={data.ownGroup} />
-						{canStopLooking ? <LFGGroupLeaver /> : null}
-					</div>
-				) : data.ownTeam ? (
-					<TeamQueueSection />
-				) : (
-					<JoinQueueForm />
-				),
-			}}
-			invited={
-				data.ownGroup
-					? likedGroups.map((group) => sortedGroupCard(group, "UNLIKE"))
-					: null
-			}
-			available={neutralGroups.map((group) => sortedGroupCard(group, "LIKE"))}
-			availableCount={neutralGroups.length}
-			received={groupsReceivedLikesFrom.map((group) => (
-				<LFGGroupCard
-					key={group.id}
-					group={group}
-					action="ACCEPT"
-					ownGroup={data.ownGroup ?? undefined}
-				/>
-			))}
-			receivedCount={groupsReceivedLikesFrom.length}
-		/>
+		<div className="stack md">
+			<TournamentLFGFilterBar />
+			<LookingColumns
+				flipKey={flipKey}
+				own={{
+					memberCount: ownMemberCount,
+					content: data.ownGroup ? (
+						<div className="stack md">
+							<LFGGroupCard group={data.ownGroup} ownGroup={data.ownGroup} />
+							{canStopLooking ? <LFGGroupLeaver /> : null}
+						</div>
+					) : data.ownTeam ? (
+						<TeamQueueSection />
+					) : (
+						<JoinQueueForm />
+					),
+				}}
+				invited={
+					data.ownGroup
+						? likedGroups.map((group) => sortedGroupCard(group, "UNLIKE"))
+						: null
+				}
+				available={neutralGroups.map((group) => sortedGroupCard(group, "LIKE"))}
+				availableCount={neutralGroups.length}
+				received={groupsReceivedLikesFrom.map((group) => (
+					<LFGGroupCard
+						key={group.id}
+						group={group}
+						action="ACCEPT"
+						ownGroup={data.ownGroup ?? undefined}
+						isMatchingPlayer={isMatchingPlayer}
+					/>
+				))}
+				receivedCount={groupsReceivedLikesFrom.length}
+			/>
+		</div>
 	);
 }
 
@@ -179,6 +197,10 @@ function SubsView({
 	const tournament = useTournament();
 
 	const isOnTeam = Boolean(tournament.teamMemberOfByUser(user));
+	const isMatchingPlayer = useIsMatchingPlayer();
+	const subsByMatches = useSortedGroupsByMatches(
+		data.subs.map((sub) => ({ ...sub, members: [{ id: sub.userId }] })),
+	);
 
 	return (
 		<div className={styles.subsContainer}>
@@ -188,8 +210,15 @@ function SubsView({
 			!isOnTeam ? (
 				<AddSubForm />
 			) : null}
+			{data.subs.length > 0 ? <TournamentLFGFilterBar /> : null}
 			{data.subs.length > 0 ? (
-				data.subs.map((sub) => <SubCard key={sub.userId} sub={sub} />)
+				TournamentLFGFilters.flattenByMatches(subsByMatches).map((sub) => (
+					<SubCard
+						key={sub.userId}
+						sub={sub}
+						isMatching={isMatchingPlayer(sub.userId)}
+					/>
+				))
 			) : (
 				<EmptyState navItem="lfg">{t("tournament:subs.noPosts")}</EmptyState>
 			)}
@@ -224,7 +253,7 @@ function AddSubForm() {
 	);
 }
 
-function SubCard({ sub }: { sub: SubEntry }) {
+function SubCard({ sub, isMatching }: { sub: SubEntry; isMatching: boolean }) {
 	const { t } = useTranslation(["common", "tournament"]);
 	const user = useUser();
 	const tournament = useTournament();
@@ -248,7 +277,11 @@ function SubCard({ sub }: { sub: SubEntry }) {
 
 	return (
 		<div>
-			<section className={styles.subsSection}>
+			<section
+				className={clsx(styles.subsSection, {
+					[styles.subsSectionMatching]: isMatching,
+				})}
+			>
 				<div className={styles.subsSectionAvatar}>
 					<UserCard userId={sub.userId} withMutualFriends>
 						<Avatar
@@ -400,4 +433,36 @@ function LFGGroupLeaver() {
 			</SendouButton>
 		</FormWithConfirm>
 	);
+}
+
+function useSortedGroupsByMatches<T extends { members: { id: number }[] }>(
+	groups: T[],
+) {
+	const data = useLoaderData<typeof loader>();
+	const [{ matchMode, ...filters }] = useSearchParamsTyped(
+		tournamentLfgSearchParams,
+	);
+
+	return TournamentLFGFilters.sortedGroupsByMatches({
+		groups,
+		filterStats: data.filterStats,
+		filters,
+		mode: matchMode,
+		friendIds: data.friendIds,
+		userCards: data.userCards,
+	});
+}
+
+function useIsMatchingPlayer() {
+	const data = useLoaderData<typeof loader>();
+	const [{ matchMode, ...filters }] = useSearchParamsTyped(
+		tournamentLfgSearchParams,
+	);
+
+	return (userId: number) =>
+		TournamentLFGFilters.playerMatches(
+			data.filterStats[userId],
+			filters,
+			matchMode,
+		);
 }
