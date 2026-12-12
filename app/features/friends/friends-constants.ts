@@ -3,6 +3,8 @@ import type { PresenceStatus } from "~/features/presence/presence-types";
 export const FRIEND = {
 	MAX_PENDING_REQUESTS: 20,
 	PENDING_REQUEST_EXPIRES_IN_MONTHS: 1,
+	/** Friends looking for a tournament team only show when the tournament starts within this many days */
+	LFG_SHOWN_DAYS_BEFORE_START: 7,
 } as const;
 
 export const SENDOUQ_ACTIVITY_LABEL = "SendouQ";

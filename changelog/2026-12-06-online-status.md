@@ -9,3 +9,4 @@ See who's online
 - Statuses also show on match rosters, lobbies, SendouQ groups, team pages, tournament LFG, scrim cards and user cards
 - Open a friend's user card from their menu in the friends list
 - The friends list shows when a friend's full SendouQ group is looking for a match
+- Friends looking for a tournament team only show in the friends list when the tournament starts within a week
