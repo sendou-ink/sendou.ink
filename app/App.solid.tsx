@@ -18,7 +18,9 @@ import {
 	createEffect,
 	createMemo,
 	Errored,
+	Loading,
 	latest,
+	lazy,
 	onSettled,
 	Show,
 } from "solid-js";
@@ -93,6 +95,12 @@ import "~/styles/scrollbar.css";
 import "~/styles/utils.css";
 import "~/styles/flags.css";
 import "nprogress/nprogress.css";
+
+const DevToolbar = import.meta.env.DEV
+	? lazy(() => import("./features/dev-tools/components/DevToolbar"), {
+			export: "DevToolbar",
+		})
+	: null;
 
 const ROOT_HANDLE: SendouRouteHandle = {
 	i18n: [...ALWAYS_LOADED_NAMESPACES],
@@ -315,6 +323,7 @@ function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 								<SendouToastRegion />
 								<UnsavedChangesGuard />
 								<TranslationPreview />
+								{DevToolbar ? <DevToolbarMount Toolbar={DevToolbar} /> : null}
 								<MyFuse data={props.data} />
 								<ChatProvider
 									user={props.data?.user}
@@ -463,6 +472,18 @@ function useIsBareRoute() {
 	return () =>
 		isOverlayPath(location.pathname) ||
 		matches().some((match) => match.handle?.bare);
+}
+
+function DevToolbarMount(props: { Toolbar: () => JSX.Element }) {
+	const isHydrated = useHydrated();
+
+	return (
+		<Show when={isHydrated()}>
+			<Loading fallback={null}>
+				<props.Toolbar />
+			</Loading>
+		</Show>
+	);
 }
 
 function HydrationTestIndicator() {
