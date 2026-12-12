@@ -36,6 +36,7 @@ import * as remote_features_calendar_routes_calendar_new from "./features/calend
 import * as remote_features_calendar_routes_calendar from "./features/calendar/routes/calendar.remote";
 import * as remote_features_calendar_routes_events from "./features/calendar/routes/events.remote";
 import * as remote_features_changelog_routes_changelog_image from "./features/changelog/routes/changelog-image.remote";
+import * as remote_features_dev_tools_routes_dev_errors__kind from "./features/dev-tools/routes/dev.errors.$kind.remote";
 import { feedSearchParams } from "./features/feed/feed-search-params";
 import * as remote_features_feed_routes_feed__id from "./features/feed/routes/feed.$id.remote";
 import { friendsSearchParams } from "./features/friends/friends-search-params";
@@ -146,7 +147,6 @@ import {
 	loaderOnlyPage,
 	notFound,
 	page,
-	placeholder,
 	searchKeys,
 } from "./glue/route-table.solid";
 
@@ -2429,10 +2429,21 @@ export const routes = [
 		: []),
 	...(devOnly
 		? [
-				placeholder({
+				page({
 					id: "features/dev-tools/routes/dev.errors.$kind",
 					path: "/dev/errors/:kind",
 					pattern: "/dev/errors/:kind",
+					module: lazyModule(
+						() =>
+							import("./features/dev-tools/routes/dev.errors.$kind.solid.tsx"),
+					),
+					component: lazy(
+						() =>
+							import("./features/dev-tools/routes/dev.errors.$kind.solid.tsx"),
+					),
+					remote: remote_features_dev_tools_routes_dev_errors__kind,
+					search: "all",
+					errorBoundary: true,
 				}),
 			]
 		: []),
