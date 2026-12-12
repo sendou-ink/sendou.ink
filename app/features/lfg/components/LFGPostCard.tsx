@@ -14,7 +14,6 @@ import {
 	lfgPostGraphicPath,
 } from "~/components/LFGPostGraphic";
 import { LocaleTime } from "~/components/LocaleTime";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
 import { lfgNewPostPage } from "~/features/lfg/lfg-urls";
 import {
@@ -204,9 +203,11 @@ function PostTeamMember({
 		<div className={clsx("stack sm items-center", styles.teamMember)}>
 			<UserCard userId={member.id} withMutualFriends>
 				<span className="stack sm items-center">
-					<NoteAvatar sentiment={cardData?.privateNote?.sentiment} size="sm">
-						<Avatar size="xs" user={member} />
-					</NoteAvatar>
+					<Avatar
+						size="xs"
+						user={member}
+						sentiment={cardData?.privateNote?.sentiment}
+					/>
 					<span className={clsx(styles.teamMemberName, "truncate")}>
 						{member.username}
 					</span>
@@ -231,12 +232,11 @@ function PostUserHeader({
 				<div className="stack horizontal sm items-center text-md font-bold">
 					<UserCard userId={author.id} withMutualFriends>
 						<span className="stack sm horizontal items-center">
-							<NoteAvatar
+							<Avatar
+								size="xsm"
+								user={author}
 								sentiment={cardData?.privateNote?.sentiment}
-								size="md"
-							>
-								<Avatar size="xsm" user={author} />
-							</NoteAvatar>
+							/>
 							<span className={clsx(styles.userName, "truncate")}>
 								{author.username}
 							</span>

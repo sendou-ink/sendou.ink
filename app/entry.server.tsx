@@ -12,6 +12,7 @@ import {
 } from "react-router";
 import { ServerConfig } from "~/config.server";
 import { devToolsServerHooks } from "~/features/dev-tools/dev-tools-server-hooks.server";
+import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import { getI18nInstance } from "~/modules/i18n/i18next.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
 import {
@@ -134,6 +135,11 @@ if (!global.appStartSignal && ServerConfig.isProduction && !IS_E2E_TEST_RUN) {
 		}
 	});
 }
+
+// the stream sync runs every few minutes and only in production, so start out with who is live now
+PresenceEvents.refreshStreaming().catch((error) =>
+	logger.error("Failed to load who is live on stream", error),
+);
 
 // a deploy's SIGTERM would otherwise wait on the never-ending event streams
 ServerShutdown.exitOnSignals();

@@ -459,6 +459,18 @@ describe("findByUserIdWithActivity", () => {
 		).toBe("Looking Cup");
 	});
 
+	test("shows a friend looking for a team in a tournament 6 days away", async () => {
+		expect(
+			await lookingTournamentNameOfFriend({ startsAt: addDays(new Date(), 6) }),
+		).toBe("Looking Cup");
+	});
+
+	test("ignores looking for a team in a tournament more than 7 days away", async () => {
+		expect(
+			await lookingTournamentNameOfFriend({ startsAt: addDays(new Date(), 8) }),
+		).toBeNull();
+	});
+
 	test("ignores looking for a team in a tournament that has started", async () => {
 		expect(
 			await lookingTournamentNameOfFriend({ startsAt: subDays(new Date(), 7) }),

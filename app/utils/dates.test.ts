@@ -14,7 +14,11 @@ describe("weekNumberToDate", () => {
 		process.env.TZ = "America/Los_Angeles";
 	});
 	afterAll(() => {
-		process.env.TZ = originalTimezone;
+		if (originalTimezone === undefined) {
+			delete process.env.TZ;
+		} else {
+			process.env.TZ = originalTimezone;
+		}
 	});
 
 	test("returns the Monday of the ISO week regardless of server timezone", () => {
@@ -32,7 +36,11 @@ describe("weekNumberToDateRange", () => {
 		process.env.TZ = "America/New_York";
 	});
 	afterAll(() => {
-		process.env.TZ = originalTimezone;
+		if (originalTimezone === undefined) {
+			delete process.env.TZ;
+		} else {
+			process.env.TZ = originalTimezone;
+		}
 	});
 
 	const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -64,7 +72,11 @@ describe("wallClockToInstant", () => {
 		process.env.TZ = "Europe/Helsinki";
 	});
 	afterAll(() => {
-		process.env.TZ = originalTimezone;
+		if (originalTimezone === undefined) {
+			delete process.env.TZ;
+		} else {
+			process.env.TZ = originalTimezone;
+		}
 	});
 
 	test.each([
@@ -117,7 +129,11 @@ describe("instantToWallClock", () => {
 		process.env.TZ = "Europe/Helsinki";
 	});
 	afterAll(() => {
-		process.env.TZ = originalTimezone;
+		if (originalTimezone === undefined) {
+			delete process.env.TZ;
+		} else {
+			process.env.TZ = originalTimezone;
+		}
 	});
 
 	test.each([

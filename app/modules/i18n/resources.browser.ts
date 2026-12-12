@@ -8,6 +8,7 @@ import common from "../../../locales/en/common.json";
 import contributions from "../../../locales/en/contributions.json";
 import faq from "../../../locales/en/faq.json";
 import forms from "../../../locales/en/forms.json";
+import friends from "../../../locales/en/friends.json";
 import front from "../../../locales/en/front.json";
 import gameBadges from "../../../locales/en/game-badges.json";
 import gameMisc from "../../../locales/en/game-misc.json";
@@ -41,6 +42,7 @@ export const resources = {
 		contributions,
 		faq,
 		forms,
+		friends,
 		front,
 		"game-badges": gameBadges,
 		"game-misc": gameMisc,

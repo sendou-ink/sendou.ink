@@ -1,5 +1,5 @@
-import { addHours, subMinutes } from "date-fns";
-import { beforeEach, describe, expect, test } from "vitest";
+import { addHours, addMinutes, subMinutes } from "date-fns";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
@@ -7,7 +7,9 @@ import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as LobbyActivity from "~/features/lobbies/core/LobbyActivity.server";
 import { FRIEND_UPCOMING_LOBBY_WINDOW_HOURS } from "~/features/lobbies/lobbies-constants";
+import { groupExpiresAt } from "~/features/sendouq/core/groups";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
+import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import { runningTournamentWithMatch } from "~/features/tournament-bracket/core/tests/test-utils";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
@@ -21,7 +23,7 @@ const outsiderId = () => users.id(3);
 
 describe("friendActivityResolver", () => {
 	beforeEach(async () => {
-		await users.create(3);
+		await users.create(3 + FULL_GROUP_SIZE - 1);
 		await FriendshipFactory.create({
 			userOneId: viewerId(),
 			userTwoId: friendId(),
@@ -61,6 +63,45 @@ describe("friendActivityResolver", () => {
 		await refreshSendouQInstance();
 
 		expect((await activityOfFriend()).type).toBe("SENDOUQ");
+	});
+
+	test("a full group without a match is looking for one", async () => {
+		await SQGroupFactory.create({
+			memberUserIds: [friendId(), ...fullGroupOthers()],
+		});
+		await refreshSendouQInstance();
+
+		const activity = await activityOfFriend();
+
+		expect(activity.type).toBe("SENDOUQ_LOOKING");
+		expect(activity.subtitle).toBe("SendouQ");
+	});
+
+	test("a full group still preparing is not looking for a match", async () => {
+		await SQGroupFactory.create({
+			memberUserIds: [friendId(), ...fullGroupOthers()],
+			status: "PREPARING",
+		});
+		await refreshSendouQInstance();
+
+		expect((await activityOfFriend()).type).toBeNull();
+	});
+
+	test("an expired full group is not looking for a match", async () => {
+		await SQGroupFactory.create({
+			memberUserIds: [friendId(), ...fullGroupOthers()],
+		});
+		await refreshSendouQInstance();
+
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(
+			addMinutes(groupExpiresAt(dateToDatabaseTimestamp(new Date())), 1),
+		);
+		try {
+			expect((await activityOfFriend()).type).toBeNull();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	test("an upcoming lobby shows when nothing else does", async () => {
@@ -119,10 +160,18 @@ describe("friendActivityResolver lobbies", () => {
 		expect(activity.badge).toBe("2/8");
 	});
 
-	test("a full lobby is not shown", async () => {
-		await friendInStartedLobby(null, { signedUpUserIds: fullRoomOthers() });
+	test("a full lobby shows as playing in it", async () => {
+		const lobby = await friendInStartedLobby(null, {
+			name: "Evening 8s",
+			signedUpUserIds: fullRoomOthers(),
+		});
 
-		expect((await activityOfFriend()).type).toBeNull();
+		const activity = await activityOfFriend();
+
+		expect(activity.type).toBe("LOBBY_PLAYING");
+		expect(activity.subtitle).toBe("Evening 8s");
+		expect(activity.lobbyId).toBe(lobby.id);
+		expect(activity.badge).toBeNull();
 	});
 
 	test("a lobby the viewer is already in is not shown", async () => {
@@ -131,11 +180,19 @@ describe("friendActivityResolver lobbies", () => {
 		expect((await activityOfFriend()).type).toBeNull();
 	});
 
-	test("a full lobby falls through to the next activity", async () => {
+	test("a full lobby comes before an upcoming lobby", async () => {
 		await friendInStartedLobby(null, { signedUpUserIds: fullRoomOthers() });
 		await friendInUpcomingLobby();
 
-		expect((await activityOfFriend()).type).toBe("LOBBY_UPCOMING");
+		expect((await activityOfFriend()).type).toBe("LOBBY_PLAYING");
+	});
+
+	test("a full lobby the viewer is in is not shown", async () => {
+		await friendInStartedLobby(null, {
+			signedUpUserIds: [viewerId(), ...fullRoomOthers().slice(1)],
+		});
+
+		expect((await activityOfFriend()).type).toBeNull();
 	});
 
 	test("a full upcoming lobby is not shown", async () => {
@@ -163,6 +220,11 @@ describe("friendActivityResolver lobbies", () => {
 	});
 });
 
+/** Group mates filling a SendouQ group with the friend */
+function fullGroupOthers() {
+	return users.ids(3 + FULL_GROUP_SIZE - 1).slice(3);
+}
+
 /** Everyone but the viewer and the friend, filling an 8 player room with the friend hosting */
 function fullRoomOthers() {
 	return users.ids(9).slice(2);
@@ -170,10 +232,11 @@ function fullRoomOthers() {
 
 async function friendInStartedLobby(
 	visibility: { forAssociation: number } | null = null,
-	{ signedUpUserIds }: { signedUpUserIds?: number[] } = {},
+	{ name, signedUpUserIds }: { name?: string; signedUpUserIds?: number[] } = {},
 ) {
 	const lobby = await LobbyFactory.create(
 		{
+			...(name ? { name } : {}),
 			hostUserId: friendId(),
 			startsAt: dateToDatabaseTimestamp(subMinutes(new Date(), 1)),
 			visibility,

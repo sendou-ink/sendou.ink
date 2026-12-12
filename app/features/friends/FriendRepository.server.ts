@@ -1,21 +1,29 @@
-import { sub } from "date-fns";
+import { addDays, sub } from "date-fns";
 import { type SelectQueryBuilder, sql } from "kysely";
 import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, DBBoolean } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
-import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { commonUserSelect } from "~/utils/kysely.server";
 import { toDBBoolean } from "~/utils/sql";
 import { FRIEND } from "./friends-constants";
 
+const lookingTournamentStartsAt = sql<number>`(
+	select min("CalendarEventDate"."startsAt")
+	from "CalendarEventDate"
+	inner join "CalendarEvent" on "CalendarEvent"."id" = "CalendarEventDate"."eventId"
+	where "CalendarEvent"."tournamentId" = "LookingTournament"."id"
+)`;
+
 interface WithActivityParams {
 	userId: number;
 	now: number;
+	lfgShownUntil: number;
 }
 
 const friendsWithActivityQuery = precompileSelect(
-	({ userId, now }: WithActivityParams) =>
+	({ userId, now, lfgShownUntil }: WithActivityParams) =>
 		withLfgJoins(
 			db
 				.selectFrom("Friendship")
@@ -40,6 +48,7 @@ const friendsWithActivityQuery = precompileSelect(
 					]),
 				),
 			now,
+			lfgShownUntil,
 		)
 			.select((eb) => [
 				"Friendship.id as friendshipId",
@@ -56,7 +65,7 @@ const friendsWithActivityQuery = precompileSelect(
 );
 
 const teamMembersWithActivityQuery = precompileSelect(
-	({ userId, now }: WithActivityParams) =>
+	({ userId, now, lfgShownUntil }: WithActivityParams) =>
 		withLfgJoins(
 			db
 				.selectFrom("TeamMemberWithSecondary as myMembership")
@@ -68,11 +77,19 @@ const teamMembersWithActivityQuery = precompileSelect(
 				.innerJoin("User", "User.id", "otherMembership.userId")
 				.where("myMembership.userId", "=", userId),
 			now,
+			lfgShownUntil,
 		),
 );
 
 export async function findByUserIdWithActivity(userId: number) {
-	const params = { userId, now: databaseTimestampNow() };
+	const now = new Date();
+	const params = {
+		userId,
+		now: dateToDatabaseTimestamp(now),
+		lfgShownUntil: dateToDatabaseTimestamp(
+			addDays(now, FRIEND.LFG_SHOWN_DAYS_BEFORE_START),
+		),
+	};
 	const friendRows = await friendsWithActivityQuery.execute(params);
 	const teamMemberRows = await teamMembersWithActivityQuery.execute(params);
 
@@ -91,6 +108,7 @@ export async function findByUserIdWithActivity(userId: number) {
 function withLfgJoins<QB extends SelectQueryBuilder<any, any, any>>(
 	qb: QB,
 	nowTimestamp: number,
+	lfgShownUntilTimestamp: number,
 ) {
 	// only the tables the callers select from: with `keyof DB` type checking the joins took ~5s
 	const baseQuery = qb as SelectQueryBuilder<
@@ -122,16 +140,12 @@ function withLfgJoins<QB extends SelectQueryBuilder<any, any, any>>(
 							.where(
 								sql<number>`coalesce(
 									"LookingTournament"."settings" ->> 'regClosesAt',
-									(
-										select min("CalendarEventDate"."startsAt")
-										from "CalendarEventDate"
-										inner join "CalendarEvent" on "CalendarEvent"."id" = "CalendarEventDate"."eventId"
-										where "CalendarEvent"."tournamentId" = "LookingTournament"."id"
-									)
+									${lookingTournamentStartsAt}
 								)`,
 								">",
 								nowTimestamp,
-							),
+							)
+							.where(lookingTournamentStartsAt, "<=", lfgShownUntilTimestamp),
 					),
 				),
 		)

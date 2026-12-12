@@ -54,6 +54,7 @@ export function ListLink({
 
 export function ListButton({
 	children,
+	icon,
 	user,
 	subtitle,
 	badge,
@@ -61,14 +62,16 @@ export function ListButton({
 	...rest
 }: {
 	children: React.ReactNode;
+	icon?: React.ReactNode;
 	user?: Pick<CommonUser, "id" | "avatar">;
 	subtitle?: string | null;
 	badge?: string | null;
 	badgeVariant?: "default" | "warning";
-} & Omit<React.ComponentPropsWithoutRef<"button">, "children">) {
+} & Omit<React.ComponentProps<"button">, "children">) {
 	return (
 		<button type="button" className={styles.listButton} {...rest}>
 			<ListItemContent
+				icon={icon}
 				user={user}
 				subtitle={subtitle}
 				badge={badge}

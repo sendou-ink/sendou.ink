@@ -10,7 +10,6 @@ import { SendouPopover } from "~/components/elements/Popover";
 import { SendouSwitch } from "~/components/elements/Switch";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Image, WeaponImage } from "~/components/Image";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import {
@@ -200,12 +199,12 @@ function LFGGroupMemberRow({
 				<div className="text-main-forced stack xs horizontal items-center">
 					<UserCard userId={member.id} withMutualFriends>
 						<span className="stack xs horizontal items-center">
-							<NoteAvatar
+							<Avatar
+								user={member}
+								size="xs"
 								sentiment={cardData?.privateNote?.sentiment}
-								size="sm"
-							>
-								<Avatar user={member} size="xs" />
-							</NoteAvatar>
+								withStatus
+							/>
 							<span className={clsx(styles.name, "truncate")}>
 								{member.username}
 							</span>

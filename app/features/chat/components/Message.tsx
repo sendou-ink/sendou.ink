@@ -5,7 +5,6 @@ import { QRCodeSVG } from "qrcode.react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { toastQueue } from "~/components/elements/Toast";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { PagePill } from "~/components/PagePill";
 import { Config } from "~/config";
 import {
@@ -313,9 +312,12 @@ function AuthorAvatar({ author }: { author: ChatMessageAuthor }) {
 
 	return (
 		<UserCard userId={author.id} loadOnOpen>
-			<NoteAvatar sentiment={sentiment} size="xs">
-				<Avatar user={author} size="xs" alt={author.username} />
-			</NoteAvatar>
+			<Avatar
+				user={author}
+				size="xs"
+				alt={author.username}
+				sentiment={sentiment}
+			/>
 		</UserCard>
 	);
 }

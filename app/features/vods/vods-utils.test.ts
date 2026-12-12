@@ -224,7 +224,11 @@ describe("vodToVideoBeingAdded", () => {
 		process.env.TZ = "Pacific/Kiritimati";
 	});
 	afterAll(() => {
-		process.env.TZ = originalTimezone;
+		if (originalTimezone === undefined) {
+			delete process.env.TZ;
+		} else {
+			process.env.TZ = originalTimezone;
+		}
 	});
 
 	test("round-trips the stored day/month/year regardless of server timezone", () => {

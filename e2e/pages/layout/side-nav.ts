@@ -20,7 +20,7 @@ export class SideNav {
 			logInButton: this.root.getByRole("button", {
 				name: "Log in via Discord",
 			}),
-			footerUsername: this.root.locator("a[class*='sideNavFooterUser']"),
+			footerUsername: this.root.getByTestId("own-presence-button"),
 			footerTeamLink: this.root.getByRole("link", { name: "My team" }),
 			collapseButton: page.getByTestId("sidenav-collapse-button"),
 			modalTrigger: page.getByTestId("sidenav-modal-trigger"),
@@ -49,10 +49,16 @@ export class SideNav {
 		return this.root.getByRole("heading", { name: section });
 	}
 
-	viewAllLink(section: "Events" | "Friends") {
+	viewAllLink(section: "Events") {
 		return this.sectionHeading(section)
 			.locator("xpath=..")
 			.getByRole("link", { name: /View all/ });
+	}
+
+	get manageFriendsLink() {
+		return this.sectionHeading("Friends")
+			.locator("xpath=..")
+			.getByRole("link", { name: /Manage/ });
 	}
 
 	/** Text shown in place of a section's rows when it has none. */
@@ -128,6 +134,7 @@ export class FriendRow {
 		this.locators = {
 			subtitle: this.trigger.locator("span[class*='listLinkSubtitle']"),
 			badge: this.trigger.locator("span[class*='listLinkBadge']"),
+			statusDot: this.trigger.locator("[data-status]"),
 		};
 	}
 

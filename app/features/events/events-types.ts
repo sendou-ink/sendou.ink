@@ -2,6 +2,10 @@ import type {
 	ChatMessageWithAuthor,
 	RevalidateScope,
 } from "~/features/chat/chat-types";
+import type {
+	PresenceChoice,
+	PresenceStatus,
+} from "~/features/presence/presence-types";
 
 /** How often the server writes a heartbeat to an open SSE connection, so the client can tell a silently dead one apart. */
 export const HEARTBEAT_INTERVAL_MS = 25_000;
@@ -9,6 +13,7 @@ export const HEARTBEAT_INTERVAL_MS = 25_000;
 /** Prefix of each entity scoped channel, joined to the entity's id by the channel's builder. */
 export const CHANNEL_PREFIX = {
 	user: "user__",
+	connection: "connection__",
 	chatRoom: "chat-room__",
 	tournament: "tournament__",
 	tournamentMatch: "match__",
@@ -19,6 +24,11 @@ export const CHANNEL_PREFIX = {
 /** Channel delivering events addressed to the user across all of their connections. */
 export function userChannel(userId: number): string {
 	return `${CHANNEL_PREFIX.user}${userId}`;
+}
+
+/** Channel delivering events addressed to one SSE connection only. */
+export function connectionChannel(connectionId: string): string {
+	return `${CHANNEL_PREFIX.connection}${connectionId}`;
 }
 
 /** Channel delivering a chat room's events to its viewers. */
@@ -32,6 +42,13 @@ export type ServerEvent =
 	| { kind: "notificationsChanged" }
 	| { kind: "roomsChanged" }
 	| { kind: "statusChanged" }
+	| {
+			kind: "presenceChanged";
+			userId: number;
+			status: PresenceStatus;
+			/** Only on the event sent to the user themselves. */
+			choice?: PresenceChoice;
+	  }
 	| { kind: "voicePresence"; roomId: number; userIds: number[] }
 	/** Only sent by the e2e stand-in of Daily, which has no call connection to end. */
 	| { kind: "voiceEjected"; roomId: number; token: string };

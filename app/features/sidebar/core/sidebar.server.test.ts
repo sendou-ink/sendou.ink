@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { FriendActivityType } from "~/features/friends/friends-constants";
+import type { PresenceStatus } from "~/features/presence/presence-types";
 import { orderSidebarFriends } from "./sidebar.server";
 
 describe("orderSidebarFriends", () => {
@@ -55,33 +56,36 @@ describe("orderSidebarFriends", () => {
 		expect(idsOf(ordered)).toEqual(["q3", "q1", "q2", "sub1"]);
 	});
 
-	test("shows a pinned friend that would otherwise fall past the visible quota", () => {
+	test("ranks a full group looking for a match with the matches, after the joinable activities", () => {
 		const ordered = orderSidebarFriends([
-			...Array.from({ length: 10 }, (_, i) => entry(`idle${i}`)),
+			entry("idle"),
+			entry("looking", { activityType: "SENDOUQ_LOOKING" }),
+			entry("match", { activityType: "SENDOUQ_MATCH" }),
+			entry("lobby", { activityType: "LOBBY" }),
+		]);
+
+		expect(idsOf(ordered)).toEqual(["lobby", "looking", "match", "idle"]);
+	});
+
+	test("ranks a friend playing in a full lobby with the matches, after the joinable lobby", () => {
+		const ordered = orderSidebarFriends([
+			entry("idle"),
+			entry("playing", { activityType: "LOBBY_PLAYING" }),
+			entry("match", { activityType: "SENDOUQ_MATCH" }),
+			entry("lobby", { activityType: "LOBBY" }),
+		]);
+
+		expect(idsOf(ordered)).toEqual(["lobby", "playing", "match", "idle"]);
+	});
+
+	test("keeps every friend, however many there are", () => {
+		const ordered = orderSidebarFriends([
+			...Array.from({ length: 12 }, (_, i) => entry(`idle${i}`)),
 			entry("pinned", { isPinned: true }),
 		]);
 
-		expect(ordered).toHaveLength(8);
+		expect(ordered).toHaveLength(13);
 		expect(idsOf(ordered)[0]).toBe("pinned");
-	});
-
-	test("drops active friends past the visible quota", () => {
-		const ordered = orderSidebarFriends(
-			Array.from({ length: 12 }, (_, i) =>
-				entry(`match${i}`, { activityType: "TOURNAMENT_MATCH" }),
-			),
-		);
-
-		expect(idsOf(ordered)).toEqual([
-			"match0",
-			"match1",
-			"match2",
-			"match3",
-			"match4",
-			"match5",
-			"match6",
-			"match7",
-		]);
 	});
 
 	test("places friends before team members sharing their activity", () => {
@@ -107,6 +111,44 @@ describe("orderSidebarFriends", () => {
 
 		expect(idsOf(ordered)).toEqual(["activeTeamMember", "idleFriend"]);
 	});
+
+	test("ranks friends without activity by status, under the active ones", () => {
+		const ordered = orderSidebarFriends([
+			entry("offline"),
+			entry("idle", { presence: "IDLE" }),
+			entry("online", { presence: "ONLINE" }),
+			entry("freeToPlay", { presence: "FREE_TO_PLAY" }),
+			entry("streaming", { presence: "STREAMING" }),
+			entry("active", { activityType: "SENDOUQ_MATCH" }),
+		]);
+
+		expect(idsOf(ordered)).toEqual([
+			"active",
+			"streaming",
+			"freeToPlay",
+			"online",
+			"idle",
+			"offline",
+		]);
+	});
+
+	test("keeps an offline pinned friend above an online unpinned one", () => {
+		const ordered = orderSidebarFriends([
+			entry("online", { presence: "ONLINE" }),
+			entry("pinnedOffline", { isPinned: true }),
+		]);
+
+		expect(idsOf(ordered)).toEqual(["pinnedOffline", "online"]);
+	});
+
+	test("ranks an online team member above an offline friend", () => {
+		const ordered = orderSidebarFriends([
+			entry("offlineFriend"),
+			entry("onlineTeamMember", { isFriend: false, presence: "ONLINE" }),
+		]);
+
+		expect(idsOf(ordered)).toEqual(["onlineTeamMember", "offlineFriend"]);
+	});
 });
 
 function entry(
@@ -115,13 +157,15 @@ function entry(
 		isFriend = true,
 		isPinned = false,
 		activityType = null,
+		presence = "OFFLINE",
 	}: {
 		isFriend?: boolean;
 		isPinned?: boolean;
 		activityType?: FriendActivityType | null;
+		presence?: PresenceStatus;
 	} = {},
 ) {
-	return { id, isFriend, isPinned, activityType };
+	return { id, isFriend, isPinned, activityType, presence };
 }
 
 function idsOf(entries: Array<{ id: string }>) {

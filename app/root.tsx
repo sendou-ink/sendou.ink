@@ -200,6 +200,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 					roles: user.roles,
 					createdAt: user.createdAt,
 					team: user.team,
+					presenceChoice: user.presenceChoice,
+					hasResults: user.hasResults,
 				}
 			: undefined,
 		customTheme: isSupporter(user) ? user?.customTheme : undefined,

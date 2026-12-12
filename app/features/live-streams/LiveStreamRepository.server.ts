@@ -35,6 +35,46 @@ export async function insertTournamentStreamers(
 		.execute();
 }
 
+/** Ids of the users live right now on one of their connected accounts. */
+export async function findStreamingUserIds() {
+	const rows = await db
+		.selectFrom("LiveStream")
+		.select("LiveStream.userId")
+		.distinct()
+		.where("LiveStream.userId", "is not", null)
+		.execute();
+
+	return rows.flatMap((row) => (row.userId === null ? [] : [row.userId]));
+}
+
+/** The most viewed live stream of each of the users on their connected accounts, keyed by user id. */
+export async function findMostViewedByUserIds(userIds: number[]) {
+	const rows =
+		userIds.length === 0
+			? []
+			: await db
+					.selectFrom("LiveStream")
+					.select([
+						"LiveStream.userId",
+						"LiveStream.platform",
+						"LiveStream.account",
+						"LiveStream.videoId",
+						"LiveStream.viewerCount",
+					])
+					.where("LiveStream.userId", "in", userIds)
+					.orderBy("LiveStream.viewerCount", "desc")
+					.execute();
+
+	const result = new Map<number, (typeof rows)[number]>();
+	for (const row of rows) {
+		if (row.userId !== null && !result.has(row.userId)) {
+			result.set(row.userId, row);
+		}
+	}
+
+	return result;
+}
+
 /** The user's ongoing Splatoon 3 streams on their connected accounts, one per platform they are live on, most viewed first. */
 export function findByUserId(userId: number) {
 	return db

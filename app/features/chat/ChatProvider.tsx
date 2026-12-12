@@ -6,6 +6,7 @@ import {
 	useEventsConnection,
 } from "~/features/events/events-hooks";
 import { chatRoomChannel } from "~/features/events/events-types";
+import { usePresenceActivityPings } from "~/features/presence/presence-hooks";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useLatestRef } from "~/hooks/useLatestRef";
 import { type LayoutSize, useLayoutSize } from "~/hooks/useLayoutSize";
@@ -114,6 +115,7 @@ function ChatProviderInner({
 	children: React.ReactNode;
 }) {
 	useEventsConnection(true);
+	usePresenceActivityPings();
 	useServerRevalidationEvents(user.id);
 
 	const hydrated = useHydrated();

@@ -17,12 +17,14 @@ import { Form, useFetcher, useLocation, useMatches } from "react-router";
 import * as R from "remeda";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
-import { SendouPopover } from "~/components/elements/Popover";
+import {
+	SendouAnchoredPopover,
+	SendouPopover,
+} from "~/components/elements/Popover";
 import { toastQueue } from "~/components/elements/Toast";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Image, TierImage } from "~/components/Image";
 import { LocaleTime } from "~/components/LocaleTime";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -143,12 +145,14 @@ function LazyUserCardPopover({
 }) {
 	const user = useUser();
 	const [isActivated, setIsActivated] = React.useState(false);
+	const [isOpen, setIsOpen] = React.useState(false);
 	const fetcher = useFetcher<UserCardFriendshipLoaderData>();
 	const cardFetcher = useCardFetcher(userId);
 	const data = dataProp ?? cardFetcher.data?.card ?? undefined;
 
 	const activate = () => {
 		setIsActivated(true);
+		setIsOpen(true);
 
 		if (!data && cardFetcher.state === "idle") {
 			cardFetcher.load(userCardPage(userId));
@@ -178,32 +182,105 @@ function LazyUserCardPopover({
 		);
 	}
 
+	const triggerClassName = clsx(styles.trigger, className);
+	const trigger = (
+		// replaces the pressed placeholder button, focused so closing the card returns focus here
+		// biome-ignore lint/a11y/noAutofocus: see above
+		<button type="button" className={triggerClassName} autoFocus>
+			{children}
+		</button>
+	);
+
 	return (
 		<UserCardPopover
 			data={data}
 			friendship={fetcher.data}
 			withMutualFriends={withMutualFriends}
-			className={className}
-		>
-			{children}
-		</UserCardPopover>
+			isOpen={isOpen}
+			onOpenChange={setIsOpen}
+			anchor={{ trigger }}
+		/>
 	);
 }
 
-/** Mounted by the first press of the trigger, so it starts open. */
+/**
+ * The user's card opened from code and placed at `triggerRef`, for a press that isn't the card's
+ * own trigger (a menu item). Mount it on the first open and keep it mounted: the card (unless a
+ * route loader provides it) and the friendship are fetched on mount, and the dialogs opened from
+ * the card outlive it closing.
+ */
+export function AnchoredUserCard({
+	userId,
+	isOpen,
+	onOpenChange,
+	triggerRef,
+}: {
+	userId: number;
+	isOpen: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+	triggerRef: React.RefObject<HTMLElement | null>;
+}) {
+	const user = useUser();
+	const lookedUpData = useUserCardData(userId);
+	const cardFetcher = useCardFetcher(userId);
+	const friendshipFetcher = useFetcher<UserCardFriendshipLoaderData>();
+	const data = lookedUpData ?? cardFetcher.data?.card ?? undefined;
+
+	const needsCardFetch = !data && cardFetcher.state === "idle";
+	const needsFriendshipFetch = user?.id !== userId;
+	const fetchedRef = React.useRef(false);
+	React.useEffect(() => {
+		if (fetchedRef.current) return;
+		fetchedRef.current = true;
+
+		if (needsCardFetch) cardFetcher.load(userCardPage(userId));
+		if (needsFriendshipFetch) {
+			friendshipFetcher.load(
+				userCardFriendshipSearchParams.href(userCardFriendshipPage(userId), {
+					mutuals: false,
+				}),
+			);
+		}
+	}, [
+		needsCardFetch,
+		needsFriendshipFetch,
+		cardFetcher.load,
+		friendshipFetcher.load,
+		userId,
+	]);
+
+	if (!data) return null;
+
+	return (
+		<UserCardPopover
+			data={data}
+			friendship={friendshipFetcher.data}
+			withMutualFriends={false}
+			isOpen={isOpen}
+			onOpenChange={onOpenChange}
+			anchor={{ triggerRef }}
+		/>
+	);
+}
+
 function UserCardPopover({
 	data,
 	friendship,
 	withMutualFriends,
-	className,
-	children,
+	isOpen,
+	onOpenChange,
+	anchor,
 }: {
 	data: UserCardData;
 	/** Lazy-loaded; `undefined` while the friendship fetch is in flight. */
 	friendship: UserCardFriendship | undefined;
 	withMutualFriends: boolean;
-	className: string | undefined;
-	children: React.ReactNode;
+	isOpen: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+	/** The card's own trigger, or the element it is placed at when opened from elsewhere. */
+	anchor:
+		| { trigger: React.ReactElement<Record<string, unknown>> }
+		| { triggerRef: React.RefObject<HTMLElement | null> };
 }) {
 	const { t } = useTranslation(["common", "q"]);
 
@@ -213,7 +290,6 @@ function UserCardPopover({
 	const user = useUser();
 	const isOwnCard = user?.id === data.id;
 
-	const [isOpen, setIsOpen] = React.useState(true);
 	// outside the popover so the modals survive it closing when they take focus
 	const [isNoteDialogOpen, setIsNoteDialogOpen] = React.useState(false);
 	const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = React.useState(false);
@@ -221,47 +297,56 @@ function UserCardPopover({
 
 	// close the popover so only the modal is shown
 	const openNoteDialog = () => {
-		setIsOpen(false);
+		onOpenChange(false);
 		setIsNoteDialogOpen(true);
 	};
 
 	const openDeleteConfirm = () => {
-		setIsOpen(false);
+		onOpenChange(false);
 		setIsDeleteConfirmOpen(true);
 	};
 
-	const triggerClassName = clsx(styles.trigger, className);
-
 	const openReportDialog = () => {
-		setIsOpen(false);
+		onOpenChange(false);
 		setIsReportDialogOpen(true);
 	};
 
+	const content = (
+		<CardContent
+			data={data}
+			friendship={friendship}
+			isOwnCard={isOwnCard}
+			withMutualFriends={withMutualFriends}
+			onEditNote={openNoteDialog}
+			onDeleteNote={openDeleteConfirm}
+			onReport={user ? openReportDialog : undefined}
+		/>
+	);
+
 	return (
 		<>
-			<SendouPopover
-				isOpen={isOpen}
-				onOpenChange={setIsOpen}
-				placement={placement}
-				popoverClassName={styles.popover}
-				trigger={
-					// replaces the pressed placeholder button, focused so closing the card returns focus here
-					// biome-ignore lint/a11y/noAutofocus: see above
-					<button type="button" className={triggerClassName} autoFocus>
-						{children}
-					</button>
-				}
-			>
-				<CardContent
-					data={data}
-					friendship={friendship}
-					isOwnCard={isOwnCard}
-					withMutualFriends={withMutualFriends}
-					onEditNote={openNoteDialog}
-					onDeleteNote={openDeleteConfirm}
-					onReport={user ? openReportDialog : undefined}
-				/>
-			</SendouPopover>
+			{"triggerRef" in anchor ? (
+				<SendouAnchoredPopover
+					isOpen={isOpen}
+					onOpenChange={onOpenChange}
+					triggerRef={anchor.triggerRef}
+					placement={placement}
+					popoverClassName={styles.popover}
+					aria-label={data.username}
+				>
+					{content}
+				</SendouAnchoredPopover>
+			) : (
+				<SendouPopover
+					isOpen={isOpen}
+					onOpenChange={onOpenChange}
+					placement={placement}
+					popoverClassName={styles.popover}
+					trigger={anchor.trigger}
+				>
+					{content}
+				</SendouPopover>
+			)}
 			{isNoteDialogOpen ? (
 				<React.Suspense>
 					<AddPrivateNoteDialog
@@ -433,12 +518,14 @@ function CardContent({
 				)}
 			</div>
 			<div className={styles.identity}>
-				<NoteAvatar
+				<Avatar
+					user={data}
+					size="md"
+					className={styles.avatar}
 					sentiment={data.privateNote?.sentiment}
-					onClick={isOwnCard ? undefined : onNoteButtonPress}
-				>
-					<Avatar user={data} size="md" className={styles.avatar} />
-				</NoteAvatar>
+					onPress={isOwnCard ? undefined : onNoteButtonPress}
+					withStatus
+				/>
 				<div className={styles.nameGroup}>
 					<h2 className={clsx(styles.username, "truncate")}>
 						{romanizedUsername ?? data.username}

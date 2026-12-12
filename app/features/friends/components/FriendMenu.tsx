@@ -1,6 +1,7 @@
-import { Swords, Trash2, User } from "lucide-react";
+import { IdCard, Swords, Trash2, User } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import {
@@ -18,6 +19,7 @@ import { deleteFriendSchema } from "~/features/friends/friends-schemas";
 import type { FriendActivity } from "~/features/friends/friends-utils.server";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import { frontPageSchema } from "~/features/sendouq/q-action-schemas";
+import { AnchoredUserCard } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import {
@@ -32,6 +34,8 @@ import {
 const ACTIVITY_BADGE_TRANSLATION_KEY = {
 	MATCH: "friends:friendsList.inMatch",
 	NEXT: "friends:friendsList.nextMatch",
+	LOOKING: "friends:friendsList.lookingForMatch",
+	IN_LOBBY: "friends:friendsList.inLobby",
 } as const satisfies Record<FriendActivityBadge, string>;
 
 export function FriendMenu({
@@ -72,6 +76,9 @@ export function FriendMenu({
 	const joinQueue = useActionSubmit(frontPageSchema, { action: SENDOUQ_PAGE });
 	const deleteFriend = useActionSubmit(deleteFriendSchema);
 	const [confirmOpen, setConfirmOpen] = React.useState(false);
+	const rowRef = React.useRef<HTMLButtonElement>(null);
+	const [isUserCardMounted, setIsUserCardMounted] = React.useState(false);
+	const [isUserCardOpen, setIsUserCardOpen] = React.useState(false);
 
 	const friendSinceText = friendshipCreatedAt
 		? t("friends:friendsList.friendSince", {
@@ -92,22 +99,29 @@ export function FriendMenu({
 			<SendouMenu
 				trigger={
 					<ListButton
-						user={{ id, avatar }}
+						ref={rowRef}
+						icon={<Avatar user={{ id, avatar }} size="xxsm" withStatus />}
 						subtitle={subtitle}
 						badge={
-							stream
-								? t("friends:friendsList.live")
-								: activityBadge
-									? t(ACTIVITY_BADGE_TRANSLATION_KEY[activityBadge])
-									: badge
+							activityBadge
+								? t(ACTIVITY_BADGE_TRANSLATION_KEY[activityBadge])
+								: badge
 						}
-						badgeVariant={stream ? "warning" : "default"}
 					>
 						{name}
 					</ListButton>
 				}
 			>
 				<SendouMenuSection headerText={friendSinceText ?? undefined}>
+					<SendouMenuItem
+						icon={<IdCard />}
+						onAction={() => {
+							setIsUserCardMounted(true);
+							setIsUserCardOpen(true);
+						}}
+					>
+						{t("friends:friendsList.viewUserCard")}
+					</SendouMenuItem>
 					<SendouMenuItem href={url} icon={<User />}>
 						{t("friends:friendsList.viewUserPage")}
 					</SendouMenuItem>
@@ -157,6 +171,14 @@ export function FriendMenu({
 					) : null}
 				</SendouMenuSection>
 			</SendouMenu>
+			{isUserCardMounted ? (
+				<AnchoredUserCard
+					userId={id}
+					isOpen={isUserCardOpen}
+					onOpenChange={setIsUserCardOpen}
+					triggerRef={rowRef}
+				/>
+			) : null}
 			{friendshipId !== undefined ? (
 				<SendouDialog
 					isOpen={confirmOpen}
@@ -194,6 +216,7 @@ function resolveActivity(friend: {
 }) {
 	switch (friend.activityType) {
 		case "LOBBY":
+		case "LOBBY_PLAYING":
 		case "LOBBY_UPCOMING":
 			return friend.lobbyId
 				? ({ type: "view-lobby", url: lobbyPage(friend.lobbyId) } as const)
