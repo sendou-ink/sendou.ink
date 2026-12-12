@@ -157,19 +157,20 @@ function Root(props: { children: JSX.Element }) {
 function RootDocument(props: { data: RootLoaderData; children: JSX.Element }) {
 	const errorBoundary = useErrorBoundary();
 	const hasRootData = () => errorBoundary()?.beforeLoaders !== true;
+	// not inline: a ternary prop creates a memo on every read, under the reading owner, shifting hydration ids
+	const specifiedTheme = () => {
+		if (!hasRootData()) return Theme.DARK;
+
+		return isTheme(props.data.theme) ? props.data.theme : null;
+	};
+	const data = () => (hasRootData() ? props.data : undefined);
 
 	return (
 		<ThemeProvider
-			specifiedTheme={
-				!hasRootData()
-					? Theme.DARK
-					: isTheme(props.data.theme)
-						? props.data.theme
-						: null
-			}
+			specifiedTheme={specifiedTheme()}
 			themeSource={hasRootData() ? "user-preference" : "static"}
 		>
-			<Document data={hasRootData() ? props.data : undefined}>
+			<Document data={data()}>
 				<RootErrorBoundary>{props.children}</RootErrorBoundary>
 			</Document>
 		</ThemeProvider>

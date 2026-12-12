@@ -1,4 +1,4 @@
-// twin-of: bracket-test.tsx@d064170f2635
+// twin-of: bracket-test.tsx@a0cc6c9f687c
 import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
@@ -92,6 +92,9 @@ export default function BracketTestLayout(props: { children?: JSX.Element }) {
 			teamById: (id: number) => teams.find((t) => t.id === id) ?? null,
 			teamMemberOfByUser: () => null,
 			isOrganizer: () => false,
+			isMatchHeldForCast: () => false,
+			castChannelOfMatch: () => null,
+			publicStreamQueueEntryByMatchId: () => undefined,
 			streamingParticipantIds: [] as number[],
 			streams: [] as unknown[],
 			isLeague: false,
@@ -113,6 +116,7 @@ export default function BracketTestLayout(props: { children?: JSX.Element }) {
 			requiresCheckIn: false,
 			startTime: null,
 			simulatedMatch: () => undefined,
+			matchExitDestinations: () => new Map(),
 			liveStandings: [],
 			participantTournamentTeamIds: teamIds,
 			everyMatchOver: false,

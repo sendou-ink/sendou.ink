@@ -50,22 +50,23 @@ export function sendPagePathWithServerFunctionCalls() {
 				const target = decodeRedirectHeaderValue(
 					response.headers.get(REDIRECT_HEADER),
 				)?.url;
+				if (!queryName || !target) return undefined;
+
+				// the router follows the redirect without reading the body, which would keep the request open
+				void response.arrayBuffer().catch(() => {});
+
+				const headers = new Headers(response.headers);
 				if (
-					!queryName ||
-					!target ||
-					response.headers.has(REVALIDATE_HEADER) ||
+					!headers.has(REVALIDATE_HEADER) &&
 					// read again there, it would redirect again
-					pathOf(target) === pagePath
+					pathOf(target) !== pagePath
 				) {
-					return undefined;
+					// the router drops the matching keys before following the redirect and has their readers read again on it;
+					// a key prefix, the route's every input: the router splits the value at commas, which the keys' JSON has
+					headers.set(REVALIDATE_HEADER, `${queryName}[`);
 				}
 
-				// the router drops the matching keys before following the redirect and has their readers read again on it
-				const headers = new Headers(response.headers);
-				// a key prefix, the route's every input: the router splits the value at commas, which the keys' JSON has
-				headers.set(REVALIDATE_HEADER, `${queryName}[`);
-
-				return new Response(response.body, {
+				return new Response(null, {
 					status: response.status,
 					statusText: response.statusText,
 					headers,

@@ -34,9 +34,3 @@ What `parity.ts` over `urls.txt` (viewers `anon,admin,user:2` plus the participa
 - `style="display:none !important"` on a hidden tab panel's portaled form (React) → React `<Activity>` hiding; Solid unmounts it.
 - Broadcast channel OBS connection status → depends on a real OBS websocket on port 4455 at load time.
 - `/comp-analyzer/all-ranges` one bar at `57.21%` vs `57.22%` → the CSSOM stores the computed `57.215%` as a float, the server writes the exact value; rounding lands on both sides of the boundary.
-- `/bracket-test` → 500 in both builds (`matchExitDestinations is not a function`, shared code), the same error page.
-
-## Open (not accepted, real differences)
-
-- `/u/no-such-user-anywhere` (a middleware 404 before any loader, `beforeLoaders`) → the Solid document does not hydrate: hydration key misses from `PWALinks` on (client one id ahead of the server inside `Document`'s head, around `ThemeHead`), then `REACTIVITY_HALTED`.
-- `/to/21/admin/staff`, `/to/21/admin/brackets` (client redirect to the loader-only `/to/21`, whose loader read redirects to `/to/21/info`) → same page as React, but the redirected `_server/data/load-…` response's body is never read, so the request never finishes and `networkidle` never comes.

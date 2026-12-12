@@ -74,6 +74,9 @@ export default function BracketTestLayout() {
 		teamById: (id: number) => teams.find((t) => t.id === id) ?? null,
 		teamMemberOfByUser: () => null,
 		isOrganizer: () => false,
+		isMatchHeldForCast: () => false,
+		castChannelOfMatch: () => null,
+		publicStreamQueueEntryByMatchId: () => undefined,
 		streamingParticipantIds: [] as number[],
 		streams: [] as unknown[],
 		isLeague: false,
@@ -95,6 +98,7 @@ export default function BracketTestLayout() {
 		requiresCheckIn: false,
 		startTime: null,
 		simulatedMatch: () => undefined,
+		matchExitDestinations: () => new Map(),
 		liveStandings: [],
 		participantTournamentTeamIds: teamIds,
 		everyMatchOver: false,
@@ -194,6 +198,7 @@ export default function BracketTestLayout() {
 						bracketExpanded,
 						setBracketExpanded,
 						preparedMaps: null,
+						vods: [],
 						bracket: mockBracket,
 					}}
 				/>

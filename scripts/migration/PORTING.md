@@ -103,6 +103,10 @@ DOM differences to handle by hand:
   ("Hydration key miss" in the console, the server node never wired up). Resolve it once:
   `const icon = children(() => props.icon)`, then `icon() ? <span>{icon()}</span> : null`. Same for
   `typeof props.children === "function"` checks, and for content created eagerly but shown only later.
+- A conditional (`a ? b : c`, `a && b`) written inline as a component prop compiles to a getter that creates a
+  memo on **every read**, under whichever owner reads it. When server and client read it in different places (a
+  provider prop read by a child's attribute), the extra memo shifts hydration ids ("Hydration key miss"). Hoist it
+  into a plain function (`const theme = () => …`) and pass `theme={theme()}`.
 - Don't read `useParams()`/`location.query` keys lazily in shared code: each first read creates a
   router memo that shifts hydration ids. Take params from `useRouteMatches()` or the page's loader input.
 - Lists rebuilt from fresh objects (`items.map(...)`, translated option lists) need `<For keyed={(item) =>

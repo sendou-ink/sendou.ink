@@ -15,10 +15,12 @@ import type { RemoteLoaderInput } from "./types";
 let routeCount = 0;
 /** The server function calls made: function id and the page path they were sent for. */
 let calls: Array<{ id: string; pagePath: string }> = [];
+let redirectResponses: Response[] = [];
 
 describe("sendPagePathWithServerFunctionCalls", () => {
 	beforeEach(() => {
 		calls = [];
+		redirectResponses = [];
 		sendPagePathWithServerFunctionCalls();
 		configureServerFunctionsClient({ fetch: fakeServer });
 	});
@@ -39,6 +41,20 @@ describe("sendPagePathWithServerFunctionCalls", () => {
 				{ id: layoutId, pagePath: "/u/1/results" },
 			]),
 		);
+	});
+
+	test("reads the body of a redirected loader response so the request completes", async () => {
+		const { navigate, screen } = await renderUserPage();
+
+		navigate("/u/1");
+
+		await expect
+			.element(screen.getByTestId("results"))
+			.toHaveTextContent("Wanda results");
+		expect(redirectResponses).toHaveLength(1);
+		await expect
+			.poll(() => redirectResponses.every((response) => response.bodyUsed))
+			.toBe(true);
 	});
 
 	test("navigating between a layout's child pages reads only the child page's loader", async () => {
@@ -71,11 +87,14 @@ async function fakeServer(input: RequestInfo | URL, init?: RequestInit) {
 		decodeURIComponent(url.search.replace(/^\?args=/, "")),
 	) as [RemoteLoaderInput];
 	if (id.startsWith("layout") && pagePath === loaderInput.pathname) {
-		return new Response(null, {
+		const response = new Response("null", {
 			headers: {
 				"X-Server-Function-Redirect": `302 ${window.location.origin}${pagePath}/results`,
 			},
 		});
+		redirectResponses.push(response);
+
+		return response;
 	}
 
 	return Response.json(

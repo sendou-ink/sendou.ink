@@ -34,6 +34,7 @@ const KNOWN_THIRD_PARTY_WARNINGS = [
 	/\[\.WebGL-[0-9a-fx]+\]/,
 	// the YouTube embed's own console
 	/No available adapters\. \(https:\/\/www\.youtube\.com\/embed\//,
+	/Permissions policy violation: .* \(https:\/\/www\.youtube\.com\//,
 ];
 const IGNORED = [
 	...KNOWN_THIRD_PARTY_WARNINGS,
