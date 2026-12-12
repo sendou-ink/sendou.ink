@@ -15,7 +15,7 @@ import {
 import type { MatchSteps } from "../../match-steps";
 import { resize, resizeBy } from "../../resize";
 
-/** Icon heights to try: live rows ~44-56px, replay browser ~60-64px (skipped inside the live 56px ROI). */
+/** Icon heights to try: live rows ~44-56px, replay browser ~60-64px (too tall for the live scoreboard's `weaponRoi`, so skipped there). */
 const WEAPON_TEMPLATE_SIZES = [40, 44, 48, 52, 56, 60, 64] as const;
 
 /** Row pill background the icons sit on (near-black). */
@@ -25,15 +25,15 @@ const PILL_BACKGROUND = 12;
 const INK_THRESHOLD = 40;
 
 /**
- * Scoped chargers differ from unscoped twins only by the near-black scope tube,
- * invisible on the near-black pill at ~50px. Within-noise ties resolve to the
- * unscoped one (matches fixtures and typical usage) and flag the ambiguity.
+ * E-liter 4K Scopes differ from their unscoped twins only by the near-black
+ * scope tube, invisible on the near-black pill at ~50px. Within-noise ties
+ * resolve to the unscoped one (matches fixtures and typical usage) and flag
+ * the ambiguity. Splatterscopes stay out: their scopes are colored (yellow
+ * rings, red on Z+F) and visible on the pill.
  */
 const SCOPED_TWINS: ReadonlyMap<string, string> = new Map([
-	["2040", "2030"], // Splat Scope -> Splat Charger
-	["2041", "2031"], // Z+F variants
-	["2070", "2060"], // E-liter 4K Scope -> E-liter 4K
-	["2071", "2061"], // Custom variants
+	["2040", "2030"], // E-liter 4K Scope -> E-liter 4K
+	["2041", "2031"], // Custom variants
 ]);
 const TWIN_MARGIN = 0.05;
 
