@@ -1,8 +1,9 @@
 // twin-of: links.tsx@b5aa5618bf63
-import type { MetaFunction } from "react-router";
+
 import { DiscordIcon } from "~/components/icons/Discord";
 import { YouTubeIcon } from "~/components/icons/YouTube";
 import { Main } from "~/components/Main";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { LINKS_PAGE, navIconUrl } from "~/utils/urls";

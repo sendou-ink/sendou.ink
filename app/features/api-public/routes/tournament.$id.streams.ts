@@ -1,7 +1,7 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/db/sql";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import type { GetTournamentStreamsResponse } from "../schema";

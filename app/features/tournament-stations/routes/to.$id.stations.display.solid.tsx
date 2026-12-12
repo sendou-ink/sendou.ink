@@ -1,6 +1,5 @@
 // twin-of: to.$id.stations.display.tsx@506282445832
 import { revalidate } from "@solidjs/router";
-import type { MetaFunction } from "react-router";
 import {
 	createEffect,
 	createMemo,
@@ -17,6 +16,7 @@ import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTitle } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { tournamentStationsDisplayPage } from "~/utils/urls";

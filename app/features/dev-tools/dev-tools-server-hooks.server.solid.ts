@@ -1,6 +1,6 @@
 // twin-of: dev-tools-server-hooks.server.ts@6adf47f1b001
 import type { LogEvent } from "kysely";
-import type { MiddlewareFunction } from "react-router";
+import type { MiddlewareFunction } from "~/utils/http";
 import * as RequestLog from "./core/RequestLog.server";
 import * as ServerConsole from "./core/ServerConsole.server";
 import * as ServerFunctionCalls from "./core/ServerFunctionCalls.server.solid";

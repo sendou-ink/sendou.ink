@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import {
 	type PrefillVodMatch,
@@ -7,6 +6,7 @@ import {
 import type { IngestVodPrefill } from "~/features/scanner-ingest/scanner-ingest-vod-schemas";
 import { hasPermission } from "~/modules/permissions/utils";
 import { formatDuration } from "~/utils/duration";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import * as VodRepository from "../VodRepository.server";
 import type { videoMatchTypes } from "../vods-constants";

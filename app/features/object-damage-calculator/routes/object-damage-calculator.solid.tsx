@@ -1,6 +1,5 @@
 // twin-of: object-damage-calculator.tsx@f6f3b979b53c
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import * as R from "remeda";
 import { For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
@@ -52,6 +51,7 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

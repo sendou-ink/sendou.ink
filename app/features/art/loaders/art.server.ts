@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { paginate } from "~/utils/remix.server";
 import * as ArtRepository from "../ArtRepository.server";
 import { ART_PER_PAGE } from "../art-constants";

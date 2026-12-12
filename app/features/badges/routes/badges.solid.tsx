@@ -1,6 +1,5 @@
 // twin-of: badges.tsx@f39a85432702
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { createMemo, createSignal, For } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { Divider } from "~/components/Divider";
@@ -11,6 +10,7 @@ import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BADGES_DOC_LINK,

@@ -1,6 +1,6 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { teamPage } from "~/utils/urls";
 import * as TeamRepository from "../TeamRepository.server";

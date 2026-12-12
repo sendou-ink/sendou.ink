@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as Badges from "~/features/badges/core/Badges.server";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
@@ -17,6 +16,7 @@ import {
 	requireRole,
 } from "~/modules/permissions/guards.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { redirect } from "~/utils/http";
 import {
 	badRequestIfFalsy,
 	errorToast,

@@ -1,5 +1,5 @@
 // twin-of: tiers.tsx@10a4ccd5378b
-import type { MetaFunction } from "react-router";
+
 import { TierImage } from "~/components/Image";
 import { Main } from "~/components/Main";
 import {
@@ -9,6 +9,7 @@ import {
 import { ordinalToSp } from "~/features/mmr/mmr-utils";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 

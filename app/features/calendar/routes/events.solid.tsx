@@ -1,5 +1,5 @@
 // twin-of: events.tsx@2ec6a01e8430
-import type { MetaFunction } from "react-router";
+
 import { Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { EmptyState } from "~/components/EmptyState";
@@ -21,6 +21,7 @@ import { useLoaderData } from "~/glue/matches";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { CALENDAR_PAGE, EVENTS_PAGE } from "~/utils/urls";

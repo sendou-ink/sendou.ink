@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as DiscordOAuth from "~/features/auth/core/DiscordOAuth.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { logger } from "~/utils/logger";
 import {
 	errorToastWithRedirect,

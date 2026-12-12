@@ -1,9 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
 import {
 	tournamentFromParams,
 	tournamentTeamsFullInSeedOrder,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 
 export type TournamentAdminTeamsLoaderData = SerializeFrom<typeof loader>;

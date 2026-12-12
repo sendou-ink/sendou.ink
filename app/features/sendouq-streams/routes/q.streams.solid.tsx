@@ -1,5 +1,5 @@
 // twin-of: q.streams.tsx@94f02b2ee647
-import type { MetaFunction } from "react-router";
+
 import { For, Show } from "solid-js";
 import { TierImage, WeaponImage } from "~/components/Image";
 import { Main } from "~/components/Main";
@@ -13,6 +13,7 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { sendouQMatchPage } from "~/utils/urls";

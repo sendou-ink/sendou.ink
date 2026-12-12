@@ -6,9 +6,12 @@
  * a status, unexpected errors) becomes a {@link RouteErrorValue} the route's error boundary renders.
  */
 import { getRequestEvent, redirect } from "@solidjs/web";
-import { RouterContextProvider } from "react-router";
 import { languageSearchParams } from "~/modules/i18n/i18n-search-params";
 import { i18nMiddleware } from "~/modules/i18n/i18next.server";
+import {
+	createRouterContextProvider,
+	type RouterContextProvider,
+} from "~/utils/http";
 import { logger } from "~/utils/logger";
 import { runWithRequestContext } from "~/utils/request-context.server";
 import { embedAsJson } from "./document-json.server";
@@ -50,7 +53,7 @@ export async function runLoader<T extends AnyLoader>(
 		request,
 		params: input.params,
 		url,
-		context: new RouterContextProvider(),
+		context: createRouterContextProvider(),
 		pattern: input.pathname,
 	};
 
@@ -95,7 +98,7 @@ export async function runAction<T extends AnyLoader>(
 		request,
 		params: input.params,
 		url,
-		context: new RouterContextProvider(),
+		context: createRouterContextProvider(),
 		pattern: url.pathname,
 	};
 

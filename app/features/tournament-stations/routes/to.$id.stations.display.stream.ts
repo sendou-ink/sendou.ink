@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { HEARTBEAT_INTERVAL_MS } from "~/features/events/events-types";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFound } from "~/utils/remix.server";
 import type { StationsDisplayStreamMessage } from "../tournament-stations-types";
 import { stationsBoardTopics } from "../tournament-stations-utils";

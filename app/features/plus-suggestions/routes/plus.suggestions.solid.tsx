@@ -1,7 +1,6 @@
 // twin-of: plus.suggestions.tsx@4717493fcce0
 
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { For, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
@@ -33,6 +32,7 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { loader } from "../loaders/plus.suggestions.server";
 import type { PlusTier } from "../plus-suggestions-constants";

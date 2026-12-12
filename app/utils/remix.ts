@@ -1,8 +1,7 @@
 import type {
-	Location,
+	DataWithResponseInit,
 	ShouldRevalidateFunctionArgs,
-	useLoaderData,
-} from "react-router";
+} from "./http";
 import { truncateBySentence } from "./strings";
 import {
 	DEFAULT_OG_IMAGE,
@@ -19,8 +18,58 @@ export function isRevalidation(args: ShouldRevalidateFunctionArgs) {
 	);
 }
 
-// https://remix.run/docs/en/main/start/future-flags#serializefrom
-export type SerializeFrom<T> = ReturnType<typeof useLoaderData<T>>;
+/**
+ * A loader's (or action's) data as the page receives it: `data()`'s value unwrapped and passed through
+ * JSON (dates as strings, functions and `undefined` fields dropped), as React Router's patched types had it.
+ */
+export type SerializeFrom<T> = T extends (...args: any[]) => unknown
+	? SerializedData<DataFrom<T>>
+	: T;
+
+type DataFrom<T> = 0 extends 1 & T
+	? undefined
+	: T extends (...args: any[]) => unknown
+		? VoidToUndefined<Awaited<ReturnType<T>>>
+		: undefined;
+
+type VoidToUndefined<T> = IsVoid<T> extends true ? undefined : T;
+
+type IsVoid<T> =
+	(<U>() => U extends T ? 1 : 2) extends <U>() => U extends void ? 1 : 2
+		? true
+		: false;
+
+type SerializedData<T> = T extends Response
+	? never
+	: T extends DataWithResponseInit<infer U>
+		? Serialize<U>
+		: Serialize<T>;
+
+type Serialize<T> = T extends string | number | boolean | null | undefined
+	? T
+	: T extends Date | URL
+		? string
+		: T extends ((...args: any[]) => unknown) | symbol
+			? undefined
+			: T extends Promise<unknown> | bigint
+				? never
+				: T extends
+							| ReadonlyMap<unknown, unknown>
+							| ReadonlySet<unknown>
+							| RegExp
+							| Error
+					? Record<string, never>
+					: T extends []
+						? []
+						: T extends readonly [infer F, ...infer R]
+							? [Serialize<F>, ...Serialize<R>]
+							: T extends Array<infer U>
+								? Array<Serialize<U>>
+								: T extends readonly unknown[]
+									? readonly Serialize<T[number]>[]
+									: T extends Record<any, any>
+										? { [K in keyof T]: Serialize<T[K]> }
+										: undefined;
 
 interface OpenGraphArgs {
 	/** Browser tab title, appended with "| sendou.ink" */
@@ -29,7 +78,7 @@ interface OpenGraphArgs {
 	ogTitle?: string;
 	/** Truncated past 300 characters */
 	description?: string;
-	location: Location;
+	location: { pathname: string };
 	/** overrides location pathname */
 	url?: string;
 	image?: OpenGraphImage;

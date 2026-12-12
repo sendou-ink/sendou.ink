@@ -1,10 +1,10 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { tournamentChannel } from "~/features/tournament-bracket/tournament-bracket-utils";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { withNoUser } from "~/utils/Test";
 import {
 	createFinalizedLanTournament,

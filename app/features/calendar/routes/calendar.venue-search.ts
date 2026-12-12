@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { venueSearchSearchParams } from "../calendar-search-params";
 import * as VenueSearch from "../core/VenueSearch.server";

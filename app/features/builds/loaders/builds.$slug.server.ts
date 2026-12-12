@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { paginate } from "~/utils/remix.server";
 import * as BuildRepository from "../BuildRepository.server";
 import { BUILDS_PAGE_SIZE } from "../builds-constants";

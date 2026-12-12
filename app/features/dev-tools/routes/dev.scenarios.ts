@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { refreshCaches } from "~/features/api-private/core/refresh-caches.server";
 import { defineAction } from "~/form/define-action.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { notFound } from "~/utils/remix.server";
 import * as Scenarios from "../core/Scenarios.server";
 import { runScenarioSchema } from "../dev-tools-schemas";

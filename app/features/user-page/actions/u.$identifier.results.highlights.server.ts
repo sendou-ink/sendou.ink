@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import {
@@ -6,6 +5,7 @@ import {
 	HIGHLIGHT_TOURNAMENT_CHECKBOX_NAME,
 } from "~/features/user-page/user-page-constants";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import { userResultsPage } from "~/utils/urls";
 import { editHighlightsActionSchema } from "../user-page-schemas";
 

@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as v from "valibot";
 import { SendouQ } from "~/features/sendouq/core/SendouQ.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { id } from "~/utils/schema";
 import type { GetUsersActiveSendouqMatchResponse } from "../schema";

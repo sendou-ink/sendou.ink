@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as EventBus from "~/features/events/core/EventBus.server";
 import { chatRoomChannel, userChannel } from "~/features/events/events-types";
 import { defineAction } from "~/form/define-action.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import { badRequestIfFalsy, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";

@@ -1,8 +1,8 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { redirect } from "~/utils/http";
 import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
 import * as ReadyCheck from "../core/ready-check.server";
 import { SendouQ, sqRedirectIfNeeded } from "../core/SendouQ.server";

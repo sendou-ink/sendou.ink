@@ -1,5 +1,5 @@
 // twin-of: lobbies.new.tsx@b241722b2c9c
-import type { MetaFunction } from "react-router";
+
 import { Match, Switch } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { FormMessage } from "~/components/FormMessage";
@@ -16,6 +16,7 @@ import { useLoaderData } from "~/glue/matches";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";

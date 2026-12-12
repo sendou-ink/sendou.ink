@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as Badges from "~/features/badges/core/Badges.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { organizationFromParams } from "../tournament-organization-utils.server";
 
 export async function loader({ params }: LoaderFunctionArgs) {

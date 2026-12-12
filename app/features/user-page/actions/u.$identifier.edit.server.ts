@@ -1,8 +1,8 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { clearTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import { toDBBoolean } from "~/utils/sql";
 import { userPage } from "~/utils/urls";
 import { userEditProfileBaseSchema } from "../user-page-schemas";

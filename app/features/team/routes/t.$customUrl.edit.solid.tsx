@@ -1,5 +1,5 @@
 // twin-of: t.$customUrl.edit.tsx@2e349e67589f
-import type { MetaFunction } from "react-router";
+
 import { Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { CustomThemeSelector } from "~/components/CustomThemeSelector";
@@ -19,6 +19,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useLoaderData } from "~/glue/matches";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { loader } from "../loaders/t.$customUrl.edit.server";

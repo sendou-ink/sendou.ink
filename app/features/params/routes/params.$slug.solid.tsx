@@ -1,5 +1,5 @@
 // twin-of: params.$slug.tsx@970764939215
-import type { MetaFunction } from "react-router";
+
 import * as R from "remeda";
 import { createMemo } from "solid-js";
 import { useLoaderData } from "~/glue/matches";
@@ -8,6 +8,7 @@ import type {
 	SpecialWeaponId,
 	SubWeaponId,
 } from "~/modules/in-game-lists/types";
+import type { MetaFunction } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";

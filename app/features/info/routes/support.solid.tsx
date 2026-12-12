@@ -1,11 +1,12 @@
 // twin-of: support.tsx@ef0b76948f9f
-import type { MetaFunction } from "react-router";
+
 import { Badge } from "~/components/Badge";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { Check } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import {
 	PATREON_HOW_TO_CONNECT_DISCORD_URL,

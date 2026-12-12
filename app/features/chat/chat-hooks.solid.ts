@@ -1,6 +1,5 @@
 // twin-of: chat-hooks.ts@4fcf4dde25b5
 import { revalidate } from "@solidjs/router";
-import type { ShouldRevalidateFunctionArgs } from "react-router";
 import * as R from "remeda";
 import {
 	type Accessor,
@@ -17,6 +16,7 @@ import {
 import { pendingSubmissions, useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
 import { useExternalStore } from "~/hooks/useExternalStore";
+import type { ShouldRevalidateFunctionArgs } from "~/utils/http";
 import { useUser } from "../auth/core/user";
 import type { ClientChatMessage, CustomChatImage } from "./chat-types";
 import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";

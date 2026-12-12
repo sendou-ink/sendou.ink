@@ -1,5 +1,4 @@
 import { subHours } from "date-fns";
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
@@ -12,6 +11,7 @@ import {
 } from "~/features/events/tests/fixtures";
 import { clearSentNotificationsForTesting } from "~/features/notifications/core/notify.server";
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "~/utils/http";
 import { withUserId } from "~/utils/Test";
 import * as ChatCustomImageRepository from "../ChatCustomImageRepository.server";
 import * as ChatRepository from "../ChatRepository.server";

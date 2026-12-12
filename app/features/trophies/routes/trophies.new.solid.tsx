@@ -1,7 +1,6 @@
 // twin-of: trophies.new.tsx@16a98adef1c0
 import type { JSX } from "@solidjs/web";
 import type { RenderStats } from "picocad2-web";
-import type { MetaFunction } from "react-router";
 import {
 	createEffect,
 	createMemo,
@@ -41,6 +40,7 @@ import { useLoaderData } from "~/glue/matches";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useDebounce } from "~/hooks/useDebounce";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

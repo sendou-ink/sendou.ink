@@ -1,9 +1,10 @@
 // twin-of: plans.tsx@40889e4ad9e5
-import type { MetaFunction } from "react-router";
+
 import { Loading, lazy, Show } from "solid-js";
 import { Placeholder } from "~/components/Placeholder";
 import { useLoaderData } from "~/glue/matches";
 import { useHydrated } from "~/hooks/useHydrated";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, PLANNER_URL } from "~/utils/urls";

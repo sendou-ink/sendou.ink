@@ -1,10 +1,10 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as TranslationCatalog from "~/features/translate/core/TranslationCatalog.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 
 const WIN_RATE_SEASONS_COUNT = 4;
 

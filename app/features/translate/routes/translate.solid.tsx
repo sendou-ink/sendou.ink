@@ -1,9 +1,10 @@
 // twin-of: translate.tsx@e609515a1c9d
-import type { MetaFunction } from "react-router";
+
 import { For } from "solid-js";
 import { Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
 import { languages } from "~/modules/i18n/config";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import { translatePage } from "~/utils/urls";
 import { TranslationProgressBar } from "../components/TranslationProgressBar";

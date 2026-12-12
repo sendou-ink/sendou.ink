@@ -1,6 +1,5 @@
 // twin-of: to.$id.tsx@79cac92c3494
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { createEffect, createMemo, createSignal } from "solid-js";
 import { containerClassName, Main } from "~/components/Main";
 import {
@@ -9,6 +8,7 @@ import {
 } from "~/features/tournament/tournament-context";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { tournamentPage } from "~/utils/urls";
 import { metaTags } from "../../../utils/remix";

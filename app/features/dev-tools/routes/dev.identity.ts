@@ -1,9 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import {
 	getRealUserId,
 	isImpersonating,
 } from "~/features/auth/core/user.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import * as Scenarios from "../core/Scenarios.server";
 import * as DevToolsRepository from "../DevToolsRepository.server";
 import { QUICK_LOG_IN_USERS } from "../dev-tools-constants";

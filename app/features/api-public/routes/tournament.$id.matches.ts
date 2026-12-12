@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import { isSameReplayCode } from "~/features/scanner/core/replay-code";
@@ -7,6 +6,7 @@ import * as ScannerIngestRepository from "~/features/scanner-ingest/ScannerInges
 import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import { parseMaplistSource } from "~/modules/tournament-map-list-generator/source";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { jsonArrayFrom } from "~/utils/kysely.server";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";

@@ -1,10 +1,11 @@
 // twin-of: q.preparing.tsx@57259a6e08e4
-import type { MetaFunction } from "react-router";
+
 import { ActionButton } from "~/components/ActionButton";
 import { Main } from "~/components/Main";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SENDOUQ_PREPARING_PAGE } from "~/utils/urls";

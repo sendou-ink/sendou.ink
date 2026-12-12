@@ -1,5 +1,5 @@
 // twin-of: q.tsx@4ff820fec51b
-import type { MetaFunction } from "react-router";
+
 import { createSignal, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
@@ -21,6 +21,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

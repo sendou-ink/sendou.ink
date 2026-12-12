@@ -1,7 +1,8 @@
 // twin-of: q.rules.tsx@cde192b6d297
-import type { MetaFunction } from "react-router";
+
 import { Main } from "~/components/Main";
 import { NO_SCREEN_RULES_ID } from "~/features/match-profile/match-profile-constants";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import { BANNING_POLICY_DOC_LINK } from "~/utils/urls";
 

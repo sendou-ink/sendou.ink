@@ -1,5 +1,5 @@
 // twin-of: calendar.lan-map.tsx@7e61c5bd7535
-import type { MetaFunction } from "react-router";
+
 import { Loading, lazy } from "solid-js";
 import { BackLink } from "~/components/BackLink";
 import { EmptyState } from "~/components/EmptyState";
@@ -8,6 +8,7 @@ import { PageHeader } from "~/components/PageHeader";
 import { useLoaderData } from "~/glue/matches";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";

@@ -1,5 +1,5 @@
 // twin-of: lobbies.$id.tsx@bbb8471c875f
-import type { MetaFunction } from "react-router";
+
 import { Catcher } from "~/components/Catcher";
 import { LinkButton } from "~/components/elements/Button";
 import { Lock } from "~/components/icons/lucide";
@@ -10,6 +10,7 @@ import { useVoiceFollow } from "~/features/voice/voice-hooks";
 import { isRouteErrorResponse } from "~/glue/types";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { lobbiesPage, navIconUrl } from "~/utils/urls";

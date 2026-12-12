@@ -1,8 +1,8 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import { redirect } from "~/utils/http";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { lobbyPage } from "~/utils/urls";
 import * as LobbyProgression from "../core/LobbyProgression.server";

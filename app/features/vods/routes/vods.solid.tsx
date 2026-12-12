@@ -1,5 +1,5 @@
 // twin-of: vods.tsx@6ab631be1ecb
-import type { MetaFunction } from "react-router";
+
 import { For, Show } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import {
@@ -18,6 +18,7 @@ import { modesShort } from "~/modules/in-game-lists/modes";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, VODS_PAGE } from "~/utils/urls";

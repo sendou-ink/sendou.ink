@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import { refreshApiTokensCache } from "~/features/api-public/api-public-utils.server";
 import { requireUser } from "~/features/auth/core/user.server";
@@ -9,6 +8,7 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { normalizeFriendCode } from "~/utils/schema";
 import { assertUnreachable } from "~/utils/types";

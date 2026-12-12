@@ -1,6 +1,6 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import { tournamentBracketsPage } from "~/features/tournament-bracket/tournament-bracket-urls";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import { tournamentInfoPage, tournamentResultsPage } from "~/utils/urls";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {

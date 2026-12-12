@@ -1,12 +1,12 @@
-import type {
-	LoaderFunctionArgs,
-	ShouldRevalidateFunction,
-} from "react-router";
 import { getUser, requireUser } from "~/features/auth/core/user.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { LimitReachedError } from "~/utils/errors";
+import type {
+	LoaderFunctionArgs,
+	ShouldRevalidateFunction,
+} from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import * as MapNote from "../core/MapNote";

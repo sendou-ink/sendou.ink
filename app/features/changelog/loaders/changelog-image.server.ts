@@ -1,4 +1,4 @@
-import type { LoaderFunctionArgs } from "react-router";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { changelogSearchParams } from "../changelog-search-params";
 import * as Entries from "../core/entries.server";
 

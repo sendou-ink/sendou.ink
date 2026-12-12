@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as TournamentDuration from "~/features/availability/core/TournamentDuration.server";
 import * as TrophyMacro from "~/features/tournament/core/TrophyMacro";
 import * as SavedCalendarEventRepository from "~/features/tournament/SavedCalendarEventRepository.server";
@@ -7,6 +6,7 @@ import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { logger } from "~/utils/logger";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {

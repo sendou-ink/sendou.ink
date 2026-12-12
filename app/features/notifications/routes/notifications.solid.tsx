@@ -1,10 +1,11 @@
 // twin-of: notifications.tsx@4f273bcb7af2
-import type { MetaFunction } from "react-router";
+
 import { createMemo } from "solid-js";
 import { Bell } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "../../../utils/remix";
 import { SETTINGS_PAGE } from "../../../utils/urls";
 import { NotificationsList } from "../components/NotificationList";

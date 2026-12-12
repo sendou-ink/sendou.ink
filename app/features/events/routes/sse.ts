@@ -1,7 +1,7 @@
 import { nanoid } from "nanoid";
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import * as EventBus from "../core/EventBus.server";
 import * as SseConnections from "../core/SseConnections.server";
 import { HEARTBEAT_INTERVAL_MS, userChannel } from "../events-types";

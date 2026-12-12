@@ -1,10 +1,11 @@
 // twin-of: q.info.tsx@2ab5f37374cd
-import type { MetaFunction } from "react-router";
+
 import { SendouButton } from "~/components/elements/Button";
 import { Image } from "~/components/Image";
 import { Main } from "~/components/Main";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import { USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN } from "~/features/mmr/mmr-constants";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import {
 	CALENDAR_PAGE,

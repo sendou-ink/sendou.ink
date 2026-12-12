@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireDevTools } from "~/features/dev-tools/dev-tools-utils.server";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import * as MapCutout from "../core/MapCutout";
 import * as PlanMap from "../core/PlanMap";
 import { readCallouts, readCutoutSettings } from "../plans-map-files.server";

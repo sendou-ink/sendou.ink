@@ -1,6 +1,5 @@
 // twin-of: scrims.tsx@735accfb206f
 import { format } from "date-fns";
-import type { MetaFunction } from "react-router";
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import * as v from "valibot";
@@ -34,6 +33,7 @@ import {
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { timeString } from "~/utils/schema";

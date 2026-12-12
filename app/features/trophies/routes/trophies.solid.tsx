@@ -1,6 +1,5 @@
 // twin-of: trophies.tsx@de45dee79000
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
@@ -9,6 +8,7 @@ import { CalendarClock, Search } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BADGES_PAGE,

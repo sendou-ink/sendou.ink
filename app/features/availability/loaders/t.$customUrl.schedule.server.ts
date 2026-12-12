@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { getUser } from "~/features/auth/core/user.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
@@ -6,6 +5,7 @@ import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { teamParamsSchema } from "~/features/team/team-schemas.server";
 import { getMemberRoleType, isTeamMember } from "~/features/team/team-utils";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import * as AvailabilityRepository from "../AvailabilityRepository.server";

@@ -1,9 +1,10 @@
 // twin-of: suspended.tsx@5ed6c99defc8
-import type { MetaFunction } from "react-router";
+
 import { Show } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import * as BanStatus from "../core/BanStatus";
 import type { loader } from "../loaders/suspended.server";

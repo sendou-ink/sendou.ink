@@ -1,5 +1,5 @@
 // twin-of: comp-analyzer.tsx@aaa2e2906fac
-import type { MetaFunction } from "react-router";
+
 import { createMemo, createSignal, omit, Show } from "solid-js";
 import {
 	SendouButton,
@@ -16,6 +16,7 @@ import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { COMP_ANALYZER_URL, navIconUrl } from "~/utils/urls";
 import { metaTags, ogPageImage } from "../../../utils/remix";

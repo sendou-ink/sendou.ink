@@ -1,7 +1,7 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { SendouQ, sqRedirectIfNeeded } from "../core/SendouQ.server";
 import { qSearchParams } from "../q-search-params";
 import { userCanJoinQueueAt } from "../q-utils";

@@ -1,7 +1,7 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as MatchProfileRepository from "~/features/match-profile/MatchProfileRepository.server";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import * as LFGRepository from "../LFGRepository.server";
 import { lfgNewSearchParams } from "../lfg-search-params";
 

@@ -1,7 +1,6 @@
 // twin-of: q.looking.tsx@a7cb541c0d5b
 
 import { isServer } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import {
 	type Accessor,
 	createEffect,
@@ -26,6 +25,7 @@ import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

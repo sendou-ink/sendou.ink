@@ -1,5 +1,5 @@
 // twin-of: xsearch.tsx@935a05b34fd1
-import type { MetaFunction } from "react-router";
+
 import { For } from "solid-js";
 import {
 	SendouChipRadio,
@@ -20,6 +20,7 @@ import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";

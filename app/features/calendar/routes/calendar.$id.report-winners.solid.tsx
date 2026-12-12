@@ -1,5 +1,5 @@
 // twin-of: calendar.$id.report-winners.tsx@87bd8e7e79ba
-import type { MetaFunction } from "react-router";
+
 import { createUniqueId, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { UserSearch } from "~/components/elements/UserSearch";
@@ -13,6 +13,7 @@ import type { ArrayItemRenderContext } from "~/form/types";
 import { errorMessageId } from "~/form/utils";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";

@@ -1,4 +1,3 @@
-import type { Params } from "react-router";
 import type { CastAccount } from "~/db/tables-json";
 import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
 import {
@@ -21,6 +20,7 @@ import { notifyStationsChanged } from "~/features/tournament-stations/core/notif
 import * as TournamentStationRepository from "~/features/tournament-stations/TournamentStationRepository.server";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import { notifyStreamQueueChanged } from "~/features/tournament-stream-queue/tournament-stream-queue-utils.server";
+import type { Params } from "~/utils/http";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import { CAST_PRODUCER_RULES } from "./broadcast-cast-constants";
 import * as CastChannel from "./core/CastChannel";

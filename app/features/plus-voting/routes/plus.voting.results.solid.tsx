@@ -1,8 +1,9 @@
 // twin-of: plus.voting.results.tsx@08e0f90c9209
-import type { MetaFunction } from "react-router";
+
 import { For } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import { PLUS_SERVER_DISCORD_URL, userPage } from "~/utils/urls";
 import type { loader } from "../loaders/plus.voting.results.server";

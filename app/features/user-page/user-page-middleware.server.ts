@@ -1,4 +1,4 @@
-import type { MiddlewareFunction } from "react-router";
+import type { MiddlewareFunction } from "~/utils/http";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import * as UserRepository from "./UserRepository.server";
 import { userPageAsyncLocalStorage } from "./user-page-context.server";

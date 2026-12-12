@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import { resolveNotifications } from "~/features/notifications/core/resolve.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import {
 	forbidden,
 	notFound,

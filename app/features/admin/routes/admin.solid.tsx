@@ -1,6 +1,5 @@
 // twin-of: admin.tsx@fc1aa8607327
 
-import type { MetaFunction } from "react-router";
 import { createSignal, For, Show } from "solid-js";
 import type * as v from "valibot";
 import { Catcher } from "~/components/Catcher";
@@ -22,6 +21,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useLoaderData } from "~/glue/matches";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import { impersonateUrl, STOP_IMPERSONATING_URL } from "~/utils/urls";
 import {

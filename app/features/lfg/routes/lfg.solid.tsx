@@ -1,5 +1,5 @@
 // twin-of: lfg.tsx@d6d150a32654
-import type { MetaFunction } from "react-router";
+
 import * as R from "remeda";
 import { For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
@@ -20,6 +20,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { Unpacked } from "~/utils/types";

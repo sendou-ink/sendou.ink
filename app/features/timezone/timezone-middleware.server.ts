@@ -1,4 +1,4 @@
-import type { MiddlewareFunction } from "react-router";
+import type { MiddlewareFunction } from "~/utils/http";
 import { viewerTimezoneAsyncLocalStorage } from "./timezone-context.server";
 import { viewerTimezoneFromCookieHeader } from "./timezone-cookie";
 

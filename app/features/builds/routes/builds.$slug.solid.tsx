@@ -1,6 +1,5 @@
 // twin-of: builds.$slug.tsx@302d5d115385
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { BuildCard } from "~/components/BuildCard";
 import { EmptyState } from "~/components/EmptyState";
@@ -11,6 +10,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { canonicalWeaponSplId } from "~/modules/in-game-lists/weapon-ids";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

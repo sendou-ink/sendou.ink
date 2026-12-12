@@ -1,6 +1,5 @@
 // twin-of: lobbies.tsx@79738d5fd0b4
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import {
@@ -15,6 +14,7 @@ import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { lobbiesPage, navIconUrl } from "~/utils/urls";

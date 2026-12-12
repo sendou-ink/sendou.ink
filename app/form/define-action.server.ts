@@ -1,5 +1,5 @@
-import type { ActionFunctionArgs, Params } from "react-router";
 import * as v from "valibot";
+import type { ActionFunctionArgs, Params } from "~/utils/http";
 import { logger } from "~/utils/logger";
 import { badRequest, errorToast, parseParams } from "~/utils/remix.server";
 import type { AnySchema, AnySyncSchema } from "~/utils/schema";

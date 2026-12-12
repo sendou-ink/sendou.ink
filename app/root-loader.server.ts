@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import { resolveRoomList } from "~/features/chat/chat-room-list.server";
 import { resolveLayoutData } from "~/features/layout/core/layout.server";
@@ -9,6 +8,7 @@ import { getGameLanguage, getLocale } from "~/modules/i18n/i18next.server";
 import * as LanguageDetection from "~/modules/i18n/LanguageDetection";
 import { localePreloadUrls } from "~/modules/i18n/locale-preload.server";
 import { isSupporter } from "~/modules/permissions/utils";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 
 type DevFaviconColors = { fill: string; stroke: string };

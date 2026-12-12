@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import {
@@ -6,6 +5,7 @@ import {
 	tournamentTeamsFullInSeedOrder,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {
 	const { tournament, tournamentId, user } = await tournamentFromParams(

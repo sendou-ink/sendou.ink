@@ -1,5 +1,5 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import * as Redirect from "~/modules/redirects/core/Redirect";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import { notFound } from "~/utils/remix.server";
 
 /** Catches every URL matching no other route, so that pages that moved away can still redirect. */

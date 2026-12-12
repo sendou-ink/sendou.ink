@@ -1,4 +1,4 @@
-import type { MiddlewareFunction, Params } from "react-router";
+import type { MiddlewareFunction, Params } from "./http";
 import { safeReturnTo } from "./remix.server";
 import { runWithRequestContext } from "./request-context.server";
 

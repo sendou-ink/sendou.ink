@@ -1,5 +1,4 @@
 import { sql } from "kysely";
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { TournamentSettings } from "~/db/tables-json";
@@ -22,6 +21,7 @@ import {
 } from "~/features/tournament-bracket/core/Tournament.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import {
 	concatUserSubmittedImagePrefix,
 	jsonArrayFrom,

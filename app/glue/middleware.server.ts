@@ -6,7 +6,10 @@
  */
 
 import type { StartMiddleware, StartRequestEvent } from "@solidjs/vite-plugin";
-import { RouterContextProvider } from "react-router";
+import {
+	createRouterContextProvider,
+	type RouterContextProvider,
+} from "~/utils/http";
 import { claimedPagePath } from "./page-path-header";
 import { pageInfosMatching } from "./route-match";
 
@@ -113,12 +116,12 @@ function asServerFunctionRedirect(response: Response, url: URL) {
 	return new Response(null, { status: 200, headers });
 }
 
-/** The React Router context object shared by the request's middleware, created on first use. */
+/** The context object shared by the request's middleware, created on first use. */
 export function routerContextOf(event: StartRequestEvent) {
 	const locals = event.locals as Record<string, unknown>;
 	let context = locals[CONTEXT_KEY] as RouterContextProvider | undefined;
 	if (!context) {
-		context = new RouterContextProvider();
+		context = createRouterContextProvider();
 		locals[CONTEXT_KEY] = context;
 	}
 

@@ -1,7 +1,7 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import { streamQueueBoardData } from "~/features/tournament-stream-queue/tournament-stream-queue-utils.server";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import { tournamentPage } from "~/utils/urls";
 
 export type TournamentAdminStreamLoaderData = Awaited<

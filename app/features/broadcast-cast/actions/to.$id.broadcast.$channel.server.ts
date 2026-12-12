@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
 import { BROADCAST_MUSIC_DEFAULT_VOLUME } from "~/features/broadcast/broadcast-constants";
@@ -21,6 +20,7 @@ import * as Producer from "~/features/broadcast/core/Producer";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import {
 	errorToast,
 	errorToastIfFalsy,

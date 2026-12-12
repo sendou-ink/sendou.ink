@@ -1,5 +1,5 @@
 // twin-of: user-card.edit.tsx@da781a6f95ac
-import type { MetaFunction } from "react-router";
+
 import { For } from "solid-js";
 import { Main } from "~/components/Main";
 import { HowToLinkPopover } from "~/features/top-search/components/HowToLinkPopover";
@@ -10,6 +10,7 @@ import { SendouForm, useFormFieldContext } from "~/form/SendouForm";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { PRESET_COLORS } from "../../tier-list-maker/tier-list-maker-constants";

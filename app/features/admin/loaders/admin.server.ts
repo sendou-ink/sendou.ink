@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import {
 	getRealUserId,
 	getUser,
@@ -8,6 +7,7 @@ import {
 import * as ChatCustomImageRepository from "~/features/chat/ChatCustomImageRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { forbidden } from "~/utils/remix.server";
 import { normalizeFriendCode } from "~/utils/schema";
 import { adminSearchParams } from "../admin-search-params";

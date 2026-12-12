@@ -1,5 +1,5 @@
 // twin-of: vods.new.tsx@fbbc7192e1e7
-import type { MetaFunction } from "react-router";
+
 import {
 	createEffect,
 	createMemo,
@@ -33,6 +33,7 @@ import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId, StageId } from "~/modules/in-game-lists/types";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { formatDuration } from "~/utils/duration";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SCANNER_PAGE } from "~/utils/urls";

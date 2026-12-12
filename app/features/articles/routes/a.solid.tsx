@@ -1,10 +1,11 @@
 // twin-of: a.tsx@9f9b0535ea74
-import type { MetaFunction } from "react-router";
+
 import { For } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { ARTICLES_MAIN_PAGE, articlePage, navIconUrl } from "~/utils/urls";
 import { metaTags, ogPageImage } from "../../../utils/remix";

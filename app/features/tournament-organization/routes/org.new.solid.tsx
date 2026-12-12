@@ -1,11 +1,12 @@
 // twin-of: org.new.tsx@09e8ff4ddf5a
-import type { MetaFunction } from "react-router";
+
 import { Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Main } from "~/components/Main";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { newOrganizationSchema } from "../tournament-organization-schemas";

@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { beforeEach, describe, expect, test } from "vitest";
 import { STAFF_TEST_ID } from "~/db/seed/constants";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserReportFactory from "~/db/seed/factories/UserReportFactory";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { wrappedLoader } from "~/utils/Test";
 import { userPageMiddleware } from "../user-page-middleware.server";

@@ -1,5 +1,5 @@
 // twin-of: settings.tsx@9ecb4ce9c584
-import type { MetaFunction } from "react-router";
+
 import { SendouButton } from "~/components/elements/Button";
 import {
 	SendouTab,
@@ -21,6 +21,7 @@ import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

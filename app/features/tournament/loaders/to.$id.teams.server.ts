@@ -1,10 +1,10 @@
-import type { LoaderFunctionArgs } from "react-router";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
 	tournamentFromParams,
 	tournamentTeamsFullInSeedOrder,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { paginateItems } from "~/utils/remix.server";
 import { tournamentTeamsSearchParams } from "../tournament-search-params";

@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as NotificationFactory from "~/db/seed/factories/NotificationFactory";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { defineAction } from "~/form/define-action.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import {
 	SAMPLE_NOTIFICATION_TYPES,
 	SAMPLE_NOTIFICATIONS,

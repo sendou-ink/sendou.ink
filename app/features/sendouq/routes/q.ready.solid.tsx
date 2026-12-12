@@ -1,7 +1,6 @@
 // twin-of: q.ready.tsx@351d4acd2bc7
 import { revalidate } from "@solidjs/router";
 import { differenceInSeconds } from "date-fns";
-import type { MetaFunction } from "react-router";
 import { createEffect } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Main } from "~/components/Main";
@@ -12,6 +11,7 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SENDOUQ_READY_PAGE } from "~/utils/urls";

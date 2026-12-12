@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import * as TeamRepository from "../TeamRepository.server";

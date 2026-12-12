@@ -1,4 +1,4 @@
-import type { MiddlewareFunction } from "react-router";
+import type { MiddlewareFunction } from "~/utils/http";
 import {
 	AUTH_SESSION_COOKIE_NAME,
 	legacySessionMigrationCookies,

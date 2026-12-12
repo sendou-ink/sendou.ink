@@ -1,4 +1,4 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { tournamentSubsPage } from "~/utils/urls";

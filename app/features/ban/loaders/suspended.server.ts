@@ -1,10 +1,10 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import {
 	authSessionStorage,
 	IMPERSONATED_SESSION_KEY,
 	SESSION_KEY,
 } from "~/features/auth/core/session.server";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import type { Nullish } from "~/utils/types";
 import * as Bans from "../core/Bans.server";
 

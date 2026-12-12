@@ -1,5 +1,5 @@
 // twin-of: api.tsx@d4344fcdbee3
-import type { MetaFunction } from "react-router";
+
 import { ActionButton } from "~/components/ActionButton";
 import { CopyToClipboardPopover } from "~/components/CopyToClipboardPopover";
 import { SendouButton } from "~/components/elements/Button";
@@ -8,6 +8,7 @@ import { Eye, RefreshCcw } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import { API_DOC_LINK } from "~/utils/urls";
 import { apiActionSchema } from "../api-schemas";

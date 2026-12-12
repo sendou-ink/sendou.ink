@@ -1,5 +1,5 @@
 // twin-of: to.$id.info.tsx@270322413853
-import type { MetaFunction } from "react-router";
+
 import { type Accessor, createMemo, For, Show } from "solid-js";
 import { ModeImage } from "~/components/Image";
 import { containerClassName } from "~/components/Main";
@@ -10,6 +10,7 @@ import { useTournament } from "~/features/tournament/tournament-context";
 import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { removeMarkdown } from "~/utils/strings";

@@ -1,6 +1,5 @@
 // twin-of: builds.$slug.stats.tsx@2e88201661a0
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import * as R from "remeda";
 import { createSignal, createUniqueId, For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
@@ -21,6 +20,7 @@ import { WeaponBuildsLayout } from "~/features/builds/components/WeaponBuildsLay
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { Ability as AbilityType } from "~/modules/in-game-lists/types";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BUILDS_PAGE,

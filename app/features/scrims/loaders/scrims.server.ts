@@ -1,10 +1,10 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import * as AssociationsRepository from "~/features/associations/AssociationRepository.server";
 import { getUser } from "~/features/auth/core/user.server";
 import * as ScheduleViews from "~/features/availability/core/ScheduleViews.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import * as TeamRepository from "../../team/TeamRepository.server";
 import * as Scrim from "../core/Scrim";
 import * as ScrimPostRepository from "../ScrimPostRepository.server";

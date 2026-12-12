@@ -1,5 +1,5 @@
-import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { ShouldRevalidateFunctionArgs } from "~/utils/http";
 import {
 	holdRevalidations,
 	holdRevalidationsDuring,

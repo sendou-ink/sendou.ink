@@ -1,7 +1,6 @@
 // twin-of: org.$slug.tsx@cf23ec1ccaa6
 import { TZDate } from "@date-fns/tz";
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { For, Loading, lazy, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
@@ -44,6 +43,7 @@ import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

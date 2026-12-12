@@ -14,6 +14,8 @@ const config = {
 		"@solidjs/router",
 		"@solidjs/meta",
 		"@solidjs/diagnostics",
+		// no longer imported by app code, uninstalled with React at the cutover
+		"@react-router/node",
 	],
 	astro: {
 		config: ["docs/site/astro.config.ts"],

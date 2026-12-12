@@ -1,5 +1,5 @@
 // twin-of: calendar.$id.tsx@a7ecc1c46704
-import type { MetaFunction } from "react-router";
+
 import { For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -20,6 +20,7 @@ import { mapsPageWithMapPool } from "~/features/map-list-generator/map-list-gene
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	CALENDAR_PAGE,

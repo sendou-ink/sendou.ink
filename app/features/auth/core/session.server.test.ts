@@ -1,5 +1,5 @@
-import { createCookieSessionStorage } from "react-router";
 import { describe, expect, test } from "vitest";
+import { createCookieSessionStorage } from "~/utils/cookies.server";
 import { createAuthSession } from "./session.server";
 
 const SECRET = "test-secret";

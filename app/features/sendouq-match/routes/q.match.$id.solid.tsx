@@ -1,9 +1,10 @@
 // twin-of: q.match.$id.tsx@c56b1f50a3b6
-import type { MetaFunction } from "react-router";
+
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
 import { useLiveRevalidation } from "~/features/chat/chat-hooks";
 import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SENDOUQ_PAGE } from "~/utils/urls";

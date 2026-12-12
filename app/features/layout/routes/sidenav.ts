@@ -1,7 +1,7 @@
-import { data, redirect } from "react-router";
 import * as v from "valibot";
 import { getSidenavSession } from "~/features/layout/core/sidenav-session.server";
 import { defineAction } from "~/form/define-action.server";
+import { data, redirect } from "~/utils/http";
 import { safeReturnTo } from "~/utils/remix.server";
 
 const sidenavActionSchema = v.object({

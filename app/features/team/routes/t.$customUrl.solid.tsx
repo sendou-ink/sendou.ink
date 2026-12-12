@@ -1,12 +1,12 @@
 // twin-of: t.$customUrl.tsx@11a44f42af53
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import * as R from "remeda";
 import { For } from "solid-js";
 import { Flag } from "~/components/Flag";
 import { BskyIcon } from "~/components/icons/Bsky";
 import { containerClassName, Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { bskyUrl, navIconUrl, TEAM_SEARCH_PAGE, teamPage } from "~/utils/urls";

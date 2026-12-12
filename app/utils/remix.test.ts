@@ -1,9 +1,8 @@
-import type { Location } from "react-router";
 import { describe, expect, test } from "vitest";
 import { metaTags } from "./remix";
 import { DEFAULT_OG_IMAGE } from "./urls";
 
-const location = { pathname: "/to/1/brackets" } as Location;
+const location = { pathname: "/to/1/brackets" };
 
 const contentOf = (tags: ReturnType<typeof metaTags>, property: string) =>
 	tags.find((tag) => "property" in tag && tag.property === property)?.content;

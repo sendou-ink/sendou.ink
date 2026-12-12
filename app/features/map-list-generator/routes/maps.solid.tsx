@@ -1,5 +1,5 @@
 // twin-of: maps.tsx@e12d460523bd
-import type { MetaFunction } from "react-router";
+
 import { createSignal, For } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSwitch } from "~/components/elements/Switch";
@@ -14,6 +14,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { stageIds } from "~/modules/in-game-lists/stage-ids";
 import type { ModeWithStage } from "~/modules/in-game-lists/types";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";

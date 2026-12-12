@@ -1,5 +1,5 @@
-import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "~/utils/http";
 import { withUserId } from "~/utils/Test";
 import * as EventBus from "../core/EventBus.server";
 import { HEARTBEAT_INTERVAL_MS, userChannel } from "../events-types";

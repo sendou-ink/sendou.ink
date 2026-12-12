@@ -1,11 +1,11 @@
 import { addMinutes, subHours } from "date-fns";
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatRoomResolver from "~/features/chat/ChatRoomResolver.server";
 import { defineAction } from "~/form/define-action.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { logger } from "~/utils/logger";
 import {
 	badRequest,

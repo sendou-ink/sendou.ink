@@ -1,5 +1,5 @@
 // twin-of: art.tsx@d06aa81de355
-import type { MetaFunction } from "react-router";
+
 import { createUniqueId, For } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -19,6 +19,7 @@ import { useLoaderData } from "~/glue/matches";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
 import {

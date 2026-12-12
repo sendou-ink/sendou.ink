@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import * as R from "remeda";
 import type { DBBoolean } from "~/db/tables";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
@@ -14,6 +13,7 @@ import type * as SkillDifference from "~/features/sendouq-match/core/SkillDiffer
 import type * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import { modesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
+import { redirect } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import {
 	SENDOUQ_LOOKING_PAGE,

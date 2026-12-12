@@ -1,12 +1,12 @@
 // twin-of: badges.$id.tsx@67f14a14f549
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { For, Show } from "solid-js";
 import { Badge } from "~/components/Badge";
 import { LinkButton } from "~/components/elements/Button";
 import { useLoaderData } from "~/glue/matches";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, type SerializeFrom } from "~/utils/remix";
 import { badgeEditPage, badgeUrl, userPage } from "~/utils/urls";
 import { BadgeExplanation } from "../components/BadgeExplanation";

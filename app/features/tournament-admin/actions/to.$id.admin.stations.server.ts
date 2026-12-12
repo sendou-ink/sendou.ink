@@ -1,4 +1,3 @@
-import type { Params } from "react-router";
 import * as BroadcastHub from "~/features/broadcast/core/BroadcastHub.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import {
@@ -12,6 +11,7 @@ import { stationsFormSchemaServer } from "~/features/tournament-stations/tournam
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
 import * as StreamQueueBoard from "~/features/tournament-stream-queue/core/StreamQueueBoard";
 import { defineAction } from "~/form/define-action.server";
+import type { Params } from "~/utils/http";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 
 export const action = defineAction(

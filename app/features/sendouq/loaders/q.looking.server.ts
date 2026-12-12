@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
@@ -10,6 +9,7 @@ import { cachedStreams } from "~/features/sendouq-streams/core/streams.server";
 import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { groupExpiryStatus } from "../core/groups";
 import { SendouQ, sqRedirectIfNeeded } from "../core/SendouQ.server";
 import { FULL_GROUP_SIZE } from "../q-constants";

@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import * as ChatRoomResolver from "../ChatRoomResolver.server";

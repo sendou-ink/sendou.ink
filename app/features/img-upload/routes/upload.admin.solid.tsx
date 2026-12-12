@@ -1,10 +1,11 @@
 // twin-of: upload.admin.tsx@bfd9eaad4e64
-import type { MetaFunction } from "react-router";
+
 import { createEffect, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Trash } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { loader } from "../loaders/upload.admin.server";
 import { validateImageSchema } from "../upload-schemas";

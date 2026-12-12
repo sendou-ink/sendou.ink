@@ -1,6 +1,5 @@
 import cachified from "@epic-web/cachified";
 import { hoursToMilliseconds } from "date-fns";
-import type { LoaderFunctionArgs } from "react-router";
 import type { Tables } from "~/db/tables";
 import { getUser } from "~/features/auth/core/user.server";
 import * as FeedPage from "~/features/feed/core/FeedPage.server";
@@ -13,6 +12,7 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SplatoonRotationRepository from "~/features/splatoon-rotations/SplatoonRotationRepository.server";
 import { cache, ttl } from "~/utils/cache.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { avatarUrl, teamPage, userPage } from "~/utils/urls";
 import * as ShowcaseTournaments from "../core/ShowcaseTournaments.server";

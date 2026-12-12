@@ -1,7 +1,8 @@
 // twin-of: faq.tsx@dce8d61be8de
-import type { MetaFunction } from "react-router";
+
 import { Main } from "~/components/Main";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 

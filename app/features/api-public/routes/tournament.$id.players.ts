@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { tournamentPlayersCached } from "~/features/tournament-bracket/core/Tournament.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import type { GetTournamentPlayersResponse } from "../schema";

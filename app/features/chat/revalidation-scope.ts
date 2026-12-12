@@ -1,5 +1,5 @@
-import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
+import type { ShouldRevalidateFunctionArgs } from "~/utils/http";
 import { isRevalidation } from "~/utils/remix";
 import type { RevalidateScope } from "./chat-types";
 

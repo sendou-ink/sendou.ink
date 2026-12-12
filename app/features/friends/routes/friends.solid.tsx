@@ -1,5 +1,5 @@
 // twin-of: friends.tsx@a2d500e2f486
-import type { MetaFunction } from "react-router";
+
 import * as R from "remeda";
 import { createEffect, createMemo, createSignal, For } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
@@ -15,6 +15,7 @@ import { useLoaderData } from "~/glue/matches";
 import { markFriendRequestsSeen } from "~/hooks/useUnseenFriendRequests";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { FRIENDS_PAGE } from "~/utils/urls";

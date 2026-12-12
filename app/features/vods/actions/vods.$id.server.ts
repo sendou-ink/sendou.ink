@@ -1,7 +1,7 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
+import { redirect } from "~/utils/http";
 import { badRequestIfFalsy } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { userVodsPage } from "~/utils/urls";

@@ -1,8 +1,9 @@
 // twin-of: contributions.tsx@0bbea36009d0
-import type { MetaFunction } from "react-router";
+
 import { Main } from "~/components/Main";
 import { type LanguageCode, languages } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

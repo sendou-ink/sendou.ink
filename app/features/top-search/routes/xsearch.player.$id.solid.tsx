@@ -1,5 +1,5 @@
 // twin-of: xsearch.player.$id.tsx@a11f36309425
-import type { MetaFunction } from "react-router";
+
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Unlink } from "~/components/icons/lucide";
@@ -11,6 +11,7 @@ import {
 } from "~/features/top-search/top-search-urls";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, userPage } from "~/utils/urls";

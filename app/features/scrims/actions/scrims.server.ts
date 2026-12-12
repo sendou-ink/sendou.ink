@@ -1,5 +1,4 @@
 import { add, sub } from "date-fns";
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { notify } from "~/features/notifications/core/notify.server";
@@ -16,6 +15,7 @@ import {
 	ConcurrentModificationError,
 	DuplicateEntryError,
 } from "~/utils/errors";
+import { redirect } from "~/utils/http";
 import { logger } from "~/utils/logger";
 import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { toDBBoolean } from "~/utils/sql";

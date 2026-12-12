@@ -1,7 +1,7 @@
-import { redirect } from "react-router";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
+import { redirect } from "~/utils/http";
 import { notFoundIfNullish } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { calendarEventPage } from "~/utils/urls";

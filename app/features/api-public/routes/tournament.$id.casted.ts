@@ -1,8 +1,8 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
 import { tournamentDataCached } from "~/features/tournament-bracket/core/Tournament.server";
 import * as StreamQueue from "~/features/tournament-stream-queue/core/StreamQueue";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import type { GetCastedTournamentMatchesResponse } from "../schema";

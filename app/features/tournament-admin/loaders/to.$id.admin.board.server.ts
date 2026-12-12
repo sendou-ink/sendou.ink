@@ -1,9 +1,9 @@
-import { type LoaderFunctionArgs, redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import { tournamentFromParams } from "~/features/tournament-bracket/core/Tournament.server";
 import * as StationsBoard from "~/features/tournament-stations/core/StationsBoard";
 import { tournamentStationsState } from "~/features/tournament-stations/core/tournamentStationsState.server";
 import { stationsBoardTopics } from "~/features/tournament-stations/tournament-stations-utils";
+import { type LoaderFunctionArgs, redirect } from "~/utils/http";
 import { tournamentPage } from "~/utils/urls";
 
 export type TournamentAdminBoardLoaderData = Awaited<ReturnType<typeof loader>>;

@@ -1,5 +1,5 @@
 // twin-of: scrims.new.tsx@cc1ce657078f
-import type { MetaFunction } from "react-router";
+
 import * as R from "remeda";
 import { Show } from "solid-js";
 import type * as v from "valibot";
@@ -16,6 +16,7 @@ import {
 } from "~/form/SendouForm";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { Main } from "../../../components/Main";

@@ -1,8 +1,3 @@
-import type {
-	ActionFunctionArgs,
-	LoaderFunctionArgs,
-	Params,
-} from "react-router";
 import type * as v from "valibot";
 import { expect } from "vitest";
 import { REGULAR_USER_TEST_ID } from "~/db/seed/constants";
@@ -18,6 +13,7 @@ import {
 } from "~/features/auth/core/user-context.server";
 import { RENDERS_FIELD_ERRORS_KEY } from "~/form/utils";
 import type { AnySchema } from "~/utils/schema";
+import type { ActionFunctionArgs, LoaderFunctionArgs, Params } from "./http";
 import { logger } from "./logger";
 
 /** User a wrapped action/loader runs as: a pinned seed user or any user id (e.g. one the test created). */

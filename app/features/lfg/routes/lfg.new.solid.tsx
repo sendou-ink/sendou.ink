@@ -1,5 +1,5 @@
 // twin-of: lfg.new.tsx@916d38ced0aa
-import type { MetaFunction } from "react-router";
+
 import { Show } from "solid-js";
 import { LinkButton } from "~/components/elements/Button";
 import { ChevronLeft } from "~/components/icons/lucide";
@@ -16,6 +16,7 @@ import { useLoaderData } from "~/glue/matches";
 import type { UnifiedLanguageCode } from "~/modules/i18n/config";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { LFG_PAGE, navIconUrl } from "~/utils/urls";

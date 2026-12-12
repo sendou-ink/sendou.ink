@@ -1,5 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
-import { redirect } from "react-router";
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as Badges from "~/features/badges/core/Badges.server";
@@ -11,6 +9,8 @@ import * as TournamentOrganizationRepository from "~/features/tournament-organiz
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import { hasPermission } from "~/modules/permissions/utils";
+import type { LoaderFunctionArgs } from "~/utils/http";
+import { redirect } from "~/utils/http";
 import { calendarNewSearchParams } from "../calendar-search-params";
 
 export const loader = async ({ url }: LoaderFunctionArgs) => {

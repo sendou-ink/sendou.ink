@@ -1,6 +1,6 @@
-import type { LoaderFunctionArgs } from "react-router";
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
+import { redirect } from "~/utils/http";
 import { SHORT_NANOID_LENGTH } from "~/utils/id";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { teamPage } from "~/utils/urls";

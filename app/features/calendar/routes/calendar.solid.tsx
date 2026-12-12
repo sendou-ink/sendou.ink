@@ -2,7 +2,6 @@
 import { TZDate } from "@date-fns/tz";
 import { useNavigate } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { createMemo, For, onSettled, Show } from "solid-js";
 import { CopyToClipboardPopover } from "~/components/CopyToClipboardPopover";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -30,6 +29,7 @@ import { dragToScroll } from "~/hooks/useDragToScroll";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { localDateToDayMonthYear } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { DayMonthYear } from "~/utils/schema";

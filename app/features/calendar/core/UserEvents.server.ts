@@ -3,7 +3,6 @@
  * lobbies...) as listed on the events page, in the sidebar and in their personal calendar feed.
  */
 import { addDays, subHours } from "date-fns";
-import { href } from "react-router";
 import * as R from "remeda";
 import * as AvailabilityRepository from "~/features/availability/AvailabilityRepository.server";
 import type { ShowcaseCalendarEvent } from "~/features/calendar/calendar-types";
@@ -22,6 +21,8 @@ import {
 	lobbyPage,
 	navIconUrl,
 	SCRIMS_ICON_URL,
+	scrimPage,
+	scrimsPage,
 	teamSchedulePage,
 	tournamentMatchPage,
 } from "~/utils/urls";
@@ -235,12 +236,12 @@ function scrimToSidebarEvent(s: SidebarScrim): SidebarEvent {
 		name: s.opponentName ?? "Scrim",
 		url:
 			s.status === "booked"
-				? href("/scrims/:id", { id: String(s.id) })
+				? scrimPage(s.id)
 				: s.status === "requestPending"
-					? scrimsSearchParams.href(href("/scrims"), {
+					? scrimsSearchParams.href(scrimsPage(), {
 							pendingRequestPostId: s.id,
 						})
-					: href("/scrims"),
+					: scrimsPage(),
 		// an opponent without a team is shown by their owner's avatar instead
 		logoUrl: s.opponentAvatarUrl ?? (s.opponentUser ? null : SCRIMS_ICON_URL),
 		user: s.opponentUser,

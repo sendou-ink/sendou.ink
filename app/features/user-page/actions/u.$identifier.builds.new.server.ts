@@ -1,9 +1,9 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import type { BuildAbilitiesTuple } from "~/modules/in-game-lists/types";
 import { LimitReachedError } from "~/utils/errors";
+import { redirect } from "~/utils/http";
 import { toDBBoolean } from "~/utils/sql";
 import { userBuildsPage } from "~/utils/urls";
 import { newBuildSchemaServer } from "../user-page-schemas.server";

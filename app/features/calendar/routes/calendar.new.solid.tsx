@@ -1,7 +1,6 @@
 // twin-of: calendar.new.tsx@0aa0b28a42b5
 import { useIsRouting, useLocation, useNavigate } from "@solidjs/router";
 import { addMilliseconds, roundToNearestHours } from "date-fns";
-import type { MetaFunction } from "react-router";
 import {
 	createEffect,
 	createMemo,
@@ -63,6 +62,7 @@ import {
 	localTimeZone,
 	zonesReadSameClock,
 } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

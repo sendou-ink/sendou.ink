@@ -1,5 +1,4 @@
 import { isAfter, minutesToMilliseconds, sub, subDays } from "date-fns";
-import { type Params, redirect } from "react-router";
 import { ServerConfig } from "~/config.server";
 import {
 	type AuthenticatedUser,
@@ -20,6 +19,7 @@ import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
+import { type Params, redirect } from "~/utils/http";
 import {
 	errorToastIfFalsy,
 	notFound,

@@ -1,6 +1,6 @@
-import { createCookie } from "react-router";
 import { ServerConfig } from "~/config.server";
 import { LRUCache } from "~/modules/cache";
+import { createCookie } from "~/utils/cookies.server";
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
 
 const COOLDOWN_MS = 10 * 60 * 1000;

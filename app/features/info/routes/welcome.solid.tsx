@@ -1,9 +1,10 @@
 // twin-of: welcome.tsx@7f9c018e82dd
-import type { MetaFunction } from "react-router";
+
 import { For, Show } from "solid-js";
 import { Main } from "~/components/Main";
 import { PagePill } from "~/components/PagePill";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {

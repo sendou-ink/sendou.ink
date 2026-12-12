@@ -1,5 +1,5 @@
 // twin-of: admin.voice.tsx@854243f24d9f
-import type { MetaFunction } from "react-router";
+
 import * as R from "remeda";
 import { For } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
@@ -8,6 +8,7 @@ import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { UserLink } from "~/components/UserLink";
 import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { loader } from "../loaders/admin.voice.server";
 import { VOICE_PLATFORMS } from "../voice-constants";

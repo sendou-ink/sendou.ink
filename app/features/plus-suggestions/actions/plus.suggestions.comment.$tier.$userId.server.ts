@@ -1,4 +1,3 @@
-import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as PlusSuggestionRepository from "~/features/plus-suggestions/PlusSuggestionRepository.server";
 import { plusSuggestionPage } from "~/features/plus-suggestions/plus-suggestions-urls";
@@ -7,6 +6,7 @@ import {
 	rangeToMonthYear,
 } from "~/features/plus-voting/core";
 import { defineAction } from "~/form/define-action.server";
+import { redirect } from "~/utils/http";
 import { badRequestIfFalsy, errorToastIfFalsy } from "~/utils/remix.server";
 import { followUpCommentFormSchema } from "../plus-suggestions-schemas";
 import { canAddCommentToSuggestionBE } from "../plus-suggestions-utils";

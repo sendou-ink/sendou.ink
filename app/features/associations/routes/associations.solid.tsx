@@ -1,6 +1,5 @@
 // twin-of: associations.tsx@4e43c39c33f1
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { createUniqueId, For } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -21,6 +20,7 @@ import { useLoaderData } from "~/glue/matches";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { SENDOU_INK_BASE_URL } from "~/utils/urls";

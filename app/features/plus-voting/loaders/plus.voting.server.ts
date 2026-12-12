@@ -1,5 +1,4 @@
 import { formatDistance } from "date-fns";
-import type { LoaderFunction } from "react-router";
 import * as R from "remeda";
 import { getUser } from "~/features/auth/core/user.server";
 import {
@@ -10,6 +9,7 @@ import { isVotingOpen } from "~/features/plus-voting/core/voting-time";
 import * as PlusVotingRepository from "~/features/plus-voting/PlusVotingRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { UserCardsById } from "~/features/user-card/user-card-types";
+import type { LoaderFunction } from "~/utils/http";
 
 export type PlusVotingLoaderData =
 	// next voting date is not in the system

@@ -1,5 +1,4 @@
 import { cachified } from "@epic-web/cachified";
-import type { LoaderFunctionArgs } from "react-router";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import { weaponBuildsLayoutData } from "~/features/builds/core/weapon-builds-layout.server";
 import {
@@ -7,6 +6,7 @@ import {
 	weaponIdToCategory,
 } from "~/modules/in-game-lists/weapon-ids";
 import { cache, ttl } from "~/utils/cache.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import { ANY_TIME, DEFAULT_UPDATED_SINCE } from "../build-stats-constants";
 import { buildStatsSearchParams } from "../build-stats-search-params";

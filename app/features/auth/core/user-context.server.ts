@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { redirect } from "react-router";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
+import { redirect } from "~/utils/http";
 import { SUSPENDED_PAGE } from "~/utils/urls";
 import {
 	authSessionStorage,

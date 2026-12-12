@@ -1,5 +1,5 @@
 // twin-of: to.$id.teams.$tid.tsx@5748175c1d61
-import type { MetaFunction } from "react-router";
+
 import { For, Show } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
@@ -28,6 +28,7 @@ import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { TournamentMaplistSource } from "~/modules/tournament-map-list-generator/types";
 import { databaseTimestampToDate } from "~/utils/dates";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import {
 	SENDOU_INK_BASE_URL,

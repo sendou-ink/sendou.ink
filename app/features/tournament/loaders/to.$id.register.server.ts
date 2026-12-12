@@ -1,4 +1,3 @@
-import type { LoaderFunctionArgs } from "react-router";
 import * as R from "remeda";
 import * as ScheduleViews from "~/features/availability/core/ScheduleViews.server";
 import * as SQGroupRepository from "~/features/sendouq/SQGroupRepository.server";
@@ -11,6 +10,7 @@ import {
 	tournamentTeamsFullCached,
 } from "~/features/tournament-bracket/core/Tournament.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { logger } from "~/utils/logger";
 
 export const loader = async ({ params }: LoaderFunctionArgs) => {

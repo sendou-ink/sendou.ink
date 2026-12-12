@@ -1,6 +1,6 @@
-import type { ShouldRevalidateFunction } from "react-router";
 import * as v from "valibot";
 import { describe, expect, test, vi } from "vitest";
+import type { ShouldRevalidateFunction } from "~/utils/http";
 import * as SearchParams from "./search-params";
 import { SP } from "./search-params";
 import {

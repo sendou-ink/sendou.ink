@@ -1,5 +1,5 @@
 // twin-of: admin.streams.tsx@94ea34d5780d
-import type { MetaFunction } from "react-router";
+
 import { For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
@@ -7,6 +7,7 @@ import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
 import { SendouForm } from "~/form/SendouForm";
 import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import { smallImageUrl } from "~/utils/urls";
 import { createExternalStreamSchema } from "../admin-schemas";

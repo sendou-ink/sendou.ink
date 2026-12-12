@@ -1,9 +1,9 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { db } from "~/db/sql";
 import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
 import { resolveMatchMapList } from "~/features/tournament-match/core/mapList.server";
 import { getFixedTForLanguage } from "~/modules/i18n/i18next.server";
 import { parseMaplistSource } from "~/modules/tournament-map-list-generator/source";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { jsonArrayFrom } from "~/utils/kysely.server";
 import { notFoundIfNullish, parseParams } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";

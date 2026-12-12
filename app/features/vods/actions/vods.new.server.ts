@@ -1,10 +1,10 @@
-import { redirect } from "react-router";
 import type * as v from "valibot";
 import { requireUser } from "~/features/auth/core/user.server";
 import { defineAction } from "~/form/define-action.server";
 import type { WeaponPoolItem } from "~/form/fields/WeaponPoolFormField";
 import type { MainWeaponId, StageId } from "~/modules/in-game-lists/types";
 import { requireRole } from "~/modules/permissions/guards.server";
+import { redirect } from "~/utils/http";
 import { vodVideoPage } from "~/utils/urls";
 import * as VodRepository from "../VodRepository.server";
 import { vodFormSchemaServer } from "../vods-schemas.server";

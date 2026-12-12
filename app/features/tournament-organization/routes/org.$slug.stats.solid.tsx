@@ -1,12 +1,12 @@
 // twin-of: org.$slug.stats.tsx@7733a0cf3c2f
 import { parse } from "date-fns";
-import type { MetaFunction } from "react-router";
 import { For } from "solid-js";
 import { SendouSection } from "~/components/elements/Section";
 import { Main } from "~/components/Main";
 import { useLoaderData } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { loader } from "../loaders/org.$slug.stats.server";

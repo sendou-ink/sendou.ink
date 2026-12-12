@@ -1,6 +1,5 @@
 // twin-of: translate.$language.tsx@311f24eb349f
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import { createContext, createSignal, For } from "solid-js";
 import { LinkButton } from "~/components/elements/Button";
 import {
@@ -16,6 +15,7 @@ import { useLoaderData } from "~/glue/matches";
 import { useDebounce } from "~/hooks/useDebounce";
 import { languages } from "~/modules/i18n/config";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import { TRANSLATE_PAGE } from "~/utils/urls";
 import { DraftActions } from "../components/DraftActions";

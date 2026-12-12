@@ -1,6 +1,5 @@
 // twin-of: plus.voting.tsx@56a6afa57684
 import { useLocation } from "@solidjs/router";
-import type { MetaFunction } from "react-router";
 import { Match, Show, Switch } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
@@ -13,6 +12,7 @@ import { usePlusVoting } from "~/features/plus-voting/core";
 import { UserCard } from "~/features/user-card/components/UserCard";
 import { useFetcher } from "~/glue/fetcher";
 import { useLoaderData } from "~/glue/matches";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import { PlusSuggestionComments } from "../../plus-suggestions/routes/plus.suggestions";
 import type { PlusVotingLoaderData } from "../loaders/plus.voting.server";

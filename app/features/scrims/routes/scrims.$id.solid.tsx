@@ -1,7 +1,8 @@
 // twin-of: scrims.$id.tsx@5d49dc264b65
-import type { MetaFunction } from "react-router";
+
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, scrimsPage } from "../../../utils/urls";

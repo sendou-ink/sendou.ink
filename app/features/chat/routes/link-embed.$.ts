@@ -1,5 +1,5 @@
-import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import type { LinkEmbedData } from "../chat-types";
 import * as LinkEmbeds from "../core/LinkEmbeds";
 import { resolveLinkEmbed } from "../link-embeds.server";

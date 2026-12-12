@@ -1,6 +1,7 @@
 // twin-of: to.$id.broadcast.$channel.design.canvas.tsx@3e3665fb6101
-import type { MetaFunction } from "react-router";
+
 import { BroadcastDesignCanvas } from "~/features/broadcast/components/BroadcastDesignCanvas";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { CAST_SCENE_SET } from "../components/CastScene";

@@ -1,11 +1,12 @@
 // twin-of: trophies.$id.tsx@2a0db6f5644a
-import type { MetaFunction } from "react-router";
+
 import { For, Show } from "solid-js";
 import { Divider } from "~/components/Divider";
 import { WeaponImage } from "~/components/Image";
 import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { useLoaderData } from "~/glue/matches";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
 import { userPage } from "~/utils/urls";
 import { TrophyShowcase } from "../components/TrophyShowcase";

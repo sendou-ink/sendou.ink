@@ -1,9 +1,9 @@
-import { RouterContextProvider } from "react-router";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ApiTokenFactory from "~/db/seed/factories/ApiTokenFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { ApiTokenType } from "~/features/api/api-types";
 import * as Bans from "~/features/ban/core/Bans.server";
+import { createRouterContextProvider } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import { apiAuthMiddleware } from "./api-auth-middleware.server";
 import { refreshApiTokensCache } from "./api-public-utils.server";
@@ -29,7 +29,7 @@ const callMiddleware = async (
 			url: new URL(request.url),
 			params: {},
 			pattern: "/api/*",
-			context: new RouterContextProvider(),
+			context: createRouterContextProvider(),
 		},
 		async () => new Response(NEXT_RESPONSE_BODY),
 	);

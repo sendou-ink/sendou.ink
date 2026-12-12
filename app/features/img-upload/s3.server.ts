@@ -1,6 +1,7 @@
 // from: https://github.com/remix-run/examples/blob/main/file-and-s3-upload/app/utils/s3.server.ts
 
 import { PassThrough } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import type { PutObjectCommandInput } from "@aws-sdk/client-s3";
 import {
 	NoSuchKey,
@@ -9,7 +10,6 @@ import {
 	S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
-import { writeAsyncIterableToWritable } from "@react-router/node";
 import { ServerConfig } from "~/config.server";
 
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
@@ -31,7 +31,7 @@ export async function uploadStreamToS3(data: any, filename: string) {
 	const stream = uploadStream({
 		Key: filename,
 	});
-	await writeAsyncIterableToWritable(data, stream.writeStream);
+	await pipeline(data, stream.writeStream);
 	const file = await stream.promise;
 	return file.Location;
 }

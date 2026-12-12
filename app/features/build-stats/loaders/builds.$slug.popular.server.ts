@@ -1,8 +1,8 @@
 import { cachified } from "@epic-web/cachified";
-import type { LoaderFunctionArgs } from "react-router";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import { weaponBuildsLayoutData } from "~/features/builds/core/weapon-builds-layout.server";
 import { cache, ttl } from "~/utils/cache.server";
+import type { LoaderFunctionArgs } from "~/utils/http";
 import { ANY_TIME, DEFAULT_UPDATED_SINCE } from "../build-stats-constants";
 import { buildStatsSearchParams } from "../build-stats-search-params";
 import { popularBuilds } from "../build-stats-utils";

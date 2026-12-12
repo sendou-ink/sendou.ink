@@ -1,4 +1,4 @@
-import type { MiddlewareFunction } from "react-router";
+import type { MiddlewareFunction } from "~/utils/http";
 import { sessionIdAsyncLocalStorage } from "./session-id-context.server";
 
 export const sessionIdMiddleware: MiddlewareFunction<Response> = async (

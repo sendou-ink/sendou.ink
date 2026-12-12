@@ -8,12 +8,12 @@ import {
 	type TFunction,
 } from "i18next";
 import { type FallbackNs, initReactI18next } from "react-i18next";
+import { createCookie } from "~/utils/cookies.server";
 import {
-	createContext,
-	createCookie,
+	createRouterContext,
 	type MiddlewareFunction,
 	type RouterContextProvider,
-} from "react-router";
+} from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import {
 	config,
@@ -41,7 +41,7 @@ const gameLanguageCookie = createCookie("i18n-game", COOKIE_OPTIONS);
 const languageCodes = languages.map((lang) => lang.code);
 const gameLanguageCodes = gameLanguages.map((lang) => lang.code);
 
-const i18nextContext = createContext<i18n>();
+const i18nextContext = createRouterContext<i18n>();
 
 interface I18nStore {
 	locale: LanguageCode;

@@ -1,5 +1,5 @@
 // twin-of: builds.$slug.popular.tsx@bfaa49447b89
-import type { MetaFunction } from "react-router";
+
 import { For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { EmptyState } from "~/components/EmptyState";
@@ -8,6 +8,7 @@ import { Layers, Shapes } from "~/components/icons/lucide";
 import { WeaponBuildsLayout } from "~/features/builds/components/WeaponBuildsLayout";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BUILDS_PAGE,

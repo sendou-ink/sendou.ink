@@ -1,5 +1,5 @@
 // twin-of: t.$customUrl.roster.tsx@b5ca89972314
-import type { MetaFunction } from "react-router";
+
 import { Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
@@ -17,6 +17,7 @@ import type { ArrayItemRenderContext } from "~/form/types";
 import { useLoaderData } from "~/glue/matches";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { loader } from "../loaders/t.$customUrl.roster.server";
 import {

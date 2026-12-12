@@ -1,6 +1,5 @@
 // twin-of: analyzer.tsx@c4c051bd98fe
 import type { JSX } from "@solidjs/web";
-import type { MetaFunction } from "react-router";
 import * as R from "remeda";
 import { createMemo, For, Show } from "solid-js";
 import { AbilitiesSelector } from "~/components/AbilitiesSelector";
@@ -63,6 +62,7 @@ import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
+import type { MetaFunction } from "~/utils/http";
 import { invariant } from "~/utils/invariant";
 import { logger } from "~/utils/logger";
 import type { SendouRouteHandle } from "~/utils/remix.server";

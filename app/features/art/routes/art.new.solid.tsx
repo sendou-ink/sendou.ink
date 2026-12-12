@@ -1,5 +1,5 @@
 // twin-of: art.new.tsx@6f8cd69d8347
-import type { MetaFunction } from "react-router";
+
 import { Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { FormMessage } from "~/components/FormMessage";
@@ -10,6 +10,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
+import type { MetaFunction } from "~/utils/http";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl } from "~/utils/urls";
 import { metaTitle } from "../../../utils/remix";
