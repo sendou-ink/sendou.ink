@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { pagePatternsOf } from "./glue/route-match";
 
 // the route table imports every route's remote module and so all of the server code
-const IMPORTS_ALL_ROUTES_TIMEOUT_MS = 30_000;
+const IMPORTS_ALL_ROUTES_TIMEOUT_MS = 120_000;
 
 afterEach(() => {
 	vi.unstubAllEnvs();

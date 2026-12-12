@@ -48,7 +48,3 @@ notepad.txt
 /docs/site/dist/
 /docs/site/.astro/
 /docs/site/public/screenshots/
-
-# Solid migration scratch output
-parity-output*/
-scripts/migration/zz-*.tmp.*

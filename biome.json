@@ -17,9 +17,7 @@
 			"!test-results/**/*",
 			"!playwright-report/**/*",
 			"!**/*.svg",
-			"!app/components/qrcodegen.ts",
-			"!parity-output*/**/*",
-			"!scripts/migration/zz-*"
+			"!app/components/qrcodegen.ts"
 		]
 	},
 	"linter": {

@@ -20,7 +20,6 @@ export default defineConfig((config) => {
 			watch: {
 				ignored: [
 					"**/docs/**",
-					"**/parity-output*/**",
 					"**/*.tmp.*",
 					"**/*.tmp/**",
 					"**/test-results/**",
