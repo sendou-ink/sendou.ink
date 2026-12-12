@@ -73,12 +73,17 @@ export function trackPointerDrag(
 	const options = { signal: listeners.signal, passive: false };
 	let isActive = false;
 	let point = origin;
+	let grabbingCursorStyle: HTMLStyleElement | null = null;
 
 	const delta = () => ({ x: point.x - origin.x, y: point.y - origin.y });
 	const activate = () => {
 		if (isActive) return;
 		isActive = true;
 		window.getSelection()?.removeAllRanges();
+		// steady while the dragged element lags a frame behind the pointer
+		if (downEvent.pointerType !== "touch") {
+			grabbingCursorStyle = createGrabbingCursorStyle();
+		}
 		handlers.onStart(delta(), point);
 	};
 	const activationTimeout =
@@ -88,6 +93,8 @@ export function trackPointerDrag(
 	const stop = () => {
 		clearTimeout(activationTimeout);
 		listeners.abort();
+		grabbingCursorStyle?.remove();
+		grabbingCursorStyle = null;
 		if (isActive) suppressClicks();
 	};
 	const cancel = () => {
@@ -309,4 +316,11 @@ function hasExceededDistance(delta: Point, measurement: Distance) {
 	if ("x" in measurement) return dx > measurement.x;
 
 	return dy > measurement.y;
+}
+
+function createGrabbingCursorStyle() {
+	const style = document.createElement("style");
+	style.textContent = "* { cursor: grabbing !important; }";
+	document.head.appendChild(style);
+	return style;
 }
