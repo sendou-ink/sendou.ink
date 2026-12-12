@@ -39,6 +39,7 @@ const READY_STATE_TONE = {
 } as const;
 
 const PRESENCE_STATUS_TONE = {
+	STREAMING: "accent",
 	FREE_TO_PLAY: "info",
 	ONLINE: "success",
 	IDLE: "warning",

@@ -3,7 +3,9 @@
  * event stream connections and activity pings. Nothing is written to the database: the choice is
  * read once when a connection opens, so a status is computed without a read. Each change reports
  * the users whose effective status changed, the ones others need to hear about. A sweep, run on an
- * interval by `PresenceEvents`, moves users to idle and, once their grace period ends, offline.
+ * interval by `PresenceEvents`, moves users to idle and, once their grace period ends, offline. Who is
+ * live on stream is handed over as a whole after each stream sync, and shows whether or not the user
+ * has the site open.
  */
 import type { PresenceChoice, PresenceStatus } from "../presence-types";
 import * as Presence from "./Presence";
@@ -20,11 +22,14 @@ export interface PresenceChange {
 
 declare global {
 	var __presenceEntries: Map<number, PresenceEntry> | undefined;
+	var __presenceStreamingUserIds: Set<number> | undefined;
 }
 
 // on globalThis so presence survives the dev server re-evaluating this module, like the connections it mirrors
 globalThis.__presenceEntries ??= new Map();
 const entries = globalThis.__presenceEntries;
+globalThis.__presenceStreamingUserIds ??= new Set();
+const streamingUserIds = globalThis.__presenceStreamingUserIds;
 
 /** Registers an opened connection of the user. `choice` is their saved choice, read as the connection opened. */
 export function connect(
@@ -39,7 +44,7 @@ export function connect(
 			lastActivityAt: now,
 			offlineAt: null,
 			choice,
-			status: "OFFLINE",
+			status: statusOf(userId),
 		};
 		entries.set(userId, entry);
 	}
@@ -98,9 +103,38 @@ export function setChoice(
 	return update(userId, entry, now);
 }
 
+/** Replaces who is live on stream, reporting the users whose status changed by it. */
+export function setStreaming(
+	userIds: Iterable<number>,
+	now = Date.now(),
+): PresenceChange[] {
+	const next = new Set(userIds);
+	const affectedUserIds = new Set([...streamingUserIds, ...next]);
+	const previousStatuses = new Map(
+		[...affectedUserIds].map((userId) => [userId, statusOf(userId)]),
+	);
+
+	streamingUserIds.clear();
+	for (const userId of next) streamingUserIds.add(userId);
+
+	const changes: PresenceChange[] = [];
+	for (const [userId, previous] of previousStatuses) {
+		const entry = entries.get(userId);
+		if (entry) entry.status = statusFor(userId, entry, now);
+
+		const change = changeFrom(userId, previous, statusOf(userId));
+		if (change) changes.push(change);
+	}
+
+	return changes;
+}
+
 /** The status others currently see for the user. */
 export function statusOf(userId: number): PresenceStatus {
-	return entries.get(userId)?.status ?? "OFFLINE";
+	const entry = entries.get(userId);
+	if (entry) return entry.status;
+
+	return streamingUserIds.has(userId) ? "STREAMING" : "OFFLINE";
 }
 
 /** The user's status along with their choice, for their own eyes. `null` while they don't have the site open. */
@@ -132,9 +166,10 @@ export function sweep(now = Date.now()): PresenceChange[] {
 	return changes;
 }
 
-/** Forgets every user, so a test doesn't see the users of the one before it present. */
+/** Forgets every user, so a test doesn't see the users of the one before it present or streaming. */
 export function clear() {
 	entries.clear();
+	streamingUserIds.clear();
 }
 
 function update(
@@ -143,9 +178,16 @@ function update(
 	now: number,
 ): PresenceChange | null {
 	const previous = entry.status;
-	entry.status = Presence.effectiveStatus(entry, now);
+	entry.status = statusFor(userId, entry, now);
 
 	return changeFrom(userId, previous, entry.status);
+}
+
+function statusFor(userId: number, entry: PresenceEntry, now: number) {
+	return Presence.effectiveStatus(
+		{ site: entry, isStreaming: streamingUserIds.has(userId) },
+		now,
+	);
 }
 
 function changeFrom(

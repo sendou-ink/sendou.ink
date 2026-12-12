@@ -2,7 +2,8 @@
  * Tells clients about presence changes over their event streams. A user's new status goes to the
  * connections watching them and to the user's own connections, which also hear their choice (for
  * the status picker). Owns the interval sweeping the
- * presence store, so idle and offline transitions are told about too.
+ * presence store, so idle and offline transitions are told about too, and hands the store who is live
+ * on stream.
  */
 import * as EventBus from "~/features/events/core/EventBus.server";
 import {
@@ -10,6 +11,7 @@ import {
 	type ServerEvent,
 	userChannel,
 } from "~/features/events/events-types";
+import * as LiveStreamRepository from "~/features/live-streams/LiveStreamRepository.server";
 import { PRESENCE } from "../presence-constants";
 import * as PresenceStore from "./PresenceStore.server";
 import * as PresenceWatchers from "./PresenceWatchers.server";
@@ -28,6 +30,15 @@ globalThis.__presenceSweepInterval = setInterval(() => {
 	}
 }, PRESENCE.SWEEP_INTERVAL_MS);
 globalThis.__presenceSweepInterval.unref?.();
+
+/** Reads who is live on stream (as last synced) into the presence store and tells about the statuses that changed by it. */
+export async function refreshStreaming() {
+	const userIds = await LiveStreamRepository.findStreamingUserIds();
+
+	for (const change of PresenceStore.setStreaming(userIds)) {
+		publish(change);
+	}
+}
 
 /** Sends a change the presence store reported to everyone who needs to hear of it. No-op for `null` (nothing changed). */
 export function publish(change: PresenceStore.PresenceChange | null) {

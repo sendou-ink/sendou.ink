@@ -4,6 +4,7 @@ import type { PresenceStatus } from "~/features/presence/presence-types";
 import { StatusDot } from "./StatusDot";
 
 const STATUSES: Array<{ status: PresenceStatus; label: string }> = [
+	{ status: "STREAMING", label: "Streaming" },
 	{ status: "FREE_TO_PLAY", label: "Free to play" },
 	{ status: "ONLINE", label: "Online" },
 	{ status: "IDLE", label: "Idle" },

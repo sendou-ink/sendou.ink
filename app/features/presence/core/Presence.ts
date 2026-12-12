@@ -1,6 +1,7 @@
 /**
  * Rules of a user's site status (presence): what others see, given the status the user picked,
- * whether they have the site open and when they were last active. Free to play never goes idle,
+ * whether they have the site open and when they were last active. A user live on stream shows as
+ * streaming above all else, site open or not. Free to play never goes idle,
  * Online goes idle after a while without input. There is no appearing offline: what a user does is
  * public anyway (queues, LFG, rosters), so a hidden status would only contradict it. A user whose
  * last connection closed still counts as present for a short grace period, so reloads and
@@ -20,17 +21,21 @@ export interface PresenceState {
 	choice: PresenceChoice;
 }
 
-/** The status others see for the user at `now`. */
+/**
+ * The status others see for the user at `now`. `site` is their presence on the site, `null` when
+ * nothing is known of it (they haven't had the site open lately).
+ */
 export function effectiveStatus(
-	state: PresenceState,
+	{ site, isStreaming }: { site: PresenceState | null; isStreaming: boolean },
 	now: number,
 ): PresenceStatus {
-	if (!isPresent(state, now)) {
+	if (isStreaming) return "STREAMING";
+	if (!site || !isPresent(site, now)) {
 		return "OFFLINE";
 	}
-	if (state.choice === "FREE_TO_PLAY") return "FREE_TO_PLAY";
+	if (site.choice === "FREE_TO_PLAY") return "FREE_TO_PLAY";
 
-	return now - state.lastActivityAt >= PRESENCE.IDLE_AFTER_MS
+	return now - site.lastActivityAt >= PRESENCE.IDLE_AFTER_MS
 		? "IDLE"
 		: "ONLINE";
 }

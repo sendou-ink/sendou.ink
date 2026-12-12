@@ -1341,6 +1341,14 @@ export function buildCases(fx: Fixtures): {
 	addStatic("LiveStreamRepository.findXRankStreams", () =>
 		LiveStreamRepository.findXRankStreams(Seasons.currentOrPrevious()!.nth),
 	);
+	addStatic("LiveStreamRepository.findStreamingUserIds", () =>
+		LiveStreamRepository.findStreamingUserIds(),
+	);
+	add(
+		"LiveStreamRepository.findMostViewedByUserIds",
+		fx.manyUserIds,
+		(userIds) => LiveStreamRepository.findMostViewedByUserIds(userIds),
+	);
 
 	add(
 		"MapNoteRepository.findAllVisibleByStageId",

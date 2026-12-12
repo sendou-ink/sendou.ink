@@ -708,6 +708,7 @@
 	"streamDeck.drawFailed": "Couldn't draw on the Stream Deck ({{message}}). Is another app drawing on it too?",
 	"streamDeck.keys": "Stream Deck keys",
 	"streamDeck.elgatoApp": "Quit Elgato's Stream Deck app first, as it draws on the same keys.",
+	"presence.STREAMING": "Streaming",
 	"presence.FREE_TO_PLAY": "Free to play",
 	"presence.ONLINE": "Online",
 	"presence.IDLE": "Idle",

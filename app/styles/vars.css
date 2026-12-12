@@ -170,6 +170,7 @@ html.dark [data-custom-theme],
 	--color-chart-kill: oklch(78% 0.19 150);
 
 	/* user status dots, at least 3:1 against --color-bg */
+	--color-presence-streaming: oklch(68% 0.2 305);
 	--color-presence-free-to-play: oklch(70% 0.16 245);
 	--color-presence-online: oklch(74% 0.19 148);
 	--color-presence-idle: oklch(83% 0.16 88);
@@ -247,6 +248,7 @@ html.light [data-custom-theme],
 	--color-chart-kill: oklch(55% 0.17 150);
 
 	/* user status dots, at least 3:1 against --color-bg */
+	--color-presence-streaming: oklch(52% 0.22 305);
 	--color-presence-free-to-play: oklch(56% 0.18 250);
 	--color-presence-online: oklch(60% 0.17 148);
 	--color-presence-idle: oklch(66% 0.15 72);

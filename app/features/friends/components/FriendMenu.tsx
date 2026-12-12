@@ -103,13 +103,10 @@ export function FriendMenu({
 						icon={<Avatar user={{ id, avatar }} size="xxsm" withStatus />}
 						subtitle={subtitle}
 						badge={
-							stream
-								? t("friends:friendsList.live")
-								: activityBadge
-									? t(ACTIVITY_BADGE_TRANSLATION_KEY[activityBadge])
-									: badge
+							activityBadge
+								? t(ACTIVITY_BADGE_TRANSLATION_KEY[activityBadge])
+								: badge
 						}
-						badgeVariant={stream ? "warning" : "default"}
 					>
 						{name}
 					</ListButton>

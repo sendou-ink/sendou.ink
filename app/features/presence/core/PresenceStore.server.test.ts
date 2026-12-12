@@ -215,3 +215,52 @@ describe("PresenceStore.ownPresenceOf", () => {
 		expect(PresenceStore.ownPresenceOf(USER_ID)).toBeNull();
 	});
 });
+
+describe("PresenceStore.setStreaming", () => {
+	test("reports a user without the site open going live and ending", () => {
+		expect(PresenceStore.setStreaming([USER_ID], NOW)).toEqual([
+			{ userId: USER_ID, status: "STREAMING" },
+		]);
+		expect(PresenceStore.statusOf(USER_ID)).toBe("STREAMING");
+
+		expect(PresenceStore.setStreaming([], NOW)).toEqual([
+			{ userId: USER_ID, status: "OFFLINE" },
+		]);
+		expect(PresenceStore.statusOf(USER_ID)).toBe("OFFLINE");
+	});
+
+	test("reports a user with the site open going back to their choice when the stream ends", () => {
+		PresenceStore.connect(USER_ID, "FREE_TO_PLAY", NOW);
+		PresenceStore.setStreaming([USER_ID], NOW);
+
+		expect(PresenceStore.setStreaming([], NOW)).toEqual([
+			{ userId: USER_ID, status: "FREE_TO_PLAY" },
+		]);
+	});
+
+	test("reports nothing for users still live or still not live", () => {
+		PresenceStore.connect(OTHER_USER_ID, "ONLINE", NOW);
+		PresenceStore.setStreaming([USER_ID], NOW);
+
+		expect(PresenceStore.setStreaming([USER_ID], NOW)).toEqual([]);
+	});
+
+	test("keeps a live user streaming through opening and closing the site", () => {
+		PresenceStore.setStreaming([USER_ID], NOW);
+
+		expect(PresenceStore.connect(USER_ID, "ONLINE", NOW)).toBeNull();
+		expect(PresenceStore.disconnect(USER_ID, NOW)).toBeNull();
+		expect(PresenceStore.sweep(NOW + PRESENCE.OFFLINE_GRACE_MS)).toEqual([]);
+		expect(PresenceStore.statusOf(USER_ID)).toBe("STREAMING");
+	});
+
+	test("shows a live user's own status as streaming, keeping their choice", () => {
+		PresenceStore.connect(USER_ID, "FREE_TO_PLAY", NOW);
+		PresenceStore.setStreaming([USER_ID], NOW);
+
+		expect(PresenceStore.ownPresenceOf(USER_ID)).toEqual({
+			status: "STREAMING",
+			choice: "FREE_TO_PLAY",
+		});
+	});
+});

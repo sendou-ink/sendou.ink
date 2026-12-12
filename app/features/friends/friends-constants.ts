@@ -28,10 +28,11 @@ export type FriendActivityType =
 export type FriendActivityBadge = "MATCH" | "NEXT" | "LOOKING" | "IN_LOBBY";
 
 const PRESENCE_SORT_VALUE: Record<PresenceStatus, number> = {
-	FREE_TO_PLAY: 0,
-	ONLINE: 1,
-	IDLE: 2,
-	OFFLINE: 3,
+	STREAMING: 0,
+	FREE_TO_PLAY: 1,
+	ONLINE: 2,
+	IDLE: 3,
+	OFFLINE: 4,
 };
 
 const ACTIVITY_BADGE: Record<FriendActivityType, FriendActivityBadge | null> = {
@@ -63,7 +64,7 @@ export function friendActivitySortValue(type: FriendActivityType | null) {
 	return 0;
 }
 
-/** Section of the friends list: pinned friends with activity at the top, then the rest with activity, then pinned ones and then the rest, each by their status (free to play, online, idle, offline). Lower sorts first. */
+/** Section of the friends list: pinned friends with activity at the top, then the rest with activity, then pinned ones and then the rest, each by their status (streaming, free to play, online, idle, offline). Lower sorts first. */
 export function friendSectionSortValue({
 	isPinned,
 	activityType,

@@ -3,6 +3,7 @@ import * as Bans from "~/features/ban/core/Bans.server";
 import * as FeedCache from "~/features/feed/core/FeedCache.server";
 import { clearParticipationInfoMap } from "~/features/front-page/core/ShowcaseTournaments.server";
 import * as LobbyActivity from "~/features/lobbies/core/LobbyActivity.server";
+import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import { clearDefaultMapWeightsCache } from "~/features/sendouq/core/default-maps.server";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
 import { clearSeasonSkillsCache } from "~/features/sendouq/q-utils.server";
@@ -35,4 +36,5 @@ export async function refreshCaches() {
 	await refreshApiTokensCache();
 	await refreshRunningTournaments();
 	await LobbyActivity.refresh();
+	await PresenceEvents.refreshStreaming();
 }

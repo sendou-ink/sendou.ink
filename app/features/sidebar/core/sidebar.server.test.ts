@@ -118,11 +118,13 @@ describe("orderSidebarFriends", () => {
 			entry("idle", { presence: "IDLE" }),
 			entry("online", { presence: "ONLINE" }),
 			entry("freeToPlay", { presence: "FREE_TO_PLAY" }),
+			entry("streaming", { presence: "STREAMING" }),
 			entry("active", { activityType: "SENDOUQ_MATCH" }),
 		]);
 
 		expect(idsOf(ordered)).toEqual([
 			"active",
+			"streaming",
 			"freeToPlay",
 			"online",
 			"idle",

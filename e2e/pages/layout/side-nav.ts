@@ -134,6 +134,7 @@ export class FriendRow {
 		this.locators = {
 			subtitle: this.trigger.locator("span[class*='listLinkSubtitle']"),
 			badge: this.trigger.locator("span[class*='listLinkBadge']"),
+			statusDot: this.trigger.locator("[data-status]"),
 		};
 	}
 

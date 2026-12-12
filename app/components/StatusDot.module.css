@@ -37,6 +37,10 @@
 	border-width: 1.5px;
 }
 
+.streaming {
+	color: var(--color-presence-streaming);
+}
+
 .freeToPlay {
 	color: var(--color-presence-free-to-play);
 }

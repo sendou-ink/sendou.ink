@@ -93,7 +93,30 @@ describe("Presence.effectiveStatus", () => {
 			expected: "OFFLINE",
 		},
 	])("$why: $expected", ({ state, expected }) => {
-		expect(Presence.effectiveStatus(state, NOW)).toBe(expected);
+		expect(
+			Presence.effectiveStatus({ site: state, isStreaming: false }, NOW),
+		).toBe(expected);
+	});
+
+	test.each([
+		{ why: "online", site: connected() },
+		{ why: "free to play", site: connected({ choice: "FREE_TO_PLAY" }) },
+		{
+			why: "idle",
+			site: connected({ lastActivityAt: NOW - PRESENCE.IDLE_AFTER_MS }),
+		},
+		{ why: "site closed", site: closed(PRESENCE.OFFLINE_GRACE_MS) },
+		{ why: "site never opened", site: null },
+	])("streaming wins over $why", ({ site }) => {
+		expect(Presence.effectiveStatus({ site, isStreaming: true }, NOW)).toBe(
+			"STREAMING",
+		);
+	});
+
+	test("site never opened and not streaming: OFFLINE", () => {
+		expect(
+			Presence.effectiveStatus({ site: null, isStreaming: false }, NOW),
+		).toBe("OFFLINE");
 	});
 });
 
