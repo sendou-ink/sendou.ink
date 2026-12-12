@@ -14,6 +14,7 @@
 	"friendsList.live": "Live",
 	"friendsList.inMatch": "Match",
 	"friendsList.nextMatch": "Next",
+	"friendsList.lookingForMatch": "Looking",
 	"friendsList.watchStream": "Watch stream",
 	"friendsList.joinSendouQ": "Join SendouQ",
 	"friendsList.deleteFriend": "Delete friend",

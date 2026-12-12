@@ -11,14 +11,17 @@ export type FriendActivityType =
 	| "SENDOUQ_MATCH"
 	| "TOURNAMENT_MATCH"
 	| "TOURNAMENT_WAITING"
+	/** In a SendouQ group with room for more members */
 	| "SENDOUQ"
+	/** In a full SendouQ group queueing for a match */
+	| "SENDOUQ_LOOKING"
 	| "TOURNAMENT_SUB"
 	/** Present in a lobby, i.e. checked in or playing, with a spot free and the viewer not in it */
 	| "LOBBY"
 	/** Signed up for a lobby starting soon that the viewer could join too */
 	| "LOBBY_UPCOMING";
 
-export type FriendActivityBadge = "MATCH" | "NEXT";
+export type FriendActivityBadge = "MATCH" | "NEXT" | "LOOKING";
 
 const PRESENCE_SORT_VALUE: Record<PresenceStatus, number> = {
 	FREE_TO_PLAY: 0,
@@ -32,6 +35,7 @@ const ACTIVITY_BADGE: Record<FriendActivityType, FriendActivityBadge | null> = {
 	TOURNAMENT_MATCH: "MATCH",
 	TOURNAMENT_WAITING: "NEXT",
 	SENDOUQ: null,
+	SENDOUQ_LOOKING: "LOOKING",
 	TOURNAMENT_SUB: null,
 	LOBBY: null,
 	LOBBY_UPCOMING: null,

@@ -34,6 +34,7 @@ import {
 const ACTIVITY_BADGE_TRANSLATION_KEY = {
 	MATCH: "friends:friendsList.inMatch",
 	NEXT: "friends:friendsList.nextMatch",
+	LOOKING: "friends:friendsList.lookingForMatch",
 } as const satisfies Record<FriendActivityBadge, string>;
 
 export function FriendMenu({

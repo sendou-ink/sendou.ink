@@ -56,6 +56,17 @@ describe("orderSidebarFriends", () => {
 		expect(idsOf(ordered)).toEqual(["q3", "q1", "q2", "sub1"]);
 	});
 
+	test("ranks a full group looking for a match with the matches, after the joinable activities", () => {
+		const ordered = orderSidebarFriends([
+			entry("idle"),
+			entry("looking", { activityType: "SENDOUQ_LOOKING" }),
+			entry("match", { activityType: "SENDOUQ_MATCH" }),
+			entry("lobby", { activityType: "LOBBY" }),
+		]);
+
+		expect(idsOf(ordered)).toEqual(["lobby", "looking", "match", "idle"]);
+	});
+
 	test("keeps every friend, however many there are", () => {
 		const ordered = orderSidebarFriends([
 			...Array.from({ length: 12 }, (_, i) => entry(`idle${i}`)),

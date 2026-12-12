@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { friendSectionSortValue } from "./friends-constants";
+import {
+	friendActivitySortValue,
+	friendSectionSortValue,
+} from "./friends-constants";
 
 describe("friendSectionSortValue", () => {
 	test.each([
@@ -65,6 +68,25 @@ describe("friendSectionSortValue", () => {
 			expect(friendSectionSortValue({ isPinned, activityType, presence })).toBe(
 				expected,
 			);
+		},
+	);
+});
+
+describe("friendActivitySortValue", () => {
+	test.each([
+		{ activityType: "SENDOUQ", expected: 4 },
+		{ activityType: "LOBBY", expected: 4 },
+		{ activityType: "TOURNAMENT_SUB", expected: 3 },
+		{ activityType: "LOBBY_UPCOMING", expected: 3 },
+		{ activityType: "SENDOUQ_MATCH", expected: 2 },
+		{ activityType: "SENDOUQ_LOOKING", expected: 2 },
+		{ activityType: "TOURNAMENT_MATCH", expected: 2 },
+		{ activityType: "TOURNAMENT_WAITING", expected: 2 },
+		{ activityType: null, expected: 0 },
+	] as const)(
+		"$activityType sorts as $expected",
+		({ activityType, expected }) => {
+			expect(friendActivitySortValue(activityType)).toBe(expected);
 		},
 	);
 });

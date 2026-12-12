@@ -130,8 +130,9 @@ async function resolveSendouQMatchStreams() {
 }
 
 /**
- * What a friend is currently doing: an ongoing SendouQ or tournament match first, then being in a lobby the viewer
- * could join them in, then looking for members and last an upcoming lobby the viewer could join.
+ * What a friend is currently doing: an ongoing SendouQ match, a full SendouQ group looking for one or a tournament
+ * match first, then being in a lobby the viewer could join them in, then looking for members and last an upcoming
+ * lobby the viewer could join.
  */
 function resolveFriendActivity({
 	friendId,
@@ -171,6 +172,23 @@ function resolveFriendActivity({
 			tournamentId: null,
 			lobbyId: null,
 			stream: sendouQMatchStreams.get(ownGroup.matchId) ?? null,
+		};
+	}
+
+	if (
+		ownGroup &&
+		ownGroup.members.length >= FULL_GROUP_SIZE &&
+		ownGroup.status !== "PREPARING" &&
+		!activity.sendouq?.expired
+	) {
+		return {
+			type: "SENDOUQ_LOOKING",
+			subtitle: SENDOUQ_ACTIVITY_LABEL,
+			badge: null,
+			matchId: null,
+			tournamentId: null,
+			lobbyId: null,
+			stream: null,
 		};
 	}
 
