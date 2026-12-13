@@ -71,7 +71,6 @@ function staffFormSchema({
 			}),
 		}),
 		superRefine((data, ctx) => {
-			// XXX: check whether a user should be allowed to be both Streamer and Pool captain (one role per user for now)
 			const userIds = data.staff.map((staffer) => staffer.userId);
 			if (userIds.length !== new Set(userIds).size) {
 				ctx.addIssue({

@@ -35,7 +35,6 @@ export default function HelpdeskPage() {
 				</LinkButton>
 			</div>
 			{data.posts.length === 0 ? (
-				// XXX: pass the helpdesk nav icon once the nav link step adds one
 				<EmptyState>{t("helpdesk:list.empty")}</EmptyState>
 			) : null}
 			<HelpdeskPostList posts={data.posts} />
