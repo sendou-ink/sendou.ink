@@ -7,7 +7,7 @@ export const CHAT_MENTION_SOUND = "chat_mention";
 
 /** How many custom stickers and emotes a supporter can have (deleted ones not counted) and how big each file can be. */
 export const CUSTOM_IMAGE_LIMITS = {
-	STICKER: { maxCount: 10, maxBytes: 512 * 1024 },
+	STICKER: { maxCount: 10, maxBytes: 1024 * 1024 },
 	EMOTE: { maxCount: 10, maxBytes: 256 * 1024 },
 } as const;
 export const CUSTOM_STICKER_NAME_MAX_LENGTH = 32;

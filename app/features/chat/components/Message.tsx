@@ -35,7 +35,7 @@ import styles from "./Message.module.css";
 import { MessagesContext } from "./MessagesContext";
 import { StickerImage } from "./StickerImage";
 
-const STICKER_MESSAGE_SIZE = 96;
+const STICKER_MESSAGE_SIZE = 128;
 
 export function Message({
 	message,

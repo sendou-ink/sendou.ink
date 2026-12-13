@@ -84,7 +84,7 @@
 	"errors.invalidEmote": "Message has an unknown emote",
 	"errors.tierListUrlIncomplete": "Tier list URL is incomplete or the tier list is empty",
 	"errors.imageTooLarge": "Image is too large. Try one with a smaller file size.",
-	"errors.stickerTooLarge": "Sticker is too large, it can be at most 512 KB",
+	"errors.stickerTooLarge": "Sticker is too large, it can be at most 1024 KB",
 	"errors.stickerFormat": "Sticker must be a GIF, PNG or WebP image",
 	"errors.emoteTooLarge": "Emote is too large, it can be at most 256 KB",
 	"errors.emoteFormat": "Emote must be a GIF, PNG or WebP image",
