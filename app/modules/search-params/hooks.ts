@@ -2,6 +2,7 @@ import {
 	type Location,
 	type LocationChange,
 	type NavigateOptions,
+	useBeforeLeave,
 	useIsRouting,
 	useLocation,
 	useNavigate,
@@ -12,7 +13,10 @@ import {
 	type Accessor,
 	createMemo,
 	createOptimistic,
+	createStore,
 	onSettled,
+	type Store,
+	snapshot,
 } from "solid-js";
 import { clientOnlySearchState } from "~/glue/matches";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
@@ -25,6 +29,9 @@ import * as SearchParams from "./search-params";
 
 type AnyShape = Record<string, ParamDef<any>>;
 
+/** Least time between two URL writes of a {@link useSearchParamsStore}: browsers throttle `history.replaceState` (Safari throws past ~100 calls in 10 seconds). */
+const STORE_URL_WRITE_INTERVAL_MS = 250;
+
 interface SetSearchParamsOptions {
 	replace?: boolean;
 	preventScrollReset?: boolean;
@@ -35,6 +42,14 @@ interface SetSearchParamsOptions {
 type SetSearchParams<Shape extends AnyShape> = (
 	updates: Partial<SearchParamsValues<Shape>>,
 	opts?: SetSearchParamsOptions,
+) => void;
+
+type SetSearchParamsStore<Shape extends AnyShape> = (
+	update: (draft: SearchParamsValues<Shape>) => void,
+	opts?: {
+		/** `false` changes only the store, e.g. for the in-between states of a drag; the next write carries them. */
+		writeUrl?: boolean;
+	},
 ) => void;
 
 /**
@@ -77,6 +92,119 @@ export function useSearchParam<
 }
 
 /**
+ * The params as a store the page owns, for a page whose own state is what its URL records (an editor
+ * shared by link). Seeded from the URL, then the store is the source of truth: the setter changes it
+ * in its draft and mirrors it to the URL, never reading the URL back. Only `loader: false` params
+ * belong in such a definition.
+ *
+ * URL writes are throttled (the first one right away, those following it at most every
+ * {@link STORE_URL_WRITE_INTERVAL_MS}) and encode the store as it is when they run. One still waiting
+ * is written before the page navigates away. A navigation that brings other values than the store
+ * last wrote (a link to the page with another state) seeds the store again.
+ */
+export function useSearchParamsStore<Shape extends AnyShape>(
+	definition: SearchParamsDefinition<Shape>,
+): [Store<SearchParamsValues<Shape>>, SetSearchParamsStore<Shape>] {
+	const location = useLocation();
+	const setSearchParams = useSetSearchParams(definition);
+	const relevantSearch = createMemo(() =>
+		SearchParams.pickRelevantSearch(definition.keys, location.search),
+	);
+	// the store's own writes still to show up in the location, oldest first
+	const ownWrites: string[] = [];
+	let pendingWrite: ReturnType<typeof setTimeout> | undefined;
+	let lastWriteAt = Number.NEGATIVE_INFINITY;
+
+	const [values, setValues] = createStore<SearchParamsValues<Shape>>(
+		(draft) => {
+			const search = relevantSearch();
+			const ownWriteIndex = ownWrites.indexOf(search);
+			if (ownWriteIndex !== -1) {
+				ownWrites.splice(0, ownWriteIndex + 1);
+				return;
+			}
+
+			ownWrites.length = 0;
+			cancelPendingWrite();
+			Object.assign(draft, definition.parse(new URLSearchParams(search)));
+		},
+		// filled by the first run; `never` as the seed type can't be checked against a generic shape
+		{} as never,
+	);
+
+	const writeUrl = () => {
+		pendingWrite = undefined;
+		lastWriteAt = performance.now();
+
+		const written = setSearchParams(snapshot(values));
+		if (written !== undefined) {
+			ownWrites.push(SearchParams.pickRelevantSearch(definition.keys, written));
+		}
+	};
+
+	const scheduleUrlWrite = () => {
+		if (pendingWrite !== undefined) return;
+
+		pendingWrite = setTimeout(
+			writeUrl,
+			Math.max(
+				0,
+				lastWriteAt + STORE_URL_WRITE_INTERVAL_MS - performance.now(),
+			),
+		);
+	};
+
+	function cancelPendingWrite() {
+		clearTimeout(pendingWrite);
+		pendingWrite = undefined;
+	}
+
+	// leaving, the router is done with this page: written straight to the history entry
+	const writePendingUrlOnLeave = () => {
+		if (pendingWrite === undefined) return;
+		cancelPendingWrite();
+
+		const { next } = SearchParams.applyToSearchParams(
+			definition,
+			new URLSearchParams(window.location.search),
+			snapshot(values),
+		);
+		const search = next.toString();
+		window.history.replaceState(
+			window.history.state,
+			"",
+			`${window.location.pathname}${search ? `?${search}` : ""}${window.location.hash}`,
+		);
+	};
+
+	if (!isServer) {
+		useBeforeLeave((event) => {
+			// back and forward have already moved to another history entry
+			const isStillOnLeavingEntry =
+				window.location.pathname === event.from.pathname &&
+				window.location.search === event.from.search;
+			if (isStillOnLeavingEntry) writePendingUrlOnLeave();
+		});
+	}
+
+	onSettled(() => {
+		window.addEventListener("pagehide", writePendingUrlOnLeave);
+
+		return () => {
+			window.removeEventListener("pagehide", writePendingUrlOnLeave);
+			cancelPendingWrite();
+		};
+	});
+
+	const set: SetSearchParamsStore<Shape> = (update, opts) => {
+		setValues(update);
+		if (opts?.writeUrl !== false) scheduleUrlWrite();
+	};
+
+	return [values, set];
+}
+
+/**
  * The values as the router's location has them, a write showing only once its navigation has loaded. A
  * `query()` fetching the page's data is keyed on these, which makes the fetch part of the navigation:
  * keyed on the values of {@link useSearchParamsTyped} it would start over for every write shown ahead.
@@ -111,9 +239,13 @@ function useDecodedValues<Shape extends AnyShape>(
 	);
 }
 
+/** The returned setter gives the search it navigated to, `undefined` when the write changed nothing. */
 function useSetSearchParams<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
-): SetSearchParams<Shape> {
+): (
+	updates: Partial<SearchParamsValues<Shape>>,
+	opts?: SetSearchParamsOptions,
+) => string | undefined {
 	const navigate = useNavigate() as unknown as ComposingNavigator;
 	const location = useLocation();
 	const isRouting = isServer ? () => false : useIsRouting();
@@ -169,6 +301,8 @@ function useSetSearchParams<Shape extends AnyShape>(
 		if (searchAfterWrite !== undefined) {
 			setWriteInFlight({ pathname, search: searchAfterWrite });
 		}
+
+		return searchAfterWrite;
 	};
 }
 

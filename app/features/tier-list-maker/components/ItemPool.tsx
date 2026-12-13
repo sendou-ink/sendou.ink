@@ -7,7 +7,7 @@ import styles from "./ItemPool.module.css";
 import { TierListItemImage } from "./TierListItemImage";
 
 export function ItemPool(props: { items: TierListItem[]; emptyText?: string }) {
-	const { itemType, placementMode, selectedTierId, handleAddItemToTier } =
+	const { params, placementMode, selectedTierId, handleAddItemToTier } =
 		useTierListState();
 
 	return (
@@ -15,7 +15,7 @@ export function ItemPool(props: { items: TierListItem[]; emptyText?: string }) {
 			{props.items.length === 0 && props.emptyText ? (
 				<div class={styles.empty}>{props.emptyText}</div>
 			) : null}
-			<div class={styles.pool} data-item-type={itemType()}>
+			<div class={styles.pool} data-item-type={params.type}>
 				<For each={props.items} keyed={(item) => DragIds.itemId(item)}>
 					{(item) => (
 						<>

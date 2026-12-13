@@ -60,8 +60,8 @@ const PLACEMENT_MODES = [
 export function PoolPane() {
 	const { t } = useTranslation(["tier-list-maker", "common"]);
 	const {
-		itemType,
-		setItemType,
+		params,
+		setParams,
 		availableItems,
 		placementMode,
 		setPlacementMode,
@@ -107,9 +107,11 @@ export function PoolPane() {
 					<SendouSelect
 						class={styles.typeSelect}
 						aria-label={t("tier-list-maker:itemType")}
-						selectedKey={itemType()}
+						selectedKey={params.type}
 						onSelectionChange={(key) =>
-							setItemType(key as TierListItem["type"])
+							setParams((draft) => {
+								draft.type = key as TierListItem["type"];
+							})
 						}
 						items={ITEM_TYPES}
 					>
@@ -180,44 +182,52 @@ export function PoolPane() {
 
 function PoolFilters() {
 	const { t } = useTranslation(["tier-list-maker", "common", "game-misc"]);
-	const {
-		itemType,
-		hideAltKits,
-		setHideAltKits,
-		hideAltSkins,
-		setHideAltSkins,
-		canAddDuplicates,
-		setCanAddDuplicates,
-		selectedModes,
-		setSelectedModes,
-	} = useTierListState();
+	const { params, setParams } = useTierListState();
 
 	const toggleMode = (mode: ModeShort, isSelected: boolean) =>
-		setSelectedModes(
-			isSelected
-				? [...selectedModes(), mode]
-				: selectedModes().filter((selectedMode) => selectedMode !== mode),
-		);
+		setParams((draft) => {
+			draft.modes = isSelected
+				? [...draft.modes, mode]
+				: draft.modes.filter((selectedMode) => selectedMode !== mode);
+		});
 
 	return (
 		<div class={styles.filters}>
 			<FilterChip
-				isSelected={canAddDuplicates()}
-				onChange={setCanAddDuplicates}
+				isSelected={params.canAddDuplicates}
+				onChange={(isSelected) =>
+					setParams((draft) => {
+						draft.canAddDuplicates = isSelected;
+					})
+				}
 			>
 				{t("tier-list-maker:allowDuplicates")}
 			</FilterChip>
-			{itemType() === "main-weapon" ? (
+			{params.type === "main-weapon" ? (
 				<>
-					<FilterChip isSelected={hideAltKits()} onChange={setHideAltKits}>
+					<FilterChip
+						isSelected={params.hideAltKits}
+						onChange={(isSelected) =>
+							setParams((draft) => {
+								draft.hideAltKits = isSelected;
+							})
+						}
+					>
 						{t("tier-list-maker:hideAltKits")}
 					</FilterChip>
-					<FilterChip isSelected={hideAltSkins()} onChange={setHideAltSkins}>
+					<FilterChip
+						isSelected={params.hideAltSkins}
+						onChange={(isSelected) =>
+							setParams((draft) => {
+								draft.hideAltSkins = isSelected;
+							})
+						}
+					>
 						{t("tier-list-maker:hideAltSkins")}
 					</FilterChip>
 				</>
 			) : null}
-			{itemType() === "stage-mode" ? (
+			{params.type === "stage-mode" ? (
 				// biome-ignore lint/a11y/useSemanticElements: a fieldset would bring its own box into the chip row
 				<div
 					class={styles.modeFilters}
@@ -227,7 +237,7 @@ function PoolFilters() {
 					<For each={modesShort}>
 						{(mode) => (
 							<FilterChip
-								isSelected={selectedModes().includes(mode)}
+								isSelected={params.modes.includes(mode)}
 								onChange={(isSelected) => toggleMode(mode, isSelected)}
 								title={t(`game-misc:MODE_LONG_${mode}`)}
 							>

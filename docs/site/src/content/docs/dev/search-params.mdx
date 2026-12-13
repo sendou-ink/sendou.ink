@@ -100,6 +100,22 @@ setParams({ f: x, focused: "2" }); // mixed batch → one navigation carrying bo
 - Default navigation options are `{ replace: true, preventScrollReset: true }`, overridable per call for `loader: true` writes: `setParams(values, { replace: false, preventScrollReset: false })`.
 - For a focused subscription to one param: `const [focused, setFocused] = useSearchParam(buildsSearchParams, "focused")` — `focused()` updates only when that param changes.
 
+### A page whose state is its URL
+
+A page that edits a document kept in its URL (the tier list maker, say) reads the URL once and keeps the document in a store instead:
+
+```ts
+const [params, setParams] = useSearchParamsStore(tierListMakerSearchParams);
+
+params.title;                                            // a store, read it in JSX or a memo
+setParams((draft) => draft.state.addItem(tierId, item)); // changes the store and writes the URL
+setParams((draft) => draft.state.moveItem(move), { writeUrl: false }); // the store only (a drag in progress)
+```
+
+- The store is the source of truth: the URL is written from it and never read back, except when a navigation brings values the store did not write itself (a link to the page with another list), which seeds the store again.
+- A change shows at once. The URL write is throttled: the first one goes out right away, the ones following it at most every 250ms, each encoding the store as it is then. Browsers throttle `history.replaceState` too, Safari throwing past about 100 calls in 10 seconds, which typing into a text field otherwise reaches. A write still waiting is written before the page navigates away.
+- Only `loader: false` params belong in such a definition.
+
 Pagination goes through `useSearchParamPagination({ definition, currentPage, pagesCount })` where the definition declares a numeric `page` param.
 
 ## Href building

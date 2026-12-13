@@ -20,7 +20,7 @@ export interface TierListGraphicAuthor {
 export function TierListGraphic(props: {
 	title: string;
 	author?: TierListGraphicAuthor;
-	tiers: Array<TierListMakerTier & { items: TierListItem[] }>;
+	tiers: Array<TierListMakerTier & { items: readonly TierListItem[] }>;
 	showTierHeaders: boolean;
 }) {
 	const { t } = useTranslation(["tier-list-maker"]);

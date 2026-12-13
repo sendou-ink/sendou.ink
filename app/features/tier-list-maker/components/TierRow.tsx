@@ -26,9 +26,8 @@ interface TierRowProps {
 
 export function TierRow(props: TierRowProps) {
 	const {
+		params,
 		activeItem,
-		getItemsInTier,
-		showTierHeaders,
 		placementMode,
 		selectedTierId,
 		setSelectedTierId,
@@ -36,13 +35,14 @@ export function TierRow(props: TierRowProps) {
 	const dnd = useTierListDnd();
 	const { t } = useTranslation(["tier-list-maker", "common"]);
 
-	const items = () => getItemsInTier(props.tier.id);
+	const items = () => params.state.itemsIn(props.tier.id);
 	const sortableId = () => DragIds.tierSortableId(props.tier.id);
 	const isOver = () => {
 		const over = dnd.overId();
 		return (
 			over !== null &&
-			(over === props.tier.id || items().map(DragIds.itemId).includes(over))
+			(over === props.tier.id ||
+				items().some((item) => DragIds.itemId(item) === over))
 		);
 	};
 	const isReordering = () => dnd.activeId() === sortableId();
@@ -89,7 +89,7 @@ export function TierRow(props: TierRowProps) {
 				transition: dnd.transitionOf(sortableId()),
 			}}
 		>
-			{showTierHeaders() ? (
+			{params.showTierHeaders ? (
 				<TierEditorPopover
 					tier={props.tier}
 					trigger={
@@ -150,7 +150,7 @@ export function TierRow(props: TierRowProps) {
 			</div>
 
 			<div class={styles.rowActions}>
-				{showTierHeaders() ? null : (
+				{params.showTierHeaders ? null : (
 					<TierEditorPopover
 						tier={props.tier}
 						trigger={

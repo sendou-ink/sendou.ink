@@ -27,7 +27,6 @@ import {
 import { arrayMove } from "~/utils/arrays";
 import { useTierListState } from "./contexts/TierListContext";
 import * as DragIds from "./core/DragIds";
-import * as TierList from "./core/TierList";
 
 const PICK_UP_VIBRATION_MS = 10;
 const MOUSE_ACTIVATION_DISTANCE_PX = 4;
@@ -135,7 +134,7 @@ export function TierListDndProvider(props: {
 		return (
 			Boolean(drag?.isPlacingFromPool) &&
 			item !== null &&
-			TierList.tierOf(tierList.state(), item) === null
+			tierList.params.state.tierOf(item) === null
 		);
 	};
 
@@ -262,7 +261,7 @@ export function TierListDndProvider(props: {
 			id,
 			isTierDrag: DragIds.tierIdFromSortableId(id) !== null,
 			isPlacingFromPool:
-				item !== null && TierList.tierOf(tierList.state(), item) === null,
+				item !== null && tierList.params.state.tierOf(item) === null,
 			isKeyboard,
 			initialRect: layoutRect(node),
 		};
@@ -453,7 +452,7 @@ export function TierListDndProvider(props: {
 			if (!current || !over) return result;
 
 			const measured = rects();
-			const state = tierList.state();
+			const state = tierList.params.state;
 
 			if (current.isTierDrag) {
 				const ids = state.tiers.map((tier) => DragIds.tierSortableId(tier.id));
@@ -484,7 +483,7 @@ export function TierListDndProvider(props: {
 			}
 
 			for (const tier of state.tiers) {
-				const ids = (state.tierItems.get(tier.id) ?? []).map(DragIds.itemId);
+				const ids = state.itemsIn(tier.id).map(DragIds.itemId);
 				const activeIndex = ids.indexOf(current.id);
 				const overIndex = ids.indexOf(over);
 				if (activeIndex === -1 || overIndex === -1) continue;

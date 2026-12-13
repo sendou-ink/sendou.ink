@@ -87,21 +87,19 @@ function TierListMakerContent() {
 /** Everything about the picture: the tiers and what the export shows. */
 function ListPane() {
 	const { t } = useTranslation(["tier-list-maker"]);
-	const {
-		state,
-		handleAddTier,
-		handleReset,
-		showTierHeaders,
-		setShowTierHeaders,
-	} = useTierListState();
+	const { params, setParams, handleAddTier, handleReset } = useTierListState();
 
 	return (
 		<section class={styles.listPane}>
 			<div class={styles.toolbar}>
 				<TierListExportDialog />
 				<SendouSwitch
-					isSelected={showTierHeaders()}
-					onChange={setShowTierHeaders}
+					isSelected={params.showTierHeaders}
+					onChange={(isSelected) =>
+						setParams((draft) => {
+							draft.showTierHeaders = isSelected;
+						})
+					}
 				>
 					{t("tier-list-maker:showTierHeaders")}
 				</SendouSwitch>
@@ -111,9 +109,7 @@ function ListPane() {
 			</div>
 
 			<div class={styles.tierList}>
-				<For each={state().tiers} keyed={(tier) => tier.id}>
-					{(tier) => <TierRow tier={tier()} />}
-				</For>
+				<For each={params.state.tiers}>{(tier) => <TierRow tier={tier} />}</For>
 				<button type="button" class={styles.addTier} onClick={handleAddTier}>
 					<Plus class={styles.addTierIcon} />
 					{t("tier-list-maker:addTier")}
@@ -126,8 +122,7 @@ function ListPane() {
 function TierListExportDialog() {
 	const { t } = useTranslation(["tier-list-maker", "common"]);
 	const user = useUser();
-	const { state, getItemsInTier, showTierHeaders, title, setTitle } =
-		useTierListState();
+	const { params, setParams } = useTierListState();
 	const [showUsername, setShowUsername] = createSignal(true);
 
 	return (
@@ -140,16 +135,21 @@ function TierListExportDialog() {
 			heading={t("common:imageExport.export")}
 			filename="tier-list"
 			qrCodePath={tierListMakerSearchParams.href(TIER_LIST_MAKER_URL, {
-				state: state(),
-				title: title(),
-				showTierHeaders: showTierHeaders(),
+				state: params.state,
+				title: params.title,
+				showTierHeaders: params.showTierHeaders,
 			})}
 			settings={
 				<>
 					<input
 						type="text"
-						value={title()}
-						onInput={(e) => setTitle(e.currentTarget.value)}
+						value={params.title}
+						onInput={(e) => {
+							const title = e.currentTarget.value;
+							setParams((draft) => {
+								draft.title = title;
+							});
+						}}
 						placeholder={t("tier-list-maker:title")}
 						aria-label={t("tier-list-maker:title")}
 					/>
@@ -165,13 +165,13 @@ function TierListExportDialog() {
 			}
 		>
 			<TierListGraphic
-				title={title()}
+				title={params.title}
 				author={showUsername() ? user() : undefined}
-				tiers={state().tiers.map((tier) => ({
+				tiers={params.state.tiers.map((tier) => ({
 					...tier,
-					items: getItemsInTier(tier.id),
+					items: params.state.itemsIn(tier.id),
 				}))}
-				showTierHeaders={showTierHeaders()}
+				showTierHeaders={params.showTierHeaders}
 			/>
 		</ImageExportDialog>
 	);
