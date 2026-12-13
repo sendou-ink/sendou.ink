@@ -53,6 +53,7 @@
 	"header.adder.vod": "VoD",
 	"header.adder.plusSuggestion": "Plus suggestion",
 	"header.adder.trophy": "Trophy",
+	"header.adder.helpdeskRequest": "Helpdesk request",
 	"globalStatus.SQ_PREPARING": "Preparing",
 	"globalStatus.SQ_QUEUED": "In queue",
 	"globalStatus.SQ_EXPIRED": "Group inactive",

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { newArtPage } from "~/features/art/art-urls";
 import { useUser } from "~/features/auth/core/user";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
+import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import { lfgNewPostPage } from "~/features/lfg/lfg-urls";
 import { plusSuggestionsNewPage } from "~/features/plus-suggestions/plus-suggestions-urls";
 import { userNewBuildPage } from "~/features/user-page/user-page-urls";
@@ -114,6 +115,12 @@ export function AnythingAdder() {
 			children: t("header.adder.trophy"),
 			imagePath: navIconUrl("trophies"),
 			href: NEW_TROPHY_PAGE,
+		},
+		{
+			id: "helpdesk",
+			children: t("header.adder.helpdeskRequest"),
+			imagePath: navIconUrl("u"),
+			href: helpdeskNewPage(),
 		},
 	];
 

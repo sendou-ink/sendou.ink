@@ -3,7 +3,7 @@ type: feature
 ---
 Helpdesk on the site instead of Discord
 
-- Open a request from the Helpdesk link at the bottom of every page and talk with the staff right on its page
+- Open a request from the Add new menu and talk with the staff right on its page
 - Use it for everything you went to the Discord helpdesk for before
 - Add up to three screenshots to a request
 - Get a notification when the staff reply or resolve your request

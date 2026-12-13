@@ -1,16 +1,12 @@
-import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { type MetaFunction, useLoaderData } from "react-router";
 import { EmptyState } from "~/components/EmptyState";
-import { LinkButton } from "~/components/elements/Button";
 import { Main } from "~/components/Main";
 import { PageHeader } from "~/components/PageHeader";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { HelpdeskPostList } from "../components/HelpdeskPostList";
-import { helpdeskNewPage } from "../helpdesk-urls";
 import { loader } from "../loaders/helpdesk.server";
-import styles from "./helpdesk.module.css";
 
 export { loader };
 
@@ -28,12 +24,7 @@ export default function HelpdeskPage() {
 
 	return (
 		<Main className="stack lg">
-			<div className={styles.header}>
-				<PageHeader title={t("helpdesk:title")} />
-				<LinkButton to={helpdeskNewPage()} icon={<Plus />} size="small">
-					{t("helpdesk:newRequest")}
-				</LinkButton>
-			</div>
+			<PageHeader title={t("helpdesk:title")} />
 			{data.posts.length === 0 ? (
 				<EmptyState>{t("helpdesk:list.empty")}</EmptyState>
 			) : null}
