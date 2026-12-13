@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
+import { sendHelpdeskSupporterDiscordWebhook } from "~/modules/discord-webhook.server";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import { HELPDESK_POST } from "../helpdesk-constants";
@@ -16,6 +17,13 @@ vi.mock("~/features/img-upload/s3.server", () => ({
 	),
 }));
 
+vi.mock("~/modules/discord-webhook.server", async (importOriginal) => ({
+	...(await importOriginal<
+		typeof import("~/modules/discord-webhook.server")
+	>()),
+	sendHelpdeskSupporterDiscordWebhook: vi.fn(),
+}));
+
 const submit = wrappedAction<typeof newSitePostSchema>({
 	action,
 	isJsonSubmission: true,
@@ -24,9 +32,12 @@ const submit = wrappedAction<typeof newSitePostSchema>({
 const users = UserFactory.pool();
 const requesterId = () => users.id(1);
 const otherUserId = () => users.id(2);
+const supporterId = () => users.id(3);
 
 beforeEach(async () => {
-	await users.create(2);
+	vi.mocked(sendHelpdeskSupporterDiscordWebhook).mockClear();
+	await users.create(3);
+	await UserFactory.grant(supporterId(), { patronTier: 2 });
 });
 
 describe("new helpdesk post", () => {
@@ -128,6 +139,41 @@ describe("new helpdesk post", () => {
 		expect(fullPost?.images).toHaveLength(2);
 		expect(fullPost?.images[0].url).toMatch(/helpdesk-.+\.webp$/);
 		expect(await ImageRepository.countAllUnvalidated()).toBe(0);
+	});
+
+	test("posts a supporter's request to the staff's Discord channel", async () => {
+		await submit(
+			{
+				category: "REQUEST_ROLE",
+				role: "ARTIST",
+				workUrl: "https://x.com/me",
+				message: "I draw Splatoon fan art",
+				images: [],
+			},
+			{ user: supporterId() },
+		);
+
+		const [post] = await HelpdeskRepository.findAllByAuthorId(supporterId());
+		expect(sendHelpdeskSupporterDiscordWebhook).toHaveBeenCalledOnce();
+		const [embed] = vi.mocked(sendHelpdeskSupporterDiscordWebhook).mock
+			.calls[0];
+		expect(embed.title).toBe("Supporter priority request: Request a role");
+		expect(embed.url).toMatch(new RegExp(`/helpdesk/${post.id}$`));
+		expect(embed.fields).toEqual([
+			{ name: "Requested by", value: expect.stringContaining("/u/") },
+			{ name: "Which role?", value: "Artist" },
+			{ name: "Link to your work", value: "<https://x.com/me>" },
+			{ name: "Message", value: "I draw Splatoon fan art" },
+		]);
+	});
+
+	test("doesn't post a request of a non-supporter to Discord", async () => {
+		await submit(
+			{ category: "OTHER", message: "Hello", images: [] },
+			{ user: requesterId() },
+		);
+
+		expect(sendHelpdeskSupporterDiscordWebhook).not.toHaveBeenCalled();
 	});
 });
 

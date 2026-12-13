@@ -7,6 +7,8 @@ interface ModWebhookEmbed {
 	title: string;
 	/** Makes the title a link. */
 	url?: string;
+	/** The stripe on the embed's left edge, as `0xRRGGBB`. */
+	color?: number;
 	fields: Array<{ name: string; value: string }>;
 }
 
@@ -31,6 +33,11 @@ export function sendHelpdeskDiscordWebhook(embed: ModWebhookEmbed) {
 	sendDiscordWebhook("HELPDESK_DISCORD_WEBHOOK_URL", embed);
 }
 
+/** Embed to the site staff's channel for supporters' new helpdesk requests, fire-and-forget like {@link sendModDiscordWebhook}. */
+export function sendHelpdeskSupporterDiscordWebhook(embed: ModWebhookEmbed) {
+	sendDiscordWebhook("HELPDESK_SUPPORTER_DISCORD_WEBHOOK_URL", embed);
+}
+
 /**
  * Embed to a webhook a user set (e.g. an organization's helpdesk channel), fire-and-forget like
  * {@link sendModDiscordWebhook}. The URL must be validated as a Discord webhook link before it's stored.
@@ -46,7 +53,8 @@ function sendDiscordWebhook(
 	envVarName:
 		| "MOD_DISCORD_WEBHOOK_URL"
 		| "SQ_CANCEL_DISCORD_WEBHOOK_URL"
-		| "HELPDESK_DISCORD_WEBHOOK_URL",
+		| "HELPDESK_DISCORD_WEBHOOK_URL"
+		| "HELPDESK_SUPPORTER_DISCORD_WEBHOOK_URL",
 	embed: ModWebhookEmbed,
 ) {
 	const webhookUrl = process.env[envVarName];

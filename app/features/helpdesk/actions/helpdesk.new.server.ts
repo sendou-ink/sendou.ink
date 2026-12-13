@@ -6,6 +6,7 @@ import * as HelpdeskCategory from "../core/HelpdeskCategory";
 import * as HelpdeskPost from "../core/HelpdeskPost";
 import * as HelpdeskInbox from "../HelpdeskInbox.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
+import * as HelpdeskSupporterWebhook from "../HelpdeskSupporterWebhook.server";
 import { uploadPostImages } from "../helpdesk-images.server";
 import {
 	NEW_POST_MAX_BODY_BYTES,
@@ -42,6 +43,18 @@ export const action = defineAction(
 			tournamentTeamId: null,
 		});
 		HelpdeskInbox.notifyChanged({ tournamentId: null });
+		if (user.roles.includes("SUPPORTER")) {
+			await HelpdeskSupporterWebhook.sendNewPost({
+				post: {
+					id: postId,
+					category: request.category,
+					message: request.message,
+					fields: request.fields,
+					imageCount: images.length,
+				},
+				requester: user,
+			});
+		}
 
 		return redirect(helpdeskPostPage(postId));
 	},
