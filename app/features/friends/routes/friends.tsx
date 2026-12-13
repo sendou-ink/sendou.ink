@@ -3,7 +3,6 @@ import { CalendarDays, Pin } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Link, type MetaFunction, useLoaderData } from "react-router";
-import * as R from "remeda";
 import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
@@ -18,7 +17,8 @@ import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { FRIENDS_PAGE } from "~/utils/urls";
 import { FriendMenu } from "../components/FriendMenu";
-import { friendSectionSortValue } from "../friends-constants";
+import * as FriendOrder from "../core/FriendOrder";
+import { useLiveFriendOrder } from "../friends-hooks";
 import {
 	acceptFriendRequestSchema,
 	cancelFriendRequestSchema,
@@ -200,7 +200,10 @@ function FriendsListSection() {
 		all: `${t("friends:view.all")} (${filterCounts.all})`,
 	};
 
-	const shownItems = resolveShownItems(filter, data);
+	const shownItems = useLiveFriendOrder(
+		resolveShownItems(filter, data),
+		FriendOrder.friendsPage,
+	);
 	const emptyKey =
 		filter === "team"
 			? "friends:teamMembers.empty"
@@ -349,16 +352,8 @@ function resolveShownItems(
 	if (filter === "team") return data.teamMembers;
 
 	const friendIds = new Set(data.friends.map((f) => f.id));
-	const combined = [
+	return [
 		...data.friends,
 		...data.teamMembers.filter((tm) => !friendIds.has(tm.id)),
 	];
-
-	// same order the loader sorted each group in: pinned and active first, then
-	// the ones who shared a schedule
-	return R.sortBy(
-		combined,
-		[(item) => friendSectionSortValue(item), "asc"],
-		[(item) => (item.schedule ? 1 : 0), "desc"],
-	);
 }

@@ -15,6 +15,8 @@ import { useUser } from "~/features/auth/core/user";
 import { ScheduleNudge } from "~/features/availability/components/ScheduleNudge";
 import { useChatContext } from "~/features/chat/ChatProvider";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
+import * as FriendOrder from "~/features/friends/core/FriendOrder";
+import { useLiveFriendOrder } from "~/features/friends/friends-hooks";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
 import { OwnPresencePopover } from "~/features/presence/components/OwnPresencePopover";
@@ -218,7 +220,10 @@ export function Layout({
 	const user = useUser();
 	const { sidebar: sidebarData } = useLayoutData();
 	const events = sidebarData?.events ?? [];
-	const friends = sidebarData?.friends ?? [];
+	const friends = useLiveFriendOrder(
+		sidebarData?.friends ?? [],
+		FriendOrder.sidebar,
+	);
 	const unseenFriendRequests = useUnseenFriendRequests(
 		sidebarData?.incomingFriendRequestIds ?? [],
 	);
@@ -311,7 +316,11 @@ export function Layout({
 			{friends.length > 0 ? (
 				<div className={styles.sideNavFriends}>
 					{friends.map((friend) => (
-						<FriendMenu key={friend.id} {...friend} />
+						<FriendMenu
+							key={friend.id}
+							{...friend}
+							showPinBadge={friend.isPinned}
+						/>
 					))}
 				</div>
 			) : (

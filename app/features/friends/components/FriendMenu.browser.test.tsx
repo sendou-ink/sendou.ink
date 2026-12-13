@@ -41,9 +41,31 @@ describe("FriendMenu", () => {
 			.element(screen.getByRole("menuitem", { name: "View user page" }))
 			.toHaveAttribute("href", "/u/alice");
 	});
+
+	test("marks a pinned friend with a pin on their avatar", async () => {
+		const screen = await renderFriendMenu(undefined, { showPinBadge: true });
+
+		await expect
+			.element(screen.getByRole("img", { name: "Pinned" }))
+			.toBeVisible();
+	});
+
+	test("shows no pin unless asked to", async () => {
+		const screen = await renderFriendMenu();
+
+		await expect
+			.element(screen.getByRole("button", { name: "Alice" }))
+			.toBeVisible();
+		await expect
+			.element(screen.getByRole("img", { name: "Pinned" }))
+			.not.toBeInTheDocument();
+	});
 });
 
-function renderFriendMenu(onUserCardLoad?: () => void) {
+function renderFriendMenu(
+	onUserCardLoad?: () => void,
+	{ showPinBadge = false }: { showPinBadge?: boolean } = {},
+) {
 	const router = createMemoryRouter(
 		[
 			{
@@ -61,6 +83,7 @@ function renderFriendMenu(onUserCardLoad?: () => void) {
 						tournamentId={null}
 						lobbyId={null}
 						stream={null}
+						showPinBadge={showPinBadge}
 					/>
 				),
 			},

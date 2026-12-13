@@ -1,5 +1,6 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import * as R from "remeda";
 import { toastQueue } from "~/components/elements/Toast";
 import { useUser } from "~/features/auth/core/user";
 import { logger } from "~/utils/logger";
@@ -7,6 +8,8 @@ import { PRESENCE_ACTIVITY_ROUTE, PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { presenceClient } from "./presence-client";
 import { PRESENCE } from "./presence-constants";
 import type { PresenceChoice, PresenceStatus } from "./presence-types";
+
+const NO_STATUSES: ReadonlyMap<number, PresenceStatus> = new Map();
 
 const INPUT_EVENTS = [
 	"pointerdown",
@@ -75,6 +78,39 @@ export function usePresence(
 				: presenceClient.getSnapshot().statuses.get(watchedUserId),
 		() => undefined,
 	);
+}
+
+/**
+ * Live statuses of the users, all of them watched while mounted (not only those on screen), e.g. to order a list by
+ * them. A user is missing until the server has told their status, and all are for a logged out viewer.
+ */
+export function useLivePresences(
+	userIds: number[],
+): ReadonlyMap<number, PresenceStatus> {
+	const isLoggedIn = Boolean(useUser());
+	const watchedKey = isLoggedIn
+		? R.sort(R.unique(userIds), (a, b) => a - b).join(",")
+		: "";
+
+	React.useEffect(() => {
+		if (!watchedKey) return;
+
+		const unwatches = watchedKey
+			.split(",")
+			.map((userId) => presenceClient.watch(Number(userId)));
+
+		return () => {
+			for (const unwatch of unwatches) unwatch();
+		};
+	}, [watchedKey]);
+
+	const statuses = React.useSyncExternalStore(
+		presenceClient.subscribe,
+		() => presenceClient.getSnapshot().statuses,
+		() => NO_STATUSES,
+	);
+
+	return isLoggedIn ? statuses : NO_STATUSES;
 }
 
 /** The logged in user's own status and choice as the server sees them, `null` until it has told them. */

@@ -1,4 +1,4 @@
-import { IdCard, Swords, Trash2, User } from "lucide-react";
+import { IdCard, Pin, Swords, Trash2, User } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Avatar } from "~/components/Avatar";
@@ -52,6 +52,7 @@ export function FriendMenu({
 	stream,
 	friendshipId,
 	friendshipCreatedAt,
+	showPinBadge = false,
 }: {
 	id: number;
 	avatar: string | null;
@@ -66,6 +67,8 @@ export function FriendMenu({
 	stream: FriendActivity["stream"];
 	friendshipId?: number;
 	friendshipCreatedAt?: number | null;
+	/** Marks the friend as pinned with a pin in the row's top right corner, for lists without a pin button. */
+	showPinBadge?: boolean;
 }) {
 	const { t } = useTranslation(["common", "friends"]);
 	const { formatter: dateFormatter } = useDateTimeFormat({
@@ -94,6 +97,8 @@ export function FriendMenu({
 		lobbyId,
 	});
 
+	const pinnedLabel = t("friends:friendsList.pinned");
+
 	return (
 		<>
 			<SendouMenu
@@ -101,6 +106,13 @@ export function FriendMenu({
 					<ListButton
 						ref={rowRef}
 						icon={<Avatar user={{ id, avatar }} size="xxsm" withStatus />}
+						cornerIcon={
+							showPinBadge ? (
+								<span role="img" aria-label={pinnedLabel} title={pinnedLabel}>
+									<Pin />
+								</span>
+							) : null
+						}
 						subtitle={subtitle}
 						badge={
 							activityBadge

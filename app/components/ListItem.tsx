@@ -59,6 +59,7 @@ export function ListButton({
 	subtitle,
 	badge,
 	badgeVariant,
+	cornerIcon,
 	...rest
 }: {
 	children: React.ReactNode;
@@ -67,6 +68,8 @@ export function ListButton({
 	subtitle?: string | null;
 	badge?: string | null;
 	badgeVariant?: "default" | "warning";
+	/** Small icon in the top right corner, at the end of the title's line, marking the item */
+	cornerIcon?: React.ReactNode;
 } & Omit<React.ComponentProps<"button">, "children">) {
 	return (
 		<button type="button" className={styles.listButton} {...rest}>
@@ -76,6 +79,7 @@ export function ListButton({
 				subtitle={subtitle}
 				badge={badge}
 				badgeVariant={badgeVariant}
+				cornerIcon={cornerIcon}
 			>
 				{children}
 			</ListItemContent>
@@ -149,6 +153,7 @@ function ListItemContent({
 	subtitle,
 	badge,
 	badgeVariant,
+	cornerIcon,
 	suppressSubtitleHydrationWarning,
 }: {
 	children: React.ReactNode;
@@ -160,8 +165,13 @@ function ListItemContent({
 	subtitle?: React.ReactNode;
 	badge?: React.ReactNode;
 	badgeVariant?: "default" | "warning";
+	cornerIcon?: React.ReactNode;
 	suppressSubtitleHydrationWarning?: boolean;
 }) {
+	const title = (
+		<span className={clsx(styles.listLinkTitle, "truncate")}>{children}</span>
+	);
+
 	return (
 		<>
 			{icon ? (
@@ -187,9 +197,14 @@ function ListItemContent({
 				</div>
 			) : null}
 			<div className={styles.listLinkContent}>
-				<span className={clsx(styles.listLinkTitle, "truncate")}>
-					{children}
-				</span>
+				{cornerIcon ? (
+					<div className={styles.listLinkTitleRow}>
+						{title}
+						<span className={styles.listLinkCornerIcon}>{cornerIcon}</span>
+					</div>
+				) : (
+					title
+				)}
 				{subtitle || badge ? (
 					<div className={styles.listLinkSubtitleRow}>
 						{subtitle ? (

@@ -16,11 +16,7 @@ import {
 	type SidebarStream,
 } from "~/features/core/streams/streams.server";
 import * as FriendRepository from "~/features/friends/FriendRepository.server";
-import {
-	type FriendActivityType,
-	friendSectionSortValue,
-	isInProgressFriendActivity,
-} from "~/features/friends/friends-constants";
+import type { FriendActivityType } from "~/features/friends/friends-constants";
 import {
 	type FriendActivity,
 	friendActivityResolver,
@@ -58,6 +54,11 @@ type SidebarFriend = {
 	tournamentId: number | null;
 	lobbyId: number | null;
 	stream: FriendActivity["stream"];
+	/** Mutual friend rather than a team member shown alongside them. */
+	isFriend: boolean;
+	isPinned: boolean;
+	/** Status when the loader ran, the client orders by the live one once it knows it. */
+	presence: PresenceStatus;
 };
 
 /** A team or organization of the user, listed in the top nav's Menu */
@@ -70,9 +71,6 @@ type SidebarMembership = {
 const MAX_EVENTS_VISIBLE = 5;
 const MAX_STREAMS_VISIBLE = 5;
 const UPCOMING_TOURNAMENT_WINDOW_DAYS = 3;
-const SENDOUQ_QUOTA = 2;
-const TOURNAMENT_SUB_QUOTA = 2;
-const LOBBY_QUOTA = 2;
 
 export async function resolveSidebarData(user: AuthenticatedUser | undefined) {
 	const userId = user?.id ?? null;
@@ -329,75 +327,9 @@ async function resolveFriends({
 		friendIds: uniqueFriends.map((friend) => friend.id),
 	});
 
-	const entries = uniqueFriends.map((row) => {
-		const activity = resolveActivity(row);
-
-		return {
-			row,
-			activity,
-			isFriend: row.friendshipId !== null,
-			isPinned: Boolean(row.isPinned),
-			activityType: activity.type,
-			presence: PresenceStore.statusOf(row.id),
-		};
-	});
-
-	return orderSidebarFriends(entries).map(({ row, activity }) =>
-		rowToSidebarFriend({ row, activity }),
+	return uniqueFriends.map((row) =>
+		rowToSidebarFriend({ row, activity: resolveActivity(row) }),
 	);
-}
-
-type OrderableFriend = {
-	/** Mutual friend rather than a team member shown alongside them. */
-	isFriend: boolean;
-	isPinned: boolean;
-	activityType: FriendActivityType | null;
-	presence: PresenceStatus;
-};
-
-/**
- * Pinned friends with activity, the rest with activity, pinned friends without activity, the rest (those two by status). Each section keeps its own order of activity type quotas, friends before team members.
- * @internal
- */
-export function orderSidebarFriends<T extends OrderableFriend>(entries: T[]) {
-	const friends = entries.filter(({ isFriend }) => isFriend);
-	const teamMembers = entries.filter(({ isFriend }) => !isFriend);
-
-	const sendouqFriends = friends.filter(
-		({ activityType }) => activityType === "SENDOUQ",
-	);
-	const tournamentSubFriends = friends.filter(
-		({ activityType }) => activityType === "TOURNAMENT_SUB",
-	);
-	const lobbyFriends = friends.filter(
-		({ activityType }) =>
-			activityType === "LOBBY" || activityType === "LOBBY_UPCOMING",
-	);
-	const inMatchFriends = friends.filter(({ activityType }) =>
-		isInProgressFriendActivity(activityType),
-	);
-	const idleFriends = friends.filter(({ activityType }) => !activityType);
-	const activeTeamMembers = teamMembers.filter(
-		({ activityType }) => activityType,
-	);
-	const idleTeamMembers = teamMembers.filter(
-		({ activityType }) => !activityType,
-	);
-
-	const ordered = [
-		...sendouqFriends.slice(0, SENDOUQ_QUOTA),
-		...tournamentSubFriends.slice(0, TOURNAMENT_SUB_QUOTA),
-		...lobbyFriends.slice(0, LOBBY_QUOTA),
-		...sendouqFriends.slice(SENDOUQ_QUOTA),
-		...tournamentSubFriends.slice(TOURNAMENT_SUB_QUOTA),
-		...lobbyFriends.slice(LOBBY_QUOTA),
-		...inMatchFriends,
-		...activeTeamMembers,
-		...idleFriends,
-		...idleTeamMembers,
-	];
-
-	return R.sortBy(ordered, friendSectionSortValue);
 }
 
 function rowToSidebarFriend({
@@ -419,5 +351,8 @@ function rowToSidebarFriend({
 		tournamentId: activity.tournamentId,
 		lobbyId: activity.lobbyId,
 		stream: activity.stream,
+		isFriend: row.friendshipId !== null,
+		isPinned: Boolean(row.isPinned),
+		presence: PresenceStore.statusOf(row.id),
 	};
 }

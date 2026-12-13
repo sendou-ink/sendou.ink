@@ -87,6 +87,26 @@
 	}
 }
 
+.listLinkTitleRow {
+	display: flex;
+	align-items: center;
+	gap: var(--s-1-5);
+	min-width: 0;
+}
+
+.listLinkCornerIcon {
+	display: flex;
+	flex-shrink: 0;
+	margin-inline-start: auto;
+	color: var(--color-fg-accent);
+
+	& svg {
+		width: 0.75rem;
+		height: 0.75rem;
+		fill: currentColor;
+	}
+}
+
 .listLinkSubtitleRow {
 	display: flex;
 	align-items: center;

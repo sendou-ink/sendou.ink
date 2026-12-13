@@ -5,10 +5,6 @@ import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import { userPage } from "~/utils/urls";
 import * as FriendRepository from "../FriendRepository.server";
-import {
-	friendActivitySortValue,
-	friendSectionSortValue,
-} from "../friends-constants";
 import { friendActivityResolver } from "../friends-utils.server";
 
 export type FriendsLoaderData = typeof loader;
@@ -64,32 +60,21 @@ export const loader = async () => {
 		};
 	});
 
-	const friends = R.sortBy(
-		listed.flatMap(({ row, base }) =>
-			row.friendshipId === null
-				? []
-				: [
-						{
-							...base,
-							friendshipId: row.friendshipId,
-							friendshipCreatedAt: row.friendshipCreatedAt,
-							isPinned: Boolean(row.isPinned),
-						},
-					],
-		),
-		[(friend) => friendSectionSortValue(friend), "asc"],
-		[(friend) => friendActivitySortValue(friend.activityType), "desc"],
-		[(friend) => (friend.schedule ? 1 : 0), "desc"],
-		[(friend) => friend.friendshipCreatedAt ?? 0, "desc"],
+	const friends = listed.flatMap(({ row, base }) =>
+		row.friendshipId === null
+			? []
+			: [
+					{
+						...base,
+						friendshipId: row.friendshipId,
+						friendshipCreatedAt: row.friendshipCreatedAt,
+						isPinned: Boolean(row.isPinned),
+					},
+				],
 	);
 
-	const teamMembers = R.sortBy(
-		listed.flatMap(({ row, base }) =>
-			row.friendshipId === null ? [{ ...base, isPinned: false }] : [],
-		),
-		[(tm) => friendActivitySortValue(tm.activityType), "desc"],
-		[(tm) => friendSectionSortValue(tm), "asc"],
-		[(tm) => (tm.schedule ? 1 : 0), "desc"],
+	const teamMembers = listed.flatMap(({ row, base }) =>
+		row.friendshipId === null ? [{ ...base, isPinned: false }] : [],
 	);
 
 	return {

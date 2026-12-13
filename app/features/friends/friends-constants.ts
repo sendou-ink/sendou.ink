@@ -1,5 +1,3 @@
-import type { PresenceStatus } from "~/features/presence/presence-types";
-
 export const FRIEND = {
 	MAX_PENDING_REQUESTS: 20,
 	PENDING_REQUEST_EXPIRES_IN_MONTHS: 1,
@@ -27,14 +25,6 @@ export type FriendActivityType =
 
 export type FriendActivityBadge = "MATCH" | "NEXT" | "LOOKING" | "IN_LOBBY";
 
-const PRESENCE_SORT_VALUE: Record<PresenceStatus, number> = {
-	STREAMING: 0,
-	FREE_TO_PLAY: 1,
-	ONLINE: 2,
-	IDLE: 3,
-	OFFLINE: 4,
-};
-
 const ACTIVITY_BADGE: Record<FriendActivityType, FriendActivityBadge | null> = {
 	SENDOUQ_MATCH: "MATCH",
 	TOURNAMENT_MATCH: "MATCH",
@@ -55,31 +45,4 @@ export function friendActivityBadge(type: FriendActivityType | null) {
 
 export function isInProgressFriendActivity(type: FriendActivityType | null) {
 	return friendActivityBadge(type) !== null;
-}
-
-export function friendActivitySortValue(type: FriendActivityType | null) {
-	if (type === "SENDOUQ" || type === "LOBBY") return 4;
-	if (type === "TOURNAMENT_SUB" || type === "LOBBY_UPCOMING") return 3;
-	if (isInProgressFriendActivity(type)) return 2;
-	return 0;
-}
-
-/** Section of the friends list: pinned friends with activity at the top, then the rest with activity, then pinned ones and then the rest, each by their status (streaming, free to play, online, idle, offline). Lower sorts first. */
-export function friendSectionSortValue({
-	isPinned,
-	activityType,
-	presence,
-}: {
-	isPinned: boolean;
-	activityType: FriendActivityType | null;
-	presence: PresenceStatus;
-}) {
-	const hasActivity = activityType !== null;
-
-	if (isPinned && hasActivity) return 0;
-	if (hasActivity) return 1;
-
-	const presenceTiers = Object.keys(PRESENCE_SORT_VALUE).length;
-	if (isPinned) return 2 + PRESENCE_SORT_VALUE[presence];
-	return 2 + presenceTiers + PRESENCE_SORT_VALUE[presence];
 }

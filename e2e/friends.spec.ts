@@ -130,8 +130,8 @@ test.describe("Friends", () => {
 	});
 
 	test.describe("Pinning", () => {
-		/** Pins only reorder within a section: a pinned idle friend stays below everyone queueing. */
-		test("pinned friends sort to the top of their section, on the page and in the sidebar", async ({
+		/** Pinned friends are always on top, a pinned idle friend above everyone queueing; within a group the order by status and activity holds. */
+		test("pinned friends sort to the top, on the page and in the sidebar", async ({
 			page,
 			factories,
 		}) => {
@@ -171,11 +171,11 @@ test.describe("Friends", () => {
 				);
 			});
 
-			await test.step("The page lists pinned friends first within each section", async () => {
+			await test.step("The page lists pinned friends first", async () => {
 				await expectTopToBottom([
 					friends.row(pinnedQueueing.id),
-					friends.row(queueing.id),
 					friends.row(pinnedIdle.id),
+					friends.row(queueing.id),
 					friends.row(idle.id),
 				]);
 			});
@@ -184,10 +184,18 @@ test.describe("Friends", () => {
 				const sideNav = new SideNav(page);
 				await expectTopToBottom([
 					sideNav.friend("PinQueue").trigger,
-					sideNav.friend("PlainQueue").trigger,
 					sideNav.friend("PinIdle").trigger,
+					sideNav.friend("PlainQueue").trigger,
 					sideNav.friend("PlainIdle").trigger,
 				]);
+			});
+
+			await test.step("The sidebar marks pinned friends with a pin", async () => {
+				const sideNav = new SideNav(page);
+				await expect(sideNav.friend("PinIdle").locators.pinBadge).toBeVisible();
+				await expect(
+					sideNav.friend("PlainIdle").locators.pinBadge,
+				).toBeHidden();
 			});
 
 			await test.step("Unpinning a friend turns their pin off again", async () => {

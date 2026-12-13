@@ -18,6 +18,8 @@ import { useUser } from "~/features/auth/core/user";
 import { ScheduleNudge } from "~/features/availability/components/ScheduleNudge";
 import { useChatContext } from "~/features/chat/ChatProvider";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
+import * as FriendOrder from "~/features/friends/core/FriendOrder";
+import { useLiveFriendOrder } from "~/features/friends/friends-hooks";
 import { OwnPresencePicker } from "~/features/presence/components/OwnPresencePicker";
 import { useOwnPresenceChoice } from "~/features/presence/presence-hooks";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
@@ -498,6 +500,7 @@ function FriendsPanel({
 	onToggle: PanelToggleHandler;
 }) {
 	const { t } = useTranslation(["front", "common"]);
+	const orderedFriends = useLiveFriendOrder(friends, FriendOrder.sidebar);
 
 	return (
 		<SendouBottomSheet
@@ -517,8 +520,14 @@ function FriendsPanel({
 			skipAnimation={skipAnimation}
 			onToggle={onToggle}
 		>
-			{friends.length > 0 ? (
-				friends.map((friend) => <FriendMenu key={friend.id} {...friend} />)
+			{orderedFriends.length > 0 ? (
+				orderedFriends.map((friend) => (
+					<FriendMenu
+						key={friend.id}
+						{...friend}
+						showPinBadge={friend.isPinned}
+					/>
+				))
 			) : (
 				<div className={styles.sideNavEmpty}>
 					{t("front:sideNav.friends.noFriends")}
