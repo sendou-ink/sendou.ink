@@ -1,4 +1,4 @@
-import { subHours } from "date-fns";
+import { subDays, subHours } from "date-fns";
 import type { ExpressionBuilder, SqlBool, Transaction } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
@@ -44,6 +44,8 @@ interface OpenRoomParams {
 	joinedSince: number;
 	/** Helpdesk posts resolved before this have left the requester's sidebar. */
 	helpdeskResolvedSince: number;
+	/** So have the unresolved ones filed before this. */
+	helpdeskFiledSince: number;
 }
 
 // the opponent ids live in JSON, and only a list of team ids (not a subquery over the
@@ -251,31 +253,41 @@ const openRoomQueries = [
 				),
 			),
 	),
-	// the requester's (and their tournament team's) threads, until a while after the post was resolved
-	precompileSelect(({ userId, now, helpdeskResolvedSince }: OpenRoomParams) =>
-		db
-			.selectFrom("HelpdeskPost")
-			.select("HelpdeskPost.chatRoomId as id")
-			.where((eb) =>
-				eb.or([
-					eb("HelpdeskPost.authorId", "=", userId),
-					eb(
-						"HelpdeskPost.tournamentTeamId",
-						"in",
-						eb
-							.selectFrom("TournamentTeamMember")
-							.select("TournamentTeamMember.tournamentTeamId")
-							.where("TournamentTeamMember.userId", "=", userId),
-					),
-				]),
-			)
-			.where((eb) =>
-				eb.or([
-					eb("HelpdeskPost.resolvedAt", "is", null),
-					eb("HelpdeskPost.resolvedAt", ">", helpdeskResolvedSince),
-				]),
-			)
-			.where(isOpenRoom("HelpdeskPost.chatRoomId", now)),
+	// the requester's (and their tournament team's) threads, until a while after the post was
+	// resolved, or filed if nobody ever resolves it
+	precompileSelect(
+		({
+			userId,
+			now,
+			helpdeskResolvedSince,
+			helpdeskFiledSince,
+		}: OpenRoomParams) =>
+			db
+				.selectFrom("HelpdeskPost")
+				.select("HelpdeskPost.chatRoomId as id")
+				.where((eb) =>
+					eb.or([
+						eb("HelpdeskPost.authorId", "=", userId),
+						eb(
+							"HelpdeskPost.tournamentTeamId",
+							"in",
+							eb
+								.selectFrom("TournamentTeamMember")
+								.select("TournamentTeamMember.tournamentTeamId")
+								.where("TournamentTeamMember.userId", "=", userId),
+						),
+					]),
+				)
+				.where((eb) =>
+					eb.or([
+						eb.and([
+							eb("HelpdeskPost.resolvedAt", "is", null),
+							eb("HelpdeskPost.createdAt", ">", helpdeskFiledSince),
+						]),
+						eb("HelpdeskPost.resolvedAt", ">", helpdeskResolvedSince),
+					]),
+				)
+				.where(isOpenRoom("HelpdeskPost.chatRoomId", now)),
 	),
 ];
 
@@ -295,6 +307,9 @@ export async function findAllOpenRoomIdsByUserId(
 		),
 		helpdeskResolvedSince: dateToDatabaseTimestamp(
 			subHours(new Date(), HELPDESK_POST.SIDEBAR_HOURS_AFTER_RESOLVE),
+		),
+		helpdeskFiledSince: dateToDatabaseTimestamp(
+			subDays(new Date(), HELPDESK_POST.SIDEBAR_DAYS_UNRESOLVED),
 		),
 	};
 

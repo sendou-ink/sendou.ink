@@ -5,6 +5,7 @@
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
+import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import type { Role } from "~/modules/permissions/types";
 import { isAdmin, isSupporter } from "~/modules/permissions/utils";
 import { paginate } from "~/utils/remix.server";
@@ -118,6 +119,29 @@ export async function load({
 			selectedOfInbox?.chatRoomInputs ?? [],
 		),
 	};
+}
+
+/**
+ * How many requests of a tournament's helpdesk wait for a handler: its open posts and, until it is
+ * finalized, the TO requests of its matches. What the inbox's Open tab counts with no category picked.
+ */
+export async function waitingCountOfTournament(tournament: {
+	id: number;
+	isFinalized: boolean;
+}) {
+	const { OPEN: openPostCount } =
+		await HelpdeskRepository.countAllForInboxByStatus({
+			tournamentId: tournament.id,
+			category: null,
+		});
+	// a finalized tournament's matches can't be reopened, its requests are moot
+	const toRequests = tournament.isFinalized
+		? []
+		: await TournamentMatchRepository.findAllOpenToRequestsByTournamentId(
+				tournament.id,
+			);
+
+	return openPostCount + toRequests.length;
 }
 
 /** Has the inbox of the post's helpdesk refetched for the handlers who have it open. */

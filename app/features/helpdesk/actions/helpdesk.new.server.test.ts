@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
+import { uploadStreamToS3 } from "~/features/img-upload/s3.server";
 import { sendHelpdeskSupporterDiscordWebhook } from "~/modules/discord-webhook.server";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
@@ -96,6 +97,21 @@ describe("new helpdesk post", () => {
 		).toBe(1);
 	});
 
+	test("refuses a new post after the day's maximum, canceled ones included", async () => {
+		await HelpdeskPostFactory.createMany(
+			HELPDESK_POST.MAX_POSTS_PER_DAY,
+			{ authorId: requesterId() },
+			{ resolved: { outcome: "CANCELED" } },
+		);
+
+		const response = await submit(
+			{ category: "OTHER", message: "One more", images: [] },
+			{ user: requesterId() },
+		);
+
+		assertResponseErrored(response, "TOO_MANY_RECENT");
+	});
+
 	test("refuses merging the account into itself", async () => {
 		const response = await submit(
 			{
@@ -139,6 +155,31 @@ describe("new helpdesk post", () => {
 		expect(fullPost?.images).toHaveLength(2);
 		expect(fullPost?.images[0].url).toMatch(/helpdesk-.+\.webp$/);
 		expect(await ImageRepository.countAllUnvalidated()).toBe(0);
+	});
+
+	test.each([
+		{
+			why: "an image that isn't one",
+			image: () =>
+				`data:image/webp;base64,${Buffer.from("not an image").toString("base64")}`,
+		},
+		{
+			why: "a failing upload",
+			image: async () => {
+				vi.mocked(uploadStreamToS3).mockRejectedValueOnce(new Error("down"));
+				return webpDataUrl();
+			},
+		},
+	])("refuses $why with an error toast, filing nothing", async ({ image }) => {
+		const response = await submit(
+			{ category: "OTHER", message: "See this", images: [await image()] },
+			{ user: requesterId() },
+		);
+
+		assertResponseErrored(response, "Couldn't upload the images");
+		expect(
+			await HelpdeskRepository.findAllByAuthorId(requesterId()),
+		).toHaveLength(0);
 	});
 
 	test("posts a supporter's request to the staff's Discord channel", async () => {

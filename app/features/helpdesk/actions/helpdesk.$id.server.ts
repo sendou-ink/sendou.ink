@@ -1,4 +1,5 @@
 import { requireUser } from "~/features/auth/core/user.server";
+import { requireSendableCustomImages } from "~/features/chat/custom-chat-image.server";
 import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { errorToastIfFalsy, notFoundIfNullish } from "~/utils/remix.server";
@@ -34,6 +35,7 @@ export const action = defineAction(
 					post.resolvedAt === null,
 					"The request is resolved, reopen it to add notes",
 				);
+				await requireSendableCustomImages(body.contents);
 
 				await HelpdeskThread.addFirstNote({
 					post,

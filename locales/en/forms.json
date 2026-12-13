@@ -614,6 +614,7 @@
 	"bottomTexts.helpdeskXRankPlayerId": "Find yourself on Top Search, open your player page and paste its link here.",
 	"errors.helpdeskXRankPlayerId": "Paste the link of your player page",
 	"errors.helpdeskPlayerOrgBanned": "This player is banned from events hosted by this organization",
+	"errors.helpdeskAlreadyOnTeam": "This player is already on your team",
 	"errors.helpdeskNotTeamMember": "Pick a member of your team",
 	"errors.helpdeskAlreadyCaptain": "This player is already your team's captain",
 	"labels.helpdeskQuestion": "Your question",

@@ -43,23 +43,54 @@ describe("HelpdeskPost.newPostBlockReason", () => {
 		{ why: "one below the limit", openPostCount: max - 1, expected: null },
 		{ why: "at the limit", openPostCount: max, expected: "TOO_MANY_OPEN" },
 	])("$why → $expected", ({ openPostCount, expected }) => {
-		expect(HelpdeskPost.newPostBlockReason({ openPostCount })).toBe(expected);
+		expect(
+			HelpdeskPost.newPostBlockReason({ openPostCount, recentPostCount: 0 }),
+		).toBe(expected);
+	});
+
+	test.each([
+		{
+			why: "one below the daily limit",
+			recentPostCount: HELPDESK_POST.MAX_POSTS_PER_DAY - 1,
+			expected: null,
+		},
+		{
+			why: "at the daily limit",
+			recentPostCount: HELPDESK_POST.MAX_POSTS_PER_DAY,
+			expected: "TOO_MANY_RECENT",
+		},
+	])("$why → $expected", ({ recentPostCount, expected }) => {
+		expect(
+			HelpdeskPost.newPostBlockReason({ openPostCount: 0, recentPostCount }),
+		).toBe(expected);
 	});
 
 	test.each([
 		{
 			why: "a finalized tournament",
-			args: { openPostCount: 0, isTournamentFinalized: true },
+			args: {
+				openPostCount: 0,
+				recentPostCount: 0,
+				isTournamentFinalized: true,
+			},
 			expected: "TOURNAMENT_FINALIZED",
 		},
 		{
 			why: "banned by the organization",
-			args: { openPostCount: 0, isBannedByOrganization: true },
+			args: {
+				openPostCount: 0,
+				recentPostCount: 0,
+				isBannedByOrganization: true,
+			},
 			expected: "ORG_BANNED",
 		},
 		{
 			why: "a finalized tournament before the open post limit",
-			args: { openPostCount: 3, isTournamentFinalized: true },
+			args: {
+				openPostCount: 3,
+				recentPostCount: 0,
+				isTournamentFinalized: true,
+			},
 			expected: "TOURNAMENT_FINALIZED",
 		},
 	])("$why", ({ args, expected }) => {

@@ -47,6 +47,27 @@ describe("HelpdeskRepository.countOpenByAuthorId", () => {
 	});
 });
 
+describe("HelpdeskRepository.countRecentByAuthorId", () => {
+	test("counts the author's posts of the last 24 hours on every helpdesk, resolved ones included", async () => {
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: otherUserId(),
+		});
+		await HelpdeskPostFactory.create({ authorId: authorId() });
+		await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ resolved: { outcome: "CANCELED" } },
+		);
+		await HelpdeskPostFactory.create({ authorId: authorId(), tournamentId });
+		await HelpdeskPostFactory.create(
+			{ authorId: authorId() },
+			{ createdAt: sub(new Date(), { hours: 25 }) },
+		);
+		await HelpdeskPostFactory.create({ authorId: otherUserId() });
+
+		expect(await HelpdeskRepository.countRecentByAuthorId(authorId())).toBe(3);
+	});
+});
+
 describe("HelpdeskRepository.findAllUnresolvedSiteForRecap", () => {
 	test("returns the site's unresolved posts oldest first with the latest user message of each thread", async () => {
 		const { id: tournamentId } = await TournamentFactory.create({

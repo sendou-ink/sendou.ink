@@ -1,6 +1,7 @@
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
 import * as CalendarRepository from "~/features/calendar/CalendarRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
+import * as HelpdeskThread from "~/features/helpdesk/HelpdeskThread.server";
 import { notify } from "~/features/notifications/core/notify.server";
 import * as Standings from "~/features/tournament/core/Standings";
 import { finalizeTournament } from "~/features/tournament-bracket/core/finalizeTournament.server";
@@ -83,6 +84,8 @@ export const action = defineAction(
 			});
 		}
 
+		await closeHelpdeskRequests(tournamentId);
+
 		if (body.badgeReceivers) {
 			logger.info(
 				`Badge receivers for tournament id ${tournamentId}: ${JSON.stringify(body.badgeReceivers)}`,
@@ -157,6 +160,14 @@ function requireValidTrophyReceiver({
 	}
 
 	return true;
+}
+
+async function closeHelpdeskRequests(tournamentId: number) {
+	try {
+		await HelpdeskThread.closeAllOfFinalizedTournament(tournamentId);
+	} catch (error) {
+		logger.error("Error closing helpdesk requests", error);
+	}
 }
 
 async function notifyBadgeReceivers(badgeReceivers: TournamentBadgeReceivers) {

@@ -6,8 +6,8 @@ import { newTournamentPostSchema } from "./helpdesk-schemas";
 
 /**
  * {@link newTournamentPostSchema} plus the rules needing the tournament, surfacing as field errors: the
- * player to add isn't banned by the organization, the member and the new captain are on the requester's
- * team (the new captain not already captain).
+ * player to add isn't on the requester's team already nor banned by the organization, the member and the
+ * new captain are on the requester's team (the new captain not already captain).
  */
 export function newTournamentPostSchemaServer({
 	tournament,
@@ -23,7 +23,12 @@ export function newTournamentPostSchemaServer({
 
 			switch (data.category) {
 				case "ADD_PLAYER": {
-					if (
+					if (team?.memberUserIds.includes(data.player)) {
+						ctx.addIssue({
+							message: "forms:errors.helpdeskAlreadyOnTeam",
+							path: ["player"],
+						});
+					} else if (
 						await isBannedByOrganization({ tournament, userId: data.player })
 					) {
 						ctx.addIssue({

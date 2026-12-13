@@ -421,6 +421,20 @@ describe("handling a helpdesk post", () => {
 		expect((await findPost()).assignedUserId).toBeNull();
 	});
 
+	test("a handler's reply in their own request assigns nobody", async () => {
+		const staff = await UserFactory.createStaff();
+		const ownPost = await HelpdeskPostFactory.create({ authorId: staff.id });
+
+		await sendChatMessage(
+			{ publicId: "oooooooooo", contents: "any news?" },
+			{ user: staff.id, params: { id: String(ownPost.chatRoomId) } },
+		);
+
+		expect(
+			(await HelpdeskRepository.findById(ownPost.id))?.assignedUserId,
+		).toBeNull();
+	});
+
 	test("an internal note assigns nobody", async () => {
 		const staff = await UserFactory.createStaff();
 

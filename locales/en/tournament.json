@@ -12,6 +12,7 @@
 	"nav.divisions": "Divisions",
 	"nav.matches": "Matches",
 	"nav.helpdesk": "Helpdesk",
+	"nav.helpdeskWaiting": "Helpdesk ({{count}})",
 	"nav.admin": "Admin",
 	"nav.broadcast": "Broadcast",
 	"findTeam": "Find team",

@@ -1,6 +1,8 @@
 import { isAfter, subDays } from "date-fns";
 import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
+import * as TournamentHelpdesk from "~/features/helpdesk/core/TournamentHelpdesk";
+import * as HelpdeskInbox from "~/features/helpdesk/HelpdeskInbox.server";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
@@ -21,6 +23,8 @@ export type TournamentLoaderData = {
 	tournament: TournamentLayoutData;
 	/** Count for the streams tab badge; the streams view loads the actual streams itself. */
 	streamsCount: number;
+	/** Count for the helpdesk tab badge, for the organizers of a tournament with the helpdesk on. */
+	helpdeskWaitingCount: number | undefined;
 	friendCodes:
 		| Awaited<
 				ReturnType<typeof TournamentRepository.findFriendCodesByTournamentId>
@@ -69,6 +73,14 @@ export const loader = async ({
 					},
 		},
 		streamsCount: LiveStream.groupByStreamer(tournament.streams).length,
+		helpdeskWaitingCount:
+			hasPermission(tournament.ctx, "ORGANIZE", user) &&
+			TournamentHelpdesk.settingsOf(tournament.ctx.settings).enabled
+				? await HelpdeskInbox.waitingCountOfTournament({
+						id: tournamentId,
+						isFinalized: Boolean(tournament.ctx.isFinalized),
+					})
+				: undefined,
 		friendCodes: showFriendCodes
 			? await TournamentRepository.findFriendCodesByTournamentId(tournamentId)
 			: undefined,

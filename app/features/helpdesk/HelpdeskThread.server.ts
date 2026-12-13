@@ -39,9 +39,34 @@ export async function announceStatusChange(
 }
 
 /**
+ * Closes the requests a tournament left unresolved as it was finalized by the current user: nobody
+ * handles them anymore, and an unresolved one would stay in the chat list of its requester and
+ * their team. Each thread tells why it was closed, and nobody is notified.
+ */
+export async function closeAllOfFinalizedTournament(tournamentId: number) {
+	const posts = await HelpdeskRepository.resolveAllByTournamentId(tournamentId);
+	if (posts.length === 0) return;
+
+	HelpdeskInbox.notifyChanged({ tournamentId });
+
+	const roomIds = posts
+		.map((post) => post.chatRoomId)
+		.filter((roomId) => roomId !== null);
+	for (const roomId of roomIds) {
+		await ChatSystemMessage.sendPersisted({
+			roomId,
+			type: "HELPDESK_TOURNAMENT_OVER",
+			authorUserId: requireUser().id,
+		});
+	}
+	await ChatSystemMessage.notifyRoomsChangedByRoomIds(roomIds);
+}
+
+/**
  * Follows up a message the user sent in a helpdesk room: the inbox refetches, and in the post's
  * thread a handler's reply assigns an unassigned post to them and notifies the requesters, while a
- * requester's (or their teammate's) reply notifies the assignee.
+ * requester's (or their teammate's) reply notifies the assignee. The post's author is always its
+ * requester, also when they are one of its handlers.
  */
 export async function afterMessage(
 	room: ChatRoomResolver.ResolvedRoom,
@@ -61,7 +86,8 @@ export async function afterMessage(
 	const post = await HelpdeskRepository.findById(owner.id);
 	if (!post) return;
 
-	if (!hasPermission(post, "HANDLE", author)) {
+	// a handler writing in their own request writes as its requester
+	if (post.authorId === author.id || !hasPermission(post, "HANDLE", author)) {
 		// site staff may also write in a tournament post's thread, without handling it
 		if (room.participantUserIds.includes(author.id)) {
 			await HelpdeskNotifications.notifyRequesterReplied({

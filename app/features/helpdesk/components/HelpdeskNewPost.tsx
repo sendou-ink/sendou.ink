@@ -53,6 +53,7 @@ export function HelpdeskNewPost({
 	newPage,
 	listPage,
 	fieldOptions = {},
+	formNote,
 	showsSupporterPriority = false,
 }: {
 	/** `from` names who wrote the note, `readKey` remembers in this browser that the user read it. */
@@ -66,6 +67,8 @@ export function HelpdeskNewPost({
 	listPage: string;
 	/** Options of the forms' dynamic fields, by field name. */
 	fieldOptions?: Record<string, SelectOption[]>;
+	/** Told above every category's form, e.g. who else sees the request. */
+	formNote?: string;
 	/** Whether the form tells that supporters' requests are handled first. */
 	showsSupporterPriority?: boolean;
 }) {
@@ -100,6 +103,7 @@ export function HelpdeskNewPost({
 				<CategoryForm
 					category={category}
 					fieldOptions={fieldOptions}
+					formNote={formNote}
 					showsSupporterPriority={showsSupporterPriority}
 				/>
 			) : step === "REPORT_USER" && entries.includes("REPORT_USER") ? (
@@ -252,10 +256,12 @@ function ReportUserStep() {
 function CategoryForm({
 	category,
 	fieldOptions,
+	formNote,
 	showsSupporterPriority,
 }: {
 	category: HelpdeskCategoryName;
 	fieldOptions: Record<string, SelectOption[]>;
+	formNote?: string;
 	showsSupporterPriority: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk", "common"]);
@@ -271,6 +277,11 @@ function CategoryForm({
 				icon={<HelpdeskCategoryIcon category={category} />}
 			/>
 			{category === "LINK_X_RANK" ? <XRankHowTo /> : null}
+			{formNote ? (
+				<FormMessage type="info" spaced={false}>
+					{formNote}
+				</FormMessage>
+			) : null}
 			<SendouForm
 				key={category}
 				schema={schema}

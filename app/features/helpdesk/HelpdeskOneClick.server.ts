@@ -22,6 +22,7 @@ import {
 	tournamentChannel,
 	tournamentTeamChannel,
 } from "~/features/tournament-bracket/tournament-bracket-utils";
+import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/utils.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { requireRole } from "~/modules/permissions/guards.server";
 import type { Role } from "~/modules/permissions/types";
@@ -99,6 +100,7 @@ const ACTIONS: Record<HelpdeskOneClickAction, OneClickDefinition> = {
 				userId: post.authorId,
 				playerId,
 			});
+			clearXPLeaderboardCaches();
 		},
 	},
 	ADD_PLAYER_TO_TEAM: {

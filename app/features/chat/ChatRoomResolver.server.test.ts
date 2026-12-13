@@ -1,4 +1,4 @@
-import { addHours, subHours } from "date-fns";
+import { addHours, subDays, subHours } from "date-fns";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as LobbyFactory from "~/db/seed/factories/LobbyFactory";
@@ -630,11 +630,18 @@ describe("ChatRoomResolver.resolve permissions", () => {
 describe("ChatRoomResolver helpdesk rooms", () => {
 	const requesterId = () => users.id(2);
 
-	const setupPost = async (options?: { resolvedHoursAgo?: number }) => {
+	const setupPost = async (options?: {
+		resolvedHoursAgo?: number;
+		filedDaysAgo?: number;
+	}) => {
 		const post = await HelpdeskPostFactory.create(
 			{ authorId: requesterId() },
 			{
 				notes: true,
+				createdAt:
+					options?.filedDaysAgo !== undefined
+						? subDays(new Date(), options.filedDaysAgo)
+						: undefined,
 				resolved:
 					options?.resolvedHoursAgo !== undefined
 						? {
@@ -699,13 +706,21 @@ describe("ChatRoomResolver helpdesk rooms", () => {
 	});
 
 	test.each([
-		{ why: "open", resolvedHoursAgo: undefined, listed: true },
+		{ why: "open", listed: true },
 		{ why: "resolved within 48 hours", resolvedHoursAgo: 47, listed: true },
 		{ why: "resolved over 48 hours ago", resolvedHoursAgo: 49, listed: false },
+		{ why: "unresolved for 13 days", filedDaysAgo: 13, listed: true },
+		{ why: "unresolved for over 14 days", filedDaysAgo: 15, listed: false },
+		{
+			why: "filed long ago but resolved within 48 hours",
+			filedDaysAgo: 30,
+			resolvedHoursAgo: 1,
+			listed: true,
+		},
 	])(
 		"lists the thread to its requester when $why",
-		async ({ resolvedHoursAgo, listed }) => {
-			const post = await setupPost({ resolvedHoursAgo });
+		async ({ resolvedHoursAgo, filedDaysAgo, listed }) => {
+			const post = await setupPost({ resolvedHoursAgo, filedDaysAgo });
 
 			const rooms = await ChatRoomResolver.findAllByUserId(requesterId());
 

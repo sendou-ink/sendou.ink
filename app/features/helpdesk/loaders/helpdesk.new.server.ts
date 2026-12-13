@@ -11,6 +11,7 @@ export const loader = async () => {
 				authorId: user.id,
 				tournamentId: null,
 			}),
+			recentPostCount: await HelpdeskRepository.countRecentByAuthorId(user.id),
 		}),
 	};
 };

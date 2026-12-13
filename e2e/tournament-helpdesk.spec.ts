@@ -88,11 +88,15 @@ test.describe("Tournament helpdesk", () => {
 		// the tournament's author, and so its organizer
 		await impersonate(page);
 		await matchPage.goto({ tournamentId: tournament.id, matchId });
+		await expect(matchPage.nav.locators.helpdeskWaitingIndicator).toBeVisible();
 		await matchPage.openTab("admin");
 		await expect(matchPage.locators.toRequest).toContainText("requested a TO");
 		await matchPage.takeToRequest();
 		await expect(matchPage.tab("admin")).toBeVisible();
 		await expect(matchPage.locators.toRequest).toHaveCount(0);
+		await expect(matchPage.nav.locators.helpdeskWaitingIndicator).toHaveCount(
+			0,
+		);
 
 		const chat = new ChatSidebar(page).chat();
 		await expect(chat.message("N-ZAP requested a TO")).toBeVisible();

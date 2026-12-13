@@ -1,3 +1,4 @@
+import { subHours } from "date-fns";
 import type { ExpressionBuilder } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
@@ -7,7 +8,7 @@ import { actorId } from "~/features/auth/core/user.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	commonUserSelect,
 	concatUserSubmittedImagePrefix,
@@ -378,6 +379,22 @@ export async function countOpenByAuthorId({
 	return row.count;
 }
 
+/** How many posts the user filed in the last 24 hours on every helpdesk, resolved ones included. */
+export async function countRecentByAuthorId(authorId: number) {
+	const row = await db
+		.selectFrom("HelpdeskPost")
+		.select((eb) => eb.fn.countAll<number>().as("count"))
+		.where("HelpdeskPost.authorId", "=", authorId)
+		.where(
+			"HelpdeskPost.createdAt",
+			">",
+			dateToDatabaseTimestamp(subHours(new Date(), 24)),
+		)
+		.executeTakeFirstOrThrow();
+
+	return row.count;
+}
+
 /** The common fields of the users, for showing the users a post's fields refer to. */
 export function findAllUsersByIds(userIds: number[]) {
 	if (userIds.length === 0) return Promise.resolve([]);
@@ -531,6 +548,21 @@ export async function resolve({
 		.executeTakeFirst();
 
 	return result.numUpdatedRows > 0n;
+}
+
+/** Resolves every unresolved post of the tournament as the actor, returning the ones it resolved. */
+export function resolveAllByTournamentId(tournamentId: number) {
+	return db
+		.updateTable("HelpdeskPost")
+		.set({
+			resolvedAt: databaseTimestampNow(),
+			resolvedByUserId: actorId(),
+			outcome: "RESOLVED",
+		})
+		.where("HelpdeskPost.tournamentId", "=", tournamentId)
+		.where("HelpdeskPost.resolvedAt", "is", null)
+		.returning(["HelpdeskPost.id", "HelpdeskPost.chatRoomId"])
+		.execute();
 }
 
 /**

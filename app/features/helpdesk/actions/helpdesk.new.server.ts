@@ -24,11 +24,13 @@ export const action = defineAction(
 				authorId: user.id,
 				tournamentId: null,
 			}),
+			recentPostCount: await HelpdeskRepository.countRecentByAuthorId(user.id),
 		});
 		errorToastIfFalsy(
-			!blockReason,
+			blockReason !== "TOO_MANY_OPEN",
 			"You already have the maximum number of open requests",
 		);
+		errorToastIfFalsy(!blockReason, `Can't open a request (${blockReason})`);
 		errorToastIfFalsy(
 			body.category !== "MERGE_ACCOUNTS" || body.oldUser !== user.id,
 			"Pick the account you used before, not the one you are logged in with",

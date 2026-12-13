@@ -2,6 +2,8 @@ import { CHANNEL_PREFIX } from "~/features/events/events-types";
 
 export const HELPDESK_POST = {
 	MAX_OPEN_POSTS_PER_SCOPE: 3,
+	/** Posts one user can file in 24 hours on every helpdesk together, so canceling and filing again can't flood the handlers. */
+	MAX_POSTS_PER_DAY: 10,
 	MESSAGE_MAX_LENGTH: 2000,
 	/** A tournament's read-before-asking text. */
 	READ_BEFORE_ASKING_MAX_LENGTH: 2000,
@@ -13,6 +15,8 @@ export const HELPDESK_POST = {
 	IMAGE_MAX_BYTES: 2 * 1024 * 1024,
 	/** How long a resolved post's thread stays in its requester's chat sidebar. */
 	SIDEBAR_HOURS_AFTER_RESOLVE: 48,
+	/** How long an unresolved post's thread stays there, so one nobody resolves doesn't stay forever. */
+	SIDEBAR_DAYS_UNRESOLVED: 14,
 };
 
 /** A post's rooms are kept forever and never expire: whether they take messages follows the post's status instead. */

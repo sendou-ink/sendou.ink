@@ -136,6 +136,18 @@ describe("filing a tournament helpdesk post", () => {
 		expect(await postsOf(teammateId())).toHaveLength(0);
 	});
 
+	test("a player already on the requester's team can't be requested", async () => {
+		const response = await submitPost(addPlayerRequest(captainId()), {
+			user: teammateId(),
+			params: params(),
+		});
+
+		expect(response.fieldErrors).toEqual({
+			player: "forms:errors.helpdeskAlreadyOnTeam",
+		});
+		expect(await postsOf(teammateId())).toHaveLength(0);
+	});
+
 	test("a team category needs a team in the tournament", async () => {
 		const response = await submitPost(addPlayerRequest(subId()), {
 			user: outsiderId(),

@@ -48,6 +48,11 @@ export default function TournamentHelpdeskNewPage() {
 				entries={data.categories}
 				newPage={(values) => tournamentHelpdeskNewPage(tournamentId, values)}
 				listPage={tournamentHelpdeskPage(tournamentId)}
+				formNote={
+					data.teamMembers.length > 0
+						? t("helpdesk:tournament.teamSees")
+						: undefined
+				}
 				fieldOptions={{
 					member: data.teamMembers.map((member) => ({
 						value: String(member.id),

@@ -88,7 +88,8 @@ export function HelpdeskInbox({
 		const detail = detailRef.current;
 		if (!layout || !detail) return;
 
-		const update = () => setIsDetailShown(detail.checkVisibility());
+		const update = () =>
+			setIsDetailShown(getComputedStyle(detail).display !== "none");
 		update();
 		const observer = new ResizeObserver(update);
 		observer.observe(layout);

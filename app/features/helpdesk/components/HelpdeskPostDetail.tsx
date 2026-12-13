@@ -69,20 +69,22 @@ export function HelpdeskPostDetail({
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const user = useUser();
-	const canCancel = useHasPermission(detail.post, "CANCEL");
-	const canHandle = useHasPermission(detail.post, "HANDLE");
-	const isSupporter = useHasRole("SUPPORTER");
 	const { post } = detail;
+	const isRequester = post.author.id === user?.id;
+	// the admin holds every permission, but canceling is the requester's alone
+	const canCancel = useHasPermission(post, "CANCEL") && isRequester;
+	const canHandle = useHasPermission(post, "HANDLE");
+	const isSupporter = useHasRole("SUPPORTER");
 	const postPage = helpdeskPostPage(post.id);
 	const hasSupporterPriority =
 		isSupporter &&
-		post.author.id === user?.id &&
+		isRequester &&
 		post.tournamentId === null &&
 		post.status !== "RESOLVED";
 
 	return (
 		<div className={styles.detail}>
-			{post.author.id === user?.id && post.status !== "RESOLVED" ? (
+			{isRequester && post.status !== "RESOLVED" ? (
 				<HelpdeskNotificationsPrompt />
 			) : null}
 			<article className={styles.post}>
@@ -125,7 +127,7 @@ export function HelpdeskPostDetail({
 					</div>
 				) : null}
 				<dl className={styles.facts}>
-					{post.author.id !== user?.id ? (
+					{!isRequester ? (
 						<Fact label={t("helpdesk:post.requestedBy")}>
 							<UserLink user={post.author} />
 						</Fact>

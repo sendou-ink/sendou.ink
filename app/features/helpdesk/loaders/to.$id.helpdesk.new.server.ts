@@ -26,6 +26,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 				authorId: user.id,
 				tournamentId,
 			}),
+			recentPostCount: await HelpdeskRepository.countRecentByAuthorId(user.id),
 			isTournamentFinalized: Boolean(tournament.ctx.isFinalized),
 			isBannedByOrganization: await isBannedByOrganization({
 				tournament,

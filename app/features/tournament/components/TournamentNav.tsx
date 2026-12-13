@@ -20,6 +20,7 @@ import { NavLink } from "react-router";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
+import { NotificationDot } from "~/components/NotificationDot";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "~/features/admin/core/dev-controls";
 import { useUser } from "~/features/auth/core/user";
 import { tournamentBroadcastsPage } from "~/features/broadcast/broadcast-urls";
@@ -64,6 +65,8 @@ interface NavItem {
 	icon: React.ReactNode;
 	end?: boolean;
 	testId?: string;
+	/** Something waits for the user behind the item, told on the hamburger while the item is collapsed into it. */
+	hasNotification?: boolean;
 }
 
 const PRIORITY_ORDER: NavItemKey[] = [
@@ -84,12 +87,19 @@ const PRIORITY_ORDER: NavItemKey[] = [
 export function TournamentNav({
 	tournament,
 	streamsCount,
+	helpdeskWaitingCount = 0,
 }: {
 	tournament: Tournament;
 	streamsCount: number;
+	/** Requests waiting for a handler, told on the helpdesk tab to the organizers. */
+	helpdeskWaitingCount?: number;
 }) {
 	const { t } = useTranslation(["tournament"]);
-	const navItems = useNavItems({ tournament, streamsCount });
+	const navItems = useNavItems({
+		tournament,
+		streamsCount,
+		helpdeskWaitingCount,
+	});
 	const { visibleCount, containerRef, measureRef } = useNavOverflow(
 		navItems.map((item) => item.key).join(),
 	);
@@ -156,6 +166,12 @@ export function TournamentNav({
 					))}
 				</ul>
 
+				{overflowItems.some((item) => item.hasNotification) ? (
+					<NotificationDot
+						className={styles.hamburgerDot}
+						testId="tournament-nav-more-dot"
+					/>
+				) : null}
 				{overflowItems.length > 0 ? (
 					<SendouPopover
 						placement="bottom end"
@@ -192,9 +208,11 @@ export function TournamentNav({
 function useNavItems({
 	tournament,
 	streamsCount,
+	helpdeskWaitingCount,
 }: {
 	tournament: Tournament;
 	streamsCount: number;
+	helpdeskWaitingCount: number;
 }): NavItem[] {
 	const { t } = useTranslation(["tournament"]);
 	const user = useUser();
@@ -305,11 +323,17 @@ function useNavItems({
 	if (user && TournamentHelpdesk.settingsOf(tournament.ctx.settings).enabled) {
 		items.helpdesk = {
 			key: "helpdesk",
-			label: t("tournament:nav.helpdesk"),
+			label:
+				helpdeskWaitingCount > 0
+					? t("tournament:nav.helpdeskWaiting", {
+							count: helpdeskWaitingCount,
+						})
+					: t("tournament:nav.helpdesk"),
 			to: tournamentHelpdeskPage(tournament.ctx.id),
 			icon: <LifeBuoy />,
 			end: false,
 			testId: "helpdesk-tab",
+			hasNotification: helpdeskWaitingCount > 0,
 		};
 	}
 

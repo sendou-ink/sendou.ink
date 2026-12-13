@@ -1194,6 +1194,9 @@ export function buildCases(fx: Fixtures): {
 			tournamentId: null,
 		}),
 	);
+	add("HelpdeskRepository.countRecentByAuthorId", fx.heavyUser, (user) =>
+		HelpdeskRepository.countRecentByAuthorId(user.id),
+	);
 	add("HelpdeskRepository.findAllUsersByIds", fx.manyUserIds, (userIds) =>
 		HelpdeskRepository.findAllUsersByIds(userIds),
 	);

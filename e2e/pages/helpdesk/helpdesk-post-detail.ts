@@ -27,7 +27,7 @@ export class HelpdeskPostDetail {
 				.filter({ visible: true }),
 			/** Shown to the requester in place of the composer once the request is resolved. */
 			resolvedNote: main.getByText(
-				"The request is resolved. Open a new one if you still need help.",
+				"The request is closed. Open a new one if you still need help.",
 			),
 		};
 	}

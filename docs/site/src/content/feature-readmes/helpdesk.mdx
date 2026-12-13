@@ -26,9 +26,9 @@ The rules (limits, who may post and see what, when notifications go out) are lis
 	Resolved --> Assigned: a handler reopens it
 	Resolved --> Open: a handler reopens an unassigned one`} />
 
-Nothing stores the status, it is derived from `assignedUserId` and `resolvedAt` (`HelpdeskPost.statusOf`). A resolved post's `outcome` says whether a handler resolved it or the requester canceled it. Posts are never deleted, and their rooms are kept out of the routine that closes expired chat rooms, so a resolved thread stays readable. A status change writes a line in the thread (`HelpdeskThread.announceStatusChange`).
+Nothing stores the status, it is derived from `assignedUserId` and `resolvedAt` (`HelpdeskPost.statusOf`). A resolved post's `outcome` says whether a handler resolved it or the requester canceled it. Posts are never deleted, and their rooms are kept out of the routine that closes expired chat rooms, so a resolved thread stays readable. A status change writes a line in the thread (`HelpdeskThread.announceStatusChange`). The thread is in the chat sidebar of the requester (and their team) until 48 hours after the post was resolved, or 14 days after it was filed if nobody resolves it (`HELPDESK_POST.SIDEBAR_*`).
 
-A tournament's helpdesk is off by default. Turning it on in the tournament form (`TournamentSettings.helpdesk`) turns on the Helpdesk tab, the Request TO button and the Discord messages together. It takes no new posts once the tournament is finalized.
+A tournament's helpdesk is off by default. Turning it on in the tournament form (`TournamentSettings.helpdesk`) turns on the Helpdesk tab, the Request TO button and the Discord messages together. The tab tells the organizers how many requests wait for one of them, on every page of the tournament (`HelpdeskInbox.waitingCountOfTournament`). It takes no new posts once the tournament is finalized, and finalizing resolves the ones left unresolved (`HelpdeskThread.closeAllOfFinalizedTournament`).
 
 ## Notifications and Discord
 

@@ -13,6 +13,7 @@ import {
 /** Why a user can't file a new post on a helpdesk. */
 export type NewPostBlockReason =
 	| "TOO_MANY_OPEN"
+	| "TOO_MANY_RECENT"
 	| "TOURNAMENT_FINALIZED"
 	| "ORG_BANNED";
 
@@ -29,15 +30,18 @@ export function statusOf(post: {
 
 /**
  * Why the user may not file a new post on a helpdesk, `null` when they may. `openPostCount` counts their
- * unresolved posts on that helpdesk. A tournament's helpdesk closes once it is finalized and turns away
+ * unresolved posts on that helpdesk, `recentPostCount` the posts they filed in the last 24 hours on every
+ * helpdesk, resolved ones included. A tournament's helpdesk closes once it is finalized and turns away
  * users its organization banned.
  */
 export function newPostBlockReason({
 	openPostCount,
+	recentPostCount,
 	isTournamentFinalized = false,
 	isBannedByOrganization = false,
 }: {
 	openPostCount: number;
+	recentPostCount: number;
 	isTournamentFinalized?: boolean;
 	isBannedByOrganization?: boolean;
 }): NewPostBlockReason | null {
@@ -45,6 +49,9 @@ export function newPostBlockReason({
 	if (isBannedByOrganization) return "ORG_BANNED";
 	if (openPostCount >= HELPDESK_POST.MAX_OPEN_POSTS_PER_SCOPE) {
 		return "TOO_MANY_OPEN";
+	}
+	if (recentPostCount >= HELPDESK_POST.MAX_POSTS_PER_DAY) {
+		return "TOO_MANY_RECENT";
 	}
 
 	return null;
