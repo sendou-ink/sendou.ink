@@ -113,3 +113,24 @@ describe("UserReportRepository.findRecent", () => {
 		]);
 	});
 });
+
+describe("UserReportRepository.countSince", () => {
+	beforeEach(async () => {
+		await users.create(5);
+	});
+
+	test("counts the reports made since the given time", async () => {
+		await UserReportFactory.create(
+			{ reportedUserId: mostReportedId(), reporterUserId: reporterId(1) },
+			{ createdAt: sub(new Date(), { hours: 30 }) },
+		);
+		await UserReportFactory.create(
+			{ reportedUserId: mostReportedId(), reporterUserId: reporterId(2) },
+			{ createdAt: sub(new Date(), { hours: 2 }) },
+		);
+
+		expect(
+			await UserReportRepository.countSince(sub(new Date(), { days: 1 })),
+		).toBe(1);
+	});
+});

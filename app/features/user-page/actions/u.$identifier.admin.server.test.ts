@@ -2,6 +2,7 @@ import type { ActionFunctionArgs } from "react-router";
 import { beforeEach, describe, expect, test } from "vitest";
 import { STAFF_TEST_ID } from "~/db/seed/constants";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import { db } from "~/db/sql";
 import { invariant } from "~/utils/invariant";
 import type { TestUser } from "~/utils/Test";
 import { wrappedAction } from "~/utils/Test";
@@ -28,6 +29,18 @@ const NOTE_TEXT = "Second account of a banned player";
 
 const users = UserFactory.pool();
 const targetId = () => users.id(1);
+
+const modLog = () =>
+	db
+		.selectFrom("ModActionLog")
+		.select([
+			"ModActionLog.type",
+			"ModActionLog.actorUserId",
+			"ModActionLog.targetUserId",
+			"ModActionLog.metadata",
+		])
+		.orderBy("ModActionLog.id", "asc")
+		.execute();
 
 describe("action", () => {
 	const addNote = (actor: TestUser | undefined) =>
@@ -62,6 +75,14 @@ describe("action", () => {
 		await addNote(STAFF_TEST_ID);
 
 		expect(await noteTextsNow()).toEqual([NOTE_TEXT]);
+		expect(await modLog()).toEqual([
+			{
+				type: "ADD_MOD_NOTE",
+				actorUserId: STAFF_TEST_ID,
+				targetUserId: targetId(),
+				metadata: { text: NOTE_TEXT },
+			},
+		]);
 	});
 
 	test.each([
@@ -94,6 +115,12 @@ describe("action", () => {
 			await deleteNote(STAFF_TEST_ID, noteId);
 
 			expect(await noteTextsNow()).toEqual([]);
+			expect((await modLog()).at(-1)).toEqual({
+				type: "DELETE_MOD_NOTE",
+				actorUserId: STAFF_TEST_ID,
+				targetUserId: targetId(),
+				metadata: { text: NOTE_TEXT },
+			});
 		});
 
 		test.each([

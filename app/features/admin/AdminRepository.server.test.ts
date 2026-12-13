@@ -4,6 +4,7 @@ import * as ApiTokenFactory from "~/db/seed/factories/ApiTokenFactory";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
+import * as ModActionLogFactory from "~/db/seed/factories/ModActionLogFactory";
 import * as PlusSuggestionFactory from "~/db/seed/factories/PlusSuggestionFactory";
 import * as PlusVoteFactory from "~/db/seed/factories/PlusVoteFactory";
 import * as PrivateUserNoteFactory from "~/db/seed/factories/PrivateUserNoteFactory";
@@ -94,6 +95,23 @@ describe("migrate", () => {
 			{ approverUserIds: args.approverUserIds },
 		);
 	};
+
+	test("moves the new account's mod log entries, taken and received, to the remaining user", async () => {
+		await ModActionLogFactory.create({
+			actorUserId: newUserId,
+			entry: { type: "UNBAN_USER", targetUserId: newUserId, metadata: null },
+		});
+
+		expect(await AdminRepository.migrate({ newUserId, oldUserId })).toBe(null);
+
+		const entries = await db
+			.selectFrom("ModActionLog")
+			.select(["actorUserId", "targetUserId"])
+			.execute();
+		expect(entries).toEqual([
+			{ actorUserId: oldUserId, targetUserId: oldUserId },
+		]);
+	});
 
 	test("moves the new account's earlier team memberships to the remaining user", async () => {
 		const owner = await UserFactory.create();

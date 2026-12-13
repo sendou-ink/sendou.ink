@@ -1,7 +1,7 @@
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { ChatCustomImageKind, TablesInsertable } from "~/db/tables";
-import * as ModAuditLogRepository from "~/features/admin/ModAuditLogRepository.server";
+import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import { actorId } from "~/features/auth/core/user.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { commonUserJsonObject, userIsSupporter } from "~/utils/kysely.server";
@@ -259,7 +259,7 @@ export async function deleteOwnById({
 
 /**
  * A moderator's removal of a sticker or emote: unlike the owner's delete, old messages stop showing it too.
- * Logged in the mod audit log as the logged in user. Returns the file name for the caller to delete the
+ * Logged in the mod log as the logged in user. Returns the file name for the caller to delete the
  * file, `null` when there is no such sticker or emote or it was already removed.
  */
 export function removeByModerator(id: number) {
@@ -285,10 +285,11 @@ export function removeByModerator(id: number) {
 			.where("ChatCustomImage.id", "=", id)
 			.execute();
 
-		await ModAuditLogRepository.insert(
+		await ModActionLogRepository.insert(
 			{
-				type: "CHAT_CUSTOM_IMAGE_REMOVED",
-				text: `Removed custom chat ${image.kind === "EMOTE" ? "emote" : "sticker"} ${id} "${image.name}" of user ${image.userId}`,
+				type: "REMOVE_CHAT_CUSTOM_IMAGE",
+				targetUserId: image.userId,
+				metadata: { customImage: { id, kind: image.kind, name: image.name } },
 			},
 			trx,
 		);

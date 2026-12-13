@@ -10,22 +10,27 @@ import * as HelpdeskInbox from "~/features/helpdesk/HelpdeskInbox.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
+import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as UserReportRepository from "~/features/user-report/UserReportRepository.server";
 import { isAdmin, isDev, isStaff } from "~/modules/permissions/utils";
+import { databaseTimestampToDate } from "~/utils/dates";
 import type { SerializeFrom } from "~/utils/remix";
-import { forbidden } from "~/utils/remix.server";
+import { forbidden, paginate } from "~/utils/remix.server";
 import { normalizeFriendCode } from "~/utils/schema";
 import {
 	ADMIN_MODERATION_RECENT_LIMIT,
 	ADMIN_MODERATION_TOP_USERS_LIMIT,
+	MOD_ACTION_LOG_PAGE_SIZE,
 } from "../admin-constants";
 import { adminSearchParams } from "../admin-search-params";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "../core/dev-controls";
+import * as ModLogPeriod from "../core/ModLogPeriod";
+import * as ModActionLogRepository from "../ModActionLogRepository.server";
 
 export type AdminLoaderData = SerializeFrom<typeof loader>;
 
-export const loader = async ({ request }: LoaderFunctionArgs) => {
+export const loader = async ({ request, url }: LoaderFunctionArgs) => {
 	if (!DANGEROUS_CAN_ACCESS_DEV_CONTROLS) {
 		const user = requireUser();
 		const realUserId = await getRealUserId(request);
@@ -37,7 +42,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 		}
 	}
 
-	const { friendCode, chatCustomImage } = adminSearchParams.parse(request);
+	const { friendCode, chatCustomImage, modLogMonth, page } =
+		adminSearchParams.parse(request);
 	const user = getUser();
 	const isStaffUser = Boolean(user?.roles.includes("STAFF"));
 	const inbox =
@@ -85,6 +91,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 					),
 				}
 			: null,
+		modLog: isStaffUser
+			? await loadModLog({ url, month: modLogMonth, page })
+			: null,
 		isImpersonating: await isImpersonating(request),
 		friendCodeSearchUsers: friendCode
 			? await UserRepository.findByFriendCode(normalizeFriendCode(friendCode))
@@ -97,3 +106,42 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 				: null,
 	};
 };
+
+async function loadModLog({
+	url,
+	month,
+	page,
+}: {
+	url: URL;
+	month: string | null;
+	page: number;
+}) {
+	const now = new Date();
+	const timezone = getViewerTimezone() ?? "UTC";
+	const period = ModLogPeriod.range({ month, now, timezone });
+	const earliestCreatedAt =
+		await ModActionLogRepository.findEarliestCreatedAt();
+
+	const pagination = paginate({
+		url,
+		page,
+		pageSize: MOD_ACTION_LOG_PAGE_SIZE,
+		totalCount: await ModActionLogRepository.countByPeriod(period),
+	});
+
+	return {
+		months: ModLogPeriod.months({
+			earliest: earliestCreatedAt
+				? databaseTimestampToDate(earliestCreatedAt)
+				: null,
+			now,
+			timezone,
+		}),
+		entries: await ModActionLogRepository.findByPeriod({
+			period,
+			limit: MOD_ACTION_LOG_PAGE_SIZE,
+			offset: (pagination.currentPage - 1) * MOD_ACTION_LOG_PAGE_SIZE,
+		}),
+		...pagination,
+	};
+}

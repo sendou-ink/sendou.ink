@@ -420,12 +420,17 @@ describe("ChatCustomImageRepository.removeByModerator", () => {
 			}),
 		).toBe(0);
 		const log = await db
-			.selectFrom("ModAuditLog")
-			.select(["ModAuditLog.userId", "ModAuditLog.type"])
+			.selectFrom("ModActionLog")
+			.select([
+				"ModActionLog.actorUserId",
+				"ModActionLog.targetUserId",
+				"ModActionLog.type",
+			])
 			.executeTakeFirstOrThrow();
 		expect(log).toEqual({
-			userId: moderatorId(),
-			type: "CHAT_CUSTOM_IMAGE_REMOVED",
+			actorUserId: moderatorId(),
+			targetUserId: ownerId(),
+			type: "REMOVE_CHAT_CUSTOM_IMAGE",
 		});
 	});
 

@@ -6,6 +6,7 @@
  * to the caller.
  */
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
+import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
@@ -69,21 +70,35 @@ const ACTIONS: Record<HelpdeskOneClickAction, OneClickDefinition> = {
 		role: "STAFF",
 		execute: async (post) => {
 			await AdminRepository.makeArtistByUserId(post.authorId);
+			await ModActionLogRepository.insertRoleGiven({
+				userId: post.authorId,
+				role: "ARTIST",
+			});
 		},
 	},
 	GRANT_VIDEO_ADDER: {
 		role: "STAFF",
 		execute: async (post) => {
 			await AdminRepository.makeVideoAdderByUserId(post.authorId);
+			await ModActionLogRepository.insertRoleGiven({
+				userId: post.authorId,
+				role: "VIDEO_ADDER",
+			});
 		},
 	},
 	UPDATE_FRIEND_CODE: {
 		role: "STAFF",
 		execute: async (post) => {
+			const friendCode = normalizeFriendCode(String(post.fields.friendCode));
 			await UserRepository.insertFriendCode({
-				friendCode: normalizeFriendCode(String(post.fields.friendCode)),
+				friendCode,
 				submitterUserId: requireUser().id,
 				userId: post.authorId,
+			});
+			await ModActionLogRepository.insert({
+				type: "UPDATE_FRIEND_CODE",
+				targetUserId: post.authorId,
+				metadata: { friendCode },
 			});
 		},
 	},
@@ -99,6 +114,11 @@ const ACTIONS: Record<HelpdeskOneClickAction, OneClickDefinition> = {
 			await AdminRepository.linkUserAndPlayer({
 				userId: post.authorId,
 				playerId,
+			});
+			await ModActionLogRepository.insert({
+				type: "LINK_PLAYER",
+				targetUserId: post.authorId,
+				metadata: { playerId },
 			});
 			clearXPLeaderboardCaches();
 		},

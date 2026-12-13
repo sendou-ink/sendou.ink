@@ -16,6 +16,7 @@ export const JSON_COLUMNS: ReadonlySet<string> = new Set([
 	"Lobby.modes",
 	"LobbySet.rolledWeapons",
 	"MapNoteTab.weapons",
+	"ModActionLog.metadata",
 	"Notification.meta",
 	"NotificationUserSubscription.subscription",
 	"SplatoonPlayer.peakXp",

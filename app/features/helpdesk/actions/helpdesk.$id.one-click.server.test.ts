@@ -4,6 +4,7 @@ import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
+import { db } from "~/db/sql";
 import { SPLATOON_3_XP_BADGE_VALUES } from "~/features/badges/badges-constants";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
@@ -52,6 +53,17 @@ const requesterHasRole = async (role: "ARTIST" | "VIDEO_ADDER") =>
 	);
 const isArtist = () => requesterHasRole("ARTIST");
 
+const modLog = () =>
+	db
+		.selectFrom("ModActionLog")
+		.select([
+			"ModActionLog.type",
+			"ModActionLog.actorUserId",
+			"ModActionLog.targetUserId",
+			"ModActionLog.metadata",
+		])
+		.execute();
+
 const requestArtistRole = () =>
 	HelpdeskPostFactory.create({
 		authorId: requesterId(),
@@ -76,6 +88,14 @@ describe("one-click actions", () => {
 
 			expect(await requesterHasRole(role)).toBe(true);
 			expect(await requesterHasRole(otherRole)).toBe(false);
+			expect(await modLog()).toEqual([
+				{
+					type: "GIVE_ROLE",
+					actorUserId: staffId,
+					targetUserId: requesterId(),
+					metadata: { role },
+				},
+			]);
 			expect((await findPost(post.id)).outcome).toBe("RESOLVED");
 			expect(await lastThreadLine(post.chatRoomId)).toBe("HELPDESK_RESOLVED");
 		},
@@ -111,6 +131,14 @@ describe("one-click actions", () => {
 				(row) => row.friendCode,
 			),
 		).toContain("1234-5678-9012");
+		expect(await modLog()).toEqual([
+			{
+				type: "UPDATE_FRIEND_CODE",
+				actorUserId: staffId,
+				targetUserId: requesterId(),
+				metadata: { friendCode: "1234-5678-9012" },
+			},
+		]);
 	});
 
 	test("links the requester to the X Rank player, moving it from another user", async () => {
@@ -135,6 +163,14 @@ describe("one-click actions", () => {
 		expect(
 			await XRankPlacementRepository.findPlacementsByUserId(otherUserId()),
 		).toHaveLength(0);
+		expect(await modLog()).toEqual([
+			{
+				type: "LINK_PLAYER",
+				actorUserId: staffId,
+				targetUserId: requesterId(),
+				metadata: { playerId: placement.playerId },
+			},
+		]);
 	});
 
 	test("is refused for an X Rank player that doesn't exist", async () => {

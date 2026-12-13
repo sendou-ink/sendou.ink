@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as UserReportFactory from "~/db/seed/factories/UserReportFactory";
 import { assertResponseErrored, wrappedAction } from "~/utils/Test";
@@ -49,9 +49,6 @@ describe("action", () => {
 		);
 
 	beforeEach(async () => {
-		// a report is announced to the mod channel when the webhook is configured
-		vi.stubEnv("MOD_DISCORD_WEBHOOK_URL", "");
-
 		await UserFactory.createAdmin();
 		await users.create(2);
 	});

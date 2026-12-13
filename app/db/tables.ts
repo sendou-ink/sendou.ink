@@ -28,6 +28,10 @@ import type {
 	WeaponPoolEntry,
 	WinLossParticipationArray,
 } from "~/db/tables-json";
+import type {
+	ModActionLogMetadata,
+	ModActionLogType,
+} from "~/features/admin/admin-constants";
 import type { ApiTokenType } from "~/features/api/api-types";
 import type {
 	BroadcastObsAudio,
@@ -594,11 +598,22 @@ interface MapNoteTab {
 /** History of user written public texts, kept for moderators to review */
 interface ModAuditLog {
 	id: GeneratedAlways<number>;
-	/** `CHAT_CUSTOM_IMAGE_REMOVED`: a moderator removed a custom chat sticker or emote, the text describes it. */
-	type: "SENDOUQ_PUBLIC_NOTE" | "CHAT_CUSTOM_IMAGE_REMOVED";
-	/** Author of the text (the moderator for `CHAT_CUSTOM_IMAGE_REMOVED`) */
+	type: "SENDOUQ_PUBLIC_NOTE";
+	/** Author of the text */
 	userId: number;
 	text: string;
+	createdAt: Generated<number>;
+}
+
+/** Actions site staff took (bans, mod notes, roles given...), the mod log on `/admin`. */
+interface ModActionLog {
+	id: GeneratedAlways<number>;
+	type: ModActionLogType;
+	/** The staff member who took the action. */
+	actorUserId: number;
+	/** The user the action was taken on, `null` for site wide actions (e.g. refreshing plus tiers). */
+	targetUserId: number | null;
+	metadata: JSONColumnTypeNullable<ModActionLogMetadata>;
 	createdAt: Generated<number>;
 }
 
@@ -2035,6 +2050,7 @@ export interface DB {
 	LFGPost: LFGPost;
 	MapPoolMap: MapPoolMap;
 	MapResult: MapResult;
+	ModActionLog: ModActionLog;
 	ModAuditLog: ModAuditLog;
 	PlayerResult: PlayerResult;
 	PlusSuggestion: PlusSuggestion;

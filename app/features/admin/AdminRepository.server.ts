@@ -107,6 +107,16 @@ async function mergeAccountRows(
 		.where("userId", "=", args.newUserId)
 		.set({ userId: args.oldUserId })
 		.execute();
+	await trx
+		.updateTable("ModActionLog")
+		.where("targetUserId", "=", args.newUserId)
+		.set({ targetUserId: args.oldUserId })
+		.execute();
+	await trx
+		.updateTable("ModActionLog")
+		.where("actorUserId", "=", args.newUserId)
+		.set({ actorUserId: args.oldUserId })
+		.execute();
 
 	// reports between the two merged accounts would become self-reports
 	await trx

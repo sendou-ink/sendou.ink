@@ -3,8 +3,10 @@ import * as AdminRepository from "~/features/admin/AdminRepository.server";
 import {
 	ADMIN_MODERATION_RECENT_LIMIT,
 	ADMIN_MODERATION_TOP_USERS_LIMIT,
+	MOD_ACTION_LOG_PAGE_SIZE,
 } from "~/features/admin/admin-constants";
 import * as ExternalStreamRepository from "~/features/admin/ExternalStreamRepository.server";
+import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import * as ModAuditLogRepository from "~/features/admin/ModAuditLogRepository.server";
 import * as ApiRepository from "~/features/api/ApiRepository.server";
 import * as ArtRepository from "~/features/art/ArtRepository.server";
@@ -149,6 +151,24 @@ export function buildCases(fx: Fixtures): {
 	);
 	add("AdminRepository.findModNoteById", fx.modNoteId, (id) =>
 		AdminRepository.findModNoteById(id),
+	);
+
+	const modActionLogLast30Days = {
+		start: subDays(new Date(), 30),
+		end: null,
+	};
+	addStatic("ModActionLogRepository.findByPeriod", () =>
+		ModActionLogRepository.findByPeriod({
+			period: modActionLogLast30Days,
+			limit: MOD_ACTION_LOG_PAGE_SIZE,
+			offset: 0,
+		}),
+	);
+	addStatic("ModActionLogRepository.countByPeriod", () =>
+		ModActionLogRepository.countByPeriod(modActionLogLast30Days),
+	);
+	addStatic("ModActionLogRepository.findEarliestCreatedAt", () =>
+		ModActionLogRepository.findEarliestCreatedAt(),
 	);
 
 	addStatic("ExternalStreamRepository.findAll", () =>
@@ -2591,6 +2611,9 @@ export function buildCases(fx: Fixtures): {
 	);
 	addStatic("UserReportRepository.findRecent", () =>
 		UserReportRepository.findRecent(ADMIN_MODERATION_RECENT_LIMIT),
+	);
+	addStatic("UserReportRepository.countSince", () =>
+		UserReportRepository.countSince(subDays(new Date(), 1)),
 	);
 
 	add("UserCardRepository.findAllByUserIds", fx.manyUserIds, (userIds) =>

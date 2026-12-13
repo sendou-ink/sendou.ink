@@ -1,0 +1,20 @@
+.periodSelect {
+	width: auto;
+	min-width: 12rem;
+}
+
+.details {
+	min-width: 12rem;
+	max-width: 24rem;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+.clamped {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+	white-space: pre-wrap;
+}

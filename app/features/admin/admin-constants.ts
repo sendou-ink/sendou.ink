@@ -31,7 +31,69 @@ export const ADMIN_TABS = [
 	"IMAGES",
 	"CANCELS",
 	"REPORTS",
+	"MOD_LOG",
 	"ACTIONS",
 	"FRIEND_CODE",
 	"CHAT_CUSTOM_IMAGES",
 ] as const;
+
+/** How many entries one page of the mod log on `/admin` shows. */
+export const MOD_ACTION_LOG_PAGE_SIZE = 50;
+
+/** The roles staff can give a user from `/admin` (or a helpdesk one-click action). */
+export type ModActionRole =
+	| "ARTIST"
+	| "VIDEO_ADDER"
+	| "PUBLIC_MAP_NOTE_ADDER"
+	| "TOURNAMENT_ORGANIZER"
+	| "API_ACCESS";
+
+/** What each kind of mod log entry stores besides who did it to whom. */
+interface ModActionLogMetadataByType {
+	BAN_USER: {
+		reason: string | null;
+		/** Timestamp, `null` = permanent. */
+		expiresAt: number | null;
+	};
+	UNBAN_USER: null;
+	ADD_MOD_NOTE: { text: string };
+	DELETE_MOD_NOTE: { text: string };
+	UPDATE_FRIEND_CODE: { friendCode: string };
+	GIVE_ROLE: { role: ModActionRole };
+	FORCE_PATRON: { patronTier: number; expiresAt: number };
+	/** Target is the account kept, `mergedUsername` the one merged into it and deleted. */
+	MIGRATE_ACCOUNT: { mergedUsername: string };
+	/** Target is the user who claimed, `mergedUsername` the placeholder. */
+	CLAIM_PLACEHOLDER: { mergedUsername: string };
+	LINK_PLAYER: { playerId: number };
+	TURN_OFF_NO_SCREEN: null;
+	REJECT_IMAGE: null;
+	REMOVE_CHAT_CUSTOM_IMAGE: {
+		customImage: { id: number; kind: "EMOTE" | "STICKER"; name: string };
+	};
+	REFRESH_PLUS_TIERS: null;
+}
+
+export type ModActionLogType = keyof ModActionLogMetadataByType;
+
+/** One mod log entry as logged, its metadata matching its type. */
+export type ModActionLogEntry = {
+	[Type in ModActionLogType]: {
+		type: Type;
+		targetUserId: number | null;
+		metadata: ModActionLogMetadataByType[Type];
+	};
+}[ModActionLogType];
+
+/** The `ModActionLog.metadata` column: every field any entry type stores. `text` alone on entries backfilled from older logs. */
+export type ModActionLogMetadata = {
+	reason?: string | null;
+	expiresAt?: number | null;
+	text?: string;
+	friendCode?: string;
+	role?: ModActionRole;
+	patronTier?: number;
+	mergedUsername?: string;
+	playerId?: number;
+	customImage?: { id: number; kind: "EMOTE" | "STICKER"; name: string };
+};

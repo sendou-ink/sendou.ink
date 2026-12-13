@@ -1,4 +1,5 @@
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
+import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import { requireUser } from "~/features/auth/core/user.server";
 import { userPageUserId } from "~/features/user-page/user-page-context.server";
 import { adminTabActionSchema } from "~/features/user-page/user-page-schemas";
@@ -16,9 +17,12 @@ export const action = defineAction(
 
 		switch (body._action) {
 			case "ADD_MOD_NOTE": {
-				await AdminRepository.addModNote({
-					userId: userPageUserId(),
-					text: body.value,
+				const userId = userPageUserId();
+				await AdminRepository.addModNote({ userId, text: body.value });
+				await ModActionLogRepository.insert({
+					type: "ADD_MOD_NOTE",
+					targetUserId: userId,
+					metadata: { text: body.value },
 				});
 				break;
 			}
@@ -32,6 +36,11 @@ export const action = defineAction(
 				}
 
 				await AdminRepository.deleteModNote(body.noteId);
+				await ModActionLogRepository.insert({
+					type: "DELETE_MOD_NOTE",
+					targetUserId: note.userId,
+					metadata: { text: note.text },
+				});
 				break;
 			}
 			default: {

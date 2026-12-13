@@ -3,13 +3,22 @@ import { FRIEND_CODE_REGEXP } from "~/features/sendouq/q-constants";
 import * as SearchParams from "~/modules/search-params/search-params";
 import { SP } from "~/modules/search-params/search-params";
 import { ADMIN_TABS } from "./admin-constants";
+import * as ModLogPeriod from "./core/ModLogPeriod";
 
 export const adminSearchParams = SearchParams.define({
 	/** The page's tab: the helpdesk inbox, a moderation list or one of the staff tools. */
 	tab: SP.param(v.picklist(ADMIN_TABS), {
 		default: "HELPDESK",
 		loader: false,
+		resets: ["page"],
 	}),
+	/** The mod log's month as `YYYY-MM`, `null` = the last 30 days. */
+	modLogMonth: SP.param(
+		v.nullable(v.pipe(v.string(), v.regex(ModLogPeriod.MONTH_REGEXP))),
+		{ loader: true, resets: ["page"] },
+	),
+	/** The mod log's page. */
+	page: SP.page(),
 	friendCode: SP.param(
 		v.nullable(v.pipe(v.string(), v.regex(FRIEND_CODE_REGEXP))),
 		{

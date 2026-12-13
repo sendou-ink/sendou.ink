@@ -1,7 +1,7 @@
 /**
  * The site staff's daily helpdesk recap posted to Discord: how many requests are open and unassigned,
- * the oldest one, the ones escalated to Sendou, the ones where the requester wrote last and images
- * waiting for validation. Posted also when nothing is waiting. Escalations notify nobody, this lists them.
+ * the oldest one, the ones escalated to Sendou, the ones where the requester wrote last, images
+ * waiting for validation and how many users were reported in the last 24 hours. Posted also when nothing is waiting. Escalations notify nobody, this lists them.
  */
 import { formatDistanceStrict } from "date-fns";
 import { databaseTimestampToDate } from "~/utils/dates";
@@ -25,17 +25,20 @@ export interface RecapPost {
 }
 
 /**
- * The recap's Discord embed from the site helpdesk's unresolved posts (oldest first) and the count of
- * images waiting for validation. `categoryName` names a category in English.
+ * The recap's Discord embed from the site helpdesk's unresolved posts (oldest first), the count of
+ * images waiting for validation and the count of user reports of the last 24 hours. `categoryName`
+ * names a category in English.
  */
 export function build({
 	posts,
 	unvalidatedImageCount,
+	lastDayUserReportCount,
 	now,
 	categoryName,
 }: {
 	posts: RecapPost[];
 	unvalidatedImageCount: number;
+	lastDayUserReportCount: number;
 	now: Date;
 	categoryName: (category: HelpdeskCategory) => string;
 }) {
@@ -95,6 +98,10 @@ export function build({
 	fields.push({
 		name: "Images waiting for validation",
 		value: String(unvalidatedImageCount),
+	});
+	fields.push({
+		name: "User reports in the last 24h",
+		value: String(lastDayUserReportCount),
 	});
 
 	return { title: "Helpdesk daily recap", fields };

@@ -1,5 +1,6 @@
 import * as R from "remeda";
 import * as AdminRepository from "~/features/admin/AdminRepository.server";
+import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import { refreshApiTokensCache } from "~/features/api-public/api-public-utils.server";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as Bans from "~/features/ban/core/Bans.server";
@@ -19,6 +20,7 @@ import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/util
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { defineAction } from "~/form/define-action.server";
 import { requireRole } from "~/modules/permissions/guards.server";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import {
 	badRequestIfFalsy,
 	errorToast,
@@ -30,10 +32,6 @@ import { normalizeFriendCode } from "~/utils/schema";
 import { errorIsSqliteForeignKeyConstraintFailure } from "~/utils/sql";
 import { assertUnreachable } from "~/utils/types";
 import { adminActionSchema } from "../admin-schemas";
-import {
-	sendUserBannedWebhook,
-	sendUserUnbannedWebhook,
-} from "../core/discord-webhook.server";
 import { plusTiersFromVotingAndLeaderboard } from "../core/plus-tier.server";
 
 export const action = defineAction(
@@ -46,6 +44,8 @@ export const action = defineAction(
 			case "MIGRATE": {
 				requireRole("STAFF");
 
+				const mergedUser = await UserRepository.findLeanById(body.newUser);
+
 				try {
 					const errorMessage = await AdminRepository.migrate({
 						oldUserId: body.oldUser,
@@ -55,6 +55,14 @@ export const action = defineAction(
 					if (errorMessage) {
 						errorToast(`Migration failed. Reason: ${errorMessage}`);
 					}
+
+					await ModActionLogRepository.insert({
+						type: "MIGRATE_ACCOUNT",
+						targetUserId: body.oldUser,
+						metadata: {
+							mergedUsername: mergedUser?.username ?? `#${body.newUser}`,
+						},
+					});
 
 					await Bans.refresh();
 
@@ -73,6 +81,10 @@ export const action = defineAction(
 			case "CLAIM_PLACEHOLDER": {
 				requireRole("STAFF");
 
+				const placeholder = await UserRepository.findPlaceholderById(
+					body.placeholderUserId,
+				);
+
 				try {
 					const result = await AdminRepository.claimPlaceholder({
 						placeholderUserId: body.placeholderUserId,
@@ -82,6 +94,15 @@ export const action = defineAction(
 					if (result.error !== null) {
 						errorToast(`Claiming failed. Reason: ${result.error}`);
 					}
+
+					await ModActionLogRepository.insert({
+						type: "CLAIM_PLACEHOLDER",
+						targetUserId: body.user,
+						metadata: {
+							mergedUsername:
+								placeholder?.username ?? `#${body.placeholderUserId}`,
+						},
+					});
 
 					for (const season of result.skillSeasons) {
 						await refreshUserSkills(season);
@@ -117,6 +138,12 @@ export const action = defineAction(
 					),
 				);
 
+				await ModActionLogRepository.insert({
+					type: "REFRESH_PLUS_TIERS",
+					targetUserId: null,
+					metadata: null,
+				});
+
 				message = "Plus tiers refreshed";
 				break;
 			}
@@ -129,6 +156,14 @@ export const action = defineAction(
 					patronTier: Number(body.patronTier),
 					patronExpiresAt: body.patronExpiresAt,
 				});
+				await ModActionLogRepository.insert({
+					type: "FORCE_PATRON",
+					targetUserId: body.user,
+					metadata: {
+						patronTier: Number(body.patronTier),
+						expiresAt: dateToDatabaseTimestamp(body.patronExpiresAt),
+					},
+				});
 
 				message = "Patron status updated";
 				break;
@@ -137,6 +172,10 @@ export const action = defineAction(
 				requireRole("STAFF");
 
 				await AdminRepository.makeArtistByUserId(body.user);
+				await ModActionLogRepository.insertRoleGiven({
+					userId: body.user,
+					role: "ARTIST",
+				});
 
 				message = "Artist permissions given";
 				break;
@@ -145,6 +184,10 @@ export const action = defineAction(
 				requireRole("STAFF");
 
 				await AdminRepository.makeVideoAdderByUserId(body.user);
+				await ModActionLogRepository.insertRoleGiven({
+					userId: body.user,
+					role: "VIDEO_ADDER",
+				});
 
 				message = "VoD adder permissions given";
 				break;
@@ -153,6 +196,10 @@ export const action = defineAction(
 				requireRole("STAFF");
 
 				await AdminRepository.makePublicMapNoteAdderByUserId(body.user);
+				await ModActionLogRepository.insertRoleGiven({
+					userId: body.user,
+					role: "PUBLIC_MAP_NOTE_ADDER",
+				});
 
 				message = "Public map note permissions given";
 				break;
@@ -161,6 +208,10 @@ export const action = defineAction(
 				requireRole("ADMIN");
 
 				await AdminRepository.makeTournamentOrganizerByUserId(body.user);
+				await ModActionLogRepository.insertRoleGiven({
+					userId: body.user,
+					role: "TOURNAMENT_ORGANIZER",
+				});
 
 				message = "Tournament permissions given";
 				break;
@@ -172,6 +223,11 @@ export const action = defineAction(
 					userId: body.user,
 					playerId: body.playerId,
 				});
+				await ModActionLogRepository.insert({
+					type: "LINK_PLAYER",
+					targetUserId: body.user,
+					metadata: { playerId: body.playerId },
+				});
 				clearXPLeaderboardCaches();
 
 				message = "Linked user and player";
@@ -180,9 +236,7 @@ export const action = defineAction(
 			case "BAN_USER": {
 				requireRole("STAFF");
 
-				const bannedUser = notFoundIfNullish(
-					await UserRepository.findLeanById(body.user),
-				);
+				notFoundIfNullish(await UserRepository.findLeanById(body.user));
 				const banExpiresAt = body.expiresAt ?? null;
 
 				await AdminRepository.banUser({
@@ -191,18 +245,21 @@ export const action = defineAction(
 					banned: banExpiresAt ?? 1,
 					bannedByUserId: user.id,
 				});
+				await ModActionLogRepository.insert({
+					type: "BAN_USER",
+					targetUserId: body.user,
+					metadata: {
+						reason: body.reason ?? null,
+						expiresAt: banExpiresAt
+							? dateToDatabaseTimestamp(banExpiresAt)
+							: null,
+					},
+				});
 
 				await Bans.refresh();
 				await refreshApiTokensCache();
 
 				void LinkedRoles.syncUsers([body.user]);
-
-				sendUserBannedWebhook({
-					bannedUser,
-					bannedBy: user,
-					reason: body.reason ?? null,
-					expiresAt: banExpiresAt,
-				});
 
 				message = "User banned";
 				break;
@@ -210,23 +267,21 @@ export const action = defineAction(
 			case "UNBAN_USER": {
 				requireRole("STAFF");
 
-				const unbannedUser = notFoundIfNullish(
-					await UserRepository.findLeanById(body.user),
-				);
+				notFoundIfNullish(await UserRepository.findLeanById(body.user));
 
 				await AdminRepository.unbanUser({
 					userId: body.user,
 					unbannedByUserId: user.id,
 				});
+				await ModActionLogRepository.insert({
+					type: "UNBAN_USER",
+					targetUserId: body.user,
+					metadata: null,
+				});
 
 				await Bans.refresh();
 
 				void LinkedRoles.syncUsers([body.user]);
-
-				sendUserUnbannedWebhook({
-					unbannedUser,
-					unbannedBy: user,
-				});
 
 				message = "User unbanned";
 				break;
@@ -234,10 +289,16 @@ export const action = defineAction(
 			case "UPDATE_FRIEND_CODE": {
 				requireRole("STAFF");
 
+				const friendCode = normalizeFriendCode(body.friendCode);
 				await UserRepository.insertFriendCode({
-					friendCode: normalizeFriendCode(body.friendCode),
+					friendCode,
 					submitterUserId: user.id,
 					userId: body.user,
+				});
+				await ModActionLogRepository.insert({
+					type: "UPDATE_FRIEND_CODE",
+					targetUserId: body.user,
+					metadata: { friendCode },
 				});
 
 				message = "Friend code updated";
@@ -253,6 +314,12 @@ export const action = defineAction(
 					wasOn,
 					"The user is not avoiding Splattercolor Screen",
 				);
+
+				await ModActionLogRepository.insert({
+					type: "TURN_OFF_NO_SCREEN",
+					targetUserId: body.user,
+					metadata: null,
+				});
 
 				await refreshSendouQInstance();
 
@@ -281,7 +348,16 @@ export const action = defineAction(
 			case "REJECT_IMAGE": {
 				requireRole("STAFF");
 
+				const image = notFoundIfNullish(
+					await ImageRepository.findById(body.imageId),
+				);
+
 				await ImageRepository.deleteById(body.imageId);
+				await ModActionLogRepository.insert({
+					type: "REJECT_IMAGE",
+					targetUserId: image.submitterUserId,
+					metadata: null,
+				});
 
 				message = "The image was deleted";
 				break;
@@ -290,6 +366,10 @@ export const action = defineAction(
 				requireRole("ADMIN");
 
 				await AdminRepository.makeApiAccesserByUserId(body.user);
+				await ModActionLogRepository.insertRoleGiven({
+					userId: body.user,
+					role: "API_ACCESS",
+				});
 
 				message = "API access granted";
 				break;

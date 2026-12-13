@@ -3,6 +3,7 @@ import {
 	Flag,
 	Images,
 	LifeBuoy,
+	ScrollText,
 	Search,
 	Sticker,
 	Trash,
@@ -61,6 +62,7 @@ import {
 } from "../admin-schemas";
 import { adminSearchParams } from "../admin-search-params";
 import { AdminCancels, AdminReports } from "../components/AdminModeration";
+import { ModLog } from "../components/ModLog";
 import { DANGEROUS_CAN_ACCESS_DEV_CONTROLS } from "../core/dev-controls";
 import { loader } from "../loaders/admin.server";
 import styles from "./admin.module.css";
@@ -131,6 +133,9 @@ function AdminTabs() {
 				<SendouTab id="REPORTS" icon={<Flag />}>
 					Reports
 				</SendouTab>
+				<SendouTab id="MOD_LOG" icon={<ScrollText />}>
+					Mod log
+				</SendouTab>
 				<SendouTab id="ACTIONS" icon={<Wrench />}>
 					Actions
 				</SendouTab>
@@ -163,6 +168,9 @@ function AdminTabs() {
 			</SendouTabPanel>
 			<SendouTabPanel id="REPORTS">
 				{data.reports ? <AdminReports reports={data.reports} /> : null}
+			</SendouTabPanel>
+			<SendouTabPanel id="MOD_LOG">
+				{data.modLog ? <ModLog modLog={data.modLog} /> : null}
 			</SendouTabPanel>
 			<SendouTabPanel id="ACTIONS" className={styles.tools}>
 				<AdminActions />

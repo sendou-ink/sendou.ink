@@ -12,6 +12,8 @@ describe("adminSearchParams", () => {
 			tab: [...ADMIN_TABS],
 			friendCode: ["1234-5678-9012", "SW-1234-5678-9012", "123456789012"],
 			chatCustomImage: [1, 12],
+			modLogMonth: ["2026-12", "2024-01"],
+			page: [1, 5],
 		});
 	});
 
@@ -26,6 +28,11 @@ describe("adminSearchParams", () => {
 			["-1"],
 			["1.5"],
 			["abc"],
+		]);
+		assertDecodesToDefault(adminSearchParams, "modLogMonth", [
+			["2026-13"],
+			["2026-1"],
+			["december"],
 		]);
 	});
 });

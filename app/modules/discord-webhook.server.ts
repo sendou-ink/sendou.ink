@@ -1,9 +1,9 @@
 import { logger } from "~/utils/logger";
-import { SENDOU_INK_BASE_URL, userAdminPage, userPage } from "~/utils/urls";
+import { SENDOU_INK_BASE_URL, userPage } from "~/utils/urls";
 
 const EMBED_FIELD_VALUE_MAX_LENGTH = 1000;
 
-interface ModWebhookEmbed {
+interface WebhookEmbed {
 	title: string;
 	/** Makes the title a link. */
 	url?: string;
@@ -18,44 +18,38 @@ export interface WebhookUser {
 	customUrl: string | null;
 }
 
-/** Fire-and-forget embed to the mod channel: never throws, skipped with a log line when `MOD_DISCORD_WEBHOOK_URL` is unset. */
-export function sendModDiscordWebhook(embed: ModWebhookEmbed) {
-	sendDiscordWebhook("MOD_DISCORD_WEBHOOK_URL", embed);
-}
-
-/** Embed to the SendouQ canceled matches channel, fire-and-forget like {@link sendModDiscordWebhook}. */
-export function sendSQCancelDiscordWebhook(embed: ModWebhookEmbed) {
+/** Fire-and-forget embed to the SendouQ canceled matches channel: never throws, skipped with a log line when `SQ_CANCEL_DISCORD_WEBHOOK_URL` is unset. */
+export function sendSQCancelDiscordWebhook(embed: WebhookEmbed) {
 	sendDiscordWebhook("SQ_CANCEL_DISCORD_WEBHOOK_URL", embed);
 }
 
-/** Embed to the site staff's helpdesk channel (the daily recap), fire-and-forget like {@link sendModDiscordWebhook}. */
-export function sendHelpdeskDiscordWebhook(embed: ModWebhookEmbed) {
+/** Embed to the site staff's helpdesk channel (the daily recap), fire-and-forget like {@link sendSQCancelDiscordWebhook}. */
+export function sendHelpdeskDiscordWebhook(embed: WebhookEmbed) {
 	sendDiscordWebhook("HELPDESK_DISCORD_WEBHOOK_URL", embed);
 }
 
-/** Embed to the site staff's channel for supporters' new helpdesk requests, fire-and-forget like {@link sendModDiscordWebhook}. */
-export function sendHelpdeskSupporterDiscordWebhook(embed: ModWebhookEmbed) {
+/** Embed to the site staff's channel for supporters' new helpdesk requests, fire-and-forget like {@link sendSQCancelDiscordWebhook}. */
+export function sendHelpdeskSupporterDiscordWebhook(embed: WebhookEmbed) {
 	sendDiscordWebhook("HELPDESK_SUPPORTER_DISCORD_WEBHOOK_URL", embed);
 }
 
 /**
  * Embed to a webhook a user set (e.g. an organization's helpdesk channel), fire-and-forget like
- * {@link sendModDiscordWebhook}. The URL must be validated as a Discord webhook link before it's stored.
+ * {@link sendSQCancelDiscordWebhook}. The URL must be validated as a Discord webhook link before it's stored.
  */
 export function sendDiscordWebhookToUrl(
 	webhookUrl: string,
-	embed: ModWebhookEmbed,
+	embed: WebhookEmbed,
 ) {
 	postEmbed(webhookUrl, embed);
 }
 
 function sendDiscordWebhook(
 	envVarName:
-		| "MOD_DISCORD_WEBHOOK_URL"
 		| "SQ_CANCEL_DISCORD_WEBHOOK_URL"
 		| "HELPDESK_DISCORD_WEBHOOK_URL"
 		| "HELPDESK_SUPPORTER_DISCORD_WEBHOOK_URL",
-	embed: ModWebhookEmbed,
+	embed: WebhookEmbed,
 ) {
 	const webhookUrl = process.env[envVarName];
 	if (!webhookUrl) {
@@ -66,7 +60,7 @@ function sendDiscordWebhook(
 	postEmbed(webhookUrl, embed);
 }
 
-function postEmbed(webhookUrl: string, embed: ModWebhookEmbed) {
+function postEmbed(webhookUrl: string, embed: WebhookEmbed) {
 	const body = {
 		embeds: [{ ...embed, timestamp: new Date().toISOString() }],
 		allowed_mentions: { parse: [] },
@@ -95,11 +89,6 @@ export function truncateEmbedValue(text: string) {
 	if (escaped.length <= EMBED_FIELD_VALUE_MAX_LENGTH) return escaped;
 
 	return `${escaped.slice(0, EMBED_FIELD_VALUE_MAX_LENGTH)}…`;
-}
-
-/** Markdown link to the user's admin tab (moderation actions & notes). */
-export function userAdminPageLink(user: WebhookUser) {
-	return `[${escapeMarkdown(user.username)}](${SENDOU_INK_BASE_URL}${userAdminPage(user)})`;
 }
 
 /** Markdown link to the user's profile page. */

@@ -23,10 +23,15 @@ const post = (
 	...overrides,
 });
 
-const build = (posts: HelpdeskRecap.RecapPost[], unvalidatedImageCount = 0) =>
+const build = (
+	posts: HelpdeskRecap.RecapPost[],
+	unvalidatedImageCount = 0,
+	lastDayUserReportCount = 0,
+) =>
 	HelpdeskRecap.build({
 		posts,
 		unvalidatedImageCount,
+		lastDayUserReportCount,
 		now: NOW,
 		categoryName: (category) => `Category ${category}`,
 	});
@@ -41,10 +46,11 @@ describe("HelpdeskRecap.build", () => {
 		expect(embed.fields).toEqual([
 			{ name: "Open requests", value: "0 (0 unassigned)" },
 			{ name: "Images waiting for validation", value: "0" },
+			{ name: "User reports in the last 24h", value: "0" },
 		]);
 	});
 
-	test("counts open and unassigned posts and the waiting images", () => {
+	test("counts open and unassigned posts, the waiting images and the day's user reports", () => {
 		const embed = build(
 			[
 				post({ id: 1 }),
@@ -52,10 +58,12 @@ describe("HelpdeskRecap.build", () => {
 				post({ id: 3, assignedUserId: STAFF_ID }),
 			],
 			4,
+			2,
 		);
 
 		expect(fieldValue(embed, "Open requests")).toBe("3 (1 unassigned)");
 		expect(fieldValue(embed, "Images waiting for validation")).toBe("4");
+		expect(fieldValue(embed, "User reports in the last 24h")).toBe("2");
 	});
 
 	test("links the oldest open post with its age", () => {

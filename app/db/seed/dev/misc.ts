@@ -1,6 +1,7 @@
 import { sub } from "date-fns";
 import { Config } from "~/config";
 import type { Tables } from "~/db/tables";
+import type { ModActionLogEntry } from "~/features/admin/admin-constants";
 import type { Notification } from "~/features/notifications/notifications-types";
 import type { MainWeaponId, ModeShort } from "~/modules/in-game-lists/types";
 import { toDBBoolean } from "~/utils/sql";
@@ -15,6 +16,7 @@ import * as ArtFactory from "../factories/ArtFactory";
 import * as FriendRequestFactory from "../factories/FriendRequestFactory";
 import * as FriendshipFactory from "../factories/FriendshipFactory";
 import * as LiveStreamFactory from "../factories/LiveStreamFactory";
+import * as ModActionLogFactory from "../factories/ModActionLogFactory";
 import * as NotificationFactory from "../factories/NotificationFactory";
 import * as SplatoonRotationFactory from "../factories/SplatoonRotationFactory";
 import * as UserReportFactory from "../factories/UserReportFactory";
@@ -41,6 +43,8 @@ const FRIEND_COUNT = 8;
 /** Friends of the admin, none of them a teammate, so that friends-only surfaces have something to show. */
 const ADMIN_FRIEND_COUNT = 3;
 const STREAM_COUNT = 20;
+/** Enough within the last 30 days for the mod log on `/admin` to have a second page. */
+const MOD_ACTION_LOG_COUNT = 80;
 
 export type SeededMisc = {
 	/** None of them a teammate. */
@@ -61,6 +65,7 @@ export async function seedMisc({
 	await seedFriends(users);
 	await seedNotifications(users, tournaments);
 	await seedUserReports(users, sendouq);
+	await seedModActionLog(users);
 
 	const showcaseStreamerIds = users.showcaseIds.slice(0, STREAM_COUNT);
 	await LiveStreamFactory.replaceAll([
@@ -310,6 +315,93 @@ async function seedUserReports(users: SeededUsers, sendouq: SeededSendouQ) {
 					hours: i,
 				}),
 			},
+		);
+	}
+}
+
+/** Staff actions over the last few months, every kind of entry included, for the mod log on `/admin`. */
+async function seedModActionLog(users: SeededUsers) {
+	const actions: Array<(targetUserId: number) => ModActionLogEntry> = [
+		(targetUserId) => ({
+			type: "BAN_USER",
+			targetUserId,
+			metadata: {
+				reason: faker.lorem.sentence(),
+				expiresAt: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60,
+			},
+		}),
+		(targetUserId) => ({
+			type: "BAN_USER",
+			targetUserId,
+			metadata: { reason: null, expiresAt: null },
+		}),
+		(targetUserId) => ({ type: "UNBAN_USER", targetUserId, metadata: null }),
+		(targetUserId) => ({
+			type: "ADD_MOD_NOTE",
+			targetUserId,
+			metadata: { text: faker.lorem.sentences({ min: 1, max: 6 }) },
+		}),
+		(targetUserId) => ({
+			type: "DELETE_MOD_NOTE",
+			targetUserId,
+			metadata: { text: faker.lorem.sentence() },
+		}),
+		(targetUserId) => ({
+			type: "UPDATE_FRIEND_CODE",
+			targetUserId,
+			metadata: { friendCode: "1234-5678-9012" },
+		}),
+		(targetUserId) => ({
+			type: "GIVE_ROLE",
+			targetUserId,
+			metadata: {
+				role: faker.helpers.arrayElement([
+					"ARTIST",
+					"VIDEO_ADDER",
+					"PUBLIC_MAP_NOTE_ADDER",
+				] as const),
+			},
+		}),
+		(targetUserId) => ({
+			type: "FORCE_PATRON",
+			targetUserId,
+			metadata: {
+				patronTier: 2,
+				expiresAt: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
+			},
+		}),
+		(targetUserId) => ({
+			type: "LINK_PLAYER",
+			targetUserId,
+			metadata: { playerId: 1 },
+		}),
+		(targetUserId) => ({
+			type: "MIGRATE_ACCOUNT",
+			targetUserId,
+			metadata: { mergedUsername: faker.internet.username() },
+		}),
+		(targetUserId) => ({
+			type: "TURN_OFF_NO_SCREEN",
+			targetUserId,
+			metadata: null,
+		}),
+		(targetUserId) => ({
+			type: "REMOVE_CHAT_CUSTOM_IMAGE",
+			targetUserId,
+			metadata: {
+				customImage: { id: 1, kind: "EMOTE", name: "pepega" },
+			},
+		}),
+		() => ({ type: "REFRESH_PLUS_TIERS", targetUserId: null, metadata: null }),
+	];
+
+	for (let i = 0; i < MOD_ACTION_LOG_COUNT; i++) {
+		await ModActionLogFactory.create(
+			{
+				entry: actions[i % actions.length](users.showcaseIds[20 + (i % 30)]),
+				actorUserId: i % 3 === 0 ? users.adminId : users.staffId,
+			},
+			{ createdAt: sub(new Date(), { hours: i * 10 + 1 }) },
 		);
 	}
 }
