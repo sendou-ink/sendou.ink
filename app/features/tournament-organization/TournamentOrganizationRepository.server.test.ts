@@ -584,6 +584,7 @@ describe("update", () => {
 		name,
 		description: null,
 		showLeaderboard: false,
+		helpdeskWebhookUrl: null,
 	});
 
 	const seriesOf = async (slug: string) =>
@@ -601,6 +602,7 @@ describe("update", () => {
 			name: "Sendou.ink",
 			description: null,
 			socials: null,
+			helpdeskWebhookUrl: null,
 			members: [{ userId: users.id(1), role: "ADMIN", roleDisplayName: null }],
 			series: [
 				series("PICNIC", picnic.id),

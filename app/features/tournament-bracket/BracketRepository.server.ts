@@ -8,6 +8,7 @@ import {
 import { db } from "~/db/sql";
 import type { DB } from "~/db/tables";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
+import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
 import { matchStatuses } from "./core/engine/status";
@@ -330,6 +331,11 @@ export async function applyMatchChanges(
 		trx,
 	);
 
+	await clearToRequestsOfMatchesWaitingAgain(
+		{ previousData: args.previousData, data: args.result.data },
+		trx,
+	);
+
 	return syncChatRoomInactive(
 		{
 			previousData: args.previousData,
@@ -410,6 +416,26 @@ async function syncStartedAt(
 			.where("id", "in", pendingMatchIds)
 			.execute();
 	}
+}
+
+/** A match back to waiting for a team (a previous match reopened) is no longer the teams' match, so neither is its TO request. */
+async function clearToRequestsOfMatchesWaitingAgain(
+	{ previousData, data }: { previousData: BracketData; data: BracketData },
+	trx: Transaction<DB>,
+) {
+	const previousStatuses = matchStatuses(previousData);
+	const statuses = matchStatuses(data);
+
+	await TournamentMatchRepository.clearOpenToRequestsByMatchIds(
+		data.match
+			.filter(
+				(match) =>
+					previousStatuses.get(match.id) !== "PENDING" &&
+					statuses.get(match.id) === "PENDING",
+			)
+			.map((match) => match.id),
+		trx,
+	);
 }
 
 /**

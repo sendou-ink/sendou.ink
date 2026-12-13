@@ -8,7 +8,7 @@
 	"filteringByTag": "Showing results filtered by #{{tag}}",
 	"commissionsOpen": "Commissions are open",
 	"commissionsClosed": "Commissions are closed",
-	"gainPerms": "Please post on the helpdesk of our Discord to gain permissions to upload art. Note that you must be the artist of the art you are uploading and only Splatoon related art is allowed.",
+	"gainPerms": "To upload art, request the Artist role on the <helpdeskLink>helpdesk</helpdeskLink>. Note that you must be the artist of the art you are uploading and only Splatoon related art is allowed.",
 	"tabs.recentlyUploaded": "Recently Uploaded",
 	"tabs.showcase": "Showcase",
 	"forms.caveats": "A few things to note: 1) Only upload Splatoon art 2) Only upload art you made yourself 3) No NSFW art. There is a validation process before art is shown to other users.",

@@ -147,6 +147,14 @@
 	flex-shrink: 0;
 }
 
+/* at the top right corner of the hamburger's icon, above the button */
+.hamburgerDot {
+	--dot-top: calc(50% - 12px);
+	--dot-right: 4px;
+
+	z-index: 1;
+}
+
 .overflowList {
 	list-style: none;
 	margin: 0;

@@ -65,6 +65,9 @@ const NOTIFICATION_URGENCY: Record<Notification["type"], Urgency> = {
 	LOBBY_READY_CHECK: "high",
 	LOBBY_APPLICATION_RECEIVED: "normal",
 	LOBBY_APPLICATION_APPROVED: "high",
+	HELPDESK_REPLY: "normal",
+	HELPDESK_RESOLVED: "normal",
+	HELPDESK_REQUESTER_REPLY: "normal",
 };
 
 /**

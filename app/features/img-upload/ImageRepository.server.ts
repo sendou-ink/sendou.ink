@@ -2,7 +2,11 @@ import type { Transaction } from "kysely";
 import { db } from "~/db/sql";
 import type { DB, TablesInsertable } from "~/db/tables";
 import { databaseTimestampNow } from "~/utils/dates";
-import { concatUserSubmittedImagePrefix } from "~/utils/kysely.server";
+import {
+	commonUserSelect,
+	concatUserSubmittedImagePrefix,
+	jsonObjectFrom,
+} from "~/utils/kysely.server";
 import { IMAGES_TO_VALIDATE_AT_ONCE } from "./upload-constants";
 
 /** Any image's submitter (validated or not) with the tournament whose calendar event uses it as its avatar. */
@@ -96,22 +100,26 @@ export async function countAllUnvalidated() {
 	return result.count;
 }
 
-/** Unvalidated images for admin review, with submitter info. */
+/** The oldest unvalidated images for admin review, with their submitter (null once deleted). */
 export function findAllUnvalidated() {
 	return unvalidatedImagesBaseQuery
-		.leftJoin(
-			"User",
-			"UnvalidatedUserSubmittedImage.submitterUserId",
-			"User.id",
-		)
 		.select((eb) => [
 			"UnvalidatedUserSubmittedImage.id",
 			concatUserSubmittedImagePrefix(
 				eb.ref("UnvalidatedUserSubmittedImage.url"),
 			).as("url"),
-			"UnvalidatedUserSubmittedImage.submitterUserId",
-			"User.username",
+			jsonObjectFrom(
+				eb
+					.selectFrom("User")
+					.select((innerEb) => commonUserSelect(innerEb))
+					.whereRef(
+						"User.id",
+						"=",
+						"UnvalidatedUserSubmittedImage.submitterUserId",
+					),
+			).as("submitter"),
 		])
+		.orderBy("UnvalidatedUserSubmittedImage.id", "asc")
 		.limit(IMAGES_TO_VALIDATE_AT_ONCE)
 		.execute();
 }

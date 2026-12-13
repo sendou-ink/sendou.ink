@@ -1,10 +1,11 @@
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
-import { useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 import { Alert } from "~/components/Alert";
 import { FormMessage } from "~/components/FormMessage";
 import { Main } from "~/components/Main";
 import { artPage } from "~/features/art/art-urls";
+import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import type { CustomFieldRenderProps } from "~/form";
 import { SendouForm } from "~/form/SendouForm";
 import { useHasRole } from "~/modules/permissions/hooks";
@@ -43,7 +44,17 @@ export default function NewArtPage() {
 	if (!isArtist) {
 		return (
 			<Main className="stack items-center">
-				<Alert variation="WARNING">{t("art:gainPerms")}</Alert>
+				<Alert variation="WARNING">
+					<Trans
+						t={t}
+						i18nKey="art:gainPerms"
+						components={{
+							helpdeskLink: (
+								<Link to={helpdeskNewPage({ category: "REQUEST_ROLE" })} />
+							),
+						}}
+					/>
+				</Alert>
 			</Main>
 		);
 	}

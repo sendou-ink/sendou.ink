@@ -1,8 +1,8 @@
-import type { MetaFunction } from "react-router";
+import { Link, type MetaFunction } from "react-router";
 import { Main } from "~/components/Main";
 import { NO_SCREEN_RULES_ID } from "~/features/match-profile/match-profile-constants";
 import { metaTags, ogPageImage } from "~/utils/remix";
-import { BANNING_POLICY_DOC_LINK } from "~/utils/urls";
+import { BANNING_POLICY_DOC_LINK, HELPDESK_PAGE } from "~/utils/urls";
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -102,8 +102,8 @@ export default function SendouqRules() {
 			<div>
 				Match can be canceled if both group owners agree. If the groups
 				don&apos;t agree then the match should be played out. If the enemy team
-				refuses to play after you not cancelling, raise an issue in the helpdesk
-				in our Discord sever.
+				refuses to play after you not cancelling, raise an issue on the{" "}
+				<Link to={HELPDESK_PAGE}>helpdesk</Link>.
 			</div>
 			<h2 className="text-lg mt-4">Dodging</h2>
 			<div>
@@ -133,7 +133,9 @@ export default function SendouqRules() {
 				After a team has all their members in the lobby then the other team has{" "}
 				<b>10 minutes</b> to join the lobby. Failing to do so, the match can be
 				started with the members currently in the room. If no one is in the room
-				then please raise an issue in the helpdesk in our Discord server.
+				then please raise an issue on the{" "}
+				<Link to={HELPDESK_PAGE}>helpdesk</Link>
+				.
 				<br /> <br />
 				If a player has problems connecting to the room it is advised to try
 				switching the host.

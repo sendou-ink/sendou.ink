@@ -2,6 +2,7 @@ import * as R from "remeda";
 import * as v from "valibot";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
 import * as TeamRepository from "~/features/team/TeamRepository.server";
+import * as OrganizerRoster from "~/features/tournament/core/OrganizerRoster";
 import * as TeamEligibility from "~/features/tournament/core/TeamEligibility.server";
 import * as TeamPick from "~/features/tournament/core/TeamPick";
 import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamRepository.server";
@@ -11,14 +12,13 @@ import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { superRefineAsync } from "~/utils/schema";
 import { assertUnreachable } from "~/utils/types";
 import {
-	ADMIN_REGISTRATION_MAX_MEMBERS,
 	adminRegistrationFormSchema,
 	placeholderNameKey,
 } from "./tournament-admin-registration-schemas";
 
 /**
  * {@link adminRegistrationFormSchema} plus server-only validations surfacing as field errors:
- * unique name, roster size, per-member friend code / in-game name / ban / other-team checks.
+ * unique name, the roster rules of `OrganizerRoster`, per-member friend code / in-game name / ban checks.
  */
 export function adminRegistrationFormSchemaServer({
 	tournament,
@@ -44,13 +44,6 @@ export function adminRegistrationFormSchemaServer({
 				ctx.addIssue({
 					message: "forms:errors.regTeamNameTaken",
 					path: [data.linkedTeam ? "teamId" : "pickUpName"],
-				});
-			}
-
-			if (data.members.length > ADMIN_REGISTRATION_MAX_MEMBERS) {
-				ctx.addIssue({
-					message: "forms:errors.regTooManyMembers",
-					path: ["members"],
 				});
 			}
 
@@ -92,37 +85,15 @@ export function adminRegistrationFormSchemaServer({
 					: undefined;
 			const currentMemberIds = team?.memberUserIds ?? [];
 
-			if (team) {
-				const submittedMemberIds = data.members.flatMap(
-					(member) => member.userId ?? [],
-				);
-				const membersToRemove = currentMemberIds.filter(
-					(memberId) => !submittedMemberIds.includes(memberId),
-				);
-
-				if (tournament.hasStarted) {
-					const participatedPlayerIds =
-						tournament.participatedPlayerUserIdsByTeamId(team.id);
-					const removingParticipatedPlayer = membersToRemove.some((memberId) =>
-						participatedPlayerIds.includes(memberId),
-					);
-					if (removingParticipatedPlayer) {
-						ctx.addIssue({
-							message: "forms:errors.regCannotRemoveParticipatedPlayer",
-							path: ["members"],
-						});
-					}
-				}
-
-				if (
-					team.checkIns.length > 0 &&
-					data.members.length < tournament.minMembersPerTeam
-				) {
-					ctx.addIssue({
-						message: "forms:errors.regCheckedInBelowMinRoster",
-						path: ["members"],
-					});
-				}
+			const rosterBlockers = OrganizerRoster.rosterIssues({
+				tournament,
+				team,
+				memberUserIds: data.members.flatMap((member) => member.userId ?? []),
+				rosterSize: data.members.length,
+			}).filter((issue) => issue.severity === "BLOCKER");
+			for (const blocker of R.uniqueBy(rosterBlockers, (issue) => issue.type)) {
+				const message = rosterErrorKey(blocker.type);
+				if (message) ctx.addIssue({ message, path: ["members"] });
 			}
 
 			const otherTeamsPlaceholderNames = data.members.some(
@@ -223,14 +194,11 @@ export function adminRegistrationFormSchemaServer({
 				}
 				if (reason === "USER_NOT_FOUND" || isCurrentMember) continue;
 
-				const previousTeam = tournament.teamMemberOfByUser({
-					id: member.userId,
-				});
-				if (
-					previousTeam &&
-					previousTeam.id !== team?.id &&
-					!tournament.hasStarted
-				) {
+				const isOnOtherTeam = rosterBlockers.some(
+					(issue) =>
+						issue.type === "ON_OTHER_TEAM" && issue.userId === member.userId,
+				);
+				if (isOnOtherTeam) {
 					ctx.addIssue({
 						message: "forms:errors.regMemberOnAnotherTeam",
 						path,
@@ -239,6 +207,20 @@ export function adminRegistrationFormSchemaServer({
 			}
 		}),
 	);
+}
+
+/** The roster-wide error of the blocker, `null` for one shown on its member's row. */
+function rosterErrorKey(type: OrganizerRoster.RosterIssue["type"]) {
+	switch (type) {
+		case "TOO_MANY_MEMBERS":
+			return "forms:errors.regTooManyMembers";
+		case "BELOW_MIN_ROSTER":
+			return "forms:errors.regCheckedInBelowMinRoster";
+		case "REMOVES_PARTICIPANT":
+			return "forms:errors.regCannotRemoveParticipatedPlayer";
+		default:
+			return null;
+	}
 }
 
 function reasonErrorKey(reason: TeamEligibility.IneligibleReason) {

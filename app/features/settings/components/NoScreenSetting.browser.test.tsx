@@ -143,7 +143,7 @@ describe("NoScreenSetting", () => {
 			await expect.element(enabledStatus()).toBeVisible();
 			await expect.element(enableButton()).not.toBeInTheDocument();
 			await expect
-				.element(page.getByRole("link", { name: "our Discord helpdesk" }))
+				.element(page.getByRole("link", { name: "the helpdesk" }))
 				.toBeVisible();
 		});
 	});

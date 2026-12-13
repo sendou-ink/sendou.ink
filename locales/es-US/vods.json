@@ -3,7 +3,6 @@
 	"forms.title.create": "Agregar un nuevo video (VoD)",
 	"forms.title.edit": "Editar un video (VoD)",
 	"noVods": "No se encontraron videos que coincidan con este filtro. ¿Nos falta alguno? Consulta la página de preguntas frecuentes para saber cómo obtener permisos para subir videos (VoD).",
-	"gainPerms": "Escribe en el canal #helpdesk de nuestro Discord para obtener permiso para subir videos.",
 	"deleteConfirm": "¿Borrar el video con el título '{{title}}'?",
 	"copyTimestamps.help": "Pégalas en la descripción de tu video de YouTube para crear marcadores de capítulos."
 }

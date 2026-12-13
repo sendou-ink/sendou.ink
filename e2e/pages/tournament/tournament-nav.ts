@@ -14,6 +14,11 @@ export class TournamentNav {
 		this.locators = {
 			teamsTab: page.locator('[data-testid="teams-tab"]:visible'),
 			registerTab: page.locator('[data-testid="register-tab"]:visible'),
+			/** What tells the organizers that helpdesk requests wait: the count on the helpdesk tab, or the dot on "More" while the tab is collapsed into it. */
+			helpdeskWaitingIndicator: page
+				.locator('[data-testid="helpdesk-tab"]:visible', { hasText: /\(\d+\)/ })
+				.or(page.getByTestId("tournament-nav-more-dot"))
+				.first(),
 			logo: page
 				.getByRole("navigation", { name: "Tournament navigation" })
 				.locator("img")

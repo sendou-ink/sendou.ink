@@ -686,3 +686,33 @@ describe("calendar new action: venue", () => {
 		);
 	});
 });
+
+describe("calendar new action: helpdesk", () => {
+	beforeEach(async () => {
+		await UserFactory.createRegular(null, { roles: ["TOURNAMENT_ORGANIZER"] });
+	});
+
+	test("saves the helpdesk switch and its note to read before asking", async () => {
+		const res = await editAction(
+			calendarNewFormValues({
+				helpdeskEnabled: true,
+				helpdeskReadBeforeAsking: "Check the rules first",
+			}),
+			{ user: "regular" },
+		);
+
+		const location =
+			res instanceof Response ? res.headers.get("Location") : null;
+		invariant(location, "expected a redirect to the created event");
+		const created = await CalendarRepository.findById(
+			Number(location.split("/").at(-1)),
+		);
+		invariant(created?.tournamentId, "expected a tournament to be created");
+
+		const tournament = await tournamentFromDB(created.tournamentId);
+		expect(tournament.ctx.settings.helpdesk).toEqual({
+			enabled: true,
+			readBeforeAsking: "Check the rules first",
+		});
+	});
+});

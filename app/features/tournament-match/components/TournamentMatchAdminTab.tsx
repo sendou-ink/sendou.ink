@@ -32,6 +32,7 @@ import { type MatchPageTeam, useMatch } from "../match-page-context";
 import { organizerSetLeagueTimeSchema } from "../tournament-match-schemas";
 import { OrganizerMatchMapListDialog } from "./OrganizerMatchMapListDialog";
 import styles from "./TournamentMatchAdminTab.module.css";
+import { TournamentMatchToRequest } from "./TournamentMatchToRequest";
 
 export function TournamentMatchAdminTab({
 	data,
@@ -62,6 +63,7 @@ export function TournamentMatchAdminTab({
 	return (
 		<SendouTabPanel id={TAB_KEYS.ADMIN}>
 			<div className={styles.root}>
+				{data.toRequest ? <TournamentMatchToRequest data={data} /> : null}
 				{topActionsVisible ? (
 					<div className={styles.buttonRow}>
 						<OrganizerMatchMapListDialog data={data} />

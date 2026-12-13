@@ -262,6 +262,9 @@ function voiceRoomTitle(room: ChatRoomListItem, t: TFunction<["common"]>) {
 			return room.titleParams.side === "ALPHA"
 				? t("common:chat.room.lobbyTeamAlpha")
 				: t("common:chat.room.lobbyTeamBravo");
+		case "HELPDESK_POST":
+		case "HELPDESK_NOTES":
+			return t("common:chat.room.helpdesk", { id: room.titleParams.postId });
 	}
 }
 

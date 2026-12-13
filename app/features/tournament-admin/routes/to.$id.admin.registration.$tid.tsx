@@ -12,6 +12,7 @@ import {
 	MapPoolValidationStatusMessage,
 	useCounterPickMapPoolValidationStatus,
 } from "~/features/tournament/components/CounterPickMapPoolPicker";
+import * as OrganizerRoster from "~/features/tournament/core/OrganizerRoster";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { tournamentAdminImportTeamsPage } from "~/features/tournament-admin/tournament-admin-urls";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
@@ -30,7 +31,6 @@ import { useIsomorphicLayoutEffect } from "~/hooks/useIsomorphicLayoutEffect";
 import { tournamentAdminPage } from "~/utils/urls";
 import type { TournamentAdminRegistrationLoaderData } from "../loaders/to.$id.admin.registration.$tid.server";
 import {
-	ADMIN_REGISTRATION_MAX_MEMBERS,
 	type AdminRegistrationFormValues,
 	adminRegistrationFormSchema,
 	type ImportTeamFormValues,
@@ -416,7 +416,7 @@ function RegistrationFields({ team }: { team: TournamentTeamFull | null }) {
 					variant="outlined"
 					icon={<UserPlus />}
 					onClick={addPlaceholder}
-					isDisabled={members.length >= ADMIN_REGISTRATION_MAX_MEMBERS}
+					isDisabled={members.length >= OrganizerRoster.MAX_MEMBERS}
 					className="m-0-auto"
 				>
 					{t("forms:regAddPlaceholder")}

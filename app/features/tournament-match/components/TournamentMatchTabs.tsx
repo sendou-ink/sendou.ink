@@ -1,3 +1,4 @@
+import type * as React from "react";
 import { useTranslation } from "react-i18next";
 import {
 	resolveTimelineScoreboard,
@@ -21,11 +22,16 @@ import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { databaseTimestampToJavascriptTimestamp } from "~/utils/dates";
 import { tournamentTeamPage } from "~/utils/urls";
 import type { TournamentMatchLoaderData } from "../loaders/to.$id.matches.$mid.server";
-import { type MatchPageTeam, useMatch } from "../match-page-context";
+import {
+	type MatchPageTeam,
+	type MatchTabKey,
+	useMatch,
+} from "../match-page-context";
 import { TournamentMatchActionPickBanTab } from "./TournamentMatchActionPickBanTab";
 import { TournamentMatchActionTab } from "./TournamentMatchActionTab";
 import { TournamentMatchAdminTab } from "./TournamentMatchAdminTab";
 import { TournamentMatchScheduleTab } from "./TournamentMatchScheduleTab";
+import { RequestToButton } from "./TournamentMatchToRequest";
 
 export function TournamentMatchTabs({
 	data,
@@ -43,10 +49,19 @@ export function TournamentMatchTabs({
 		isPickBanStep,
 	} = useMatch();
 
+	const alertTabs =
+		data.toRequest && tournament.isOrganizer(user)
+			? [TAB_KEYS.ADMIN]
+			: undefined;
+	const requestToTab = resolveRequestToTab({
+		tabs,
+		matchIsOver: data.matchIsOver,
+	});
+
 	// waiting on team(s): only a subset of tabs can be rendered
 	if (!teamOne || !teamTwo) {
 		return tabs.length > 0 ? (
-			<MatchTabs tabs={tabs}>
+			<MatchTabs tabs={tabs} alertTabs={alertTabs}>
 				{tabs.includes(TAB_KEYS.ROSTERS) ? (
 					<TournamentMatchRosterTab data={data} />
 				) : null}
@@ -82,11 +97,18 @@ export function TournamentMatchTabs({
 	return (
 		<MatchTabs
 			tabs={tabs}
+			alertTabs={alertTabs}
 			defaultTab={
 				data.schedule.phase === "UNSCHEDULED" ? TAB_KEYS.SCHEDULE : undefined
 			}
 		>
-			<TournamentMatchRosterTab data={data} />
+			<TournamentMatchRosterTab data={data}>
+				{requestToTab === TAB_KEYS.ROSTERS ? (
+					<div className="stack items-center mt-4">
+						<RequestToButton data={data} />
+					</div>
+				) : null}
+			</TournamentMatchRosterTab>
 			{tabs.includes(TAB_KEYS.SCHEDULE) ? (
 				<TournamentMatchScheduleTab data={data} />
 			) : null}
@@ -118,10 +140,29 @@ export function TournamentMatchTabs({
 					maps={timelineMaps}
 					pickBanRowsBySlot={pickBanData?.rowsBySlot}
 					isOngoing={!data.matchIsOver && data.results.length > 0}
-				/>
+				>
+					{requestToTab === TAB_KEYS.RESULT ? (
+						<div className="stack items-center mt-4">
+							<RequestToButton data={data} />
+						</div>
+					) : null}
+				</MatchResultTab>
 			) : null}
 		</MatchTabs>
 	);
+}
+
+/** The Action tab of an ongoing match and the Result tab of a finished one hold "Request TO", the always shown Rosters tab otherwise. */
+function resolveRequestToTab({
+	tabs,
+	matchIsOver,
+}: {
+	tabs: MatchTabKey[];
+	matchIsOver: boolean;
+}): MatchTabKey {
+	if (!matchIsOver && tabs.includes(TAB_KEYS.ACTION)) return TAB_KEYS.ACTION;
+	if (matchIsOver && tabs.includes(TAB_KEYS.RESULT)) return TAB_KEYS.RESULT;
+	return TAB_KEYS.ROSTERS;
 }
 
 function resolveTimelineTeams(
@@ -330,8 +371,10 @@ function slotOfEvent({
 
 function TournamentMatchRosterTab({
 	data,
+	children,
 }: {
 	data: TournamentMatchLoaderData;
+	children?: React.ReactNode;
 }) {
 	const { t } = useTranslation(["tournament"]);
 	const tournament = useTournament();
@@ -424,6 +467,8 @@ function TournamentMatchRosterTab({
 				teamOne ? rosterTeamData(teamOne) : tbdTeam,
 				teamTwo ? rosterTeamData(teamTwo) : tbdTeam,
 			]}
-		/>
+		>
+			{children}
+		</MatchRosterTab>
 	);
 }

@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { Armchair, Edit, LogOut } from "lucide-react";
+import type * as React from "react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -54,6 +55,8 @@ interface MatchRosterTabProps {
 	defaultIsEditing?: [boolean, boolean];
 	onSubbedOutChange?: (teamId: number, subbedOut: number[]) => void;
 	isSubmitting?: boolean;
+	/** Shown under the rosters, e.g. an action the viewer has no other tab for. */
+	children?: React.ReactNode;
 }
 
 export function MatchRosterTab({
@@ -63,6 +66,7 @@ export function MatchRosterTab({
 	defaultIsEditing,
 	onSubbedOutChange,
 	isSubmitting,
+	children,
 }: MatchRosterTabProps) {
 	return (
 		<SendouTabPanel id={TAB_KEYS.ROSTERS}>
@@ -87,6 +91,7 @@ export function MatchRosterTab({
 					isSubmitting={isSubmitting}
 				/>
 			</div>
+			{children}
 		</SendouTabPanel>
 	);
 }

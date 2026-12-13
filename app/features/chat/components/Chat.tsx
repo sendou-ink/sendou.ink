@@ -29,6 +29,10 @@ export interface ChatProps {
 	disabled?: boolean;
 	/** Renders the room read-only for a viewer who may never post in it (staff reading a private room). */
 	readOnly?: boolean;
+	/** Shown in place of the composer of a read-only room, defaults to "Read-only". */
+	readOnlyNote?: string;
+	/** Leaves out the line above the composer, e.g. while a collapsed log has no messages above it. */
+	hideComposerSeparator?: boolean;
 }
 
 export function Chat({
@@ -44,6 +48,8 @@ export function Chat({
 	messagesContainerClassName,
 	disabled,
 	readOnly,
+	readOnlyNote,
+	hideComposerSeparator = false,
 }: ChatProps) {
 	const { t } = useTranslation(["common"]);
 	const user = useUser();
@@ -102,9 +108,9 @@ export function Chat({
 						/>
 					</React.Suspense>
 					{readOnly ? (
-						// only observers ever see this so we don't need translations
+						// without a note only observers ever see this so we don't need translations
 						<div className="text-xs text-lighter text-center my-4">
-							Read-only
+							{readOnlyNote ?? "Read-only"}
 						</div>
 					) : disabled ? (
 						<div className="text-xs text-lighter text-center my-4">
@@ -117,6 +123,7 @@ export function Chat({
 							replyTo={replyTo}
 							onCancelReply={() => setReplyTo(null)}
 							inputRef={composerInputRef}
+							hideSeparator={hideComposerSeparator}
 						/>
 					)}
 				</div>

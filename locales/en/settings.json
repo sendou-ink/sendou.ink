@@ -38,7 +38,7 @@
 	"matchProfile.noScreen.rules": "<rulesLink>The rules</rulesLink> say what is not allowed in a match where Splattercolor Screen is banned.",
 	"matchProfile.noScreen.acknowledge": "I have read this and need Splattercolor Screen banned for accessibility reasons",
 	"matchProfile.noScreen.enabled": "Enabled",
-	"matchProfile.noScreen.locked": "You can't turn this setting off yourself. If you no longer need it, ask the staff on <helpdeskLink>our Discord helpdesk</helpdeskLink>.",
+	"matchProfile.noScreen.locked": "You can't turn this setting off yourself. If you no longer need it, ask the staff on <helpdeskLink>the helpdesk</helpdeskLink>.",
 	"sounds.likeReceived": "Group invitation received",
 	"sounds.readyCheckStarted": "SendouQ ready check started",
 	"sounds.matchStarted": "SendouQ match started",

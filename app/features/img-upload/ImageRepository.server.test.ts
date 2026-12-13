@@ -5,6 +5,7 @@ import * as ImageFactory from "~/db/seed/factories/ImageFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ArtRepository from "../art/ArtRepository.server";
 import * as ImageRepository from "./ImageRepository.server";
+import { IMAGES_TO_VALIDATE_AT_ONCE } from "./upload-constants";
 
 const users = UserFactory.pool();
 
@@ -259,9 +260,23 @@ describe("findAllUnvalidated", () => {
 		const result = await ImageRepository.findAllUnvalidated();
 
 		expect(result).toHaveLength(1);
-		expect(result[0].submitterUserId).toBe(users.id(1));
-		expect(result[0].username).toBe("user1");
+		expect(result[0].submitter?.id).toBe(users.id(1));
+		expect(result[0].submitter?.username).toBe("user1");
 		expect(result[0].url).toBe(`http://127.0.0.1:9000/sendou/${filename}`);
+	});
+
+	test("fetches the oldest images first, at most the batch size", async () => {
+		const createdIds: number[] = [];
+		for (let i = 0; i < IMAGES_TO_VALIDATE_AT_ONCE + 2; i++) {
+			const art = await createUnvalidatedArt(users.id(1));
+			createdIds.push(art.imgId);
+		}
+
+		const result = await ImageRepository.findAllUnvalidated();
+
+		expect(result.map((image) => image.id)).toEqual(
+			createdIds.slice(0, IMAGES_TO_VALIDATE_AT_ONCE),
+		);
 	});
 
 	test("does not fetch validated images", async () => {

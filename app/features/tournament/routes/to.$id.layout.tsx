@@ -1,6 +1,8 @@
 import * as React from "react";
 import { Outlet, useLoaderData, useRouteLoaderData } from "react-router";
 import { containerClassName, Main } from "~/components/Main";
+import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { tournamentHelpdeskInboxChannel } from "~/features/helpdesk/helpdesk-constants";
 import { TournamentProvider } from "~/features/tournament/tournament-context";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import { invariant } from "~/utils/invariant";
@@ -29,6 +31,13 @@ export default function TournamentLayout() {
 	});
 	const [bracketExpanded, setBracketExpanded] = React.useState(true);
 
+	// keeps the organizers' helpdesk tab count fresh on every page of the tournament
+	useTopicRevalidation(
+		tournamentHelpdeskInboxChannel(tournament.ctx.id),
+		typeof data.helpdeskWaitingCount === "number" &&
+			!tournament.ctx.isFinalized,
+	);
+
 	// for debugging in the browser console
 	React.useEffect(() => {
 		if (process.env.NODE_ENV !== "development") return;
@@ -38,7 +47,11 @@ export default function TournamentLayout() {
 
 	const content = (
 		<>
-			<TournamentNav tournament={tournament} streamsCount={data.streamsCount} />
+			<TournamentNav
+				tournament={tournament}
+				streamsCount={data.streamsCount}
+				helpdeskWaitingCount={data.helpdeskWaitingCount}
+			/>
 			<TournamentProvider tournament={tournament}>
 				<Outlet
 					context={

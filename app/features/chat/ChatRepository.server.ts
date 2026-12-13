@@ -1,10 +1,11 @@
-import { subHours } from "date-fns";
+import { subDays, subHours } from "date-fns";
 import type { ExpressionBuilder, SqlBool, Transaction } from "kysely";
 import { sql } from "kysely";
 import * as R from "remeda";
 import { precompileSelect } from "~/db/precompiled-select";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
+import { HELPDESK_POST } from "~/features/helpdesk/helpdesk-constants";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import { shortNanoid } from "~/utils/id";
 import {
@@ -41,6 +42,10 @@ interface OpenRoomParams {
 	now: number;
 	/** SendouQ memberships older than this have no open room left. */
 	joinedSince: number;
+	/** Helpdesk posts resolved before this have left the requester's sidebar. */
+	helpdeskResolvedSince: number;
+	/** So have the unresolved ones filed before this. */
+	helpdeskFiledSince: number;
 }
 
 // the opponent ids live in JSON, and only a list of team ids (not a subquery over the
@@ -248,6 +253,42 @@ const openRoomQueries = [
 				),
 			),
 	),
+	// the requester's (and their tournament team's) threads, until a while after the post was
+	// resolved, or filed if nobody ever resolves it
+	precompileSelect(
+		({
+			userId,
+			now,
+			helpdeskResolvedSince,
+			helpdeskFiledSince,
+		}: OpenRoomParams) =>
+			db
+				.selectFrom("HelpdeskPost")
+				.select("HelpdeskPost.chatRoomId as id")
+				.where((eb) =>
+					eb.or([
+						eb("HelpdeskPost.authorId", "=", userId),
+						eb(
+							"HelpdeskPost.tournamentTeamId",
+							"in",
+							eb
+								.selectFrom("TournamentTeamMember")
+								.select("TournamentTeamMember.tournamentTeamId")
+								.where("TournamentTeamMember.userId", "=", userId),
+						),
+					]),
+				)
+				.where((eb) =>
+					eb.or([
+						eb.and([
+							eb("HelpdeskPost.resolvedAt", "is", null),
+							eb("HelpdeskPost.createdAt", ">", helpdeskFiledSince),
+						]),
+						eb("HelpdeskPost.resolvedAt", ">", helpdeskResolvedSince),
+					]),
+				)
+				.where(isOpenRoom("HelpdeskPost.chatRoomId", now)),
+	),
 ];
 
 /**
@@ -263,6 +304,12 @@ export async function findAllOpenRoomIdsByUserId(
 		now: databaseTimestampNow(),
 		joinedSince: dateToDatabaseTimestamp(
 			subHours(new Date(), SQ_MEMBERSHIP_LOOKBACK_HOURS),
+		),
+		helpdeskResolvedSince: dateToDatabaseTimestamp(
+			subHours(new Date(), HELPDESK_POST.SIDEBAR_HOURS_AFTER_RESOLVE),
+		),
+		helpdeskFiledSince: dateToDatabaseTimestamp(
+			subDays(new Date(), HELPDESK_POST.SIDEBAR_DAYS_UNRESOLVED),
 		),
 	};
 
@@ -561,7 +608,9 @@ type ChatRoomOwnerColumn =
 	| "ScrimPost.chatRoomId"
 	| "Lobby.chatRoomId"
 	| "LobbySet.alphaChatRoomId"
-	| "LobbySet.bravoChatRoomId";
+	| "LobbySet.bravoChatRoomId"
+	| "HelpdeskPost.chatRoomId"
+	| "HelpdeskPost.internalChatRoomId";
 
 /** The one table that can own a room of each type, and the columns of it that point to the room. */
 const OWNER_COLUMNS_BY_ROOM_TYPE = {
@@ -573,6 +622,8 @@ const OWNER_COLUMNS_BY_ROOM_TYPE = {
 	SCRIM: ["ScrimPost.chatRoomId"],
 	LOBBY: ["Lobby.chatRoomId"],
 	LOBBY_TEAM: ["LobbySet.alphaChatRoomId", "LobbySet.bravoChatRoomId"],
+	HELPDESK_POST: ["HelpdeskPost.chatRoomId"],
+	HELPDESK_NOTES: ["HelpdeskPost.internalChatRoomId"],
 } as const satisfies Record<ChatRoomType, ReadonlyArray<ChatRoomOwnerColumn>>;
 
 function noOwner(

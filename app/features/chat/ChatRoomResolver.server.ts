@@ -1,12 +1,14 @@
 import * as R from "remeda";
 import type { Tables } from "~/db/tables";
-import { ADMIN_ID, STAFF_IDS } from "~/features/admin/admin-constants";
+import { SITE_STAFF_IDS } from "~/features/admin/admin-constants";
 import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
 import {
 	broadcastDashboardPage,
 	tournamentBroadcastsPage,
 } from "~/features/broadcast/broadcast-urls";
 import * as CastChannel from "~/features/broadcast-cast/core/CastChannel";
+import * as HelpdeskRepository from "~/features/helpdesk/HelpdeskRepository.server";
+import { helpdeskPostPageOf } from "~/features/helpdesk/helpdesk-urls";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as LobbyMatchRepository from "~/features/lobbies/LobbyMatchRepository.server";
 import * as LobbyRepository from "~/features/lobbies/LobbyRepository.server";
@@ -37,10 +39,9 @@ const OBSERVER_POSTABLE_ROOM_TYPES: ChatRoomType[] = [
 	"SQ_MATCH",
 	"TOURNAMENT_MATCH",
 	"SCRIM",
+	"HELPDESK_POST",
+	"HELPDESK_NOTES",
 ];
-
-/** Site staff read every room for moderation; the admin account holds the staff role too. */
-const SITE_MODERATOR_IDS = [ADMIN_ID, ...STAFF_IDS];
 
 export interface ResolvedRoom {
 	roomId: number;
@@ -119,6 +120,11 @@ export async function resolveAll(roomIds: number[]): Promise<ResolvedRoom[]> {
 		...(await resolveScrimRooms(byType("SCRIM"))),
 		...(await resolveLobbyRooms(byType("LOBBY"))),
 		...(await resolveLobbyTeamRooms(byType("LOBBY_TEAM"))),
+		...(await resolveHelpdeskRooms(byType("HELPDESK_POST"), "chatRoomId")),
+		...(await resolveHelpdeskRooms(
+			byType("HELPDESK_NOTES"),
+			"internalChatRoomId",
+		)),
 	];
 
 	return resolved.sort((a, b) => a.roomId - b.roomId);
@@ -354,6 +360,49 @@ async function resolveLobbyTeamRooms(
 	}));
 }
 
+/** A post's thread (`chatRoomId`) has its requester (and on a tournament post their team) as the participants, its notes room (`internalChatRoomId`) only the handlers. Handlers observe and post in both, neither takes messages once the post is resolved. */
+async function resolveHelpdeskRooms(
+	rooms: ChatRoomRow[],
+	column: "chatRoomId" | "internalChatRoomId",
+): Promise<ResolvedRoom[]> {
+	if (rooms.length === 0) return [];
+
+	const owners = await HelpdeskRepository.findAllByChatRoomIds(
+		rooms.map((room) => room.id),
+		column,
+	);
+	const organizers =
+		await TournamentRepository.findOrganizerPermissionsByTournamentIds(
+			R.unique(
+				owners.flatMap((owner) =>
+					owner.tournamentId === null ? [] : [owner.tournamentId],
+				),
+			),
+		);
+
+	return joinOwners(rooms, owners, (owner) => {
+		const handlerIds =
+			owner.tournamentId === null
+				? SITE_STAFF_IDS
+				: (organizers.get(owner.tournamentId)?.ORGANIZE ?? []);
+		const isThread = column === "chatRoomId";
+		const handlerLabel = owner.tournamentId === null ? "Staff" : "TO";
+
+		return {
+			titleParams: { postId: String(owner.id) },
+			url: helpdeskPostPageOf(owner),
+			imageUrl: null,
+			participantUserIds: isThread ? owner.requesterIds : [],
+			observerUserIds: handlerIds,
+			labelByUserId: isThread
+				? R.mapToObj(handlerIds, (userId) => [userId, handlerLabel])
+				: {},
+			inactive: owner.resolvedAt !== null,
+			acceptsMessages: owner.resolvedAt === null,
+		};
+	});
+}
+
 function joinOwners<T extends { chatRoomId: number }>(
 	rooms: ChatRoomRow[],
 	owners: T[],
@@ -363,6 +412,8 @@ function joinOwners<T extends { chatRoomId: number }>(
 	> & {
 		participantUserIds: number[];
 		observerUserIds: number[];
+		/** `false` closes the room to new messages while its owner says so (a resolved helpdesk post). */
+		acceptsMessages?: boolean;
 	} & Partial<
 			Pick<ResolvedRoom, "inactive" | "labelByUserId" | "isLookingForMembers">
 		>,
@@ -375,7 +426,8 @@ function joinOwners<T extends { chatRoomId: number }>(
 		const owner = ownerByRoomId.get(room.id);
 		if (!owner) return [];
 
-		const { observerUserIds, labelByUserId, ...built } = build(owner);
+		const { observerUserIds, labelByUserId, acceptsMessages, ...built } =
+			build(owner);
 
 		return {
 			roomId: room.id,
@@ -393,6 +445,7 @@ function joinOwners<T extends { chatRoomId: number }>(
 				room,
 				participantUserIds: built.participantUserIds,
 				observerUserIds,
+				acceptsMessages,
 			}),
 		};
 	});
@@ -439,23 +492,25 @@ export function permissionsOf(args: {
 	room: Pick<ChatRoomRow, "type" | "expiresAt" | "closedAt">;
 	participantUserIds: number[];
 	observerUserIds: number[];
+	acceptsMessages?: boolean;
 }): ResolvedRoom["permissions"] {
 	const closed = args.room.closedAt !== null;
 	const expired = args.room.expiresAt <= databaseTimestampNow();
-	const OBSERVE = R.unique([...args.observerUserIds, ...SITE_MODERATOR_IDS]);
+	const postingClosed = closed || expired || args.acceptsMessages === false;
+	// site staff read every room for moderation
+	const OBSERVE = R.unique([...args.observerUserIds, ...SITE_STAFF_IDS]);
 	const observersMayPost = OBSERVER_POSTABLE_ROOM_TYPES.includes(
 		args.room.type,
 	);
 
 	return {
 		VIEW: closed ? OBSERVE : R.unique([...args.participantUserIds, ...OBSERVE]),
-		POST:
-			closed || expired
-				? []
-				: R.unique([
-						...args.participantUserIds,
-						...(observersMayPost ? OBSERVE : []),
-					]),
+		POST: postingClosed
+			? []
+			: R.unique([
+					...args.participantUserIds,
+					...(observersMayPost ? OBSERVE : []),
+				]),
 		OBSERVE,
 	};
 }

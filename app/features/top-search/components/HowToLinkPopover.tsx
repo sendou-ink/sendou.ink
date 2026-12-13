@@ -1,10 +1,9 @@
 import { Trans, useTranslation } from "react-i18next";
+import { Link } from "react-router";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
-import { SENDOU_INK_DISCORD_URL } from "~/utils/urls";
+import { helpdeskNewPage } from "~/features/helpdesk/helpdesk-urls";
 import styles from "./HowToLinkPopover.module.css";
-
-const EXAMPLE_PLAYER_URL = "https://sendou.ink/xsearch/player/0";
 
 export function HowToLinkPopover() {
 	const { t } = useTranslation(["common"]);
@@ -28,22 +27,16 @@ export function HowToLinkPopover() {
 						<li>{t("common:xsearch.link.about.wait")}</li>
 					</ul>
 				</div>
-				<div className="stack sm">
-					<div>
-						<Trans t={t} i18nKey="common:xsearch.link.example">
-							Post this message on our Discord (
-							<a href={SENDOU_INK_DISCORD_URL} target="_blank" rel="noreferrer">
-								discord.gg/sendou
-							</a>
-							), on the #helpdesk channel:
-						</Trans>
-					</div>
-					<code className={styles.example}>
-						{t("common:xsearch.link.exampleRequest")} {EXAMPLE_PLAYER_URL}
-					</code>
-				</div>
-				<div className="text-lighter">
-					{t("common:xsearch.link.noScreenshots")}
+				<div>
+					<Trans
+						t={t}
+						i18nKey="common:xsearch.link.helpdesk"
+						components={{
+							helpdeskLink: (
+								<Link to={helpdeskNewPage({ category: "LINK_X_RANK" })} />
+							),
+						}}
+					/>
 				</div>
 			</div>
 		</SendouPopover>

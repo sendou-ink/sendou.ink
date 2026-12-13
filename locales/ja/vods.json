@@ -10,6 +10,5 @@
 	"forms.title.mode": "ルール",
 	"forms.title.stage": "ステージ",
 	"forms.title.weapon": "ブキ",
-	"gainPerms": "動画をアップロードする権限を取得するためディスコードのヘルプデスクにメッセージを送ってください。",
 	"deleteConfirm": "動画:'{{title}}'を消去しますか？?"
 }

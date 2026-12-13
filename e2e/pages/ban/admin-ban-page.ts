@@ -25,7 +25,8 @@ export class AdminBanPage {
 	}
 
 	async goto() {
-		await navigate({ page: this.page, url: ADMIN_PAGE });
+		// the forms are on the "Actions" tab, the page opens on the helpdesk inbox
+		await navigate({ page: this.page, url: `${ADMIN_PAGE}?tab=ACTIONS` });
 	}
 
 	/** Bans the user, until `expiresAt` if given and without an end otherwise. */

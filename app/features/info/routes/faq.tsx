@@ -1,8 +1,9 @@
-import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
+import { Trans, useTranslation } from "react-i18next";
+import { Link, type MetaFunction } from "react-router";
 import { Main } from "~/components/Main";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { HELPDESK_PAGE } from "~/utils/urls";
 
 import styles from "./faq.module.css";
 
@@ -33,7 +34,11 @@ export default function FAQPage() {
 							{t(`faq:q${questionNumber}` as any)}
 						</summary>
 						<p className={styles.details}>
-							{t(`faq:a${questionNumber}` as any)}
+							<Trans
+								t={t}
+								i18nKey={`faq:a${questionNumber}` as any}
+								components={{ helpdeskLink: <Link to={HELPDESK_PAGE} /> }}
+							/>
 						</p>
 					</details>
 				);

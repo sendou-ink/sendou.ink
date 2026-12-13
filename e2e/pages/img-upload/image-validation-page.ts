@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test";
 import { navigate } from "../../helpers/playwright";
 
-const IMAGE_VALIDATION_PAGE = "/upload/admin";
+const IMAGE_VALIDATION_PAGE = "/admin?tab=IMAGES";
 
-/** `/upload/admin`, where an admin approves user submitted images. */
+/** The Images tab of `/admin`, where staff approve user submitted images. */
 export class ImageValidationPage {
 	private readonly page: Page;
 	readonly locators;
@@ -11,7 +11,7 @@ export class ImageValidationPage {
 	constructor(page: Page) {
 		this.page = page;
 		this.locators = {
-			images: this.page.locator("main img"),
+			images: this.page.getByTestId("image-to-validate"),
 			approveAllButton: this.page.getByRole("button", {
 				name: /All .* above ok/,
 			}),

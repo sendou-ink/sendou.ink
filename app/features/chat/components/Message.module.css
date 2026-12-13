@@ -11,20 +11,21 @@
 	}
 }
 
+/* --message-hover-bg: a chat on a tinted surface sets its own */
 @media (hover: hover) {
 	.messageHoverable:hover {
-		background-color: var(--color-bg-high);
+		background-color: var(--message-hover-bg, var(--color-bg-high));
 	}
 }
 
 @media (hover: none) {
 	.messageHoverable:focus-within {
-		background-color: var(--color-bg-high);
+		background-color: var(--message-hover-bg, var(--color-bg-high));
 	}
 }
 
 .messageReplyTarget {
-	background-color: var(--color-bg-high);
+	background-color: var(--message-hover-bg, var(--color-bg-high));
 	box-shadow: inset 2px 0 0 var(--color-fg-accent);
 }
 

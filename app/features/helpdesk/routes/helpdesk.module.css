@@ -1,0 +1,10 @@
+.header {
+	display: flex;
+	align-items: center;
+	gap: var(--s-3);
+
+	& > :first-child {
+		flex: 1;
+		min-width: 0;
+	}
+}

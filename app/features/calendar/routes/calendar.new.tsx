@@ -296,6 +296,8 @@ function useDefaultValues() {
 		enableSubs: settings?.enableSubs ?? true,
 		autonomousSubs: settings?.autonomousSubs ?? true,
 		requireInGameNames: settings?.requireInGameNames ?? false,
+		helpdeskEnabled: settings?.helpdesk?.enabled ?? false,
+		helpdeskReadBeforeAsking: settings?.helpdesk?.readBeforeAsking ?? null,
 		isInvitational: settings?.isInvitational ?? false,
 		isTest: settings?.isTest ?? false,
 		isLeague: settings?.isLeague ?? false,
@@ -479,6 +481,17 @@ function TournamentSteps() {
 					</SendouSection>
 					<SendouSection
 						gap="lg"
+						title={t("calendar:newTournament.section.helpdesk")}
+					>
+						<div className="stack md">
+							<FormField name="helpdeskEnabled" />
+							{values.helpdeskEnabled ? (
+								<FormField name="helpdeskReadBeforeAsking" />
+							) : null}
+						</div>
+					</SendouSection>
+					<SendouSection
+						gap="lg"
 						title={t("calendar:newTournament.section.typeAndVisibility")}
 					>
 						<div className="stack md">
@@ -595,6 +608,7 @@ function TournamentReview() {
 				"isInvitational",
 				isInvitational ? null : "enableSubs",
 				"autonomousSubs",
+				"helpdeskEnabled",
 				"isRanked",
 				"isLeague",
 				isEditing ? null : "isTest",

@@ -83,6 +83,9 @@ export class TournamentMatchPage {
 			pickCandidateButtons: page.getByTestId("pick-candidate-button"),
 			proposeTimesButton: page.getByTestId("propose-times-button"),
 			setByOrganizerText: page.getByText("Set by the organizer"),
+			requestToButton: page.getByTestId("request-to-button"),
+			/** The open TO request on the admin tab. */
+			toRequest: page.getByTestId("to-request"),
 		};
 	}
 
@@ -281,6 +284,18 @@ export class TournamentMatchPage {
 	/** Takes the match out of its stream queue (and off stream) via the admin tab. */
 	removeFromStreamQueue() {
 		return submit(this.page, "remove-from-queue-button");
+	}
+
+	/** As a member of either team, asks the organizers to come look at the match. */
+	requestTo() {
+		return waitForPOSTResponse(this.page, () =>
+			this.locators.requestToButton.click(),
+		);
+	}
+
+	/** As an organizer, takes the match's open TO request from the admin tab ("I'm on it"). */
+	takeToRequest() {
+		return submit(this.page, "clear-to-request-button");
 	}
 
 	/** Lets the teams of the held match play it via the admin tab. */

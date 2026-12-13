@@ -183,6 +183,6 @@ async function validateCanJoinQ(user: { id: number; discordId: string }) {
 	errorToastIfFalsy(season, "Season is not active");
 	errorToastIfFalsy(
 		await seasonInitialSkillsExist(season.nth),
-		"Season's starting powers are not set yet. Please contact staff on the Discord helpdesk",
+		"Season's starting powers are not set yet. Please let the staff know on the helpdesk",
 	);
 }

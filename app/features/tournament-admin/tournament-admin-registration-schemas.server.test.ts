@@ -155,4 +155,68 @@ describe("adminRegistrationFormSchemaServer", () => {
 			}),
 		).toEqual([]);
 	});
+	test("reports a player already on another team before the start", async () => {
+		const tournament = await createTournament();
+		const otherTeamMember = await UserFactory.create();
+		await TournamentTeamFactory.create({
+			tournamentId: tournament.ctx.id,
+			memberUserIds: [otherTeamMember.id],
+		});
+
+		expect(
+			await memberIssues({
+				tournamentId: tournament.ctx.id,
+				members: [{ userId: captainId() }, { userId: otherTeamMember.id }],
+			}),
+		).toEqual([{ index: 1, message: "forms:errors.regMemberOnAnotherTeam" }]);
+	});
+
+	test("reports a checked-in team dropping below the minimum roster", async () => {
+		const tournament = await createTournament();
+		const rest = await UserFactory.createMany(3);
+		const team = await TournamentTeamFactory.create(
+			{
+				tournamentId: tournament.ctx.id,
+				memberUserIds: [captainId(), ...rest.map((user) => user.id)],
+			},
+			{ isCheckedIn: true },
+		);
+
+		expect(
+			await memberIssues({
+				tournamentId: tournament.ctx.id,
+				tournamentTeamId: team.id,
+				members: [captainId(), rest[0].id, rest[1].id].map((userId) => ({
+					userId,
+				})),
+			}),
+		).toEqual([
+			{ index: undefined, message: "forms:errors.regCheckedInBelowMinRoster" },
+		]);
+	});
+	test("reports dropping a player who already played once the tournament started", async () => {
+		const created = (await UserFactory.createMany(8)).map((user) => user.id);
+		// the team's first four by id play, the fifth sits out
+		const starters = created.slice(0, 3);
+		const sub = created[3];
+		const tournament = await TournamentFactory.createPlayed(
+			{ authorId: organizerId() },
+			{ teamRosters: [[captainId(), ...starters, sub], created.slice(4)] },
+		);
+
+		expect(
+			await memberIssues({
+				tournamentId: tournament.id,
+				tournamentTeamId: tournament.teams[0].id,
+				members: [captainId(), starters[0], starters[1], sub].map((userId) => ({
+					userId,
+				})),
+			}),
+		).toEqual([
+			{
+				index: undefined,
+				message: "forms:errors.regCannotRemoveParticipatedPlayer",
+			},
+		]);
+	});
 });
