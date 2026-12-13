@@ -1,17 +1,46 @@
+import {
+	closestCenter,
+	DndContext,
+	type DragEndEvent,
+	KeyboardSensor,
+	PointerSensor,
+	TouchSensor,
+	useSensor,
+	useSensors,
+} from "@dnd-kit/core";
+import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import {
+	arrayMove,
+	SortableContext,
+	sortableKeyboardCoordinates,
+	useSortable,
+	verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import clsx from "clsx";
+import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
+import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { Divider } from "~/components/Divider";
+import { SendouButton } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
 import { InfoPopover } from "~/components/InfoPopover";
-import type { SkippableRound } from "~/db/tables-json";
+import type { SkippableRound, TournamentTiebreaker } from "~/db/tables-json";
 import { TOURNAMENT } from "~/features/tournament/tournament-constants";
+import * as Tiebreakers from "~/features/tournament-bracket/core/Bracket/Tiebreakers";
 import * as Swiss from "~/features/tournament-bracket/core/engine/swiss/team-status";
 import { isEliminationType } from "~/features/tournament-bracket/tournament-bracket-utils";
 import { FormField } from "~/form/FormField";
+import {
+	FormFieldGroup,
+	FormFieldWrapper,
+} from "~/form/fields/FormFieldWrapper";
 import { useFormFieldContext, useFormValue } from "~/form/SendouForm";
 import type {
 	ArrayItemRenderContext,
 	CustomFieldRenderProps,
 } from "~/form/types";
+import { labelId } from "~/form/utils";
 import {
 	type BracketFormValue,
 	newFollowUpProgressionEntry,
@@ -121,6 +150,7 @@ export function BracketFields({
 	const { t } = useTranslation(["forms"]);
 	const { index, itemName, values, setItemField } = renderContext;
 	const bracket = values as unknown as BracketFormValue;
+	const tiebreakerType = bracket.type;
 	const progression = (useFormValue("progression") ??
 		[]) as ProgressionFormValue[];
 
@@ -135,9 +165,31 @@ export function BracketFields({
 				// skippable rounds differ by format
 				onValueChange={() => {
 					setItemField("skippedRounds", []);
+					setItemField("tiebreakers", []);
 					onFormatChange?.();
 				}}
 			/>
+
+			{tiebreakerType === "round_robin" || tiebreakerType === "swiss" ? (
+				<FormField name={`${itemName}.tiebreakers`} disabled={isDisabled}>
+					{({
+						name,
+						value,
+						onChange,
+						error,
+						disabled,
+					}: CustomFieldRenderProps) => (
+						<TiebreakerOrderSettingField
+							name={name}
+							type={tiebreakerType}
+							value={value as TournamentTiebreaker[]}
+							onChange={onChange as (value: TournamentTiebreaker[]) => void}
+							error={error}
+							disabled={disabled}
+						/>
+					)}
+				</FormField>
+			) : null}
 
 			{isEliminationType(bracket.type) ? (
 				<EliminationFields
@@ -236,6 +288,248 @@ export function BracketFields({
 					/>
 				</>
 			) : null}
+		</div>
+	);
+}
+
+/** @internal */
+export function TiebreakerOrderSettingField({
+	name,
+	type,
+	value,
+	onChange,
+	error,
+	disabled,
+}: {
+	name: string;
+	type: "round_robin" | "swiss";
+	value: TournamentTiebreaker[];
+	onChange: (value: TournamentTiebreaker[]) => void;
+	error?: string;
+	disabled?: boolean;
+}) {
+	const { t } = useTranslation(["forms"]);
+	const defaults = Tiebreakers.forStage(type).map(({ id }) => id);
+	const isDefaultOrder = value.length === 0;
+	const order = Tiebreakers.forStage(type, value).map(({ id }) => id);
+
+	const updateOrder = (nextOrder: TournamentTiebreaker[]) => {
+		onChange(nextOrder);
+	};
+
+	const useDefaultOrder = () => {
+		onChange([]);
+	};
+
+	const resetOrderList = () => {
+		onChange(defaults);
+	};
+
+	return (
+		<div className="stack sm items-start">
+			<label className="stack horizontal sm items-center cursor-pointer">
+				<input
+					type="checkbox"
+					checked={isDefaultOrder}
+					disabled={disabled}
+					aria-label={t("forms:labels.useDefaultTiebreakerOrder")}
+					onChange={(event) => {
+						if (event.target.checked) {
+							useDefaultOrder();
+							return;
+						}
+
+						resetOrderList();
+					}}
+				/>
+				<span>{t("forms:labels.useDefaultTiebreakerOrder")}</span>
+			</label>
+
+			{!isDefaultOrder ? (
+				<div className={styles.tiebreakerOrderPanel}>
+					<TiebreakerOrderField
+						name={name}
+						type={type}
+						value={order}
+						onChange={updateOrder}
+						error={error}
+						disabled={disabled}
+					/>
+					<SendouButton
+						variant="minimal"
+						size="small"
+						isDisabled={disabled}
+						onClick={resetOrderList}
+					>
+						{t("forms:labels.resetTiebreakerOrder")}
+					</SendouButton>
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+function TiebreakerOrderField({
+	name,
+	type,
+	value,
+	onChange,
+	error,
+	disabled,
+}: {
+	name: string;
+	type: "round_robin" | "swiss";
+	value: TournamentTiebreaker[];
+	onChange: (value: TournamentTiebreaker[]) => void;
+	error?: string;
+	disabled?: boolean;
+}) {
+	const { t } = useTranslation(["forms"]);
+	const groupId = React.useId();
+	const order = Tiebreakers.forStage(type, value).map(
+		({ id: tiebreakerId }) => tiebreakerId,
+	);
+	const sensors = useSensors(
+		useSensor(PointerSensor, {
+			activationConstraint: { distance: 8 },
+		}),
+		useSensor(TouchSensor, {
+			activationConstraint: { delay: 200, tolerance: 5 },
+		}),
+		useSensor(KeyboardSensor, {
+			coordinateGetter: sortableKeyboardCoordinates,
+		}),
+	);
+	const handleDragEnd = ({ active, over }: DragEndEvent) => {
+		if (!over || active.id === over.id) return;
+
+		const activeId = order.find((id) => id === active.id);
+		const overId = order.find((id) => id === over.id);
+		if (activeId === undefined || overId === undefined) return;
+
+		const activeIndex = order.indexOf(activeId);
+		const overIndex = order.indexOf(overId);
+
+		onChange(arrayMove(order, activeIndex, overIndex));
+	};
+
+	return (
+		<FormFieldWrapper
+			id={groupId}
+			name={name}
+			label="forms:labels.tiebreakerOrder"
+			error={error}
+			bottomText="forms:bottomTexts.tiebreakerOrder"
+			isGroup
+		>
+			<FormFieldGroup
+				labelledBy={labelId(groupId)}
+				name={name}
+				error={error}
+				bottomText="forms:bottomTexts.tiebreakerOrder"
+				className={styles.tiebreakers}
+			>
+				<DndContext
+					sensors={sensors}
+					collisionDetection={closestCenter}
+					modifiers={[restrictToVerticalAxis]}
+					onDragEnd={handleDragEnd}
+				>
+					<SortableContext items={order} strategy={verticalListSortingStrategy}>
+						{order.map((tiebreakerId, index) => (
+							<SortableTiebreaker
+								key={tiebreakerId}
+								id={tiebreakerId}
+								label={t(`forms:options.tiebreaker.${tiebreakerId}`)}
+								index={index}
+								count={order.length}
+								order={order}
+								onChange={onChange}
+								disabled={disabled}
+							/>
+						))}
+					</SortableContext>
+				</DndContext>
+			</FormFieldGroup>
+		</FormFieldWrapper>
+	);
+}
+
+function SortableTiebreaker({
+	id,
+	label,
+	index,
+	count,
+	order,
+	onChange,
+	disabled,
+}: {
+	id: TournamentTiebreaker;
+	label: string;
+	index: number;
+	count: number;
+	order: TournamentTiebreaker[];
+	onChange: (value: TournamentTiebreaker[]) => void;
+	disabled?: boolean;
+}) {
+	const { t } = useTranslation(["forms"]);
+	const {
+		attributes,
+		listeners,
+		setActivatorNodeRef,
+		setNodeRef,
+		transform,
+		transition,
+		isDragging,
+	} = useSortable({ id, disabled });
+
+	return (
+		<div
+			ref={setNodeRef}
+			style={{
+				transform: CSS.Transform.toString(transform),
+				transition,
+			}}
+			className={clsx(styles.tiebreaker, {
+				[styles.isDragging]: isDragging,
+			})}
+			data-testid="tiebreaker-order-item"
+		>
+			<SendouButton
+				ref={setActivatorNodeRef}
+				size="small"
+				shape="circle"
+				variant="minimal"
+				icon={<GripVertical />}
+				aria-label={t("forms:labels.dragTiebreaker", { tiebreaker: label })}
+				className={styles.dragHandle}
+				{...attributes}
+				{...listeners}
+				isDisabled={disabled}
+			/>
+			<span className={styles.tiebreakerName}>{label}</span>
+			<SendouButton
+				size="small"
+				shape="circle"
+				variant="minimal"
+				icon={<ChevronUp />}
+				aria-label={t("forms:labels.moveTiebreakerUp", {
+					tiebreaker: label,
+				})}
+				isDisabled={disabled || index === 0}
+				onClick={() => onChange(arrayMove(order, index, index - 1))}
+			/>
+			<SendouButton
+				size="small"
+				shape="circle"
+				variant="minimal"
+				icon={<ChevronDown />}
+				aria-label={t("forms:labels.moveTiebreakerDown", {
+					tiebreaker: label,
+				})}
+				isDisabled={disabled || index === count - 1}
+				onClick={() => onChange(arrayMove(order, index, index + 1))}
+			/>
 		</div>
 	);
 }

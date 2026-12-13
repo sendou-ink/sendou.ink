@@ -1,3 +1,4 @@
+import type { TournamentTiebreaker } from "~/db/tables-json";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { expect, impersonate, isNotVisible, test } from "./helpers/playwright";
 import {
@@ -14,6 +15,38 @@ import {
 import { TournamentBracketsPage } from "./pages/tournament/tournament-brackets-page";
 
 test.describe("Tournament bracket swiss", () => {
+	test("uses a custom tiebreaker order for Swiss standings", async ({
+		page,
+		factories,
+	}) => {
+		const tiebreakers: TournamentTiebreaker[] = [
+			"OPPONENT_SET_WIN_PERCENTAGE",
+			"SET_RECORD",
+			"LOSSES_AGAINST_TIED",
+			"MAP_RECORD",
+			"OPPONENT_MAP_WIN_PERCENTAGE",
+		];
+		const tournament = await factories.TournamentFactory.create({
+			authorId: ADMIN_ID,
+			startTimes: startedTournamentTimes(),
+			bracketProgression: SWISS_ONLY.map((stage) => ({
+				...stage,
+				settings: { ...stage.settings, tiebreakers },
+			})),
+			mapPoolMaps: TO_MAP_POOL,
+		});
+		await createTeams(factories, tournament.id, teamSeeds(4));
+		await factories.TournamentFactory.playOut(tournament.id);
+
+		await impersonate(page);
+		const brackets = new TournamentBracketsPage(page);
+		await brackets.goto(tournament.id);
+
+		await expect
+			.poll(() => brackets.groupStandingsTiebreakerLabels())
+			.toEqual([["OW%", "W/L", "TB", "W/L (M)", "OW% (M)"]]);
+	});
+
 	test("swiss tournament with bracket advancing/unadvancing & dropping out a team", async ({
 		page,
 		factories,

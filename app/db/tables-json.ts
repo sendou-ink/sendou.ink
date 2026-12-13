@@ -189,10 +189,21 @@ export type SkippableRound =
 	| "GRAND_FINALS"
 	| "BRACKET_RESET";
 
+export type TournamentTiebreaker =
+	| "SET_RECORD"
+	| "WINS_AGAINST_TIED"
+	| "LOSSES_AGAINST_TIED"
+	| "MAP_RECORD"
+	| "KNOCKOUTS"
+	| "OPPONENT_SET_WIN_PERCENTAGE"
+	| "OPPONENT_MAP_WIN_PERCENTAGE";
+
 /** When updating this also update `settingsFromFormValues` in calendar-progression-form.ts */
 export interface TournamentStageSettings {
 	// RR
 	teamsPerGroup?: number;
+	/** (RR & Swiss only) Ordered list of standings tiebreakers. Missing values use the format's default order. */
+	tiebreakers?: TournamentTiebreaker[];
 	/** (SE & DE only) Rounds not played, the bracket stops once enough teams are resolved. */
 	skippedRounds?: SkippableRound[];
 	/** (RR only) When true, teams are split into A and B divisions and matches only pair A-vs-B. Only valid on starting brackets. */

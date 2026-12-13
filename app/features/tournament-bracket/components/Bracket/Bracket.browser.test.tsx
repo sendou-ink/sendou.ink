@@ -858,12 +858,7 @@ function createMockBracket(
 		simulatedMatch: () => undefined,
 		matchExitDestinations: () => new Map(),
 		liveStandings: mockLiveStandings(data),
-		tiebreakers:
-			type === "swiss"
-				? Tiebreakers.SWISS
-				: type === "round_robin"
-					? Tiebreakers.ROUND_ROBIN
-					: [],
+		tiebreakers: Tiebreakers.forStage(type),
 		participantTournamentTeamIds: [1, 2, 3, 4, 5, 6, 7, 8],
 	} as unknown as BracketType;
 }
