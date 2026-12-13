@@ -32,6 +32,7 @@ import {
 	sendFriendRequestBaseSchema,
 } from "~/features/friends/friends-schemas";
 import { lfgSearchParams } from "~/features/lfg/lfg-search-params";
+import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import { userCardEditPage } from "~/features/user-card/user-card-urls";
 import { MutualFriends } from "~/features/user-page/components/MutualFriends";
@@ -576,14 +577,22 @@ function CardContent({
 						<CardMutualFriends friendship={friendship} />
 					)}
 					{data.shortBio ? <p className={styles.bio}>{data.shortBio}</p> : null}
-					<LinkButton
-						to={userPage(data)}
-						variant="outlined"
-						size="small"
-						className={styles.viewUserPage}
-					>
-						{t("user:card.viewUserPage")}
-					</LinkButton>
+					<div className={styles.links}>
+						<LinkButton to={userPage(data)} variant="outlined" size="small">
+							{t("user:card.viewUserPage")}
+						</LinkButton>
+						{data.stream ? (
+							<LinkButton
+								to={data.stream.url}
+								isExternal
+								variant="outlined"
+								size="small"
+								icon={<StreamPlatformIcon platform={data.stream.platform} />}
+							>
+								{t("user:card.watchStream")}
+							</LinkButton>
+						) : null}
+					</div>
 				</>
 			)}
 		</div>

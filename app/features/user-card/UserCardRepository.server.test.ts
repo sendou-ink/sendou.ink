@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import * as ImageFactory from "~/db/seed/factories/ImageFactory";
+import * as LiveStreamFactory from "~/db/seed/factories/LiveStreamFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
 import { db } from "~/db/sql";
@@ -96,6 +97,25 @@ describe("UserCardRepository.findAllByUserIds", () => {
 			object: "them",
 		});
 		expect(userCards[withoutPronouns.id]?.pronouns).toBeNull();
+	});
+
+	test("gives the most viewed live stream of the user, null when not live", async () => {
+		await LiveStreamFactory.replaceAll([
+			{ userId: users.id(1), account: "small_stream", viewerCount: 5 },
+			{ userId: users.id(1), account: "big_stream", viewerCount: 50 },
+		]);
+
+		const { userCards } = await withNoUser(() =>
+			UserCardRepository.findAllByUserIds({
+				userIds: [users.id(1), users.id(2)],
+			}),
+		);
+
+		expect(userCards[users.id(1)]?.stream).toEqual({
+			platform: "TWITCH",
+			url: "https://twitch.tv/big_stream",
+		});
+		expect(userCards[users.id(2)]?.stream).toBeNull();
 	});
 
 	test("surfaces self-reported peak XP only when it beats the verified XP", async () => {

@@ -309,6 +309,7 @@
 	"mutualFriends.count_one": "mutual friend",
 	"mutualFriends.count_other": "mutual friends",
 	"card.viewUserPage": "View user page",
+	"card.watchStream": "Watch",
 	"card.sendFriendRequest": "Send friend request",
 	"card.friendRequestPending": "Friend request pending",
 	"card.friendRequestSent": "Friend request sent",

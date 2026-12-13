@@ -122,6 +122,7 @@ function userCardData(): UserCardData {
 		customTheme: null,
 		friendCode: null,
 		freeAgentPostId: null,
+		stream: null,
 		privateNote: null,
 		stats: [],
 	};

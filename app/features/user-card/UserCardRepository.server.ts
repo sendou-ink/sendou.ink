@@ -8,6 +8,7 @@ import type { PeakXP } from "~/db/tables-json";
 import { actorId, actorIdOrNull } from "~/features/auth/core/user.server";
 import { cachedFullUserLeaderboard } from "~/features/leaderboards/core/leaderboards.server";
 import { LFG } from "~/features/lfg/lfg-constants";
+import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { TIERS } from "~/features/mmr/mmr-constants";
 import type { TieredSkill } from "~/features/mmr/tiered.server";
@@ -363,6 +364,7 @@ function userCardDataJsonObject(
 			: sql<string | null>`null`,
 		privateNote: privateNoteJson(eb, viewerId),
 		freeAgentPostId: freeAgentPostIdScalar(eb),
+		stream: liveStreamJson(eb),
 		plusTier: plusTierScalar(eb),
 		xpDivision: eb.ref("User.xpDivision"),
 		xpPeaks: xpPeaksJson(eb),
@@ -461,6 +463,21 @@ function freeAgentPostIdScalar(eb: ExpressionBuilder<Tables, "User">) {
 		.orderBy("LFGPost.updatedAt", "desc")
 		.limit(1)
 		.$asScalar();
+}
+
+function liveStreamJson(eb: ExpressionBuilder<Tables, "User">) {
+	return jsonObjectFrom(
+		eb
+			.selectFrom("LiveStream")
+			.select([
+				"LiveStream.platform",
+				"LiveStream.account",
+				"LiveStream.videoId",
+			])
+			.whereRef("LiveStream.userId", "=", "User.id")
+			.orderBy("LiveStream.viewerCount", "desc")
+			.limit(1),
+	);
 }
 
 function plusTierScalar(eb: ExpressionBuilder<Tables, "User">) {
@@ -636,6 +653,12 @@ function enrichUserCardData(
 		banner: enrichBanner(cardData.banner),
 		friendCode: cardData.friendCode,
 		freeAgentPostId: cardData.freeAgentPostId,
+		stream: cardData.stream
+			? {
+					platform: cardData.stream.platform,
+					url: LiveStream.url(cardData.stream),
+				}
+			: null,
 		privateNote: cardData.privateNote,
 		stats: includeHiddenStats
 			? stats

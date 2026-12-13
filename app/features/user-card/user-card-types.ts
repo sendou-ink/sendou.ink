@@ -1,5 +1,6 @@
 import type { Tables } from "~/db/tables";
 import type { CustomTheme, Pronouns } from "~/db/tables-json";
+import type { StreamPlatform } from "~/features/live-streams/live-streams-constants";
 import type { XRankPlacementRegion } from "~/features/top-search/top-search-types";
 import type { StageId } from "~/modules/in-game-lists/types";
 import type { CommonUser } from "~/utils/kysely.server";
@@ -14,6 +15,8 @@ export interface UserCardData extends CommonUser {
 	customTheme: CustomTheme | null;
 	friendCode: string | null;
 	freeAgentPostId: number | null;
+	/** The user's most viewed live stream on their connected accounts, `null` when they aren't live. */
+	stream: { platform: StreamPlatform; url: string } | null;
 	privateNote: Pick<
 		Tables["PrivateUserNote"],
 		"text" | "sentiment" | "updatedAt"

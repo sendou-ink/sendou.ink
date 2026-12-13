@@ -1703,6 +1703,7 @@ const USER_CARD_DATA = {
 	customTheme: null,
 	friendCode: "1234-1234-1234",
 	freeAgentPostId: 1,
+	stream: { platform: "TWITCH", url: "https://twitch.tv/sendou" },
 	privateNote: {
 		text: "Played with them, very friendly",
 		sentiment: "POSITIVE",
