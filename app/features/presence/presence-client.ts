@@ -15,7 +15,10 @@ interface OwnPresence {
 }
 
 interface PresenceSnapshot {
-	/** Statuses of the watched users, missing until the server has told them. */
+	/**
+	 * Last known statuses of the users watched on this connection, missing until the server has told
+	 * them. Kept after a user is unwatched (no longer updated) so watching them again shows no gap.
+	 */
 	statuses: ReadonlyMap<number, PresenceStatus>;
 	/** The logged in user's own status and choice, `null` until the server has told them. */
 	own: OwnPresence | null;
@@ -131,10 +134,7 @@ export function createPresenceClient(deps: PresenceClientDeps): PresenceClient {
 		userIds: number[],
 		statuses: Partial<Record<number, PresenceStatus>>,
 	) => {
-		const next = new Map<number, PresenceStatus>();
-		for (const [userId, status] of snapshot.statuses) {
-			if (watcherCounts.has(userId)) next.set(userId, status);
-		}
+		const next = new Map(snapshot.statuses);
 		for (const userId of userIds) {
 			if (changedDuringSync.has(userId)) continue;
 			next.set(userId, statuses[userId] ?? "OFFLINE");

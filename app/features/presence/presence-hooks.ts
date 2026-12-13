@@ -55,14 +55,17 @@ export function usePresenceActivityPings() {
 }
 
 /**
- * Live status of the user, watched while mounted. `undefined` until the server has told it, and
+ * Live status of the user, watched while mounted and `watch` is on. With `watch` off the last known
+ * status is still returned, just not kept current. `undefined` until the server has told it, and
  * always for a logged out viewer, who gets no statuses.
  */
 export function usePresence(
 	userId: number | undefined,
+	{ watch = true }: { watch?: boolean } = {},
 ): PresenceStatus | undefined {
 	const isLoggedIn = Boolean(useUser());
-	const watchedUserId = isLoggedIn ? userId : undefined;
+	const shownUserId = isLoggedIn ? userId : undefined;
+	const watchedUserId = watch ? shownUserId : undefined;
 
 	React.useEffect(() => {
 		if (watchedUserId === undefined) return;
@@ -73,9 +76,9 @@ export function usePresence(
 	return React.useSyncExternalStore(
 		presenceClient.subscribe,
 		() =>
-			watchedUserId === undefined
+			shownUserId === undefined
 				? undefined
-				: presenceClient.getSnapshot().statuses.get(watchedUserId),
+				: presenceClient.getSnapshot().statuses.get(shownUserId),
 		() => undefined,
 	);
 }

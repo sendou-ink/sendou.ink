@@ -164,7 +164,28 @@ describe("createPresenceClient", () => {
 			connectionId: "c1",
 			userIds: [13],
 		});
-		expect(client.statusOf(12)).toBeUndefined();
+	});
+
+	test("keeps an unwatched user's last known status without updating it until watched again", async () => {
+		const client = setUpClient();
+		client.serverStatuses.set(12, "ONLINE");
+		await client.connect();
+		const unwatch = client.presence.watch(12);
+		await flushAsync();
+
+		unwatch();
+		await flushAsync();
+		client.emitEvent({ kind: "presenceChanged", userId: 12, status: "IDLE" });
+		expect(client.statusOf(12)).toBe("ONLINE");
+
+		client.serverStatuses.set(12, "IDLE");
+		client.holdResponses();
+		client.presence.watch(12);
+		await flushAsync();
+		expect(client.statusOf(12)).toBe("ONLINE");
+
+		await client.releaseResponses();
+		expect(client.statusOf(12)).toBe("IDLE");
 	});
 
 	test("keeps the status of a user unwatched and watched again in the same tick", async () => {

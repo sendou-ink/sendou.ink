@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { Check, Minus, X } from "lucide-react";
 import * as React from "react";
 import type { Tables } from "~/db/tables";
+import { useUser } from "~/features/auth/core/user";
 import { usePresence } from "~/features/presence/presence-hooks";
 import type { PresenceStatus } from "~/features/presence/presence-types";
 import { useIsNearViewport } from "~/hooks/useIsNearViewport";
@@ -66,8 +67,9 @@ const SENTIMENT_SIZE_CLASS: Record<StatusDotSize, string> = {
 /**
  * A user's avatar (or a team's image via `url`, or an identicon). Opt-in per call site, it overlays the
  * viewer's private note `sentiment` badge on the bottom-left and the user's status dot on the bottom-right:
- * live with `withStatus`, or a known `status` as is. `onPress` makes the avatar a button kept out of the tab
- * order, so only use it as a shortcut to an action also available elsewhere.
+ * live with `withStatus` (offline until known, none for a logged out viewer), or a known `status` as is.
+ * `onPress` makes the avatar a button kept out of the tab order, so only use it as a shortcut to an action
+ * also available elsewhere.
  */
 export function Avatar({
 	user,
@@ -92,13 +94,14 @@ export function Avatar({
 	loading?: "lazy" | "eager";
 	/** The viewer's private note sentiment about the user, shown as a badge. */
 	sentiment?: Sentiment | null;
-	/** Shows the user's live status dot, watching them while mounted. */
+	/** Shows the user's live status dot, watching them while mounted and near the viewport. */
 	withStatus?: boolean;
 	/** Status to show as is, for one known without watching the user (your own). */
 	status?: PresenceStatus;
 	onPress?: () => void;
 } & React.ButtonHTMLAttributes<HTMLImageElement>) {
 	const [isErrored, setIsErrored] = React.useState(false);
+	const isLoggedIn = Boolean(useUser());
 
 	// an <img> can finish loading (and fail) before React hydrates and attaches onError, so that
 	// error is missed — re-check on mount and fall back manually so SSR'd avatars still heal
@@ -136,7 +139,8 @@ export function Avatar({
 		</div>
 	);
 
-	const watchedUserId = withStatus && !status ? user?.id : undefined;
+	const watchedUserId =
+		withStatus && !status && isLoggedIn ? user?.id : undefined;
 
 	if (!sentiment && !status && watchedUserId === undefined && !onPress) {
 		return image;
@@ -175,8 +179,11 @@ function BadgedAvatar({
 	const isNearViewport = useIsNearViewport(
 		watchedUserId === undefined ? null : element,
 	);
-	const watchedStatus = usePresence(isNearViewport ? watchedUserId : undefined);
-	const status = knownStatus ?? watchedStatus;
+	const watchedStatus = usePresence(watchedUserId, { watch: isNearViewport });
+	const status =
+		knownStatus ??
+		watchedStatus ??
+		(watchedUserId === undefined ? undefined : "OFFLINE");
 
 	const Wrapper = onPress ? "button" : "div";
 
