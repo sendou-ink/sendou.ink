@@ -35,6 +35,7 @@ export function useTierList() {
 	const [activeItem, setActiveItem] = createSignal<TierListItem | null>(null);
 	const [isReorderingTiers, setIsReorderingTiers] = createSignal(false);
 	const [isPlacingFromPool, setIsPlacingFromPool] = createSignal(false);
+	let tiersBeforeDrag: TierListState | null = null;
 
 	const [placementMode, setPlacementMode] = usePersistedState(
 		placementModePersisted,
@@ -84,6 +85,7 @@ export function useTierList() {
 	};
 
 	const handleDragStart = (activeId: string) => {
+		tiersBeforeDrag = tiers();
 		const isTierDrag = DragIds.tierIdFromSortableId(activeId) !== null;
 		setIsReorderingTiers(isTierDrag);
 		if (isTierDrag) return;
@@ -177,6 +179,7 @@ export function useTierList() {
 	};
 
 	const handleDragCancel = () => {
+		if (tiersBeforeDrag) setTiers(tiersBeforeDrag);
 		setActiveItem(null);
 		setIsReorderingTiers(false);
 		setIsPlacingFromPool(false);
@@ -211,7 +214,12 @@ export function useTierList() {
 	};
 
 	const handleReset = () => {
-		updateTiers(TierList.empty());
+		const emptyTiers = TierList.empty();
+
+		updateTiers(emptyTiers);
+		setSelectedTierId(
+			placementMode() === "click" ? (emptyTiers.tiers[0]?.id ?? null) : null,
+		);
 	};
 
 	const availableItems = createMemo(() =>

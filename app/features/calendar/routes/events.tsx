@@ -70,10 +70,13 @@ export default function EventsPage() {
 
 	return (
 		<Main class="stack lg">
-			{/* keyed on the week so a revalidation across Monday midnight resets
-			    the editor instead of leaving it holding the rolled-over week */}
-			<Show when={data.mySchedule.weeks[0].weekStartsAt} keyed>
-				{(_weekStartsAt) => (
+			{/* keyed on the week and timezone so a revalidation across Monday midnight or into
+			    another timezone resets the editor instead of leaving it holding the old days */}
+			<Show
+				when={`${data.mySchedule.timezone}-${data.mySchedule.weeks[0].weekStartsAt}`}
+				keyed
+			>
+				{(_scheduleKey) => (
 					<MySchedule data={data.mySchedule} teams={data.myTeams} />
 				)}
 			</Show>

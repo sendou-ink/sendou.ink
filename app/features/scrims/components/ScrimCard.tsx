@@ -27,7 +27,6 @@ import {
 	Users,
 } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { TimePopover } from "~/components/TimePopover";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -207,9 +206,13 @@ function ScrimTeamAvatar(props: {
 			when={props.teamAvatarUrl}
 			fallback={
 				<UserCard userId={props.owner.id} withMutualFriends>
-					<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="sm">
-						<Avatar size="xs" user={props.owner} alt={props.owner.username} />
-					</NoteAvatar>
+					<Avatar
+						size="xs"
+						user={props.owner}
+						alt={props.owner.username}
+						sentiment={cardData()?.privateNote?.sentiment}
+						withStatus
+					/>
 				</UserCard>
 			}
 		>
@@ -260,9 +263,12 @@ function ScrimTeamMemberRow(props: { user: ScrimPost["users"][number] }) {
 	return (
 		<UserCard userId={props.user.id} withMutualFriends>
 			<span class={[styles.teamMember, "stack horizontal sm items-center"]}>
-				<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="xs">
-					<Avatar size="xxs" user={props.user} />
-				</NoteAvatar>
+				<Avatar
+					size="xxs"
+					user={props.user}
+					sentiment={cardData()?.privateNote?.sentiment}
+					withStatus
+				/>
 				<span class="truncate">{props.user.username}</span>
 			</span>
 		</UserCard>
@@ -301,9 +307,12 @@ function ScrimRequestMemberRow(props: {
 	return (
 		<UserCard userId={props.user.id} withMutualFriends>
 			<span class="stack horizontal sm items-center">
-				<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="sm">
-					<Avatar size="xs" user={props.user} />
-				</NoteAvatar>
+				<Avatar
+					size="xs"
+					user={props.user}
+					sentiment={cardData()?.privateNote?.sentiment}
+					withStatus
+				/>
 				<span>
 					{props.user.username}
 					{props.children}

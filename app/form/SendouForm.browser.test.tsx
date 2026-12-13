@@ -1,3 +1,4 @@
+import { type Navigator, useLocation, useNavigate } from "@solidjs/router";
 import { createEffect } from "solid-js";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -915,6 +916,34 @@ describe("SendouForm", () => {
 			await expect
 				.element(screen.getByTestId("fallback-form-error"))
 				.not.toBeInTheDocument();
+		});
+	});
+
+	describe("error toast redirect", () => {
+		test("keeps what the user typed", async () => {
+			const screen = await render(
+				() => (
+					<>
+						<RenderedSearch />
+						<SendouForm schema={SINGLE_TEXT_FIELD}>
+							<FormField name="name" />
+						</SendouForm>
+					</>
+				),
+				{ path: "/?tab=info" },
+			);
+			await userEvent.type(screen.getByLabelText("Name").element(), "Typed");
+
+			navigate("/?tab=info&__error=Failed");
+			await expect
+				.element(screen.getByTestId("rendered-search"))
+				.toHaveTextContent("__error");
+			navigate("/?tab=info", { replace: true });
+			await expect
+				.element(screen.getByTestId("rendered-search"))
+				.toHaveTextContent(/^\?tab=info$/);
+
+			await expect.element(screen.getByLabelText("Name")).toHaveValue("Typed");
 		});
 	});
 
@@ -2437,4 +2466,12 @@ function countValueWrites(input: HTMLInputElement) {
 	});
 
 	return () => writes;
+}
+
+let navigate: Navigator;
+
+function RenderedSearch() {
+	navigate = useNavigate();
+
+	return <div data-testid="rendered-search">{useLocation().search}</div>;
 }

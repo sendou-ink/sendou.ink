@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type { UserMapModePreferences } from "~/db/tables-json";
 import { withUserId } from "~/utils/Test";
+import { BANNED_MAPS } from "./banned-maps";
 import * as MatchProfileRepository from "./MatchProfileRepository.server";
 
 const users = UserFactory.pool();
@@ -50,6 +51,27 @@ describe("updateOwnMatchProfile", () => {
 		});
 
 		expect(result.mapModePreferencesChanged).toBe(true);
+	});
+
+	test("reports no change when only banned stages were dropped from the stored pool", async () => {
+		const bannedStage = BANNED_MAPS.TC[0];
+		await UserFactory.grant(users.id(1), {
+			matchProfile: {
+				mapModePreferences: {
+					...PREFERENCES,
+					pool: [{ mode: "TC", stages: [1, 2, bannedStage] }],
+				},
+			},
+		});
+
+		const result = await updateProfile({
+			mapModePreferences: {
+				...PREFERENCES,
+				pool: [{ mode: "TC", stages: [1, 2] }],
+			},
+		});
+
+		expect(result.mapModePreferencesChanged).toBe(false);
 	});
 
 	test("leaves avoiding Splattercolor Screen as it is", async () => {

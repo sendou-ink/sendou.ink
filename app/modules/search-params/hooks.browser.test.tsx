@@ -23,10 +23,12 @@ const definition = SearchParams.define({
 		loader: false,
 	}),
 	other: SP.param(v.number(), { default: 0, loader: false }),
+	tag: SP.param(v.nullable(v.string()), { loader: true }),
 });
 
 let loaderCalls = 0;
 let viewRenders = 0;
+let loaderGate: Promise<void> | null = null;
 let routeCount = 0;
 let navigate: Navigator;
 
@@ -63,6 +65,10 @@ function TestComponent() {
 			<button type="button" onClick={() => setParams({ other: 9 })}>
 				set other
 			</button>
+			<div data-testid="tag">{params().tag ?? "none"}</div>
+			<button type="button" onClick={() => setParams({ tag: "new" })}>
+				set tag
+			</button>
 			<ViewOnly />
 		</div>
 	);
@@ -95,6 +101,7 @@ async function renderTestRouter() {
 				remote: {
 					load: async () => {
 						loaderCalls++;
+						await loaderGate;
 						return null;
 					},
 				},
@@ -128,7 +135,20 @@ function currentSearchParams() {
 	return new URLSearchParams(window.location.search);
 }
 
+function holdLoaders() {
+	let release = () => {};
+	loaderGate = new Promise((resolve) => {
+		release = resolve;
+	});
+
+	return () => {
+		loaderGate = null;
+		release();
+	};
+}
+
 afterEach(() => {
+	loaderGate = null;
 	window.history.replaceState(null, "", window.location.pathname);
 });
 
@@ -201,6 +221,36 @@ describe("useSearchParamsTyped", () => {
 		await expect.element(screen.getByTestId("q")).toHaveTextContent("hello");
 		await expect.element(screen.getByTestId("page")).toHaveTextContent("1");
 		expect(currentSearchParams().has("page")).toBe(false);
+	});
+
+	test("values reflect a write while its navigation is still loading", async () => {
+		const { screen } = await renderTestRouter();
+		await expect.element(screen.getByTestId("page")).toHaveTextContent("1");
+		const releaseLoaders = holdLoaders();
+
+		await screen.getByRole("button", { name: "set page", exact: true }).click();
+
+		await expect.element(screen.getByTestId("page")).toHaveTextContent("5");
+		expect(currentSearchParams().has("page")).toBe(false);
+
+		releaseLoaders();
+		await expect.poll(() => currentSearchParams().get("page")).toBe("5");
+	});
+
+	test("writes made while a navigation is loading build on it", async () => {
+		const { screen } = await renderTestRouter();
+		await expect.element(screen.getByTestId("page")).toHaveTextContent("1");
+		const releaseLoaders = holdLoaders();
+
+		await screen.getByRole("button", { name: "set page", exact: true }).click();
+		await screen.getByRole("button", { name: "set tag" }).click();
+		await screen.getByRole("button", { name: "set other" }).click();
+		releaseLoaders();
+
+		await expect.poll(() => currentSearchParams().get("page")).toBe("5");
+		expect(currentSearchParams().get("tag")).toBe("new");
+		expect(currentSearchParams().get("other")).toBe("9");
+		await expect.element(screen.getByTestId("tag")).toHaveTextContent("new");
 	});
 
 	test("external navigation syncs the params", async () => {

@@ -12,6 +12,7 @@ const weekWith = (ranges: Array<{ start: number; end: number }>) => ({
 		ranges: dayIndex === 0 ? ranges : [],
 		note: "",
 	})),
+	timezone: "Europe/Helsinki",
 });
 
 describe("saveWeekSchema", () => {
@@ -43,6 +44,15 @@ describe("saveWeekSchema", () => {
 		expect(
 			v.safeParse(saveWeekSchema, weekWith([{ start, end }])).success,
 		).toBe(true);
+	});
+
+	test.each([
+		{ why: "an unknown timezone", timezone: "Not/AZone" },
+		{ why: "an empty timezone", timezone: "" },
+	])("rejects $why", ({ timezone }) => {
+		expect(
+			v.safeParse(saveWeekSchema, { ...weekWith([]), timezone }).success,
+		).toBe(false);
 	});
 });
 

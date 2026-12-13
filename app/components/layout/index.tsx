@@ -20,6 +20,7 @@ import { useChatContext } from "~/features/chat/ChatProvider";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useLayoutData } from "~/features/layout/LayoutDataProvider";
+import { OwnPresencePopover } from "~/features/presence/components/OwnPresencePopover";
 import { useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
 import { useRelativeDayFormat } from "~/hooks/intl/useRelativeDayFormat";
@@ -41,9 +42,7 @@ import {
 	SETTINGS_PAGE,
 	smallImageUrl,
 	teamPage,
-	userPage,
 } from "~/utils/urls";
-import { Avatar } from "../Avatar";
 import { SendouButton } from "../elements/Button";
 import { isOwnToggle } from "../elements/Popover";
 import { Flipper } from "../Flipper";
@@ -72,7 +71,6 @@ import { NotificationPopover, useNotifications } from "./NotificationPopover";
 import { TopNavMenus } from "./TopNavMenus";
 import { TopRightButtons } from "./TopRightButtons";
 
-const MAX_DESKTOP_FRIENDS = 4;
 const SIDENAV_ACTION = "/sidenav";
 
 // lazy loaded to stay out of the eager bundle
@@ -237,6 +235,10 @@ export function Layout(props: {
 		() => sidebarData()?.incomingFriendRequestIds ?? [],
 	);
 	const streams = () => sidebarData()?.streams ?? [];
+	const memberships = createMemo(() => [
+		...(sidebarData()?.teams ?? []),
+		...(sidebarData()?.organizations ?? []),
+	]);
 	const showScheduleNudge = () => sidebarData()?.scheduleNudge ?? false;
 
 	const isFrontPage = () => location.pathname === "/";
@@ -271,6 +273,13 @@ export function Layout(props: {
 					</SideNavFooter>
 				}
 				top={<SiteTitle />}
+				topAction={
+					<SideNavCollapseForm
+						collapsed={false}
+						onToggle={() => setSideNavCollapsed(true)}
+						unseenFriendRequests={unseenFriendRequests()}
+					/>
+				}
 				topCentered={isFrontPage()}
 			>
 				<SideNavHeader
@@ -329,7 +338,7 @@ export function Layout(props: {
 									</span>
 								) : null}
 								<a href={FRIENDS_PAGE} class={styles.viewAllLink}>
-									{t("common:actions.viewAll")}
+									{t("common:actions.manage")}
 									<ChevronRight size={14} />
 								</a>
 							</>
@@ -338,19 +347,19 @@ export function Layout(props: {
 				>
 					{t("front:sideNav.friends")}
 				</SideNavHeader>
-				<For
-					each={friends().slice(0, MAX_DESKTOP_FRIENDS)}
-					keyed={(friend) => friend.id}
-					fallback={
-						<div class={styles.sideNavEmpty}>
-							{user()
-								? t("front:sideNav.friends.noFriends")
-								: t("front:sideNav.friends.notLoggedIn")}
-						</div>
-					}
-				>
-					{(friend) => <FriendMenu {...friend()} />}
-				</For>
+				{friends().length > 0 ? (
+					<div class={styles.sideNavFriends}>
+						<For each={friends()} keyed={(friend) => friend.id}>
+							{(friend) => <FriendMenu {...friend()} />}
+						</For>
+					</div>
+				) : (
+					<div class={styles.sideNavEmpty}>
+						{user()
+							? t("front:sideNav.friends.noFriends")
+							: t("front:sideNav.friends.notLoggedIn")}
+					</div>
+				)}
 
 				<SideNavHeader icon={<Tv />}>
 					{t("front:sideNav.streams")}
@@ -383,34 +392,14 @@ export function Layout(props: {
 						badgeCount={!sideNavDrawerOpen() ? unseenFriendRequests() : 0}
 						testId="sidenav-modal-trigger"
 					/>
-					<form
-						method="post"
-						action={SIDENAV_ACTION}
-						class={styles.sideNavCollapseForm}
-						onSubmit={(event) => {
-							event.preventDefault();
-							setSideNavCollapsed(!sideNavCollapsed());
-						}}
-					>
-						<input
-							type="hidden"
-							name="collapsed"
-							value={String(!sideNavCollapsed())}
+					{sideNavCollapsed() ? (
+						<SideNavCollapseForm
+							collapsed
+							onToggle={() => setSideNavCollapsed(false)}
+							unseenFriendRequests={unseenFriendRequests()}
 						/>
-						<input
-							type="hidden"
-							name="returnTo"
-							value={`${location.pathname}${location.search}`}
-						/>
-						<SideNavCollapseButton
-							type="submit"
-							class={styles.sideNavCollapseButton}
-							showNotificationDotIfUnseen={sideNavCollapsed()}
-							badgeCount={sideNavCollapsed() ? unseenFriendRequests() : 0}
-							testId="sidenav-collapse-button"
-						/>
-					</form>
-					<TopNavMenus />
+					) : null}
+					<TopNavMenus memberships={memberships()} />
 					<TopRightButtons
 						showSupport={Boolean(
 							props.data && !props.data?.user?.roles.includes("MINOR_SUPPORT"),
@@ -519,6 +508,41 @@ function DesktopChatSidebar(props: { showLeaderboard: boolean }) {
 				<ChatSidebar onClose={() => chatContext?.setChatOpen(false)} />
 			</div>
 		</Show>
+	);
+}
+
+/** Collapses the side nav from its top strip, or expands it again from the header; a form so it works without JavaScript too */
+function SideNavCollapseForm(props: {
+	collapsed: boolean;
+	onToggle: () => void;
+	unseenFriendRequests: number;
+}) {
+	const location = useLocation();
+
+	return (
+		<form
+			method="post"
+			action={SIDENAV_ACTION}
+			class={styles.sideNavCollapseForm}
+			onSubmit={(event) => {
+				event.preventDefault();
+				props.onToggle();
+			}}
+		>
+			<input type="hidden" name="collapsed" value={String(!props.collapsed)} />
+			<input
+				type="hidden"
+				name="returnTo"
+				value={`${location.pathname}${location.search}`}
+			/>
+			<SideNavCollapseButton
+				type="submit"
+				class={styles.sideNavCollapseButton}
+				showNotificationDotIfUnseen={props.collapsed}
+				badgeCount={props.collapsed ? props.unseenFriendRequests : 0}
+				testId="sidenav-collapse-button"
+			/>
+		</form>
 	);
 }
 
@@ -653,10 +677,7 @@ function SideNavUserPanel() {
 		>
 			{(loggedInUser) => (
 				<>
-					<a href={userPage(loggedInUser())} class={styles.sideNavFooterUser}>
-						<Avatar user={loggedInUser()} size="xs" />
-						<span class="truncate">{loggedInUser().username}</span>
-					</a>
+					<OwnPresencePopover triggerClassName={styles.sideNavFooterUser} />
 					<div class={styles.sideNavFooterActions}>
 						<Show when={loggedInUser().team}>
 							{(team) => (

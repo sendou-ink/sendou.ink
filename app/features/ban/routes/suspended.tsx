@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import { LocaleTime } from "~/components/LocaleTime";
 import { Main } from "~/components/Main";
+import { LogOutButton } from "~/features/auth/components/LogOutButton";
 import { useLoaderData } from "~/glue/matches";
 import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
@@ -48,6 +49,7 @@ export default function SuspendedPage() {
 					</div>
 				)}
 			</Show>
+			<LogOutButton class="mt-4" />
 		</Main>
 	);
 }

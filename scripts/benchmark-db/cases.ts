@@ -1341,6 +1341,14 @@ export function buildCases(fx: Fixtures): {
 	addStatic("LiveStreamRepository.findXRankStreams", () =>
 		LiveStreamRepository.findXRankStreams(Seasons.currentOrPrevious()!.nth),
 	);
+	addStatic("LiveStreamRepository.findStreamingUserIds", () =>
+		LiveStreamRepository.findStreamingUserIds(),
+	);
+	add(
+		"LiveStreamRepository.findMostViewedByUserIds",
+		fx.manyUserIds,
+		(userIds) => LiveStreamRepository.findMostViewedByUserIds(userIds),
+	);
 
 	add(
 		"MapNoteRepository.findAllVisibleByStageId",
@@ -2530,6 +2538,9 @@ export function buildCases(fx: Fixtures): {
 	);
 	addStatic("UserRepository.findAllPatrons", () =>
 		UserRepository.findAllPatrons(),
+	);
+	addStatic("UserRepository.findAllPatronsForFooter", () =>
+		UserRepository.findAllPatronsForFooter(),
 	);
 	addStatic("UserRepository.findAllPlusServerMembers", () =>
 		UserRepository.findAllPlusServerMembers(),

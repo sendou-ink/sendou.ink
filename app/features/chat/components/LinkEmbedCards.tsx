@@ -1271,6 +1271,8 @@ function useLinkEmbed(
 	const url = createMemo(() => LinkEmbeds.resourceUrl(target()));
 	const fetcher = useFetcher<{ embed: LinkEmbedData | null }>({
 		key: () => `link-embed:${url()}`,
+		// nothing the page does changes the linked page, and a stale card is refetched when it mounts again
+		reloadAfterSubmissions: false,
 	});
 	let requestedUrl: string | null = null;
 

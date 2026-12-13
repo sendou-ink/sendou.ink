@@ -26,9 +26,7 @@ import { useUser } from "~/features/auth/core/user";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
 import { SeasonSummaryGraphic } from "~/features/img-export/components/SeasonSummaryGraphic";
 import * as SeasonSummary from "~/features/img-export/core/SeasonSummary";
-import { TopTenPlayer } from "~/features/leaderboards/components/TopTenPlayer";
 import { leaderboardsPage } from "~/features/leaderboards/leaderboards-urls";
-import { playerTopTenPlacement } from "~/features/leaderboards/leaderboards-utils";
 import { SeasonActivityCalendar } from "~/features/mmr/components/SeasonActivityCalendar";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import {
@@ -88,82 +86,67 @@ export default function UserSeasonsPage(props: { children?: JSX.Element }) {
 				</div>
 			}
 		>
-			{(data) => {
-				const topTenPlacement = () =>
-					playerTopTenPlacement({
-						season: data().season,
-						userId: layoutData().user.id,
-					});
-
-				return (
-					<div class={[styles.container, "stack lg"]}>
-						<SubPageHeader
-							user={layoutData().user}
-							title={`${t("user:seasons.season")} ${data().season}`}
-							subtitle={<SeasonDates season={data().season} />}
-						>
-							{topTenPlacement() ? (
-								<TopTenPlayer
-									small
-									placement={topTenPlacement()!}
-									season={data().season}
-								/>
-							) : null}
-							<SeasonSummaryExport
-								profileUser={layoutData().user}
-								season={data().season}
-								seasonsParticipatedIn={data().seasonsParticipatedIn}
-								hasCalculatedSkill={data().hasCalculatedSkill}
-							/>
-						</SubPageHeader>
-						<SeasonPicker
-							user={layoutData().user}
-							seasonViewed={data().season}
-							seasonOverviews={data().seasonOverviews}
+			{(data) => (
+				<div class={[styles.container, "stack lg"]}>
+					<SubPageHeader
+						user={layoutData().user}
+						title={`${t("user:seasons.season")} ${data().season}`}
+						subtitle={<SeasonDates season={data().season} />}
+					>
+						<SeasonSummaryExport
+							profileUser={layoutData().user}
+							season={data().season}
+							seasonsParticipatedIn={data().seasonsParticipatedIn}
+							hasCalculatedSkill={data().hasCalculatedSkill}
 						/>
-						{data().seasonsParticipatedIn.includes(data().season) ? (
-							<>
-								<div
-									class={styles.overview}
-									data-has-team={String(Boolean(data().teamEntry))}
-								>
-									{data().teamEntry ? (
-										<TeamRank
-											season={data().season}
-											teamEntry={data().teamEntry!}
-										/>
-									) : null}
-									<SendouSection
-										title={t("user:seasons.summary.activity")}
-										icon={CalendarDays}
-										class={styles.activity}
-									>
-										<SeasonActivityCalendar
-											seasonDateRange={Seasons.nthToDateRange(data().season)}
-											activeDays={data().activeDays}
-											today={new Date()}
-											monthNames="short"
-											class={styles.activityCalendar}
-										/>
-									</SendouSection>
-									<StatsPeek
-										user={layoutData().user}
+					</SubPageHeader>
+					<SeasonPicker
+						user={layoutData().user}
+						seasonViewed={data().season}
+						seasonOverviews={data().seasonOverviews}
+					/>
+					{data().seasonsParticipatedIn.includes(data().season) ? (
+						<>
+							<div
+								class={styles.overview}
+								data-has-team={String(Boolean(data().teamEntry))}
+							>
+								{data().teamEntry ? (
+									<TeamRank
 										season={data().season}
-										peek={data().statsPeek}
+										teamEntry={data().teamEntry!}
 									/>
-								</div>
-								{props.children}
-							</>
-						) : (
-							<EmptyState navItem="sendouq">{t("user:seasons.noQ")}</EmptyState>
-						)}
-						<StaffDialogs
-							canceledMatches={data().canceled}
-							publicNotes={data().publicNotes}
-						/>
-					</div>
-				);
-			}}
+								) : null}
+								<SendouSection
+									title={t("user:seasons.summary.activity")}
+									icon={CalendarDays}
+									class={styles.activity}
+								>
+									<SeasonActivityCalendar
+										seasonDateRange={Seasons.nthToDateRange(data().season)}
+										activeDays={data().activeDays}
+										today={new Date()}
+										monthNames="short"
+										class={styles.activityCalendar}
+									/>
+								</SendouSection>
+								<StatsPeek
+									user={layoutData().user}
+									season={data().season}
+									peek={data().statsPeek}
+								/>
+							</div>
+							{props.children}
+						</>
+					) : (
+						<EmptyState navItem="sendouq">{t("user:seasons.noQ")}</EmptyState>
+					)}
+					<StaffDialogs
+						canceledMatches={data().canceled}
+						publicNotes={data().publicNotes}
+					/>
+				</div>
+			)}
 		</Show>
 	);
 }

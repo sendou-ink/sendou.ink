@@ -80,6 +80,7 @@ import * as remote_features_top_search_routes_xsearch from "./features/top-searc
 import * as remote_features_tournament_routes_to__id_index from "./features/tournament/routes/to.$id.index.remote";
 import * as remote_features_tournament_routes_to__id_info from "./features/tournament/routes/to.$id.info.remote";
 import * as remote_features_tournament_routes_to__id_join from "./features/tournament/routes/to.$id.join.remote";
+import * as remote_features_tournament_routes_to__id_layout from "./features/tournament/routes/to.$id.layout.remote";
 import * as remote_features_tournament_routes_to__id_register from "./features/tournament/routes/to.$id.register.remote";
 import * as remote_features_tournament_routes_to__id from "./features/tournament/routes/to.$id.remote";
 import * as remote_features_tournament_routes_to__id_results from "./features/tournament/routes/to.$id.results.remote";
@@ -694,477 +695,515 @@ export const routes = [
 		remote: remote_features_tournament_routes_to__id,
 		search: "none",
 		children: [
-			loaderOnlyPage({
-				id: "features/tournament/routes/to.$id.index",
-				path: "/",
+			page({
+				id: "features/tournament/routes/to.$id.layout",
 				pattern: "/to/:id",
-				remote: remote_features_tournament_routes_to__id_index,
+				module: lazyModule(
+					() => import("./features/tournament/routes/to.$id.layout.tsx"),
+				),
+				component: lazy(
+					() => import("./features/tournament/routes/to.$id.layout.tsx"),
+				),
+				remote: remote_features_tournament_routes_to__id_layout,
 				search: "none",
-				index: true,
-			}),
-			page({
-				id: "features/tournament/routes/to.$id.info",
-				path: "/info",
-				pattern: "/to/:id/info",
-				module: lazyModule(
-					() => import("./features/tournament/routes/to.$id.info.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament/routes/to.$id.info.tsx"),
-				),
-				remote: remote_features_tournament_routes_to__id_info,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament/routes/to.$id.register",
-				path: "/register",
-				pattern: "/to/:id/register",
-				module: lazyModule(
-					() => import("./features/tournament/routes/to.$id.register.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament/routes/to.$id.register.tsx"),
-				),
-				remote: remote_features_tournament_routes_to__id_register,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament/routes/to.$id.rules",
-				path: "/rules",
-				pattern: "/to/:id/rules",
-				module: lazyModule(
-					() => import("./features/tournament/routes/to.$id.rules.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament/routes/to.$id.rules.tsx"),
-				),
-				remote: remote_features_tournament_routes_to__id_rules,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament/routes/to.$id.teams",
-				path: "/teams",
-				pattern: "/to/:id/teams",
-				module: lazyModule(
-					() => import("./features/tournament/routes/to.$id.teams.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament/routes/to.$id.teams.tsx"),
-				),
-				remote: remote_features_tournament_routes_to__id_teams,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament/routes/to.$id.teams.$tid",
-				path: "/teams/:tid",
-				pattern: "/to/:id/teams/:tid",
-				module: lazyModule(
-					() => import("./features/tournament/routes/to.$id.teams.$tid.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament/routes/to.$id.teams.$tid.tsx"),
-				),
-				remote: remote_features_tournament_routes_to__id_teams__tid,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament/routes/to.$id.join",
-				path: "/join",
-				pattern: "/to/:id/join",
-				module: lazyModule(
-					() => import("./features/tournament/routes/to.$id.join.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament/routes/to.$id.join.tsx"),
-				),
-				remote: remote_features_tournament_routes_to__id_join,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament-admin/routes/to.$id.admin",
-				path: "/admin",
-				pattern: "/to/:id/admin",
-				module: lazyModule(
-					() => import("./features/tournament-admin/routes/to.$id.admin.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament-admin/routes/to.$id.admin.tsx"),
-				),
-				remote: remote_features_tournament_admin_routes_to__id_admin,
-				search: "all",
 				children: [
+					loaderOnlyPage({
+						id: "features/tournament/routes/to.$id.index",
+						path: "/",
+						pattern: "/to/:id",
+						remote: remote_features_tournament_routes_to__id_index,
+						search: "none",
+						index: true,
+					}),
 					page({
-						id: "features/tournament-admin/routes/to.$id.admin.index",
-						pattern: "/to/:id/admin",
+						id: "features/tournament/routes/to.$id.info",
+						path: "/info",
+						pattern: "/to/:id/info",
+						module: lazyModule(
+							() => import("./features/tournament/routes/to.$id.info.tsx"),
+						),
+						component: lazy(
+							() => import("./features/tournament/routes/to.$id.info.tsx"),
+						),
+						remote: remote_features_tournament_routes_to__id_info,
+						search: "all",
+					}),
+					page({
+						id: "features/tournament/routes/to.$id.register",
+						path: "/register",
+						pattern: "/to/:id/register",
+						module: lazyModule(
+							() => import("./features/tournament/routes/to.$id.register.tsx"),
+						),
+						component: lazy(
+							() => import("./features/tournament/routes/to.$id.register.tsx"),
+						),
+						remote: remote_features_tournament_routes_to__id_register,
+						search: "all",
+					}),
+					page({
+						id: "features/tournament/routes/to.$id.rules",
+						path: "/rules",
+						pattern: "/to/:id/rules",
+						module: lazyModule(
+							() => import("./features/tournament/routes/to.$id.rules.tsx"),
+						),
+						component: lazy(
+							() => import("./features/tournament/routes/to.$id.rules.tsx"),
+						),
+						remote: remote_features_tournament_routes_to__id_rules,
+						search: "all",
+					}),
+					page({
+						id: "features/tournament/routes/to.$id.teams",
+						path: "/teams",
+						pattern: "/to/:id/teams",
+						module: lazyModule(
+							() => import("./features/tournament/routes/to.$id.teams.tsx"),
+						),
+						component: lazy(
+							() => import("./features/tournament/routes/to.$id.teams.tsx"),
+						),
+						remote: remote_features_tournament_routes_to__id_teams,
+						search: "all",
+					}),
+					page({
+						id: "features/tournament/routes/to.$id.teams.$tid",
+						path: "/teams/:tid",
+						pattern: "/to/:id/teams/:tid",
 						module: lazyModule(
 							() =>
-								import(
-									"./features/tournament-admin/routes/to.$id.admin.index.tsx"
-								),
+								import("./features/tournament/routes/to.$id.teams.$tid.tsx"),
 						),
 						component: lazy(
 							() =>
-								import(
-									"./features/tournament-admin/routes/to.$id.admin.index.tsx"
-								),
+								import("./features/tournament/routes/to.$id.teams.$tid.tsx"),
 						),
+						remote: remote_features_tournament_routes_to__id_teams__tid,
+						search: "all",
+					}),
+					page({
+						id: "features/tournament/routes/to.$id.join",
+						path: "/join",
+						pattern: "/to/:id/join",
+						module: lazyModule(
+							() => import("./features/tournament/routes/to.$id.join.tsx"),
+						),
+						component: lazy(
+							() => import("./features/tournament/routes/to.$id.join.tsx"),
+						),
+						remote: remote_features_tournament_routes_to__id_join,
+						search: "all",
+					}),
+					page({
+						id: "features/tournament-admin/routes/to.$id.admin",
+						path: "/admin",
+						pattern: "/to/:id/admin",
+						module: lazyModule(
+							() =>
+								import("./features/tournament-admin/routes/to.$id.admin.tsx"),
+						),
+						component: lazy(
+							() =>
+								import("./features/tournament-admin/routes/to.$id.admin.tsx"),
+						),
+						remote: remote_features_tournament_admin_routes_to__id_admin,
 						search: "all",
 						children: [
 							page({
-								id: "features/tournament-admin/routes/to.$id.admin._index",
-								path: "/",
+								id: "features/tournament-admin/routes/to.$id.admin.index",
 								pattern: "/to/:id/admin",
 								module: lazyModule(
 									() =>
 										import(
-											"./features/tournament-admin/routes/to.$id.admin._index.tsx"
+											"./features/tournament-admin/routes/to.$id.admin.index.tsx"
 										),
 								),
 								component: lazy(
 									() =>
 										import(
-											"./features/tournament-admin/routes/to.$id.admin._index.tsx"
+											"./features/tournament-admin/routes/to.$id.admin.index.tsx"
 										),
 								),
-								remote:
-									remote_features_tournament_admin_routes_to__id_admin__index,
 								search: "all",
-								index: true,
+								children: [
+									page({
+										id: "features/tournament-admin/routes/to.$id.admin._index",
+										path: "/",
+										pattern: "/to/:id/admin",
+										module: lazyModule(
+											() =>
+												import(
+													"./features/tournament-admin/routes/to.$id.admin._index.tsx"
+												),
+										),
+										component: lazy(
+											() =>
+												import(
+													"./features/tournament-admin/routes/to.$id.admin._index.tsx"
+												),
+										),
+										remote:
+											remote_features_tournament_admin_routes_to__id_admin__index,
+										search: "all",
+										index: true,
+									}),
+									page({
+										id: "features/tournament-admin/routes/to.$id.admin.registration.$tid",
+										path: "/registration/:tid?",
+										pattern: "/to/:id/admin/registration/:tid?",
+										module: lazyModule(
+											() =>
+												import(
+													"./features/tournament-admin/routes/to.$id.admin.registration.$tid.tsx"
+												),
+										),
+										component: lazy(
+											() =>
+												import(
+													"./features/tournament-admin/routes/to.$id.admin.registration.$tid.tsx"
+												),
+										),
+										remote:
+											remote_features_tournament_admin_routes_to__id_admin_registration__tid,
+										search: "all",
+									}),
+								],
 							}),
 							page({
-								id: "features/tournament-admin/routes/to.$id.admin.registration.$tid",
-								path: "/registration/:tid?",
-								pattern: "/to/:id/admin/registration/:tid?",
+								id: "features/tournament-admin/routes/to.$id.admin.seeds",
+								path: "/seeds",
+								pattern: "/to/:id/admin/seeds",
 								module: lazyModule(
 									() =>
 										import(
-											"./features/tournament-admin/routes/to.$id.admin.registration.$tid.tsx"
+											"./features/tournament-admin/routes/to.$id.admin.seeds.tsx"
 										),
 								),
 								component: lazy(
 									() =>
 										import(
-											"./features/tournament-admin/routes/to.$id.admin.registration.$tid.tsx"
+											"./features/tournament-admin/routes/to.$id.admin.seeds.tsx"
 										),
 								),
 								remote:
-									remote_features_tournament_admin_routes_to__id_admin_registration__tid,
+									remote_features_tournament_admin_routes_to__id_admin_seeds,
 								search: "all",
 							}),
+							page({
+								id: "features/tournament-admin/routes/to.$id.admin.staff",
+								path: "/staff",
+								pattern: "/to/:id/admin/staff",
+								module: lazyModule(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.staff.tsx"
+										),
+								),
+								component: lazy(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.staff.tsx"
+										),
+								),
+								remote:
+									remote_features_tournament_admin_routes_to__id_admin_staff,
+								search: "all",
+							}),
+							page({
+								id: "features/tournament-admin/routes/to.$id.admin.stream",
+								path: "/stream",
+								pattern: "/to/:id/admin/stream",
+								module: lazyModule(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.stream.tsx"
+										),
+								),
+								component: lazy(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.stream.tsx"
+										),
+								),
+								remote:
+									remote_features_tournament_admin_routes_to__id_admin_stream,
+								search: "all",
+							}),
+							page({
+								id: "features/tournament-admin/routes/to.$id.admin.brackets",
+								path: "/brackets",
+								pattern: "/to/:id/admin/brackets",
+								module: lazyModule(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.brackets.tsx"
+										),
+								),
+								component: lazy(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.brackets.tsx"
+										),
+								),
+								remote:
+									remote_features_tournament_admin_routes_to__id_admin_brackets,
+								search: "all",
+							}),
+							page({
+								id: "features/tournament-admin/routes/to.$id.admin.stations",
+								path: "/stations",
+								pattern: "/to/:id/admin/stations",
+								module: lazyModule(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.stations.tsx"
+										),
+								),
+								component: lazy(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.stations.tsx"
+										),
+								),
+								remote:
+									remote_features_tournament_admin_routes_to__id_admin_stations,
+								search: "all",
+							}),
+							page({
+								id: "features/tournament-admin/routes/to.$id.admin.board",
+								path: "/board",
+								pattern: "/to/:id/admin/board",
+								module: lazyModule(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.board.tsx"
+										),
+								),
+								component: lazy(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.board.tsx"
+										),
+								),
+								remote:
+									remote_features_tournament_admin_routes_to__id_admin_board,
+								search: "all",
+							}),
+							page({
+								id: "features/tournament-admin/routes/to.$id.admin.audit",
+								path: "/audit",
+								pattern: "/to/:id/admin/audit",
+								module: lazyModule(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.audit.tsx"
+										),
+								),
+								component: lazy(
+									() =>
+										import(
+											"./features/tournament-admin/routes/to.$id.admin.audit.tsx"
+										),
+								),
+								remote:
+									remote_features_tournament_admin_routes_to__id_admin_audit,
+								search: "all",
+							}),
+							{ path: "/" },
 						],
 					}),
 					page({
-						id: "features/tournament-admin/routes/to.$id.admin.seeds",
-						path: "/seeds",
-						pattern: "/to/:id/admin/seeds",
+						id: "features/tournament/routes/to.$id.results",
+						path: "/results",
+						pattern: "/to/:id/results",
+						module: lazyModule(
+							() => import("./features/tournament/routes/to.$id.results.tsx"),
+						),
+						component: lazy(
+							() => import("./features/tournament/routes/to.$id.results.tsx"),
+						),
+						remote: remote_features_tournament_routes_to__id_results,
+						search: "all",
+					}),
+					page({
+						id: "features/tournament/routes/to.$id.streams",
+						path: "/streams",
+						pattern: "/to/:id/streams",
+						module: lazyModule(
+							() => import("./features/tournament/routes/to.$id.streams.tsx"),
+						),
+						component: lazy(
+							() => import("./features/tournament/routes/to.$id.streams.tsx"),
+						),
+						remote: remote_features_tournament_routes_to__id_streams,
+						search: "all",
+					}),
+					page({
+						id: "features/broadcast-cast/routes/to.$id.broadcast",
+						path: "/broadcast",
+						pattern: "/to/:id/broadcast",
+						module: lazyModule(
+							() =>
+								import("./features/broadcast-cast/routes/to.$id.broadcast.tsx"),
+						),
+						component: lazy(
+							() =>
+								import("./features/broadcast-cast/routes/to.$id.broadcast.tsx"),
+						),
+						remote: remote_features_broadcast_cast_routes_to__id_broadcast,
+						search: "all",
+					}),
+					page({
+						id: "features/broadcast-cast/routes/to.$id.broadcast.$channel",
+						path: "/broadcast/:channel",
+						pattern: "/to/:id/broadcast/:channel",
 						module: lazyModule(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.seeds.tsx"
+									"./features/broadcast-cast/routes/to.$id.broadcast.$channel.tsx"
 								),
 						),
 						component: lazy(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.seeds.tsx"
+									"./features/broadcast-cast/routes/to.$id.broadcast.$channel.tsx"
 								),
 						),
-						remote: remote_features_tournament_admin_routes_to__id_admin_seeds,
+						remote:
+							remote_features_broadcast_cast_routes_to__id_broadcast__channel,
 						search: "all",
 					}),
 					page({
-						id: "features/tournament-admin/routes/to.$id.admin.staff",
-						path: "/staff",
-						pattern: "/to/:id/admin/staff",
+						id: "features/broadcast-cast/routes/to.$id.broadcast.$channel.design",
+						path: "/broadcast/:channel/design",
+						pattern: "/to/:id/broadcast/:channel/design",
 						module: lazyModule(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.staff.tsx"
+									"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.tsx"
 								),
 						),
 						component: lazy(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.staff.tsx"
+									"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.tsx"
 								),
 						),
-						remote: remote_features_tournament_admin_routes_to__id_admin_staff,
+						remote:
+							remote_features_broadcast_cast_routes_to__id_broadcast__channel_design,
 						search: "all",
 					}),
 					page({
-						id: "features/tournament-admin/routes/to.$id.admin.stream",
-						path: "/stream",
-						pattern: "/to/:id/admin/stream",
+						id: "features/tournament-lfg/routes/to.$id.looking",
+						path: "/looking",
+						pattern: "/to/:id/looking",
+						module: lazyModule(
+							() =>
+								import("./features/tournament-lfg/routes/to.$id.looking.tsx"),
+						),
+						component: lazy(
+							() =>
+								import("./features/tournament-lfg/routes/to.$id.looking.tsx"),
+						),
+						remote: remote_features_tournament_lfg_routes_to__id_looking,
+						search: "all",
+					}),
+					page({
+						id: "features/tournament-bracket/routes/to.$id.divisions",
+						path: "/divisions",
+						pattern: "/to/:id/divisions",
 						module: lazyModule(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.stream.tsx"
+									"./features/tournament-bracket/routes/to.$id.divisions.tsx"
 								),
 						),
 						component: lazy(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.stream.tsx"
+									"./features/tournament-bracket/routes/to.$id.divisions.tsx"
 								),
 						),
-						remote: remote_features_tournament_admin_routes_to__id_admin_stream,
 						search: "all",
 					}),
 					page({
-						id: "features/tournament-admin/routes/to.$id.admin.brackets",
+						id: "features/tournament-bracket/routes/to.$id.brackets",
 						path: "/brackets",
-						pattern: "/to/:id/admin/brackets",
+						pattern: "/to/:id/brackets",
 						module: lazyModule(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.brackets.tsx"
+									"./features/tournament-bracket/routes/to.$id.brackets.tsx"
 								),
 						),
 						component: lazy(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.brackets.tsx"
+									"./features/tournament-bracket/routes/to.$id.brackets.tsx"
 								),
 						),
-						remote:
-							remote_features_tournament_admin_routes_to__id_admin_brackets,
+						remote: remote_features_tournament_bracket_routes_to__id_brackets,
+						search: "all",
+						children: [
+							page({
+								id: "features/tournament-bracket/routes/to.$id.brackets.finalize",
+								path: "/finalize",
+								pattern: "/to/:id/brackets/finalize",
+								module: lazyModule(
+									() =>
+										import(
+											"./features/tournament-bracket/routes/to.$id.brackets.finalize.tsx"
+										),
+								),
+								component: lazy(
+									() =>
+										import(
+											"./features/tournament-bracket/routes/to.$id.brackets.finalize.tsx"
+										),
+								),
+								remote:
+									remote_features_tournament_bracket_routes_to__id_brackets_finalize,
+								search: "all",
+							}),
+							{ path: "/" },
+						],
+					}),
+					page({
+						id: "features/tournament-match/routes/to.$id.matches",
+						path: "/matches",
+						pattern: "/to/:id/matches",
+						module: lazyModule(
+							() =>
+								import("./features/tournament-match/routes/to.$id.matches.tsx"),
+						),
+						component: lazy(
+							() =>
+								import("./features/tournament-match/routes/to.$id.matches.tsx"),
+						),
+						remote: remote_features_tournament_match_routes_to__id_matches,
 						search: "all",
 					}),
 					page({
-						id: "features/tournament-admin/routes/to.$id.admin.stations",
-						path: "/stations",
-						pattern: "/to/:id/admin/stations",
+						id: "features/tournament-match/routes/to.$id.matches.$mid",
+						path: "/matches/:mid",
+						pattern: "/to/:id/matches/:mid",
 						module: lazyModule(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.stations.tsx"
+									"./features/tournament-match/routes/to.$id.matches.$mid.tsx"
 								),
 						),
 						component: lazy(
 							() =>
 								import(
-									"./features/tournament-admin/routes/to.$id.admin.stations.tsx"
+									"./features/tournament-match/routes/to.$id.matches.$mid.tsx"
 								),
 						),
-						remote:
-							remote_features_tournament_admin_routes_to__id_admin_stations,
+						remote: remote_features_tournament_match_routes_to__id_matches__mid,
 						search: "all",
 					}),
-					page({
-						id: "features/tournament-admin/routes/to.$id.admin.board",
-						path: "/board",
-						pattern: "/to/:id/admin/board",
-						module: lazyModule(
-							() =>
-								import(
-									"./features/tournament-admin/routes/to.$id.admin.board.tsx"
-								),
-						),
-						component: lazy(
-							() =>
-								import(
-									"./features/tournament-admin/routes/to.$id.admin.board.tsx"
-								),
-						),
-						remote: remote_features_tournament_admin_routes_to__id_admin_board,
-						search: "all",
-					}),
-					page({
-						id: "features/tournament-admin/routes/to.$id.admin.audit",
-						path: "/audit",
-						pattern: "/to/:id/admin/audit",
-						module: lazyModule(
-							() =>
-								import(
-									"./features/tournament-admin/routes/to.$id.admin.audit.tsx"
-								),
-						),
-						component: lazy(
-							() =>
-								import(
-									"./features/tournament-admin/routes/to.$id.admin.audit.tsx"
-								),
-						),
-						remote: remote_features_tournament_admin_routes_to__id_admin_audit,
-						search: "all",
-					}),
-					{ path: "/" },
 				],
-			}),
-			page({
-				id: "features/tournament/routes/to.$id.results",
-				path: "/results",
-				pattern: "/to/:id/results",
-				module: lazyModule(
-					() => import("./features/tournament/routes/to.$id.results.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament/routes/to.$id.results.tsx"),
-				),
-				remote: remote_features_tournament_routes_to__id_results,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament/routes/to.$id.streams",
-				path: "/streams",
-				pattern: "/to/:id/streams",
-				module: lazyModule(
-					() => import("./features/tournament/routes/to.$id.streams.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament/routes/to.$id.streams.tsx"),
-				),
-				remote: remote_features_tournament_routes_to__id_streams,
-				search: "all",
-			}),
-			page({
-				id: "features/broadcast-cast/routes/to.$id.broadcast",
-				path: "/broadcast",
-				pattern: "/to/:id/broadcast",
-				module: lazyModule(
-					() => import("./features/broadcast-cast/routes/to.$id.broadcast.tsx"),
-				),
-				component: lazy(
-					() => import("./features/broadcast-cast/routes/to.$id.broadcast.tsx"),
-				),
-				remote: remote_features_broadcast_cast_routes_to__id_broadcast,
-				search: "all",
-			}),
-			page({
-				id: "features/broadcast-cast/routes/to.$id.broadcast.$channel",
-				path: "/broadcast/:channel",
-				pattern: "/to/:id/broadcast/:channel",
-				module: lazyModule(
-					() =>
-						import(
-							"./features/broadcast-cast/routes/to.$id.broadcast.$channel.tsx"
-						),
-				),
-				component: lazy(
-					() =>
-						import(
-							"./features/broadcast-cast/routes/to.$id.broadcast.$channel.tsx"
-						),
-				),
-				remote: remote_features_broadcast_cast_routes_to__id_broadcast__channel,
-				search: "all",
-			}),
-			page({
-				id: "features/broadcast-cast/routes/to.$id.broadcast.$channel.design",
-				path: "/broadcast/:channel/design",
-				pattern: "/to/:id/broadcast/:channel/design",
-				module: lazyModule(
-					() =>
-						import(
-							"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.tsx"
-						),
-				),
-				component: lazy(
-					() =>
-						import(
-							"./features/broadcast-cast/routes/to.$id.broadcast.$channel.design.tsx"
-						),
-				),
-				remote:
-					remote_features_broadcast_cast_routes_to__id_broadcast__channel_design,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament-lfg/routes/to.$id.looking",
-				path: "/looking",
-				pattern: "/to/:id/looking",
-				module: lazyModule(
-					() => import("./features/tournament-lfg/routes/to.$id.looking.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament-lfg/routes/to.$id.looking.tsx"),
-				),
-				remote: remote_features_tournament_lfg_routes_to__id_looking,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament-bracket/routes/to.$id.divisions",
-				path: "/divisions",
-				pattern: "/to/:id/divisions",
-				module: lazyModule(
-					() =>
-						import("./features/tournament-bracket/routes/to.$id.divisions.tsx"),
-				),
-				component: lazy(
-					() =>
-						import("./features/tournament-bracket/routes/to.$id.divisions.tsx"),
-				),
-				search: "all",
-			}),
-			page({
-				id: "features/tournament-bracket/routes/to.$id.brackets",
-				path: "/brackets",
-				pattern: "/to/:id/brackets",
-				module: lazyModule(
-					() =>
-						import("./features/tournament-bracket/routes/to.$id.brackets.tsx"),
-				),
-				component: lazy(
-					() =>
-						import("./features/tournament-bracket/routes/to.$id.brackets.tsx"),
-				),
-				remote: remote_features_tournament_bracket_routes_to__id_brackets,
-				search: "all",
-				children: [
-					page({
-						id: "features/tournament-bracket/routes/to.$id.brackets.finalize",
-						path: "/finalize",
-						pattern: "/to/:id/brackets/finalize",
-						module: lazyModule(
-							() =>
-								import(
-									"./features/tournament-bracket/routes/to.$id.brackets.finalize.tsx"
-								),
-						),
-						component: lazy(
-							() =>
-								import(
-									"./features/tournament-bracket/routes/to.$id.brackets.finalize.tsx"
-								),
-						),
-						remote:
-							remote_features_tournament_bracket_routes_to__id_brackets_finalize,
-						search: "all",
-					}),
-					{ path: "/" },
-				],
-			}),
-			page({
-				id: "features/tournament-match/routes/to.$id.matches",
-				path: "/matches",
-				pattern: "/to/:id/matches",
-				module: lazyModule(
-					() => import("./features/tournament-match/routes/to.$id.matches.tsx"),
-				),
-				component: lazy(
-					() => import("./features/tournament-match/routes/to.$id.matches.tsx"),
-				),
-				remote: remote_features_tournament_match_routes_to__id_matches,
-				search: "all",
-			}),
-			page({
-				id: "features/tournament-match/routes/to.$id.matches.$mid",
-				path: "/matches/:mid",
-				pattern: "/to/:id/matches/:mid",
-				module: lazyModule(
-					() =>
-						import(
-							"./features/tournament-match/routes/to.$id.matches.$mid.tsx"
-						),
-				),
-				component: lazy(
-					() =>
-						import(
-							"./features/tournament-match/routes/to.$id.matches.$mid.tsx"
-						),
-				),
-				remote: remote_features_tournament_match_routes_to__id_matches__mid,
-				search: "all",
 			}),
 		],
 	}),
@@ -2229,6 +2268,9 @@ export const RESOURCE_PATTERNS = [
 	"/sidenav",
 	"/sse",
 	"/sse/:connectionId/topics",
+	"/sse/:connectionId/presence",
+	"/presence/activity",
+	"/presence/choice",
 	"/notifications/seen",
 	"/notifications/subscribe",
 	"/user-card/:id",

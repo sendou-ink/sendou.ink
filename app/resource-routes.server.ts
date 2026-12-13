@@ -54,6 +54,15 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 	"/sse/:connectionId/topics": {
 		load: () => import("./features/events/routes/sse.$connectionId.topics"),
 	},
+	"/sse/:connectionId/presence": {
+		load: () => import("./features/presence/routes/sse.$connectionId.presence"),
+	},
+	"/presence/activity": {
+		load: () => import("./features/presence/routes/presence.activity"),
+	},
+	"/presence/choice": {
+		load: () => import("./features/presence/routes/presence.choice"),
+	},
 	"/notifications/seen": {
 		load: () => import("./features/notifications/routes/notifications.seen"),
 	},

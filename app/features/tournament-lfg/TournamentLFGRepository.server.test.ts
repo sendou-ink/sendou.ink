@@ -30,6 +30,22 @@ const isStayAsSub = async (tournamentId: number, userId: number) => {
 	return Boolean(member?.isStayAsSub);
 };
 
+/** A registered team in the queue whose owner, the first member, turned on stay as sub. */
+const createLookingTeamStayingAsSub = async (args: {
+	tournamentId: number;
+	memberUserIds: number[];
+}) => {
+	const team = await TournamentTeamFactory.create(args, { isLooking: true });
+	await withUserId(args.memberUserIds[0], () =>
+		TournamentLFGRepository.updateOwnStayAsSub({
+			teamId: team.id,
+			value: true,
+		}),
+	);
+
+	return team;
+};
+
 const chatRoomIdOf = async (teamId: number) => {
 	const row = await db
 		.selectFrom("TournamentTeam")
@@ -374,6 +390,31 @@ describe("mergeTeams", () => {
 		expect(groups).toHaveLength(0);
 	});
 
+	test("clears stay as sub when merged team reaches max capacity", async () => {
+		const tournament = await createTournament();
+		const team1 = await TournamentLFGTeamFactory.create({
+			tournamentId: tournament.id,
+			userId: users.id(1),
+			isStayAsSub: true,
+		});
+		const team2 = await createPlaceholder(tournament.id, users.id(2));
+
+		await mergeTeams({
+			survivingTeamId: team1.id,
+			otherTeamId: team2.id,
+			maxGroupSize: 2,
+		});
+
+		const member = await db
+			.selectFrom("TournamentTeamMember")
+			.select("isStayAsSub")
+			.where("tournamentTeamId", "=", team1.id)
+			.where("userId", "=", users.id(1))
+			.executeTakeFirstOrThrow();
+
+		expect(member.isStayAsSub).toBe(0);
+	});
+
 	test("survivor gets a chat room when merged size is 2+", async () => {
 		const tournament = await createTournament();
 		const team1 = await createPlaceholder(tournament.id, users.id(1));
@@ -685,6 +726,34 @@ describe("findSubGroups", () => {
 		expect(subGroups).toHaveLength(1);
 		expect(subGroups[0].id).toBe(subPost.id);
 		expect(subGroups[0].message).toBe("Free all day");
+	});
+
+	test("returns a registered team of one whose player stays as sub", async () => {
+		const tournament = await createTournament();
+		const team = await createLookingTeamStayingAsSub({
+			tournamentId: tournament.id,
+			memberUserIds: [users.id(1)],
+		});
+
+		const subGroups = await TournamentLFGRepository.findSubGroups(
+			tournament.id,
+		);
+
+		expect(subGroups.map((group) => group.id)).toEqual([team.id]);
+	});
+
+	test("leaves out a registered team of two even if its owner stays as sub", async () => {
+		const tournament = await createTournament();
+		await createLookingTeamStayingAsSub({
+			tournamentId: tournament.id,
+			memberUserIds: [users.id(1), users.id(2)],
+		});
+
+		const subGroups = await TournamentLFGRepository.findSubGroups(
+			tournament.id,
+		);
+
+		expect(subGroups).toEqual([]);
 	});
 });
 

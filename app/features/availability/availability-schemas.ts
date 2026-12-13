@@ -1,5 +1,6 @@
 import { add, addWeeks, startOfWeek, sub } from "date-fns";
 import * as v from "valibot";
+import { ianaTimezone } from "~/features/timezone/timezone-cookie";
 import {
 	checkboxGroupDynamic,
 	datetime,
@@ -57,6 +58,8 @@ const editorDaySchema = v.object({
 export const saveWeekSchema = v.object({
 	_action: _action("SAVE_WEEK"),
 	days: v.pipe(v.array(editorDaySchema), v.length(7)),
+	/** The editor's timezone, which the days' dates and ranges are wall-clock times in. */
+	timezone: ianaTimezone,
 });
 
 export const dismissScheduleNudgeSchema = v.object({

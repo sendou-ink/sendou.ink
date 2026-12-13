@@ -31,6 +31,7 @@ import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import * as SearchParams from "~/modules/search-params/search-params";
 import {
 	navIconUrl,
 	smallImageUrl,
@@ -196,12 +197,42 @@ export function GlobalSearch() {
 		setParams({ search: null, type: null, weapon: null });
 	};
 
+	// the router location can still hold the global search's own params after they were cleared without navigating
+	const pagePathWithoutGlobalSearch = () => {
+		const pageSearch = SearchParams.omitFromSearch(
+			globalSearchSearchParams.keys,
+			location.search,
+		);
+
+		return pageSearch
+			? `${location.pathname}?${pageSearch}`
+			: location.pathname;
+	};
+
+	const openWithoutNavigating = (event: MouseEvent) => {
+		if (
+			event.button !== 0 ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.shiftKey ||
+			event.altKey
+		) {
+			return;
+		}
+
+		event.preventDefault();
+		setIsOpen(true);
+		setIsNavigationPending(false);
+	};
+
 	return (
 		<>
 			<a
-				href={globalSearchSearchParams.href(location.pathname, {
+				// the href only serves a click before hydration and opening a new tab, keeping the page's own params
+				href={globalSearchSearchParams.href(pagePathWithoutGlobalSearch(), {
 					search: "open",
 				})}
+				onClick={openWithoutNavigating}
 				noscroll
 				class={styles.searchButton}
 			>

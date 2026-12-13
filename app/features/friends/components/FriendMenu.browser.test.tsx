@@ -1,0 +1,114 @@
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import type { UserCardData } from "~/features/user-card/user-card-types";
+import type { LoggedInUser } from "~/root-loader.server";
+import { render } from "~/utils/test-render";
+import { FriendMenu } from "./FriendMenu";
+
+const VIEWER = {
+	id: 1,
+	username: "Sendou",
+	roles: [],
+} as unknown as LoggedInUser;
+const FRIEND = { id: 2, username: "Alice" };
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe("FriendMenu", () => {
+	test("the user card item opens the friend's card, fetched once", async () => {
+		const onUserCardLoad = vi.fn();
+		const screen = await renderFriendMenu(onUserCardLoad);
+
+		await screen.getByRole("button", { name: "Alice" }).click();
+		await screen.getByRole("menuitem", { name: "View user card" }).click();
+		const card = screen.getByRole("dialog", { name: "Alice" });
+		await expect.element(card.getByText("Bio of Alice")).toBeVisible();
+
+		await userEvent.keyboard("{Escape}");
+		await expect
+			.element(screen.getByText("Bio of Alice"))
+			.not.toBeInTheDocument();
+
+		await screen.getByRole("button", { name: "Alice" }).click();
+		await screen.getByRole("menuitem", { name: "View user card" }).click();
+		await expect.element(card.getByText("Bio of Alice")).toBeVisible();
+		expect(onUserCardLoad).toHaveBeenCalledTimes(1);
+	});
+
+	test("keeps the user page item", async () => {
+		const screen = await renderFriendMenu();
+
+		await screen.getByRole("button", { name: "Alice" }).click();
+
+		await expect
+			.element(screen.getByRole("menuitem", { name: "View user page" }))
+			.toHaveAttribute("href", "/u/alice");
+	});
+});
+
+function renderFriendMenu(onUserCardLoad?: () => void) {
+	stubUserCardRoutes(onUserCardLoad);
+
+	return render(
+		() => (
+			<FriendMenu
+				id={FRIEND.id}
+				avatar={null}
+				name={FRIEND.username}
+				subtitle={null}
+				badge={null}
+				url="/u/alice"
+				activityType={null}
+				matchId={null}
+				tournamentId={null}
+				lobbyId={null}
+				stream={null}
+			/>
+		),
+		{ user: VIEWER },
+	);
+}
+
+// stand-ins for the `/user-card/:id` resource routes the card fetches
+function stubUserCardRoutes(onUserCardLoad?: () => void) {
+	const originalFetch = window.fetch.bind(window);
+	vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
+		const { pathname } = new URL(
+			input instanceof Request ? input.url : String(input),
+			window.location.href,
+		);
+		if (pathname === `/user-card/${FRIEND.id}`) {
+			onUserCardLoad?.();
+			return Response.json({ card: userCardData() });
+		}
+		if (pathname === `/user-card/${FRIEND.id}/friendship`) {
+			return Response.json({
+				isFriend: true,
+				sentFriendRequest: false,
+				incomingFriendRequestId: null,
+				mutualFriends: [],
+			});
+		}
+
+		return originalFetch(input, init);
+	});
+}
+
+function userCardData(): UserCardData {
+	return {
+		...FRIEND,
+		avatar: null,
+		customUrl: null,
+		pronouns: null,
+		banner: { type: "COLOR", hexCode: "#000000" },
+		shortBio: "Bio of Alice",
+		isPlaceholder: false,
+		customTheme: null,
+		friendCode: null,
+		freeAgentPostId: null,
+		privateNote: null,
+		stats: [],
+	};
+}

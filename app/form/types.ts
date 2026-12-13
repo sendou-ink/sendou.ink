@@ -59,11 +59,14 @@ interface FormFieldInGameName<T extends string> extends FormFieldBase<T> {
 	required: boolean;
 }
 
+/** A function when it holds elements: the select renders it both in the list and as the selected value, and an element can only be in one place. */
+type ItemDescription = JSX.Element | (() => JSX.Element);
+
 interface FormFieldItem<V extends string> {
 	label: string | number | ((lang: string) => string);
 	value: V;
 	/** Second line rendered under the label in the dropdown. Any item having one switches the field to the custom select. */
-	description?: JSX.Element;
+	description?: ItemDescription;
 	/** Label of the `<optgroup>` the item is rendered in. Consecutive items with the same group share one. Native select only. */
 	group?: string;
 }
@@ -281,7 +284,7 @@ export type SelectOption = {
 	value: string;
 	label: string;
 	/** Second line rendered under the label in the dropdown. Any option having one switches the field to the custom select. */
-	description?: JSX.Element;
+	description?: ItemDescription;
 };
 
 /** Brand type to encode required options directly in schema types */

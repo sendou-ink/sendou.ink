@@ -1,16 +1,21 @@
+import type { ParentProps } from "solid-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { type LazyRouteModule, page as pageRoute } from "~/glue/route-table";
 import type { LoggedInUser } from "~/root-loader.server";
-import { render } from "~/utils/test-render";
+import { render, renderRoutes } from "~/utils/test-render";
+import { PRESENCE_CHOICE_ROUTE } from "~/utils/urls";
 import { MobileNav } from "./MobileNav";
 
 let cleanupFns: Array<() => void> = [];
+let routeCount = 0;
 
 beforeEach(async () => {
 	await page.viewport(375, 667);
 });
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	for (const cleanup of cleanupFns) {
 		cleanup();
 	}
@@ -84,7 +89,100 @@ describe("MobileNav", () => {
 		expect(touchEnd.defaultPrevented).toBe(true);
 		expect(document.activeElement).toBe(input);
 	});
+
+	test("the You panel shows the own status on the avatar and saves a picked one", async () => {
+		const fetchSpy = vi
+			.spyOn(window, "fetch")
+			.mockResolvedValue(new Response(null, { status: 200 }));
+		await render(() => <MobileNav sidebarData={undefined} />, {
+			user: {
+				id: 1,
+				username: "Sendou",
+				roles: [],
+				presenceChoice: "ONLINE",
+			} as unknown as LoggedInUser,
+		});
+
+		await page.getByRole("button", { name: "You" }).click();
+		const panel = page.getByRole("dialog", { name: "You" });
+		await expect
+			.element(panel.getByRole("img", { name: "Online" }))
+			.toBeVisible();
+		await expect
+			.element(panel.getByRole("radio", { name: "Online" }))
+			.toBeChecked();
+
+		await panel.getByTestId("presence-choice-FREE_TO_PLAY").click();
+
+		await expect
+			.element(panel.getByRole("radio", { name: "Free to play" }))
+			.toBeChecked();
+		await expect
+			.element(panel.getByRole("img", { name: "Free to play" }))
+			.toBeVisible();
+		expect(fetchSpy).toHaveBeenCalledWith(
+			PRESENCE_CHOICE_ROUTE,
+			expect.objectContaining({
+				body: JSON.stringify({ choice: "FREE_TO_PLAY" }),
+			}),
+		);
+	});
+
+	test("a picked page's item shows a spinner and the menu closes once the page is shown", async () => {
+		const suffix = ++routeCount;
+		const { promise: buildsLoaded, resolve: finishLoadingBuilds } =
+			Promise.withResolvers<Record<string, never>>();
+		await renderRoutes([
+			{
+				path: "/",
+				component: (props: ParentProps) => (
+					<>
+						<MobileNav sidebarData={undefined} />
+						{props.children}
+					</>
+				),
+				children: [
+					{ path: "/" },
+					pageRoute({
+						id: `mobile-nav-builds-${suffix}`,
+						path: "/builds",
+						pattern: "/builds",
+						module: routeModule(BuildsPage),
+						component: BuildsPage,
+						remote: { load: () => buildsLoaded },
+					}),
+				],
+			},
+		]);
+
+		await page.getByRole("button", { name: "Menu" }).click();
+		const panel = page.getByRole("dialog", { name: "Menu" });
+		const buildsLink = panel.getByRole("link", { name: "Builds" });
+		await buildsLink.click();
+
+		await expect.element(buildsLink).toHaveAttribute("aria-busy", "true");
+		await expect.element(panel).toBeVisible();
+
+		finishLoadingBuilds({});
+
+		await expect.element(page.getByText("Builds page")).toBeVisible();
+		await expect.element(panel).not.toBeInTheDocument();
+		expect(document.querySelector("[aria-busy]")).toBeNull();
+	});
 });
+
+function BuildsPage() {
+	return <p>Builds page</p>;
+}
+
+function routeModule(component: () => unknown): LazyRouteModule {
+	const module = { default: component } as Awaited<ReturnType<LazyRouteModule>>;
+
+	return Object.assign(async () => module, {
+		preload: async () => module,
+		peek: () => module,
+	});
+}
 
 function simulateOpenKeyboard({
 	offsetTop,

@@ -55,6 +55,7 @@ import {
 	ThemeProvider,
 	useTheme,
 } from "./features/theme/core/provider";
+import { useRevalidateOnStaleTimezone } from "./features/timezone/timezone-hooks";
 import { TranslationPreview } from "./features/translate/components/TranslationPreview";
 import { VoiceCallHost } from "./features/voice/components/VoiceCallHost";
 import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
@@ -240,6 +241,10 @@ function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 	useChangeLanguage({ locale, gameLanguage });
 	useLoadingIndicator();
 	useTriggerToasts();
+	useRevalidateOnStaleTimezone({
+		isLoggedIn: () => Boolean(props.data?.user),
+		serverTimezone: () => props.data?.intl.timezone,
+	});
 
 	const htmlStyle = (): JSX.CSSProperties | undefined => {
 		const style = {

@@ -1,4 +1,5 @@
 import { createSignal } from "solid-js";
+import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import {
@@ -6,7 +7,7 @@ import {
 	SendouMenuItem,
 	SendouMenuSection,
 } from "~/components/elements/Menu";
-import { Swords, Trash2, User } from "~/components/icons/lucide";
+import { IdCard, Swords, Trash2, User } from "~/components/icons/lucide";
 import { ListButton } from "~/components/ListItem";
 import {
 	type FriendActivityBadge,
@@ -17,6 +18,7 @@ import { deleteFriendSchema } from "~/features/friends/friends-schemas";
 import type { FriendActivity } from "~/features/friends/friends-utils.server";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
 import { frontPageSchema } from "~/features/sendouq/q-action-schemas";
+import { AnchoredUserCard } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -32,6 +34,8 @@ import {
 const ACTIVITY_BADGE_TRANSLATION_KEY = {
 	MATCH: "friends:friendsList.inMatch",
 	NEXT: "friends:friendsList.nextMatch",
+	LOOKING: "friends:friendsList.lookingForMatch",
+	IN_LOBBY: "friends:friendsList.inLobby",
 } as const satisfies Record<FriendActivityBadge, string>;
 
 export function FriendMenu(props: {
@@ -58,6 +62,9 @@ export function FriendMenu(props: {
 	const joinQueue = useActionSubmit(frontPageSchema, { action: SENDOUQ_PAGE });
 	const deleteFriend = useActionSubmit(deleteFriendSchema);
 	const [confirmOpen, setConfirmOpen] = createSignal(false);
+	let row: HTMLButtonElement | undefined;
+	const [isUserCardMounted, setIsUserCardMounted] = createSignal(false);
+	const [isUserCardOpen, setIsUserCardOpen] = createSignal(false);
 
 	const friendSinceText = () =>
 		props.friendshipCreatedAt
@@ -66,7 +73,13 @@ export function FriendMenu(props: {
 				})
 			: null;
 
-	const activityBadge = () => friendActivityBadge(props.activityType);
+	const badge = () => {
+		const activityBadge = friendActivityBadge(props.activityType);
+
+		return activityBadge
+			? t(ACTIVITY_BADGE_TRANSLATION_KEY[activityBadge])
+			: props.badge;
+	};
 	const activity = () =>
 		resolveActivity({
 			activityType: props.activityType,
@@ -80,22 +93,33 @@ export function FriendMenu(props: {
 			<SendouMenu
 				trigger={
 					<ListButton
-						user={{ id: props.id, avatar: props.avatar }}
-						subtitle={props.subtitle}
-						badge={
-							props.stream
-								? t("friends:friendsList.live")
-								: activityBadge()
-									? t(ACTIVITY_BADGE_TRANSLATION_KEY[activityBadge()!])
-									: props.badge
+						ref={(element) => {
+							row = element;
+						}}
+						icon={
+							<Avatar
+								user={{ id: props.id, avatar: props.avatar }}
+								size="xxsm"
+								withStatus
+							/>
 						}
-						badgeVariant={props.stream ? "warning" : "default"}
+						subtitle={props.subtitle}
+						badge={badge()}
 					>
 						{props.name}
 					</ListButton>
 				}
 			>
 				<SendouMenuSection headerText={friendSinceText() ?? undefined}>
+					<SendouMenuItem
+						icon={<IdCard />}
+						onAction={() => {
+							setIsUserCardMounted(true);
+							setIsUserCardOpen(true);
+						}}
+					>
+						{t("friends:friendsList.viewUserCard")}
+					</SendouMenuItem>
 					<SendouMenuItem href={props.url} icon={<User />}>
 						{t("friends:friendsList.viewUserPage")}
 					</SendouMenuItem>
@@ -145,6 +169,14 @@ export function FriendMenu(props: {
 					) : null}
 				</SendouMenuSection>
 			</SendouMenu>
+			{isUserCardMounted() ? (
+				<AnchoredUserCard
+					userId={props.id}
+					isOpen={isUserCardOpen()}
+					onOpenChange={setIsUserCardOpen}
+					triggerRef={() => row}
+				/>
+			) : null}
 			{props.friendshipId !== undefined ? (
 				<SendouDialog
 					isOpen={confirmOpen()}
@@ -190,6 +222,7 @@ function resolveActivity(friend: {
 }) {
 	switch (friend.activityType) {
 		case "LOBBY":
+		case "LOBBY_PLAYING":
 		case "LOBBY_UPCOMING":
 			return friend.lobbyId
 				? ({ type: "view-lobby", url: lobbyPage(friend.lobbyId) } as const)

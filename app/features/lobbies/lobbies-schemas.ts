@@ -190,6 +190,11 @@ export const editLobbySchema = v.pipe(
 
 const lobbySide = v.picklist(LOBBY_SIDES);
 const reportedCount = v.pipe(coerceNumber(), v.integer(), v.minValue(0));
+/** See `LobbySet.ShownResult` */
+const shownResult = {
+	reportedCount,
+	lastReportedAt: v.pipe(coerceNumber(), v.integer(), v.minValue(0)),
+};
 
 export const lobbyActionSchema = v.union([
 	v.object({ _action: _action("SIGN_UP") }),
@@ -208,9 +213,9 @@ export const lobbyActionSchema = v.union([
 		setId: id,
 		reportedCount,
 	}),
-	v.object({ _action: _action("CONFIRM_SET"), setId: id }),
-	v.object({ _action: _action("DISPUTE_SET"), setId: id }),
-	v.object({ _action: _action("HOST_CONFIRM_SET"), setId: id }),
+	v.object({ _action: _action("CONFIRM_SET"), setId: id, ...shownResult }),
+	v.object({ _action: _action("DISPUTE_SET"), setId: id, ...shownResult }),
+	v.object({ _action: _action("HOST_CONFIRM_SET"), setId: id, ...shownResult }),
 	reportWeaponSchema,
 	undoWeaponReportSchema,
 	editLobbySchema,

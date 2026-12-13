@@ -1,29 +1,20 @@
 import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { Main } from "~/components/Main";
-import { userArtPage } from "~/features/art/art-urls";
 import { useUser } from "~/features/auth/core/user";
-import { userSeasonsPage } from "~/features/user-page/user-page-urls";
 import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import type { MetaFunction } from "~/utils/http";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import {
-	avatarUrl,
-	userAdminPage,
-	userBuildsPage,
-	userPage,
-	userResultsPage,
-	userVodsPage,
-} from "~/utils/urls";
-import type { UserPageNavItem } from "../components/UserPageIconNav";
+import { avatarUrl, userPage } from "~/utils/urls";
 import type {
 	loader,
 	UserPageLoaderData,
 } from "../loaders/u.$identifier.server";
 import { UserPageNavItemsContext } from "../user-page-hooks";
+import { userPageNavItems } from "../user-page-nav";
 
 export const meta: MetaFunction<typeof loader> = (args) => {
 	if (!args.loaderData) return [];
@@ -69,62 +60,25 @@ export default function UserPageLayout(props: { children?: JSX.Element }) {
 	const user = useUser();
 	const isStaff = useHasRole("STAFF");
 	const location = useLocation();
-	const { t } = useTranslation(["common", "user"]);
+	const { t } = useTranslation(["common"]);
 
-	const navItems = (): UserPageNavItem[] => {
-		const isOwnPage = data.user.id === user()?.id;
+	const navItems = () => {
 		const allResultsCount =
 			data.user.calendarEventResultsCount + data.user.tournamentResultsCount;
 
-		return [
-			{
-				to: userSeasonsPage({ user: data.user }),
-				iconName: "sendouq",
-				label: t("user:seasons"),
-				isVisible: true,
-				testId: "user-seasons-tab",
+		return userPageNavItems({
+			user: data.user,
+			t,
+			isOwnPage: data.user.id === user()?.id,
+			isStaff: isStaff(),
+			hasResults: allResultsCount > 0,
+			counts: {
+				results: allResultsCount,
+				builds: data.user.buildsCount,
+				vods: data.user.vodsCount,
+				art: data.user.artCount,
 			},
-			{
-				to: userResultsPage(data.user),
-				iconName: "medal",
-				label: t("common:results"),
-				count: allResultsCount,
-				isVisible: allResultsCount > 0,
-				testId: "user-results-tab",
-			},
-			{
-				to: userBuildsPage(data.user),
-				iconName: "builds",
-				label: t("common:pages.builds"),
-				count: data.user.buildsCount,
-				isVisible: data.user.buildsCount > 0 || isOwnPage,
-				testId: "user-builds-tab",
-			},
-			{
-				to: userVodsPage(data.user),
-				iconName: "vods",
-				label: t("common:pages.vods"),
-				count: data.user.vodsCount,
-				isVisible: data.user.vodsCount > 0 || isOwnPage,
-				testId: "user-vods-tab",
-			},
-			{
-				to: userArtPage(data.user),
-				iconName: "art",
-				label: t("common:pages.art"),
-				count: data.user.artCount,
-				isVisible: data.user.artCount > 0 || isOwnPage,
-				testId: "user-art-tab",
-				end: false,
-			},
-			{
-				to: userAdminPage(data.user),
-				iconName: "admin",
-				label: "Admin",
-				isVisible: isStaff(),
-				testId: "user-admin-tab",
-			},
-		];
+		});
 	};
 
 	return (

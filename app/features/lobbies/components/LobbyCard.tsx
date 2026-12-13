@@ -132,7 +132,8 @@ function LobbyCardActions(props: { lobby: LobbyListItem }) {
 		isOpen() &&
 		Boolean(user()?.friendCode) &&
 		!props.lobby.viewerStatus &&
-		!props.lobby.hasViewerApplied;
+		!props.lobby.hasViewerApplied &&
+		!props.lobby.isViewerBarred;
 	// in the room leaving might forfeit a set, done from the lobby page instead
 	const canLeave = () =>
 		isOpen() &&

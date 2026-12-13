@@ -21,6 +21,7 @@ import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
 import { InviteLinkInput } from "~/components/InviteLinkInput";
 import { Check, UserRound, UsersRound, X } from "~/components/icons/lucide";
+import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
 import { containerClassName } from "~/components/Main";
 import { SubmitButton } from "~/components/SubmitButton";
 import { Config } from "~/config";
@@ -66,11 +67,7 @@ import { useAutoRerender } from "~/hooks/useAutoRerender";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import {
-	LOG_IN_URL,
-	SENDOU_INK_BASE_URL,
-	userEditProfilePage,
-} from "~/utils/urls";
+import { SENDOU_INK_BASE_URL, userEditProfilePage } from "~/utils/urls";
 import type { TournamentRegisterPageLoader } from "../loaders/to.$id.register.server";
 import {
 	type RegisterTeamFormValues,
@@ -249,11 +246,11 @@ function PleaseLogIn() {
 	const { t } = useTranslation(["tournament"]);
 
 	return (
-		<form class="stack items-center mt-4" action={LOG_IN_URL} method="post">
+		<LogInButtonContainer class="stack items-center mt-4">
 			<SendouButton size="big" type="submit">
 				{t("tournament:pre.logIn")}
 			</SendouButton>
-		</form>
+		</LogInButtonContainer>
 	);
 }
 
@@ -661,7 +658,6 @@ function RegisterTeamFields(props: { readOnly?: boolean }) {
 
 	const isLinked = () => Boolean(values().teamId);
 
-	// once per change: the descriptions are elements, created anew on every run
 	const teamOptions = createMemo(() => {
 		const entryByUserId = availabilityEntryByUserId(data);
 
@@ -676,12 +672,14 @@ function RegisterTeamFields(props: { readOnly?: boolean }) {
 				value: String(team.id),
 				label: team.name,
 				description:
-					statuses.length > 0 ? (
-						<span class={styles.teamOptionAvailability}>
-							<AvailabilityStatusDots statuses={statuses} />
-							<AvailabilitySummary statuses={statuses} />
-						</span>
-					) : undefined,
+					statuses.length > 0
+						? () => (
+								<span class={styles.teamOptionAvailability}>
+									<AvailabilityStatusDots statuses={statuses} />
+									<AvailabilitySummary statuses={statuses} />
+								</span>
+							)
+						: undefined,
 			};
 		});
 	});

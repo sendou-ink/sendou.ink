@@ -446,8 +446,8 @@ export const safeStringSchema = ({ min, max }: { min?: number; max: number }) =>
 	preprocess(
 		actuallyNonEmptyStringOrNull, // null skips the string checks below
 		v.pipe(
-			v.string(),
-			v.minLength(min ?? 0),
+			v.string("forms:errors.required"),
+			v.minLength(min ?? 0, "forms:errors.tooShort"),
 			v.maxLength(max),
 			v.check((text) => !hasZalgo(text), "Includes not allowed characters."),
 		),
@@ -464,7 +464,13 @@ export const safeNullableStringSchema = ({
 	preprocess(
 		processMany(undefinedToNull, actuallyNonEmptyStringOrNull),
 		v.pipe(
-			v.nullable(v.pipe(v.string(), v.minLength(min ?? 0), v.maxLength(max))),
+			v.nullable(
+				v.pipe(
+					v.string(),
+					v.minLength(min ?? 0, "forms:errors.tooShort"),
+					v.maxLength(max),
+				),
+			),
 			v.check((text) => {
 				if (typeof text !== "string") return true;
 

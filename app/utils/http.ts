@@ -56,7 +56,7 @@ export type MiddlewareFunction<Result = Response> = (
 	next: () => Promise<Result>,
 ) => Result | undefined | Promise<Result | undefined>;
 
-export interface ShouldRevalidateFunctionArgs {
+interface ShouldRevalidateFunctionArgs {
 	currentUrl: URL;
 	currentParams: Params;
 	nextUrl: URL;

@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { createUniqueId, For } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
+import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Check, Clipboard, Star, Trash } from "~/components/icons/lucide";
@@ -74,7 +75,11 @@ function JoinForm() {
 
 	return (
 		<>
-			{data.toJoin ? (
+			{data.isInviteCodeInvalid ? (
+				<Alert variation="WARNING">
+					{t("scrims:associations.join.invalidInvite")}
+				</Alert>
+			) : data.toJoin ? (
 				<div class="stack horizontal md items-center">
 					<Label spaced={false}>
 						{t("scrims:associations.join.title", {

@@ -9,6 +9,7 @@ import { rankedUserSkill } from "~/features/mmr/tiered.server";
 import * as PlayerStatRepository from "~/features/sendouq-match/PlayerStatRepository.server";
 import * as ReportedWeaponRepository from "~/features/sendouq-match/ReportedWeaponRepository.server";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
+import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import { userPageUserId } from "~/features/user-page/user-page-context.server";
 import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
@@ -56,6 +57,7 @@ export const loader = async ({ url }: LoaderFunctionArgs) => {
 		activeDays: await SkillRepository.findSeasonActiveDaysByUserId({
 			season,
 			userId,
+			timeZone: getViewerTimezone() ?? "UTC",
 		}),
 		statsPeek: await statsPeek({ season, userId }),
 		teamEntry: await teamEntry({ season, userId }),

@@ -1,11 +1,21 @@
 import { IS_E2E_TEST_RUN } from "~/utils/e2e";
-import type { ShouldRevalidateFunctionArgs } from "~/utils/http";
-import { isRevalidation } from "~/utils/remix";
 import type { RevalidateScope } from "./chat-types";
+import * as RevalidateScopes from "./core/RevalidateScopes";
 
 const BROADCAST_REVALIDATE_MAX_JITTER_MS = IS_E2E_TEST_RUN ? 250 : 1_500;
 // past this a revalidation still counted as in flight is taken to be orphaned, not slow
 const PENDING_REVALIDATION_STALE_MS = 30 * 1000;
+
+/**
+ * By route id, the scope whose changes can't touch the route's loader data: revalidations of a
+ * broadcast or an own submission within it skip the loader (React Router's `shouldRevalidate` of the route).
+ */
+const UNCHANGED_WITHIN_SCOPE: Record<string, RevalidateScope> = {
+	// everything but the brackets' state, which a set ending or reopening leaves as it was
+	"features/tournament/routes/to.$id": "BRACKET_PROGRESS",
+	// the brackets' state, which only match results leave as it was
+	"features/tournament/routes/to.$id.layout": "MATCH_RESULTS",
+};
 
 let activeScope: RevalidateScope | null = null;
 let pendingRevalidations = 0;
@@ -51,31 +61,29 @@ export function holdRevalidations() {
 	};
 }
 
-/** Runs a broadcast triggered revalidation, remembering its scope while in flight so `shouldRevalidate` can skip loaders the broadcast cannot have changed. */
+/** Runs a broadcast triggered revalidation, remembering its scope while in flight so loaders the broadcast cannot have changed are skipped. */
 export function revalidateWithScope(
 	revalidate: () => Promise<void>,
 	scope: RevalidateScope | undefined,
 ) {
 	if (heldSubmissions > 0) {
-		// like an absorbed broadcast, a deferred revalidation of a different scope widens to unscoped
-		const widens =
-			deferredRevalidation !== null &&
-			deferredRevalidation.scope !== (scope ?? null);
+		// like an absorbed broadcast, a deferred revalidation widens to cover both scopes
 		deferredRevalidation = {
 			revalidate,
-			scope: widens ? null : (scope ?? null),
+			scope: deferredRevalidation
+				? widerScope(deferredRevalidation.scope, scope)
+				: (scope ?? null),
 		};
 		return;
 	}
 
 	forgetStalePendingRevalidations();
 
-	if (!scope) {
-		activeScope = null;
-	} else if (pendingRevalidations === 0) {
-		// never narrow the scope of an unscoped revalidation already in flight
-		activeScope = scope;
-	}
+	// never narrow the scope of a revalidation already in flight
+	activeScope =
+		pendingRevalidations === 0
+			? (scope ?? null)
+			: widerScope(activeScope, scope);
 
 	const generation = revalidationGeneration;
 	if (pendingRevalidations === 0) {
@@ -103,9 +111,7 @@ export function scheduleBroadcastRevalidation(
 	scope: RevalidateScope | undefined,
 ) {
 	if (scheduledBroadcast) {
-		if (scheduledBroadcast.scope !== (scope ?? null)) {
-			scheduledBroadcast.scope = null;
-		}
+		scheduledBroadcast.scope = widerScope(scheduledBroadcast.scope, scope);
 		return;
 	}
 
@@ -118,14 +124,29 @@ export function scheduleBroadcastRevalidation(
 }
 
 /**
- * Whether the pending revalidation is scoped to match results (reported scores, pick/ban events).
- * Loaders not derived from match data can return `false` from `shouldRevalidate` for these — the
- * most frequent broadcast during a live tournament, one per reported game.
+ * Whether the route's loader is left out of the broadcast revalidation in flight: the broadcast's scope
+ * lies within the one that can't touch the loader's data (see {@link UNCHANGED_WITHIN_SCOPE}), e.g. the
+ * tournament's data for match results, the most frequent broadcast of a live tournament.
  */
-export function isMatchResultsScopedRevalidation(
-	args: ShouldRevalidateFunctionArgs,
+export function skipsRevalidationInFlight(routeId: string) {
+	const scope = UNCHANGED_WITHIN_SCOPE[routeId];
+
+	return Boolean(
+		scope && RevalidateScopes.isWithin(activeScope ?? undefined, scope),
+	);
+}
+
+/** The submitter's counterpart of {@link skipsRevalidationInFlight}: whether the action answered with a `revalidateScope` that can't touch the route's loader data. */
+export function skipsSubmissionRevalidation(
+	routeId: string,
+	actionResult: unknown,
 ) {
-	return isRevalidation(args) && activeScope === "MATCH_RESULTS";
+	const scope = UNCHANGED_WITHIN_SCOPE[routeId];
+	const answered = (
+		actionResult as { revalidateScope?: RevalidateScope } | null | undefined
+	)?.revalidateScope;
+
+	return Boolean(scope && RevalidateScopes.isWithin(answered, scope));
 }
 
 /**
@@ -143,4 +164,11 @@ function forgetStalePendingRevalidations() {
 	oldestPendingStartedAt = null;
 	activeScope = null;
 	revalidationGeneration++;
+}
+
+function widerScope(
+	a: RevalidateScope | null,
+	b: RevalidateScope | null | undefined,
+) {
+	return RevalidateScopes.wider(a ?? undefined, b ?? undefined) ?? null;
 }

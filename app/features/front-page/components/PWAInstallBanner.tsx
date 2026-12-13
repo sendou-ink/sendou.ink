@@ -89,9 +89,7 @@ export function InstallAction(props: {
 			size="small"
 			icon={<Download />}
 			onClick={() => {
-				if (props.installState === "native") {
-					void deferredInstallPrompt?.prompt();
-				}
+				if (props.installState === "native") promptNativeInstall();
 			}}
 		>
 			{t("front:install.button")}
@@ -145,6 +143,15 @@ function subscribeToInstallState(callback: () => void) {
 	return () => {
 		installStateListeners.delete(callback);
 	};
+}
+
+// an install prompt event can be shown only once, the browser fires a new one when it can be shown again
+function promptNativeInstall() {
+	const installPrompt = deferredInstallPrompt;
+	deferredInstallPrompt = null;
+	notifyInstallStateChanged();
+
+	void installPrompt?.prompt();
 }
 
 function dismissBanner() {

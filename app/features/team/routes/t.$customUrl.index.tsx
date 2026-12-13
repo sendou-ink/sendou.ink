@@ -25,7 +25,6 @@ import {
 	Users,
 	Wrench,
 } from "~/components/icons/lucide";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
 import type { TeamLoaderData } from "~/features/team/loaders/t.$customUrl.server";
@@ -415,9 +414,11 @@ function ResultsBanner(props: {
 	customUrl: string;
 	results: NonNullable<TeamLoaderData["results"]>;
 }) {
+	const { t } = useTranslation(["team"]);
+
 	return (
 		<a class={styles.results} href={teamResultsPage(props.customUrl)} noscroll>
-			<div>View {props.results.count} results</div>
+			<div>{t("team:results.view", { count: props.results.count })}</div>
 			<ul class={styles.resultsPlacements}>
 				<For
 					each={props.results.placements}
@@ -452,11 +453,13 @@ function MemberRow(props: { member: Member; number: number }) {
 			<div class={styles.memberSection}>
 				<UserCard userId={props.member.id}>
 					<span class={styles.memberAvatarNameContainer}>
-						<NoteAvatar sentiment={cardData()?.privateNote?.sentiment}>
-							<div class={styles.memberAvatar}>
-								<Avatar user={props.member} size="md" />
-							</div>
-						</NoteAvatar>
+						<Avatar
+							user={props.member}
+							size="md"
+							class={styles.memberAvatar}
+							sentiment={cardData()?.privateNote?.sentiment}
+							withStatus
+						/>
 						<span class="truncate">{props.member.username}</span>
 					</span>
 				</UserCard>
@@ -483,9 +486,12 @@ function MobileMemberCard(props: { member: Member }) {
 			<div class={styles.memberCard}>
 				<UserCard userId={props.member.id}>
 					<span class={styles.memberCardUser}>
-						<NoteAvatar sentiment={cardData()?.privateNote?.sentiment}>
-							<Avatar user={props.member} size="md" />
-						</NoteAvatar>
+						<Avatar
+							user={props.member}
+							size="md"
+							sentiment={cardData()?.privateNote?.sentiment}
+							withStatus
+						/>
 						<span class={styles.memberCardName}>{props.member.username}</span>
 					</span>
 				</UserCard>

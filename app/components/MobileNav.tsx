@@ -12,6 +12,8 @@ import { useUser } from "~/features/auth/core/user";
 import { ScheduleNudge } from "~/features/availability/components/ScheduleNudge";
 import { useChatContext } from "~/features/chat/ChatProvider";
 import { FriendMenu } from "~/features/friends/components/FriendMenu";
+import { OwnPresencePicker } from "~/features/presence/components/OwnPresencePicker";
+import { useOwnPresenceChoice } from "~/features/presence/presence-hooks";
 import { useClosePopoversOnNavigation } from "~/hooks/useClosePopoversOnNavigation";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useLayoutSize } from "~/hooks/useLayoutSize";
@@ -39,6 +41,7 @@ import {
 } from "./elements/BottomSheet";
 import { LinkButton } from "./elements/Button";
 import { isOwnToggle } from "./elements/Popover";
+import { Spinner } from "./elements/Spinner";
 import { Image } from "./Image";
 import {
 	Calendar,
@@ -60,6 +63,7 @@ import {
 	useNotifications,
 } from "./layout/NotificationPopover";
 import { navItems } from "./layout/nav-items";
+import { usePendingNavigation } from "./layout/usePendingNavigation";
 import styles from "./MobileNav.module.css";
 import { NotificationDot } from "./NotificationDot";
 import { ShareUrlButton } from "./ShareUrlButton";
@@ -73,6 +77,10 @@ type PanelToggleHandler = (
 ) => void;
 type TabClickHandler = (
 	event: MouseEvent & { currentTarget: HTMLButtonElement },
+) => void;
+type ItemClickHandler = (
+	event: MouseEvent & { currentTarget: HTMLAnchorElement },
+	key: string,
 ) => void;
 
 const MOBILE_NAV_ID = "mobile-nav";
@@ -106,6 +114,7 @@ export function MobileNav(props: { sidebarData: SidebarData }) {
 
 	useScrollLock(() => activePanel() !== null);
 	useClosePopoversOnNavigation(() => rootElement);
+	const pendingNavigation = usePendingNavigation();
 
 	onSettled(() => {
 		// a panel can be opened before hydration, its toggle event long gone
@@ -165,6 +174,9 @@ export function MobileNav(props: { sidebarData: SidebarData }) {
 			if (!isOwnToggle(event)) return;
 
 			const open = event.newState === "open";
+			if (panel === "menu" && !open) {
+				pendingNavigation.cancel();
+			}
 			setActivePanel((current) =>
 				open ? panel : current === panel ? null : current,
 			);
@@ -204,6 +216,8 @@ export function MobileNav(props: { sidebarData: SidebarData }) {
 				savedTournamentIds={props.sidebarData?.savedTournamentIds}
 				skipAnimation={skipAnimation()}
 				onToggle={onPanelToggle("menu")}
+				pendingKey={pendingNavigation.pendingKey()}
+				onItemClick={pendingNavigation.start}
 			/>
 
 			<Show when={user()}>
@@ -372,6 +386,9 @@ function MenuPanel(props: {
 	savedTournamentIds?: number[];
 	skipAnimation: boolean;
 	onToggle: PanelToggleHandler;
+	/** The item whose page is loading, it shows a spinner. */
+	pendingKey: string | null;
+	onItemClick: ItemClickHandler;
 }) {
 	const { t } = useTranslation(["front", "common"]);
 	const user = useUser();
@@ -422,7 +439,12 @@ function MenuPanel(props: {
 					<ul class={styles.navGrid}>
 						{navItems.map((item) => (
 							<li>
-								<a href={`/${item.url}`} class={styles.navItem}>
+								<a
+									href={`/${item.url}`}
+									class={styles.navItem}
+									aria-busy={props.pendingKey === item.url ? "true" : undefined}
+									onClick={(event) => props.onItemClick(event, item.url)}
+								>
 									<div class={styles.navItemImage}>
 										<Image
 											path={navIconUrl(item.name)}
@@ -430,6 +452,9 @@ function MenuPanel(props: {
 											width={32}
 											alt=""
 										/>
+										{props.pendingKey === item.url ? (
+											<Spinner class={styles.navItemSpinner} />
+										) : null}
 									</div>
 									<span>{t(`common:pages.${item.name}` as any)}</span>
 								</a>
@@ -476,6 +501,12 @@ function FriendsPanel(props: {
 			id={props.id}
 			title={t("front:sideNav.friends")}
 			icon={<Users size={18} />}
+			headerActions={
+				<a href={FRIENDS_PAGE} class={styles.panelHeaderLink}>
+					{t("common:actions.manage")}
+					<ChevronRight size={14} />
+				</a>
+			}
 			skipAnimation={props.skipAnimation}
 			onToggle={props.onToggle}
 		>
@@ -490,10 +521,6 @@ function FriendsPanel(props: {
 			>
 				{(friend) => <FriendMenu {...friend()} />}
 			</For>
-			<a href={FRIENDS_PAGE} class={styles.panelSectionLink}>
-				{t("common:actions.viewAll")}
-				<ChevronRight size={14} />
-			</a>
 		</SendouBottomSheet>
 	);
 }
@@ -534,6 +561,7 @@ function YouPanel(props: {
 	const { t } = useTranslation(["front", "common"]);
 	const user = useUser();
 	const { notifications, unseenIds } = useNotifications();
+	const ownPresence = useOwnPresenceChoice();
 	useMarkNotificationsSeenWhileOpen(unseenIds, () => props.isOpen);
 
 	return (
@@ -548,7 +576,11 @@ function YouPanel(props: {
 				>
 					<div class={styles.youPanelUserRow}>
 						<a href={userPage(loggedInUser())} class={styles.youPanelUser}>
-							<Avatar user={loggedInUser()} size="sm" />
+							<Avatar
+								user={loggedInUser()}
+								size="sm"
+								status={ownPresence.status()}
+							/>
 							<span class={[styles.youPanelUsername, "truncate"]}>
 								{loggedInUser().username}
 							</span>
@@ -593,6 +625,12 @@ function YouPanel(props: {
 							<Settings size={18} />
 						</a>
 					</div>
+
+					<OwnPresencePicker
+						choice={ownPresence.choice()}
+						onPick={ownPresence.pickChoice}
+						class={styles.youPanelPresence}
+					/>
 
 					<NotificationContent
 						notifications={notifications()}

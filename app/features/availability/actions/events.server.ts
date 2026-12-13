@@ -21,12 +21,12 @@ export const action = defineAction(
 	{ body: eventsActionSchema },
 	async ({ body }) => {
 		const user = requireUser();
-
-		const timezone = getViewerTimezone() ?? "UTC";
 		const now = new Date();
 
 		switch (body._action) {
 			case "SAVE_WEEK": {
+				// not the cookie's: it may have changed since the editor was rendered
+				const { timezone } = body;
 				const weekStartsAt = Availability.localToTimestamp({
 					date: body.days[0].date,
 					time: "00:00",
@@ -86,6 +86,7 @@ export const action = defineAction(
 				break;
 			}
 			case "DISMISS_SCHEDULE_NUDGE": {
+				const timezone = getViewerTimezone() ?? "UTC";
 				await UserRepository.updateOwnPreferences({
 					scheduleNudgeDismissedWeekStartsAt: Availability.weekStartsAt(
 						now,

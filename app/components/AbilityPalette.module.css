@@ -89,6 +89,7 @@
 	border: var(--border-style);
 	border-radius: 50%;
 	background-color: var(--color-bg-ability);
+	cursor: pointer;
 	touch-action: manipulation;
 	user-select: none;
 	-webkit-touch-callout: none;

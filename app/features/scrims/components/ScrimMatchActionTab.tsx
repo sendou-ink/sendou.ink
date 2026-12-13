@@ -101,7 +101,7 @@ function ReportMapSection(props: { viewerSide: ScrimSide; map: CurrentMap }) {
 							winnerSide: winnerId === ALPHA_TEAM_ID ? "ALPHA" : "BRAVO",
 						});
 					}}
-					actionButtons={<MapActionButtons />}
+					actionButtons={<MapActionButtons currentMap={props.map} />}
 					secondaryAction={
 						<ScrimMapListManager viewerSide={props.viewerSide} />
 					}
@@ -111,21 +111,18 @@ function ReportMapSection(props: { viewerSide: ScrimSide; map: CurrentMap }) {
 	);
 }
 
-function MapActionButtons() {
+function MapActionButtons(props: { currentMap: CurrentMap }) {
 	const { t } = useTranslation(["scrims"]);
 	const data = useLoaderData<typeof loader>();
 	const undoMap = useActionSubmit(scrimIdActionSchema);
 	const replayMap = useActionSubmit(scrimIdActionSchema);
 
 	const maps = () => data.mapByMap?.maps ?? [];
-	const currentMap = () => data.mapByMap?.currentMap;
 	const latest = () => Scrim.lastReportedMap(maps());
 	const undoAllowed = () => ScrimMapByMap.canUndo(latest(), maps());
-	const replayAllowed = () => Boolean(latest() && currentMap());
-	const pickDialogKey = () => {
-		const map = currentMap();
-		return map ? `${map.id}-${map.mode}-${map.stageId}` : "no-map";
-	};
+	const replayAllowed = () => Boolean(latest());
+	const pickDialogKey = () =>
+		`${props.currentMap.id}-${props.currentMap.mode}-${props.currentMap.stageId}`;
 
 	return (
 		<>
@@ -137,7 +134,9 @@ function MapActionButtons() {
 				isPending={undoMap.state() !== "idle"}
 				isDisabled={!undoAllowed()}
 				onClick={() => {
-					undoMap.submit("UNDO_MAP");
+					const latestMap = latest();
+					if (!latestMap) return;
+					undoMap.submit("UNDO_MAP", { mapId: latestMap.id });
 				}}
 			>
 				{t("scrims:mapByMap.undo")}
@@ -150,7 +149,7 @@ function MapActionButtons() {
 				isPending={replayMap.state() !== "idle"}
 				isDisabled={!replayAllowed()}
 				onClick={() => {
-					replayMap.submit("REPLAY_MAP");
+					replayMap.submit("REPLAY_MAP", { mapId: props.currentMap.id });
 				}}
 			>
 				{t("scrims:mapByMap.replay")}
@@ -158,6 +157,7 @@ function MapActionButtons() {
 			<Show when={pickDialogKey()} keyed>
 				{(_pickDialogKey) => (
 					<PickMapDialog
+						mapId={props.currentMap.id}
 						heading={t("scrims:mapByMap.pickDialog.heading")}
 						trigger={
 							<SendouButton

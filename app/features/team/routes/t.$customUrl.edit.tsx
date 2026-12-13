@@ -5,10 +5,8 @@ import { Divider } from "~/components/Divider";
 import { Trash2 } from "~/components/icons/lucide";
 import { Main, mainStyles } from "~/components/Main";
 import type { UserMapModePreferences } from "~/db/tables-json";
-import {
-	MapModePreferencesField,
-	preferencesFromRaw,
-} from "~/features/settings/components/MapModePreferencesField";
+import { preferencesFromRaw } from "~/features/match-profile/banned-maps";
+import { MapModePreferencesField } from "~/features/settings/components/MapModePreferencesField";
 import { TeamGoBackButton } from "~/features/team/components/TeamGoBackButton";
 import type { ThemeInput } from "~/features/theme/core/ThemePalette";
 import type { CustomFieldRenderProps } from "~/form";

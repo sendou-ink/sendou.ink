@@ -200,6 +200,7 @@ export function CasterCameras(props: {
 							>
 								<CasterFeed
 									caster={props.state.casters[i()]}
+									isCasterMuted={props.state.settings.areCastersMuted}
 									onLoudness={(loudness) =>
 										feeds.hearLoudness(userId, loudness)
 									}
@@ -273,12 +274,14 @@ function useFeedReports(casters: () => BroadcastCaster[]) {
 
 function CasterFeed(props: {
 	caster: BroadcastCaster;
+	isCasterMuted: boolean;
 	onLoudness: (loudness: number) => void;
 	onConnection: (isConnected: boolean) => void;
 }) {
 	const clips = useContext(BroadcastClipsContext);
 	const [isSpeaking, setIsSpeaking] = createSignal(false);
 	let ring: HTMLDivElement | undefined;
+	const volume = () => (props.isCasterMuted ? 0 : props.caster.volume);
 	let quietTimeout: ReturnType<typeof setTimeout> | null = null;
 
 	const ringLoudness = (loudness: number) => {
@@ -298,10 +301,11 @@ function CasterFeed(props: {
 						{(vdoNinjaUrl) => (
 							<VdoNinjaEmbed
 								caster={props.caster}
+								volume={volume()}
 								vdoNinjaUrl={vdoNinjaUrl}
 								isAudioOnly
 								onLoudness={(loudness) => {
-									ringLoudness(loudness);
+									ringLoudness(props.isCasterMuted ? 0 : loudness);
 									props.onLoudness(loudness);
 								}}
 								onConnection={(isConnected) => props.onConnection(isConnected)}
@@ -330,6 +334,7 @@ function CasterFeed(props: {
 					{(vdoNinjaUrl) => (
 						<VdoNinjaEmbed
 							caster={props.caster}
+							volume={volume()}
 							vdoNinjaUrl={vdoNinjaUrl}
 							isAudioOnly={false}
 							onLoudness={(loudness) => props.onLoudness(loudness)}
@@ -348,6 +353,8 @@ function CasterFeed(props: {
  */
 function VdoNinjaEmbed(props: {
 	caster: BroadcastCaster;
+	/** 0-100, `0` while the casters are muted. */
+	volume: number;
 	vdoNinjaUrl: string;
 	isAudioOnly: boolean;
 	onLoudness: (loudness: number) => void;
@@ -360,14 +367,14 @@ function VdoNinjaEmbed(props: {
 			previous ??
 			vdoNinjaEmbedUrl({
 				url: props.vdoNinjaUrl,
-				volume: props.caster.volume,
+				volume: props.volume,
 				isAudioOnly: props.isAudioOnly,
 			}),
 	);
 	const embedOrigin = () => new URL(src()).origin;
 
 	createEffect(
-		() => ({ volume: props.caster.volume, origin: embedOrigin() }),
+		() => ({ volume: props.volume, origin: embedOrigin() }),
 		({ volume, origin }) => {
 			iframe?.contentWindow?.postMessage({ volume: volume / 100 }, origin);
 		},
@@ -416,9 +423,12 @@ function VdoNinjaEmbed(props: {
 			allow="autoplay"
 			// VDO.ninja's page runs its own scripts on its own origin to connect, nothing more
 			sandbox="allow-scripts allow-same-origin"
-			onLoad={() =>
-				iframe?.contentWindow?.postMessage({ getLoudness: true }, embedOrigin())
-			}
+			onLoad={() => {
+				const page = iframe?.contentWindow;
+				page?.postMessage({ getLoudness: true }, embedOrigin());
+				// it may have changed (e.g. the casters been muted) while the page was still loading
+				page?.postMessage({ volume: props.volume / 100 }, embedOrigin());
+			}}
 		/>
 	);
 }

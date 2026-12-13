@@ -7,6 +7,8 @@ import {
 	createSignal,
 	Errored,
 	For,
+	Loading,
+	lazy,
 	Show,
 } from "solid-js";
 import { Alert } from "~/components/Alert";
@@ -50,7 +52,6 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import { Bracket } from "../components/Bracket";
 import { useBracketSpoilerCensor } from "../components/Bracket/useBracketSpoilerCensor";
 import { BracketCheckIn } from "../components/BracketCheckIn";
-import { BracketMapListDialog } from "../components/BracketMapListDialog";
 import * as AbDivisions from "../core/AbDivisions";
 import type { Bracket as BracketType } from "../core/Bracket";
 import type { MatchExitGroupsById } from "../core/Bracket/Bracket";
@@ -64,6 +65,11 @@ import {
 	tournamentChannel,
 } from "../tournament-bracket-utils";
 import styles from "./to.$id.brackets.module.css";
+
+const BracketMapListDialog = lazy(
+	() => import("../components/BracketMapListDialog"),
+	{ export: "BracketMapListDialog" },
+);
 
 export const handle: SendouRouteHandle = {
 	mainBreakout: true,
@@ -415,11 +421,13 @@ function BracketStarter(props: {
 	return (
 		<>
 			{isHydrated() && dialogOpen() ? (
-				<BracketMapListDialog
-					close={close}
-					bracket={props.bracket}
-					bracketIdx={props.bracketIdx}
-				/>
+				<Loading fallback={null}>
+					<BracketMapListDialog
+						close={close}
+						bracket={props.bracket}
+						bracketIdx={props.bracketIdx}
+					/>
+				</Loading>
 			) : null}
 			<SendouButton
 				variant="outlined"
@@ -477,12 +485,14 @@ function MapPreparer(props: { bracket: BracketType; bracketIdx: number }) {
 	return (
 		<>
 			{isHydrated() && dialogOpen() ? (
-				<BracketMapListDialog
-					close={close}
-					bracket={props.bracket}
-					bracketIdx={props.bracketIdx}
-					isPreparing
-				/>
+				<Loading fallback={null}>
+					<BracketMapListDialog
+						close={close}
+						bracket={props.bracket}
+						bracketIdx={props.bracketIdx}
+						isPreparing
+					/>
+				</Loading>
 			) : null}
 			<div class="stack sm horizontal items-center">
 				{hasPreparedMaps() ? (
@@ -835,6 +845,7 @@ function BracketStartSchedule(props: {
 }
 
 function CompactifyButton() {
+	const { t } = useTranslation(["common", "tournament"]);
 	const { bracketExpanded, setBracketExpanded } = useBracketExpanded();
 
 	return (
@@ -847,7 +858,9 @@ function CompactifyButton() {
 			class={styles.compactifyButton}
 			icon={bracketExpanded() ? <EyeOff /> : <Eye />}
 		>
-			{bracketExpanded() ? "Compactify" : "Show all"}
+			{bracketExpanded()
+				? t("tournament:bracket.compactify")
+				: t("common:actions.showAll")}
 		</SendouButton>
 	);
 }

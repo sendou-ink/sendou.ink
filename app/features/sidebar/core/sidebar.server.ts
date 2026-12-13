@@ -29,16 +29,21 @@ import * as ShowcaseTournaments from "~/features/front-page/core/ShowcaseTournam
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as LiveStreamRepository from "~/features/live-streams/LiveStreamRepository.server";
 import * as Seasons from "~/features/mmr/core/Seasons";
+import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
+import type { PresenceStatus } from "~/features/presence/presence-types";
 import { getSendouQSidebarStreams } from "~/features/sendouq-streams/core/streams.server";
+import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import {
 	type TournamentTierNumber,
 	WORST_TIER_NUMBER,
 } from "~/features/tournament/core/tiering";
+import * as TournamentOrganizationRepository from "~/features/tournament-organization/TournamentOrganizationRepository.server";
+import { tournamentOrganizationPage } from "~/features/tournament-organization/tournament-organization-urls";
 import { cache, ttl } from "~/utils/cache.server";
 import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import type { CommonUser } from "~/utils/kysely.server";
-import { avatarUrl, BLANK_IMAGE_URL, userPage } from "~/utils/urls";
+import { avatarUrl, BLANK_IMAGE_URL, teamPage, userPage } from "~/utils/urls";
 import * as StreamRanking from "./StreamRanking";
 
 type SidebarFriend = {
@@ -55,8 +60,14 @@ type SidebarFriend = {
 	stream: FriendActivity["stream"];
 };
 
+/** A team or organization of the user, listed in the top nav's Menu */
+type SidebarMembership = {
+	name: string;
+	url: string;
+	logoUrl: string | null;
+};
+
 const MAX_EVENTS_VISIBLE = 5;
-const MAX_FRIENDS_VISIBLE = 8;
 const MAX_STREAMS_VISIBLE = 5;
 const UPCOMING_TOURNAMENT_WINDOW_DAYS = 3;
 const SENDOUQ_QUOTA = 2;
@@ -74,6 +85,8 @@ export async function resolveSidebarData(user: AuthenticatedUser | undefined) {
 			savedTournamentIds: [] as number[],
 			incomingFriendRequestIds: [] as number[],
 			scheduleNudge: false,
+			teams: [] as SidebarMembership[],
+			organizations: [] as SidebarMembership[],
 		};
 	}
 
@@ -83,6 +96,8 @@ export async function resolveSidebarData(user: AuthenticatedUser | undefined) {
 	const incomingFriendRequestIds =
 		await FriendRepository.findPendingReceivedRequestIds(userId);
 	const scheduleNudge = await showScheduleNudge(user);
+	const teams = await ownTeams(userId);
+	const organizations = await ownOrganizations(userId);
 
 	const events = UserEvents.flatten(ownEvents, { unbookedScrims: true }).slice(
 		0,
@@ -103,7 +118,30 @@ export async function resolveSidebarData(user: AuthenticatedUser | undefined) {
 		savedTournamentIds,
 		incomingFriendRequestIds,
 		scheduleNudge,
+		teams,
+		organizations,
 	};
+}
+
+async function ownTeams(userId: number): Promise<SidebarMembership[]> {
+	const teams = await TeamRepository.findAllByMemberUserId(userId);
+
+	return teams.map((team) => ({
+		name: team.name,
+		url: teamPage(team.customUrl),
+		logoUrl: team.logoUrl,
+	}));
+}
+
+async function ownOrganizations(userId: number): Promise<SidebarMembership[]> {
+	const organizations =
+		await TournamentOrganizationRepository.findByUserId(userId);
+
+	return organizations.map((organization) => ({
+		name: organization.name,
+		url: tournamentOrganizationPage({ organizationSlug: organization.slug }),
+		logoUrl: organization.logoUrl,
+	}));
 }
 
 /** Prompt to report next week: on its last day, still empty, and not dismissed this week. */
@@ -300,6 +338,7 @@ async function resolveFriends({
 			isFriend: row.friendshipId !== null,
 			isPinned: Boolean(row.isPinned),
 			activityType: activity.type,
+			presence: PresenceStore.statusOf(row.id),
 		};
 	});
 
@@ -313,10 +352,11 @@ type OrderableFriend = {
 	isFriend: boolean;
 	isPinned: boolean;
 	activityType: FriendActivityType | null;
+	presence: PresenceStatus;
 };
 
 /**
- * Pinned friends with activity, the rest with activity, pinned idle friends, the rest, truncated to what fits. Each section keeps its own order of activity type quotas, friends before team members.
+ * Pinned friends with activity, the rest with activity, pinned friends without activity, the rest (those two by status). Each section keeps its own order of activity type quotas, friends before team members.
  * @internal
  */
 export function orderSidebarFriends<T extends OrderableFriend>(entries: T[]) {
@@ -357,10 +397,7 @@ export function orderSidebarFriends<T extends OrderableFriend>(entries: T[]) {
 		...idleTeamMembers,
 	];
 
-	return R.sortBy(ordered, friendSectionSortValue).slice(
-		0,
-		MAX_FRIENDS_VISIBLE,
-	);
+	return R.sortBy(ordered, friendSectionSortValue);
 }
 
 function rowToSidebarFriend({

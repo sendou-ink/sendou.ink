@@ -5,7 +5,6 @@ import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
 import { Image, TierImage } from "~/components/Image";
 import { Armchair, Edit, LogOut } from "~/components/icons/lucide";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import type { TierName } from "~/features/mmr/mmr-constants";
 import {
 	UserCard,
@@ -508,9 +507,12 @@ function RosterMemberLink(props: { member: RosterTabMember; class?: string }) {
 	return (
 		<UserCard userId={props.member.id}>
 			<span class={props.class}>
-				<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="xs">
-					<Avatar user={props.member} size="xxs" />
-				</NoteAvatar>
+				<Avatar
+					user={props.member}
+					size="xxs"
+					sentiment={cardData()?.privateNote?.sentiment}
+					withStatus
+				/>
 				<div class={styles.memberNameStack}>
 					<span>{props.member.username}</span>
 					{props.member.inGameName ? (

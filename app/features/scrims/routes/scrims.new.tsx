@@ -20,6 +20,7 @@ import type { SendouRouteHandle } from "~/utils/remix.server";
 import { Main } from "../../../components/Main";
 import { ScrimSchedulePicker } from "../components/ScrimSchedulePicker";
 import { WithFormField } from "../components/WithFormField";
+import * as Scrim from "../core/Scrim";
 import type { loader } from "../loaders/scrims.new.server";
 import { SCRIM } from "../scrims-constants";
 import { scrimsNewFormSchema } from "../scrims-schemas";
@@ -42,8 +43,9 @@ export default function NewScrimPage() {
 	const { t } = useTranslation(["scrims"]);
 	const data = useLoaderData<typeof loader>();
 
+	const teams = () => data.teams.filter(Scrim.hasEnoughMembersToScrim);
 	const defaultTeam = () =>
-		data.teams.find((team) => team.isMainTeam) ?? data.teams[0];
+		teams().find((team) => team.isMainTeam) ?? teams()[0];
 
 	return (
 		<Main>
@@ -75,7 +77,7 @@ export default function NewScrimPage() {
 						<FormField name="from">
 							{(fieldProps: CustomFieldRenderProps) => (
 								<WithFormField
-									usersTeams={data.teams}
+									usersTeams={teams()}
 									recentPickupRosters={data.recentPickupRosters}
 									{...fieldProps}
 								/>

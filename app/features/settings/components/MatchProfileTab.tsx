@@ -5,6 +5,7 @@ import { LinkButton } from "~/components/elements/Button";
 import { FormMessage } from "~/components/FormMessage";
 import { Pencil } from "~/components/icons/lucide";
 import type { UserMapModePreferences } from "~/db/tables-json";
+import { preferencesFromRaw } from "~/features/match-profile/banned-maps";
 import { userCardEditPage } from "~/features/user-card/user-card-urls";
 import type { CustomFieldRenderProps } from "~/form/FormField";
 import { SendouForm } from "~/form/SendouForm";
@@ -13,10 +14,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { loader } from "../loaders/settings.server";
 import { updateMatchProfileSchema } from "../match-profile-schemas";
 import { MATCH_PROFILE_WEAPON_POOL_ID } from "../settings-constants";
-import {
-	MapModePreferencesField,
-	preferencesFromRaw,
-} from "./MapModePreferencesField";
+import { MapModePreferencesField } from "./MapModePreferencesField";
 import { NoScreenSetting } from "./NoScreenSetting";
 
 export function MatchProfileTab() {

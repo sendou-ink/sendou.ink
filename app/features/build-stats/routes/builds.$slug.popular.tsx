@@ -8,7 +8,7 @@ import { WeaponBuildsLayout } from "~/features/builds/components/WeaponBuildsLay
 import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { weaponNameSlugToId, weaponSlug } from "~/utils/english-weapon-names";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -57,7 +57,7 @@ export default function PopularBuildsPage(
 	props: RouteProps<"/builds/:slug/popular">,
 ) {
 	const { t } = useTranslation(["builds", "weapons"]);
-	const [params] = useSearchParamsTyped(buildStatsSearchParams);
+	const params = useLocationSearchParams(buildStatsSearchParams);
 	const data = createMemo(() =>
 		queries.weaponPopularBuilds(props.params.slug, params().date),
 	);
@@ -78,9 +78,11 @@ export default function PopularBuildsPage(
 					when={data().popular.builds.length !== 0}
 					fallback={
 						<EmptyState navItem="builds">
-							{data().date === ANY_TIME
-								? t("builds:noBuildsForWeapon")
-								: t("builds:noBuildsMatchingFilters")}
+							{data().popular.playersCount > 0
+								? t("builds:popular.noSharedBuilds")
+								: data().date === ANY_TIME
+									? t("builds:noBuildsForWeapon")
+									: t("builds:noBuildsMatchingFilters")}
 						</EmptyState>
 					}
 				>

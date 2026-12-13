@@ -21,7 +21,6 @@ import {
 	VolumeX,
 	X,
 } from "~/components/icons/lucide";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { useUser } from "~/features/auth/core/user";
 import { MATCHES_COUNT_NEEDED_FOR_LEADERBOARD } from "~/features/leaderboards/leaderboards-constants";
 import { ordinalToRoundedSp } from "~/features/mmr/mmr-utils";
@@ -347,12 +346,12 @@ function GroupMember(props: {
 						<span
 							class={`${styles.memberIdentity} stack xs horizontal items-center`}
 						>
-							<NoteAvatar
+							<Avatar
+								user={props.member}
+								size="xs"
 								sentiment={cardData()?.privateNote?.sentiment}
-								size="sm"
-							>
-								<Avatar user={props.member} size="xs" />
-							</NoteAvatar>
+								withStatus
+							/>
 							<span class={`${styles.name} truncate`}>
 								{props.member.inGameName ? (
 									<>

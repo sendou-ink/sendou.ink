@@ -1,0 +1,80 @@
+{
+  "event": "Scoreboard",
+  "data": {
+    "lobby": "PRIVATE",
+    "mode": "SZ",
+    "stage": 10,
+    "stageLabel": "MakoMart",
+    "matchScores": [
+      100,
+      0
+    ],
+    "players": [
+      {
+        "name": "lidl",
+        "weaponId": 4010,
+        "paint": 1005,
+        "ka": 12,
+        "d": 4,
+        "s": 4
+      },
+      {
+        "name": "fat yoshi",
+        "weaponId": 7022,
+        "paint": 1119,
+        "ka": 8,
+        "d": 1,
+        "s": 3
+      },
+      {
+        "name": "evil yoshi",
+        "weaponId": 50,
+        "paint": 659,
+        "ka": 10,
+        "d": 4,
+        "s": 1
+      },
+      {
+        "name": "eliasmo",
+        "weaponId": 2000,
+        "paint": 388,
+        "ka": 5,
+        "d": 8,
+        "s": 1
+      },
+      {
+        "name": "Laby",
+        "weaponId": 211,
+        "paint": 550,
+        "ka": 8,
+        "d": 9,
+        "s": 1
+      },
+      {
+        "name": "エクスタシー",
+        "weaponId": 60,
+        "paint": 1274,
+        "ka": 7,
+        "d": 4,
+        "s": 5
+      },
+      {
+        "name": "オーラモンスター",
+        "weaponId": 2021,
+        "paint": 729,
+        "ka": 1,
+        "d": 4,
+        "s": 3
+      },
+      {
+        "name": "Glorpis ☆",
+        "weaponId": 8002,
+        "paint": 713,
+        "ka": 7,
+        "d": 8,
+        "s": 3
+      }
+    ],
+    "povIndex": 6
+  }
+}

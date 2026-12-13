@@ -10,6 +10,8 @@ export function SideNav(
 		class?: string;
 		footer?: JSX.Element;
 		top?: JSX.Element;
+		/** at the right end of the top strip, e.g. the button collapsing the side nav */
+		topAction?: JSX.Element;
 		topCentered?: boolean;
 		collapsed?: boolean;
 	} & Omit<JSX.HTMLAttributes<HTMLElement>, "children" | "class">,
@@ -20,9 +22,11 @@ export function SideNav(
 		"class",
 		"footer",
 		"top",
+		"topAction",
 		"topCentered",
 		"collapsed",
 	);
+	const topAction = children(() => props.topAction);
 
 	return (
 		<nav
@@ -40,6 +44,9 @@ export function SideNav(
 				]}
 			>
 				{props.top}
+				{topAction() ? (
+					<div class={styles.sideNavTopAction}>{topAction()}</div>
+				) : null}
 			</div>
 			<div class={styles.sideNavInner}>{props.children}</div>
 			{props.footer}

@@ -196,12 +196,12 @@ function BracketReset() {
 	>(undefined);
 	const [confirmText, setConfirmText] = createSignal("");
 
-	const bracketToDelete = () =>
-		selectedBracketId() ?? inProgressBrackets()[0].id;
-
-	const bracketToDeleteName = () =>
-		inProgressBrackets().find((bracket) => bracket.id === bracketToDelete())
-			?.name;
+	const selectedBracket = () =>
+		inProgressBrackets().find(
+			(bracket) => bracket.id === selectedBracketId(),
+		) ?? inProgressBrackets().at(0);
+	const bracketToDelete = () => selectedBracket()?.id;
+	const bracketToDeleteName = () => selectedBracket()?.name;
 
 	return (
 		<Show

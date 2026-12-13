@@ -28,7 +28,8 @@ export function LookingColumns(props: {
 	availableCount: number;
 	/** Shown above the available groups, first in the merged list on narrow screens. */
 	pinned?: JSX.Element;
-	received: JSX.Element;
+	/** `null` hides the column, e.g. for a logged out visitor who can't be invited. */
+	received: JSX.Element | null;
 	receivedCount: number;
 }) {
 	const { t } = useTranslation(["q"]);
@@ -46,6 +47,7 @@ export function LookingColumns(props: {
 
 	const hasOwn = () => props.own !== null;
 	const hasInvited = () => invited() !== null && invited() !== undefined;
+	const hasReceived = () => received() !== null;
 
 	const receivedHeader = () =>
 		t(
@@ -65,9 +67,11 @@ export function LookingColumns(props: {
 					<SendouTab id="groups" number={props.availableCount}>
 						{t("q:looking.columns.groups")}
 					</SendouTab>
-					<SendouTab id="received" number={props.receivedCount}>
-						{receivedHeader()}
-					</SendouTab>
+					{hasReceived() ? (
+						<SendouTab id="received" number={props.receivedCount}>
+							{receivedHeader()}
+						</SendouTab>
+					) : null}
 					{hasOwn() ? (
 						<SendouTab id="own" number={props.own?.memberCount}>
 							{t("q:looking.columns.myGroup")}
@@ -102,10 +106,12 @@ export function LookingColumns(props: {
 							{available()}
 						</div>
 					</div>
-					<div class={styles.received} data-pane="received">
-						<ColumnHeader>{receivedHeader()}</ColumnHeader>
-						{received()}
-					</div>
+					{hasReceived() ? (
+						<div class={styles.received} data-pane="received">
+							<ColumnHeader>{receivedHeader()}</ColumnHeader>
+							{received()}
+						</div>
+					) : null}
 				</Flipper>
 			</div>
 		</div>

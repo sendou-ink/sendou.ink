@@ -5,6 +5,12 @@ import { Pause, Play, Radio, Send, Trash2 } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { eventsClient } from "~/features/events/events-client";
 import type { ServerEvent } from "~/features/events/events-types";
+import { presenceClient } from "~/features/presence/presence-client";
+import {
+	useOwnPresence,
+	usePresence,
+} from "~/features/presence/presence-hooks";
+import type { PresenceStatus } from "~/features/presence/presence-types";
 import { useExternalStore } from "~/hooks/useExternalStore";
 import { postDev } from "../../core/dev-api";
 import * as EventsRecorder from "../../core/EventsRecorder";
@@ -31,6 +37,14 @@ const READY_STATE_TONE = {
 	CONNECTED: "success",
 	CONNECTING: "warning",
 	CLOSED: "neutral",
+} as const;
+
+const PRESENCE_STATUS_TONE = {
+	STREAMING: "accent",
+	FREE_TO_PLAY: "info",
+	ONLINE: "success",
+	IDLE: "warning",
+	OFFLINE: "neutral",
 } as const;
 
 type RecordedEntries = ReturnType<typeof EventsRecorder.getSnapshot>;
@@ -99,6 +113,8 @@ function EventsApp() {
 				</div>
 			</SendouSection>
 
+			{user() ? <PresenceSection /> : null}
+
 			<SendouSection
 				title="Received"
 				action={
@@ -165,6 +181,67 @@ function EventsApp() {
 	);
 }
 
+function PresenceSection() {
+	const own = useOwnPresence();
+	const presence = useExternalStore(
+		presenceClient.subscribe,
+		presenceClient.getSnapshot,
+		presenceClient.getSnapshot,
+	);
+	const watchedUserIds = () => [...presence().statuses.keys()];
+
+	return (
+		<SendouSection title="Presence">
+			<div class={styles.topics}>
+				<span class="text-xs text-lighter">You:</span>
+				<Show
+					when={own()}
+					fallback={<span class="text-xs text-lighter">not told yet</span>}
+				>
+					{(told) => (
+						<>
+							<PresenceStatusChip status={told().status} />
+							<span class="text-xs text-lighter">
+								picked {told().choice.toLowerCase().replaceAll("_", " ")}
+							</span>
+						</>
+					)}
+				</Show>
+			</div>
+			<div class={styles.topics}>
+				<span class="text-xs text-lighter">Watched users:</span>
+				<For
+					each={watchedUserIds()}
+					fallback={<span class="text-xs text-lighter">none</span>}
+				>
+					{(userId) => <WatchedUser userId={userId} />}
+				</For>
+			</div>
+		</SendouSection>
+	);
+}
+
+function WatchedUser(props: { userId: number }) {
+	const status = usePresence(() => props.userId);
+
+	return (
+		<span class="stack horizontal xs items-center">
+			<code>#{props.userId}</code>
+			<Show when={status()}>
+				{(known) => <PresenceStatusChip status={known()} />}
+			</Show>
+		</span>
+	);
+}
+
+function PresenceStatusChip(props: { status: PresenceStatus }) {
+	return (
+		<DevChip tone={PRESENCE_STATUS_TONE[props.status]}>
+			{props.status.toLowerCase().replaceAll("_", " ")}
+		</DevChip>
+	);
+}
+
 function useReadyState() {
 	return useExternalStore(
 		eventsClient.subscribeToReadyState,
@@ -196,6 +273,8 @@ function describeEvent(event: ServerEvent) {
 			return event.scope ? JSON.stringify(event.scope) : "whole page";
 		case "voicePresence":
 			return `room ${event.roomId}, ${event.userIds.length} in call`;
+		case "presenceChanged":
+			return `user ${event.userId}: ${event.status.toLowerCase()}`;
 		default:
 			return "";
 	}

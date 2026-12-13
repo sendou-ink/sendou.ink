@@ -927,7 +927,9 @@ const SCENARIOS: Scenario[] = [
 			const [bravoId] = LobbySet.playersOf(set, "BRAVO");
 
 			if (state === "disputed") {
-				await actAs(bravoId, () => LobbyMatchRepository.disputeSet(set.id));
+				await actAs(bravoId, () =>
+					LobbyMatchRepository.disputeSet({ setId: set.id }),
+				);
 			}
 
 			const sittingOutId = playerIds.find(

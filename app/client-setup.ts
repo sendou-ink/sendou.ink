@@ -20,7 +20,7 @@ const FETCH_RETRY_JITTER_MS = 1000;
 // before hydration so the dev toolbar sees hydration mismatches too
 if (import.meta.env.DEV) ConsoleCapture.install();
 
-writeViewerTimezoneCookie();
+void writeViewerTimezoneCookie();
 skipReplayOfNativelyHandledClicks();
 sendPagePathWithServerFunctionCalls();
 

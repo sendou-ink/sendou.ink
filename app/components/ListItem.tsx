@@ -42,6 +42,7 @@ export function ListLink(props: {
 export function ListButton(
 	props: {
 		children: JSX.Element;
+		icon?: JSX.Element;
 		user?: Pick<CommonUser, "id" | "avatar">;
 		subtitle?: string | null;
 		badge?: string | null;
@@ -51,6 +52,7 @@ export function ListButton(
 	const rest = omit(
 		props,
 		"children",
+		"icon",
 		"user",
 		"subtitle",
 		"badge",
@@ -60,6 +62,7 @@ export function ListButton(
 	return (
 		<button type="button" class={styles.listButton} {...rest}>
 			<ListItemContent
+				icon={props.icon}
 				user={props.user}
 				subtitle={props.subtitle}
 				badge={props.badge}

@@ -85,7 +85,9 @@ async function playOut(lobbyId: number) {
 			}),
 		);
 	}
-	await withUserId(bravoPlayer, () => LobbyMatchRepository.confirmSet(set.id));
+	await withUserId(bravoPlayer, () =>
+		LobbyMatchRepository.confirmSet({ setId: set.id }),
+	);
 	await LobbyProgression.advance(lobbyId);
 }
 

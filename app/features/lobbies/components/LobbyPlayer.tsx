@@ -1,5 +1,4 @@
 import { Avatar } from "~/components/Avatar";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import {
 	UserCard,
 	useUserCardData,
@@ -16,9 +15,12 @@ export function LobbyPlayer(props: {
 	return (
 		<UserCard userId={props.user.id}>
 			<span class={styles.player}>
-				<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="xs">
-					<Avatar user={props.user} size="xxs" />
-				</NoteAvatar>
+				<Avatar
+					user={props.user}
+					size="xxs"
+					sentiment={cardData()?.privateNote?.sentiment}
+					withStatus
+				/>
 				<span class="truncate">{props.user.username}</span>
 			</span>
 		</UserCard>

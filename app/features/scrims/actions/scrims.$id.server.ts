@@ -15,7 +15,6 @@ import { assertUnreachable } from "~/utils/types";
 import { databaseTimestampToDate } from "../../../utils/dates";
 import { requireUser } from "../../auth/core/user.server";
 import * as Scrim from "../core/Scrim";
-import * as ScrimMapByMap from "../core/ScrimMapByMap";
 import * as ScrimMapListRepository from "../ScrimMapListRepository.server";
 import * as ScrimMapRepository from "../ScrimMapRepository.server";
 import * as ScrimPostRepository from "../ScrimPostRepository.server";
@@ -171,15 +170,13 @@ export const action = defineAction(
 				break;
 			}
 			case "UNDO_MAP": {
-				const { maps } = await loadMapByMapContext({ post, user });
+				await loadMapByMapContext({ post, user });
 
-				const latest = Scrim.lastReportedMap(maps);
-				errorToastIfFalsy(
-					ScrimMapByMap.canUndo(latest, maps),
-					"Nothing to undo",
-				);
-
-				await ScrimMapRepository.undoMostRecentMap(post.id);
+				const undone = await ScrimMapRepository.undoMap({
+					scrimPostId: post.id,
+					mapId: body.mapId,
+				});
+				if (!undone) return null;
 
 				broadcastRevalidate(post);
 				break;
@@ -190,29 +187,27 @@ export const action = defineAction(
 				const latest = Scrim.lastReportedMap(maps);
 				errorToastIfFalsy(latest, "No map to replay");
 
-				const currentMap = maps.find((m) => m.reportedAt === null);
-				errorToastIfFalsy(currentMap, "No current map to replace");
-
-				await ScrimMapRepository.replaceCurrentMap({
+				const replaced = await ScrimMapRepository.replaceCurrentMap({
 					scrimPostId: post.id,
+					mapId: body.mapId,
 					mode: latest!.mode,
 					stageId: latest!.stageId,
 				});
+				if (!replaced) return null;
 
 				broadcastMapChange({ post, type: "MAP_REPLAYED", user });
 				break;
 			}
 			case "PICK_MAP": {
-				const { maps } = await loadMapByMapContext({ post, user });
+				await loadMapByMapContext({ post, user });
 
-				const currentMap = maps.find((m) => m.reportedAt === null);
-				errorToastIfFalsy(currentMap, "No current map to replace");
-
-				await ScrimMapRepository.replaceCurrentMap({
+				const replaced = await ScrimMapRepository.replaceCurrentMap({
 					scrimPostId: post.id,
+					mapId: body.mapId,
 					mode: body.mode,
 					stageId: body.stageId,
 				});
+				if (!replaced) return null;
 
 				broadcastMapChange({ post, type: "MAP_PICKED", user });
 				break;
@@ -233,6 +228,8 @@ async function loadMapByMapContext({
 	post: NonNullable<Awaited<ReturnType<typeof ScrimPostRepository.findById>>>;
 	user: ReturnType<typeof requireUser>;
 }) {
+	errorToastIfFalsy(!post.canceled, "Scrim is canceled");
+
 	const viewerSide = Scrim.sideOfUser(post, user.id);
 
 	const maps = await ScrimMapRepository.findMapsByScrimPostId(post.id);

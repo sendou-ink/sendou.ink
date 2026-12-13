@@ -130,7 +130,7 @@ export default function ArtPage() {
 					</For>
 				</div>
 			</div>
-			{filteredTag() ? (
+			{filteredTag() && selectedTab() === ART_TABS.SHOWCASE ? (
 				<div class="text-xs text-lighter stack md horizontal items-center">
 					<p>{t("art:filteringByTag", { tag: filteredTag() })}</p>
 					<SendouButton

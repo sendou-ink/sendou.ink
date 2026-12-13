@@ -1,4 +1,3 @@
-import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, createUniqueId, For } from "solid-js";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import { useTranslation } from "~/modules/i18n/useTranslation";
@@ -31,7 +30,7 @@ type SelectFormFieldProps<V extends string> = Omit<
 interface ResolvedItem<V extends string> {
 	value: V;
 	resolvedLabel: string;
-	description?: JSX.Element;
+	description?: FormFieldItems<V>[number]["description"];
 	group?: string;
 }
 
@@ -62,7 +61,7 @@ export function SelectFormField<V extends string>(
 			(item): ResolvedItem<V> => ({
 				value: item.value,
 				resolvedLabel: resolveLabel(item.label),
-				description: item.description as JSX.Element,
+				description: item.description,
 				group: item.group ? resolveLabel(item.group) : undefined,
 			}),
 		),
@@ -250,7 +249,9 @@ function CustomSelect<V extends string>(props: {
 							<span class={styles.twoLineItem}>
 								<span slot="label">{item.textValue}</span>
 								<span slot="description" class={styles.itemDescription}>
-									{item.description}
+									{typeof item.description === "function"
+										? item.description()
+										: item.description}
 								</span>
 							</span>
 						) : (

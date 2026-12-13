@@ -56,7 +56,12 @@ export default function UserInfoPage() {
 			<div class="stack sm">
 				<div class={styles.header}>
 					<UserCard userId={layoutData().user.id}>
-						<Avatar user={layoutData().user} size="xmd" loading="eager" />
+						<Avatar
+							user={layoutData().user}
+							size="xmd"
+							loading="eager"
+							withStatus
+						/>
 					</UserCard>
 					<div class={styles.userInfo}>
 						<div class={styles.nameGroup}>

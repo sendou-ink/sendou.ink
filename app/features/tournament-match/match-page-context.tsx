@@ -30,6 +30,8 @@ interface MatchPageState {
 	teamsMissingActiveRoster: string[];
 	turnOfResult: ReturnType<typeof PickBan.turnOf>;
 	isPickBanStep: boolean;
+	/** The viewer may report or undo a score of the set right now. */
+	canReportScore: boolean;
 	matchIsLocked: boolean;
 	waitingForPreviousMatch: boolean;
 	/** The viewer's team of the set when they play for one. */
@@ -71,6 +73,7 @@ export function MatchPageProvider(props: {
 		teamsMissingActiveRoster: () => state().teamsMissingActiveRoster,
 		turnOfResult: () => state().turnOfResult,
 		isPickBanStep: () => state().isPickBanStep,
+		canReportScore: () => state().canReportScore,
 		matchIsLocked: () => state().matchIsLocked,
 		waitingForPreviousMatch: () => state().waitingForPreviousMatch,
 		ownTeamId: () => state().ownTeamId,
@@ -168,15 +171,17 @@ function resolveMatchPageState({
 
 	const joinInfo = resolveMatchJoinInfo({ tournament, data, teams });
 
+	const canReportScore = resolveCanReportScore({
+		tournament,
+		user,
+		teams,
+		isParticipant,
+		matchIsOver: data.matchIsOver,
+		waitingForPreviousMatch,
+	});
+
 	const tabs = resolveVisibleTabs({
-		canReportScore: resolveCanReportScore({
-			tournament,
-			user,
-			teams,
-			isParticipant,
-			matchIsOver: data.matchIsOver,
-			waitingForPreviousMatch,
-		}),
+		canReportScore,
 		canReportWeapons:
 			isParticipant && tournament.weaponReportingOpen && hasReportedMaps,
 		hasCurrentMap: Boolean(currentMap),
@@ -204,6 +209,7 @@ function resolveMatchPageState({
 		teamsMissingActiveRoster,
 		turnOfResult,
 		isPickBanStep,
+		canReportScore,
 		matchIsLocked: lockedForCast,
 		waitingForPreviousMatch,
 		ownTeamId: data.schedule.ownTeamId,

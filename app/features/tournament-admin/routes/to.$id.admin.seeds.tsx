@@ -1,5 +1,6 @@
 import { useIsRouting } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
+import * as R from "remeda";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
@@ -45,8 +46,16 @@ export default function TournamentAdminSeedsPage() {
 	const data = useLoaderData<typeof loader>();
 	const isRouting = useIsRouting();
 	// initialised once, as React's useState: later loader data does not reset the order being edited
-	const [teamOrder, setTeamOrder] = createSeededSignal<number[]>(() =>
+	const [localTeamOrder, setTeamOrder] = createSeededSignal<number[]>(() =>
 		data.teams.map((t) => t.id),
+	);
+	const teamOrder = createMemo(
+		() =>
+			reconcileTeamOrder(
+				localTeamOrder(),
+				data.teams.map((t) => t.id),
+			),
+		{ equals: R.isDeepEqual },
 	);
 	const [activeTeamId, setActiveTeamId] = createSignal<number | null>(null);
 
@@ -61,10 +70,13 @@ export default function TournamentAdminSeedsPage() {
 				: { distance: 8 },
 		onDragStart: (id) => setActiveTeamId(id),
 		onDragEnd: () => setActiveTeamId(null),
-		onDrop: (activeId, overId) =>
-			setTeamOrder((teamIds) =>
-				arrayMove(teamIds, teamIds.indexOf(activeId), teamIds.indexOf(overId)),
-			),
+		onDrop: (activeId, overId) => {
+			const order = teamOrder();
+
+			setTeamOrder(
+				arrayMove(order, order.indexOf(activeId), order.indexOf(overId)),
+			);
+		},
 	});
 
 	const newTeamIds = createMemo(() =>
@@ -597,11 +609,24 @@ function SeedAlert(props: {
 	teamOrder: number[];
 	teams: TournamentTeamFull[];
 }) {
-	const teamOrderChanged = () => {
-		const teamOrderInDb = props.teams.map((t) => t.id);
+	const teamOrderChanged = createMemo(() => {
+		const bracketIdxById = new Map(
+			props.teams.map((team) => [team.id, team.startingBracketIdx ?? 0]),
+		);
+		const serverOrder = props.teams.map((team) => team.id);
 
-		return props.teamOrder.some((id, i) => id !== teamOrderInDb[i]);
-	};
+		return R.unique([...bracketIdxById.values()]).some((startingBracketIdx) => {
+			const idsOfBracket = (ids: number[]) =>
+				ids.filter(
+					(id) => (bracketIdxById.get(id) ?? 0) === startingBracketIdx,
+				);
+
+			return !R.isDeepEqual(
+				idsOfBracket(props.teamOrder),
+				idsOfBracket(serverOrder),
+			);
+		});
+	});
 
 	return (
 		<div class={styles.form}>
@@ -722,6 +747,17 @@ function RowContents(props: {
 			</div>
 		</>
 	);
+}
+
+/** The organizer's order with teams that left dropped and teams that registered since slotted in where the server places them. */
+function reconcileTeamOrder(localOrder: number[], orderInDb: number[]) {
+	const result = localOrder.filter((id) => orderInDb.includes(id));
+	for (const [indexInDb, id] of orderInDb.entries()) {
+		if (result.includes(id)) continue;
+		result.splice(Math.min(indexInDb, result.length), 0, id);
+	}
+
+	return result;
 }
 
 function computeNewTeamIds(

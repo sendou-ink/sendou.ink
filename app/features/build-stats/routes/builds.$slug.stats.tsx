@@ -24,7 +24,7 @@ import type {
 	MainWeaponId,
 } from "~/modules/in-game-lists/types";
 import { weaponIdToCategory } from "~/modules/in-game-lists/weapon-ids";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import { weaponNameSlugToId } from "~/utils/english-weapon-names";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -77,7 +77,7 @@ export default function BuildStatsPage(
 	props: RouteProps<"/builds/:slug/stats">,
 ) {
 	const { t } = useTranslation(["builds", "weapons"]);
-	const [params] = useSearchParamsTyped(buildStatsSearchParams);
+	const params = useLocationSearchParams(buildStatsSearchParams);
 	const data = createMemo(() =>
 		queries.weaponAbilityStats(props.params.slug, params().date),
 	);

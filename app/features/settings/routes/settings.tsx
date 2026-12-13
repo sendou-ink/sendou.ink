@@ -7,7 +7,6 @@ import {
 } from "~/components/elements/Tabs";
 import {
 	Globe,
-	LogOut,
 	Map as MapIcon,
 	MessageSquare,
 	Palette,
@@ -16,18 +15,14 @@ import {
 	Volume2,
 } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
+import { LogOutButton } from "~/features/auth/components/LogOutButton";
 import { useUser } from "~/features/auth/core/user";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-import {
-	DISCORD_REFRESH_URL,
-	LOG_OUT_URL,
-	navIconUrl,
-	SETTINGS_PAGE,
-} from "~/utils/urls";
+import { DISCORD_REFRESH_URL, navIconUrl, SETTINGS_PAGE } from "~/utils/urls";
 import { ChatTab } from "../components/ChatTab";
 import { LocaleTab } from "../components/LocaleTab";
 import { MatchProfileTab } from "../components/MatchProfileTab";
@@ -87,16 +82,7 @@ export default function SettingsPage() {
 									{t("settings:refreshFromDiscord")}
 								</SendouButton>
 							</form>
-							<form method="post" action={LOG_OUT_URL}>
-								<SendouButton
-									size="small"
-									variant="outlined"
-									icon={<LogOut />}
-									type="submit"
-								>
-									{t("common:header.logout")}
-								</SendouButton>
-							</form>
+							<LogOutButton />
 						</div>
 					) : null}
 				</div>

@@ -28,6 +28,10 @@
 	gap: var(--s-1-5);
 	align-items: center;
 	color: var(--color-text);
+
+	&:hover {
+		text-decoration: underline;
+	}
 }
 
 .standingsTeamNameText {

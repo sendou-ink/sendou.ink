@@ -56,25 +56,7 @@ export default function BadgeDetailsPage(props: { children?: JSX.Element }) {
 					<Trans
 						t={t as (key: string) => string}
 						i18nKey="managedBy"
-						components={[
-							() => (
-								<span>
-									<Show
-										when={data.badge.managers.length > 0}
-										fallback={<span>???</span>}
-									>
-										<For each={data.badge.managers}>
-											{(manager, idx) => (
-												<span>
-													<a href={userPage(manager)}>{manager.username}</a>
-													{idx() < data.badge.managers.length - 1 ? ", " : ""}
-												</span>
-											)}
-										</For>
-									</Show>
-								</span>
-							),
-						]}
+						components={[() => <BadgeManagers badge={data.badge} />]}
 					/>{" "}
 					(
 					<Trans
@@ -116,6 +98,25 @@ export default function BadgeDetailsPage(props: { children?: JSX.Element }) {
 				</ul>
 			</div>
 		</div>
+	);
+}
+
+function BadgeManagers(props: {
+	badge: SerializeFrom<typeof loader>["badge"];
+}) {
+	return (
+		<Show when={props.badge.managers.length > 0} fallback={<span>???</span>}>
+			<span>
+				<For each={props.badge.managers}>
+					{(manager, idx) => (
+						<span>
+							<a href={userPage(manager)}>{manager.username}</a>
+							{idx() < props.badge.managers.length - 1 ? ", " : ""}
+						</span>
+					)}
+				</For>
+			</span>
+		</Show>
 	);
 }
 

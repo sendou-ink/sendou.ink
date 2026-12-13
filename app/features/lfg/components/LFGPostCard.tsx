@@ -18,7 +18,6 @@ import {
 	lfgPostGraphicPath,
 } from "~/components/LFGPostGraphic";
 import { LocaleTime } from "~/components/LocaleTime";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
 import { lfgNewPostPage } from "~/features/lfg/lfg-urls";
 import {
@@ -201,9 +200,11 @@ function PostTeamMember(props: { member: BoardTeam["members"][number] }) {
 		<div class={["stack sm items-center", styles.teamMember]}>
 			<UserCard userId={props.member.id} withMutualFriends>
 				<span class="stack sm items-center">
-					<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="sm">
-						<Avatar size="xs" user={props.member} />
-					</NoteAvatar>
+					<Avatar
+						size="xs"
+						user={props.member}
+						sentiment={cardData()?.privateNote?.sentiment}
+					/>
 					<span class={[styles.teamMemberName, "truncate"]}>
 						{props.member.username}
 					</span>
@@ -225,12 +226,11 @@ function PostUserHeader(props: {
 				<div class="stack horizontal sm items-center text-md font-bold">
 					<UserCard userId={props.author.id} withMutualFriends>
 						<span class="stack sm horizontal items-center">
-							<NoteAvatar
+							<Avatar
+								size="xsm"
+								user={props.author}
 								sentiment={cardData()?.privateNote?.sentiment}
-								size="md"
-							>
-								<Avatar size="xsm" user={props.author} />
-							</NoteAvatar>
+							/>
 							<span class={[styles.userName, "truncate"]}>
 								{props.author.username}
 							</span>

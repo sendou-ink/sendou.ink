@@ -9,6 +9,7 @@ import {
 	createSignal,
 	For,
 	flush,
+	latest,
 	onSettled,
 	children as resolveChildren,
 	Show,
@@ -57,6 +58,9 @@ import {
 	validateField,
 	wallClocksToInstants,
 } from "./utils";
+
+/** Not part of the form's identity: an error toast's redirect must not reset what the user typed. */
+const SEARCH_PARAMS_KEEPING_FORM = [...formSearchParams.keys, "__error"];
 
 type RequiredDefaultKeys<T extends v.ObjectEntries> = {
 	[K in keyof T & string]: T[K] extends { _requiresDefault: true } ? K : never;
@@ -217,7 +221,7 @@ export function SendouForm<T extends v.ObjectEntries>(
 	const location = useLocation();
 	const formKey = createMemo(
 		() =>
-			`${location.pathname}?${SearchParams.omitFromSearch(formSearchParams.keys, location.search)}`,
+			`${location.pathname}?${SearchParams.omitFromSearch(SEARCH_PARAMS_KEEPING_FORM, location.search)}`,
 	);
 
 	return (
@@ -305,15 +309,30 @@ function SendouFormInner(props: AnyFormProps) {
 		},
 	});
 
+	const location = useLocation();
+	// an error toast's redirect can land and be cleaned off the URL again before the submission settles
+	let sawErrorToastWhileSubmitting = false;
 	createEffect(
-		() => ({ state: fetcher.state(), data: fetcher.data() }),
+		() => ({
+			state: fetcher.state(),
+			data: fetcher.data(),
+			isErrorToastRedirect:
+				SearchParams.pickRelevantSearch(
+					["__error"],
+					latest(() => location.search),
+				) !== "",
+		}),
 		(current, previous) => {
-			if (
-				previous &&
+			const hasSettled =
+				previous !== undefined &&
 				previous.state !== "idle" &&
-				current.state === "idle" &&
-				!current.data?.fieldErrors
-			) {
+				current.state === "idle";
+			const failedWithToast =
+				current.isErrorToastRedirect || sawErrorToastWhileSubmitting;
+			sawErrorToastWhileSubmitting =
+				current.state !== "idle" && failedWithToast;
+
+			if (hasSettled && !current.data?.fieldErrors && !failedWithToast) {
 				state.latest.dirty = false;
 				props.onSuccess?.();
 			}

@@ -18,6 +18,7 @@ import {
 	useEventsConnection,
 } from "~/features/events/events-hooks";
 import { chatRoomChannel } from "~/features/events/events-types";
+import { usePresenceActivityPings } from "~/features/presence/presence-hooks";
 import { useMatches } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useExternalStore } from "~/hooks/useExternalStore";
@@ -127,6 +128,7 @@ function ChatProviderInner(props: {
 }) {
 	const userId = createMemo(() => props.user.id);
 	useEventsConnection(() => true);
+	usePresenceActivityPings();
 	useServerRevalidationEvents(userId);
 	useHoldRevalidationsDuringSubmissions();
 

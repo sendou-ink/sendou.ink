@@ -103,6 +103,7 @@ export function MySchedule(props: {
 
 	const saveWeek = () => {
 		submit("SAVE_WEEK", {
+			timezone: props.data.timezone,
 			days: shownDays().map((day) => ({
 				date: day.date,
 				ranges: day.ranges,

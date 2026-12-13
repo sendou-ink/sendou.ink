@@ -57,13 +57,13 @@ export default function PlusCommentModalPage() {
 				/>
 			</Match>
 			<Match when={!canComment()}>
-				<Redirect to={plusSuggestionPage()} />
+				<Redirect to={plusSuggestionPage({ tier: tierSuggestedTo() })} />
 			</Match>
 			<Match when={userBeingCommented()}>
 				{(commented) => (
 					<SendouDialog
 						heading={`${commented().suggested.username}'s +${tierSuggestedTo()} suggestion`}
-						onCloseTo={plusSuggestionPage()}
+						onCloseTo={plusSuggestionPage({ tier: tierSuggestedTo() })}
 					>
 						<SendouForm
 							schema={followUpCommentFormSchema}

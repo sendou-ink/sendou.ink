@@ -3,7 +3,6 @@ import { sub } from "date-fns";
 import { createMemo, Match, Show, Switch, useContext } from "solid-js";
 import { toastQueue } from "~/components/elements/Toast";
 import { Reply as ReplyIcon, RotateCw } from "~/components/icons/lucide";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { PagePill } from "~/components/PagePill";
 import { QRCodeSVG } from "~/components/QRCodeSVG";
 import { Config } from "~/config";
@@ -372,9 +371,12 @@ function AuthorAvatar(props: { author: ChatMessageAuthor }) {
 
 	return (
 		<UserCard userId={props.author.id} loadOnOpen>
-			<NoteAvatar sentiment={sentiment()} size="xs">
-				<Avatar user={props.author} size="xs" alt={props.author.username} />
-			</NoteAvatar>
+			<Avatar
+				user={props.author}
+				size="xs"
+				alt={props.author.username}
+				sentiment={sentiment()}
+			/>
 		</UserCard>
 	);
 }

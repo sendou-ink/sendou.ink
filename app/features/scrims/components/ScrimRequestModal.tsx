@@ -13,6 +13,7 @@ import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
+import * as Scrim from "../core/Scrim";
 import type { loader as scrimsLoader } from "../loaders/scrims.server";
 import { SCRIM } from "../scrims-constants";
 import { scrimRequestFormSchema } from "../scrims-schemas";
@@ -27,6 +28,7 @@ export function ScrimRequestModal(props: {
 }) {
 	const { t, i18n } = useTranslation(["scrims"]);
 	const data = useLoaderData<typeof scrimsLoader>();
+	const teams = () => data.teams.filter(Scrim.hasEnoughMembersToScrim);
 	const { formatter: timeFormatter } = useDateTimeFormat({
 		hour: "numeric",
 		minute: "numeric",
@@ -59,8 +61,8 @@ export function ScrimRequestModal(props: {
 				defaultValues={{
 					scrimPostId: props.post.id,
 					from:
-						data.teams.length > 0
-							? { mode: "TEAM", teamId: data.teams[0].id }
+						teams().length > 0
+							? { mode: "TEAM", teamId: teams()[0].id }
 							: {
 									mode: "PICKUP",
 									users: R.times(
@@ -88,7 +90,7 @@ export function ScrimRequestModal(props: {
 						<Divider />
 						<FormField name="from">
 							{(fieldProps: CustomFieldRenderProps) => (
-								<WithFormField usersTeams={data.teams} {...fieldProps} />
+								<WithFormField usersTeams={teams()} {...fieldProps} />
 							)}
 						</FormField>
 						{props.post.rangeEndsAt ? (

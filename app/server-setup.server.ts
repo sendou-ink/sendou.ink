@@ -1,6 +1,7 @@
 /** Runs once per server start: cron routines, shutdown on deploy signals, process level error logging. */
 import cron from "node-cron";
 import { ServerConfig } from "~/config.server";
+import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import * as ServerShutdown from "~/modules/server-shutdown/ServerShutdown.server";
 import {
 	daily,
@@ -43,6 +44,11 @@ if (!global.appStartSignal && ServerConfig.isProduction && !IS_E2E_TEST_RUN) {
 		}
 	});
 }
+
+// the stream sync runs every few minutes and only in production, so start out with who is live now
+PresenceEvents.refreshStreaming().catch((error) =>
+	logger.error("Failed to load who is live on stream", error),
+);
 
 // a deploy's SIGTERM would otherwise wait on the never-ending event streams
 ServerShutdown.exitOnSignals();

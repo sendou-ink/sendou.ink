@@ -7,6 +7,7 @@ import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import type { CustomTheme, UserPreferences } from "~/db/tables-json";
 import { actorId } from "~/features/auth/core/user.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
+import type { PresenceChoice } from "~/features/presence/presence-types";
 import { PATRON_CHIP_THEME_VARS } from "~/features/theme/theme-constants";
 import {
 	BEST_TIER_NUMBER,
@@ -439,6 +440,7 @@ const findLeanByIdQuery = precompileSelect(({ id }: { id: number }) =>
 			"User.languages",
 			"User.inGameName",
 			"User.preferences",
+			"User.presenceChoice",
 			"PlusTier.tier as plusTier",
 			eb
 				.selectFrom("UserFriendCode")
@@ -447,6 +449,22 @@ const findLeanByIdQuery = precompileSelect(({ id }: { id: number }) =>
 				.orderBy("UserFriendCode.createdAt", "desc")
 				.limit(1)
 				.as("friendCode"),
+			eb
+				.or([
+					eb.exists(
+						eb
+							.selectFrom("TournamentResult")
+							.select("TournamentResult.userId")
+							.where("TournamentResult.userId", "=", id),
+					),
+					eb.exists(
+						eb
+							.selectFrom("CalendarEventResultPlayer")
+							.select("CalendarEventResultPlayer.userId")
+							.where("CalendarEventResultPlayer.userId", "=", id),
+					),
+				])
+				.as("hasResults"),
 			jsonObjectFrom(
 				eb
 					.selectFrom("TeamMember")
@@ -482,6 +500,7 @@ export async function findLeanById(id: number) {
 			"isApiAccesser",
 			"isPublicMapNoteAdder",
 		]),
+		hasResults: Boolean(user.hasResults),
 		roles: userRoles(user),
 	};
 }
@@ -1184,7 +1203,7 @@ export function searchExact(args: {
 
 	if (typeof args.customUrl === "string") {
 		filtered = true;
-		query = query.where("User.customUrl", "=", args.customUrl);
+		query = query.where("User.customUrl", "=", args.customUrl.toLowerCase());
 	}
 
 	invariant(filtered, "No search criteria provided");
@@ -1433,7 +1452,7 @@ export function updateOwnProfile(args: UpdateProfileArgs) {
 		// a removed or replaced custom avatar's image row is cleaned up
 		const current = await trx
 			.selectFrom("User")
-			.select("User.customAvatarImgId")
+			.select(["User.customAvatarImgId", "User.commissionsOpenedAt"])
 			.where("id", "=", userId)
 			.executeTakeFirst();
 		if (
@@ -1458,7 +1477,9 @@ export function updateOwnProfile(args: UpdateProfileArgs) {
 				commissionText: args.commissionText,
 				commissionsOpen: args.commissionsOpen,
 				commissionsOpenedAt:
-					args.commissionsOpen === 1 ? databaseTimestampNow() : null,
+					args.commissionsOpen === 1
+						? (current?.commissionsOpenedAt ?? databaseTimestampNow())
+						: null,
 				customAvatarImgId: args.customAvatarImgId ?? null,
 			})
 			.where("id", "=", userId)
@@ -1499,6 +1520,14 @@ export function updateOwnCustomTheme(css: CustomTheme | null) {
 		.set({
 			customTheme: css ? JSON.stringify(css) : null,
 		})
+		.where("id", "=", actorId())
+		.execute();
+}
+
+export function updateOwnPresenceChoice(presenceChoice: PresenceChoice) {
+	return db
+		.updateTable("User")
+		.set({ presenceChoice })
 		.where("id", "=", actorId())
 		.execute();
 }

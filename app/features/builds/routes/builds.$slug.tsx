@@ -10,7 +10,10 @@ import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { canonicalWeaponSplId } from "~/modules/in-game-lists/weapon-ids";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import { weaponNameSlugToId } from "~/utils/english-weapon-names";
 import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -148,8 +151,9 @@ function BuildCards(props: { builds: WeaponBuild[]; weaponId: MainWeaponId }) {
 export default function WeaponsBuildsPage(props: RouteProps<"/builds/:slug">) {
 	const { t } = useTranslation(["common", "builds", "weapons"]);
 	const [params, setParams] = useSearchParamsTyped(buildsSearchParams);
+	const locationParams = useLocationSearchParams(buildsSearchParams);
 	const page = createMemo(() =>
-		queries.weaponBuilds(props.params.slug, params()),
+		queries.weaponBuilds(props.params.slug, locationParams()),
 	);
 	const weaponId = () => page().weaponId;
 	const weaponName = () => t(`weapons:MAIN_${weaponId()}`);

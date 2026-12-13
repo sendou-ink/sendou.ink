@@ -6,7 +6,6 @@ import { SendouPopover } from "~/components/elements/Popover";
 import { ModeImage, StageImage } from "~/components/Image";
 import { InviteLinkInput } from "~/components/InviteLinkInput";
 import { HardDriveDownload, UserPlus } from "~/components/icons/lucide";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
 import { ImageExportDialog } from "~/features/img-export/components/ImageExportDialog";
@@ -16,6 +15,7 @@ import {
 } from "~/features/img-export/components/TournamentRunGraphic";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { tournamentJoinPage } from "~/features/tournament/tournament-urls";
+import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import type { TournamentTeamFull } from "~/features/tournament-bracket/core/Tournament.server";
 import {
 	UserCard,
@@ -66,10 +66,13 @@ export default function TournamentTeamPage() {
 	const { t } = useTranslation(["tournament"]);
 	const data = useLoaderData<typeof loader>();
 	const tournament = useTournament();
-	const teamIndex = () =>
-		tournament().ctx.teams.findIndex(
-			(candidate) => candidate.id === data.tournamentTeamId,
-		);
+	const statSquares = () => {
+		const seedInfo = divisionSeedInfo(tournament(), data.tournamentTeamId);
+
+		return data.record && seedInfo
+			? { record: data.record, ...seedInfo }
+			: null;
+	};
 
 	return (
 		<div class="stack lg">
@@ -91,12 +94,12 @@ export default function TournamentTeamPage() {
 					{(inviteCode) => <AddSubPopover inviteCode={inviteCode()} />}
 				</Show>
 			</div>
-			<Show when={data.record}>
-				{(record) => (
+			<Show when={statSquares()}>
+				{(squares) => (
 					<StatSquares
-						record={record()}
-						seed={teamIndex() + 1}
-						teamsCount={tournament().ctx.teams.length}
+						record={squares().record}
+						seed={squares().seed}
+						teamsCount={squares().teamsCount}
 					/>
 				)}
 			</Show>
@@ -476,9 +479,11 @@ function OpponentMember(props: {
 	return (
 		<UserCard userId={props.user.id}>
 			<span class={styles.teamSetOpponentMember}>
-				<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="xs">
-					<Avatar user={props.user} size="xxs" />
-				</NoteAvatar>
+				<Avatar
+					user={props.user}
+					size="xxs"
+					sentiment={cardData()?.privateNote?.sentiment}
+				/>
 				{props.user.username}
 			</span>
 		</UserCard>
@@ -509,5 +514,20 @@ function seriesWinsForGraphic({
 			previousWinsWithDates.length > 1
 				? previousWinsWithDates.at(-1)
 				: undefined,
+	};
+}
+
+/** Seeds count within the team's division (starting bracket), as on the teams list and in the bracket, the placement square names the division. */
+function divisionSeedInfo(tournament: Tournament, tournamentTeamId: number) {
+	const team = tournament.teamById(tournamentTeamId);
+	if (!team) return null;
+
+	const startingBracketIdx = team.startingBracketIdx ?? 0;
+
+	return {
+		seed: team.seed,
+		teamsCount: tournament.ctx.teams.filter(
+			(candidate) => (candidate.startingBracketIdx ?? 0) === startingBracketIdx,
+		).length,
 	};
 }

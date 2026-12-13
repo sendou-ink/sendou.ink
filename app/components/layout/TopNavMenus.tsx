@@ -1,141 +1,198 @@
-import { createSignal, For, flush } from "solid-js";
+import { useLocation } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
+import {
+	createSignal,
+	createUniqueId,
+	For,
+	flush,
+	onFlush,
+	onSettled,
+	Show,
+} from "solid-js";
 import { Config } from "~/config";
 import { useUser } from "~/features/auth/core/user";
+import { isNavLinkActive } from "~/glue/nav-link";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { navIconUrl } from "~/utils/urls";
+import type { RootLoaderData } from "~/root-loader.server";
+import { navIconUrl, userPage } from "~/utils/urls";
+import { Avatar } from "../Avatar";
 import { SendouPopover } from "../elements/Popover";
+import { Spinner } from "../elements/Spinner";
 import { Image } from "../Image";
-import { ChevronDown } from "../icons/lucide";
+import { LayoutGrid } from "../icons/lucide";
 import styles from "./TopNavMenus.module.css";
+import { usePendingNavigation } from "./usePendingNavigation";
 
-const MENU_ICON_SIZE = 24;
+const ICON_SIZE = 24;
 
-const NAV_CATEGORIES = [
+const PAGES = {
+	sendouq: { name: "sendouq", url: "q" },
+	calendar: { name: "calendar", url: "calendar" },
+	scrims: { name: "scrims", url: "scrims" },
+	lobbies: { name: "lobbies", url: "lobbies" },
+	lfg: { name: "lfg", url: "lfg" },
+	luti: { name: "luti", url: "luti" },
+	leaderboards: { name: "leaderboards", url: "leaderboards" },
+	xsearch: { name: "xsearch", url: "xsearch" },
+	trophies: { name: "trophies", url: "trophies" },
+	builds: { name: "builds", url: "builds" },
+	analyzer: { name: "analyzer", url: "analyzer" },
+	objectDamageCalculator: {
+		name: "object-damage-calculator",
+		url: "object-damage-calculator",
+	},
+	compAnalyzer: { name: "comp-analyzer", url: "comp-analyzer" },
+	plans: { name: "plans", url: "plans" },
+	maps: { name: "maps", url: "maps" },
+	scanner: { name: "scanner", url: "scanner" },
+	articles: { name: "articles", url: "a" },
+	vods: { name: "vods", url: "vods" },
+	art: { name: "art", url: "art" },
+	tierListMaker: { name: "tier-list-maker", url: "tier-list-maker" },
+	links: { name: "links", url: "links" },
+	plus: { name: "plus", url: "plus/suggestions" },
+	admin: { name: "admin", url: "admin", icon: "settings", staffOnly: true },
+} as const;
+
+/** `name` is its `common:pages` key, also the nav icon unless `icon` is given */
+type NavPage = (typeof PAGES)[keyof typeof PAGES];
+
+const LUTI_PAGES: NavPage[] = Config.showLutiNavItem ? [PAGES.luti] : [];
+
+/** The Menu's columns, grouped by what people come to do */
+const NAV_GROUPS: Array<{
+	name: "compete" | "learn" | "create" | "explore";
+	pages: NavPage[];
+}> = [
 	{
-		name: "play",
-		items: [
-			{ name: "sendouq", url: "q" },
-			{ name: "scrims", url: "scrims" },
-			{ name: "lobbies", url: "lobbies" },
-			{ name: "lfg", url: "lfg" },
-			{ name: "calendar", url: "calendar" },
-			{ name: "leaderboards", url: "leaderboards" },
-			...(Config.showLutiNavItem
-				? [{ name: "luti" as const, url: "luti" as const }]
-				: []),
+		name: "compete",
+		pages: [
+			PAGES.sendouq,
+			PAGES.calendar,
+			PAGES.scrims,
+			PAGES.lobbies,
+			PAGES.lfg,
+			...LUTI_PAGES,
 		],
 	},
 	{
-		name: "tools",
-		items: [
-			{ name: "analyzer", url: "analyzer" },
-			{ name: "comp-analyzer", url: "comp-analyzer" },
-			{ name: "object-damage-calculator", url: "object-damage-calculator" },
-			{ name: "plans", url: "plans" },
-			{ name: "maps", url: "maps" },
-			{ name: "tier-list-maker", url: "tier-list-maker" },
-			{ name: "xsearch", url: "xsearch" },
-			{ name: "scanner", url: "scanner" },
-			{
-				name: "admin",
-				url: "admin",
-				icon: "settings" as const,
-				staffOnly: true as const,
-			},
+		name: "learn",
+		pages: [
+			PAGES.builds,
+			PAGES.analyzer,
+			PAGES.objectDamageCalculator,
+			PAGES.compAnalyzer,
+			PAGES.vods,
 		],
 	},
 	{
-		name: "community",
-		items: [
-			{ name: "builds", url: "builds" },
-			{ name: "art", url: "art" },
-			{ name: "articles", url: "a" },
-			{ name: "vods", url: "vods" },
-			{ name: "trophies", url: "trophies" },
-			{ name: "links", url: "links" },
-			{ name: "plus", url: "plus/suggestions" },
+		name: "create",
+		pages: [
+			PAGES.plans,
+			PAGES.maps,
+			PAGES.tierListMaker,
+			PAGES.art,
+			PAGES.scanner,
 		],
 	},
-] as const;
+	{
+		name: "explore",
+		pages: [
+			PAGES.leaderboards,
+			PAGES.xsearch,
+			PAGES.trophies,
+			PAGES.articles,
+			PAGES.links,
+			PAGES.plus,
+			PAGES.admin,
+		],
+	},
+];
 
-interface MenuOpenState {
-	readonly isOpen: boolean;
-	/** opened while another menu was open, so it shows already expanded */
-	readonly isSwitchedTo: boolean;
-	readonly anotherIsOpen: boolean;
-	onOpenChange: (open: boolean) => void;
-}
+/** Shown as icons next to the Menu, most visited first, as many as the header has room for */
+const QUICK_ACCESS_PAGES: NavPage[] = [
+	PAGES.sendouq,
+	PAGES.scrims,
+	PAGES.calendar,
+	PAGES.builds,
+	PAGES.plans,
+	PAGES.scanner,
+	PAGES.vods,
+	PAGES.analyzer,
+	PAGES.objectDamageCalculator,
+	PAGES.lobbies,
+	PAGES.lfg,
+	PAGES.leaderboards,
+	PAGES.xsearch,
+	PAGES.compAnalyzer,
+	PAGES.maps,
+	PAGES.tierListMaker,
+	PAGES.art,
+	PAGES.articles,
+	PAGES.trophies,
+	...LUTI_PAGES,
+	PAGES.plus,
+	PAGES.links,
+];
 
-export function TopNavMenus() {
-	const [openMenu, setOpenMenu] = createSignal<{
-		name: string;
-		isSwitchedTo: boolean;
-	} | null>(null);
+/** A team or organization of the logged in user */
+type Membership = NonNullable<RootLoaderData["sidebar"]>["teams"][number];
 
-	const openStateOf = (name: string): MenuOpenState => ({
-		get isOpen() {
-			return openMenu()?.name === name;
-		},
-		get isSwitchedTo() {
-			const current = openMenu();
-			return current?.name === name && current.isSwitchedTo;
-		},
-		get anotherIsOpen() {
-			const current = openMenu();
-			return current !== null && current.name !== name;
-		},
-		onOpenChange: (open) =>
-			setOpenMenu((current) => {
-				if (open) {
-					if (current?.name === name) return current;
-					return { name, isSwitchedTo: current !== null };
-				}
-				return current?.name === name ? null : current;
-			}),
-	});
+type ItemClickHandler = (
+	event: MouseEvent & { currentTarget: HTMLAnchorElement },
+	key: string,
+) => void;
 
+export function TopNavMenus(props: {
+	/** the logged in user's teams and organizations, listed in the Menu's You group */
+	memberships?: Membership[];
+}) {
 	return (
-		<nav class={styles.container}>
-			{NAV_CATEGORIES.map((category) => {
-				const openState = openStateOf(category.name);
-
-				return <CategoryMenu category={category} openState={openState} />;
-			})}
+		<nav class={styles.container} data-testid="top-nav">
+			<NavMenu memberships={props.memberships ?? []} />
+			<QuickAccessIcons />
 		</nav>
 	);
 }
 
-function takeOverOnHover(openState: MenuOpenState, event: PointerEvent) {
-	if (openState.anotherIsOpen && event.pointerType !== "touch") {
-		openState.onOpenChange(true);
-	}
-}
-
-function CategoryMenu(props: {
-	category: (typeof NAV_CATEGORIES)[number];
-	openState: MenuOpenState;
-}) {
+function NavMenu(props: { memberships: Membership[] }) {
 	const { t } = useTranslation(["common", "front"]);
+	const id = createUniqueId();
+	const [isOpen, setIsOpen] = createSignal(false);
 	const [isPreviewSuppressed, setIsPreviewSuppressed] = createSignal(false);
 	const user = useUser();
-	const isStaff = () => user()?.roles.includes("STAFF") ?? false;
-	const showStaffOnly = () =>
-		isStaff() || process.env.NODE_ENV === "development";
+	const pendingNavigation = usePendingNavigation({
+		onShown: () => {
+			setIsOpen(false);
+			setIsPreviewSuppressed(true);
+		},
+	});
 
-	const visibleItems = () =>
-		props.category.items.filter((item) => {
-			if ("staffOnly" in item && !showStaffOnly()) return false;
-			return true;
-		});
+	const handleOpenChange = (open: boolean) => {
+		setIsOpen(open);
+		if (!open) pendingNavigation.cancel();
+	};
+
+	const handleItemClick: ItemClickHandler = (event, key) => {
+		// a click in the hover preview pins it, so it stays while the page loads.
+		// Lands on its own, not held until the navigation is done
+		if (pendingNavigation.start(event, key)) onFlush(() => setIsOpen(true));
+	};
+
+	const showStaffOnly = () =>
+		(user()?.roles.includes("STAFF") ?? false) ||
+		process.env.NODE_ENV === "development";
+	const visiblePages = (pages: NavPage[]) =>
+		pages.filter((page) => !("staffOnly" in page) || showStaffOnly());
+	const groupCount = () => NAV_GROUPS.length + (user() ? 1 : 0);
 
 	// closed by the browser (click outside, Escape) away from the pointer,
 	// the menu disappears at once instead of lingering as the hover preview.
-	// A close we started (switching menus) is mid-commit and needs none.
 	// `beforetoggle` does not bubble, so it is caught on the way down
 	const onBeforeToggle = (event: Event) => {
 		if (
 			(event as ToggleEvent).newState === "closed" &&
-			props.openState.isOpen &&
+			isOpen() &&
 			!(event.currentTarget as HTMLElement).matches(":hover")
 		) {
 			setIsPreviewSuppressed(true);
@@ -150,10 +207,7 @@ function CategoryMenu(props: {
 			}
 			class={[
 				styles.menuWrapper,
-				{
-					[styles.previewSuppressed]: isPreviewSuppressed(),
-					[styles.switchedTo]: props.openState.isSwitchedTo,
-				},
+				{ [styles.previewSuppressed]: isPreviewSuppressed() },
 			]}
 		>
 			<SendouPopover
@@ -161,52 +215,199 @@ function CategoryMenu(props: {
 					<button
 						type="button"
 						class={styles.menuButton}
-						onPointerEnter={(event) => {
-							setIsPreviewSuppressed(false);
-							takeOverOnHover(props.openState, event);
-						}}
+						onPointerEnter={() => setIsPreviewSuppressed(false)}
 					>
-						{t(`front:nav.${props.category.name}`)}
-						<ChevronDown class={styles.menuButtonChevron} />
+						<LayoutGrid class={styles.menuButtonIcon} />
+						{t("front:mobileNav.menu")}
 					</button>
 				}
 				popoverClassName={styles.menuPopover}
 				placement="bottom start"
-				isOpen={props.openState.isOpen}
-				onOpenChange={props.openState.onOpenChange}
+				isOpen={isOpen()}
+				onOpenChange={handleOpenChange}
 				keepContentMounted
 			>
-				<div class={styles.menuContent}>
-					<For each={visibleItems()}>
-						{(item) => {
-							const pageName = () => t(`common:pages.${item.name}`);
-
-							return (
-								<a
-									href={`/${item.url}`}
-									class={styles.menuItem}
-									title={props.openState.isOpen ? undefined : pageName()}
-									tabindex={props.openState.isOpen ? undefined : -1}
-									onClick={() => {
-										props.openState.onOpenChange(false);
-										setIsPreviewSuppressed(true);
-									}}
-								>
-									<Image
-										path={navIconUrl("icon" in item ? item.icon : item.name)}
-										alt=""
-										size={MENU_ICON_SIZE}
-										class={styles.menuItemIcon}
+				<div class={styles.menuContent} data-group-count={groupCount()}>
+					{NAV_GROUPS.map((group) => (
+						<MenuGroup
+							id={`${id}-${group.name}`}
+							heading={t(`front:nav.${group.name}`)}
+						>
+							<For each={visiblePages(group.pages)}>
+								{(page) => (
+									<MenuItem
+										itemKey={page.url}
+										href={`/${page.url}`}
+										label={t(`common:pages.${page.name}`)}
+										image={
+											<Image
+												path={navIconUrl(iconOf(page))}
+												alt=""
+												size={ICON_SIZE}
+												class={styles.menuItemImage}
+											/>
+										}
+										pendingKey={pendingNavigation.pendingKey()}
+										onClick={handleItemClick}
 									/>
-									<span class={styles.menuItemLabel}>
-										<span class={styles.menuItemLabelText}>{pageName()}</span>
-									</span>
-								</a>
-							);
-						}}
-					</For>
+								)}
+							</For>
+						</MenuGroup>
+					))}
+					<Show when={user()}>
+						{(loggedInUser) => (
+							<MenuGroup id={`${id}-you`} heading={t("front:mobileNav.you")}>
+								<MenuItem
+									itemKey="user"
+									href={userPage(loggedInUser())}
+									label={loggedInUser().username}
+									hasTitle
+									image={
+										<Avatar
+											user={loggedInUser()}
+											size="xxs"
+											class={styles.menuItemImage}
+										/>
+									}
+									pendingKey={pendingNavigation.pendingKey()}
+									onClick={handleItemClick}
+								/>
+								<For
+									each={props.memberships}
+									keyed={(membership) => membership.url}
+								>
+									{(membership) => (
+										<MenuItem
+											itemKey={membership().url}
+											href={membership().url}
+											label={membership().name}
+											hasTitle
+											image={
+												<Avatar
+													url={membership().logoUrl}
+													identiconInput={membership().name}
+													size="xxs"
+													class={styles.menuItemImage}
+												/>
+											}
+											pendingKey={pendingNavigation.pendingKey()}
+											onClick={handleItemClick}
+										/>
+									)}
+								</For>
+							</MenuGroup>
+						)}
+					</Show>
 				</div>
 			</SendouPopover>
 		</div>
 	);
+}
+
+function MenuGroup(props: {
+	id: string;
+	heading: string;
+	children: JSX.Element;
+}) {
+	return (
+		<section class={styles.menuGroup} aria-labelledby={props.id}>
+			<h2 id={props.id} class={styles.menuGroupHeading}>
+				{props.heading}
+			</h2>
+			{props.children}
+		</section>
+	);
+}
+
+function MenuItem(props: {
+	/** identifies the item to `pendingKey` */
+	itemKey: string;
+	href: string;
+	label: string;
+	/** for a user made name, which can be cut off */
+	hasTitle?: boolean;
+	image: JSX.Element;
+	/** The item whose page is loading, it shows a spinner. */
+	pendingKey: string | null;
+	onClick: ItemClickHandler;
+}) {
+	const isPending = () => props.pendingKey === props.itemKey;
+
+	return (
+		<a
+			href={props.href}
+			class={styles.menuItem}
+			aria-busy={isPending() ? "true" : undefined}
+			onClick={(event) => props.onClick(event, props.itemKey)}
+		>
+			{props.image}
+			<span class="truncate" title={props.hasTitle ? props.label : undefined}>
+				{props.label}
+			</span>
+			{isPending() ? <Spinner class={styles.pendingSpinner} /> : null}
+		</a>
+	);
+}
+
+/** Icons that don't fit wrap onto a cut off second line, and are taken out of the tab order once measured. */
+function QuickAccessIcons() {
+	const [fittingCount, setFittingCount] = createSignal(
+		QUICK_ACCESS_PAGES.length,
+	);
+	let row!: HTMLDivElement;
+
+	onSettled(() => {
+		const observer = new ResizeObserver(() => {
+			const icons = [...row.children] as HTMLElement[];
+			const firstLineTop = icons[0]?.offsetTop;
+			setFittingCount(
+				icons.filter((icon) => icon.offsetTop === firstLineTop).length,
+			);
+		});
+		observer.observe(row);
+
+		return () => observer.disconnect();
+	});
+
+	return (
+		<div
+			class={styles.quickAccess}
+			data-testid="top-nav-quick-access"
+			ref={row}
+		>
+			{QUICK_ACCESS_PAGES.map((page, i) => (
+				<QuickAccessLink page={page} isCutOff={i >= fittingCount()} />
+			))}
+		</div>
+	);
+}
+
+function QuickAccessLink(props: { page: NavPage; isCutOff: boolean }) {
+	const { t } = useTranslation(["common"]);
+	const location = useLocation();
+	const pageName = () => t(`common:pages.${props.page.name}`);
+	const href = () => `/${props.page.url}`;
+
+	return (
+		<>
+			{/* biome-ignore lint/a11y/useAnchorContent: hidden only while cut off from view */}
+			<a
+				href={href()}
+				class={styles.quickAccessLink}
+				title={pageName()}
+				aria-label={pageName()}
+				aria-current={
+					isNavLinkActive(location.pathname, href(), false) ? "page" : undefined
+				}
+				tabindex={props.isCutOff ? -1 : undefined}
+				aria-hidden={props.isCutOff ? "true" : undefined}
+			>
+				<Image path={navIconUrl(iconOf(props.page))} alt="" size={ICON_SIZE} />
+			</a>
+		</>
+	);
+}
+
+function iconOf(page: NavPage) {
+	return "icon" in page ? page.icon : page.name;
 }

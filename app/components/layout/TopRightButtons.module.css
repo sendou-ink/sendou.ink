@@ -5,7 +5,8 @@
 	display: flex;
 	justify-content: flex-end;
 	gap: var(--s-4);
-	min-width: 0;
+	/* ahead of the top nav's quick access icons, which get what is left */
+	min-width: min(32rem, 60%);
 }
 
 .supportWrapper {

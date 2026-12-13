@@ -1,5 +1,5 @@
 import * as R from "remeda";
-import { createSignal, createUniqueId, For } from "solid-js";
+import { createSignal, createUniqueId, For, Loading, lazy } from "solid-js";
 import { BuildCard } from "~/components/BuildCard";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -33,7 +33,6 @@ import { hasPermission } from "~/modules/permissions/utils";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { weaponCategoryUrl } from "~/utils/urls";
-import { BuildSortingDialog } from "../components/BuildSortingDialog";
 import { SubPageHeader } from "../components/SubPageHeader";
 import type { loader } from "../loaders/u.$identifier.builds.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
@@ -41,6 +40,11 @@ import { userBuildsSearchParams } from "../user-page-search-params";
 import styles from "./u.$identifier.builds.module.css";
 
 const WEAPON_FILTER_COLLAPSED_COUNT = 8;
+
+const BuildSortingDialog = lazy(
+	() => import("../components/BuildSortingDialog"),
+	{ export: "BuildSortingDialog" },
+);
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds", "gear", "analyzer"],
@@ -156,11 +160,13 @@ export default function UserBuildsPage() {
 	return (
 		<div class="stack lg">
 			{changingSorting() ? (
-				<BuildSortingDialog
-					initialSorting={data.buildSorting}
-					close={closeSortingDialog}
-					fetcher={sortingFetcher}
-				/>
+				<Loading fallback={null}>
+					<BuildSortingDialog
+						initialSorting={data.buildSorting}
+						close={closeSortingDialog}
+						fetcher={sortingFetcher}
+					/>
+				</Loading>
 			) : null}
 			<SubPageHeader user={layoutData().user} title={t("common:pages.builds")}>
 				{isOwnPage() && data.counts.total > 0 ? (

@@ -4,6 +4,7 @@ import { clearCombinedStreamsCache } from "~/features/core/streams/streams.serve
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
 import * as LiveStreamRepository from "~/features/live-streams/LiveStreamRepository.server";
 import type { StreamAccount } from "~/features/live-streams/live-streams-constants";
+import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
@@ -62,6 +63,7 @@ async function syncLiveStreams() {
 	if (streams.length === 0) {
 		await LiveStreamRepository.replaceAll([]);
 		clearCombinedStreamsCache();
+		await PresenceEvents.refreshStreaming();
 		return;
 	}
 
@@ -75,6 +77,7 @@ async function syncLiveStreams() {
 
 	await LiveStreamRepository.replaceAll(liveStreams);
 	clearCombinedStreamsCache();
+	await PresenceEvents.refreshStreaming();
 
 	await syncTournamentStreamers(liveStreams);
 }

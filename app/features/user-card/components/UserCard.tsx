@@ -16,7 +16,10 @@ import {
 } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
-import { SendouPopover } from "~/components/elements/Popover";
+import {
+	SendouAnchoredPopover,
+	SendouPopover,
+} from "~/components/elements/Popover";
 import { toastQueue } from "~/components/elements/Toast";
 import { WithTriggerProps } from "~/components/elements/Trigger";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
@@ -34,7 +37,6 @@ import {
 	VenetianMask,
 } from "~/components/icons/lucide";
 import { LocaleTime } from "~/components/LocaleTime";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { Placement } from "~/components/Placement";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -98,7 +100,7 @@ const STAT_ORDER: Record<UserCardStat["type"], number> = {
  * Popover trigger showing the user's card. Data is resolved from the route tree by `userId` (a
  * parent loader spread `{ userCards }`) or passed as `data`; without data `children` render plain,
  * unless `loadOnOpen` fetches it from `/user-card/:id` on the first press.
- * Friendship data is lazy-loaded from `/user-card/:id/friendship` on first open.
+ * Friendship data is lazy-loaded from `/user-card/:id/friendship` on first open by a logged-in viewer.
  */
 export function UserCard(props: {
 	userId?: number;
@@ -145,6 +147,7 @@ function LazyUserCardPopover(props: {
 }) {
 	const user = useUser();
 	const [isActivated, setIsActivated] = createSignal(false);
+	const [isOpen, setIsOpen] = createSignal(false);
 	const fetcher = useFetcher<UserCardFriendshipLoaderData>();
 	const cardFetcher = useCardFetcher(() => props.userId);
 	const data = () => props.data ?? cardFetcher.data()?.card ?? undefined;
@@ -152,13 +155,15 @@ function LazyUserCardPopover(props: {
 	const activate = () => {
 		const wasActivated = isActivated();
 		setIsActivated(true);
+		setIsOpen(true);
 
 		if (!data() && cardFetcher.state() === "idle") {
 			void cardFetcher.load(userCardPage(props.userId));
 		}
 
 		// friendship is fetched by the first press only, a later one just retries a card that came back empty
-		if (user()?.id === props.userId || wasActivated) return;
+		const viewer = user();
+		if (!viewer || viewer.id === props.userId || wasActivated) return;
 
 		void fetcher.load(
 			userCardFriendshipSearchParams.href(
@@ -197,25 +202,116 @@ function LazyUserCardPopover(props: {
 					data={cardData()}
 					friendship={fetcher.data()}
 					withMutualFriends={props.withMutualFriends}
-					class={props.class}
+					isOpen={isOpen()}
+					onOpenChange={setIsOpen}
+					trigger={
+						<CardTrigger class={props.class}>{props.children}</CardTrigger>
+					}
 					onNoteChange={refreshFetchedCard}
-				>
-					{props.children}
-				</UserCardPopover>
+				/>
 			)}
 		</Show>
 	);
 }
 
-/** Mounted by the first press of the trigger, so it starts open. */
+/** The card's own trigger: replaces the pressed placeholder button, focused so closing the card returns focus here. */
+function CardTrigger(props: {
+	class: string | undefined;
+	children: JSX.Element;
+}) {
+	let triggerButton: HTMLButtonElement | undefined;
+
+	onSettled(() => {
+		triggerButton?.focus();
+	});
+
+	return (
+		<WithTriggerProps>
+			{(trigger) => (
+				<button
+					type="button"
+					class={[styles.trigger, props.class]}
+					{...trigger}
+					ref={(element) => {
+						trigger.ref?.(element);
+						triggerButton = element;
+					}}
+				>
+					{props.children}
+				</button>
+			)}
+		</WithTriggerProps>
+	);
+}
+
+/**
+ * The user's card opened from code and placed at the element `triggerRef` returns, for a press that
+ * isn't the card's own trigger (a menu item). Mount it on the first open and keep it mounted: the
+ * card (unless a route loader provides it) and the friendship are fetched on mount, and the dialogs
+ * opened from the card outlive it closing.
+ */
+export function AnchoredUserCard(props: {
+	userId: number;
+	isOpen: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+	triggerRef: () => HTMLElement | null | undefined;
+}) {
+	const user = useUser();
+	const lookedUpData = useUserCardData(() => props.userId);
+	const cardFetcher = useCardFetcher(() => props.userId);
+	const friendshipFetcher = useFetcher<UserCardFriendshipLoaderData>();
+	const data = () => lookedUpData() ?? cardFetcher.data()?.card ?? undefined;
+
+	onSettled(() => {
+		if (!data() && cardFetcher.state() === "idle") {
+			void cardFetcher.load(userCardPage(props.userId));
+		}
+		if (user()?.id !== props.userId) {
+			void friendshipFetcher.load(
+				userCardFriendshipSearchParams.href(
+					userCardFriendshipPage(props.userId),
+					{ mutuals: false },
+				),
+			);
+		}
+	});
+
+	// a card fetched here is not refreshed by the loaders' revalidation
+	const refreshFetchedCard = () => {
+		if (lookedUpData()) return;
+
+		void cardFetcher.load(userCardPage(props.userId));
+	};
+
+	return (
+		<Show when={data()}>
+			{(cardData) => (
+				<UserCardPopover
+					data={cardData()}
+					friendship={friendshipFetcher.data()}
+					withMutualFriends={false}
+					isOpen={props.isOpen}
+					onOpenChange={props.onOpenChange}
+					triggerRef={props.triggerRef}
+					onNoteChange={refreshFetchedCard}
+				/>
+			)}
+		</Show>
+	);
+}
+
 function UserCardPopover(props: {
 	data: UserCardData;
 	/** Lazy-loaded; `undefined` while the friendship fetch is in flight. */
 	friendship: UserCardFriendship | undefined;
 	withMutualFriends: boolean;
-	class: string | undefined;
+	isOpen: boolean;
+	onOpenChange: (isOpen: boolean) => void;
+	/** The card's own trigger, when it has one. */
+	trigger?: JSX.Element;
+	/** Returns the element the card is placed at when opened from elsewhere, instead of `trigger`. */
+	triggerRef?: () => HTMLElement | null | undefined;
 	onNoteChange: () => void;
-	children: JSX.Element;
 }) {
 	const { t } = useTranslation(["common", "q"]);
 
@@ -226,18 +322,11 @@ function UserCardPopover(props: {
 	const user = useUser();
 	const isOwnCard = () => user()?.id === props.data.id;
 
-	const [isOpen, setIsOpen] = createSignal(true);
 	// outside the popover so the modals survive it closing when they take focus
 	const [isNoteDialogOpen, setIsNoteDialogOpen] = createSignal(false);
 	const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = createSignal(false);
 	const [isReportDialogOpen, setIsReportDialogOpen] = createSignal(false);
 	const deleteNoteFetcher = useFetcher();
-	let triggerButton: HTMLButtonElement | undefined;
-
-	// replaces the pressed placeholder button, focused so closing the card returns focus here
-	onSettled(() => {
-		triggerButton?.focus();
-	});
 
 	createEffect(
 		() => deleteNoteFetcher.state(),
@@ -252,55 +341,56 @@ function UserCardPopover(props: {
 
 	// close the popover so only the modal is shown
 	const openNoteDialog = () => {
-		setIsOpen(false);
+		props.onOpenChange(false);
 		setIsNoteDialogOpen(true);
 	};
 
 	const openDeleteConfirm = () => {
-		setIsOpen(false);
+		props.onOpenChange(false);
 		setIsDeleteConfirmOpen(true);
 	};
 
 	const openReportDialog = () => {
-		setIsOpen(false);
+		props.onOpenChange(false);
 		setIsReportDialogOpen(true);
 	};
 
+	const content = () => (
+		<CardContent
+			data={props.data}
+			friendship={props.friendship}
+			isOwnCard={isOwnCard()}
+			withMutualFriends={props.withMutualFriends}
+			onEditNote={openNoteDialog}
+			onDeleteNote={openDeleteConfirm}
+			onReport={user() ? openReportDialog : undefined}
+		/>
+	);
+
 	return (
 		<>
-			<SendouPopover
-				isOpen={isOpen()}
-				onOpenChange={setIsOpen}
-				placement={placement()}
-				popoverClassName={styles.popover}
-				trigger={
-					<WithTriggerProps>
-						{(trigger) => (
-							<button
-								type="button"
-								class={[styles.trigger, props.class]}
-								{...trigger}
-								ref={(element) => {
-									trigger.ref?.(element);
-									triggerButton = element;
-								}}
-							>
-								{props.children}
-							</button>
-						)}
-					</WithTriggerProps>
-				}
-			>
-				<CardContent
-					data={props.data}
-					friendship={props.friendship}
-					isOwnCard={isOwnCard()}
-					withMutualFriends={props.withMutualFriends}
-					onEditNote={openNoteDialog}
-					onDeleteNote={openDeleteConfirm}
-					onReport={user() ? openReportDialog : undefined}
-				/>
-			</SendouPopover>
+			{props.triggerRef ? (
+				<SendouAnchoredPopover
+					isOpen={props.isOpen}
+					onOpenChange={(isOpen) => props.onOpenChange(isOpen)}
+					triggerRef={props.triggerRef}
+					placement={placement()}
+					popoverClassName={styles.popover}
+					aria-label={props.data.username}
+				>
+					{content()}
+				</SendouAnchoredPopover>
+			) : (
+				<SendouPopover
+					isOpen={props.isOpen}
+					onOpenChange={(isOpen) => props.onOpenChange(isOpen)}
+					placement={placement()}
+					popoverClassName={styles.popover}
+					trigger={props.trigger}
+				>
+					{content()}
+				</SendouPopover>
+			)}
 			{isNoteDialogOpen() ? (
 				<Loading>
 					<AddPrivateNoteDialog
@@ -396,6 +486,8 @@ function CardContent(props: {
 }) {
 	const { t } = useTranslation(["common", "user"]);
 	const location = useLocation();
+	const user = useUser();
+	const isLoggedIn = () => Boolean(user());
 
 	const [isNoteOpen, setIsNoteOpen] = createSignal(false);
 
@@ -420,6 +512,8 @@ function CardContent(props: {
 		}
 		setIsNoteOpen((prev) => !prev);
 	};
+	const notePressShortcut = () =>
+		props.isOwnCard || !isLoggedIn() ? undefined : onNoteButtonPress;
 
 	return (
 		<div
@@ -459,19 +553,21 @@ function CardContent(props: {
 								}
 							/>
 						) : null}
-						<SendouButton
-							size="miniscule"
-							shape="circle"
-							icon={
-								props.data.privateNote !== null ? (
-									<NotebookText />
-								) : (
-									<NotebookPen />
-								)
-							}
-							onClick={onNoteButtonPress}
-							aria-label={t("user:card.editPrivateNote")}
-						/>
+						{isLoggedIn() ? (
+							<SendouButton
+								size="miniscule"
+								shape="circle"
+								icon={
+									props.data.privateNote !== null ? (
+										<NotebookText />
+									) : (
+										<NotebookPen />
+									)
+								}
+								onClick={onNoteButtonPress}
+								aria-label={t("user:card.editPrivateNote")}
+							/>
+						) : null}
 						{props.onReport ? (
 							<SendouButton
 								size="miniscule"
@@ -486,12 +582,14 @@ function CardContent(props: {
 				)}
 			</div>
 			<div class={styles.identity}>
-				<NoteAvatar
+				<Avatar
+					user={props.data}
+					size="md"
+					class={styles.avatar}
 					sentiment={props.data.privateNote?.sentiment}
-					onClick={props.isOwnCard ? undefined : onNoteButtonPress}
-				>
-					<Avatar user={props.data} size="md" class={styles.avatar} />
-				</NoteAvatar>
+					onPress={notePressShortcut()}
+					withStatus
+				/>
 				<div class={styles.nameGroup}>
 					<h2 class={[styles.username, "truncate"]}>
 						{romanizedUsername() ?? props.data.username}
@@ -539,7 +637,9 @@ function CardContent(props: {
 							</For>
 						</div>
 					) : null}
-					{props.isOwnCard || !props.withMutualFriends ? null : (
+					{props.isOwnCard ||
+					!props.withMutualFriends ||
+					!isLoggedIn() ? null : (
 						<CardMutualFriends friendship={props.friendship} />
 					)}
 					{props.data.shortBio ? (

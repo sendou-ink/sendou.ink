@@ -1,6 +1,7 @@
 import * as R from "remeda";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ScheduleViews from "~/features/availability/core/ScheduleViews.server";
+import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import { getViewerTimezone } from "~/features/timezone/timezone-context.server";
 import { userPage } from "~/utils/urls";
 import * as FriendRepository from "../FriendRepository.server";
@@ -58,6 +59,7 @@ export const loader = async () => {
 				lobbyId: activity.lobbyId,
 				stream: activity.stream,
 				schedule: schedules.get(row.id) ?? null,
+				presence: PresenceStore.statusOf(row.id),
 			},
 		};
 	});
@@ -86,6 +88,7 @@ export const loader = async () => {
 			row.friendshipId === null ? [{ ...base, isPinned: false }] : [],
 		),
 		[(tm) => friendActivitySortValue(tm.activityType), "desc"],
+		[(tm) => friendSectionSortValue(tm), "asc"],
 		[(tm) => (tm.schedule ? 1 : 0), "desc"],
 	);
 

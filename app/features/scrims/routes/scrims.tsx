@@ -223,13 +223,20 @@ function ScrimsTabs(props: {
 function Filters() {
 	const { t } = useTranslation(["scrims", "forms", "common"]);
 	const data = useLoaderData<typeof loader>();
-	const [, setParams] = useSearchParamsTyped(scrimsSearchParams);
+	const [params, setParams] = useSearchParamsTyped(scrimsSearchParams);
 	const persistFilters = useActionSubmit(scrimsActionSchema, {
 		encType: "application/json",
 	});
 
+	// once edited the URL is the whole truth, and it is ahead of the loader data while a change loads;
 	// equal filters from a revalidation keep the popovers' half typed drafts
-	const filters = createMemo(() => data.filters, { equals: R.isDeepEqual });
+	const filters = createMemo(
+		() =>
+			params().useDefaults
+				? data.filters
+				: R.pick(params(), ["weekdayTimes", "weekendTimes", "divs"]),
+		{ equals: R.isDeepEqual },
+	);
 
 	const writeFilters = (partial: Partial<ScrimFilters>) => {
 		setParams({ ...filters(), ...partial, useDefaults: false });

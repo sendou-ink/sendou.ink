@@ -1,11 +1,11 @@
 import { Loading, lazy, Show } from "solid-js";
-import { Placeholder } from "~/components/Placeholder";
 import { useLoaderData } from "~/glue/matches";
 import { useHydrated } from "~/hooks/useHydrated";
 import type { MetaFunction } from "~/utils/http";
 import { metaTags, ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, PLANNER_URL } from "~/utils/urls";
+import { PlannerFrame } from "../components/PlannerFrame";
 import type { loader } from "../loaders/plans.server";
 
 export const meta: MetaFunction = (args) => {
@@ -38,8 +38,8 @@ export default function MapPlannerPage() {
 	const isHydrated = useHydrated();
 
 	return (
-		<Show when={isHydrated()} fallback={<Placeholder />}>
-			<Loading fallback={<Placeholder />}>
+		<Show when={isHydrated()} fallback={<PlannerFrame />}>
+			<Loading fallback={<PlannerFrame />}>
 				<MapPlanner noteTeams={data.noteTeams} />
 			</Loading>
 		</Show>

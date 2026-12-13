@@ -15,16 +15,16 @@ import {
 import { pendingSubmissions, useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
 import { useExternalStore } from "~/hooks/useExternalStore";
-import type { ShouldRevalidateFunctionArgs } from "~/utils/http";
+import { getSessionId } from "~/utils/session-id";
 import { useUser } from "../auth/core/user";
 import type { ClientChatMessage, CustomChatImage } from "./chat-types";
 import { CHAT_CUSTOM_IMAGES_API_URL } from "./chat-urls";
 import * as Attention from "./core/Attention";
 import {
 	holdRevalidations,
-	isMatchResultsScopedRevalidation,
 	revalidateWithScope,
 	scheduleBroadcastRevalidation,
+	skipsRevalidationInFlight,
 } from "./revalidation-scope";
 
 // increasing this = scrolling happens even when scrolled more upwards
@@ -33,17 +33,6 @@ const THRESHOLD = 100;
 const USER_SCROLL_INTENT_MS = 150;
 // room left above the message the view is held at (the first unread, a jumped-to one)
 const ANCHOR_MARGIN = 8;
-
-/** Loader of the tournament layout, which skips revalidations scoped to match results (see its `shouldRevalidate`). */
-const TOURNAMENT_LAYOUT_ROUTE_ID = "features/tournament/routes/to.$id";
-
-/** What `shouldRevalidate` receives for a revalidation, to read the scope of the one running from `revalidation-scope`. */
-const SAME_URL_REVALIDATION = {
-	defaultShouldRevalidate: true,
-	currentUrl: new URL("http://localhost/"),
-	nextUrl: new URL("http://localhost/"),
-	formMethod: undefined,
-} as unknown as ShouldRevalidateFunctionArgs;
 
 /** Keeps a chat log scrolled to its end (or the given anchor) as messages arrive and rows are measured. `firstUnseenMessageId` is an accessor. */
 export function useChatAutoScroll(
@@ -305,14 +294,19 @@ export function useLiveRevalidation(enabled: Accessor<boolean> = () => true) {
 	});
 }
 
-/** Handles SSE `revalidate` events: schedules a loader revalidation, skipping the actor's own broadcasts (their submission already reran the loaders). */
+/** Handles SSE `revalidate` events: schedules a loader revalidation, skipping broadcasts this tab caused (its submission already reran the loaders). The user's other tabs and devices do revalidate. */
 export function useServerRevalidationEvents(userId: Accessor<number>) {
 	const revalidateLoaders = useRevalidateLoaders();
 
 	useServerEventListener((event) => {
 		if (event.kind !== "revalidate") return;
 
-		if (event.authorUserId === userId()) return;
+		if (
+			event.authorUserId === userId() &&
+			event.authorSessionId === getSessionId()
+		) {
+			return;
+		}
 
 		// jittered so a broadcast fanning out to a whole room does not make
 		// every subscribed client refetch in the same instant
@@ -366,21 +360,18 @@ export function useOwnCustomImages() {
 /**
  * Revalidates the loaders on screen the way a broadcast revalidation does in the React build: the
  * root loader's app shell data is kept fresh by its own events and polling so it is skipped (its
- * `shouldRevalidate`), as is the tournament layout for a match results scoped one.
+ * `shouldRevalidate`), as are the loaders the revalidation's scope can't have changed.
  */
 function useRevalidateLoaders() {
 	const matches = useMatches();
 
 	return () => {
-		const skipTournamentLayout = isMatchResultsScopedRevalidation(
-			SAME_URL_REVALIDATION,
-		);
 		const keys = matches()
 			.filter(
 				(match) =>
 					match.id !== "root" &&
 					match.data !== undefined &&
-					!(skipTournamentLayout && match.id === TOURNAMENT_LAYOUT_ROUTE_ID),
+					!skipsRevalidationInFlight(match.id),
 			)
 			// a query's key is its name followed by its arguments, `[` keeps the
 			// prefix match from reaching the nested routes' queries

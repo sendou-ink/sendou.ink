@@ -15,13 +15,15 @@ const bravoUserIds = () => users.ids().slice(FULL_GROUP_SIZE);
 const setupMatch = async ({
 	isMatchmade,
 	confirmedAt,
+	createdAt,
 }: {
 	isMatchmade: boolean;
 	confirmedAt: Date;
+	createdAt?: Date;
 }) => {
 	const match = await SQMatchFactory.create(
 		{ alphaUserIds: alphaUserIds(), bravoUserIds: bravoUserIds(), isMatchmade },
-		{ isConcluded: true, confirmedAt },
+		{ isConcluded: true, confirmedAt, createdAt },
 	);
 
 	return {
@@ -101,6 +103,48 @@ describe("CloseExpiredContinueVotesRoutine", () => {
 
 		expect(bravoVotes).toHaveLength(4);
 		expect(bravoVotes.every((v) => v.isContinuing === 0)).toBe(true);
+	});
+
+	test("closes the continue votes of a match made 6 days ago", async () => {
+		const { alphaGroupId, bravoGroupId } = await setupMatch({
+			isMatchmade: true,
+			createdAt: sub(new Date(), { days: 6 }),
+			confirmedAt: sub(new Date(), { days: 6 }),
+		});
+
+		await CloseExpiredContinueVotesRoutine.run();
+
+		expect(await fetchVotes(alphaGroupId)).toHaveLength(4);
+		expect(await fetchVotes(bravoGroupId)).toHaveLength(4);
+	});
+
+	test("closes the continue votes of a match made 8 days ago but confirmed 2 hours ago", async () => {
+		const { alphaGroupId, bravoGroupId } = await setupMatch({
+			isMatchmade: true,
+			createdAt: sub(new Date(), { days: 8 }),
+			confirmedAt: sub(new Date(), { hours: 2 }),
+		});
+
+		await CloseExpiredContinueVotesRoutine.run();
+
+		expect(await fetchVotes(alphaGroupId)).toHaveLength(4);
+		expect(await fetchVotes(bravoGroupId)).toHaveLength(4);
+	});
+
+	test("ignores matches confirmed over 7 days ago", async () => {
+		const { alphaGroupId, bravoGroupId } = await setupMatch({
+			isMatchmade: true,
+			createdAt: sub(new Date(), { days: 8 }),
+			confirmedAt: sub(new Date(), { days: 8 }),
+		});
+		await castContinueVote(alphaGroupId, users.id(1));
+
+		await CloseExpiredContinueVotesRoutine.run();
+
+		const alphaVotes = await fetchVotes(alphaGroupId);
+		expect(alphaVotes).toHaveLength(1);
+		expect(alphaVotes[0].isContinuing).toBe(1);
+		expect(await fetchVotes(bravoGroupId)).toHaveLength(0);
 	});
 
 	test("leaves matches confirmed under 1h ago untouched", async () => {

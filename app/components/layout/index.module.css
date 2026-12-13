@@ -110,6 +110,10 @@
 	text-decoration: none;
 	border-radius: var(--radius-field);
 
+	&:hover {
+		background-color: var(--color-bg-high);
+	}
+
 	&:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: 1px;
@@ -139,6 +143,17 @@
 	padding: var(--s-1) var(--s-2);
 	margin: 0 auto;
 	font-style: italic;
+}
+
+.sideNavFriends {
+	display: flex;
+	flex-direction: column;
+	gap: var(--s-2);
+	flex-shrink: 0;
+	max-height: 16.5rem;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: thin;
 }
 
 .viewAllLink {
@@ -226,6 +241,19 @@
 	&.sideNavCollapseButton {
 		@media screen and (min-width: 1100px) {
 			display: flex;
+		}
+
+		/* a layout control, kept quieter than the navigation around it */
+		& svg {
+			color: var(--color-text-high);
+			min-width: 16px;
+			max-width: 16px;
+			transition: color 0.15s;
+		}
+
+		&:hover svg,
+		&:focus-visible svg {
+			color: var(--color-text);
 		}
 	}
 
@@ -325,17 +353,27 @@ shown, so the popover's user agent styles are reset here.
 	align-items: center;
 	gap: var(--s-2);
 	color: var(--color-text);
-	text-decoration: none;
+	background-color: transparent;
+	border: none;
+	font: inherit;
 	font-size: var(--font-xs);
 	font-weight: var(--weight-semi);
+	text-align: start;
 	border-radius: var(--radius-field);
 	padding: var(--s-1);
 	margin-left: calc(-1 * var(--s-1));
 	flex: 1;
 	min-width: 0;
+	cursor: pointer;
 
-	&:hover {
+	&:hover,
+	&[data-open] {
 		background-color: var(--color-bg-high);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
 	}
 }
 

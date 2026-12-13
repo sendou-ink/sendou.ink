@@ -7,7 +7,12 @@
  * Fetchers given the same `key` share their state and data, as React Router's keyed fetchers do: the
  * data is dropped once the last fetcher of the key unmounts and nothing of it is in flight.
  */
-import { revalidate, useIsRouting, useLocation } from "@solidjs/router";
+import {
+	revalidate,
+	useIsRouting,
+	useLocation,
+	useNavigate,
+} from "@solidjs/router";
 import { isServer } from "@solidjs/web";
 import {
 	type Accessor,
@@ -22,7 +27,9 @@ import {
 	type Setter,
 	useContext,
 } from "solid-js";
+import { skipsSubmissionRevalidation } from "~/features/chat/revalidation-scope";
 import { resourcePatterns, routes } from "~/routes";
+import { logger } from "~/utils/logger";
 import { runClientAction } from "./client-action";
 import {
 	type Match,
@@ -37,6 +44,9 @@ import { loaderInput } from "./route-table";
 import { isRouteErrorValue, type RemoteActionInput } from "./types";
 
 export type FetcherState = "idle" | "submitting" | "loading";
+
+const UNREACHABLE_SERVER_MESSAGE =
+	"Couldn't reach sendou.ink. Try again in a moment";
 
 const [pendingFetcherCount, setPendingFetcherCount] = createSignal(0);
 
@@ -74,6 +84,8 @@ type SubmitPayload =
 export interface FetcherOptions {
 	/** Fetchers of the same key share their state and data, e.g. every trigger of one user's card. */
 	key?: string | Accessor<string | undefined>;
+	/** `false` when nothing the page does changes what the fetcher loaded: submissions don't rerun its load. */
+	reloadAfterSubmissions?: boolean;
 }
 
 interface FetcherSlot {
@@ -101,6 +113,7 @@ export function useFetcher<T = unknown>(
 	fetcherOptions?: FetcherOptions,
 ): Fetcher<T> {
 	const location = useLocation();
+	const navigate = useNavigate();
 	const matches = useMatches();
 	const closestRouteId = useContext(RouteIdContext);
 	// the revalidation's reads run under it so a loader redirecting is followed by the router, not a document load
@@ -173,7 +186,11 @@ export function useFetcher<T = unknown>(
 				};
 				const outcome = clientAction
 					? await runClientAction(clientAction, act, input)
-					: await serverActionOutcome(act, input);
+					: await answered(() => serverActionOutcome(act, input));
+				if (!outcome) {
+					showUnreachableServerToast();
+					return;
+				}
 				if (outcome.error) {
 					// as React Router: the route's error boundary shows it, no revalidation
 					reportActionError(
@@ -188,6 +205,7 @@ export function useFetcher<T = unknown>(
 						revalidateAfterSubmission(
 							matches(),
 							body,
+							outcome.result,
 							location.search,
 							isRouting,
 						),
@@ -195,16 +213,23 @@ export function useFetcher<T = unknown>(
 				}
 			} else if (actionPath) {
 				setData(() => undefined);
-				const response = await fetch(actionPath, {
-					method: "POST",
-					...resourceRequestBody(body, options?.encType),
-				});
+				const response = await answered(() =>
+					fetch(actionPath, {
+						method: "POST",
+						...resourceRequestBody(body, options?.encType),
+					}),
+				);
+				if (!response || response.status >= 500) {
+					showUnreachableServerToast();
+					return;
+				}
 				const result = (await readJson(response)) as T;
 				showResult(fetcherSlot, result);
 				await runWithOwner(owner, () =>
 					revalidateAfterSubmission(
 						matches(),
 						body,
+						result,
 						location.search,
 						isRouting,
 					),
@@ -218,8 +243,22 @@ export function useFetcher<T = unknown>(
 		}
 	};
 
+	// the client side twin of the server's `errorToast()`: the page and what was typed on it stay as they are
+	const showUnreachableServerToast = () => {
+		const searchParams = new URLSearchParams(location.search);
+		searchParams.delete("__success");
+		searchParams.set("__error", UNREACHABLE_SERVER_MESSAGE);
+
+		navigate(`${location.pathname}?${searchParams}${location.hash}`, {
+			replace: true,
+			scroll: false,
+		});
+	};
+
 	let loadedHref: string | undefined;
 	onSettled(() => {
+		if (fetcherOptions?.reloadAfterSubmissions === false) return;
+
 		const reload = () => {
 			if (loadedHref) void trackPending(() => load(loadedHref!, true));
 		};
@@ -283,6 +322,23 @@ async function serverActionOutcome(
 		: { result, revalidate: true, error: undefined };
 }
 
+/**
+ * The request's answer, `null` when it failed before reaching the app (a dropped connection, a proxy's
+ * 5xx during a deploy): a server function call throws then, the action's own errors being answers.
+ */
+async function answered<T>(request: () => Promise<T>): Promise<T | null> {
+	try {
+		return await request();
+	} catch (error) {
+		if (error instanceof DOMException && error.name === "AbortError") {
+			throw error;
+		}
+
+		logger.warn("Submission did not reach the server", error);
+		return null;
+	}
+}
+
 /** The page route serving the path, `null` for a resource route (fetched as is, like React Router does). */
 function pageMatch(pathname: string) {
 	if (isResourcePath(routes, resourcePatterns, pathname)) return null;
@@ -339,11 +395,13 @@ const loadedFetchers = new Set<() => void>();
 /**
  * Refetches the loaders on screen and reruns fetcher loads after a submission, as React Router
  * revalidates them after every action (a redirect's navigation included). The root's loader only
- * when the submission asks for it with `revalidateRoot`.
+ * when the submission asks for it with `revalidateRoot`, and not the loaders the action's answer
+ * says it can't have changed (its `revalidateScope`).
  */
 async function revalidateAfterSubmission(
 	matches: Match[],
 	body: RemoteActionInput["body"],
+	actionResult: unknown,
 	search: string,
 	isRouting: Accessor<boolean>,
 ) {
@@ -362,7 +420,12 @@ async function revalidateAfterSubmission(
 
 	const pages = matches
 		.slice(1)
-		.filter((match) => match.info?.loaderQuery && match.input);
+		.filter(
+			(match) =>
+				match.info?.loaderQuery &&
+				match.input &&
+				!skipsSubmissionRevalidation(match.id, actionResult),
+		);
 	const keys = pages.map((match) => match.info!.loaderQuery!.key);
 	if (revalidateRoot) keys.push(rootQuery.key);
 	if (keys.length > 0) revalidate(keys);

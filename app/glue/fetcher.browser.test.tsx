@@ -1,3 +1,4 @@
+import { useLocation } from "@solidjs/router";
 import type { ParentComponent } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { renderRoutes } from "~/utils/test-render";
@@ -103,6 +104,77 @@ describe("useFetcher", () => {
 		expect(pendingFetchers()).toBe(0);
 	});
 
+	test.each([
+		{
+			why: "the connection dropped",
+			act: async () => {
+				throw new TypeError("Failed to fetch");
+			},
+		},
+		{
+			why: "a proxy answered for the app",
+			act: async () => {
+				throw Object.assign(
+					new Error("Server function call failed with status 502"),
+					{ status: 502 },
+				);
+			},
+		},
+	])(
+		"asks for an error toast and reloads nothing when $why",
+		async ({ act }) => {
+			vi.spyOn(console, "warn").mockImplementation(() => {});
+			const suffix = ++routeCount;
+			let loaderCalls = 0;
+			let fetcher!: Fetcher<unknown>;
+
+			function Page() {
+				const data = useLoaderData<{ count: number }>();
+				const location = useLocation();
+				fetcher = useFetcher();
+
+				return (
+					<div data-testid="page" data-search={location.search}>
+						{data.count}
+					</div>
+				);
+			}
+
+			const screen = await renderRoutes(
+				[
+					page({
+						id: `unreachable-${suffix}`,
+						path: "/",
+						pattern: "/",
+						module: routeModule(Page),
+						component: Page,
+						remote: { load: async () => ({ count: ++loaderCalls }), act },
+					}),
+				],
+				{ path: "/?tab=info&__success=Saved" },
+			);
+			await expect.element(screen.getByTestId("page")).toHaveTextContent("1");
+
+			await fetcher.submit({ _action: "TEST" });
+
+			await expect
+				.poll(() =>
+					shownSearchParams(screen.getByTestId("page")).get("__error"),
+				)
+				.toMatch(/^Couldn't reach/);
+			expect(shownSearchParams(screen.getByTestId("page")).get("tab")).toBe(
+				"info",
+			);
+			expect(
+				shownSearchParams(screen.getByTestId("page")).has("__success"),
+			).toBe(false);
+			expect(fetcher.state()).toBe("idle");
+			expect(fetcher.data()).toBeUndefined();
+			await expect.element(screen.getByTestId("page")).toHaveTextContent("1");
+			expect(pendingFetchers()).toBe(0);
+		},
+	);
+
 	test("returns to idle after a load", async () => {
 		const suffix = ++routeCount;
 		vi.spyOn(window, "fetch").mockResolvedValue(
@@ -140,6 +212,12 @@ describe("useFetcher", () => {
 		expect(pendingFetchers()).toBe(0);
 	});
 });
+
+function shownSearchParams(locator: { element: () => Element }) {
+	return new URLSearchParams(
+		locator.element().getAttribute("data-search") ?? undefined,
+	);
+}
 
 function Other() {
 	return <div data-testid="other">other</div>;

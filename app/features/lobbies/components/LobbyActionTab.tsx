@@ -191,6 +191,7 @@ function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 	const canUndo = () =>
 		LobbySet.canUndo(props.set, viewerId(), { isHost: isHost() });
 	const canHostConfirm = () => isHost() && isDisputed() && !canConfirm();
+	const shownResult = () => LobbySet.shownResult(props.set);
 
 	return (
 		<SendouTabPanel id={TAB_KEYS.ACTION}>
@@ -227,7 +228,10 @@ function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 							}
 							isPending={confirmSet.state() !== "idle"}
 							onClick={() =>
-								confirmSet.submit("CONFIRM_SET", { setId: props.set.id })
+								confirmSet.submit("CONFIRM_SET", {
+									setId: props.set.id,
+									...shownResult(),
+								})
 							}
 							testId="lobby-confirm-set-button"
 						>
@@ -254,7 +258,7 @@ function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 						<ActionButton
 							schema={lobbyActionSchema}
 							action="HOST_CONFIRM_SET"
-							fields={{ setId: props.set.id }}
+							fields={{ setId: props.set.id, ...shownResult() }}
 							testId="lobby-host-confirm-set-button"
 							confirm={{
 								dialogHeading: t("lobbies:hostDispute.heading", {
@@ -279,7 +283,10 @@ function ConfirmationTab(props: { set: LobbySetData; viewerSide: LobbySide }) {
 							size="small"
 							isPending={disputeSet.state() !== "idle"}
 							onClick={() =>
-								disputeSet.submit("DISPUTE_SET", { setId: props.set.id })
+								disputeSet.submit("DISPUTE_SET", {
+									setId: props.set.id,
+									...shownResult(),
+								})
 							}
 						>
 							{t("q:match.confirmScore.wrong")}

@@ -3,7 +3,7 @@ import type { JSX } from "@solidjs/web";
 import { type ComponentProps, createSignal, Show } from "solid-js";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { type Locator, userEvent } from "vitest/browser";
-import noteAvatarStyles from "~/components/NoteAvatar.module.css";
+import avatarStyles from "~/components/Avatar.module.css";
 import { Config } from "~/config";
 import type { EventsReadyState } from "~/features/events/events-client";
 import type { UserCardData } from "~/features/user-card/user-card-types";
@@ -524,6 +524,23 @@ describe("Chat", () => {
 		await expect
 			.element(screen.getByRole("status"))
 			.toHaveTextContent("170/200 characters");
+	});
+
+	test("counts emoji by the length they are sent as, so a full count is still sendable", async () => {
+		const onSend = vi.fn();
+		const screen = await renderChat([createMessage()], { onSend });
+		const composer = composerOf(screen);
+
+		await composer.fill("😀".repeat(150));
+		await expect
+			.element(screen.getByRole("status"))
+			.toHaveTextContent("195/200 characters");
+
+		await userEvent.keyboard("{Enter}");
+		expect(onSend).toHaveBeenCalledWith({
+			publicId: expect.any(String),
+			contents: "<emoji-1f600>".repeat(150),
+		});
 	});
 
 	test("a blank draft is not sent", async () => {
@@ -1722,7 +1739,7 @@ describe("Chat", () => {
 				.element(
 					avatarTrigger.element().querySelector<HTMLElement>("[aria-hidden]"),
 				)
-				.toHaveClass(noteAvatarStyles.negative);
+				.toHaveClass(avatarStyles.negative);
 
 			await avatarTrigger.click();
 			await expect.element(screen.getByRole("dialog")).toBeVisible();
@@ -1735,7 +1752,7 @@ describe("Chat", () => {
 						.element()
 						.querySelector<HTMLElement>("[aria-hidden]"),
 				)
-				.toHaveClass(noteAvatarStyles.positive);
+				.toHaveClass(avatarStyles.positive);
 		});
 	});
 

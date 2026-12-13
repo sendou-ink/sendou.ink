@@ -7,7 +7,6 @@ import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { SquarePen, Trash } from "~/components/icons/lucide";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { RelativeTime } from "~/components/RelativeTime";
 import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
@@ -211,11 +210,11 @@ function SuggestedUser(props: {
 				<h2 class={styles.suggestedUserHeading}>
 					<UserCard userId={props.suggestion.suggested.id}>
 						<span class={styles.suggestedUserTrigger}>
-							<NoteAvatar
+							<Avatar
+								user={props.suggestion.suggested}
+								size="md"
 								sentiment={suggestedUserCard()?.privateNote?.sentiment}
-							>
-								<Avatar user={props.suggestion.suggested} size="md" />
-							</NoteAvatar>
+							/>
 							<span class="truncate">
 								{props.suggestion.suggested.username}
 							</span>

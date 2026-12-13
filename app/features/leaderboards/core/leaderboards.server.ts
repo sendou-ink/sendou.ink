@@ -16,7 +16,6 @@ import { weaponCategories } from "~/modules/in-game-lists/weapon-ids";
 import { cache, ttl } from "~/utils/cache.server";
 import type { Unwrapped } from "~/utils/types";
 import { DEFAULT_LEADERBOARD_MAX_SIZE } from "../leaderboards-constants";
-import { seasonHasTopTen } from "../leaderboards-utils";
 
 export type UserLeaderboardWithAdditionsItem = Unwrapped<
 	typeof cachedFullUserLeaderboard
@@ -134,11 +133,8 @@ async function addTiers<T extends { id: number }>(
 	const tiers = await userSkills(season);
 
 	const encounteredTiers = new Set<string>();
-	return entries.map((entry, i) => {
+	return entries.map((entry) => {
 		const tier = tiers.userSkills[entry.id].tier;
-		if (i < 10 && seasonHasTopTen(season)) {
-			return { ...entry, tier, firstOfTier: undefined };
-		}
 
 		const tierKey = `${tier.name}${tier.isPlus ? "+" : ""}`;
 		const tierAlreadyEncountered = encounteredTiers.has(tierKey);

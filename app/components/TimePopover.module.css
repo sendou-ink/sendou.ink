@@ -5,6 +5,11 @@
 	color: inherit;
 	margin: 0;
 	padding: 0;
+
+	&:hover {
+		text-decoration-line: underline;
+		text-decoration-style: solid;
+	}
 }
 
 .dotted {

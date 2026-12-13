@@ -390,6 +390,40 @@ describe("CastScene", () => {
 		expect(nowPlayingLine()).toBe(line);
 	});
 
+	test("fades the music between its volumes as the casters are unmuted and muted", async () => {
+		const screen = await renderMusicOverlay({ areCastersMuted: true });
+		await expect.poll(musicVolume, FADE_POLL).toBeCloseTo(0.8);
+
+		await screen.rerender({ areCastersMuted: false });
+
+		await expect
+			.poll(() => musicVolume() > 0.25 && musicVolume() < 0.75, {
+				timeout: 3_000,
+				interval: 20,
+			})
+			.toBe(true);
+		await expect.poll(musicVolume, FADE_POLL).toBeCloseTo(0.2);
+
+		await screen.rerender({ areCastersMuted: true });
+
+		await expect.poll(musicVolume, FADE_POLL).toBeCloseTo(0.8);
+	});
+
+	test.each([
+		{ why: "no casters", hasCasters: false, expected: 0.8 },
+		{ why: "unmuted casters", hasCasters: true, expected: 0.2 },
+	])(
+		"plays the music at its volume with $why",
+		async ({ hasCasters, expected }) => {
+			await renderMusicOverlay({ areCastersMuted: false, hasCasters });
+
+			await expect.poll(musicVolume, FADE_POLL).toBeCloseTo(expected);
+			// stays there once faded in
+			await new Promise((resolve) => setTimeout(resolve, 1_700));
+			expect(musicVolume()).toBeCloseTo(expected);
+		},
+	);
+
 	test("shows nothing of a scene it doesn't know, e.g. one a deploy added after the page loaded", async () => {
 		const state = stateOf({ ...SCENARIO, scene: "break" });
 		const screen = await render(() => (
@@ -786,6 +820,17 @@ describe("CastScene", () => {
 		);
 	});
 
+	test("connects muted casters silent", async () => {
+		const casters = await renderCasterCameras(
+			{ isMuted: false, reportFeeds: () => {} },
+			{ areCastersMuted: true },
+		);
+
+		for (const { iframe } of casters) {
+			expect(iframe?.src).toContain("volume=0");
+		}
+	});
+
 	test("reports no casters outside OBS", async () => {
 		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
 		try {
@@ -835,6 +880,7 @@ describe("CastScene", () => {
 /** The casters' cameras under a scene other than theirs, each with a VDO.ninja link that stays off the network. */
 async function renderCasterCameras(
 	clips: Pick<BroadcastClips, "isMuted" | "reportFeeds">,
+	{ areCastersMuted = false } = {},
 ) {
 	const state = stateOf({ ...SCENARIO, scene: "game", casters: 2 });
 
@@ -844,6 +890,7 @@ async function renderCasterCameras(
 				sceneSet={CAST_SCENE_SET}
 				state={{
 					...state,
+					settings: { ...state.settings, areCastersMuted },
 					casters: state.casters.map((caster) => ({
 						...caster,
 						vdoNinjaUrl: `https://vdo.invalid/?view=${caster.userId}`,
@@ -860,6 +907,66 @@ async function renderCasterCameras(
 			`iframe[src*="view=${caster.userId}"]`,
 		),
 	}));
+}
+
+/** Waits out the music's fades. */
+const FADE_POLL = { timeout: 5_000 };
+
+interface MusicOverlayOptions {
+	areCastersMuted: boolean;
+	hasCasters?: boolean;
+}
+
+/** Renders the program on a music scene, its music at 80% and at 20% under the casters, `rerender` giving it new options. */
+async function renderMusicOverlay(options: MusicOverlayOptions) {
+	const state = stateOf({ ...SCENARIO, scene: "break", casters: 1 });
+	const music = { ...state.music!, volume: 80, volumeUnderCasters: 20 };
+	const castersOnFeed = state.casters.map((caster) => ({
+		...caster,
+		vdoNinjaUrl: `https://vdo.invalid/?view=${caster.userId}`,
+	}));
+	const [current, setCurrent] = createSignal(options);
+	const overlayState = (): CastBroadcastState => ({
+		...state,
+		music,
+		settings: {
+			...state.settings,
+			areCastersMuted: current().areCastersMuted,
+		},
+		casters: (current().hasCasters ?? true) ? castersOnFeed : [],
+	});
+	const screen = await render(() => (
+		<BroadcastClipsContext
+			value={{
+				...NO_BROADCAST_CLIPS,
+				isMuted: false,
+				files: {
+					clip: new Map(),
+					music: new Map([[music.tracks[0].id, "data:audio/wav;base64,"]]),
+				},
+			}}
+		>
+			<BroadcastOverlay
+				sceneSet={CAST_SCENE_SET}
+				state={overlayState()}
+				view="live"
+			/>
+		</BroadcastClipsContext>
+	));
+
+	return {
+		...screen,
+		rerender: async (next: MusicOverlayOptions) => {
+			setCurrent(() => next);
+			flush();
+			await Promise.resolve();
+			flush();
+		},
+	};
+}
+
+function musicVolume() {
+	return document.querySelector("audio")?.volume ?? 0;
 }
 
 /** A message as the VDO.ninja page in the iframe posts it to the overlay. */

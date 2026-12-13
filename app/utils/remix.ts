@@ -1,8 +1,5 @@
 import type { HeadTag } from "@solidjs/web";
-import type {
-	DataWithResponseInit,
-	ShouldRevalidateFunctionArgs,
-} from "./http";
+import type { DataWithResponseInit } from "./http";
 import { truncateBySentence } from "./strings";
 import {
 	DEFAULT_OG_IMAGE,
@@ -12,14 +9,6 @@ import {
 } from "./urls";
 
 // xxx: rename file
-
-export function isRevalidation(args: ShouldRevalidateFunctionArgs) {
-	return (
-		args.defaultShouldRevalidate &&
-		args.nextUrl.href === args.currentUrl.href &&
-		!args.formMethod
-	);
-}
 
 /**
  * A loader's (or action's) data as the page receives it: `data()`'s value unwrapped and passed through

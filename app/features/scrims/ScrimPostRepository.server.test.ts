@@ -1,5 +1,5 @@
 import { add, sub } from "date-fns";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as AssociationFactory from "~/db/seed/factories/AssociationFactory";
 import * as FriendshipFactory from "~/db/seed/factories/FriendshipFactory";
 import * as ScrimPostFactory from "~/db/seed/factories/ScrimPostFactory";
@@ -356,6 +356,59 @@ describe("findUserScrims", () => {
 		expect(scrim?.status).toBe("booked");
 		expect(scrim?.startsAt).toBe(bookedAt);
 	});
+
+	test.each([
+		{ why: "started half an hour ago", bookedInMinutes: -30, isListed: true },
+		{ why: "started three hours ago", bookedInMinutes: -180, isListed: false },
+	])("booked scrim that $why", async ({ bookedInMinutes, isListed }) => {
+		const { id } = await createBookedRangeScrim({
+			windowOpensInMinutes: bookedInMinutes - 30,
+			bookedInMinutes,
+		});
+
+		const scrims = await ScrimPostRepository.findUserScrims(users.id(2));
+
+		expect(scrims.some((scrim) => scrim.id === id)).toBe(isListed);
+	});
+
+	test.each([
+		{
+			why: "scheduled post that started without being booked",
+			isScheduledForFuture: true,
+			rangeEndsInMinutes: null,
+			isListed: false,
+		},
+		{
+			why: "scheduled post whose time range is still open",
+			isScheduledForFuture: true,
+			rangeEndsInMinutes: 30,
+			isListed: true,
+		},
+		{
+			why: "looking now post",
+			isScheduledForFuture: false,
+			rangeEndsInMinutes: null,
+			isListed: true,
+		},
+	])(
+		"unbooked $why half an hour ago",
+		async ({ isScheduledForFuture, rangeEndsInMinutes, isListed }) => {
+			const now = new Date();
+			const { id } = await ScrimPostFactory.create({
+				startsAt: dbTs(add(now, { minutes: -30 })),
+				rangeEndsAt:
+					rangeEndsInMinutes === null
+						? null
+						: dbTs(add(now, { minutes: rangeEndsInMinutes })),
+				isScheduledForFuture,
+				users: [{ userId: users.id(1), isOwner: 1 }],
+			});
+
+			const scrims = await ScrimPostRepository.findUserScrims(users.id(1));
+
+			expect(scrims.some((scrim) => scrim.id === id)).toBe(isListed);
+		},
+	);
 });
 
 describe("findById", () => {
@@ -443,6 +496,26 @@ describe("findAcceptedScrimsBetweenTwoTimestamps", () => {
 		const scrims = await startingWithinTheHour();
 
 		expect(scrims.map((scrim) => scrim.id)).not.toContain(id);
+	});
+
+	// the routine runs on the hour, so an on-the-hour scrim must land in the run an hour before it
+	test.each([
+		{ why: "exactly an hour ahead", bookedInMinutes: 60, isIncluded: true },
+		{ why: "starting right now", bookedInMinutes: 0, isIncluded: false },
+	])("window edge: scrim $why", async ({ bookedInMinutes, isIncluded }) => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		try {
+			const { id } = await createBookedRangeScrim({
+				windowOpensInMinutes: -30,
+				bookedInMinutes,
+			});
+
+			const scrims = await startingWithinTheHour();
+
+			expect(scrims.map((scrim) => scrim.id).includes(id)).toBe(isIncluded);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });
 

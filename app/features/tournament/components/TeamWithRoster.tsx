@@ -1,7 +1,6 @@
 import { For } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { ModeImage, StageImage } from "~/components/Image";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import type { Tables } from "~/db/tables";
 import { useUser } from "~/features/auth/core/user";
 import {
@@ -136,17 +135,16 @@ function TeamMember(props: {
 					},
 				]}
 			>
-				<NoteAvatar sentiment={cardData()?.privateNote?.sentiment} size="xs">
-					<Avatar
-						user={{ ...props.member, id: props.member.userId }}
-						size="xxs"
-						class={
-							props.isInactive
-								? styles.teamWithRosterMemberAvatarInactive
-								: undefined
-						}
-					/>
-				</NoteAvatar>
+				<Avatar
+					user={{ ...props.member, id: props.member.userId }}
+					size="xxs"
+					class={
+						props.isInactive
+							? styles.teamWithRosterMemberAvatarInactive
+							: undefined
+					}
+					sentiment={cardData()?.privateNote?.sentiment}
+				/>
 				<span
 					class={[styles.teamMemberName, "truncate"]}
 					data-testid="team-member-name"

@@ -1,6 +1,19 @@
-import { useLocation, useNavigate } from "@solidjs/router";
+import {
+	type Location,
+	type LocationChange,
+	type NavigateOptions,
+	useIsRouting,
+	useLocation,
+	useNavigate,
+} from "@solidjs/router";
+import { isServer } from "@solidjs/web";
 import { isDeepEqual } from "remeda";
-import { type Accessor, createMemo, onSettled } from "solid-js";
+import {
+	type Accessor,
+	createMemo,
+	createOptimistic,
+	onSettled,
+} from "solid-js";
 import { clientOnlySearchState } from "~/glue/matches";
 import { IS_DEV_BUILD } from "~/utils/dev-build";
 import type {
@@ -27,7 +40,8 @@ type SetSearchParams<Shape extends AnyShape> = (
 /**
  * Writes are merges (unmentioned params preserved, `resets` applied, defaults removed), done as one
  * navigation that refetches only the loaders reading a changed param, none when every written param is
- * `loader: false` (React Router's `history.replaceState`).
+ * `loader: false` (React Router's `history.replaceState`). While a navigation within the page is still
+ * loading, the values already show its URL and later writes build on it.
  */
 export function useSearchParamsTyped<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
@@ -62,13 +76,29 @@ export function useSearchParam<
 	return [() => values()[key], setValue];
 }
 
+/**
+ * The values as the router's location has them, a write showing only once its navigation has loaded. A
+ * `query()` fetching the page's data is keyed on these, which makes the fetch part of the navigation:
+ * keyed on the values of {@link useSearchParamsTyped} it would start over for every write shown ahead.
+ */
+export function useLocationSearchParams<Shape extends AnyShape>(
+	definition: SearchParamsDefinition<Shape>,
+): Accessor<SearchParamsValues<Shape>> {
+	return useDecodedValues(
+		definition,
+		definition.keys,
+		(location) => location.search,
+	);
+}
+
 function useDecodedValues<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
 	keys: string[],
+	searchOf: (location: Location) => string = headedSearch,
 ): Accessor<SearchParamsValues<Shape>> {
 	const location = useLocation();
 	const relevantSearch = createMemo(() =>
-		SearchParams.pickRelevantSearch(keys, location.search),
+		SearchParams.pickRelevantSearch(keys, searchOf(location)),
 	);
 
 	if (IS_DEV_BUILD) {
@@ -84,22 +114,50 @@ function useDecodedValues<Shape extends AnyShape>(
 function useSetSearchParams<Shape extends AnyShape>(
 	definition: SearchParamsDefinition<Shape>,
 ): SetSearchParams<Shape> {
-	const navigate = useNavigate();
+	const navigate = useNavigate() as unknown as ComposingNavigator;
+	const location = useLocation();
+	const isRouting = isServer ? () => false : useIsRouting();
 
 	return (updates, opts) => {
-		const current = new URLSearchParams(window.location.search);
-		const { next, navigationNeeded } = SearchParams.applyToSearchParams(
-			definition,
-			current,
-			updates,
-		);
+		const written = (search: string) => {
+			const current = new URLSearchParams(search);
+			const { next, navigationNeeded } = SearchParams.applyToSearchParams(
+				definition,
+				current,
+				updates,
+			);
+			const queryString = next.toString();
 
-		const queryString = next.toString();
-		if (queryString === current.toString()) return;
+			return {
+				search: queryString ? `?${queryString}` : "",
+				isChange: queryString !== current.toString(),
+				navigationNeeded,
+			};
+		};
 
-		const isLoaderWrite = opts?.loader ?? navigationNeeded;
+		const { pathname, hash } = window.location;
+		const hasPendingNavigation = isRouting();
+		const fromShown = written(window.location.search);
+		if (!hasPendingNavigation && !fromShown.isChange) return;
+
+		// marked as changing no loader data on top of a pending navigation, the loaders would not refetch for that one either
+		const isLoaderWrite =
+			(opts?.loader ?? fromShown.navigationNeeded) || hasPendingNavigation;
+		let searchAfterWrite: string | undefined;
 		navigate(
-			`${window.location.pathname}${queryString ? `?${queryString}` : ""}${window.location.hash}`,
+			// composed on where the router is heading, so a write made while an earlier one still loads builds on it
+			(headed) => {
+				const headedUrl = new URL(headed.value, window.location.origin);
+				const isHeadedElsewhereOnPage =
+					headedUrl.pathname === pathname &&
+					headedUrl.search !== location.search;
+				const search = isHeadedElsewhereOnPage
+					? headedUrl.search
+					: window.location.search;
+				searchAfterWrite = written(search).search;
+
+				return `${pathname}${searchAfterWrite}${hash}`;
+			},
 			{
 				// xxx: react? check the logic
 				// React's write of params no loader reads is a `history.replaceState`, whatever the options
@@ -108,5 +166,30 @@ function useSetSearchParams<Shape extends AnyShape>(
 				state: isLoaderWrite ? undefined : clientOnlySearchState,
 			},
 		);
+		if (searchAfterWrite !== undefined) {
+			setWriteInFlight({ pathname, search: searchAfterWrite });
+		}
 	};
+}
+
+/** `navigate` taking a target composed on the location the router is heading to, as the router's own `setSearchParams` passes it. */
+type ComposingNavigator = (
+	to: (headed: LocationChange) => string,
+	options?: Partial<NavigateOptions>,
+) => void;
+
+/**
+ * Where the latest write is taking a page. An optimistic write: the values show it while the navigation
+ * it was made with loads, and it is gone on its own once that lands. Never written on the server.
+ */
+const [writeInFlight, setWriteInFlight] = createOptimistic<{
+	pathname: string;
+	search: string;
+} | null>(null);
+
+/** The shown URL's search, or the one a still loading write is taking it to. */
+function headedSearch(location: Location) {
+	const write = writeInFlight();
+
+	return write?.pathname === location.pathname ? write.search : location.search;
 }

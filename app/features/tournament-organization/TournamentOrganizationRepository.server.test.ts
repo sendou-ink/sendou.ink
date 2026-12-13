@@ -573,3 +573,50 @@ describe("findAllSeriesWinsByUserId", () => {
 		).toHaveLength(0);
 	});
 });
+
+describe("update", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	const series = (name: string, id?: number) => ({
+		id,
+		name,
+		description: null,
+		showLeaderboard: false,
+	});
+
+	const seriesOf = async (slug: string) =>
+		(await TournamentOrganizationRepository.findBySlug(slug))?.series ?? [];
+
+	test("keeps the ids of saved series, adding new ones and deleting removed ones", async () => {
+		const org = await TournamentOrganizationFactory.create(
+			{ ownerId: users.id(1), name: "Sendou.ink" },
+			{ series: [series("PICNIC"), series("Low Ink"), series("Swim or Sink")] },
+		);
+		const [picnic, lowInk] = await seriesOf(org.slug);
+
+		await TournamentOrganizationRepository.update({
+			id: org.id,
+			name: "Sendou.ink",
+			description: null,
+			socials: null,
+			members: [{ userId: users.id(1), role: "ADMIN", roleDisplayName: null }],
+			series: [
+				series("PICNIC", picnic.id),
+				series("Low Ink Weekly", lowInk.id),
+				series("Proving Grounds"),
+			],
+			badges: [],
+		});
+
+		const saved = await seriesOf(org.slug);
+		expect(saved.map((s) => [s.name, s.substringMatches]).sort()).toEqual([
+			["Low Ink Weekly", ["low ink weekly"]],
+			["PICNIC", ["picnic"]],
+			["Proving Grounds", ["proving grounds"]],
+		]);
+		expect(saved.find((s) => s.name === "PICNIC")?.id).toBe(picnic.id);
+		expect(saved.find((s) => s.name === "Low Ink Weekly")?.id).toBe(lowInk.id);
+	});
+});

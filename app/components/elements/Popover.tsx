@@ -223,6 +223,9 @@ export function SendouAnchoredPopover(props: {
 	isOpen: boolean;
 	onOpenChange: (isOpen: boolean) => void;
 	triggerRef: () => HTMLElement | null | undefined;
+	placement?: PopoverPlacement;
+	/** Lands on the `[popover]` element itself, like `SendouPopover`'s */
+	popoverClassName?: string;
 	"aria-label"?: string;
 }) {
 	let popover: HTMLDivElement | undefined;
@@ -247,6 +250,7 @@ export function SendouAnchoredPopover(props: {
 		isOpen,
 		floating: () => popover,
 		getAnchor: anchor,
+		placement: () => props.placement,
 	});
 
 	const onToggle = (event: ToggleEvent) => {
@@ -267,7 +271,7 @@ export function SendouAnchoredPopover(props: {
 		<div
 			ref={popover}
 			popover="auto"
-			class={styles.content}
+			class={[styles.content, props.popoverClassName]}
 			role="dialog"
 			tabindex={-1}
 			aria-label={props["aria-label"]}

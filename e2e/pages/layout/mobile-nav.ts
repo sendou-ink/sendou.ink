@@ -30,6 +30,7 @@ export class MobileNav {
 			menuPanel: page.getByRole("dialog", { name: "Menu", exact: true }),
 			streamsHeading: page.locator("h3").filter({ hasText: "Streams" }),
 			viewAllLink: page.getByRole("link", { name: "View all", exact: true }),
+			manageLink: page.getByRole("link", { name: "Manage", exact: true }),
 			youPanelUsername: page.locator("[class*='youPanelUsername']"),
 			youPanelSettingsLink: this.openPanelDialog.getByRole("link", {
 				name: "Settings",
@@ -42,7 +43,10 @@ export class MobileNav {
 	}
 
 	tab(panel: Panel) {
-		return this.page.getByRole("button", { name: TAB_NAMES[panel] });
+		// scoped, the desktop top nav has a Menu button too
+		return this.page
+			.locator("[class*='tabBar']")
+			.getByRole("button", { name: TAB_NAMES[panel] });
 	}
 
 	/** The count a tab is badged with, e.g. the chat's unread messages. */

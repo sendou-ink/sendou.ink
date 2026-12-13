@@ -1,13 +1,18 @@
 import { TZDate } from "@date-fns/tz";
 import type { Locale } from "date-fns";
-import { formatDistanceToNow as dateFnsFormatDistanceToNow } from "date-fns";
+import {
+	formatDistanceToNow as dateFnsFormatDistanceToNow,
+	format,
+} from "date-fns";
 import { enUS } from "date-fns/locale/en-US";
 import type { MonthYear } from "~/features/plus-voting/core";
 import type { LanguageCode } from "~/modules/i18n/config";
 import { logger } from "./logger";
 import type { DayMonthYear } from "./schema";
 
-const HALF_MONTH_MS = 15 * 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const HALF_MONTH_MS = 15 * DAY_MS;
 
 // en-US ships with date-fns core as the default locale, so it costs no extra bytes
 const LOCALE_LOADERS: Record<LanguageCode, () => Promise<Locale>> = {
@@ -205,6 +210,59 @@ export function weekNumberToDateRange({
 
 export function dateToYYYYMMDD(date: Date) {
 	return date.toISOString().split("T")[0];
+}
+
+/** The `yyyy-MM-dd` date `date` falls on in `timeZone`. */
+export function dateToYYYYMMDDInTimeZone(date: Date, timeZone: string) {
+	return format(new TZDate(date.getTime(), timeZone), "yyyy-MM-dd");
+}
+
+export interface UtcOffsetPeriod {
+	/** Unix timestamp (seconds) the offset takes effect at */
+	startsAt: number;
+	offsetSeconds: number;
+}
+
+/** The UTC offsets `timeZone` uses from `starts` to `ends`, the first one already in effect at `starts`. */
+export function utcOffsetPeriods(
+	timeZone: string,
+	{ starts, ends }: { starts: Date; ends: Date },
+): UtcOffsetPeriod[] {
+	const offsetSecondsAt = (ms: number) =>
+		-new TZDate(ms, timeZone).getTimezoneOffset() * 60;
+
+	const periods = [
+		{
+			startsAt: Math.floor(starts.getTime() / 1000),
+			offsetSeconds: offsetSecondsAt(starts.getTime()),
+		},
+	];
+	for (
+		let dayMs = starts.getTime() + DAY_MS;
+		dayMs < ends.getTime() + DAY_MS;
+		dayMs += DAY_MS
+	) {
+		const offsetSeconds = offsetSecondsAt(dayMs);
+		if (offsetSeconds === periods[periods.length - 1].offsetSeconds) continue;
+
+		let unchangedMs = dayMs - DAY_MS;
+		let changedMs = dayMs;
+		while (changedMs - unchangedMs > MINUTE_MS) {
+			const middleMs = Math.floor((unchangedMs + changedMs) / 2);
+			if (offsetSecondsAt(middleMs) === offsetSeconds) {
+				changedMs = middleMs;
+			} else {
+				unchangedMs = middleMs;
+			}
+		}
+
+		periods.push({
+			startsAt: Math.floor(changedMs / MINUTE_MS) * 60,
+			offsetSeconds,
+		});
+	}
+
+	return periods;
 }
 
 /** Same as datesOfMonth but padded with nulls at the start so the month starts on a Monday */

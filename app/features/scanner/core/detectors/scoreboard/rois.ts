@@ -10,9 +10,14 @@ import type { Roi } from "../../canonical";
 /** Vertical centers of the 8 player rows: 4 winner rows, then 4 loser rows. */
 export const ROW_CENTERS = [416, 482, 547, 613, 770, 836, 901, 967] as const;
 
-/** 56px fits the largest live icon while excluding replay-browser template sizes. */
+/**
+ * Live icons are drawn 56px tall with their top 1-2px above cy-28 (alternating
+ * by row); 59px gives the 56px template vertical slack, an exact fit alone
+ * clips its top and flattens twins that differ there (a red Z+F scope). Still
+ * under the 60px replay-browser template sizes.
+ */
 export function weaponRoi(cy: number): Roi {
-	return { x: 1054, y: cy - 28, w: 67, h: 56 };
+	return { x: 1054, y: cy - 31, w: 67, h: 59 };
 }
 
 /** Name text from x=1126; long names run into paint, trim at its leftmost digit. */

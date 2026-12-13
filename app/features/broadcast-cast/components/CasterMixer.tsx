@@ -2,7 +2,7 @@ import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
 import { For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
-import { TriangleAlert } from "~/components/icons/lucide";
+import { Mic, MicOff, TriangleAlert } from "~/components/icons/lucide";
 import type { BroadcastAudioFeed } from "~/features/broadcast/broadcast-types";
 import type * as AudioFeeds from "~/features/broadcast/core/AudioFeeds";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
@@ -11,6 +11,7 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useVolumeFader } from "../broadcast-cast-hooks";
 import { broadcastActionSchema } from "../broadcast-cast-schemas";
 import type { BroadcastCaster } from "../broadcast-cast-types";
+import { castersOnFeed } from "../broadcast-cast-utils";
 import styles from "./CasterMixer.module.css";
 
 /** Loudness (as VDO.ninja reports it, after the fader) the meter is full at, leaving headroom over a caster speaking up. */
@@ -22,33 +23,38 @@ type FeedStatus = "connected" | "disconnected" | "unknown";
 /**
  * A strip per caster with a VDO.ninja link: their volume on air, changed as the fader moves, next to how loud they
  * are on air (what OBS hears of them at that volume), to match the casters' levels by. One whose stream is down
- * stands out, so a dropped caster is noticed before going back on air.
+ * stands out, so a dropped caster is noticed before going back on air. All of them can be muted at once, their
+ * volumes staying as they are and their meters turning gray.
  */
 export function CasterMixer(props: {
 	casters: BroadcastCaster[];
+	areCastersMuted: boolean;
 	feedStore: AudioFeeds.Store;
 	ref?: (element: HTMLElement) => void;
 }) {
 	const { t } = useTranslation(["broadcast"]);
 	const feeds = useFeeds(() => props.feedStore);
-	const castersOnFeed = () =>
-		props.casters.filter((caster) => caster.vdoNinjaUrl);
+	const mixedCasters = () => castersOnFeed(props.casters);
 
 	return (
-		<Show when={castersOnFeed().length > 0}>
+		<Show when={mixedCasters().length > 0}>
 			<section
 				ref={(element) => props.ref?.(element)}
 				class="stack sm"
 				aria-label={t("broadcast:dashboard.mixer.header")}
 			>
-				<span class="text-sm font-semi-bold">
-					{t("broadcast:dashboard.mixer.header")}
-				</span>
+				<div class="stack horizontal sm items-center justify-between">
+					<span class="text-sm font-semi-bold">
+						{t("broadcast:dashboard.mixer.header")}
+					</span>
+					<MuteAllButton areCastersMuted={props.areCastersMuted} />
+				</div>
 				<div class={styles.mixer}>
-					<For each={castersOnFeed()} keyed={(caster) => caster.userId}>
+					<For each={mixedCasters()} keyed={(caster) => caster.userId}>
 						{(caster) => (
 							<CasterStrip
 								caster={caster()}
+								isMuted={props.areCastersMuted}
 								feed={feeds().get(caster().userId) ?? null}
 							/>
 						)}
@@ -93,8 +99,32 @@ export function CasterFeedsHealth(props: {
 	);
 }
 
+function MuteAllButton(props: { areCastersMuted: boolean }) {
+	const { t } = useTranslation(["broadcast"]);
+	const { submit } = useActionSubmit(broadcastActionSchema);
+
+	return (
+		<SendouButton
+			size="small"
+			variant={props.areCastersMuted ? "destructive" : "outlined"}
+			icon={props.areCastersMuted ? <MicOff /> : <Mic />}
+			onClick={() =>
+				submit("SET_CASTERS_MUTED", {
+					areCastersMuted: !props.areCastersMuted,
+				})
+			}
+			testId="broadcast-mute-casters"
+		>
+			{props.areCastersMuted
+				? t("broadcast:dashboard.mixer.unmuteAll")
+				: t("broadcast:dashboard.mixer.muteAll")}
+		</SendouButton>
+	);
+}
+
 function CasterStrip(props: {
 	caster: BroadcastCaster;
+	isMuted: boolean;
 	feed: BroadcastAudioFeed | null;
 }) {
 	const { t } = useTranslation(["broadcast"]);
@@ -108,6 +138,7 @@ function CasterStrip(props: {
 		>
 			<Fader
 				caster={props.caster}
+				isMuted={props.isMuted}
 				loudness={props.feed?.isConnected ? props.feed.loudness : 0}
 			/>
 			<span class={[styles.name, "truncate"]} title={props.caster.name}>
@@ -125,7 +156,11 @@ function CasterStrip(props: {
  * casters form. VDO.ninja measures the caster before the volume, so the meter applies the fader itself, following it
  * as it moves.
  */
-function Fader(props: { caster: BroadcastCaster; loudness: number }) {
+function Fader(props: {
+	caster: BroadcastCaster;
+	isMuted: boolean;
+	loudness: number;
+}) {
 	const { t } = useTranslation(["broadcast"]);
 	const { submit } = useActionSubmit(broadcastActionSchema);
 	const { volume, change, release } = useVolumeFader({
@@ -147,6 +182,7 @@ function Fader(props: { caster: BroadcastCaster; loudness: number }) {
 			<div class={styles.channels}>
 				<div
 					class={styles.meter}
+					data-muted={props.isMuted ? "true" : undefined}
 					style={{ "--level": level() } as JSX.CSSProperties}
 					data-testid={`broadcast-caster-meter-${props.caster.userId}`}
 					aria-hidden="true"

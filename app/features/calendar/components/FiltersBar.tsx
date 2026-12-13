@@ -1,3 +1,4 @@
+import * as R from "remeda";
 import { createSignal, For, Show, snapshot } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
@@ -33,10 +34,14 @@ export function FiltersBar() {
 	const { t } = useTranslation(["calendar", "common", "forms"]);
 	const user = useUser();
 	const data = useLoaderData<CalendarLoaderData>();
-	const [, setParams] = useSearchParamsTyped(calendarSearchParams);
+	const [params, setParams] = useSearchParamsTyped(calendarSearchParams);
 	const persistFetcher = useFetcher();
 
-	const filters = () => data.filters;
+	// once edited the URL is the whole truth, and it is ahead of the loader data while a change loads
+	const filters = () =>
+		params().useDefaults
+			? data.filters
+			: R.pick(params(), [...CalendarEvent.FILTERS_KEYS]);
 	const defaults = CalendarEvent.defaultFilters();
 
 	const tagItems = () =>

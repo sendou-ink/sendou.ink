@@ -40,11 +40,11 @@
 
 .optionChecked {
 	border-color: var(--color-fg-accent);
-	background-color: var(--color-bg-accent);
+	background-color: var(--color-bg-accent-subtle);
 	color: var(--color-fg-accent);
 
 	&:hover {
-		background-color: var(--color-bg-accent);
+		background-color: var(--color-bg-accent-subtle);
 	}
 }
 

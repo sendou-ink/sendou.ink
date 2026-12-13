@@ -6,6 +6,7 @@ import {
 	flushEvents,
 	subscribeTo,
 } from "~/features/events/tests/fixtures";
+import { sessionIdAsyncLocalStorage } from "~/features/session-id/session-id-context.server";
 import * as ChatRepository from "./ChatRepository.server";
 import * as ChatSystemMessage from "./ChatSystemMessage.server";
 import { setupSqMatch } from "./tests/fixtures";
@@ -34,6 +35,33 @@ describe("ChatSystemMessage.send", () => {
 		expect(received).toEqual([
 			{ kind: "revalidate", scope: "MATCH_RESULTS", authorUserId: 5 },
 		]);
+	});
+
+	test("names the browser tab whose request caused the broadcast", async () => {
+		const received = subscribeTo("tournament__103");
+
+		sessionIdAsyncLocalStorage.run({ sessionId: "tab-1" }, () =>
+			ChatSystemMessage.send({ channel: "tournament__103", authorUserId: 5 }),
+		);
+		await flushEvents();
+
+		expect(received).toEqual([
+			{ kind: "revalidate", authorUserId: 5, authorSessionId: "tab-1" },
+		]);
+	});
+
+	test("names no browser tab when nobody is to skip the broadcast", async () => {
+		const received = subscribeTo("tournament__105");
+
+		sessionIdAsyncLocalStorage.run({ sessionId: "tab-1" }, () =>
+			ChatSystemMessage.send({
+				channel: "tournament__105",
+				authorUserId: null,
+			}),
+		);
+		await flushEvents();
+
+		expect(received).toEqual([{ kind: "revalidate" }]);
 	});
 
 	test("delivers every unthrottled broadcast, bypassing the throttle", async () => {
@@ -185,6 +213,25 @@ describe("ChatSystemMessage.notifyRoomsChanged", () => {
 
 		expect(alpha).toEqual([{ kind: "roomsChanged" }]);
 		expect(bravo).toEqual([{ kind: "roomsChanged" }]);
+	});
+});
+
+describe("ChatSystemMessage.notifyRoomRead", () => {
+	test("publishes the read message to the reader's channel only", async () => {
+		const reader = subscribeTo(userChannel(1));
+		const other = subscribeTo(userChannel(2));
+
+		ChatSystemMessage.notifyRoomRead({
+			userId: 1,
+			roomId: 3,
+			lastSeenMessageId: 40,
+		});
+		await flushEvents();
+
+		expect(reader).toEqual([
+			{ kind: "roomRead", roomId: 3, lastSeenMessageId: 40 },
+		]);
+		expect(other).toEqual([]);
 	});
 });
 

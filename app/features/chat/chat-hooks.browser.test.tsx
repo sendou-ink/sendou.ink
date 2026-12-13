@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ServerEvent } from "~/features/events/events-types";
 import { useFetcher } from "~/glue/fetcher";
 import type { LoggedInUser } from "~/root-loader.server";
+import { getSessionId } from "~/utils/session-id";
 import { render } from "~/utils/test-render";
 import {
 	useHoldRevalidationsDuringSubmissions,
@@ -21,9 +22,9 @@ const mocks = vi.hoisted(() => ({
 	serverEventListener: null as ((event: unknown) => void) | null,
 }));
 
-vi.mock("./revalidation-scope", () => ({
+vi.mock("./revalidation-scope", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./revalidation-scope")>()),
 	holdRevalidations: mocks.holdRevalidations,
-	isMatchResultsScopedRevalidation: vi.fn(() => false),
 	revalidateWithScope: mocks.revalidateWithScope,
 	scheduleBroadcastRevalidation: mocks.scheduleBroadcastRevalidation,
 }));
@@ -114,12 +115,28 @@ describe("useServerRevalidationEvents", () => {
 		);
 	});
 
-	test("skips the current user's own broadcast", async () => {
+	test("skips a broadcast this tab's own submission caused", async () => {
 		await render(() => <RevalidationEvents />);
 
-		emitServerEvent({ kind: "revalidate", authorUserId: 1 });
+		emitServerEvent({
+			kind: "revalidate",
+			authorUserId: 1,
+			authorSessionId: getSessionId(),
+		});
 
 		expect(mocks.scheduleBroadcastRevalidation).not.toHaveBeenCalled();
+	});
+
+	test("schedules a revalidation for the current user's action in another tab", async () => {
+		await render(() => <RevalidationEvents />);
+
+		emitServerEvent({
+			kind: "revalidate",
+			authorUserId: 1,
+			authorSessionId: "other-tab",
+		});
+
+		expect(mocks.scheduleBroadcastRevalidation).toHaveBeenCalled();
 	});
 
 	test("ignores events of other kinds", async () => {

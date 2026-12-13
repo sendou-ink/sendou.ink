@@ -13,7 +13,7 @@ import type { CommonUser } from "~/utils/kysely.server";
 import { chatStickerUrl, customChatImageUrl } from "~/utils/urls";
 import { Avatar } from "../../../components/Avatar";
 import { SendouButton } from "../../../components/elements/Button";
-import { MESSAGE_MAX_LENGTH } from "../chat-constants";
+import { MESSAGE_MAX_LENGTH, MESSAGE_MAX_RAW_LENGTH } from "../chat-constants";
 import { useOwnCustomImages } from "../chat-hooks";
 import { sendChatMessageSchema } from "../chat-schemas";
 import type { ClientChatMessage, CustomChatImage } from "../chat-types";
@@ -115,10 +115,40 @@ export function Composer(props: {
 	const activeSuggestion = () =>
 		suggestions()[Math.min(activeSuggestionIndex(), suggestions().length - 1)];
 
+	// what is sent: emoji and emotes are sent as tokens much longer than the one character they count as
+	const messageContents = (draft: string) => {
+		const replyTo = props.replyTo;
+		const currentSticker = sticker();
+
+		return [
+			replyTo ? Replies.token(replyTo.id) : null,
+			Emojis.encode(
+				Shortcodes.encode(
+					withoutBlankLineRuns(
+						Mentions.encode(draft, props.mentionCandidates).trim(),
+					),
+					Shortcodes.index(shortcodeEntries()),
+				),
+			),
+			currentSticker ? Stickers.token(currentSticker.id) : null,
+		]
+			.filter(Boolean)
+			.join(" ");
+	};
+	// the counted length reaches the max as soon as either the visible or the sent length runs out
+	const usedLength = (draft: string) =>
+		Math.max(
+			visibleLength(draft),
+			Math.ceil(
+				(messageContents(draft).length * MESSAGE_MAX_LENGTH) /
+					MESSAGE_MAX_RAW_LENGTH,
+			),
+		);
+
 	const encodedText = createMemo(() =>
 		Mentions.encode(contents(), props.mentionCandidates),
 	);
-	const length = createMemo(() => visibleLength(contents()));
+	const length = createMemo(() => usedLength(contents()));
 	const mentionOnCooldown = createMemo(() =>
 		R.firstBy(
 			Mentions.mentionedUserIds(encodedText()).flatMap((userId) => {
@@ -319,22 +349,10 @@ export function Composer(props: {
 		event.preventDefault();
 		if (sendingDisabled() || isEmpty() || onCooldown()) return;
 
-		const replyTo = props.replyTo;
 		const currentSticker = sticker();
 		const parsed = v.safeParse(sendChatMessageSchema, {
 			publicId: shortNanoid(),
-			contents: [
-				replyTo ? Replies.token(replyTo.id) : null,
-				Emojis.encode(
-					Shortcodes.encode(
-						withoutBlankLineRuns(encodedText().trim()),
-						Shortcodes.index(shortcodeEntries()),
-					),
-				),
-				currentSticker ? Stickers.token(currentSticker.id) : null,
-			]
-				.filter(Boolean)
-				.join(" "),
+			contents: messageContents(contents()),
 		});
 		if (!parsed.success) return;
 
@@ -453,7 +471,7 @@ export function Composer(props: {
 						customEmotes={ownImages.emotes() ?? []}
 						onChange={handleChange}
 						onCaretChange={(next) => setCaret(next)}
-						isAllowed={(draft) => visibleLength(draft) <= MESSAGE_MAX_LENGTH}
+						isAllowed={(draft) => usedLength(draft) <= MESSAGE_MAX_LENGTH}
 						transformPasted={(text) =>
 							Shortcodes.encode(
 								Mentions.encode(text, props.mentionCandidates),

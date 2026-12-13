@@ -1,14 +1,16 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, For, Match, Show, Switch } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
+import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { EmptyState } from "~/components/EmptyState";
-import { SendouButton } from "~/components/elements/Button";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouPopover } from "~/components/elements/Popover";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
+import { FriendCodePopover } from "~/components/FriendCodePopover";
 import { WeaponImage } from "~/components/Image";
-import { Trash } from "~/components/icons/lucide";
-import { NoteAvatar } from "~/components/NoteAvatar";
+import { LogIn, Trash } from "~/components/icons/lucide";
+import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
 import { useUser } from "~/features/auth/core/user";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import {
@@ -30,6 +32,7 @@ import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import { userEditProfilePage } from "~/utils/urls";
 import { LFGGroupCard } from "../components/LFGGroupCard";
 import * as TournamentLFG from "../core/TournamentLFG";
 import type {
@@ -70,7 +73,9 @@ export default function TournamentLFGPage() {
 }
 
 function GroupsView() {
+	const { t } = useTranslation(["tournament"]);
 	const data = useLoaderData<typeof loader>() as GroupsData;
+	const user = useUser();
 	const tournament = useTournament();
 	const canStopLooking = useHasPermission(() => data.ownGroup, "STOP_LOOKING");
 
@@ -144,7 +149,13 @@ function GroupsView() {
 	);
 
 	const ownKind = createMemo(() =>
-		data.ownGroup ? "group" : data.ownTeam ? "team" : "none",
+		data.ownGroup
+			? "group"
+			: data.ownTeam
+				? "team"
+				: user()
+					? "none"
+					: "loggedOut",
 	);
 	const ownContent = createMemo(() => {
 		switch (ownKind()) {
@@ -157,13 +168,17 @@ function GroupsView() {
 				);
 			case "team":
 				return <TeamQueueSection />;
-			default:
+			case "none":
 				return <JoinQueueForm />;
+			default:
+				return <LogInPrompt />;
 		}
 	});
 	const invited = createMemo(() =>
 		ownKind() === "group" ? sortedGroupCards(likedGroups, "UNLIKE") : null,
 	);
+	const hasNoGroups = () =>
+		neutralGroups().length === 0 && likedGroups().length === 0;
 
 	return (
 		<LookingColumns
@@ -173,18 +188,31 @@ function GroupsView() {
 				content: ownContent(),
 			}}
 			invited={invited()}
-			available={sortedGroupCards(neutralGroups, "LIKE")}
+			available={
+				<Show
+					when={!hasNoGroups()}
+					fallback={
+						<EmptyState navItem="lfg">
+							{t("tournament:lfg.noGroups")}
+						</EmptyState>
+					}
+				>
+					{sortedGroupCards(neutralGroups, "LIKE")}
+				</Show>
+			}
 			availableCount={neutralGroups().length}
 			received={
-				<For each={groupsReceivedLikesFrom()} keyed={(group) => group.id}>
-					{(group) => (
-						<LFGGroupCard
-							group={group()}
-							action="ACCEPT"
-							ownGroup={data.ownGroup ?? undefined}
-						/>
-					)}
-				</For>
+				<Show when={user()}>
+					<For each={groupsReceivedLikesFrom()} keyed={(group) => group.id}>
+						{(group) => (
+							<LFGGroupCard
+								group={group()}
+								action="ACCEPT"
+								ownGroup={data.ownGroup ?? undefined}
+							/>
+						)}
+					</For>
+				</Show>
 			}
 			receivedCount={groupsReceivedLikesFrom().length}
 		/>
@@ -260,12 +288,12 @@ function SubCard(props: { sub: SubEntry }) {
 			<section class={styles.subsSection}>
 				<div class={styles.subsSectionAvatar}>
 					<UserCard userId={props.sub.userId} withMutualFriends>
-						<NoteAvatar
-							sentiment={cardData()?.privateNote?.sentiment}
+						<Avatar
+							user={{ ...props.sub, id: props.sub.userId }}
 							size="sm"
-						>
-							<Avatar user={{ ...props.sub, id: props.sub.userId }} size="sm" />
-						</NoteAvatar>
+							sentiment={cardData()?.privateNote?.sentiment}
+							withStatus
+						/>
 					</UserCard>
 				</div>
 				<div class={styles.subsSectionName}>
@@ -345,21 +373,66 @@ function SubCard(props: { sub: SubEntry }) {
 }
 
 function JoinQueueForm() {
-	const { t } = useTranslation(["q"]);
+	const { t } = useTranslation(["q", "tournament"]);
+	const data = useLoaderData<typeof loader>() as GroupsData;
+	const user = useUser();
 
 	return (
-		<SendouForm
-			schema={joinQueueFormSchema}
-			submitButtonText={t("q:looking.joinQPromptTeam")}
+		<Switch
+			fallback={
+				<SendouForm
+					schema={joinQueueFormSchema}
+					submitButtonText={t("q:looking.joinQPromptTeam")}
+				>
+					{({ FormField }) => (
+						<>
+							<OwnMatchProfileSummary />
+							<FormField name="note" />
+							<FormField name="stayAsSub" />
+						</>
+					)}
+				</SendouForm>
+			}
 		>
-			{({ FormField }) => (
-				<>
-					<OwnMatchProfileSummary />
-					<FormField name="note" />
-					<FormField name="stayAsSub" />
-				</>
-			)}
-		</SendouForm>
+			<Match when={data.joinQueueIneligibleReason === "NO_FRIEND_CODE"}>
+				<Alert variation="WARNING" action={<FriendCodePopover size="small" />}>
+					{t("tournament:pre.friendCode.needed")}
+				</Alert>
+			</Match>
+			<Match
+				when={
+					data.joinQueueIneligibleReason === "NO_IN_GAME_NAME" ? user() : null
+				}
+			>
+				{(loggedInUser) => (
+					<Alert
+						variation="WARNING"
+						action={
+							<LinkButton to={userEditProfilePage(loggedInUser())} size="small">
+								{t("tournament:ign.editProfile")}
+							</LinkButton>
+						}
+					>
+						{t("tournament:ign.required")}
+					</Alert>
+				)}
+			</Match>
+		</Switch>
+	);
+}
+
+function LogInPrompt() {
+	const { t } = useTranslation(["common"]);
+
+	return (
+		<div class="stack sm items-center">
+			<div class="text-lighter text-sm">{t("common:logInPrompt")}</div>
+			<LogInButtonContainer>
+				<SendouButton type="submit" icon={<LogIn />}>
+					{t("common:header.login.discord")}
+				</SendouButton>
+			</LogInButtonContainer>
+		</div>
 	);
 }
 

@@ -109,9 +109,14 @@ export function TournamentMatchActionPickBanTab(props: {
 			type={sharedActionType()}
 			isSubmitting={banPick.state() !== "idle"}
 			waitingFor={canPickBan() ? undefined : pickingTeam().name}
-			actionButtons={<UndoReportButton scoreSum={match.scoreSum()} />}
+			actionButtons={
+				match.canReportScore() ? (
+					<UndoReportButton scoreSum={match.scoreSum()} />
+				) : null
+			}
 			onSubmit={({ map }) => {
 				banPick.submit("BAN_PICK", {
+					pickBanEventCount: props.data.pickBanEvents.length,
 					mode: map.mode ?? undefined,
 					stageId: map.stageId ?? undefined,
 					mapListIndex: map.nth !== undefined ? map.nth - 1 : undefined,

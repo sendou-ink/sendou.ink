@@ -60,12 +60,10 @@ import {
 	weaponCategoryUrl,
 } from "~/utils/urls";
 import { InfoPopover } from "../../../components/InfoPopover";
-import { TopTenPlayer } from "../components/TopTenPlayer";
 import type { XPLeaderboardItem } from "../LeaderboardRepository.server";
 import { TEAM_LEADERBOARD_QUALIFYING_COUNT } from "../leaderboards-constants";
 import { leaderboardsActionSchema } from "../leaderboards-schemas";
 import { leaderboardsSearchParams } from "../leaderboards-search-params";
-import { seasonHasTopTen } from "../leaderboards-utils";
 import type { loader } from "../loaders/leaderboards.server";
 import leaderboardsStyles from "./leaderboards.module.css";
 
@@ -111,19 +109,9 @@ export default function LeaderboardsPage() {
 				? "TEAMS"
 				: "PLAYERS";
 
-	const showTopTen = () =>
-		Boolean(
-			seasonHasTopTen(data.season) &&
-				isAllUserLeaderboard() &&
-				data.userLeaderboard,
-		);
-
 	const renderNoEntries = () =>
 		(data.userLeaderboard && data.userLeaderboard.length === 0) ||
 		(data.teamLeaderboard && data.teamLeaderboard.length === 0);
-
-	const topTenEntries = () =>
-		(data.userLeaderboard ?? []).filter((_, i) => i <= 9);
 
 	return (
 		<Main halfWidth class="stack lg">
@@ -175,25 +163,6 @@ export default function LeaderboardsPage() {
 					</div>
 				</SendouTabPanel>
 			</SendouTabs>
-			{showTopTen() ? (
-				<div class="stack lg mx-auto">
-					<For
-						each={topTenEntries()}
-						keyed={(entry) => `${entry.id}-${data.season}`}
-					>
-						{(entry, i) => (
-							<a href={userSeasonsPage({ user: entry(), season: data.season })}>
-								<TopTenPlayer
-									placement={i() + 1}
-									power={entry().power}
-									season={data.season}
-								/>
-							</a>
-						)}
-					</For>
-				</div>
-			) : null}
-
 			{data.ownEntryPeek ? (
 				<OwnEntryPeek
 					entry={data.ownEntryPeek.entry}
@@ -205,7 +174,6 @@ export default function LeaderboardsPage() {
 				<PlayersTable
 					entries={data.userLeaderboard}
 					showTiers={isAllUserLeaderboard()}
-					showingTopTen={showTopTen()}
 				/>
 			) : null}
 			{data.teamLeaderboard ? (
@@ -411,17 +379,12 @@ function OwnEntryPeek(props: {
 function PlayersTable(props: {
 	entries: NonNullable<LoaderData["userLeaderboard"]>;
 	showTiers?: boolean;
-	showingTopTen?: boolean;
 }) {
 	const data = useLoaderData<typeof loader>();
 
-	// hide normal rows that are showed in "fancy" top 10 format
-	const visibleEntries = () =>
-		props.entries.filter((_, i) => !props.showingTopTen || i > 9);
-
 	return (
 		<RankTable>
-			<For each={visibleEntries()} keyed={(entry) => entry.entryId}>
+			<For each={props.entries} keyed={(entry) => entry.entryId}>
 				{(entry) => (
 					<>
 						{entry().firstOfTier && props.showTiers ? (

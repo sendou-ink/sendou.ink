@@ -82,7 +82,7 @@ export default function NewVodPage() {
 
 	return (
 		<Show
-			when={isVideoAdder()}
+			when={isVideoAdder() || data.vodToEdit}
 			fallback={
 				<Main class="stack items-center">
 					<Alert variation="WARNING">{t("vods:gainPerms")}</Alert>

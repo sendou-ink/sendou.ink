@@ -119,6 +119,8 @@ export const youtubeThumbnailUrl = (
 ) => `https://i.ytimg.com/vi/${videoId}/${variant}.jpg`;
 
 export const LOG_IN_URL = "/auth";
+/** Longest page path remembered over the log in, longer ones would not fit its cookie. */
+export const LOG_IN_RETURN_TO_MAX_LENGTH = 1000;
 export const LOG_OUT_URL = "/auth/logout";
 export const DISCORD_REFRESH_URL = "/auth/refresh";
 export const ADMIN_PAGE = "/admin";
@@ -252,6 +254,8 @@ export const PATRONS_LIST_ROUTE = "/patrons-list";
 export const LAYOUT_DATA_ROUTE = "/api/layout";
 export const NOTIFICATIONS_URL = "/notifications";
 export const NOTIFICATIONS_MARK_AS_SEEN_ROUTE = "/notifications/seen";
+export const PRESENCE_ACTIVITY_ROUTE = "/presence/activity";
+export const PRESENCE_CHOICE_ROUTE = "/presence/choice";
 export const NOTIFICATIONS_SUBSCRIBE_ROUTE = "/notifications/subscribe";
 export const NOTIFICATIONS_DATA_ROUTE = "/api/notifications";
 export const STATUS_DATA_ROUTE = "/api/status";
@@ -320,7 +324,8 @@ export const userResultsEditHighlightsPage = (user: UserLinkArgs) =>
 	`${userResultsPage(user)}/highlights`;
 export const userAdminPage = (user: UserLinkArgs) => `${userPage(user)}/admin`;
 
-export const teamPage = (customUrl: string) => `/t/${customUrl}`;
+export const teamPage = (customUrl: string) =>
+	`/t/${encodeURIComponent(customUrl)}`;
 export const editTeamPage = (customUrl: string) =>
 	`${teamPage(customUrl)}/edit`;
 export const manageTeamRosterPage = (customUrl: string) =>
@@ -538,14 +543,6 @@ export const preferenceEmojiUrl = (preference?: Preference) => {
 	return `${STATIC_ASSETS_URL}/img/emoji/${emoji}.svg`;
 };
 export const TIER_PLUS_URL = `${STATIC_ASSETS_URL}/img/tiers/plus`;
-
-export const winnersImageUrl = ({
-	season,
-	placement,
-}: {
-	season: number;
-	placement: number;
-}) => `${STATIC_ASSETS_URL}/img/winners/${season}/${placement}`;
 
 export const sqHeaderGuyImageUrl = (season: number) =>
 	`${STATIC_ASSETS_URL}/img/sq-header/${season}`;

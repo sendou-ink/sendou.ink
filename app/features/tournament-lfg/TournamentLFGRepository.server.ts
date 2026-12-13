@@ -125,7 +125,10 @@ export async function findLookingTeamsByTournamentId(tournamentId: number) {
 	});
 }
 
-/** Sub posts of the tournament: placeholders of players who stay as sub, listed once registration has closed. */
+/**
+ * Sub posts of the tournament, listed once registration has closed: teams of one whose player stays as sub, placeholders
+ * and registered teams alike.
+ */
 export async function findSubGroups(tournamentId: number) {
 	const rows = await db
 		.selectFrom("TournamentTeam")
@@ -142,8 +145,16 @@ export async function findSubGroups(tournamentId: number) {
 			lfgMembersAgg(eb).as("members"),
 		])
 		.where("TournamentTeam.tournamentId", "=", tournamentId)
-		.where("TournamentTeam.isPlaceholder", "=", 1)
 		.where("TournamentTeamMember.isStayAsSub", "=", 1)
+		.where(
+			(eb) =>
+				eb
+					.selectFrom("TournamentTeamMember as TeamMember")
+					.select((countEb) => countEb.fn.countAll().as("count"))
+					.whereRef("TeamMember.tournamentTeamId", "=", "TournamentTeam.id"),
+			"=",
+			1,
+		)
 		.groupBy("TournamentTeam.id")
 		.execute();
 
@@ -216,14 +227,25 @@ export function mergeTeams({
 			"Group has too many members after merge",
 		);
 
+		const isFull = memberUserIds.length >= maxGroupSize;
+
 		await trx
 			.updateTable("TournamentTeam")
 			.set({
-				isLooking: memberUserIds.length >= maxGroupSize ? 0 : undefined,
+				isLooking: isFull ? 0 : undefined,
 				isPlaceholder: 0,
 			})
 			.where("id", "=", survivingTeamId)
 			.execute();
+
+		// as when leaving the queue, so no one is listed as a sub should the team shrink back to one member
+		if (isFull) {
+			await trx
+				.updateTable("TournamentTeamMember")
+				.set({ isStayAsSub: 0 })
+				.where("tournamentTeamId", "=", survivingTeamId)
+				.execute();
+		}
 
 		await TournamentTeamRepository.ensureChatRoom(survivingTeamId, trx);
 
@@ -348,8 +370,8 @@ export function updateOwnStayAsSub({
 }
 
 /**
- * Takes the user's group out of the queue: a placeholder (sub posts included) is deleted, a registered team only stops
- * looking, losing its likes and its members' stay as sub preference.
+ * Takes the user's group out of the queue: a placeholder (sub posts included) is deleted, a registered team (a team of
+ * one's sub post included) only stops looking, losing its likes and its members' stay as sub preference.
  * @returns user ids whose chat room set changed, for `notifyRoomsChanged`.
  */
 export function leaveLfg({
@@ -379,6 +401,7 @@ export function leaveLfg({
 				eb.or([
 					eb("TournamentTeam.isLooking", "=", 1),
 					eb("TournamentTeam.isPlaceholder", "=", 1),
+					eb("TournamentTeamMember.isStayAsSub", "=", 1),
 				]),
 			)
 			.executeTakeFirst();
@@ -386,17 +409,7 @@ export function leaveLfg({
 		if (!userTeam) return [];
 
 		if (!userTeam.isPlaceholder) {
-			await trx
-				.updateTable("TournamentTeam")
-				.set({ isLooking: 0 })
-				.where("id", "=", userTeam.tournamentTeamId)
-				.execute();
-			await trx
-				.updateTable("TournamentTeamMember")
-				.set({ isStayAsSub: 0 })
-				.where("tournamentTeamId", "=", userTeam.tournamentTeamId)
-				.execute();
-			await deleteLikesByTeamId(userTeam.tournamentTeamId, trx);
+			await stopLookingTrx(userTeam.tournamentTeamId, trx);
 			return [];
 		}
 
@@ -455,6 +468,44 @@ async function insertPlaceholderTeamTrx(
 		.execute();
 
 	return createdTeam;
+}
+
+/** Takes a registered team out of the queue once its roster has reached `maxMembers`, e.g. after players joined it by its invite link. */
+export function stopLookingIfFull({
+	teamId,
+	maxMembers,
+}: {
+	teamId: number;
+	maxMembers: number;
+}) {
+	return db.transaction().execute(async (trx) => {
+		const team = await trx
+			.selectFrom("TournamentTeam")
+			.select("TournamentTeam.isLooking")
+			.where("TournamentTeam.id", "=", teamId)
+			.where("TournamentTeam.isPlaceholder", "=", 0)
+			.executeTakeFirst();
+		if (!team?.isLooking) return;
+
+		const memberUserIds = await findMemberUserIds(teamId, trx);
+		if (memberUserIds.length < maxMembers) return;
+
+		await stopLookingTrx(teamId, trx);
+	});
+}
+
+async function stopLookingTrx(teamId: number, trx: Transaction<DB>) {
+	await trx
+		.updateTable("TournamentTeam")
+		.set({ isLooking: 0 })
+		.where("id", "=", teamId)
+		.execute();
+	await trx
+		.updateTable("TournamentTeamMember")
+		.set({ isStayAsSub: 0 })
+		.where("tournamentTeamId", "=", teamId)
+		.execute();
+	await deleteLikesByTeamId(teamId, trx);
 }
 
 function deleteLikesByTeamId(teamId: number, trx: Transaction<DB>) {

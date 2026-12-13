@@ -16,7 +16,6 @@ import {
 	Volume2,
 	VolumeX,
 } from "~/components/icons/lucide";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { useUser } from "~/features/auth/core/user";
 import { useTournament } from "~/features/tournament/tournament-context";
 import {
@@ -218,12 +217,12 @@ function LFGGroupMemberRow(props: {
 				<div class="text-main-forced stack xs horizontal items-center">
 					<UserCard userId={props.member.id} withMutualFriends>
 						<span class="stack xs horizontal items-center">
-							<NoteAvatar
+							<Avatar
+								user={props.member}
+								size="xs"
 								sentiment={cardData()?.privateNote?.sentiment}
-								size="sm"
-							>
-								<Avatar user={props.member} size="xs" />
-							</NoteAvatar>
+								withStatus
+							/>
 							<span class={`${styles.name} truncate`}>
 								{props.member.username}
 							</span>

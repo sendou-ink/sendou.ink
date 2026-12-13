@@ -63,6 +63,26 @@ describe("CasterMixer", () => {
 		await expect.poll(() => meterLevel(1)).toBeCloseTo((50 * 0.8) / 100);
 	});
 
+	test("meters muted casters in gray", async () => {
+		const feedStore = AudioFeeds.createStore();
+		feedStore.report("obs", [{ id: 1, isConnected: true, loudness: 50 }]);
+
+		await renderMixer(feedStore, { areCastersMuted: true });
+
+		await expect
+			.element(page.getByTestId("broadcast-mute-casters"))
+			.toHaveTextContent("Unmute casters");
+		await expect.poll(() => meterLevel(1)).toBeCloseTo((50 * 0.8) / 100);
+		const meter = page.getByTestId("broadcast-caster-meter-1").element();
+		expect(meter.hasAttribute("data-muted")).toBe(true);
+		expect(getComputedStyle(meter.firstElementChild!).backgroundImage).toBe(
+			"none",
+		);
+		await expect
+			.element(page.getByTestId("broadcast-caster-volume-1"))
+			.toHaveValue("80");
+	});
+
 	test("tells no OBS hears the casters while none reports them", async () => {
 		await renderMixer(AudioFeeds.createStore());
 
@@ -115,8 +135,17 @@ describe("CasterFeedsHealth", () => {
 	});
 });
 
-function renderMixer(feedStore: AudioFeeds.Store) {
-	return render(() => <CasterMixer casters={CASTERS} feedStore={feedStore} />);
+function renderMixer(
+	feedStore: AudioFeeds.Store,
+	{ areCastersMuted = false } = {},
+) {
+	return render(() => (
+		<CasterMixer
+			casters={CASTERS}
+			areCastersMuted={areCastersMuted}
+			feedStore={feedStore}
+		/>
+	));
 }
 
 function meterLevel(userId: number) {

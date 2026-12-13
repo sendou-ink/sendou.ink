@@ -61,6 +61,8 @@ export const matchSchema = v.union([
 	}),
 	v.object({
 		_action: _action("BAN_PICK"),
+		/** How many picks/bans the page showed, a mismatch means it was out of date */
+		pickBanEventCount: v.pipe(coerceNumber(), v.integer(), v.minValue(0)),
 		stageId: v.optional(stageId),
 		mode: v.optional(modeShort),
 		mapListIndex: v.optional(

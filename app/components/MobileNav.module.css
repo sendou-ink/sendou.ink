@@ -197,6 +197,11 @@
 	&:hover {
 		color: var(--color-fg-accent);
 	}
+
+	&[aria-busy="true"] img {
+		opacity: 0.25;
+		transition: opacity 0s 150ms;
+	}
 }
 
 .navItemImage {
@@ -206,6 +211,26 @@
 	background-color: var(--color-bg-higher);
 	display: grid;
 	place-items: center;
+
+	/* the icon and the spinner share the one cell, the spinner on top */
+	& > * {
+		grid-area: 1 / 1;
+	}
+}
+
+.navItemSpinner {
+	width: 28px;
+	height: 28px;
+	color: var(--color-text);
+	/* a page loading faster than this shows no spinner flash */
+	opacity: 0;
+	animation: pending-spinner-appear 0s 150ms forwards;
+}
+
+@keyframes pending-spinner-appear {
+	to {
+		opacity: 1;
+	}
 }
 
 .youPanelUserRow {
@@ -228,6 +253,11 @@
 	&:hover {
 		background-color: var(--color-bg-high);
 	}
+}
+
+.youPanelPresence {
+	padding-inline: var(--s-2);
+	padding-block-end: var(--s-2);
 }
 
 .youPanelUsername {
@@ -286,6 +316,12 @@
 		color: var(--color-text);
 		background-color: var(--color-bg-higher);
 	}
+}
+
+.panelHeaderLink {
+	composes: panelSectionLink;
+	margin: 0;
+	margin-inline-start: auto;
 }
 
 .tabBadge {

@@ -157,7 +157,7 @@ function LogoHeader() {
 			<div class={["stack sm", styles.logoHeaderText]}>
 				<div class="text-xl font-bold">{data.organization.name}</div>
 				{canEditOrganization() || currentMember() ? (
-					<div class="stack horizontal sm items-start">
+					<div class="stack horizontal sm items-start flex-wrap">
 						{canEditOrganization() ? (
 							<LinkButton
 								to={tournamentOrganizationEditPage(data.organization.slug)}

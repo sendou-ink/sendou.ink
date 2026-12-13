@@ -4,7 +4,6 @@ import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { Markdown } from "~/components/Markdown";
-import { NoteAvatar } from "~/components/NoteAvatar";
 import { RelativeTime } from "~/components/RelativeTime";
 import { SubmitButton } from "~/components/SubmitButton";
 import { usePlusVoting } from "~/features/plus-voting/core";
@@ -162,15 +161,14 @@ function Voting(props: { data: VotingData }) {
 							<h2>
 								<UserCard userId={votedUser().user.id}>
 									<span class={styles.votingUserTrigger}>
-										<NoteAvatar
+										<Avatar
+											user={votedUser().user}
+											size="lg"
 											sentiment={
 												props.data.userCards[votedUser().user.id]?.privateNote
 													?.sentiment
 											}
-											size="lg"
-										>
-											<Avatar user={votedUser().user} size="lg" />
-										</NoteAvatar>
+										/>
 										{votedUser().user.username}
 									</span>
 								</UserCard>

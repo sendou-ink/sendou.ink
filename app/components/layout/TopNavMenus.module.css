@@ -1,6 +1,13 @@
 .container {
 	display: none;
-	align-items: center;
+	flex: 1;
+	align-self: flex-start;
+	align-items: flex-start;
+	gap: var(--s-1);
+	min-width: 0;
+	/* centered on whole pixels, so the hover preview sits exactly where the opened menu (placed on whole device pixels) does */
+	--_centered-offset: calc((var(--layout-nav-height) - var(--field-size)) / 2);
+	margin-block-start: round(down, var(--_centered-offset), 1px);
 
 	@media screen and (min-width: 600px) {
 		display: flex;
@@ -9,6 +16,9 @@
 
 .menuWrapper {
 	position: relative;
+	flex-shrink: 0;
+	--_centered-offset: calc((var(--field-size) - var(--field-size-sm)) / 2);
+	margin-block-start: round(down, var(--_centered-offset), 1px);
 }
 
 .menuButton {
@@ -26,41 +36,55 @@
 	cursor: pointer;
 	white-space: nowrap;
 
+	&:hover {
+		background-color: var(--color-bg-high);
+	}
+
 	&:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: 1px;
 	}
 }
 
-.menuButtonChevron {
-	width: 14px;
-	height: 14px;
-	color: var(--color-text-high);
+.menuButtonIcon {
+	width: 16px;
+	height: 16px;
 	flex-shrink: 0;
 }
 
 .menuPopover {
-	background-color: var(--color-bg-high);
+	container-type: inline-size;
+	width: min(49rem, 100vw - 10rem);
+	max-width: min(49rem, var(--floating-available-width, 100vw));
+	padding: var(--s-3);
 
-	/* closed, it is the icon-only preview shown on hover (display on a closed popover is deliberate) */
-	&:not(:popover-open) {
+	/* logged out, there is no You group */
+	&:has([data-group-count="4"]) {
+		width: min(39.5rem, 100vw - 10rem);
+	}
+	background-color: var(--color-bg-high);
+	white-space: normal;
+
+	&:popover-open {
 		display: block;
-		visibility: hidden;
+	}
+
+	/* closed, it shows while the Menu button is hovered (display on a closed popover is deliberate) */
+	&:not(:popover-open) {
 		inset: calc(100% + var(--floating-gap)) auto auto 0;
 		z-index: 1;
-		width: max-content;
 		overflow: visible;
-		transition: visibility 0s linear 0.3s;
+		transition: display 0.2s allow-discrete;
 
 		.menuWrapper:hover & {
-			visibility: visible;
-			transition-delay: 0s;
+			display: block;
+			transition: none;
 		}
 
-		.container:hover .menuWrapper:not(:hover) &,
 		.container:has(:popover-open) &,
-		.previewSuppressed & {
+		.menuWrapper.previewSuppressed & {
 			display: none;
+			transition: none;
 		}
 
 		&::before {
@@ -74,84 +98,109 @@
 
 .menuContent {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--s-4) var(--s-2);
+
+	&[data-group-count="4"] {
+		@container (width >= 36.5rem) {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+		}
+	}
+
+	&[data-group-count="5"] {
+		@container (width >= 28rem) {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+
+		@container (width >= 45.5rem) {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+		}
+	}
+}
+
+.menuGroup {
+	display: flex;
+	flex-direction: column;
 	gap: var(--s-0-5);
+	min-width: 0;
+}
+
+.menuGroupHeading {
+	padding-inline: var(--s-2);
+	padding-block-end: var(--s-1);
+	color: var(--color-text-high);
+	font-size: var(--font-2xs);
+	font-weight: var(--weight-bold);
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
 }
 
 .menuItem {
 	display: flex;
 	align-items: center;
-	gap: 0;
+	gap: var(--s-2);
 	padding: var(--s-1-5) var(--s-2);
 	border-radius: var(--radius-field);
 	color: var(--color-text);
 	font-size: var(--font-xs);
 	font-weight: var(--weight-semi);
 	text-decoration: none;
-	transition:
-		background-color 0.15s,
-		color 0.15s;
+	white-space: nowrap;
+	transition: background-color 0.15s;
 
 	&:hover,
 	&:focus-visible {
 		background-color: var(--color-bg-higher);
 	}
-
-	.menuPopover:popover-open & {
-		gap: var(--s-2);
-
-		@starting-style {
-			gap: 0;
-		}
-
-		@media (prefers-reduced-motion: no-preference) {
-			transition:
-				background-color 0.15s,
-				color 0.15s,
-				gap 200ms ease-out;
-		}
-
-		.switchedTo & {
-			transition:
-				background-color 0.15s,
-				color 0.15s;
-		}
-	}
 }
 
-.menuItemIcon {
+.menuItemImage {
 	flex-shrink: 0;
 }
 
-.menuItemLabel {
-	display: grid;
-	grid-template-columns: 0fr;
-	overflow: hidden;
+.pendingSpinner {
+	width: 16px;
+	height: 16px;
+	flex-shrink: 0;
+	margin-inline-start: auto;
+	color: var(--color-text-high);
+	/* a page loading faster than this shows no spinner flash */
 	opacity: 0;
+	animation: pending-spinner-appear 0s 150ms forwards;
+}
 
-	.menuPopover:popover-open & {
-		grid-template-columns: 1fr;
+@keyframes pending-spinner-appear {
+	to {
 		opacity: 1;
-
-		@starting-style {
-			grid-template-columns: 0fr;
-			opacity: 0;
-		}
-
-		@media (prefers-reduced-motion: no-preference) {
-			transition:
-				grid-template-columns 200ms ease-out,
-				opacity 200ms ease-out;
-		}
-
-		.switchedTo & {
-			transition: none;
-		}
 	}
 }
 
-.menuItemLabelText {
+/* icons that don't fit wrap onto a second line, which is cut off */
+.quickAccess {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	gap: var(--s-0-5);
 	min-width: 0;
+	height: var(--field-size);
 	overflow: hidden;
-	white-space: nowrap;
+}
+
+.quickAccessLink {
+	display: grid;
+	place-items: center;
+	width: var(--field-size);
+	height: var(--field-size);
+	border-radius: var(--radius-field);
+	transition: background-color 0.15s;
+
+	&:hover,
+	&[aria-current="page"] {
+		background-color: var(--color-bg-high);
+	}
+
+	&:focus-visible {
+		outline: var(--focus-ring);
+		outline-offset: -2px;
+	}
 }

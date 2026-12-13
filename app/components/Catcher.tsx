@@ -17,13 +17,10 @@ import { isRouteErrorValue } from "~/glue/types";
 import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import * as Redirect from "~/modules/redirects/core/Redirect";
 import { getSessionId } from "~/utils/session-id";
-import {
-	ERROR_GIRL_IMAGE_PATH,
-	LOG_IN_URL,
-	SENDOU_INK_DISCORD_URL,
-} from "~/utils/urls";
+import { ERROR_GIRL_IMAGE_PATH, SENDOU_INK_DISCORD_URL } from "~/utils/urls";
 import { SendouButton } from "./elements/Button";
 import { Image } from "./Image";
+import { LogInButtonContainer } from "./layout/LogInButtonContainer";
 import { Main } from "./Main";
 
 const MAINTENANCE_RELOAD_COOLDOWN_MS = 60_000;
@@ -121,11 +118,11 @@ export function Catcher(props: { error: unknown }) {
 				<ErrorMain>
 					<h2>Authentication required</h2>
 					<p>This page requires you to be logged in.</p>
-					<form action={LOG_IN_URL} method="post" class="mt-2">
+					<LogInButtonContainer class="mt-2">
 						<SendouButton type="submit" variant="minimal">
 							Log in via Discord
 						</SendouButton>
-					</form>
+					</LogInButtonContainer>
 				</ErrorMain>
 			</Match>
 			<Match when={routeError()?.status === 401}>

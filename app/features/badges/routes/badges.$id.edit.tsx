@@ -1,3 +1,4 @@
+import * as R from "remeda";
 import { createMemo, For, Show } from "solid-js";
 import { ActionButton } from "~/components/ActionButton";
 import { Divider } from "~/components/Divider";
@@ -13,6 +14,8 @@ import * as BadgeOwners from "../core/BadgeOwners";
 import type { BadgeDetailsLoaderData } from "../loaders/badges.$id.server";
 import type { BadgeDetailsContext } from "./badges.$id";
 import styles from "./badges.$id.edit.module.css";
+
+const MAX_COPIES_PER_OWNER = 100;
 
 export default function EditBadgePage() {
 	const isStaff = useHasRole("STAFF");
@@ -184,9 +187,13 @@ function Owners(props: { data: BadgeDetailsLoaderData }) {
 								aria-label={`Copies owned by ${owner().name}`}
 								value={String(owner().count)}
 								min={0}
-								max={100}
+								max={MAX_COPIES_PER_OWNER}
 								onInput={(e) => {
-									const count = Number(e.currentTarget.value);
+									const count = copiesCount(e.currentTarget.value);
+									// an edit landing on the same count leaves the signal unchanged
+									if (count === owner().count) {
+										e.currentTarget.value = String(count);
+									}
 									setOwners(
 										owners().map((o) =>
 											o.id === owner().id ? { ...o, count } : o,
@@ -233,4 +240,11 @@ function Owners(props: { data: BadgeDetailsLoaderData }) {
 			</div>
 		</div>
 	);
+}
+
+function copiesCount(inputValue: string) {
+	return R.clamp(Math.trunc(Number(inputValue)) || 0, {
+		min: 0,
+		max: MAX_COPIES_PER_OWNER,
+	});
 }

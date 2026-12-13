@@ -66,6 +66,7 @@ import type {
 import type { TierName } from "~/features/mmr/mmr-constants";
 import type { SkillTeamIdentifier } from "~/features/mmr/mmr-utils";
 import type { Notification as NotificationValue } from "~/features/notifications/notifications-types";
+import type { PresenceChoice } from "~/features/presence/presence-types";
 import type { StoredScannerMatch } from "~/features/scanner-ingest/core/StoredMatches.server";
 import type { SplatoonRotationType } from "~/features/splatoon-rotations/splatoon-rotations-constants";
 import type {
@@ -1043,7 +1044,7 @@ interface TournamentTeam {
 	 * - When a placeholder team's user registers for the tournament, the placeholder team is deleted and a regular team created
 	 * - When two placeholder teams merge the surviving team stops being a placeholder
 	 * - When a placeholder team and a registered team merge the registered team survives
-	 * - On merge, each member's `isStayAsSub` preference is kept
+	 * - On merge, each member's `isStayAsSub` preference is kept, unless the merged team is full and leaves the queue
 	 */
 	isPlaceholder: Generated<DBBoolean>;
 	lfgNote: string | null;
@@ -1299,6 +1300,8 @@ interface User {
 	unverifiedPeakXP: JSONColumnTypeNullable<PeakXP>;
 	/** Division the user card's XP is taken from. `null` when the user has not picked one, showing their highest XP across both. */
 	xpDivision: XRankPlacementRegion | null;
+	/** Site status the user picked. What others see also depends on whether they have the site open, see `Presence.effectiveStatus`. */
+	presenceChoice: Generated<PresenceChoice>;
 }
 
 interface UserResultHighlight {

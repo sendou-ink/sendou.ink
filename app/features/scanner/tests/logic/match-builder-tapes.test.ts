@@ -13,6 +13,8 @@ import * as Tape from "../tape";
 const GOLDEN_LINE_WIDTH = 140;
 /** how many events arrive between two rebuilds of the growing timeline */
 const INCREMENTAL_REBUILD_STEP = 97;
+/** VoD tapes carry no detection time, so an ambiguous replay date is read against the clock: pinned to when the golden files were recorded */
+const GOLDEN_NOW = new Date("2026-11-20T12:00:00Z");
 
 const tapes = Tape.loadAll();
 
@@ -23,9 +25,7 @@ describe("buildScannerMatches", () => {
 	const originalTimezone = process.env.TZ;
 	beforeAll(() => {
 		process.env.TZ = "UTC";
-		// a VoD's replay timestamp is read relative to now (day/month recency check): the goldens were written then
-		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-11-13T12:00:00Z"));
+		vi.useFakeTimers({ toFake: ["Date"], now: GOLDEN_NOW });
 	});
 	afterAll(() => {
 		vi.useRealTimers();

@@ -166,7 +166,7 @@ import type {
 	CastProducerState,
 	CastScene,
 } from "../broadcast-cast-types";
-import { needsFeaturedMatch } from "../broadcast-cast-utils";
+import { castersOnFeed, needsFeaturedMatch } from "../broadcast-cast-utils";
 import { CasterFeedsHealth, CasterMixer } from "../components/CasterMixer";
 import { ClipPicker } from "../components/ClipPicker";
 import { MusicControls, MusicLibraryPanel } from "../components/MusicDashboard";
@@ -426,11 +426,13 @@ function BroadcastDashboard() {
 								mixer = element;
 							}}
 							casters={state().casters}
+							areCastersMuted={state().settings.areCastersMuted}
 							feedStore={feedStore}
 						/>
 						<MusicControls
 							music={state().music}
 							library={musicLibrary}
+							hasCasters={castersOnFeed(state().casters).length > 0}
 							now={now()}
 							onShowLibrary={() => showTab("music")}
 						/>
