@@ -1,17 +1,12 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import * as BuildFactory from "~/db/seed/factories/BuildFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import type {
 	BuildAbilitiesTuple,
 	MainWeaponId,
 } from "~/modules/in-game-lists/types";
-import type { SerializeFrom } from "~/utils/remix";
-import { wrappedLoader } from "~/utils/Test";
-import { loader } from "./builds.$slug.stats.server";
-
-vi.mock("~/modules/i18n/i18next.server", () => ({
-	getServerTFunction: () => (key: string) => key,
-}));
+import { readQuery } from "~/utils/Test";
+import * as queries from "./build-stats-queries";
 
 const SPLATTERSHOT: MainWeaponId = 40;
 const SPLATTERSHOT_JR: MainWeaponId = 10;
@@ -22,13 +17,9 @@ const ABILITY_DOUBLER_ABILITIES: BuildAbilitiesTuple = [
 	["SJ", "ISM", "ISM", "ISM"],
 ];
 
-const buildStatsLoader = wrappedLoader<SerializeFrom<typeof loader>>({
-	loader,
-});
-
 const users = UserFactory.pool();
 
-describe("build stats loader", () => {
+describe("weaponAbilityStats", () => {
 	beforeEach(async () => {
 		await users.create(2);
 	});
@@ -44,10 +35,27 @@ describe("build stats loader", () => {
 			weaponSplIds: [SPLATTERSHOT_JR],
 		});
 
-		const data = await buildStatsLoader({
-			params: { slug: "splattershot" },
-		});
+		const data = await readQuery(() =>
+			queries.weaponAbilityStats("splattershot", null),
+		);
 
 		expect(data.stats.weaponBuildsCount).toBe(1);
+	});
+
+	test("reads a date the filter doesn't offer as no date selected", async () => {
+		await BuildFactory.create({
+			ownerId: users.id(1),
+			weaponSplIds: [SPLATTERSHOT],
+		});
+
+		const unselected = await readQuery(() =>
+			queries.weaponAbilityStats("splattershot", null),
+		);
+		const unknown = await readQuery(() =>
+			queries.weaponAbilityStats("splattershot", "1999-01-01" as never),
+		);
+
+		expect(unknown.date).toBe(unselected.date);
+		expect(unknown.stats).toEqual(unselected.stats);
 	});
 });

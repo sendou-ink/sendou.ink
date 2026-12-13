@@ -101,6 +101,7 @@ function useSetSearchParams<Shape extends AnyShape>(
 		navigate(
 			`${window.location.pathname}${queryString ? `?${queryString}` : ""}${window.location.hash}`,
 			{
+				// xxx: react? check the logic
 				// React's write of params no loader reads is a `history.replaceState`, whatever the options
 				replace: isLoaderWrite ? (opts?.replace ?? true) : true,
 				scroll: isLoaderWrite ? !(opts?.preventScrollReset ?? true) : false,

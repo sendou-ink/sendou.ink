@@ -9,11 +9,11 @@ import { ANY_TIME } from "../build-stats-constants";
 import { buildStatsSearchParams } from "../build-stats-search-params";
 import styles from "./BuildStatsDateFilter.module.css";
 
-/** Filter of the build stats pages picking the patch the builds have to be updated since. `loaderDate` is the date the loader resolved to when none is selected. */
-export function BuildStatsDateFilter(props: { loaderDate: string }) {
+/** Filter of the build stats pages picking the patch the builds have to be updated since. `resolvedDate` is the date the stats ended up covering when none is selected. */
+export function BuildStatsDateFilter(props: { resolvedDate: string }) {
 	const { t } = useTranslation(["builds"]);
 	const [params, setParams] = useSearchParamsTyped(buildStatsSearchParams);
-	const date = () => params().date ?? props.loaderDate;
+	const date = () => params().date ?? props.resolvedDate;
 
 	const options = createMemo(() => [
 		{ date: ANY_TIME, label: t("builds:filters.date.anyTime") },

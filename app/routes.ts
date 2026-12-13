@@ -20,12 +20,10 @@ import * as remote_features_broadcast_cast_routes_to__id_broadcast__channel_prog
 import * as remote_features_broadcast_cast_routes_to__id_broadcast__channel from "./features/broadcast-cast/routes/to.$id.broadcast.$channel.remote";
 import * as remote_features_broadcast_cast_routes_to__id_broadcast from "./features/broadcast-cast/routes/to.$id.broadcast.remote";
 import * as remote_features_build_analyzer_routes_analyzer from "./features/build-analyzer/routes/analyzer.remote";
+import * as buildStatsQueries from "./features/build-stats/api/build-stats-queries";
 import { buildStatsSearchParams } from "./features/build-stats/build-stats-search-params";
-import * as remote_features_build_stats_routes_builds__slug_popular from "./features/build-stats/routes/builds.$slug.popular.remote";
-import * as remote_features_build_stats_routes_builds__slug_stats from "./features/build-stats/routes/builds.$slug.stats.remote";
+import * as buildQueries from "./features/builds/api/build-queries";
 import { buildsSearchParams } from "./features/builds/builds-search-params";
-import * as remote_features_builds_routes_builds__slug from "./features/builds/routes/builds.$slug.remote";
-import * as remote_features_builds_routes_builds from "./features/builds/routes/builds.remote";
 import { calendarNewSearchParams } from "./features/calendar/calendar-search-params";
 import * as remote_features_calendar_routes_calendar__id from "./features/calendar/routes/calendar.$id.remote";
 import * as remote_features_calendar_routes_calendar__id_report_winners from "./features/calendar/routes/calendar.$id.report-winners.remote";
@@ -146,6 +144,7 @@ import { loaderOnlyPage, notFound, page, searchKeys } from "./glue/route-table";
 const devOnly = import.meta.env.DEV;
 
 // xxx: migrate to file based routing
+// xxx: search all is probably off
 
 export const routes = [
 	page({
@@ -1491,8 +1490,10 @@ export const routes = [
 		pattern: "/builds",
 		module: lazyModule(() => import("./features/builds/routes/builds.tsx")),
 		component: lazy(() => import("./features/builds/routes/builds.tsx")),
-		remote: remote_features_builds_routes_builds,
-		search: "none",
+		preload: () => {
+			void buildQueries.weaponsWithBuildCount();
+			void buildQueries.viewerWeaponPool();
+		},
 		index: true,
 	}),
 	page({
@@ -1503,8 +1504,13 @@ export const routes = [
 			() => import("./features/builds/routes/builds.$slug.tsx"),
 		),
 		component: lazy(() => import("./features/builds/routes/builds.$slug.tsx")),
-		remote: remote_features_builds_routes_builds__slug,
-		search: searchKeys(buildsSearchParams),
+		preload: ({ params, location }) => {
+			void buildQueries.weaponsWithBuildCount();
+			void buildQueries.weaponBuilds(
+				params.slug as string,
+				buildsSearchParams.parse(new URLSearchParams(location.search)),
+			);
+		},
 		index: true,
 	}),
 	page({
@@ -1517,8 +1523,13 @@ export const routes = [
 		component: lazy(
 			() => import("./features/build-stats/routes/builds.$slug.stats.tsx"),
 		),
-		remote: remote_features_build_stats_routes_builds__slug_stats,
-		search: searchKeys(buildStatsSearchParams),
+		preload: ({ params, location }) => {
+			void buildQueries.weaponsWithBuildCount();
+			void buildStatsQueries.weaponAbilityStats(
+				params.slug as string,
+				buildStatsSearchParams.parse(new URLSearchParams(location.search)).date,
+			);
+		},
 	}),
 	page({
 		id: "features/build-stats/routes/builds.$slug.popular",
@@ -1530,8 +1541,13 @@ export const routes = [
 		component: lazy(
 			() => import("./features/build-stats/routes/builds.$slug.popular.tsx"),
 		),
-		remote: remote_features_build_stats_routes_builds__slug_popular,
-		search: searchKeys(buildStatsSearchParams),
+		preload: ({ params, location }) => {
+			void buildQueries.weaponsWithBuildCount();
+			void buildStatsQueries.weaponPopularBuilds(
+				params.slug as string,
+				buildStatsSearchParams.parse(new URLSearchParams(location.search)).date,
+			);
+		},
 	}),
 	page({
 		id: "features/top-search/routes/xsearch",

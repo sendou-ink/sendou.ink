@@ -1,16 +1,18 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { BuildCard } from "~/components/BuildCard";
 import { EmptyState } from "~/components/EmptyState";
 import { Flipper } from "~/components/Flipper";
-import { useLoaderData } from "~/glue/matches";
+import { useUser } from "~/features/auth/core/user";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { canonicalWeaponSplId } from "~/modules/in-game-lists/weapon-ids";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { weaponNameSlugToId } from "~/utils/english-weapon-names";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BUILDS_PAGE,
@@ -18,6 +20,7 @@ import {
 	outlinedMainWeaponImageUrl,
 	weaponBuildPage,
 } from "~/utils/urls";
+import * as queries from "../api/build-queries";
 import { buildsSearchParams } from "../builds-search-params";
 import type { BuildWeaponWithTop500Info } from "../builds-types";
 import {
@@ -26,27 +29,14 @@ import {
 } from "../components/BuildFilters";
 import { BuildStack } from "../components/BuildStack";
 import { WeaponBuildsLayout } from "../components/WeaponBuildsLayout";
-import type { loader } from "../loaders/builds.$slug.server";
+import * as BuildAbilities from "../core/BuildAbilities";
 import styles from "./builds.$slug.module.css";
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: `${args.loaderData.weaponName} builds`,
-		ogTitle: `${args.loaderData.weaponName} Splatoon 3 builds`,
-		description: `Collection of ${args.loaderData.weaponName} builds from the top competitive players. Find the best combination of abilities and level up your gameplay.`,
-		image: ogPageImage("builds"),
-		location: args.location,
-	});
-};
-
+// xxx: do we want something different for the handle stuff?
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds", "gear", "analyzer"],
 	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
-		if (!data) return [];
+		const weaponId = weaponNameSlugToId(match.params.slug);
 
 		return [
 			{
@@ -54,18 +44,25 @@ export const handle: SendouRouteHandle = {
 				href: BUILDS_PAGE,
 				type: "IMAGE",
 			},
-			{
-				imgPath: outlinedMainWeaponImageUrl(data.weaponId),
-				href: weaponBuildPage(data.slug),
-				type: "IMAGE",
-			},
+			...(weaponId === null
+				? []
+				: [
+						{
+							imgPath: outlinedMainWeaponImageUrl(weaponId),
+							href: weaponBuildPage(match.params.slug!),
+							type: "IMAGE" as const,
+						},
+					]),
 		];
 	},
 };
 
-type LoaderBuild = SerializeFrom<typeof loader>["builds"][number];
+type WeaponBuild = Awaited<
+	ReturnType<typeof queries.weaponBuilds>
+>["builds"][number];
 
-function BuildCards(props: { data: SerializeFrom<typeof loader> }) {
+function BuildCards(props: { builds: WeaponBuild[]; weaponId: MainWeaponId }) {
+	const user = useUser();
 	const [expandedOwnerIds, setExpandedOwnerIds] = createSignal<
 		ReadonlySet<number>
 	>(new Set());
@@ -82,13 +79,17 @@ function BuildCards(props: { data: SerializeFrom<typeof loader> }) {
 			return newOwnerIds;
 		});
 
-	const groups = createMemo(() => groupByOwner(props.data.builds));
+	const groups = createMemo(() => groupByOwner(props.builds));
+	const sortAbilities = () => !user()?.preferences.disableBuildAbilitySorting;
 
-	const card = (build: () => LoaderBuild) => (stackToggle: JSX.Element) => {
+	const card = (build: () => WeaponBuild) => (stackToggle: JSX.Element) => {
 		// spread once per change: an inline literal is rebuilt on every prop read
 		const cardBuild = createMemo(() => ({
 			...build(),
-			weapons: viewedWeaponFirst(build().weapons, props.data.weaponId),
+			abilities: sortAbilities()
+				? BuildAbilities.sort(build().abilities)
+				: build().abilities,
+			weapons: viewedWeaponFirst(build().weapons, props.weaponId),
 		}));
 		const owner = createMemo(() => ({
 			...build().owner,
@@ -144,15 +145,26 @@ function BuildCards(props: { data: SerializeFrom<typeof loader> }) {
 	);
 }
 
-export default function WeaponsBuildsPage() {
-	const data = useLoaderData<typeof loader>();
-	const { t } = useTranslation(["common", "builds"]);
+export default function WeaponsBuildsPage(props: RouteProps<"/builds/:slug">) {
+	const { t } = useTranslation(["common", "builds", "weapons"]);
 	const [params, setParams] = useSearchParamsTyped(buildsSearchParams);
+	const page = createMemo(() =>
+		queries.weaponBuilds(props.params.slug, params()),
+	);
+	const weaponId = () => page().weaponId;
+	const weaponName = () => t(`weapons:MAIN_${weaponId()}`);
+
+	useMetaTags(() => ({
+		title: `${weaponName()} builds`,
+		ogTitle: `${weaponName()} Splatoon 3 builds`,
+		description: `Collection of ${weaponName()} builds from the top competitive players. Find the best combination of abilities and level up your gameplay.`,
+		image: ogPageImage("builds"),
+	}));
 
 	const pagination = useSearchParamPagination({
 		definition: buildsSearchParams,
-		currentPage: () => data.currentPage,
-		pagesCount: () => data.pagesCount,
+		currentPage: () => page().currentPage,
+		pagesCount: () => page().pagesCount,
 	});
 
 	const hasFilters = () =>
@@ -163,13 +175,7 @@ export default function WeaponsBuildsPage() {
 		setParams({ abilities: [], mode: null, date: null });
 
 	return (
-		<WeaponBuildsLayout
-			weaponId={data.weaponId}
-			weaponName={data.weaponName}
-			slug={data.slug}
-			buildsCount={data.buildsCount}
-			selectedTab="builds"
-		>
+		<WeaponBuildsLayout weaponId={weaponId()} selectedTab="builds">
 			<BuildFiltersLayout
 				values={{
 					abilities: params().abilities,
@@ -178,7 +184,7 @@ export default function WeaponsBuildsPage() {
 				}}
 				onChange={setParams}
 				onClearAll={clearFilters}
-				filteredBuildsCount={data.filteredBuildsCount}
+				filteredBuildsCount={page().filteredBuildsCount}
 				pagination={{
 					currentPage: pagination.currentPage(),
 					pagesCount: pagination.pagesCount(),
@@ -188,7 +194,7 @@ export default function WeaponsBuildsPage() {
 				}}
 			>
 				<Show
-					when={data.builds.length > 0}
+					when={page().builds.length > 0}
 					fallback={
 						<EmptyState
 							navItem="builds"
@@ -204,7 +210,7 @@ export default function WeaponsBuildsPage() {
 						</EmptyState>
 					}
 				>
-					<BuildCards data={data} />
+					<BuildCards builds={page().builds} weaponId={weaponId()} />
 				</Show>
 			</BuildFiltersLayout>
 		</WeaponBuildsLayout>

@@ -1,12 +1,16 @@
-import { For, Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouSection } from "~/components/elements/Section";
 import { Layers, Shapes } from "~/components/icons/lucide";
 import { WeaponBuildsLayout } from "~/features/builds/components/WeaponBuildsLayout";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
+import type { MainWeaponId } from "~/modules/in-game-lists/types";
+import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { weaponNameSlugToId, weaponSlug } from "~/utils/english-weapon-names";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BUILDS_PAGE,
@@ -14,35 +18,17 @@ import {
 	outlinedMainWeaponImageUrl,
 	weaponBuildPage,
 } from "~/utils/urls";
-import {
-	metaTags,
-	ogPageImage,
-	type SerializeFrom,
-} from "../../../utils/remix";
+import * as queries from "../api/build-stats-queries";
 import { ANY_TIME } from "../build-stats-constants";
+import { buildStatsSearchParams } from "../build-stats-search-params";
 import { BuildStatsDateFilter } from "../components/BuildStatsDateFilter";
 import { PopularBuildCard } from "../components/PopularBuildCard";
-import type { loader } from "../loaders/builds.$slug.popular.server";
 import styles from "./builds.$slug.popular.module.css";
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: `${args.loaderData.weaponName} popular builds`,
-		ogTitle: `${args.loaderData.weaponName} Splatoon 3 popular builds`,
-		description: `List of most popular ability combinations for ${args.loaderData.weaponName}.`,
-		image: ogPageImage("builds"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds"],
 	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
-		if (!data) return [];
+		const weaponId = weaponNameSlugToId(match.params.slug);
 
 		return [
 			{
@@ -50,46 +36,63 @@ export const handle: SendouRouteHandle = {
 				href: BUILDS_PAGE,
 				type: "IMAGE",
 			},
-			{
-				imgPath: outlinedMainWeaponImageUrl(data.weaponId),
-				href: weaponBuildPage(data.slug),
-				type: "IMAGE",
-			},
+			...(weaponId === null
+				? []
+				: [
+						{
+							imgPath: outlinedMainWeaponImageUrl(weaponId),
+							href: weaponBuildPage(match.params.slug!),
+							type: "IMAGE" as const,
+						},
+					]),
 		];
 	},
 };
 
-type PopularData = SerializeFrom<typeof loader>["popular"];
+type PopularData = Awaited<
+	ReturnType<typeof queries.weaponPopularBuilds>
+>["popular"];
 
-export default function PopularBuildsPage() {
-	const { t } = useTranslation(["builds"]);
-	const data = useLoaderData<typeof loader>();
+export default function PopularBuildsPage(
+	props: RouteProps<"/builds/:slug/popular">,
+) {
+	const { t } = useTranslation(["builds", "weapons"]);
+	const [params] = useSearchParamsTyped(buildStatsSearchParams);
+	const data = createMemo(() =>
+		queries.weaponPopularBuilds(props.params.slug, params().date),
+	);
+	const weaponName = () => t(`weapons:MAIN_${data().weaponId}`);
+
+	useMetaTags(() => ({
+		title: `${weaponName()} popular builds`,
+		ogTitle: `${weaponName()} Splatoon 3 popular builds`,
+		description: `List of most popular ability combinations for ${weaponName()}.`,
+		image: ogPageImage("builds"),
+	}));
 
 	return (
-		<WeaponBuildsLayout
-			weaponId={data.weaponId}
-			weaponName={data.weaponName}
-			slug={data.slug}
-			buildsCount={data.buildsCount}
-			selectedTab="popular"
-		>
+		<WeaponBuildsLayout weaponId={data().weaponId} selectedTab="popular">
 			<div class="stack md-plus">
-				<BuildStatsDateFilter loaderDate={data.date} />
+				<BuildStatsDateFilter resolvedDate={data().date} />
 				<Show
-					when={data.popular.builds.length !== 0}
+					when={data().popular.builds.length !== 0}
 					fallback={
 						<EmptyState navItem="builds">
-							{data.date === ANY_TIME
+							{data().date === ANY_TIME
 								? t("builds:noBuildsForWeapon")
 								: t("builds:noBuildsMatchingFilters")}
 						</EmptyState>
 					}
 				>
 					<div class={styles.columns}>
-						<PopularBuilds popular={data.popular} />
+						<PopularBuilds
+							popular={data().popular}
+							weaponId={data().weaponId}
+							weaponName={weaponName()}
+						/>
 						<aside class="stack md-plus">
-							<Staples popular={data.popular} />
-							<BuildVariety popular={data.popular} />
+							<Staples popular={data().popular} />
+							<BuildVariety popular={data().popular} />
 						</aside>
 					</div>
 				</Show>
@@ -98,9 +101,13 @@ export default function PopularBuildsPage() {
 	);
 }
 
-function PopularBuilds(props: { popular: PopularData }) {
+function PopularBuilds(props: {
+	popular: PopularData;
+	weaponId: MainWeaponId;
+	weaponName: string;
+}) {
 	const { t } = useTranslation(["builds"]);
-	const data = useLoaderData<typeof loader>();
+	const slug = () => weaponSlug({ type: "MAIN", id: props.weaponId });
 
 	return (
 		<div class="stack md">
@@ -111,14 +118,14 @@ function PopularBuilds(props: { popular: PopularData }) {
 						<PopularBuildCard
 							build={build()}
 							mostPopularPlayersCount={props.popular.builds[0].playersCount}
-							weaponId={data.weaponId}
-							slug={data.slug}
+							weaponId={props.weaponId}
+							slug={slug()}
 						/>
 					)}
 				</For>
 			</ol>
 			<p class="text-xs text-lighter text-center">
-				{t("builds:popular.explanation", { weapon: data.weaponName })}
+				{t("builds:popular.explanation", { weapon: props.weaponName })}
 			</p>
 		</div>
 	);

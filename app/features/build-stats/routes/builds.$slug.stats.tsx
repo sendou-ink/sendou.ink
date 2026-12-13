@@ -1,6 +1,7 @@
+import type { RouteProps } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import * as R from "remeda";
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { Ability } from "~/components/Ability";
 import { EmptyState } from "~/components/EmptyState";
 import {
@@ -16,10 +17,16 @@ import {
 	Crosshair,
 } from "~/components/icons/lucide";
 import { WeaponBuildsLayout } from "~/features/builds/components/WeaponBuildsLayout";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { Ability as AbilityType } from "~/modules/in-game-lists/types";
-import type { MetaFunction } from "~/utils/http";
+import type {
+	Ability as AbilityType,
+	MainWeaponId,
+} from "~/modules/in-game-lists/types";
+import { weaponIdToCategory } from "~/modules/in-game-lists/weapon-ids";
+import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import { weaponNameSlugToId } from "~/utils/english-weapon-names";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	BUILDS_PAGE,
@@ -27,38 +34,20 @@ import {
 	outlinedMainWeaponImageUrl,
 	weaponBuildPage,
 } from "~/utils/urls";
-import {
-	metaTags,
-	ogPageImage,
-	type SerializeFrom,
-} from "../../../utils/remix";
+import * as queries from "../api/build-stats-queries";
 import { ANY_TIME, AP_DISTRIBUTION_BINS } from "../build-stats-constants";
+import { buildStatsSearchParams } from "../build-stats-search-params";
 import { BuildStatsDateFilter } from "../components/BuildStatsDateFilter";
 import {
 	ComparisonBar,
 	ComparisonBarLegend,
 } from "../components/ComparisonBar";
-import type { loader } from "../loaders/builds.$slug.stats.server";
 import styles from "./builds.$slug.stats.module.css";
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	return metaTags({
-		title: `${args.loaderData.weaponName} popular abilities`,
-		ogTitle: `${args.loaderData.weaponName} Splatoon 3 popular abilities`,
-		description: `List of the most popular abilities for ${args.loaderData.weaponName} in Splatoon 3.`,
-		image: ogPageImage("builds"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds"],
 	breadcrumb: ({ match }) => {
-		const data = match.loaderData as SerializeFrom<typeof loader> | undefined;
-
-		if (!data) return [];
+		const weaponId = weaponNameSlugToId(match.params.slug);
 
 		return [
 			{
@@ -66,57 +55,68 @@ export const handle: SendouRouteHandle = {
 				href: BUILDS_PAGE,
 				type: "IMAGE",
 			},
-			{
-				imgPath: outlinedMainWeaponImageUrl(data.weaponId),
-				href: weaponBuildPage(data.slug),
-				type: "IMAGE",
-			},
+			...(weaponId === null
+				? []
+				: [
+						{
+							imgPath: outlinedMainWeaponImageUrl(weaponId),
+							href: weaponBuildPage(match.params.slug!),
+							type: "IMAGE" as const,
+						},
+					]),
 		];
 	},
 };
 
-type Stats = SerializeFrom<typeof loader>["stats"];
+type Stats = Awaited<ReturnType<typeof queries.weaponAbilityStats>>["stats"];
 type StackableAbilityStats = Stats["stackableAbilities"][number];
 
 const MAIN_ONLY_GEAR_TYPES = ["HEAD", "CLOTHES", "SHOES"] as const;
 
-export default function BuildStatsPage() {
-	const { t } = useTranslation(["builds"]);
-	const data = useLoaderData<typeof loader>();
+export default function BuildStatsPage(
+	props: RouteProps<"/builds/:slug/stats">,
+) {
+	const { t } = useTranslation(["builds", "weapons"]);
+	const [params] = useSearchParamsTyped(buildStatsSearchParams);
+	const data = createMemo(() =>
+		queries.weaponAbilityStats(props.params.slug, params().date),
+	);
+	const weaponName = () => t(`weapons:MAIN_${data().weaponId}`);
+
+	useMetaTags(() => ({
+		title: `${weaponName()} popular abilities`,
+		ogTitle: `${weaponName()} Splatoon 3 popular abilities`,
+		description: `List of the most popular abilities for ${weaponName()} in Splatoon 3.`,
+		image: ogPageImage("builds"),
+	}));
 
 	return (
-		<WeaponBuildsLayout
-			weaponId={data.weaponId}
-			weaponName={data.weaponName}
-			slug={data.slug}
-			buildsCount={data.buildsCount}
-			selectedTab="stats"
-		>
+		<WeaponBuildsLayout weaponId={data().weaponId} selectedTab="stats">
 			<div class="stack md-plus">
-				<BuildStatsDateFilter loaderDate={data.date} />
+				<BuildStatsDateFilter resolvedDate={data().date} />
 				<Show
-					when={data.stats.weaponBuildsCount !== 0}
+					when={data().stats.weaponBuildsCount !== 0}
 					fallback={
 						<EmptyState navItem="builds">
-							{data.date === ANY_TIME
+							{data().date === ANY_TIME
 								? t("builds:noBuildsForWeapon")
 								: t("builds:noBuildsMatchingFilters")}
 						</EmptyState>
 					}
 				>
-					<KeyStats stats={data.stats} />
+					<KeyStats stats={data().stats} />
 					<div class={styles.columns}>
 						<div class="stack md-plus">
 							<AbilityPointAverages
-								stats={data.stats}
-								weaponName={data.weaponName}
+								stats={data().stats}
+								weaponName={weaponName()}
 							/>
-							<MainOnlyAbilities stats={data.stats} />
+							<MainOnlyAbilities stats={data().stats} />
 						</div>
 						<AbilityBreakdown
-							stackableAbilities={data.stats.stackableAbilities}
-							weaponName={data.weaponName}
-							weaponCategory={data.weaponCategory}
+							stackableAbilities={data().stats.stackableAbilities}
+							weaponId={data().weaponId}
+							weaponName={weaponName()}
 						/>
 					</div>
 				</Show>
@@ -397,8 +397,8 @@ function MainOnlyAbilities(props: { stats: Stats }) {
 
 function AbilityBreakdown(props: {
 	stackableAbilities: Array<StackableAbilityStats>;
+	weaponId: MainWeaponId;
 	weaponName: string;
-	weaponCategory: SerializeFrom<typeof loader>["weaponCategory"];
 }) {
 	const { t } = useTranslation(["builds", "game-misc", "common"]);
 	const [selectedAbilityName, setSelectedAbilityName] = createSignal<
@@ -445,11 +445,16 @@ function AbilityBreakdown(props: {
 			</SendouSection>
 			<SendouSection
 				title={t("builds:stats.peers.title", {
-					category: t(`common:weapon.category.${props.weaponCategory}`),
+					category: t(
+						`common:weapon.category.${weaponIdToCategory(props.weaponId)}`,
+					),
 				})}
 				icon={Crosshair}
 			>
-				<WeaponComparison ability={selectedAbility()} />
+				<WeaponComparison
+					ability={selectedAbility()}
+					weaponId={props.weaponId}
+				/>
 			</SendouSection>
 		</aside>
 	);
@@ -536,9 +541,11 @@ function AbilityPointDistribution(props: {
 	);
 }
 
-function WeaponComparison(props: { ability: StackableAbilityStats }) {
+function WeaponComparison(props: {
+	ability: StackableAbilityStats;
+	weaponId: MainWeaponId;
+}) {
 	const { t } = useTranslation(["builds", "weapons", "game-misc"]);
-	const data = useLoaderData<typeof loader>();
 
 	const maxAverage = () =>
 		Math.max(...props.ability.peers.map((peer) => peer.apAverage));
@@ -555,7 +562,7 @@ function WeaponComparison(props: { ability: StackableAbilityStats }) {
 					{(peer) => (
 						<li
 							class={styles.peer}
-							data-viewed={String(peer().weaponSplId === data.weaponId)}
+							data-viewed={String(peer().weaponSplId === props.weaponId)}
 						>
 							<WeaponImage
 								weaponSplId={peer().weaponSplId}
