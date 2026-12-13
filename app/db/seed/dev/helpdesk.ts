@@ -1,4 +1,5 @@
 import { subDays, subHours, subMinutes } from "date-fns";
+import { INBOX_RESOLVED_PAGE_SIZE } from "~/features/helpdesk/HelpdeskRepository.server";
 import { tournamentFromDB } from "~/features/tournament-bracket/core/Tournament.server";
 import { invariant } from "~/utils/invariant";
 import * as ChatMessageFactory from "../factories/ChatMessageFactory";
@@ -7,9 +8,17 @@ import * as TournamentMatchToRequestFactory from "../factories/TournamentMatchTo
 import type { SeededTournaments } from "./tournaments";
 import type { SeededUsers } from "./users";
 
+const RESOLVED_ARCHIVE_SIZE = INBOX_RESOLVED_PAGE_SIZE * 2 + 10;
+const RESOLVED_ARCHIVE_CATEGORIES = [
+	"QUESTION",
+	"OTHER",
+	"BUG_REPORT",
+] as const;
+
 /**
- * The site helpdesk with a post in every status (N-ZAP, a supporter, has one open and one resolved), and Paddling
- * Pool's helpdesk: posts by N-ZAP's team and an outsider, and a TO requested on N-ZAP's match.
+ * The site helpdesk with a post in every status (N-ZAP, a supporter, has one open and one resolved) and an
+ * archive of resolved posts that spans several inbox pages, and Paddling Pool's helpdesk: posts by N-ZAP's
+ * team and an outsider, and a TO requested on N-ZAP's match.
  */
 export async function seedHelpdesk({
 	users,
@@ -19,6 +28,7 @@ export async function seedHelpdesk({
 	tournaments: SeededTournaments;
 }) {
 	await seedSitePosts(users);
+	await seedResolvedSiteArchive(users);
 	await seedTournamentHelpdesk({
 		users,
 		tournamentId: tournaments.paddlingPool.id,
@@ -127,6 +137,37 @@ async function seedSitePosts(users: SeededUsers) {
 			resolved: { outcome: "CANCELED", at: subDays(new Date(), 2) },
 		},
 	);
+}
+
+async function seedResolvedSiteArchive(users: SeededUsers) {
+	for (let index = 0; index < RESOLVED_ARCHIVE_SIZE; index++) {
+		const category =
+			RESOLVED_ARCHIVE_CATEGORIES[index % RESOLVED_ARCHIVE_CATEGORIES.length];
+		const resolvedAt = subHours(subDays(new Date(), 5 + index), index % 24);
+
+		await HelpdeskPostFactory.create(
+			{
+				authorId: users.crowdIds[index % users.crowdIds.length],
+				category,
+				fields:
+					category === "BUG_REPORT"
+						? { pageUrl: "https://sendou.ink/builds" }
+						: {},
+			},
+			{
+				createdAt: subHours(resolvedAt, 1 + (index % 12)),
+				resolved:
+					index % 5 === 4
+						? { outcome: "CANCELED", at: resolvedAt }
+						: {
+								outcome: "RESOLVED",
+								resolvedByUserId:
+									index % 2 === 0 ? users.adminId : users.staffId,
+								at: resolvedAt,
+							},
+			},
+		);
+	}
 }
 
 async function seedTournamentHelpdesk({

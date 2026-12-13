@@ -7,6 +7,7 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import type { Role } from "~/modules/permissions/types";
 import { isAdmin, isSupporter } from "~/modules/permissions/utils";
+import { paginate } from "~/utils/remix.server";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as HelpdeskPostDetail from "./HelpdeskPostDetail.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
@@ -18,8 +19,8 @@ import { helpdeskInboxSearchParams } from "./helpdesk-search-params";
 
 /**
  * A helpdesk's inbox for the handler, the site's when `tournamentId` is `null`, filtered by the request's
- * search params (see `helpdeskInboxSearchParams`). The selected post is the first listed one until another
- * is picked.
+ * search params (see `helpdeskInboxSearchParams`). The Resolved tab comes a page at a time, a page past its
+ * last redirecting to the last. The selected post is the first listed one until another is picked.
  */
 export async function load({
 	request,
@@ -33,13 +34,29 @@ export async function load({
 	const {
 		status,
 		category,
+		page,
 		post: selectedPostId,
 	} = helpdeskInboxSearchParams.parse(request);
+
+	const counts = await HelpdeskRepository.countAllForInboxByStatus({
+		tournamentId,
+		category,
+	});
+	const pagination =
+		status === "RESOLVED"
+			? paginate({
+					url: new URL(request.url),
+					page,
+					pageSize: HelpdeskRepository.INBOX_RESOLVED_PAGE_SIZE,
+					totalCount: counts.RESOLVED,
+				})
+			: { currentPage: 1, pagesCount: 1 };
 
 	const rows = await HelpdeskRepository.findAllForInbox({
 		tournamentId,
 		status,
 		category,
+		page: pagination.currentPage,
 	});
 	// escalations and supporters' priority are the site helpdesk's, for the admin
 	const isSiteAdmin = tournamentId === null && isAdmin(user);
@@ -63,11 +80,6 @@ export async function load({
 	const unreadCountOf = (roomId: number | null) =>
 		roomId === null ? 0 : (unreadCountByRoomId.get(roomId) ?? 0);
 
-	const counts = await HelpdeskRepository.countAllForInboxByStatus({
-		tournamentId,
-		category,
-	});
-
 	const shownPostId = selectedPostId ?? posts.at(0)?.id;
 	const selected = shownPostId
 		? await HelpdeskPostDetail.load(shownPostId, user)
@@ -90,6 +102,7 @@ export async function load({
 			}),
 		),
 		counts,
+		...pagination,
 		/** Every open post, whatever the category filter. */
 		openCount: category
 			? (

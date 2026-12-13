@@ -20,6 +20,11 @@
 	min-width: 0;
 }
 
+/* sizes the pagination by the narrow list instead of the whole inbox */
+.pagination {
+	container-type: inline-size;
+}
+
 .statusChip {
 	display: inline-flex;
 	align-items: center;

@@ -4,6 +4,7 @@ import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as HelpdeskInbox from "./HelpdeskInbox.server";
+import { INBOX_RESOLVED_PAGE_SIZE } from "./HelpdeskRepository.server";
 
 const users = UserFactory.pool();
 // ADMIN_ID is 1 under NODE_ENV=test, so the first pool user is the admin
@@ -130,6 +131,36 @@ describe("HelpdeskInbox.load", () => {
 			resolvedBetween.id,
 			resolvedFirst.id,
 		]);
+	});
+
+	test("the Resolved tab comes a page at a time", async () => {
+		const posts = await HelpdeskPostFactory.createMany(
+			INBOX_RESOLVED_PAGE_SIZE + 1,
+			{ authorId: requesterId() },
+			{ resolved: { outcome: "RESOLVED", at: hoursAgo(1) } },
+		);
+
+		const firstPage = await loadInbox(adminId(), "?status=RESOLVED");
+		const secondPage = await loadInbox(adminId(), "?status=RESOLVED&page=2");
+
+		expect(firstPage.posts).toHaveLength(INBOX_RESOLVED_PAGE_SIZE);
+		expect(firstPage.pagesCount).toBe(2);
+		expect(secondPage.posts.map((post) => post.id)).toEqual([posts.at(-1)?.id]);
+		expect(secondPage.selectedPost?.post.id).toBe(posts.at(-1)?.id);
+	});
+
+	test("a page past the Resolved tab's last redirects to the last", async () => {
+		await HelpdeskPostFactory.create(
+			{ authorId: requesterId() },
+			{ resolved: { outcome: "RESOLVED", at: hoursAgo(1) } },
+		);
+
+		const thrown = await loadInbox(adminId(), "?status=RESOLVED&page=3").catch(
+			(error: unknown) => error,
+		);
+
+		expect((thrown as Response).status).toBe(302);
+		expect((thrown as Response).headers.get("Location")).toContain("page=1");
 	});
 
 	test("the category filter narrows the posts and the counts", async () => {

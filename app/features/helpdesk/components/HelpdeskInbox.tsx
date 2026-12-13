@@ -17,8 +17,10 @@ import {
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { Label } from "~/components/Label";
+import { Pagination } from "~/components/Pagination";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
+import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import type * as HelpdeskInboxServer from "../HelpdeskInbox.server";
 import type {
@@ -63,11 +65,19 @@ export function HelpdeskInbox({
 	const { t } = useTranslation(["helpdesk"]);
 	const [params, setParams] = useSearchParamsTyped(helpdeskInboxSearchParams);
 	const layoutRef = React.useRef<HTMLDivElement>(null);
+	const listRef = React.useRef<HTMLDivElement>(null);
 	const detailRef = React.useRef<HTMLDivElement>(null);
 	// out of sight until measured, so a hidden detail never reads its post's messages
 	const [isDetailShown, setIsDetailShown] = React.useState(false);
 
 	useTopicRevalidation(channel);
+
+	const pagination = useSearchParamPagination({
+		definition: helpdeskInboxSearchParams,
+		currentPage: inbox.currentPage,
+		pagesCount: inbox.pagesCount,
+		scrollTargetRef: listRef,
+	});
 
 	const shownPinned =
 		params.status === "OPEN" && !params.category ? pinned : [];
@@ -102,7 +112,7 @@ export function HelpdeskInbox({
 	return (
 		<div className={styles.inbox}>
 			<div ref={layoutRef} className={styles.layout}>
-				<div className={styles.list}>
+				<div ref={listRef} className={styles.list}>
 					<SendouChipRadioGroup
 						wrap
 						aria-label={t("helpdesk:inbox.statusFilter")}
@@ -171,6 +181,11 @@ export function HelpdeskInbox({
 							))}
 						</ul>
 					)}
+					{inbox.pagesCount > 1 ? (
+						<div className={styles.pagination}>
+							<Pagination {...pagination} />
+						</div>
+					) : null}
 				</div>
 				<div ref={detailRef} className={styles.detail}>
 					{inbox.selectedPost ? (

@@ -22,7 +22,7 @@ import {
 } from "./helpdesk-constants";
 
 const AUTHOR_POSTS_LIMIT = 100;
-const INBOX_RESOLVED_LIMIT = 50;
+export const INBOX_RESOLVED_PAGE_SIZE = 12;
 
 /**
  * The post with its requester, assignee and images. Its handlers are the site staff for a site post and
@@ -112,16 +112,19 @@ export async function findById(id: number) {
 /**
  * A helpdesk's posts in one status for its inbox, of one category when `category` is given: the site's
  * helpdesk when `tournamentId` is `null`. Open and assigned posts come all of them oldest first, resolved
- * ones the latest resolved first, up to a limit.
+ * ones the latest resolved first, one 1-based `page` of {@link INBOX_RESOLVED_PAGE_SIZE} at a time.
  */
 export async function findAllForInbox({
 	tournamentId,
 	status,
 	category,
+	page = 1,
 }: {
 	tournamentId: number | null;
 	status: HelpdeskPostStatus;
 	category: HelpdeskCategory | null;
+	/** Only pages the resolved posts. */
+	page?: number;
 }) {
 	let query = db
 		.selectFrom("HelpdeskPost")
@@ -172,11 +175,11 @@ export async function findAllForInbox({
 				.orderBy("HelpdeskPost.createdAt", "asc");
 			break;
 		case "RESOLVED":
-			// XXX: limit how far back resolved posts are loaded (e.g. the last 30 days), here and in the Resolved count
 			query = query
 				.where("HelpdeskPost.resolvedAt", "is not", null)
 				.orderBy("HelpdeskPost.resolvedAt", "desc")
-				.limit(INBOX_RESOLVED_LIMIT);
+				.limit(INBOX_RESOLVED_PAGE_SIZE)
+				.offset((page - 1) * INBOX_RESOLVED_PAGE_SIZE);
 			break;
 	}
 

@@ -1151,6 +1151,14 @@ export function buildCases(fx: Fixtures): {
 			}),
 		);
 	}
+	addStatic("HelpdeskRepository.findAllForInbox (RESOLVED, page 2)", () =>
+		HelpdeskRepository.findAllForInbox({
+			tournamentId: null,
+			status: "RESOLVED",
+			category: null,
+			page: 2,
+		}),
+	);
 	addStatic("HelpdeskRepository.findAllForInbox (category)", () =>
 		HelpdeskRepository.findAllForInbox({
 			tournamentId: null,

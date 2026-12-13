@@ -30,6 +30,7 @@ describe("helpdeskInboxSearchParams", () => {
 		assertRoundTrips(helpdeskInboxSearchParams, {
 			status: ["OPEN", "ASSIGNED", "RESOLVED"],
 			category: [null, "BUG_REPORT", "CHECK_IN_PROBLEM", "OTHER"],
+			page: [1, 2, 100],
 			post: [null, 1, 1234],
 		});
 	});
@@ -40,6 +41,12 @@ describe("helpdeskInboxSearchParams", () => {
 			[""],
 		]);
 		assertDecodesToDefault(helpdeskInboxSearchParams, "category", [["NOPE"]]);
+		assertDecodesToDefault(helpdeskInboxSearchParams, "page", [
+			["0"],
+			["-1"],
+			["abc"],
+			["1.5"],
+		]);
 		assertDecodesToDefault(helpdeskInboxSearchParams, "post", [
 			["abc"],
 			["0"],
