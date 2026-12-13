@@ -1,3 +1,4 @@
+import { Heart } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
 import { BackLink } from "~/components/BackLink";
@@ -52,6 +53,7 @@ export function HelpdeskNewPost({
 	newPage,
 	listPage,
 	fieldOptions = {},
+	showsSupporterPriority = false,
 }: {
 	/** `from` names who wrote the note, `readKey` remembers in this browser that the user read it. */
 	note: (ReadBeforeAskingNote & { from: string; readKey: string }) | null;
@@ -64,6 +66,8 @@ export function HelpdeskNewPost({
 	listPage: string;
 	/** Options of the forms' dynamic fields, by field name. */
 	fieldOptions?: Record<string, SelectOption[]>;
+	/** Whether the form tells that supporters' requests are handled first. */
+	showsSupporterPriority?: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const [{ step, category: categoryParam }] = useSearchParamsTyped(
@@ -93,7 +97,11 @@ export function HelpdeskNewPost({
 			) : mustReadNote ? (
 				<ReadBeforeAsking note={note} />
 			) : category ? (
-				<CategoryForm category={category} fieldOptions={fieldOptions} />
+				<CategoryForm
+					category={category}
+					fieldOptions={fieldOptions}
+					showsSupporterPriority={showsSupporterPriority}
+				/>
 			) : step === "REPORT_USER" && entries.includes("REPORT_USER") ? (
 				<ReportUserStep />
 			) : (
@@ -244,9 +252,11 @@ function ReportUserStep() {
 function CategoryForm({
 	category,
 	fieldOptions,
+	showsSupporterPriority,
 }: {
 	category: HelpdeskCategoryName;
 	fieldOptions: Record<string, SelectOption[]>;
+	showsSupporterPriority: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk", "common"]);
 	const schema: FormObjectSchema = HelpdeskCategory.schemaOf(category);
@@ -284,8 +294,28 @@ function CategoryForm({
 						/>
 					)}
 				</FormField>
+				{showsSupporterPriority ? <SupporterPriorityNote /> : null}
 			</SendouForm>
 		</section>
+	);
+}
+
+function SupporterPriorityNote() {
+	const { t } = useTranslation(["helpdesk"]);
+
+	return (
+		<p
+			className={styles.supporterPriority}
+			data-testid="helpdesk-supporter-priority-note"
+		>
+			<Heart
+				size={18}
+				fill="currentColor"
+				aria-hidden
+				className={styles.supporterPriorityIcon}
+			/>
+			{t("helpdesk:supporterPriority")}
+		</p>
 	);
 }
 

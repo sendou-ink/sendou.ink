@@ -10,14 +10,22 @@
 
 .header {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--s-3);
 }
 
 .title {
-	flex: 1;
+	flex: 1 1 auto;
 	font-size: var(--font-md);
 	font-weight: var(--weight-bold);
+}
+
+.badges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--s-2);
 }
 
 .handledBy {
@@ -112,6 +120,19 @@
 	border-radius: var(--radius-selector);
 	background-color: var(--color-error-low);
 	color: var(--color-error-high);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+	white-space: nowrap;
+}
+
+.priority {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--s-1);
+	padding: var(--s-0-5) var(--s-2);
+	border-radius: var(--radius-selector);
+	background-color: var(--color-bg-accent);
+	color: var(--color-fg-accent);
 	font-size: var(--font-xs);
 	font-weight: var(--weight-semi);
 	white-space: nowrap;

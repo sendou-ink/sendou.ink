@@ -49,6 +49,8 @@
 	"thread.note": "Internal note",
 	"thread.resolved": "The request is resolved, so the conversation is closed.",
 	"post.supporter": "Supporter",
+	"post.priority": "Supporter priority",
+	"supporterPriority": "Supporter requests get priority automatically",
 	"post.escalated": "Escalated",
 	"handler.unassigned": "Unassigned",
 	"handler.assignedTo": "Assigned to",

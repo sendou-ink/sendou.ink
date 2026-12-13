@@ -6,6 +6,7 @@ import {
 	CircleAlert,
 	CircleCheck,
 	CircleX,
+	Heart,
 	RotateCcw,
 	UserCheck,
 	UserMinus,
@@ -21,7 +22,7 @@ import type { SendouButtonProps } from "~/components/elements/Button";
 import { LocaleTime } from "~/components/LocaleTime";
 import { UserLink } from "~/components/UserLink";
 import { useUser } from "~/features/auth/core/user";
-import { useHasPermission } from "~/modules/permissions/hooks";
+import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { tournamentMatchPage } from "~/utils/urls";
 import type { HelpdeskPostFact } from "../core/HelpdeskCategory";
 import type { OneClickCheck, TeamMatch } from "../core/TournamentHelpdesk";
@@ -70,8 +71,14 @@ export function HelpdeskPostDetail({
 	const user = useUser();
 	const canCancel = useHasPermission(detail.post, "CANCEL");
 	const canHandle = useHasPermission(detail.post, "HANDLE");
+	const isSupporter = useHasRole("SUPPORTER");
 	const { post } = detail;
 	const postPage = helpdeskPostPage(post.id);
+	const hasSupporterPriority =
+		isSupporter &&
+		post.author.id === user?.id &&
+		post.tournamentId === null &&
+		post.status !== "RESOLVED";
 
 	return (
 		<div className={styles.detail}>
@@ -84,17 +91,29 @@ export function HelpdeskPostDetail({
 					<h2 className={styles.title}>
 						{t(`helpdesk:categories.${post.category}.name`)}
 					</h2>
-					{post.isEscalated ? (
-						<span className={styles.escalated}>
-							<ArrowUpFromLine size={14} aria-hidden />
-							{t("helpdesk:post.escalated")}
-						</span>
-					) : null}
-					<HelpdeskPostStatusBadge
-						status={post.status}
-						outcome={post.outcome}
-						isTournament={post.tournamentId !== null}
-					/>
+					<div className={styles.badges}>
+						{post.isEscalated ? (
+							<span className={styles.escalated}>
+								<ArrowUpFromLine size={14} aria-hidden />
+								{t("helpdesk:post.escalated")}
+							</span>
+						) : null}
+						{hasSupporterPriority ? (
+							<span
+								className={styles.priority}
+								title={t("helpdesk:supporterPriority")}
+								data-testid="helpdesk-supporter-priority"
+							>
+								<Heart size={14} fill="currentColor" aria-hidden />
+								{t("helpdesk:post.priority")}
+							</span>
+						) : null}
+						<HelpdeskPostStatusBadge
+							status={post.status}
+							outcome={post.outcome}
+							isTournament={post.tournamentId !== null}
+						/>
+					</div>
 				</header>
 				{canHandle ? (
 					<HandlerBar detail={detail} />

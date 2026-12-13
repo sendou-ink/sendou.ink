@@ -32,7 +32,6 @@ const SITE_PICKER_ENTRIES: HelpdeskPickerEntry[] = [
 export default function HelpdeskNewPage() {
 	const data = useLoaderData<typeof loader>();
 
-	// XXX: tell users somewhere that supporters' requests automatically get priority (here, the "Request sent" view and/or the support page's priority support perk)
 	return (
 		<Main halfWidth>
 			<HelpdeskNewPost
@@ -42,6 +41,7 @@ export default function HelpdeskNewPage() {
 				entries={SITE_PICKER_ENTRIES}
 				newPage={helpdeskNewPage}
 				listPage={HELPDESK_PAGE}
+				showsSupporterPriority
 			/>
 		</Main>
 	);
