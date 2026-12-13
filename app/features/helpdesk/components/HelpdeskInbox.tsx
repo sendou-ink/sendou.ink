@@ -17,6 +17,7 @@ import {
 	SendouChipRadioGroup,
 } from "~/components/elements/ChipRadio";
 import { Label } from "~/components/Label";
+import * as NavigationProgress from "~/components/layout/navigation-progress";
 import { Pagination } from "~/components/Pagination";
 import { useTopicRevalidation } from "~/features/chat/chat-hooks";
 import { useFormatDistanceToNow } from "~/hooks/intl/useFormatDistanceToNow";
@@ -79,8 +80,11 @@ export function HelpdeskInbox({
 		scrollTargetRef: listRef,
 	});
 
-	const shownPinned =
-		params.status === "OPEN" && !params.category ? pinned : [];
+	const shownPinned = inbox.status === "OPEN" && !inbox.category ? pinned : [];
+	const isEmpty = inbox.posts.length === 0 && shownPinned.length === 0;
+	// the chips switch at once, the posts only when the new tab's data arrives
+	const isLoadingOtherPosts =
+		params.status !== inbox.status || params.category !== inbox.category;
 
 	// the detail hides by a container query, which only the DOM can tell
 	React.useEffect(() => {
@@ -96,6 +100,14 @@ export function HelpdeskInbox({
 
 		return () => observer.disconnect();
 	}, []);
+
+	// the dimmed list shows the load, the site-wide loading bar would only repeat it
+	const showOtherPosts = (
+		filter: Partial<Pick<typeof params, "status" | "category">>,
+	) => {
+		if (!isEmpty) NavigationProgress.claim();
+		setParams(filter);
+	};
 
 	const selectPost = (event: React.MouseEvent, postId: number) => {
 		const opensInNewTab =
@@ -124,7 +136,7 @@ export function HelpdeskInbox({
 								name="helpdeskInboxStatus"
 								value={status}
 								checked={params.status === status}
-								onChange={() => setParams({ status })}
+								onChange={() => showOtherPosts({ status })}
 							>
 								<span className={styles.statusChip}>
 									<Icon size={14} aria-hidden />
@@ -145,7 +157,7 @@ export function HelpdeskInbox({
 							id="helpdeskInboxCategory"
 							value={params.category ?? ""}
 							onChange={(event) =>
-								setParams({
+								showOtherPosts({
 									category: event.target.value
 										? (event.target.value as HelpdeskCategory)
 										: null,
@@ -160,12 +172,16 @@ export function HelpdeskInbox({
 							))}
 						</select>
 					</div>
-					{inbox.posts.length === 0 && shownPinned.length === 0 ? (
-						<EmptyState>
-							{t(`helpdesk:inbox.empty.${params.status}`)}
-						</EmptyState>
+					{isEmpty && isLoadingOtherPosts ? null : isEmpty ? (
+						<EmptyState>{t(`helpdesk:inbox.empty.${inbox.status}`)}</EmptyState>
 					) : (
-						<ul className={styles.cards} data-testid="helpdesk-inbox-posts">
+						<ul
+							className={clsx(styles.cards, {
+								[styles.loading]: isLoadingOtherPosts,
+							})}
+							aria-busy={isLoadingOtherPosts}
+							data-testid="helpdesk-inbox-posts"
+						>
 							{shownPinned.map(({ key, card }) => (
 								<li key={key}>{card}</li>
 							))}

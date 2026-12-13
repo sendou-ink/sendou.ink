@@ -90,6 +90,10 @@ export async function load({
 		selected?.detail.post.tournamentId === tournamentId ? selected : null;
 
 	return {
+		/** The status tab the posts are of, behind the search params while a new tab loads. */
+		status,
+		/** The category the posts are filtered by. */
+		category,
 		posts: posts.map(
 			({ chatRoomId, internalChatRoomId, authorPatronTier, ...post }) => ({
 				...post,
