@@ -294,6 +294,7 @@ function CategoryForm({
 				)}
 				submitButtonText={t("helpdesk:form.send")}
 				submitButtonTestId="helpdesk-send-button"
+				fullWidth
 			>
 				{fieldNames.map((name) => (
 					<FormField key={name} name={name} options={fieldOptions[name]} />

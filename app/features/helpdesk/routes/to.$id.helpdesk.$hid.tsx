@@ -1,6 +1,8 @@
+import clsx from "clsx";
 import { useTranslation } from "react-i18next";
 import { type MetaFunction, useLoaderData } from "react-router";
 import { BackLink } from "~/components/BackLink";
+import { containerClassName } from "~/components/Main";
 import { PageHeader } from "~/components/PageHeader";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { metaTags } from "~/utils/remix";
@@ -25,7 +27,7 @@ export default function TournamentHelpdeskPostPage() {
 	const tournament = useTournament();
 
 	return (
-		<div className="stack lg half-width">
+		<div className={clsx("stack lg", containerClassName("normal"))}>
 			<PageHeader
 				title={t("helpdesk:title")}
 				back={<BackLink to={tournamentHelpdeskPage(tournament.ctx.id)} />}

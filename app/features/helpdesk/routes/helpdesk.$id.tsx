@@ -28,7 +28,7 @@ export default function HelpdeskPostPage() {
 		useHasPermission(data.post, "HANDLE") && data.post.tournamentId === null;
 
 	return (
-		<Main halfWidth className="stack lg">
+		<Main className="stack lg">
 			<PageHeader
 				title={t("helpdesk:title")}
 				back={<BackLink to={isSiteHandler ? ADMIN_PAGE : HELPDESK_PAGE} />}

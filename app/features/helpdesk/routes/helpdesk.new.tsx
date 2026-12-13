@@ -33,7 +33,7 @@ export default function HelpdeskNewPage() {
 	const data = useLoaderData<typeof loader>();
 
 	return (
-		<Main halfWidth>
+		<Main>
 			<HelpdeskNewPost
 				// the site helpdesk has no note to read first, tournaments write their own
 				note={null}

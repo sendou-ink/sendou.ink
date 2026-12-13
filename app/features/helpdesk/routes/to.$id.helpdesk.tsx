@@ -1,8 +1,10 @@
+import clsx from "clsx";
 import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { type MetaFunction, useLoaderData } from "react-router";
 import { EmptyState } from "~/components/EmptyState";
 import { LinkButton } from "~/components/elements/Button";
+import { containerClassName } from "~/components/Main";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -70,7 +72,7 @@ function RequesterPosts({
 	const tournament = useTournament();
 
 	return (
-		<div className="stack lg half-width">
+		<div className={clsx("stack lg", containerClassName("normal"))}>
 			<div className={styles.header}>
 				<h2 className={styles.title}>{t("helpdesk:title")}</h2>
 				{data.canPost ? (

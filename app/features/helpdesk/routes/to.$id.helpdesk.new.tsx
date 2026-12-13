@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { type MetaFunction, useLoaderData } from "react-router";
+import { containerClassName } from "~/components/Main";
 import { useTournament } from "~/features/tournament/tournament-context";
 import { metaTags } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -31,7 +32,7 @@ export default function TournamentHelpdeskNewPage() {
 	const tournamentId = tournament.ctx.id;
 
 	return (
-		<div className="half-width">
+		<div className={containerClassName("normal")}>
 			<HelpdeskNewPost
 				note={
 					data.note

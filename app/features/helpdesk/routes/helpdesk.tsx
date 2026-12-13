@@ -27,7 +27,7 @@ export default function HelpdeskPage() {
 	const data = useLoaderData<typeof loader>();
 
 	return (
-		<Main halfWidth className="stack lg">
+		<Main className="stack lg">
 			<div className={styles.header}>
 				<PageHeader title={t("helpdesk:title")} />
 				<LinkButton to={helpdeskNewPage()} icon={<Plus />} size="small">
