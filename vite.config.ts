@@ -371,5 +371,8 @@ function serverFileBoundary(): Plugin {
 
 function isAllowedServerImporter(importer: string) {
 	// "use server" modules are rewritten to RPC stubs by the Solid plugin before bundling
-	return importer.endsWith(".remote.ts");
+	return (
+		importer.endsWith(".remote.ts") ||
+		/\/app\/features\/[^/]+\/api\/[^/]+\.ts$/.test(importer)
+	);
 }

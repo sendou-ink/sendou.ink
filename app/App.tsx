@@ -85,7 +85,11 @@ import type { RootLoaderData } from "./root-loader.server";
 import { resourcePatterns, routes } from "./routes";
 import { IS_E2E_TEST_RUN } from "./utils/e2e";
 import { metaTags } from "./utils/remix";
-import { APP_ICON_URL, pwaSplashScreenImageUrl } from "./utils/urls";
+import {
+	APP_ICON_URL,
+	DEFAULT_OG_IMAGE,
+	pwaSplashScreenImageUrl,
+} from "./utils/urls";
 import "~/styles/fonts.css";
 import "~/styles/vars.css";
 import "~/styles/normalize.css";
@@ -124,6 +128,8 @@ function rootMeta(args: { location: { pathname: string } }) {
 		title: "sendou.ink",
 		ogTitle: "sendou.ink - Competitive Splatoon Hub",
 		location: args.location as Parameters<typeof metaTags>[0]["location"],
+		// no dimensions: a page setting its own image of another size through `useMetaTags` can't take them away
+		image: { url: DEFAULT_OG_IMAGE },
 		description:
 			"Sendou.ink is the home of competitive Splatoon featuring daily tournaments and a seasonal ladder. Variety of tools and the largest collection of builds by top players allow you to level up your skill in Splatoon 3.",
 	}) as Array<Record<string, unknown>>;

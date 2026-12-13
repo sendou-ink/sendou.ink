@@ -1,3 +1,4 @@
+import type { HeadTag } from "@solidjs/web";
 import type {
 	DataWithResponseInit,
 	ShouldRevalidateFunctionArgs,
@@ -9,6 +10,8 @@ import {
 	ogImageUrl,
 	SENDOU_INK_BASE_URL,
 } from "./urls";
+
+// xxx: rename file
 
 export function isRevalidation(args: ShouldRevalidateFunctionArgs) {
 	return (
@@ -71,7 +74,8 @@ type Serialize<T> = T extends string | number | boolean | null | undefined
 										? { [K in keyof T]: Serialize<T[K]> }
 										: undefined;
 
-interface OpenGraphArgs {
+/** What {@link metaTags} builds a page's tags from. */
+export interface MetaTagsArgs {
 	/** Browser tab title, appended with "| sendou.ink" */
 	title: string;
 	/** Title for link previews and search results, defaults to `title` */
@@ -103,7 +107,7 @@ export function ogPageImage(page: OgImagePage): OpenGraphImage {
 	return { url: ogImageUrl(page), dimensions: OG_IMAGE_DIMENSIONS };
 }
 
-export function metaTitle(args: Pick<OpenGraphArgs, "title" | "ogTitle">) {
+export function metaTitle(args: Pick<MetaTagsArgs, "title" | "ogTitle">) {
 	return [
 		{
 			title:
@@ -116,7 +120,7 @@ export function metaTitle(args: Pick<OpenGraphArgs, "title" | "ogTitle">) {
 	];
 }
 
-export function metaTags(args: OpenGraphArgs) {
+export function metaTags(args: MetaTagsArgs) {
 	const image = args.image ?? {
 		url: DEFAULT_OG_IMAGE,
 		dimensions: OG_IMAGE_DIMENSIONS,
@@ -181,4 +185,24 @@ function isLargeImage(image: OpenGraphImage) {
 	if (!image.dimensions) return true;
 
 	return image.dimensions.width >= LARGE_IMAGE_MIN_WIDTH;
+}
+
+// xxx: seems like we can get rid of this?
+/** Meta descriptors (`{ title }`, `{ name, content }`, `{ property, content }`) as Solid head tags; `tagName` descriptors are dropped. */
+export function metaTagsToHeadTags(
+	descriptors: Array<Record<string, unknown>>,
+): HeadTag[] {
+	return descriptors.flatMap((descriptor): HeadTag[] => {
+		if ("title" in descriptor) {
+			return [{ tag: "title", props: { children: String(descriptor.title) } }];
+		}
+		if ("tagName" in descriptor) return [];
+
+		const props: Record<string, string> = {};
+		for (const key of ["name", "property", "content"] as const) {
+			if (typeof descriptor[key] === "string") props[key] = descriptor[key];
+		}
+
+		return [{ tag: "meta", props }];
+	});
 }

@@ -3098,7 +3098,7 @@ async function buildArticleNew() {
 	if (!article) return null;
 
 	return {
-		at: dateToDatabaseTimestamp(new Date(article.date)),
+		at: dateToDatabaseTimestamp(article.date),
 		actorKey: `article-${article.slug}`,
 		data: {
 			slug: article.slug,

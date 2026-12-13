@@ -387,48 +387,44 @@ export function RouteScope(props: {
 }
 
 /**
- * Shows what its children throw while rendering in `component` (a route's `ErrorBoundary`) with status 500,
- * as React Router does, until the location changes.
+ * Shows what its children throw while rendering in `component` (a route's `ErrorBoundary`) until the location
+ * changes, with the status of a thrown `Response` (a query's `notFound()`) or else 500, as React Router does.
  */
 export function RenderErrorBoundary(props: {
 	component: RouteModule["ErrorBoundary"];
 	children: JSX.Element;
 }) {
+	const location = useLocation();
+	let resetShownError: (() => void) | undefined;
+
+	// here, as a memo or effect created at the top of a server-rendered fallback shifts its hydration keys
+	createEffect(
+		() => location.pathname,
+		() => resetShownError?.(),
+		{ defer: true },
+	);
+
 	return (
 		<Errored
-			fallback={(error, reset) => (
-				<RenderErrorFallback
-					error={error()}
-					reset={reset}
-					component={props.component}
-				/>
-			)}
+			fallback={(error, reset) => {
+				resetShownError = reset;
+
+				return (
+					<RouteErrorBoundary
+						status={renderErrorStatus(error())}
+						error={error()}
+						component={props.component}
+					/>
+				);
+			}}
 		>
 			{props.children}
 		</Errored>
 	);
 }
 
-function RenderErrorFallback(props: {
-	error: unknown;
-	reset: () => void;
-	component: RouteModule["ErrorBoundary"];
-}) {
-	const location = useLocation();
-
-	createEffect(
-		() => location.pathname,
-		() => props.reset(),
-		{ defer: true },
-	);
-
-	return (
-		<RouteErrorBoundary
-			status={500}
-			error={props.error}
-			component={props.component}
-		/>
-	);
+function renderErrorStatus(error: unknown) {
+	return error instanceof Response ? error.status : 500;
 }
 
 /** A route's `ErrorBoundary` showing `error`, answering the document request with its status. */

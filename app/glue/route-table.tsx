@@ -4,16 +4,23 @@
  * `"use server"` remote module) into a cached `query` and preloads it on navigation and link intent.
  * The data itself is read top-down by the root layout, see `matches.tsx`.
  */
-import { query, type RouteDefinition } from "@solidjs/router";
-import type { JSX } from "@solidjs/web";
-import type { Component, ParentComponent } from "solid-js";
+import {
+	query,
+	type RouteDefinition,
+	type RoutePreloadFunc,
+	type RouteSectionProps,
+} from "@solidjs/router";
+import type { Component } from "solid-js";
 import type { ClientAction } from "./client-action";
 import { RouteScope } from "./matches";
 import { loadForPage, registerLoaderQuery } from "./page-path";
 import type { RemoteActionInput, RemoteLoaderInput } from "./types";
 
+/** A page: given the router's route props, its `params` typed by its own pattern (`RouteProps<"/a/:slug">`). */
+type PageComponent = Component<RouteSectionProps<unknown, any>>;
+
 export type RouteModule = {
-	default: ParentComponent;
+	default: PageComponent;
 	handle?: unknown;
 	meta?: unknown;
 	/** Renders in place of the route when its loader or one below it threw, as React Router's `ErrorBoundary` export. */
@@ -67,8 +74,10 @@ interface PageOptions {
 	path?: string;
 	pattern: string;
 	module: LazyRouteModule;
-	component: ParentComponent;
+	component: PageComponent;
 	remote?: RemoteModule;
+	/** Starts the queries the page reads (`void queries.article(params.slug)`) on navigation and link intent, alongside its module. */
+	preload?: RoutePreloadFunc;
 	search?: LoaderSearch;
 	index?: boolean;
 	/** The module exports an `ErrorBoundary` (render errors of the route and below show in it). */
@@ -97,8 +106,10 @@ export function page(options: PageOptions): RouteDefinition {
 		path: options.path,
 		info: { page: info },
 		children: options.children,
-		preload: ({ params, location }) => {
+		preload: (args) => {
+			const { params, location } = args;
 			void options.module.preload();
+			options.preload?.(args);
 			const loaderQuery = info.loaderQuery;
 			if (loaderQuery) {
 				void loadForPage(`${location.pathname}${location.search}`, () =>
@@ -106,13 +117,19 @@ export function page(options: PageOptions): RouteDefinition {
 				);
 			}
 		},
-		component: (props: { children?: JSX.Element }) => (
+		component: (props: RouteSectionProps) => (
 			<RouteScope
 				id={info.id}
 				module={options.module.peek}
 				errorBoundary={options.errorBoundary}
 			>
-				<RouteComponent>{props.children}</RouteComponent>
+				<RouteComponent
+					params={props.params}
+					location={props.location}
+					data={props.data}
+				>
+					{props.children}
+				</RouteComponent>
 			</RouteScope>
 		),
 	};

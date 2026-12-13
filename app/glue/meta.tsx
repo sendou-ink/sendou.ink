@@ -2,10 +2,13 @@
  * React Router's `<Meta />`: the `meta` export of the deepest matched route (a route without one
  * inheriting its parent's, the root's being `rootMeta`) rendered into the head. While a loader's error
  * shows, only the routes down to the one rendering it count, as in React Router. `meta` functions are
- * the routes' unchanged ones.
+ * the routes' unchanged ones. They go through Solid's head registry, where a page off the glue sets its own
+ * tags with `useMetaTags`, mounted after these and so overriding them.
  */
 import { useLocation } from "@solidjs/router";
-import { createMemo, For } from "solid-js";
+import { useHead } from "@solidjs/web";
+import { createMemo } from "solid-js";
+import { metaTagsToHeadTags } from "~/utils/remix";
 import { type Match, useErrorBoundary, useMatches } from "./matches";
 
 type MetaDescriptor = Record<string, unknown>;
@@ -57,26 +60,7 @@ export function Meta(props: { rootMeta: MetaFunction }) {
 		return meta.flat().filter(Boolean);
 	});
 
-	// every run builds fresh descriptors, so the tags are updated in place by position
-	return (
-		<For each={descriptors()} keyed={false}>
-			{(descriptor) => <MetaTag descriptor={descriptor()} />}
-		</For>
-	);
-}
+	useHead(() => metaTagsToHeadTags(descriptors()));
 
-function MetaTag(props: { descriptor: MetaDescriptor }) {
-	return (
-		<>
-			{"title" in props.descriptor ? (
-				<title>{String(props.descriptor.title)}</title>
-			) : "tagName" in props.descriptor ? null : (
-				<meta
-					name={props.descriptor.name as string | undefined}
-					property={props.descriptor.property as string | undefined}
-					content={props.descriptor.content as string | undefined}
-				/>
-			)}
-		</>
-	);
+	return null;
 }

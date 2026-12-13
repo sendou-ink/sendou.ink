@@ -16,11 +16,11 @@ import * as Article from "./Article";
 
 const RESOLVED_ARTICLES_DIR = path.resolve(ARTICLES_FOLDER_PATH);
 
-/** An article as listed, without its body. `date` is a timestamp of midnight UTC of its date. */
+/** An article as listed, without its body. `date` is midnight UTC of its date. */
 interface ArticleListing {
 	slug: string;
 	title: string;
-	date: number;
+	date: Date;
 	authors: Article.ArticleAuthor[];
 }
 
@@ -91,7 +91,7 @@ async function readListingsByDateDesc() {
 		listings.push({ slug: file.replace(".md", ""), title, date, authors });
 	}
 
-	return listings.sort((a, b) => b.date - a.date);
+	return listings.sort((a, b) => b.date.getTime() - a.date.getTime());
 }
 
 function parseFrontMatter(data: unknown) {
@@ -99,7 +99,7 @@ function parseFrontMatter(data: unknown) {
 
 	return {
 		title,
-		date: date.getTime(),
+		date,
 		authors: Article.normalizeAuthors(author),
 		description,
 	};

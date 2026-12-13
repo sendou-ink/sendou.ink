@@ -3,6 +3,8 @@ title: "Solid"
 description: "Writing UI on Solid 2.0, the glue that keeps loaders and actions, and moving routes off it."
 ---
 
+// xxx: remove at the end of migration, but update other docs
+
 The UI runs on Solid 2.0: `solid-js`, `@solidjs/web` (DOM, SSR, server functions) and `@solidjs/router`. `@solidjs/vite-plugin` in start mode renders on the server and serves the app, there is no SolidStart. The app was ported from React 19 + React Router, which explains the shape of the glue described below.
 
 Solid 2.0 is not React and it is not Solid 1.x, and code pattern-matched from either is the most common source of bugs. Before writing Solid code read `node_modules/solid-js/CHEATSHEET.md` and `node_modules/solid-js/skills/solid-2.0/SKILL.md`. They are short and authoritative: `createResource`, `onMount`, `Suspense`, `<Index>`, `mergeProps`, `splitProps`, `classList`, `batch`, one-argument `createEffect` and path-style store setters don't exist in 2.0.
@@ -107,10 +109,19 @@ A route can be at any of three levels, and the app works with a mix of them:
 | Level | Data | Mutations | Code |
 | --- | --- | --- | --- |
 | 1, the glue | One `load` per route calling its loader, read with `useLoaderData()` | One `act` per route calling the `defineAction` with its `_action` switch | `routes/x.remote.ts`, `loaders/x.server.ts`, `actions/x.server.ts` |
-| 2, idiomatic | Several `query()` server functions, each read where it is shown through `createMemo` or `createStore(fn)`, started by the route's `preload` | One server function per mutation, called from `action()`, with narrow revalidation keys and optimistic stores where they help | server function modules of the feature |
+| 2, idiomatic | Several `query()` server functions, each read where it is shown through `createMemo` or `createStore(fn)`, started by the route's `preload` | One server function per mutation, called from `action()`, with narrow revalidation keys and optimistic stores where they help | the feature's `api/` folder |
 | 3, streaming | `<Loading>` boundaries so slow regions stream | | per route |
 
-Every route is at level 1 today. `scrims` is the first to convert and becomes the worked example: until it lands, the helper and file names in the recipe below are proposals, settled by that conversion.
+The article pages (`/a`, `/a/:slug`) are the first at level 2 and the worked example: `app/features/articles/api/article-queries.ts` holds their queries, `routes/a.$slug.tsx` reads one. Every other route is at level 1. The helper names of the mutation steps below are proposals until a route with mutations (`scrims`) converts.
+
+What a level 2 page is made of:
+
+- **Queries** are `query(async (…args) => { "use server"; … }, "name")` in a file of the feature's `api/` folder, e.g. `api/article-queries.ts`, imported as `import * as queries from "../api/article-queries"` so the names leave out "query" (`queries.article(slug)`) (the server file boundary lets only `features/*/api/*.ts` modules and the glue's `.remote.ts` import `.server` code; the client build keeps the query and drops the body and its imports). A query is a GET request when read over HTTP, its arguments in the URL: anyone can call it with any values, whatever their TypeScript types say, so check them before they reach a file path, a size limit, a pattern or raw SQL, and never put a secret in them.
+- **Cache headers**: a query whose answer is the same for everyone returns `respond(value, { headers: { "Cache-Control": "public, max-age=…" } })` (`@solidjs/web`), so the browser and a CDN keep it. A cached answer outlives a deploy: the URL of a call is only its function id and arguments, so the new code may read the previous build's answer, whose shape may differ, until it expires (see the `xxx` in `api/article-queries.ts`). The router copies those headers onto the document when the server render reads the query; `cacheControlMiddleware` keeps documents and responses setting a cookie private whatever the query said.
+- **Preload and read**: the `page()` entry's `preload` starts the queries (`preload: ({ params }) => void articleQueries.article(params.slug as string)`, `routes.ts` naming the import after its feature) together with the module, on navigation and link intent. The page gets the router's route props (`props: RouteProps<"/a/:slug">`) and reads with `createMemo(() => queries.article(props.params.slug))`. With no `<Loading>` above it the navigation, and the server render, wait for it as for loader data.
+- **Head tags**: `useMetaTags(() => ({ title, description, image }))` (`~/hooks/useMetaTags`, `metaTags()`' arguments, the location filled in) in the page, instead of a `meta` export. It goes through Solid's head registry (`useHead`), where the glue puts the `meta` exports too, so the page's tags override the root's. Set them where the data is known.
+- **Not found**: a query throws for what doesn't exist (`notFoundIfNullish()`, `notFound()` of `~/utils/remix.server`), so the page reads a value that is always there. The thrown `Response` reaches the error page: in the server render with its status, which also answers the document, and on the client as the server function's failure carrying the same status. These helpers mark it with `markSafeError`, or production would hand the client a generic `Error` and the hydrating page would lose the error page; a query throwing anything else meant for the client marks it too.
+- A `handle` (breadcrumbs) can't see the data: it gets none.
 
 The recipe for one route:
 
@@ -119,7 +130,7 @@ The recipe for one route:
 3. **Split the action**: each `_action` case becomes its own server function taking the parsed body. A small helper keeps `defineAction`'s parsing so validation, `fieldErrors` and toasts behave the same, and `SendouForm` and `<ActionButton>` take a mutation in place of the `_action`.
 4. **Pick the revalidation keys** of each mutation. Add optimistic updates only where the user benefits.
 5. **Move the tests** off `wrappedLoader`/`wrappedAction` to calling the server functions.
-6. **Delete** the route's `.remote.ts`, loader and action files, and the `remote` of its `page()` entry.
+6. **Delete** the route's `.remote.ts`, loader and action files, and the `remote` and `search` of its `page()` entry.
 7. **Stream a slow region** with `<Loading>` if the page has one (level 3). The document waits for all route data until the whole app is at level 2, so a streaming region has to sit below guards that settle before the shell.
 
 Routes worth converting early are the ones where it pays off: one slow region, many independent mutations, or revalidated by SSE (the tournament match, tournament teams, user builds, the SendouQ match, lobbies). `app/glue/` is deleted once no route uses it.

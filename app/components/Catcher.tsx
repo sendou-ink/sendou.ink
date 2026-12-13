@@ -263,12 +263,15 @@ function RefreshPageButton() {
 	);
 }
 
-/** The status (and data) of an error response: a thrown `Response`, a React Router style error response or a loader's route error value. */
+/** The status (and data) of an error response: a thrown `Response` (on the client, a server function's failure carrying its status), a React Router style error response or a loader's route error value. */
 function routeErrorResponse(error: unknown): RouteErrorResponse | null {
 	if (isRouteErrorValue(error)) {
 		return { status: error.__routeError.status };
 	}
 	if (error instanceof Response) {
+		return { status: error.status };
+	}
+	if (isServerFunctionFailure(error)) {
 		return { status: error.status };
 	}
 	if (
@@ -282,4 +285,16 @@ function routeErrorResponse(error: unknown): RouteErrorResponse | null {
 	}
 
 	return null;
+}
+
+/** What a server function call that answered with an error status throws on the client; a call the deployment doesn't know (version skew) is not a status of the page. */
+function isServerFunctionFailure(
+	error: unknown,
+): error is Error & { status: number } {
+	return (
+		error instanceof Error &&
+		"status" in error &&
+		typeof error.status === "number" &&
+		!("unknownFunction" in error)
+	);
 }

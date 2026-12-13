@@ -9,7 +9,7 @@ describe("Articles.findBySlug", () => {
 
 		expect(article).toMatchObject({
 			title: "Results from Riptide 2025",
-			date: Date.UTC(2025, 8, 13),
+			date: new Date(Date.UTC(2025, 8, 13)),
 			authors: [
 				{ name: "YELLOW", link: "https://sendou.ink/u/great-hero-yellow" },
 			],
@@ -49,7 +49,7 @@ describe("Articles.mostRecent", () => {
 	test("lists the newest first", async () => {
 		const articles = await Articles.mostRecent(Number.POSITIVE_INFINITY);
 
-		const dates = articles.map((article) => article.date);
+		const dates = articles.map((article) => article.date.getTime());
 		expect(dates).toEqual([...dates].sort((a, b) => b - a));
 	});
 

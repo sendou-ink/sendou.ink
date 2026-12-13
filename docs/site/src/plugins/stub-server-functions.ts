@@ -7,7 +7,7 @@ const ROUTE_TABLE_STUB =
 
 /**
  * Keeps the app's server code out of the components showcase, which renders outside the app: only the
- * app's own build turns the `"use server"` modules (`*.remote.ts`) into server function calls, here each
+ * app's own build turns the `"use server"` modules (`*.remote.ts` and the files of a feature's `api` folder) into server function calls, here each
  * of their functions throws instead. The route table, which reaches every route through them, is
  * swapped for an empty one.
  */
@@ -19,10 +19,15 @@ export function stubServerFunctions(routeTableFile: string): Plugin {
 		enforce: "pre",
 		load(id) {
 			if (id === resolvedRouteTable) return ROUTE_TABLE_STUB;
-			if (!id.endsWith(".remote.ts")) return null;
+			if (
+				!id.endsWith(".remote.ts") &&
+				!/\/app\/features\/[^/]+\/api\/[^/]+\.ts$/.test(id)
+			) {
+				return null;
+			}
 
 			const functionNames = readFileSync(id, "utf8").matchAll(
-				/^export async function (\w+)/gm,
+				/^export (?:async function|const) (\w+)/gm,
 			);
 
 			return [...functionNames]

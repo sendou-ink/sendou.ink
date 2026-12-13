@@ -39,12 +39,12 @@ describe("Article.authorHref", () => {
 		{
 			why: "a sendou.ink link becomes an in-app path",
 			link: "https://sendou.ink/u/samino",
-			expected: { href: "/u/samino", isInternal: true },
+			expected: "/u/samino",
 		},
 		{
 			why: "any other link is kept as is",
 			link: "https://bsky.app/profile/yellow",
-			expected: { href: "https://bsky.app/profile/yellow", isInternal: false },
+			expected: "https://bsky.app/profile/yellow",
 		},
 		{ why: "an author without a link has none", link: null, expected: null },
 	])("$why", ({ link, expected }) => {

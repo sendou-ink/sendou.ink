@@ -5,8 +5,7 @@ import * as remote_features_api_routes_api from "./features/api/routes/api.remot
 import { artSearchParams } from "./features/art/art-search-params";
 import * as remote_features_art_routes_art_new from "./features/art/routes/art.new.remote";
 import * as remote_features_art_routes_art from "./features/art/routes/art.remote";
-import * as remote_features_articles_routes_a__slug from "./features/articles/routes/a.$slug.remote";
-import * as remote_features_articles_routes_a from "./features/articles/routes/a.remote";
+import * as articleQueries from "./features/articles/api/article-queries";
 import * as remote_features_associations_routes_associations_new from "./features/associations/routes/associations.new.remote";
 import * as remote_features_associations_routes_associations from "./features/associations/routes/associations.remote";
 import * as remote_features_availability_routes_t__customUrl_schedule from "./features/availability/routes/t.$customUrl.schedule.remote";
@@ -145,6 +144,8 @@ import * as remote_features_voice_routes_admin_voice from "./features/voice/rout
 import { loaderOnlyPage, notFound, page, searchKeys } from "./glue/route-table";
 
 const devOnly = import.meta.env.DEV;
+
+// xxx: migrate to file based routing
 
 export const routes = [
 	page({
@@ -1864,8 +1865,7 @@ export const routes = [
 		pattern: "/a",
 		module: lazyModule(() => import("./features/articles/routes/a.tsx")),
 		component: lazy(() => import("./features/articles/routes/a.tsx")),
-		remote: remote_features_articles_routes_a,
-		search: "all",
+		preload: () => void articleQueries.newestArticles(),
 		index: true,
 	}),
 	page({
@@ -1874,8 +1874,7 @@ export const routes = [
 		pattern: "/a/:slug",
 		module: lazyModule(() => import("./features/articles/routes/a.$slug.tsx")),
 		component: lazy(() => import("./features/articles/routes/a.$slug.tsx")),
-		remote: remote_features_articles_routes_a__slug,
-		search: "all",
+		preload: ({ params }) => void articleQueries.article(params.slug as string),
 	}),
 	page({
 		id: "features/plus-suggestions/routes/plus",
