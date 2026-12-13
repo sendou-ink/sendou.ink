@@ -55,9 +55,11 @@
 }
 
 .sideNavInner {
+	--list-item-gap: var(--s-2);
+
 	display: flex;
 	flex-direction: column;
-	gap: var(--s-2);
+	gap: var(--list-item-gap);
 	padding: var(--s-1-5);
 	padding-block-end: var(--s-2);
 	overflow-x: hidden;

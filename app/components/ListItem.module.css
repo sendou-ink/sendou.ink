@@ -10,6 +10,17 @@
 	display: flex;
 	align-items: center;
 	gap: var(--s-2);
+	position: relative;
+	isolation: isolate;
+
+	/* reaches into half of the list's gap on both sides, so the gap between rows is not dead space */
+	&::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		inset-inline: 0;
+		inset-block: calc(var(--list-item-gap, 0px) / -2);
+	}
 
 	&:hover {
 		&:not(:has(.listLinkSubtitle)) {

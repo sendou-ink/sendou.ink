@@ -148,9 +148,12 @@
 .sideNavFriends {
 	display: flex;
 	flex-direction: column;
-	gap: var(--s-2);
+	gap: var(--list-item-gap);
 	flex-shrink: 0;
-	max-height: 16.5rem;
+	/* room for the rows reaching into the gap, so the last one doesn't make the list scroll */
+	padding-block: calc(var(--list-item-gap) / 2);
+	margin-block: calc(var(--list-item-gap) / -2);
+	max-height: calc(16.5rem + var(--list-item-gap));
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	scrollbar-width: thin;
