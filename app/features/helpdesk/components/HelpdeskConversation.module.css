@@ -18,14 +18,27 @@
 	background-color: var(--color-bg-high);
 }
 
+/* the warning alert's colors, the chat's own text colors remapped to its yellow */
 .chatInternal {
-	--message-hover-bg: color-mix(
+	--color-text: var(--color-warning-high);
+	--color-text-high: color-mix(
 		in oklch,
-		var(--color-warning) 18%,
+		var(--color-warning-high) 90%,
 		var(--color-warning-low)
 	);
-	border-color: var(--color-warning);
+	--color-border: color-mix(
+		in oklch,
+		var(--color-warning-high) 18%,
+		transparent
+	);
+	--message-hover-bg: color-mix(
+		in oklch,
+		var(--color-warning-high) 10%,
+		var(--color-warning-low)
+	);
+	border-color: var(--color-border);
 	background-color: var(--color-warning-low);
+	color: var(--color-text);
 }
 
 /* a long name must not push the notes tab out of view */
