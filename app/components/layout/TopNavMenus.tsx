@@ -12,6 +12,7 @@ import { Avatar } from "../Avatar";
 import { SendouPopover } from "../elements/Popover";
 import { Spinner } from "../elements/Spinner";
 import { Image } from "../Image";
+import { ADMIN_NAV_ITEM, showsStaffOnlyNavItems } from "./nav-items";
 import styles from "./TopNavMenus.module.css";
 import { usePendingNavigation } from "./usePendingNavigation";
 
@@ -43,7 +44,7 @@ const PAGES = {
 	tierListMaker: { name: "tier-list-maker", url: "tier-list-maker" },
 	links: { name: "links", url: "links" },
 	plus: { name: "plus", url: "plus/suggestions" },
-	admin: { name: "admin", url: "admin", icon: "settings", staffOnly: true },
+	admin: { ...ADMIN_NAV_ITEM, staffOnly: true },
 } as const;
 
 /** `name` is its `common:pages` key, also the nav icon unless `icon` is given */
@@ -167,9 +168,7 @@ function NavMenu({ memberships }: { memberships: Membership[] }) {
 		// a click in the hover preview pins it, so it stays while the page loads
 		if (pendingNavigation.start(event, key)) setIsOpen(true);
 	};
-	const showStaffOnly =
-		(user?.roles.includes("STAFF") ?? false) ||
-		process.env.NODE_ENV === "development";
+	const showStaffOnly = showsStaffOnlyNavItems(user);
 
 	const pageGroups: MenuGroup[] = NAV_GROUPS.map((group) => ({
 		name: group.name,

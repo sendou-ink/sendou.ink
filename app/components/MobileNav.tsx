@@ -57,7 +57,11 @@ import {
 	useMarkNotificationsSeenWhileOpen,
 	useNotifications,
 } from "./layout/NotificationPopover";
-import { navItems } from "./layout/nav-items";
+import {
+	ADMIN_NAV_ITEM,
+	navItems,
+	showsStaffOnlyNavItems,
+} from "./layout/nav-items";
 import { usePendingNavigation } from "./layout/usePendingNavigation";
 import styles from "./MobileNav.module.css";
 import { NotificationDot } from "./NotificationDot";
@@ -396,6 +400,8 @@ function MenuPanel({
 	const user = useUser();
 	const location = useLocation();
 	const titleId = `${id}-title`;
+	const menuItems: Array<{ name: string; url: string; icon?: string }> =
+		showsStaffOnlyNavItems(user) ? [...navItems, ADMIN_NAV_ITEM] : navItems;
 
 	return (
 		<div
@@ -436,7 +442,7 @@ function MenuPanel({
 
 				<nav aria-label={t("front:mobileNav.menu")}>
 					<ul className={styles.navGrid}>
-						{navItems.map((item) => (
+						{menuItems.map((item) => (
 							<li key={item.name}>
 								<Link
 									to={`/${item.url}`}
@@ -447,7 +453,7 @@ function MenuPanel({
 								>
 									<div className={styles.navItemImage}>
 										<Image
-											path={navIconUrl(item.name)}
+											path={navIconUrl(item.icon ?? item.name)}
 											height={32}
 											width={32}
 											alt=""
