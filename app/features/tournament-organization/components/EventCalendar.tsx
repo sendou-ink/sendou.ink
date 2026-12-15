@@ -4,9 +4,8 @@ import { LinkButton } from "~/components/elements/Button";
 import { LocaleTime } from "~/components/LocaleTime";
 import { useHydrated } from "~/hooks/useHydrated";
 import { databaseTimestampToDate, nullPaddedDatesOfMonth } from "~/utils/dates";
-import type { SerializeFrom } from "~/utils/remix";
 import { smallImageUrl } from "~/utils/urls";
-import type { loader } from "../loaders/org.$slug.server";
+import type { OrganizationPageLoaderData } from "../loaders/org.$slug.server";
 import { tournamentOrganizationPage } from "../tournament-organization-urls";
 import styles from "./EventCalendar.module.css";
 
@@ -14,7 +13,7 @@ interface EventCalendarProps {
 	organizationSlug: string;
 	month: number;
 	year: number;
-	events: SerializeFrom<typeof loader>["events"];
+	events: OrganizationPageLoaderData["events"];
 	fallbackLogoUrl: string;
 }
 
@@ -80,7 +79,7 @@ function EventCalendarCell({
 	fallbackLogoUrl,
 }: {
 	date: Date | null;
-	events: SerializeFrom<typeof loader>["events"];
+	events: OrganizationPageLoaderData["events"];
 	fallbackLogoUrl: string;
 }) {
 	const isHydrated = useHydrated();

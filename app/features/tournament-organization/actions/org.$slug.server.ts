@@ -22,7 +22,13 @@ export const action = defineAction(
 	{ body: orgPageActionSchema },
 	async ({ params, body }) => {
 		const user = requireUser();
-		const organization = await organizationFromParams(params);
+		const organization = await organizationFromParams(params, {
+			allowArchived: true,
+		});
+
+		if (organization.isArchived && body._action !== "UNARCHIVE_ORGANIZATION") {
+			errorToast("Organization is archived");
+		}
 
 		switch (body._action) {
 			case "BAN_USER": {
@@ -120,6 +126,41 @@ export const action = defineAction(
 				);
 
 				throw redirect("/");
+			}
+			case "ARCHIVE_ORGANIZATION": {
+				requireRole("ADMIN");
+
+				errorToastIfFalsy(
+					await TournamentOrganizationRepository.hasPlayedTournament(
+						organization.id,
+					),
+					"Only an organization that has played a tournament can be archived",
+				);
+
+				await TournamentOrganizationRepository.updateIsArchived(
+					organization.id,
+					true,
+				);
+
+				logger.info(
+					`Organization archived: organization=${organization.name} (${organization.id}), archived by userId=${user.id}`,
+				);
+
+				break;
+			}
+			case "UNARCHIVE_ORGANIZATION": {
+				requireRole("ADMIN");
+
+				await TournamentOrganizationRepository.updateIsArchived(
+					organization.id,
+					false,
+				);
+
+				logger.info(
+					`Organization unarchived: organization=${organization.name} (${organization.id}), unarchived by userId=${user.id}`,
+				);
+
+				break;
 			}
 			default: {
 				assertUnreachable(body);

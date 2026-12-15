@@ -12,6 +12,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import type { MetaFunction } from "react-router";
 import { Link, useLoaderData } from "react-router";
+import { Alert } from "~/components/Alert";
 import { Avatar } from "~/components/Avatar";
 import { Divider } from "~/components/Divider";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -43,6 +44,7 @@ import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
 import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
+import { invariant } from "~/utils/invariant";
 import { metaTags, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
@@ -55,7 +57,10 @@ import {
 import { action } from "../actions/org.$slug.server";
 import { EventCalendar } from "../components/EventCalendar";
 import { SocialLinksList } from "../components/SocialLinksList";
-import { loader } from "../loaders/org.$slug.server";
+import {
+	loader,
+	type OrganizationPageLoaderData,
+} from "../loaders/org.$slug.server";
 import { TOURNAMENT_SERIES_EVENTS_PER_PAGE } from "../tournament-organization-constants";
 import { updateIsEstablishedSchema } from "../tournament-organization-schemas";
 import { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
@@ -76,7 +81,9 @@ export const meta: MetaFunction<typeof loader> = (args) => {
 	return metaTags({
 		title: args.loaderData.organization.name,
 		location: args.location,
-		description: args.loaderData.organization.description ?? undefined,
+		description: args.loaderData.isArchived
+			? undefined
+			: (args.loaderData.organization.description ?? undefined),
 		image: args.loaderData.organization.avatarUrl
 			? {
 					url: args.loaderData.organization.avatarUrl,
@@ -117,6 +124,54 @@ export const handle: SendouRouteHandle = {
 export default function TournamentOrganizationPage() {
 	const data = useLoaderData<typeof loader>();
 
+	if (data.isArchived) {
+		return <ArchivedOrganization organization={data.organization} />;
+	}
+
+	return <ActiveOrganization />;
+}
+
+function useActiveOrganizationData() {
+	const data = useLoaderData<typeof loader>();
+	invariant(!data.isArchived, "Organization is archived");
+
+	return data;
+}
+
+function ArchivedOrganization({
+	organization,
+}: {
+	organization: { name: string; avatarUrl: string | null };
+}) {
+	const { t } = useTranslation(["org"]);
+	const isAdmin = useHasRole("ADMIN");
+
+	return (
+		<Main className="stack lg items-center">
+			<div className="stack md items-center text-center">
+				<Avatar size="lg" url={organization.avatarUrl ?? undefined} />
+				<div className="text-xl font-bold">{organization.name}</div>
+				<Alert variation="INFO">{t("org:archived.notice")}</Alert>
+			</div>
+			{isAdmin ? (
+				<FormWithConfirm
+					dialogHeading={`Unarchive organization "${organization.name}"?`}
+					fields={[["_action", "UNARCHIVE_ORGANIZATION"]]}
+					submitButtonText="Unarchive"
+					submitButtonVariant="primary"
+				>
+					<SendouButton variant="outlined" size="small">
+						Unarchive organization
+					</SendouButton>
+				</FormWithConfirm>
+			) : null}
+		</Main>
+	);
+}
+
+function ActiveOrganization() {
+	const data = useActiveOrganizationData();
+
 	return (
 		<Main className="stack lg">
 			<LogoHeader />
@@ -135,7 +190,7 @@ export default function TournamentOrganizationPage() {
 
 function LogoHeader() {
 	const { t } = useTranslation(["common", "org"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useActiveOrganizationData();
 	const user = useUser();
 	const canEditOrganization = useHasPermission(data.organization, "EDIT");
 
@@ -226,7 +281,7 @@ function LogoHeader() {
 
 function InfoTabs() {
 	const { t } = useTranslation(["org", "trophies"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useActiveOrganizationData();
 	const isAdmin = useHasRole("ADMIN");
 	const canBanPlayers = useHasPermission(data.organization, "BAN");
 
@@ -299,8 +354,8 @@ function RewardsPanel({
 	badges,
 	trophies,
 }: {
-	badges: SerializeFrom<typeof loader>["organization"]["badges"];
-	trophies: SerializeFrom<typeof loader>["trophies"];
+	badges: OrganizationPageLoaderData["organization"]["badges"];
+	trophies: OrganizationPageLoaderData["trophies"];
 }) {
 	const { t } = useTranslation(["org", "trophies"]);
 
@@ -329,7 +384,7 @@ function RewardsPanel({
 }
 
 function AdminControls() {
-	const data = useLoaderData<typeof loader>();
+	const data = useActiveOrganizationData();
 
 	return (
 		<div className="stack sm">
@@ -343,6 +398,21 @@ function AdminControls() {
 			>
 				{({ FormField }) => <FormField name="isEstablished" />}
 			</SendouForm>
+			{data.canBeArchived ? (
+				<FormWithConfirm
+					dialogHeading={`Archive organization "${data.organization.name}"?`}
+					fields={[["_action", "ARCHIVE_ORGANIZATION"]]}
+					submitButtonText="Archive"
+				>
+					<SendouButton variant="minimal-destructive">
+						Archive organization
+					</SendouButton>
+				</FormWithConfirm>
+			) : (
+				<div className="text-xs text-lighter">
+					Only an organization that has played a tournament can be archived
+				</div>
+			)}
 			<FormWithConfirm
 				dialogHeading={`Delete organization "${data.organization.name}"?`}
 				fields={[["_action", "DELETE_ORGANIZATION"]]}
@@ -357,7 +427,7 @@ function AdminControls() {
 
 function MembersList() {
 	const { t } = useTranslation(["org"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useActiveOrganizationData();
 
 	return (
 		<div className="stack sm text-sm">
@@ -378,7 +448,7 @@ function MembersList() {
 }
 
 function AllTournamentsView() {
-	const data = useLoaderData<typeof loader>();
+	const data = useActiveOrganizationData();
 
 	return (
 		<div className={styles.eventsContainer}>
@@ -401,7 +471,7 @@ function AllTournamentsView() {
 function SeriesView({
 	series,
 }: {
-	series: NonNullable<SerializeFrom<typeof loader>["series"]>;
+	series: NonNullable<OrganizationPageLoaderData["series"]>;
 }) {
 	const { t } = useTranslation(["org"]);
 
@@ -443,7 +513,7 @@ function SeriesView({
 function SeriesHeader({
 	series,
 }: {
-	series: NonNullable<SerializeFrom<typeof loader>["series"]>;
+	series: NonNullable<OrganizationPageLoaderData["series"]>;
 }) {
 	const { t } = useTranslation(["org"]);
 
@@ -486,7 +556,7 @@ function SeriesHeader({
 function SeriesSelector({
 	series,
 }: {
-	series: SerializeFrom<typeof loader>["organization"]["series"];
+	series: OrganizationPageLoaderData["organization"]["series"];
 }) {
 	const { t } = useTranslation(["org"]);
 
@@ -509,7 +579,7 @@ function SeriesButton({
 	children: React.ReactNode;
 	seriesId?: number;
 }) {
-	const data = useLoaderData<typeof loader>();
+	const data = useActiveOrganizationData();
 
 	return (
 		<LinkButton
@@ -534,7 +604,7 @@ function EventsList({
 	filteredByMonth?: boolean;
 }) {
 	const { t } = useTranslation(["org"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useActiveOrganizationData();
 	const { timeZone } = useUserIntlPreference();
 
 	const now = databaseTimestampNow();
@@ -581,7 +651,7 @@ function EventInfo({
 	event,
 	showYear,
 }: {
-	event: SerializeFrom<typeof loader>["events"][number];
+	event: OrganizationPageLoaderData["events"][number];
 	showYear?: boolean;
 }) {
 	return (
@@ -629,10 +699,8 @@ function EventWinners({
 	tournamentWinners,
 	eventWinners,
 }: {
-	tournamentWinners: SerializeFrom<
-		typeof loader
-	>["events"][number]["tournamentWinners"];
-	eventWinners: SerializeFrom<typeof loader>["events"][number]["eventWinners"];
+	tournamentWinners: OrganizationPageLoaderData["events"][number]["tournamentWinners"];
+	eventWinners: OrganizationPageLoaderData["events"][number]["eventWinners"];
 }) {
 	const winners =
 		tournamentWinners.length > 0 ? tournamentWinners : eventWinners;
@@ -675,7 +743,7 @@ function EventWinners({
 function EventsPagination({
 	series,
 }: {
-	series: NonNullable<SerializeFrom<typeof loader>["series"]>;
+	series: NonNullable<OrganizationPageLoaderData["series"]>;
 }) {
 	const pagesCount = Math.ceil(
 		(series.eventsCount ?? 0) / TOURNAMENT_SERIES_EVENTS_PER_PAGE,
@@ -697,9 +765,9 @@ function EventLeaderboard({
 	ownEntry,
 }: {
 	leaderboard: NonNullable<
-		NonNullable<SerializeFrom<typeof loader>["series"]>["leaderboard"]
+		NonNullable<OrganizationPageLoaderData["series"]>["leaderboard"]
 	>;
-	ownEntry?: NonNullable<SerializeFrom<typeof loader>["series"]>["ownEntry"];
+	ownEntry?: NonNullable<OrganizationPageLoaderData["series"]>["ownEntry"];
 }) {
 	return (
 		<div className="stack md">
@@ -728,7 +796,7 @@ function EventLeaderboardRow({
 	entry,
 }: {
 	entry: NonNullable<
-		NonNullable<SerializeFrom<typeof loader>["series"]>["leaderboard"]
+		NonNullable<OrganizationPageLoaderData["series"]>["leaderboard"]
 	>[number];
 }) {
 	return (

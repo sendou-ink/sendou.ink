@@ -224,6 +224,48 @@ test.describe("Tournament Organization", () => {
 		);
 	});
 
+	test("admin archives an organization with a played tournament, its tournament page stays the same", async ({
+		page,
+		factories,
+	}) => {
+		const org = await factories.TournamentOrganizationFactory.create({
+			ownerId: NZAP_TEST_ID,
+			name: ORGANIZATION_NAME,
+		});
+		const teamRosters = await createRosters(factories, { teamCount: 2 });
+		const tournament = await factories.TournamentFactory.createPlayed(
+			{
+				authorId: NZAP_TEST_ID,
+				name: TOURNAMENT_NAME,
+				organizationId: org.id,
+			},
+			{ teamRosters, playedOut: "all" },
+		);
+
+		const organization = new OrganizationPage(page);
+		await impersonate(page, ADMIN_ID);
+		await organization.goto(org.slug);
+		await organization.archive();
+
+		await expect(organization.locators.archivedNotice).toBeVisible();
+		await isNotVisible(organization.locators.adminTab);
+
+		await impersonate(page, NZAP_TEST_ID);
+		await organization.goto(org.slug);
+		await expect(organization.locators.archivedNotice).toBeVisible();
+		await isNotVisible(organization.locators.editButton);
+
+		const tournamentPage = new TournamentPage(page);
+		await tournamentPage.gotoInfo(tournament.id);
+		await expect(tournamentPage.organizerLink(ORGANIZATION_NAME)).toBeVisible();
+
+		await impersonate(page, ADMIN_ID);
+		await organization.goto(org.slug);
+		await organization.unarchive();
+		await expect(organization.name(ORGANIZATION_NAME)).toBeVisible();
+		await isNotVisible(organization.locators.archivedNotice);
+	});
+
 	test("allows member of established org to create tournament", async ({
 		page,
 		factories,

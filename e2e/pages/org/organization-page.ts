@@ -33,6 +33,7 @@ export class OrganizationPage {
 			newBanButton: page.getByRole("button", { name: "New ban" }),
 			unbanButton: page.getByRole("button", { name: "Unban" }),
 			bannedUsersTable: page.getByRole("table"),
+			archivedNotice: page.getByText("This organization is archived"),
 		};
 	}
 
@@ -66,6 +67,23 @@ export class OrganizationPage {
 		await waitForPOSTResponse(this.page, () =>
 			this.isEstablishedForm.check("isEstablished"),
 		);
+	}
+
+	/** As a site admin, from the admin tab. */
+	async archive() {
+		await this.locators.adminTab.click();
+		await this.page
+			.getByRole("button", { name: "Archive organization" })
+			.click();
+		await modalClickConfirmButton(this.page);
+	}
+
+	/** As a site admin, from the archived organization's page. */
+	async unarchive() {
+		await this.page
+			.getByRole("button", { name: "Unarchive organization" })
+			.click();
+		await modalClickConfirmButton(this.page);
 	}
 
 	async openTrophy(trophyName: string) {

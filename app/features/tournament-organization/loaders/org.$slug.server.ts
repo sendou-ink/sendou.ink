@@ -10,7 +10,10 @@ import { TOURNAMENT_SERIES_LEADERBOARD_SIZE } from "../tournament-organization-c
 import { tournamentOrganizationSearchParams } from "../tournament-organization-search-params";
 import { organizationFromParams } from "../tournament-organization-utils.server";
 
-export type OrganizationPageLoaderData = SerializeFrom<typeof loader>;
+export type OrganizationPageLoaderData = Extract<
+	SerializeFrom<typeof loader>,
+	{ isArchived: false }
+>;
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
 	const user = getUser();
@@ -24,7 +27,20 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 	const month = monthParam ?? new Date().getMonth();
 	const year = yearParam ?? new Date().getFullYear();
 
-	const organization = await organizationFromParams(params);
+	const organization = await organizationFromParams(params, {
+		allowArchived: true,
+	});
+
+	if (organization.isArchived) {
+		return {
+			isArchived: true as const,
+			organization: {
+				name: organization.name,
+				slug: organization.slug,
+				avatarUrl: organization.avatarUrl,
+			},
+		};
+	}
 
 	const seriesId =
 		_seriesId ??
@@ -67,7 +83,11 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 		: null;
 
 	return {
+		isArchived: false as const,
 		organization,
+		canBeArchived: await TournamentOrganizationRepository.hasPlayedTournament(
+			organization.id,
+		),
 		events: series
 			? await TournamentOrganizationRepository.findPaginatedEventsBySeries({
 					organizationId: organization.id,

@@ -129,6 +129,23 @@ describe("action", () => {
 		});
 	});
 
+	test("throws 404 for an archived organization", async () => {
+		const org = await TournamentOrganizationFactory.create(
+			{ ownerId: adminId(), name: "My Org" },
+			{ isArchived: true },
+		);
+
+		await expect(
+			editOrgAction(editFields("Renamed Org"), {
+				user: adminId(),
+				params: { slug: org.slug },
+			}),
+		).rejects.toThrow("Response thrown with status code: 404");
+		expect(
+			(await TournamentOrganizationRepository.findBySlug(org.slug))?.name,
+		).toBe("My Org");
+	});
+
 	test("saves the organization's and its series' helpdesk webhooks", async () => {
 		const org = await TournamentOrganizationFactory.create({
 			ownerId: adminId(),

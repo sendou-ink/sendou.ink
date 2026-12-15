@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { tournamentPage } from "~/utils/urls";
+import { tournamentInfoPage, tournamentPage } from "~/utils/urls";
 import { expect, navigate } from "../../helpers/playwright";
 import { TournamentNav } from "./tournament-nav";
 import { TournamentRegisterPage } from "./tournament-register-page";
@@ -22,6 +22,11 @@ export class TournamentPage {
 		await navigate({ page: this.page, url: tournamentPage(tournamentId) });
 	}
 
+	/** The info tab, where a finished tournament no longer lands. */
+	async gotoInfo(tournamentId: number) {
+		await navigate({ page: this.page, url: tournamentInfoPage(tournamentId) });
+	}
+
 	/** The id of the tournament the viewer landed on, e.g. by saving the tournament creation form. */
 	async landedTournamentId() {
 		await expect(this.page).toHaveURL(/\/to\/\d+/);
@@ -31,6 +36,13 @@ export class TournamentPage {
 
 	heading(name: string) {
 		return this.page.getByRole("heading", { level: 1, name });
+	}
+
+	/** The organization's link in the tournament header. */
+	organizerLink(organizationName: string) {
+		return this.page
+			.getByRole("main")
+			.getByRole("link", { name: organizationName, exact: true });
 	}
 
 	nameHeading(name: string) {

@@ -167,6 +167,14 @@ const deleteOrganizationActionSchema = v.object({
 	_action: _action("DELETE_ORGANIZATION"),
 });
 
+const archiveOrganizationActionSchema = v.object({
+	_action: _action("ARCHIVE_ORGANIZATION"),
+});
+
+const unarchiveOrganizationActionSchema = v.object({
+	_action: _action("UNARCHIVE_ORGANIZATION"),
+});
+
 const leaveOrganizationActionSchema = v.object({
 	_action: _action("LEAVE_ORGANIZATION"),
 });
@@ -176,5 +184,7 @@ export const orgPageActionSchema = v.union([
 	unbanUserActionSchema,
 	updateIsEstablishedSchema,
 	deleteOrganizationActionSchema,
+	archiveOrganizationActionSchema,
+	unarchiveOrganizationActionSchema,
 	leaveOrganizationActionSchema,
 ]);

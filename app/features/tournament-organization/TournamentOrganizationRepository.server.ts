@@ -73,6 +73,7 @@ export async function findBySlug(slug: string) {
 			"TournamentOrganization.socials",
 			"TournamentOrganization.slug",
 			"TournamentOrganization.isEstablished",
+			"TournamentOrganization.isArchived",
 			"TournamentOrganization.avatarImgId",
 			concatUserSubmittedImagePrefix(eb.ref("UserSubmittedImage.url")).as(
 				"avatarUrl",
@@ -207,6 +208,7 @@ export function findByUserId(
 			),
 		])
 		.where("TournamentOrganizationMember.userId", "=", userId)
+		.where("TournamentOrganization.isArchived", "=", 0)
 		.$if(roles.length > 0, (qb) =>
 			qb.where("TournamentOrganizationMember.role", "in", roles),
 		)
@@ -242,6 +244,7 @@ export function searchByName({
 				removeDiacritics(query),
 			),
 		)
+		.where("TournamentOrganization.isArchived", "=", 0)
 		.orderBy("TournamentOrganization.name", "asc")
 		.limit(limit)
 		.execute();
@@ -264,6 +267,7 @@ export function findOneById(id: number) {
 			),
 		])
 		.where("TournamentOrganization.id", "=", id)
+		.where("TournamentOrganization.isArchived", "=", 0)
 		.executeTakeFirst();
 }
 
@@ -976,12 +980,20 @@ export async function isUserBannedByOrganization({
 	return isFuture(databaseTimestampToDate(result.expiresAt));
 }
 
-/** How many organizations the user is a member of. */
+/** How many organizations the user is a member of, archived ones left out. */
 export async function countOrganizationsByUserId(userId: number) {
 	const result = await db
 		.selectFrom("TournamentOrganizationMember")
-		.select((eb) => eb.fn.count("organizationId").as("count"))
-		.where("userId", "=", userId)
+		.innerJoin(
+			"TournamentOrganization",
+			"TournamentOrganization.id",
+			"TournamentOrganizationMember.organizationId",
+		)
+		.select((eb) =>
+			eb.fn.count("TournamentOrganizationMember.organizationId").as("count"),
+		)
+		.where("TournamentOrganizationMember.userId", "=", userId)
+		.where("TournamentOrganization.isArchived", "=", 0)
 		.executeTakeFirstOrThrow();
 
 	return Number(result.count);
@@ -997,6 +1009,29 @@ export function updateIsEstablished(
 		.set({ isEstablished: toDBBoolean(isEstablished) })
 		.where("id", "=", organizationId)
 		.execute();
+}
+
+/** Archives or unarchives the organization. */
+export function updateIsArchived(organizationId: number, isArchived: boolean) {
+	return db
+		.updateTable("TournamentOrganization")
+		.set({ isArchived: toDBBoolean(isArchived) })
+		.where("id", "=", organizationId)
+		.execute();
+}
+
+/** Whether the organization has at least one finalized tournament. */
+export async function hasPlayedTournament(organizationId: number) {
+	const row = await db
+		.selectFrom("CalendarEvent")
+		.innerJoin("Tournament", "Tournament.id", "CalendarEvent.tournamentId")
+		.select("Tournament.id")
+		.where("CalendarEvent.organizationId", "=", organizationId)
+		.where("Tournament.isFinalized", "=", 1)
+		.limit(1)
+		.executeTakeFirst();
+
+	return Boolean(row);
 }
 
 export function deleteById(organizationId: number) {

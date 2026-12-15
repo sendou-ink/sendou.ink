@@ -62,6 +62,7 @@ export async function findAllApiTokens() {
 				eb("User.patronTier", ">=", SUPPORTER_MIN_PATRON_TIER),
 				eb.and([
 					eb("TournamentOrganization.isEstablished", "=", 1),
+					eb("TournamentOrganization.isArchived", "=", 0),
 					eb.or([
 						eb("TournamentOrganizationMember.role", "=", "ADMIN"),
 						eb("TournamentOrganizationMember.role", "=", "ORGANIZER"),

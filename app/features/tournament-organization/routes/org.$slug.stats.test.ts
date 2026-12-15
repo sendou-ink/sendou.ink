@@ -34,6 +34,17 @@ describe("org stats loader", () => {
 		).rejects.toThrow("Response thrown with status code: 403");
 	});
 
+	test("throws 404 for an archived organization", async () => {
+		const org = await TournamentOrganizationFactory.create(
+			{ ownerId: users.id(1) },
+			{ isArchived: true },
+		);
+
+		await expect(
+			statsLoader({ user: "admin", params: { slug: org.slug } }),
+		).rejects.toThrow("Response thrown with status code: 404");
+	});
+
 	test("allows an org admin", async () => {
 		const org = await createOrg();
 

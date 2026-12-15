@@ -18,6 +18,7 @@ type Options = {
 	/** Members besides the owner, who is an admin of the organization regardless. */
 	members?: Array<Member>;
 	isEstablished?: boolean;
+	isArchived?: boolean;
 	description?: string | null;
 	socials?: string[] | null;
 	series?: Array<
@@ -47,6 +48,7 @@ export const { create, createMany } = defineFactory({
 		{
 			members,
 			isEstablished,
+			isArchived,
 			description,
 			socials,
 			series,
@@ -66,6 +68,10 @@ export const { create, createMany } = defineFactory({
 
 		if (isEstablished) {
 			await TournamentOrganizationRepository.updateIsEstablished(org.id, true);
+		}
+
+		if (isArchived) {
+			await TournamentOrganizationRepository.updateIsArchived(org.id, true);
 		}
 
 		if (
@@ -97,7 +103,7 @@ async function applyUpdate(
 		series,
 		helpdeskWebhookUrl,
 		avatarFileName,
-	}: Omit<Options, "isEstablished">,
+	}: Omit<Options, "isEstablished" | "isArchived">,
 ) {
 	const org = await TournamentOrganizationRepository.findBySlug(slug);
 	invariant(org, "Organization not found");

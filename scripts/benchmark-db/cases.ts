@@ -2322,6 +2322,11 @@ export function buildCases(fx: Fixtures): {
 				org.memberUserId,
 			),
 	);
+	add(
+		"TournamentOrganizationRepository.hasPlayedTournament",
+		fx.heavyOrg,
+		(org) => TournamentOrganizationRepository.hasPlayedTournament(org.id),
+	);
 	addStatic("TournamentOrganizationRepository.findAllSeries", () =>
 		TournamentOrganizationRepository.findAllSeries(),
 	);

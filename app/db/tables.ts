@@ -1182,6 +1182,8 @@ interface TournamentOrganization {
 	socials: JSONColumnTypeNullable<string[]>;
 	avatarImgId: number | null;
 	isEstablished: Generated<DBBoolean>;
+	/** Archived by a site admin: its page only says so, its tournaments stay linked to it. Left out of member lists, search and the organization picker. */
+	isArchived: Generated<DBBoolean>;
 	/** Discord webhook the tournament helpdesk's new posts and TO requests go to, for tournaments outside a series that has its own. Secret: only for the organization's admins. */
 	helpdeskWebhookUrl: string | null;
 }

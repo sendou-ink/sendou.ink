@@ -11,20 +11,19 @@ import { TrophyShowcaseModal } from "~/features/trophies/components/TrophyShowca
 import { TrophyTournamentHistory } from "~/features/trophies/components/TrophyTournamentHistory";
 import type { TrophyTournamentsLoaderData } from "~/features/trophies/routes/trophies.$id.tournaments";
 import { useProgressiveRender } from "~/features/trophies/trophies-utils";
-import type { SerializeFrom } from "~/utils/remix";
 import { trophyTournamentsPage } from "~/utils/urls";
-import type { loader } from "../loaders/org.$slug.server";
+import type { OrganizationPageLoaderData } from "../loaders/org.$slug.server";
 import styles from "./OrgTrophyGrid.module.css";
 
 /** Grid of the trophies an organization hands out, each opening a showcase with its tournament history. */
 export function OrgTrophyGrid({
 	trophies,
 }: {
-	trophies: SerializeFrom<typeof loader>["trophies"];
+	trophies: OrganizationPageLoaderData["trophies"];
 }) {
 	const visibleCount = useProgressiveRender(trophies.length, "");
 	const [openTrophy, setOpenTrophy] = React.useState<
-		SerializeFrom<typeof loader>["trophies"][number] | null
+		OrganizationPageLoaderData["trophies"][number] | null
 	>(null);
 
 	return (

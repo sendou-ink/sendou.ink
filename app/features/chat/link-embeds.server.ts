@@ -331,7 +331,7 @@ async function resolveOrganization(
 	slug: string,
 ): Promise<LinkEmbedData | null> {
 	const organization = await TournamentOrganizationRepository.findBySlug(slug);
-	if (!organization) return null;
+	if (!organization || organization.isArchived) return null;
 
 	const nextEvent =
 		await TournamentOrganizationRepository.findNextEventByOrganizationId(

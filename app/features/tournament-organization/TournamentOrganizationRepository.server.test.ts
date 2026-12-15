@@ -54,6 +54,22 @@ describe("findByUserId", () => {
 		expect(allOrgs).toHaveLength(2);
 	});
 
+	test("leaves out archived organizations", async () => {
+		const activeOrg = await TournamentOrganizationFactory.create({
+			ownerId: users.id(1),
+		});
+		await TournamentOrganizationFactory.create(
+			{ ownerId: users.id(1) },
+			{ isArchived: true },
+		);
+
+		const result = await TournamentOrganizationRepository.findByUserId(
+			users.id(1),
+		);
+
+		expect(result.map((org) => org.id)).toEqual([activeOrg.id]);
+	});
+
 	test("returns empty array when user is not a member of any organization", async () => {
 		await TournamentOrganizationFactory.create({ ownerId: users.id(1) });
 
@@ -210,6 +226,125 @@ describe("searchByName", () => {
 			expect(orgs.map((org) => org.name)).toEqual(expected ? [orgName] : []);
 		},
 	);
+
+	test("leaves out archived organizations", async () => {
+		await TournamentOrganizationFactory.create({
+			name: "Active Cup",
+			ownerId: users.id(1),
+		});
+		await TournamentOrganizationFactory.create(
+			{ name: "Archived Cup", ownerId: users.id(1) },
+			{ isArchived: true },
+		);
+
+		const orgs = await TournamentOrganizationRepository.searchByName({
+			query: "cup",
+			limit: 10,
+		});
+
+		expect(orgs.map((org) => org.name)).toEqual(["Active Cup"]);
+	});
+});
+
+describe("findOneById", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test("finds an organization", async () => {
+		const org = await TournamentOrganizationFactory.create({
+			ownerId: users.id(1),
+		});
+
+		expect(
+			(await TournamentOrganizationRepository.findOneById(org.id))?.id,
+		).toBe(org.id);
+	});
+
+	test("leaves out an archived organization", async () => {
+		const org = await TournamentOrganizationFactory.create(
+			{ ownerId: users.id(1) },
+			{ isArchived: true },
+		);
+
+		expect(
+			await TournamentOrganizationRepository.findOneById(org.id),
+		).toBeUndefined();
+	});
+});
+
+describe("countOrganizationsByUserId", () => {
+	beforeEach(async () => {
+		await users.create(1);
+	});
+
+	test("leaves out archived organizations", async () => {
+		await TournamentOrganizationFactory.create({ ownerId: users.id(1) });
+		await TournamentOrganizationFactory.create(
+			{ ownerId: users.id(1) },
+			{ isArchived: true },
+		);
+
+		expect(
+			await TournamentOrganizationRepository.countOrganizationsByUserId(
+				users.id(1),
+			),
+		).toBe(1);
+	});
+});
+
+describe("hasPlayedTournament", () => {
+	beforeEach(async () => {
+		await users.create(4);
+	});
+
+	test("is false without tournaments", async () => {
+		const org = await TournamentOrganizationFactory.create({
+			ownerId: users.id(1),
+		});
+
+		expect(
+			await TournamentOrganizationRepository.hasPlayedTournament(org.id),
+		).toBe(false);
+	});
+
+	test("is false when the tournament isn't finalized", async () => {
+		const org = await TournamentOrganizationFactory.create({
+			ownerId: users.id(1),
+		});
+		await TournamentFactory.create({
+			authorId: users.id(1),
+			organizationId: org.id,
+		});
+
+		expect(
+			await TournamentOrganizationRepository.hasPlayedTournament(org.id),
+		).toBe(false);
+	});
+
+	test("is true with a finalized tournament", async () => {
+		const org = await TournamentOrganizationFactory.create({
+			ownerId: users.id(1),
+		});
+		await TournamentFactory.createPlayed(
+			{
+				authorId: users.id(1),
+				organizationId: org.id,
+				minMembersPerTeam: 2,
+			},
+			{
+				teamRosters: [
+					[users.id(1), users.id(2)],
+					[users.id(3), users.id(4)],
+				],
+				playedOut: "all",
+			},
+		);
+
+		expect(
+			await TournamentOrganizationRepository.hasPlayedTournament(org.id),
+		).toBe(true);
+	});
 });
 
 describe("findAllEventsBySeries", () => {

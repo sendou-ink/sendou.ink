@@ -28,6 +28,7 @@
 	"banned.unbanConfirm": "Are you sure you want to unban {{username}}?",
 	"banned.ban": "New ban",
 	"banned.banModal.title": "Banning a player",
+	"archived.notice": "This organization is archived",
 	"leave.action": "Leave",
 	"leave.confirm": "Are you sure you want to leave {{organizationName}}?",
 	"leave.soleAdmin": "You are the only admin of this organization. Add another admin first or ask a site administrator to delete it.",
