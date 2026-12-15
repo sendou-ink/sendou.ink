@@ -43,7 +43,7 @@ import { SendouForm } from "~/form/SendouForm";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useHasPermission, useHasRole } from "~/modules/permissions/hooks";
-import { databaseTimestampNow, databaseTimestampToDate } from "~/utils/dates";
+import { databaseTimestampToDate } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
 import { metaTags, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
@@ -607,8 +607,6 @@ function EventsList({
 	const data = useActiveOrganizationData();
 	const { timeZone } = useUserIntlPreference();
 
-	const now = databaseTimestampNow();
-
 	const startMonth = (startsAt: number) =>
 		(timeZone
 			? new TZDate(startsAt * 1000, timeZone)
@@ -618,8 +616,8 @@ function EventsList({
 	const events = filteredByMonth
 		? data.events.filter((event) => startMonth(event.startsAt) === data.month)
 		: data.events;
-	const pastEvents = events.filter((event) => event.startsAt < now);
-	const upcomingEvents = events.filter((event) => event.startsAt >= now);
+	const pastEvents = events.filter((event) => event.startsAt < data.now);
+	const upcomingEvents = events.filter((event) => event.startsAt >= data.now);
 
 	return (
 		<div className="w-full stack xs">

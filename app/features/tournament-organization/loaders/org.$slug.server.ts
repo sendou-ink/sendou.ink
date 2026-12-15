@@ -2,6 +2,7 @@ import type { LoaderFunctionArgs } from "react-router";
 import { getUser } from "~/features/auth/core/user.server";
 import { calculateTentativeTier } from "~/features/tournament/core/tiering";
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
+import { databaseTimestampNow } from "~/utils/dates";
 import type { SerializeFrom } from "~/utils/remix";
 import { eventLeaderboards } from "../core/leaderboards.server";
 import * as Series from "../core/Series";
@@ -102,6 +103,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 		series: await seriesInfo(),
 		month,
 		year,
+		now: databaseTimestampNow(),
 		trophies: await TrophyRepository.findByOrganizationId(organization.id),
 		bannedUsers:
 			user?.id && organization.permissions.BAN.includes(user.id)

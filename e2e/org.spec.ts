@@ -1,4 +1,4 @@
-import { addHours, subMonths } from "date-fns";
+import { addHours, subHours, subMonths } from "date-fns";
 import { NZAP_TEST_ID } from "~/db/seed/constants";
 import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { ESTABLISHED_ORG } from "~/features/tournament-organization/tournament-organization-constants";
@@ -238,6 +238,7 @@ test.describe("Tournament Organization", () => {
 				authorId: NZAP_TEST_ID,
 				name: TOURNAMENT_NAME,
 				organizationId: org.id,
+				startTimes: [dateToDatabaseTimestamp(subHours(new Date(), 2))],
 			},
 			{ teamRosters, playedOut: "all" },
 		);
