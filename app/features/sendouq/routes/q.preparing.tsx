@@ -1,17 +1,19 @@
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
 import { Main } from "~/components/Main";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
-import { useLoaderData } from "~/glue/matches";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SENDOUQ_PREPARING_PAGE } from "~/utils/urls";
+import * as mutations from "../api/q-mutations";
+import * as queries from "../api/q-queries";
 import { GroupCard } from "../components/GroupCard";
 import { GroupLeaver } from "../components/GroupLeaver";
 import { MemberAdder } from "../components/MemberAdder";
-import type { loader } from "../loaders/q.preparing.server";
-import { preparingSchema } from "../q-action-schemas";
 import { FULL_GROUP_SIZE, sqGroupChannel } from "../q-constants";
 import styles from "./q.preparing.module.css";
 
@@ -24,36 +26,39 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "SendouQ - Preparing Group",
-		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
-
 export default function QPreparingPage() {
 	const { t } = useTranslation(["q"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.sqPreparing());
+	const startLooking = useMutation(mutations.startLooking);
 
-	useTopicRevalidation(() => sqGroupChannel(data.group.id));
+	useEventsTopic(() => sqGroupChannel(data().group.id));
+	useLiveQueries([queries.sqPreparing.key]);
+
+	useMetaTags(() => ({
+		title: "SendouQ - Preparing Group",
+		image: ogPageImage("sendouq"),
+	}));
 
 	return (
 		<Main class="stack lg items-center">
 			<div class={styles.cardContainer}>
-				<GroupCard group={data.group} hideNote ownGroup={data.group} />
+				<GroupCard group={data().group} hideNote ownGroup={data().group} />
 			</div>
-			{data.group.members.length < FULL_GROUP_SIZE ? (
+			{data().group.members.length < FULL_GROUP_SIZE ? (
 				<MemberAdder
-					inviteCode={data.group.inviteCode}
-					groupMemberIds={data.group.members.map((m) => m.id)}
+					inviteCode={data().group.inviteCode}
+					groupMemberIds={data().group.members.map((m) => m.id)}
 				/>
 			) : null}
-			<ActionButton schema={preparingSchema} action="JOIN_QUEUE" size="big">
+			<SendouButton
+				size="big"
+				isPending={startLooking.pending()}
+				onClick={() => void startLooking()}
+			>
 				{t("q:preparing.joinQ")}
-			</ActionButton>
+			</SendouButton>
 			<GroupLeaver
-				type={data.group.members.length === 1 ? "GO_BACK" : "LEAVE_GROUP"}
+				type={data().group.members.length === 1 ? "GO_BACK" : "LEAVE_GROUP"}
 			/>
 		</Main>
 	);

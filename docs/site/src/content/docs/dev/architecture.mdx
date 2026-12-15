@@ -182,47 +182,43 @@ These take no arguments. The logged in user is resolved once per request by `use
 
 User can also have global roles such as `STAFF` or `TOURNAMENT_ADDER`. They come with the logged in user (`user.roles`) and are checked via `requireRole()` on the server and `useHasRole()` in components. See `permissions.md`.
 
-### Anatomy of an action
+### Anatomy of a mutation
 
 ```ts
-export const action = defineAction(
-	{ params: idObject, body: scrimIdActionSchema },
-	async ({ params: { id }, body }) => {
-		const post = notFoundIfNullish(await ScrimPostRepository.findById(id));
-		const user = requireUser();
+"use server";
+
+export const reportMap = defineMutation(
+	reportMapSchema,
+	async ({ scrimPostId, mapId, winnerSide }, { user }) => {
+		const post = notFoundIfNullish(await ScrimPostRepository.findById(scrimPostId));
 		requirePermission(post, "MANAGE_TRACKING");
 
-		switch (body._action) {
-			case "REPORT_MAP": {
-				const { maps } = await loadMapByMapContext({ post, user });
-				const target = maps.find((m) => m.id === body.mapId);
-				errorToastIfFalsy(target?.reportedAt === null, "Map already reported");
+		const { maps } = await loadMapByMapContext({ post, user });
+		const target = maps.find((m) => m.id === mapId);
+		errorToastIfFalsy(target, "Map not found");
+		errorToastIfFalsy(target.reportedAt === null, "Map already reported");
 
-				await ScrimMapRepository.reportMapAndGenerateNext({
-					scrimPostId: post.id,
-					mapId: body.mapId,
-					winnerSide: body.winnerSide,
-				});
-				broadcastRevalidate(post);
-				break;
-			}
-			default: {
-				assertUnreachable(body);
-			}
-		}
+		await ScrimMapRepository.reportMapAndGenerateNext({
+			scrimPostId: post.id,
+			mapId,
+			winnerSide,
+		});
+		broadcastRevalidate(post);
 
-		return null;
+		return reload({ revalidate: [queries.scrimMatch.key] });
 	},
 );
 ```
 
-1) `defineAction` parses params (404 on failure) and the body: a valibot union of one schema per `_action` (`fieldErrors` for SendouForm, error toast otherwise).
+1) `defineMutation` requires a logged in user and parses the one argument with the schema (a 400 on failure); `defineFormMutation` answers a `SendouForm` with `fieldErrors` instead.
 2) Load the object and authorize: `requirePermission` / `requireRole`.
 3) Rule checks a user can hit throw an error toast (`errorToastIfFalsy`), the rules themselves live in a module.
 4) Write through a repository, one transaction per mutation.
-5) Broadcast to other viewers if needed, then return `null` (the page's loaders rerun after the submission) or redirect.
+5) Broadcast to other viewers if needed, then `reload()` or `redirect()` naming the queries the write changed: their fresh values come back in the same response.
 
-See [request-flow.md](/dev/request-flow/) for one action followed end to end.
+A route still at level 1 (see [solid.md](/dev/solid/#leaving-the-glue-route-by-route)) does the same in one `defineAction` per route: it also parses the route params (404 on failure), its body is a valibot union of one schema per `_action` switched over in the handler, and it returns `null` (the page's loaders rerun after the submission) or a redirect.
+
+See [request-flow.md](/dev/request-flow/) for one mutation followed end to end.
 
 ### Forms
 

@@ -8,7 +8,6 @@ import { scrimsSearchParams } from "~/features/scrims/scrims-search-params";
 import { useHydrated } from "~/hooks/useHydrated";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { usePersistedState } from "~/modules/persisted-state/hooks";
-import type { SerializeFrom } from "~/utils/remix";
 import {
 	LOBBIES_ICON_URL,
 	lobbyPage,
@@ -16,11 +15,11 @@ import {
 	scrimsPage,
 	tournamentSubsPage,
 } from "~/utils/urls";
-import type { loader } from "../loaders/q.looking.server";
+import type { SendouQLookingData } from "../api/q-queries";
 import { dismissedOtherActivitiesPersisted } from "../q-persisted";
 import styles from "./OtherActivities.module.css";
 
-type OtherActivitiesData = SerializeFrom<typeof loader>["otherActivities"];
+type OtherActivitiesData = SendouQLookingData["otherActivities"];
 
 /** Compact links to lobbies, scrims and tournament LFGs the player could join instead of (or while) queueing. */
 export function OtherActivities(props: {

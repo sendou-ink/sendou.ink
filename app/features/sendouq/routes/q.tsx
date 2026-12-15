@@ -1,5 +1,4 @@
-import { createSignal, Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, createSignal, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -15,13 +14,14 @@ import { LogInButtonContainer } from "~/components/layout/LogInButtonContainer";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
 import { userSeasonsPage } from "~/features/user-page/user-page-urls";
-import { useLoaderData } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	LEADERBOARDS_PAGE,
@@ -33,9 +33,10 @@ import {
 	SENDOUQ_RULES_PAGE,
 	SENDOUQ_STREAMS_PAGE,
 } from "~/utils/urls";
-import type { loader } from "../loaders/q.server";
-import { frontPageSchema } from "../q-action-schemas";
+import * as mutations from "../api/q-mutations";
+import * as queries from "../api/q-queries";
 import { FULL_GROUP_SIZE } from "../q-constants";
+import { qSearchParams } from "../q-search-params";
 import styles from "./q.module.css";
 
 export const handle: SendouRouteHandle = {
@@ -47,21 +48,16 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "SendouQ",
-		description:
-			"Splatoon 3 competitive ladder. Join by yourself or with your team and play ranked matches.",
-		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
+type SeasonData = NonNullable<queries.SendouQFrontPageData["season"]>;
 
 export default function QPage() {
 	const { t } = useTranslation(["q"]);
 	const [dialogOpen, setDialogOpen] = createSignal(true);
 	const user = useUser();
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(qSearchParams);
+	const data = createMemo(() => queries.sqFrontPage(searchParams().join));
+	const joinWithGroup = useMutation(mutations.joinQueue);
+	const joinSolo = useMutation(mutations.joinQueue);
 	const { formatter: joinTimeFormatter } = useDateTimeFormat({
 		day: "numeric",
 		month: "numeric",
@@ -69,31 +65,48 @@ export default function QPage() {
 		minute: "numeric",
 	});
 
-	const queueJoinStatus = () => data.queueJoinStatus;
-	const invitedToNotFullGroup = () =>
-		data.groupInvitedTo && data.groupInvitedTo.members.length < FULL_GROUP_SIZE
-			? data.groupInvitedTo
+	useMetaTags(() => ({
+		title: "SendouQ",
+		description:
+			"Splatoon 3 competitive ladder. Join by yourself or with your team and play ranked matches.",
+		image: ogPageImage("sendouq"),
+	}));
+
+	const queueJoinStatus = () => data().queueJoinStatus;
+	const isInvitedToFullGroup = () =>
+		(data().groupInvitedTo?.members.length ?? 0) >= FULL_GROUP_SIZE;
+	const invitedToNotFullGroup = () => {
+		const groupInvitedTo = data().groupInvitedTo;
+
+		return groupInvitedTo && groupInvitedTo.members.length < FULL_GROUP_SIZE
+			? groupInvitedTo
 			: null;
+	};
 
 	return (
 		<Main halfWidth class="stack lg">
 			<div class="stack md">
-				{data.season ? (
-					<ActiveSeasonInfo season={data.season} />
-				) : data.upcomingSeason ? (
-					<UpcomingSeasonInfo season={data.upcomingSeason} />
-				) : (
-					<NoUpcomingSeasonInfo />
-				)}
+				<Show
+					when={data().season}
+					fallback={
+						<Show
+							when={data().upcomingSeason}
+							fallback={<NoUpcomingSeasonInfo />}
+						>
+							{(season) => <UpcomingSeasonInfo season={season()} />}
+						</Show>
+					}
+				>
+					{(season) => <ActiveSeasonInfo season={season()} />}
+				</Show>
 				<Clocks />
 			</div>
-			{data.season ? (
+			{data().season ? (
 				<>
-					{data.groupInvitedTo === null ? (
+					{data().groupInvitedTo === null ? (
 						<Alert variation="WARNING">{t("q:front.inviteCodeWrong")}</Alert>
 					) : null}
-					{data.groupInvitedTo &&
-					data.groupInvitedTo.members.length >= FULL_GROUP_SIZE ? (
+					{isInvitedToFullGroup() ? (
 						<Alert variation="WARNING">{t("q:front.inviteGroupFull")}</Alert>
 					) : null}
 					{!user()?.friendCode && invitedToNotFullGroup() ? (
@@ -107,31 +120,31 @@ export default function QPage() {
 								open={dialogOpen()}
 								close={() => setDialogOpen(false)}
 								members={group().members}
+								inviteCode={searchParams().join ?? ""}
 							/>
 						)}
 					</Show>
 					{user()?.friendCode ? (
 						<div class="stack md">
 							<div class="stack horizontal md items-center mt-4 mx-auto">
-								<ActionButton
-									schema={frontPageSchema}
-									action="JOIN_QUEUE"
+								<SendouButton
 									icon={<Users />}
 									isDisabled={queueJoinStatus() !== "NOW"}
+									isPending={joinWithGroup.pending()}
+									onClick={() => void joinWithGroup({ direct: false })}
 								>
 									{t("q:front.actions.joinWithGroup")}
-								</ActionButton>
-								<ActionButton
-									schema={frontPageSchema}
-									action="JOIN_QUEUE"
-									fields={{ direct: "true" }}
+								</SendouButton>
+								<SendouButton
 									icon={<User />}
 									variant="outlined"
 									isDisabled={queueJoinStatus() !== "NOW"}
+									isPending={joinSolo.pending()}
+									onClick={() => void joinSolo({ direct: true })}
 									testId="join-solo-button"
 								>
 									{t("q:front.actions.joinSolo")}
-								</ActionButton>
+								</SendouButton>
 							</div>
 							{typeof queueJoinStatus() === "number" ? (
 								<div class="text-lighter text-xs text-center text-warning">
@@ -223,8 +236,10 @@ function JoinTeamDialog(props: {
 	members: {
 		username: string;
 	}[];
+	inviteCode: string;
 }) {
 	const { t, i18n } = useTranslation(["q"]);
+	const joinGroup = useMutation(mutations.joinGroup);
 
 	return (
 		<SendouDialog
@@ -239,9 +254,12 @@ function JoinTeamDialog(props: {
 			})}
 		>
 			<div class="stack horizontal justify-center md mt-6 flex-wrap">
-				<ActionButton schema={frontPageSchema} action="JOIN_TEAM">
+				<SendouButton
+					isPending={joinGroup.pending()}
+					onClick={() => void joinGroup(props.inviteCode)}
+				>
 					{t("q:front.join.joinAction")}
-				</ActionButton>
+				</SendouButton>
 				<FormMessage type="info">
 					{t("q:front.join.friendSuggestion")}
 				</FormMessage>
@@ -250,9 +268,7 @@ function JoinTeamDialog(props: {
 	);
 }
 
-function ActiveSeasonInfo(props: {
-	season: NonNullable<SerializeFrom<typeof loader>["season"]>;
-}) {
+function ActiveSeasonInfo(props: { season: SeasonData }) {
 	const { t } = useTranslation(["q"]);
 
 	const dateOptions: Intl.DateTimeFormatOptions = {
@@ -346,9 +362,7 @@ function QLink(props: {
 	);
 }
 
-function UpcomingSeasonInfo(props: {
-	season: NonNullable<SerializeFrom<typeof loader>["season"]>;
-}) {
+function UpcomingSeasonInfo(props: { season: SeasonData }) {
 	const { t } = useTranslation(["q"]);
 	const { formatter } = useDateTimeFormat({
 		month: "numeric",

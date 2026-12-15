@@ -37,7 +37,7 @@ import {
 } from "./FormField";
 import { getFormFieldMetadata } from "./fields";
 import { formSearchParams } from "./form-search-params";
-import type { FormMutation } from "./mutation.server";
+import type { FormMutation, MutationInput } from "./mutation.server";
 import styles from "./SendouForm.module.css";
 import type {
 	FormObjectSchema,
@@ -150,7 +150,7 @@ type BaseFormProps<T extends v.ObjectEntries> = {
 	 * The mutation a submit calls with the values, in place of the route's action: one defined with
 	 * `defineFormMutation` (`~/form/mutation.server`), whose field errors the form shows.
 	 */
-	mutation?: FormMutation<v.InferOutput<v.ObjectSchema<T, undefined>>>;
+	mutation?: FormMutation<MutationInput<v.ObjectSchema<T, undefined>>>;
 	submitButtonTestId?: string;
 	/** Styling of the submit button, for forms embedded somewhere the default button is too heavy. */
 	submitButtonVariant?: SendouButtonProps["variant"];

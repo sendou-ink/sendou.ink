@@ -19,21 +19,23 @@ import {
 import { LocaleTime } from "~/components/LocaleTime";
 import { associationsPage } from "~/features/associations/associations-urls";
 import { useUser } from "~/features/auth/core/user";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
 import { DualSelectFormField } from "~/form/fields/DualSelectFormField";
 import { TimeRangeFormField } from "~/form/fields/TimeRangeFormField";
-import { useLoaderData } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
+	useLocationSearchParams,
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { timeString } from "~/utils/schema";
 import { navIconUrl, scrimsPage } from "~/utils/urls";
@@ -44,12 +46,16 @@ import {
 	SendouTabs,
 } from "../../../components/elements/Tabs";
 import { Main } from "../../../components/Main";
+import * as mutations from "../api/scrim-post-mutations";
+import * as queries from "../api/scrim-post-queries";
 import { ScrimPostCard, ScrimRequestCard } from "../components/ScrimCard";
 import * as Scrim from "../core/Scrim";
-import type { loader } from "../loaders/scrims.server";
 import { LUTI_DIVS, SCRIMS_CHANNEL } from "../scrims-constants";
-import { scrimsActionSchema } from "../scrims-schemas";
-import { scrimsSearchParams } from "../scrims-search-params";
+import { ScrimPostsContext, useScrimPosts } from "../scrims-hooks";
+import {
+	scrimsFiltersSearchParams,
+	scrimsSearchParams,
+} from "../scrims-search-params";
 import type { LutiDiv, ScrimFilters, ScrimPost } from "../scrims-types";
 import styles from "./scrims.module.css";
 
@@ -62,16 +68,7 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction<typeof loader> = (args) => {
-	return metaTags({
-		title: "Scrims",
-		ogTitle: "Splatoon scrim finder",
-		description:
-			"Schedule scrims against competitive teams. Make your own post or browse available scrims.",
-		image: ogPageImage("scrims"),
-		location: args.location,
-	});
-};
+type ScrimFiltersData = Awaited<ReturnType<typeof queries.scrimFilters>>;
 
 const DIV_ITEMS = LUTI_DIVS.map((div) => ({ label: div, value: div }));
 
@@ -79,7 +76,13 @@ export default function ScrimsPage() {
 	const user = useUser();
 	const { t } = useTranslation(["calendar", "scrims"]);
 	const isHydrated = useHydrated();
-	useTopicRevalidation(() => SCRIMS_CHANNEL);
+	const filtersParams = useLocationSearchParams(scrimsFiltersSearchParams);
+	const posts = createMemo(() =>
+		queries.scrimPosts(filtersParams().associationId),
+	);
+	const filters = createMemo(() => queries.scrimFilters(filtersParams()));
+	useEventsTopic(() => SCRIMS_CHANNEL);
+	useLiveQueries([queries.scrimPosts.key]);
 	const [autoScrollToPostId] = useSearchParam(
 		scrimsSearchParams,
 		"pendingRequestPostId",
@@ -90,6 +93,14 @@ export default function ScrimsPage() {
 		(previous) => autoScrollToPostId() ?? previous ?? null,
 	);
 
+	useMetaTags(() => ({
+		title: "Scrims",
+		ogTitle: "Splatoon scrim finder",
+		description:
+			"Schedule scrims against competitive teams. Make your own post or browse available scrims.",
+		image: ogPageImage("scrims"),
+	}));
+
 	return (
 		<Show
 			when={isHydrated()}
@@ -99,39 +110,49 @@ export default function ScrimsPage() {
 				</Main>
 			}
 		>
-			<Main class="stack lg">
-				<div class="stack horizontal sm items-center flex-wrap">
-					{user() ? (
-						<LinkButton size="small" to={associationsPage()} variant="outlined">
-							{t("scrims:associations.title")}
-						</LinkButton>
-					) : null}
-					<Filters />
-				</div>
-				<Show when={String(pendingRequestPostId())} keyed>
-					{(_pendingRequestPostIdKey) => (
-						<ScrimsTabs
-							pendingRequestPostId={pendingRequestPostId()}
-							autoScrollToPostId={autoScrollToPostId()}
-						/>
-					)}
-				</Show>
-				<div class="mt-6 text-xs text-center text-lighter">
-					{t("calendar:inYourTimeZone")}{" "}
-					{Intl.DateTimeFormat().resolvedOptions().timeZone}
-				</div>
-			</Main>
+			<ScrimPostsContext value={posts}>
+				<UserCardsContext value={() => posts().userCards}>
+					<Main class="stack lg">
+						<div class="stack horizontal sm items-center flex-wrap">
+							{user() ? (
+								<LinkButton
+									size="small"
+									to={associationsPage()}
+									variant="outlined"
+								>
+									{t("scrims:associations.title")}
+								</LinkButton>
+							) : null}
+							<Filters data={filters()} />
+						</div>
+						<Show when={String(pendingRequestPostId())} keyed>
+							{(_pendingRequestPostIdKey) => (
+								<ScrimsTabs
+									filters={filters().filters}
+									pendingRequestPostId={pendingRequestPostId()}
+									autoScrollToPostId={autoScrollToPostId()}
+								/>
+							)}
+						</Show>
+						<div class="mt-6 text-xs text-center text-lighter">
+							{t("calendar:inYourTimeZone")}{" "}
+							{Intl.DateTimeFormat().resolvedOptions().timeZone}
+						</div>
+					</Main>
+				</UserCardsContext>
+			</ScrimPostsContext>
 		</Show>
 	);
 }
 
 function ScrimsTabs(props: {
+	filters: ScrimFilters;
 	pendingRequestPostId: number | null;
 	autoScrollToPostId: number | null;
 }) {
 	const user = useUser();
 	const { t } = useTranslation(["scrims"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useScrimPosts();
 
 	// the tab shown on mount only, posts changing later (e.g. deleting the last owned one) keep the selected tab
 	const defaultSelectedKey = createMemo<string>(
@@ -139,9 +160,9 @@ function ScrimsTabs(props: {
 			previous ??
 			(props.pendingRequestPostId !== null
 				? "available"
-				: data.posts.owned.length > 0
+				: data().posts.owned.length > 0
 					? "owned"
-					: data.posts.booked.length > 0
+					: data().posts.booked.length > 0
 						? "booked"
 						: "available"),
 	);
@@ -153,7 +174,7 @@ function ScrimsTabs(props: {
 					<SendouTab
 						id="available"
 						icon={<Megaphone />}
-						number={data.posts.neutral.length}
+						number={data().posts.neutral.length}
 						data-testid="available-scrims-tab"
 					>
 						{t("scrims:tabs.available")}
@@ -162,7 +183,7 @@ function ScrimsTabs(props: {
 						id="owned"
 						isDisabled={!user()}
 						icon={<Download />}
-						number={data.posts.owned.length}
+						number={data().posts.owned.length}
 					>
 						{t("scrims:tabs.owned")}
 					</SendouTab>
@@ -170,7 +191,7 @@ function ScrimsTabs(props: {
 						id="booked"
 						isDisabled={!user()}
 						icon={<Check />}
-						number={data.posts.booked.length}
+						number={data().posts.booked.length}
 						data-testid="booked-scrims-tab"
 					>
 						{t("scrims:tabs.booked")}
@@ -179,7 +200,7 @@ function ScrimsTabs(props: {
 			) : null}
 			<SendouTabPanel id="available">
 				<Show
-					when={data.posts.neutral.length > 0}
+					when={data().posts.neutral.length > 0}
 					fallback={
 						<EmptyState navItem="scrims">
 							{t("scrims:noneAvailable")}
@@ -187,8 +208,8 @@ function ScrimsTabs(props: {
 					}
 				>
 					<ScrimsDaySeparatedCards
-						posts={data.posts.neutral}
-						filters={data.filters}
+						posts={data().posts.neutral}
+						filters={props.filters}
 						pendingRequestPostId={props.pendingRequestPostId}
 						autoScrollToPostId={props.autoScrollToPostId}
 					/>
@@ -196,44 +217,41 @@ function ScrimsTabs(props: {
 			</SendouTabPanel>
 			<SendouTabPanel id="owned">
 				<Show
-					when={data.posts.owned.length > 0}
+					when={data().posts.owned.length > 0}
 					fallback={
 						<EmptyState navItem="scrims">{t("scrims:noOwnedPosts")}</EmptyState>
 					}
 				>
-					<ScrimsDaySeparatedOwnedCards posts={data.posts.owned} />
+					<ScrimsDaySeparatedOwnedCards posts={data().posts.owned} />
 				</Show>
 			</SendouTabPanel>
 			<SendouTabPanel id="booked">
 				<Show
-					when={data.posts.booked.length > 0}
+					when={data().posts.booked.length > 0}
 					fallback={
 						<EmptyState navItem="scrims">
 							{t("scrims:noBookedScrims")}
 						</EmptyState>
 					}
 				>
-					<ScrimsDaySeparatedBookedCards posts={data.posts.booked} />
+					<ScrimsDaySeparatedBookedCards posts={data().posts.booked} />
 				</Show>
 			</SendouTabPanel>
 		</SendouTabs>
 	);
 }
 
-function Filters() {
+function Filters(props: { data: ScrimFiltersData }) {
 	const { t } = useTranslation(["scrims", "forms", "common"]);
-	const data = useLoaderData<typeof loader>();
 	const [params, setParams] = useSearchParamsTyped(scrimsSearchParams);
-	const persistFilters = useActionSubmit(scrimsActionSchema, {
-		encType: "application/json",
-	});
+	const saveFiltersAsDefault = useMutation(mutations.saveFiltersAsDefault);
 
-	// once edited the URL is the whole truth, and it is ahead of the loader data while a change loads;
+	// once edited the URL is the whole truth, and it is ahead of the query while a change loads;
 	// equal filters from a revalidation keep the popovers' half typed drafts
 	const filters = createMemo(
 		() =>
 			params().useDefaults
-				? data.filters
+				? props.data.filters
 				: R.pick(params(), ["weekdayTimes", "weekendTimes", "divs"]),
 		{ equals: R.isDeepEqual },
 	);
@@ -313,7 +331,7 @@ function Filters() {
 			return t("scrims:filters.association");
 		},
 		get formattedValue() {
-			return data.associationFilter?.name ?? null;
+			return props.data.associationFilter?.name ?? null;
 		},
 		onRemove: () => setParams({ associationId: null }),
 		testId: "association-filter",
@@ -321,8 +339,8 @@ function Filters() {
 			return (
 				<SendouSelect
 					aria-label={t("scrims:filters.association")}
-					items={data.associationOptions}
-					selectedKey={data.associationFilter?.id ?? null}
+					items={props.data.associationOptions}
+					selectedKey={props.data.associationFilter?.id ?? null}
 					onSelectionChange={(key) =>
 						setParams({ associationId: key as number | null })
 					}
@@ -340,12 +358,12 @@ function Filters() {
 	return (
 		<FilterBar
 			pills={
-				data.associationOptions.length > 0
+				props.data.associationOptions.length > 0
 					? [...timePills, associationPill]
 					: timePills
 			}
 			onReset={
-				!Scrim.filtersAreDefault(filters()) || data.associationFilter
+				!Scrim.filtersAreDefault(filters()) || props.data.associationFilter
 					? () =>
 							setParams({
 								weekdayTimes: null,
@@ -357,15 +375,11 @@ function Filters() {
 					: undefined
 			}
 			actions={
-				data.canSaveAsDefault ? (
+				props.data.canSaveAsDefault ? (
 					<SendouButton
 						icon={<Star />}
-						isDisabled={persistFilters.state() !== "idle"}
-						onClick={() =>
-							persistFilters.submit("PERSIST_SCRIM_FILTERS", {
-								filters: filters(),
-							})
-						}
+						isDisabled={saveFiltersAsDefault.pending()}
+						onClick={() => void saveFiltersAsDefault(filters())}
 						data-testid="save-filters-as-default-button"
 					>
 						{t("common:filterBar.saveAsDefault")}

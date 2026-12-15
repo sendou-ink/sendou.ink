@@ -15,6 +15,7 @@ import {
 import { pendingSubmissions, useFetcher } from "~/glue/fetcher";
 import { useMatches } from "~/glue/matches";
 import { useExternalStore } from "~/hooks/useExternalStore";
+import { pendingMutations } from "~/hooks/useMutation";
 import { getSessionId } from "~/utils/session-id";
 import { useUser } from "../auth/core/user";
 import type { ClientChatMessage, CustomChatImage } from "./chat-types";
@@ -33,6 +34,9 @@ const THRESHOLD = 100;
 const USER_SCROLL_INTENT_MS = 150;
 // room left above the message the view is held at (the first unread, a jumped-to one)
 const ANCHOR_MARGIN = 8;
+
+/** The keys of {@link useLiveQueries}, by how many mounted components named each. Browser only. */
+const liveQueryKeys = new Map<string, number>();
 
 /** Keeps a chat log scrolled to its end (or the given anchor) as messages arrive and rows are measured. `firstUnseenMessageId` is an accessor. */
 export function useChatAutoScroll(
@@ -280,6 +284,30 @@ export function useTopicRevalidation(
 	useEventsTopic(topic, connected);
 }
 
+/**
+ * Has broadcast revalidations refresh the queries of these keys (`queries.x.key`) while the calling component is
+ * mounted, as they refresh the loaders of the routes on screen: for a page whose data comes from queries. Also
+ * refetches them when the event stream reconnects, as broadcasts sent meanwhile are lost. The broadcasts still have
+ * to reach the page: through a topic (`useEventsTopic`) or its chat room.
+ */
+export function useLiveQueries(keys: string[]) {
+	useLiveRevalidation();
+
+	onSettled(() => {
+		for (const key of keys) {
+			liveQueryKeys.set(key, (liveQueryKeys.get(key) ?? 0) + 1);
+		}
+
+		return () => {
+			for (const key of keys) {
+				const count = (liveQueryKeys.get(key) ?? 1) - 1;
+				if (count > 0) liveQueryKeys.set(key, count);
+				else liveQueryKeys.delete(key);
+			}
+		};
+	});
+}
+
 export function useLiveRevalidation(enabled: Accessor<boolean> = () => true) {
 	const user = useUser();
 	const revalidateLoaders = useRevalidateLoaders();
@@ -314,9 +342,11 @@ export function useServerRevalidationEvents(userId: Accessor<number>) {
 	});
 }
 
-/** Holds broadcast revalidations while any fetcher submission is in flight, also covering those not going through `holdRevalidationsDuring` (e.g. a plain fetcher form). */
+/** Holds broadcast revalidations while any fetcher submission or mutation is in flight, also covering those not going through `holdRevalidationsDuring` (e.g. a plain fetcher form). */
 export function useHoldRevalidationsDuringSubmissions() {
-	const isSubmitting = createMemo(() => pendingSubmissions() > 0);
+	const isSubmitting = createMemo(
+		() => pendingSubmissions() > 0 || pendingMutations() > 0,
+	);
 
 	createEffect(isSubmitting, (submitting) => {
 		if (!submitting) return;
@@ -360,7 +390,8 @@ export function useOwnCustomImages() {
 /**
  * Revalidates the loaders on screen the way a broadcast revalidation does in the React build: the
  * root loader's app shell data is kept fresh by its own events and polling so it is skipped (its
- * `shouldRevalidate`), as are the loaders the revalidation's scope can't have changed.
+ * `shouldRevalidate`), as are the loaders the revalidation's scope can't have changed. The queries of
+ * {@link useLiveQueries} are revalidated with them.
  */
 function useRevalidateLoaders() {
 	const matches = useMatches();
@@ -376,6 +407,7 @@ function useRevalidateLoaders() {
 			// a query's key is its name followed by its arguments, `[` keeps the
 			// prefix match from reaching the nested routes' queries
 			.map((match) => `${match.id}[`);
+		keys.push(...liveQueryKeys.keys());
 		if (keys.length > 0) revalidate(keys);
 
 		return Promise.resolve();

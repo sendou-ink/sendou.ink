@@ -6,10 +6,24 @@ import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { renderRoutes } from "~/utils/test-render";
 import QReadyPage from "./q.ready";
 
-vi.mock("~/features/chat/chat-hooks", () => ({
-	useTopicRevalidation: () => {},
+const readyCheck = vi.hoisted(() => ({
+	load: (async () => undefined) as () => Promise<unknown>,
 }));
-vi.mock("~/components/ActionButton", () => ({ ActionButton: () => null }));
+
+vi.mock("../api/q-queries", async () => {
+	const { query } = await import("@solidjs/router");
+
+	return {
+		sqReadyCheck: query(() => readyCheck.load(), "sqReadyCheck"),
+	};
+});
+vi.mock("../api/q-mutations", () => ({ confirmReady: async () => {} }));
+vi.mock("~/features/chat/chat-hooks", () => ({
+	useLiveQueries: () => {},
+}));
+vi.mock("~/features/events/events-hooks", () => ({
+	useEventsTopic: () => {},
+}));
 vi.mock("../components/GroupLeaver", () => ({ GroupLeaver: () => null }));
 vi.mock("../components/GroupCard", () => ({
 	GroupCard: () => null,
@@ -38,6 +52,8 @@ describe("QReadyPage", () => {
 			};
 		});
 
+		readyCheck.load = loader;
+
 		const rendering = renderRoutes(
 			[
 				page({
@@ -46,7 +62,6 @@ describe("QReadyPage", () => {
 					pattern: "/",
 					module: routeModule(),
 					component: QReadyPage,
-					remote: { load: loader },
 				}),
 			],
 			{ user: { id: 1 } as LoggedInUser },

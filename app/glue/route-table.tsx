@@ -11,6 +11,7 @@ import {
 	type RouteSectionProps,
 } from "@solidjs/router";
 import type { Component } from "solid-js";
+import type { RouteChatRoom } from "~/features/chat/chat-types";
 import type { ClientAction } from "./client-action";
 import { RouteScope } from "./matches";
 import { loadForPage, registerLoaderQuery } from "./page-path";
@@ -61,6 +62,7 @@ export interface PageRouteInfo {
 	index?: boolean;
 	/** The catch-all route of URLs no page matches, rendering the root's 404. */
 	notFound?: boolean;
+	chatRooms?: PageOptions["chatRooms"];
 }
 
 declare module "@solidjs/router" {
@@ -79,6 +81,12 @@ interface PageOptions {
 	/** Starts the queries the page reads (`void queries.article(params.slug)`) on navigation and link intent, alongside its module. */
 	preload?: RoutePreloadFunc;
 	search?: LoaderSearch;
+	/**
+	 * Reads the chat rooms the page surfaces (`queries.x(params.id)`), the chat's counterpart of a loader's `chatRooms`
+	 * for a page whose data comes from queries, preloaded with the page. Read by the chat outside the page, so it must
+	 * not throw.
+	 */
+	chatRooms?: (params: Record<string, string>) => Promise<RouteChatRoom[]>;
 	index?: boolean;
 	/** The module exports an `ErrorBoundary` (render errors of the route and below show in it). */
 	errorBoundary?: boolean;
@@ -98,6 +106,7 @@ export function page(options: PageOptions): RouteDefinition {
 		act: options.remote?.act,
 		search: options.search ?? "all",
 		index: options.index,
+		chatRooms: options.chatRooms,
 	};
 	registerLoaderQuery(options.remote?.load, options.id);
 	const RouteComponent = options.component;
@@ -110,6 +119,7 @@ export function page(options: PageOptions): RouteDefinition {
 			const { params, location } = args;
 			void options.module.preload();
 			options.preload?.(args);
+			void options.chatRooms?.(params as Record<string, string>);
 			const loaderQuery = info.loaderQuery;
 			if (loaderQuery) {
 				void loadForPage(`${location.pathname}${location.search}`, () =>

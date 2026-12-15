@@ -6,7 +6,6 @@ import { addTeamEventSchema, saveWeekSchema } from "./availability-schemas";
 const DAY_MINUTES = 24 * 60;
 
 const weekWith = (ranges: Array<{ start: number; end: number }>) => ({
-	_action: "SAVE_WEEK" as const,
 	days: R.range(0, 7).map((dayIndex) => ({
 		date: `2026-08-${String(24 + dayIndex).padStart(2, "0")}`,
 		ranges: dayIndex === 0 ? ranges : [],

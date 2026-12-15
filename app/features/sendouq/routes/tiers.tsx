@@ -1,3 +1,4 @@
+import { createMemo } from "solid-js";
 import { TierImage } from "~/components/Image";
 import { Main } from "~/components/Main";
 import {
@@ -5,37 +6,32 @@ import {
 	USER_LEADERBOARD_MIN_ENTRIES_FOR_LEVIATHAN,
 } from "~/features/mmr/mmr-constants";
 import { ordinalToSp } from "~/features/mmr/mmr-utils";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
-
-import type { loader } from "../loaders/tiers.server";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "SendouQ - Tiers",
-		description:
-			"Information about the tiers in SendouQ. From Leviathan+ to Iron.",
-		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
+import * as queries from "../api/q-queries";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["q"],
 };
 
 export default function TiersPage() {
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.sqTiers());
 	const { t } = useTranslation(["q"]);
+
+	useMetaTags(() => ({
+		title: "SendouQ - Tiers",
+		description:
+			"Information about the tiers in SendouQ. From Leviathan+ to Iron.",
+		image: ogPageImage("sendouq"),
+	}));
 
 	return (
 		<Main halfWidth class="stack md">
 			{TIERS.map((tier) => {
 				const neededOrdinal = () =>
-					data.intervals.find((i) => !i.isPlus && i.name === tier.name)
+					data().intervals.find((i) => !i.isPlus && i.name === tier.name)
 						?.neededOrdinal;
 				return (
 					<div class="stack horizontal sm items-center">

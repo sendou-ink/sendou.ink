@@ -2,32 +2,33 @@ import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { MatchPageHeader } from "~/components/match-page/MatchPageHeader";
 import { SendouForm } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasPermission } from "~/modules/permissions/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
+import * as mutations from "../api/scrim-match-mutations";
 import * as Scrim from "../core/Scrim";
-import type { loader } from "../loaders/scrims.$id.server";
+import { useScrimMapByMap, useScrimMatch } from "../scrims-hooks";
 import { cancelScrimFormSchema } from "../scrims-schemas";
 
 export function ScrimMatchHeader() {
 	const { t } = useTranslation(["common", "scrims"]);
-	const data = useLoaderData<typeof loader>();
+	const scrim = useScrimMatch();
+	const mapByMap = useScrimMapByMap();
 
-	const allowedToCancel = useHasPermission(() => data.post, "CANCEL");
+	const allowedToCancel = useHasPermission(() => scrim().post, "CANCEL");
 	const canCancel = () =>
 		allowedToCancel() &&
-		!data.post.canceled &&
-		databaseTimestampToDate(data.post.startsAt) > new Date();
+		!scrim().post.canceled &&
+		databaseTimestampToDate(scrim().post.startsAt) > new Date();
 
 	const opponentSide = () => {
-		const acceptedRequest = data.post.requests.find((r) => r.isAccepted);
-		const viewerSide = data.mapByMap.viewerSide;
+		const acceptedRequest = scrim().post.requests.find((r) => r.isAccepted);
+		const viewerSide = mapByMap().viewerSide;
 
 		return viewerSide === "ALPHA"
 			? acceptedRequest
 			: viewerSide === "BRAVO"
-				? data.post
+				? scrim().post
 				: acceptedRequest;
 	};
 
@@ -45,7 +46,7 @@ export function ScrimMatchHeader() {
 						heading={t("scrims:cancelModal.scrim.title")}
 						showCloseButton
 					>
-						<CancelScrimForm />
+						<CancelScrimForm scrimPostId={scrim().post.id} />
 					</SendouDialog>
 				) : undefined
 			}
@@ -59,10 +60,12 @@ export function ScrimMatchHeader() {
 	);
 }
 
-function CancelScrimForm() {
+function CancelScrimForm(props: { scrimPostId: number }) {
 	return (
 		<SendouForm
 			schema={cancelScrimFormSchema}
+			mutation={mutations.cancelScrim}
+			defaultValues={{ scrimPostId: props.scrimPostId }}
 			submitButtonTestId="cancel-scrim-submit"
 		>
 			{({ FormField }) => <FormField name="reason" />}

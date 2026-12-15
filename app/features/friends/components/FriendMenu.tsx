@@ -17,14 +17,14 @@ import {
 import { deleteFriendSchema } from "~/features/friends/friends-schemas";
 import type { FriendActivity } from "~/features/friends/friends-utils.server";
 import { StreamPlatformIcon } from "~/features/live-streams/components/StreamPlatformIcon";
-import { frontPageSchema } from "~/features/sendouq/q-action-schemas";
+import * as sendouqMutations from "~/features/sendouq/api/q-mutations";
 import { AnchoredUserCard } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	lobbyPage,
-	SENDOUQ_PAGE,
 	sendouQMatchPage,
 	tournamentMatchPage,
 	tournamentPage,
@@ -59,7 +59,7 @@ export function FriendMenu(props: {
 		month: "numeric",
 		year: "numeric",
 	});
-	const joinQueue = useActionSubmit(frontPageSchema, { action: SENDOUQ_PAGE });
+	const joinQueue = useMutation(sendouqMutations.joinQueue);
 	const deleteFriend = useActionSubmit(deleteFriendSchema);
 	const [confirmOpen, setConfirmOpen] = createSignal(false);
 	let row: HTMLButtonElement | undefined;
@@ -136,9 +136,7 @@ export function FriendMenu(props: {
 					{activity()?.type === "join-sendouq" ? (
 						<SendouMenuItem
 							icon={<Swords />}
-							onAction={() =>
-								joinQueue.submit("JOIN_QUEUE", { direct: "true" })
-							}
+							onAction={() => void joinQueue({ direct: true })}
 						>
 							{t("friends:friendsList.joinSendouQ")}
 						</SendouMenuItem>

@@ -10,10 +10,9 @@ import {
 	AvailabilityWindowText,
 	availabilityRowStatus,
 } from "~/features/availability/components/RegistrationAvailabilityPanel";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import * as Scrim from "../core/Scrim";
-import type { loader as scrimsLoader } from "../loaders/scrims.server";
+import { useScrimPosts } from "../scrims-hooks";
 import type { ScrimPost } from "../scrims-types";
 import { requestStarts } from "../scrims-utils";
 import styles from "./ScrimAvailability.module.css";
@@ -35,7 +34,7 @@ export function useRosterFit(options: {
 	teamId?: Accessor<number | undefined>;
 	at?: Accessor<number | null>;
 }): Accessor<ScrimRosterFit | null> {
-	const data = useLoaderData<typeof scrimsLoader>();
+	const data = useScrimPosts();
 
 	return createMemo(() => {
 		const post = options.post();
@@ -44,17 +43,17 @@ export function useRosterFit(options: {
 
 		const team =
 			teamId !== undefined
-				? data.teams.find((candidate) => candidate.id === teamId)
-				: (data.teams.find((candidate) => candidate.isMainTeam) ??
-					data.teams[0]);
-		const schedules = data.availability.windows.find(
+				? data().teams.find((candidate) => candidate.id === teamId)
+				: (data().teams.find((candidate) => candidate.isMainTeam) ??
+					data().teams[0]);
+		const schedules = data().availability.windows.find(
 			(window) => window.id === post.id,
 		);
 		if (!team || !schedules) return null;
 
 		const roster = Scrim.teamPlayers(team.members);
 		const fit = Scrim.rosterFit({
-			starts: at ? [at] : requestStarts({ post, now: data.availability.now }),
+			starts: at ? [at] : requestStarts({ post, now: data().availability.now }),
 			members: roster.flatMap((member) => {
 				const schedule = schedules.members.find(
 					(candidate) => candidate.userId === member.id,

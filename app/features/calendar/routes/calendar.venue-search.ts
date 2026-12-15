@@ -3,8 +3,8 @@ import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tourn
 import type { LoaderFunctionArgs } from "~/utils/http";
 import type { SerializeFrom } from "~/utils/remix";
 import { venueSearchSearchParams } from "../calendar-search-params";
+import * as EventOrganizations from "../core/EventOrganizations.server";
 import * as VenueSearch from "../core/VenueSearch.server";
-import { findValidOrganizations } from "../loaders/calendar.new.server";
 
 export type VenueSearchLoaderData = SerializeFrom<typeof loader>;
 
@@ -15,7 +15,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 	const canSearch =
 		user.roles.includes("TOURNAMENT_ADDER") ||
 		user.roles.includes("CALENDAR_EVENT_ADDER") ||
-		(await findValidOrganizations(user.id, false)).length > 0 ||
+		(await EventOrganizations.findValid(user.id, false)).length > 0 ||
 		(tournamentId !== null &&
 			(await tournamentSharedCached(tournamentId)).canEditEventInfo(user));
 

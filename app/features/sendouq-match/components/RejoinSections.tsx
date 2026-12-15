@@ -1,11 +1,12 @@
 import { Match, Switch } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { RotateCcw } from "~/components/icons/lucide";
-import { frontPageSchema } from "~/features/sendouq/q-action-schemas";
+import * as sendouqMutations from "~/features/sendouq/api/q-mutations";
 import { useFetcher } from "~/glue/fetcher";
 import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { SENDOUQ_LOOKING_PAGE, SENDOUQ_PAGE } from "~/utils/urls";
+import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
 import * as RejoinVote from "../core/RejoinVote";
 import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
 import { matchSchema } from "../q-match-schemas";
@@ -107,19 +108,15 @@ function DeclinedSection() {
 
 function RejoinQueueSection(props: { explanation: string }) {
 	const { t } = useTranslation(["q"]);
-	const rejoinQueue = useActionSubmit(frontPageSchema, {
-		action: SENDOUQ_PAGE,
-	});
+	const rejoinQueue = useMutation(sendouqMutations.joinQueue);
 	return (
 		<div class="stack md items-center">
 			<p class="text-lighter text-sm text-center">{props.explanation}</p>
 			<SendouButton
 				variant="minimal"
 				class="text-sm font-bold"
-				isPending={rejoinQueue.state() !== "idle"}
-				onClick={() => {
-					rejoinQueue.submit("JOIN_QUEUE", { direct: "true" });
-				}}
+				isPending={rejoinQueue.pending()}
+				onClick={() => void rejoinQueue({ direct: true })}
 			>
 				{t("q:match.rematch.rejoinQueue")}
 			</SendouButton>

@@ -2,19 +2,20 @@ import { Match, Switch } from "solid-js";
 import { useMapPoolQuickFill } from "~/components/MapPoolPicker";
 import { FormField } from "~/form/FormField";
 import { SendouForm, useFormValue } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { loader } from "../loaders/scrims.$id.server";
+import * as mutations from "../api/scrim-match-mutations";
+import { useScrimMapByMap, useScrimMatch } from "../scrims-hooks";
 import { submitMapListFormSchema } from "../scrims-schemas";
 
 type SourceValue = "POOL" | "TOURNAMENT" | "FROM_POST";
 
 export function ScrimMapListForm() {
 	const { t } = useTranslation(["scrims"]);
-	const data = useLoaderData<typeof loader>();
+	const scrim = useScrimMatch();
+	const mapByMap = useScrimMapByMap();
 	const postTournamentName = () => {
-		const postTournament = data.post.mapsTournament;
-		const isPostAuthorSide = data.mapByMap.viewerSide === "ALPHA";
+		const postTournament = scrim().post.mapsTournament;
+		const isPostAuthorSide = mapByMap().viewerSide === "ALPHA";
 
 		return postTournament !== null && isPostAuthorSide
 			? postTournament.name
@@ -26,9 +27,11 @@ export function ScrimMapListForm() {
 			<SendouForm
 				title={t("scrims:mapByMap.submitListHeading")}
 				schema={submitMapListFormSchema}
+				mutation={mutations.submitMapList}
 				submitButtonTestId="submit-map-list-button"
 				fullWidth
 				defaultValues={{
+					scrimPostId: scrim().post.id,
 					source: postTournamentName() !== null ? "FROM_POST" : "TOURNAMENT",
 				}}
 			>

@@ -1,5 +1,5 @@
 import * as R from "remeda";
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import type * as v from "valibot";
 import {
 	BaseVisibilityFormField,
@@ -12,26 +12,19 @@ import {
 	useFormFieldContext,
 	useFormValue,
 } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { Main } from "../../../components/Main";
+import * as mutations from "../api/scrim-post-mutations";
+import type { ScrimPostFormData } from "../api/scrim-post-queries";
+import * as queries from "../api/scrim-post-queries";
 import { ScrimSchedulePicker } from "../components/ScrimSchedulePicker";
 import { WithFormField } from "../components/WithFormField";
 import * as Scrim from "../core/Scrim";
-import type { loader } from "../loaders/scrims.new.server";
 import { SCRIM } from "../scrims-constants";
 import { scrimsNewFormSchema } from "../scrims-schemas";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "New scrim post",
-		image: ogPageImage("scrims"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["scrims", "schedule"],
@@ -41,9 +34,14 @@ type FormFields = v.InferOutput<typeof scrimsNewFormSchema>;
 
 export default function NewScrimPage() {
 	const { t } = useTranslation(["scrims"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.scrimPostForm());
 
-	const teams = () => data.teams.filter(Scrim.hasEnoughMembersToScrim);
+	useMetaTags(() => ({
+		title: "New scrim post",
+		image: ogPageImage("scrims"),
+	}));
+
+	const teams = () => data().teams.filter(Scrim.hasEnoughMembersToScrim);
 	const defaultTeam = () =>
 		teams().find((team) => team.isMainTeam) ?? teams()[0];
 
@@ -51,6 +49,7 @@ export default function NewScrimPage() {
 		<Main>
 			<SendouForm
 				schema={scrimsNewFormSchema}
+				mutation={mutations.createPost}
 				title={t("scrims:forms.title")}
 				defaultValues={{
 					postText: "",
@@ -78,13 +77,17 @@ export default function NewScrimPage() {
 							{(fieldProps: CustomFieldRenderProps) => (
 								<WithFormField
 									usersTeams={teams()}
-									recentPickupRosters={data.recentPickupRosters}
+									recentPickupRosters={data().recentPickupRosters}
 									{...fieldProps}
 								/>
 							)}
 						</FormField>
 
-						<SchedulePicker />
+						<SchedulePicker
+							schedule={data().schedule}
+							scheduleUsers={data().scheduleUsers}
+							teams={data().teams}
+						/>
 
 						<FormField name="at" />
 						<FormField name="rangeEnd" />
@@ -92,13 +95,13 @@ export default function NewScrimPage() {
 						<FormField name="baseVisibility">
 							{(fieldProps: CustomFieldRenderProps) => (
 								<BaseVisibilityFormField
-									associations={data.associations}
+									associations={data().associations}
 									{...fieldProps}
 								/>
 							)}
 						</FormField>
 
-						<NotFoundVisibilityFormField associations={data.associations} />
+						<NotFoundVisibilityFormField associations={data().associations} />
 
 						<FormField name="divs" />
 
@@ -116,8 +119,9 @@ export default function NewScrimPage() {
 	);
 }
 
-function SchedulePicker() {
-	const data = useLoaderData<typeof loader>();
+function SchedulePicker(
+	props: Pick<ScrimPostFormData, "schedule" | "scheduleUsers" | "teams">,
+) {
 	const { setValue } = useFormFieldContext();
 	const from = useFormValue("from") as () => FormFields["from"] | null;
 	const at = useFormValue("at") as () => Date | undefined;
@@ -126,9 +130,9 @@ function SchedulePicker() {
 		<Show when={from()}>
 			{(shownFrom) => (
 				<ScrimSchedulePicker
-					schedule={data.schedule}
-					scheduleUsers={data.scheduleUsers}
-					teams={data.teams}
+					schedule={props.schedule}
+					scheduleUsers={props.scheduleUsers}
+					teams={props.teams}
 					from={shownFrom()}
 					at={at()}
 					onPick={(pick) => {

@@ -10,12 +10,11 @@ import { ModeImage, StageImage } from "~/components/Image";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
 import { Table } from "~/components/Table";
 import { MapPool } from "~/features/map-list-generator/core/map-pool";
-import { useLoaderData } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
 import * as ScrimMapByMap from "../core/ScrimMapByMap";
-import type { loader } from "../loaders/scrims.$id.server";
+import { useScrimMapByMap } from "../scrims-hooks";
 import styles from "./ScrimMatchStatsTab.module.css";
 
 type View = "MODE" | "STAGE" | "BOTH";
@@ -32,16 +31,17 @@ interface StatsRow {
 
 export function ScrimMatchStatsTab() {
 	const { t } = useTranslation(["scrims", "game-misc"]);
-	const data = useLoaderData<typeof loader>();
+	const mapByMap = useScrimMapByMap();
 
-	const viewerSide = () => data.mapByMap?.viewerSide;
-	const maps = () => data.mapByMap?.maps ?? [];
-	const ownPool = createMemo(() =>
-		data.mapByMap?.ownPool ? new MapPool(data.mapByMap.ownPool) : null,
-	);
+	const viewerSide = () => mapByMap().viewerSide;
+	const maps = () => mapByMap().maps;
+	const ownPool = createMemo(() => {
+		const pool = mapByMap().ownPool;
+		return pool ? new MapPool(pool) : null;
+	});
 
 	const [view, setView] = createSignal<View>("BOTH");
-	const hasOwnPool = createMemo(() => Boolean(data.mapByMap?.ownPool));
+	const hasOwnPool = createMemo(() => Boolean(mapByMap().ownPool));
 	const [restrictToPool, setRestrictToPool] = createSeededSignal(() =>
 		hasOwnPool(),
 	);

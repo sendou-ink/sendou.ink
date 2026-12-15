@@ -4,6 +4,7 @@ import * as R from "remeda";
 import {
 	type Accessor,
 	children,
+	createContext,
 	createEffect,
 	createSignal,
 	For,
@@ -13,6 +14,7 @@ import {
 	onSettled,
 	Show,
 	Switch,
+	useContext,
 } from "solid-js";
 import { Avatar } from "~/components/Avatar";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -97,8 +99,16 @@ const STAT_ORDER: Record<UserCardStat["type"], number> = {
 };
 
 /**
- * Popover trigger showing the user's card. Data is resolved from the route tree by `userId` (a
- * parent loader spread `{ userCards }`) or passed as `data`; without data `children` render plain,
+ * The cards of a page whose data comes from queries, no loader (a query spreads
+ * `UserCardRepository.findAllByUserIds` into its value): `UserCard`s below look theirs up here first.
+ */
+export const UserCardsContext = createContext<
+	Accessor<UserCardsById | undefined>
+>(() => undefined);
+
+/**
+ * Popover trigger showing the user's card. Data is resolved by `userId` from the closest `UserCardsContext` or
+ * the route tree (a parent loader spread `{ userCards }`), or passed as `data`; without data `children` render plain,
  * unless `loadOnOpen` fetches it from `/user-card/:id` on the first press.
  * Friendship data is lazy-loaded from `/user-card/:id/friendship` on first open by a logged-in viewer.
  */
@@ -456,10 +466,14 @@ export function useUserCardData(
 	userId: Accessor<number | undefined>,
 ): Accessor<UserCardData | undefined> {
 	const matches = useMatches();
+	const contextCards = useContext(UserCardsContext);
 
 	return () => {
 		const id = userId();
 		if (typeof id !== "number") return undefined;
+
+		const contextCard = contextCards()?.[id];
+		if (contextCard) return contextCard;
 
 		for (const match of matches()) {
 			const data = match.loaderData as

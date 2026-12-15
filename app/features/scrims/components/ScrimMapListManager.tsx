@@ -3,10 +3,11 @@ import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Map as MapIcon, Trash2 } from "~/components/icons/lucide";
 import { SecondaryAction } from "~/components/match-page/SecondaryAction";
-import { useLoaderData } from "~/glue/matches";
 import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { loader } from "../loaders/scrims.$id.server";
+import * as mutations from "../api/scrim-match-mutations";
+import { useScrimMapByMap, useScrimMatch } from "../scrims-hooks";
 import type { ScrimSide } from "../scrims-types";
 import { ScrimMapListForm } from "./ScrimMapListForm";
 import styles from "./ScrimMapListManager.module.css";
@@ -20,9 +21,9 @@ const SIDES: ScrimSide[] = ["ALPHA", "BRAVO"];
 
 export function ScrimMapListManager(props: Props) {
 	const { t } = useTranslation(["scrims"]);
-	const data = useLoaderData<typeof loader>();
+	const mapByMap = useScrimMapByMap();
 	const hasOwnList = createMemo(() =>
-		data.mapByMap.mapLists.some((l) => l.side === props.viewerSide),
+		mapByMap().mapLists.some((l) => l.side === props.viewerSide),
 	);
 	// seeded once like React's useState initializer: submitting the own list keeps it open
 	const [isOpen, setIsOpen] = createSeededSignal(() => !hasOwnList());
@@ -45,7 +46,8 @@ export function ScrimMapListManager(props: Props) {
 
 function MapListsSummary(props: { viewerSide: ScrimSide }) {
 	const { t } = useTranslation(["scrims", "q"]);
-	const data = useLoaderData<typeof loader>();
+	const scrim = useScrimMatch();
+	const mapByMap = useScrimMapByMap();
 
 	return (
 		<div class={styles.mapListsSummary}>
@@ -59,7 +61,7 @@ function MapListsSummary(props: { viewerSide: ScrimSide }) {
 						</div>
 						<div class={styles.mapListBody}>
 							<Show
-								when={data.mapByMap.mapLists.find((l) => l.side === side)}
+								when={mapByMap().mapLists.find((l) => l.side === side)}
 								fallback={
 									<span class={styles.mapListRowMissing}>
 										{t("scrims:mapByMap.noListYet")}
@@ -72,7 +74,9 @@ function MapListsSummary(props: { viewerSide: ScrimSide }) {
 											tournament={list().tournament}
 											mapCount={list().mapList.length}
 										/>
-										{side === props.viewerSide ? <RemoveOwnListButton /> : null}
+										{side === props.viewerSide ? (
+											<RemoveOwnListButton scrimPostId={scrim().post.id} />
+										) : null}
 									</>
 								)}
 							</Show>
@@ -84,11 +88,13 @@ function MapListsSummary(props: { viewerSide: ScrimSide }) {
 	);
 }
 
-function RemoveOwnListButton() {
+function RemoveOwnListButton(props: { scrimPostId: number }) {
 	const { t } = useTranslation(["scrims", "common"]);
+	const removeMapList = useMutation(mutations.removeMapList);
+
 	return (
 		<FormWithConfirm
-			fields={[["_action", "REMOVE_MAP_LIST"]]}
+			onConfirm={() => void removeMapList(props.scrimPostId)}
 			dialogHeading={t("scrims:mapByMap.removeListConfirm")}
 			submitButtonText={t("common:actions.remove")}
 			submitButtonTestId="remove-list-button"
@@ -98,6 +104,7 @@ function RemoveOwnListButton() {
 				size="miniscule"
 				icon={<Trash2 size={16} />}
 				aria-label={t("scrims:mapByMap.removeList")}
+				isPending={removeMapList.pending()}
 			/>
 		</FormWithConfirm>
 	);

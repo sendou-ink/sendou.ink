@@ -6,16 +6,16 @@ import { FormMessage } from "~/components/FormMessage";
 import { AvailabilityWindowText } from "~/features/availability/components/RegistrationAvailabilityPanel";
 import type { CustomFieldRenderProps } from "~/form/FormField";
 import { SendouForm, useFormValue } from "~/form/SendouForm";
-import { useLoaderData } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
+import * as mutations from "../api/scrim-post-mutations";
 import * as Scrim from "../core/Scrim";
-import type { loader as scrimsLoader } from "../loaders/scrims.server";
 import { SCRIM } from "../scrims-constants";
+import { useScrimPosts } from "../scrims-hooks";
 import { scrimRequestFormSchema } from "../scrims-schemas";
 import type { ScrimPost } from "../scrims-types";
 import { requestStarts } from "../scrims-utils";
@@ -27,8 +27,8 @@ export function ScrimRequestModal(props: {
 	close: () => void;
 }) {
 	const { t, i18n } = useTranslation(["scrims"]);
-	const data = useLoaderData<typeof scrimsLoader>();
-	const teams = () => data.teams.filter(Scrim.hasEnoughMembersToScrim);
+	const data = useScrimPosts();
+	const teams = () => data().teams.filter(Scrim.hasEnoughMembersToScrim);
 	const { formatter: timeFormatter } = useDateTimeFormat({
 		hour: "numeric",
 		minute: "numeric",
@@ -39,7 +39,7 @@ export function ScrimRequestModal(props: {
 	// as unavailable. Once every start has passed the full list stays on offer.
 	const timeOptions = () =>
 		props.post.rangeEndsAt
-			? requestStarts({ post: props.post, now: data.availability.now }).map(
+			? requestStarts({ post: props.post, now: data().availability.now }).map(
 					(startsAt) => {
 						const date = databaseTimestampToDate(startsAt);
 
@@ -58,6 +58,7 @@ export function ScrimRequestModal(props: {
 		>
 			<SendouForm
 				schema={scrimRequestFormSchema}
+				mutation={mutations.requestScrim}
 				defaultValues={{
 					scrimPostId: props.post.id,
 					from:

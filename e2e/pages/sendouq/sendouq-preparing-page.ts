@@ -16,10 +16,7 @@ export class SendouQPreparingPage {
 		this.locators = {
 			inviteLinkInput: page.getByLabel("Invite link"),
 			friendSelect: page.getByLabel("Quick add"),
-			// the button is icon only, so there is no accessible name to find it by
-			addFriendButton: page.locator(
-				'button[type="submit"][value="ADD_FRIEND"]',
-			),
+			addFriendButton: page.getByTestId("add-friend-button"),
 			joinQueueButton: page.getByRole("button", { name: "Join the queue" }),
 		};
 		this.groupCard = new GroupCard(

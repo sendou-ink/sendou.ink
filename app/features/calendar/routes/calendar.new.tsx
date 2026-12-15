@@ -49,26 +49,29 @@ import {
 } from "~/form/SendouForm";
 import type { AddressSearchFieldOptions, SelectOption } from "~/form/types";
 import { errorMessageId } from "~/form/utils";
-import { useLoaderData } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { createSeededSignal } from "~/hooks/seeded-signal";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { rankedModesShort } from "~/modules/in-game-lists/modes";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { useHasRole } from "~/modules/permissions/hooks";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import {
 	databaseTimestampToDate,
 	localTimeZone,
 	zonesReadSameClock,
 } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, type SerializeFrom } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	CALENDAR_NEW_PAGE,
 	CREATING_TOURNAMENT_DOC_LINK,
 	FAQ_PAGE,
 } from "~/utils/urls";
+import * as mutations from "../api/calendar-event-mutations";
+import type { EventFormData } from "../api/calendar-event-queries";
+import * as queries from "../api/calendar-event-queries";
+import { EventFormContext, useEventForm } from "../calendar-hooks";
 import styles from "../calendar-new.module.css";
 import {
 	calendarNewBaseSchema,
@@ -93,23 +96,6 @@ import { calendarNewSearchParams } from "../calendar-search-params";
 import { BracketProgressionBuilder } from "../components/BracketProgressionBuilder";
 import { VenueTimeNotice } from "../components/VenueTimeNotice";
 import * as CalendarEvent from "../core/CalendarEvent";
-import type { loader } from "../loaders/calendar.new.server";
-
-type LoaderData = SerializeFrom<typeof loader>;
-
-export const meta: MetaFunction<typeof loader> = (args) => {
-	if (!args.loaderData) return [];
-
-	const what = args.loaderData.isAddingTournament
-		? "tournament"
-		: "calendar event";
-
-	return metaTags({
-		title: args.loaderData.eventToEdit ? `Editing ${what}` : `New ${what}`,
-		location: args.location,
-	});
-};
-
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "game-misc", "tournament"],
 };
@@ -120,21 +106,40 @@ const TIMEZONE_OPTIONS: SelectOption[] = TIMEZONES.map((timezone) => ({
 }));
 
 export default function CalendarNewEventPage() {
-	const { t } = useTranslation(["calendar", "common"]);
 	const isCalendarEventAdder = useHasRole("CALENDAR_EVENT_ADDER");
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(calendarNewSearchParams);
+	const data = createMemo(() => queries.eventForm(searchParams()));
+
+	useMetaTags(() => {
+		const what = data().isAddingTournament ? "tournament" : "calendar event";
+
+		return { title: data().eventToEdit ? `Editing ${what}` : `New ${what}` };
+	});
+
+	return (
+		<EventFormContext value={data}>
+			<CalendarNewEventPageContent
+				isCalendarEventAdder={isCalendarEventAdder()}
+			/>
+		</EventFormContext>
+	);
+}
+
+function CalendarNewEventPageContent(props: { isCalendarEventAdder: boolean }) {
+	const { t } = useTranslation(["calendar", "common"]);
+	const data = useEventForm();
 
 	return (
 		<Switch
 			fallback={
 				<Main
-					halfWidth={!data.isAddingTournament}
-					bigger={data.isAddingTournament}
+					halfWidth={!data().isAddingTournament}
+					bigger={data().isAddingTournament}
 				>
 					<div class="stack md">
 						<div class="stack horizontal md items-center">
-							<h1 class="text-lg">{t(pageTitleKey(data))}</h1>
-							{data.isAddingTournament ? (
+							<h1 class="text-lg">{t(pageTitleKey(data()))}</h1>
+							{data().isAddingTournament ? (
 								<a
 									href={CREATING_TOURNAMENT_DOC_LINK}
 									class={styles.helpLink}
@@ -148,23 +153,24 @@ export default function CalendarNewEventPage() {
 						</div>
 						<SendouForm
 							schema={calendarNewSchema}
-							defaultValues={defaultValuesOf(data)}
+							mutation={mutations.saveEvent}
+							defaultValues={defaultValuesOf(data())}
 							submitButtonTestId="submit-button"
 							submitButtonText={
-								data.eventToEdit
+								data().eventToEdit
 									? t("common:actions.saveChanges")
-									: data.isAddingTournament
+									: data().isAddingTournament
 										? t("calendar:newTournament.create")
 										: undefined
 							}
 							fullWidth
 							steps={
-								data.isAddingTournament ? TOURNAMENT_FORM_STEPS : undefined
+								data().isAddingTournament ? TOURNAMENT_FORM_STEPS : undefined
 							}
-							submitOnEveryStep={Boolean(data.eventToEdit)}
+							submitOnEveryStep={Boolean(data().eventToEdit)}
 							timeZone={venueTimeZoneFromFormValues}
 						>
-							{data.isAddingTournament ? (
+							{data().isAddingTournament ? (
 								<TournamentSteps />
 							) : (
 								<CalendarEventFields />
@@ -174,7 +180,7 @@ export default function CalendarNewEventPage() {
 				</Main>
 			}
 		>
-			<Match when={!data.eventToEdit && !isCalendarEventAdder()}>
+			<Match when={!data().eventToEdit && !props.isCalendarEventAdder}>
 				<Main halfWidth class="stack items-center">
 					<Alert variation="WARNING">
 						You can't add a new event at this time (Discord account too young)
@@ -183,9 +189,9 @@ export default function CalendarNewEventPage() {
 			</Match>
 			<Match
 				when={
-					!data.eventToEdit &&
-					data.isAddingTournament &&
-					data.organizations.length === 0
+					!data().eventToEdit &&
+					data().isAddingTournament &&
+					data().organizations.length === 0
 				}
 			>
 				<Main halfWidth class="stack items-center">
@@ -202,18 +208,20 @@ export default function CalendarNewEventPage() {
 
 function CopyTournamentPicker() {
 	const { t } = useTranslation(["calendar"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useEventForm();
 	const navigate = useNavigate();
 	const isRouting = useIsRouting();
 	const location = useLocation();
-	const [eventId, setEventId] = createSeededSignal(() =>
-		data.eventToCopy &&
-		data.recentTournaments?.some(
-			(event) => event.id === data.eventToCopy?.eventId,
-		)
-			? String(data.eventToCopy.eventId)
-			: "",
-	);
+	const [eventId, setEventId] = createSeededSignal(() => {
+		const eventToCopy = data().eventToCopy;
+
+		return eventToCopy &&
+			data().recentTournaments?.some(
+				(event) => event.id === eventToCopy.eventId,
+			)
+			? String(eventToCopy.eventId)
+			: "";
+	});
 	const id = createUniqueId();
 	const { formatter } = useDateTimeFormat({
 		month: "numeric",
@@ -228,7 +236,7 @@ function CopyTournamentPicker() {
 		).copyEventId !== null;
 
 	return (
-		<Show when={data.recentTournaments && data.recentTournaments.length > 0}>
+		<Show when={(data().recentTournaments?.length ?? 0) > 0}>
 			<SendouSection gap="lg" title={t("calendar:newTournament.copy")}>
 				<div class="stack sm">
 					<label for={id}>{t("calendar:newTournament.copyLabel")}</label>
@@ -241,7 +249,7 @@ function CopyTournamentPicker() {
 							<option value="" selected={eventId() === ""}>
 								{t("calendar:newTournament.copyPlaceholder")}
 							</option>
-							<For each={data.recentTournaments ?? []}>
+							<For each={data().recentTournaments ?? []}>
 								{(event) => (
 									<option
 										value={event.id}
@@ -269,7 +277,7 @@ function CopyTournamentPicker() {
 						</SendouButton>
 					</div>
 					<Show
-						when={data.eventToCopy}
+						when={data().eventToCopy}
 						fallback={
 							<FormMessage type="info">
 								{t("calendar:newTournament.copyInfo")}
@@ -297,7 +305,7 @@ function CopyTournamentPicker() {
 }
 
 function CalendarEventFields() {
-	const data = useLoaderData<typeof loader>();
+	const data = useEventForm();
 	const organizationOptions = useOrganizationOptions();
 	const mapPoolQuickFill = useMapPoolQuickFill();
 
@@ -305,7 +313,7 @@ function CalendarEventFields() {
 		<div class="stack md">
 			<FormField name="name" />
 			<DescriptionField isTournament={false} />
-			{data.organizations.length > 0 ? (
+			{data().organizations.length > 0 ? (
 				<FormField name="organizationId" options={organizationOptions()} />
 			) : null}
 			<VenueFields />
@@ -313,8 +321,8 @@ function CalendarEventFields() {
 			<FormField name="bracketUrl" required />
 			<FormField name="discordInviteCode" />
 			<FormField name="tags" />
-			{data.badgeOptions.length > 0 ? (
-				<FormField name="badges" options={data.badgeOptions} />
+			{data().badgeOptions.length > 0 ? (
+				<FormField name="badges" options={data().badgeOptions} />
 			) : null}
 			<FormField name="pool" options={{ quickFill: mapPoolQuickFill() }} />
 		</div>
@@ -323,13 +331,13 @@ function CalendarEventFields() {
 
 function TournamentSteps() {
 	const { t } = useTranslation(["calendar", "forms"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useEventForm();
 	const form = useFormFieldContext();
 	const organizationOptions = useOrganizationOptions();
 	const isInvitationalValue = useFormValue("isInvitational");
 	const startTime = useFormValue("startTime");
 
-	const isEditing = () => Boolean(data.eventToEdit);
+	const isEditing = () => Boolean(data().eventToEdit);
 	const isInvitational = () => Boolean(isInvitationalValue());
 
 	// the form holds the new start time already when the field reports it, so the one before is kept here
@@ -361,7 +369,7 @@ function TournamentSteps() {
 			<FormStep name="basics">
 				<div class={styles.stepColumn}>
 					{isEditing() ? null : <CopyTournamentPicker />}
-					<FormField name="name" autoFocus={Boolean(data.eventToCopy)} />
+					<FormField name="name" autoFocus={Boolean(data().eventToCopy)} />
 					<VenueFields />
 					<FormField
 						name="startTime"
@@ -369,7 +377,7 @@ function TournamentSteps() {
 						onValueChange={keepDistancesToStart}
 					/>
 					{isInvitational() ? null : <FormField name="regClosesAt" />}
-					{data.organizations.length > 0 ? (
+					{data().organizations.length > 0 ? (
 						<FormField name="organizationId" options={organizationOptions()} />
 					) : null}
 					<DescriptionField isTournament />
@@ -445,12 +453,12 @@ function TournamentSteps() {
 }
 
 function useOrganizationOptions() {
-	const data = useLoaderData<typeof loader>();
+	const data = useEventForm();
 
 	return () =>
-		data.organizations
-			.filter(
-				(org): org is Exclude<LoaderData["organizations"][number], string> =>
+		data()
+			.organizations.filter(
+				(org): org is Exclude<EventFormData["organizations"][number], string> =>
 					typeof org !== "string",
 			)
 			.map((org) => ({ value: String(org.id), label: org.name }));
@@ -461,7 +469,7 @@ type ReviewItem = string | { startTime: Date };
 /** What the earlier steps were filled with, each with a way back to its step. */
 function TournamentReview() {
 	const { t } = useTranslation(["calendar", "forms", "common"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useEventForm();
 	const form = useFormFieldContext();
 	const { steps, goToStep } = useFormSteps();
 	const wallClockZone = useFormWallClockZone();
@@ -491,7 +499,7 @@ function TournamentReview() {
 				)
 				.map(fieldLabel);
 
-		const isEditing = Boolean(data.eventToEdit);
+		const isEditing = Boolean(data().eventToEdit);
 		const isInvitational = Boolean(values.isInvitational);
 
 		const brackets = values.brackets as BracketFormValue[];
@@ -602,22 +610,25 @@ function reviewItemContent(
 
 function VenueFields() {
 	const { t } = useTranslation(["forms"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useEventForm();
 	const form = useFormFieldContext();
 	const isLan = useFormValue("isLan");
 	const [filledVenueName, setFilledVenueName] =
 		createSeededSignal<FilledVenueName>(() => ({
-			name: data.eventToCopy?.venue?.name ?? "",
+			name: data().eventToCopy?.venue?.name ?? "",
 			isCopied: true,
 		}));
 	// a tournament can't switch between LAN and online after it's created
 	const isLanLocked = () =>
-		Boolean(data.eventToEdit) && data.isAddingTournament;
+		Boolean(data().eventToEdit) && data().isAddingTournament;
 	const timeZone = () => venueTimeZoneFromFormValues(form.values());
-	const savedTimeZone = () =>
-		data.eventToEdit
-			? (data.eventToEdit.venue?.timezone ?? localTimeZone())
+	const savedTimeZone = () => {
+		const eventToEdit = data().eventToEdit;
+
+		return eventToEdit
+			? (eventToEdit.venue?.timezone ?? localTimeZone())
 			: null;
+	};
 	// the times keep their wall clock, so a new zone moves them
 	const isTimeZoneChanged = () => {
 		const saved = savedTimeZone();
@@ -642,7 +653,7 @@ function VenueFields() {
 			setFilledVenueName(filledName);
 		},
 		get tournamentId() {
-			return data.eventToEdit?.tournamentId ?? undefined;
+			return data().eventToEdit?.tournamentId ?? undefined;
 		},
 	};
 
@@ -658,7 +669,7 @@ function VenueFields() {
 			<Show when={isTimeZoneChanged()}>
 				<Alert variation="WARNING" tiny>
 					{t(
-						data.isAddingTournament
+						data().isAddingTournament
 							? "forms:datetime.venueTimeZoneChanged"
 							: "forms:datetime.venueTimeZoneChangedDates",
 						{
@@ -693,7 +704,7 @@ type PrizeKind = "badges" | "trophy";
 
 function PrizeFields() {
 	const { t } = useTranslation(["calendar"]);
-	const data = useLoaderData<typeof loader>();
+	const data = useEventForm();
 	const form = useFormFieldContext();
 	const organizationIdValue = useFormValue("organizationId");
 	const trophyIdValue = useFormValue("trophyId");
@@ -714,7 +725,7 @@ function PrizeFields() {
 		const selectedTrophyId = trophyId();
 		if (!selectedTrophyId) return false;
 
-		return !data.trophies.some(
+		return !data().trophies.some(
 			(trophy) =>
 				trophy.id === selectedTrophyId &&
 				trophy.organizationId === organizationId(),
@@ -730,13 +741,13 @@ function PrizeFields() {
 	const availableTrophies = () => {
 		const selectedOrganizationId = organizationId();
 		return selectedOrganizationId
-			? data.trophies.filter(
+			? data().trophies.filter(
 					(trophy) => trophy.organizationId === selectedOrganizationId,
 				)
 			: [];
 	};
 
-	const canAddBadges = () => data.badgeOptions.length > 0;
+	const canAddBadges = () => data().badgeOptions.length > 0;
 	const canAddTrophy = () => availableTrophies().length > 0;
 
 	const prizeKind = (): PrizeKind =>
@@ -787,14 +798,14 @@ function PrizeFields() {
 					when={prizeKind() === "badges"}
 					fallback={<TrophyField trophies={availableTrophies()} />}
 				>
-					<FormField name="badges" options={data.badgeOptions} />
+					<FormField name="badges" options={data().badgeOptions} />
 				</Show>
 			</div>
 		</Show>
 	);
 }
 
-function TrophyField(props: { trophies: LoaderData["trophies"] }) {
+function TrophyField(props: { trophies: EventFormData["trophies"] }) {
 	const { t } = useTranslation(["calendar"]);
 	const trophyIdValue = useFormValue("trophyId");
 	const id = createUniqueId();
@@ -875,14 +886,15 @@ function MemberCountFields() {
 }
 
 function DraftField() {
-	const data = useLoaderData<typeof loader>();
+	const data = useEventForm();
 
 	// once a tournament is published, it can't be flipped back to draft (users may have already saved it)
 	return (
 		<Show
 			when={
 				!(
-					data.eventToEdit && !data.eventToEdit.tournament?.ctx.settings.isDraft
+					data().eventToEdit &&
+					!data().eventToEdit?.tournament?.ctx.settings.isDraft
 				)
 			}
 		>
@@ -894,7 +906,7 @@ function DraftField() {
 function TournamentMapsFields() {
 	const { t } = useTranslation(["forms"]);
 	const form = useFormFieldContext();
-	const data = useLoaderData<typeof loader>();
+	const data = useEventForm();
 	const mapPoolQuickFill = useMapPoolQuickFill();
 	const mapPickingStyle = useFormValue("mapPickingStyle") as () =>
 		| TournamentMapPickingStyle
@@ -919,7 +931,7 @@ function TournamentMapsFields() {
 			>
 				<TeamPickFields />
 			</Show>
-			<Show when={data.eventToEdit?.teamsHavePickedMaps}>
+			<Show when={data().eventToEdit?.teamsHavePickedMaps}>
 				<div class="text-warning text-sm">
 					{t("forms:bottomTexts.teamPickReset")}
 				</div>
@@ -1132,7 +1144,7 @@ function CustomTeamPickPoolField(props: { pickedModes: ModeShort[] }) {
 	);
 }
 
-function defaultValuesOf(data: LoaderData) {
+function defaultValuesOf(data: EventFormData) {
 	const baseEvent = data.eventToCopy ?? data.eventToEdit;
 	const tournamentCtx = baseEvent?.tournament?.ctx;
 	const settings = tournamentCtx?.settings;

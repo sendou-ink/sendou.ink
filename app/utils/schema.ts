@@ -571,7 +571,7 @@ export const revalidateRoot = v.optional(
 );
 
 /** Works around a bug at least in Safari 15 where a SubmitButton value might get sent twice */
-export function deduplicate(value: unknown) {
+function deduplicate(value: unknown) {
 	if (Array.isArray(value)) {
 		const [one, two, ...rest] = value;
 		if (rest.length > 0) return value;

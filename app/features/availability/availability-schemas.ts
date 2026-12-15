@@ -10,13 +10,7 @@ import {
 	stringConstant,
 	textField,
 } from "~/form/fields";
-import {
-	_action,
-	id,
-	revalidateRoot,
-	superRefine,
-	type ValidationCtx,
-} from "~/utils/schema";
+import { _action, id, superRefine, type ValidationCtx } from "~/utils/schema";
 import { AVAILABILITY } from "./availability-constants";
 
 const DAY_MINUTES = 24 * 60;
@@ -56,32 +50,17 @@ const editorDaySchema = v.object({
 });
 
 export const saveWeekSchema = v.object({
-	_action: _action("SAVE_WEEK"),
 	days: v.pipe(v.array(editorDaySchema), v.length(7)),
 	/** The editor's timezone, which the days' dates and ranges are wall-clock times in. */
 	timezone: ianaTimezone,
 });
 
-export const dismissScheduleNudgeSchema = v.object({
-	_action: _action("DISMISS_SCHEDULE_NUDGE"),
-	revalidateRoot,
-});
-
 export const saveScheduleVisibilitySchema = v.object({
-	_action: stringConstant("SAVE_SCHEDULE_VISIBILITY"),
 	sharedWith: checkboxGroupDynamic({
 		label: "labels.scheduleSharedWith",
 		minLength: 0,
 	}),
-	revalidateRoot,
 });
-
-export const eventsActionSchema = v.union([
-	saveWeekSchema,
-	dismissScheduleNudgeSchema,
-	saveScheduleVisibilitySchema,
-	v.object({ _action: _action("GENERATE_CALENDAR_FEED_TOKEN") }),
-]);
 
 const teamEventDurationItems = [
 	{ label: "options.duration.30m" as const, value: "30" },

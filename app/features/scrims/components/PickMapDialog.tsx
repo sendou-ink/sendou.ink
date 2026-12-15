@@ -1,9 +1,11 @@
 import type { JSX } from "@solidjs/web";
 import { SendouDialog } from "~/components/elements/Dialog";
 import { SendouForm } from "~/form/SendouForm";
+import * as mutations from "../api/scrim-match-mutations";
 import { pickMapFormSchema } from "../scrims-schemas";
 
 export function PickMapDialog(props: {
+	scrimPostId: number;
 	mapId: number;
 	trigger: JSX.Element;
 	heading: string;
@@ -12,7 +14,12 @@ export function PickMapDialog(props: {
 		<SendouDialog heading={props.heading} trigger={props.trigger}>
 			<SendouForm
 				schema={pickMapFormSchema}
-				defaultValues={{ mode: "SZ", mapId: props.mapId }}
+				mutation={mutations.pickMap}
+				defaultValues={{
+					mode: "SZ",
+					scrimPostId: props.scrimPostId,
+					mapId: props.mapId,
+				}}
 			>
 				{({ FormField }) => (
 					<>

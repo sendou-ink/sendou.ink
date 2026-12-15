@@ -11,7 +11,6 @@ import {
 	selectDynamicOptional,
 	selectOptional,
 	stageSelect,
-	stringConstant,
 	textArea,
 	textAreaOptional,
 	toggle,
@@ -20,7 +19,6 @@ import {
 import { modesShort } from "~/modules/in-game-lists/modes";
 import { codec } from "~/modules/search-params/search-params";
 import {
-	_action,
 	date,
 	falsyToNull,
 	filterOutNullishMembers,
@@ -37,11 +35,6 @@ import {
 import * as Visibility from "../associations/core/Visibility";
 import { LUTI_DIVS, SCRIM } from "./scrims-constants";
 
-const deletePostSchema = v.object({
-	_action: _action("DELETE_POST"),
-	scrimPostId: id,
-});
-
 const fromUsers = preprocess(
 	filterOutNullishMembers,
 	v.pipe(
@@ -57,8 +50,8 @@ export const fromSchema = v.union([
 	v.object({ mode: v.literal("TEAM"), teamId: id }),
 ]);
 
-const newRequestSchema = v.object({
-	_action: _action("NEW_REQUEST"),
+/** A scrim request as the request form sends it. */
+export const newRequestSchema = v.object({
 	scrimPostId: id,
 	from: fromSchema,
 	message: v.optional(
@@ -73,18 +66,8 @@ const newRequestSchema = v.object({
 	at: v.nullish(preprocess(date, v.date())),
 });
 
-const acceptRequestSchema = v.object({
-	_action: _action("ACCEPT_REQUEST"),
-	scrimPostRequestId: id,
-});
-
-const cancelRequestSchema = v.object({
-	_action: _action("CANCEL_REQUEST"),
-	scrimPostRequestId: id,
-});
-
 export const cancelScrimFormSchema = v.object({
-	_action: stringConstant("CANCEL_SCRIM"),
+	scrimPostId: idConstant(),
 	reason: textArea({
 		label: "labels.scrimCancelReason",
 		bottomText: "bottomTexts.scrimCancelReasonHelp",
@@ -131,7 +114,7 @@ function normalizeDivs<T extends { min: string | null; max: string | null }>(
 	return divs;
 }
 
-const scrimsFiltersSchema = v.object({
+export const scrimsFiltersSchema = v.object({
 	weekdayTimes: v.fallback(v.nullable(timeRangeSchema), null),
 	weekendTimes: v.fallback(v.nullable(timeRangeSchema), null),
 	divs: v.fallback(v.nullable(divsSchema), null),
@@ -179,22 +162,9 @@ const divsFormField = dualSelectOptional({
 	},
 });
 
-const persistScrimFiltersSchema = v.object({
-	_action: _action("PERSIST_SCRIM_FILTERS"),
-	filters: scrimsFiltersSchema,
-});
-
-export const scrimsActionSchema = v.union([
-	deletePostSchema,
-	newRequestSchema,
-	acceptRequestSchema,
-	cancelRequestSchema,
-	persistScrimFiltersSchema,
-]);
-
 export const submitMapListFormSchema = v.pipe(
 	v.object({
-		_action: stringConstant("SUBMIT_MAP_LIST"),
+		scrimPostId: idConstant(),
 		source: radioGroupDynamic({
 			label: "labels.scrimMapSource",
 		}),
@@ -225,28 +195,19 @@ export const submitMapListFormSchema = v.pipe(
 	}),
 );
 
-const removeMapListSchema = v.object({
-	_action: _action("REMOVE_MAP_LIST"),
+/** A map of a scrim, the one a map action (undo, replay) is taken on. */
+export const scrimMapSchema = v.object({
+	scrimPostId: id,
+	mapId: id,
 });
 
-const reportMapSchema = v.object({
-	_action: _action("REPORT_MAP"),
-	mapId: id,
+export const reportMapSchema = v.object({
+	...scrimMapSchema.entries,
 	winnerSide: v.picklist(["ALPHA", "BRAVO"]),
 });
 
-const undoMapSchema = v.object({
-	_action: _action("UNDO_MAP"),
-	mapId: id,
-});
-
-const replayMapSchema = v.object({
-	_action: _action("REPLAY_MAP"),
-	mapId: id,
-});
-
 export const pickMapFormSchema = v.object({
-	_action: stringConstant("PICK_MAP"),
+	scrimPostId: idConstant(),
 	mapId: idConstant(),
 	mode: select({
 		label: "labels.vodMode",
@@ -258,18 +219,7 @@ export const pickMapFormSchema = v.object({
 	stageId: stageSelect({ label: "labels.vodStage" }),
 });
 
-export const scrimIdActionSchema = v.union([
-	cancelScrimFormSchema,
-	submitMapListFormSchema,
-	removeMapListSchema,
-	reportMapSchema,
-	undoMapSchema,
-	replayMapSchema,
-	pickMapFormSchema,
-]);
-
 export const scrimRequestFormSchema = v.object({
-	_action: stringConstant("NEW_REQUEST"),
 	scrimPostId: idConstant(),
 	from: customField({ initialValue: null }, fromSchema),
 	message: textAreaOptional({

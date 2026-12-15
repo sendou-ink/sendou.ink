@@ -3,6 +3,7 @@ import { useUser } from "~/features/auth/core/user";
 import { FormField } from "~/form/FormField";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import * as mutations from "../api/schedule-mutations";
 import { SCHEDULE_VISIBILITY_FRIENDS_VALUE } from "../availability-constants";
 import { saveScheduleVisibilitySchema } from "../availability-schemas";
 import type { ScheduleAudienceTeam } from "../availability-types";
@@ -38,8 +39,8 @@ export function ScheduleVisibilityDialog(props: {
 		>
 			<SendouForm
 				schema={saveScheduleVisibilitySchema}
+				mutation={mutations.saveScheduleVisibility}
 				onSuccess={props.close}
-				revalidateRoot
 				defaultValues={{ sharedWith: defaultSharedWith() }}
 			>
 				<FormField

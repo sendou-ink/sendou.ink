@@ -1,9 +1,24 @@
-import { type Accessor, createMemo, createSignal } from "solid-js";
+import {
+	type Accessor,
+	createContext,
+	createMemo,
+	createSignal,
+	useContext,
+} from "solid-js";
+import type { EventFormData } from "~/features/calendar/api/calendar-event-queries";
+import type { CalendarWeekData } from "~/features/calendar/api/calendar-queries";
 import * as CalendarEvent from "~/features/calendar/core/CalendarEvent";
-import type { CalendarLoaderData } from "~/features/calendar/loaders/calendar.server";
+
+/** The event form of `/calendar/new` (`queries.eventForm`), for the page's fields and steps. */
+export const EventFormContext = createContext<Accessor<EventFormData>>();
+
+/** What the event form of `/calendar/new` offers, an accessor. */
+export function useEventForm() {
+	return useContext(EventFormContext);
+}
 
 interface CollapsedEvents {
-	eventsShown: CalendarLoaderData["eventTimes"][number]["events"]["shown"];
+	eventsShown: CalendarWeekData["eventTimes"][number]["events"]["shown"];
 	date: {
 		from: Date;
 		to?: Date;
@@ -15,7 +30,7 @@ interface CollapsedEvents {
 
 /** Hiding/showing calendar events, collapsing adjacent times with only hidden events into one section (10pm - 11pm). */
 export function useCollapsableEvents(
-	eventTimes: Accessor<CalendarLoaderData["eventTimes"]>,
+	eventTimes: Accessor<CalendarWeekData["eventTimes"]>,
 ): Accessor<Array<CollapsedEvents>> {
 	const [collapsingDisabled, setCollapsingDisabled] = createSignal(false);
 	const [shownEventTimes, setShownEventTimes] = createSignal(new Set<number>());
@@ -89,7 +104,7 @@ export function useCollapsableEvents(
 }
 
 function resolveCollapsedDateRange(
-	eventTimes: CalendarLoaderData["eventTimes"],
+	eventTimes: CalendarWeekData["eventTimes"],
 	forIndex: number,
 ) {
 	if (eventTimes[forIndex].events.shown.length > 0) {

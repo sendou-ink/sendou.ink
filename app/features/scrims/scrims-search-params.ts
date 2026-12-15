@@ -3,7 +3,8 @@ import * as SearchParams from "~/modules/search-params/search-params";
 import { SP } from "~/modules/search-params/search-params";
 import { divsCodec, timeRangeCodec } from "./scrims-schemas";
 
-export const scrimsSearchParams = SearchParams.define({
+/** The filters of the scrims page, what its posts and filters queries are called with. */
+export const scrimsFiltersSearchParams = SearchParams.define({
 	weekdayTimes: SP.custom(timeRangeCodec, { loader: true }),
 	weekendTimes: SP.custom(timeRangeCodec, { loader: true }),
 	divs: SP.custom(divsCodec, { loader: true }),
@@ -14,6 +15,10 @@ export const scrimsSearchParams = SearchParams.define({
 		v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))),
 		{ loader: true },
 	),
+});
+
+export const scrimsSearchParams = SearchParams.define({
+	...scrimsFiltersSearchParams.shape,
 	pendingRequestPostId: SP.param(
 		v.nullable(v.pipe(v.number(), v.integer(), v.gtValue(0))),
 		{

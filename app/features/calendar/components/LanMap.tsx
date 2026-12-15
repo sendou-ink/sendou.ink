@@ -15,9 +15,8 @@ import { Flag } from "~/components/Flag";
 import { VenueLocaleTime } from "~/components/VenueLocaleTime";
 import { useTheme } from "~/features/theme/core/provider";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { SerializeFrom } from "~/utils/remix";
 import { smallImageUrl } from "~/utils/urls";
-import type { LanMapLoaderData } from "../loaders/calendar.lan-map.server";
+import type { LanMapData } from "../api/calendar-queries";
 import styles from "./LanMap.module.css";
 
 import "../lan-map-global.css";
@@ -43,7 +42,7 @@ const CARD_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
 
 setWorkerUrl(workerUrl);
 
-type Lan = SerializeFrom<LanMapLoaderData>["lans"][number];
+type Lan = LanMapData["lans"][number];
 
 /** Upcoming LANs on a world map: clustered markers and a card per LAN. */
 export function LanMap(props: { lans: Lan[] }) {

@@ -8,28 +8,28 @@ import {
 import { MatchBannerScheduledTime } from "~/components/match-page/MatchBannerScheduledTime";
 import { MatchBannerTopRow } from "~/components/match-page/MatchBannerTopRow";
 import { resolveRoomPass } from "~/components/match-page/utils";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import * as Scrim from "../core/Scrim";
-import type { loader } from "../loaders/scrims.$id.server";
+import { useScrimMapByMap, useScrimMatch } from "../scrims-hooks";
 
 export function ScrimMatchBanner() {
 	const { t } = useTranslation(["scrims"]);
-	const data = useLoaderData<typeof loader>();
+	const scrim = useScrimMatch();
+	const mapByMap = useScrimMapByMap();
 
-	const screenLegal = () => !data.anyUserPrefersNoScreen;
-	const joinPool = () => Scrim.resolvePoolCode(data.post.id);
-	const joinPass = () => resolveRoomPass(data.post.id);
+	const screenLegal = () => !scrim().anyUserPrefersNoScreen;
+	const joinPool = () => Scrim.resolvePoolCode(scrim().post.id);
+	const joinPass = () => resolveRoomPass(scrim().post.id);
 
 	return (
 		<MatchBannerContainer>
 			<ScrimMatchBannerTopRow />
 			<Show
-				when={data.post.canceled}
+				when={scrim().post.canceled}
 				fallback={
 					<Show
-						when={data.mapByMap.currentMap}
+						when={mapByMap().currentMap}
 						fallback={
 							<IconBanner
 								icon={<Swords size={32} />}
@@ -70,12 +70,12 @@ export function ScrimMatchBanner() {
 }
 
 function ScrimMatchBannerTopRow() {
-	const data = useLoaderData<typeof loader>();
+	const scrim = useScrimMatch();
 
 	return (
 		<MatchBannerTopRow>
 			<MatchBannerScheduledTime
-				time={databaseTimestampToDate(data.post.startsAt)}
+				time={databaseTimestampToDate(scrim().post.startsAt)}
 			/>
 		</MatchBannerTopRow>
 	);

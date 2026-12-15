@@ -1,23 +1,24 @@
 import { revalidate } from "@solidjs/router";
 import { differenceInSeconds } from "date-fns";
-import { createEffect } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { createEffect, createMemo } from "solid-js";
+import { SendouButton } from "~/components/elements/Button";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
-import { useLoaderData } from "~/glue/matches";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import { useAutoRerender } from "~/hooks/useAutoRerender";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { formatMinutesSeconds } from "~/utils/duration";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SENDOUQ_READY_PAGE } from "~/utils/urls";
+import * as mutations from "../api/q-mutations";
+import * as queries from "../api/q-queries";
 import { GroupCard, HiddenGroupCard } from "../components/GroupCard";
 import { GroupLeaver } from "../components/GroupLeaver";
-import type { loader } from "../loaders/q.ready.server";
-import { readySchema } from "../q-action-schemas";
 import { sqGroupChannel } from "../q-constants";
 import styles from "./q.ready.module.css";
 
@@ -32,25 +33,24 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "SendouQ - Ready Check",
-		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
-
 export default function QReadyPage() {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.sqReadyCheck());
+	const confirmReady = useMutation(mutations.confirmReady);
 
-	useTopicRevalidation(() => sqGroupChannel(data.group.id));
+	useEventsTopic(() => sqGroupChannel(data().group.id));
+	useLiveQueries([queries.sqReadyCheck.key]);
+
+	useMetaTags(() => ({
+		title: "SendouQ - Ready Check",
+		image: ogPageImage("sendouq"),
+	}));
 
 	const ownIsReady = () => {
 		const userId = user()?.id;
 		return typeof userId === "number"
-			? data.readyUserIds.includes(userId)
+			? data().readyUserIds.includes(userId)
 			: false;
 	};
 
@@ -58,7 +58,7 @@ export default function QReadyPage() {
 		<Main class="stack lg items-center">
 			<div class="stack sm items-center">
 				<h2 class={styles.header}>{t("q:ready.header")}</h2>
-				<Countdown expiresAt={data.expiresAt} />
+				<Countdown expiresAt={data().expiresAt} />
 				<div class="text-xs text-lighter text-center">
 					{t("q:ready.explanation")}
 				</div>
@@ -69,22 +69,26 @@ export default function QReadyPage() {
 						{t("q:ready.waitingForOthers")}
 					</div>
 				) : (
-					<ActionButton schema={readySchema} action="CONFIRM_READY" size="big">
+					<SendouButton
+						size="big"
+						isPending={confirmReady.pending()}
+						onClick={() => void confirmReady()}
+					>
 						{t("q:ready.actions.ready")}
-					</ActionButton>
+					</SendouButton>
 				)}
 				<GroupLeaver type="LEAVE_GROUP" />
 			</div>
 			<div class={styles.groupsContainer}>
 				<GroupCard
-					group={data.group}
-					ownGroup={data.group}
+					group={data().group}
+					ownGroup={data().group}
 					hideNote
-					readyUserIds={data.readyUserIds}
+					readyUserIds={data().readyUserIds}
 				/>
 				<HiddenGroupCard
-					memberCount={data.theirGroup.memberCount}
-					readyCount={data.theirGroup.readyCount}
+					memberCount={data().theirGroup.memberCount}
+					readyCount={data().theirGroup.readyCount}
 				/>
 			</div>
 		</Main>
@@ -119,7 +123,7 @@ function Countdown(props: { expiresAt: number }) {
 
 			lastRevalidatedAt = nowMs;
 			isRevalidating = true;
-			void Promise.resolve(revalidate()).finally(() => {
+			void Promise.resolve(revalidate(queries.sqReadyCheck.key)).finally(() => {
 				isRevalidating = false;
 			});
 		},

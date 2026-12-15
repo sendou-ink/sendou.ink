@@ -1,10 +1,10 @@
 import { createSignal, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { CalendarPlus, X } from "~/components/icons/lucide";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { EVENTS_PAGE } from "~/utils/urls";
-import { dismissScheduleNudgeSchema } from "../availability-schemas";
+import * as mutations from "../api/schedule-mutations";
 import { scheduleWeekSearchParams } from "../availability-search-params";
 import styles from "./ScheduleNudge.module.css";
 
@@ -15,14 +15,11 @@ export function ScheduleNudge(props: {
 }) {
 	const { t } = useTranslation(["front"]);
 	const [dismissed, setDismissed] = createSignal(false);
-	const { submit } = useActionSubmit(dismissScheduleNudgeSchema, {
-		action: EVENTS_PAGE,
-		encType: "application/json",
-	});
+	const dismissScheduleNudge = useMutation(mutations.dismissScheduleNudge);
 
 	const dismiss = () => {
 		setDismissed(true);
-		submit("DISMISS_SCHEDULE_NUDGE", { revalidateRoot: true });
+		void dismissScheduleNudge();
 	};
 
 	return (

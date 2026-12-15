@@ -1,18 +1,17 @@
 import * as R from "remeda";
-import { createEffect, createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { toastQueue } from "~/components/elements/Toast";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Eye, EyeOff, Users } from "~/components/icons/lucide";
 import { useUser } from "~/features/auth/core/user";
 import { useUnsavedChangesChecker } from "~/form/UnsavedChangesGuard";
-import type { Fetcher } from "~/glue/fetcher";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import { teamSchedulePage } from "~/utils/urls";
-import { saveWeekSchema } from "../availability-schemas";
+import * as mutations from "../api/schedule-mutations";
 import { scheduleWeekSearchParams } from "../availability-search-params";
 import type {
 	AvailabilityEditorWeek,
@@ -50,10 +49,16 @@ export function MySchedule(props: {
 		});
 	const isRestricted = () =>
 		hiddenFrom().friends || hiddenFrom().teams.length > 0;
-	const { submit, fetcher, state } = useActionSubmit(saveWeekSchema, {
-		encType: "application/json",
+	const saveWeekMutation = useMutation(mutations.saveWeek, {
+		onResult: (result) => {
+			if (!result?.saved) return;
+
+			toastQueue.add(
+				{ message: t("schedule:editor.saved"), variant: "success" },
+				{ timeout: 5000 },
+			);
+		},
 	});
-	useSavedToast(fetcher);
 	const { formatter: headingFormatter } = useDateTimeFormat(
 		{
 			month: "short",
@@ -68,7 +73,7 @@ export function MySchedule(props: {
 	let hasPendingDraft = false;
 	useUnsavedChangesChecker(
 		(navigation) =>
-			fetcher.state() === "idle" &&
+			!saveWeekMutation.pending() &&
 			(!navigation ||
 				navigation.currentLocation.pathname !==
 					navigation.nextLocation.pathname) &&
@@ -102,7 +107,7 @@ export function MySchedule(props: {
 	};
 
 	const saveWeek = () => {
-		submit("SAVE_WEEK", {
+		void saveWeekMutation({
 			timezone: props.data.timezone,
 			days: shownDays().map((day) => ({
 				date: day.date,
@@ -212,7 +217,7 @@ export function MySchedule(props: {
 				</SendouButton>
 				<SendouButton
 					size="small"
-					isDisabled={state() !== "idle"}
+					isDisabled={saveWeekMutation.pending()}
 					onClick={() =>
 						shownDays().every((day) => day.ranges.length === 0)
 							? setEmptyWeekConfirmOpen(true)
@@ -237,30 +242,6 @@ export function MySchedule(props: {
 				/>
 			) : null}
 		</section>
-	);
-}
-
-function useSavedToast(fetcher: Fetcher<unknown>) {
-	const { t } = useTranslation(["schedule"]);
-
-	createEffect(
-		() => ({ state: fetcher.state(), data: fetcher.data() }),
-		(current, previous) => {
-			if (
-				previous !== undefined &&
-				previous.state !== "idle" &&
-				current.state === "idle" &&
-				current.data === null
-			) {
-				toastQueue.add(
-					{
-						message: t("schedule:editor.saved"),
-						variant: "success",
-					},
-					{ timeout: 5000 },
-				);
-			}
-		},
 	);
 }
 

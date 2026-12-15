@@ -7,24 +7,27 @@ import {
 	Match,
 	Switch,
 } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Alert } from "~/components/Alert";
-import { LinkButton } from "~/components/elements/Button";
+import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { Image } from "~/components/Image";
 import { Main } from "~/components/Main";
 import { useUser } from "~/features/auth/core/user";
-import { useTopicRevalidation } from "~/features/chat/chat-hooks";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { useEventsTopic } from "~/features/events/events-hooks";
 import { useGlobalStatus } from "~/features/global-status/GlobalStatusProvider";
 import { useMarkSqLikesSeen } from "~/features/global-status/global-status-likes-seen";
 import type { UserCardsById } from "~/features/user-card/user-card-types";
 import { privateNoteSentimentScore } from "~/features/user-card/user-card-utils";
-import { useLoaderData } from "~/glue/matches";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
 import { useHydrated } from "~/hooks/useHydrated";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useSearchParam } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import {
+	useLocationSearchParams,
+	useSearchParam,
+} from "~/modules/search-params/hooks";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import {
 	MATCH_PROFILE_PAGE,
@@ -33,6 +36,8 @@ import {
 	SENDOUQ_PAGE,
 	SENDOUQ_STREAMS_PAGE,
 } from "~/utils/urls";
+import * as mutations from "../api/q-mutations";
+import * as queries from "../api/q-queries";
 import {
 	GroupCard,
 	type GroupCardAction,
@@ -46,8 +51,6 @@ import {
 	useOtherActivitiesVisibility,
 } from "../components/OtherActivities";
 import { canSuggest, groupExpiryStatus } from "../core/groups";
-import type { loader } from "../loaders/q.looking.server";
-import { lookingSchema } from "../q-action-schemas";
 import {
 	FULL_GROUP_SIZE,
 	SENDOUQ_LOOKING_CHANNEL,
@@ -64,47 +67,52 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "SendouQ - Matchmaking",
-		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
+type LookingData = queries.SendouQLookingData;
 
 export default function QLookingPage() {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(qLookingSearchParams);
+	const data = createMemo(() => queries.sqLooking(searchParams().preview));
 	const [joining] = useSearchParam(qLookingSearchParams, "joining");
 
 	const { status } = useGlobalStatus();
 
+	useMetaTags(() => ({
+		title: "SendouQ - Matchmaking",
+		image: ogPageImage("sendouq"),
+	}));
+
 	useMarkSqLikesSeen(() => ({
-		groupId: data.ownGroup?.id,
-		receivedLikesCount: data.likes.received.length,
+		groupId: data().ownGroup?.id,
+		receivedLikesCount: data().likes.received.length,
 		status: status(),
 	}));
 
 	// pool-shape changes (a group joining/leaving, a morph, a match starting)
-	useTopicRevalidation(() => SENDOUQ_LOOKING_CHANNEL);
+	useEventsTopic(() => SENDOUQ_LOOKING_CHANNEL);
 	// group-specific updates (e.g. a received like)
-	useTopicRevalidation(
-		() => (data.ownGroup ? sqGroupChannel(data.ownGroup.id) : ""),
-		() => Boolean(data.ownGroup),
+	useEventsTopic(
+		() => {
+			const ownGroup = data().ownGroup;
+			return ownGroup ? sqGroupChannel(ownGroup.id) : "";
+		},
+		() => Boolean(data().ownGroup),
 	);
+	useLiveQueries([queries.sqLooking.key, queries.sqLookingChatRooms.key]);
 
 	const wasTryingToJoinAnotherTeam = () => joining();
 
 	const showGoToSettingPrompt = () => {
-		if (!data.ownGroup) return false;
+		const ownGroup = data().ownGroup;
+		if (!ownGroup) return false;
 
-		const isAlone = data.ownGroup.members.length === 1;
+		const isAlone = ownGroup.members.length === 1;
 		const hasWeaponPool = Boolean(
-			data.ownGroup.members.find((m) => m.id === user()?.id)?.weapons,
+			ownGroup.members.find((m) => m.id === user()?.id)?.weapons,
 		);
 		const hasVCStatus =
-			(data.ownGroup.members.find((m) => m.id === user()?.id)?.languages ?? [])
+			(ownGroup.members.find((m) => m.id === user()?.id)?.languages ?? [])
 				.length > 0;
 
 		return isAlone && (!hasWeaponPool || !hasVCStatus);
@@ -112,7 +120,7 @@ export default function QLookingPage() {
 
 	return (
 		<Main class="stack md">
-			<InfoText />
+			<InfoText data={data()} />
 			{wasTryingToJoinAnotherTeam() ? (
 				<div class="text-warning text-center">
 					{t("q:looking.joiningGroupError")}
@@ -121,22 +129,35 @@ export default function QLookingPage() {
 			{showGoToSettingPrompt() ? (
 				<Alert variation="INFO">{t("q:looking.goToSettingsPrompt")}</Alert>
 			) : null}
-			<Groups />
+			<Groups data={data()} />
 		</Main>
 	);
 }
 
-function InfoText() {
+function InfoText(props: { data: LookingData }) {
 	const { t } = useTranslation(["q"]);
 	const isHydrated = useHydrated();
-	const data = useLoaderData<typeof loader>();
+	const refreshGroup = useMutation(mutations.refreshGroup);
 	const { formatter: timeFormatter } = useDateTimeFormat({
 		hour: "numeric",
 		minute: "numeric",
 	});
 
 	const expiryStatus = () =>
-		data.ownGroup ? groupExpiryStatus(data.ownGroup.latestActionAt) : null;
+		props.data.ownGroup
+			? groupExpiryStatus(props.data.ownGroup.latestActionAt)
+			: null;
+
+	const refreshButton = () => (
+		<SendouButton
+			size="small"
+			variant="minimal"
+			isPending={refreshGroup.pending()}
+			onClick={() => void refreshGroup()}
+		>
+			{t("q:looking.inactiveGroup.action")}
+		</SendouButton>
+	);
 
 	return (
 		<Switch
@@ -157,13 +178,14 @@ function InfoText() {
 							<Image path={navIconUrl("settings")} alt="" width={18} />
 							{t("q:front.nav.settings.title")}
 						</LinkButton>
-						<StreamsLinkButton />
+						<StreamsLinkButton streamsCount={props.data.streamsCount} />
 					</div>
 					<span class="text-xxs">
 						{isHydrated()
 							? t("q:looking.lastUpdatedAt", {
 									time:
-										timeFormatter().format(new Date(data.lastUpdated)) ?? "",
+										timeFormatter().format(new Date(props.data.lastUpdated)) ??
+										"",
 								})
 							: "Placeholder"}
 					</span>
@@ -172,37 +194,20 @@ function InfoText() {
 		>
 			<Match when={expiryStatus() === "EXPIRED"}>
 				<div class="text-xs text-lighter ml-auto text-error stack horizontal sm items-center">
-					{t("q:looking.inactiveGroup")}{" "}
-					<ActionButton
-						schema={lookingSchema}
-						action="REFRESH_GROUP"
-						size="small"
-						variant="minimal"
-					>
-						{t("q:looking.inactiveGroup.action")}
-					</ActionButton>
+					{t("q:looking.inactiveGroup")} {refreshButton()}
 				</div>
 			</Match>
 			<Match when={expiryStatus() === "EXPIRING_SOON"}>
 				<div class="text-xs text-lighter ml-auto text-warning stack horizontal sm items-center">
-					{t("q:looking.inactiveGroup.soon")}{" "}
-					<ActionButton
-						schema={lookingSchema}
-						action="REFRESH_GROUP"
-						size="small"
-						variant="minimal"
-					>
-						{t("q:looking.inactiveGroup.action")}
-					</ActionButton>
+					{t("q:looking.inactiveGroup.soon")} {refreshButton()}
 				</div>
 			</Match>
 		</Switch>
 	);
 }
 
-function StreamsLinkButton() {
+function StreamsLinkButton(props: { streamsCount: number }) {
 	const { t } = useTranslation(["q"]);
-	const data = useLoaderData<typeof loader>();
 
 	return (
 		<LinkButton
@@ -212,20 +217,19 @@ function StreamsLinkButton() {
 			class="stack horizontal xs"
 		>
 			<Image path={navIconUrl("vods")} alt="" width={18} />
-			{t("q:front.nav.streams.title")} ({data.streamsCount})
+			{t("q:front.nav.streams.title")} ({props.streamsCount})
 		</LinkButton>
 	);
 }
 
-function Groups() {
-	const data = useLoaderData<typeof loader>();
-
-	const isFullGroup = () => data.ownGroup?.members.length === FULL_GROUP_SIZE;
+function Groups(props: { data: LookingData }) {
+	const isFullGroup = () =>
+		props.data.ownGroup?.members.length === FULL_GROUP_SIZE;
 
 	const suggestedByUsernames = createMemo(
 		() =>
 			new Map(
-				data.suggestions.map((suggestion) => [
+				props.data.suggestions.map((suggestion) => [
 					suggestion.groupId,
 					suggestion.createdByUsername,
 				]),
@@ -234,11 +238,15 @@ function Groups() {
 	const invitedByUsernames = createMemo(
 		() =>
 			new Map(
-				data.likes.given.map((like) => [like.groupId, like.createdByUsername]),
+				props.data.likes.given.map((like) => [
+					like.groupId,
+					like.createdByUsername,
+				]),
 			),
 	);
 	const receivedLikes = createMemo(
-		() => new Map(data.likes.received.map((like) => [like.groupId, like])),
+		() =>
+			new Map(props.data.likes.received.map((like) => [like.groupId, like])),
 	);
 
 	const suggestedGroupIds = createMemo(
@@ -246,8 +254,8 @@ function Groups() {
 	);
 
 	const groups = createMemo(() =>
-		sortGroups(data.groups, {
-			userCards: data.userCards,
+		sortGroups(props.data.groups, {
+			userCards: props.data.userCards,
 			suggestedGroupIds: suggestedGroupIds(),
 		}),
 	);
@@ -255,9 +263,9 @@ function Groups() {
 		() => new Map(groups().map((group, index) => [group.id, index])),
 	);
 
-	const isSoloGroup = () => data.ownGroup?.members.length === 1;
+	const isSoloGroup = () => props.data.ownGroup?.members.length === 1;
 	const otherActivitiesVisibility = useOtherActivitiesVisibility(
-		() => data.otherActivities,
+		() => props.data.otherActivities,
 	);
 	const isOtherActivitiesShown = createMemo(() =>
 		otherActivitiesVisibility.isShown(),
@@ -276,7 +284,7 @@ function Groups() {
 	};
 
 	const canSuggestGroups = () =>
-		Boolean(data.ownGroup && canSuggest(data.ownGroup));
+		Boolean(props.data.ownGroup && canSuggest(props.data.ownGroup));
 	// a group already invited or suggested has nothing left to point out
 	const isSuggestable = (groupId: number) =>
 		canSuggestGroups() &&
@@ -317,7 +325,7 @@ function Groups() {
 			suggestable={isSuggestable(group().id)}
 			trail={trailOf(group().id)}
 			isSuggested={suggestedGroupIds().has(group().id)}
-			ownGroup={data.ownGroup}
+			ownGroup={props.data.ownGroup}
 		/>
 	);
 
@@ -340,10 +348,10 @@ function Groups() {
 		groupsReceivedLikesFrom(),
 	]);
 
-	const hasOwnGroup = createMemo(() => Boolean(data.ownGroup));
+	const hasOwnGroup = createMemo(() => Boolean(props.data.ownGroup));
 
 	const ownContent = createMemo(() =>
-		hasOwnGroup() ? <OwnGroupContent /> : null,
+		hasOwnGroup() ? <OwnGroupContent data={props.data} /> : null,
 	);
 	const invited = createMemo(() =>
 		hasOwnGroup() ? sortedGroupCards(invitedGroups, "UNLIKE") : null,
@@ -351,12 +359,12 @@ function Groups() {
 
 	return (
 		<LookingColumns
-			flipKey={data.lastUpdated}
+			flipKey={props.data.lastUpdated}
 			isFullGroup={isFullGroup()}
 			own={
 				hasOwnGroup()
 					? {
-							memberCount: data.ownGroup?.members.length ?? 0,
+							memberCount: props.data.ownGroup?.members.length ?? 0,
 							content: ownContent(),
 						}
 					: null
@@ -367,8 +375,8 @@ function Groups() {
 			pinned={
 				isOtherActivitiesShown() ? (
 					<OtherActivities
-						activities={data.otherActivities}
-						now={Math.floor(data.lastUpdated / 1000)}
+						activities={props.data.otherActivities}
+						now={Math.floor(props.data.lastUpdated / 1000)}
 						onDismiss={otherActivitiesVisibility.dismiss}
 					/>
 				) : null
@@ -386,24 +394,24 @@ function Groups() {
 	);
 }
 
-function OwnGroupContent() {
-	const data = useLoaderData<typeof loader>();
-
+function OwnGroupContent(props: { data: LookingData }) {
 	return (
 		<>
 			<GroupCard
-				group={data.ownGroup!}
-				ownGroup={data.ownGroup!}
-				kickableUserIds={data.kickableUserIds}
+				group={props.data.ownGroup!}
+				ownGroup={props.data.ownGroup!}
+				kickableUserIds={props.data.kickableUserIds}
 			/>
-			{data.ownGroup?.inviteCode ? (
+			{props.data.ownGroup?.inviteCode ? (
 				<MemberAdder
-					inviteCode={data.ownGroup.inviteCode}
-					groupMemberIds={data.ownGroup.members.map((m) => m.id)}
+					inviteCode={props.data.ownGroup.inviteCode}
+					groupMemberIds={props.data.ownGroup.members.map((m) => m.id)}
 				/>
 			) : null}
 			<GroupLeaver
-				type={data.ownGroup?.members.length === 1 ? "LEAVE_Q" : "LEAVE_GROUP"}
+				type={
+					props.data.ownGroup?.members.length === 1 ? "LEAVE_Q" : "LEAVE_GROUP"
+				}
 			/>
 		</>
 	);

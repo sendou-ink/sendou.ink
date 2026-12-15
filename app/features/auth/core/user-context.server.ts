@@ -27,6 +27,20 @@ export function getUserContext(): UserContext {
 	return context;
 }
 
+// xxx: might become redundant when we have proper remote functions for user data and split
+/**
+ * Reads the logged in user of the request again: the user middleware read them once, at the request's start. Called
+ * by a mutation that changed them (their preferences, say), as the queries refreshed into its response run in the same
+ * request and would read the user from before the change.
+ */
+export async function refreshUser() {
+	const context = userAsyncLocalStorage.getStore();
+	if (!context?.user) return;
+
+	context.user =
+		(await UserRepository.findLeanById(context.user.id)) ?? context.user;
+}
+
 /** `staleSessionCookie` is set when the session points at a user that no longer exists (e.g. merged away by an account migration) and clears it. */
 export async function getUserFromRequest(
 	request: Request,

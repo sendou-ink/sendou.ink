@@ -1,20 +1,18 @@
+import type { RouteProps } from "@solidjs/router";
+import { createMemo } from "solid-js";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, scrimsPage } from "../../../utils/urls";
+import * as queries from "../api/scrim-match-queries";
 import { ScrimMatchBanner } from "../components/ScrimMatchBanner";
 import { ScrimMatchHeader } from "../components/ScrimMatchHeader";
 import { ScrimMatchTabs } from "../components/ScrimMatchTabs";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Scrim",
-		image: ogPageImage("scrims"),
-		location: args.location,
-	});
-};
+import { ScrimMapByMapContext, ScrimMatchContext } from "../scrims-hooks";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["scrims", "q", "user"],
@@ -25,14 +23,29 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export default function ScrimPage() {
+export default function ScrimPage(props: RouteProps<"/scrims/:id">) {
+	const scrim = createMemo(() => queries.scrimMatch(props.params.id));
+	const mapByMap = createMemo(() => queries.scrimMapByMap(props.params.id));
+	useLiveQueries([queries.scrimMatch.key, queries.scrimMapByMap.key]);
+
+	useMetaTags(() => ({
+		title: "Scrim",
+		image: ogPageImage("scrims"),
+	}));
+
 	return (
-		<Main>
-			<MatchPage>
-				<ScrimMatchHeader />
-				<ScrimMatchBanner />
-				<ScrimMatchTabs />
-			</MatchPage>
-		</Main>
+		<ScrimMatchContext value={scrim}>
+			<ScrimMapByMapContext value={mapByMap}>
+				<UserCardsContext value={() => scrim().userCards}>
+					<Main>
+						<MatchPage>
+							<ScrimMatchHeader />
+							<ScrimMatchBanner />
+							<ScrimMatchTabs />
+						</MatchPage>
+					</Main>
+				</UserCardsContext>
+			</ScrimMapByMapContext>
+		</ScrimMatchContext>
 	);
 }

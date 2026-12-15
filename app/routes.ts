@@ -8,6 +8,7 @@ import * as remote_features_art_routes_art from "./features/art/routes/art.remot
 import * as articleQueries from "./features/articles/api/article-queries";
 import * as remote_features_associations_routes_associations_new from "./features/associations/routes/associations.new.remote";
 import * as remote_features_associations_routes_associations from "./features/associations/routes/associations.remote";
+import * as scheduleQueries from "./features/availability/api/schedule-queries";
 import * as remote_features_availability_routes_t__customUrl_schedule from "./features/availability/routes/t.$customUrl.schedule.remote";
 import * as remote_features_badges_routes_badges__id_edit from "./features/badges/routes/badges.$id.edit.remote";
 import * as remote_features_badges_routes_badges__id from "./features/badges/routes/badges.$id.remote";
@@ -24,13 +25,13 @@ import * as buildStatsQueries from "./features/build-stats/api/build-stats-queri
 import { buildStatsSearchParams } from "./features/build-stats/build-stats-search-params";
 import * as buildQueries from "./features/builds/api/build-queries";
 import { buildsSearchParams } from "./features/builds/builds-search-params";
-import { calendarNewSearchParams } from "./features/calendar/calendar-search-params";
-import * as remote_features_calendar_routes_calendar__id from "./features/calendar/routes/calendar.$id.remote";
-import * as remote_features_calendar_routes_calendar__id_report_winners from "./features/calendar/routes/calendar.$id.report-winners.remote";
-import * as remote_features_calendar_routes_calendar_lan_map from "./features/calendar/routes/calendar.lan-map.remote";
-import * as remote_features_calendar_routes_calendar_new from "./features/calendar/routes/calendar.new.remote";
-import * as remote_features_calendar_routes_calendar from "./features/calendar/routes/calendar.remote";
-import * as remote_features_calendar_routes_events from "./features/calendar/routes/events.remote";
+import * as calendarEventQueries from "./features/calendar/api/calendar-event-queries";
+import * as calendarQueries from "./features/calendar/api/calendar-queries";
+import * as eventsQueries from "./features/calendar/api/events-queries";
+import {
+	calendarNewSearchParams,
+	calendarSearchParams,
+} from "./features/calendar/calendar-search-params";
 import * as remote_features_changelog_routes_changelog_image from "./features/changelog/routes/changelog-image.remote";
 import * as remote_features_dev_tools_routes_dev_errors__kind from "./features/dev-tools/routes/dev.errors.$kind.remote";
 import { feedSearchParams } from "./features/feed/feed-search-params";
@@ -57,14 +58,14 @@ import * as remote_features_plus_suggestions_routes_plus_suggestions_new from ".
 import * as remote_features_plus_suggestions_routes_plus_suggestions from "./features/plus-suggestions/routes/plus.suggestions.remote";
 import * as remote_features_plus_voting_routes_plus_voting from "./features/plus-voting/routes/plus.voting.remote";
 import * as remote_features_plus_voting_routes_plus_voting_results from "./features/plus-voting/routes/plus.voting.results.remote";
-import * as remote_features_scrims_routes_scrims__id from "./features/scrims/routes/scrims.$id.remote";
-import * as remote_features_scrims_routes_scrims_new from "./features/scrims/routes/scrims.new.remote";
-import * as remote_features_scrims_routes_scrims from "./features/scrims/routes/scrims.remote";
-import * as remote_features_sendouq_routes_q_looking from "./features/sendouq/routes/q.looking.remote";
-import * as remote_features_sendouq_routes_q_preparing from "./features/sendouq/routes/q.preparing.remote";
-import * as remote_features_sendouq_routes_q_ready from "./features/sendouq/routes/q.ready.remote";
-import * as remote_features_sendouq_routes_q from "./features/sendouq/routes/q.remote";
-import * as remote_features_sendouq_routes_tiers from "./features/sendouq/routes/tiers.remote";
+import * as scrimMatchQueries from "./features/scrims/api/scrim-match-queries";
+import * as scrimPostQueries from "./features/scrims/api/scrim-post-queries";
+import { scrimsFiltersSearchParams } from "./features/scrims/scrims-search-params";
+import * as sendouqQueries from "./features/sendouq/api/q-queries";
+import {
+	qLookingSearchParams,
+	qSearchParams,
+} from "./features/sendouq/q-search-params";
 import * as remote_features_sendouq_match_routes_q_match__id from "./features/sendouq-match/routes/q.match.$id.remote";
 import * as remote_features_sendouq_streams_routes_q_streams from "./features/sendouq-streams/routes/q.streams.remote";
 import * as remote_features_settings_routes_settings from "./features/settings/routes/settings.remote";
@@ -217,8 +218,11 @@ export const routes = [
 		pattern: "/events",
 		module: lazyModule(() => import("./features/calendar/routes/events.tsx")),
 		component: lazy(() => import("./features/calendar/routes/events.tsx")),
-		remote: remote_features_calendar_routes_events,
-		search: "none",
+		preload: () => {
+			void eventsQueries.userEvents();
+			void eventsQueries.calendarFeedToken();
+			void scheduleQueries.mySchedule();
+		},
 	}),
 	page({
 		id: "features/ban/routes/suspended",
@@ -541,8 +545,11 @@ export const routes = [
 		pattern: "/calendar",
 		module: lazyModule(() => import("./features/calendar/routes/calendar.tsx")),
 		component: lazy(() => import("./features/calendar/routes/calendar.tsx")),
-		remote: remote_features_calendar_routes_calendar,
-		search: "all",
+		preload: ({ location }) => {
+			void calendarQueries.calendarWeek(
+				calendarSearchParams.parse(new URLSearchParams(location.search)),
+			);
+		},
 		index: true,
 	}),
 	page({
@@ -555,8 +562,11 @@ export const routes = [
 		component: lazy(
 			() => import("./features/calendar/routes/calendar.new.tsx"),
 		),
-		remote: remote_features_calendar_routes_calendar_new,
-		search: searchKeys(calendarNewSearchParams),
+		preload: ({ location }) => {
+			void calendarEventQueries.eventForm(
+				calendarNewSearchParams.parse(new URLSearchParams(location.search)),
+			);
+		},
 	}),
 	page({
 		id: "features/calendar/routes/calendar.lan-map",
@@ -568,8 +578,9 @@ export const routes = [
 		component: lazy(
 			() => import("./features/calendar/routes/calendar.lan-map.tsx"),
 		),
-		remote: remote_features_calendar_routes_calendar_lan_map,
-		search: "all",
+		preload: () => {
+			void calendarQueries.lanMap();
+		},
 	}),
 	page({
 		id: "features/calendar/routes/calendar.$id",
@@ -581,8 +592,9 @@ export const routes = [
 		component: lazy(
 			() => import("./features/calendar/routes/calendar.$id.tsx"),
 		),
-		remote: remote_features_calendar_routes_calendar__id,
-		search: "all",
+		preload: ({ params }) => {
+			void calendarEventQueries.calendarEvent(params.id as string);
+		},
 	}),
 	page({
 		id: "features/calendar/routes/calendar.$id.report-winners",
@@ -596,8 +608,9 @@ export const routes = [
 			() =>
 				import("./features/calendar/routes/calendar.$id.report-winners.tsx"),
 		),
-		remote: remote_features_calendar_routes_calendar__id_report_winners,
-		search: "all",
+		preload: ({ params }) => {
+			void calendarEventQueries.eventResultsForm(params.id as string);
+		},
 	}),
 	page({
 		id: "features/map-list-generator/routes/maps",
@@ -1670,8 +1683,12 @@ export const routes = [
 		pattern: "/q",
 		module: lazyModule(() => import("./features/sendouq/routes/q.tsx")),
 		component: lazy(() => import("./features/sendouq/routes/q.tsx")),
-		remote: remote_features_sendouq_routes_q,
-		search: "all",
+		preload: ({ location }) => {
+			const { join } = qSearchParams.parse(
+				new URLSearchParams(location.search),
+			);
+			void sendouqQueries.sqFrontPage(join);
+		},
 		index: true,
 	}),
 	page({
@@ -1696,8 +1713,13 @@ export const routes = [
 		pattern: "/q/looking",
 		module: lazyModule(() => import("./features/sendouq/routes/q.looking.tsx")),
 		component: lazy(() => import("./features/sendouq/routes/q.looking.tsx")),
-		remote: remote_features_sendouq_routes_q_looking,
-		search: "all",
+		preload: ({ location }) => {
+			const { preview } = qLookingSearchParams.parse(
+				new URLSearchParams(location.search),
+			);
+			void sendouqQueries.sqLooking(preview);
+		},
+		chatRooms: () => sendouqQueries.sqLookingChatRooms(),
 	}),
 	page({
 		id: "features/sendouq/routes/q.preparing",
@@ -1707,8 +1729,9 @@ export const routes = [
 			() => import("./features/sendouq/routes/q.preparing.tsx"),
 		),
 		component: lazy(() => import("./features/sendouq/routes/q.preparing.tsx")),
-		remote: remote_features_sendouq_routes_q_preparing,
-		search: "all",
+		preload: () => {
+			void sendouqQueries.sqPreparing();
+		},
 	}),
 	page({
 		id: "features/sendouq/routes/q.ready",
@@ -1716,8 +1739,9 @@ export const routes = [
 		pattern: "/q/ready",
 		module: lazyModule(() => import("./features/sendouq/routes/q.ready.tsx")),
 		component: lazy(() => import("./features/sendouq/routes/q.ready.tsx")),
-		remote: remote_features_sendouq_routes_q_ready,
-		search: "all",
+		preload: () => {
+			void sendouqQueries.sqReadyCheck();
+		},
 	}),
 	page({
 		id: "features/sendouq-match/routes/q.match.$id",
@@ -1762,8 +1786,9 @@ export const routes = [
 		pattern: "/tiers",
 		module: lazyModule(() => import("./features/sendouq/routes/tiers.tsx")),
 		component: lazy(() => import("./features/sendouq/routes/tiers.tsx")),
-		remote: remote_features_sendouq_routes_tiers,
-		search: "all",
+		preload: () => {
+			void sendouqQueries.sqTiers();
+		},
 	}),
 	page({
 		id: "features/tier-list-maker/routes/tier-list-maker",
@@ -1835,8 +1860,13 @@ export const routes = [
 		pattern: "/scrims",
 		module: lazyModule(() => import("./features/scrims/routes/scrims.tsx")),
 		component: lazy(() => import("./features/scrims/routes/scrims.tsx")),
-		remote: remote_features_scrims_routes_scrims,
-		search: "all",
+		preload: ({ location }) => {
+			const filters = scrimsFiltersSearchParams.parse(
+				new URLSearchParams(location.search),
+			);
+			void scrimPostQueries.scrimPosts(filters.associationId);
+			void scrimPostQueries.scrimFilters(filters);
+		},
 		index: true,
 	}),
 	page({
@@ -1845,8 +1875,9 @@ export const routes = [
 		pattern: "/scrims/new",
 		module: lazyModule(() => import("./features/scrims/routes/scrims.new.tsx")),
 		component: lazy(() => import("./features/scrims/routes/scrims.new.tsx")),
-		remote: remote_features_scrims_routes_scrims_new,
-		search: "all",
+		preload: () => {
+			void scrimPostQueries.scrimPostForm();
+		},
 	}),
 	page({
 		id: "features/scrims/routes/scrims.$id",
@@ -1854,8 +1885,11 @@ export const routes = [
 		pattern: "/scrims/:id",
 		module: lazyModule(() => import("./features/scrims/routes/scrims.$id.tsx")),
 		component: lazy(() => import("./features/scrims/routes/scrims.$id.tsx")),
-		remote: remote_features_scrims_routes_scrims__id,
-		search: "all",
+		preload: ({ params }) => {
+			void scrimMatchQueries.scrimMatch(params.id as string);
+			void scrimMatchQueries.scrimMapByMap(params.id as string);
+		},
+		chatRooms: (params) => scrimMatchQueries.scrimChatRooms(params.id),
 	}),
 	page({
 		id: "features/associations/routes/associations",

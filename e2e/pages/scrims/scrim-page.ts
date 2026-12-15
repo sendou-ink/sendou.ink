@@ -55,6 +55,7 @@ export class ScrimPage {
 			/** The banner of the map waiting to be played, its mode and stage in its test id. */
 			currentMap: page.getByTestId(/^banner-map-[A-Z]{2}-\d+$/),
 			statsRoot: page.getByTestId("scrim-stats-root"),
+			canceledBanner: page.getByText(/^Canceled by /),
 		};
 	}
 

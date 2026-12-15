@@ -8,6 +8,7 @@ import { respond } from "@solidjs/web";
 import * as v from "valibot";
 import type { AuthenticatedUser } from "~/features/auth/core/user.server";
 import { requireUser } from "~/features/auth/core/user.server";
+import { ConcurrentModificationError } from "~/utils/errors";
 import { badRequest } from "~/utils/remix.server";
 import type { AnySchema, AnySyncSchema } from "~/utils/schema";
 import { fieldErrorsFromIssues } from "./parse.server";
@@ -19,7 +20,7 @@ interface MutationContext {
 }
 
 /** What a caller passes: the schema's input, or its output when the input is `unknown` (a `preprocess`ed schema). */
-type MutationInput<TSchema extends AnySchema> =
+export type MutationInput<TSchema extends AnySchema> =
 	unknown extends v.InferInput<TSchema>
 		? v.InferOutput<TSchema>
 		: v.InferInput<TSchema>;
@@ -88,4 +89,28 @@ export function defineFormMutation<TSchema extends AnySchema, TResult>(
 /** The field errors a form mutation answers with, revalidating nothing: the page stays as it was. */
 export function fieldErrors(errors: FieldErrors) {
 	return respond({ fieldErrors: errors }, { revalidate: [] });
+}
+
+/**
+ * Runs a mutation's work, answering with `refreshed()` instead when another request changed what it works on first
+ * (a `ConcurrentModificationError`): the user acted on a page out of date, so it is refreshed to show the current
+ * state rather than an error.
+ *
+ * @example
+ * return refreshedOnConflict(async () => {
+ * 	await SQGroupRepository.leaveGroup(user.id);
+ * 	return redirect(SENDOUQ_PAGE);
+ * }, () => reload({ revalidate: [queries.sqLooking.key] }));
+ */
+export async function refreshedOnConflict<T>(
+	run: () => Promise<T>,
+	refreshed: () => T,
+): Promise<T> {
+	try {
+		return await run();
+	} catch (error) {
+		if (error instanceof ConcurrentModificationError) return refreshed();
+
+		throw error;
+	}
 }

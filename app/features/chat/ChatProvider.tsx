@@ -532,9 +532,9 @@ function useChatRouteSync(options: {
 }
 
 /**
- * Chat rooms the current route surfaces (loader `chatRooms`). `autoOpen` ones open for the viewer
- * (a SendouQ match opens match chat and group chat as one split view); the rest are only listed
- * for the viewer to open (staff reading group chats of a match they are not in). An accessor.
+ * Chat rooms the current route surfaces (loader `chatRooms`, or the `chatRooms` of its `page()` entry). `autoOpen`
+ * ones open for the viewer (a SendouQ match opens match chat and group chat as one split view); the rest are only
+ * listed for the viewer to open (staff reading group chats of a match they are not in). An accessor.
  */
 export function useCurrentRouteChatRooms(): Accessor<RouteChatRoom[]> {
 	const matches = useMatches();
@@ -543,6 +543,15 @@ export function useCurrentRouteChatRooms(): Accessor<RouteChatRoom[]> {
 	return createMemo(
 		() => {
 			for (const match of matches()) {
+				const readChatRooms = match.info?.chatRooms;
+				if (readChatRooms) {
+					// the chat is no part of the page, a failed read leaves it without the page's rooms
+					return readChatRooms(match.params).then(
+						(rooms) => (rooms.length > 0 ? rooms : EMPTY_ROUTE_ROOMS),
+						() => EMPTY_ROUTE_ROOMS,
+					);
+				}
+
 				const matchData = match.loaderData as
 					| { chatRooms?: RouteChatRoom[] }
 					| undefined;

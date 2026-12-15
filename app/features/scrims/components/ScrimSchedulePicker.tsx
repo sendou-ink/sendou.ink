@@ -21,8 +21,8 @@ import {
 	databaseTimestampToDate,
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
+import type { ScrimPostFormData } from "../api/scrim-post-queries";
 import * as Scrim from "../core/Scrim";
-import type { ScrimsNewLoaderData } from "../loaders/scrims.new.server";
 import { SCRIM } from "../scrims-constants";
 import styles from "./ScrimSchedulePicker.module.css";
 
@@ -49,8 +49,8 @@ interface DaySlot extends Scrim.PickableSlot {
  */
 export function ScrimSchedulePicker(props: {
 	schedule: RosterScheduleData;
-	scheduleUsers: ScrimsNewLoaderData["scheduleUsers"];
-	teams: ScrimsNewLoaderData["teams"];
+	scheduleUsers: ScrimPostFormData["scheduleUsers"];
+	teams: ScrimPostFormData["teams"];
 	from: FromValue;
 	at: Date | undefined;
 	onPick: (pick: { at: Date; rangeEnd: string | null }) => void;
@@ -350,7 +350,7 @@ function Legend(props: { minPlayers: number }) {
 
 function rosterUserIds(args: {
 	from: FromValue;
-	teams: ScrimsNewLoaderData["teams"];
+	teams: ScrimPostFormData["teams"];
 	viewerId?: number;
 }): Array<number> {
 	if (!args.viewerId) return [];

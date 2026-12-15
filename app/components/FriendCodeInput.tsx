@@ -1,10 +1,11 @@
 import { Show } from "solid-js";
 import { Image } from "~/components/Image";
 import { InfoPopover } from "~/components/InfoPopover";
+import * as sendouqMutations from "~/features/sendouq/api/q-mutations";
 import { addFriendCodeSchema } from "~/features/sendouq/q-schemas";
 import { SendouForm } from "~/form/SendouForm";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { navIconUrl, SENDOUQ_PAGE } from "~/utils/urls";
+import { navIconUrl } from "~/utils/urls";
 
 const FC_INFO_IMAGE_URL = navIconUrl("fc-info");
 
@@ -17,8 +18,7 @@ export function FriendCodeInput(props: { friendCode?: string | null }) {
 			fallback={
 				<SendouForm
 					schema={addFriendCodeSchema}
-					action={SENDOUQ_PAGE}
-					revalidateRoot
+					mutation={sendouqMutations.addFriendCode}
 					submitButtonText={t("common:actions.save")}
 				>
 					{({ FormField }) => (

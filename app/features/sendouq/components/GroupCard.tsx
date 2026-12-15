@@ -2,10 +2,10 @@ import { dynamic } from "@solidjs/web";
 import type { SqlBool } from "kysely";
 import * as R from "remeda";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouPopover } from "~/components/elements/Popover";
+import { FormWithConfirm } from "~/components/FormWithConfirm";
 import {
 	Image,
 	ModeImage,
@@ -30,17 +30,18 @@ import {
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { SendouForm } from "~/form/SendouForm";
+import { useMutation } from "~/hooks/useMutation";
 import { languagesUnified } from "~/modules/i18n/config";
 import { Trans, useTranslation } from "~/modules/i18n/useTranslation";
 import { SPLATTERCOLOR_SCREEN_ID } from "~/modules/in-game-lists/weapon-ids";
 import { inGameNameWithoutDiscriminator } from "~/utils/strings";
-import { SENDOUQ_LOOKING_PAGE, TIERS_PAGE, tierImageUrl } from "~/utils/urls";
+import { TIERS_PAGE, tierImageUrl } from "~/utils/urls";
+import * as mutations from "../api/q-mutations";
 import type {
 	SQGroup,
 	SQGroupMember,
 	SQOwnGroup,
 } from "../core/SendouQ.server";
-import { lookingSchema } from "../q-action-schemas";
 import { FULL_GROUP_SIZE } from "../q-constants";
 import { updateGroupNoteSchema } from "../q-schemas";
 import { resolveFutureMatchModes } from "../q-utils";
@@ -58,6 +59,17 @@ export type GroupCardAction =
 	| "GROUP_UP"
 	| "MATCH_UP"
 	| "MATCH_UP_RECHALLENGE";
+
+const ACTION_MUTATIONS = {
+	LIKE: mutations.like,
+	UNLIKE: mutations.unlike,
+	GROUP_UP: mutations.groupUp,
+	MATCH_UP: mutations.matchUp,
+	MATCH_UP_RECHALLENGE: mutations.matchUp,
+} satisfies Record<
+	GroupCardAction,
+	(targetGroupId: number) => Promise<unknown>
+>;
 
 export function GroupCard(props: {
 	group: SQGroup | SQOwnGroup;
@@ -78,6 +90,10 @@ export function GroupCard(props: {
 	kickableUserIds?: number[];
 }) {
 	const { t } = useTranslation(["q"]);
+	const act = useMutation((action: GroupCardAction, targetGroupId: number) =>
+		ACTION_MUTATIONS[action](targetGroupId),
+	);
+	const suggest = useMutation(mutations.suggest);
 
 	const hideNote = () =>
 		Boolean(props.displayOnly) ||
@@ -250,36 +266,27 @@ export function GroupCard(props: {
 					<div class="stack sm horizontal items-center justify-center">
 						<Show when={actionToShow()}>
 							{(action) => (
-								<ActionButton
-									schema={lookingSchema}
-									action={
-										action() === "MATCH_UP_RECHALLENGE"
-											? "MATCH_UP"
-											: (action() as Exclude<
-													GroupCardAction,
-													"MATCH_UP_RECHALLENGE"
-												>)
-									}
-									fields={{ targetGroupId: props.group.id }}
+								<SendouButton
 									size="small"
 									variant={action() === "UNLIKE" ? "destructive" : undefined}
+									isPending={act.pending()}
+									onClick={() => void act(action(), props.group.id)}
 									testId="group-card-action-button"
 								>
 									{actionButtonText(action())}
-								</ActionButton>
+								</SendouButton>
 							)}
 						</Show>
 						{props.suggestable ? (
-							<ActionButton
-								schema={lookingSchema}
-								action="SUGGEST"
-								fields={{ targetGroupId: props.group.id }}
+							<SendouButton
 								size="small"
 								variant="outlined"
+								isPending={suggest.pending()}
+								onClick={() => void suggest(props.group.id)}
 								testId="group-card-suggest-button"
 							>
 								{t("q:looking.groups.actions.suggest")}
-							</ActionButton>
+							</SendouButton>
 						) : null}
 					</div>
 					<Show when={props.trail}>
@@ -467,27 +474,27 @@ function ReadyIndicator(props: { isReady: boolean }) {
 
 function MemberKicker(props: { member: SQGroupMember }) {
 	const { t } = useTranslation(["common", "q"]);
+	const kickFromGroup = useMutation(mutations.kickFromGroup);
 
 	return (
 		<div class="stack horizontal sm items-center justify-between text-xxs text-warning">
 			{t("q:looking.groups.missedReadyCheck")}
-			<ActionButton
-				schema={lookingSchema}
-				action="KICK_FROM_GROUP"
-				fields={{ userId: props.member.id }}
-				formAction={SENDOUQ_LOOKING_PAGE}
-				variant="minimal-destructive"
-				size="miniscule"
-				testId="group-card-kick-button"
-				confirm={{
-					dialogHeading: t("q:looking.groups.actions.kick.confirm", {
-						name: props.member.username,
-					}),
-					submitButtonText: t("q:looking.groups.actions.kick"),
-				}}
+			<FormWithConfirm
+				dialogHeading={t("q:looking.groups.actions.kick.confirm", {
+					name: props.member.username,
+				})}
+				submitButtonText={t("q:looking.groups.actions.kick")}
+				onConfirm={() => void kickFromGroup(props.member.id)}
 			>
-				{t("q:looking.groups.actions.kick")}
-			</ActionButton>
+				<SendouButton
+					variant="minimal-destructive"
+					size="miniscule"
+					isPending={kickFromGroup.pending()}
+					testId="group-card-kick-button"
+				>
+					{t("q:looking.groups.actions.kick")}
+				</SendouButton>
+			</FormWithConfirm>
 		</div>
 	);
 }
@@ -541,7 +548,7 @@ function AddPrivateNoteForm(props: {
 	return (
 		<SendouForm
 			schema={updateGroupNoteSchema}
-			action={SENDOUQ_LOOKING_PAGE}
+			mutation={mutations.updateNote}
 			defaultValues={{ value: props.note ?? "" }}
 			class="stack sm mt-1"
 			submitButtonText={t("common:actions.save")}

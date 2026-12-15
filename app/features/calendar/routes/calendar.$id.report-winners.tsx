@@ -1,4 +1,5 @@
-import { createUniqueId, For, Show } from "solid-js";
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, createUniqueId, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { UserSearch } from "~/components/elements/UserSearch";
 import { FormMessage } from "~/components/FormMessage";
@@ -9,47 +10,48 @@ import { useTranslatedTexts } from "~/form/fields/FormFieldWrapper";
 import { SendouForm } from "~/form/SendouForm";
 import type { ArrayItemRenderContext } from "~/form/types";
 import { errorMessageId } from "~/form/utils";
-import { useLoaderData } from "~/glue/matches";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import type { MetaFunction } from "~/utils/http";
-import type { SerializeFrom } from "~/utils/remix";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { Unpacked } from "~/utils/types";
+import * as mutations from "../api/calendar-event-mutations";
+import type { EventResultsFormData } from "../api/calendar-event-queries";
+import * as queries from "../api/calendar-event-queries";
 import { CALENDAR_EVENT_RESULT } from "../calendar-constants";
 import {
 	EMPTY_REPORTED_PLAYER,
 	type ReportedPlayer,
 	reportWinnersFormSchema,
 } from "../calendar-report-winners-schemas";
-import type { loader } from "../loaders/calendar.$id.report-winners.server";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Report winners",
-		image: ogPageImage("calendar"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: "calendar",
 };
 
-export default function ReportWinnersPage() {
+export default function ReportWinnersPage(
+	props: RouteProps<"/calendar/:id/report-winners">,
+) {
 	const { t } = useTranslation(["calendar"]);
-	const data = useLoaderData<typeof loader>();
+	const data = createMemo(() => queries.eventResultsForm(props.params.id));
+
+	useMetaTags(() => ({
+		title: "Report winners",
+		image: ogPageImage("calendar"),
+	}));
 
 	return (
 		<Main halfWidth>
 			<SendouForm
 				schema={reportWinnersFormSchema}
+				mutation={mutations.reportWinners}
 				title={t("calendar:forms.reportResultsHeader", {
-					eventName: data.name,
+					eventName: data().name,
 				})}
 				defaultValues={{
-					participantCount: data.participantCount ?? undefined,
-					teams: data.winners.map((team) => ({
+					eventId: data().eventId,
+					participantCount: data().participantCount ?? undefined,
+					teams: data().winners.map((team) => ({
 						teamName: team.teamName,
 						placement: team.placement,
 						players: team.players.map(playerToFormValue),
@@ -83,7 +85,7 @@ export default function ReportWinnersPage() {
 }
 
 type LoadedPlayer = Unpacked<
-	Unpacked<SerializeFrom<typeof loader>["winners"]>["players"]
+	Unpacked<EventResultsFormData["winners"]>["players"]
 >;
 
 function playerToFormValue(player: LoadedPlayer): ReportedPlayer {

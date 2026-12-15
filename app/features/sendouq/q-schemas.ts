@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { stringConstant, textAreaOptional, textField } from "~/form/fields";
+import { textAreaOptional, textField } from "~/form/fields";
 import { normalizeFriendCode } from "~/utils/schema";
 import {
 	FRIEND_CODE_DIGIT_COUNT,
@@ -8,8 +8,12 @@ import {
 	SENDOUQ,
 } from "./q-constants";
 
+export const joinQueueSchema = v.object({
+	/** Straight to looking alone, rather than preparing a group first. */
+	direct: v.boolean(),
+});
+
 export const updateGroupNoteSchema = v.object({
-	_action: stringConstant("UPDATE_NOTE"),
 	value: textAreaOptional({
 		label: "labels.note",
 		maxLength: SENDOUQ.OWN_PUBLIC_NOTE_MAX_LENGTH,
@@ -34,7 +38,6 @@ export const friendCodeField = textField({
 });
 
 export const addFriendCodeSchema = v.object({
-	_action: stringConstant("ADD_FRIEND_CODE"),
 	friendCode: friendCodeField,
 });
 

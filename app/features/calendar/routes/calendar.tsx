@@ -23,33 +23,25 @@ import { DAYS_SHOWN_AT_A_TIME } from "~/features/calendar/calendar-constants";
 import { useCollapsableEvents } from "~/features/calendar/calendar-hooks";
 import { calendarSearchParams } from "~/features/calendar/calendar-search-params";
 import { calendarIcalFeed } from "~/features/calendar/calendar-urls";
-import { useLoaderData } from "~/glue/matches";
 import { useUserIntlPreference } from "~/hooks/intl/useUserIntlPreference";
 import { dragToScroll } from "~/hooks/useDragToScroll";
+import { useMetaTags } from "~/hooks/useMetaTags";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import { localDateToDayMonthYear } from "~/utils/dates";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import type { DayMonthYear } from "~/utils/schema";
 import { CALENDAR_PAGE, LAN_MAP_PAGE, navIconUrl } from "~/utils/urls";
+import type { CalendarWeekData } from "../api/calendar-queries";
+import * as queries from "../api/calendar-queries";
 import { FiltersBar } from "../components/FiltersBar";
 import { TournamentCard } from "../components/TournamentCard";
 import * as CalendarWeek from "../core/CalendarWeek";
-import type { CalendarLoaderData, loader } from "../loaders/calendar.server";
 import styles from "./calendar.module.css";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Calendar",
-		ogTitle: "Splatoon competitive event calendar",
-		image: ogPageImage("calendar"),
-		location: args.location,
-		description:
-			"Browser Splatoon competitive tournaments and events both local and online. Events for players of all skill levels from newcomer to pro.",
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "front"],
@@ -62,8 +54,17 @@ export const handle: SendouRouteHandle = {
 
 export default function CalendarPage() {
 	const { t } = useTranslation(["calendar", "common"]);
-	const data = useLoaderData<typeof loader>();
+	const searchParams = useLocationSearchParams(calendarSearchParams);
+	const data = createMemo(() => queries.calendarWeek(searchParams()));
 	const { timeZone } = useUserIntlPreference();
+
+	useMetaTags(() => ({
+		title: "Calendar",
+		ogTitle: "Splatoon competitive event calendar",
+		image: ogPageImage("calendar"),
+		description:
+			"Browser Splatoon competitive tournaments and events both local and online. Events for players of all skill levels from newcomer to pro.",
+	}));
 
 	const inViewerZone = (date: number) => {
 		const zone = timeZone();
@@ -74,14 +75,14 @@ export default function CalendarPage() {
 	);
 
 	const week = createMemo(() =>
-		CalendarWeek.around(data.dateViewed ?? today()),
+		CalendarWeek.around(data().dateViewed ?? today()),
 	);
 	const shownStartKey = () => {
 		const first = week().shown[0];
 		return `${first.year}-${first.month}-${first.day}`;
 	};
 	const eventTimesByDay = createMemo(() =>
-		R.groupBy(data.eventTimes, (eventTime) => {
+		R.groupBy(data().eventTimes, (eventTime) => {
 			const eventDate = inViewerZone(eventTime.at);
 			return dayKey({ month: eventDate.getMonth(), day: eventDate.getDate() });
 		}),
@@ -121,12 +122,12 @@ export default function CalendarPage() {
 								{t("calendar:icalFeed")}
 							</SendouButton>
 						}
-						url={calendarIcalFeed(data.filters)}
+						url={calendarIcalFeed(data().filters)}
 					/>
 				</div>
 			</div>
 			<div class={styles.columnsWidthContainer}>
-				<FiltersBar />
+				<FiltersBar data={data()} />
 			</div>
 			<Show when={shownStartKey()} keyed>
 				{(_shownStartKey) => (
@@ -272,7 +273,7 @@ function DayEventsColumn(props: {
 	month: number;
 	year: number;
 	isToday: boolean;
-	eventTimes: CalendarLoaderData["eventTimes"];
+	eventTimes: CalendarWeekData["eventTimes"];
 }) {
 	const eventTimesCollapsed = useCollapsableEvents(() => props.eventTimes);
 

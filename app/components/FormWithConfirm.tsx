@@ -5,6 +5,7 @@ import {
 	createSignal,
 	createUniqueId,
 	For,
+	onFlush,
 	Show,
 } from "solid-js";
 import {
@@ -43,7 +44,7 @@ export function FormWithConfirm(props: {
 	/** controlled open state, no child trigger needed */
 	isOpen?: boolean;
 	onOpenChange?: (isOpen: boolean) => void;
-	/** runs instead of submitting a form (client only action) */
+	/** runs instead of submitting a form (a mutation call or a client only action) */
 	onConfirm?: () => void;
 }) {
 	const componentsFetcher = useFetcher();
@@ -139,7 +140,8 @@ export function FormWithConfirm(props: {
 								isDisabled={props.isSubmitDisabled}
 								testId={dialogOpen() ? "confirm-button" : submitButtonTestId()}
 								onClick={() => {
-									closeDialog();
+									// closes now, not once a mutation `onConfirm` calls has landed
+									onFlush(() => closeDialog());
 									props.onConfirm?.();
 								}}
 							>

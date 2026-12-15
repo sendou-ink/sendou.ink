@@ -5,13 +5,13 @@ import { MapPin, Repeat, Undo2 } from "~/components/icons/lucide";
 import { MatchActionTab } from "~/components/match-page/MatchActionTab";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
 import { useUser } from "~/features/auth/core/user";
-import { useLoaderData } from "~/glue/matches";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import * as mutations from "../api/scrim-match-mutations";
+import type { ScrimMapByMapData } from "../api/scrim-match-queries";
 import * as Scrim from "../core/Scrim";
 import * as ScrimMapByMap from "../core/ScrimMapByMap";
-import type { loader } from "../loaders/scrims.$id.server";
-import { scrimIdActionSchema } from "../scrims-schemas";
+import { useScrimMapByMap, useScrimMatch } from "../scrims-hooks";
 import type { ScrimSide } from "../scrims-types";
 import { PickMapDialog } from "./PickMapDialog";
 import { ScrimMapListManager } from "./ScrimMapListManager";
@@ -20,25 +20,24 @@ import styles from "./ScrimMatchActionTab.module.css";
 const ALPHA_TEAM_ID = 1;
 const BRAVO_TEAM_ID = 2;
 
-type CurrentMap = NonNullable<
-	ReturnType<typeof useLoaderData<typeof loader>>["mapByMap"]["currentMap"]
->;
+type CurrentMap = NonNullable<ScrimMapByMapData["currentMap"]>;
 
 export function ScrimMatchActionTab() {
-	const data = useLoaderData<typeof loader>();
+	const scrim = useScrimMatch();
+	const mapByMap = useScrimMapByMap();
 	const user = useUser();
 
 	const viewerSide = () => {
 		const viewer = user();
-		return viewer ? Scrim.sideOfUser(data.post, viewer.id) : null;
+		return viewer ? Scrim.sideOfUser(scrim().post, viewer.id) : null;
 	};
 
 	return (
-		<Show when={!data.mapByMap.locked}>
+		<Show when={!mapByMap().locked}>
 			<Show when={viewerSide()} fallback={<NotParticipantSection />}>
 				{(side) => (
 					<Show
-						when={data.mapByMap.currentMap}
+						when={mapByMap().currentMap}
 						fallback={
 							<SendouTabPanel id={TAB_KEYS.ACTION}>
 								<ScrimMapListManager viewerSide={side()} standalone />
@@ -68,13 +67,16 @@ function NotParticipantSection() {
 
 function ReportMapSection(props: { viewerSide: ScrimSide; map: CurrentMap }) {
 	const { t } = useTranslation(["q"]);
-	const data = useLoaderData<typeof loader>();
-	const reportMap = useActionSubmit(scrimIdActionSchema);
+	const scrim = useScrimMatch();
+	const reportMap = useMutation(mutations.reportMap);
 
-	const acceptedRequest = () => data.post.requests.find((r) => r.isAccepted)!;
+	const acceptedRequest = () =>
+		scrim().post.requests.find((r) => r.isAccepted)!;
 
 	const alphaName = () =>
-		data.post.team ? Scrim.sideDisplayName(data.post) : t("q:match.groupAlpha");
+		scrim().post.team
+			? Scrim.sideDisplayName(scrim().post)
+			: t("q:match.groupAlpha");
 	const bravoName = () =>
 		acceptedRequest().team
 			? Scrim.sideDisplayName(acceptedRequest())
@@ -94,9 +96,10 @@ function ReportMapSection(props: { viewerSide: ScrimSide; map: CurrentMap }) {
 					stageId={props.map.stageId}
 					mode={props.map.mode}
 					withKo={false}
-					isSubmitting={reportMap.state() !== "idle"}
+					isSubmitting={reportMap.pending()}
 					onSubmit={({ winnerId }) => {
-						reportMap.submit("REPORT_MAP", {
+						void reportMap({
+							scrimPostId: scrim().post.id,
 							mapId,
 							winnerSide: winnerId === ALPHA_TEAM_ID ? "ALPHA" : "BRAVO",
 						});
@@ -113,11 +116,12 @@ function ReportMapSection(props: { viewerSide: ScrimSide; map: CurrentMap }) {
 
 function MapActionButtons(props: { currentMap: CurrentMap }) {
 	const { t } = useTranslation(["scrims"]);
-	const data = useLoaderData<typeof loader>();
-	const undoMap = useActionSubmit(scrimIdActionSchema);
-	const replayMap = useActionSubmit(scrimIdActionSchema);
+	const scrim = useScrimMatch();
+	const mapByMap = useScrimMapByMap();
+	const undoMap = useMutation(mutations.undoMap);
+	const replayMap = useMutation(mutations.replayMap);
 
-	const maps = () => data.mapByMap?.maps ?? [];
+	const maps = () => mapByMap().maps;
 	const latest = () => Scrim.lastReportedMap(maps());
 	const undoAllowed = () => ScrimMapByMap.canUndo(latest(), maps());
 	const replayAllowed = () => Boolean(latest());
@@ -131,12 +135,12 @@ function MapActionButtons(props: { currentMap: CurrentMap }) {
 				variant="minimal-destructive"
 				size="miniscule"
 				icon={<Undo2 size={16} />}
-				isPending={undoMap.state() !== "idle"}
+				isPending={undoMap.pending()}
 				isDisabled={!undoAllowed()}
 				onClick={() => {
 					const latestMap = latest();
 					if (!latestMap) return;
-					undoMap.submit("UNDO_MAP", { mapId: latestMap.id });
+					void undoMap({ scrimPostId: scrim().post.id, mapId: latestMap.id });
 				}}
 			>
 				{t("scrims:mapByMap.undo")}
@@ -146,10 +150,13 @@ function MapActionButtons(props: { currentMap: CurrentMap }) {
 				variant="minimal"
 				size="miniscule"
 				icon={<Repeat size={16} />}
-				isPending={replayMap.state() !== "idle"}
+				isPending={replayMap.pending()}
 				isDisabled={!replayAllowed()}
 				onClick={() => {
-					replayMap.submit("REPLAY_MAP", { mapId: props.currentMap.id });
+					void replayMap({
+						scrimPostId: scrim().post.id,
+						mapId: props.currentMap.id,
+					});
 				}}
 			>
 				{t("scrims:mapByMap.replay")}
@@ -157,6 +164,7 @@ function MapActionButtons(props: { currentMap: CurrentMap }) {
 			<Show when={pickDialogKey()} keyed>
 				{(_pickDialogKey) => (
 					<PickMapDialog
+						scrimPostId={scrim().post.id}
 						mapId={props.currentMap.id}
 						heading={t("scrims:mapByMap.pickDialog.heading")}
 						trigger={

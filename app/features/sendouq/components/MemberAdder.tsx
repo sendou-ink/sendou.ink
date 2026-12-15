@@ -1,15 +1,13 @@
 import { createSignal, For, Show } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { Check, Clipboard, Plus } from "~/components/icons/lucide";
-import { SubmitButton } from "~/components/SubmitButton";
 import { sendouQInviteLink } from "~/features/sendouq/q-urls";
-import { useFetcher } from "~/glue/fetcher";
 import { useFriendsForAdding } from "~/hooks/swr";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
-import { SENDOU_INK_BASE_URL, SENDOUQ_PREPARING_PAGE } from "~/utils/urls";
-import type { SendouQPreparingAction } from "../actions/q.preparing.server";
-import { preparingSchema } from "../q-action-schemas";
+import { SENDOU_INK_BASE_URL } from "~/utils/urls";
+import * as mutations from "../api/q-mutations";
 
 export function MemberAdder(props: {
 	inviteCode: string;
@@ -45,45 +43,38 @@ export function MemberAdder(props: {
 }
 
 function AddFriendRow(props: { groupMemberIds: number[] }) {
-	const { t } = useTranslation(["q"]);
+	const { t } = useTranslation(["q", "common"]);
 	const [friend, setFriend] = createSignal<number>();
-	const fetcher = useFetcher<SendouQPreparingAction>();
-
-	const showMemberAddError = () => {
-		const data = fetcher.data();
-		return Boolean(data && "error" in data && data.error === "taken");
-	};
+	const [isFriendTaken, setIsFriendTaken] = createSignal(false);
+	const addFriend = useMutation(mutations.addFriend, {
+		onResult: (result) => setIsFriendTaken(result?.error === "taken"),
+	});
 
 	return (
 		<>
-			<form
-				method="post"
-				action={SENDOUQ_PREPARING_PAGE}
-				onSubmit={(event) => {
-					event.preventDefault();
-					void fetcher.submit(
-						new FormData(event.currentTarget, event.submitter),
-						{ method: "post", action: SENDOUQ_PREPARING_PAGE },
-					);
-				}}
-			>
+			<div>
 				<label for="players">{t("q:looking.groups.adder.quickAdd")}</label>
 				<div class="stack horizontal sm items-center">
 					<FriendDropdown
 						setFriend={setFriend}
 						groupMemberIds={props.groupMemberIds}
 					/>
-					<SubmitButton
+					<SendouButton
 						shape="square"
 						variant="outlined"
-						schema={preparingSchema}
-						_action="ADD_FRIEND"
 						isDisabled={!friend()}
+						isPending={addFriend.pending()}
+						onClick={() => {
+							const friendId = friend();
+							if (friendId) void addFriend(friendId);
+						}}
 						icon={<Plus />}
+						aria-label={t("common:actions.add")}
+						testId="add-friend-button"
 					/>
 				</div>
-			</form>
-			{showMemberAddError() ? (
+			</div>
+			{isFriendTaken() ? (
 				<div class="text-xxs text-center font-bold text-error">
 					{t("q:looking.groups.adder.error")}
 				</div>

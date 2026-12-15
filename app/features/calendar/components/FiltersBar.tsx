@@ -1,5 +1,5 @@
 import * as R from "remeda";
-import { createSignal, For, Show, snapshot } from "solid-js";
+import { createMemo, createSignal, For, Show, snapshot } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouSelect, SendouSelectItem } from "~/components/elements/Select";
 import { SendouSwitch } from "~/components/elements/Switch";
@@ -21,28 +21,38 @@ import {
 	CheckboxGroupFormField,
 	RadioGroupFormField,
 } from "~/form/fields/InputGroupFormField";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { gamesShort, versusShort } from "~/modules/in-game-lists/games";
 import { modesShortWithSpecial } from "~/modules/in-game-lists/modes";
 import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import * as mutations from "../api/calendar-mutations";
+import type { CalendarWeekData } from "../api/calendar-queries";
 import * as CalendarEvent from "../core/CalendarEvent";
-import type { CalendarLoaderData } from "../loaders/calendar.server";
 
-export function FiltersBar() {
+export function FiltersBar(props: { data: CalendarWeekData }) {
 	const { t } = useTranslation(["calendar", "common", "forms"]);
 	const user = useUser();
-	const data = useLoaderData<CalendarLoaderData>();
 	const [params, setParams] = useSearchParamsTyped(calendarSearchParams);
-	const persistFetcher = useFetcher();
+	const saveFiltersAsDefault = useMutation(mutations.saveFiltersAsDefault);
 
-	// once edited the URL is the whole truth, and it is ahead of the loader data while a change loads
-	const filters = () =>
-		params().useDefaults
-			? data.filters
-			: R.pick(params(), [...CalendarEvent.FILTERS_KEYS]);
+	// once edited the URL is the whole truth, and it is ahead of the query while a change loads;
+	// equal filters from a revalidation keep the popovers' half typed drafts
+	const filters = createMemo(
+		() =>
+			params().useDefaults
+				? props.data.filters
+				: R.pick(params(), [...CalendarEvent.FILTERS_KEYS]),
+		{ equals: R.isDeepEqual },
+	);
 	const defaults = CalendarEvent.defaultFilters();
+	const viewedDayMonthYear = () => {
+		const { day, month, year } = params();
+
+		return day !== null && month !== null && year !== null
+			? { day, month, year }
+			: null;
+	};
 
 	const tagItems = () =>
 		calendarFilterTags.map((tag) => ({
@@ -452,14 +462,14 @@ export function FiltersBar() {
 					: undefined
 			}
 			actions={
-				user() && data.canSaveAsDefault ? (
+				user() && props.data.canSaveAsDefault ? (
 					<SendouButton
 						icon={<Star />}
-						isDisabled={persistFetcher.state() !== "idle"}
+						isDisabled={saveFiltersAsDefault.pending()}
 						onClick={() =>
-							persistFetcher.submit(snapshot(filters()), {
-								method: "post",
-								encType: "application/json",
+							void saveFiltersAsDefault({
+								filters: snapshot(filters()),
+								viewed: viewedDayMonthYear(),
 							})
 						}
 						data-testid="save-filters-as-default-button"

@@ -325,18 +325,29 @@ const SIDE_EFFECT_ONLY_SETUP_FILES = [
 	"/app/glue/server-functions-setup.server.ts",
 ];
 
+/** What the server functions plugin turns a `"use server"` module into, which runs before this sees it. */
+const SERVER_FUNCTION_MODULE = /\b(?:create|register)ServerReference\b/;
+
 /**
  * The generated entries import `clientSetup` and `serverSetup` for their side effects only, which
- * `"sideEffects": false` in package.json would let the bundler drop.
+ * `"sideEffects": false` in package.json would let the bundler drop. The same goes for the server
+ * function manifest, which imports every `"use server"` module so its functions are registered when
+ * the server starts: dropped, a mutation called before any page importing it was rendered on the
+ * server answers with a 404.
  */
 function keepSetupFiles(): Plugin {
 	return {
 		name: "keep-setup-files",
 		apply: "build",
 		transform(code, id) {
-			if (!SIDE_EFFECT_ONLY_SETUP_FILES.some((file) => id.endsWith(file))) {
-				return null;
-			}
+			const isSetupFile = SIDE_EFFECT_ONLY_SETUP_FILES.some((file) =>
+				id.endsWith(file),
+			);
+			const isServerFunctionModule =
+				this.environment.config.consumer === "server" &&
+				id.includes("/app/") &&
+				SERVER_FUNCTION_MODULE.test(code);
+			if (!isSetupFile && !isServerFunctionModule) return null;
 
 			return { code, moduleSideEffects: true };
 		},

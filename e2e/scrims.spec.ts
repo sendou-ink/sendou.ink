@@ -350,6 +350,7 @@ test.describe("Scrims", () => {
 
 			const scrim = await scrims.openBookedScrim();
 			await scrim.cancel("Oops something came up");
+			await expect(scrim.locators.canceledBanner).toBeVisible();
 
 			await scrims.goto();
 
@@ -386,6 +387,12 @@ test.describe("Scrims", () => {
 			await expect(scrims.locators.requestButtons).toHaveCount(0);
 
 			await scrims.saveFiltersAsDefault();
+
+			// the page shows the saved filters, now the default so nothing to save
+			await isNotVisible(scrims.locators.saveFiltersAsDefaultButton);
+			await scrims.openTab("available");
+			await expect(scrims.locators.requestButtons).toHaveCount(0);
+
 			await scrims.goto();
 			await scrims.openTab("available");
 
@@ -512,6 +519,44 @@ test.describe("Scrims", () => {
 					.poll(() => scrim.statsTotals())
 					.toEqual({ wins: 2, losses: 2 });
 			});
+		});
+
+		test("the other side's page follows the maps without reloading", async ({
+			page,
+			factories,
+			secondUser,
+		}) => {
+			const tournament = await createTournament(factories);
+			const post = await createPostWithRequest(factories, {
+				ownerUserId: ADMIN_ID,
+				requesterUserId: NZAP_TEST_ID,
+				mapsTournamentId: tournament.id,
+				isAccepted: true,
+			});
+
+			await impersonate(page, NZAP_TEST_ID);
+			const scrim = new ScrimPage(page);
+			await scrim.goto(post.id);
+			await scrim.openTab("action");
+			await expect(scrim.locators.mapListForm).toBeVisible();
+
+			const alpha = await secondUser(ADMIN_ID);
+			const alphaScrim = new ScrimPage(alpha.page);
+			await alphaScrim.goto(post.id);
+			await alphaScrim.openTab("action");
+			await alphaScrim.submitMapList();
+			await expect(alphaScrim.locators.currentMap).toBeVisible();
+
+			await expect(scrim.mapListRow("ALPHA")).toContainText(TOURNAMENT_NAME);
+
+			await scrim.submitPoolMapList(TEST_POOL_SERIALIZED);
+			const firstMap = await scrim.currentMapId();
+			await expect(alphaScrim.mapBanner(firstMap)).toBeVisible();
+
+			await alphaScrim.reportMapWinner("ALPHA");
+
+			await expect(scrim.mapBanner(firstMap)).toHaveCount(0);
+			await expect(scrim.locators.currentMap).toBeVisible();
 		});
 	});
 

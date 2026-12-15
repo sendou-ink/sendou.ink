@@ -1,5 +1,4 @@
-import { Show } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
+import { createMemo, Show } from "solid-js";
 import { EmptyState } from "~/components/EmptyState";
 import { EventsList } from "~/components/EventsList";
 import { SendouButton } from "~/components/elements/Button";
@@ -12,33 +11,26 @@ import {
 } from "~/components/icons/lucide";
 import { Main } from "~/components/Main";
 import { SubNav, SubNavLink } from "~/components/SubNav";
-import { eventsActionSchema } from "~/features/availability/availability-schemas";
+import * as scheduleQueries from "~/features/availability/api/schedule-queries";
 import { scheduleWeekSearchParams } from "~/features/availability/availability-search-params";
 import { MySchedule } from "~/features/availability/components/MySchedule";
-import { useLoaderData } from "~/glue/matches";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage } from "~/utils/remix";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { CALENDAR_PAGE, EVENTS_PAGE } from "~/utils/urls";
+import * as mutations from "../api/events-mutations";
+import * as queries from "../api/events-queries";
 import {
 	calendarEventsSearchParams,
 	VIEW_FILTERS,
 	type ViewFilter,
 } from "../calendar-search-params";
 import { eventsIcalFeed } from "../calendar-urls";
-import type { EventsLoaderData } from "../loaders/events.server";
 import styles from "./events.module.css";
-
-export const meta: MetaFunction = (args) => {
-	return metaTags({
-		title: "Events",
-		image: ogPageImage("calendar"),
-		location: args.location,
-	});
-};
 
 export const handle: SendouRouteHandle = {
 	i18n: ["calendar", "schedule"],
@@ -46,45 +38,52 @@ export const handle: SendouRouteHandle = {
 
 export default function EventsPage() {
 	const { t } = useTranslation(["calendar"]);
-	const data = useLoaderData<EventsLoaderData>();
+	const events = createMemo(() => queries.userEvents());
+	const mySchedule = createMemo(() => scheduleQueries.mySchedule());
+	const calendarFeedToken = createMemo(() => queries.calendarFeedToken());
 	const [viewParam] = useSearchParam(calendarEventsSearchParams, "view");
 	const [week] = useSearchParam(scheduleWeekSearchParams, "week");
 
+	useMetaTags(() => ({
+		title: "Events",
+		image: ogPageImage("calendar"),
+	}));
+
 	const defaultFilter = () =>
-		VIEW_FILTERS.find((key) => data[key].length > 0) ?? "registered";
+		VIEW_FILTERS.find((key) => events()[key].length > 0) ?? "registered";
 	const filter = () => viewParam() ?? defaultFilter();
 
 	const viewLabels = (): Record<ViewFilter, string> => ({
-		registered: `${t("calendar:events.view.registered")} (${data.registered.length})`,
-		hosting: `${t("calendar:events.view.hosting")} (${data.hosting.length})`,
-		scrims: `${t("calendar:events.view.scrims")} (${data.scrims.length})`,
-		team: `${t("calendar:events.view.team")} (${data.team.length})`,
-		saved: `${t("calendar:events.view.saved")} (${data.saved.length})`,
-		organization: `${t("calendar:events.view.organization")} (${data.organization.length})`,
+		registered: `${t("calendar:events.view.registered")} (${events().registered.length})`,
+		hosting: `${t("calendar:events.view.hosting")} (${events().hosting.length})`,
+		scrims: `${t("calendar:events.view.scrims")} (${events().scrims.length})`,
+		team: `${t("calendar:events.view.team")} (${events().team.length})`,
+		saved: `${t("calendar:events.view.saved")} (${events().saved.length})`,
+		organization: `${t("calendar:events.view.organization")} (${events().organization.length})`,
 	});
 
-	const shownEvents = () => data[filter()];
+	const shownEvents = () => events()[filter()];
 
 	const hasNoEventsAtAll = () =>
-		VIEW_FILTERS.every((key) => data[key].length === 0);
+		VIEW_FILTERS.every((key) => events()[key].length === 0);
 
 	return (
 		<Main class="stack lg">
 			{/* keyed on the week and timezone so a revalidation across Monday midnight or into
 			    another timezone resets the editor instead of leaving it holding the old days */}
 			<Show
-				when={`${data.mySchedule.timezone}-${data.mySchedule.weeks[0].weekStartsAt}`}
+				when={`${mySchedule().schedule.timezone}-${mySchedule().schedule.weeks[0].weekStartsAt}`}
 				keyed
 			>
 				{(_scheduleKey) => (
-					<MySchedule data={data.mySchedule} teams={data.myTeams} />
+					<MySchedule data={mySchedule().schedule} teams={mySchedule().teams} />
 				)}
 			</Show>
 			<div>
 				<div class={styles.eventsListHeader}>
 					<div class="stack horizontal sm items-center">
 						<h2 class="text-lg mx-2">{t("calendar:events.title")}</h2>
-						<CalendarFeedPopover token={data.calendarFeedToken} />
+						<CalendarFeedPopover token={calendarFeedToken()} />
 					</div>
 					{hasNoEventsAtAll() ? null : (
 						<SubNav secondary class={styles.subNav}>
@@ -127,6 +126,7 @@ export default function EventsPage() {
 function CalendarFeedPopover(props: { token: string | null }) {
 	const { t } = useTranslation(["calendar", "common"]);
 	const { copyToClipboard, copySuccess } = useCopyToClipboard();
+	const generateToken = useMutation(mutations.generateCalendarFeedToken);
 
 	const url = () => (props.token ? eventsIcalFeed(props.token) : null);
 
@@ -147,13 +147,13 @@ function CalendarFeedPopover(props: { token: string | null }) {
 					when={url()}
 					keyed
 					fallback={
-						<ActionButton
-							schema={eventsActionSchema}
-							action="GENERATE_CALENDAR_FEED_TOKEN"
+						<SendouButton
 							size="small"
+							isPending={generateToken.pending()}
+							onClick={() => void generateToken()}
 						>
 							{t("calendar:events.feed.create")}
-						</ActionButton>
+						</SendouButton>
 					}
 				>
 					{(feedUrl) => (
@@ -174,15 +174,15 @@ function CalendarFeedPopover(props: { token: string | null }) {
 							<p class="text-xs text-lighter">
 								{t("calendar:events.feed.resetExplanation")}
 							</p>
-							<ActionButton
-								schema={eventsActionSchema}
-								action="GENERATE_CALENDAR_FEED_TOKEN"
+							<SendouButton
 								size="miniscule"
 								variant="minimal-destructive"
 								icon={<RefreshCcw />}
+								isPending={generateToken.pending()}
+								onClick={() => void generateToken()}
 							>
 								{t("calendar:events.feed.reset")}
-							</ActionButton>
+							</SendouButton>
 						</>
 					)}
 				</Show>

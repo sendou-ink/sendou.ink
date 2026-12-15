@@ -9,7 +9,6 @@ import {
 	Show,
 	Switch,
 } from "solid-js";
-import { ActionButton } from "~/components/ActionButton";
 import { Avatar } from "~/components/Avatar";
 import { ExpandableText } from "~/components/ExpandableText";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
@@ -34,12 +33,13 @@ import {
 	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { useDateTimeFormat } from "~/hooks/intl/useDateTimeFormat";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort } from "~/modules/in-game-lists/types";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { scrimPage, tournamentRegisterPage } from "~/utils/urls";
-import { scrimsActionSchema } from "../scrims-schemas";
+import * as mutations from "../api/scrim-post-mutations";
 import { scrimsSearchParams } from "../scrims-search-params";
 import type { ScrimPost, ScrimPostRequest } from "../scrims-types";
 import { formatFlexTimeDisplay } from "../scrims-utils";
@@ -428,6 +428,8 @@ function ScrimActionButtons(props: {
 	const [isRequestModalOpen, setIsRequestModalOpen] = createSignal(false);
 	const [isViewRequestModalOpen, setIsViewRequestModalOpen] =
 		createSignal(false);
+	const deletePost = useMutation(mutations.deletePost);
+	const cancelRequest = useMutation(mutations.cancelRequest);
 
 	const userRequest = () =>
 		props.post.requests.find((request) =>
@@ -440,12 +442,14 @@ function ScrimActionButtons(props: {
 				<FormWithConfirm
 					dialogHeading={t("scrims:deleteModal.title")}
 					submitButtonText={t("common:actions.delete")}
-					fields={[
-						["scrimPostId", props.post.id],
-						["_action", "DELETE_POST"],
-					]}
+					onConfirm={() => void deletePost(props.post.id)}
 				>
-					<SendouButton size="small" variant="destructive" icon={<Trash />}>
+					<SendouButton
+						size="small"
+						variant="destructive"
+						icon={<Trash />}
+						isPending={deletePost.pending()}
+					>
 						{t("common:actions.delete")}
 					</SendouButton>
 				</FormWithConfirm>
@@ -512,15 +516,14 @@ function ScrimActionButtons(props: {
 										</div>
 									)}
 								</Show>
-								<ActionButton
-									schema={scrimsActionSchema}
-									action="CANCEL_REQUEST"
-									fields={{ scrimPostRequestId: request().id }}
+								<SendouButton
 									variant="destructive"
 									icon={<Trash />}
+									isPending={cancelRequest.pending()}
+									onClick={() => void cancelRequest(request().id)}
 								>
 									{t("common:actions.cancel")}
-								</ActionButton>
+								</SendouButton>
 							</div>
 						</SendouDialog>
 					)}
@@ -552,6 +555,7 @@ export function ScrimRequestCard(props: ScrimRequestCardProps) {
 		hour: "numeric",
 		minute: "2-digit",
 	});
+	const acceptRequest = useMutation(mutations.acceptRequest);
 
 	const owner = () =>
 		props.request.users.find((user) => user.isOwner) ?? props.request.users[0];
@@ -611,16 +615,14 @@ export function ScrimRequestCard(props: ScrimRequestCardProps) {
 								groupName: teamName(),
 							})}
 							description={t("scrims:autoCancelInfo")}
-							fields={[
-								["scrimPostRequestId", props.request.id],
-								["_action", "ACCEPT_REQUEST"],
-							]}
+							onConfirm={() => void acceptRequest(props.request.id)}
 							submitButtonVariant="primary"
 							submitButtonText={t("common:actions.confirm")}
 						>
 							<SendouButton
 								size="small"
 								icon={<Check />}
+								isPending={acceptRequest.pending()}
 								data-testid="confirm-modal-trigger-button"
 							>
 								{confirmForText()}
