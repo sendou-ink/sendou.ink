@@ -23,7 +23,7 @@
 
 .rows {
 	display: grid;
-	grid-template-columns: auto auto fit-content(50%) minmax(0, 1fr) auto;
+	grid-template-columns: auto auto fit-content(50%) minmax(min-content, 1fr) auto;
 	column-gap: var(--s-2);
 	row-gap: var(--s-2-5);
 	list-style: none;
