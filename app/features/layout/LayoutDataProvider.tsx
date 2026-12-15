@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useCaptureHoldsPage } from "~/features/scanner/scanner-activity";
 import { useVoiceSnapshot } from "~/features/voice/voice-hooks";
 import { useBackgroundResource } from "~/hooks/useBackgroundResource";
 import { useReloadOnNewDeploy } from "~/hooks/useReloadOnNewDeploy";
@@ -73,11 +74,15 @@ export function LayoutDataProvider({
 
 	const newest = useNewestOf(data, polledData);
 	const { call } = useVoiceSnapshot();
+	const captureHoldsPage = useCaptureHoldsPage();
 
-	useReloadOnNewDeploy(newest.buildCommit ?? "", { canReload: !call });
+	useReloadOnNewDeploy(newest.buildCommit ?? "", {
+		canReload: !call && !captureHoldsPage,
+	});
 	useReloadOnStaleAuth({
 		clientUserId: data?.user?.id,
 		serverUserId: newest.loggedInUserId,
+		canReload: !captureHoldsPage,
 	});
 
 	const value: LayoutDataContextValue = {
@@ -100,17 +105,20 @@ export function useLayoutData() {
 function useReloadOnStaleAuth({
 	clientUserId,
 	serverUserId,
+	canReload,
 }: {
 	clientUserId: number | undefined;
 	serverUserId: number | null | undefined;
+	canReload: boolean;
 }) {
 	React.useEffect(() => {
+		if (!canReload) return;
 		if (typeof clientUserId !== "number") return;
 		// undefined = the server has not weighed in yet, only null means logged out
 		if (serverUserId === undefined || serverUserId === clientUserId) return;
 
 		window.location.reload();
-	}, [clientUserId, serverUserId]);
+	}, [clientUserId, serverUserId, canReload]);
 }
 
 /** Whichever arrived last; neither the root loader nor the poll is reliably the newer one. */

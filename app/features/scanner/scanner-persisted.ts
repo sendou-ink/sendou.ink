@@ -30,6 +30,24 @@ export const montageCollapsedGroupsPersisted = PersistedState.define({
 	default: [],
 });
 
+/**
+ * Set while this tab captures and cleared by Stop (or an error ending it): a
+ * page load that finds it, with no capture running, knows the last capture
+ * ended without either. `endedAt` is when the page was left, null when it
+ * never got to say (a crash or the browser discarding the tab).
+ */
+export const captureInProgressPersisted = PersistedState.define({
+	key: "scanner:capture-in-progress",
+	storage: "session",
+	schema: v.nullable(
+		v.object({
+			since: v.number(),
+			endedAt: v.nullable(v.number()),
+		}),
+	),
+	default: null,
+});
+
 function clipCriteriaSchema(defaults: ClipCriteria) {
 	return v.object({
 		minKills: v.fallback(v.number(), defaults.minKills),

@@ -76,6 +76,12 @@
 	color: var(--color-error);
 }
 
+.endedNotice {
+	margin: 0;
+	font-size: var(--font-2xs);
+	color: var(--color-fg-warning);
+}
+
 .dropzone {
 	display: block;
 	padding: var(--s-5) var(--s-3);

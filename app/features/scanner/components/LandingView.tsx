@@ -12,11 +12,13 @@ import { Link } from "react-router";
 import { LinkButton, SendouButton } from "~/components/elements/Button";
 import { LocaleTime } from "~/components/LocaleTime";
 import { LocaleTimeRange } from "~/components/LocaleTimeRange";
+import { usePersistedState } from "~/modules/persisted-state/hooks";
 import {
 	useSearchParam,
 	useSearchParamsTyped,
 } from "~/modules/search-params/hooks";
 import { SCANNER_DOC_LINK, SCANNER_PAGE } from "~/utils/urls";
+import { captureInProgressPersisted } from "../scanner-persisted";
 import { scannerSearchParams } from "../scanner-search-params";
 import { MAX_HISTORY_CLIPS, type ScannerClip } from "../store/clips";
 import { newInspectKey, putInspectFrame } from "../store/inspect";
@@ -152,6 +154,9 @@ export function LandingView() {
 							{live.error}
 						</p>
 					) : null}
+					{live.status !== "running" && live.status !== "starting" ? (
+						<EndedCaptureNotice />
+					) : null}
 				</section>
 				<section className={styles.card}>
 					<h2 className={styles.cardTitle}>
@@ -214,6 +219,42 @@ export function LandingView() {
 			) : null}
 		</div>
 	);
+}
+
+/** A capture this tab was running when the page went away, so it ended without Stop or an error to show. */
+function EndedCaptureNotice() {
+	const [ended] = usePersistedState(captureInProgressPersisted);
+	if (!ended) return null;
+
+	const reason = wasDiscarded()
+		? "because the browser discarded the tab to save memory"
+		: ended.endedAt
+			? "because the page was reloaded or left"
+			: "because the tab crashed or was closed by the browser";
+
+	return (
+		<p className={styles.endedNotice} data-testid="ended-capture-notice">
+			The capture started at <ShortTime at={ended.since} /> stopped
+			{ended.endedAt ? (
+				<>
+					{" "}
+					at <ShortTime at={ended.endedAt} />
+				</>
+			) : null}{" "}
+			{reason}. Start the capture again to keep scanning.
+		</p>
+	);
+}
+
+function ShortTime({ at }: { at: number }) {
+	return (
+		<LocaleTime date={new Date(at)} options={{ timeStyle: "short" }} inline />
+	);
+}
+
+/** Chrome's flag for a tab it unloaded in the background and reloaded on return. */
+function wasDiscarded(): boolean {
+	return (document as { wasDiscarded?: boolean }).wasDiscarded === true;
 }
 
 function SessionRowItem({ row }: { row: SessionRow }) {

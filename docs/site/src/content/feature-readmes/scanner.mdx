@@ -40,7 +40,13 @@ opens it, for anyone, through the same handoff Inspect uses.
   (`components/live-session.ts`) and a running VoD scan
   (`components/vod-scan.ts`) are mounted above the view switch, so moving
   between views never stops them; a capture runs until Stop (even off the
-  page), a scan until it finishes or the scanner page is left.
+  page), a scan until it finishes or the scanner page is left. A full page
+  load is the one thing that ends a capture with no error, so the site's own
+  reloads (a new deploy, a stale login) wait while a capture runs or finishes
+  its Stop work (`useCaptureHoldsPage` in `scanner-activity.ts`), and the tab
+  keeps a session-storage marker (`captureInProgressPersisted`) from which the
+  landing tells a capture that ended without Stop (reload, discarded tab,
+  crash).
   Views subscribe through `useSyncExternalStore` hooks, as they do to the
   event feed (`components/events-feed.ts`, sessions built once per refresh),
   the clip list (`clips-feed.ts`), the VoD list (`vods-feed.ts`) and the

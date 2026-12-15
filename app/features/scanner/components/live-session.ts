@@ -8,6 +8,7 @@
  * path a VoD scan runs, fed from a stream instead of a file.
  */
 import { useSyncExternalStore } from "react";
+import * as PersistedState from "~/modules/persisted-state/persisted-state";
 import {
 	type AudioPassthrough,
 	startAudioPassthrough,
@@ -41,8 +42,10 @@ import type { ScannerMatch } from "../core/scanner-match";
 import { bringsFrame } from "../core/timeline/index";
 import {
 	type BroadcastTarget,
+	publishCaptureFinishing,
 	publishCaptureStatus,
 } from "../scanner-activity";
+import { captureInProgressPersisted } from "../scanner-persisted";
 import {
 	deleteClip,
 	requestPersistentStorage,
@@ -344,6 +347,9 @@ export async function startCapture(): Promise<void> {
 		syncAudioPassthrough();
 		unsubscribeSettings = subscribeSettings(syncAudioPassthrough);
 		BroadcastLink.setCapturing(true);
+		const since = Date.now();
+		PersistedState.write(captureInProgressPersisted, { since, endedAt: null });
+		window.addEventListener("pagehide", onPageHide);
 		// a session is only worth coming back to if the browser keeps it
 		requestPersistentStorage();
 		void trimEvents()
@@ -351,7 +357,7 @@ export async function startCapture(): Promise<void> {
 			.catch(() => {});
 		set({
 			status: "running",
-			since: Date.now(),
+			since,
 			stream,
 			hasAudio: stream.getAudioTracks().length > 0,
 			audioError: desktop ? desktop.error : opened.audioError,
@@ -393,11 +399,15 @@ function endCapture(next: LiveSnapshot): void {
 	// the scan ending is the last match boundary — flush what's unsent
 	// (partials are safe: the server merges them into fuller resends)
 	if (uploadEnabled()) void sendLive(unsentMatches, newestSessionKey());
+	publishCaptureFinishing(true);
 	captureEnding = cutRemainingClips(endingRing)
 		.then(() => rollSessionClipsIntoHistory())
 		.then(() => refreshClips())
 		.catch(() => {})
-		.finally(() => releaseLock?.());
+		.finally(() => {
+			releaseLock?.();
+			publishCaptureFinishing(false);
+		});
 	void trimEvents()
 		.then(() => refreshFeed(0))
 		.catch(() => {});
@@ -456,6 +466,8 @@ export function saveCurrentFrameAsFixture(): void {
 
 function release(): void {
 	BroadcastLink.setCapturing(false);
+	window.removeEventListener("pagehide", onPageHide);
+	PersistedState.write(captureInProgressPersisted, null);
 	releaseCaptureLock?.();
 	releaseCaptureLock = null;
 	stopSampler?.();
@@ -568,6 +580,16 @@ function onWorkerError(message: string): void {
 function onSourceEnded(stream: MediaStream): void {
 	if (snapshot.status !== "running" || snapshot.stream !== stream) return;
 	endCapture({ ...IDLE, status: "error", error: SOURCE_ENDED_ERROR });
+}
+
+/** The page is going away with the capture running (a reload, a navigation out, the tab closing). */
+function onPageHide(): void {
+	const running = PersistedState.read(captureInProgressPersisted);
+	if (!running) return;
+	PersistedState.write(captureInProgressPersisted, {
+		...running,
+		endedAt: Date.now(),
+	});
 }
 
 function onFrameError(message: string): void {

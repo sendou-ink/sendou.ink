@@ -4,6 +4,7 @@ import {
 	assertRoundTrips,
 } from "~/modules/persisted-state/persisted-state-test-utils";
 import {
+	captureInProgressPersisted,
 	montageCollapsedGroupsPersisted,
 	montageCriteriaPersisted,
 	vodClipCriteriaPersisted,
@@ -48,5 +49,21 @@ describe("montageCollapsedGroupsPersisted", () => {
 
 	test("malformed values decode to the default", () => {
 		assertDecodesToDefault(montageCollapsedGroupsPersisted, ["{}", "[1]"]);
+	});
+});
+
+describe("captureInProgressPersisted", () => {
+	test("round-trips", () => {
+		assertRoundTrips(captureInProgressPersisted, [
+			{ since: 1_765_049_579_000, endedAt: null },
+			{ since: 1_765_049_579_000, endedAt: 1_765_051_500_000 },
+		]);
+	});
+
+	test("malformed values decode to the default", () => {
+		assertDecodesToDefault(captureInProgressPersisted, [
+			"not json",
+			'{"since":"x","endedAt":null}',
+		]);
 	});
 });

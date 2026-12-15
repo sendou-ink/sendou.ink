@@ -62,6 +62,8 @@ const capturedBeforePersisted = PersistedState.define({
 });
 
 let captureStatus: ScannerCaptureStatus = "idle";
+/** Stop's work (the last clips, the final uploads) still running after the status went idle */
+let captureFinishing = false;
 const statusListeners = new Set<() => void>();
 
 /** `undefined` = no override, `null` = overridden to no scanner activity */
@@ -75,6 +77,29 @@ export function publishCaptureStatus(status: ScannerCaptureStatus) {
 	captureStatus = status;
 	if (status === "running") PersistedState.write(capturedBeforePersisted, true);
 	for (const listener of statusListeners) listener();
+}
+
+/** Called by the capture when Stop's work starts and when it is done. */
+export function publishCaptureFinishing(finishing: boolean) {
+	if (finishing === captureFinishing) return;
+
+	captureFinishing = finishing;
+	for (const listener of statusListeners) listener();
+}
+
+/**
+ * Whether reloading the page now would end a capture or cut its Stop work
+ * short: the capture lives in this page, so a reload ends it with no error.
+ */
+export function useCaptureHoldsPage() {
+	return React.useSyncExternalStore(
+		(listener) => subscribe(statusListeners, listener),
+		() =>
+			captureStatus === "starting" ||
+			captureStatus === "running" ||
+			captureFinishing,
+		() => false,
+	);
 }
 
 export function useCaptureStatus() {
