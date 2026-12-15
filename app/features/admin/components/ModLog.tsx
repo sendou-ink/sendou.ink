@@ -43,6 +43,7 @@ const TYPE_LABELS: Record<ModActionLogType, string> = {
 	REJECT_IMAGE: "Rejected image",
 	REMOVE_CHAT_CUSTOM_IMAGE: "Removed sticker or emote",
 	REFRESH_PLUS_TIERS: "Refreshed Plus tiers",
+	REVOKE_HELPDESK_ACCESS: "Revoked helpdesk access while banned",
 };
 
 const ROLE_LABELS: Record<ModActionRole, string> = {

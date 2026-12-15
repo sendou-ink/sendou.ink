@@ -1,8 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { redirect } from "react-router";
+import * as BannedAccess from "~/features/ban/core/BannedAccess";
 import * as Bans from "~/features/ban/core/Bans.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { LOG_IN_URL, LOG_OUT_URL, SUSPENDED_PAGE } from "~/utils/urls";
+import { SUSPENDED_PAGE } from "~/utils/urls";
 import {
 	authSessionStorage,
 	IMPERSONATED_SESSION_KEY,
@@ -44,18 +45,13 @@ export async function getUserFromRequest(
 
 	if (!userId) return { user: undefined };
 
-	if (Bans.isBanned(userId)) {
-		const isExemptPath =
-			url.pathname === SUSPENDED_PAGE ||
-			// log out or switch to another account
-			url.pathname === LOG_OUT_URL ||
-			url.pathname === LOG_IN_URL ||
-			url.pathname === "/auth/callback" ||
-			// needed for ban E2E tests
-			url.pathname.startsWith("/auth/impersonate");
-		if (!isExemptPath) {
-			throw redirect(SUSPENDED_PAGE);
-		}
+	if (
+		Bans.isBanned(userId) &&
+		!BannedAccess.isOpenPath(url.pathname, {
+			isHelpdeskRevoked: Bans.isHelpdeskRevoked(userId),
+		})
+	) {
+		throw redirect(SUSPENDED_PAGE);
 	}
 
 	const user = await UserRepository.findLeanById(userId);

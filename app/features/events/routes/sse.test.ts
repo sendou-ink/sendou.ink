@@ -1,9 +1,11 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import * as UserFactory from "~/db/seed/factories/UserFactory";
 import {
 	type AuthenticatedUser,
 	userAsyncLocalStorage,
 } from "~/features/auth/core/user-context.server";
+import * as Bans from "~/features/ban/core/Bans.server";
 import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import * as PresenceWatchers from "~/features/presence/core/PresenceWatchers.server";
@@ -93,6 +95,43 @@ describe("sse presence", () => {
 		expect(PresenceStore.sweep(Date.now() + PRESENCE.OFFLINE_GRACE_MS)).toEqual(
 			[{ userId: 11, status: "OFFLINE" }],
 		);
+	});
+});
+
+describe("sse presence of a user banned from the site", () => {
+	const users = UserFactory.pool();
+
+	beforeEach(async () => {
+		PresenceStore.clear();
+		PresenceWatchers.clear();
+		await users.create(2);
+	});
+
+	test("never shows the user online, while connected or after", async () => {
+		await UserFactory.grant(users.id(2), {
+			ban: { banned: 1, bannedReason: null, bannedByUserId: users.id(1) },
+		});
+		await Bans.refresh();
+		const published = vi.spyOn(PresenceEvents, "publish");
+
+		const stream = openStream(users.id(2));
+		expect((await stream.nextEvent()).kind).toBe("hello");
+		const statusWhileConnected = PresenceStore.statusOf(users.id(2));
+		stream.abort();
+		await stream.ended();
+
+		expect(statusWhileConnected).toBe("OFFLINE");
+		expect(published).not.toHaveBeenCalled();
+		expect(PresenceStore.sweep(Date.now() + PRESENCE.OFFLINE_GRACE_MS)).toEqual(
+			[],
+		);
+	});
+
+	test("shows a user who isn't banned online while connected", async () => {
+		const stream = openStream(users.id(2));
+		await stream.ready();
+
+		expect(PresenceStore.statusOf(users.id(2))).toBe("ONLINE");
 	});
 });
 

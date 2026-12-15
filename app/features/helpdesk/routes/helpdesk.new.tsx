@@ -23,10 +23,19 @@ export const handle: SendouRouteHandle = {
 
 export const shouldRevalidate = helpdeskNewSearchParams.shouldRevalidate;
 
+const NOT_BANNED_CATEGORIES = SITE_HELPDESK_CATEGORIES.filter(
+	(category) => category !== "BAN_APPEAL",
+);
+
 const SITE_PICKER_ENTRIES: HelpdeskPickerEntry[] = [
-	SITE_HELPDESK_CATEGORIES[0],
+	NOT_BANNED_CATEGORIES[0],
 	"REPORT_USER",
-	...SITE_HELPDESK_CATEGORIES.slice(1),
+	...NOT_BANNED_CATEGORIES.slice(1),
+];
+
+// a suspended user can't file user reports
+const BANNED_PICKER_ENTRIES: HelpdeskPickerEntry[] = [
+	...SITE_HELPDESK_CATEGORIES,
 ];
 
 export default function HelpdeskNewPage() {
@@ -38,7 +47,7 @@ export default function HelpdeskNewPage() {
 				// the site helpdesk has no note to read first, tournaments write their own
 				note={null}
 				blockReason={data.blockReason}
-				entries={SITE_PICKER_ENTRIES}
+				entries={data.isBanned ? BANNED_PICKER_ENTRIES : SITE_PICKER_ENTRIES}
 				newPage={helpdeskNewPage}
 				listPage={HELPDESK_PAGE}
 				showsSupporterPriority

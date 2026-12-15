@@ -618,6 +618,7 @@
 	"errors.helpdeskNotTeamMember": "Pick a member of your team",
 	"errors.helpdeskAlreadyCaptain": "This player is already your team's captain",
 	"labels.helpdeskQuestion": "Your question",
+	"labels.helpdeskBanAppeal": "Why should your suspension be lifted or shortened?",
 	"labels.helpdeskImages": "Images",
 	"bottomTexts.helpdeskImages": "Up to {{count}} images, such as screenshots. They are only shown on this request.",
 	"labels.helpdeskPlayerToAdd": "Player to add",

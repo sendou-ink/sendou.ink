@@ -2,6 +2,7 @@ import clsx from "clsx";
 import {
 	ArrowDownToLine,
 	ArrowUpFromLine,
+	Ban,
 	Check,
 	CircleAlert,
 	CircleCheck,
@@ -47,6 +48,11 @@ const HANDLER_ACTION_BUTTONS: Record<
 	ASSIGN_TO_ME: { icon: <UserCheck />, variant: "outlined" },
 	UNASSIGN: { icon: <UserMinus />, variant: "minimal" },
 	RESOLVE: { icon: <Check />, variant: "outlined-success" },
+	RESOLVE_AND_REVOKE_HELPDESK: {
+		icon: <Ban />,
+		variant: "outlined-destructive",
+	},
+	REVOKE_HELPDESK: { icon: <Ban />, variant: "outlined-destructive" },
 	REOPEN: { icon: <RotateCcw />, variant: "outlined" },
 	ESCALATE: { icon: <ArrowUpFromLine />, variant: "minimal" },
 	DEESCALATE: { icon: <ArrowDownToLine />, variant: "minimal" },
@@ -74,6 +80,7 @@ export function HelpdeskPostDetail({
 	// the admin holds every permission, but canceling is the requester's alone
 	const canCancel = useHasPermission(post, "CANCEL") && isRequester;
 	const canHandle = useHasPermission(post, "HANDLE");
+	const canAnswer = useHasPermission(post, "ANSWER");
 	const isSupporter = useHasRole("SUPPORTER");
 	const postPage = helpdeskPostPage(post.id);
 	const hasSupporterPriority =
@@ -129,9 +136,23 @@ export function HelpdeskPostDetail({
 				<dl className={styles.facts}>
 					{!isRequester ? (
 						<Fact label={t("helpdesk:post.requestedBy")}>
-							<UserLink user={post.author} />
+							<span className={styles.requester}>
+								<UserLink user={post.author} />
+								{post.authorBanStatus !== "NOT_BANNED" ? (
+									<span
+										className={styles.authorBanned}
+										data-testid="helpdesk-author-banned"
+									>
+										<Ban size={14} aria-hidden />
+										{post.authorBanStatus === "HELPDESK_REVOKED"
+											? t("helpdesk:post.authorHelpdeskRevoked")
+											: t("helpdesk:post.authorBanned")}
+									</span>
+								) : null}
+							</span>
 						</Fact>
 					) : null}
+					{detail.banAppeal ? <BanFacts ban={detail.banAppeal} /> : null}
 					{detail.tournament?.team ? (
 						<Fact label={t("helpdesk:post.team")}>
 							{t("helpdesk:post.teamRoster", {
@@ -184,6 +205,7 @@ export function HelpdeskPostDetail({
 					notesRoomId={detail.notesRoomId}
 					requesterUsername={post.author.username}
 					canHandle={canHandle}
+					canAnswer={canAnswer}
 					isResolved={post.status === "RESOLVED"}
 					isOutOfSight={isOutOfSight}
 				/>
@@ -215,6 +237,7 @@ function HandlerBar({ detail }: { detail: HelpdeskPostDetailData }) {
 	const { t } = useTranslation(["helpdesk"]);
 	const user = useUser();
 	const { post } = detail;
+	const canAnswer = useHasPermission(post, "ANSWER");
 	const oneClickChecks = detail.oneClickAction
 		? (detail.tournament?.oneClickChecks ?? [])
 		: [];
@@ -247,17 +270,28 @@ function HandlerBar({ detail }: { detail: HelpdeskPostDetailData }) {
 									(check) => check.status === "BLOCKER",
 								)}
 							/>
-							<HandlerActionButton postId={post.id} action={action} isDecline />
+							<HandlerActionButton
+								postId={post.id}
+								action={action}
+								requesterUsername={post.author.username}
+								isDecline
+							/>
 						</React.Fragment>
 					) : (
 						<HandlerActionButton
 							key={action}
 							postId={post.id}
 							action={action}
+							requesterUsername={post.author.username}
 						/>
 					),
 				)}
 			</div>
+			{!canAnswer ? (
+				<p className={styles.adminOnly} data-testid="helpdesk-admin-only">
+					{t("helpdesk:handler.adminOnly")}
+				</p>
+			) : null}
 			{oneClickChecks.length > 0 ? (
 				<OneClickChecks checks={oneClickChecks} />
 			) : null}
@@ -289,14 +323,19 @@ function OneClickChecks({ checks }: { checks: OneClickCheck[] }) {
 function HandlerActionButton({
 	postId,
 	action,
+	requesterUsername,
 	isDecline = false,
 }: {
 	postId: number;
 	action: HelpdeskHandlerAction;
+	requesterUsername: string;
 	/** Shown as declining: resolving next to a one-click action is what turns the request down. */
 	isDecline?: boolean;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
+	const label = isDecline
+		? t("helpdesk:handler.declineAndResolve")
+		: t(`helpdesk:handler.actions.${action}`);
 
 	return (
 		<ActionButton
@@ -311,10 +350,25 @@ function HandlerActionButton({
 					: HANDLER_ACTION_BUTTONS[action].variant
 			}
 			testId={`helpdesk-${action.toLowerCase().replaceAll("_", "-")}-button`}
+			confirm={
+				action === "RESOLVE_AND_REVOKE_HELPDESK" || action === "REVOKE_HELPDESK"
+					? {
+							dialogHeading: t("helpdesk:handler.revokeHelpdesk.confirm", {
+								user: requesterUsername,
+							}),
+							description: t(
+								action === "REVOKE_HELPDESK"
+									? "helpdesk:handler.revokeHelpdesk.descriptionWithoutResolving"
+									: "helpdesk:handler.revokeHelpdesk.description",
+								{ user: requesterUsername },
+							),
+							submitButtonText: label,
+							submitButtonVariant: "destructive",
+						}
+					: undefined
+			}
 		>
-			{isDecline
-				? t("helpdesk:handler.declineAndResolve")
-				: t(`helpdesk:handler.actions.${action}`)}
+			{label}
 		</ActionButton>
 	);
 }
@@ -381,6 +435,51 @@ function PostFact({
 		case "TEXT":
 			return <Fact label={label}>{fact.value}</Fact>;
 	}
+}
+
+const BAN_DATE_OPTIONS = {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	hour: "numeric",
+	minute: "numeric",
+} as const;
+
+function BanFacts({
+	ban,
+}: {
+	ban: NonNullable<HelpdeskPostDetailData["banAppeal"]>;
+}) {
+	const { t } = useTranslation(["helpdesk"]);
+
+	return (
+		<>
+			<Fact label={t("helpdesk:post.ban.reason")}>
+				{ban.reason ?? <i>{t("helpdesk:post.ban.noReason")}</i>}
+			</Fact>
+			<Fact label={t("helpdesk:post.ban.by")}>
+				{ban.bannedBy ? (
+					<UserLink user={ban.bannedBy} />
+				) : (
+					t("helpdesk:post.ban.automatic")
+				)}
+			</Fact>
+			{ban.bannedAt !== null ? (
+				<Fact label={t("helpdesk:post.ban.at")}>
+					<LocaleTime date={ban.bannedAt} options={BAN_DATE_OPTIONS} inline />
+				</Fact>
+			) : null}
+			<Fact label={t("helpdesk:post.ban.ends")}>
+				{!ban.isActive ? (
+					t("helpdesk:post.ban.lifted")
+				) : ban.endsAt ? (
+					<LocaleTime date={ban.endsAt} options={BAN_DATE_OPTIONS} inline />
+				) : (
+					t("helpdesk:post.ban.permanent")
+				)}
+			</Fact>
+		</>
+	);
 }
 
 function MatchLink({

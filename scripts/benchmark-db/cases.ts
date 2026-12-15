@@ -152,6 +152,9 @@ export function buildCases(fx: Fixtures): {
 	add("AdminRepository.findModNoteById", fx.modNoteId, (id) =>
 		AdminRepository.findModNoteById(id),
 	);
+	add("AdminRepository.findBanByUserId", fx.banLoggedUserId, (userId) =>
+		AdminRepository.findBanByUserId(userId),
+	);
 
 	const modActionLogLast30Days = {
 		start: subDays(new Date(), 30),

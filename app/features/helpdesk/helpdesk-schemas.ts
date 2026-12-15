@@ -142,6 +142,15 @@ const otherSchema = v.object({
 	images,
 });
 
+const banAppealSchema = v.object({
+	category: stringConstant("BAN_APPEAL"),
+	message: textArea({
+		label: "labels.helpdeskBanAppeal",
+		maxLength: HELPDESK_POST.MESSAGE_MAX_LENGTH,
+	}),
+	images,
+});
+
 const addPlayerSchema = v.object({
 	category: stringConstant("ADD_PLAYER"),
 	player: userSearch({
@@ -191,6 +200,7 @@ export const HELPDESK_REQUEST_SCHEMAS = {
 	MERGE_ACCOUNTS: mergeAccountsSchema,
 	BUG_REPORT: bugReportSchema,
 	QUESTION: questionSchema,
+	BAN_APPEAL: banAppealSchema,
 	ADD_PLAYER: addPlayerSchema,
 	REMOVE_PLAYER: removePlayerSchema,
 	CHANGE_CAPTAIN: changeCaptainSchema,
@@ -212,6 +222,7 @@ export const newSitePostSchema = v.variant("category", [
 	bugReportSchema,
 	questionSchema,
 	otherSchema,
+	banAppealSchema,
 ]);
 
 /** A request filed on a tournament's helpdesk: one of its categories' forms. */
@@ -233,6 +244,8 @@ export const helpdeskPostActionSchema = v.union([
 	v.object({ _action: _action("ASSIGN_TO_ME") }),
 	v.object({ _action: _action("UNASSIGN") }),
 	v.object({ _action: _action("RESOLVE") }),
+	v.object({ _action: _action("RESOLVE_AND_REVOKE_HELPDESK") }),
+	v.object({ _action: _action("REVOKE_HELPDESK") }),
 	v.object({ _action: _action("REOPEN") }),
 	v.object({ _action: _action("ESCALATE") }),
 	v.object({ _action: _action("DEESCALATE") }),

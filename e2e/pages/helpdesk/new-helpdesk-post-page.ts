@@ -14,12 +14,18 @@ export class NewHelpdeskPostPage {
 	private readonly page: Page;
 	readonly questionForm;
 	readonly addPlayerForm;
+	readonly banAppealForm;
 
 	constructor(page: Page) {
 		this.page = page;
 		this.questionForm = createFormHelpers(
 			page,
 			HELPDESK_REQUEST_SCHEMAS.QUESTION,
+			{ submitTestId: SEND_BUTTON_TEST_ID },
+		);
+		this.banAppealForm = createFormHelpers(
+			page,
+			HELPDESK_REQUEST_SCHEMAS.BAN_APPEAL,
 			{ submitTestId: SEND_BUTTON_TEST_ID },
 		);
 		this.addPlayerForm = createFormHelpers(

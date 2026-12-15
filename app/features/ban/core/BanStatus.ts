@@ -24,3 +24,16 @@ export function endsAt(banned: number | null | undefined): Date | null {
 
 	return databaseTimestampToDate(banned);
 }
+
+/**
+ * The staff log entry the user's current ban came from: the latest logged one when it set the `User.banned`
+ * value still in place. `null` without a ban, or for an automatic ban, which is never logged.
+ */
+export function sourceLogOf<T extends { banned: number | null }>(
+	banned: number | null | undefined,
+	latestLog: T | null,
+): T | null {
+	if (!banned || !latestLog) return null;
+
+	return latestLog.banned === banned ? latestLog : null;
+}

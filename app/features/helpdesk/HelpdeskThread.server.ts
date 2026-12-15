@@ -87,7 +87,7 @@ export async function afterMessage(
 	if (!post) return;
 
 	// a handler writing in their own request writes as its requester
-	if (post.authorId === author.id || !hasPermission(post, "HANDLE", author)) {
+	if (post.authorId === author.id || !hasPermission(post, "ANSWER", author)) {
 		// site staff may also write in a tournament post's thread, without handling it
 		if (room.participantUserIds.includes(author.id)) {
 			await HelpdeskNotifications.notifyRequesterReplied({

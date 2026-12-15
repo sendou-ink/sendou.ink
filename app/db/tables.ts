@@ -1304,6 +1304,10 @@ interface User {
 	/** 1 = permabanned, timestamp = ban active till then */
 	banned: Generated<number | null>;
 	bannedReason: string | null;
+	/** When the current or latest ban started, changing an ongoing ban keeps it. Null for bans that started before it was stored. */
+	bannedAt: number | null;
+	/** A banned user may use the site helpdesk until staff revoke it. Lasts until the ban ends, a new ban starts without it. */
+	isHelpdeskRevoked: Generated<DBBoolean>;
 	/** Shown on user card */
 	shortBio: string | null;
 	commissionsOpen: Generated<DBBoolean>;

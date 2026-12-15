@@ -2,15 +2,20 @@
  * A helpdesk post as its page shows it: the post with its facts, its conversation's rooms and, for a
  * handler, what they can do to it. Both the post's own page and the inbox's detail beside the list show it.
  */
+import * as AdminRepository from "~/features/admin/AdminRepository.server";
+import * as BanStatus from "~/features/ban/core/BanStatus";
+import * as Bans from "~/features/ban/core/Bans.server";
 import type { RouteChatRoomInput } from "~/features/chat/chat-types";
 import { tournamentSharedCached } from "~/features/tournament-bracket/core/Tournament.server";
 import type { Role } from "~/modules/permissions/types";
 import { hasPermission, isAdmin } from "~/modules/permissions/utils";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import * as HelpdeskCategory from "./core/HelpdeskCategory";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as TournamentHelpdesk from "./core/TournamentHelpdesk";
 import * as HelpdeskOneClick from "./HelpdeskOneClick.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
+import type { HelpdeskAuthorBanStatus } from "./helpdesk-constants";
 
 export type HelpdeskPostDetailData = NonNullable<
 	Awaited<ReturnType<typeof load>>
@@ -29,6 +34,9 @@ export async function load(
 
 	const { fields, chatRoomId, internalChatRoomId, ...rest } = post;
 	const canHandle = hasPermission(post, "HANDLE", user);
+	const authorBanStatus: HelpdeskAuthorBanStatus = canHandle
+		? authorBanStatusOf(post.authorId)
+		: "NOT_BANNED";
 	const oneClickAction =
 		canHandle && user ? HelpdeskOneClick.actionFor(post, user) : null;
 
@@ -54,6 +62,7 @@ export async function load(
 				...rest,
 				isEscalated: canHandle && Boolean(post.isEscalated),
 				status: HelpdeskPost.statusOf(post),
+				authorBanStatus,
 			},
 			facts: HelpdeskCategory.factsOf(post.category, fields),
 			users: await HelpdeskRepository.findAllUsersByIds(
@@ -62,6 +71,10 @@ export async function load(
 			threadRoomId: chatRoomId,
 			notesRoomId: canHandle ? internalChatRoomId : null,
 			oneClickAction,
+			banAppeal:
+				canHandle && post.category === "BAN_APPEAL"
+					? await banAppealPartOf(post.authorId)
+					: null,
 			tournament:
 				post.tournamentId === null
 					? null
@@ -71,10 +84,10 @@ export async function load(
 						}),
 			handlerActions:
 				canHandle && user
-					? HelpdeskPost.handlerActionsOf(post, {
-							id: user.id,
-							isAdmin: isAdmin(user),
-						})
+					? HelpdeskPost.handlerActionsOf(
+							{ ...post, authorBanStatus },
+							{ id: user.id, isAdmin: isAdmin(user) },
+						)
 					: [],
 		},
 		chatRoomInputs,
@@ -113,4 +126,30 @@ async function tournamentPartOf({
 			? await HelpdeskOneClick.checksOf(post, oneClickAction, tournament)
 			: [],
 	};
+}
+
+/** The requester's ban a handler weighs a ban appeal against: its reason, when it was given and by whom, and when it ends. */
+async function banAppealPartOf(authorId: number) {
+	const ban = await AdminRepository.findBanByUserId(authorId);
+	if (!ban) return null;
+
+	const sourceLog = BanStatus.sourceLogOf(ban.banned, ban.latestLog);
+	const endsAt = BanStatus.endsAt(ban.banned);
+
+	return {
+		isActive: BanStatus.isActive(ban.banned),
+		reason: ban.bannedReason,
+		/** `null` for a permanent ban. */
+		endsAt: endsAt ? dateToDatabaseTimestamp(endsAt) : null,
+		/** `null` for a ban that started before its start was stored. */
+		bannedAt: ban.bannedAt,
+		/** `null` for an automatic ban. */
+		bannedBy: sourceLog?.bannedBy ?? null,
+	};
+}
+
+function authorBanStatusOf(authorId: number): HelpdeskAuthorBanStatus {
+	if (!Bans.isBanned(authorId)) return "NOT_BANNED";
+
+	return Bans.isHelpdeskRevoked(authorId) ? "HELPDESK_REVOKED" : "BANNED";
 }

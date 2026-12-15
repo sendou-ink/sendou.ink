@@ -1,4 +1,7 @@
+import * as AdminRepository from "~/features/admin/AdminRepository.server";
+import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
 import { requireUser } from "~/features/auth/core/user.server";
+import * as Bans from "~/features/ban/core/Bans.server";
 import { requireSendableCustomImages } from "~/features/chat/custom-chat-image.server";
 import { defineAction } from "~/form/define-action.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
@@ -45,7 +48,7 @@ export const action = defineAction(
 				break;
 			}
 			case "ASSIGN_TO_ME": {
-				requirePermission(post, "HANDLE");
+				requirePermission(post, "ANSWER");
 				const assigned = await HelpdeskRepository.assign({
 					id: post.id,
 					userId: requireUser().id,
@@ -56,7 +59,7 @@ export const action = defineAction(
 				break;
 			}
 			case "UNASSIGN": {
-				requirePermission(post, "HANDLE");
+				requirePermission(post, "ANSWER");
 				if (await HelpdeskRepository.unassign(post.id)) {
 					await HelpdeskThread.announceStatusChange(
 						post,
@@ -66,7 +69,7 @@ export const action = defineAction(
 				break;
 			}
 			case "RESOLVE": {
-				requirePermission(post, "HANDLE");
+				requirePermission(post, "ANSWER");
 				const resolved = await HelpdeskRepository.resolve({
 					id: post.id,
 					outcome: "RESOLVED",
@@ -74,8 +77,27 @@ export const action = defineAction(
 				if (resolved) await announceResolved(post);
 				break;
 			}
-			case "RUN_ONE_CLICK": {
+			case "REVOKE_HELPDESK": {
 				requirePermission(post, "HANDLE");
+				await revokeHelpdesk(post);
+				break;
+			}
+			case "RESOLVE_AND_REVOKE_HELPDESK": {
+				requirePermission(post, "ANSWER");
+				await revokeHelpdesk(post);
+
+				if (
+					await HelpdeskRepository.resolve({
+						id: post.id,
+						outcome: "RESOLVED",
+					})
+				) {
+					await announceResolved(post);
+				}
+				break;
+			}
+			case "RUN_ONE_CLICK": {
+				requirePermission(post, "ANSWER");
 				errorToastIfFalsy(
 					post.resolvedAt === null,
 					"The request is already resolved",
@@ -93,7 +115,7 @@ export const action = defineAction(
 				break;
 			}
 			case "REOPEN": {
-				requirePermission(post, "HANDLE");
+				requirePermission(post, "ANSWER");
 				if (await HelpdeskRepository.reopen(post.id)) {
 					await HelpdeskThread.announceStatusChange(post, "HELPDESK_REOPENED");
 				}
@@ -101,7 +123,7 @@ export const action = defineAction(
 			}
 			case "ESCALATE":
 			case "DEESCALATE": {
-				requirePermission(post, "HANDLE");
+				requirePermission(post, "ANSWER");
 				errorToastIfFalsy(
 					body._action === "DEESCALATE" || post.tournamentId === null,
 					"Only site requests are escalated",
@@ -121,6 +143,24 @@ export const action = defineAction(
 		return null;
 	},
 );
+
+async function revokeHelpdesk(post: {
+	authorId: number;
+	tournamentId: number | null;
+}) {
+	errorToastIfFalsy(
+		post.tournamentId === null && Bans.isBanned(post.authorId),
+		"The requester is not banned",
+	);
+
+	await AdminRepository.revokeHelpdeskAccess(post.authorId);
+	await ModActionLogRepository.insert({
+		type: "REVOKE_HELPDESK_ACCESS",
+		targetUserId: post.authorId,
+		metadata: null,
+	});
+	await Bans.refresh();
+}
 
 async function announceResolved(post: {
 	id: number;

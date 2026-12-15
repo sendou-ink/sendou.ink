@@ -30,8 +30,12 @@ export const SITE_HELPDESK_CATEGORIES = [
 	"MERGE_ACCOUNTS",
 	"BUG_REPORT",
 	"QUESTION",
+	"BAN_APPEAL",
 	"OTHER",
 ] as const;
+
+/** Site categories only the admin answers, resolves and reopens; the other staff keep to internal notes. */
+export const ADMIN_ANSWERED_CATEGORIES: HelpdeskCategory[] = ["BAN_APPEAL"];
 
 /** Categories of a tournament's helpdesk, in the order they are offered in the category picker. */
 export const TOURNAMENT_HELPDESK_CATEGORIES = [
@@ -71,11 +75,19 @@ export type HelpdeskOutcome = (typeof HELPDESK_OUTCOMES)[number];
 
 export type HelpdeskPostStatus = "OPEN" | "ASSIGNED" | "RESOLVED";
 
+/** Whether a post's author is banned from the site and, if they are, whether staff revoked their helpdesk access for the ban. */
+export type HelpdeskAuthorBanStatus =
+	| "NOT_BANNED"
+	| "BANNED"
+	| "HELPDESK_REVOKED";
+
 /** The lifecycle actions a handler takes on a post, see `HelpdeskPost.handlerActionsOf`. */
 const HELPDESK_HANDLER_ACTIONS = [
 	"ASSIGN_TO_ME",
 	"UNASSIGN",
 	"RESOLVE",
+	"RESOLVE_AND_REVOKE_HELPDESK",
+	"REVOKE_HELPDESK",
 	"REOPEN",
 	"ESCALATE",
 	"DEESCALATE",

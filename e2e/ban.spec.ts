@@ -8,6 +8,8 @@ import { AdminBanPage } from "./pages/ban/admin-ban-page";
 import { SuspendedPage } from "./pages/ban/suspended-page";
 import { BuildsPage } from "./pages/builds/builds-page";
 import { FrontPage } from "./pages/front-page/front-page";
+import { HelpdeskPostPage } from "./pages/helpdesk/helpdesk-post-page";
+import { NewHelpdeskPostPage } from "./pages/helpdesk/new-helpdesk-post-page";
 import { UserAdminPage } from "./pages/user/user-admin-page";
 import { UserEditProfilePage } from "./pages/user/user-edit-profile-page";
 
@@ -18,7 +20,7 @@ const SPLATTERSHOT_ID = 40;
 test.describe("Ban", () => {
 	/**
 	 * Staff ban a user from the admin page, optionally with a reason and an end date. A banned user is sent
-	 * to the suspended page from every page of the site until the ban ends.
+	 * to the suspended page from every page of the site but the helpdesk until the ban ends.
 	 */
 	test.describe("Banning", () => {
 		test("a banned user is sent to the suspended page from every page", async ({
@@ -126,6 +128,70 @@ test.describe("Ban", () => {
 				await expect(
 					new BuildsPage(page).weaponLink(SPLATTERSHOT_ID),
 				).toBeVisible();
+			});
+		});
+	});
+
+	/**
+	 * A banned user can still reach the staff on the site helpdesk: filing requests (a ban appeal among them, which
+	 * only Sendou answers) and talking in their threads, while every other page keeps sending them to the suspended
+	 * page. Staff resolving a request with "Resolve & revoke access" takes that away until the ban ends.
+	 */
+	test.describe("Helpdesk while banned", () => {
+		test("a banned user appeals on the helpdesk until staff revoke it", async ({
+			page,
+			factories,
+		}) => {
+			await banNZap(factories, { banned: 1 });
+			const suspended = new SuspendedPage(page);
+			const postPage = new HelpdeskPostPage(page);
+			let postId = 0;
+
+			await test.step("N-ZAP appeals the ban on the helpdesk", async () => {
+				await impersonate(page, NZAP_TEST_ID);
+				const newPost = new NewHelpdeskPostPage(page);
+				await newPost.goto();
+				await newPost.pickCategory("Ban appeal");
+				await newPost.banAppealForm.fill("message", "Why was I banned?");
+				await newPost.send();
+
+				await expect(postPage.detail.locators.status).toHaveText(
+					"Waiting for staff",
+				);
+				postId = postPage.postId();
+				await postPage.detail.reply("I think it is a mistake");
+			});
+
+			await test.step("N-ZAP still can't open other pages", async () => {
+				await navigate({ page, url: "/builds" });
+				await expect(page).toHaveURL(SUSPENDED_PAGE);
+			});
+
+			await test.step("Sendou sees the ban, then resolves the appeal and revokes N-ZAP's helpdesk access", async () => {
+				await impersonate(page, ADMIN_ID);
+				await postPage.goto(postId);
+				await expect(postPage.detail.locators.authorBanned).toHaveText(
+					"Banned",
+				);
+				await expect(postPage.detail.fact("Ban reason")).toHaveText(BAN_REASON);
+				await expect(postPage.detail.fact("Banned by")).toHaveText("Sendou");
+				await expect(postPage.detail.fact("Ban ends")).toHaveText(
+					"Never, the ban is permanent",
+				);
+
+				await postPage.detail.resolveAndRevokeHelpdesk();
+				await expect(postPage.detail.locators.status).toHaveText("Resolved");
+				await expect(postPage.detail.locators.authorBanned).toHaveText(
+					"Banned, no helpdesk access",
+				);
+			});
+
+			await test.step("N-ZAP is sent from the helpdesk to the suspended page too", async () => {
+				await impersonate(page, NZAP_TEST_ID);
+				await postPage.goto(postId);
+
+				await expect(page).toHaveURL(SUSPENDED_PAGE);
+				await expect(suspended.locators.heading).toBeVisible();
 			});
 		});
 	});

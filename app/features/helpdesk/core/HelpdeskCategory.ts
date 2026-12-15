@@ -128,6 +128,7 @@ export function oneClickActionOf(
 		case "QUESTION":
 		case "RULES_QUESTION":
 		case "OTHER":
+		case "BAN_APPEAL":
 			return null;
 	}
 }

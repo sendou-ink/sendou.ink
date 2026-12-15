@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { HELPDESK_POST } from "../helpdesk-constants";
+import { ADMIN_ID } from "~/features/admin/admin-constants";
+import { HELPDESK_POST, type HelpdeskCategory } from "../helpdesk-constants";
 import * as HelpdeskPost from "./HelpdeskPost";
 
 describe("HelpdeskPost.statusOf", () => {
@@ -156,12 +157,161 @@ describe("HelpdeskPost.handlerActionsOf", () => {
 			isAdmin: false,
 			expected: ["ASSIGN_TO_ME", "RESOLVE"],
 		},
-	])("$why", ({ post, tournamentId = null, isAdmin, expected }) => {
+		{
+			why: "a banned author's helpdesk access can be revoked",
+			post: {
+				resolvedAt: null,
+				assignedUserId: null,
+				isEscalated: 0,
+				authorBanStatus: "BANNED" as const,
+			},
+			isAdmin: false,
+			expected: [
+				"ASSIGN_TO_ME",
+				"RESOLVE",
+				"RESOLVE_AND_REVOKE_HELPDESK",
+				"ESCALATE",
+			],
+		},
+		{
+			why: "an author whose helpdesk access is already revoked",
+			post: {
+				resolvedAt: null,
+				assignedUserId: null,
+				isEscalated: 0,
+				authorBanStatus: "HELPDESK_REVOKED" as const,
+			},
+			isAdmin: false,
+			expected: ["ASSIGN_TO_ME", "RESOLVE", "ESCALATE"],
+		},
+		{
+			why: "a resolved post by a banned author can still have the access revoked",
+			post: {
+				resolvedAt: 100,
+				assignedUserId: null,
+				isEscalated: 0,
+				authorBanStatus: "BANNED" as const,
+			},
+			isAdmin: false,
+			expected: ["REOPEN", "REVOKE_HELPDESK"],
+		},
+		{
+			why: "a resolved post by an already revoked author is only reopened",
+			post: {
+				resolvedAt: 100,
+				assignedUserId: null,
+				isEscalated: 0,
+				authorBanStatus: "HELPDESK_REVOKED" as const,
+			},
+			isAdmin: false,
+			expected: ["REOPEN"],
+		},
+		{
+			why: "the tournament helpdesk doesn't revoke site helpdesk access",
+			post: {
+				resolvedAt: null,
+				assignedUserId: null,
+				isEscalated: 0,
+				authorBanStatus: "BANNED" as const,
+			},
+			tournamentId: 1,
+			isAdmin: false,
+			expected: ["ASSIGN_TO_ME", "RESOLVE"],
+		},
+		{
+			why: "a ban appeal is the admin's to answer",
+			post: { resolvedAt: null, assignedUserId: null, isEscalated: 0 },
+			category: "BAN_APPEAL" as const,
+			isAdmin: true,
+			expected: ["ASSIGN_TO_ME", "RESOLVE"],
+		},
+		{
+			why: "the admin resolves a banned user's ban appeal revoking their access",
+			post: {
+				resolvedAt: null,
+				assignedUserId: null,
+				isEscalated: 0,
+				authorBanStatus: "BANNED" as const,
+			},
+			category: "BAN_APPEAL" as const,
+			isAdmin: true,
+			expected: ["ASSIGN_TO_ME", "RESOLVE", "RESOLVE_AND_REVOKE_HELPDESK"],
+		},
+		{
+			why: "other staff only revoke the access of a banned user appealing",
+			post: {
+				resolvedAt: null,
+				assignedUserId: null,
+				isEscalated: 0,
+				authorBanStatus: "BANNED" as const,
+			},
+			category: "BAN_APPEAL" as const,
+			isAdmin: false,
+			expected: ["REVOKE_HELPDESK"],
+		},
+		{
+			why: "other staff can do nothing to a ban appeal once access is revoked",
+			post: {
+				resolvedAt: null,
+				assignedUserId: null,
+				isEscalated: 0,
+				authorBanStatus: "HELPDESK_REVOKED" as const,
+			},
+			category: "BAN_APPEAL" as const,
+			isAdmin: false,
+			expected: [],
+		},
+		{
+			why: "other staff don't reopen a resolved ban appeal",
+			post: { resolvedAt: 100, assignedUserId: null, isEscalated: 0 },
+			category: "BAN_APPEAL" as const,
+			isAdmin: false,
+			expected: [],
+		},
+	])(
+		"$why",
+		({
+			post,
+			tournamentId = null,
+			category = "OTHER" as HelpdeskCategory,
+			isAdmin,
+			expected,
+		}) => {
+			expect(
+				HelpdeskPost.handlerActionsOf(
+					{ ...post, tournamentId, category },
+					{ id: handlerId, isAdmin },
+				),
+			).toEqual(expected);
+		},
+	);
+});
+
+describe("HelpdeskPost.answererIdsOf", () => {
+	const handlerIds = [ADMIN_ID, 5, 6];
+
+	test.each([
+		{
+			why: "a site post",
+			tournamentId: null,
+			category: "OTHER" as const,
+			expected: handlerIds,
+		},
+		{
+			why: "a ban appeal",
+			tournamentId: null,
+			category: "BAN_APPEAL" as const,
+			expected: [ADMIN_ID],
+		},
+		{
+			why: "a tournament post",
+			tournamentId: 1,
+			category: "OTHER" as const,
+			expected: handlerIds,
+		},
+	])("$why", ({ tournamentId, category, expected }) => {
 		expect(
-			HelpdeskPost.handlerActionsOf(
-				{ ...post, tournamentId },
-				{ id: handlerId, isAdmin },
-			),
+			HelpdeskPost.answererIdsOf({ tournamentId, category }, handlerIds),
 		).toEqual(expected);
 	});
 });
@@ -173,12 +323,21 @@ describe("HelpdeskPost.sortUnresolvedForViewer", () => {
 			createdAt = id,
 			isEscalated = 0,
 			authorPatronTier = null,
+			category = "OTHER",
 		}: {
 			createdAt?: number;
 			isEscalated?: number;
 			authorPatronTier?: number | null;
+			category?: HelpdeskCategory;
 		} = {},
-	) => ({ id, createdAt, isEscalated, authorPatronTier });
+	) => ({
+		id,
+		tournamentId: null,
+		category,
+		createdAt,
+		isEscalated,
+		authorPatronTier,
+	});
 
 	const posts = [
 		post(1, { createdAt: 300 }),
@@ -202,6 +361,19 @@ describe("HelpdeskPost.sortUnresolvedForViewer", () => {
 				(p) => p.id,
 			),
 		).toEqual([3, 2, 4, 5, 1]);
+	});
+
+	test("the admin gets ban appeals first like escalated posts", () => {
+		expect(
+			HelpdeskPost.sortUnresolvedForViewer(
+				[
+					post(1, { createdAt: 100 }),
+					post(2, { createdAt: 300, category: "BAN_APPEAL" }),
+					post(3, { createdAt: 200, isEscalated: 1 }),
+				],
+				{ isAdmin: true },
+			).map((p) => p.id),
+		).toEqual([3, 2, 1]);
 	});
 
 	test("posts filed in the same second keep the order they were filed in", () => {

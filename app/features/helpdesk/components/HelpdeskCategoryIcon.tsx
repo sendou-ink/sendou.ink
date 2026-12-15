@@ -6,6 +6,7 @@ import {
 	CircleQuestionMark,
 	Crown,
 	Flag,
+	Gavel,
 	GitMerge,
 	LifeBuoy,
 	type LucideIcon,
@@ -38,6 +39,7 @@ const ICONS: Record<HelpdeskIconKey, LucideIcon> = {
 	CHECK_IN_PROBLEM: CircleCheck,
 	RULES_QUESTION: BookOpen,
 	OTHER: MessageCircle,
+	BAN_APPEAL: Gavel,
 	REPORT_USER: Flag,
 	TO_REQUEST: LifeBuoy,
 };
@@ -46,6 +48,7 @@ const TONES: Partial<Record<HelpdeskIconKey, string>> = {
 	REQUEST_ROLE: styles.success,
 	LINK_X_RANK: styles.warning,
 	REPORT_USER: styles.error,
+	BAN_APPEAL: styles.error,
 	BUG_REPORT: styles.error,
 	CHECK_IN_PROBLEM: styles.warning,
 	TO_REQUEST: styles.warning,

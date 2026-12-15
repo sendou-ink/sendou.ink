@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
+import * as Bans from "~/features/ban/core/Bans.server";
 import { defineAction } from "~/form/define-action.server";
 import { errorToastIfFalsy } from "~/utils/remix.server";
 import * as HelpdeskCategory from "../core/HelpdeskCategory";
@@ -31,6 +32,10 @@ export const action = defineAction(
 			"You already have the maximum number of open requests",
 		);
 		errorToastIfFalsy(!blockReason, `Can't open a request (${blockReason})`);
+		errorToastIfFalsy(
+			body.category !== "BAN_APPEAL" || Bans.isBanned(user.id),
+			"Only a suspended user can appeal",
+		);
 		errorToastIfFalsy(
 			body.category !== "MERGE_ACCOUNTS" || body.oldUser !== user.id,
 			"Pick the account you used before, not the one you are logged in with",

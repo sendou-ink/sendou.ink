@@ -149,6 +149,8 @@ export interface Fixtures {
 	discordTokenUserId: number | null;
 	logInLinkCode: string | null;
 	modNoteId: number | null;
+	/** The user with the most ban log entries. */
+	banLoggedUserId: number | null;
 	scannerIngest: {
 		povUserId: number;
 		tournamentId: number;
@@ -289,6 +291,7 @@ export async function resolveFixtures(): Promise<Fixtures> {
 		discordTokenUserId: await resolveDiscordTokenUserId(),
 		logInLinkCode: await resolveLogInLinkCode(),
 		modNoteId: await resolveModNoteId(),
+		banLoggedUserId: await resolveBanLoggedUserId(),
 		scannerIngest: await resolveScannerIngest(),
 		scannerIngestSendouq: await resolveScannerIngestSendouq(),
 		castedTournamentId: await resolveCastedTournamentId(),
@@ -1517,6 +1520,18 @@ async function resolveModNoteId() {
 		.executeTakeFirst();
 
 	return row?.id ?? null;
+}
+
+async function resolveBanLoggedUserId() {
+	const row = await db
+		.selectFrom("BanLog")
+		.select(({ fn }) => ["BanLog.userId", fn.countAll().as("count")])
+		.groupBy("BanLog.userId")
+		.orderBy("count", "desc")
+		.limit(1)
+		.executeTakeFirst();
+
+	return row?.userId ?? null;
 }
 
 const SCANNER_INGEST_SINCE_WINDOW_SECONDS = 365 * 24 * 60 * 60;

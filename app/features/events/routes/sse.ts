@@ -1,6 +1,7 @@
 import { nanoid } from "nanoid";
 import type { LoaderFunctionArgs } from "react-router";
 import { requireUser } from "~/features/auth/core/user.server";
+import * as Bans from "~/features/ban/core/Bans.server";
 import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import * as PresenceStore from "~/features/presence/core/PresenceStore.server";
 import * as PresenceWatchers from "~/features/presence/core/PresenceWatchers.server";
@@ -16,6 +17,8 @@ import {
 export const loader = ({ request }: LoaderFunctionArgs) => {
 	const user = requireUser();
 	const connectionId = nanoid();
+	// a banned user only connects for their helpdesk threads and stays offline to everyone
+	const tracksPresence = !Bans.isBanned(user.id);
 	let close = () => {};
 
 	const stream = new ReadableStream<Uint8Array>({
@@ -52,7 +55,9 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 				stopOnShutdown();
 				SseConnections.unregister(connectionId);
 				PresenceWatchers.remove(connectionId);
-				PresenceEvents.publish(PresenceStore.disconnect(user.id));
+				if (tracksPresence) {
+					PresenceEvents.publish(PresenceStore.disconnect(user.id));
+				}
 				resubscribe.abort();
 				try {
 					controller.close();
@@ -60,9 +65,11 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 					// stream already closed by the client
 				}
 			};
-			PresenceEvents.publish(
-				PresenceStore.connect(user.id, user.presenceChoice),
-			);
+			if (tracksPresence) {
+				PresenceEvents.publish(
+					PresenceStore.connect(user.id, user.presenceChoice),
+				);
+			}
 			if (request.signal.aborted) {
 				close();
 				return;

@@ -3,6 +3,7 @@ import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
 import { actorId } from "~/features/auth/core/user.server";
 import * as BadgeRepository from "~/features/badges/BadgeRepository.server";
+import * as BanStatus from "~/features/ban/core/BanStatus";
 import * as BuildRepository from "~/features/builds/BuildRepository.server";
 import { CANCELED_MATCH_SEASON } from "~/features/mmr/mmr-constants";
 import {
@@ -14,6 +15,7 @@ import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementR
 import * as TrophyRepository from "~/features/trophies/TrophyRepository.server";
 import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
+import { commonUserSelect } from "~/utils/kysely.server";
 
 /**
  * For a user switching Discord accounts: moves the new account's data onto the old user and deletes
@@ -983,7 +985,12 @@ export async function forcePatron(args: {
 export async function findAllBannedUsers() {
 	const rows = await db
 		.selectFrom("User")
-		.select(["User.id as userId", "User.banned", "User.bannedReason"])
+		.select([
+			"User.id as userId",
+			"User.banned",
+			"User.bannedReason",
+			"User.isHelpdeskRevoked",
+		])
 		.where("User.banned", "!=", 0)
 		.execute();
 
@@ -996,7 +1003,11 @@ export async function findAllBannedUsers() {
 	return result;
 }
 
-/** Bans the user, logging it unless it's an automatic ban. Revokes their API tokens. */
+/**
+ * Bans the user, logging it unless it's an automatic ban. Revokes their API tokens. A new ban starts its
+ * `bannedAt` and gives back the helpdesk access staff revoked during an earlier one, changing an ongoing ban
+ * keeps both.
+ */
 export function banUser({
 	userId,
 	banned,
@@ -1015,9 +1026,23 @@ export function banUser({
 			bannedReason,
 		};
 
+		const current = await trx
+			.selectFrom("User")
+			.select("User.banned")
+			.where("User.id", "=", userId)
+			.executeTakeFirst();
+
 		await trx
 			.updateTable("User")
-			.set(banArgs)
+			.set({
+				...banArgs,
+				...(BanStatus.isActive(current?.banned)
+					? {}
+					: {
+							bannedAt: dateToDatabaseTimestamp(new Date()),
+							isHelpdeskRevoked: 0,
+						}),
+			})
 			.where("User.id", "=", userId)
 			.execute();
 
@@ -1051,7 +1076,7 @@ export function unbanUser({
 
 		await trx
 			.updateTable("User")
-			.set(banArgs)
+			.set({ ...banArgs, bannedAt: null })
 			.where("User.id", "=", userId)
 			.execute();
 
@@ -1064,6 +1089,46 @@ export function unbanUser({
 			})
 			.execute();
 	});
+}
+
+/** The user's ban as `User` holds it, with the latest ban or unban staff logged for them and who logged it. */
+export async function findBanByUserId(userId: number) {
+	const user = await db
+		.selectFrom("User")
+		.select(["User.banned", "User.bannedReason", "User.bannedAt"])
+		.where("User.id", "=", userId)
+		.executeTakeFirst();
+	if (!user) return null;
+
+	const latestLog = await db
+		.selectFrom("BanLog")
+		.innerJoin("User", "User.id", "BanLog.bannedByUserId")
+		.select((eb) => [
+			"BanLog.banned as loggedBanned",
+			"BanLog.createdAt as loggedAt",
+			...commonUserSelect(eb),
+		])
+		.where("BanLog.userId", "=", userId)
+		.orderBy("BanLog.createdAt", "desc")
+		.orderBy("BanLog.id", "desc")
+		.executeTakeFirst();
+	if (!latestLog) return { ...user, latestLog: null };
+
+	const { loggedBanned, loggedAt, ...bannedBy } = latestLog;
+
+	return {
+		...user,
+		latestLog: { banned: loggedBanned, createdAt: loggedAt, bannedBy },
+	};
+}
+
+/** Takes away a banned user's access to the site helpdesk for the rest of their ban. */
+export function revokeHelpdeskAccess(userId: number) {
+	return db
+		.updateTable("User")
+		.set({ isHelpdeskRevoked: 1 })
+		.where("User.id", "=", userId)
+		.execute();
 }
 
 export function addModNote(

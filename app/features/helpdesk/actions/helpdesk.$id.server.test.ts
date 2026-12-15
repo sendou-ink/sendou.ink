@@ -1,7 +1,10 @@
+import { subDays } from "date-fns";
 import * as v from "valibot";
 import { beforeEach, describe, expect, test } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
+import * as Bans from "~/features/ban/core/Bans.server";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import type { sendChatMessageSchema } from "~/features/chat/chat-schemas";
 import {
@@ -13,6 +16,7 @@ import { clearSentNotificationsForTesting } from "~/features/notifications/core/
 import * as NotificationRepository from "~/features/notifications/NotificationRepository.server";
 import { id as idSchema } from "~/utils/schema";
 import { wrappedAction, wrappedLoader } from "~/utils/Test";
+import { SUSPENDED_PAGE } from "~/utils/urls";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import type { helpdeskPostActionSchema } from "../helpdesk-schemas";
 import { loader } from "../loaders/helpdesk.$id.server";
@@ -642,6 +646,242 @@ describe("helpdesk post notifications", () => {
 		await act("ASSIGN_TO_ME", staff.id);
 
 		expect(await unseenTypesOf(requesterId())).toEqual([]);
+	});
+});
+
+describe("a ban appeal", () => {
+	const adminId = () => users.id(1);
+	let appealId: number;
+	let appealRoomId: number;
+
+	beforeEach(async () => {
+		await UserFactory.grant(requesterId(), {
+			ban: {
+				banned: 1,
+				bannedReason: "Harassment",
+				bannedByUserId: adminId(),
+			},
+		});
+		await Bans.refresh();
+		const appeal = await HelpdeskPostFactory.create({
+			authorId: requesterId(),
+			category: "BAN_APPEAL",
+		});
+		appealId = appeal.id;
+		appealRoomId = appeal.chatRoomId;
+	});
+
+	const act = (
+		_action: "RESOLVE" | "ASSIGN_TO_ME" | "REOPEN" | "REVOKE_HELPDESK",
+		userId: number,
+	) =>
+		postAction({ _action }, { user: userId, params: { id: String(appealId) } });
+	const reply = (userId: number, publicId: string) =>
+		sendChatMessage(
+			{ publicId, contents: "hello" },
+			{
+				user: userId,
+				params: { id: String(appealRoomId) },
+				url: `/api/chat/rooms/${appealRoomId}/messages`,
+			},
+		);
+
+	test("shows staff the ban the requester appeals", async () => {
+		const staff = await UserFactory.createStaff();
+
+		const data = await loadPost({
+			user: staff.id,
+			params: { id: String(appealId) },
+		});
+
+		expect(data.banAppeal).toMatchObject({
+			isActive: true,
+			reason: "Harassment",
+			endsAt: null,
+			bannedBy: { id: adminId() },
+		});
+		expect(data.handlerActions).toEqual(["REVOKE_HELPDESK"]);
+	});
+
+	test("doesn't show the requester who banned them", async () => {
+		const data = await loadPost({
+			user: requesterId(),
+			params: { id: String(appealId) },
+			url: `/helpdesk/${appealId}`,
+		});
+
+		expect(data.banAppeal).toBeNull();
+	});
+
+	test("the admin answers and resolves it", async () => {
+		await reply(requesterId(), "aaaaaaaaaa");
+		await reply(adminId(), "bbbbbbbbbb");
+		await act("RESOLVE", adminId());
+
+		const post = await HelpdeskRepository.findById(appealId);
+		expect(post?.assignedUserId).toBe(adminId());
+		expect(post?.outcome).toBe("RESOLVED");
+	});
+
+	test("other staff can't answer, take or resolve it", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await expect(reply(staff.id, "cccccccccc")).rejects.toThrow("403");
+		await expect(act("ASSIGN_TO_ME", staff.id)).rejects.toThrow("403");
+		await expect(act("RESOLVE", staff.id)).rejects.toThrow("403");
+	});
+
+	test("other staff leave internal notes", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await postAction(
+			{ _action: "ADD_FIRST_NOTE", publicId: "dddddddddd", contents: "note" },
+			{ user: staff.id, params: { id: String(appealId) } },
+		);
+
+		expect(
+			(await HelpdeskRepository.findById(appealId))?.internalChatRoomId,
+		).not.toBeNull();
+	});
+
+	test("other staff revoke the requester's access, leaving it open for the admin", async () => {
+		const staff = await UserFactory.createStaff();
+
+		await act("REVOKE_HELPDESK", staff.id);
+
+		expect(Bans.isHelpdeskRevoked(requesterId())).toBe(true);
+		expect(
+			(await HelpdeskRepository.findById(appealId))?.resolvedAt,
+		).toBeNull();
+		const thrown = await reply(requesterId(), "eeeeeeeeee").catch(
+			(error: unknown) => error,
+		);
+		expect((thrown as Response).headers.get("location")).toBe(SUSPENDED_PAGE);
+	});
+});
+
+describe("a banned requester on the helpdesk", () => {
+	const banRequester = async () => {
+		await UserFactory.grant(requesterId(), {
+			ban: { banned: 1, bannedReason: null, bannedByUserId: users.id(1) },
+		});
+		await Bans.refresh();
+	};
+	const revoke = (userId: number) =>
+		postAction(
+			{ _action: "RESOLVE_AND_REVOKE_HELPDESK" },
+			{
+				user: userId,
+				params: { id: String(postId) },
+				url: `/helpdesk/${postId}`,
+			},
+		);
+	const reply = (publicId: string) =>
+		sendChatMessage(
+			{ publicId, contents: "hello" },
+			{
+				user: requesterId(),
+				params: { id: String(threadRoomId) },
+				url: `/api/chat/rooms/${threadRoomId}/messages`,
+			},
+		);
+
+	test("opens their post and writes in its thread", async () => {
+		await banRequester();
+
+		const data = await loadPost({
+			user: requesterId(),
+			params: { id: String(postId) },
+			url: `/helpdesk/${postId}`,
+		});
+		await reply("aaaaaaaaaa");
+
+		expect(data.post.id).toBe(postId);
+		expect(
+			(await ChatRepository.findAllMessagesByRoomId(threadRoomId)).some(
+				(message) => message.authorUserId === requesterId(),
+			),
+		).toBe(true);
+	});
+
+	test("staff see the requester is banned and can resolve revoking their helpdesk access", async () => {
+		await banRequester();
+		const staff = await UserFactory.createStaff();
+
+		const data = await loadPost({
+			user: staff.id,
+			params: { id: String(postId) },
+		});
+		expect(data.post.authorBanStatus).toBe("BANNED");
+		expect(data.handlerActions).toContain("RESOLVE_AND_REVOKE_HELPDESK");
+
+		await revoke(staff.id);
+
+		expect((await HelpdeskRepository.findById(postId))?.outcome).toBe(
+			"RESOLVED",
+		);
+		expect(Bans.isHelpdeskRevoked(requesterId())).toBe(true);
+		const [logged] = await ModActionLogRepository.findByPeriod({
+			period: { start: subDays(new Date(), 1), end: null },
+			limit: 1,
+			offset: 0,
+		});
+		expect(logged.type).toBe("REVOKE_HELPDESK_ACCESS");
+		expect(logged.target?.id).toBe(requesterId());
+	});
+
+	test("is sent to the suspended page from their post once revoked", async () => {
+		await banRequester();
+		const staff = await UserFactory.createStaff();
+		await revoke(staff.id);
+
+		const thrown = await loadPost({
+			user: requesterId(),
+			params: { id: String(postId) },
+			url: `/helpdesk/${postId}`,
+		}).catch((error: unknown) => error);
+
+		expect(thrown).toBeInstanceOf(Response);
+		expect((thrown as Response).headers.get("location")).toBe(SUSPENDED_PAGE);
+	});
+
+	test("staff revoke the access after the request was resolved", async () => {
+		await banRequester();
+		const staff = await UserFactory.createStaff();
+		const handle = (_action: "RESOLVE" | "REVOKE_HELPDESK") =>
+			postAction(
+				{ _action },
+				{ user: staff.id, params: { id: String(postId) } },
+			);
+		await handle("RESOLVE");
+
+		const data = await loadPost({
+			user: staff.id,
+			params: { id: String(postId) },
+		});
+		expect(data.handlerActions).toEqual(["REOPEN", "REVOKE_HELPDESK"]);
+
+		await handle("REVOKE_HELPDESK");
+
+		expect(Bans.isHelpdeskRevoked(requesterId())).toBe(true);
+		expect((await HelpdeskRepository.findById(postId))?.outcome).toBe(
+			"RESOLVED",
+		);
+	});
+
+	test("isn't revoked for a requester who isn't banned", async () => {
+		const staff = await UserFactory.createStaff();
+
+		const response = await revoke(staff.id);
+
+		expect(errorToastOf(response)).toBe("The requester is not banned");
+		expect((await HelpdeskRepository.findById(postId))?.resolvedAt).toBeNull();
+	});
+
+	test("the requester can't revoke it", async () => {
+		await banRequester();
+
+		await expect(revoke(requesterId())).rejects.toThrow("403");
 	});
 });
 

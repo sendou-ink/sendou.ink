@@ -12,6 +12,11 @@ export function isBanned(userId: number) {
 	return BanStatus.isActive(bannedUsers.get(userId)?.banned);
 }
 
+/** Whether staff revoked the banned user's access to the site helpdesk, as of the last `refresh`. */
+export function isHelpdeskRevoked(userId: number) {
+	return Boolean(bannedUsers.get(userId)?.isHelpdeskRevoked);
+}
+
 /** Reloads the banned users from the database. */
 export async function refresh() {
 	bannedUsers = await AdminRepository.findAllBannedUsers();

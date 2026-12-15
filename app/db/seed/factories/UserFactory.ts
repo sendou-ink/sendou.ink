@@ -61,6 +61,8 @@ type Options = {
 	noScreen?: "ENABLED" | "OLD";
 	/** Ban as an admin lays one down: `1` for good, or the date it lifts on. */
 	ban?: Omit<Parameters<typeof AdminRepository.banUser>[0], "userId">;
+	/** With `ban`: staff revoked the banned user's access to the site helpdesk. */
+	isHelpdeskRevoked?: boolean;
 	/** Division the user played their last season in. */
 	div?: NonNullable<Tables["User"]["div"]>;
 	/** LUTI season `div` is from, only applied together with it. */
@@ -385,6 +387,7 @@ export async function grant(
 		matchProfile,
 		noScreen,
 		ban,
+		isHelpdeskRevoked,
 		div,
 		divSeason,
 		card,
@@ -438,6 +441,10 @@ export async function grant(
 
 	if (ban) {
 		await AdminRepository.banUser({ userId, ...ban });
+	}
+
+	if (isHelpdeskRevoked) {
+		await AdminRepository.revokeHelpdeskAccess(userId);
 	}
 
 	if (div) {

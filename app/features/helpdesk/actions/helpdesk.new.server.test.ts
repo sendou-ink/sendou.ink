@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
+import * as Bans from "~/features/ban/core/Bans.server";
 import * as ImageRepository from "~/features/img-upload/ImageRepository.server";
 import { uploadStreamToS3 } from "~/features/img-upload/s3.server";
 import { sendHelpdeskSupporterDiscordWebhook } from "~/modules/discord-webhook.server";
@@ -110,6 +111,30 @@ describe("new helpdesk post", () => {
 		);
 
 		assertResponseErrored(response, "TOO_MANY_RECENT");
+	});
+
+	test("a suspended user appeals their ban", async () => {
+		await UserFactory.grant(otherUserId(), {
+			ban: { banned: 1, bannedReason: null, bannedByUserId: requesterId() },
+		});
+		await Bans.refresh();
+
+		await submit(
+			{ category: "BAN_APPEAL", message: "It was a mistake", images: [] },
+			{ user: otherUserId(), url: "/helpdesk/new" },
+		);
+
+		const [post] = await HelpdeskRepository.findAllByAuthorId(otherUserId());
+		expect(post.category).toBe("BAN_APPEAL");
+	});
+
+	test("refuses a ban appeal from a user who isn't suspended", async () => {
+		const response = await submit(
+			{ category: "BAN_APPEAL", message: "Unban me", images: [] },
+			{ user: otherUserId() },
+		);
+
+		assertResponseErrored(response, "Only a suspended user can appeal");
 	});
 
 	test("refuses merging the account into itself", async () => {

@@ -135,6 +135,7 @@ function room(overrides: Partial<ResolvedRoom> = {}): ResolvedRoom {
 		closedAt: null,
 		inactive: false,
 		isLookingForMembers: false,
+		isOpenToBannedUsers: false,
 		...overrides,
 	};
 }

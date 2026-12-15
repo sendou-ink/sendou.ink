@@ -34,3 +34,40 @@ describe("BanStatus.endsAt", () => {
 		expect(BanStatus.endsAt(NOW_TIMESTAMP)).toEqual(NOW);
 	});
 });
+
+describe("BanStatus.sourceLogOf", () => {
+	const log = (banned: number | null) => ({ banned, createdAt: 100 });
+
+	test.each([
+		{
+			why: "the log set the current ban",
+			banned: 1,
+			latestLog: log(1),
+			isSource: true,
+		},
+		{
+			why: "the log set the current timed ban",
+			banned: NOW_TIMESTAMP,
+			latestLog: log(NOW_TIMESTAMP),
+			isSource: true,
+		},
+		{ why: "no ban", banned: 0, latestLog: log(0), isSource: false },
+		{ why: "no log", banned: 1, latestLog: null, isSource: false },
+		{
+			why: "an automatic ban after a logged unban",
+			banned: 1,
+			latestLog: log(0),
+			isSource: false,
+		},
+		{
+			why: "an automatic ban after a logged timed ban",
+			banned: 1,
+			latestLog: log(NOW_TIMESTAMP),
+			isSource: false,
+		},
+	])("$why", ({ banned, latestLog, isSource }) => {
+		expect(BanStatus.sourceLogOf(banned, latestLog)).toBe(
+			isSource ? latestLog : null,
+		);
+	});
+});

@@ -49,7 +49,10 @@ export async function canSubscribeToAll(
 	return roomIds.every((roomId) => {
 		const room = roomById.get(roomId);
 
-		return room ? hasPermission(room, "VIEW", { id: userId }) : false;
+		return room
+			? hasPermission(room, "VIEW", { id: userId }) &&
+					ChatRoomResolver.isOpenToUser(room, userId)
+			: false;
 	});
 }
 

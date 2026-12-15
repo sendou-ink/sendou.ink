@@ -1228,7 +1228,7 @@ const SCENARIOS: Scenario[] = [
 		id: "banned-user",
 		title: "Banned user",
 		description:
-			"Banned by an admin, so every page sends you to the suspended page.",
+			"Banned by an admin, so every page but the helpdesk sends you to the suspended page.",
 		category: "Users & teams",
 		params: {
 			duration: selectParam(

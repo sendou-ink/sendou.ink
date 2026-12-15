@@ -2,8 +2,11 @@ import { subHours } from "date-fns";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import * as ChatCustomImageFactory from "~/db/seed/factories/ChatCustomImageFactory";
+import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
+import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import * as Bans from "~/features/ban/core/Bans.server";
 import { chatRoomChannel, userChannel } from "~/features/events/events-types";
 import {
 	abortSubscriptions,
@@ -734,6 +737,72 @@ describe("chat room loader", () => {
 
 	test("404s an unknown room", async () => {
 		expect(await statusOf(loadRoom(adminId(), 424242))).toBe(404);
+	});
+});
+
+describe("chat for a user banned from the site", () => {
+	const ban = async (userId: number, { isHelpdeskRevoked = false } = {}) => {
+		await UserFactory.grant(userId, {
+			ban: { banned: 1, bannedReason: null, bannedByUserId: adminId() },
+			isHelpdeskRevoked,
+		});
+		await Bans.refresh();
+	};
+
+	test("404s their rooms other than helpdesk threads", async () => {
+		const { match, alphaUserIds } = await setupSqMatch(users);
+		await ban(alphaUserIds[0]);
+
+		expect(await statusOf(loadRoom(alphaUserIds[0], match.chatRoomId!))).toBe(
+			404,
+		);
+		expect(
+			await statusOf(loadMessages(alphaUserIds[0], match.chatRoomId!)),
+		).toBe(404);
+	});
+
+	test("lists only their helpdesk threads", async () => {
+		const { alphaUserIds } = await setupSqMatch(users);
+		const post = await HelpdeskPostFactory.create({
+			authorId: alphaUserIds[0],
+		});
+		await ban(alphaUserIds[0]);
+
+		const data = await loadRooms(alphaUserIds[0]);
+
+		expect(data.rooms.map((room) => room.id)).toEqual([post.chatRoomId]);
+		expect(await statusOf(loadRoom(alphaUserIds[0], post.chatRoomId))).toBe(
+			200,
+		);
+	});
+
+	test("404s their tournament helpdesk threads and leaves them out of the list", async () => {
+		const { alphaUserIds } = await setupSqMatch(users);
+		const { id: tournamentId } = await TournamentFactory.create({
+			authorId: adminId(),
+		});
+		const post = await HelpdeskPostFactory.create({
+			authorId: alphaUserIds[0],
+			tournamentId,
+		});
+		await ban(alphaUserIds[0]);
+
+		const data = await loadRooms(alphaUserIds[0]);
+
+		expect(data.rooms).toEqual([]);
+		expect(await statusOf(loadRoom(alphaUserIds[0], post.chatRoomId))).toBe(
+			404,
+		);
+	});
+
+	test("lists no rooms once their helpdesk access is revoked", async () => {
+		const { alphaUserIds } = await setupSqMatch(users);
+		await HelpdeskPostFactory.create({ authorId: alphaUserIds[0] });
+		await ban(alphaUserIds[0], { isHelpdeskRevoked: true });
+
+		const data = await loadRooms(alphaUserIds[0]);
+
+		expect(data.rooms).toEqual([]);
 	});
 });
 

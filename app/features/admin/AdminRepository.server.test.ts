@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { addDays } from "date-fns";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { actAs } from "~/db/seed/core/actAs";
 import * as ApiTokenFactory from "~/db/seed/factories/ApiTokenFactory";
 import * as BadgeFactory from "~/db/seed/factories/BadgeFactory";
@@ -34,7 +35,7 @@ import * as TeamRepository from "~/features/team/TeamRepository.server";
 import { TEAM } from "~/features/team/team-constants";
 import * as XRankPlacementRepository from "~/features/top-search/XRankPlacementRepository.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
-import { databaseTimestampNow } from "~/utils/dates";
+import { databaseTimestampNow, dateToDatabaseTimestamp } from "~/utils/dates";
 import * as AdminRepository from "./AdminRepository.server";
 
 const users = UserFactory.pool();
@@ -792,6 +793,126 @@ describe("banUser", () => {
 		expect(
 			await ApiRepository.findTokenByUserId(users.id(2), "read"),
 		).toBeDefined();
+	});
+});
+
+describe("revokeHelpdeskAccess", () => {
+	const bannedId = () => users.id(1);
+	const staffId = () => users.id(2);
+
+	const ban = (banned: 1 | Date) =>
+		AdminRepository.banUser({
+			userId: bannedId(),
+			banned,
+			bannedReason: null,
+			bannedByUserId: staffId(),
+		});
+	const isRevoked = async () =>
+		(await AdminRepository.findAllBannedUsers()).get(bannedId())
+			?.isHelpdeskRevoked;
+
+	beforeEach(async () => {
+		await createUsers(2);
+	});
+
+	test("revokes the banned user's helpdesk access", async () => {
+		await ban(1);
+
+		await AdminRepository.revokeHelpdeskAccess(bannedId());
+
+		expect(await isRevoked()).toBe(1);
+	});
+
+	test("changing an ongoing ban keeps it revoked", async () => {
+		await ban(1);
+		await AdminRepository.revokeHelpdeskAccess(bannedId());
+
+		await ban(new Date(Date.now() + 1000 * 60 * 60 * 24));
+
+		expect(await isRevoked()).toBe(1);
+	});
+
+	test("a new ban after the earlier one lifted gives the access back", async () => {
+		await ban(new Date(Date.now() - 1000 * 60));
+		await AdminRepository.revokeHelpdeskAccess(bannedId());
+
+		await ban(1);
+
+		expect(await isRevoked()).toBe(0);
+	});
+
+	test("a ban after an unban gives the access back", async () => {
+		await ban(1);
+		await AdminRepository.revokeHelpdeskAccess(bannedId());
+
+		await AdminRepository.unbanUser({
+			userId: bannedId(),
+			unbannedByUserId: staffId(),
+		});
+		await ban(1);
+
+		expect(await isRevoked()).toBe(0);
+	});
+});
+
+describe("findBanByUserId", () => {
+	const bannedId = () => users.id(1);
+	const staffId = () => users.id(2);
+	const FIRST_BAN_AT = new Date("2026-01-01T12:00:00Z");
+
+	const banAt = (at: Date, banned: 1 | Date = 1) => {
+		vi.setSystemTime(at);
+		return AdminRepository.banUser({
+			userId: bannedId(),
+			banned,
+			bannedReason: null,
+			bannedByUserId: staffId(),
+		});
+	};
+	const bannedAt = async () =>
+		(await AdminRepository.findBanByUserId(bannedId()))?.bannedAt;
+
+	beforeEach(async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		await createUsers(2);
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	test("a new ban starts its bannedAt", async () => {
+		await banAt(FIRST_BAN_AT);
+
+		expect(await bannedAt()).toBe(dateToDatabaseTimestamp(FIRST_BAN_AT));
+	});
+
+	test("changing an ongoing ban keeps its bannedAt", async () => {
+		await banAt(FIRST_BAN_AT);
+
+		await banAt(addDays(FIRST_BAN_AT, 1), addDays(FIRST_BAN_AT, 7));
+
+		expect(await bannedAt()).toBe(dateToDatabaseTimestamp(FIRST_BAN_AT));
+	});
+
+	test("a ban after the earlier one lifted starts a new bannedAt", async () => {
+		await banAt(FIRST_BAN_AT, addDays(FIRST_BAN_AT, 1));
+		const secondBanAt = addDays(FIRST_BAN_AT, 2);
+
+		await banAt(secondBanAt);
+
+		expect(await bannedAt()).toBe(dateToDatabaseTimestamp(secondBanAt));
+	});
+
+	test("an unban clears bannedAt", async () => {
+		await banAt(FIRST_BAN_AT);
+
+		await AdminRepository.unbanUser({
+			userId: bannedId(),
+			unbannedByUserId: staffId(),
+		});
+
+		expect(await bannedAt()).toBeNull();
 	});
 });
 

@@ -125,6 +125,32 @@
 	white-space: nowrap;
 }
 
+.adminOnly {
+	margin: 0;
+	color: var(--color-text-high);
+	font-size: var(--font-sm);
+}
+
+.requester {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--s-2);
+}
+
+.authorBanned {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--s-1);
+	padding: var(--s-0-5) var(--s-2);
+	border-radius: var(--radius-selector);
+	background-color: var(--color-error-low);
+	color: var(--color-error-high);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+	white-space: nowrap;
+}
+
 .priority {
 	display: inline-flex;
 	align-items: center;

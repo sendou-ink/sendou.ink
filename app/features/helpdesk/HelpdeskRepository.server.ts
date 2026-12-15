@@ -15,6 +15,7 @@ import {
 	jsonArrayFrom,
 	jsonObjectFrom,
 } from "~/utils/kysely.server";
+import * as HelpdeskPost from "./core/HelpdeskPost";
 import {
 	HELPDESK_CHAT_ROOM_EXPIRES_AT,
 	type HelpdeskCategory,
@@ -29,6 +30,8 @@ export const INBOX_RESOLVED_PAGE_SIZE = 12;
  * The post with its requester, assignee and images. Its handlers are the site staff for a site post and
  * the tournament's organizers for a tournament post. Its requester (and on a tournament post their team),
  * its handlers and the site staff may view it, and the requester may cancel it while it is unresolved.
+ * `ANSWER` (replying, taking, resolving and reopening it) is every handler's but on a ban appeal only the
+ * admin's, see `HelpdeskPost.answererIdsOf`.
  * The images are never validated, so only show them to who may view the post.
  */
 export async function findById(id: number) {
@@ -105,6 +108,7 @@ export async function findById(id: number) {
 		permissions: {
 			VIEW: R.unique([...requesterIds, ...handlerIds, ...SITE_STAFF_IDS]),
 			HANDLE: handlerIds,
+			ANSWER: HelpdeskPost.answererIdsOf(post, handlerIds),
 			CANCEL: post.resolvedAt === null ? [post.authorId] : [],
 		},
 	};
@@ -422,6 +426,7 @@ export async function findAllByChatRoomIds(
 			"HelpdeskPost.id",
 			"HelpdeskPost.authorId",
 			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.category",
 			"HelpdeskPost.resolvedAt",
 			`HelpdeskPost.${column} as roomId`,
 			teamMemberIdsQuery(eb).as("teamMemberIds"),

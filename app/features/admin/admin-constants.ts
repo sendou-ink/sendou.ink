@@ -72,6 +72,8 @@ interface ModActionLogMetadataByType {
 		customImage: { id: number; kind: "EMOTE" | "STICKER"; name: string };
 	};
 	REFRESH_PLUS_TIERS: null;
+	/** Taking away a banned user's access to the site helpdesk, from one of their helpdesk posts. */
+	REVOKE_HELPDESK_ACCESS: null;
 }
 
 export type ModActionLogType = keyof ModActionLogMetadataByType;

@@ -19,6 +19,7 @@ import { useSearchParamsTyped } from "~/modules/search-params/hooks";
 import * as HelpdeskCategory from "../core/HelpdeskCategory";
 import type * as HelpdeskPost from "../core/HelpdeskPost";
 import {
+	ADMIN_ANSWERED_CATEGORIES,
 	HELPDESK_POST,
 	type HelpdeskCategory as HelpdeskCategoryName,
 	type ReadBeforeAskingNote,
@@ -306,7 +307,10 @@ function CategoryForm({
 						/>
 					)}
 				</FormField>
-				{showsSupporterPriority ? <SupporterPriorityNote /> : null}
+				{showsSupporterPriority &&
+				!ADMIN_ANSWERED_CATEGORIES.includes(category) ? (
+					<SupporterPriorityNote />
+				) : null}
 			</SendouForm>
 		</section>
 	);

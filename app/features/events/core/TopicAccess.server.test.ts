@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, test } from "vitest";
+import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
+import * as Bans from "~/features/ban/core/Bans.server";
 import * as TopicAccess from "./TopicAccess.server";
 
 const users = UserFactory.pool();
@@ -80,6 +82,50 @@ describe("TopicAccess.canSubscribeToAll", () => {
 			expect(await TopicAccess.canSubscribeToAll(outsiderId(), [topic])).toBe(
 				false,
 			);
+		});
+
+		describe("for a user banned from the site", () => {
+			const ban = async ({ isHelpdeskRevoked = false } = {}) => {
+				await UserFactory.grant(memberId(), {
+					ban: { banned: 1, bannedReason: null, bannedByUserId: adminId() },
+					isHelpdeskRevoked,
+				});
+				await Bans.refresh();
+			};
+			const helpdeskTopic = async () => {
+				const post = await HelpdeskPostFactory.create({
+					authorId: memberId(),
+				});
+
+				return `chat-room__${post.chatRoomId}`;
+			};
+
+			test("may not subscribe to their other rooms", async () => {
+				const topic = await setupGroupRoom();
+				await ban();
+
+				expect(await TopicAccess.canSubscribeToAll(memberId(), [topic])).toBe(
+					false,
+				);
+			});
+
+			test("may subscribe to their helpdesk thread", async () => {
+				const topic = await helpdeskTopic();
+				await ban();
+
+				expect(await TopicAccess.canSubscribeToAll(memberId(), [topic])).toBe(
+					true,
+				);
+			});
+
+			test("may not subscribe to their helpdesk thread once the access is revoked", async () => {
+				const topic = await helpdeskTopic();
+				await ban({ isHelpdeskRevoked: true });
+
+				expect(await TopicAccess.canSubscribeToAll(memberId(), [topic])).toBe(
+					false,
+				);
+			});
 		});
 
 		test("one forbidden topic denies the whole batch", async () => {

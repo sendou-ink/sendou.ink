@@ -3,9 +3,13 @@
  * can do to a post and the order an inbox lists them in.
  */
 import * as R from "remeda";
+import { ADMIN_ID } from "~/features/admin/admin-constants";
 import { isSupporter } from "~/modules/permissions/utils";
 import {
+	ADMIN_ANSWERED_CATEGORIES,
 	HELPDESK_POST,
+	type HelpdeskAuthorBanStatus,
+	type HelpdeskCategory,
 	type HelpdeskHandlerAction,
 	type HelpdeskPostStatus,
 } from "../helpdesk-constants";
@@ -58,28 +62,54 @@ export function newPostBlockReason({
 }
 
 /**
+ * Who of the post's handlers answer it: reply in its thread, take it and resolve or reopen it. Every handler,
+ * except on a site post of a category the admin answers (a ban appeal), where only the admin does.
+ */
+export function answererIdsOf(
+	post: { tournamentId: number | null; category: HelpdeskCategory },
+	handlerIds: number[],
+): number[] {
+	return isAdminAnswered(post) ? [ADMIN_ID] : handlerIds;
+}
+
+/**
  * What a handler can do to the post: take it (also over from another handler) or hand it back while it
- * is unresolved, resolve it, escalate a site post to the admin unless they are the admin, and reopen it
- * once resolved.
+ * is unresolved, resolve it, on a site post by a banned user also resolve it revoking their helpdesk access,
+ * escalate a site post to the admin unless they are the admin, and reopen it once resolved. A handler who
+ * doesn't answer the post (see {@link answererIdsOf}) can only revoke a banned requester's helpdesk access.
  */
 export function handlerActionsOf(
 	post: {
 		tournamentId: number | null;
+		category: HelpdeskCategory;
 		resolvedAt: number | null;
 		assignedUserId: number | null;
 		isEscalated: number | boolean;
+		authorBanStatus?: HelpdeskAuthorBanStatus;
 	},
 	handler: { id: number; isAdmin: boolean },
 ): HelpdeskHandlerAction[] {
-	if (post.resolvedAt !== null) return ["REOPEN"];
+	const canRevokeHelpdesk =
+		post.tournamentId === null && post.authorBanStatus === "BANNED";
+	if (isAdminAnswered(post) && !handler.isAdmin) {
+		return canRevokeHelpdesk ? ["REVOKE_HELPDESK"] : [];
+	}
+	if (post.resolvedAt !== null) {
+		return canRevokeHelpdesk ? ["REOPEN", "REVOKE_HELPDESK"] : ["REOPEN"];
+	}
 
 	const result: HelpdeskHandlerAction[] = [];
 	if (post.assignedUserId !== handler.id) result.push("ASSIGN_TO_ME");
 	if (post.assignedUserId !== null) result.push("UNASSIGN");
 	result.push("RESOLVE");
+	if (canRevokeHelpdesk) result.push("RESOLVE_AND_REVOKE_HELPDESK");
 	if (post.isEscalated) {
 		result.push("DEESCALATE");
-	} else if (!handler.isAdmin && post.tournamentId === null) {
+	} else if (
+		!handler.isAdmin &&
+		post.tournamentId === null &&
+		!isAdminAnswered(post)
+	) {
 		result.push("ESCALATE");
 	}
 
@@ -88,11 +118,13 @@ export function handlerActionsOf(
 
 /**
  * Orders an inbox's unresolved posts for the viewer, oldest first. The admin gets the posts escalated to
- * them first, then the ones by supporters.
+ * them or only they answer first, then the ones by supporters.
  */
 export function sortUnresolvedForViewer<
 	T extends {
 		id: number;
+		tournamentId: number | null;
+		category: HelpdeskCategory;
 		createdAt: number;
 		isEscalated: number | boolean;
 		authorPatronTier: number | null;
@@ -107,8 +139,18 @@ export function sortUnresolvedForViewer<
 
 	return R.sortBy(
 		posts,
-		[(post) => Boolean(post.isEscalated), "desc"],
+		[(post) => Boolean(post.isEscalated) || isAdminAnswered(post), "desc"],
 		[(post) => isSupporter({ patronTier: post.authorPatronTier }), "desc"],
 		...oldestFirst,
+	);
+}
+
+function isAdminAnswered(post: {
+	tournamentId: number | null;
+	category: HelpdeskCategory;
+}) {
+	return (
+		post.tournamentId === null &&
+		ADMIN_ANSWERED_CATEGORIES.includes(post.category)
 	);
 }

@@ -1,12 +1,15 @@
 import * as R from "remeda";
 import type { Tables } from "~/db/tables";
 import { SITE_STAFF_IDS } from "~/features/admin/admin-constants";
+import { getUser } from "~/features/auth/core/user.server";
+import * as Bans from "~/features/ban/core/Bans.server";
 import * as BroadcastRepository from "~/features/broadcast/BroadcastRepository.server";
 import {
 	broadcastDashboardPage,
 	tournamentBroadcastsPage,
 } from "~/features/broadcast/broadcast-urls";
 import * as CastChannel from "~/features/broadcast-cast/core/CastChannel";
+import * as HelpdeskPost from "~/features/helpdesk/core/HelpdeskPost";
 import * as HelpdeskRepository from "~/features/helpdesk/HelpdeskRepository.server";
 import { helpdeskPostPageOf } from "~/features/helpdesk/helpdesk-urls";
 import * as LiveStream from "~/features/live-streams/core/LiveStream";
@@ -21,7 +24,7 @@ import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamR
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import { requirePermission } from "~/modules/permissions/guards.server";
 import { databaseTimestampNow } from "~/utils/dates";
-import { notFoundIfNullish } from "~/utils/remix.server";
+import { notFound, notFoundIfNullish } from "~/utils/remix.server";
 import {
 	lobbyPage,
 	SENDOUQ_LOOKING_PAGE,
@@ -67,6 +70,8 @@ export interface ResolvedRoom {
 	/** Whether the owner's activity has concluded (e.g. the match was finalized). */
 	inactive: boolean;
 	isLookingForMembers: boolean;
+	/** A site helpdesk thread, the only kind of room a user banned from the site keeps. */
+	isOpenToBannedUsers: boolean;
 }
 
 type ChatRoomRow = Tables["ChatRoom"];
@@ -78,18 +83,23 @@ export async function resolve(roomId: number): Promise<ResolvedRoom | null> {
 	return room ?? null;
 }
 
-/** Resolves a room for the current user. @throws {Response} 404 if it does not resolve, 403 without the permission. */
+/**
+ * Resolves a room for the current user. A user banned from the site only gets their helpdesk threads.
+ * @throws {Response} 404 if it does not resolve or is closed to the banned user, 403 without the permission.
+ */
 export async function requireRoom(
 	roomId: number,
 	permission: keyof ResolvedRoom["permissions"],
 ): Promise<ResolvedRoom> {
 	const room = notFoundIfNullish(await resolve(roomId));
+	const user = getUser();
+	if (user && !isOpenToUser(room, user.id)) notFound();
 	requirePermission(room, permission);
 
 	return room;
 }
 
-/** Rooms the user currently participates in (unexpired and unclosed). */
+/** Rooms the user currently participates in (unexpired and unclosed), only their helpdesk threads while banned from the site and none once staff revoked those. */
 export async function findAllByUserId(userId: number): Promise<ResolvedRoom[]> {
 	const roomIds = await ChatRepository.findAllOpenRoomIdsByUserId(userId);
 
@@ -97,9 +107,20 @@ export async function findAllByUserId(userId: number): Promise<ResolvedRoom[]> {
 
 	return resolved.filter(
 		(room) =>
-			(room.type !== "SQ_GROUP" && room.type !== "TOURNAMENT_TEAM") ||
-			room.participantUserIds.length >= 2,
+			isOpenToUser(room, userId) &&
+			((room.type !== "SQ_GROUP" && room.type !== "TOURNAMENT_TEAM") ||
+				room.participantUserIds.length >= 2),
 	);
+}
+
+/** Whether a site ban leaves the user the room: every room without a ban, only their site helpdesk threads with one and none once staff revoked those. */
+export function isOpenToUser(
+	room: Pick<ResolvedRoom, "isOpenToBannedUsers">,
+	userId: number,
+) {
+	if (!Bans.isBanned(userId)) return true;
+
+	return room.isOpenToBannedUsers && !Bans.isHelpdeskRevoked(userId);
 }
 
 /** Resolves many rooms at once; a room whose owner row is gone is left out. */
@@ -394,11 +415,15 @@ async function resolveHelpdeskRooms(
 			imageUrl: null,
 			participantUserIds: isThread ? owner.requesterIds : [],
 			observerUserIds: handlerIds,
+			postingObserverUserIds: isThread
+				? HelpdeskPost.answererIdsOf(owner, handlerIds)
+				: handlerIds,
 			labelByUserId: isThread
 				? R.mapToObj(handlerIds, (userId) => [userId, handlerLabel])
 				: {},
 			inactive: owner.resolvedAt !== null,
 			acceptsMessages: owner.resolvedAt === null,
+			isOpenToBannedUsers: isThread && owner.tournamentId === null,
 		};
 	});
 }
@@ -412,10 +437,18 @@ function joinOwners<T extends { chatRoomId: number }>(
 	> & {
 		participantUserIds: number[];
 		observerUserIds: number[];
+		/** Observers who may post in a room whose observers post, all of them (site staff included) when left out. */
+		postingObserverUserIds?: number[];
 		/** `false` closes the room to new messages while its owner says so (a resolved helpdesk post). */
 		acceptsMessages?: boolean;
 	} & Partial<
-			Pick<ResolvedRoom, "inactive" | "labelByUserId" | "isLookingForMembers">
+			Pick<
+				ResolvedRoom,
+				| "inactive"
+				| "labelByUserId"
+				| "isLookingForMembers"
+				| "isOpenToBannedUsers"
+			>
 		>,
 ): ResolvedRoom[] {
 	const ownerByRoomId = new Map(
@@ -426,8 +459,13 @@ function joinOwners<T extends { chatRoomId: number }>(
 		const owner = ownerByRoomId.get(room.id);
 		if (!owner) return [];
 
-		const { observerUserIds, labelByUserId, acceptsMessages, ...built } =
-			build(owner);
+		const {
+			observerUserIds,
+			postingObserverUserIds,
+			labelByUserId,
+			acceptsMessages,
+			...built
+		} = build(owner);
 
 		return {
 			roomId: room.id,
@@ -436,6 +474,7 @@ function joinOwners<T extends { chatRoomId: number }>(
 			closedAt: room.closedAt,
 			inactive: Boolean(room.inactive),
 			isLookingForMembers: false,
+			isOpenToBannedUsers: false,
 			...built,
 			labelByUserId: nonParticipantLabels(
 				labelByUserId ?? {},
@@ -445,6 +484,7 @@ function joinOwners<T extends { chatRoomId: number }>(
 				room,
 				participantUserIds: built.participantUserIds,
 				observerUserIds,
+				postingObserverUserIds,
 				acceptsMessages,
 			}),
 		};
@@ -492,6 +532,8 @@ export function permissionsOf(args: {
 	room: Pick<ChatRoomRow, "type" | "expiresAt" | "closedAt">;
 	participantUserIds: number[];
 	observerUserIds: number[];
+	/** Narrows who of the observers may post, see `joinOwners`. */
+	postingObserverUserIds?: number[];
 	acceptsMessages?: boolean;
 }): ResolvedRoom["permissions"] {
 	const closed = args.room.closedAt !== null;
@@ -509,7 +551,7 @@ export function permissionsOf(args: {
 			? []
 			: R.unique([
 					...args.participantUserIds,
-					...(observersMayPost ? OBSERVE : []),
+					...(observersMayPost ? (args.postingObserverUserIds ?? OBSERVE) : []),
 				]),
 		OBSERVE,
 	};

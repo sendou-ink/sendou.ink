@@ -32,6 +32,7 @@ export function HelpdeskConversation({
 	notesRoomId,
 	requesterUsername,
 	canHandle,
+	canAnswer,
 	isResolved,
 	isOutOfSight = false,
 }: {
@@ -41,6 +42,8 @@ export function HelpdeskConversation({
 	notesRoomId: number | null;
 	requesterUsername: string;
 	canHandle: boolean;
+	/** Whether the viewer may reply to the requester, see `HelpdeskPost.answererIdsOf`. */
+	canAnswer: boolean;
 	isResolved: boolean;
 	/** Whether the page has it mounted but hidden (the inbox's detail on a narrow screen): neither room is read then. */
 	isOutOfSight?: boolean;
@@ -80,9 +83,11 @@ export function HelpdeskConversation({
 			roomId={threadRoomId}
 			isResolved={isResolved}
 			closedNote={
-				canHandle
-					? t("helpdesk:thread.resolved")
-					: t("common:chat.helpdeskResolved")
+				canHandle && !canAnswer && !isResolved
+					? t("helpdesk:handler.adminOnly")
+					: canHandle
+						? t("helpdesk:thread.resolved")
+						: t("common:chat.helpdeskResolved")
 			}
 		/>
 	);
