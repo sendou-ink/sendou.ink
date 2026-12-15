@@ -1,4 +1,3 @@
-import * as R from "remeda";
 import { db } from "~/db/sql";
 import { requireUser } from "~/features/auth/core/user.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
@@ -26,7 +25,6 @@ import {
 } from "~/utils/remix.server";
 import { idObject } from "~/utils/schema";
 import { assertUnreachable } from "~/utils/types";
-import { sendMatchCanceledWebhook } from "../core/discord-webhook.server";
 import * as RejoinVote from "../core/RejoinVote";
 import * as SendouQMatch from "../core/SendouQMatch";
 import { matchSchema } from "../q-match-schemas";
@@ -414,8 +412,6 @@ export const action = defineAction(
 						errorToast("Cannot accept own cancel request");
 					}
 
-					await notifyStaffOfCanceledMatch(match);
-
 					if (match.chatRoomId) {
 						ChatSystemMessage.sendPersisted({
 							roomId: match.chatRoomId,
@@ -511,30 +507,4 @@ function parseNominatedUserIds(nominatedUserIds: string[], match: MatchById) {
 	);
 
 	return userIds;
-}
-
-async function notifyStaffOfCanceledMatch(match: MatchById) {
-	try {
-		const reports = await SQMatchRepository.findCancelReportsByGroupMatchId(
-			match.id,
-		);
-		const nominatedUserIds = R.unique(
-			reports.flatMap((report) =>
-				report.nominatedPlayers.map((player) => player.userId),
-			),
-		);
-
-		sendMatchCanceledWebhook({
-			matchId: match.id,
-			members: SendouQMatch.allMembers(match),
-			reports,
-			nominationCounts:
-				await SQMatchRepository.findCancelNominationCountsByUserIds({
-					userIds: nominatedUserIds,
-					season: Seasons.currentOrPrevious()!.nth,
-				}),
-		});
-	} catch (error) {
-		logger.error("Failed to send match canceled webhook", error);
-	}
 }

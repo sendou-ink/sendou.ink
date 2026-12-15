@@ -23,15 +23,45 @@ const post = (
 	...overrides,
 });
 
+const nomineeIds = new Map<string, number>();
+const nomineeId = (username: string) => {
+	if (!nomineeIds.has(username)) nomineeIds.set(username, nomineeIds.size + 1);
+	return nomineeIds.get(username)!;
+};
+
+const canceledMatch = (
+	id: number,
+	nominatedPerReport: string[][],
+): HelpdeskRecap.RecapCanceledMatch => ({
+	id,
+	cancelReports: nominatedPerReport.map((usernames) => ({
+		nominatedPlayers: usernames.map((username) => ({
+			id: nomineeId(username),
+			username,
+		})),
+	})),
+});
+
 const build = (
 	posts: HelpdeskRecap.RecapPost[],
-	unvalidatedImageCount = 0,
-	lastDayUserReportCount = 0,
+	{
+		unvalidatedImageCount = 0,
+		lastDayUserReportCount = 0,
+		lastDayCanceledMatches = [],
+	}: Partial<
+		Pick<
+			Parameters<typeof HelpdeskRecap.build>[0],
+			| "unvalidatedImageCount"
+			| "lastDayUserReportCount"
+			| "lastDayCanceledMatches"
+		>
+	> = {},
 ) =>
 	HelpdeskRecap.build({
 		posts,
 		unvalidatedImageCount,
 		lastDayUserReportCount,
+		lastDayCanceledMatches,
 		now: NOW,
 		categoryName: (category) => `Category ${category}`,
 	});
@@ -47,6 +77,7 @@ describe("HelpdeskRecap.build", () => {
 			{ name: "Open requests", value: "0 (0 unassigned)" },
 			{ name: "Images waiting for validation", value: "0" },
 			{ name: "User reports in the last 24h", value: "0" },
+			{ name: "SendouQ matches canceled in the last 24h", value: "0" },
 		]);
 	});
 
@@ -57,8 +88,7 @@ describe("HelpdeskRecap.build", () => {
 				post({ id: 2, assignedUserId: STAFF_ID, isEscalated: true }),
 				post({ id: 3, assignedUserId: STAFF_ID }),
 			],
-			4,
-			2,
+			{ unvalidatedImageCount: 4, lastDayUserReportCount: 2 },
 		);
 
 		expect(fieldValue(embed, "Open requests")).toBe("3 (1 unassigned)");
@@ -120,5 +150,44 @@ describe("HelpdeskRecap.build", () => {
 
 		expect(lines).toHaveLength(9);
 		expect(lines?.at(-1)).toBe("…and 2 more");
+	});
+
+	test("lists the day's canceled SendouQ matches with the players nominated by either team", () => {
+		const embed = build([], {
+			lastDayCanceledMatches: [
+				canceledMatch(5, [["Alice"], ["Alice", "Bo_b"]]),
+				canceledMatch(6, [[], []]),
+			],
+		});
+
+		expect(
+			fieldValue(embed, "SendouQ matches canceled in the last 24h (2)"),
+		).toBe(
+			[
+				"[#5](https://sendou.ink/q/match/5) · nominated: Alice, Bo\\_b",
+				"[#6](https://sendou.ink/q/match/6) · nobody nominated",
+			].join("\n"),
+		);
+	});
+
+	test("sums up the canceled matches that would push the list past Discord's field length limit", () => {
+		const longNames = Array.from(
+			{ length: 8 },
+			(_, i) => `${String(i).repeat(16)}_${"x".repeat(15)}`,
+		);
+		const matches = Array.from({ length: 10 }, (_, i) =>
+			canceledMatch(i + 1, [longNames.slice(0, 4), longNames.slice(4)]),
+		);
+
+		const value = fieldValue(
+			build([], { lastDayCanceledMatches: matches }),
+			"SendouQ matches canceled in the last 24h (10)",
+		);
+		const lines = value?.split("\n") ?? [];
+		const listedCount = lines.length - 1;
+
+		expect(value?.length).toBeLessThanOrEqual(1024);
+		expect(listedCount).toBeLessThan(8);
+		expect(lines.at(-1)).toBe(`…and ${10 - listedCount} more`);
 	});
 });

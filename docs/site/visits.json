@@ -1110,7 +1110,7 @@
 		"SendouQ match page › Auto-resolve: day-old match with no score reported is canceled": [
 			"/q/match/1"
 		],
-		"SendouQ match page › Cancel flow: request, refused, re-request, accepted locks match and sends webhook": [
+		"SendouQ match page › Cancel flow: request, refused, re-request, accepted locks match": [
 			"/q/match/1"
 		],
 		"SendouQ match page › Rejoin after cancel: the player both teams blamed is voted out of the requeue": [

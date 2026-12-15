@@ -18,24 +18,19 @@ export interface WebhookUser {
 	customUrl: string | null;
 }
 
-/** Fire-and-forget embed to the SendouQ canceled matches channel: never throws, skipped with a log line when `SQ_CANCEL_DISCORD_WEBHOOK_URL` is unset. */
-export function sendSQCancelDiscordWebhook(embed: WebhookEmbed) {
-	sendDiscordWebhook("SQ_CANCEL_DISCORD_WEBHOOK_URL", embed);
-}
-
-/** Embed to the site staff's helpdesk channel (the daily recap), fire-and-forget like {@link sendSQCancelDiscordWebhook}. */
+/** Fire-and-forget embed to the site staff's channel (the daily recap): never throws, skipped with a log line when `HELPDESK_DISCORD_WEBHOOK_URL` is unset. */
 export function sendHelpdeskDiscordWebhook(embed: WebhookEmbed) {
 	sendDiscordWebhook("HELPDESK_DISCORD_WEBHOOK_URL", embed);
 }
 
-/** Embed to the site staff's channel for supporters' new helpdesk requests, fire-and-forget like {@link sendSQCancelDiscordWebhook}. */
+/** Embed to the site staff's channel for supporters' new helpdesk requests, fire-and-forget like {@link sendHelpdeskDiscordWebhook}. */
 export function sendHelpdeskSupporterDiscordWebhook(embed: WebhookEmbed) {
 	sendDiscordWebhook("HELPDESK_SUPPORTER_DISCORD_WEBHOOK_URL", embed);
 }
 
 /**
  * Embed to a webhook a user set (e.g. an organization's helpdesk channel), fire-and-forget like
- * {@link sendSQCancelDiscordWebhook}. The URL must be validated as a Discord webhook link before it's stored.
+ * {@link sendHelpdeskDiscordWebhook}. The URL must be validated as a Discord webhook link before it's stored.
  */
 export function sendDiscordWebhookToUrl(
 	webhookUrl: string,
@@ -46,7 +41,6 @@ export function sendDiscordWebhookToUrl(
 
 function sendDiscordWebhook(
 	envVarName:
-		| "SQ_CANCEL_DISCORD_WEBHOOK_URL"
 		| "HELPDESK_DISCORD_WEBHOOK_URL"
 		| "HELPDESK_SUPPORTER_DISCORD_WEBHOOK_URL",
 	embed: WebhookEmbed,

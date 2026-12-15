@@ -1,16 +1,21 @@
 /**
  * The site staff's daily helpdesk recap posted to Discord: how many requests are open and unassigned,
  * the oldest one, the ones escalated to Sendou, the ones where the requester wrote last, images
- * waiting for validation and how many users were reported in the last 24 hours. Posted also when nothing is waiting. Escalations notify nobody, this lists them.
+ * waiting for validation, how many users were reported and which SendouQ matches were canceled in
+ * the last 24 hours. Posted also when nothing is waiting. Escalations notify nobody, this lists them.
  */
 import { formatDistanceStrict } from "date-fns";
+import * as R from "remeda";
+import { escapeMarkdown } from "~/modules/discord-webhook.server";
 import { databaseTimestampToDate } from "~/utils/dates";
-import { SENDOU_INK_BASE_URL } from "~/utils/urls";
+import { SENDOU_INK_BASE_URL, sendouQMatchPage } from "~/utils/urls";
 import type { HelpdeskCategory } from "../helpdesk-constants";
 import { helpdeskPostPage } from "../helpdesk-urls";
 
 /** How many posts a list names before summing up the rest. */
 const LISTED_POSTS_MAX = 8;
+/** Discord rejects the whole embed when a field value is over 1024 characters, this leaves room for the summing up line. */
+const LIST_FIELD_VALUE_MAX_LENGTH = 1000;
 
 export interface RecapPost {
 	id: number;
@@ -24,21 +29,31 @@ export interface RecapPost {
 	lastMessage: { authorUserId: number | null; createdAt: number } | null;
 }
 
+export interface RecapCanceledMatch {
+	id: number;
+	cancelReports: Array<{
+		nominatedPlayers: Array<{ id: number; username: string }>;
+	}>;
+}
+
 /**
  * The recap's Discord embed from the site helpdesk's unresolved posts (oldest first), the count of
- * images waiting for validation and the count of user reports of the last 24 hours. `categoryName`
- * names a category in English.
+ * images waiting for validation, the count of user reports and the SendouQ matches canceled in the
+ * last 24 hours (with the players the teams nominated as the cause). `categoryName` names a
+ * category in English.
  */
 export function build({
 	posts,
 	unvalidatedImageCount,
 	lastDayUserReportCount,
+	lastDayCanceledMatches,
 	now,
 	categoryName,
 }: {
 	posts: RecapPost[];
 	unvalidatedImageCount: number;
 	lastDayUserReportCount: number;
+	lastDayCanceledMatches: RecapCanceledMatch[];
 	now: Date;
 	categoryName: (category: HelpdeskCategory) => string;
 }) {
@@ -70,11 +85,24 @@ export function build({
 			value: `${postLink(oldest)} · opened ${ageOf(oldest.createdAt)} ago`,
 		});
 	}
-	const pushListField = (name: string, lines: string[]) => {
-		if (lines.length === 0) return;
+	const pushListField = (
+		name: string,
+		lines: string[],
+		{ emptyValue }: { emptyValue?: string } = {},
+	) => {
+		if (lines.length === 0) {
+			if (emptyValue !== undefined) fields.push({ name, value: emptyValue });
+			return;
+		}
 
-		const listed = lines.slice(0, LISTED_POSTS_MAX);
-		const restCount = lines.length - LISTED_POSTS_MAX;
+		const listed: string[] = [];
+		let length = 0;
+		for (const line of lines.slice(0, LISTED_POSTS_MAX)) {
+			if (length + line.length + 1 > LIST_FIELD_VALUE_MAX_LENGTH) break;
+			listed.push(line);
+			length += line.length + 1;
+		}
+		const restCount = lines.length - listed.length;
 		if (restCount > 0) listed.push(`…and ${restCount} more`);
 
 		fields.push({
@@ -103,6 +131,24 @@ export function build({
 		name: "User reports in the last 24h",
 		value: String(lastDayUserReportCount),
 	});
+	pushListField(
+		"SendouQ matches canceled in the last 24h",
+		lastDayCanceledMatches.map(canceledMatchLine),
+		{ emptyValue: "0" },
+	);
 
 	return { title: "Helpdesk daily recap", fields };
+}
+
+function canceledMatchLine(match: RecapCanceledMatch) {
+	const nominatedUsernames = R.uniqueBy(
+		match.cancelReports.flatMap((report) => report.nominatedPlayers),
+		(player) => player.id,
+	).map((player) => escapeMarkdown(player.username));
+
+	return `[#${match.id}](${SENDOU_INK_BASE_URL}${sendouQMatchPage(match.id)}) · ${
+		nominatedUsernames.length > 0
+			? `nominated: ${nominatedUsernames.join(", ")}`
+			: "nobody nominated"
+	}`;
 }

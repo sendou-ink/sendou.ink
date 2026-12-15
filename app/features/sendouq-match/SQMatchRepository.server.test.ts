@@ -310,6 +310,17 @@ const fetchCancelReports = async (matchId: number) => {
 		.execute();
 };
 
+const fetchNominatedUserIds = async (cancelReportId: number) => {
+	const rows = await db
+		.selectFrom("GroupMatchCancelReportPlayer")
+		.select("userId")
+		.where("cancelReportId", "=", cancelReportId)
+		.orderBy("userId", "asc")
+		.execute();
+
+	return rows.map((row) => row.userId);
+};
+
 const cancelMatchViaBothTeams = async (
 	setup: Awaited<ReturnType<typeof setupMatch>>,
 	{ nominatedUserIds }: { nominatedUserIds: number[] },
@@ -342,16 +353,14 @@ describe("requestCancelMatch", () => {
 
 		expect(result.status).toBe("REQUESTED");
 
-		const reports = await SQMatchRepository.findCancelReportsByGroupMatchId(
-			setup.match.id,
-		);
+		const reports = await fetchCancelReports(setup.match.id);
 		expect(reports).toHaveLength(1);
 		expect(reports[0].groupId).toBe(setup.alphaGroupId);
 		expect(reports[0].authorUserId).toBe(setup.alphaMembers[0].id);
 		expect(reports[0].reason).toBe("Disconnect on both sides");
-		expect(
-			reports[0].nominatedPlayers.map((p) => p.userId).sort((a, b) => a - b),
-		).toEqual(nominated.sort((a, b) => a - b));
+		expect(await fetchNominatedUserIds(reports[0].id)).toEqual(
+			nominated.sort((a, b) => a - b),
+		);
 	});
 
 	test("second request does not duplicate the report", async () => {
@@ -418,17 +427,13 @@ describe("acceptCancelMatch", () => {
 		expect(skills).toHaveLength(1);
 		expect(skills[0].season).toBe(-1);
 
-		const reports = await SQMatchRepository.findCancelReportsByGroupMatchId(
-			setup.match.id,
-		);
+		const reports = await fetchCancelReports(setup.match.id);
 		expect(reports).toHaveLength(2);
 		// requester's report first
 		expect(reports[0].groupId).toBe(setup.alphaGroupId);
 		expect(reports[1].groupId).toBe(setup.bravoGroupId);
 		expect(reports[1].reason).toBe("Accepter reason");
-		expect(
-			reports[1].nominatedPlayers.map((p) => p.userId).sort((a, b) => a - b),
-		).toEqual(
+		expect(await fetchNominatedUserIds(reports[1].id)).toEqual(
 			[setup.bravoMembers[0].id, setup.bravoMembers[1].id].sort(
 				(a, b) => a - b,
 			),
@@ -821,69 +826,6 @@ describe("undoMatchReport", () => {
 	});
 });
 
-describe("findCancelNominationCountsByUserIds", () => {
-	test("counts distinct finalized cancellations within season and calendar year", async () => {
-		const season = Seasons.currentOrPrevious()!;
-		const matchDate = add(season.starts, { days: 1 });
-		const expectedYearCount =
-			matchDate.getFullYear() === new Date().getFullYear() ? 2 : 0;
-
-		const first = await setupMatch({ createdAt: matchDate });
-		const nominatedUserId = first.bravoMembers[0].id;
-		// both teams nominating the same player still counts the match once
-		await cancelMatchViaBothTeams(first, {
-			nominatedUserIds: [nominatedUserId],
-		});
-
-		const second = await SQMatchFactory.create(
-			{
-				alphaUserIds: first.alphaMembers.map((member) => member.id),
-				bravoUserIds: first.bravoMembers.map((member) => member.id),
-			},
-			{ createdAt: matchDate },
-		);
-		await SQMatchRepository.requestCancelMatch({
-			matchId: second.id,
-			requestedByUserId: first.alphaMembers[0].id,
-			reason: "Reason",
-			nominatedUserIds: [nominatedUserId],
-		});
-		await SQMatchRepository.acceptCancelMatch({
-			matchId: second.id,
-			acceptedByUserId: first.bravoMembers[0].id,
-			reason: "Reason",
-			nominatedUserIds: [first.bravoMembers[1].id],
-		});
-
-		// a pending (not accepted) cancel request does not count
-		const third = await setupMatch({ createdAt: matchDate });
-		await SQMatchRepository.requestCancelMatch({
-			matchId: third.match.id,
-			requestedByUserId: third.alphaMembers[0].id,
-			reason: "Reason",
-			nominatedUserIds: [nominatedUserId, third.alphaMembers[0].id],
-		});
-
-		const counts = await SQMatchRepository.findCancelNominationCountsByUserIds({
-			userIds: [nominatedUserId, first.bravoMembers[1].id],
-			season: season.nth,
-		});
-
-		expect(counts).toEqual([
-			{
-				userId: nominatedUserId,
-				seasonCount: 2,
-				yearCount: expectedYearCount,
-			},
-			{
-				userId: first.bravoMembers[1].id,
-				seasonCount: 1,
-				yearCount: expectedYearCount === 0 ? 0 : 1,
-			},
-		]);
-	});
-});
-
 describe("findTopCancelNominatedUsers", () => {
 	test("ranks the season's nominated users by finalized cancels with their latest reason", async () => {
 		const season = Seasons.currentOrPrevious()!;
@@ -1015,7 +957,9 @@ describe("findRecentFinalizedCancels", () => {
 			nominatedUserIds: [],
 		});
 
-		const cancels = await SQMatchRepository.findRecentFinalizedCancels(10);
+		const cancels = await SQMatchRepository.findRecentFinalizedCancels({
+			limit: 10,
+		});
 
 		expect(cancels.map((cancel) => cancel.id)).toEqual([
 			newer.match.id,
@@ -1038,7 +982,9 @@ describe("findRecentFinalizedCancels", () => {
 			SQMatchRepository.staffCancelMatch(staffCanceled.match.id),
 		);
 
-		const cancels = await SQMatchRepository.findRecentFinalizedCancels(10);
+		const cancels = await SQMatchRepository.findRecentFinalizedCancels({
+			limit: 10,
+		});
 
 		expect(cancels.map((cancel) => cancel.id)).toEqual([teamCanceled.match.id]);
 	});
@@ -1049,9 +995,50 @@ describe("findRecentFinalizedCancels", () => {
 			await cancelMatchViaBothTeams(setup, { nominatedUserIds: [] });
 		}
 
-		expect(await SQMatchRepository.findRecentFinalizedCancels(1)).toHaveLength(
-			1,
-		);
+		expect(
+			await SQMatchRepository.findRecentFinalizedCancels({ limit: 1 }),
+		).toHaveLength(1);
+	});
+
+	test("leaves out cancels finalized before the given time", async () => {
+		const twoDaysAgo = sub(new Date(), { days: 2 });
+		const old = await setupMatch();
+		await cancelMatchViaBothTeams(old, { nominatedUserIds: [] });
+		for (const report of await fetchCancelReports(old.match.id)) {
+			await backdate("GroupMatchCancelReport", report.id, {
+				createdAt: twoDaysAgo,
+			});
+		}
+		const recent = await setupMatch();
+		await cancelMatchViaBothTeams(recent, { nominatedUserIds: [] });
+
+		const cancels = await SQMatchRepository.findRecentFinalizedCancels({
+			since: sub(new Date(), { days: 1 }),
+		});
+
+		expect(cancels.map((cancel) => cancel.id)).toEqual([recent.match.id]);
+	});
+
+	test("keeps a cancel requested before the given time and accepted after it, with both reports", async () => {
+		const setup = await setupMatch();
+		await cancelMatchViaBothTeams(setup, {
+			nominatedUserIds: [setup.bravoMembers[0].id],
+		});
+		const [requesterReport] = await fetchCancelReports(setup.match.id);
+		await backdate("GroupMatchCancelReport", requesterReport.id, {
+			createdAt: sub(new Date(), { days: 2 }),
+		});
+
+		const cancels = await SQMatchRepository.findRecentFinalizedCancels({
+			since: sub(new Date(), { days: 1 }),
+		});
+
+		expect(cancels.map((cancel) => cancel.id)).toEqual([setup.match.id]);
+		expect(
+			cancels[0].cancelReports.map((report) =>
+				report.nominatedPlayers.map((player) => player.id),
+			),
+		).toEqual([[setup.bravoMembers[0].id], [setup.bravoMembers[0].id]]);
 	});
 });
 

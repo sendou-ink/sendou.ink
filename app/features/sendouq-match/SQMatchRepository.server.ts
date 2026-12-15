@@ -1,4 +1,4 @@
-import { addHours, startOfYear } from "date-fns";
+import { addHours } from "date-fns";
 import type {
 	Expression,
 	ExpressionBuilder,
@@ -921,96 +921,6 @@ export async function findSeasonCanceledMatchesByUserId({
 		.execute();
 }
 
-/** Returns both teams' cancel reports of a match with the nominated player ids, requester's report first. */
-export async function findCancelReportsByGroupMatchId(groupMatchId: number) {
-	return db
-		.selectFrom("GroupMatchCancelReport")
-		.select((eb) => [
-			"GroupMatchCancelReport.groupId",
-			"GroupMatchCancelReport.authorUserId",
-			"GroupMatchCancelReport.reason",
-			jsonArrayFrom(
-				eb
-					.selectFrom("GroupMatchCancelReportPlayer")
-					.select("GroupMatchCancelReportPlayer.userId")
-					.whereRef(
-						"GroupMatchCancelReportPlayer.cancelReportId",
-						"=",
-						"GroupMatchCancelReport.id",
-					),
-			).as("nominatedPlayers"),
-		])
-		.where("GroupMatchCancelReport.groupMatchId", "=", groupMatchId)
-		.orderBy("GroupMatchCancelReport.id", "asc")
-		.execute();
-}
-
-/**
- * Counts per user how many canceled matches they have been nominated in as a cause,
- * both within the given season and within the current calendar year. Only finalized
- * cancellations count; a match where both teams nominated the user counts once.
- */
-export async function findCancelNominationCountsByUserIds({
-	userIds,
-	season,
-}: {
-	userIds: number[];
-	season: number;
-}) {
-	const seasonRange = Seasons.nthToReportingDateRange(season);
-	const yearStarts = startOfYear(new Date());
-	const from = new Date(
-		Math.min(seasonRange.starts.getTime(), yearStarts.getTime()),
-	);
-
-	const rows = await db
-		.selectFrom("GroupMatchCancelReportPlayer")
-		.innerJoin(
-			"GroupMatchCancelReport",
-			"GroupMatchCancelReport.id",
-			"GroupMatchCancelReportPlayer.cancelReportId",
-		)
-		.innerJoin(
-			"GroupMatch",
-			"GroupMatch.id",
-			"GroupMatchCancelReport.groupMatchId",
-		)
-		.innerJoin("Skill", (join) =>
-			join
-				.onRef("Skill.groupMatchId", "=", "GroupMatch.id")
-				.on("Skill.season", "=", CANCELED_MATCH_SEASON),
-		)
-		.select([
-			"GroupMatchCancelReportPlayer.userId",
-			"GroupMatch.id as groupMatchId",
-			"GroupMatch.createdAt",
-		])
-		.where("GroupMatchCancelReportPlayer.userId", "in", userIds)
-		.where("GroupMatch.createdAt", ">=", dateToDatabaseTimestamp(from))
-		.execute();
-
-	const rowsByUserId = R.groupBy(rows, (row) => row.userId);
-
-	return userIds.map((userId) => {
-		const userMatches = R.uniqueBy(
-			rowsByUserId[userId] ?? [],
-			(row) => row.groupMatchId,
-		);
-
-		return {
-			userId,
-			seasonCount: userMatches.filter(
-				(row) =>
-					row.createdAt >= dateToDatabaseTimestamp(seasonRange.starts) &&
-					row.createdAt <= dateToDatabaseTimestamp(seasonRange.ends),
-			).length,
-			yearCount: userMatches.filter(
-				(row) => row.createdAt >= dateToDatabaseTimestamp(yearStarts),
-			).length,
-		};
-	});
-}
-
 /**
  * The season's users nominated as a cause in the most finalized canceled matches, most first.
  * A match counts once per user even when both teams nominated them. Each comes with the
@@ -1080,9 +990,16 @@ export function findTopCancelNominatedUsers({
 
 /**
  * The latest finalized cancellations the teams agreed on (staff cancels have no reports and are
- * left out), last finalized first, with both teams' cancel reports, requester's first.
+ * left out), last finalized first, with both teams' cancel reports, requester's first. `since`
+ * keeps the ones finalized from then on, `limit` caps how many are returned.
  */
-export function findRecentFinalizedCancels(limit: number) {
+export function findRecentFinalizedCancels({
+	limit,
+	since,
+}: {
+	limit?: number;
+	since?: Date;
+}) {
 	return db
 		.with("Canceled", (qb) =>
 			qb
@@ -1103,9 +1020,16 @@ export function findRecentFinalizedCancels(limit: number) {
 						.max<number>("GroupMatchCancelReport.createdAt")
 						.as("canceledAt"),
 				])
+				.$if(since !== undefined, (sinceQb) =>
+					sinceQb.where(
+						"GroupMatchCancelReport.createdAt",
+						">=",
+						dateToDatabaseTimestamp(since!),
+					),
+				)
 				.groupBy("GroupMatchCancelReport.groupMatchId")
 				.orderBy("latestReportId", "desc")
-				.limit(limit),
+				.$if(limit !== undefined, (limitQb) => limitQb.limit(limit!)),
 		)
 		.selectFrom("Canceled")
 		.select((eb) => [

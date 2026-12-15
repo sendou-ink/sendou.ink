@@ -6,7 +6,6 @@ import { ensureMigratedDb } from "../scripts/ensure-test-db";
 import {
 	E2E_BASE_PORT,
 	e2eServerLogPath,
-	e2eWebhookPort,
 	e2eWorkerPort,
 } from "./helpers/playwright";
 
@@ -292,8 +291,6 @@ async function globalSetup(config: FullConfig) {
 					DAILY_API_KEY: "e2e",
 					DAILY_DOMAIN: "e2e",
 					DAILY_WEBHOOK_SECRET: "",
-					// tests assert webhook payloads by listening on the worker's webhook port
-					SQ_CANCEL_DISCORD_WEBHOOK_URL: `http://localhost:${e2eWebhookPort(i)}/sq-cancel`,
 				},
 				detached: false,
 			},

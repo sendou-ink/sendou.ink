@@ -71,9 +71,9 @@ export const loader = async ({ request, url }: LoaderFunctionArgs) => {
 									season,
 									limit: ADMIN_MODERATION_TOP_USERS_LIMIT,
 								}),
-					recent: await SQMatchRepository.findRecentFinalizedCancels(
-						ADMIN_MODERATION_RECENT_LIMIT,
-					),
+					recent: await SQMatchRepository.findRecentFinalizedCancels({
+						limit: ADMIN_MODERATION_RECENT_LIMIT,
+					}),
 				}
 			: null,
 		reports: isStaffUser

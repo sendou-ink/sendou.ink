@@ -1916,20 +1916,6 @@ export function buildCases(fx: Fixtures): {
 			type: "SENDOUQ_PUBLIC_NOTE",
 		}),
 	);
-	add(
-		"SQMatchRepository.findCancelReportsByGroupMatchId",
-		fx.heavyGroupMatchId,
-		(matchId) => SQMatchRepository.findCancelReportsByGroupMatchId(matchId),
-	);
-	add(
-		"SQMatchRepository.findCancelNominationCountsByUserIds",
-		both(fx.manyUserIds, fx.sq),
-		([userIds, sq]) =>
-			SQMatchRepository.findCancelNominationCountsByUserIds({
-				userIds,
-				season: sq.season,
-			}),
-	);
 	add("SQMatchRepository.findTopCancelNominatedUsers", fx.sq, (sq) =>
 		SQMatchRepository.findTopCancelNominatedUsers({
 			season: sq.season,
@@ -1937,7 +1923,14 @@ export function buildCases(fx: Fixtures): {
 		}),
 	);
 	addStatic("SQMatchRepository.findRecentFinalizedCancels", () =>
-		SQMatchRepository.findRecentFinalizedCancels(ADMIN_MODERATION_RECENT_LIMIT),
+		SQMatchRepository.findRecentFinalizedCancels({
+			limit: ADMIN_MODERATION_RECENT_LIMIT,
+		}),
+	);
+	addStatic("SQMatchRepository.findRecentFinalizedCancels (last 24h)", () =>
+		SQMatchRepository.findRecentFinalizedCancels({
+			since: subDays(new Date(), 1),
+		}),
 	);
 
 	addStatic("QStreamsRepository.findAllActiveMatchPlayers", () =>
