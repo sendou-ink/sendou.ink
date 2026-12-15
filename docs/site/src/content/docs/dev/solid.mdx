@@ -66,6 +66,8 @@ The server renders every request in the same process and the client hydrates the
 - Text derived from "now" (a countdown, "x minutes ago") reads the clock through `renderTimeNow()` (`~/glue/render-time`, used by `useAutoRerender`), so it hydrates to what the server rendered.
 - Data fetched only on the client lands in a signal filled from `onSettled`, so the server and the hydration render show the same loading state.
 - Don't read `useParams()` keys lazily in shared code: each first read creates a router memo that shifts hydration ids. Params come from the loader data or `useMatches()`.
+- An element made with `dynamic()` gets no `children` when it has none (`<Element {...attrs} />`, not `<Element>{list.length > 0 ? … : undefined}</Element>`): the server never reads the children of a void element (`<br>`, `<img>`), the client does, and the conditional's memo shifts every hydration id after it. Production prints nothing for the miss, the elements after it are orphaned or claimed by the wrong component.
+- Server output with nothing interactive in it that is costly to build again (rendered markdown) goes inside `<NoHydration>`, in an element the component owns and replaces whole when the input changes (`<Show keyed>`): hydration then leaves the server's elements as they are, and nothing tracks them afterwards. See `~/components/Markdown.tsx`.
 - JSX elements are cloned from a template's inert document: moving a live `<video>` or `<audio>` into one resets it. A holder for live media is made with `document.createElement`.
 
 ## Primitives and hooks

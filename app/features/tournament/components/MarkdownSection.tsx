@@ -7,8 +7,8 @@ export function MarkdownSection(props: {
 	overrides?: MarkdownOverrides;
 }) {
 	return (
-		<section class={styles.section}>
-			<Markdown overrides={props.overrides}>{props.children}</Markdown>
-		</section>
+		<Markdown class={styles.section} overrides={props.overrides}>
+			{props.children}
+		</Markdown>
 	);
 }

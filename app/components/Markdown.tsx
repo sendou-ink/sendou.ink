@@ -1,20 +1,42 @@
 import { dynamic, type JSX } from "@solidjs/web";
-import { createMemo } from "solid-js";
+import { NoHydration, Show } from "solid-js";
 import * as MarkdownTree from "./markdown-tree";
 
 export type { MarkdownOverrides } from "./markdown-tree";
 
-/** Renders user markdown, only the elements and attributes `MarkdownHtml` allows: no user content goes through `innerHTML`. */
+/**
+ * Renders user markdown in an element of its own, only the elements and attributes `MarkdownHtml` allows: no user
+ * content goes through `innerHTML`. Without `overrides` the output is static, so hydration keeps the server's
+ * elements as they are instead of parsing the markdown again.
+ */
 export function Markdown(props: {
 	children: string;
+	class?: string;
 	/** Tags rendered by a component of the caller, e.g. a macro. Without one a tag outside the allowlist is unwrapped. */
 	overrides?: MarkdownTree.MarkdownOverrides;
 }) {
-	const tree = createMemo(() =>
-		MarkdownTree.build(props.children, props.overrides),
+	return (
+		// keyed: nothing tracks the elements `NoHydration` left in place, so another text gets a new element
+		<Show when={props.children} keyed>
+			{(markdown) => (
+				<div class={props.class}>
+					<Show
+						when={props.overrides}
+						keyed
+						fallback={
+							<NoHydration>
+								{renderNodes(MarkdownTree.build(markdown))}
+							</NoHydration>
+						}
+					>
+						{(overrides) =>
+							renderNodes(MarkdownTree.build(markdown, overrides))
+						}
+					</Show>
+				</div>
+			)}
+		</Show>
 	);
-
-	return <>{renderNodes(tree())}</>;
 }
 
 function renderNodes(nodes: MarkdownTree.MarkdownTreeNode[]): JSX.Element[] {
@@ -22,11 +44,10 @@ function renderNodes(nodes: MarkdownTree.MarkdownTreeNode[]): JSX.Element[] {
 		if (typeof node === "string") return node;
 
 		const Element = dynamic(() => htmlTagName(node.tag), { static: true });
-		return (
-			<Element {...node.attrs}>
-				{node.children.length > 0 ? renderNodes(node.children) : undefined}
-			</Element>
-		);
+		// no `children` when empty: the server reads none for a void element (`<br>`), which shifted the hydration keys after it
+		if (node.children.length === 0) return <Element {...node.attrs} />;
+
+		return <Element {...node.attrs}>{renderNodes(node.children)}</Element>;
 	});
 }
 

@@ -1,3 +1,4 @@
+import { createSignal, flush } from "solid-js";
 import { describe, expect, test } from "vitest";
 import { render } from "~/utils/test-render";
 import { Markdown } from "./Markdown";
@@ -11,7 +12,7 @@ async function renderHtml(
 			<Markdown overrides={overrides}>{markdown}</Markdown>
 		</div>
 	));
-	return screen.getByTestId("markdown").element().innerHTML;
+	return screen.getByTestId("markdown").element().firstElementChild!.innerHTML;
 }
 
 describe("Markdown", () => {
@@ -169,6 +170,22 @@ describe("Markdown", () => {
 
 		expect(html).toBe(
 			`<h1 id="prize">Prize</h1><div data-testid="trophy"></div><p><b>bold</b> x</p>`,
+		);
+	});
+
+	test("replaces the elements when the text changes", async () => {
+		const [markdown, setMarkdown] = createSignal("# First\n\ntext");
+		const screen = await render(() => (
+			<div data-testid="markdown">
+				<Markdown class="text">{markdown()}</Markdown>
+			</div>
+		));
+
+		setMarkdown("second");
+		flush();
+
+		expect(screen.getByTestId("markdown").element().innerHTML).toBe(
+			`<div class="text">second</div>`,
 		);
 	});
 

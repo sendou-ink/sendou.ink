@@ -202,9 +202,9 @@ function Voting(props: { data: VotingData }) {
 									<article class="w-full">
 										<h2 class={styles.votingBioHeader}>Bio</h2>
 										{bio().markdown ? (
-											<div class={styles.votingBioMarkdown}>
-												<Markdown>{bio().text}</Markdown>
-											</div>
+											<Markdown class={styles.votingBioMarkdown}>
+												{bio().text}
+											</Markdown>
 										) : (
 											bio().text
 										)}

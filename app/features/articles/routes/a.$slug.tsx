@@ -33,7 +33,7 @@ export default function ArticlePage(props: RouteProps<"/a/:slug">) {
 
 	return (
 		<Main>
-			<article class="article">
+			<article>
 				<h1>{article().title}</h1>
 				<div class="text-sm text-lighter" data-testid="article-byline">
 					by <Authors authors={article().authors} /> •{" "}
@@ -43,7 +43,7 @@ export default function ArticlePage(props: RouteProps<"/a/:slug">) {
 						options={ARTICLE_DATE_FORMAT}
 					/>
 				</div>
-				<Markdown>
+				<Markdown class="article">
 					{Article.bodyWithoutLeadingTitle(article().content, article().title)}
 				</Markdown>
 			</article>
