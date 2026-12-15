@@ -1,0 +1,50 @@
+/* as tall as wide through the square SVG, and narrower than asked only where the container is */
+.tile {
+	display: block;
+	max-width: 100%;
+	flex-shrink: 0;
+	overflow: hidden;
+	border-radius: var(--wave-tile-radius);
+	background-color: var(--wave-tile-background);
+}
+
+/* the S and the word without the tile, as tall as their box at the width given */
+.mark {
+	display: block;
+	flex-shrink: 0;
+}
+
+.svg {
+	display: block;
+	width: 100%;
+	height: auto;
+
+	/* without the tile the page is behind the inks: a light one gets the pair's darker ones */
+	.mark > & {
+		html:global(.light) &:not([data-theme="dark"] *),
+		[data-theme="light"] & {
+			--wave-ink-a: var(--wave-ink-a-on-light);
+			--wave-ink-b: var(--wave-ink-b-on-light);
+		}
+	}
+}
+
+.inkA {
+	stroke: var(--wave-ink-a);
+}
+
+.inkB {
+	stroke: var(--wave-ink-b);
+}
+
+/* the other ink's copy of a line, swept in by the hover takeover */
+.sweep {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	visibility: hidden;
+}
+
+/* ink A over the whole solid word, shown at once at the end of the hover takeover */
+.flip {
+	visibility: hidden;
+}

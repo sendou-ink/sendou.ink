@@ -31,36 +31,21 @@
 
 .siteLogo {
 	display: flex;
-	flex-direction: row;
 	align-items: center;
 	justify-content: center;
-	width: 36px;
-	height: 36px;
-	background-color: var(--color-fill-accent);
 	border-radius: var(--radius-field);
-	font-weight: var(--weight-bold);
-	color: var(--color-fg-on-accent);
-	text-decoration: none;
 	flex-shrink: 0;
-	transition: background-color 0.2s;
-	line-height: 1;
+
+	/* the mark alone is narrow: the link reaches past it, as wide to press as a tile */
+	&:has(> [data-without-tile]) {
+		padding-inline: 4px;
+		margin-inline: -4px;
+	}
 
 	&:focus-visible {
 		outline: var(--focus-ring);
 		outline-offset: 1px;
 	}
-}
-
-.siteLogoS {
-	font-size: 14px;
-	position: relative;
-	top: -4px;
-}
-
-.siteLogoInk {
-	font-size: 12px;
-	position: relative;
-	bottom: -4px;
 }
 
 .separator {

@@ -1,8 +1,10 @@
 import clsx from "clsx";
 import type * as React from "react";
 import styles from "./SiteLogoMark.module.css";
+import { SITE_LOGO_GEOMETRY } from "./site-logo-geometry";
+import { WaveLogo } from "./WaveLogo";
 
-/** The "S ink" sendou.ink logo, sized by its font-size */
+/** The sendou.ink logo as its tile, sized by its font-size */
 export function SiteLogoMark({
 	className,
 	style,
@@ -11,9 +13,11 @@ export function SiteLogoMark({
 	style?: React.CSSProperties;
 }) {
 	return (
-		<span className={clsx(styles.logo, className)} style={style}>
-			<span className={styles.logoS}>S</span>
-			<span className={styles.logoInk}>ink</span>
-		</span>
+		<WaveLogo
+			geometry={SITE_LOGO_GEOMETRY}
+			isStatic
+			className={clsx(styles.logo, className)}
+			style={style}
+		/>
 	);
 }

@@ -49,6 +49,9 @@ import { MobileNav } from "../MobileNav";
 import { NotificationDot } from "../NotificationDot";
 import { SideNav, SideNavFooter, SideNavHeader } from "../SideNav";
 import { StreamListItems } from "../StreamListItems";
+import { HEADER_LOGO_SIZE, HEADER_MARK_HEIGHT } from "../site-logo-constants";
+import { SITE_LOGO_GEOMETRY } from "../site-logo-geometry";
+import { WaveLogo } from "../WaveLogo";
 import { ChatSidebar } from "./ChatSidebar";
 import { Footer } from "./Footer";
 import styles from "./index.module.css";
@@ -389,6 +392,7 @@ export function Layout({
 						to="/"
 						prefetch="intent"
 						className={clsx(styles.siteLogo, styles.mobileLogo)}
+						aria-label="sendou.ink"
 					>
 						<SiteLogoContent />
 					</Link>
@@ -453,6 +457,7 @@ function SiteTitle() {
 				to="/"
 				prefetch="intent"
 				className={styles.siteLogo}
+				aria-label="sendou.ink"
 				data-flip-id="site-logo"
 			>
 				<SiteLogoContent />
@@ -494,10 +499,11 @@ function SiteTitle() {
 
 function SiteLogoContent() {
 	return (
-		<>
-			<span className={styles.siteLogoS}>S</span>
-			<span className={styles.siteLogoInk}>ink</span>
-		</>
+		<WaveLogo
+			geometry={SITE_LOGO_GEOMETRY}
+			size={HEADER_LOGO_SIZE}
+			heightWithoutTile={HEADER_MARK_HEIGHT}
+		/>
 	);
 }
 
