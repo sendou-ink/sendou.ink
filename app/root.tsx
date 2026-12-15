@@ -46,6 +46,7 @@ import {
 import { Layout, NPROGRESS_ANCHOR_ID } from "./components/layout";
 import * as NavigationProgress from "./components/layout/navigation-progress";
 import { UnreadFavicon } from "./components/layout/UnreadFavicon";
+import * as SiteLogoSeason from "./components/SiteLogoSeason";
 import { UserProvider } from "./features/auth/core/user";
 import { getUser } from "./features/auth/core/user.server";
 import { userMiddleware } from "./features/auth/core/user-middleware.server";
@@ -187,6 +188,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 			),
 		},
 		sidenavCollapsed: sidenavSession.getCollapsed(),
+		logoSeason: SiteLogoSeason.at(new Date(), getViewerTimezone()),
 		user: user
 			? {
 					username: user.username,

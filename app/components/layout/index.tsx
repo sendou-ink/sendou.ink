@@ -206,6 +206,7 @@ export function Layout({
 	const [sideNavCollapsed, setSideNavCollapsed] = useSideNavCollapsed(
 		data?.sidenavCollapsed ?? false,
 	);
+	const logoSeason = data?.logoSeason ?? null;
 	const sideNavId = React.useId();
 	const sideNavRef = React.useRef<HTMLElement>(null);
 	const [sideNavDrawerOpen, setSideNavDrawerOpen] = React.useState(false);
@@ -367,7 +368,7 @@ export function Layout({
 				)}
 				collapsed={sideNavCollapsed}
 				footer={sideNavFooterContent}
-				top={<SiteTitle />}
+				top={<SiteTitle logoSeason={logoSeason} />}
 				topAction={
 					<SideNavCollapseForm
 						collapsed={false}
@@ -394,7 +395,7 @@ export function Layout({
 						className={clsx(styles.siteLogo, styles.mobileLogo)}
 						aria-label="sendou.ink"
 					>
-						<SiteLogoContent />
+						<SiteLogoContent season={logoSeason} />
 					</Link>
 					<SideNavCollapseButton
 						popoverTarget={sideNavId}
@@ -444,7 +445,9 @@ export function Layout({
 	);
 }
 
-function SiteTitle() {
+type LogoSeason = RootLoaderData["logoSeason"] | null;
+
+function SiteTitle({ logoSeason }: { logoSeason: LogoSeason }) {
 	const location = useLocation();
 	const { breadcrumbs, currentPageText } = useBreadcrumbData();
 
@@ -460,7 +463,7 @@ function SiteTitle() {
 				aria-label="sendou.ink"
 				data-flip-id="site-logo"
 			>
-				<SiteLogoContent />
+				<SiteLogoContent season={logoSeason} />
 			</Link>
 
 			{hasBreadcrumbs ? (
@@ -497,13 +500,30 @@ function SiteTitle() {
 	);
 }
 
-function SiteLogoContent() {
+function SiteLogoContent({ season }: { season: LogoSeason }) {
 	return (
-		<WaveLogo
-			geometry={SITE_LOGO_GEOMETRY}
-			size={HEADER_LOGO_SIZE}
-			heightWithoutTile={HEADER_MARK_HEIGHT}
-		/>
+		<>
+			<WaveLogo
+				geometry={SITE_LOGO_GEOMETRY}
+				size={HEADER_LOGO_SIZE}
+				heightWithoutTile={HEADER_MARK_HEIGHT}
+				dress={season?.dress}
+			/>
+			{season?.badge ? (
+				<span
+					className={styles.siteLogoBadge}
+					style={
+						{
+							"--site-logo-badge-ink": season.dress.inks.a,
+							"--site-logo-badge-ink-on-light": season.dress.inksOnLight.a,
+						} as React.CSSProperties
+					}
+					aria-hidden="true"
+				>
+					{season.badge}
+				</span>
+			) : null}
+		</>
 	);
 }
 

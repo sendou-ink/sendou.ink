@@ -19,12 +19,26 @@
 	width: 100%;
 	height: auto;
 
-	/* without the tile the page is behind the inks: a light one gets the pair's darker ones */
+	/* ink B's shapes take the color from here, so that darkening it darkens them all */
+	color: var(--wave-ink-b);
+
+	--wave-ink-deep: color-mix(
+		in oklch,
+		var(--wave-ink-b) 40%,
+		var(--wave-ink-deep-toward, #06124a)
+	);
+	--wave-snow: #ffffff;
+
 	.mark > & {
+		/* all of the mark is clipped to its text, and the box would shave the text's edges where it is not on whole pixels */
+		overflow: visible;
+
+		/* without the tile the page is behind the inks: a light one gets the pair's darker ones */
 		html:global(.light) &:not([data-theme="dark"] *),
 		[data-theme="light"] & {
 			--wave-ink-a: var(--wave-ink-a-on-light);
 			--wave-ink-b: var(--wave-ink-b-on-light);
+			--wave-snow: #a9c4e6;
 		}
 	}
 }
@@ -34,17 +48,42 @@
 }
 
 .inkB {
-	stroke: var(--wave-ink-b);
+	stroke: currentcolor;
 }
 
-/* the other ink's copy of a line, swept in by the hover takeover */
-.sweep {
-	stroke-dasharray: 1;
-	stroke-dashoffset: 1;
-	visibility: hidden;
+/* falls from above the logo to its bottom, over and over */
+.snowflake {
+	fill: var(--wave-snow);
+	opacity: 0;
+
+	@media (prefers-reduced-motion: no-preference) {
+		animation: snowfall linear infinite;
+	}
 }
 
-/* ink A over the whole solid word, shown at once at the end of the hover takeover */
-.flip {
-	visibility: hidden;
+@keyframes snowfall {
+	0% {
+		opacity: 0;
+		transform: translate(0, 0);
+	}
+
+	12% {
+		opacity: 1;
+	}
+
+	50% {
+		transform: translate(
+			var(--wave-snowflake-sway),
+			calc(var(--wave-snowflake-fall) / 2)
+		);
+	}
+
+	85% {
+		opacity: 1;
+	}
+
+	100% {
+		opacity: 0;
+		transform: translate(0, var(--wave-snowflake-fall));
+	}
 }

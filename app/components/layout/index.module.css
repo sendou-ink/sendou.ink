@@ -48,6 +48,25 @@
 	}
 }
 
+/* which anniversary a game's launch day logo is for, up by the top of the S like an exponent */
+.siteLogoBadge {
+	align-self: flex-start;
+	margin-block-start: 1px;
+	margin-inline-start: 3px;
+	padding: 1px 4px;
+	border-radius: var(--radius-full);
+	background-color: var(--site-logo-badge-ink);
+	color: var(--color-text-on-light);
+	font-size: var(--font-3xs);
+	font-weight: var(--weight-extra);
+	line-height: 1.2;
+
+	html:global(.light) &:not([data-theme="dark"] *),
+	[data-theme="light"] & {
+		background-color: var(--site-logo-badge-ink-on-light);
+	}
+}
+
 .separator {
 	font-size: var(--font-xs);
 	color: var(--color-text-high);
