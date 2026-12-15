@@ -21,10 +21,6 @@
 	outline: none;
 	cursor: text;
 
-	&:hover {
-		background-color: var(--field-hover-bg);
-	}
-
 	&[data-empty]::before {
 		content: attr(data-placeholder);
 		position: absolute;
