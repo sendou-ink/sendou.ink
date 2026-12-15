@@ -1,20 +1,22 @@
-import { Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import { Alert } from "~/components/Alert";
 import { Main } from "~/components/Main";
 import { BUILD } from "~/features/builds/builds-constants";
-import { useLoaderData } from "~/glue/matches";
 import { useTranslation } from "~/modules/i18n/useTranslation";
+import { useLocationSearchParams } from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
+import * as queries from "../api/user-build-queries";
 import { NewBuildForm } from "../components/NewBuildForm";
-import type { loader } from "../loaders/u.$identifier.builds.new.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
+import { userBuildsNewSearchParams } from "../user-page-search-params";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds", "gear"],
 };
 
 export default function NewBuildPage() {
-	const data = useLoaderData<typeof loader>();
+	const params = useLocationSearchParams(userBuildsNewSearchParams);
+	const form = createMemo(() => queries.buildForm(params()));
 	const layoutData = useUserPageLayoutData();
 	const { t } = useTranslation(["builds"]);
 
@@ -28,9 +30,9 @@ export default function NewBuildPage() {
 			}
 		>
 			<NewBuildForm
-				defaultValues={data.defaultValues}
-				gearIdToAbilities={data.gearIdToAbilities}
-				isEditing={data.defaultValues?.buildToEditId !== undefined}
+				defaultValues={form().defaultValues}
+				gearIdToAbilities={form().gearIdToAbilities}
+				isEditing={form().defaultValues?.buildToEditId !== undefined}
 			/>
 		</Show>
 	);

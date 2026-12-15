@@ -116,10 +116,9 @@ import * as remote_features_trophies_routes_trophies__id from "./features/trophi
 import * as remote_features_trophies_routes_trophies_new from "./features/trophies/routes/trophies.new.remote";
 import * as remote_features_trophies_routes_trophies from "./features/trophies/routes/trophies.remote";
 import * as remote_features_user_card_routes_user_card_edit from "./features/user-card/routes/user-card.edit.remote";
+import * as userBuildQueries from "./features/user-page/api/user-build-queries";
 import * as remote_features_user_page_routes_u__identifier_admin from "./features/user-page/routes/u.$identifier.admin.remote";
 import * as remote_features_user_page_routes_u__identifier_art from "./features/user-page/routes/u.$identifier.art.remote";
-import * as remote_features_user_page_routes_u__identifier_builds_new from "./features/user-page/routes/u.$identifier.builds.new.remote";
-import * as remote_features_user_page_routes_u__identifier_builds from "./features/user-page/routes/u.$identifier.builds.remote";
 import * as remote_features_user_page_routes_u__identifier_edit from "./features/user-page/routes/u.$identifier.edit.remote";
 import * as remote_features_user_page_routes_u__identifier_edit_widgets from "./features/user-page/routes/u.$identifier.edit-widgets.remote";
 import * as remote_features_user_page_routes_u__identifier_index from "./features/user-page/routes/u.$identifier.index.remote";
@@ -131,7 +130,8 @@ import * as remote_features_user_page_routes_u__identifier_seasons from "./featu
 import * as remote_features_user_page_routes_u__identifier_seasons_stats from "./features/user-page/routes/u.$identifier.seasons.stats.remote";
 import * as remote_features_user_page_routes_u__identifier_vods from "./features/user-page/routes/u.$identifier.vods.remote";
 import {
-	userBuildsSearchParams,
+	userBuildsListSearchParams,
+	userBuildsNewSearchParams,
 	userSeasonResultsSearchParams,
 	userSeasonsSearchParams,
 	userSeasonsStatsSearchParams,
@@ -379,8 +379,14 @@ export const routes = [
 				component: lazy(
 					() => import("./features/user-page/routes/u.$identifier.builds.tsx"),
 				),
-				remote: remote_features_user_page_routes_u__identifier_builds,
-				search: searchKeys(userBuildsSearchParams),
+				preload: ({ params, location }) => {
+					void userBuildQueries.userBuilds(
+						params.identifier as string,
+						userBuildsListSearchParams.parse(
+							new URLSearchParams(location.search),
+						),
+					);
+				},
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.builds.new",
@@ -394,8 +400,13 @@ export const routes = [
 					() =>
 						import("./features/user-page/routes/u.$identifier.builds.new.tsx"),
 				),
-				remote: remote_features_user_page_routes_u__identifier_builds_new,
-				search: "all",
+				preload: ({ location }) => {
+					void userBuildQueries.buildForm(
+						userBuildsNewSearchParams.parse(
+							new URLSearchParams(location.search),
+						),
+					);
+				},
 			}),
 			page({
 				id: "features/user-page/routes/u.$identifier.results",

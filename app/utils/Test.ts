@@ -1,4 +1,4 @@
-import { createRequestEvent } from "@solidjs/web";
+import { createRequestEvent, isResponseEnvelope } from "@solidjs/web";
 import { provideRequestEvent } from "@solidjs/web/storage";
 import type * as v from "valibot";
 import { expect } from "vitest";
@@ -144,6 +144,32 @@ export async function readQuery<T>(
 	}
 
 	return value;
+}
+
+/**
+ * Calls a mutation server function of a feature's `api` folder (`call` calls it) as a request of `user` would,
+ * outside a router: it runs in place and its answer is returned as its caller gets it, the value of a `respond()`
+ * and a `reload()` or `redirect()` as the `Response` it is.
+ */
+export async function callMutation<T>(
+	call: () => Promise<T>,
+	{ user }: { user?: TestUser } = {},
+): Promise<T> {
+	const request = new Request("http://app.com/_server", {
+		method: "POST",
+		headers: await authHeader(user),
+	});
+	const { user: userFromRequest } = await getUserFromRequest(
+		request,
+		new URL(request.url),
+	);
+
+	const result = await userAsyncLocalStorage.run(
+		{ user: userFromRequest },
+		() => provideRequestEvent(createRequestEvent(request), call),
+	);
+
+	return isResponseEnvelope(result) ? (result.value as T) : result;
 }
 
 export function wrappedLoader<T>({

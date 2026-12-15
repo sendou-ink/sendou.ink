@@ -14,6 +14,7 @@ import type {
 	BuildAbilitiesTupleWithUnknown,
 	GearType,
 } from "~/modules/in-game-lists/types";
+import * as mutations from "../api/user-build-mutations";
 import { newBuildSchema } from "../user-page-schemas";
 
 interface NewBuildFormProps {
@@ -28,6 +29,7 @@ export function NewBuildForm(props: NewBuildFormProps) {
 	return (
 		<SendouForm
 			schema={newBuildSchema}
+			mutation={mutations.saveBuild}
 			defaultValues={
 				props.defaultValues ?? {
 					modes: [...rankedModesShort],

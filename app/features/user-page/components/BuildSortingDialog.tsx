@@ -1,5 +1,4 @@
-import { useLocation } from "@solidjs/router";
-import { For } from "solid-js";
+import { For, onFlush } from "solid-js";
 import { createDndAccessibility } from "~/components/DragAndDrop";
 import { SendouButton } from "~/components/elements/Button";
 import { SendouDialog } from "~/components/elements/Dialog";
@@ -7,7 +6,6 @@ import { InfoPopover } from "~/components/InfoPopover";
 import { GripVertical, Plus, RotateCcw, X } from "~/components/icons/lucide";
 import { SubmitButton } from "~/components/SubmitButton";
 import { createSortable } from "~/components/sortable";
-import type { Fetcher } from "~/glue/fetcher";
 import { createSeededSignal } from "~/hooks/seeded-signal";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import {
@@ -15,7 +13,6 @@ import {
 	type BuildSort,
 	DEFAULT_BUILD_SORT,
 } from "../user-page-constants";
-import { buildsActionSchema } from "../user-page-schemas";
 import styles from "./BuildSortingDialog.module.css";
 
 const BUILD_SORT_GROUPS = ["weapons", "gear", "other"] as const;
@@ -47,10 +44,10 @@ const sortOfId = (id: number) => BUILD_SORT_IDENTIFIERS[id];
 export function BuildSortingDialog(props: {
 	initialSorting: ReadonlyArray<BuildSort> | null;
 	close: () => void;
-	fetcher: Fetcher<unknown>;
+	/** Saves the order, called as the dialog closes */
+	save: (buildSorting: BuildSort[]) => void;
 }) {
 	const { t } = useTranslation(["common", "user"]);
-	const location = useLocation();
 	const dndAccessibility = createDndAccessibility();
 	const [buildSorting, setBuildSorting] = createSeededSignal<BuildSort[]>(
 		() => [...(props.initialSorting ?? DEFAULT_BUILD_SORT)],
@@ -80,8 +77,6 @@ export function BuildSortingDialog(props: {
 		onChange: (newOrder) => setBuildSorting(newOrder.map(sortOfId)),
 	});
 
-	const formAction = () => `${location.pathname}${location.search}`;
-
 	return (
 		<SendouDialog
 			heading={t("user:builds.sorting.header")}
@@ -89,23 +84,14 @@ export function BuildSortingDialog(props: {
 			class={styles.dialog}
 		>
 			<form
-				method="post"
-				action={formAction()}
 				onSubmit={(event) => {
 					event.preventDefault();
-					void props.fetcher.submit(
-						new FormData(event.currentTarget, event.submitter),
-						{ method: "post" },
-					);
-					props.close();
+					// closes now, not once the save has landed
+					onFlush(() => props.close());
+					props.save(buildSorting());
 				}}
 				class={styles.form}
 			>
-				<input
-					type="hidden"
-					name="buildSorting"
-					value={JSON.stringify(buildSorting())}
-				/>
 				<section class={styles.section}>
 					<div class={styles.sectionHeader}>
 						<h3 class={styles.sectionHeading}>
@@ -183,9 +169,7 @@ export function BuildSortingDialog(props: {
 					<SendouButton variant="outlined" onClick={() => props.close()}>
 						{t("common:actions.cancel")}
 					</SendouButton>
-					<SubmitButton schema={buildsActionSchema} _action="UPDATE_SORTING">
-						{t("common:actions.save")}
-					</SubmitButton>
+					<SubmitButton>{t("common:actions.save")}</SubmitButton>
 				</div>
 			</form>
 		</SendouDialog>

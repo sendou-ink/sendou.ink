@@ -1,5 +1,13 @@
+import type { RouteProps } from "@solidjs/router";
 import * as R from "remeda";
-import { createSignal, createUniqueId, For, Loading, lazy } from "solid-js";
+import {
+	createMemo,
+	createSignal,
+	createUniqueId,
+	For,
+	Loading,
+	lazy,
+} from "solid-js";
 import { BuildCard } from "~/components/BuildCard";
 import { EmptyState } from "~/components/EmptyState";
 import { SendouButton } from "~/components/elements/Button";
@@ -22,21 +30,27 @@ import {
 	ClearFiltersButton,
 } from "~/features/builds/components/BuildFilters";
 import type { BuildVisibility } from "~/features/user-page/user-page-constants";
-import { useFetcher } from "~/glue/fetcher";
-import { useLoaderData } from "~/glue/matches";
+import { useMutation } from "~/hooks/useMutation";
 import { useSearchParamPagination } from "~/hooks/useSearchParamPagination";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { MainWeaponId } from "~/modules/in-game-lists/types";
 import { filterWeapon } from "~/modules/in-game-lists/utils";
 import { mainWeaponIds } from "~/modules/in-game-lists/weapon-ids";
 import { hasPermission } from "~/modules/permissions/utils";
-import { useSearchParamsTyped } from "~/modules/search-params/hooks";
+import {
+	useLocationSearchParams,
+	useSearchParamsTyped,
+} from "~/modules/search-params/hooks";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { weaponCategoryUrl } from "~/utils/urls";
+import * as mutations from "../api/user-build-mutations";
+import * as queries from "../api/user-build-queries";
 import { SubPageHeader } from "../components/SubPageHeader";
-import type { loader } from "../loaders/u.$identifier.builds.server";
 import { useUserPageLayoutData } from "../user-page-hooks";
-import { userBuildsSearchParams } from "../user-page-search-params";
+import {
+	userBuildsListSearchParams,
+	userBuildsSearchParams,
+} from "../user-page-search-params";
 import styles from "./u.$identifier.builds.module.css";
 
 const WEAPON_FILTER_COLLAPSED_COUNT = 8;
@@ -50,26 +64,34 @@ export const handle: SendouRouteHandle = {
 	i18n: ["weapons", "builds", "gear", "analyzer"],
 };
 
-export default function UserBuildsPage() {
+type UserBuilds = Awaited<ReturnType<typeof queries.userBuilds>>;
+
+export default function UserBuildsPage(
+	props: RouteProps<"/u/:identifier/builds">,
+) {
 	const { t } = useTranslation(["builds", "user", "common", "weapons"]);
 	const user = useUser();
 	const layoutData = useUserPageLayoutData();
-	const data = useLoaderData<typeof loader>();
 	const [params, setParams] = useSearchParamsTyped(userBuildsSearchParams);
+	const listParams = useLocationSearchParams(userBuildsListSearchParams);
+	const data = createMemo(() =>
+		queries.userBuilds(props.params.identifier, listParams()),
+	);
+	const deleteBuild = useMutation(mutations.deleteBuild);
+	// here so closing the dialog mid-save doesn't dispose of the save
+	const updateBuildSorting = useMutation(mutations.updateBuildSorting);
 	const pagination = useSearchParamPagination({
 		definition: userBuildsSearchParams,
-		currentPage: () => data.currentPage,
-		pagesCount: () => data.pagesCount,
+		currentPage: () => data().currentPage,
+		pagesCount: () => data().pagesCount,
 	});
 
 	const isOwnPage = () => user()?.id === layoutData().user.id;
 	const changingSorting = () => params().sorting && isOwnPage();
-	// here so closing the dialog mid-submit doesn't unmount the fetcher and drop the revalidation
-	const sortingFetcher = useFetcher();
 
 	const closeSortingDialog = () => setParams({ sorting: false });
 
-	const showVisibilityFilter = () => data.counts.private > 0;
+	const showVisibilityFilter = () => data().counts.private > 0;
 
 	const hasFilters = () =>
 		params().weapon !== null ||
@@ -102,6 +124,7 @@ export default function UserBuildsPage() {
 		testId: "weapon-filter",
 		content: () => (
 			<WeaponFilter
+				counts={data().counts}
 				weapon={params().weapon}
 				onChange={(newWeapon) => setParams({ weapon: newWeapon })}
 			/>
@@ -124,6 +147,7 @@ export default function UserBuildsPage() {
 		testId: "visibility-filter",
 		content: () => (
 			<VisibilityFilter
+				counts={data().counts}
 				visibility={params().visibility}
 				onChange={(newVisibility) => setParams({ visibility: newVisibility })}
 			/>
@@ -133,15 +157,16 @@ export default function UserBuildsPage() {
 		showVisibilityFilter() ? [weaponFilter, visibilityFilter] : [weaponFilter];
 
 	const buildCards = () =>
-		data.builds.length > 0 ? (
+		data().builds.length > 0 ? (
 			<div class={styles.buildsContainer}>
-				<For each={data.builds} keyed={(build) => build.id}>
+				<For each={data().builds} keyed={(build) => build.id}>
 					{(build) => (
 						<BuildCard
 							build={build()}
 							owner={layoutData().user}
 							showOwner={false}
 							canEdit={hasPermission(build(), "EDIT", user())}
+							onDelete={() => void deleteBuild(build().id)}
 						/>
 					)}
 				</For>
@@ -162,14 +187,14 @@ export default function UserBuildsPage() {
 			{changingSorting() ? (
 				<Loading fallback={null}>
 					<BuildSortingDialog
-						initialSorting={data.buildSorting}
+						initialSorting={data().buildSorting}
 						close={closeSortingDialog}
-						fetcher={sortingFetcher}
+						save={(buildSorting) => void updateBuildSorting(buildSorting)}
 					/>
 				</Loading>
 			) : null}
 			<SubPageHeader user={layoutData().user} title={t("common:pages.builds")}>
-				{isOwnPage() && data.counts.total > 0 ? (
+				{isOwnPage() && data().counts.total > 0 ? (
 					<SendouButton
 						onClick={() => setParams({ sorting: true })}
 						size="small"
@@ -181,7 +206,7 @@ export default function UserBuildsPage() {
 					</SendouButton>
 				) : null}
 			</SubPageHeader>
-			{data.counts.total > 0 ? (
+			{data().counts.total > 0 ? (
 				<BuildFiltersLayout
 					values={{
 						abilities: params().abilities,
@@ -191,7 +216,7 @@ export default function UserBuildsPage() {
 					onChange={setParams}
 					onClearAll={clearFilters}
 					leadingFilters={leadingFilters()}
-					filteredBuildsCount={data.filteredBuildsCount}
+					filteredBuildsCount={data().filteredBuildsCount}
 					pagination={{
 						currentPage: pagination.currentPage(),
 						pagesCount: pagination.pagesCount(),
@@ -210,17 +235,17 @@ export default function UserBuildsPage() {
 }
 
 function WeaponFilter(props: {
+	counts: UserBuilds["counts"];
 	weapon: MainWeaponId | null;
 	onChange: (weapon: MainWeaponId | null) => void;
 }) {
 	const { t } = useTranslation(["weapons", "builds", "common"]);
-	const data = useLoaderData<typeof loader>();
 	const name = createUniqueId();
 	const [searchTerm, setSearchTerm] = createSignal("");
 	const [showAll, setShowAll] = createSignal(false);
 
 	const buildCount = (weaponId: MainWeaponId) =>
-		data.counts.byWeaponId[weaponId] ?? 0;
+		props.counts.byWeaponId[weaponId] ?? 0;
 	const weaponIdsByBuildCount = () =>
 		R.sortBy(
 			mainWeaponIds.filter((weaponId) => buildCount(weaponId) > 0),
@@ -267,7 +292,7 @@ function WeaponFilter(props: {
 					checked={props.weapon === null}
 					onChange={() => props.onChange(null)}
 					icon={<Image path={weaponCategoryUrl("SHOOTERS")} size={20} alt="" />}
-					sub={String(data.counts.total)}
+					sub={String(props.counts.total)}
 				>
 					{t("builds:filters.weapon.any")}
 				</BuildFilterRadioOption>
@@ -306,11 +331,11 @@ function WeaponFilter(props: {
 }
 
 function VisibilityFilter(props: {
+	counts: UserBuilds["counts"];
 	visibility: BuildVisibility | null;
 	onChange: (visibility: BuildVisibility | null) => void;
 }) {
 	const { t } = useTranslation(["builds"]);
-	const data = useLoaderData<typeof loader>();
 	const name = createUniqueId();
 
 	return (
@@ -319,7 +344,7 @@ function VisibilityFilter(props: {
 				name={name}
 				checked={props.visibility === null}
 				onChange={() => props.onChange(null)}
-				sub={String(data.counts.total)}
+				sub={String(props.counts.total)}
 			>
 				{t("builds:stats.all")}
 			</BuildFilterRadioOption>
@@ -328,7 +353,7 @@ function VisibilityFilter(props: {
 				checked={props.visibility === "PUBLIC"}
 				onChange={() => props.onChange("PUBLIC")}
 				icon={<LockOpen size={16} />}
-				sub={String(data.counts.total - data.counts.private)}
+				sub={String(props.counts.total - props.counts.private)}
 			>
 				{t("builds:stats.public")}
 			</BuildFilterRadioOption>
@@ -337,7 +362,7 @@ function VisibilityFilter(props: {
 				checked={props.visibility === "PRIVATE"}
 				onChange={() => props.onChange("PRIVATE")}
 				icon={<Lock size={16} />}
-				sub={String(data.counts.private)}
+				sub={String(props.counts.private)}
 			>
 				{t("builds:stats.private")}
 			</BuildFilterRadioOption>

@@ -74,7 +74,9 @@ export interface BuildCardProps {
 	showOwner?: boolean;
 	/** Shown at the end of the owner row */
 	ownerAction?: JSX.Element;
+	/** Shows the edit and delete buttons, `onDelete` running once the deletion is confirmed */
 	canEdit?: boolean;
+	onDelete?: () => void;
 }
 
 export function BuildCard(props: BuildCardProps) {
@@ -282,10 +284,7 @@ export function BuildCard(props: BuildCardProps) {
 								dialogHeading={t("builds:deleteConfirm", {
 									title: props.build.title,
 								})}
-								fields={[
-									["buildToDeleteId", props.build.id],
-									["_action", "DELETE_BUILD"],
-								]}
+								onConfirm={() => props.onDelete?.()}
 							>
 								<SendouButton
 									shape="circle"

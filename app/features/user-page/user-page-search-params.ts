@@ -133,7 +133,8 @@ export const userSeasonSummaryGraphicSearchParams = SearchParams.define({
 	season: startedSeasonParam,
 });
 
-export const userBuildsSearchParams = SearchParams.define({
+/** The filters and page of a user's builds page, what its builds query is called with. */
+export const userBuildsListSearchParams = SearchParams.define({
 	...buildListParams,
 	weapon: SP.param(v.nullable(numericEnum(mainWeaponIds)), {
 		resets: ["page"],
@@ -143,6 +144,10 @@ export const userBuildsSearchParams = SearchParams.define({
 		resets: ["page"],
 		loader: true,
 	}),
+});
+
+export const userBuildsSearchParams = SearchParams.define({
+	...userBuildsListSearchParams.shape,
 	sorting: SP.param(v.boolean(), { default: false, loader: false }),
 });
 

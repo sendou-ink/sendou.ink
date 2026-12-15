@@ -1,8 +1,3 @@
-/**
- * The reads of the article pages: router queries over server functions, preloaded by their routes (`app/routes.ts`)
- * and read where the pages show them. Read over HTTP they are GET requests whose answers the client may keep for a
- * while ({@link ARTICLES_CACHE_CONTROL}), articles being the same for everyone.
- */
 import { query } from "@solidjs/router";
 import { respond } from "@solidjs/web";
 import { notFoundIfNullish } from "~/utils/remix.server";

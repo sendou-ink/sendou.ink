@@ -1,0 +1,91 @@
+/**
+ * Mutation server functions, the level 2 counterpart of `defineAction`. They are defined in a feature's
+ * `api/*-mutations.ts`, a module with `"use server"` at its top so the wrapper runs on the server as part of each
+ * function. Anyone can call a server function with any argument, whatever its TypeScript type says, so the wrapper
+ * requires a logged in user and parses the argument with the schema before the handler runs.
+ */
+import { respond } from "@solidjs/web";
+import * as v from "valibot";
+import type { AuthenticatedUser } from "~/features/auth/core/user.server";
+import { requireUser } from "~/features/auth/core/user.server";
+import { badRequest } from "~/utils/remix.server";
+import type { AnySchema, AnySyncSchema } from "~/utils/schema";
+import { fieldErrorsFromIssues } from "./parse.server";
+
+type FieldErrors = Record<string, string>;
+
+interface MutationContext {
+	user: AuthenticatedUser;
+}
+
+/** What a caller passes: the schema's input, or its output when the input is `unknown` (a `preprocess`ed schema). */
+type MutationInput<TSchema extends AnySchema> =
+	unknown extends v.InferInput<TSchema>
+		? v.InferOutput<TSchema>
+		: v.InferInput<TSchema>;
+
+declare const FORM_MUTATION: unique symbol;
+
+/** A mutation defined with `defineFormMutation`, the only kind `SendouForm`'s `mutation` takes. */
+export type FormMutation<TValues> = ((values: TValues) => Promise<unknown>) & {
+	readonly [FORM_MUTATION]: true;
+};
+
+/**
+ * A mutation called with one argument, parsed with `schema` before `handler` runs: an argument that doesn't fit
+ * answers with a 400 (the UI never sends such).
+ *
+ * @example
+ * export const deleteBuild = defineMutation(id, async (buildId, { user }) => {
+ * 	await BuildRepository.deleteById(buildId);
+ * 	return reload({ revalidate: [queries.userBuilds.key] });
+ * });
+ */
+export function defineMutation<TSchema extends AnySyncSchema, TResult>(
+	schema: TSchema,
+	handler: (
+		input: v.InferOutput<TSchema>,
+		context: MutationContext,
+	) => Promise<TResult>,
+) {
+	return async (input: MutationInput<TSchema>): Promise<TResult> => {
+		const user = requireUser();
+
+		const parsed = v.safeParse(schema, input);
+		if (!parsed.success) badRequest();
+
+		return handler(parsed.output, { user });
+	};
+}
+
+/**
+ * A mutation `SendouForm` calls with its values (its `mutation` prop), parsed with `schema` before `handler` runs:
+ * invalid values answer with the field errors the form shows next to its fields.
+ */
+export function defineFormMutation<TSchema extends AnySchema, TResult>(
+	schema: TSchema,
+	handler: (
+		values: v.InferOutput<TSchema>,
+		context: MutationContext,
+	) => Promise<TResult>,
+) {
+	const mutation = async (
+		values: MutationInput<TSchema>,
+	): Promise<TResult | { fieldErrors: FieldErrors }> => {
+		const user = requireUser();
+
+		const parsed = await v.safeParseAsync(schema, values);
+		if (!parsed.success) {
+			return fieldErrors(fieldErrorsFromIssues([...parsed.issues]));
+		}
+
+		return handler(parsed.output, { user });
+	};
+
+	return mutation as typeof mutation & FormMutation<MutationInput<TSchema>>;
+}
+
+/** The field errors a form mutation answers with, revalidating nothing: the page stays as it was. */
+export function fieldErrors(errors: FieldErrors) {
+	return respond({ fieldErrors: errors }, { revalidate: [] });
+}

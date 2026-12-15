@@ -183,9 +183,10 @@ async function withPageLanguage(
  * to the canonical URL of the page below it), when the page is below the route; its own path otherwise.
  */
 function loaderPathname(input: RemoteLoaderInput) {
-	const pagePathname = isDocumentRender()
-		? new URL(incomingRequest().url).pathname
-		: claimedPagePath(incomingRequest())?.split("?")[0];
+	const pagePathname =
+		isDocumentRender() || isFlightCollection()
+			? new URL(incomingRequest().url).pathname
+			: claimedPagePath(incomingRequest())?.split("?")[0];
 
 	return pagePathname && isPathWithin(pagePathname, input.pathname)
 		? pagePathname
@@ -201,6 +202,7 @@ function loaderPathname(input: RemoteLoaderInput) {
  */
 function asTransportValue(value: unknown) {
 	if (value === undefined) return value;
+	if (isFlightCollection()) return JSON.parse(JSON.stringify(value));
 	if (isDocumentRender()) return embedAsJson(value);
 	if (incomingRequest().method === "GET") {
 		return new Response(JSON.stringify(value), {
@@ -217,7 +219,22 @@ function asTransportValue(value: unknown) {
 
 /** Whether this runs for the server render of a page, not for a server function call of the client. */
 function isDocumentRender() {
-	return !new URL(incomingRequest().url).pathname.startsWith("/_server");
+	return (
+		!isFlightCollection() &&
+		!new URL(incomingRequest().url).pathname.startsWith("/_server")
+	);
+}
+
+/**
+ * Whether this runs for a single-flight mutation's response, where the router reruns the preloads of the page the
+ * client shows next with a request for that page (`server-functions-setup.server.ts`).
+ */
+function isFlightCollection() {
+	const event = getRequestEvent() as
+		| { router?: { dataOnly?: unknown } }
+		| undefined;
+
+	return Boolean(event?.router?.dataOnly);
 }
 
 function incomingRequest() {

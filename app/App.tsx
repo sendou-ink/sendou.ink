@@ -75,6 +75,7 @@ import { useResourceRouteNavigation } from "./glue/resource-navigation";
 import { rootInput, rootQuery } from "./glue/root-data";
 import { ServerIntlProvider } from "./hooks/intl/ServerIntl";
 import { useHydrated } from "./hooks/useHydrated";
+import { pendingMutations } from "./hooks/useMutation";
 import { useReloadOnStaleBuild } from "./hooks/useReloadOnNewDeploy";
 import {
 	ALWAYS_LOADED_NAMESPACES,
@@ -507,6 +508,7 @@ function HydrationTestIndicator() {
 			// the in-flight navigation's target, as React Router's `navigation.location`
 			isRouting() ? `nav:loading:${latest(() => location.pathname)}` : null,
 			pendingFetchers() > 0 ? `fetchers:${pendingFetchers()}` : null,
+			pendingMutations() > 0 ? `mutations:${pendingMutations()}` : null,
 		].filter(Boolean);
 
 	return (

@@ -26,6 +26,7 @@ import { ArrowLeft, ArrowRight, Check } from "~/components/icons/lucide";
 import { SubmitButton } from "~/components/SubmitButton";
 import { holdRevalidationsDuring } from "~/features/chat/revalidation-scope";
 import { type FetcherState, useFetcher } from "~/glue/fetcher";
+import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useSearchParam } from "~/modules/search-params/hooks";
 import * as SearchParams from "~/modules/search-params/search-params";
@@ -36,6 +37,7 @@ import {
 } from "./FormField";
 import { getFormFieldMetadata } from "./fields";
 import { formSearchParams } from "./form-search-params";
+import type { FormMutation } from "./mutation.server";
 import styles from "./SendouForm.module.css";
 import type {
 	FormObjectSchema,
@@ -70,6 +72,9 @@ type HasRequiredDefaults<T extends v.ObjectEntries> =
 	RequiredDefaultKeys<T> extends never ? false : true;
 
 type FieldErrors = Partial<Record<string, string>>;
+
+/** What the action or mutation answers a submit with: the field errors when the values were invalid. */
+type SubmissionResult = { fieldErrors?: Record<string, string> } | undefined;
 
 /**
  * What `useFormFieldContext` returns. Values that change are accessors; `values` and `clientErrors`
@@ -141,6 +146,11 @@ type BaseFormProps<T extends v.ObjectEntries> = {
 	title?: JSX.Element;
 	submitButtonText?: JSX.Element;
 	action?: string;
+	/**
+	 * The mutation a submit calls with the values, in place of the route's action: one defined with
+	 * `defineFormMutation` (`~/form/mutation.server`), whose field errors the form shows.
+	 */
+	mutation?: FormMutation<v.InferOutput<v.ObjectSchema<T, undefined>>>;
 	submitButtonTestId?: string;
 	/** Styling of the submit button, for forms embedded somewhere the default button is too heavy. */
 	submitButtonVariant?: SendouButtonProps["variant"];
@@ -207,7 +217,8 @@ type SendouFormProps<T extends v.ObjectEntries> = BaseFormProps<T> &
 			}
 		: { defaultValues?: FormDefaultValues<T> | null });
 
-type AnyFormProps = BaseFormProps<v.ObjectEntries> & {
+type AnyFormProps = Omit<BaseFormProps<v.ObjectEntries>, "mutation"> & {
+	mutation?: FormMutation<Record<string, unknown>>;
 	mode?: FormMode;
 	onApply?: (values: Record<string, unknown>) => void;
 	saveAttempted?: boolean;
@@ -235,7 +246,41 @@ export function SendouForm<T extends v.ObjectEntries>(
 
 function SendouFormInner(props: AnyFormProps) {
 	const { t } = useTranslation(["forms"]);
-	const fetcher = useFetcher<{ fieldErrors?: Record<string, string> }>();
+	const fetcher = useFetcher<SubmissionResult>();
+	const [mutationResult, setMutationResult] = createSignal<SubmissionResult>();
+	const formMutation = useMutation(
+		(values: Record<string, unknown>) => props.mutation!(values),
+		{
+			onResult: (result) => setMutationResult(() => result as SubmissionResult),
+		},
+	);
+	const submissionState = (): FetcherState => {
+		if (!props.mutation) return fetcher.state();
+
+		return formMutation.pending() ? "submitting" : "idle";
+	};
+	const submissionResult = () =>
+		props.mutation ? mutationResult() : fetcher.data();
+	const submit = async (values: Record<string, unknown>) => {
+		if (props.mutation) {
+			// as the action's JSON submit: `undefined` fields dropped, dates as strings
+			await formMutation(JSON.parse(JSON.stringify(values)));
+			return;
+		}
+
+		await fetcher.submit(
+			{
+				...values,
+				[RENDERS_FIELD_ERRORS_KEY]: true,
+				...(props.revalidateRoot ? { revalidateRoot: true } : {}),
+			},
+			{
+				method: "post",
+				action: props.action,
+				encType: "application/json",
+			},
+		);
+	};
 	const mode = () => props.mode ?? "submit";
 	const readOnly = () => props.readOnly ?? false;
 	const steps = () =>
@@ -264,7 +309,7 @@ function SendouFormInner(props: AnyFormProps) {
 	const [hasSubmitted, setHasSubmitted] = createSignal(initial.saveAttempted);
 	// follows the action's latest field errors, an edit clears its own
 	const [visibleServerErrors, setVisibleServerErrors] =
-		createSignal<FieldErrors>(() => fetcher.data()?.fieldErrors ?? {});
+		createSignal<FieldErrors>(() => submissionResult()?.fieldErrors ?? {});
 	const [fallbackError, setFallbackError] = createSignal<string | null>(null);
 	const [stepInUrl, setStepInUrl] = useSearchParam(formSearchParams, "step");
 	// follows the URL, so browser back/forward moves between steps
@@ -296,7 +341,7 @@ function SendouFormInner(props: AnyFormProps) {
 		steps,
 		currentStepIdx,
 		hasSubmitted,
-		fetcherSubmit: fetcher.submit,
+		submit,
 		t: (key) => t(key as never),
 		getForm: () => formElement,
 		setHasSubmitted,
@@ -314,8 +359,8 @@ function SendouFormInner(props: AnyFormProps) {
 	let sawErrorToastWhileSubmitting = false;
 	createEffect(
 		() => ({
-			state: fetcher.state(),
-			data: fetcher.data(),
+			state: submissionState(),
+			data: submissionResult(),
 			isErrorToastRedirect:
 				SearchParams.pickRelevantSearch(
 					["__error"],
@@ -340,7 +385,7 @@ function SendouFormInner(props: AnyFormProps) {
 	);
 
 	createEffect(
-		() => fetcher.data(),
+		() => submissionResult(),
 		(data) => {
 			const errorEntries = Object.entries(data?.fieldErrors ?? {});
 			if (errorEntries.length === 0) {
@@ -358,7 +403,7 @@ function SendouFormInner(props: AnyFormProps) {
 			!readOnly() &&
 			state.latest.dirty &&
 			!isSubmitInFlight &&
-			fetcher.state() === "idle" &&
+			submissionState() === "idle" &&
 			!(navigation && isStepChangeOnly(navigation)),
 	);
 
@@ -379,7 +424,7 @@ function SendouFormInner(props: AnyFormProps) {
 		setValueFromPrev: actions.setValueFromPrev,
 		revalidateAll: actions.revalidateAll,
 		submitToServer: actions.submitToServer,
-		fetcherState: fetcher.state,
+		fetcherState: submissionState,
 		state,
 		timeZone: () => props.timeZone,
 		steps,
@@ -391,7 +436,7 @@ function SendouFormInner(props: AnyFormProps) {
 	const submitButton = () => (
 		<SubmitButton
 			testId={props.submitButtonTestId}
-			state={fetcher.state()}
+			state={submissionState()}
 			data-form-submit=""
 			variant={props.submitButtonVariant}
 			size={props.submitButtonSize}
@@ -715,7 +760,8 @@ interface FormActionDeps {
 	steps: Accessor<ReadonlyArray<FormStepDefinition> | undefined>;
 	currentStepIdx: Accessor<number>;
 	hasSubmitted: Accessor<boolean>;
-	fetcherSubmit: ReturnType<typeof useFetcher>["submit"];
+	/** Sends the values to the form's mutation or the route's action. */
+	submit: (values: Record<string, unknown>) => Promise<void>;
 	t: (key: string) => string;
 	getForm: () => HTMLElement | undefined;
 	setHasSubmitted: (value: boolean) => void;
@@ -736,7 +782,7 @@ function createFormActions({
 	steps,
 	currentStepIdx,
 	hasSubmitted,
-	fetcherSubmit,
+	submit,
 	t,
 	getForm,
 	setHasSubmitted,
@@ -900,19 +946,10 @@ function createFormActions({
 		wallClocksToInstants(schema(), values, props.timeZone);
 
 	const submitValues = (values: Record<string, unknown>) => {
-		const submitted = {
-			...toInstants(values),
-			[RENDERS_FIELD_ERRORS_KEY]: true,
-			...(props.revalidateRoot ? { revalidateRoot: true } : {}),
-		};
 		setSubmitInFlight(true);
-		void holdRevalidationsDuring(() =>
-			fetcherSubmit(submitted, {
-				method: "post",
-				action: props.action,
-				encType: "application/json",
-			}),
-		).finally(() => setSubmitInFlight(false));
+		void holdRevalidationsDuring(() => submit(toInstants(values))).finally(() =>
+			setSubmitInFlight(false),
+		);
 	};
 
 	const setClientError = (name: string, error: string | undefined) => {

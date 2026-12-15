@@ -322,6 +322,7 @@ function cacheFontsInDev(): Plugin {
 const SIDE_EFFECT_ONLY_SETUP_FILES = [
 	"/app/client-setup.ts",
 	"/app/server-setup.server.ts",
+	"/app/glue/server-functions-setup.server.ts",
 ];
 
 /**
