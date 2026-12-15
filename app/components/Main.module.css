@@ -28,7 +28,7 @@
 
 .narrow {
 	width: 100%;
-	max-width: 24rem;
+	max-width: var(--layout-narrow-width);
 	margin-inline: auto;
 }
 

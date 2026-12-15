@@ -352,6 +352,7 @@ html,
 	--layout-chat-sidebar-width: 350px;
 	--layout-fuse-bottom-height: 90px;
 	--layout-main-padding: var(--s-3);
+	--layout-narrow-width: 36rem;
 	--layout-sticky-top: calc(
 		var(--layout-nav-height) +
 		var(--layout-main-padding) +
