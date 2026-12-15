@@ -695,6 +695,17 @@ export async function submit(page: Page, target?: string | Locator) {
 		.waitFor({ state: "attached", timeout: 5_000 });
 }
 
+/**
+ * Waits for the app to have rendered a URL whose search contains `fragment`, e.g. after a tab click
+ * that navigates. Forms keyed on the location (see SendouForm) remount at that commit, wiping
+ * anything typed before it.
+ */
+export async function waitForRenderedSearch(page: Page, fragment: string) {
+	await page
+		.locator(`[data-testid="hydrated"][data-location-search*="${fragment}"]`)
+		.waitFor({ state: "attached", timeout: 5_000 });
+}
+
 export async function waitForPOSTResponse(page: Page, cb: () => Promise<void>) {
 	await flushIfDirty(page);
 

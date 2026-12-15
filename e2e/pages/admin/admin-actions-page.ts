@@ -5,6 +5,7 @@ import {
 	navigate,
 	selectUser,
 	submit,
+	waitForRenderedSearch,
 } from "../../helpers/playwright";
 
 type PatronTierLabel = "Support" | "Supporter" | "Supporter+";
@@ -136,6 +137,7 @@ export class AdminActionsPage {
 
 	async openFriendCodeLookUp() {
 		await this.page.getByRole("tab", { name: "Friend code look-up" }).click();
+		await waitForRenderedSearch(this.page, "tab=FRIEND_CODE");
 	}
 
 	async searchFriendCode(friendCode: string) {

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import type { MetaFunction } from "react-router";
+import type { MetaFunction, ShouldRevalidateFunction } from "react-router";
 import { Form, useLoaderData } from "react-router";
 import type * as v from "valibot";
 import { Catcher } from "~/components/Catcher";
@@ -33,6 +33,7 @@ import {
 	SITE_HELPDESK_CATEGORIES,
 	SITE_HELPDESK_INBOX_CHANNEL,
 } from "~/features/helpdesk/helpdesk-constants";
+import { helpdeskInboxSearchParams } from "~/features/helpdesk/helpdesk-search-params";
 import { ImageValidationQueue } from "~/features/img-upload/components/ImageValidationQueue";
 import { SendouForm } from "~/form/SendouForm";
 import { useHasRole } from "~/modules/permissions/hooks";
@@ -73,6 +74,11 @@ export const handle: SendouRouteHandle = {
 	i18n: ["helpdesk"],
 };
 
+// a tab switch navigates so forms post to a URL keeping the tab, but it changes no loader data
+export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
+	adminSearchParams.shouldRevalidate(args) ||
+	helpdeskInboxSearchParams.shouldRevalidate(args);
+
 export const meta: MetaFunction = (args) => {
 	return metaTags({
 		title: "Admin Panel",
@@ -108,7 +114,10 @@ function AdminTabs() {
 		<SendouTabs
 			selectedKey={tab}
 			onSelectionChange={(key) =>
-				setTab(ADMIN_TABS.find((candidate) => candidate === key) ?? "HELPDESK")
+				setTab(
+					ADMIN_TABS.find((candidate) => candidate === key) ?? "HELPDESK",
+					{ loader: true },
+				)
 			}
 		>
 			<SendouTabList>
