@@ -1071,6 +1071,16 @@ an image is garbage collected like any array.
   these, and a case in `tests/image-kernel-cases.ts` taken from OpenCV
   itself (a scratch script with `@techstark/opencv-js` installed outside
   the repo).
+- Limited-range video shown as full range (a capture card or OBS source
+  with its color range set wrong: black ~16-30, white ~221-235) is
+  stretched back to full range as the last step of `normalizeFrame`
+  (`core/video-range.ts`), so no detector's absolute threshold sees it: the
+  timer box's dark probes read 40-43 on it, over their cap, and the
+  objective never fired. A frame is that picture when the brightest channel
+  of 99.9% of its pixels stays at 244 or under and the darkest channel of
+  99% at 16 or over; every full-range fixture holds true white (254+). The
+  worker applies the same step to frames the readback or the GPU upscale
+  normalized, but not to a VoD's gate-only reads: those gate the raw pixels.
 
 ## WebGPU
 

@@ -1,5 +1,6 @@
 /**
- * normalizeFrame (core/image.ts) with its INTER_CUBIC upscale on the GPU —
+ * normalizeFrame (core/image.ts) with its INTER_CUBIC upscale on the GPU (the
+ * limited-range stretch after it stays on the CPU) —
  * the costliest per-frame step for sub-1080p sources (~13-25 ms of WASM per
  * 720p frame) — through the exact kernel of cubic-upscaler.ts; frames it
  * does not cover (exact 1080p copies, INTER_AREA downscales) run the CPU
@@ -11,6 +12,7 @@ import {
 	detectContentBox,
 } from "../core/canonical";
 import { type Image, normalizeFrame } from "../core/image";
+import * as VideoRange from "../core/video-range";
 import { createCubicUpscaler, upscalesCubic } from "./cubic-upscaler";
 
 const BUFFER_COPY_DST = 0x0008;
@@ -52,12 +54,12 @@ export async function createGpuFrameScaler(
 				stride: src.cols,
 				box: { x, y, w, h },
 			});
-			return {
+			return VideoRange.toFullRange({
 				rows: CANONICAL_HEIGHT,
 				cols: CANONICAL_WIDTH,
 				channels: 4,
 				data: pixels,
-			};
+			});
 		} catch {
 			failed = true;
 			return normalizeFrame(src);

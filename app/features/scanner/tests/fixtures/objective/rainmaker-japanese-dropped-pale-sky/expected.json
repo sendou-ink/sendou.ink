@@ -1,0 +1,14 @@
+{
+	"event": "Objective",
+	"data": {
+		"mode": "RM",
+		"time": 235,
+		"score": [null, 61],
+		"control": null,
+		"position": -43
+	},
+	"options": {
+		"misreadFields": ["mode"],
+		"notes": "GitHub issue #3550: capture card through OBS with its color range set wrong, so the picture is limited range shown as full range (black ~30, white ~229) and the timer box's dark probes read 40-43, over their cap. Japanese HUD. The Rainmaker is dropped left of center, its neutral olive icon at x≈767; green (left) has no plate yet, purple's 61 hangs where it pushed. Mode misread: even stretched back to full range the capture stays washed out, the pedestals' ink (lime spread ~75, the purple checkpoint's pale body ~55) falls under TRACK_INK_MIN_SPREAD, so no pedestal scores and the match's mode decides."
+	}
+}

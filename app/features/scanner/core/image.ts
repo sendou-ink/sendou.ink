@@ -15,6 +15,7 @@ import {
 } from "./canonical";
 import { frameKernels } from "./frame-kernels";
 import { resize, roundHalfEven } from "./resize";
+import * as VideoRange from "./video-range";
 
 export type { Roi };
 
@@ -70,20 +71,23 @@ export function imageToFrameData(image: Image): FrameData {
 /**
  * Normalizes any frame to the canonical 1920x1080 RGBA image all ROI
  * constants assume: black bars around the picture are cropped away first
- * (detectContentBox), then the picture is resized. A frame needing neither
- * is returned as it is.
+ * (detectContentBox), then the picture is resized, then a limited-range
+ * picture is stretched to full range (video-range.ts). A frame needing none
+ * of it is returned as it is.
  */
 export function normalizeFrame(src: Image): Image {
 	const box = detectContentBox(src.cols, src.rows, src.data);
 	const picture = box ? cropRoi(src, box) : src;
 	if (picture.cols === CANONICAL_WIDTH && picture.rows === CANONICAL_HEIGHT) {
-		return picture;
+		return VideoRange.toFullRange(picture);
 	}
-	return resize(
-		picture,
-		CANONICAL_WIDTH,
-		CANONICAL_HEIGHT,
-		picture.cols > CANONICAL_WIDTH ? "area" : "cubic",
+	return VideoRange.toFullRange(
+		resize(
+			picture,
+			CANONICAL_WIDTH,
+			CANONICAL_HEIGHT,
+			picture.cols > CANONICAL_WIDTH ? "area" : "cubic",
+		),
 	);
 }
 

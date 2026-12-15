@@ -1,0 +1,18 @@
+{
+	"event": "PlayerStatus",
+	"data": {
+		"cast": null,
+		"time": 235,
+		"special": [
+			[false, false, false, false],
+			[false, false, true, false]
+		],
+		"dead": [
+			[false, false, false, false],
+			[false, false, false, true]
+		]
+	},
+	"options": {
+		"notes": "GitHub issue #3550, same frame as objective/rainmaker-japanese-dropped-pale-sky: limited-range capture shown as full range, POV (the \"カモン\"/\"ナイス\" signals bottom left), Japanese HUD with the \"リード!\" banner. The objective gate never fired on it, so no strip was read; forced through on the raw pixels the washed-out strip read nearly every slot as special-ready. Right slot 2 is a real ready wash (pale lilac with white spots), right slot 3 crossed out. Spectated left unlabeled."
+	}
+}

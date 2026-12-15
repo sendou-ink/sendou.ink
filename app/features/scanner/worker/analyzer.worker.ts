@@ -46,6 +46,7 @@ import {
 	toGray,
 } from "../core/image";
 import { changeOf, TimelineBuilder } from "../core/timeline/index";
+import * as VideoRange from "../core/video-range";
 import { createFrameEncoder } from "./frame-encode";
 import {
 	type FrameSource,
@@ -290,18 +291,22 @@ function prepareFrame({
 }: ReadFrame): Promise<PreparedFrame> {
 	if (canonical) {
 		// normalized along with the readback
-		const frame = {
-			rows: CANONICAL_HEIGHT,
-			cols: CANONICAL_WIDTH,
-			channels: 4,
-			data: canonical,
-		};
-		return Promise.resolve({ pixels, frame, gray });
+		return Promise.resolve(
+			withFullRange(pixels, {
+				frame: {
+					rows: CANONICAL_HEIGHT,
+					cols: CANONICAL_WIDTH,
+					channels: 4,
+					data: canonical,
+				},
+				gray,
+			}),
+		);
 	}
 	const prepared = normalizing.then(async () => {
 		const src = imageFromFrameData(pixels);
 		// normalizing would only copy it
-		if (isCanonical(pixels)) return { pixels, frame: src, gray };
+		if (isCanonical(pixels)) return withFullRange(pixels, { frame: src, gray });
 		const frame =
 			gpuScaler && gpuRunner()
 				? await gpuScaler.normalize(src)
@@ -1006,6 +1011,16 @@ function gateFrameOf(gates: Uint8Array): Image {
 	});
 	provideFrameGray(frame, gateCanvas.gray);
 	return frame;
+}
+
+/** A canonical frame normalized elsewhere, with normalizeFrame's limited-range stretch; a stretched frame drops the gray read back for the original. */
+function withFullRange(
+	pixels: FrameData,
+	{ frame, gray }: { frame: Image; gray?: Uint8Array },
+): PreparedFrame {
+	const stretched = VideoRange.toFullRange(frame);
+	if (stretched === frame) return { pixels, frame, gray };
+	return { pixels, frame: stretched };
 }
 
 /** A frame normalizeFrame would only copy: canonical size, no bars. */

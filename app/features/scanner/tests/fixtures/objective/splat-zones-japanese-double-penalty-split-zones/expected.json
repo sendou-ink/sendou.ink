@@ -1,0 +1,13 @@
+{
+	"event": "Objective",
+	"data": {
+		"mode": "SZ",
+		"time": 150,
+		"score": [51, 42],
+		"penalty": [33, 15],
+		"control": null
+	},
+	"options": {
+		"notes": "GitHub issue #3550: same capture as objective/rainmaker-japanese-dropped-pale-sky, limited range shown as full range (black ~22-31, white ~221-233, softened by an upscale whose ringing leaves a few pixels at 0 and 255), so the timer box's dark probes read 42-43, over their cap. Japanese HUD. Two zones split (a purple and a green square between the plates), so neither team is in control; penalty pills under both plates."
+	}
+}
