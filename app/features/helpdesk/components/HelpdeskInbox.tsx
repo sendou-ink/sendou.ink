@@ -85,6 +85,13 @@ export function HelpdeskInbox({
 	// the chips switch at once, the posts only when the new tab's data arrives
 	const isLoadingOtherPosts =
 		params.status !== inbox.status || params.category !== inbox.category;
+	// likewise the picked post is marked at once, its detail only replaced when its data arrives
+	const shownPostId = inbox.selectedPost?.post.id;
+	const pickedPostId = params.post ?? shownPostId;
+	// an empty detail (e.g. a post of another helpdesk picked by its id) has no load to wait for
+	const isLoadingOtherDetail =
+		shownPostId !== undefined &&
+		(isLoadingOtherPosts || pickedPostId !== shownPostId);
 
 	// the detail hides by a container query, which only the DOM can tell
 	React.useEffect(() => {
@@ -101,11 +108,11 @@ export function HelpdeskInbox({
 		return () => observer.disconnect();
 	}, []);
 
-	// the dimmed list shows the load, the site-wide loading bar would only repeat it
+	// the dimmed detail shows the load, the site-wide loading bar would only repeat it
 	const showOtherPosts = (
 		filter: Partial<Pick<typeof params, "status" | "category">>,
 	) => {
-		if (!isEmpty) NavigationProgress.claim();
+		if (isDetailShown && inbox.selectedPost) NavigationProgress.claim();
 		setParams(filter);
 	};
 
@@ -119,6 +126,11 @@ export function HelpdeskInbox({
 		if (opensInNewTab || !isDetailShown) return;
 
 		event.preventDefault();
+		// no navigation to claim, while picking the first post shown by default still pins it to the URL
+		if (postId === params.post) return;
+
+		// the marked card and the dimmed detail show the load, the site-wide loading bar would only repeat it
+		NavigationProgress.claim();
 		setParams({ post: postId });
 	};
 
@@ -176,9 +188,7 @@ export function HelpdeskInbox({
 						<EmptyState>{t(`helpdesk:inbox.empty.${inbox.status}`)}</EmptyState>
 					) : (
 						<ul
-							className={clsx(styles.cards, {
-								[styles.loading]: isLoadingOtherPosts,
-							})}
+							className={styles.cards}
 							aria-busy={isLoadingOtherPosts}
 							data-testid="helpdesk-inbox-posts"
 						>
@@ -189,9 +199,7 @@ export function HelpdeskInbox({
 								<li key={post.id}>
 									<PostCard
 										post={post}
-										isSelected={
-											isDetailShown && post.id === inbox.selectedPost?.post.id
-										}
+										isSelected={isDetailShown && post.id === pickedPostId}
 										onClick={(event) => selectPost(event, post.id)}
 									/>
 								</li>
@@ -204,7 +212,14 @@ export function HelpdeskInbox({
 						</div>
 					) : null}
 				</div>
-				<div ref={detailRef} className={styles.detail}>
+				<div
+					ref={detailRef}
+					className={clsx(styles.detail, {
+						"loading-dimmed": isLoadingOtherDetail,
+					})}
+					aria-busy={isLoadingOtherDetail}
+					data-testid="helpdesk-inbox-detail"
+				>
 					{inbox.selectedPost ? (
 						<HelpdeskPostDetail
 							key={inbox.selectedPost.post.id}

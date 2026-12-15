@@ -15,6 +15,7 @@ export class HelpdeskInboxPage {
 		this.detail = new HelpdeskPostDetail(page);
 		this.locators = {
 			postCards: page.getByTestId("helpdesk-inbox-post"),
+			detailPane: page.getByTestId("helpdesk-inbox-detail"),
 			emptyOpenText: page.getByText("Nothing waiting for a handler."),
 		};
 	}
@@ -40,5 +41,10 @@ export class HelpdeskInboxPage {
 		const card = this.postCard(requesterName);
 		await card.click();
 		await expect(card).toHaveAttribute("aria-current", "true");
+		// the card is marked at once, the detail shows the post only when its data arrives
+		await expect(this.locators.detailPane).not.toHaveAttribute(
+			"aria-busy",
+			"true",
+		);
 	}
 }
