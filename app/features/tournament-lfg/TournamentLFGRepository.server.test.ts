@@ -757,6 +757,55 @@ describe("findSubGroups", () => {
 	});
 });
 
+describe("isOnSubList", () => {
+	beforeEach(async () => {
+		await users.create(2);
+	});
+
+	const isOnSubList = (tournamentId: number, userId: number) =>
+		TournamentLFGRepository.isOnSubList({ tournamentId, userId });
+
+	test("is true for a player whose placeholder stays as sub", async () => {
+		const tournament = await createTournament();
+		await TournamentLFGTeamFactory.create({
+			tournamentId: tournament.id,
+			userId: users.id(1),
+			isStayAsSub: true,
+		});
+
+		expect(await isOnSubList(tournament.id, users.id(1))).toBe(true);
+	});
+
+	test("is false for a placeholder that doesn't stay as sub", async () => {
+		const tournament = await createTournament();
+		await createPlaceholder(tournament.id, users.id(1));
+
+		expect(await isOnSubList(tournament.id, users.id(1))).toBe(false);
+	});
+
+	test("is false for a sub of another tournament", async () => {
+		const tournament = await createTournament();
+		const otherTournament = await createTournament();
+		await TournamentLFGTeamFactory.create({
+			tournamentId: otherTournament.id,
+			userId: users.id(1),
+			isStayAsSub: true,
+		});
+
+		expect(await isOnSubList(tournament.id, users.id(1))).toBe(false);
+	});
+
+	test("is false on a registered team of two even if staying as sub", async () => {
+		const tournament = await createTournament();
+		await createLookingTeamStayingAsSub({
+			tournamentId: tournament.id,
+			memberUserIds: [users.id(1), users.id(2)],
+		});
+
+		expect(await isOnSubList(tournament.id, users.id(1))).toBe(false);
+	});
+});
+
 describe("findAllOpenLfgStartingBetween", () => {
 	beforeEach(async () => {
 		await users.create(5);

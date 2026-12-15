@@ -1143,10 +1143,14 @@ export class Tournament {
 		return this.ctx.settings.enableSubs ?? true;
 	}
 
+	/** Players can sign up as subs, listed on the sub list. */
+	get hasSubList() {
+		return this.lfgEnabled && !this.isInvitational;
+	}
+
 	/** Can a new sub post be made at this time? */
 	get canAddNewSubPost() {
-		if (!this.lfgEnabled) return false;
-		if (this.isInvitational) return false;
+		if (!this.hasSubList) return false;
 		if (this.ctx.isFinalized) return false;
 
 		return (
@@ -1159,8 +1163,7 @@ export class Tournament {
 
 	/** Unlike users, the organizer is not limited by the registration closing early. */
 	get canAddNewSubPostAsOrganizer() {
-		if (!this.lfgEnabled) return false;
-		if (this.isInvitational) return false;
+		if (!this.hasSubList) return false;
 
 		return !this.everyBracketOver;
 	}

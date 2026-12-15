@@ -2110,6 +2110,15 @@ export function buildCases(fx: Fixtures): {
 	add("TournamentLFGRepository.findSubGroups", fx.lfgTournament, (lfg) =>
 		TournamentLFGRepository.findSubGroups(lfg.tournamentId),
 	);
+	add(
+		"TournamentLFGRepository.isOnSubList",
+		both(fx.lfgTournament, fx.heavyUser),
+		([lfg, user]) =>
+			TournamentLFGRepository.isOnSubList({
+				tournamentId: lfg.tournamentId,
+				userId: user.id,
+			}),
+	);
 	add("TournamentLFGRepository.findAllLikesByTeamId", fx.lfgTournament, (lfg) =>
 		TournamentLFGRepository.findAllLikesByTeamId(lfg.teamId),
 	);

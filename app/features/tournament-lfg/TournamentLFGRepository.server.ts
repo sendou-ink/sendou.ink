@@ -145,20 +145,35 @@ export async function findSubGroups(tournamentId: number) {
 			lfgMembersAgg(eb).as("members"),
 		])
 		.where("TournamentTeam.tournamentId", "=", tournamentId)
-		.where("TournamentTeamMember.isStayAsSub", "=", 1)
-		.where(
-			(eb) =>
-				eb
-					.selectFrom("TournamentTeamMember as TeamMember")
-					.select((countEb) => countEb.fn.countAll().as("count"))
-					.whereRef("TeamMember.tournamentTeamId", "=", "TournamentTeam.id"),
-			"=",
-			1,
-		)
+		.where(isOnSubListFilter)
 		.groupBy("TournamentTeam.id")
 		.execute();
 
 	return rows;
+}
+
+/** Is the user on the tournament's sub list, the one {@link findSubGroups} lists? */
+export async function isOnSubList({
+	tournamentId,
+	userId,
+}: {
+	tournamentId: number;
+	userId: number;
+}) {
+	const row = await db
+		.selectFrom("TournamentTeamMember")
+		.innerJoin(
+			"TournamentTeam",
+			"TournamentTeam.id",
+			"TournamentTeamMember.tournamentTeamId",
+		)
+		.select("TournamentTeamMember.userId")
+		.where("TournamentTeam.tournamentId", "=", tournamentId)
+		.where("TournamentTeamMember.userId", "=", userId)
+		.where(isOnSubListFilter)
+		.executeTakeFirst();
+
+	return Boolean(row);
 }
 
 /**
@@ -424,6 +439,23 @@ export function leaveLfg({
 
 		return memberUserIds;
 	});
+}
+
+/** A member staying as sub on a team of their own, what puts them on the sub list. */
+function isOnSubListFilter(
+	eb: ExpressionBuilder<DB, "TournamentTeam" | "TournamentTeamMember">,
+) {
+	return eb.and([
+		eb("TournamentTeamMember.isStayAsSub", "=", 1),
+		eb(
+			eb
+				.selectFrom("TournamentTeamMember as TeamMember")
+				.select((countEb) => countEb.fn.countAll().as("count"))
+				.whereRef("TeamMember.tournamentTeamId", "=", "TournamentTeam.id"),
+			"=",
+			1,
+		),
+	]);
 }
 
 function lfgMembersAgg(

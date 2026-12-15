@@ -109,6 +109,8 @@
 	"oneClick.check.NO_IN_GAME_NAME": "Has no in-game name set, which this tournament requires",
 	"oneClick.check.ON_OTHER_TEAM": "Also on another team: {{team}}",
 	"oneClick.check.NOT_ON_OTHER_TEAM": "Not on another team in {{tournament}}",
+	"oneClick.check.ON_SUB_LIST": "On the sub list",
+	"oneClick.check.NOT_ON_SUB_LIST": "Not on the sub list",
 	"oneClick.check.ROSTER_SIZE": "Roster goes from {{from}} to {{to}} players (max {{max}})",
 	"oneClick.check.ROSTER_ABOVE_MAX": "Roster goes from {{from}} to {{to}} players, above the tournament's max of {{max}}",
 	"oneClick.check.ROSTER_FULL": "Roster is full ({{from}} of max {{max}} players)",

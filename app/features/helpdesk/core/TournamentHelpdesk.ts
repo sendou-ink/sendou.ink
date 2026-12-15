@@ -39,6 +39,8 @@ type OneClickCheckKey =
 	| "ORG_BANNED"
 	| "ON_OTHER_TEAM"
 	| "NOT_ON_OTHER_TEAM"
+	| "ON_SUB_LIST"
+	| "NOT_ON_SUB_LIST"
 	| "USER_NOT_FOUND"
 	| "SITE_BANNED"
 	| "NO_FRIEND_CODE"
@@ -112,13 +114,14 @@ export function teamMatchesOf(
 	return result;
 }
 
-/** What the "add player" action checks before putting the player on the team, the rules of `OrganizerRoster` plus eligibility. */
+/** What the "add player" action checks before putting the player on the team, the rules of `OrganizerRoster` plus eligibility and, when the tournament has subs, whether the player signed up as one. */
 export function addPlayerChecks({
 	tournament,
 	team,
 	userId,
 	ineligibleReason,
 	isBannedByOrganization,
+	isOnSubList,
 }: {
 	tournament: Tournament;
 	team: TournamentTeam | undefined;
@@ -127,6 +130,8 @@ export function addPlayerChecks({
 	ineligibleReason: TeamEligibility.IneligibleReason | null;
 	/** A warning only: organizers may add players their organization banned, as everywhere else. */
 	isBannedByOrganization: boolean;
+	/** A warning only when not: organizers may add players who never signed up as subs. */
+	isOnSubList: boolean;
 }): OneClickCheck[] {
 	if (!team) return [{ key: "NO_TEAM", status: "BLOCKER" }];
 
@@ -157,6 +162,14 @@ export function addPlayerChecks({
 					values: { tournament: tournament.ctx.name },
 				},
 	);
+
+	if (tournament.hasSubList) {
+		result.push(
+			isOnSubList
+				? { key: "ON_SUB_LIST", status: "OK" }
+				: { key: "NOT_ON_SUB_LIST", status: "WARNING" },
+		);
+	}
 
 	const from = team.memberUserIds.length;
 	const to = from + 1;

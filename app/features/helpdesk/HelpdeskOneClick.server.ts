@@ -23,6 +23,7 @@ import {
 	tournamentChannel,
 	tournamentTeamChannel,
 } from "~/features/tournament-bracket/tournament-bracket-utils";
+import * as TournamentLFGRepository from "~/features/tournament-lfg/TournamentLFGRepository.server";
 import { clearXPLeaderboardCaches } from "~/features/user-page/core/widgets/utils.server";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { requireRole } from "~/modules/permissions/guards.server";
@@ -139,6 +140,10 @@ const ACTIONS: Record<HelpdeskOneClickAction, OneClickDefinition> = {
 				}),
 				isBannedByOrganization: await isBannedByOrganization({
 					tournament,
+					userId,
+				}),
+				isOnSubList: await TournamentLFGRepository.isOnSubList({
+					tournamentId: tournament.ctx.id,
 					userId,
 				}),
 			});

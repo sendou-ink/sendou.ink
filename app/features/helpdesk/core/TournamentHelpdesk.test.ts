@@ -66,6 +66,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 			isBannedByOrganization: false,
 			expected: [
 				"NOT_ON_OTHER_TEAM:OK",
+				"NOT_ON_SUB_LIST:WARNING",
 				"ROSTER_SIZE:OK",
 				"REGISTRATION_CLOSED:WARNING",
 			],
@@ -78,6 +79,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 			expected: [
 				"ORG_BANNED:WARNING",
 				"NOT_ON_OTHER_TEAM:OK",
+				"NOT_ON_SUB_LIST:WARNING",
 				"ROSTER_SIZE:OK",
 				"REGISTRATION_CLOSED:WARNING",
 			],
@@ -96,6 +98,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 			isBannedByOrganization: false,
 			expected: [
 				"ON_OTHER_TEAM:BLOCKER",
+				"NOT_ON_SUB_LIST:WARNING",
 				"ROSTER_SIZE:OK",
 				"REGISTRATION_CLOSED:WARNING",
 			],
@@ -107,6 +110,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 			isBannedByOrganization: false,
 			expected: [
 				"ON_OTHER_TEAM:WARNING",
+				"NOT_ON_SUB_LIST:WARNING",
 				"ROSTER_SIZE:OK",
 				"REGISTRATION_CLOSED:WARNING",
 			],
@@ -118,6 +122,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 			isBannedByOrganization: false,
 			expected: [
 				"NOT_ON_OTHER_TEAM:OK",
+				"NOT_ON_SUB_LIST:WARNING",
 				"ROSTER_ABOVE_MAX:WARNING",
 				"REGISTRATION_CLOSED:WARNING",
 			],
@@ -129,7 +134,44 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 			isBannedByOrganization: false,
 			expected: [
 				"NOT_ON_OTHER_TEAM:OK",
+				"NOT_ON_SUB_LIST:WARNING",
 				"ROSTER_FULL:BLOCKER",
+				"REGISTRATION_CLOSED:WARNING",
+			],
+		},
+		{
+			why: "a player on the sub list",
+			tournament: () => upcomingTournament(),
+			userId: 999,
+			isBannedByOrganization: false,
+			isOnSubList: true,
+			expected: [
+				"NOT_ON_OTHER_TEAM:OK",
+				"ON_SUB_LIST:OK",
+				"ROSTER_SIZE:OK",
+				"REGISTRATION_CLOSED:WARNING",
+			],
+		},
+		{
+			why: "no sub list check when subs are off",
+			tournament: () => upcomingTournament({ settings: { enableSubs: false } }),
+			userId: 999,
+			isBannedByOrganization: false,
+			expected: [
+				"NOT_ON_OTHER_TEAM:OK",
+				"ROSTER_SIZE:OK",
+				"REGISTRATION_CLOSED:WARNING",
+			],
+		},
+		{
+			why: "no sub list check in an invitational",
+			tournament: () =>
+				upcomingTournament({ settings: { isInvitational: true } }),
+			userId: 999,
+			isBannedByOrganization: false,
+			expected: [
+				"NOT_ON_OTHER_TEAM:OK",
+				"ROSTER_SIZE:OK",
 				"REGISTRATION_CLOSED:WARNING",
 			],
 		},
@@ -142,6 +184,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 			expected: [
 				"NO_FRIEND_CODE:BLOCKER",
 				"NOT_ON_OTHER_TEAM:OK",
+				"NOT_ON_SUB_LIST:WARNING",
 				"ROSTER_SIZE:OK",
 				"REGISTRATION_CLOSED:WARNING",
 			],
@@ -153,6 +196,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 			userId,
 			ineligibleReason = null,
 			isBannedByOrganization,
+			isOnSubList = false,
 			expected,
 		}) => {
 			const built = tournament();
@@ -165,6 +209,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 						userId,
 						ineligibleReason,
 						isBannedByOrganization,
+						isOnSubList,
 					}),
 				),
 			).toEqual(expected);
@@ -180,6 +225,7 @@ describe("TournamentHelpdesk.addPlayerChecks", () => {
 					userId: 999,
 					ineligibleReason: null,
 					isBannedByOrganization: false,
+					isOnSubList: false,
 				}),
 			),
 		).toEqual(["NO_TEAM:BLOCKER"]);

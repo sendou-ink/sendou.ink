@@ -1,3 +1,4 @@
+import type { TournamentSettings } from "~/db/tables-json";
 import * as Engine from "~/features/tournament-bracket/core/engine";
 import { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import {
@@ -24,13 +25,15 @@ export const roster = (teamId: number, size: number) =>
 export const upcomingTournament = ({
 	teamOneSize = 4,
 	teamOneCheckedIn = true,
+	settings,
 }: {
 	teamOneSize?: number;
 	teamOneCheckedIn?: boolean;
+	settings?: Partial<TournamentSettings>;
 } = {}) =>
 	testTournament({
 		ctx: {
-			settings: { bracketProgression: SINGLE_BRACKET },
+			settings: { bracketProgression: SINGLE_BRACKET, ...settings },
 			teams: [
 				tournamentCtxTeam(1, {
 					memberUserIds: roster(1, teamOneSize),
