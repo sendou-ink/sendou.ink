@@ -2416,22 +2416,31 @@ describe("Chat", () => {
 			expect(isScrolledToBottom(log)).toBe(true);
 		});
 		scrollLogAsUser(log, log.scrollTop - 400);
-		await wait(50);
 
-		const rows = screen.getByTestId("chat-message-row").elements();
-		const logTop = log.getBoundingClientRect().top;
-		const rowAboveView = rows.find(
-			(row) => row.getBoundingClientRect().bottom <= logTop,
-		)!;
-		const rowInView = rows.find(
-			(row) => row.getBoundingClientRect().top >= logTop,
-		)!;
+		const { rowAboveView, rowInView } = await vi.waitFor(() => {
+			const rows = screen.getByTestId("chat-message-row").elements();
+			const logTop = log.getBoundingClientRect().top;
+			const above = rows.find(
+				(row) => row.getBoundingClientRect().bottom <= logTop,
+			);
+			const inView = rows.find(
+				(row) => row.getBoundingClientRect().top >= logTop,
+			);
+			if (!above || !inView) {
+				throw new Error("rows have not re-rendered for the scroll yet");
+			}
+			return { rowAboveView: above, rowInView: inView };
+		});
 		const distanceBefore = distanceFromLogTop(rowInView, log);
 
+		const sizer = log.firstElementChild as HTMLElement;
+		const sizeBefore = sizer.offsetHeight;
 		const loadedImage = document.createElement("div");
 		loadedImage.style.height = "120px";
 		rowAboveView.append(loadedImage);
-		await wait(50);
+		await vi.waitFor(() => {
+			expect(sizer.offsetHeight).toBeGreaterThan(sizeBefore);
+		});
 
 		expect(
 			Math.abs(distanceFromLogTop(rowInView, log) - distanceBefore),
