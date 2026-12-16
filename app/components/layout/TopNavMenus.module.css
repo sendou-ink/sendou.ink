@@ -17,16 +17,14 @@
 .menuWrapper {
 	position: relative;
 	flex-shrink: 0;
-	--_centered-offset: calc((var(--field-size) - var(--field-size-sm)) / 2);
-	margin-block-start: round(down, var(--_centered-offset), 1px);
 }
 
 .menuButton {
 	display: flex;
 	align-items: center;
 	gap: var(--s-1);
-	padding: 0 var(--s-1-5);
-	height: var(--field-size-sm);
+	padding: 0 var(--s-2);
+	height: var(--field-size);
 	border: none;
 	border-radius: var(--radius-field);
 	background: transparent;
@@ -57,6 +55,12 @@
 	width: min(49rem, 100vw - 10rem);
 	max-width: min(49rem, var(--floating-available-width, 100vw));
 	padding: var(--s-3);
+	/* same top as the header's other popovers (anchored to smaller buttons), covering the header's bottom border instead of doubling it */
+	--floating-gap: calc(
+		var(--s-2) -
+		(var(--field-size) - var(--field-size-sm)) /
+		2
+	);
 
 	/* logged out, there is no You group */
 	&:has([data-group-count="4"]) {
