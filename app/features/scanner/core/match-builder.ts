@@ -194,9 +194,9 @@ export interface BuiltMatch<E extends DetectedEvent> {
 	/** input events the match was built from, chronological — the send-status unit for callers */
 	sources: E[];
 	/**
-	 * only built with `{ unbacked: true }`: no scoreboard, minimap or played
-	 * counter backs the match, so it is kill-feed material for clips, not a
-	 * game to show or send
+	 * only built with `{ unbacked: true }`: no scoreboard, minimap, played
+	 * counter, Judd flag or X Battle card backs the match, so it is kill-feed
+	 * material for clips, not a game to show or send
 	 */
 	unbacked?: true;
 	/** each team's ink as the minimap showed it, in `teams` order; null when the minimap was never read */
@@ -246,10 +246,14 @@ export type MatchBuildCache<E extends DetectedEvent> = WeakMap<
  * A player name a game misread takes the spelling the other games of its
  * team read (`withRosterNames`).
  *
- * `unbacked` also emits, flagged, the segments with kill reads no scoreboard,
- * minimap or played counter backed (a results screen missed, the map never
- * opened, a match still being played): the clip scorer needs their streaks,
- * nothing else should see them.
+ * A game with no results screen is kept when a personal results screen, a
+ * minimap, a minute of counter reads or, after its intro, Judd's flag or an X
+ * Battle card backs it: the game deciding an X Battle set and Anarchy Series
+ * games often show no results screen.
+ *
+ * `unbacked` also emits, flagged, the segments with kill reads nothing backed
+ * (a results screen missed, the map never opened, a match still being
+ * played): the clip scorer needs their streaks, nothing else should see them.
  */
 export function buildScannerMatches<E extends DetectedEvent>(
 	events: readonly E[],
@@ -288,6 +292,8 @@ interface Game<E extends DetectedEvent> {
 	stripWeapons: GameSegments.Segment<E>["stripWeapons"];
 	/** kill-feed stack reads; become the match's `kills` */
 	kills: GameSegments.Segment<E>["kills"];
+	/** Judd raising the flag on the results screen */
+	juddFlags: GameSegments.Segment<E>["juddFlags"];
 	/** X Battle lobby cards reporting on this game, shown before its closing board */
 	xBattleCards: (E & XBattleCardEvent)[];
 	/** the personal results screen, shown before the closing board */
@@ -469,6 +475,7 @@ function gameOfSegment<E extends DetectedEvent>(
 		playerStatuses: [...segment.playerStatuses],
 		stripWeapons: [...segment.stripWeapons],
 		kills: [...segment.kills],
+		juddFlags: [...segment.juddFlags],
 		stageVotes: new Map(segment.stageVotes),
 	};
 }
@@ -482,6 +489,7 @@ function emptyGame<E extends DetectedEvent>(): Game<E> {
 		playerStatuses: [],
 		stripWeapons: [],
 		kills: [],
+		juddFlags: [],
 		xBattleCards: [],
 		ownResults: null,
 		scoreboard: null,
@@ -1018,8 +1026,32 @@ function isBacked<E extends DetectedEvent>(game: Game<E>): boolean {
 		game.scoreboard !== null ||
 		game.ownResults !== null ||
 		game.minimaps.length > 0 ||
-		hasPlayedCounter(game)
+		hasPlayedCounter(game) ||
+		endedAfterIntro(game)
 	);
+}
+
+/**
+ * An intro followed by a sign the game ended: Judd's flag with no HUD read
+ * after it (one mid-game is a misread), or an X Battle lobby card. The game
+ * deciding an X Battle set and Anarchy Series games often show no results
+ * screen after them.
+ */
+function endedAfterIntro<E extends DetectedEvent>(game: Game<E>): boolean {
+	if (game.mapStart === null) return false;
+	if (game.xBattleCards.length > 0) return true;
+
+	const lastHudReadT = Math.max(
+		game.mapStart.t,
+		...[
+			...game.deaths,
+			...game.objectives,
+			...game.playerStatuses,
+			...game.stripWeapons,
+			...game.kills,
+		].map((read) => read.t),
+	);
+	return game.juddFlags.some((flag) => flag.t >= lastHudReadT);
 }
 
 /** An intro followed by counter reads spanning a stretch of game clock: the game was played, results screen or not. */
@@ -1043,6 +1075,7 @@ function gameInputs<E extends DetectedEvent>(game: Game<E>): E[] {
 		...game.playerStatuses,
 		...game.stripWeapons,
 		...game.kills,
+		...game.juddFlags,
 		...game.xBattleCards,
 		...(game.ownResults ? [game.ownResults] : []),
 		...(game.scoreboard ? [game.scoreboard] : []),

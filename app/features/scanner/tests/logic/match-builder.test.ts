@@ -39,6 +39,7 @@ import {
 	type MatchBuildCache,
 	withoutInvalidObjectives,
 } from "../../core/match-builder";
+import { matchResult } from "../../core/sessions";
 import { xBattleCards } from "../../core/x-battle";
 import type { ScannerLobby } from "../../scanner-types";
 import { stubEvent } from "../stub-event";
@@ -995,6 +996,77 @@ test.each([
 	},
 );
 
+test("a game deciding an X Battle set, its results screen not shown, is kept on its set result", () => {
+	const built = buildScannerMatches([
+		mapStart(0, { mode: "TC" }),
+		death(60, "l2"),
+		xCard(300, "XSetResult"),
+		xCard(303, "XRankPosition"),
+		mapStart(450, { stage: 1 }),
+		scoreboard(750, { lobby: "X", stage: 1 }),
+	]);
+
+	assert.deepEqual(
+		built.map((b) => b.sources.map((e) => e.t)),
+		[
+			[0, 60, 300, 303],
+			[450, 750],
+		],
+	);
+	const [setEnding] = built;
+	assert.equal(setEnding!.match.lobby, "X");
+	assert.equal(setEnding!.match.mode, "TC");
+	assert.equal(matchResult(setEnding!), "loss");
+	assert.equal(ingestSkipReasons(built).get(setEnding!), "noPlayers");
+});
+
+test("an X Battle card with no intro before it keeps no game of its own", () => {
+	assert.deepEqual(
+		buildScannerMatches([death(60, "l2"), xCard(300, "XSetResult")]),
+		[],
+	);
+});
+
+function juddFlag(t: number): DetectedEvent {
+	return stubEvent({
+		type: "JuddFlag",
+		t,
+		scores: { read: 0.95 },
+		data: { inks: [GREEN_INK, PURPLE_INK], winnerInk: GREEN_INK },
+	});
+}
+
+test("a game with no results screen after it is kept on Judd's flag", () => {
+	const flag = juddFlag(310);
+	const built = buildScannerMatches([
+		mapStart(0, { mode: "TC" }),
+		trackObjective(20),
+		trackObjective(40),
+		death(60, "l2"),
+		flag,
+		mapStart(450, { stage: 1 }),
+		scoreboard(750, { stage: 1 }),
+	]);
+
+	assert.deepEqual(
+		built.map((b) => b.sources.map((e) => e.t)),
+		[
+			[0, 20, 40, 60, 310],
+			[450, 750],
+		],
+	);
+	assert.equal(built[0]!.match.mode, "TC");
+	assert.equal(built[0]!.match.endsAt, 310);
+	assert.equal(ingestSkipReasons(built).get(built[0]!), "noPlayers");
+});
+
+test("a Judd flag read while the game goes on keeps no game", () => {
+	assert.deepEqual(
+		buildScannerMatches([mapStart(0), juddFlag(30), death(60, "l2")]),
+		[],
+	);
+});
+
 test("an X Battle card joins no game of another lobby, nor one closed long before", () => {
 	const built = buildScannerMatches([
 		mapStart(0),
@@ -1743,6 +1815,30 @@ test.each([
 		);
 	},
 );
+
+test("a battle log view completes an earlier game deciding an X Battle set, kept on its set result alone", () => {
+	const setEnding = [
+		mapStart(0),
+		death(60, "l2"),
+		xCard(300, "XSetResult"),
+	].map((read) => seenAt(read, PLAYED_AT));
+	const view = battleLogScoreboard(900, {
+		timestamp: "25.12.2025 21:30",
+		paints: GAME_PAINTS,
+	});
+
+	const built = buildScannerMatches([
+		...setEnding,
+		...laterGameOnStage1(400, PLAYED_AT + 7 * MINUTE_MS),
+		scoreboard(700, { stage: 1 as StageId, paints: OTHER_GAME_PAINTS }),
+		view,
+	]);
+
+	assert.equal(built.length, 2);
+	assert.deepEqual(built[0]!.sources, [...setEnding, view]);
+	assert.equal(built[0]!.match.teams[0].players.length, 4);
+	assert.equal(ingestSkipReasons(built).get(built[0]!), undefined);
+});
 
 test("a battle log view recorded long before an earlier match missing its results screen forms its own match", () => {
 	const built = buildScannerMatches([

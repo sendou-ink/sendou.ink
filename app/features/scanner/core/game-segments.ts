@@ -14,6 +14,9 @@
  * - a minimap stage change the next minimap does not refute, or a 5 min gap
  *   between minimaps (casts show no intro nor results screen).
  *
+ * Judd's flag reads join the segment open when they were seen and end nothing:
+ * a misread one mid-game must not split the game.
+ *
  * Which game a lobby screen shows is not decided here: the builder assigns
  * them (match-builder.ts).
  */
@@ -21,6 +24,7 @@ import * as R from "remeda";
 import type { StageId } from "~/modules/in-game-lists/types";
 import * as Clock from "./clock";
 import { DEATH_EVENT_TYPE } from "./detectors/death/index";
+import { JUDD_FLAG_EVENT_TYPE } from "./detectors/judd/index";
 import { KILL_EVENT_TYPE } from "./detectors/kill/index";
 import { MAP_START_EVENT_TYPE } from "./detectors/map-start/index";
 import { MINIMAP_EVENT_TYPE } from "./detectors/minimap/index";
@@ -68,6 +72,8 @@ export interface Segment<E extends DetectedEvent> {
 	stripWeapons: (E & EventOfType<typeof STRIP_WEAPONS_EVENT_TYPE>)[];
 	/** kill-feed stack reads */
 	kills: (E & EventOfType<typeof KILL_EVENT_TYPE>)[];
+	/** Judd raising the flag on the results screen: the game ended */
+	juddFlags: (E & EventOfType<typeof JUDD_FLAG_EVENT_TYPE>)[];
 	/** the intro's and the minimaps' stages, counted */
 	stageVotes: Map<StageId, number>;
 	/** the first and the last gameplay read, the intro included */
@@ -119,6 +125,10 @@ export function split<E extends DetectedEvent>(
 			ended = false;
 			current.mapStart = event;
 			vote(current.stageVotes, event.data.stage);
+			continue;
+		}
+		if (isEventOfType(event, JUDD_FLAG_EVENT_TYPE)) {
+			current?.juddFlags.push(event);
 			continue;
 		}
 		if (!isGameplayEvent(event)) continue;
@@ -201,6 +211,7 @@ function openSegment<E extends DetectedEvent>(t: number): OpenSegment<E> {
 		playerStatuses: [],
 		stripWeapons: [],
 		kills: [],
+		juddFlags: [],
 		stageVotes: new Map(),
 		from: t,
 		to: t,
