@@ -1,4 +1,5 @@
 import { add } from "date-fns";
+import * as R from "remeda";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentTeamFactory from "~/db/seed/factories/TournamentTeamFactory";
@@ -10,6 +11,7 @@ import * as TournamentTeamRepository from "~/features/tournament/TournamentTeamR
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
 import { testTournament } from "~/features/tournament-bracket/core/tests/test-utils";
 import { cache } from "~/utils/cache.server";
+import { dateToDatabaseTimestamp } from "~/utils/dates";
 import { withUserId } from "~/utils/Test";
 import { SyncLiveStreamsRoutine } from "./syncLiveStreams";
 
@@ -42,6 +44,18 @@ const YOUTUBE_VIDEO_ID = "liveVideo01";
 
 function findAllTournamentStreamers() {
 	return db.selectFrom("TournamentStreamer").selectAll().execute();
+}
+
+function findAllViewerCounts() {
+	return db
+		.selectFrom("TournamentStreamViewerCount")
+		.selectAll()
+		.orderBy("id")
+		.execute();
+}
+
+function sortByAccount<T extends { account: string }>(rows: T[]) {
+	return rows.toSorted((a, b) => a.account.localeCompare(b.account));
 }
 
 function findAllLiveStreams() {
@@ -312,6 +326,126 @@ describe("syncLiveStreams tournament streamers", () => {
 			{ userId: null, platform: "YOUTUBE", account: YOUTUBE_CASTER_CHANNEL },
 			{ userId: player.id, platform: "YOUTUBE", account: YOUTUBE_CHANNEL },
 		]);
+	});
+});
+
+describe("syncLiveStreams tournament stream viewer counts", () => {
+	beforeEach(async () => {
+		RunningTournaments.clear();
+		mockGetStreams.mockReset();
+		mockGetStreams.mockResolvedValue([]);
+		mockGetYoutubeLiveStreams.mockReset();
+		mockGetYoutubeLiveStreams.mockResolvedValue([]);
+		await users.create(1);
+	});
+
+	test("stores a sample of each live participant and cast stream with the sync time", async () => {
+		const player = await UserFactory.create({ twitch: "player_one" });
+		mockGetStreams.mockResolvedValue([
+			{ twitchUserName: "player_one", viewerCount: 15, thumbnailUrl: "" },
+			{ twitchUserName: "caster_account", viewerCount: 300, thumbnailUrl: "" },
+			{ twitchUserName: "unrelated_stream", viewerCount: 99, thumbnailUrl: "" },
+		]);
+		const tournament = await addRunningTournament({
+			memberUserIds: [player.id],
+			castAccounts: [{ platform: "TWITCH", account: "caster_account" }],
+		});
+
+		await SyncLiveStreamsRoutine.run();
+
+		const timestamp = dateToDatabaseTimestamp(new Date());
+		expect(
+			sortByAccount(await findAllViewerCounts()).map(R.omit(["id"])),
+		).toEqual([
+			{
+				tournamentId: tournament.id,
+				userId: null,
+				platform: "TWITCH",
+				account: "caster_account",
+				viewerCount: 300,
+				timestamp,
+			},
+			{
+				tournamentId: tournament.id,
+				userId: player.id,
+				platform: "TWITCH",
+				account: "player_one",
+				viewerCount: 15,
+				timestamp,
+			},
+		]);
+	});
+
+	test("stores one sample, credited to the participant, for a participant's account that is also a cast account", async () => {
+		const player = await UserFactory.create({ twitch: "player_caster" });
+		mockGetStreams.mockResolvedValue([
+			{ twitchUserName: "player_caster", viewerCount: 40, thumbnailUrl: "" },
+		]);
+		await addRunningTournament({
+			memberUserIds: [player.id],
+			castAccounts: [{ platform: "TWITCH", account: "player_caster" }],
+		});
+
+		await SyncLiveStreamsRoutine.run();
+
+		expect(
+			(await findAllViewerCounts()).map((row) => ({
+				userId: row.userId,
+				viewerCount: row.viewerCount,
+			})),
+		).toEqual([{ userId: player.id, viewerCount: 40 }]);
+	});
+
+	test("stores a sample per tournament for an account cast in two running tournaments", async () => {
+		mockGetStreams.mockResolvedValue([
+			{ twitchUserName: "caster_account", viewerCount: 70, thumbnailUrl: "" },
+		]);
+		const castAccounts = [
+			{ platform: "TWITCH" as const, account: "caster_account" },
+		];
+		const first = await addRunningTournament({ castAccounts });
+		const firstRunning = RunningTournaments.get(first.id)!;
+		const second = await addRunningTournament({ castAccounts });
+		RunningTournaments.add(firstRunning);
+
+		await SyncLiveStreamsRoutine.run();
+
+		expect(
+			(await findAllViewerCounts())
+				.map((row) => row.tournamentId)
+				.sort((a, b) => a - b),
+		).toEqual([first.id, second.id]);
+	});
+
+	test("samples again on every run while the tournament streams throttle", async () => {
+		const player = await UserFactory.create({ twitch: "player_one" });
+		mockGetStreams.mockResolvedValue([
+			{ twitchUserName: "player_one", viewerCount: 15, thumbnailUrl: "" },
+		]);
+		await addRunningTournament({ memberUserIds: [player.id] });
+
+		await SyncLiveStreamsRoutine.run();
+		mockGetStreams.mockResolvedValue([
+			{ twitchUserName: "player_one", viewerCount: 20, thumbnailUrl: "" },
+		]);
+		vi.advanceTimersByTime(2 * 60 * 1000);
+		await SyncLiveStreamsRoutine.run();
+
+		expect((await findAllViewerCounts()).map((row) => row.viewerCount)).toEqual(
+			[15, 20],
+		);
+		expect(await findAllTournamentStreamers()).toHaveLength(1);
+	});
+
+	test("stores nothing when no tournament is running", async () => {
+		await UserFactory.create({ twitch: "player_one" });
+		mockGetStreams.mockResolvedValue([
+			{ twitchUserName: "player_one", viewerCount: 15, thumbnailUrl: "" },
+		]);
+
+		await SyncLiveStreamsRoutine.run();
+
+		expect(await findAllViewerCounts()).toEqual([]);
 	});
 });
 

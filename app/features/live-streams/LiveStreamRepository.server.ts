@@ -35,6 +35,19 @@ export async function insertTournamentStreamers(
 		.execute();
 }
 
+/** Stores viewer count samples of tournament streams, returning the inserted ids in order. */
+export async function insertTournamentStreamViewerCounts(
+	rows: Omit<Tables["TournamentStreamViewerCount"], "id">[],
+) {
+	if (rows.length === 0) return [];
+
+	return db
+		.insertInto("TournamentStreamViewerCount")
+		.values(rows)
+		.returning("id")
+		.execute();
+}
+
 /** Ids of the users live right now on one of their connected accounts. */
 export async function findStreamingUserIds() {
 	const rows = await db

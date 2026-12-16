@@ -1512,6 +1512,20 @@ interface TournamentStreamer {
 	account: string;
 }
 
+/** Viewer count of a running tournament's participant or cast stream at one sync of the live streams. */
+interface TournamentStreamViewerCount {
+	id: GeneratedAlways<number>;
+	tournamentId: number;
+	/** Null for cast accounts not linked to a sendou.ink user. */
+	userId: number | null;
+	platform: StreamPlatform;
+	/** Twitch login or YouTube channel id */
+	account: string;
+	viewerCount: number;
+	/** When the count was read, the same for every sample of one sync. */
+	timestamp: number;
+}
+
 interface ExternalStream {
 	id: GeneratedAlways<number>;
 	name: string;
@@ -2115,6 +2129,7 @@ export interface DB {
 	TournamentBracketProgressionOverride: TournamentBracketProgressionOverride;
 	TournamentOrganizationBannedUser: TournamentOrganizationBannedUser;
 	TournamentStreamer: TournamentStreamer;
+	TournamentStreamViewerCount: TournamentStreamViewerCount;
 	TournamentBroadcast: TournamentBroadcast;
 	UserBroadcastSetup: UserBroadcastSetup;
 	TournamentMatchVod: TournamentMatchVod;

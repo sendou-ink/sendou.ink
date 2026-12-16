@@ -15,6 +15,7 @@ import * as TeamFactory from "~/db/seed/factories/TeamFactory";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentOrganizationFactory from "~/db/seed/factories/TournamentOrganizationFactory";
 import * as TournamentStreamerFactory from "~/db/seed/factories/TournamentStreamerFactory";
+import * as TournamentStreamViewerCountFactory from "~/db/seed/factories/TournamentStreamViewerCountFactory";
 import * as TrophyFactory from "~/db/seed/factories/TrophyFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as XRankPlacementFactory from "~/db/seed/factories/XRankPlacementFactory";
@@ -262,13 +263,17 @@ describe("migrate", () => {
 		).toEqual([{ userId: oldUserId }]);
 	});
 
-	test("re-points badge and streamer data to the remaining user", async () => {
+	test("re-points badge, streamer and stream viewer count data to the remaining user", async () => {
 		const badge = await BadgeFactory.create(
 			{ authorId: newUserId },
 			{ ownerIds: [newUserId], managerIds: [newUserId] },
 		);
 		const tournament = await TournamentFactory.create({ authorId: oldUserId });
 		await TournamentStreamerFactory.create({
+			tournamentId: tournament.id,
+			userId: newUserId,
+		});
+		await TournamentStreamViewerCountFactory.create({
 			tournamentId: tournament.id,
 			userId: newUserId,
 		});
@@ -293,6 +298,12 @@ describe("migrate", () => {
 		).toEqual([{ userId: oldUserId, count: 1 }]);
 		expect(
 			await db.selectFrom("TournamentStreamer").select("userId").execute(),
+		).toEqual([{ userId: oldUserId }]);
+		expect(
+			await db
+				.selectFrom("TournamentStreamViewerCount")
+				.select("userId")
+				.execute(),
 		).toEqual([{ userId: oldUserId }]);
 	});
 

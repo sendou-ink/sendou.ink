@@ -283,6 +283,11 @@ async function mergeAccountRows(
 		.where("userId", "=", args.newUserId)
 		.set({ userId: args.oldUserId })
 		.execute();
+	await trx
+		.updateTable("TournamentStreamViewerCount")
+		.where("userId", "=", args.newUserId)
+		.set({ userId: args.oldUserId })
+		.execute();
 }
 
 /** Manual grants of the same badge are merged by summing their counts; other duplicates keep the remaining user's row. */

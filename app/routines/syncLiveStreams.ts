@@ -7,11 +7,13 @@ import type { StreamAccount } from "~/features/live-streams/live-streams-constan
 import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { RunningTournaments } from "~/features/tournament-bracket/core/RunningTournaments.server";
+import type { Tournament } from "~/features/tournament-bracket/core/Tournament";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import { getStreams } from "~/modules/twitch/streams";
 import { hasTwitchEnvVars } from "~/modules/twitch/utils.server";
 import { getLiveStreams as getYoutubeLiveStreams } from "~/modules/youtube/streams";
 import { hasYoutubeEnvVars } from "~/modules/youtube/utils.server";
+import { databaseTimestampNow } from "~/utils/dates";
 import { Routine } from "./routine.server";
 
 const TOURNAMENT_STREAM_SYNC_INTERVAL_MINS = 30;
@@ -79,7 +81,7 @@ async function syncLiveStreams() {
 	clearCombinedStreamsCache();
 	await PresenceEvents.refreshStreaming();
 
-	await syncTournamentStreamers(liveStreams);
+	await syncTournamentStreams(liveStreams);
 }
 
 type LiveStreamRow = Omit<Tables["LiveStream"], "id">;
@@ -113,7 +115,84 @@ async function streamAccountToUserId(streams: StreamAccount[]) {
 	return result;
 }
 
-async function syncTournamentStreamers(liveStreams: LiveStreamRow[]) {
+async function syncTournamentStreams(liveStreams: LiveStreamRow[]) {
+	const tournamentStreams = await findTournamentStreams(
+		RunningTournaments.all.map((tournament) => tournament.ctx),
+		liveStreams,
+	);
+
+	const timestamp = databaseTimestampNow();
+	await LiveStreamRepository.insertTournamentStreamViewerCounts(
+		tournamentStreams.map((stream) => ({ ...stream, timestamp })),
+	);
+
+	await insertTournamentStreamersThrottled(tournamentStreams);
+}
+
+/** Live streams of the tournaments' participants and cast accounts, one per account and tournament. */
+async function findTournamentStreams(
+	tournaments: Array<Pick<Tournament["ctx"], "id" | "castAccounts">>,
+	liveStreams: LiveStreamRow[],
+) {
+	const viewerCountByKey = new Map(
+		liveStreams.map((stream) => [LiveStream.key(stream), stream.viewerCount]),
+	);
+
+	const result = new Map<
+		string,
+		StreamAccount & {
+			userId: number | null;
+			tournamentId: number;
+			viewerCount: number;
+		}
+	>();
+	const addIfLive = (
+		stream: StreamAccount & { userId: number | null; tournamentId: number },
+	) => {
+		const viewerCount = viewerCountByKey.get(LiveStream.key(stream));
+		const resultKey = `${stream.tournamentId}-${LiveStream.key(stream)}`;
+		if (viewerCount === undefined || result.has(resultKey)) return;
+
+		result.set(resultKey, {
+			userId: stream.userId,
+			tournamentId: stream.tournamentId,
+			platform: stream.platform,
+			account: stream.account,
+			viewerCount,
+		});
+	};
+
+	const participants = await TournamentRepository.findParticipantStreamAccounts(
+		tournaments.map((tournament) => tournament.id),
+	);
+
+	for (const participant of participants) {
+		for (const streamAccount of participant.streamAccounts) {
+			addIfLive({
+				...streamAccount,
+				userId: participant.userId,
+				tournamentId: participant.tournamentId,
+			});
+		}
+	}
+
+	for (const tournament of tournaments) {
+		for (const castAccount of tournament.castAccounts ?? []) {
+			addIfLive({
+				platform: castAccount.platform,
+				account: castAccount.account,
+				userId: null,
+				tournamentId: tournament.id,
+			});
+		}
+	}
+
+	return Array.from(result.values());
+}
+
+async function insertTournamentStreamersThrottled(
+	tournamentStreams: Awaited<ReturnType<typeof findTournamentStreams>>,
+) {
 	const now = new Date();
 	if (
 		lastTournamentStreamSync &&
@@ -123,48 +202,13 @@ async function syncTournamentStreamers(liveStreams: LiveStreamRow[]) {
 		return;
 	}
 
-	const tournaments = RunningTournaments.all;
-	if (tournaments.length === 0) {
-		lastTournamentStreamSync = now;
-		return;
-	}
-
-	const liveKeys = new Set(liveStreams.map(LiveStream.key));
-
-	const rows: Parameters<
-		typeof LiveStreamRepository.insertTournamentStreamers
-	>[0] = [];
-
-	const participants = await TournamentRepository.findParticipantStreamAccounts(
-		tournaments.map((tournament) => tournament.ctx.id),
+	await LiveStreamRepository.insertTournamentStreamers(
+		tournamentStreams.map((stream) => ({
+			userId: stream.userId,
+			tournamentId: stream.tournamentId,
+			platform: stream.platform,
+			account: stream.account,
+		})),
 	);
-
-	for (const participant of participants) {
-		for (const streamAccount of participant.streamAccounts) {
-			if (!liveKeys.has(LiveStream.key(streamAccount))) continue;
-
-			rows.push({
-				userId: participant.userId,
-				tournamentId: participant.tournamentId,
-				platform: streamAccount.platform,
-				account: streamAccount.account,
-			});
-		}
-	}
-
-	for (const tournament of tournaments) {
-		for (const castAccount of tournament.ctx.castAccounts ?? []) {
-			if (!liveKeys.has(LiveStream.key(castAccount))) continue;
-
-			rows.push({
-				userId: null,
-				tournamentId: tournament.ctx.id,
-				platform: castAccount.platform,
-				account: castAccount.account,
-			});
-		}
-	}
-
-	await LiveStreamRepository.insertTournamentStreamers(rows);
 	lastTournamentStreamSync = now;
 }
