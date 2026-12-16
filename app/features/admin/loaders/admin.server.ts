@@ -42,13 +42,19 @@ export const loader = async ({ request, url }: LoaderFunctionArgs) => {
 		}
 	}
 
-	const { friendCode, chatCustomImage, modLogMonth, page } =
+	const { tab, friendCode, chatCustomImage, modLogMonth, modLogPage } =
 		adminSearchParams.parse(request);
 	const user = getUser();
 	const isStaffUser = Boolean(user?.roles.includes("STAFF"));
 	const inbox =
 		user && isStaffUser
-			? await HelpdeskInbox.load({ request, user, tournamentId: null })
+			? await HelpdeskInbox.load({
+					request,
+					url,
+					user,
+					tournamentId: null,
+					isShown: tab === "HELPDESK",
+				})
 			: null;
 	const season = Seasons.currentOrPrevious()?.nth ?? null;
 
@@ -92,7 +98,7 @@ export const loader = async ({ request, url }: LoaderFunctionArgs) => {
 				}
 			: null,
 		modLog: isStaffUser
-			? await loadModLog({ url, month: modLogMonth, page })
+			? await loadModLog({ url, month: modLogMonth, page: modLogPage })
 			: null,
 		isImpersonating: await isImpersonating(request),
 		friendCodeSearchUsers: friendCode
@@ -127,6 +133,7 @@ async function loadModLog({
 		page,
 		pageSize: MOD_ACTION_LOG_PAGE_SIZE,
 		totalCount: await ModActionLogRepository.countByPeriod(period),
+		param: "modLogPage",
 	});
 
 	return {

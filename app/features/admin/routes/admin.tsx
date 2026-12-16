@@ -77,7 +77,8 @@ export const handle: SendouRouteHandle = {
 // a tab switch navigates so forms post to a URL keeping the tab, but it changes no loader data
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
 	adminSearchParams.shouldRevalidate(args) ||
-	helpdeskInboxSearchParams.shouldRevalidate(args);
+	helpdeskInboxSearchParams.shouldRevalidate(args) ||
+	opensHelpdeskWithoutPost(args);
 
 export const meta: MetaFunction = (args) => {
 	return metaTags({
@@ -617,3 +618,18 @@ function RefreshPlusTiers() {
 }
 
 export const ErrorBoundary = Catcher;
+
+// the loader names the inbox's shown post in the URL only while its tab is open
+function opensHelpdeskWithoutPost({
+	currentUrl,
+	nextUrl,
+	formMethod,
+}: Parameters<ShouldRevalidateFunction>[0]) {
+	if (formMethod && formMethod !== "GET") return false;
+
+	return (
+		adminSearchParams.parse(currentUrl).tab !== "HELPDESK" &&
+		adminSearchParams.parse(nextUrl).tab === "HELPDESK" &&
+		helpdeskInboxSearchParams.parse(nextUrl).post === null
+	);
+}

@@ -45,9 +45,9 @@ const STATUS_CHIPS: Array<{ status: HelpdeskPostStatus; icon: LucideIcon }> = [
 ];
 
 /**
- * A helpdesk's inbox for its handlers: the posts of a status tab beside the selected post, the first
- * one until another is picked. Where the detail doesn't fit beside the list, picking a post opens its
- * own page instead.
+ * A helpdesk's inbox for its handlers: the posts of a status tab beside the post the URL names, the
+ * first one until another is picked. Where the detail doesn't fit beside the list, picking a post opens
+ * its own page instead.
  */
 export function HelpdeskInbox({
 	inbox,
@@ -126,7 +126,7 @@ export function HelpdeskInbox({
 		if (opensInNewTab || !isDetailShown) return;
 
 		event.preventDefault();
-		// no navigation to claim, while picking the first post shown by default still pins it to the URL
+		// no navigation to claim
 		if (postId === params.post) return;
 
 		// the marked card and the dimmed detail show the load, the site-wide loading bar would only repeat it
@@ -199,7 +199,8 @@ export function HelpdeskInbox({
 								<li key={post.id}>
 									<PostCard
 										post={post}
-										isSelected={isDetailShown && post.id === pickedPostId}
+										isSelected={post.id === pickedPostId}
+										isDetailShown={isDetailShown}
 										onClick={(event) => selectPost(event, post.id)}
 									/>
 								</li>
@@ -236,10 +237,13 @@ export function HelpdeskInbox({
 function PostCard({
 	post,
 	isSelected,
+	isDetailShown,
 	onClick,
 }: {
 	post: InboxPost;
+	/** Marked as the post beside the list, hidden by the same container query as the detail so it shows from the server render on. */
 	isSelected: boolean;
+	isDetailShown: boolean;
 	onClick: (event: React.MouseEvent) => void;
 }) {
 	const { t } = useTranslation(["helpdesk"]);
@@ -247,14 +251,16 @@ function PostCard({
 	const { status } = post;
 	// the selected post's messages are read as they are shown beside the list
 	const unreadCount =
-		isSelected || status === "RESOLVED" ? 0 : post.unreadCount;
+		(isSelected && isDetailShown) || status === "RESOLVED"
+			? 0
+			: post.unreadCount;
 
 	return (
 		<Link
 			to={helpdeskPostPageOf(post)}
 			onClick={onClick}
 			className={clsx(styles.card, { [styles.selected]: isSelected })}
-			aria-current={isSelected ? "true" : undefined}
+			aria-current={isSelected && isDetailShown ? "true" : undefined}
 			data-testid="helpdesk-inbox-post"
 		>
 			<div className={styles.cardHeader}>

@@ -8,7 +8,7 @@ import * as TournamentHelpdesk from "../core/TournamentHelpdesk";
 import * as HelpdeskInbox from "../HelpdeskInbox.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 
-export const loader = async ({ params, request }: LoaderFunctionArgs) => {
+export const loader = async ({ params, request, url }: LoaderFunctionArgs) => {
 	const { tournament, tournamentId, user } = await tournamentFromParams(
 		params,
 		{ for: "view" },
@@ -18,7 +18,12 @@ export const loader = async ({ params, request }: LoaderFunctionArgs) => {
 	}
 
 	if (user && tournament.isOrganizer(user)) {
-		const inbox = await HelpdeskInbox.load({ request, user, tournamentId });
+		const inbox = await HelpdeskInbox.load({
+			request,
+			url,
+			user,
+			tournamentId,
+		});
 
 		// a finalized tournament's matches can't be reopened, its requests are moot
 		const toRequests = tournament.ctx.isFinalized

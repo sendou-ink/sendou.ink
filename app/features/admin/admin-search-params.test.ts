@@ -13,7 +13,7 @@ describe("adminSearchParams", () => {
 			friendCode: ["1234-5678-9012", "SW-1234-5678-9012", "123456789012"],
 			chatCustomImage: [1, 12],
 			modLogMonth: ["2026-12", "2024-01"],
-			page: [1, 5],
+			modLogPage: [1, 5],
 		});
 	});
 

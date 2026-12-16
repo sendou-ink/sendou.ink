@@ -2,13 +2,17 @@
  * A helpdesk's inbox for its handlers: the posts of one status tab with their unread counts, the count
  * of each tab and the post shown beside the list, plus the live channel that keeps it fresh.
  */
+
+import { redirect } from "react-router";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import * as RouteChatRooms from "~/features/chat/RouteChatRooms.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import type { Role } from "~/modules/permissions/types";
 import { isAdmin, isSupporter } from "~/modules/permissions/utils";
-import { paginate } from "~/utils/remix.server";
+import type { SearchParamsValues } from "~/modules/search-params/search-params";
+import * as SearchParams from "~/modules/search-params/search-params";
+import { isDocumentRequest, paginate } from "~/utils/remix.server";
 import * as HelpdeskPost from "./core/HelpdeskPost";
 import * as HelpdeskPostDetail from "./HelpdeskPostDetail.server";
 import * as HelpdeskRepository from "./HelpdeskRepository.server";
@@ -21,23 +25,39 @@ import { helpdeskInboxSearchParams } from "./helpdesk-search-params";
 /**
  * A helpdesk's inbox for the handler, the site's when `tournamentId` is `null`, filtered by the request's
  * search params (see `helpdeskInboxSearchParams`). The Resolved tab comes a page at a time, a page past its
- * last redirecting to the last. The selected post is the first listed one until another is picked.
+ * last redirecting to the last.
+ *
+ * The URL always names the post shown beside the list, so it can be shared as it is: without one it
+ * redirects to the first listed post. A link opened afresh whose post isn't in its list any more (another
+ * status, category or Resolved page) redirects to the list the post is in now, while the inbox is open a
+ * post leaving the list stays shown beside it. Neither redirect happens while `isShown` is `false`.
  */
 export async function load({
 	request,
+	url,
 	user,
 	tournamentId,
+	isShown = true,
 }: {
 	request: Request;
+	/** The loader's `url`, without the `.data` suffix of a client-side navigation's request. */
+	url: URL;
 	user: { id: number; roles: Role[] };
 	tournamentId: number | null;
+	/** Whether the page shows the inbox, `false` on another tab of a page loading it for its counts. */
+	isShown?: boolean;
 }) {
-	const {
-		status,
-		category,
-		page,
-		post: selectedPostId,
-	} = helpdeskInboxSearchParams.parse(request);
+	const params = helpdeskInboxSearchParams.parse(url);
+	const { status, category, page, post: selectedPostId } = params;
+
+	if (isShown && selectedPostId !== null && isDocumentRequest(request)) {
+		await redirectToListOfPost({
+			url,
+			params,
+			postId: selectedPostId,
+			tournamentId,
+		});
+	}
 
 	const counts = await HelpdeskRepository.countAllForInboxByStatus({
 		tournamentId,
@@ -46,7 +66,7 @@ export async function load({
 	const pagination =
 		status === "RESOLVED"
 			? paginate({
-					url: new URL(request.url),
+					url,
 					page,
 					pageSize: HelpdeskRepository.INBOX_RESOLVED_PAGE_SIZE,
 					totalCount: counts.RESOLVED,
@@ -81,9 +101,13 @@ export async function load({
 	const unreadCountOf = (roomId: number | null) =>
 		roomId === null ? 0 : (unreadCountByRoomId.get(roomId) ?? 0);
 
-	const shownPostId = selectedPostId ?? posts.at(0)?.id;
-	const selected = shownPostId
-		? await HelpdeskPostDetail.load(shownPostId, user)
+	const firstPost = posts.at(0);
+	if (isShown && selectedPostId === null && firstPost) {
+		throw redirect(inboxHref(url, { ...params, post: firstPost.id }));
+	}
+
+	const selected = selectedPostId
+		? await HelpdeskPostDetail.load(selectedPostId, user)
 		: null;
 	// a post of another helpdesk picked by its id isn't this inbox's to show
 	const selectedOfInbox =
@@ -151,6 +175,57 @@ export async function waitingCountOfTournament(tournament: {
 /** Has the inbox of the post's helpdesk refetched for the handlers who have it open. */
 export function notifyChanged(post: { tournamentId: number | null }) {
 	ChatSystemMessage.send({ channel: inboxChannelOf(post.tournamentId) });
+}
+
+type InboxParams = SearchParamsValues<
+	(typeof helpdeskInboxSearchParams)["shape"]
+>;
+
+/** Throws a redirect to the list the post is in when it isn't of the shown one. */
+async function redirectToListOfPost({
+	url,
+	params,
+	postId,
+	tournamentId,
+}: {
+	url: URL;
+	params: InboxParams;
+	postId: number;
+	tournamentId: number | null;
+}) {
+	const post = await HelpdeskRepository.findInboxPlacingById(postId);
+	if (!post || post.tournamentId !== tournamentId) return;
+
+	const status = HelpdeskPost.statusOf(post);
+	const category = params.category === post.category ? params.category : null;
+	const page =
+		post.resolvedAt === null
+			? 1
+			: await HelpdeskRepository.findResolvedPageOf({
+					post: { ...post, resolvedAt: post.resolvedAt },
+					category,
+				});
+
+	const isListed =
+		status === params.status &&
+		category === params.category &&
+		(status !== "RESOLVED" || page === params.page);
+	if (isListed) return;
+
+	throw redirect(inboxHref(url, { status, category, page, post: postId }));
+}
+
+/** The URL with the inbox's search params replaced by `values`, the other params kept. */
+function inboxHref(url: URL, values: InboxParams) {
+	const otherSearch = SearchParams.omitFromSearch(
+		helpdeskInboxSearchParams.keys,
+		url.search,
+	);
+
+	return helpdeskInboxSearchParams.href(
+		otherSearch ? `${url.pathname}?${otherSearch}` : url.pathname,
+		values,
+	);
 }
 
 /** Channel of a helpdesk's inbox, the site's when `tournamentId` is `null`. */

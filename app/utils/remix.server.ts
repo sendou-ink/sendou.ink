@@ -47,29 +47,41 @@ export function badRequestIfFalsy<T>(value: T | null | undefined): T {
 }
 
 /**
- * Pagination state for a loader driven by the `page` search param. `pagesCount` is at least 1;
- * a `page` past it throws a redirect to the last page (other search params preserved).
+ * Pagination state for a loader driven by the `page` search param (or `param` when given). `pagesCount`
+ * is at least 1; a `page` past it throws a redirect to the last page (other search params preserved).
  */
 export function paginate({
 	url,
 	page,
 	pageSize,
 	totalCount,
+	param = "page",
 }: {
 	url: URL;
 	page: number;
 	pageSize: number;
 	totalCount: number;
+	/** The search param holding the page, for a page with more than one paginated list. */
+	param?: string;
 }): { currentPage: number; pagesCount: number } {
 	const pagesCount = Math.max(1, Math.ceil(totalCount / pageSize));
 
 	if (page > pagesCount) {
 		const searchParams = new URLSearchParams(url.searchParams);
-		searchParams.set("page", String(pagesCount));
+		searchParams.set(param, String(pagesCount));
 		throw redirect(`${url.pathname}?${searchParams.toString()}`);
 	}
 
 	return { currentPage: page, pagesCount };
+}
+
+/**
+ * Whether the request loads a whole page: a link opened from outside, a reload or a typed URL. A
+ * client-side navigation's or revalidation's data request is not one. Browsers lacking the
+ * `Sec-Fetch-Dest` header count as not.
+ */
+export function isDocumentRequest(request: Request) {
+	return request.headers.get("Sec-Fetch-Dest") === "document";
 }
 
 /** `paginate` for a list the loader already holds whole: also returns the current page's slice of `items`. */

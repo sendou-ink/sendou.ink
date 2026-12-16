@@ -206,6 +206,55 @@ export async function findAllForInbox({
 	);
 }
 
+/** What places a post in its helpdesk's inbox: its helpdesk, category and status. `undefined` when there is no such post. */
+export function findInboxPlacingById(id: number) {
+	return db
+		.selectFrom("HelpdeskPost")
+		.select([
+			"HelpdeskPost.id",
+			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.category",
+			"HelpdeskPost.assignedUserId",
+			"HelpdeskPost.resolvedAt",
+		])
+		.where("HelpdeskPost.id", "=", id)
+		.executeTakeFirst();
+}
+
+/**
+ * The 1-based page of its inbox's Resolved tab a resolved post is on, among the posts of one category when
+ * `category` is given, in the order of {@link findAllForInbox}.
+ */
+export async function findResolvedPageOf({
+	post,
+	category,
+}: {
+	post: { id: number; tournamentId: number | null; resolvedAt: number };
+	category: HelpdeskCategory | null;
+}) {
+	let query = db
+		.selectFrom("HelpdeskPost")
+		.select((eb) => eb.fn.countAll<number>().as("listedBefore"))
+		.where("HelpdeskPost.tournamentId", "is", post.tournamentId)
+		.where((eb) =>
+			eb.or([
+				eb("HelpdeskPost.resolvedAt", ">", post.resolvedAt),
+				eb.and([
+					eb("HelpdeskPost.resolvedAt", "=", post.resolvedAt),
+					eb("HelpdeskPost.id", "<", post.id),
+				]),
+			]),
+		);
+
+	if (category) {
+		query = query.where("HelpdeskPost.category", "=", category);
+	}
+
+	const { listedBefore } = await query.executeTakeFirstOrThrow();
+
+	return Math.floor(listedBefore / INBOX_RESOLVED_PAGE_SIZE) + 1;
+}
+
 /** How many posts a helpdesk's inbox has in each status, of one category when `category` is given. */
 export async function countAllForInboxByStatus({
 	tournamentId,

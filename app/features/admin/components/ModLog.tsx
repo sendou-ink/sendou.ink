@@ -61,6 +61,7 @@ type ModLogEntry = ModLogData["entries"][number];
 export function ModLog({ modLog }: { modLog: ModLogData }) {
 	const pagination = useSearchParamPagination({
 		definition: adminSearchParams,
+		param: "modLogPage",
 		currentPage: modLog.currentPage,
 		pagesCount: modLog.pagesCount,
 	});

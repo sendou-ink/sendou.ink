@@ -1189,6 +1189,20 @@ export function buildCases(fx: Fixtures): {
 			category: "BUG_REPORT",
 		}),
 	);
+	add("HelpdeskRepository.findInboxPlacingById", fx.helpdeskPostId, (postId) =>
+		HelpdeskRepository.findInboxPlacingById(postId),
+	);
+	add(
+		"HelpdeskRepository.findResolvedPageOf",
+		fx.resolvedSiteHelpdeskPost,
+		(post) => HelpdeskRepository.findResolvedPageOf({ post, category: null }),
+	);
+	add(
+		"HelpdeskRepository.findResolvedPageOf (category)",
+		fx.resolvedSiteHelpdeskPost,
+		(post) =>
+			HelpdeskRepository.findResolvedPageOf({ post, category: post.category }),
+	);
 	addStatic("HelpdeskRepository.countAllForInboxByStatus", () =>
 		HelpdeskRepository.countAllForInboxByStatus({
 			tournamentId: null,

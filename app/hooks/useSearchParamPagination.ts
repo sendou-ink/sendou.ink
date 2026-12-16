@@ -6,24 +6,29 @@ import type {
 	SearchParamsValues,
 } from "~/modules/search-params/search-params";
 
-type PaginatedShape = { page: ParamDef<number> } & Record<
-	string,
-	ParamDef<any>
->;
+type AnyShape = Record<string, ParamDef<any>>;
+
+type PageParamKey<Shape extends AnyShape> = {
+	[K in keyof Shape]: Shape[K] extends ParamDef<number> ? K : never;
+}[keyof Shape] &
+	string;
 
 /**
- * `<Pagination />` props for pages whose current page lives in the definition's `page` search param and
- * whose loader slices the results. For a list fully on the client see `usePagination`.
+ * `<Pagination />` props for pages whose current page lives in the definition's `page` search param (or
+ * `param` when given) and whose loader slices the results. For a list fully on the client see `usePagination`.
  *
  * Changing the page scrolls to the top of the page, or to `scrollTargetRef` once the new page has rendered.
  */
-export function useSearchParamPagination<Shape extends PaginatedShape>({
+export function useSearchParamPagination<Shape extends AnyShape>({
 	definition,
+	param = "page" as PageParamKey<Shape>,
 	currentPage,
 	pagesCount,
 	scrollTargetRef,
 }: {
 	definition: SearchParamsDefinition<Shape>;
+	/** The search param holding the page, for a page with more than one paginated list. */
+	param?: PageParamKey<Shape>;
 	currentPage: number;
 	pagesCount: number;
 	scrollTargetRef?: React.RefObject<HTMLElement | null>;
@@ -39,7 +44,7 @@ export function useSearchParamPagination<Shape extends PaginatedShape>({
 
 	const setPage = (page: number) => {
 		scrollPendingRef.current = Boolean(scrollTargetRef);
-		setParams({ page } as Partial<SearchParamsValues<Shape>>, {
+		setParams({ [param]: page } as Partial<SearchParamsValues<Shape>>, {
 			replace: false,
 			preventScrollReset: Boolean(scrollTargetRef),
 		});

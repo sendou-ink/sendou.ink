@@ -100,6 +100,13 @@ export interface Fixtures {
 	heavyBadgeId: number | null;
 	/** The helpdesk post with the longest message. */
 	helpdeskPostId: number | null;
+	/** The site helpdesk's earliest resolved post, the most posts listed before it on the Resolved tab. */
+	resolvedSiteHelpdeskPost: {
+		id: number;
+		tournamentId: number | null;
+		category: Tables["HelpdeskPost"]["category"];
+		resolvedAt: number;
+	} | null;
 	badgeOwnerUserId: number | null;
 	badgeAuthorId: number | null;
 	badgeManagerUserId: number | null;
@@ -264,6 +271,7 @@ export async function resolveFixtures(): Promise<Fixtures> {
 		friendRequest: await resolveFriendRequest(),
 		heavyBadgeId: await resolveHeavyBadgeId(),
 		helpdeskPostId: await resolveHelpdeskPostId(),
+		resolvedSiteHelpdeskPost: await resolveResolvedSiteHelpdeskPost(),
 		badgeOwnerUserId: await resolveBadgeOwnerUserId(),
 		badgeAuthorId: await resolveBadgeAuthorId(),
 		badgeManagerUserId: await resolveBadgeManagerUserId(),
@@ -1124,6 +1132,24 @@ async function resolveHelpdeskPostId() {
 		.executeTakeFirst();
 
 	return row?.id ?? null;
+}
+
+async function resolveResolvedSiteHelpdeskPost() {
+	const row = await db
+		.selectFrom("HelpdeskPost")
+		.select([
+			"HelpdeskPost.id",
+			"HelpdeskPost.tournamentId",
+			"HelpdeskPost.category",
+			"HelpdeskPost.resolvedAt",
+		])
+		.where("HelpdeskPost.tournamentId", "is", null)
+		.where("HelpdeskPost.resolvedAt", "is not", null)
+		.orderBy("HelpdeskPost.resolvedAt", "asc")
+		.limit(1)
+		.executeTakeFirst();
+
+	return row?.resolvedAt ? { ...row, resolvedAt: row.resolvedAt } : null;
 }
 
 async function resolveBadgeOwnerUserId() {
