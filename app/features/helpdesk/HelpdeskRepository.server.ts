@@ -1,5 +1,5 @@
 import { subHours } from "date-fns";
-import type { ExpressionBuilder } from "kysely";
+import type { ExpressionBuilder, Transaction } from "kysely";
 import * as R from "remeda";
 import { db } from "~/db/sql";
 import type { DB, Tables, TablesInsertable } from "~/db/tables";
@@ -30,7 +30,8 @@ export const INBOX_RESOLVED_PAGE_SIZE = 12;
  * The post with its requester, assignee, images and the users a handler added to its thread. Its handlers
  * are the site staff for a site post and the tournament's organizers for a tournament post. Its requesters
  * (the author, on a tournament post their team, and the added users), its handlers and the site staff may
- * view it, and the author may cancel it while it is unresolved.
+ * view it, the author may cancel it while it is unresolved and the requesters may add images to it while it
+ * is unresolved.
  * `ANSWER` (replying, taking, resolving and reopening it) is every handler's but on a ban appeal only the
  * admin's, see `HelpdeskPost.answererIdsOf`.
  * The images are never validated, so only show them to who may view the post.
@@ -121,6 +122,7 @@ export async function findById(id: number) {
 			HANDLE: handlerIds,
 			ANSWER: HelpdeskPost.answererIdsOf(post, handlerIds),
 			CANCEL: post.resolvedAt === null ? [post.authorId] : [],
+			ADD_IMAGES: post.resolvedAt === null ? requesterIds : [],
 		},
 	};
 }
@@ -538,16 +540,10 @@ export async function insert({
 			})
 			.returning(["id", "chatRoomId"])
 			.executeTakeFirstOrThrow();
-		for (const url of imageUrls) {
-			const image = await ImageRepository.insert(
-				{ submitterUserId: args.authorId, url, validatedAt: null },
-				trx,
-			);
-			await trx
-				.insertInto("HelpdeskPostImage")
-				.values({ postId: post.id, imgId: image.id })
-				.execute();
-		}
+		await insertImagesInTransaction(
+			{ postId: post.id, submitterUserId: args.authorId, imageUrls },
+			trx,
+		);
 		const message = await ChatRepository.insertSystemMessage(
 			{
 				roomId: room.id,
@@ -567,6 +563,20 @@ export async function insert({
 	});
 
 	return { id: inserted.id, chatRoomId: inserted.chatRoomId };
+}
+
+/**
+ * Attaches images to an already filed post (`imageUrls`, file names of uploaded images), which like the
+ * ones it was filed with stay unvalidated and out of the validation queue.
+ */
+export function insertImages(args: {
+	postId: number;
+	submitterUserId: number;
+	imageUrls: string[];
+}) {
+	return db
+		.transaction()
+		.execute((trx) => insertImagesInTransaction(args, trx));
 }
 
 /** Gives the post its internal notes room unless it has one, returning the post's notes room id. */
@@ -776,4 +786,24 @@ function teamMemberIdsQuery(eb: ExpressionBuilder<DB, "HelpdeskPost">) {
 				"HelpdeskPost.tournamentTeamId",
 			),
 	);
+}
+
+async function insertImagesInTransaction(
+	{
+		postId,
+		submitterUserId,
+		imageUrls,
+	}: { postId: number; submitterUserId: number; imageUrls: string[] },
+	trx: Transaction<DB>,
+) {
+	for (const url of imageUrls) {
+		const image = await ImageRepository.insert(
+			{ submitterUserId, url, validatedAt: null },
+			trx,
+		);
+		await trx
+			.insertInto("HelpdeskPostImage")
+			.values({ postId, imgId: image.id })
+			.execute();
+	}
 }

@@ -6,8 +6,11 @@ import styles from "./HelpdeskPostImages.module.css";
 /** A post's images as thumbnails, each opening in full size over the page. */
 export function HelpdeskPostImages({
 	images,
+	children,
 }: {
 	images: Array<{ id: number; url: string }>;
+	/** Shown after the thumbnails as one more tile, e.g. a button to add images. */
+	children?: React.ReactNode;
 }) {
 	const { t } = useTranslation(["helpdesk", "common"]);
 	const [openedUrl, setOpenedUrl] = React.useState<string | null>(null);
@@ -28,6 +31,7 @@ export function HelpdeskPostImages({
 						</button>
 					</li>
 				))}
+				{children ? <li>{children}</li> : null}
 			</ul>
 			{openedUrl ? (
 				<SendouModal

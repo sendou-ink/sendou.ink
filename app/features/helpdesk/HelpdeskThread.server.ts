@@ -19,7 +19,7 @@ type HelpdeskSystemMessageType = Extract<
 >;
 
 /**
- * Writes a change of the post's status into its thread as a system line by the current user, and
+ * Writes a change of the post (of its status, or images added) into its thread as a system line by the current user, and
  * has its requester's chat list and its inbox refetched: whether the thread is listed, inactive or
  * takes messages follows the status.
  */

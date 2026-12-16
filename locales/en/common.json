@@ -486,6 +486,7 @@
 	"chat.systemMsg.helpdeskResolved": "{{name}} marked the request resolved",
 	"chat.systemMsg.helpdeskCanceled": "{{name}} canceled the request",
 	"chat.systemMsg.helpdeskReopened": "{{name}} reopened the request",
+	"chat.systemMsg.helpdeskImagesAdded": "{{name}} added images to the request",
 	"chat.systemMsg.helpdeskTournamentOver": "The request was closed as the tournament ended",
 	"chat.systemMsg.helpdeskParticipantAdded": "{{name}} was added to the request",
 	"chat.systemMsg.helpdeskParticipantRemoved": "{{name}} was removed from the request",

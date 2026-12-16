@@ -25,27 +25,35 @@ export const HELPDESK_IMAGE_MAX_DATA_URL_LENGTH = maxDataUrlLength(
 	HELPDESK_POST.IMAGE_MAX_BYTES,
 );
 
-/** Fits every image at its maximum plus the rest of a request form. */
+/** Fits every image at its maximum plus the rest of a request form, or of adding images to a post. */
 export const NEW_POST_MAX_BODY_BYTES =
 	HELPDESK_POST.IMAGES_MAX_COUNT * HELPDESK_IMAGE_MAX_DATA_URL_LENGTH + 100_000;
 
-/** Images attached to a request as data URLs, offered on every category's form. */
-const images = customField(
-	{ initialValue: [] },
-	v.pipe(
-		v.array(
-			v.pipe(
-				v.string(),
-				v.maxLength(
-					HELPDESK_IMAGE_MAX_DATA_URL_LENGTH,
-					"forms:errors.imageTooLarge",
-				),
-				v.regex(HELPDESK_IMAGE_DATA_URL_PREFIX_REGEX),
+const imagesArray = v.pipe(
+	v.array(
+		v.pipe(
+			v.string(),
+			v.maxLength(
+				HELPDESK_IMAGE_MAX_DATA_URL_LENGTH,
+				"forms:errors.imageTooLarge",
 			),
+			v.regex(HELPDESK_IMAGE_DATA_URL_PREFIX_REGEX),
 		),
-		v.maxLength(HELPDESK_POST.IMAGES_MAX_COUNT),
 	),
+	v.maxLength(HELPDESK_POST.IMAGES_MAX_COUNT),
 );
+
+/** Images attached to a request as data URLs, offered on every category's form. */
+const images = customField({ initialValue: [] }, imagesArray);
+
+/** Images added to an already filed post, see the post action's `ADD_IMAGES`. */
+export const addPostImagesSchema = v.object({
+	_action: stringConstant("ADD_IMAGES"),
+	images: customField(
+		{ initialValue: [] },
+		v.pipe(imagesArray, v.minLength(1)),
+	),
+});
 
 const optionalMessage = textAreaOptional({
 	label: "labels.helpdeskMessage",
@@ -261,6 +269,7 @@ export const helpdeskPostActionSchema = v.union([
 	v.object({ _action: _action("RUN_ONE_CLICK") }),
 	addParticipantActionSchema,
 	v.object({ _action: _action("REMOVE_PARTICIPANT"), userId: id }),
+	addPostImagesSchema,
 	v.object({
 		_action: _action("ADD_FIRST_NOTE"),
 		...sendChatMessageSchema.entries,

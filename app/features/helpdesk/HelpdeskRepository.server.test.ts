@@ -186,7 +186,7 @@ describe("HelpdeskRepository.findById", () => {
 		expect(post?.permissions.CANCEL).toEqual([authorId()]);
 	});
 
-	test("lets the requester's team view a tournament post and its organizers handle it", async () => {
+	test("lets the requester's team view a tournament post and add images to it, and its organizers handle it", async () => {
 		const { id: tournamentId } = await TournamentFactory.create({
 			authorId: organizerId(),
 		});
@@ -208,6 +208,7 @@ describe("HelpdeskRepository.findById", () => {
 		expect(post?.permissions.VIEW).not.toContain(otherUserId());
 		expect(post?.permissions.HANDLE).toEqual([organizerId()]);
 		expect(post?.permissions.CANCEL).toEqual([authorId()]);
+		expect(post?.permissions.ADD_IMAGES).toEqual([authorId(), teammateId()]);
 	});
 
 	test("nobody can cancel a resolved post", async () => {

@@ -49,6 +49,8 @@
 	"post.opened": "Opened",
 	"post.images": "Images",
 	"post.openImage": "Open image {{number}} in full size",
+	"post.addImages": "Add images",
+	"post.addImages.heading": "Add images to the request",
 	"form.removeImage": "Remove image {{number}}",
 	"post.status.OPEN": "Waiting for staff",
 	"post.status.ASSIGNED": "Being handled",

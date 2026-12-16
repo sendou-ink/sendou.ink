@@ -1,6 +1,7 @@
 import { subDays } from "date-fns";
+import sharp from "sharp";
 import * as v from "valibot";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import * as HelpdeskPostFactory from "~/db/seed/factories/HelpdeskPostFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import * as ModActionLogRepository from "~/features/admin/ModActionLogRepository.server";
@@ -22,11 +23,25 @@ import {
 } from "~/utils/Test";
 import { SUSPENDED_PAGE } from "~/utils/urls";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
-import type { helpdeskPostActionSchema } from "../helpdesk-schemas";
+import type {
+	addPostImagesSchema,
+	helpdeskPostActionSchema,
+} from "../helpdesk-schemas";
 import { loader } from "../loaders/helpdesk.$id.server";
 import { action } from "./helpdesk.$id.server";
 
+vi.mock("~/features/img-upload/s3.server", () => ({
+	uploadStreamToS3: vi.fn(
+		async (_data: unknown, filename: string) =>
+			`https://storage.example.com/${filename}`,
+	),
+}));
+
 const postAction = wrappedAction<typeof helpdeskPostActionSchema>({ action });
+const addImagesAction = wrappedAction<typeof addPostImagesSchema>({
+	action,
+	isJsonSubmission: true,
+});
 const loadPost = wrappedLoader<Awaited<ReturnType<typeof loader>>>({ loader });
 const sendChatMessage = wrappedAction<typeof sendChatMessageSchema>({
 	action: sendChatMessageAction,
@@ -131,6 +146,78 @@ describe("canceling a helpdesk post", () => {
 		).rejects.toThrow("403");
 
 		expect((await HelpdeskRepository.findById(postId))?.resolvedAt).toBeNull();
+	});
+});
+
+describe("adding images to a helpdesk post", () => {
+	const addImages = async (
+		userId: number,
+		{ id = postId, count = 1 }: { id?: number; count?: number } = {},
+	) =>
+		addImagesAction(
+			{
+				_action: "ADD_IMAGES",
+				images: Array.from({ length: count }, () => webpDataUrl),
+			},
+			{ user: userId, params: { id: String(id) } },
+		);
+
+	let webpDataUrl: string;
+	beforeEach(async () => {
+		const webp = await sharp({
+			create: { width: 8, height: 8, channels: 3, background: "#ff0000" },
+		})
+			.webp()
+			.toBuffer();
+		webpDataUrl = `data:image/webp;base64,${webp.toString("base64")}`;
+	});
+
+	test("the requester adds images after the images it was filed with, with a line in the thread", async () => {
+		const { id, chatRoomId } = await HelpdeskPostFactory.create({
+			authorId: requesterId(),
+			imageUrls: ["helpdesk-1.webp"],
+		});
+
+		await addImages(requesterId(), { id, count: 2 });
+
+		const post = await HelpdeskRepository.findById(id);
+		expect(post?.images.map((image) => image.url)).toEqual([
+			expect.stringMatching(/\/helpdesk-1\.webp$/),
+			expect.stringMatching(/\/helpdesk-.+\.webp$/),
+			expect.stringMatching(/\/helpdesk-.+\.webp$/),
+		]);
+		const messages = await ChatRepository.findAllMessagesByRoomId(chatRoomId);
+		expect(messages.at(-1)).toMatchObject({
+			type: "HELPDESK_IMAGES_ADDED",
+			authorUserId: requesterId(),
+		});
+	});
+
+	test("refuses going over the maximum images of a request", async () => {
+		await addImages(requesterId(), { count: 2 });
+
+		const response = await addImages(requesterId(), { count: 2 });
+
+		assertResponseErrored(response, "A request can have up to");
+		expect((await HelpdeskRepository.findById(postId))?.images).toHaveLength(2);
+	});
+
+	test("nobody but the requesters can add images, not even the staff", async () => {
+		const staff = await UserFactory.createStaff();
+
+		for (const userId of [otherUserId(), staff.id]) {
+			await expect(addImages(userId)).rejects.toThrow("403");
+		}
+		expect((await HelpdeskRepository.findById(postId))?.images).toHaveLength(0);
+	});
+
+	test("no images are added to a resolved post", async () => {
+		const { id } = await HelpdeskPostFactory.create(
+			{ authorId: requesterId() },
+			{ resolved: { outcome: "RESOLVED" } },
+		);
+
+		await expect(addImages(requesterId(), { id })).rejects.toThrow("403");
 	});
 });
 

@@ -621,6 +621,7 @@
 	"labels.helpdeskBanAppeal": "Why should your suspension be lifted or shortened?",
 	"labels.helpdeskImages": "Images",
 	"bottomTexts.helpdeskImages": "Up to {{count}} images, such as screenshots. They are only shown on this request.",
+	"bottomTexts.helpdeskMoreImages": "Such as screenshots. They are only shown on this request.",
 	"labels.helpdeskPlayerToAdd": "Player to add",
 	"bottomTexts.helpdeskPlayerToAdd": "They need a sendou.ink account. The organizers approve the request and the player is added.",
 	"labels.helpdeskParticipant": "User",

@@ -150,6 +150,9 @@ export function MessageLog({
 			case "HELPDESK_REOPENED": {
 				return t("common:chat.systemMsg.helpdeskReopened", { name });
 			}
+			case "HELPDESK_IMAGES_ADDED": {
+				return t("common:chat.systemMsg.helpdeskImagesAdded", { name });
+			}
 			case "HELPDESK_TOURNAMENT_OVER": {
 				return t("common:chat.systemMsg.helpdeskTournamentOver");
 			}

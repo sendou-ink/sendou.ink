@@ -13,10 +13,19 @@ import * as HelpdeskNotifications from "../HelpdeskNotifications.server";
 import * as HelpdeskOneClick from "../HelpdeskOneClick.server";
 import * as HelpdeskRepository from "../HelpdeskRepository.server";
 import * as HelpdeskThread from "../HelpdeskThread.server";
-import { helpdeskPostActionSchema } from "../helpdesk-schemas";
+import { HELPDESK_POST } from "../helpdesk-constants";
+import { uploadPostImages } from "../helpdesk-images.server";
+import {
+	helpdeskPostActionSchema,
+	NEW_POST_MAX_BODY_BYTES,
+} from "../helpdesk-schemas";
 
 export const action = defineAction(
-	{ params: idObject, body: helpdeskPostActionSchema },
+	{
+		params: idObject,
+		body: helpdeskPostActionSchema,
+		maxBodyBytes: NEW_POST_MAX_BODY_BYTES,
+	},
 	async ({ params: { id }, body }) => {
 		const post = notFoundIfNullish(await HelpdeskRepository.findById(id));
 
@@ -30,6 +39,25 @@ export const action = defineAction(
 				if (canceled) {
 					await HelpdeskThread.announceStatusChange(post, "HELPDESK_CANCELED");
 				}
+				break;
+			}
+			case "ADD_IMAGES": {
+				requirePermission(post, "ADD_IMAGES");
+				errorToastIfFalsy(
+					post.images.length + body.images.length <=
+						HELPDESK_POST.IMAGES_MAX_COUNT,
+					`A request can have up to ${HELPDESK_POST.IMAGES_MAX_COUNT} images`,
+				);
+
+				await HelpdeskRepository.insertImages({
+					postId: post.id,
+					submitterUserId: requireUser().id,
+					imageUrls: await uploadPostImages(body.images),
+				});
+				await HelpdeskThread.announceStatusChange(
+					post,
+					"HELPDESK_IMAGES_ADDED",
+				);
 				break;
 			}
 			case "ADD_FIRST_NOTE": {

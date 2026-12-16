@@ -22,7 +22,11 @@ export function HelpdeskImagesFormField({
 	onChange,
 	error,
 	disabled,
-}: CustomFieldRenderProps<string[]>) {
+	maxCount = HELPDESK_POST.IMAGES_MAX_COUNT,
+}: CustomFieldRenderProps<string[]> & {
+	/** How many may be picked, fewer than the request's maximum when it has images already. */
+	maxCount?: number;
+}) {
 	const id = React.useId();
 	const { t } = useTranslation(["helpdesk", "forms"]);
 	const [pickError, setPickError] = React.useState<string>();
@@ -34,9 +38,7 @@ export function HelpdeskImagesFormField({
 
 		try {
 			const dataUrls = await Promise.all(
-				files
-					.slice(0, HELPDESK_POST.IMAGES_MAX_COUNT - value.length)
-					.map(compressToDataUrl),
+				files.slice(0, maxCount - value.length).map(compressToDataUrl),
 			);
 
 			if (
@@ -58,9 +60,10 @@ export function HelpdeskImagesFormField({
 	};
 
 	const displayedError = pickError ?? error;
-	const bottomText = t("forms:bottomTexts.helpdeskImages", {
-		count: HELPDESK_POST.IMAGES_MAX_COUNT,
-	});
+	const bottomText =
+		maxCount === HELPDESK_POST.IMAGES_MAX_COUNT
+			? t("forms:bottomTexts.helpdeskImages", { count: maxCount })
+			: t("forms:bottomTexts.helpdeskMoreImages");
 	const fieldAria = ariaAttributes({
 		name,
 		error: displayedError,
@@ -74,10 +77,7 @@ export function HelpdeskImagesFormField({
 			label="forms:labels.helpdeskImages"
 			error={displayedError}
 			bottomText={bottomText}
-			valueLimits={{
-				current: value.length,
-				max: HELPDESK_POST.IMAGES_MAX_COUNT,
-			}}
+			valueLimits={{ current: value.length, max: maxCount }}
 		>
 			{value.length > 0 ? (
 				<ul className={styles.previews}>
@@ -100,7 +100,7 @@ export function HelpdeskImagesFormField({
 					))}
 				</ul>
 			) : null}
-			{value.length < HELPDESK_POST.IMAGES_MAX_COUNT ? (
+			{value.length < maxCount ? (
 				<Dropzone
 					id={id}
 					multiple

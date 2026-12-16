@@ -35,15 +35,17 @@ import { tournamentMatchPage } from "~/utils/urls";
 import type { HelpdeskPostFact } from "../core/HelpdeskCategory";
 import type { OneClickCheck, TeamMatch } from "../core/TournamentHelpdesk";
 import type { HelpdeskPostDetailData } from "../HelpdeskPostDetail.server";
-import type {
-	HelpdeskHandlerAction,
-	HelpdeskOneClickAction,
+import {
+	HELPDESK_POST,
+	type HelpdeskHandlerAction,
+	type HelpdeskOneClickAction,
 } from "../helpdesk-constants";
 import {
 	addParticipantActionSchema,
 	helpdeskPostActionSchema,
 } from "../helpdesk-schemas";
 import { helpdeskPostPage } from "../helpdesk-urls";
+import { HelpdeskAddPostImages } from "./HelpdeskAddPostImages";
 import { HelpdeskCategoryIcon } from "./HelpdeskCategoryIcon";
 import { HelpdeskConversation } from "./HelpdeskConversation";
 import { HelpdeskNotificationsPrompt } from "./HelpdeskNotificationsPrompt";
@@ -95,6 +97,11 @@ export function HelpdeskPostDetail({
 	const canCancel = useHasPermission(post, "CANCEL") && isRequester;
 	const canHandle = useHasPermission(post, "HANDLE");
 	const canAnswer = useHasPermission(post, "ANSWER");
+	// like canceling, adding images is the requesters', not the handlers' who hold the permission too
+	const canAddImages =
+		useHasPermission(post, "ADD_IMAGES") &&
+		(isRequester || !canHandle) &&
+		post.images.length < HELPDESK_POST.IMAGES_MAX_COUNT;
 	const isSupporter = useHasRole("SUPPORTER");
 	const postPage = helpdeskPostPage(post.id);
 	const hasSupporterPriority =
@@ -195,9 +202,18 @@ export function HelpdeskPostDetail({
 							<span className={styles.message}>{post.message}</span>
 						</Fact>
 					) : null}
-					{post.images.length > 0 ? (
+					{post.images.length > 0 || canAddImages ? (
 						<Fact label={t("helpdesk:post.images")}>
-							<HelpdeskPostImages images={post.images} />
+							<HelpdeskPostImages images={post.images}>
+								{canAddImages ? (
+									<HelpdeskAddPostImages
+										postId={post.id}
+										maxCount={
+											HELPDESK_POST.IMAGES_MAX_COUNT - post.images.length
+										}
+									/>
+								) : null}
+							</HelpdeskPostImages>
 						</Fact>
 					) : null}
 					<Fact label={t("helpdesk:post.opened")}>

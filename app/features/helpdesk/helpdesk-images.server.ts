@@ -8,8 +8,8 @@ import { logger } from "~/utils/logger";
 import { errorToast } from "~/utils/remix.server";
 
 /**
- * Uploads the images attached to a new post, returning their file names in the same order.
- * @throws {Response} an error toast when an image isn't one or the upload fails, so the request form keeps what was typed.
+ * Uploads the images attached to a new post or added to one, returning their file names in the same order.
+ * @throws {Response} an error toast when an image isn't one or the upload fails, so the form keeps what was picked.
  */
 export async function uploadPostImages(dataUrls: string[]): Promise<string[]> {
 	try {
