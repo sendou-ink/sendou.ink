@@ -11,6 +11,9 @@ import { NOTIFICATIONS_DATA_ROUTE } from "~/utils/urls";
 import { resyncPushSubscription } from "./core/pushSubscription";
 import type { loader } from "./routes/api.notifications";
 
+// how long the first fetch waits for the event stream before going ahead without it
+const FIRST_FETCH_CONNECT_WAIT_MS = 1_000;
+
 export type NotificationsData = SerializeFrom<typeof loader>["notifications"];
 
 interface NotificationsContextValue {
@@ -24,8 +27,8 @@ const NotificationsContext = React.createContext<NotificationsContextValue>({
 });
 
 /**
- * Serves the notification peek (bell popover + unseen dot), push-first: an initial fetch after
- * mount (not in any loader, so notifications never delay a page), then a refetch whenever the
+ * Serves the notification peek (bell popover + unseen dot), push-first: an initial fetch once the
+ * event stream is up (not in any loader, so notifications never delay a page), then a refetch whenever the
  * server publishes over SSE that they changed. Polling and refetch-on-activity are only the
  * fallback while the event stream is down.
  */
@@ -47,9 +50,10 @@ export function NotificationsProvider({
 	React.useEffect(() => {
 		if (!loggedIn) return;
 
-		refresh();
 		void resyncPushSubscription();
-	}, [loggedIn, refresh]);
+	}, [loggedIn]);
+
+	useFirstFetchAfterConnect({ enabled: loggedIn, connected, refresh });
 
 	const catchUp = useEventStreamCatchUp({
 		enabled: loggedIn,
@@ -87,6 +91,41 @@ export function NotificationsProvider({
 /** The user's notification peek; `notifications` is `undefined` until the first fetch lands. */
 export function useNotificationsData() {
 	return React.useContext(NotificationsContext);
+}
+
+/**
+ * Fetches the notifications for the first time once the event stream is up. A fetch answered before the stream
+ * subscribed would miss a notification created in between, its "changed" event published while nothing listened.
+ * A stream slow to come up doesn't hold the bell back: the fetch goes ahead and is redone once it connects.
+ */
+function useFirstFetchAfterConnect({
+	enabled,
+	connected,
+	refresh,
+}: {
+	enabled: boolean;
+	connected: boolean;
+	refresh: () => void;
+}) {
+	const fetchedBeforeConnectRef = React.useRef(false);
+	const fetchedAfterConnectRef = React.useRef(false);
+
+	React.useEffect(() => {
+		if (!enabled || fetchedAfterConnectRef.current) return;
+
+		if (connected) {
+			fetchedAfterConnectRef.current = true;
+			refresh();
+			return;
+		}
+		if (fetchedBeforeConnectRef.current) return;
+
+		const timeout = setTimeout(() => {
+			fetchedBeforeConnectRef.current = true;
+			refresh();
+		}, FIRST_FETCH_CONNECT_WAIT_MS);
+		return () => clearTimeout(timeout);
+	}, [enabled, connected, refresh]);
 }
 
 /**

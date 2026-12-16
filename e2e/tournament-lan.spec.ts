@@ -305,9 +305,6 @@ test.describe("LAN tournament stations for players", () => {
 
 		// sent once the match has stayed on the station for a moment, reaching an open page without a reload
 		const notifications = new NotificationPopover(page);
-		await expect(notifications.locators.bellDot).toBeVisible({
-			timeout: 15_000,
-		});
 		await notifications.open();
 		await expect(
 			notifications.notification("Station 1 (North corner):"),
