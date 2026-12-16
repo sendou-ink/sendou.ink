@@ -1,3 +1,4 @@
+import * as R from "remeda";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import * as TournamentFactory from "~/db/seed/factories/TournamentFactory";
 import * as TournamentMatchScheduleFactory from "~/db/seed/factories/TournamentMatchScheduleFactory";
@@ -43,6 +44,15 @@ const ROUND_ROBIN: TournamentSettings["bracketProgression"] = [
 	},
 ];
 
+const SWISS: TournamentSettings["bracketProgression"] = [
+	{
+		name: "Swiss",
+		type: "swiss",
+		requiresCheckIn: false,
+		settings: { groupCount: 1, roundCount: 2 },
+	},
+];
+
 const setupStartedMatch = async (
 	overrides?: Partial<Parameters<typeof TournamentFactory.create>[0]>,
 	options?: Parameters<typeof TournamentFactory.create>[1],
@@ -83,6 +93,71 @@ const setupStartedMatch = async (
 		chatRoomId: match.chatRoomId!,
 	};
 };
+
+/** Single elimination of three teams: the first match is played right away, the final waits for its winner. */
+const setupThreeTeamBracket = async () => {
+	const { tournamentId, authorId } = await createThreeTeamTournament();
+	await TournamentFactory.startBracket(tournamentId);
+
+	const matches = await matchesOf(tournamentId);
+	const firstMatch = matches.find((match) => match.chatRoomId !== null);
+	const final = matches.find(
+		(match) =>
+			match.chatRoomId === null &&
+			match.opponentOne !== null &&
+			match.opponentTwo !== null,
+	);
+	invariant(firstMatch?.chatRoomId, "No match playable at the start");
+	invariant(final, "No final");
+
+	return {
+		firstMatch: {
+			tournamentId,
+			authorId,
+			matchId: firstMatch.id,
+			chatRoomId: firstMatch.chatRoomId,
+		},
+		finalId: final.id,
+	};
+};
+
+/** Teams of four, the first one's members are `users.ids()` 2–5, the last one's 10–13. */
+const createThreeTeamTournament = async (
+	bracketProgression?: TournamentSettings["bracketProgression"],
+) => {
+	await users.create(13);
+	const [authorId, ...memberIds] = users.ids();
+	const tournament = await TournamentFactory.create({
+		authorId,
+		...(bracketProgression ? { bracketProgression } : {}),
+	});
+	for (const memberUserIds of R.chunk(memberIds, 4)) {
+		await TournamentTeamFactory.create(
+			{ tournamentId: tournament.id, memberUserIds },
+			{ isCheckedIn: true },
+		);
+	}
+
+	return { tournamentId: tournament.id, authorId };
+};
+
+const matchesOf = (tournamentId: number) =>
+	db
+		.selectFrom("TournamentMatch")
+		.innerJoin(
+			"TournamentStage",
+			"TournamentStage.id",
+			"TournamentMatch.stageId",
+		)
+		.select([
+			"TournamentMatch.id",
+			"TournamentMatch.chatRoomId",
+			"TournamentMatch.opponentOne",
+			"TournamentMatch.opponentTwo",
+			"TournamentMatch.noScreen",
+		])
+		.where("TournamentStage.tournamentId", "=", tournamentId)
+		.execute();
 
 type GameResult = { winner: "one" | "two"; ko: boolean };
 
@@ -245,6 +320,83 @@ describe("BracketRepository league chat room expiry", () => {
 	});
 });
 
+describe("BracketRepository Splattercolor Screen ban", () => {
+	test("bans Screen in a match when it starts with a player who avoids it", async () => {
+		await UserFactory.grant(users.id(9), { noScreen: "ENABLED" });
+
+		const setup = await setupStartedMatch();
+
+		expect(await noScreenOf(setup.matchId)).toBe(1);
+	});
+
+	test("allows Screen in a match when it starts with nobody who avoids it", async () => {
+		const setup = await setupStartedMatch();
+
+		expect(await noScreenOf(setup.matchId)).toBe(0);
+	});
+
+	test("keeps the decision of the start when a player starts avoiding Screen during the match", async () => {
+		const setup = await setupStartedMatch();
+
+		await UserFactory.grant(users.id(9), { noScreen: "ENABLED" });
+		await playOutMatch(setup);
+
+		expect(await noScreenOf(setup.matchId)).toBe(0);
+	});
+
+	test("decides a match waiting for another one's result once it starts", async () => {
+		const { firstMatch, finalId } = await setupThreeTeamBracket();
+		expect(await noScreenOf(finalId)).toBeNull();
+
+		for (const userId of users.ids()) {
+			await UserFactory.grant(userId, { noScreen: "ENABLED" });
+		}
+		await playOutMatch(firstMatch);
+
+		expect(await noScreenOf(finalId)).toBe(1);
+		expect(await noScreenOf(firstMatch.matchId)).toBe(0);
+	});
+
+	test("decides the matches of a swiss round when it is generated", async () => {
+		const { tournamentId } = await createThreeTeamTournament(SWISS);
+		await UserFactory.grant(users.id(13), { noScreen: "ENABLED" });
+		const avoidingTeamId = await teamIdOf(users.id(13));
+
+		await TournamentFactory.playOut(tournamentId);
+
+		const matches = await matchesOf(tournamentId);
+		const playedMatches = matches.filter(
+			(match) => match.opponentOne !== null && match.opponentTwo !== null,
+		);
+		const withAvoidingTeam = (match: (typeof matches)[number]) =>
+			match.opponentOne?.id === avoidingTeamId ||
+			match.opponentTwo?.id === avoidingTeamId;
+
+		// two rounds of three teams: each round one set and one BYE
+		expect(matches).toHaveLength(4);
+		expect(
+			playedMatches.every(
+				(match) => match.noScreen === (withAvoidingTeam(match) ? 1 : 0),
+			),
+		).toBe(true);
+		expect(
+			matches
+				.filter((match) => !playedMatches.includes(match))
+				.map((match) => match.noScreen),
+		).toEqual([null, null]);
+	});
+
+	test("forgets the decision of a match that goes back to waiting", async () => {
+		const { firstMatch, finalId } = await setupThreeTeamBracket();
+		await playOutMatch(firstMatch);
+		expect(await noScreenOf(finalId)).toBe(0);
+
+		await reopenMatch(firstMatch);
+
+		expect(await noScreenOf(finalId)).toBeNull();
+	});
+});
+
 describe("BracketRepository.findByTournamentId", () => {
 	test("counts each opponent's KO wins into totalKos", async () => {
 		const setup = await setupStartedMatch({ bracketProgression: ROUND_ROBIN });
@@ -295,3 +447,21 @@ const roomById = (id: number) =>
 		.selectAll()
 		.where("id", "=", id)
 		.executeTakeFirstOrThrow();
+
+const noScreenOf = async (matchId: number) =>
+	(
+		await db
+			.selectFrom("TournamentMatch")
+			.select("TournamentMatch.noScreen")
+			.where("TournamentMatch.id", "=", matchId)
+			.executeTakeFirstOrThrow()
+	).noScreen;
+
+const teamIdOf = async (userId: number) =>
+	(
+		await db
+			.selectFrom("TournamentTeamMember")
+			.select("TournamentTeamMember.tournamentTeamId")
+			.where("TournamentTeamMember.userId", "=", userId)
+			.executeTakeFirstOrThrow()
+	).tournamentTeamId;

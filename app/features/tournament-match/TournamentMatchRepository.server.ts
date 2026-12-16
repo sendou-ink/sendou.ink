@@ -81,6 +81,7 @@ export function findMatchById(id: number) {
 			"TournamentMatch.startedAt",
 			"TournamentMatch.scheduledAt",
 			"TournamentMatch.scheduleSetByOrganizer",
+			"TournamentMatch.noScreen",
 			"Tournament.mapPickingStyle",
 			"TournamentRound.id as roundId",
 			"TournamentRound.maps as roundMaps",
@@ -112,6 +113,20 @@ export function findMatchById(id: number) {
 		])
 		.where("TournamentMatch.id", "=", id)
 		.executeTakeFirst();
+}
+
+/** Whether Splattercolor Screen is banned in each of the matches, keyed by match id. Matches not started yet are left out. */
+export async function findNoScreenByIds(matchIds: number[]) {
+	if (matchIds.length === 0) return new Map<number, boolean>();
+
+	const rows = await db
+		.selectFrom("TournamentMatch")
+		.select(["TournamentMatch.id", "TournamentMatch.noScreen"])
+		.where("TournamentMatch.id", "in", matchIds)
+		.where("TournamentMatch.noScreen", "is not", null)
+		.execute();
+
+	return new Map(rows.map((row) => [row.id, Boolean(row.noScreen)]));
 }
 
 export function findResultById(id: number) {

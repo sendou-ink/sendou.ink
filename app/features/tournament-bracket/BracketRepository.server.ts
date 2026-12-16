@@ -6,11 +6,12 @@ import {
 	type Transaction,
 } from "kysely";
 import { db } from "~/db/sql";
-import type { DB } from "~/db/tables";
+import type { DB, DBBoolean } from "~/db/tables";
 import * as ChatRepository from "~/features/chat/ChatRepository.server";
 import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as TournamentStreamQueueRepository from "~/features/tournament-stream-queue/TournamentStreamQueueRepository.server";
 import { databaseTimestampNow } from "~/utils/dates";
+import { avoidsScreen } from "~/utils/kysely.server";
 import { matchStatuses } from "./core/engine/status";
 import type {
 	BracketData,
@@ -23,6 +24,13 @@ import type {
 const CHAT_ROOM_LIFESPAN_DAYS = 7;
 // scheduled league sets can be postponed to the end of the season, so their rooms live until the set is decided
 const LEAGUE_CHAT_ROOM_LIFESPAN_DAYS = 60;
+
+const opponentOneId = kyselySql<
+	number | null
+>`"TournamentMatch"."opponentOne" ->> '$.id'`;
+const opponentTwoId = kyselySql<
+	number | null
+>`"TournamentMatch"."opponentTwo" ->> '$.id'`;
 
 /**
  * Full BracketData of all stages, with score/totalKos aggregated over TournamentMatchGameResult.
@@ -261,7 +269,7 @@ export function insertBracket(args: {
 			startedMatches.map((match, i) => [match.id, startedChatRoomIds[i]]),
 		);
 
-		await trx
+		const insertedMatches = await trx
 			.insertInto("TournamentMatch")
 			.values(
 				args.bracket.match.map((match) => ({
@@ -279,7 +287,10 @@ export function insertBracket(args: {
 							: null,
 				})),
 			)
+			.returning(["id", "startedAt"])
 			.execute();
+
+		await decideNoScreen(idsOfStarted(insertedMatches), trx);
 
 		await TournamentStreamQueueRepository.resolvePairs(
 			{
@@ -328,6 +339,11 @@ export async function applyMatchChanges(
 			data: args.result.data,
 			isLeague: args.isLeague,
 		},
+		trx,
+	);
+
+	await syncNoScreen(
+		{ previousData: args.previousData, data: args.result.data },
 		trx,
 	);
 
@@ -575,7 +591,7 @@ export async function insertRoundMatches(
 		playableMatches.map((match, i) => [match, chatRoomIds[i]]),
 	);
 
-	await trx
+	const insertedMatches = await trx
 		.insertInto("TournamentMatch")
 		.values(
 			args.round.matches.map((match) => ({
@@ -591,7 +607,10 @@ export async function insertRoundMatches(
 				startedAt: hasBothOpponents(match) ? databaseTimestampNow() : null,
 			})),
 		)
+		.returning(["id", "startedAt"])
 		.execute();
+
+	await decideNoScreen(idsOfStarted(insertedMatches), trx);
 
 	await TournamentStreamQueueRepository.resolvePairs(
 		{
@@ -654,6 +673,89 @@ export function resetBracket(tournamentStageId: number) {
 			.where("id", "=", tournamentStageId)
 			.execute();
 	});
+}
+
+/**
+ * Decides the Splattercolor Screen ban of a match when it starts and again if a started one gets a different
+ * opponent. One going back to pending forgets it. A roster change or a setting changed later leaves it as is.
+ */
+async function syncNoScreen(
+	args: { previousData: BracketData; data: BracketData },
+	trx: Transaction<DB>,
+): Promise<void> {
+	const previousStatuses = matchStatuses(args.previousData);
+	const statuses = matchStatuses(args.data);
+	const previousMatchById = new Map(
+		args.previousData.match.map((match) => [match.id, match]),
+	);
+
+	const decidedMatchIds: number[] = [];
+	const forgottenMatchIds: number[] = [];
+	for (const match of args.data.match) {
+		const previousMatch = previousMatchById.get(match.id);
+		const wasPending =
+			!previousMatch || previousStatuses.get(match.id) === "PENDING";
+
+		if (statuses.get(match.id) === "PENDING") {
+			if (!wasPending) forgottenMatchIds.push(match.id);
+			continue;
+		}
+
+		if (wasPending || !hasSameOpponents(previousMatch, match)) {
+			decidedMatchIds.push(match.id);
+		}
+	}
+
+	await decideNoScreen(decidedMatchIds, trx);
+
+	if (forgottenMatchIds.length > 0) {
+		await trx
+			.updateTable("TournamentMatch")
+			.set({ noScreen: null })
+			.where("TournamentMatch.id", "in", forgottenMatchIds)
+			.execute();
+	}
+}
+
+/** Splattercolor Screen is banned in the match when a member of either team avoids it. Matches missing an opponent are skipped. */
+async function decideNoScreen(matchIds: number[], trx: Transaction<DB>) {
+	if (matchIds.length === 0) return;
+
+	await trx
+		.updateTable("TournamentMatch")
+		.set((eb) => ({
+			noScreen: eb
+				.exists(
+					eb
+						.selectFrom("TournamentTeamMember")
+						.innerJoin("User", "User.id", "TournamentTeamMember.userId")
+						.select("TournamentTeamMember.userId")
+						.where("TournamentTeamMember.tournamentTeamId", "in", [
+							opponentOneId,
+							opponentTwoId,
+						])
+						.where(avoidsScreen(), "=", 1),
+				)
+				.$castTo<DBBoolean>(),
+		}))
+		.where("TournamentMatch.id", "in", matchIds)
+		.where(opponentOneId, "is not", null)
+		.where(opponentTwoId, "is not", null)
+		.execute();
+}
+
+function idsOfStarted(
+	matches: Array<{ id: number; startedAt: number | null }>,
+) {
+	return matches
+		.filter((match) => match.startedAt !== null)
+		.map((match) => match.id);
+}
+
+function hasSameOpponents(a: MatchData, b: MatchData) {
+	return (
+		a.opponent1?.id === b.opponent1?.id && a.opponent2?.id === b.opponent2?.id
+	);
 }
 
 /** Opponents are stored as JSON with the SQL-aggregated fields stripped (NULL for BYEs). */

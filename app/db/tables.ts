@@ -932,6 +932,12 @@ interface TournamentMatch {
 	scheduledAt: number | null;
 	/** Leagues: the organizer set {@link TournamentMatch.scheduledAt}, closing the candidate board for the teams. */
 	scheduleSetByOrganizer: Generated<DBBoolean>;
+	/**
+	 * Splattercolor Screen is banned in the set because one of its players avoids it. Decided when the match starts,
+	 * `null` before that. Intended: neither a roster change (a sub joining, a player leaving) nor a setting changed
+	 * later changes it.
+	 */
+	noScreen: DBBoolean | null;
 }
 
 /** Leagues: a candidate time one team put on the set's scheduling board. Only exists while open, accepting or rejecting deletes the match's proposals. */

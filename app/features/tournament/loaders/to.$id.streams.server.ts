@@ -9,7 +9,7 @@ import {
 	fetchTournamentStreams,
 	tournamentFromParams,
 } from "~/features/tournament-bracket/core/Tournament.server";
-import { cachedMatchNoScreen } from "~/features/tournament-match/core/matchNoScreen.server";
+import * as TournamentMatchRepository from "~/features/tournament-match/TournamentMatchRepository.server";
 import * as UserCardRepository from "~/features/user-card/UserCardRepository.server";
 import type { SerializeFrom } from "~/utils/remix";
 
@@ -44,31 +44,23 @@ async function withScreenLegality(
 	streams: TournamentStream[],
 	tournament: Tournament,
 ) {
-	const result: Array<TournamentStream & { screenLegal?: boolean }> = [];
+	const streamedMatchIds = streams.map(
+		(stream) => streamedMatch(stream, tournament)?.id ?? null,
+	);
+	const noScreenByMatchId = await TournamentMatchRepository.findNoScreenByIds(
+		streamedMatchIds.filter((matchId) => matchId !== null),
+	);
 
-	for (const stream of streams) {
-		const match = streamedMatch(stream, tournament);
-		const opponentOneId = match?.opponent1?.id;
-		const opponentTwoId = match?.opponent2?.id;
+	return streams.map((stream, i) => {
+		const matchId = streamedMatchIds[i];
+		const noScreen =
+			matchId !== null ? noScreenByMatchId.get(matchId) : undefined;
 
-		if (!match || !opponentOneId || !opponentTwoId) {
-			result.push({ ...stream, screenLegal: undefined });
-			continue;
-		}
-
-		const noScreen = await cachedMatchNoScreen({
-			matchId: match.id,
-			opponentOneId,
-			opponentTwoId,
-			playerIds: [opponentOneId, opponentTwoId].flatMap(
-				(teamId) => tournament.teamById(teamId)?.memberUserIds ?? [],
-			),
-		});
-
-		result.push({ ...stream, screenLegal: !noScreen });
-	}
-
-	return result;
+		return {
+			...stream,
+			screenLegal: noScreen === undefined ? undefined : !noScreen,
+		};
+	});
 }
 
 /** The match in progress a stream shows: the one its team plays, or for a cast the one on stream on it. */

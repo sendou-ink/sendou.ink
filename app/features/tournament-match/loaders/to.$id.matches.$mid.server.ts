@@ -36,7 +36,6 @@ import {
 	mapListFromResults,
 	resolveMatchMapList,
 } from "../core/mapList.server";
-import { cachedMatchNoScreen } from "../core/matchNoScreen.server";
 import type { FindMatchById } from "../TournamentMatchRepository.server";
 import * as TournamentMatchRepository from "../TournamentMatchRepository.server";
 
@@ -116,16 +115,6 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 			}
 		}
 	}
-
-	const noScreen =
-		match.opponentOne?.id && match.opponentTwo?.id
-			? await cachedMatchNoScreen({
-					matchId,
-					opponentOneId: match.opponentOne.id,
-					opponentTwoId: match.opponentTwo.id,
-					playerIds: match.players.map((p) => p.id),
-				})
-			: null;
 
 	const mapList = matchIsOver
 		? match.opponentOne?.id && match.opponentTwo?.id
@@ -245,7 +234,7 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 		),
 		matchIsOver,
 		endedEarly,
-		noScreen,
+		noScreen: match.noScreen === null ? null : Boolean(match.noScreen),
 		chatRooms: await RouteChatRooms.resolve(
 			user,
 			await chatRoomInputs({
