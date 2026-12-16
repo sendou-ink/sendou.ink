@@ -15,6 +15,7 @@ import {
 	dailyAt15,
 	everyHourAt00,
 	everyHourAt30,
+	everyTenMinutes,
 	everyTwoMinutes,
 } from "~/routines/list.server";
 import { assertUnreachable } from "~/utils/types";
@@ -25,6 +26,7 @@ import { requireDevTools } from "../dev-tools-utils.server";
 
 const ROUTINE_SCHEDULES = [
 	{ schedule: "Every 2 minutes", routines: everyTwoMinutes },
+	{ schedule: "Every 10 minutes", routines: everyTenMinutes },
 	{ schedule: "Hourly at :00", routines: everyHourAt00 },
 	{ schedule: "Hourly at :30", routines: everyHourAt30 },
 	{ schedule: "Daily", routines: daily },

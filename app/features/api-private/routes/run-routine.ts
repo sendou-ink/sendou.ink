@@ -14,13 +14,20 @@ export const action = defineAction(
 			badRequest();
 		}
 
-		const { everyHourAt00, everyHourAt30, daily, dailyAt15, everyTwoMinutes } =
-			await import("~/routines/list.server");
+		const {
+			everyHourAt00,
+			everyHourAt30,
+			daily,
+			dailyAt15,
+			everyTenMinutes,
+			everyTwoMinutes,
+		} = await import("~/routines/list.server");
 		const routine = [
 			...everyHourAt00,
 			...everyHourAt30,
 			...daily,
 			...dailyAt15,
+			...everyTenMinutes,
 			...everyTwoMinutes,
 		].find((candidate) => candidate.name === body.name);
 

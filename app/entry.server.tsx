@@ -11,6 +11,7 @@ import {
 	ServerRouter,
 } from "react-router";
 import { ServerConfig } from "~/config.server";
+import * as DailyCounters from "~/features/analytics/core/DailyCounters.server";
 import { devToolsServerHooks } from "~/features/dev-tools/dev-tools-server-hooks.server";
 import * as PresenceEvents from "~/features/presence/core/PresenceEvents.server";
 import { getI18nInstance } from "~/modules/i18n/i18next.server";
@@ -20,6 +21,7 @@ import {
 	dailyAt15,
 	everyHourAt00,
 	everyHourAt30,
+	everyTenMinutes,
 	everyTwoMinutes,
 } from "./routines/list.server";
 import { loadAllDateFnsLocales } from "./utils/dates";
@@ -140,6 +142,12 @@ if (!global.appStartSignal && ServerConfig.isProduction && !IS_E2E_TEST_RUN) {
 		{ timezone: "UTC" },
 	);
 
+	cron.schedule("*/10 * * * *", async () => {
+		for (const routine of everyTenMinutes) {
+			await routine.run();
+		}
+	});
+
 	cron.schedule("*/2 * * * *", async () => {
 		for (const routine of everyTwoMinutes) {
 			await routine.run();
@@ -154,6 +162,13 @@ PresenceEvents.refreshStreaming().catch((error) =>
 
 // a deploy's SIGTERM would otherwise wait on the never-ending event streams
 ServerShutdown.exitOnSignals();
+
+// a deploy would otherwise lose the counts gathered since the last flush
+ServerShutdown.onShutdown(() => {
+	DailyCounters.flush().catch((error) =>
+		logger.error("Failed to flush the daily counters", error),
+	);
+});
 
 process.on("unhandledRejection", (reason: string, p: Promise<any>) => {
 	logger.error("Unhandled Rejection at:", p, "reason:", reason);

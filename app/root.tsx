@@ -24,6 +24,8 @@ import {
 } from "react-router";
 import { Config } from "~/config";
 import type { CustomTheme } from "~/db/tables-json";
+import { pageViewMiddleware } from "~/features/analytics/page-view-middleware.server";
+import { usePageViewReporting } from "~/features/analytics/usePageViewReporting";
 import {
 	isOnAirPath,
 	isOverlayPath,
@@ -112,6 +114,7 @@ export const middleware: Route.MiddlewareFunction[] = [
 	requestContextMiddleware,
 	sessionIdMiddleware,
 	userMiddleware,
+	pageViewMiddleware,
 	i18nMiddleware,
 	timezoneMiddleware,
 ];
@@ -237,6 +240,7 @@ function Document({
 	usePreloadTranslation();
 	useLoadingIndicator();
 	useTriggerToasts();
+	usePageViewReporting();
 	useRevalidateOnStaleTimezone({
 		isLoggedIn: Boolean(rootData?.user),
 		serverTimezone: rootData?.intl.timezone,

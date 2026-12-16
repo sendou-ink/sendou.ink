@@ -5,6 +5,7 @@ import { ComputeLutiDivsRoutine } from "./computeLutiDivs";
 import { DeleteExpiredAvatarAccessoriesRoutine } from "./deleteExpiredAvatarAccessories";
 import { DeleteObsoleteMatchVodsRoutine } from "./deleteObsoleteMatchVods";
 import { DeleteOldAvailabilityRoutine } from "./deleteOldAvailability";
+import { DeleteOldDailyCounterVisitorsRoutine } from "./deleteOldDailyCounterVisitors";
 import { DeleteOldExternalStreamsRoutine } from "./deleteOldExternalStreams";
 import { DeleteOldNotificationsRoutine } from "./deleteOldNotifications";
 import { DeleteOldPendingFriendRequestsRoutine } from "./deleteOldPendingFriendRequests";
@@ -15,6 +16,7 @@ import { DeleteOldVoiceTelemetryRoutine } from "./deleteOldVoiceTelemetry";
 import { DeleteOrphanArtTagsRoutine } from "./deleteOrphanArtTags";
 import { EvictStaleRunningTournamentsRoutine } from "./evictStaleRunningTournaments";
 import { ExpireReadyChecksRoutine } from "./expireReadyChecks";
+import { FlushDailyCountersRoutine } from "./flushDailyCounters";
 import { HelpdeskRecapRoutine } from "./helpdeskRecap";
 import { IndexFeedEventsRoutine } from "./indexFeedEvents";
 import { LobbiesRoutine } from "./lobbies";
@@ -70,6 +72,7 @@ export const daily = [
 	CloseExpiredCommissionsRoutine,
 	CloseExpiredChatRoomsRoutine,
 	DeleteOldVoiceTelemetryRoutine,
+	DeleteOldDailyCounterVisitorsRoutine,
 	DeleteOldUnlinkedScannerMatchesRoutine,
 	DeleteOrphanArtTagsRoutine,
 	DeleteExpiredAvatarAccessoriesRoutine,
@@ -80,6 +83,8 @@ export const daily = [
 
 /** daily at 15:00 UTC, when the staff are around */
 export const dailyAt15 = [HelpdeskRecapRoutine];
+
+export const everyTenMinutes = [FlushDailyCountersRoutine];
 
 export const everyTwoMinutes = [
 	NotifyCheckInStartRoutine,

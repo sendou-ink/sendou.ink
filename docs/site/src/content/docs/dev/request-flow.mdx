@@ -85,6 +85,7 @@ export const middleware: Route.MiddlewareFunction[] = [
 	requestContextMiddleware, // the request's URL, for toast redirects
 	sessionIdMiddleware,
 	userMiddleware, // the logged in user
+	pageViewMiddleware, // answers the browser's page view report, see below
 	i18nMiddleware,
 	timezoneMiddleware, // the viewer's timezone cookie
 ];
@@ -93,6 +94,8 @@ export const middleware: Route.MiddlewareFunction[] = [
 They resolve per request state once and keep it in an `AsyncLocalStorage`, which is why the code further down never passes the request around: `requireUser()` and `getUser()` take no arguments, `getViewerTimezone()` works anywhere on the server and an `errorToast()` thrown deep in an action knows which page to redirect back to.
 
 App wide request logic belongs here and not in the root loader, which resource routes and unmatched paths skip.
+
+`pageViewMiddleware` is the one that can end a request early: on every path change the browser sends a `GET` of the new path with a `Sendou-Page-View` header, which is counted under the route pattern React Router matched (`page-views:/u/:identifier/builds` and `page-users:…` for distinct logged in users in the `DailyCounter` table, bots left out) and answered with an empty 204 before any loader runs. The page's own requests can't be counted instead: a client side navigation to a route without a server loader, or to a hover-prefetched one, sends none, while every revalidation sends one.
 
 ## 3. Loader
 

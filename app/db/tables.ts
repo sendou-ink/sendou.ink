@@ -599,6 +599,24 @@ interface MapNoteTab {
 	plan: string;
 }
 
+/** A count of something per day, e.g. page views of a route. Gathered in memory and added here every 10 minutes (`DailyCounters.flush`). */
+interface DailyCounter {
+	/** YYYY-MM-DD, UTC */
+	day: string;
+	/** What is counted, e.g. `page-views:/u/:identifier` and `page-users:/u/:identifier` (see `pageViewMiddleware`) */
+	key: string;
+	count: number;
+}
+
+/** The users already counted towards a counter of distinct users (`DailyCounter.key`) that day. Deleted once the day is over. */
+interface DailyCounterVisitor {
+	/** YYYY-MM-DD, UTC */
+	day: string;
+	key: string;
+	/** Hash of the user id salted with the day and a server secret, so it can't be traced back to the user or matched across days */
+	visitorHash: string;
+}
+
 /** History of user written public texts, kept for moderators to review */
 interface ModAuditLog {
 	id: GeneratedAlways<number>;
@@ -2077,6 +2095,8 @@ export interface DB {
 	ChatMessage: ChatMessage;
 	ChatMessageReadIndicator: ChatMessageReadIndicator;
 	ChatRoom: ChatRoom;
+	DailyCounter: DailyCounter;
+	DailyCounterVisitor: DailyCounterVisitor;
 	ExternalStream: ExternalStream;
 	Group: Group;
 	GroupLike: GroupLike;
