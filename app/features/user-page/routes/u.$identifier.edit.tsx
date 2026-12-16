@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useLoaderData } from "react-router";
 import { FriendCodePopover } from "~/components/FriendCodePopover";
+import { AvatarAccessoryCard } from "~/features/avatar-accessory/components/AvatarAccessoryCard";
 import { existingImage } from "~/form/image-field";
 import { SendouForm } from "~/form/SendouForm";
 import { useCountryOptions } from "~/hooks/useCountryOptions";
@@ -50,6 +51,9 @@ export default function UserEditPage() {
 			/>
 			<div className="half-width stack md-plus">
 				<DiscordSyncCard />
+				{data.avatarAccessories ? (
+					<AvatarAccessoryCard {...data.avatarAccessories} />
+				) : null}
 				<FriendCodePopover />
 				<SendouForm
 					schema={userEditProfileBaseSchema}

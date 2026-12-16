@@ -34,6 +34,10 @@ import type {
 } from "~/features/admin/admin-constants";
 import type { ApiTokenType } from "~/features/api/api-types";
 import type {
+	AvatarAccessoryId,
+	Placement as AvatarAccessoryPlacement,
+} from "~/features/avatar-accessory/core/AvatarAccessory";
+import type {
 	BroadcastObsAudio,
 	BroadcastSettings,
 	BroadcastStoredState,
@@ -1437,6 +1441,19 @@ interface UserFriendCode {
 	createdAt: Generated<number>;
 }
 
+interface UserAvatarAccessory {
+	id: GeneratedAlways<number>;
+	userId: number;
+	accessory: AvatarAccessoryId;
+	placement: JSONColumnType<AvatarAccessoryPlacement>;
+	/** The avatar with the accessory drawn on it (`UnvalidatedUserSubmittedImage` id). */
+	imgId: number;
+	/** The avatar image `imgId` was drawn on. `null` once that avatar was replaced, then the composite is stale and not shown. */
+	baseImgId: number | null;
+	/** End of the accessory's season, from then on the plain avatar is shown again. */
+	expiresAt: number;
+}
+
 interface UserWidget {
 	userId: number;
 	index: Generated<number>;
@@ -2149,6 +2166,7 @@ export interface DB {
 	UnvalidatedUserSubmittedImage: UnvalidatedUserSubmittedImage;
 	User: User;
 	UserSearch: UserSearch;
+	UserAvatarAccessory: UserAvatarAccessory;
 	UserResultHighlight: UserResultHighlight;
 	/** VIEW over `UnvalidatedUserSubmittedImage`, excludes images awaiting validation. Insert/update via `UnvalidatedUserSubmittedImage`. */
 	UserSubmittedImage: UserSubmittedImage;

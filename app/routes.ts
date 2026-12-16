@@ -81,6 +81,15 @@ export default [
 
 	route("/sidenav", "features/layout/routes/sidenav.ts"),
 
+	route(
+		"/avatar-accessory",
+		"features/avatar-accessory/routes/avatar-accessory.ts",
+	),
+	route(
+		"/avatar-accessory/download",
+		"features/avatar-accessory/routes/avatar-accessory.download.ts",
+	),
+
 	route("/sse", "features/events/routes/sse.ts"),
 	route(
 		"/sse/:connectionId/topics",

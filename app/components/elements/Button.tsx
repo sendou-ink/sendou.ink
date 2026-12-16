@@ -84,6 +84,8 @@ export interface LinkButtonProps {
 	preventScrollReset?: LinkProps["preventScrollReset"];
 	state?: LinkProps["state"];
 	isExternal?: boolean;
+	/** Links to a file the server sends as an attachment: a plain `<a download>`, no client-side navigation. */
+	isDownload?: boolean;
 	className?: string;
 	variant?: SendouButtonProps["variant"];
 	size?: SendouButtonProps["size"];
@@ -101,6 +103,7 @@ export function LinkButton({
 	preventScrollReset,
 	state,
 	isExternal,
+	isDownload,
 	className,
 	variant,
 	size,
@@ -111,13 +114,14 @@ export function LinkButton({
 	testId,
 	"aria-label": ariaLabel,
 }: LinkButtonProps) {
-	if (isExternal) {
+	if (isExternal || isDownload) {
 		return (
 			<a
 				className={buttonClassName({ className, variant, size, shape })}
 				href={to as string}
-				target="_blank"
-				rel="noreferrer"
+				download={isDownload ? "" : undefined}
+				target={isExternal ? "_blank" : undefined}
+				rel={isExternal ? "noreferrer" : undefined}
 				onClick={onClick}
 				data-testid={testId}
 				aria-label={ariaLabel}

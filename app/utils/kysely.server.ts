@@ -21,6 +21,7 @@ import {
 import { db } from "~/db/sql";
 import type { DB, DBBoolean, Tables } from "~/db/tables";
 import type { CustomTheme } from "~/db/tables-json";
+import * as AvatarAccessory from "~/features/avatar-accessory/core/AvatarAccessory";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { SUPPORTER_MIN_PATRON_TIER } from "~/modules/permissions/utils";
 import { dateToDatabaseTimestamp, utcOffsetPeriods } from "./dates";
@@ -155,9 +156,15 @@ export function commonUserSelect<const O extends CommonUserSelectOptions>(
 
 /**
  * File name of the user's avatar (custom one over the one synced from their log in account) or
- * `null`, the client builds the URL with `avatarUrl()`.
+ * `null`, the client builds the URL with `avatarUrl()`. During an avatar accessory season the
+ * avatar with the accessory the user put on is preferred until it expires, unless `withAccessory` is
+ * `false`. Outside the seasons the accessory lookup is left out of the SQL altogether.
  */
-export function userAvatar(eb: ExpressionBuilder<DB, any>, alias = "User") {
+export function userAvatar(
+	eb: ExpressionBuilder<DB, any>,
+	alias = "User",
+	{ withAccessory = true }: { withAccessory?: boolean } = {},
+) {
 	const imageUrlOf = (column: "customAvatarImgId" | "syncedAvatarImgId") =>
 		eb
 			.selectFrom("UserSubmittedImage")
@@ -165,9 +172,74 @@ export function userAvatar(eb: ExpressionBuilder<DB, any>, alias = "User") {
 			.whereRef("UserSubmittedImage.id", "=", sql.ref(`${alias}.${column}`))
 			.$asScalar();
 
+	const plainAvatar = [
+		imageUrlOf("customAvatarImgId"),
+		imageUrlOf("syncedAvatarImgId"),
+	] as const;
+
+	if (!withAccessory || !isAvatarAccessorySeason()) {
+		return eb.fn.coalesce(...plainAvatar).$castTo<string | null>();
+	}
+
+	const accessoryAvatar = eb
+		.selectFrom("UserAvatarAccessory")
+		.innerJoin(
+			"UserSubmittedImage",
+			"UserSubmittedImage.id",
+			"UserAvatarAccessory.imgId",
+		)
+		.select("UserSubmittedImage.url")
+		.whereRef("UserAvatarAccessory.userId", "=", sql.ref(`${alias}.id`))
+		.where("UserAvatarAccessory.expiresAt", ">", sql<number>`unixepoch()`)
+		.where((inner) =>
+			inner("UserAvatarAccessory.baseImgId", "=", userAvatarImgId(eb, alias)),
+		)
+		.$asScalar();
+
 	return eb.fn
-		.coalesce(imageUrlOf("customAvatarImgId"), imageUrlOf("syncedAvatarImgId"))
+		.coalesce(accessoryAvatar, ...plainAvatar)
 		.$castTo<string | null>();
+}
+
+let avatarAccessorySeasonWhileBuilding: boolean | undefined;
+
+/** Whether avatar accessories can be shown right now, which decides the SQL {@link userAvatar} builds. */
+export function isAvatarAccessorySeason() {
+	return (
+		avatarAccessorySeasonWhileBuilding ??
+		AvatarAccessory.availableAt(new Date()).length > 0
+	);
+}
+
+/** Runs `build` with {@link isAvatarAccessorySeason} fixed to `inSeason`, for queries compiled once per season state. */
+export function buildForAvatarAccessorySeason<T>(
+	inSeason: boolean,
+	build: () => T,
+): T {
+	const previous = avatarAccessorySeasonWhileBuilding;
+	avatarAccessorySeasonWhileBuilding = inSeason;
+	try {
+		return build();
+	} finally {
+		avatarAccessorySeasonWhileBuilding = previous;
+	}
+}
+
+/** `UserSubmittedImage` id of the plain avatar {@link userAvatar} shows, or `null` when the user has none. */
+export function userAvatarImgId(
+	eb: ExpressionBuilder<DB, any>,
+	alias = "User",
+) {
+	const imageIdOf = (column: "customAvatarImgId" | "syncedAvatarImgId") =>
+		eb
+			.selectFrom("UserSubmittedImage")
+			.select("UserSubmittedImage.id")
+			.whereRef("UserSubmittedImage.id", "=", sql.ref(`${alias}.${column}`))
+			.$asScalar();
+
+	return eb.fn
+		.coalesce(imageIdOf("customAvatarImgId"), imageIdOf("syncedAvatarImgId"))
+		.$castTo<number | null>();
 }
 
 export type CommonUser = Pick<

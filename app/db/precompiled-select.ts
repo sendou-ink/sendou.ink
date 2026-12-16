@@ -2,9 +2,15 @@
  * Selects built and compiled by Kysely once and then only executed: building a query with
  * subqueries costs more than SQLite takes to run it, which adds up on the per-request hot paths.
  * Only for queries whose SQL never depends on the values: no variable length `in` lists, no
- * conditional `where`s and nothing read from the clock while building ("now" is a parameter).
+ * conditional `where`s and nothing read from the clock while building ("now" is a parameter). The
+ * one exception is whether avatar accessories are in season (`userAvatar()` leaves its lookup out
+ * otherwise): every query is compiled for both states and each run picks the current one.
  */
 import type { Compilable, CompiledQuery, Simplify } from "kysely";
+import {
+	buildForAvatarAccessorySeason,
+	isAvatarAccessorySeason,
+} from "~/utils/kysely.server";
 import { db } from "./sql";
 
 const SENTINEL_MARKER_PREFIX = "__precompiled_param_";
@@ -42,10 +48,19 @@ export function precompileSelect<Params extends object, O>(
 		},
 	});
 
-	const compiled = build(placeholders).compile();
-	const slots = parameterSlots(compiled, sentinels);
+	const compileFor = (inSeason: boolean) => {
+		const compiled = buildForAvatarAccessorySeason(inSeason, () =>
+			build(placeholders).compile(),
+		);
+		return { compiled, slots: parameterSlots(compiled, sentinels) };
+	};
+	const inSeasonQuery = compileFor(true);
+	const offSeasonQuery = compileFor(false);
 
 	const execute = async (params: Params) => {
+		const { compiled, slots } = isAvatarAccessorySeason()
+			? inSeasonQuery
+			: offSeasonQuery;
 		const parameters = compiled.parameters.slice();
 		for (const { index, key } of slots) {
 			parameters[index] = (params as Record<string, unknown>)[key];

@@ -3,6 +3,7 @@ import { Config } from "~/config";
 import type { Tables } from "~/db/tables";
 import type { Preference } from "~/db/tables-json";
 import type { AuthErrorCode } from "~/features/auth/core/errors";
+import type { AvatarAccessoryId } from "~/features/avatar-accessory/core/AvatarAccessory";
 import type {
 	StageBackgroundStyle,
 	StageWaterLevel,
@@ -123,6 +124,8 @@ export const LOG_IN_URL = "/auth";
 export const LOG_IN_RETURN_TO_MAX_LENGTH = 1000;
 export const LOG_OUT_URL = "/auth/logout";
 export const DISCORD_REFRESH_URL = "/auth/refresh";
+export const AVATAR_ACCESSORY_URL = "/avatar-accessory";
+export const AVATAR_ACCESSORY_DOWNLOAD_URL = "/avatar-accessory/download";
 export const ADMIN_PAGE = "/admin";
 export const API_PAGE = "/api";
 export const ARTICLES_MAIN_PAGE = "/a";
@@ -181,6 +184,8 @@ export const PLUS_SUGGESTIONS_PAGE = "/plus/suggestions";
 const STATIC_ASSETS_URL = Config.staticAssetsUrl;
 
 export const BLANK_IMAGE_URL = `${STATIC_ASSETS_URL}/img/blank.gif`;
+export const avatarAccessoryImageUrl = (id: AvatarAccessoryId) =>
+	`${STATIC_ASSETS_URL}/img/avatar-accessories/${id.toLowerCase().replaceAll("_", "-")}.avif`;
 
 /** Pages with an OG image of their own (named after the nav item), rendered by `/admin/og-images`. */
 export const OG_IMAGE_PAGES = [

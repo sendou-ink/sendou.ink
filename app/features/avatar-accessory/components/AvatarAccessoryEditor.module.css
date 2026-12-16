@@ -1,0 +1,82 @@
+.dialog {
+	max-width: 28rem;
+}
+
+.stage {
+	position: relative;
+	width: min(100%, 18rem);
+	aspect-ratio: 1;
+	margin-inline: auto;
+	overflow: hidden;
+	border-radius: var(--radius-box);
+	background-color: var(--color-bg-higher);
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+
+	&:active {
+		cursor: grabbing;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--color-fg-accent);
+		outline-offset: 2px;
+	}
+}
+
+.image {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
+.accessory {
+	position: absolute;
+	max-width: none;
+	pointer-events: none;
+}
+
+.frame {
+	position: absolute;
+	inset: 0;
+	border: 2px solid var(--color-text-on-dark);
+	border-radius: var(--radius-avatar);
+	box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.55);
+	pointer-events: none;
+}
+
+.hint {
+	margin-block-start: var(--s-2);
+	font-size: var(--font-xs);
+	color: var(--color-text-high);
+	text-align: center;
+}
+
+.controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--s-3) var(--s-4);
+	margin-block-start: var(--s-4);
+}
+
+.slider {
+	display: flex;
+	flex: 1 1 10rem;
+	flex-direction: column;
+	gap: var(--s-1);
+	font-size: var(--font-xs);
+	font-weight: var(--weight-semi);
+	color: var(--color-text-high);
+}
+
+.footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--s-2);
+	margin-block-start: var(--s-6);
+}
