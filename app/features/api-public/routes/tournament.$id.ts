@@ -23,16 +23,12 @@ export const loader = async ({ params }: LoaderFunctionArgs) => {
 				"CalendarEventDate.eventId",
 				"CalendarEvent.id",
 			)
-			.select(({ eb, exists, selectFrom }) => [
+			.select(({ eb }) => [
 				"CalendarEvent.name",
 				"CalendarEvent.organizationId",
 				"CalendarEventDate.startsAt",
 				"Tournament.settings",
-				exists(
-					selectFrom("TournamentResult")
-						.where("TournamentResult.tournamentId", "=", tournamentId)
-						.select("TournamentResult.tournamentId"),
-				).as("isFinalized"),
+				"Tournament.isFinalized",
 				concatUserSubmittedImagePrefix(
 					eb
 						.selectFrom("UserSubmittedImage")

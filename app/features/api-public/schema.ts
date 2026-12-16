@@ -131,7 +131,7 @@ export interface GetTournamentResponse {
 	};
 	brackets: TournamentBracket[];
 	organizationId: number | null;
-	/** Has the tournament concluded (results added to user profiles & no editing possible anymore) */
+	/** Has the tournament concluded (no editing possible anymore, results added to user profiles unless it's a test tournament) */
 	isFinalized: boolean;
 }
 

@@ -10,6 +10,7 @@ const LOGO_FILE_NAME = "tournament-logo-abc-123.webp";
 
 const users = UserFactory.pool();
 const organizerId = () => users.id(1);
+const opponentId = () => users.id(2);
 
 const tournamentLoader = wrappedLoader<Response>({ loader });
 
@@ -24,7 +25,7 @@ const fetchTournament = async (tournamentId: number) => {
 
 describe("GET /api/tournament/:id", () => {
 	beforeEach(async () => {
-		await users.create(1);
+		await users.create(2);
 	});
 
 	test("returns the logo as a full URL", async () => {
@@ -40,6 +41,34 @@ describe("GET /api/tournament/:id", () => {
 		const { logoUrl } = await fetchTournament(tournament.id);
 
 		expect(logoUrl).toMatch(/^https?:\/\/.+\/tournament-logo-abc-123\.webp$/);
+	});
+
+	test.each([
+		{ why: "a test tournament", isTest: true },
+		{ why: "a real tournament", isTest: false },
+	])("returns isFinalized true once $why is finalized", async ({ isTest }) => {
+		const tournament = await TournamentFactory.createPlayed(
+			{ authorId: organizerId(), isTest, minMembersPerTeam: 1 },
+			{
+				teamRosters: [[organizerId()], [opponentId()]],
+				playedOut: "all",
+			},
+		);
+
+		const { isFinalized } = await fetchTournament(tournament.id);
+
+		expect(isFinalized).toBe(true);
+	});
+
+	test("returns isFinalized false before the tournament is finalized", async () => {
+		const tournament = await TournamentFactory.createPlayed(
+			{ authorId: organizerId(), isTest: true, minMembersPerTeam: 1 },
+			{ teamRosters: [[organizerId()], [opponentId()]] },
+		);
+
+		const { isFinalized } = await fetchTournament(tournament.id);
+
+		expect(isFinalized).toBe(false);
 	});
 
 	test("returns how teams progress between brackets", async () => {
