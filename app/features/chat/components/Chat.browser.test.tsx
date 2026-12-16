@@ -63,6 +63,24 @@ vi.mock("~/features/events/events-hooks", async (importOriginal) => {
 	};
 });
 
+// stands in for the server function the tab's user card store loads cards with
+const userCardsServer = vi.hoisted(() => ({
+	cards: [] as UserCardData[],
+	onLoad: undefined as (() => void) | undefined,
+}));
+
+vi.mock("~/features/user-card/api/user-card-queries", () => ({
+	userCards: async (userIds: number[]) => {
+		userCardsServer.onLoad?.();
+
+		return Object.fromEntries(
+			userCardsServer.cards
+				.filter((card) => userIds.includes(card.id))
+				.map((card) => [card.id, card]),
+		);
+	},
+}));
+
 const setReadyState = (next: EventsReadyState) => readyStateStore.set(next);
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -138,30 +156,26 @@ type TestRoute = {
 	element?: JSX.Element;
 };
 
-// stand-ins for the `/user-card/:id` resource routes a `loadOnOpen` user card fetches
+// the cards a `loadOnOpen` user card loads, and a stand-in for the friendship resource route it fetches
 const userCardRoutes = (
 	cards: UserCardData[],
 	onLoad?: () => void,
-): TestRoute[] => [
-	{
-		path: "/user-card/:id",
-		loader: ({ params }) => {
-			onLoad?.();
-			return {
-				card: cards.find((card) => card.id === Number(params.id)) ?? null,
-			};
-		},
-	},
-	{
-		path: "/user-card/:id/friendship",
-		loader: () => ({
-			isFriend: false,
-			sentFriendRequest: false,
-			incomingFriendRequestId: null,
-			mutualFriends: [],
-		}),
-	},
-];
+): TestRoute[] => {
+	userCardsServer.cards = cards;
+	userCardsServer.onLoad = onLoad;
+
+	return [userCardFriendshipRoute];
+};
+
+const userCardFriendshipRoute: TestRoute = {
+	path: "/user-card/:id/friendship",
+	loader: () => ({
+		isFriend: false,
+		sentFriendRequest: false,
+		incomingFriendRequestId: null,
+		mutualFriends: [],
+	}),
+};
 
 type ChatTestProps = Partial<ComponentProps<typeof Chat>>;
 

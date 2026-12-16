@@ -58,6 +58,7 @@ import {
 } from "./features/theme/core/provider";
 import { useRevalidateOnStaleTimezone } from "./features/timezone/timezone-hooks";
 import { TranslationPreview } from "./features/translate/components/TranslationPreview";
+import { UserCardsProvider } from "./features/user-card/UserCardsProvider";
 import { VoiceCallHost } from "./features/voice/components/VoiceCallHost";
 import { UnsavedChangesGuard } from "./form/UnsavedChangesGuard";
 import { pendingFetchers } from "./glue/fetcher";
@@ -340,22 +341,24 @@ function Document(props: { children: JSX.Element; data?: RootLoaderData }) {
 							<TranslationPreview />
 							{DevToolbar ? <DevToolbarMount Toolbar={DevToolbar} /> : null}
 							<MyFuse data={props.data} />
-							<ChatProvider
-								user={props.data?.user}
-								roomList={props.data?.chatRoomList}
-							>
-								{props.data?.user ? <VoiceCallHost /> : null}
-								<NotificationsProvider user={props.data?.user}>
-									<UnreadFavicon
-										baseHref={faviconHref(props.data?.devFaviconColors)}
-									/>
-									<LayoutDataProvider data={props.data}>
-										<GlobalStatusProvider user={props.data?.user}>
-											<Layout data={props.data}>{props.children}</Layout>
-										</GlobalStatusProvider>
-									</LayoutDataProvider>
-								</NotificationsProvider>
-							</ChatProvider>
+							<UserCardsProvider>
+								<ChatProvider
+									user={props.data?.user}
+									roomList={props.data?.chatRoomList}
+								>
+									{props.data?.user ? <VoiceCallHost /> : null}
+									<NotificationsProvider user={props.data?.user}>
+										<UnreadFavicon
+											baseHref={faviconHref(props.data?.devFaviconColors)}
+										/>
+										<LayoutDataProvider data={props.data}>
+											<GlobalStatusProvider user={props.data?.user}>
+												<Layout data={props.data}>{props.children}</Layout>
+											</GlobalStatusProvider>
+										</LayoutDataProvider>
+									</NotificationsProvider>
+								</ChatProvider>
+							</UserCardsProvider>
 						</ServerIntlProvider>
 					</UserProvider>
 				</body>

@@ -3,12 +3,9 @@ import { Avatar } from "~/components/Avatar";
 import { SendouButton } from "~/components/elements/Button";
 import { FormWithConfirm } from "~/components/FormWithConfirm";
 import { Check, Clock, RotateCcw, X } from "~/components/icons/lucide";
-import type { Fetcher } from "~/glue/fetcher";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
 import * as RejoinVote from "../core/RejoinVote";
-import { matchSchema } from "../q-match-schemas";
 import styles from "./RematchVotePanel.module.css";
 
 type RematchVoteMember = {
@@ -22,14 +19,12 @@ type RematchVotePanelProps = {
 	members: RematchVoteMember[];
 	votes: RejoinVote.RejoinVote[];
 	viewerUserId: number;
-	fetcher: Fetcher<any>;
+	onVote: (isContinuing: boolean) => void;
+	isVoting: boolean;
 };
 
 export function RematchVotePanel(props: RematchVotePanelProps) {
 	const { t } = useTranslation(["q"]);
-	const { submit } = useActionSubmit(matchSchema, { fetcher: props.fetcher });
-
-	const isPending = () => props.fetcher.state() !== "idle";
 
 	const currentRoundSize = () =>
 		RejoinVote.currentUserIds(
@@ -84,18 +79,14 @@ export function RematchVotePanel(props: RematchVotePanelProps) {
 				{voteFailed() || viewerVotedNo() ? null : (
 					<div class={styles.buttons}>
 						<FormWithConfirm
-							fields={[
-								["_action", "CAST_CONTINUE_VOTE"],
-								["isContinuing", "0"],
-							]}
 							dialogHeading={t("q:match.rematch.vote.noConfirm")}
 							submitButtonText={t("q:match.rematch.vote.no")}
-							fetcher={props.fetcher}
+							onConfirm={() => props.onVote(false)}
 						>
 							<SendouButton
 								variant="outlined"
 								size="small"
-								isDisabled={isPending()}
+								isDisabled={props.isVoting}
 							>
 								{t("q:match.rematch.vote.no")}
 							</SendouButton>
@@ -103,10 +94,8 @@ export function RematchVotePanel(props: RematchVotePanelProps) {
 						<SendouButton
 							variant="primary"
 							size="small"
-							isDisabled={isPending() || viewerVotedYes()}
-							onClick={() =>
-								submit("CAST_CONTINUE_VOTE", { isContinuing: true })
-							}
+							isDisabled={props.isVoting || viewerVotedYes()}
+							onClick={() => props.onVote(true)}
 						>
 							{t("q:match.rematch.vote.yes")}
 						</SendouButton>

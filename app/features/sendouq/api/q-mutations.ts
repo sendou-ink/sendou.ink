@@ -11,6 +11,7 @@ import * as ChatSystemMessage from "~/features/chat/ChatSystemMessage.server";
 import { chatRoomChannel } from "~/features/events/events-types";
 import * as Seasons from "~/features/mmr/core/Seasons";
 import { notify } from "~/features/notifications/core/notify.server";
+import * as matchQueries from "~/features/sendouq-match/api/q-match-queries";
 import * as UserRepository from "~/features/user-page/UserRepository.server";
 import * as VoiceEject from "~/features/voice/core/VoiceEject.server";
 import {
@@ -18,7 +19,6 @@ import {
 	defineMutation,
 	refreshedOnConflict,
 } from "~/form/mutation.server";
-import { loaderRevalidationKey } from "~/glue/route-table";
 import { errorToast, errorToastIfFalsy } from "~/utils/remix.server";
 import { id, normalizeFriendCode } from "~/utils/schema";
 import {
@@ -591,7 +591,9 @@ export const confirmReady = defineMutation(v.void(), async (_, { user }) => {
 		if (matchId) {
 			return redirect(sendouQMatchPage(matchId), {
 				revalidate: [
-					loaderRevalidationKey("features/sendouq-match/routes/q.match.$id"),
+					matchQueries.sqMatch.key,
+					matchQueries.sqMatchReportedWeapons.key,
+					matchQueries.sqMatchChatRooms.key,
 				],
 			});
 		}

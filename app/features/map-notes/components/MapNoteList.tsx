@@ -270,10 +270,10 @@ function TabContent(props: { tab: MapNoteTab }) {
 		<>
 			{hasWeapons(props.tab) ? (
 				<div class={styles.weapons}>
-					<For each={props.tab.weapons}>
+					<For each={props.tab.weapons} keyed={false}>
 						{(team) => (
 							<div class={styles.team}>
-								<For each={team}>
+								<For each={team()}>
 									{(weaponSplId) => (
 										<WeaponImage
 											weaponSplId={weaponSplId}

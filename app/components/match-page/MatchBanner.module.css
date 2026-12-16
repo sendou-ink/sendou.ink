@@ -67,13 +67,15 @@
 	text-transform: uppercase;
 }
 
-/* the new map fades in over the previous one, then the text rises in once it has settled */
+/* the new map fades in over the previous one, then the text rises in once it has settled (a remount mid-swap resumes them) */
 .backdropImageSwapped {
 	animation: settle-in 400ms ease both;
+	animation-delay: calc(-1 * var(--swap-elapsed, 0ms));
 }
 
 .textSwapped {
-	animation: rise-in 250ms cubic-bezier(0.22, 1, 0.36, 1) 400ms both;
+	animation: rise-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	animation-delay: calc(400ms - var(--swap-elapsed, 0ms));
 }
 
 @media (prefers-reduced-motion: reduce) {

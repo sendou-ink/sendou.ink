@@ -54,6 +54,12 @@ const SWITCHES: Array<{
 		description:
 			"Every loader request (page loads, navigations, revalidations, resource routes) waits 2.5s before it runs",
 	},
+	{
+		key: "slowMutations",
+		label: "Slow mutations",
+		description:
+			"Every mutation and action call waits 2.5s before it runs, for testing optimistic updates and pending states",
+	},
 ];
 
 function ServerApp() {

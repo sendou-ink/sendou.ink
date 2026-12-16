@@ -5,15 +5,15 @@ import * as Seasons from "~/features/mmr/core/Seasons";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { SENDOUQ_RULES_PAGE } from "~/utils/urls";
-import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
+import { useSendouQMatch } from "../q-match-hooks";
 
-export function SendouQMatchHeader(props: { data: SendouQMatchLoaderData }) {
+export function SendouQMatchHeader() {
 	const { t } = useTranslation(["q"]);
+	const data = useSendouQMatch();
 
 	const season = () =>
-		Seasons.currentOrPrevious(
-			databaseTimestampToDate(props.data.match.createdAt),
-		)?.nth;
+		Seasons.currentOrPrevious(databaseTimestampToDate(data.match.createdAt))
+			?.nth;
 
 	return (
 		<MatchPageHeader
@@ -29,7 +29,7 @@ export function SendouQMatchHeader(props: { data: SendouQMatchLoaderData }) {
 				</LinkButton>
 			}
 		>
-			{t("q:match.header", { number: props.data.match.id })}
+			{t("q:match.header", { number: data.match.id })}
 		</MatchPageHeader>
 	);
 }

@@ -21,13 +21,14 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { databaseTimestampToDate } from "~/utils/dates";
 import { resolveGroupNames } from "../core/match-timeline";
 import * as SendouQMatch from "../core/SendouQMatch";
-import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
+import { useSendouQMatch } from "../q-match-hooks";
 
-export function SendouQMatchBanner(props: { data: SendouQMatchLoaderData }) {
+export function SendouQMatchBanner() {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
+	const data = useSendouQMatch();
 
-	const match = () => props.data.match;
+	const match = () => data.match;
 
 	const cancelRequesterName = () => {
 		if (!match().cancelRequestedByUserId) return undefined;
@@ -72,10 +73,7 @@ export function SendouQMatchBanner(props: { data: SendouQMatchLoaderData }) {
 
 	return (
 		<MatchBannerContainer>
-			<SendouQMatchBannerTopRow
-				data={props.data}
-				awaitingConfirmation={awaitingConfirmation()}
-			/>
+			<SendouQMatchBannerTopRow awaitingConfirmation={awaitingConfirmation()} />
 			<Show
 				when={!isFinished()}
 				fallback={
@@ -104,7 +102,7 @@ export function SendouQMatchBanner(props: { data: SendouQMatchLoaderData }) {
 						joinPass={joinPass()}
 					/>
 				) : (
-					<Show when={match().currentMap}>
+					<Show when={SendouQMatch.currentMap(match())}>
 						{(currentMap) => (
 							<MatchBanner
 								stageId={currentMap().stageId}
@@ -134,13 +132,11 @@ export function SendouQMatchBanner(props: { data: SendouQMatchLoaderData }) {
 	);
 }
 
-function SendouQMatchBannerTopRow(props: {
-	data: SendouQMatchLoaderData;
-	awaitingConfirmation: boolean;
-}) {
+function SendouQMatchBannerTopRow(props: { awaitingConfirmation: boolean }) {
 	const now = useAutoRerender("ten seconds");
+	const data = useSendouQMatch();
 
-	const match = () => props.data.match;
+	const match = () => data.match;
 	const score = () => SendouQMatch.score(match());
 
 	const startedAt = () => databaseTimestampToDate(match().createdAt);

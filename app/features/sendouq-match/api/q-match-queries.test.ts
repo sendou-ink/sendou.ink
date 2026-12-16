@@ -5,9 +5,8 @@ import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { db } from "~/db/sql";
 import { refreshSendouQInstance } from "~/features/sendouq/core/SendouQ.server";
-import type { SerializeFrom } from "~/utils/remix";
-import { wrappedLoader } from "~/utils/Test";
-import { loader } from "./q.match.$id.server";
+import { readQuery } from "~/utils/Test";
+import * as queries from "./q-match-queries";
 
 const users = UserFactory.pool();
 
@@ -17,49 +16,52 @@ const outsiderId = () => users.id(10);
 const alphaUserIds = () => [users.id(2), users.id(3), users.id(4), users.id(5)];
 const bravoUserIds = () => [users.id(6), users.id(7), users.id(8), users.id(9)];
 
-const matchLoader = wrappedLoader<SerializeFrom<typeof loader>>({ loader });
+beforeEach(async () => {
+	await users.create(10);
+});
 
-describe("q match loader", () => {
-	beforeEach(async () => {
-		await users.create(10);
+const createMatch = (
+	options: { isConcluded?: boolean; createdAt?: Date } = {},
+) =>
+	SQMatchFactory.create(
+		{
+			alphaUserIds: alphaUserIds(),
+			bravoUserIds: bravoUserIds(),
+		},
+		options,
+	);
+
+const groupChatRoomId = async (groupId: number) =>
+	(
+		await db
+			.selectFrom("Group")
+			.select("Group.chatRoomId")
+			.where("Group.id", "=", groupId)
+			.executeTakeFirstOrThrow()
+	).chatRoomId;
+
+const loadAs = (userId: number, matchId: number) =>
+	readQuery(() => queries.sqMatch(String(matchId)), { user: userId });
+
+const chatRoomsOf = (userId: number, matchId: number) =>
+	readQuery(() => queries.sqMatchChatRooms(String(matchId)), {
+		user: userId,
 	});
 
-	const createMatch = (
-		options: { isConcluded?: boolean; createdAt?: Date } = {},
-	) =>
-		SQMatchFactory.create(
-			{
-				alphaUserIds: alphaUserIds(),
-				bravoUserIds: bravoUserIds(),
-			},
-			options,
-		);
+const surfacedRooms = (chatRooms: Awaited<ReturnType<typeof chatRoomsOf>>) =>
+	chatRooms.map(({ room, autoOpen, label }) => ({
+		roomId: room.id,
+		autoOpen,
+		label,
+	}));
 
-	const groupChatRoomId = async (groupId: number) =>
-		(
-			await db
-				.selectFrom("Group")
-				.select("Group.chatRoomId")
-				.where("Group.id", "=", groupId)
-				.executeTakeFirstOrThrow()
-		).chatRoomId;
-
-	const loadAs = (userId: number, matchId: number) =>
-		matchLoader({ user: userId, params: { id: String(matchId) } });
-
-	const surfacedRooms = (data: Awaited<ReturnType<typeof loadAs>>) =>
-		data.chatRooms.map(({ room, autoOpen, label }) => ({
-			roomId: room.id,
-			autoOpen,
-			label,
-		}));
-
+describe("sqMatchChatRooms", () => {
 	test("surfaces both group chats read-only to staff outside the match", async () => {
 		const match = await createMatch();
 
-		const data = await loadAs(staffId(), match.id);
+		const chatRooms = await chatRoomsOf(staffId(), match.id);
 
-		expect(surfacedRooms(data)).toEqual([
+		expect(surfacedRooms(chatRooms)).toEqual([
 			{ roomId: match.chatRoomId, autoOpen: true },
 			{
 				roomId: await groupChatRoomId(match.alphaGroup.id),
@@ -73,7 +75,7 @@ describe("q match loader", () => {
 			},
 		]);
 		// only the room opening on arrival brings its history along
-		expect(data.chatRooms.map((entry) => entry.messages !== null)).toEqual([
+		expect(chatRooms.map((entry) => entry.messages !== null)).toEqual([
 			true,
 			false,
 			false,
@@ -83,9 +85,9 @@ describe("q match loader", () => {
 	test("gives a participant the match chat and their own group chat only", async () => {
 		const match = await createMatch();
 
-		const data = await loadAs(alphaUserIds()[0], match.id);
+		const chatRooms = await chatRoomsOf(alphaUserIds()[0], match.id);
 
-		expect(surfacedRooms(data)).toEqual([
+		expect(surfacedRooms(chatRooms)).toEqual([
 			{ roomId: match.chatRoomId, autoOpen: true },
 			{
 				roomId: await groupChatRoomId(match.alphaGroup.id),
@@ -97,14 +99,29 @@ describe("q match loader", () => {
 	test("gives an outsider no chat rooms at all", async () => {
 		const match = await createMatch();
 
-		const data = await loadAs(outsiderId(), match.id);
+		expect(await chatRoomsOf(outsiderId(), match.id)).toEqual([]);
+	});
 
-		expect(data.chatRooms).toEqual([]);
+	test("gives no chat rooms for a match that doesn't exist", async () => {
+		expect(await chatRoomsOf(staffId(), 999_999)).toEqual([]);
+	});
+});
+
+describe("sqMatch", () => {
+	test("is a 404 for a match that doesn't exist", async () => {
+		const status = await loadAs(staffId(), 999_999).then(
+			() => null,
+			(error: Response) => error.status,
+		);
+
+		expect(status).toBe(404);
 	});
 
 	describe("friend codes", () => {
 		const opponentFriendCode = (data: Awaited<ReturnType<typeof loadAs>>) =>
-			data.userCards[bravoUserIds()[0]]?.friendCode;
+			data.match.groupBravo.members.find(
+				(member) => member.id === bravoUserIds()[0],
+			)?.friendCode;
 
 		test("reveals them to a participant of a recent match", async () => {
 			const match = await createMatch();
@@ -119,12 +136,7 @@ describe("q match loader", () => {
 
 			const data = await loadAs(alphaUserIds()[0], match.id);
 
-			expect(opponentFriendCode(data)).toBeNull();
-			expect(
-				data.match.groupBravo.members.every(
-					(member) => member.friendCode === undefined,
-				),
-			).toBe(true);
+			expect(opponentFriendCode(data)).toBeUndefined();
 		});
 
 		test("keeps revealing them to staff for an old match", async () => {
@@ -140,7 +152,7 @@ describe("q match loader", () => {
 
 			const data = await loadAs(outsiderId(), match.id);
 
-			expect(opponentFriendCode(data)).toBeNull();
+			expect(opponentFriendCode(data)).toBeUndefined();
 		});
 	});
 

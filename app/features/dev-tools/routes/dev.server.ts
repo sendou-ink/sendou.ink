@@ -20,6 +20,7 @@ import {
 import type { LoaderFunctionArgs } from "~/utils/http";
 import { assertUnreachable } from "~/utils/types";
 import * as SlowLoaders from "../core/SlowLoaders.server";
+import * as SlowMutations from "../core/SlowMutations.server";
 import { RESEEDABLE_DATABASE_FILE } from "../dev-tools-constants";
 import { devServerActionSchema } from "../dev-tools-schemas";
 import { requireDevTools } from "../dev-tools-utils.server";
@@ -52,6 +53,7 @@ export const loader = ({ request }: LoaderFunctionArgs) => {
 			seasonEnded: Seasons.isSeasonEndedOverridden(),
 			plusVotingActive: isVotingActiveOverridden(),
 			slowLoaders: SlowLoaders.enabled(),
+			slowMutations: SlowMutations.enabled(),
 		},
 		routineSchedules: ROUTINE_SCHEDULES.map(({ schedule, routines }) => ({
 			schedule,
@@ -69,6 +71,12 @@ export const action = defineAction(
 			case "SET_SWITCH": {
 				if (body.switch === "slowLoaders") {
 					SlowLoaders.setEnabled(body.value);
+
+					return { ok: true, durationMs: null };
+				}
+
+				if (body.switch === "slowMutations") {
+					SlowMutations.setEnabled(body.value);
 
 					return { ok: true, durationMs: null };
 				}

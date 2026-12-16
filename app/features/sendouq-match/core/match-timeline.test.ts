@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
-import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
+import type { SendouQMatchData } from "../api/q-match-queries";
 import {
 	resolveGroupNames,
 	resolveTimelineMaps,
@@ -8,7 +8,7 @@ import {
 	resolveTimelineTeams,
 } from "./match-timeline";
 
-type MatchData = SendouQMatchLoaderData["match"];
+type MatchData = SendouQMatchData["match"];
 
 const ALPHA_ID = 10;
 const BRAVO_ID = 20;

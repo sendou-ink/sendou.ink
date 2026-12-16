@@ -12,6 +12,19 @@ const VIEWER = {
 } as unknown as LoggedInUser;
 const FRIEND = { id: 2, username: "Alice" };
 
+// stands in for the server function the tab's user card store loads cards with
+const userCardsServer = vi.hoisted(() => ({
+	onLoad: undefined as (() => void) | undefined,
+}));
+
+vi.mock("~/features/user-card/api/user-card-queries", () => ({
+	userCards: async (userIds: number[]) => {
+		userCardsServer.onLoad?.();
+
+		return userIds.includes(FRIEND.id) ? { [FRIEND.id]: userCardData() } : {};
+	},
+}));
+
 afterEach(() => {
 	vi.restoreAllMocks();
 });
@@ -94,18 +107,15 @@ function renderFriendMenu(
 	);
 }
 
-// stand-ins for the `/user-card/:id` resource routes the card fetches
+// the card loads through `userCardsServer`, the friendship from a resource route stubbed here
 function stubUserCardRoutes(onUserCardLoad?: () => void) {
+	userCardsServer.onLoad = onUserCardLoad;
 	const originalFetch = window.fetch.bind(window);
 	vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
 		const { pathname } = new URL(
 			input instanceof Request ? input.url : String(input),
 			window.location.href,
 		);
-		if (pathname === `/user-card/${FRIEND.id}`) {
-			onUserCardLoad?.();
-			return Response.json({ card: userCardData() });
-		}
 		if (pathname === `/user-card/${FRIEND.id}/friendship`) {
 			return Response.json({
 				isFriend: true,

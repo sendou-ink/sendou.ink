@@ -68,6 +68,30 @@ export async function existsVisibleByStageId(stageId: StageId) {
 	return Boolean(row);
 }
 
+/** The stages of `stageIds` the viewer sees a note with a tab on (see `existsVisibleByStageId`), none for an anonymous one. */
+export async function findVisibleStageIds(stageIds: StageId[]) {
+	const viewerId = actorIdOrNull();
+	if (viewerId === null || stageIds.length === 0) return [];
+
+	const rows = await db
+		.selectFrom("MapNoteTab")
+		.select("MapNoteTab.stageId")
+		.distinct()
+		.where("MapNoteTab.stageId", "in", stageIds)
+		.where((eb) =>
+			eb.exists(
+				eb
+					.selectFrom("MapNote")
+					.select("MapNote.id")
+					.whereRef("MapNote.id", "=", "MapNoteTab.noteId")
+					.where((noteEb) => visibleTo(noteEb, viewerId)),
+			),
+		)
+		.execute();
+
+	return rows.map((row) => row.stageId);
+}
+
 /**
  * Saves the tabs, in this order, as one note of the logged in user (`authorId`) seen by whom `visibility` says,
  * returning its id. Throws `LimitReachedError` (and saves nothing) if they would have more than

@@ -2,28 +2,27 @@ import { Match, Switch } from "solid-js";
 import { SendouButton } from "~/components/elements/Button";
 import { RotateCcw } from "~/components/icons/lucide";
 import * as sendouqMutations from "~/features/sendouq/api/q-mutations";
-import { useFetcher } from "~/glue/fetcher";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { SENDOUQ_LOOKING_PAGE } from "~/utils/urls";
+import * as mutations from "../api/q-match-mutations";
+import type { SendouQMatchData } from "../api/q-match-queries";
 import * as RejoinVote from "../core/RejoinVote";
-import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
-import { matchSchema } from "../q-match-schemas";
+import { useSendouQMatch } from "../q-match-hooks";
 import { RematchVotePanel } from "./RematchVotePanel";
 
 export function MatchmadeRejoinSection(props: {
-	data: SendouQMatchLoaderData;
-	viewerGroup: NonNullable<SendouQMatchLoaderData["match"]["groupAlpha"]>;
+	viewerGroup: ViewerGroup;
 	viewerUserId: number;
 	awaitingConfirmation: boolean;
 	isOnReporterTeam: boolean;
 }) {
-	const voteFetcher = useFetcher();
+	const data = useSendouQMatch();
+	const castVote = useMutation(mutations.castContinueVote);
 
 	const votes = () =>
 		RejoinVote.extractOwnGroupVotesFromSendouqMatch(
-			props.data.match,
+			data.match,
 			props.viewerUserId,
 		);
 
@@ -48,7 +47,10 @@ export function MatchmadeRejoinSection(props: {
 					}))}
 					votes={votes()!}
 					viewerUserId={props.viewerUserId}
-					fetcher={voteFetcher}
+					onVote={(isContinuing) =>
+						void castVote({ matchId: data.match.id, isContinuing })
+					}
+					isVoting={castVote.pending()}
 				/>
 			</Match>
 		</Switch>
@@ -56,12 +58,13 @@ export function MatchmadeRejoinSection(props: {
 }
 
 export function TrustedRejoinSection(props: {
-	viewerGroup: NonNullable<SendouQMatchLoaderData["match"]["groupAlpha"]>;
+	viewerGroup: ViewerGroup;
 	hasJoinedNewGroup: boolean;
 	someGroupMemberHasJoinedNewGroup: boolean;
 }) {
 	const { t } = useTranslation(["q"]);
-	const lookAgain = useActionSubmit(matchSchema);
+	const data = useSendouQMatch();
+	const lookAgain = useMutation(mutations.lookAgain);
 
 	return (
 		<Switch
@@ -69,9 +72,10 @@ export function TrustedRejoinSection(props: {
 				<div class="stack md items-center">
 					<SendouButton
 						variant="primary"
-						isPending={lookAgain.state() !== "idle"}
+						isPending={lookAgain.pending()}
 						onClick={() => {
-							lookAgain.submit("LOOK_AGAIN", {
+							void lookAgain({
+								matchId: data.match.id,
 								previousGroupId: props.viewerGroup.id,
 							});
 						}}
@@ -99,6 +103,8 @@ export function TrustedRejoinSection(props: {
 		</Switch>
 	);
 }
+
+type ViewerGroup = SendouQMatchData["match"]["groupAlpha"];
 
 function DeclinedSection() {
 	const { t } = useTranslation(["q"]);

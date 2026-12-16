@@ -9,22 +9,28 @@ import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
 import { databaseTimestampNow } from "~/utils/dates";
 import { teamPage } from "~/utils/urls";
+import type { SendouQMatchData } from "../api/q-match-queries";
 import {
 	resolveTimelineMaps,
 	resolveTimelineSpChanges,
 	resolveTimelineTeams,
 } from "../core/match-timeline";
 import * as SendouQMatch from "../core/SendouQMatch";
-import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
+import {
+	useSendouQMatch,
+	useSendouQMatchReportedWeapons,
+} from "../q-match-hooks";
 import { SendouQMatchActionTab } from "./SendouQMatchActionTab";
 
-export function SendouQMatchTabs(props: { data: SendouQMatchLoaderData }) {
+export function SendouQMatchTabs() {
 	const user = useUser();
+	const data = useSendouQMatch();
+	const reportedWeapons = useSendouQMatchReportedWeapons();
 	const isStaff = useHasRole("STAFF");
 	const { t } = useTranslation(["q"]);
 
-	const match = () => props.data.match;
-	const currentMap = () => match().currentMap;
+	const match = () => data.match;
+	const currentMap = () => SendouQMatch.currentMap(match());
 
 	const userSide = () =>
 		SendouQMatch.resolveGroupMemberOf({
@@ -83,7 +89,13 @@ export function SendouQMatchTabs(props: { data: SendouQMatchLoaderData }) {
 		);
 	};
 
-	const notesMap = () => (props.data.hasMapNotes ? currentMap() : undefined);
+	const notesMap = () => {
+		const map = currentMap();
+
+		return map && !isLocked() && data.stageIdsWithMapNotes.includes(map.stageId)
+			? map
+			: undefined;
+	};
 
 	const tabs = () => {
 		const result: Array<"rosters" | "action" | "notes" | "result"> = [
@@ -121,7 +133,6 @@ export function SendouQMatchTabs(props: { data: SendouQMatchLoaderData }) {
 			/>
 			{showActionTab() ? (
 				<SendouQMatchActionTab
-					data={props.data}
 					currentMap={currentMap() ?? undefined}
 					ownTeamId={ownTeamId()}
 					reportedCount={
@@ -139,8 +150,8 @@ export function SendouQMatchTabs(props: { data: SendouQMatchLoaderData }) {
 					score={{ alpha: score().alphaWins, bravo: score().bravoWins }}
 					maps={resolveTimelineMaps(
 						match(),
-						props.data.reportedWeapons,
-						props.data.ingestedScoreboards,
+						reportedWeapons(),
+						data.ingestedScoreboards,
 					)}
 					spChanges={resolveTimelineSpChanges(match())}
 					isOngoing={!isLocked() && hasReportedMaps()}
@@ -159,7 +170,7 @@ export function SendouQMatchTabs(props: { data: SendouQMatchLoaderData }) {
 	);
 }
 
-type MatchData = SendouQMatchLoaderData["match"];
+type MatchData = SendouQMatchData["match"];
 
 function resolveCancelRequesterUsername(match: MatchData) {
 	const allMembers = SendouQMatch.allMembers(match);

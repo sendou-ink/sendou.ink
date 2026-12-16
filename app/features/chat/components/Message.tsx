@@ -8,7 +8,7 @@ import { QRCodeSVG } from "~/components/QRCodeSVG";
 import { Config } from "~/config";
 import {
 	UserCard,
-	useLoadedUserCardData,
+	useUserCardData,
 } from "~/features/user-card/components/UserCard";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import { useHasRole } from "~/modules/permissions/hooks";
@@ -360,7 +360,7 @@ function CustomSticker(props: {
 
 function AuthorAvatar(props: { author: ChatMessageAuthor }) {
 	const context = useContext(MessagesContext);
-	const cardData = useLoadedUserCardData(() => props.author.id);
+	const cardData = useUserCardData(() => props.author.id);
 	// a loaded card follows note edits, the room list's sentiment only its next refetch
 	const sentiment = () => {
 		const card = cardData();

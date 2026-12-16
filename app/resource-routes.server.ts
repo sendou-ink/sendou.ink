@@ -77,9 +77,6 @@ export const resourceRoutes: Record<ResourcePattern, ResourceRouteEntry> = {
 		load: () =>
 			import("./features/notifications/routes/notifications.subscribe"),
 	},
-	"/user-card/:id": {
-		load: () => import("./features/user-card/routes/user-card.$id"),
-	},
 	"/user-card/:id/friendship": {
 		load: () => import("./features/user-card/routes/user-card.$id.friendship"),
 	},

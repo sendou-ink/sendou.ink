@@ -73,7 +73,7 @@ import {
 	qLookingSearchParams,
 	qSearchParams,
 } from "./features/sendouq/q-search-params";
-import * as remote_features_sendouq_match_routes_q_match__id from "./features/sendouq-match/routes/q.match.$id.remote";
+import * as sendouqMatchQueries from "./features/sendouq-match/api/q-match-queries";
 import * as remote_features_sendouq_streams_routes_q_streams from "./features/sendouq-streams/routes/q.streams.remote";
 import * as remote_features_settings_routes_settings from "./features/settings/routes/settings.remote";
 import * as remote_features_team_routes_t__customUrl_edit from "./features/team/routes/t.$customUrl.edit.remote";
@@ -1827,8 +1827,11 @@ export const routes = [
 		component: lazy(
 			() => import("./features/sendouq-match/routes/q.match.$id.tsx"),
 		),
-		remote: remote_features_sendouq_match_routes_q_match__id,
-		search: "all",
+		preload: ({ params }) => {
+			void sendouqMatchQueries.sqMatch(params.id as string);
+			void sendouqMatchQueries.sqMatchReportedWeapons(params.id as string);
+		},
+		chatRooms: (params) => sendouqMatchQueries.sqMatchChatRooms(params.id),
 	}),
 	page({
 		id: "features/sendouq-streams/routes/q.streams",
@@ -2394,7 +2397,6 @@ export const RESOURCE_PATTERNS = [
 	"/presence/choice",
 	"/notifications/seen",
 	"/notifications/subscribe",
-	"/user-card/:id",
 	"/user-card/:id/friendship",
 	"/user-card/:id/note",
 	"/user-report/:id",

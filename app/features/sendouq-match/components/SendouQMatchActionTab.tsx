@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import {
+	type Accessor,
 	createEffect,
 	createMemo,
 	createSignal,
@@ -16,28 +17,32 @@ import { MatchActionTab } from "~/components/match-page/MatchActionTab";
 import { TAB_KEYS } from "~/components/match-page/MatchTabs";
 import { MatchTimeline } from "~/components/match-page/MatchTimeline";
 import { useMatchWeaponReport } from "~/components/match-page/useMatchWeaponReport";
-import { WeaponReporter } from "~/components/match-page/WeaponReporter";
+import {
+	WeaponReporter,
+	type WeaponReporterMap,
+} from "~/components/match-page/WeaponReporter";
 import { useUser } from "~/features/auth/core/user";
 import { FormField } from "~/form/FormField";
 import { SendouForm } from "~/form/SendouForm";
-import type { FormObjectSchema } from "~/form/types";
-import { useFetcher } from "~/glue/fetcher";
-import { useActionSubmit } from "~/hooks/useActionSubmit";
 import { useCooldown } from "~/hooks/useCooldown";
+import { type Mutation, useMutation } from "~/hooks/useMutation";
 import { useTranslation } from "~/modules/i18n/useTranslation";
 import type { ModeShort, StageId } from "~/modules/in-game-lists/types";
+import { databaseTimestampNow } from "~/utils/dates";
+import * as mutations from "../api/q-match-mutations";
+import type { SendouQMatchData } from "../api/q-match-queries";
 import {
 	resolveGroupNames,
 	resolveTimelineMaps,
 	resolveTimelineTeams,
 } from "../core/match-timeline";
 import * as SendouQMatch from "../core/SendouQMatch";
-import type { SendouQMatchLoaderData } from "../loaders/q.match.$id.server";
 import {
-	acceptCancelSchema,
-	matchSchema,
-	requestCancelSchema,
-} from "../q-match-schemas";
+	useSendouQMatch,
+	useSendouQMatchGuess,
+	useSendouQMatchReportedWeapons,
+} from "../q-match-hooks";
+import { cancelMatchFormSchema } from "../q-match-schemas";
 import {
 	MatchmadeRejoinSection,
 	OffSeasonRejoinSection,
@@ -54,16 +59,55 @@ const MAP_CHANGED_COOLDOWN_MS = 10_000;
 type ViewerSide = "ALPHA" | "BRAVO" | null;
 
 export function SendouQMatchActionTab(props: {
-	data: SendouQMatchLoaderData;
 	currentMap?: { stageId: StageId; mode: ModeShort };
 	ownTeamId: number | null;
 	reportedCount: number;
 	viewerSide: ViewerSide;
 }) {
 	const user = useUser();
+	const data = useSendouQMatch();
+	const guess = useSendouQMatchGuess();
 
-	const match = () => props.data.match;
+	const match = () => data.match;
 	const isStaffOnly = () => props.ownTeamId === null;
+
+	// created here, not in the tabs calling them: a guess ending the set (or an undo reopening it) swaps those tabs
+	const reportMap = useMutation(mutations.reportScore, {
+		optimistic: ({ winnerId, reportedCount }) => {
+			const reporter = user();
+			// staff ending the set finalize it, which can't be guessed
+			if (!reporter || isStaffOnly()) return;
+
+			guess((draft) =>
+				SendouQMatch.guessMapReport(draft.match, {
+					winnerId,
+					reportedCount,
+					reportedByUserId: reporter.id,
+					reportedAt: databaseTimestampNow(),
+				}),
+			);
+		},
+	});
+	const undoMapReport = useMutation(mutations.undoMapReport, {
+		optimistic: ({ mapIndex }) =>
+			guess((draft) =>
+				SendouQMatch.guessMapReportUndo(draft.match, {
+					mapIndex,
+					clearsReport: false,
+				}),
+			),
+	});
+	const undoMatchReport = useMutation(mutations.undoMatchReport, {
+		optimistic: () =>
+			guess((draft) =>
+				SendouQMatch.guessMapReportUndo(draft.match, {
+					mapIndex: draft.match.mapList.findLastIndex(
+						(map) => map.winnerGroupId !== null,
+					),
+					clearsReport: true,
+				}),
+			),
+	});
 
 	const awaitingConfirmation = () =>
 		!match().isLocked && SendouQMatch.score(match()).isDecisive;
@@ -104,32 +148,33 @@ export function SendouQMatchActionTab(props: {
 							cancelRequestedByGroupId() !== props.ownTeamId
 						}
 					>
-						<CancelRespondTab data={props.data} />
+						<CancelRespondTab />
 					</Match>
 					<Match when={isLocked()}>
 						<RequeueTab
-							data={props.data}
 							viewerSide={props.viewerSide}
 							isStaffOnly={isStaffOnly()}
 							awaitingConfirmation={false}
+							undoMatchReport={undoMatchReport}
 						/>
 					</Match>
 					<Match when={awaitingConfirmation()}>
 						<RequeueTab
-							data={props.data}
 							viewerSide={props.viewerSide}
 							isStaffOnly={isStaffOnly()}
 							awaitingConfirmation={true}
+							undoMatchReport={undoMatchReport}
 						/>
 					</Match>
 					<Match when={props.currentMap}>
 						{(currentMap) => (
 							<InProgressTab
-								data={props.data}
 								currentMap={currentMap()}
 								ownTeamId={props.ownTeamId}
 								reportedCount={props.reportedCount}
 								userId={loggedInUser().id}
+								reportMap={reportMap}
+								undoMapReport={undoMapReport}
 							/>
 						)}
 					</Match>
@@ -150,9 +195,10 @@ function CancelPendingTab() {
 	);
 }
 
-function CancelRespondTab(props: { data: SendouQMatchLoaderData }) {
+function CancelRespondTab() {
 	const { t } = useTranslation(["q", "common"]);
-	const refuseCancel = useActionSubmit(matchSchema);
+	const data = useSendouQMatch();
+	const refuseCancel = useMutation(mutations.refuseCancel);
 
 	return (
 		<SendouTabPanel id={TAB_KEYS.ACTION}>
@@ -164,9 +210,9 @@ function CancelRespondTab(props: { data: SendouQMatchLoaderData }) {
 					<SendouButton
 						variant="outlined"
 						icon={<X />}
-						isDisabled={refuseCancel.state() !== "idle"}
+						isDisabled={refuseCancel.pending()}
 						onClick={() => {
-							refuseCancel.submit("REFUSE_CANCEL");
+							void refuseCancel({ matchId: data.match.id });
 						}}
 					>
 						{t("common:actions.refuse")}
@@ -180,7 +226,10 @@ function CancelRespondTab(props: { data: SendouQMatchLoaderData }) {
 						heading={t("q:match.cancelMatch")}
 						showCloseButton
 					>
-						<CancelMatchForm match={props.data.match} action="ACCEPT_CANCEL" />
+						<CancelMatchForm
+							match={data.match}
+							mutation={mutations.acceptCancel}
+						/>
 					</SendouDialog>
 				</div>
 			</div>
@@ -189,8 +238,8 @@ function CancelRespondTab(props: { data: SendouQMatchLoaderData }) {
 }
 
 function CancelMatchForm(props: {
-	match: SendouQMatchLoaderData["match"];
-	action: "REQUEST_CANCEL" | "ACCEPT_CANCEL";
+	match: SendouQMatchData["match"];
+	mutation: typeof mutations.requestCancel | typeof mutations.acceptCancel;
 }) {
 	const { t } = useTranslation(["q"]);
 
@@ -200,15 +249,15 @@ function CancelMatchForm(props: {
 			label: () => member.username,
 		}));
 
-	const schema = (): FormObjectSchema =>
-		props.action === "REQUEST_CANCEL"
-			? requestCancelSchema
-			: acceptCancelSchema;
-
 	return (
 		<div class="stack md">
 			<p class="text-lighter text-sm">{t("q:match.cancelMatch.explanation")}</p>
-			<SendouForm schema={schema()} submitButtonTestId="cancel-match-submit">
+			<SendouForm
+				schema={cancelMatchFormSchema}
+				mutation={props.mutation}
+				defaultValues={{ matchId: props.match.id }}
+				submitButtonTestId="cancel-match-submit"
+			>
 				<FormField name="nominatedUserIds" options={playerOptions()} />
 				<FormField name="reason" />
 			</SendouForm>
@@ -217,26 +266,27 @@ function CancelMatchForm(props: {
 }
 
 function RequeueTab(props: {
-	data: SendouQMatchLoaderData;
 	viewerSide: ViewerSide;
 	isStaffOnly: boolean;
 	awaitingConfirmation: boolean;
+	undoMatchReport: Mutation<
+		Parameters<typeof mutations.undoMatchReport>,
+		unknown
+	>;
 }) {
 	const { t } = useTranslation(["q"]);
 	const user = useUser();
+	const data = useSendouQMatch();
+	const reportedWeapons = useSendouQMatchReportedWeapons();
 
-	const match = () => props.data.match;
+	const match = () => data.match;
 	const score = () => {
 		const { alphaWins, bravoWins } = SendouQMatch.score(match());
 		return { alpha: alphaWins, bravo: bravoWins };
 	};
 	const teams = () => resolveTimelineTeams(match(), t);
 	const maps = () =>
-		resolveTimelineMaps(
-			match(),
-			props.data.reportedWeapons,
-			props.data.ingestedScoreboards,
-		);
+		resolveTimelineMaps(match(), reportedWeapons(), data.ingestedScoreboards);
 
 	const viewerGroup = () =>
 		props.viewerSide === "ALPHA"
@@ -284,31 +334,30 @@ function RequeueTab(props: {
 							/>
 						) : null}
 						{props.isStaffOnly && props.awaitingConfirmation ? (
-							<ScoreConfirmerSection data={props.data} viewerSide={null} />
+							<ScoreConfirmerSection viewerSide={null} />
 						) : null}
 					</div>
 				}
 			>
 				{(viewer) => (
 					<div class={styles.rematchContent}>
-						{props.data.isOffSeason ? <OffSeasonRejoinSection /> : null}
-						{!props.data.isOffSeason && viewer().group.matchmade ? (
+						{data.isOffSeason ? <OffSeasonRejoinSection /> : null}
+						{!data.isOffSeason && viewer().group.matchmade ? (
 							<MatchmadeRejoinSection
-								data={props.data}
 								viewerGroup={viewer().group}
 								viewerUserId={viewer().user.id}
 								awaitingConfirmation={props.awaitingConfirmation}
 								isOnReporterTeam={isOnReporterTeam()}
 							/>
 						) : null}
-						{!props.data.isOffSeason &&
+						{!data.isOffSeason &&
 						!viewer().group.matchmade &&
 						(!props.awaitingConfirmation || isOnReporterTeam()) ? (
 							<TrustedRejoinSection
 								viewerGroup={viewer().group}
-								hasJoinedNewGroup={props.data.hasJoinedNewGroup}
+								hasJoinedNewGroup={data.hasJoinedNewGroup}
 								someGroupMemberHasJoinedNewGroup={
-									props.data.someGroupMemberHasJoinedNewGroup
+									data.someGroupMemberHasJoinedNewGroup
 								}
 							/>
 						) : null}
@@ -323,17 +372,13 @@ function RequeueTab(props: {
 							/>
 						) : null}
 						{isOnConfirmerTeam() ? (
-							<ScoreConfirmerSection
-								data={props.data}
-								viewerSide={props.viewerSide}
-							/>
+							<ScoreConfirmerSection viewerSide={props.viewerSide} />
 						) : null}
-						{isOnReporterTeam() ? <ReporterUndoSection /> : null}
+						{isOnReporterTeam() ? (
+							<ReporterUndoSection undoReport={props.undoMatchReport} />
+						) : null}
 						{match().isCanceled ? null : (
-							<WeaponReportSection
-								data={props.data}
-								viewerUserId={viewer().user.id}
-							/>
+							<WeaponReportSection viewerUserId={viewer().user.id} />
 						)}
 					</div>
 				)}
@@ -342,25 +387,19 @@ function RequeueTab(props: {
 	);
 }
 
-function WeaponReportSection(props: {
-	data: SendouQMatchLoaderData;
-	viewerUserId: number;
-}) {
-	const completedMaps = () =>
-		props.data.match.mapList.filter((m) => m.winnerGroupId !== null);
+function WeaponReportSection(props: { viewerUserId: number }) {
+	const data = useSendouQMatch();
 
-	const weaponReport = useMatchWeaponReport(() => ({
+	const completedMaps = () =>
+		data.match.mapList.filter((m) => m.winnerGroupId !== null);
+
+	const weaponReport = useViewerWeaponReport(() => ({
 		maps: completedMaps().map((m, mapIndex) => ({
 			mapIndex,
 			stageId: m.stageId,
 			mode: m.mode,
 		})),
-		pastReported: props.data.reportedWeapons
-			? props.data.reportedWeapons
-					.filter((w) => w.userId === props.viewerUserId)
-					.map((w) => ({ mapIndex: w.mapIndex, weaponSplId: w.weaponSplId }))
-			: [],
-		weaponPoolIds: viewerWeaponPoolIds(props.data, props.viewerUserId),
+		viewerUserId: props.viewerUserId,
 	}));
 
 	return (
@@ -371,13 +410,13 @@ function WeaponReportSection(props: {
 }
 
 function ScoreConfirmerSection(props: {
-	data: SendouQMatchLoaderData;
 	/** `null` for staff confirming on a team's behalf, who get a neutral button. */
 	viewerSide: ViewerSide;
 }) {
 	const { t } = useTranslation(["q"]);
-	const confirmScore = useActionSubmit(matchSchema);
-	const disputeScore = useActionSubmit(matchSchema);
+	const data = useSendouQMatch();
+	const confirmScore = useMutation(mutations.reportScore);
+	const disputeScore = useMutation(mutations.disputeScore);
 	const cooldownUntil = Date.now() + CONFIRM_COOLDOWN_MS;
 	const cooldownSecondsLeft = useCooldown(() => cooldownUntil);
 	const [lossArmedAt, setLossArmedAt] = createSignal<number | null>(null);
@@ -388,7 +427,7 @@ function ScoreConfirmerSection(props: {
 	const isLossArmed = () => lossArmedSecondsLeft() > 0;
 	const [hasDisputed, setHasDisputed] = createSignal(false);
 
-	const match = () => props.data.match;
+	const match = () => data.match;
 
 	const decidingMap = () =>
 		[...match().mapList].reverse().find((m) => m.winnerGroupId !== null);
@@ -434,7 +473,8 @@ function ScoreConfirmerSection(props: {
 	const submitConfirmation = () => {
 		const map = decidingMap();
 		if (!map?.winnerGroupId) return;
-		confirmScore.submit("REPORT_SCORE", {
+		void confirmScore({
+			matchId: match().id,
 			winnerId: map.winnerGroupId,
 			reportedCount: reportedCount(),
 			confirmingReportedAt: map.reportedAt ?? undefined,
@@ -470,7 +510,7 @@ function ScoreConfirmerSection(props: {
 							: "primary"
 				}
 				isDisabled={cooldownSecondsLeft() > 0}
-				isPending={confirmScore.state() !== "idle"}
+				isPending={confirmScore.pending()}
 				onClick={() => {
 					if (outcome() === "loss") {
 						if (!isLossArmed()) {
@@ -501,10 +541,10 @@ function ScoreConfirmerSection(props: {
 				<SendouButton
 					variant="minimal-destructive"
 					size="small"
-					isPending={disputeScore.state() !== "idle"}
+					isPending={disputeScore.pending()}
 					onClick={() => {
 						setHasDisputed(true);
-						disputeScore.submit("DISPUTE_SCORE");
+						void disputeScore({ matchId: match().id });
 					}}
 				>
 					{t("q:match.confirmScore.wrong")}
@@ -514,9 +554,11 @@ function ScoreConfirmerSection(props: {
 	);
 }
 
-function ReporterUndoSection() {
+function ReporterUndoSection(props: {
+	undoReport: Mutation<Parameters<typeof mutations.undoMatchReport>, unknown>;
+}) {
 	const { t } = useTranslation(["q"]);
-	const undoReport = useActionSubmit(matchSchema);
+	const data = useSendouQMatch();
 
 	return (
 		<div class="stack md items-center">
@@ -524,9 +566,9 @@ function ReporterUndoSection() {
 			<SendouButton
 				variant="outlined"
 				size="small"
-				isPending={undoReport.state() !== "idle"}
+				isPending={props.undoReport.pending()}
 				onClick={() => {
-					undoReport.submit("UNDO_MATCH_REPORT");
+					void props.undoReport({ matchId: data.match.id });
 				}}
 			>
 				{t("q:match.undoReport")}
@@ -536,40 +578,51 @@ function ReporterUndoSection() {
 }
 
 function InProgressTab(props: {
-	data: SendouQMatchLoaderData;
 	currentMap: { stageId: StageId; mode: ModeShort };
 	ownTeamId: number | null;
 	reportedCount: number;
 	userId: number;
+	reportMap: Mutation<Parameters<typeof mutations.reportScore>, unknown>;
+	undoMapReport: Mutation<Parameters<typeof mutations.undoMapReport>, unknown>;
 }) {
 	const { t } = useTranslation(["q", "common"]);
-	const reportScore = useActionSubmit(matchSchema);
-	const undoReport = useActionSubmit(matchSchema);
-	const cancelFetcher = useFetcher();
+	const data = useSendouQMatch();
+	const adminCancel = useMutation(mutations.adminCancel);
 
 	const reportedCount = createMemo(() => props.reportedCount);
 
-	// the reported count this viewer's own last report or undo would move the match
-	// to; a change to any other count came from someone else
-	let expectedReportedCount: number | null = null;
+	// the reported counts this viewer's own report or undo in flight moves the match to: its guess, the server's
+	// answer, and back again when it fails; a change to any other count came from someone else
+	const ownReportedCounts = new Set<number>();
+	const isOwnChangePending = () =>
+		props.reportMap.pending() || props.undoMapReport.pending();
 	const [mapChangeCooldownUntil, setMapChangeCooldownUntil] = createSignal<
 		number | null
 	>(null);
+	let previousCount: number | undefined;
 	createEffect(
-		reportedCount,
-		(count) => {
-			const changedByOthers = expectedReportedCount !== count;
-			setMapChangeCooldownUntil(
-				changedByOthers ? Date.now() + MAP_CHANGED_COOLDOWN_MS : null,
-			);
-			expectedReportedCount = null;
+		() => ({ count: reportedCount(), isPending: isOwnChangePending() }),
+		({ count, isPending }) => {
+			if (previousCount !== undefined && count !== previousCount) {
+				setMapChangeCooldownUntil(
+					ownReportedCounts.has(count)
+						? null
+						: Date.now() + MAP_CHANGED_COOLDOWN_MS,
+				);
+			}
+			previousCount = count;
+			// the call settled together with the count it left the match at
+			if (!isPending) ownReportedCounts.clear();
 		},
-		{ defer: true },
 	);
+	const ownChange = (movesTo: number, call: () => Promise<unknown>) => {
+		ownReportedCounts.add(movesTo).add(props.reportedCount);
+		void call();
+	};
 
 	const isStaffOnly = () => props.ownTeamId === null;
 
-	const match = () => props.data.match;
+	const match = () => data.match;
 	const score = () => SendouQMatch.score(match());
 
 	const setEnding = () => {
@@ -597,16 +650,11 @@ function InProgressTab(props: {
 
 	const scoreIsNotZero = () => score().alphaWins > 0 || score().bravoWins > 0;
 
-	const weaponReport = useMatchWeaponReport(() => ({
+	const weaponReport = useViewerWeaponReport(() => ({
 		maps: match()
 			.mapList.slice(0, props.reportedCount + 1)
 			.map((m, mapIndex) => ({ mapIndex, stageId: m.stageId, mode: m.mode })),
-		pastReported: props.data.reportedWeapons
-			? props.data.reportedWeapons
-					.filter((w) => w.userId === props.userId)
-					.map((w) => ({ mapIndex: w.mapIndex, weaponSplId: w.weaponSplId }))
-			: [],
-		weaponPoolIds: viewerWeaponPoolIds(props.data, props.userId),
+		viewerUserId: props.userId,
 	}));
 
 	const groupNames = () => resolveGroupNames(match(), t);
@@ -623,15 +671,17 @@ function InProgressTab(props: {
 					stageId={props.currentMap.stageId}
 					mode={props.currentMap.mode}
 					withKo={false}
-					isSubmitting={reportScore.state() !== "idle"}
+					isSubmitting={props.reportMap.pending()}
 					setEnding={setEnding()}
 					submitCooldownUntil={mapChangeCooldownUntil()}
 					onSubmit={({ winnerId }) => {
-						expectedReportedCount = props.reportedCount + 1;
-						reportScore.submit("REPORT_SCORE", {
-							winnerId,
-							reportedCount: props.reportedCount,
-						});
+						ownChange(props.reportedCount + 1, () =>
+							props.reportMap({
+								matchId: match().id,
+								winnerId,
+								reportedCount: props.reportedCount,
+							}),
+						);
 					}}
 					secondaryAction={
 						isStaffOnly() ? null : <WeaponReporter {...weaponReport} />
@@ -640,10 +690,9 @@ function InProgressTab(props: {
 						<>
 							{isStaffOnly() ? (
 								<FormWithConfirm
-									fields={[["_action", "ADMIN_CANCEL"]]}
 									dialogHeading={t("q:match.adminCancel.confirm")}
 									submitButtonText={t("common:actions.confirm")}
-									fetcher={cancelFetcher}
+									onConfirm={() => void adminCancel({ matchId: match().id })}
 								>
 									<SendouButton
 										variant="minimal-destructive"
@@ -667,22 +716,26 @@ function InProgressTab(props: {
 									heading={t("q:match.cancelMatch")}
 									showCloseButton
 								>
-									<CancelMatchForm match={match()} action="REQUEST_CANCEL" />
+									<CancelMatchForm
+										match={match()}
+										mutation={mutations.requestCancel}
+									/>
 								</SendouDialog>
 							)}
 							<SendouButton
 								variant="minimal-destructive"
 								size="miniscule"
 								icon={<Undo2 size={16} />}
-								isPending={undoReport.state() !== "idle"}
+								isPending={props.undoMapReport.pending()}
 								isDisabled={!scoreIsNotZero()}
 								onClick={() => {
 									const mapIndex = match().mapList.findLastIndex(
 										(m) => m.winnerGroupId !== null,
 									);
 									if (mapIndex < 0) return;
-									expectedReportedCount = props.reportedCount - 1;
-									undoReport.submit("UNDO_MAP_REPORT", { mapIndex });
+									ownChange(props.reportedCount - 1, () =>
+										props.undoMapReport({ matchId: match().id, mapIndex }),
+									);
 								}}
 							>
 								{t("q:match.undoReport")}
@@ -700,7 +753,7 @@ function buildSendouQSetEndingData({
 	scores,
 	t,
 }: {
-	match: SendouQMatchLoaderData["match"];
+	match: SendouQMatchData["match"];
 	scores: [number, number];
 	t: TFunction<["q"]>;
 }) {
@@ -731,11 +784,28 @@ function buildSendouQSetEndingData({
 	};
 }
 
-function viewerWeaponPoolIds(
-	data: SendouQMatchLoaderData,
-	viewerUserId: number,
+/** The viewer's weapon report of the maps given, through the match's weapon report mutations. */
+function useViewerWeaponReport(
+	args: Accessor<{ maps: WeaponReporterMap[]; viewerUserId: number }>,
 ) {
-	return [...data.match.groupAlpha.members, ...data.match.groupBravo.members]
-		.find((member) => member.id === viewerUserId)
-		?.weapons?.map((weapon) => weapon.weaponSplId);
+	const data = useSendouQMatch();
+	const reportedWeapons = useSendouQMatchReportedWeapons();
+
+	return useMatchWeaponReport(
+		() => ({
+			maps: args().maps,
+			pastReported: (reportedWeapons() ?? [])
+				.filter((w) => w.userId === args().viewerUserId)
+				.map((w) => ({ mapIndex: w.mapIndex, weaponSplId: w.weaponSplId })),
+			weaponPoolIds: SendouQMatch.allMembers(data.match)
+				.find((member) => member.id === args().viewerUserId)
+				?.weapons?.map((weapon) => weapon.weaponSplId),
+		}),
+		{
+			report: (report) =>
+				mutations.reportWeapon({ matchId: data.match.id, ...report }),
+			undo: (undo) =>
+				mutations.undoWeaponReport({ matchId: data.match.id, ...undo }),
+		},
+	);
 }

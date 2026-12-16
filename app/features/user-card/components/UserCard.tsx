@@ -67,11 +67,10 @@ import {
 	stageBannerImageUrl,
 	userCardFriendshipPage,
 	userCardNotePage,
-	userCardPage,
 	userPage,
 } from "~/utils/urls";
-import type { UserCardLoaderData } from "../routes/user-card.$id";
 import type { UserCardFriendshipLoaderData } from "../routes/user-card.$id.friendship";
+import { useUserCardsStore } from "../UserCardsProvider";
 import { userCardFriendshipSearchParams } from "../user-card-search-params";
 import type {
 	UserCardData,
@@ -108,17 +107,19 @@ export const UserCardsContext = createContext<
 >(() => undefined);
 
 /**
- * Popover trigger showing the user's card. Data is resolved by `userId` from the closest `UserCardsContext` or
- * the route tree (a parent loader spread `{ userCards }`), or passed as `data`; without data `children` render plain,
- * unless `loadOnOpen` fetches it from `/user-card/:id` on the first press.
+ * Popover trigger showing the user's card. Data is resolved by `userId` from the closest `UserCardsContext`, the
+ * route tree (a parent loader spread `{ userCards }`) or the tab's `UserCardsProvider`, or passed as `data`; without
+ * data `children` render plain, unless `loadOnOpen` loads it into the `UserCardsProvider` on the first press.
  * Friendship data is lazy-loaded from `/user-card/:id/friendship` on first open by a logged-in viewer.
  */
 export function UserCard(props: {
 	userId?: number;
+	// XXX: once every page has moved to lazy cards, take them only from the `UserCardsProvider`: drop `data`, and
+	// the `UserCardsContext` and loader lookups of `useUserCardData` (friend codes then need another way in)
 	data?: UserCardData;
 	/** Fetch and show the mutual friends row. Off by default. */
 	withMutualFriends?: boolean;
-	/** Fetch the card on the first press when no loader provides it, for data from API routes (the chat). */
+	/** Load the card on the first press when nothing provides it, for data from API routes (the chat). */
 	loadOnOpen?: boolean;
 	/** Class of the trigger button. */
 	class?: string;
@@ -160,17 +161,15 @@ function LazyUserCardPopover(props: {
 	const [isActivated, setIsActivated] = createSignal(false);
 	const [isOpen, setIsOpen] = createSignal(false);
 	const fetcher = useFetcher<UserCardFriendshipLoaderData>();
-	const cardFetcher = useCardFetcher(() => props.userId);
-	const data = () => props.data ?? cardFetcher.data()?.card ?? undefined;
+	const cards = useUserCardsStore();
+	const data = () => props.data ?? cards.card(props.userId);
 
 	const activate = () => {
 		const wasActivated = isActivated();
 		setIsActivated(true);
 		setIsOpen(true);
 
-		if (!data() && cardFetcher.state() === "idle") {
-			void cardFetcher.load(userCardPage(props.userId));
-		}
+		if (!data()) cards.request([props.userId]);
 
 		// friendship is fetched by the first press only, a later one just retries a card that came back empty
 		const viewer = user();
@@ -186,12 +185,8 @@ function LazyUserCardPopover(props: {
 		);
 	};
 
-	// a card fetched here is not refreshed by the loaders' revalidation
-	const refreshFetchedCard = () => {
-		if (props.data) return;
-
-		void cardFetcher.load(userCardPage(props.userId));
-	};
+	// a card of the tab's store is not refreshed by the loaders' revalidation
+	const refreshStoredCard = () => cards.refresh(props.userId);
 
 	return (
 		<Show
@@ -201,7 +196,7 @@ function LazyUserCardPopover(props: {
 					type="button"
 					class={[styles.trigger, props.class]}
 					aria-haspopup="dialog"
-					aria-busy={cardFetcher.state() === "loading" ? "true" : undefined}
+					aria-busy={cards.isLoading(props.userId) ? "true" : undefined}
 					onClick={activate}
 				>
 					{props.children}
@@ -218,7 +213,7 @@ function LazyUserCardPopover(props: {
 					trigger={
 						<CardTrigger class={props.class}>{props.children}</CardTrigger>
 					}
-					onNoteChange={refreshFetchedCard}
+					onNoteChange={refreshStoredCard}
 				/>
 			)}
 		</Show>
@@ -258,7 +253,7 @@ function CardTrigger(props: {
 /**
  * The user's card opened from code and placed at the element `triggerRef` returns, for a press that
  * isn't the card's own trigger (a menu item). Mount it on the first open and keep it mounted: the
- * card (unless a route loader provides it) and the friendship are fetched on mount, and the dialogs
+ * card (unless something provides it) and the friendship are fetched on mount, and the dialogs
  * opened from the card outlive it closing.
  */
 export function AnchoredUserCard(props: {
@@ -268,15 +263,12 @@ export function AnchoredUserCard(props: {
 	triggerRef: () => HTMLElement | null | undefined;
 }) {
 	const user = useUser();
-	const lookedUpData = useUserCardData(() => props.userId);
-	const cardFetcher = useCardFetcher(() => props.userId);
+	const data = useUserCardData(() => props.userId);
+	const cards = useUserCardsStore();
 	const friendshipFetcher = useFetcher<UserCardFriendshipLoaderData>();
-	const data = () => lookedUpData() ?? cardFetcher.data()?.card ?? undefined;
 
 	onSettled(() => {
-		if (!data() && cardFetcher.state() === "idle") {
-			void cardFetcher.load(userCardPage(props.userId));
-		}
+		if (!data()) cards.request([props.userId]);
 		if (user()?.id !== props.userId) {
 			void friendshipFetcher.load(
 				userCardFriendshipSearchParams.href(
@@ -287,12 +279,8 @@ export function AnchoredUserCard(props: {
 		}
 	});
 
-	// a card fetched here is not refreshed by the loaders' revalidation
-	const refreshFetchedCard = () => {
-		if (lookedUpData()) return;
-
-		void cardFetcher.load(userCardPage(props.userId));
-	};
+	// a card of the tab's store is not refreshed by the loaders' revalidation
+	const refreshStoredCard = () => cards.refresh(props.userId);
 
 	return (
 		<Show when={data()}>
@@ -304,7 +292,7 @@ export function AnchoredUserCard(props: {
 					isOpen={props.isOpen}
 					onOpenChange={props.onOpenChange}
 					triggerRef={props.triggerRef}
-					onNoteChange={refreshFetchedCard}
+					onNoteChange={refreshStoredCard}
 				/>
 			)}
 		</Show>
@@ -440,34 +428,15 @@ function UserCardPopover(props: {
 }
 
 /**
- * Like {@link useUserCardData}, falling back to the card a `loadOnOpen` `UserCard` of the user
- * fetched, which is refreshed after a private note edit.
+ * `UserCardData` from the closest `UserCardsContext`, any matched route loader that spread `{ userCards }` or else
+ * the tab's `UserCardsProvider`, `undefined` when none has it.
  */
-export function useLoadedUserCardData(
-	userId: Accessor<number | undefined>,
-): Accessor<UserCardData | undefined> {
-	const lookedUpData = useUserCardData(userId);
-	const cardFetcher = useCardFetcher(userId);
-
-	return () => lookedUpData() ?? cardFetcher.data()?.card ?? undefined;
-}
-
-// keyed so every trigger of one user (a chat avatar, name and pings) shares one fetch
-function useCardFetcher(userId: Accessor<number | undefined>) {
-	return useFetcher<UserCardLoaderData>({
-		key: () => {
-			const id = userId();
-			return id === undefined ? undefined : `user-card-${id}`;
-		},
-	});
-}
-
-/** `UserCardData` from any matched route loader that spread `{ userCards }`, or `undefined`. */
 export function useUserCardData(
 	userId: Accessor<number | undefined>,
 ): Accessor<UserCardData | undefined> {
 	const matches = useMatches();
 	const contextCards = useContext(UserCardsContext);
+	const storedCards = useUserCardsStore();
 
 	return () => {
 		const id = userId();
@@ -484,7 +453,7 @@ export function useUserCardData(
 			if (card) return card;
 		}
 
-		return undefined;
+		return storedCards.card(id);
 	};
 }
 

@@ -11,10 +11,7 @@ import * as LobbyProgression from "~/features/lobbies/core/LobbyProgression.serv
 import * as LobbySet from "~/features/lobbies/core/LobbySet";
 import * as LobbyMatchRepository from "~/features/lobbies/LobbyMatchRepository.server";
 import type { ScannerMatch } from "~/features/scanner/core/scanner-match";
-import {
-	loader as qMatchLoader,
-	type SendouQMatchLoaderData,
-} from "~/features/sendouq-match/loaders/q.match.$id.server";
+import * as sendouqMatchQueries from "~/features/sendouq-match/api/q-match-queries";
 import * as SQMatchRepository from "~/features/sendouq-match/SQMatchRepository.server";
 import * as TournamentRepository from "~/features/tournament/TournamentRepository.server";
 import { clearAllTournamentDataCache } from "~/features/tournament-bracket/core/Tournament.server";
@@ -32,7 +29,12 @@ import {
 	dateToDatabaseTimestamp,
 } from "~/utils/dates";
 import { invariant } from "~/utils/invariant";
-import { withUserId, wrappedAction, wrappedLoader } from "~/utils/Test";
+import {
+	readQuery,
+	withUserId,
+	wrappedAction,
+	wrappedLoader,
+} from "~/utils/Test";
 import { action } from "../actions/scanner-ingest.server";
 import * as StoredMatches from "../core/StoredMatches.server";
 import type {
@@ -413,16 +415,20 @@ export function ingest(
 	return ingestAction({ matches }, { user: user.id });
 }
 
-const qMatchLoaderWrapped = wrappedLoader<SendouQMatchLoaderData>({
-	loader: qMatchLoader,
-});
 const tournamentMatchLoaderWrapped = wrappedLoader<TournamentMatchLoaderData>({
 	loader: tournamentMatchLoader,
 });
 
-/** The real `/q/match/:id` loader's data, as an anonymous visitor sees it. */
-export function qMatchPage(matchId: number) {
-	return qMatchLoaderWrapped({ params: { id: String(matchId) } });
+/** The real `/q/match/:id` page's match and reported weapons, as an anonymous visitor sees them. */
+export async function qMatchPage(matchId: number) {
+	const id = String(matchId);
+
+	return {
+		...(await readQuery(() => sendouqMatchQueries.sqMatch(id))),
+		reportedWeapons: await readQuery(() =>
+			sendouqMatchQueries.sqMatchReportedWeapons(id),
+		),
+	};
 }
 
 /** The real `/to/:id/matches/:mid` loader's data, as an anonymous visitor sees it. */

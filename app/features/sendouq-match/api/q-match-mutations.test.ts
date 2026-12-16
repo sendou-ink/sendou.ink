@@ -1,40 +1,50 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import type { reportWeaponSchema } from "~/components/match-page/match-page-schemas";
 import * as SQMatchFactory from "~/db/seed/factories/SQMatchFactory";
 import * as UserFactory from "~/db/seed/factories/UserFactory";
 import { FULL_GROUP_SIZE } from "~/features/sendouq/q-constants";
-import { assertResponseErrored, wrappedAction } from "~/utils/Test";
+import { assertResponseErrored, callMutation } from "~/utils/Test";
 import * as ReportedWeaponRepository from "../ReportedWeaponRepository.server";
 import * as SQMatchRepository from "../SQMatchRepository.server";
-import { action as rawMatchAction } from "./q.match.$id.server";
+import * as mutations from "./q-match-mutations";
 
 const WEAPON_SPL_ID = 40;
 
-const matchAction = wrappedAction<typeof reportWeaponSchema>({
-	action: rawMatchAction,
-});
+/** The mutation's answer, an error toast it throws included. */
+const answerOf = (call: Promise<unknown>) =>
+	call.then(
+		(response) => response as Response,
+		(error: Response) => error,
+	);
 
 const users = UserFactory.pool();
 const playerId = () => users.id(1);
 const enemyId = () => users.id(FULL_GROUP_SIZE + 1);
+const outsiderId = () => users.id(FULL_GROUP_SIZE * 2 + 1);
 
-describe("REPORT_WEAPON", () => {
+describe("reportWeapon", () => {
 	let matchId: number;
 
 	beforeEach(async () => {
-		await users.create(FULL_GROUP_SIZE * 2);
+		await users.create(FULL_GROUP_SIZE * 2 + 1);
 
 		const match = await SQMatchFactory.create({
 			alphaUserIds: users.ids().slice(0, FULL_GROUP_SIZE),
-			bravoUserIds: users.ids().slice(FULL_GROUP_SIZE),
+			bravoUserIds: users.ids().slice(FULL_GROUP_SIZE, FULL_GROUP_SIZE * 2),
 		});
 		matchId = match.id;
 	});
 
-	const reportWeapon = () =>
-		matchAction(
-			{ _action: "REPORT_WEAPON", mapIndex: 0, weaponSplId: WEAPON_SPL_ID },
-			{ user: playerId(), params: { id: String(matchId) } },
+	const reportWeapon = (user = playerId()) =>
+		answerOf(
+			callMutation(
+				() =>
+					mutations.reportWeapon({
+						matchId,
+						mapIndex: 0,
+						weaponSplId: WEAPON_SPL_ID,
+					}),
+				{ user },
+			),
 		);
 
 	test("saves the weapon of a match in progress", async () => {
@@ -65,6 +75,14 @@ describe("REPORT_WEAPON", () => {
 		expect(acceptance.status).toBe("ACCEPTED");
 
 		assertResponseErrored(await reportWeapon(), "Match was canceled");
+		expect(await ReportedWeaponRepository.findByMatchId(matchId)).toBeNull();
+	});
+
+	test("refuses a weapon report of someone outside the match", async () => {
+		assertResponseErrored(
+			await reportWeapon(outsiderId()),
+			"Not a participant of this match",
+		);
 		expect(await ReportedWeaponRepository.findByMatchId(matchId)).toBeNull();
 	});
 });

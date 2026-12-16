@@ -26,6 +26,13 @@ export function score(match: {
 	};
 }
 
+/** The map being played: the first one without a winner, `undefined` once every map of the list has one. */
+export function currentMap<
+	TMap extends { winnerGroupId: number | null },
+>(match: { mapList: TMap[] }) {
+	return match.mapList.find((map) => map.winnerGroupId === null);
+}
+
 /**
  * Game being played, starting from 1: the first unreported map. Once the score
  * is decisive (e.g. awaiting the other team's confirmation) it stays on the
@@ -105,4 +112,69 @@ export function memberTier(member: {
 	if (member.tierName === "CALCULATING") return "CALCULATING" as const;
 
 	return { name: member.tierName, isPlus: Boolean(member.tierIsPlus) };
+}
+
+interface GuessedMatch<TMap extends GuessedMap> {
+	mapList: TMap[];
+	groupAlpha: { id: number };
+	groupBravo: { id: number };
+}
+
+interface GuessedMap {
+	winnerGroupId: number | null;
+	reportedAt: number | null;
+	reportedByUserId: number | null;
+}
+
+/**
+ * Writes into `match` (a store draft of the match page's match) the winner of the map being played as the server
+ * saves it, so the page shows the report (and the next map, see {@link currentMap}) before the server answers. Writes
+ * nothing for a report the server takes as something else: one confirming the score (the score is decisive already)
+ * or a stale one (`reportedCount` no longer the count of maps reported).
+ */
+export function guessMapReport<TMap extends GuessedMap>(
+	match: GuessedMatch<TMap>,
+	report: {
+		winnerId: number;
+		reportedCount: number;
+		reportedByUserId: number;
+		reportedAt: number;
+	},
+) {
+	const reportedCount = match.mapList.filter(
+		(map) => map.winnerGroupId !== null,
+	).length;
+	if (score(match).isDecisive || reportedCount !== report.reportedCount) {
+		return;
+	}
+
+	const reportedMap = match.mapList[reportedCount];
+	if (!reportedMap) return;
+
+	reportedMap.winnerGroupId = report.winnerId;
+	reportedMap.reportedAt = report.reportedAt;
+	reportedMap.reportedByUserId = report.reportedByUserId;
+}
+
+/**
+ * Writes into `match` (a store draft of the match page's match) the undo of the latest reported map as the server
+ * saves it, so that map is the one played again: undoing a map of a match in progress clears its winner only,
+ * undoing the score reported as deciding (`clearsReport`) its report too. Writes nothing when `mapIndex` is not the
+ * latest reported map.
+ */
+export function guessMapReportUndo<TMap extends GuessedMap>(
+	match: GuessedMatch<TMap>,
+	{ mapIndex, clearsReport }: { mapIndex: number; clearsReport: boolean },
+) {
+	const latestReportedIndex = match.mapList.findLastIndex(
+		(map) => map.winnerGroupId !== null,
+	);
+	if (mapIndex < 0 || mapIndex !== latestReportedIndex) return;
+
+	const undoneMap = match.mapList[mapIndex];
+	undoneMap.winnerGroupId = null;
+	if (clearsReport) {
+		undoneMap.reportedAt = null;
+		undoneMap.reportedByUserId = null;
+	}
 }

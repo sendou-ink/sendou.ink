@@ -1,32 +1,24 @@
+import type { RouteProps } from "@solidjs/router";
+import { createMemo, createOptimisticStore } from "solid-js";
 import { Main } from "~/components/Main";
 import { MatchPage } from "~/components/match-page/MatchPage";
-import { useLiveRevalidation } from "~/features/chat/chat-hooks";
-import { useLoaderData } from "~/glue/matches";
-import type { MetaFunction } from "~/utils/http";
-import { metaTags, ogPageImage, type SerializeFrom } from "~/utils/remix";
+import { useLiveQueries } from "~/features/chat/chat-hooks";
+import { UserCardsContext } from "~/features/user-card/components/UserCard";
+import { useUserCards } from "~/features/user-card/user-card-hooks";
+import type { UserCardsById } from "~/features/user-card/user-card-types";
+import { useMetaTags } from "~/hooks/useMetaTags";
+import { ogPageImage } from "~/utils/remix";
 import type { SendouRouteHandle } from "~/utils/remix.server";
 import { navIconUrl, SENDOUQ_PAGE } from "~/utils/urls";
+import type { SendouQMatchData } from "../api/q-match-queries";
+import * as queries from "../api/q-match-queries";
 import { SendouQMatchBanner } from "../components/SendouQMatchBanner";
 import { SendouQMatchHeader } from "../components/SendouQMatchHeader";
 import { SendouQMatchTabs } from "../components/SendouQMatchTabs";
-import type { loader } from "../loaders/q.match.$id.server";
-
-export const meta: MetaFunction = (args) => {
-	const data = args.loaderData as SerializeFrom<typeof loader> | null;
-
-	if (!data) return [];
-
-	return metaTags({
-		title: `SendouQ - Match #${data.match.id}`,
-		description: `${new Intl.ListFormat("en-US").format(
-			data.match.groupAlpha.members.map((m) => m.username),
-		)} vs. ${new Intl.ListFormat("en-US").format(
-			data.match.groupBravo.members.map((m) => m.username),
-		)}`,
-		image: ogPageImage("sendouq"),
-		location: args.location,
-	});
-};
+import {
+	SendouQMatchContext,
+	SendouQMatchReportedWeaponsContext,
+} from "../q-match-hooks";
 
 export const handle: SendouRouteHandle = {
 	i18n: ["q", "user"],
@@ -37,20 +29,63 @@ export const handle: SendouRouteHandle = {
 	}),
 };
 
-export default function SendouQMatchPage() {
-	const data = useLoaderData<typeof loader>();
-
+export default function SendouQMatchPage(props: RouteProps<"/q/match/:id">) {
+	const [data, guess] = createOptimisticStore(() =>
+		queries.sqMatch(props.params.id),
+	);
+	const reportedWeapons = createMemo(() =>
+		queries.sqMatchReportedWeapons(props.params.id),
+	);
 	// the page's updates are broadcast to its chat room, subscribed to by the chat
-	// provider via the loader's chatRooms rather than by a topic of our own
-	useLiveRevalidation();
+	// provider via the page's chatRooms rather than by a topic of our own
+	useLiveQueries([queries.sqMatch.key, queries.sqMatchReportedWeapons.key]);
+	const matchUserCards = useUserCards(() =>
+		matchMembers(data.match).map((member) => member.id),
+	);
+	const userCards = () => withFriendCodes(matchUserCards(), data.match);
+
+	useMetaTags(() => ({
+		title: `SendouQ - Match #${data.match.id}`,
+		description: `${new Intl.ListFormat("en-US").format(
+			data.match.groupAlpha.members.map((m) => m.username),
+		)} vs. ${new Intl.ListFormat("en-US").format(
+			data.match.groupBravo.members.map((m) => m.username),
+		)}`,
+		image: ogPageImage("sendouq"),
+	}));
 
 	return (
-		<Main>
-			<MatchPage>
-				<SendouQMatchHeader data={data} />
-				<SendouQMatchBanner data={data} />
-				<SendouQMatchTabs data={data} />
-			</MatchPage>
-		</Main>
+		<SendouQMatchContext value={{ data, guess }}>
+			<SendouQMatchReportedWeaponsContext value={reportedWeapons}>
+				<UserCardsContext value={userCards}>
+					<Main>
+						<MatchPage>
+							<SendouQMatchHeader />
+							<SendouQMatchBanner />
+							<SendouQMatchTabs />
+						</MatchPage>
+					</Main>
+				</UserCardsContext>
+			</SendouQMatchReportedWeaponsContext>
+		</SendouQMatchContext>
 	);
+}
+
+function matchMembers(match: SendouQMatchData["match"]) {
+	return [...match.groupAlpha.members, ...match.groupBravo.members];
+}
+
+// the cards come without friend codes, the match has them for the viewers who may see them
+function withFriendCodes(
+	cards: UserCardsById,
+	match: SendouQMatchData["match"],
+): UserCardsById {
+	const result: UserCardsById = {};
+	for (const member of matchMembers(match)) {
+		const card = cards[member.id];
+		if (card)
+			result[member.id] = { ...card, friendCode: member.friendCode ?? null };
+	}
+
+	return result;
 }

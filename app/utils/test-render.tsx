@@ -15,6 +15,7 @@ import { flush, Loading } from "solid-js";
 import { afterEach } from "vitest";
 import { page, utils } from "vitest/browser";
 import { UserProvider } from "~/features/auth/core/user";
+import { UserCardsProvider } from "~/features/user-card/UserCardsProvider";
 import {
 	type Match,
 	RouteMatchesProvider,
@@ -99,9 +100,11 @@ async function mount(
 	const dispose = solidRender(
 		() => (
 			<UserProvider user={options.user}>
-				<Router>
-					{(props) => <MatchesProvider>{props.children}</MatchesProvider>}
-				</Router>
+				<UserCardsProvider>
+					<Router>
+						{(props) => <MatchesProvider>{props.children}</MatchesProvider>}
+					</Router>
+				</UserCardsProvider>
 			</UserProvider>
 		),
 		container,

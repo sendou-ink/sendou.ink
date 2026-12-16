@@ -4,9 +4,10 @@ import * as RequestLog from "./core/RequestLog.server";
 import * as ServerConsole from "./core/ServerConsole.server";
 import * as ServerFunctionCalls from "./core/ServerFunctionCalls.server";
 import * as SlowLoaders from "./core/SlowLoaders.server";
+import * as SlowMutations from "./core/SlowMutations.server";
 
 export interface DevToolsServerHooks {
-	/** Records each request's database queries and the server's console errors, and delays loaders while "Slow loaders" is on. */
+	/** Records each request's database queries and the server's console errors, and delays loaders and mutations while "Slow loaders" or "Slow mutations" is on. */
 	middleware: MiddlewareFunction<Response>;
 	/** Records a query against the request being handled, from the database's log hook. */
 	recordQuery: (event: LogEvent) => void;
@@ -23,6 +24,7 @@ export const devToolsServerHooks: DevToolsServerHooks | null = {
 	middleware: async ({ request }, next) => {
 		ServerConsole.install();
 		await SlowLoaders.delay(request);
+		await SlowMutations.delay(request);
 
 		return RequestLog.track(
 			request,

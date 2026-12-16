@@ -200,27 +200,22 @@ class SendouQClass {
 			isTeamBravoMember,
 		);
 
-		const reportedMapsCount = match.mapList.filter(
-			(map) => map.winnerGroupId,
-		).length;
-		const currentMapRaw = match.mapList.at(reportedMapsCount);
-		const currentMap = currentMapRaw
-			? {
-					...currentMapRaw,
-					voters: this.#currentMapVoters({
-						currentMap: currentMapRaw,
-						groupAlpha: alphaCensored,
-						groupBravo: bravoCensored,
-						preferences: matchMapPreferences(match),
-					}),
-				}
-			: undefined;
-
+		const preferences = matchMapPreferences(match);
+		// every map's, so the page can show the next map's at once when it guesses a report
+		const mapList = match.mapList.map((map) => ({
+			...map,
+			voters: this.#mapVoters({
+				map,
+				groupAlpha: alphaCensored,
+				groupBravo: bravoCensored,
+				preferences,
+			}),
+		}));
 		return {
 			...match,
 			chatRoomId: isMatchInsider ? match.chatRoomId : undefined,
 			noScreen: Boolean(match.noScreen),
-			currentMap,
+			mapList,
 			groupAlpha: alphaCensored,
 			groupBravo: bravoCensored,
 		};
@@ -458,13 +453,13 @@ class SendouQClass {
 		return group.members.length === FULL_GROUP_SIZE;
 	}
 
-	#currentMapVoters({
-		currentMap,
+	#mapVoters({
+		map,
 		groupAlpha,
 		groupBravo,
 		preferences,
 	}: {
-		currentMap: DBMatch["mapList"][number];
+		map: DBMatch["mapList"][number];
 		groupAlpha: {
 			id: number;
 			members: Array<{
@@ -484,7 +479,7 @@ class SendouQClass {
 		preferences: ReturnType<typeof matchMapPreferences>;
 	}) {
 		const pickerGroups = [groupAlpha, groupBravo].filter(
-			(g) => currentMap.source === "BOTH" || String(g.id) === currentMap.source,
+			(g) => map.source === "BOTH" || String(g.id) === map.source,
 		);
 		if (pickerGroups.length === 0) return [];
 
@@ -492,7 +487,7 @@ class SendouQClass {
 			preferences.flatMap((player) => {
 				const member = pickerGroup.members.find((m) => m.id === player.userId);
 				if (!member) return [];
-				if (!MapVotes.votesFor(player.preferences, currentMap)) return [];
+				if (!MapVotes.votesFor(player.preferences, map)) return [];
 				return [
 					{
 						id: member.id,

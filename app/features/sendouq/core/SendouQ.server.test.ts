@@ -1,7 +1,6 @@
 import { subMinutes, subSeconds } from "date-fns";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { backdate } from "~/db/seed/core/backdate";
-import * as SplatoonFaker from "~/db/seed/core/SplatoonFaker";
 import * as GroupMatchContinueVoteFactory from "~/db/seed/factories/GroupMatchContinueVoteFactory";
 import * as SkillFactory from "~/db/seed/factories/SkillFactory";
 import * as SQGroupFactory from "~/db/seed/factories/SQGroupFactory";
@@ -1074,8 +1073,22 @@ describe("SendouQ", () => {
 
 			const match = await mapMatchOn({ mode: "SZ", stageId: 1 });
 
-			expect(match.currentMap?.voters.map((voter) => voter.id)).toEqual([
+			expect(match.mapList[0].voters.map((voter) => voter.id)).toEqual([
 				users.id(1),
+			]);
+		});
+
+		test("counts only the picking group's players as voters of a map one group picked", async () => {
+			await pooling(1, "SZ", [1]);
+			await pooling(5, "SZ", [1]);
+
+			const match = await mapMatchOn(
+				{ mode: "SZ", stageId: 1 },
+				{ pickedBy: "BRAVO" },
+			);
+
+			expect(match.mapList[0].voters.map((voter) => voter.id)).toEqual([
+				users.id(5),
 			]);
 		});
 
@@ -1084,7 +1097,7 @@ describe("SendouQ", () => {
 
 			const match = await mapMatchOn({ mode: "SZ", stageId: 1 });
 
-			expect(match.currentMap?.voters).toEqual([]);
+			expect(match.mapList[0].voters).toEqual([]);
 		});
 
 		test("counts a team's group on the team's pool rather than its members' own", async () => {
@@ -1101,7 +1114,7 @@ describe("SendouQ", () => {
 
 			const match = await mapMatchOn({ mode: "SZ", stageId: 1 });
 
-			expect(match.currentMap?.voters.map((voter) => voter.id)).toEqual(
+			expect(match.mapList[0].voters.map((voter) => voter.id)).toEqual(
 				userIds([1, 2, 3, 4]),
 			);
 		});
@@ -1175,25 +1188,6 @@ describe("SendouQ", () => {
 
 			expect(isContinuingOf(1)).toBe(true);
 			expect(isContinuingOf(2)).toBeNull();
-		});
-
-		test("has no current map once every map of the list is reported", async () => {
-			const { id } = await SQMatchFactory.create(
-				{
-					alphaUserIds: userIds([1, 2, 3, 4]),
-					bravoUserIds: userIds([5, 6, 7, 8]),
-					mapList: SplatoonFaker.mapList(4).map((map) => ({
-						...map,
-						source: "BOTH" as const,
-					})),
-				},
-				{ isConcluded: true },
-			);
-			await refreshSendouQInstance();
-
-			const match = SendouQ.mapMatch((await SQMatchRepository.findById(id))!);
-
-			expect(match.currentMap).toBeUndefined();
 		});
 
 		test("shows the tiers snapshotted when the match was made", async () => {
@@ -1358,7 +1352,11 @@ const viewer = async (position: number) => {
 };
 
 /** The match page's view of a match played on one known map, its first four users against the rest. */
-const mapMatchOn = async (map: { mode: ModeShort; stageId: StageId }) => {
+/** Maps a match of users 1-4 against 5-8 on one map, picked by both groups unless `pickedBy` one of them. */
+const mapMatchOn = async (
+	map: { mode: ModeShort; stageId: StageId },
+	{ pickedBy }: { pickedBy?: "ALPHA" | "BRAVO" } = {},
+) => {
 	const { id } = await SQMatchFactory.create({
 		alphaUserIds: userIds([1, 2, 3, 4]),
 		bravoUserIds: userIds([5, 6, 7, 8]),
@@ -1369,7 +1367,18 @@ const mapMatchOn = async (map: { mode: ModeShort; stageId: StageId }) => {
 	const match = await SQMatchRepository.findById(id);
 	invariant(match, "Match not found");
 
-	return SendouQ.mapMatch(match);
+	if (!pickedBy) return SendouQ.mapMatch(match);
+
+	// a group's id only exists once the factory made it, so its pick is set on the match read back
+	const pickerGroup =
+		pickedBy === "ALPHA" ? match.groupAlpha : match.groupBravo;
+	return SendouQ.mapMatch({
+		...match,
+		mapList: match.mapList.map((mapListMap) => ({
+			...mapListMap,
+			source: String(pickerGroup.id),
+		})),
+	});
 };
 
 /** Ranks users 1-4 DIAMOND, 5-8 PLATINUM+ (one sub-tier below) and 9-12 SILVER (six sub-tiers below). */
