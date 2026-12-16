@@ -1483,6 +1483,23 @@ interface UserWidget {
 	index: Generated<number>;
 	widget: JSONColumnType<StoredWidget>;
 }
+
+/**
+ * One row each time a user enters SendouQ: creates a group, joins one or queues again from a match.
+ * Kept after the group is gone, unlike `Group`/`GroupMember` whose rows an unmatched group deletes
+ * when it leaves, so it counts the players who never got a match too.
+ *
+ * @example
+ * -- SendouQ players per UTC hour on one day
+ * select strftime('%H', "createdAt", 'unixepoch') as "hour", count(distinct "userId")
+ * from "SendouQActivity"
+ * where "createdAt" >= unixepoch('2026-12-16') and "createdAt" < unixepoch('2026-12-17')
+ * group by "hour";
+ */
+interface SendouQActivity {
+	userId: number;
+	createdAt: Generated<number>;
+}
 interface ApiToken {
 	id: GeneratedAlways<number>;
 	userId: number;
@@ -2200,6 +2217,7 @@ export interface DB {
 	TenStarWeapon: TenStarWeapon;
 	UserFriendCode: UserFriendCode;
 	UserWidget: UserWidget;
+	SendouQActivity: SendouQActivity;
 	UserReport: UserReport;
 	Video: Video;
 	VideoMatch: VideoMatch;

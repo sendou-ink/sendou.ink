@@ -166,6 +166,7 @@ export async function insert(args: CreateGroupArgs) {
 				userId: args.userId,
 			})
 			.execute();
+		await insertActivity([args.userId], trx);
 
 		if (!(await isGroupCorrect(createdGroup.id, trx))) {
 			throw new SendouQError("Group has a member in multiple groups");
@@ -260,6 +261,7 @@ export async function insertFromPrevious(
 				}),
 			)
 			.execute();
+		await insertActivity(args.memberUserIds, trx);
 
 		await syncTeamId(createdGroup.id, trx);
 
@@ -484,6 +486,7 @@ export async function insertMember(
 				addedByUserId,
 			})
 			.execute();
+		await insertActivity([userId], trx);
 
 		await syncTeamId(groupId, trx);
 		await deleteLikesAndSuggestionsByGroupId(groupId, trx);
@@ -1439,4 +1442,11 @@ function withQuickAddedMembers(
 	}
 
 	return result;
+}
+
+function insertActivity(userIds: number[], trx: Transaction<DB>) {
+	return trx
+		.insertInto("SendouQActivity")
+		.values(userIds.map((userId) => ({ userId })))
+		.execute();
 }

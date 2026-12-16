@@ -107,6 +107,15 @@ describe("insert", () => {
 		expect(rooms[0].type).toBe("SQ_GROUP");
 	});
 
+	test("records the user's SendouQ activity, kept after they leave", async () => {
+		const user = await UserFactory.create();
+
+		await SQGroupRepository.insert({ status: "PREPARING", userId: user.id });
+		await SQGroupRepository.leaveGroup(user.id);
+
+		expect(await activityUserIds()).toEqual([user.id]);
+	});
+
 	test("records implicit no-vote on previous matchmade group when user creates a new group", async () => {
 		const { alphaGroupId, alphaMembers, matchChatRoomId } =
 			await setupConcludedMatch();
@@ -251,6 +260,18 @@ describe("insert", () => {
 });
 
 describe("insertMember", () => {
+	test("records the joining user's SendouQ activity", async () => {
+		const [owner, joiner] = await UserFactory.createMany(2);
+		const group = await SQGroupRepository.insert({
+			status: "PREPARING",
+			userId: owner.id,
+		});
+
+		await SQGroupRepository.insertMember(group.id, { userId: joiner.id });
+
+		expect(await activityUserIds()).toEqual([owner.id, joiner.id]);
+	});
+
 	test("records implicit no-vote on previous matchmade group when user joins another group", async () => {
 		const { alphaGroupId, alphaMembers, matchChatRoomId } =
 			await setupConcludedMatch();
@@ -377,6 +398,22 @@ describe("syncTeamId", () => {
 });
 
 describe("insertFromPrevious", () => {
+	test("records SendouQ activity for every member queueing again", async () => {
+		const { alphaGroupId, alphaMembers } = await setupConcludedMatch();
+		const activityBefore = await activityUserIds();
+
+		await SQGroupRepository.insertFromPrevious({
+			previousGroupId: alphaGroupId,
+			memberUserIds: alphaMembers.map((member) => member.id),
+		});
+
+		expect(await activityUserIds()).toEqual(
+			[...activityBefore, ...alphaMembers.map((member) => member.id)].toSorted(
+				(a, b) => a - b,
+			),
+		);
+	});
+
 	test("moves the previous group's chat room to the successor", async () => {
 		const { alphaGroupId, alphaMembers } = await setupConcludedMatch();
 		const previousChatRoomId = await groupChatRoomId(alphaGroupId);
@@ -613,3 +650,13 @@ const createSoloGroups = async (count: number) => {
 		users.map((user) => SQGroupFactory.create({ memberUserIds: [user.id] })),
 	);
 };
+
+async function activityUserIds() {
+	const rows = await db
+		.selectFrom("SendouQActivity")
+		.select("userId")
+		.orderBy("userId")
+		.execute();
+
+	return rows.map((row) => row.userId);
+}
